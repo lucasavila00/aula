@@ -314,6 +314,8 @@ const transcriptOf = (current: Video): Transcribed[] =>
 /** The video being watched: its name, the build's timeline and, per drawn chapter (by index), its
  * picture and its sounds. */
 interface Video {
+  /** The video second where the video starts, until its timeline has it. */
+  start: number | null | undefined;
   name: string;
   /** The build's video timeline: the times of the chapters, of their cues and of their clips. */
   video: PlayedVideo;
@@ -362,8 +364,9 @@ const refresh = (current: Video, speed: number): void => {
 /** The controls of the player. */
 export interface Player {
   /** Starts watching `name`. With `play`, it plays: call it inside the click, which unlocks the
-   * sound. Without, it stays paused at 0:00 and shows the first frame when it is built. */
-  choose(name: string, play: boolean): void;
+   * sound. Without, it stays paused and shows the first frame when it is built. It starts at the
+   * video second `start`, or at 0:00. */
+  choose(name: string, play: boolean, start?: number | null | undefined): void;
   toggle(): void;
   play(): void;
   pause(): void;
@@ -371,8 +374,11 @@ export interface Player {
   seek(seconds: number): void;
   /** Seeks to a chapter's start and plays. */
   chapter(start: number): void;
-  /** The position now, in video seconds: 0 before a video is chosen. */
+  /** The position now, in video seconds: 0 before a video is chosen, and `start` of `choose` until
+   * the video has its length. */
   position(): number;
+  /** Whether the viewer wants playback now: the video plays, or it plays when it is ready. */
+  plays(): boolean;
   /** The position now, as a place on the player's timeline: the build uses it as it is. */
   place(): Place;
   /** Starts the sound clock: call it inside a click. A video that plays later, out of a click,
@@ -724,6 +730,12 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     view.transcript(transcriptOf(current));
     view.article(current.paragraphs, current.markdown);
     refresh(current, speed);
+    // The timeline is long enough for the asked start (or the build ended): the video goes there.
+    if (current.start != null && (current.duration >= current.start || !current.building)) {
+      const to = current.start;
+      current.start = null;
+      dispatch(current, { type: "seek", to, facts: facts(current) });
+    }
     if (build.errors.length > 0) {
       const missing = build.errors.find((d) => d.code === NOT_LISTED_CODE);
       current.error = missing ? strings.app.videoNotInList : strings.app.videoCouldNotBeBuilt;
@@ -740,10 +752,11 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
   };
 
   return {
-    choose: (name, wanted) => {
+    choose: (name, wanted, start) => {
       const pending = video?.expected;
       const current: Video = {
         name,
+        start,
         video: { sampleRate: 1, end: { sample: 0, seconds: 0 }, chapters: [] },
         soundStarts: [],
         chapters: [],
@@ -789,7 +802,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     chapter: (to) => {
       click((known) => ({ type: "chapter", to, facts: known }));
     },
-    position,
+    position: () => video?.start ?? position(),
+    plays: () => wants(state),
     place: () => placeAt(video?.chapters ?? [], position()),
     unlock: wake,
     voice: (load) => {

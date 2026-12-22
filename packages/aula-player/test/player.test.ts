@@ -400,6 +400,8 @@ function setup() {
       frame: unused,
       copy: unused,
       reload: unused,
+      events: null,
+      onServer: unused,
       onError: unused,
       blobUrl: unused,
       dropUrl: unused,

@@ -2,7 +2,7 @@
 // `aula dev`, and lets the test answer some paths itself (downloads.spec.ts, bundles.spec.ts).
 import { once } from "node:events";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { createServer, type ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize } from "node:path";
 
 /** The content types of the files of the site. */
@@ -37,10 +37,13 @@ export function sendFile(response: ServerResponse, file: string): void {
 
 /** A server of the site in `folder` on a free port. `answer` answers a path (decoded, from `/`)
  * and gives true, or gives false for the file of the site. Its disposal closes it. */
-export async function siteServer(folder: string, answer: (path: string, response: ServerResponse) => boolean) {
+export async function siteServer(
+  folder: string,
+  answer: (path: string, response: ServerResponse, request: IncomingMessage) => boolean,
+) {
   const server = createServer((request, response) => {
     const path = decodeURIComponent(new URL(request.url ?? "/", "http://site").pathname);
-    if (answer(path, response)) return;
+    if (answer(path, response, request)) return;
     sendFile(response, normalize(join(folder, path.endsWith("/") ? `${path}index.html` : path)));
   });
   server.listen(0, "127.0.0.1");

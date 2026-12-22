@@ -31,7 +31,7 @@ export interface IsolationPage {
 }
 
 /** The attribute of the `<html>` element of a page that will load again because aula asked it
- * (`registerIsolation`, and the check for a stale entry script of aula-player' index.html). The
+ * (`registerIsolation`, and `loadNewVersion` of src/site-version.ts). The
  * reload stops the work of the page: its fetches, its module imports and its workers fail (Firefox
  * and WebKit fail them at once, while the page still shows). Those errors are not crashes, so the
  * page shows no error screen for them (services.ts, the splash script of splash/markup.ts). The
@@ -103,7 +103,7 @@ export function registerIsolation(page: IsolationPage, worker: string, download:
   }
   // The flag of this site only (#1528): the sites of one origin share the tab's `sessionStorage`,
   // and each site has its own worker, so a load again on one site says nothing about another. Its
-  // key is `siteKey` of src/settings.ts, written here because the build writes this body alone.
+  // key is `siteKey` of src/site-key.ts, written here because the build writes this body alone.
   const FLAG = new URL("./", page.document.baseURI).pathname + "aula-isolation-reload";
   if (page.sessionStorage.getItem(FLAG) != null) {
     failed();

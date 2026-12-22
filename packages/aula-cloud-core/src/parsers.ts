@@ -144,9 +144,11 @@ export interface BuildBuilt {
 export type BuildMetadata = BuildBuilt | BuildFailed;
 
 /** The host data `aula-host.json`: the base URL of the CDN files and the cloud voice of the
- * site. A URL is absolute, or relative to the URL of `aula-host.json`. */
+ * site. A URL is absolute, or relative to the URL of `aula-host.json`. `app` is the origin of the page
+ * that shows the full player in a frame: the player sends its messages (`PlayerMessage`) only to it. */
 export interface HostData {
   readonly contract: number;
+  readonly app: string;
   readonly cdn: string;
   readonly narration: {
     readonly narrators: readonly { readonly id: string; readonly name: string; readonly description: string }[];
@@ -164,12 +166,44 @@ export interface LiteStart {
   readonly page: string;
 }
 
+/** The tool `watch` answers the card with the state of the build of a link. When it is ready:
+ * `player` is the URL of the lite page of its player, and `start` its lite start data. */
+export type Watched =
+  | { readonly state: "ready"; readonly player: string; readonly start: LiteStart }
+  | { readonly state: "loading" }
+  | { readonly state: "error" };
+
+/** The person opened another page of the site in the player: a video, a view of it or a list.
+ * `video` is the id of its video (null: a list), and `seconds` the time of the video (null: its
+ * start). */
+interface PlayerPageOpened {
+  readonly contract: number;
+  readonly type: "aula-page-opened";
+  readonly video: string | null | undefined;
+  readonly seconds: number | null | undefined;
+}
+
+/** A file of the player or of the video did not load. `file` is its name, with no folder: its URL
+ * can have a token. */
+interface PlayerFileMissing {
+  readonly contract: number;
+  readonly type: "aula-file-missing";
+  readonly file: string;
+  readonly video: string | null | undefined;
+  readonly seconds: number | null | undefined;
+}
+
+/** A message of a player to the page that shows it in a frame. */
+export type PlayerMessage = PlayerPageOpened | PlayerFileMissing;
+
 export const Parsers = parse.buildParsers<{
   BuildBuilt: BuildBuilt;
   BuildFailed: BuildFailed;
   MissingCues: readonly MissingCue[];
   HostData: HostData;
   LiteStart: LiteStart;
+  Watched: Watched;
+  PlayerMessage: PlayerMessage;
   Snapshot: Snapshot;
   Diff: Diff;
   AuthorizeProps: AuthorizeProps;

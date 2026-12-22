@@ -11,9 +11,9 @@ use crate::bindings::exports::aula::engine::site::{
     FileRepository, Gender, Guest, HostedFile, LanguageFiles, LanguageInfo,
     ModuleKind as WitModuleKind, MusicInstrument, MusicTrack, NarrationCatalog, PagePath, Paths,
     PinnedFile, PlayerPageData, PlayerPageOptions, Provider, RepositoryInput, RepositoryPlan,
-    SeriesPaths, SiteBuilt, SiteContent, SiteFile, SiteFilesOptions, SiteFilesResult, SiteOptions,
-    SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot, SiteSource, SiteSourceVideo, SiteVideo,
-    VideoPaths, Voice, VoicePins,
+    SeriesPaths, SiteBuilt, SiteContent, SiteFile, SiteFilesOptions, SiteFilesResult, SiteHost,
+    SiteOptions, SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot, SiteSource,
+    SiteSourceVideo, SiteVideo, VideoPaths, Voice, VoicePins,
 };
 use aula_site::catalog;
 
@@ -109,6 +109,14 @@ fn bed_mix() -> BedMix {
     }
 }
 
+fn site_host(host: SiteHost) -> aula_site::SiteHost {
+    match host {
+        SiteHost::StaticHost => aula_site::SiteHost::Static,
+        SiteHost::Cloud(data) => aula_site::SiteHost::Cloud(data),
+        SiteHost::Dev => aula_site::SiteHost::Dev,
+    }
+}
+
 fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
     let bundled = match options.bundled {
         None | Some(WitBundledVoices::All) => None,
@@ -138,7 +146,7 @@ fn files_options(options: SiteFilesOptions) -> aula_site::SiteFilesOptions {
         bundled,
         local_assets: options.local_assets,
         cloud: options.cloud,
-        host: options.host,
+        host: site_host(options.host),
         diagnostics: options
             .diagnostics
             .unwrap_or_default()
@@ -293,7 +301,7 @@ impl Guest for Component {
                 weights: pinned(weights),
                 language: language.into(),
                 voices,
-                host,
+                host: site_host(host),
             },
         };
         aula_site::player_page(&template, &page).map_err(|error| crate::convert::diagnostic(&error))

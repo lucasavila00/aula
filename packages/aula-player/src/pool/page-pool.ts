@@ -132,6 +132,7 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
   return once(capabilities, "pool", () =>
     browserPool({
       worker: () => capabilities.thread.start(POOL_WORKER),
+      script: new URL("pool-worker.js", capabilities.thread.folder).href,
       size: narratorWorkers(capabilities).aulaVoice,
       shared: {
         [SITE_ROOT]: async () => {

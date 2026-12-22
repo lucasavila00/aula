@@ -14,7 +14,7 @@ import compat from "core-js-compat";
 import { createServer, type Plugin, type UserConfig } from "vite";
 
 import { buildTag } from "./src/build-tag.ts";
-import { voiceScript } from "./early.ts";
+import { versionScript, voiceScript } from "./early.ts";
 import { byLanguage, SPLASH_STYLE, splashScript } from "./src/splash/markup.ts";
 import { faviconHref, getEngine, PAGE_DATA_ID, PAGE_STYLE } from "aula-engine";
 import { reactCompiler } from "aula-engine/web";
@@ -72,13 +72,14 @@ function stylesheet(): Plugin {
 
 /** The loading splash (src/splash/): its style, its error script and its markup go into the
  * page's HTML, so it paints on the first response, before the script bundle. With them go the
- * page's favicon (aula's mark), the page's data element (src/page-data.ts) and the request for the
- * weight file (early.ts), which starts in parallel with the page's finished bundle. The page is a
+ * page's favicon (aula's mark), the page's data element (src/page-data.ts), and two scripts of
+ * early.ts: the check of the version of the site, and the request for the weight file, which
+ * starts in parallel with the page's finished bundle. The page is a
  * template with three slots (`{{aula:<name>}}`): its language, its title and its data, which a
  * host fills in each page it writes (`player-page` of the engine). It carries the text of each
  * language, and shows the text of its `lang` (#1943). The player lite (`lite.html`,
- * src/main-lite.ts) fills its data itself, downloads no voice and keeps no setting: it has no
- * request for the weight file, and its splash reads no kept mode. */
+ * src/main-lite.ts) fills its data itself, downloads no voice and keeps no setting: it has none of
+ * these two scripts, and its splash reads no kept mode. */
 /** The splash HTML, with aula's mark from `Icon`. Vite loads `html.ts`, because Node cannot load
  * the `.tsx` of aula-ui. */
 async function splashHtml(): Promise<string> {
@@ -115,6 +116,13 @@ function splash(html: string): Plugin {
       ...(context.filename.endsWith("/lite.html")
         ? []
         : [
+            // The engine keeps this script only in a page of a static host (`player-page`).
+            {
+              tag: "script",
+              attrs: { "data-aula-host": "static" },
+              children: versionScript(),
+              injectTo: "head-prepend" as const,
+            },
             {
               tag: "script",
               children: voiceScript(
@@ -159,6 +167,22 @@ function phononSimdOnly(): Plugin {
       if (!code.includes(DEFAULT)) this.error(`${id} has no default WebAssembly file: check the plugin`);
       return code.replace(DEFAULT, `(() => { throw new Error("aula gives phonon-tts its SIMD file"); })()`);
     },
+  };
+}
+
+/** Puts `playerFile` (src/player-file.ts) in place of Vite's preload helper, which Vite puts around
+ * each `import()` of a chunk. The helper needs a `window` when the import fails, and the workers have
+ * none. `files` has the chunk (`resolveDependencies` of `appBuild`), from the URL `importer`. */
+function importHelper(): Plugin {
+  return {
+    name: "aula-import-helper",
+    apply: "build",
+    enforce: "pre",
+    load: (id) =>
+      id === "\0vite/preload-helper.js"
+        ? `import { playerFile } from ${JSON.stringify(here("src/player-file.ts"))};
+export const __vitePreload = (load, files, importer) => playerFile(new URL(files[0], importer).href, load);`
+        : null,
   };
 }
 
@@ -400,6 +424,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       stylesheet(),
       splash(html),
       polyfills(),
+      importHelper(),
       isolationWorker(),
       phononSimdOnly(),
       providedModules(),
@@ -426,9 +451,9 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       license: { fileName: LICENSES },
       modulePreload: {
         polyfill: false,
-        // `pool-worker.js` is an entry chunk that runs in a Web Worker (no `document`): keep
-        // `<link rel="modulepreload">` in HTML while skipping Vite's DOM preload helper for JS dynamic imports.
-        resolveDependencies: (_filename, deps, { hostType }) => (hostType === "html" ? deps : []),
+        // The HTML has a `<link rel="modulepreload">` for each file. An `import()` gives its own file
+        // to `importHelper`, which names it in the error.
+        resolveDependencies: (filename, deps, { hostType }) => (hostType === "html" ? deps : [filename]),
       },
       rollupOptions: {
         input: {

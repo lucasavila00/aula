@@ -15,6 +15,7 @@
 import { catalogLanguage, type Mode, type NarrationCatalog, type NarrationLanguage, type Theme } from "@beff/aula";
 import type { MusicMix } from "aula-music";
 import type { Pauses } from "aula-project";
+import { siteKey } from "./site-key.ts";
 import { uiStrings } from "./ui-catalog/index.ts";
 
 import { parseJson, type CaptionColors, type CaptionSize } from "aula-engine";
@@ -22,14 +23,6 @@ import { type KeptCaptions, Parsers } from "./parsers.ts";
 
 /** The browser's storage of the settings: the page's `localStorage`. */
 export type SettingStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-
-/** The key in the origin's `localStorage` of the setting key `key` on the site of the page whose
- * base URL is `baseURI`: the path of the site's root, then `key` (`/aula/en/aula.mode`). Two sites
- * of one origin never share a key (#1528). The splash script of the page writes this function's
- * source into the page (src/splash/markup.ts), so it names nothing outside its body. */
-export function siteKey(baseURI: string, key: string): string {
-  return new URL("./", baseURI).pathname + key;
-}
 
 /** `store` for the site of the page whose base URL is `baseURI` (`siteKey`): the one store of the
  * settings that the app uses. Take `baseURI` when the page opens, before the URL changes. */

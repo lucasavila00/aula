@@ -4,36 +4,45 @@
 // its router (aula-player's src/pages/router.tsx) gives each view of each video its URL, and a move
 // between them does not load the page again, so the engine and the narrator start one time.
 
+import { PAGE_DATA_ID, settled } from "aula-engine";
+import { FileError } from "aula-ui/crash";
+
 import { appRouter, siteRouter } from "./pages/router.tsx";
 import { createBrowserHistory } from "@beff/aula-player";
 import { mountPages } from "./pages/mount.tsx";
 import { pageHost } from "./host-data.ts";
 import { pageData, pageDataOf } from "./page-data.ts";
+import { frameHost } from "./frame-host.ts";
+import type { PlayerEventHandler } from "./player-events.ts";
 import { siteFiles } from "./site-bundle.ts";
 import { siteRoot } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
 import { siteStore } from "./settings.ts";
+import { loadNewVersion, startMoment } from "./site-version.ts";
 
 // The site root, before the URL changes: a page of a video (`<video>/index.html`) has a
 // `<base href>` at the root. The downloads resolve against it, because the URL can change to a
 // video's.
 const root = siteRoot(document);
 
-/** The bytes at `url`: an HTTP error throws. */
+/** The file of the site at `url`: a file that does not load is a `FileError`. */
 const download = async (url: URL): Promise<Response> => {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url.href}: HTTP ${String(response.status)}`);
-  return response;
+  const response = await settled(fetch(url));
+  if (response._tag === "Left") throw new FileError(url.href, response.left);
+  if (!response.right.ok) throw new FileError(url.href, new Error(`HTTP ${String(response.right.status)}`));
+  return response.right;
 };
 const data = pageData(document);
+/** The host data of a site on aula-cloud, read one time now (src/host-data.ts). */
+const host =
+  data.host.kind === "cloud" ? pageHost(async (url) => (await download(url)).text(), data.host.data, root) : null;
 
 const files = siteFiles(
   async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),
-  // The site of a host (aula-cloud) never changes: it has no `changes`. Another static host has none
-  // too: the stream fails there, and the browser does not open it again. After a change the site
-  // list has a new name: the root page, which has a fixed name, gives it.
+  // Only `aula dev` has `changes`. After a change the site list has a new name: the root page, which
+  // has a fixed name, gives it.
   (url, changed) => {
-    if (data.host != null) return;
+    if (data.host.kind !== "dev") return;
     new EventSource(new URL(url, root)).addEventListener(
       "message",
       () => void changed(async () => pageDataOf(document, await (await download(root)).text(), root).list),
@@ -44,9 +53,16 @@ const files = siteFiles(
   // The version of aula of this page (vite.ts): it plays a video bundle of this version only.
   typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,
-  // The host data of a site of `aula build`, read one time now (src/host-data.ts).
-  pageHost(async (url) => (await download(url)).text(), data.host, root),
+  Promise.resolve(host),
 );
+
+/** The handler of the events of the player, for the host of the site (ADR 43). */
+const handlerOf = async (): Promise<PlayerEventHandler | null | undefined> => {
+  if (host != null) return frameHost(window.parent, (await host).app);
+  if (data.host.kind === "static")
+    return ({ moment }) => loadNewVersion(window, { root: root.href, pageDataId: PAGE_DATA_ID }, moment);
+  return null;
+};
 
 // The app reads no URL: it makes the bag of capabilities of the page, and the props of its React
 // part (`shell`). The router of the site is made from them, and the app starts on it. The router reads the URL of the page; each view
@@ -73,9 +89,8 @@ const app = await createApp(platform, {
     return readWeights(capabilities, file, window.aulaVoice);
   },
   isolated: crossOriginIsolated,
+  events: await handlerOf(),
 });
 const router = siteRouter(app.shell, root, createBrowserHistory(), window);
-const asked = new URL(document.URL).searchParams.get("t");
-const startAt = asked != null && /^[0-9]+(?:\.[0-9]+)?$/.test(asked) ? Number(asked) : null;
-app.start(appRouter(router), startAt);
+app.start(appRouter(router), startMoment(window, root.href));
 mountPages(app.shell, document, router);

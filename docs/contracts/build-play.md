@@ -21,6 +21,10 @@ Each reader accepts only its own contract number (`CONTRACT`, currently `1`). Th
 | `<site>` | The URL of the root of a site. It ends with `/`. | `https://media.example.com/s/k3j…/` |
 | `<key>` | The key of a [CDN file](cdn.md). | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<id>` | The id of a video. | `first-week` |
+| The web app | The pages of aula-cloud. The page of a video shows the full player in a frame. | |
+| The card | The view of aula-cloud in a chat. It shows the lite player in a sandboxed frame. | |
+| The app origin | The origin of the web app: `app` of the host data. | `https://videos.example.com` |
+| The media origin | The origin of `<site>`. | `https://media.example.com` |
 
 ## Build
 
@@ -218,6 +222,8 @@ The host gives the player a list of narrators and a selection for each video ID.
 interface HostData {
   /** The contract that the host follows. */
   contract: 1;
+  /** The app origin: the origin of the page that shows the full player in a frame. */
+  app: string;
   /** The base URL of the CDN files. The URL of a file is `cdn` and then its key. Ends with "/". */
   cdn: string;
   narration: {
@@ -247,3 +253,81 @@ interface LiteStart {
   page: string;
 }
 ```
+
+### The messages of a player in a frame
+
+A player in a frame tells the page that shows it what happened. The page can then get a new version of itself or of the player.
+
+```ts
+/** A message of a player to the page that shows it in a frame: a union on `type`. */
+type PlayerMessage = PlayerPageOpened | PlayerFileMissing;
+
+/** The person opened another page of the site in the player: a video, a view of it or a list. */
+interface PlayerPageOpened {
+  /** The contract that the player follows. */
+  contract: 1;
+  type: "aula-page-opened";
+  /** The id of the video of the page. Null: the page is a list. */
+  video: string | null;
+  /** The time of the video, in seconds: 0 or more. Null: the video is at its start. */
+  seconds: number | null;
+}
+
+/** A file of the player or of the video did not load. */
+interface PlayerFileMissing {
+  /** The contract that the player follows. */
+  contract: 1;
+  type: "aula-file-missing";
+  /** The name of the file, with no folder. The URL of a file can have a token, so it is not in the message. */
+  file: string;
+  /** The id of the video of the page. Null: the page is a list. */
+  video: string | null;
+  /** The time of the video, in seconds: 0 or more. Null: the video is at its start. */
+  seconds: number | null;
+}
+```
+
+An example:
+
+```json
+{
+  "contract": 1,
+  "type": "aula-file-missing",
+  "file": "pool-worker.js",
+  "video": "first-week",
+  "seconds": 42.5
+}
+```
+
+#### Who sends it
+
+The player sends each message with `postMessage` to its parent window. It sends `aula-page-opened` when the page shows, and `aula-file-missing` when the file does not load.
+
+| Player | Its origin | The receiver | The target origin |
+| --- | --- | --- | --- |
+| Full | The media origin | The web app | The app origin, never `*`. |
+| Lite | An opaque origin | The card | `*`. The chat gives the card its origin, and the player cannot know it. The message has no secret. |
+
+The player shows its error by itself, and waits for no answer. No page sends a message to the player.
+
+The lite player sends no message when its entry script is the file that is missing.
+
+#### What the receiver checks
+
+The frame runs the code of a video, so it can send any message. The receiver ignores a message that fails one of these checks:
+
+| Check | The web app | The card |
+| --- | --- | --- |
+| `event.source` | The window of the frame of the player. | The window of the frame of the player that it shows now. It never reads such a message as one of the chat. |
+| `event.origin` | The origin of the URL of that frame. | No check: the origin of the frame is opaque. |
+| `event.data` | A `PlayerMessage` of its own contract. | The same. |
+
+#### What the receiver does
+
+| Message | The web app | The card |
+| --- | --- | --- |
+| `aula-page-opened` | It asks the host if the web app has a new version. | Nothing. |
+| `aula-file-missing` | The same. | It calls the tool `watch` again and makes a new frame, one time for each click on Play. The second time, or when `watch` fails, it removes the frame and shows the error and the link "Open in the app". |
+| Another type or another contract | Nothing. | Nothing. |
+
+When the web app has a new version, the browser loads its page in full. When `video` is the video of the page, the URL gets `?t=` with `seconds`, rounded down to a whole number. When the version is the same, the page and the frame do not change.

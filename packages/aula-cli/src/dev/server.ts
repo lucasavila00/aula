@@ -203,6 +203,7 @@ export async function serve(
       base: null,
       copyCdn: true,
       bundleVoices: false,
+      host: { tag: "dev" },
     });
   };
   /** The text of `error` in the engine's form of a diagnostic, as the other commands print it. */

@@ -53,6 +53,10 @@ article.
 | The narrator | Each cue is a task on the page's worker pool (`src/services.ts`), with at most 2 narrator workers. `voiceScript` of `early.ts` starts the weight download at the first byte of the HTML. |
 | The player lite | `src/main-lite.ts`: the same app with other capabilities (`PageEntry` of `src/services.ts`). Each pool worker starts from a `blob:` URL. It has no router: it plays one video. |
 | Cross-origin isolation | `src/isolation/`. `aula dev` sends the headers (`packages/aula-cli/src/dev/server.ts`). On a static host, `isolation-<hash>.js` adds them and the page reloads once (`sessionStorage` flag `aula-isolation-reload`). |
+| A file of the player | `src/player-file.ts` loads each one after the entry script, in the page and in a worker. The build (`vite.ts`) puts it around each `import()`. A file that does not load is a `FileError`, which goes to the handler of the page. |
+| The events for the host | `src/player-events.ts`: `src/app.ts` sends an event when another page is open and when a file did not load. The entry gives the one handler, picked from `host` of the page data ([ADR 43](../../docs/adr/43-a-new-version-loads-in-full.md)). `aula dev` has none. |
+| The handler of a static site | `src/site-version.ts` compares the open page with the server and loads the page in full. `versionScript` of `early.ts` calls it too, inline in the head, when a file of the first load is missing. |
+| The handler of a frame of aula-cloud | `src/frame-host.ts` sends each event as a message to the page that shows the frame ([the contract](../../docs/contracts/build-play.md#the-messages-of-a-player-in-a-frame)). |
 | The model files | `src/asset-cache.ts` and `src/asset-check.ts` keep each file in Cache Storage by its URL and check its SHA-256. A new file gets a new URL. |
 | The text of the app | One catalog per language (`src/ui-catalog/`), with the splash text. No host gives a string. To add a language, add a catalog beside `en.ts` and an entry in `ui-catalog/index.ts`. |
 

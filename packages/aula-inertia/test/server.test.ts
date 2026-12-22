@@ -88,6 +88,14 @@ test("a first load is HTML of the document, and a visit is the page as JSON", as
     url: "/",
     version: "1",
   });
+
+  const partial = await get("/", {
+    "X-Inertia": "true",
+    "X-Inertia-Version": "1",
+    "X-Inertia-Partial-Component": "Home",
+    "X-Inertia-Partial-Data": "errors",
+  });
+  expect((await partial?.json())?.props).toEqual({ errors: {} });
 });
 
 test("a page with a wrong method is 405, a stale visit is 409, a bad query is 400", async () => {

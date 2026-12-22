@@ -14,7 +14,11 @@ export function CardFrame({ card }: { readonly card: Card }) {
   const paint = (element: HTMLElement | null | undefined): void => {
     if (element == null) return;
     element.replaceChildren(
-      cardView(card, { open: () => undefined, play: async () => ({ refused: "Storybook plays no video." }) }),
+      cardView(card, {
+        open: () => undefined,
+        missing: () => undefined,
+        play: async () => ({ refused: "Storybook plays no video." }),
+      }),
     );
   };
   return (

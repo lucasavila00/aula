@@ -23,7 +23,8 @@
 // - `li[data-stage][data-mode]`: a row, and `waiting`, `loading` or `done`.
 
 import { RELOAD_MARK } from "../isolation/register.ts";
-import { SETTINGS, siteKey } from "../settings.ts";
+import { SETTINGS } from "../settings.ts";
+import { siteKey } from "../site-key.ts";
 import { UI_CATALOGS, uiStrings, type UiStrings } from "../ui-catalog/index.ts";
 
 /** The keys of the splash strings (`splash` of the UI strings) that the markup shows. */

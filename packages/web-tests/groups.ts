@@ -9,7 +9,8 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 
 // The spec files that run in more than Chromium: where the browser engine changes the result for
 // aula. The player from click to sound with the audio interruptions (pages), cross-origin
-// isolation and the embed clips (shared), the pool worker and Cache Storage (workers), the real
+// isolation and the embed clips (shared), the pool worker and Cache Storage (workers),
+// the full load of a new version of the site (new-version), the real
 // narrator in WebAssembly (offline), the audio processor at each sample rate (audio-render), and
 // in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
 // menus, requests and bundles are the same React and engine code in each browser: a file that is
@@ -18,6 +19,7 @@ const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
   "pages.spec.ts": ["chromium", "firefox", "webkit"],
   "shared.spec.ts": ["chromium", "firefox", "webkit"],
   "workers.spec.ts": ["chromium", "firefox", "webkit"],
+  "new-version.spec.ts": ["chromium", "firefox", "webkit"],
   "offline.spec.ts": ["chromium", "firefox", "webkit"],
   "audio-render.spec.ts": ["chromium", "firefox", "webkit"],
   "golden.spec.ts": ["chromium", "webkit"],
@@ -55,7 +57,7 @@ export type Group = {
 // The groups in the order of playwright.config.ts (it says what each one tests). The cloud group is
 // the slowest: it runs first.
 export const GROUPS: readonly Group[] = [
-  { name: "cloud", packages: CLOUD, workers: 1, testMatch: ["cloud.spec.ts"] },
+  { name: "cloud", packages: CLOUD, workers: 1, testMatch: ["cloud.spec.ts", "cloud-app.spec.ts"] },
   {
     name: "node",
     packages: PLAYER,
@@ -77,6 +79,7 @@ export const GROUPS: readonly Group[] = [
     testMatch: [
       "pages.spec.ts",
       "workers.spec.ts",
+      "new-version.spec.ts",
       "render-budget.spec.ts",
       "clock.spec.ts",
       "player-look.spec.ts",

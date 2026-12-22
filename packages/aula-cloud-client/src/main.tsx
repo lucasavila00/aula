@@ -2,14 +2,17 @@
 // with its props. `resolve` of aula-inertia checks the props with the parser of the page in
 // `cloudApp`, and gives the page the bag. It has no routes and no data of its own. After a deploy,
 // the next visit of an open tab gets 409 from the Worker (the version of its web app is old) and
-// loads the page again; a chunk of the old build that is gone loads the page again once.
+// loads the page in full. A missing chunk and a message of the player make such a visit (ADR 43).
 import type { Capabilities } from "@beff/diy";
 import { createInertiaApp, router } from "@inertiajs/react";
 import { cloudApp } from "aula-cloud-core";
 import { inertia, resolve } from "aula-inertia/react";
 
 import type { CloudAppCapability } from "./capabilities.ts";
+import { missingChunks } from "./missing-chunks.ts";
+import { versionCheck } from "./new-version.ts";
 import { pages } from "./pages.tsx";
+import { playerMessage } from "./player-messages.ts";
 import { appRoot } from "./root.tsx";
 
 /** The version of `@beff/aula-cloud`: vite.config.ts defines it. */
@@ -36,19 +39,23 @@ const root = appRoot(document, {
 window.addEventListener("error", (event) => {
   root.error(event);
 });
-window.addEventListener("unhandledrejection", (event) => {
-  root.rejection(event.reason);
+const ask = versionCheck(
+  (url, options) => {
+    router.visit(url, options);
+  },
+  () => window.location.href,
+);
+const chunks = missingChunks(ask, (error) => {
+  root.rejection(error);
 });
-
-/** A failed chunk loads the page again only once in this time: a second failure shows its error. */
-const RELOAD_MS = 10_000;
-
 window.addEventListener("vite:preloadError", (event) => {
-  const key = `aula-cloud-reloaded:${window.location.pathname}${window.location.search}`;
-  if (Date.now() - Number(window.sessionStorage.getItem(key) ?? 0) < RELOAD_MS) return;
-  window.sessionStorage.setItem(key, String(Date.now()));
-  event.preventDefault();
-  window.location.reload();
+  chunks.missing(event.payload);
+});
+window.addEventListener("unhandledrejection", (event) => {
+  if (!chunks.waits(event.reason)) root.rejection(event.reason);
+});
+window.addEventListener("message", (event) => {
+  playerMessage(document, event, ask);
 });
 
 // The frame URL of a Video page holds a single-use grant: back or forward to one asks the Worker

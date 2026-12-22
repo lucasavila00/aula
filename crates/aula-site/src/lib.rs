@@ -38,9 +38,9 @@ pub mod changes;
 pub use changes::{ChangeVideo, change_lines};
 pub use files::{
     BundleRead, CodeOutput, CopyFile, FileRepository, PageData, PlayerPage, SiteCode, SiteContent,
-    SiteFile, SiteFiles, SiteFilesOptions, SiteRoot, SiteSource, SiteSourceSeries, SiteSourceVideo,
-    VIDEO_PAGE_MARK, content_type, earlier_files, link_bundle, player_page, read_bundle,
-    site_files,
+    SiteFile, SiteFiles, SiteFilesOptions, SiteHost, SiteRoot, SiteSource, SiteSourceSeries,
+    SiteSourceVideo, VIDEO_PAGE_MARK, content_type, earlier_files, link_bundle, player_page,
+    read_bundle, site_files,
 };
 pub use out::SiteRemoval;
 

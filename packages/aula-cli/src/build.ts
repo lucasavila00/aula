@@ -86,8 +86,8 @@ export interface BuildArguments {
   /** True when `aula build --json-metadata` writes its site into the current folder, which may be
    * the repository. */
   insideRepository?: boolean | null | undefined;
-  /** The host data file for a site with metadata. */
-  host?: string | null | undefined;
+  /** The program that serves the site: absent for a static host. */
+  host?: SiteFilesOptions["host"] | null | undefined;
   /** True when `runBuild` needs the SHA-256 of each player file (`--json-metadata`). */
   hashPlayer?: boolean | null | undefined;
 }
@@ -131,7 +131,8 @@ export interface SiteBuildOptions {
   base: string | null | undefined;
   copyCdn: boolean;
   bundleVoices: boolean;
-  host?: string | null | undefined;
+  /** The program that serves the site. */
+  host: SiteFilesOptions["host"];
 }
 
 /** The folder of the built page. */
@@ -216,6 +217,7 @@ export async function siteFiles(
   const common = {
     ...(options.base == null ? {} : { base: options.base }),
     localAssets: options.copyCdn,
+    host: options.host,
     aula: await cliVersion(capabilities, PACKAGE),
   };
   const list = (
@@ -265,7 +267,7 @@ export async function siteFiles(
   });
   // A site with copies of the hosted files, or with a host, has only the voices of `bundle.voices`.
   const bundled =
-    options.bundleVoices || options.host != null
+    options.bundleVoices || options.host.tag === "cloud"
       ? resolved.right.bundled === "all"
         ? ({ tag: "all" } as const)
         : { tag: "ids" as const, val: Array.from(resolved.right.bundled) }
@@ -287,7 +289,6 @@ export async function siteFiles(
     code: siteCode(bundle, await providedModules(capabilities, page), media),
     ...(bundled == null ? {} : { bundled }),
     ...(cloud == null ? {} : { cloud }),
-    ...(options.host == null ? {} : { host: options.host }),
   });
   return filesOf(capabilities, listed, page, media);
 }
@@ -378,7 +379,7 @@ async function writeSite(
     base,
     copyCdn,
     bundleVoices: copyCdn,
-    host: options.host,
+    host: options.host ?? { tag: "static-host" },
   });
   // The bytes of each file, before the old site goes: a file that cannot be read stops the command
   // with the old site in place.
@@ -522,7 +523,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     ...options,
     includeDrafts,
     insideRepository: jsonMetadata != null,
-    host: jsonMetadata == null ? undefined : HOST_FILE,
+    host: jsonMetadata == null ? null : { tag: "cloud", val: HOST_FILE },
     hashPlayer: jsonMetadata != null,
   });
   if (written == null) {

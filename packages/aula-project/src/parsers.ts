@@ -24,6 +24,16 @@ export interface PackageJson {
  * null blocks a subpath or a condition. */
 export type PackageExports = string | null | PackageExports[] | { [key: string]: PackageExports } | undefined;
 
+/** The program that serves a site: the player does for each one what it needs (ADR 43).
+ *
+ * - `static`: a static host (`aula build`). `version` is a hash of the names of the files of the
+ *   player and of the videos: the open page compares it with the server.
+ * - `cloud`: a host that follows the contract of aula-cloud (`aula build --json-metadata`). `data` is
+ *   the URL of its host data from the site root (`aula-host.json`), which the player reads when the
+ *   page opens.
+ * - `dev`: `aula dev`, which sends each change to the open page. */
+type PageDataHost = { kind: "static"; version: string } | { kind: "cloud"; data: string } | { kind: "dev" };
+
 /** The data of a page of a site, in the element `PAGE_DATA_ID` of the engine of its HTML: `aula
  * build` and `aula dev` write it, and the page reads it before its site list. `list` is the
  * name of the site list at the site root, `weights` the weight file of aula-voice in the
@@ -31,15 +41,13 @@ export type PackageExports = string | null | PackageExports[] | { [key: string]:
  * downloads, and its pin.
  * `language` is the language of the repository (#1459). `voices`: the voices of the dialog of the
  * voices: the voices of the site that speak its language (with `aula build --copy-cdn`, only
- * the voices that it bundles). `host`: the URL of the host data from the site root
- * (`"aula-host.json"` in a site of `aula build`, contract 1), which the player reads when the page
- * opens; null in a site of `aula build` or `aula dev`, which has none. */
+ * the voices that it bundles). `host`: the program that serves the site. */
 export interface PageData {
   list: string;
   weights: { url: string; host: string; name: string; bytes: number; sha256: string };
   language: NarrationLanguage;
   voices: string[];
-  host: string | null | undefined;
+  host: PageDataHost;
 }
 
 /** The `aula.json` a bundle was built from, as its synthetic entry exports it

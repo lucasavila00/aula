@@ -251,6 +251,20 @@ pub struct SiteCode {
     pub media: Vec<(String, Vec<u8>)>,
 }
 
+/// The program that serves a site. The player reads it in the data of its page, and does for each
+/// host what the host needs (ADR 43).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SiteHost {
+    /// A static host: `aula build`. Its pages have the version of the site, and a script that
+    /// compares it with the server.
+    Static,
+    /// A host that follows the contract of aula-cloud (`aula build --json-metadata`), with the URL
+    /// of its host data from the site root (`aula-host.json`).
+    Cloud(String),
+    /// `aula dev`, which sends each change to the open page.
+    Dev,
+}
+
 /// What a site is made with besides its videos and its page.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteFilesOptions {
@@ -267,9 +281,8 @@ pub struct SiteFilesOptions {
     /// The aula-cloud install of the root (the `cloud` field of `aula.json`): the page loads the
     /// hosted files from it, and the copies come from it. None: their hosts.
     pub cloud: Option<String>,
-    /// The URL of the host data of the host of the site, from the site root (`aula build --json-metadata`:
-    /// `aula-host.json`): the page data has it. None: the site has no host data.
-    pub host: Option<String>,
+    /// The program that serves the site.
+    pub host: SiteHost,
     /// The diagnostics of a site that has them: the site list carries them.
     pub diagnostics: Vec<Diagnostic>,
 }
@@ -340,6 +353,8 @@ const TITLE_SLOT: &str = "<title>{{aula:title}}</title>";
 const DATA_SLOT: &str = "{{aula:data}}";
 /// The start of the head, where the base goes.
 const HEAD: &str = "<head>";
+/// The start of the script of the template that only the pages of a static host have.
+const STATIC_SCRIPT: &str = "<script data-aula-host=\"static\">";
 /// The start of a slot.
 const SLOT: &str = "{{aula:";
 /// The slots of the template: its language, its title and its data.
@@ -557,12 +572,30 @@ pub struct PageData {
     pub language: NarrationLanguage,
     /// The voices that the page offers.
     pub voices: Vec<String>,
-    /// The URL of the host data, from the site root. None: the site has no host data.
-    pub host: Option<String>,
+    /// The program that serves the site.
+    pub host: SiteHost,
 }
 
-/// The JSON of `data`, for the page's data element.
-fn page_data(data: &PageData) -> String {
+/// The version of the site of a page: a hash of the template `template` of its player, which names
+/// the files of the player, and of the URL `list` of its site list, whose name is the hash of a
+/// text that names the files of each video. The player compares it with the server (ADR 43).
+fn site_version(template: &str, list: &str) -> String {
+    sha256(format!("{template}\n{list}").as_bytes())
+}
+
+/// The template `template` without the script of `STATIC_SCRIPT`.
+fn without_static_script(template: &str) -> Result<String, Diagnostic> {
+    let end = "</script>";
+    template
+        .split_once(STATIC_SCRIPT)
+        .and_then(|(before, rest)| {
+            rest.split_once(end).map(|(_, after)| format!("{before}{after}"))
+        })
+        .ok_or_else(|| page_error(format!("the site page has no `{STATIC_SCRIPT}`")))
+}
+
+/// The JSON of `data`, for the data element of a page of the template `template`.
+fn page_data(data: &PageData, template: &str) -> String {
     let file = &data.weights;
     let mut out = format!(
         "{{\"list\":{},\"weights\":{{\"url\":{},\"host\":{},\"name\":{},\"bytes\":{},\"sha256\":{}}},\"language\":{}",
@@ -576,7 +609,14 @@ fn page_data(data: &PageData) -> String {
     );
     let list: Vec<String> = data.voices.iter().map(|voice| json_string(voice)).collect();
     out.push_str(&format!(",\"voices\":[{}]", list.join(",")));
-    let host = data.host.as_deref().map_or_else(|| "null".to_owned(), json_string);
+    let host = match &data.host {
+        SiteHost::Static => {
+            let version = site_version(template, &data.list);
+            format!("{{\"kind\":\"static\",\"version\":{}}}", json_string(&version))
+        }
+        SiteHost::Cloud(url) => format!("{{\"kind\":\"cloud\",\"data\":{}}}", json_string(url)),
+        SiteHost::Dev => "{\"kind\":\"dev\"}".to_owned(),
+    };
     out.push_str(&format!(",\"host\":{host}}}"));
     out
 }
@@ -601,7 +641,13 @@ pub struct PlayerPage {
 /// `{{aula:<name>}}`) with every slot filled. `aula build`, `aula dev` and a host of players write
 /// each page with it. An error when the template is not one of this version.
 pub fn player_page(template: &str, page: &PlayerPage) -> Result<String, Diagnostic> {
-    let template = Template::new(template, &page_data(&page.data))?;
+    let data = page_data(&page.data, template);
+    let template = match page.data.host {
+        SiteHost::Static => Template::new(template, &data)?,
+        SiteHost::Cloud(_) | SiteHost::Dev => {
+            Template::new(&without_static_script(template)?, &data)?
+        }
+    };
     Ok(template.page(
         page.data.language.tag(),
         &page.title,
@@ -1666,6 +1712,7 @@ mod tests {
     const PAGE: &str = concat!(
         "<!DOCTYPE html>\n<html lang=\"{{aula:lang}}\">\n  <head>\n",
         "    <script id=\"aula-page\" type=\"application/json\">{{aula:data}}</script>\n",
+        "    <script data-aula-host=\"static\">check()</script>\n",
         "    <title>{{aula:title}}</title>\n  </head>\n",
         "  <body><p><span lang=\"en\">Loading aula…</span></p></body>\n</html>\n",
     );
@@ -1757,7 +1804,7 @@ mod tests {
             bundled: Some(vec!["phonon/maeve".into()]),
             local_assets: true,
             cloud: None,
-            host: None,
+            host: SiteHost::Static,
             diagnostics: vec![],
         }
     }
@@ -1863,11 +1910,14 @@ mod tests {
         let videos = [video("start-here", true), video("next", false)];
         let options = SiteFilesOptions {
             local_assets: false,
-            host: Some("aula-host.json".into()),
+            host: SiteHost::Cloud("aula-host.json".into()),
             ..options()
         };
         let site = site_files(&videos, Some(&source()), PAGE, &page_files(), &options).unwrap();
-        assert!(text(&site.files, "index.html").contains("\"host\":\"aula-host.json\""));
+        assert!(
+            text(&site.files, "index.html")
+                .contains("\"host\":{\"kind\":\"cloud\",\"data\":\"aula-host.json\"}}")
+        );
         // The site list gives the key of each hosted file: the player finds it on the host by it.
         let list = text(&site.files, list_of(&site.files));
         for file in &site.built.hosted {
@@ -1946,7 +1996,8 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-<hash>.json\",",
-                "\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice-george/\",\"name\":\"aula-voice-<hash>.avw\",\"bytes\":20317840,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/george\",\"phonon/maeve\"],\"host\":null}</script>\n",
+                "\"weights\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"host\":\"<origin>/aula-cdn/aula-voice/models/aula-voice-george/\",\"name\":\"aula-voice-<hash>.avw\",\"bytes\":20317840,\"sha256\":\"<sha256>\"},\"language\":\"en\",\"voices\":[\"aula/george\",\"phonon/maeve\"],\"host\":{\"kind\":\"static\",\"version\":\"<sha256>\"}}</script>\n",
+                "    <script data-aula-host=\"static\">check()</script>\n",
                 "    <title>The start-here</title>\n",
                 "    <meta property=\"og:title\" content=\"The start-here\" />\n",
                 "    <meta property=\"og:description\" content=\"A dot &amp; a &quot;line&quot;.\" />\n  </head>\n",
@@ -2078,12 +2129,67 @@ mod tests {
                 weights: pinned("w", "ab"),
                 language: NarrationLanguage::En,
                 voices: vec!["aula/george".into()],
-                host: None,
+                host: SiteHost::Static,
             },
         };
         let html = player_page(PAGE, &page).unwrap();
         assert!(!html.contains("{{aula:"), "{html}");
         assert!(html.contains("<base href=\"/players/0.34.0/\" />"), "{html}");
         assert!(html.contains("{\"list\":\"/v/k3j9/site.json\","), "{html}");
+    }
+
+    #[test]
+    fn only_a_page_of_a_static_host_has_the_version_and_its_script() {
+        let script = "<script data-aula-host=\"static\">check()</script>";
+        let page = |host: SiteHost| PlayerPage {
+            title: "A".into(),
+            video: false,
+            base: None,
+            head: String::new(),
+            data: PageData {
+                list: "site-1.json".into(),
+                weights_url: "w".into(),
+                weights: pinned("w", "ab"),
+                language: NarrationLanguage::En,
+                voices: vec![],
+                host,
+            },
+        };
+        assert!(player_page(PAGE, &page(SiteHost::Static)).unwrap().contains(script));
+        for host in [SiteHost::Dev, SiteHost::Cloud("aula-host.json".into())] {
+            let html = player_page(PAGE, &page(host.clone())).unwrap();
+            assert!(!html.contains("check()") && !html.contains("version"), "{html}");
+            let old = PAGE.replace(script, "");
+            assert_eq!(
+                player_page(&old, &page(host)).unwrap_err().code.as_deref(),
+                Some("site-page")
+            );
+        }
+    }
+
+    #[test]
+    fn the_version_of_a_page_is_of_its_player_and_its_list() {
+        let page = |list: &str, title: &str| PlayerPage {
+            title: title.into(),
+            video: false,
+            base: None,
+            head: String::new(),
+            data: PageData {
+                list: list.into(),
+                weights_url: "w".into(),
+                weights: pinned("w", "ab"),
+                language: NarrationLanguage::En,
+                voices: vec![],
+                host: SiteHost::Static,
+            },
+        };
+        let version = |template: &str, list: &str, title: &str| {
+            let html = player_page(template, &page(list, title)).unwrap();
+            html.split("\"version\":").nth(1).unwrap()[..66].to_owned()
+        };
+        let first = version(PAGE, "site-1.json", "A");
+        assert_eq!(first, version(PAGE, "site-1.json", "B"));
+        assert_ne!(first, version(PAGE, "site-2.json", "A"));
+        assert_ne!(first, version(&PAGE.replace("</body>", " </body>"), "site-1.json", "A"));
     }
 }

@@ -2567,6 +2567,10 @@ interface site {
   /// the lazy parts of the video, the files that they import, and a module of its own for each
   /// provided package.
   record site-code { entry: string, files: list<code-output>, lazy: list<lazy-imports>, provided: list<provided-package>, media: list<media-file> }
+  /// The program that serves a site: a static host (`aula build`), a host that follows the contract
+  /// of aula-cloud (`aula build --json-metadata`), with the URL of its host data from the site root
+  /// (`aula-host.json`), or `aula dev`.
+  variant site-host { static-host, cloud(string), dev }
   /// What a site is made with besides its videos and its page: its base path (none: each page
   /// has its own), the code of its repository (none: a site of diagnostics), the voices of
   /// `bundle.voices` of `aula.json` (none: every voice of the catalog; the default voice of the
@@ -2576,15 +2580,14 @@ interface site {
   /// names it. `diagnostics` are the diagnostics of a site that has them: the site list carries
   /// them. `cloud` is the aula-cloud install of the root (`cloud` of `aula.json`): the page loads
   /// the hosted files that are not in the site from it, and the copies come from it. `host`
-  /// is the URL of the host data from the site root (`aula build --json-metadata` gives `aula-host.json`).
-  /// A site with no host omits it.
+  /// is the program that serves the site.
   record site-files-options {
     base: option<string>,
     code: option<site-code>,
     bundled: option<bundled-voices>,
     local-assets: bool,
     cloud: option<string>,
-    host: option<string>,
+    host: site-host,
     aula: string,
     diagnostics: option<list<diagnostic>>,
   }
@@ -2624,15 +2627,15 @@ interface site {
   site-files: func(videos: list<site-source-video>, source: option<site-source>, page: string, page-files: list<string>, options: site-files-options) -> result<site-files-result, diagnostic>;
   /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
   /// file (from the site root, or absolute), the pin of the weight file (the file of the
-  /// language's default voice), its language, the live voices, and the URL of the host data from
-  /// the site root (none: the site has no host data).
+  /// language's default voice), its language, the live voices, and the program that serves
+  /// the site.
   record player-page-data {
     %list: string,
     weights-url: string,
     weights: pinned-file,
     language: narration-language,
     voices: list<string>,
-    host: option<string>,
+    host: site-host,
   }
   /// A page of a player: its title, whether it plays a video, its `<base href>` (the site root;
   /// none: no base), the tags of its head after the title and its data.
@@ -2643,8 +2646,9 @@ interface site {
     head: string,
     data: player-page-data,
   }
-  /// The HTML of a page: `template` (the `index.html` of a player) with every slot filled. An
-  /// error (`site-page`) when the template is not one of this version.
+  /// The HTML of a page: `template` (the `index.html` of a player) with every slot filled. The
+  /// page of a static host also has the version of the site (a hash of `template` and of the URL of
+  /// the site list) and the script of the template that compares it with the server. An error (`site-page`) when the template is not one of this version.
   player-page: func(template: string, options: player-page-options) -> result<string, diagnostic>;
   /// What the player reads of the manifest of a video bundle, with each path from the folder of the
   /// bundle: its entry file, and the file of each path that a scene imports.

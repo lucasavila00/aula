@@ -26,6 +26,7 @@ import type { Crash } from "aula-ui/crash";
 import type { AssetStore } from "./asset-cache.ts";
 import type { PageHost } from "./host-data.ts";
 import type { PageVoice } from "./narrator/serve.ts";
+import type { PlayerEventHandler } from "./player-events.ts";
 import type { SettingStore } from "./settings.ts";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
@@ -46,6 +47,8 @@ export interface FilesLike {
   /** The bytes of the file that a scene of the video `video` imports from `path` (a path from the
    * repository, as the scene has it): the manifest of the bundle gives its file. */
   media(video: string, path: string): Promise<Either<unknown, Uint8Array>>;
+  /** The URL of the manifest of the bundle of the video `video`. */
+  manifestUrl(video: string): Promise<string>;
   /** What the site lists (its title, its series and their videos), from the site list, so the
    * list shows before the engine loads; null when the bundle has diagnostics, and the build
    * worker lists them. */
@@ -166,10 +169,14 @@ interface PageLike {
   copy: (text: string) => Promise<void>;
   /** Loads the page again. */
   reload: () => void;
+  /** The handler of the events of the player (src/player-events.ts), from the host of the page: null
+   * when the host has none (`aula dev`). */
+  events: PlayerEventHandler | null | undefined;
+  /** Asks the server if it has the file at `url`, not the caches of the browser. */
+  onServer: (url: string) => Promise<boolean>;
   /** Calls `crash` with each error that went up to the page (its `error` and `unhandledrejection`
-   * events): its message and its place. Calls `stale` for a stale site list (#1314), which the
-   * page shows with the reload screen, not the error screen. */
-  onError: (crash: (crash: Crash) => void, stale: () => void) => void;
+   * events): its message and its place. */
+  onError: (crash: (crash: Crash) => void) => void;
   /** A URL of `blob` (`URL.createObjectURL`) once its picture is decoded. */
   blobUrl: (blob: Blob) => Promise<string>;
   /** The end of a URL of `blobUrl`. */

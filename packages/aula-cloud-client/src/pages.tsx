@@ -94,6 +94,7 @@ import { FirstVideo } from "./first-video.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
 import { PageHeader } from "./page-header.tsx";
+import { PLAYER_FRAME } from "./player-messages.ts";
 import { isPublished, PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { SURFACE } from "./surface.ts";
@@ -208,10 +209,10 @@ export function openVideoOf(
 /** How often a page with a running build reloads its data. */
 const RELOAD_WHILE_BUILDING_MS = 2000;
 
-/** Reloads the page data (an Inertia partial reload) while a test of the page is true. The caller
- * mounts it only while a build runs, so it stops and cleans up its timer when the build ends. */
-function ReloadWhileBuilding({ only }: { readonly only: readonly string[] }) {
-  usePoll(RELOAD_WHILE_BUILDING_MS, { only: [...only] }, { autoStart: true });
+/** Reloads the page data while it is mounted. The caller mounts it only while a build runs, so it
+ * stops and cleans up its timer when the build ends. */
+function ReloadWhileBuilding() {
+  usePoll(RELOAD_WHILE_BUILDING_MS, {}, { autoStart: true });
   return null;
 }
 
@@ -433,9 +434,21 @@ function PipelineStateBadge({ state }: { state: PipelineState }) {
 }
 
 /** A video in the player of its aula version, in a frame of the media origin. */
-function VideoFrame({ title, src, full }: { title: string; src: string; full?: boolean | null | undefined }) {
+function VideoFrame({
+  title,
+  video,
+  src,
+  full,
+}: {
+  title: string;
+  /** The id of the video: "" for the list of a site. */
+  video: string;
+  src: string;
+  full?: boolean | null | undefined;
+}) {
   return (
     <iframe
+      {...{ [PLAYER_FRAME]: video }}
       title={title}
       src={src}
       // The frame is on the media origin: `*`, as the default allowlist is the origin of the link.
@@ -638,7 +651,7 @@ export function Branches({
           </div>
         </TooltipProvider>
       )}
-      {branches.some((branch) => branch.check.state === "building") && <ReloadWhileBuilding only={["branches"]} />}
+      {branches.some((branch) => branch.check.state === "building") && <ReloadWhileBuilding />}
     </ProjectShell>
   );
 }
@@ -1005,9 +1018,7 @@ export function Branch({
         </div>
         {refused != null && <Banner variant="error" title="Publish refused" description={refused} />}
         {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
-        {check.state === "building" && (
-          <ReloadWhileBuilding only={["check", "videos", "builds", "retryable", "behind", "current", "changes"]} />
-        )}
+        {check.state === "building" && <ReloadWhileBuilding />}
         {bar.codeMode && (check.state === "failed" || check.state === "refused" || check.state === "stopped") && (
           <Part label="Errors" title="Errors">
             <pre className="m-0 overflow-x-auto text-xs whitespace-pre-wrap">{check.errors}</pre>
@@ -1332,7 +1343,7 @@ export function Commit({
           />
         </span>
       </div>
-      {commit.check.state === "building" && <ReloadWhileBuilding only={["commit", "changes", "behind", "retryable"]} />}
+      {commit.check.state === "building" && <ReloadWhileBuilding />}
       {body !== "" && (
         <pre className="m-0 font-app text-[14px] leading-5 break-words whitespace-pre-wrap text-kumo-subtle">
           {body}
@@ -1756,6 +1767,7 @@ export function Pipeline({
 export function Video({
   capabilities,
   bar,
+  video,
   title,
   frame,
 }: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
@@ -1771,7 +1783,7 @@ export function Video({
         onCopy={(text) => capabilities.clipboard.writeText(text)}
       />
       <main className="min-h-0 flex-1">
-        <VideoFrame title={title} src={frame} full />
+        <VideoFrame title={title} video={video} src={frame} full />
       </main>
     </div>
   );

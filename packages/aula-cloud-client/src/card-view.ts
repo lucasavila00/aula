@@ -12,6 +12,8 @@ type CardVideoState = "loading" | "error";
 /** What a card does: open its link, and give the frame of its player. */
 export interface CardActions {
   open(link: string): void;
+  /** Calls `then` one time, when the player in `frame` says that a file did not load. */
+  missing(frame: HTMLIFrameElement, then: () => void): void;
   /** The URL of the player page of the video of `link`, its build state, or why it does not play. */
   play(
     link: string,
@@ -50,12 +52,16 @@ export const CARD_RESULT =
 /** The classes of a refused answer of the tool. */
 export const CARD_REFUSED = "refused text-[color:var(--color-text-danger,#c62828)]";
 
+/** The error of a player that has a missing file again. The link of the card is under it. */
+const FILE_MISSING = "A file of the video did not load. Open the video in the app.";
+
 /** The text of a build state in the player box. */
 const stateText = (state: CardVideoState): string => (state === "loading" ? "Loading…" : "Error");
 
 /** The box of the player: Play, then the player in a frame of scripts only (never
  * `allow-same-origin`: the video's code runs in an opaque origin), Loading… or Error while the
- * build of the link runs or failed, or the refusal of the video. */
+ * build of the link runs or failed, or the refusal of the video. When the player has a missing file,
+ * the box makes the player again, one time for each click on Play (ADR 43). */
 function playerBox(link: string, actions: CardActions): HTMLElement {
   const box = element(
     "div",
@@ -74,12 +80,16 @@ function playerBox(link: string, actions: CardActions): HTMLElement {
   );
   play.insertAdjacentHTML("afterbegin", iconHtml("play", "size-4 fill-current"));
   play.type = "button";
+  const showError = (message: string): void => {
+    box.replaceWith(element("p", `${CARD_RESULT} ${CARD_REFUSED} mt-0 mb-[10px]`, message));
+  };
   play.addEventListener("click", () => {
     play.disabled = true;
+    let again = true;
     const attempt = (): void => {
       void actions.play(link).then((answer) => {
         if ("refused" in answer) {
-          box.replaceWith(element("p", `${CARD_RESULT} ${CARD_REFUSED} mt-0 mb-[10px]`, answer.refused));
+          showError(answer.refused);
           return;
         }
         if ("state" in answer) {
@@ -94,6 +104,14 @@ function playerBox(link: string, actions: CardActions): HTMLElement {
         frame.className = "block h-full w-full border-0";
         frame.title = "The video";
         frame.src = answer.frame;
+        actions.missing(frame, () => {
+          if (!again) {
+            showError(FILE_MISSING);
+            return;
+          }
+          again = false;
+          attempt();
+        });
         box.replaceChildren(frame);
       });
     };

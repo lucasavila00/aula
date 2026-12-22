@@ -86,6 +86,7 @@ const CONTRACT_ROWS = [
 /** The host data (`aula-host.json`, contract 1) of each site of the install, on both routes. */
 const HOST_DATA = {
   contract: 1,
+  app: APP,
   cdn: "/aula-cdn/",
   narration: {
     narrators: expect.arrayContaining([expect.objectContaining({ id: "cloud-aura2/pandora", name: "Pandora" })]),

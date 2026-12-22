@@ -25,7 +25,7 @@ import type { Capabilities } from "@beff/diy";
 import { offeredNarrators } from "./host-data.ts";
 import { getBuildClientMemoized } from "./build/page-build.ts";
 import type { PageIo, Site } from "./capabilities.ts";
-import { showCrash, showStale } from "./crash.ts";
+import { showCrash } from "./crash.ts";
 import type { Listing } from "aula-engine";
 import type { Crash } from "aula-ui/crash";
 import { listedVideos } from "./library.ts";
@@ -37,6 +37,7 @@ import type { Place, Router } from "./route.ts";
 import { getPoolMemoized, getVoiceLoadsMemoized } from "./pool/page-pool.ts";
 import { prepareVoice } from "./narrator/page-narrator.ts";
 import { createPlayer } from "./player.ts";
+import { type Moment, playerEvents } from "./player-events.ts";
 import { getSplashMemoized } from "./splash/splash.ts";
 import { getSideMemoized } from "./page-views.ts";
 import { getSlidesMemoized } from "./slides.ts";
@@ -49,6 +50,7 @@ import {
   type WorkspaceEffect,
   type List,
   next,
+  pageView,
   start as startWorkspace,
   type Workspace,
   type WorkspaceEvent,
@@ -60,8 +62,9 @@ type PageCapabilities = Capabilities<PageIo>;
 /** The app of a page: the props of its React part, and its start on the URL. */
 export interface App {
   shell: Shell;
-  /** Opens the video and the view of the URL of `router`, and follows its changes. */
-  start(router: Router, startAt?: number | null | undefined): void;
+  /** Opens the video and the view of the URL of `router`, and follows its changes. The first video
+   * starts at `startAt`. */
+  start(router: Router, startAt?: Moment | null | undefined): void;
 }
 
 /** The list of a page with no files. */
@@ -86,7 +89,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   /** The list of videos and the chosen video: `send` changes it. `start` gives it the place of
    * the URL. */
   let state: Workspace = startWorkspace(null, "video");
-  let startAt: number | null | undefined = null;
+  let startAt: Moment | null | undefined = null;
   let startedAt = false;
   const current = () => (state.kind === "open" ? capabilities.files.files() : null);
   // The UI (src/ui/) does the effects of the voice setting through the app: the downloads of a
@@ -186,11 +189,10 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
           built.voices(voiceChoice(page.ui.state), player.place());
         } else if (capabilities.page.player === "full") void capabilities.assets.hosted(site.weights);
         page.pick(effect.name);
-        player.choose(effect.name, effect.play);
-        if (startAt != null && !startedAt) {
+        if (startAt == null || startedAt) player.choose(effect.name, effect.play);
+        else {
           startedAt = true;
-          player.seek(startAt);
-          player.play();
+          player.choose(effect.name, effect.play || startAt.plays, startAt.seconds);
         }
         return;
       case "play":
@@ -208,17 +210,6 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
         later.push(effect.crash);
         reported?.();
         return;
-      case "stale": {
-        // The site list is stale (#1314): playback, the builds and the pool stop, and the
-        // reload screen takes the place of the page. A reload fetches a fresh `index.html`,
-        // which names this build's files. The errors of the stopped work show nothing: the
-        // workspace is stale, so they get no effect.
-        player.pause();
-        built.stop();
-        void getPoolMemoized(capabilities).close();
-        showStale(capabilities.document, { reload: capabilities.page.reload }, strings);
-        return;
-      }
       default: {
         // An error went up: playback, the builds and the frame loop stop, and the error screen takes
         // the place of the page. The first error wins.
@@ -254,15 +245,40 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     state = step.state;
     for (const effect of step.effects) run(effect);
   };
-  // The one handler of the page: an error that went up stops the app.
-  capabilities.page.onError(
+  /** The video of the URL: null on a page of the list. */
+  const openVideo = (): string | null | undefined =>
+    state.kind === "open" && state.chosen.kind === "chosen" && pageView(state) !== "list" ? state.chosen.name : null;
+  /** Where the video of the URL is: null when it is at its start and does not play. */
+  const videoMoment = (): Moment | null | undefined => {
+    if (openVideo() == null) return null;
+    if (startAt != null && !startedAt) return startAt;
+    const now = { seconds: player.position(), plays: player.plays() };
+    return now.plays || now.seconds > 0 ? now : null;
+  };
+  const events = playerEvents(
+    capabilities.page.events,
+    () => ({ video: openVideo(), moment: videoMoment }),
     (crash) => {
       send({ type: "crashed", crash });
     },
-    () => {
-      send({ type: "stale" });
-    },
   );
+  // The one handler of the page: an error that went up stops the app.
+  capabilities.page.onError((crash) => {
+    events.crashed(crash);
+  });
+  /** The code of a chapter or a clip that does not load is an error in the player, as each error of a
+   * video, and the browser does not say why the import of a module fails. A new version of a video
+   * has a manifest with another name: when the manifest is not on the server, its files are not. */
+  const checkVideo = async (): Promise<void> => {
+    const video = openVideo();
+    const files = current();
+    if (capabilities.page.events == null || video == null || files == null) return;
+    const manifest = await files.manifestUrl(video);
+    if (!(await capabilities.page.onServer(manifest))) events.missing(manifest);
+  };
+  page.onFail = () => {
+    void checkVideo();
+  };
   // A page that is not cross-origin isolated after its one isolation reload (#1315): the same
   // error screen as each other crash, before the list comes or a video plays. There is no
   // fallback voice.
@@ -301,8 +317,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   page.siteTitle(capabilities.document.title);
   /** Lists the videos: from the site list, which Node writes, so the list shows at once and no
    * chapter loads. When it has diagnostics, the build worker writes their texts. With no files,
-   * the list is empty. A stale bundle (#1314) rejects here and goes up to the page's one handler,
-   * which stops the app with the reload screen. */
+   * the list is empty. A list that does not decode (#1314) goes up to the page's one handler. */
   async function list(): Promise<void> {
     const bundle = capabilities.files.files();
     const listing = (await bundle?.listing()) ?? { _tag: "Right", right: NO_VIDEOS };
@@ -359,9 +374,13 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
         send({ type: "url changed", name: place.video, view: place.view });
         getSlidesMemoized(capabilities).placed(place);
       };
-      placed(router.current());
+      let shown = router.current();
+      placed(shown);
       router.changed(() => {
-        placed(router.current());
+        const before = shown;
+        shown = router.current();
+        placed(shown);
+        if (shown.video !== before.video || shown.view !== before.view) events.opened();
       });
       // A click on a video chooses it and puts the URL of its player in the history.
       page.onViewerChoice = (name) => {

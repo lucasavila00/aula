@@ -14,24 +14,26 @@ export interface PageHost {
   /** The base URL of the CDN files: the URL of a file is this and then its key. */
   readonly cdn: string;
   readonly narration: HostData["narration"];
+  /** The origin of the page that shows the player in a frame and gets its messages. */
+  readonly app: string;
 }
 
-/** The host data at `host` from `siteRoot` (`PageData.host`), with `download` the text at a URL,
- * or null when the page names none. A host of another contract, or data that is not of the type,
+/** The host data at `host` from `siteRoot` (`PageData.host`), with `download` the text at a URL.
+ * A host of another contract, or data that is not of the type,
  * rejects with its one line. */
 export async function pageHost(
   download: (url: URL) => Promise<string>,
-  host: string | null | undefined,
+  host: string,
   siteRoot: URL,
-): Promise<PageHost | null | undefined> {
-  if (host == null) return null;
+): Promise<PageHost> {
   const url = new URL(host, siteRoot);
   const json = parseJson(await download(url));
   const read = readHostData(json._tag === "Left" ? null : json.right);
   if ("refused" in read) throw new Error(read.refused);
-  const { cdn, narration } = read.value;
+  const { app, cdn, narration } = read.value;
   // A URL of the host data is absolute, or relative to the URL of the host data.
   return {
+    app,
     cdn: new URL(cdn, url).href,
     narration: { ...narration, cueFolder: new URL(narration.cueFolder, url).href },
   };

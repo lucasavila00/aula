@@ -12,7 +12,6 @@ import {
   type Setting,
   SETTINGS,
   type SettingStore,
-  siteKey,
   siteStore,
   SPEEDS,
   VIDEO,
@@ -21,6 +20,7 @@ import {
   viewer,
   writeSetting,
 } from "../src/settings.ts";
+import { siteKey } from "../src/site-key.ts";
 
 /** Each narration language. */
 const LANGUAGES = CATALOG.languages.map((row) => row.language);

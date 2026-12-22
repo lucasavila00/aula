@@ -17,6 +17,7 @@ import {
   type BuildMetadata,
   type HostData,
   type LiteStart,
+  type PlayerMessage,
   Parsers,
 } from "./parsers.ts";
 
@@ -151,6 +152,16 @@ export function readLiteStart(value: unknown): Read<LiteStart> {
     Parsers.LiteStart,
     (error) => `the lite start data (aula-lite) is not of contract ${String(CONTRACT)}: ${error}`,
   );
+}
+
+/** The message `value` of a frame, when it is one of a player of this contract, else null: the frame
+ * runs the code of a video, which can send any message. */
+export function readPlayerMessage(value: unknown): PlayerMessage | null | undefined {
+  if (contractOf(value) !== CONTRACT) return null;
+  const message = Parsers.PlayerMessage.safeParse(value);
+  if (!message.success) return null;
+  const { seconds } = message.data;
+  return seconds == null || (Number.isFinite(seconds) && seconds >= 0) ? message.data : null;
 }
 
 /** Canonical JSON in lexicographic property order, with the same hash as the engine. */

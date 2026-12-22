@@ -960,9 +960,11 @@ function buildId(): string {
   return id;
 }
 
-/** index.html as an old build made it: its entry script is a file that is not on the server. */
+/** index.html as an old build made it: another version, and an entry script that is not on the server. */
 const oldPage = (): string =>
-  builtPage().replace(`./aula-npm/assets/${buildId()}/index.js`, "./aula-npm/assets/0ld0b11d/index.js");
+  builtPage()
+    .replace(`./aula-npm/assets/${buildId()}/index.js`, "./aula-npm/assets/0ld0b11d/index.js")
+    .replace(/("kind":"static","version":")[^"]*/, "$1old");
 
 /** The row of `VIDEO` in the list of the page of the series at the site root (#1642): the root of
  * fixtures/pages is a series. */

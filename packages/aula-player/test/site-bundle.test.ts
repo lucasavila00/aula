@@ -3,7 +3,8 @@ import { expect, test } from "vitest";
 import type { Listing, NarrationCatalog, SiteList, SiteListJson, SitePaths, Video } from "aula-engine";
 
 import type { PageHost } from "../src/host-data.ts";
-import { siteFiles, StaleListError } from "../src/site-bundle.ts";
+import { siteFiles } from "../src/site-bundle.ts";
+import { FileError } from "aula-ui/crash";
 
 /** The version of aula of the page. */
 const AULA = "0.34.0";
@@ -217,6 +218,7 @@ test("a hosted file's URL is found by its SHA-256 in the paths of the list, abso
 
 test("with host data, a hosted file's URL is the cdn of the host data and its key", async () => {
   const host: PageHost = {
+    app: "https://videos.example",
     cdn: "https://media.example/aula-cdn/",
     narration: {
       narrators: [{ id: "cloud-aura2/pandora", name: "Pandora", description: "Host" }],
@@ -257,8 +259,8 @@ test("closing the files closes their downloads", async () => {
 });
 
 // An old list (#1314, #1642): a flat list of `videos` with their sections, and no `series`, the
-// field a newer build reads. The loader rejects it as stale, never as a TypeError of reading it.
-test("an old list with videos and no series is stale, for the videos, the listing and the files", async () => {
+// field a newer build reads. It is a file that did not load, never a TypeError of reading it.
+test("an old list with videos and no series did not load, for the videos, the listing and the files", async () => {
   const old = JSON.stringify({
     _tag: "Right",
     right: {
@@ -268,14 +270,14 @@ test("an old list with videos and no series is stale, for the videos, the listin
     },
   });
   const { files } = site(old, Promise.resolve(null));
-  await expect(files.listing()).rejects.toBeInstanceOf(StaleListError);
-  await expect(files.videos()).rejects.toBeInstanceOf(StaleListError);
+  await expect(files.listing()).rejects.toBeInstanceOf(FileError);
+  await expect(files.videos()).rejects.toBeInstanceOf(FileError);
   const read = await files.file("a", "media/clips/demo.mp4");
   expect(read._tag).toBe("Left");
-  expect(read._tag === "Left" ? read.left : undefined).toBeInstanceOf(StaleListError);
+  expect(read._tag === "Left" ? read.left : undefined).toBeInstanceOf(FileError);
 });
 
-test("a list that is not JSON, or not the shape of a site list, is stale", async () => {
+test("a list that is not JSON, or not the shape of a site list, did not load", async () => {
   for (const body of ["not json", '{"_tag":"Right"}', '{"_tag":"Right","right":{"name":"x"}}', "[]"]) {
     const files = siteFiles(
       () => Promise.resolve(bytes(body)),
@@ -285,19 +287,19 @@ test("a list that is not JSON, or not the shape of a site list, is stale", async
       ROOT,
       Promise.resolve(null),
     );
-    await expect(files.listing()).rejects.toBeInstanceOf(StaleListError);
+    await expect(files.listing()).rejects.toBeInstanceOf(FileError);
   }
 });
 
-test("a list whose views name no view of this build is stale", async () => {
+test("a list whose views name no view of this build did not load", async () => {
   const future = shaped(withVideo({ id: "a", title: "A", description: null, chapters: 1, views: ["hologram"] }));
   const { files } = site(future, Promise.resolve(null));
-  await expect(files.listing()).rejects.toBeInstanceOf(StaleListError);
+  await expect(files.listing()).rejects.toBeInstanceOf(FileError);
 });
 
-// The decode is one Beff parser (`Parsers.KeptSiteListJson`): a parse failure throws
-// `StaleListError` (the reload behavior), with the parser's failures as its place.
-test("a malformed list is stale, naming the parser's failure path", async () => {
+// The decode is one Beff parser (`Parsers.KeptSiteListJson`): a parse failure is a `FileError` with
+// the parser's failures as its cause.
+test("a malformed list did not load, naming the parser's failure path", async () => {
   const bodies = [
     // No `views`: the field a newer build reads.
     [
@@ -338,7 +340,9 @@ test("a malformed list is stale, naming the parser's failure path", async () => 
       ROOT,
       Promise.resolve(null),
     );
-    await expect(files.listing()).rejects.toThrow(new StaleListError(place));
+    await expect(files.listing()).rejects.toMatchObject({
+      cause: new Error(`the site list does not match this page (${place})`),
+    });
   }
 });
 

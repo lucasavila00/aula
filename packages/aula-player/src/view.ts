@@ -319,6 +319,8 @@ export class Page implements View {
   /** Called when the page has something to show in place of the loading splash: a picture on the
    * stage, an error or a failed build. */
   onSettled: () => void = () => undefined;
+  /** Called when the page shows an error of the video or of a clip (`fail`). */
+  onFail: () => void = () => undefined;
   /** Called with the name of the video that the viewer clicks: in the list, or "Next". The app
    * chooses it (`pick`). */
   onViewerChoice: (name: string) => void = () => undefined;
@@ -917,6 +919,7 @@ export class Page implements View {
   fail(message: string, diagnostics: readonly ShownDiagnostic[]): void {
     this.publish({ error: { message, diagnostics } });
     this.onSettled();
+    this.onFail();
   }
 
   recover(): void {

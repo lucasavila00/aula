@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 import { Capabilities } from "@beff/diy";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
-import { PROVIDED_IMPORTS, VIEWS } from "aula-project";
+import { type PageData, PROVIDED_IMPORTS, VIEWS } from "aula-project";
 import { assetCache, hostedFiles } from "aula-voice/node";
 import type { HostedFilesCapability, WatchCapability } from "../../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
@@ -440,9 +440,25 @@ const FIXTURES = fileURLToPath(new URL("../../../../fixtures", import.meta.url))
 const PAGE_ASSETS = fileURLToPath(new URL("../../web/site/aula-npm/assets/", import.meta.url));
 /** The asset cache: the server gets the weight file there, as the CLI does. */
 const CACHE = assetCache(process.env, os.homedir());
-/** The element of the data of a page: the one part of a page that differs from `aula build` (the
- * URL of the weight file). */
-const HOSTS = new RegExp(`<script id="${PAGE_DATA_ID}"[^>]*>[^<]*</script>`);
+/** The JSON of the data of a page. */
+const DATA = new RegExp(`(?<=<script id="${PAGE_DATA_ID}"[^>]*>)[^<]*(?=</script>)`);
+/** The script that compares the version of a page with the server: only a static page has it. */
+const VERSION_SCRIPT = /<script data-aula-host="static">[^]*?<\/script>/;
+
+/** The data of the page `html`. */
+const dataOf = (html: string): PageData => JSON.parse(DATA.exec(html)?.[0] ?? "null");
+
+/** The host in the data of the page `html`. */
+const hostOf = (html: string): PageData["host"] => dataOf(html).host;
+
+/** The page `html` without what differs between a static page and a page of `aula dev`: the host and
+ * the version script, and where the page loads the site list and the weight file. */
+const withoutHost = (html: string): string => {
+  const { host: _host, list: _list, weights, ...data } = dataOf(html);
+  return html
+    .replace(VERSION_SCRIPT, "")
+    .replace(DATA, () => JSON.stringify({ ...data, weights: { ...weights, url: "" } }));
+};
 
 /** The path of `file` (a path of a site) as a URL path. */
 const urlOf = (file: string): string => `/${file.split("/").map(encodeURIComponent).join("/")}`;
@@ -542,12 +558,13 @@ describe("aula dev in fixtures", () => {
         };
         return JSON.stringify(sameSite(served)) === JSON.stringify(sameSite(own)) ? "same" : "other bytes";
       }
-      // A static page has no hosts: its bytes are the same.
-      if (!file.endsWith(".html") || !HOSTS.test(own.toString("utf8")))
+      // A page of a video or a list. The files of the player (the player lite too) have no data.
+      const [page, dev] = [own.toString("utf8"), served.toString("utf8")];
+      if (file.startsWith("aula-npm/") || !file.endsWith("index.html"))
         return served.equals(own) ? "same" : "other bytes";
-      const page = (bytes: Buffer): string => bytes.toString("utf8").replace(HOSTS, "");
-      if (!HOSTS.test(served.toString("utf8"))) return "no hosts";
-      return page(served) === page(own) ? "same" : "other bytes";
+      if (hostOf(page).kind !== "static" || !VERSION_SCRIPT.test(page)) return "not a static page";
+      if (hostOf(dev).kind !== "dev" || VERSION_SCRIPT.test(dev)) return "not a page of aula dev";
+      return withoutHost(page) === withoutHost(dev) ? "same" : "other bytes";
     };
     const results: Record<string, string> = {};
     for (const file of paths) results[file] = await compare(file);

@@ -59,6 +59,7 @@ if (missing.length > 0) {
 
 const host: HostData = {
   contract: 1,
+  app: "http://localhost:6006",
   cdn: "../cdn/",
   narration: {
     narrators: [...new Set(videos.map(({ narrator }) => narrator))].map((id) => ({

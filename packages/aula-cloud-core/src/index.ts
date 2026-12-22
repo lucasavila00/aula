@@ -37,6 +37,7 @@ export {
   readHostData,
   readLiteStart,
   readMetadata,
+  readPlayerMessage,
 } from "./contract.ts";
 export type { ContractAula, Read } from "./contract.ts";
 export { Parsers } from "./parsers.ts";
@@ -55,6 +56,8 @@ export type {
   CloudLanguage,
   HostData,
   LiteStart,
+  PlayerMessage,
+  Watched,
 } from "./parsers.ts";
 export { isLimit, LIMIT_VARS, limitsOf } from "./limits.ts";
 export type { Limits, LimitsOf, LimitVar } from "./limits.ts";

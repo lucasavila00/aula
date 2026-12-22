@@ -7,12 +7,14 @@
 // Claude's CSP has `base-uri 'self'`), adds the `aula-lite` element (the lite start data of
 // contract 1: the site, the video and its page) as the first element of its head, and plays it in a
 // nested frame of a `blob:` document with `sandbox="allow-scripts"`. The code of the video runs
-// there, in an opaque origin:
-// the card handles only the messages of the host (`window.parent`), so that frame cannot call a
-// tool. The card itself loads no script of the media origin and puts none of its HTML in its own
+// there, in an opaque origin. A message of that frame never goes to the code that reads the messages
+// of the host (`window.parent`), so the frame cannot call a tool or answer for the host. It can say
+// only that a file did not load (`PlayerMessage` of contract 1): the card then makes the player
+// again, one time for each click on Play. The card itself loads no script of the media origin and puts none of its HTML in its own
 // document.
 
-import type { Card, LiteStart } from "aula-cloud-core";
+import { type Card, Parsers, readPlayerMessage } from "aula-cloud-core";
+import { settled } from "aula-engine/errors";
 
 import { CARD_REFUSED, CARD_RESULT, cardView, element, type CardActions } from "./card-view.ts";
 
@@ -21,14 +23,6 @@ interface ToolResult<T = { readonly cards?: readonly Card[] | null | undefined }
   readonly content?: readonly { readonly type: string; readonly text?: string | null | undefined }[] | null | undefined;
   readonly structuredContent?: T | null | undefined;
   readonly isError?: boolean | null | undefined;
-}
-
-/** What watch gives: the state of the build, and when it is ready, the URL of the lite page of its
- * player and the lite start data of the video. */
-interface Watched {
-  readonly state?: "ready" | "loading" | "error" | null | undefined;
-  readonly player?: string | null | undefined;
-  readonly start?: LiteStart | null | undefined;
 }
 
 /** A JSON-RPC answer of the host. */
@@ -75,14 +69,16 @@ async function playerFrame(
 ): Promise<{ readonly frame: string } | { readonly state: "loading" | "error" } | { readonly refused: string }> {
   const answer = await request("tools/call", { name: "watch", arguments: { link } });
   if (answer.error != null) return { refused: answer.error.message ?? "the host refused the call of watch" };
-  const result: ToolResult<Watched> = Object(answer.result);
+  const result: ToolResult<unknown> = Object(answer.result);
   if (result.isError === true) return { refused: text(result) };
-  const state = result.structuredContent?.state;
-  if (state === "loading" || state === "error") return { state };
-  const start = result.structuredContent?.start;
-  const player = result.structuredContent?.player;
-  if (start == null || player == null) return { refused: "watch gave no URL of the video" };
-  const page = await fetch(player);
+  const watched = Parsers.Watched.safeParse(result.structuredContent);
+  if (!watched.success)
+    return { refused: "This card cannot read the answer of aula-cloud. Open the video in the app." };
+  if (watched.data.state !== "ready") return { state: watched.data.state };
+  const { player, start } = watched.data;
+  const got = await settled(fetch(player));
+  if (got._tag === "Left") return { refused: `${player}: ${String(got.left)}` };
+  const page = got.right;
   if (!page.ok) return { refused: `${player}: HTTP ${String(page.status)}` };
   // An inert copy of the page: no script of it runs here, and it loads nothing. Claude's CSP has
   // `base-uri 'self'`, so the frame has no `<base>`: each URL of the page is made absolute.
@@ -103,7 +99,15 @@ async function playerFrame(
   return { frame: URL.createObjectURL(new Blob([html], { type: "text/html" })) };
 }
 
+/** The frames of the players that can say that a file did not load, each one time. */
+const players = new Map<HTMLIFrameElement, () => void>();
+
 const actions: CardActions = {
+  missing: (frame, then) => {
+    // The frames that the card does not show any more.
+    for (const old of players.keys()) if (!old.isConnected) players.delete(old);
+    players.set(frame, then);
+  },
   open: (link: string): void => {
     void request("ui/open-link", { url: link });
   },
@@ -121,10 +125,8 @@ function render(result: ToolResult): void {
   for (const card of result.structuredContent?.cards ?? []) list.append(cardView(card, actions));
 }
 
-// Only the host: never the nested frame of a player, which runs the code of a video.
-window.addEventListener("message", (event) => {
-  if (event.source !== host) return;
-  const message: unknown = event.data;
+/** A message of the host. */
+function fromHost(message: unknown): void {
   const id: unknown = Reflect.get(Object(message), "id");
   const method: unknown = Reflect.get(Object(message), "method");
   const params: unknown = Reflect.get(Object(message), "params");
@@ -136,6 +138,21 @@ window.addEventListener("message", (event) => {
   } else if (method === "ui/notifications/host-context-changed") {
     applyContext(params);
   }
+}
+
+/** A message of a window that is not the host: the only one that does something is of the frame of
+ * a player, whose file did not load. That frame runs the code of a video. */
+function fromPlayer(source: MessageEventSource | null | undefined, data: unknown): void {
+  const player = [...players].find(([frame]) => source != null && frame.contentWindow === source);
+  if (player == null || readPlayerMessage(data)?.type !== "aula-file-missing") return;
+  const [frame, then] = player;
+  players.delete(frame);
+  then();
+}
+
+window.addEventListener("message", (event) => {
+  if (event.source === host) fromHost(event.data);
+  else fromPlayer(event.source, event.data);
 });
 
 // The height of the view fits its content.

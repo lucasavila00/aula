@@ -52,6 +52,7 @@ function pool(url: string, size: number, files: Record<string, string>) {
       started.push(worker);
       return worker;
     },
+    script: url,
     size,
     shared: {
       ...Object.fromEntries(

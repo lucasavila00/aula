@@ -10,7 +10,7 @@ import type { BuildView } from "./pipeline-types.ts";
 // token.
 
 import type { Capabilities } from "@beff/diy";
-import { type Card, cardLine, CONTRACT, type LiteStart } from "aula-cloud-core";
+import { type Card, cardLine, CONTRACT, type Watched } from "aula-cloud-core";
 
 import { baseCommitOf } from "./changes-for.ts";
 import { behindOfSite } from "./behind.ts";
@@ -164,11 +164,6 @@ export async function show(
  * lite page of its player (the same for each video with the same player bytes) and its lite start
  * data, with the card URL of its site (one hour). A refusal is why the link is not a video of this
  * app. */
-export type Watched =
-  | { readonly state: "ready"; readonly player: string; readonly start: LiteStart }
-  | { readonly state: "loading" }
-  | { readonly state: "error" };
-
 export async function watch(
   capabilities: Capabilities<WallClockCapability | BindingsCapability>,
   link: string,

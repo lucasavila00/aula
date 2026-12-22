@@ -4,8 +4,8 @@
 // without the page's service worker, so on a page that the isolation worker (#933) makes
 // cross-origin isolated it blocks them (no `Cross-Origin-Embedder-Policy` header). A dynamic
 // import goes through the service worker. The URL is the entry chunk beside this one (vite.ts),
-// made at run time: the build does not change it into an asset, and adds no preload helper (a
-// static import, and code for a page).
+// made at run time: the build does not change it into an asset, and adds no import helper (a
+// static import).
 
 // The page can post a task before the import ends: this file keeps the messages until then.
 

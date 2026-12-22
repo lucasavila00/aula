@@ -126,6 +126,7 @@ test("a pt-BR page with JavaScript off shows its splash in Portuguese, and no En
         sha256: ENGLISH_WEIGHTS.sha256,
       },
       language: "pt-br",
+      host: { tag: "static-host" },
       voices: ["aula/george"],
     },
   });

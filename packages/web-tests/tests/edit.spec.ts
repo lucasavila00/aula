@@ -117,9 +117,19 @@ const edit = async (file: URL, from: string, to: string): Promise<string> => {
   return source;
 };
 
+/** The requests for a page of the site, from now: a full load, or a read of its HTML. */
+const pageRequests = (from: Page): string[] => {
+  const asked: string[] = [];
+  from.on("request", (request) => {
+    if (new URL(request.url()).pathname.endsWith("/")) asked.push(request.url());
+  });
+  return asked;
+};
+
 test("an edit: the page builds the changed chapter again and shows it without a reload", async () => {
   // A reload of the page would lose this mark.
   await page.evaluate("document.body.dataset.mark = 'same page'");
+  const asked = pageRequests(page);
   // The build makes only the chapters near the position: chapter 1 comes into the window, and the
   // narrator speaks it again (the video ended, so its speech was dropped).
   await chapters().nth(1).click();
@@ -142,6 +152,14 @@ test("an edit: the page builds the changed chapter again and shows it without a 
     expect(again.some((text) => text.startsWith(title))).toBe(false);
     // One scene per loaded chapter: the old scene of chapter 1 is gone.
     expect(await scenes()).toHaveLength(pictures);
+    // A move after the edit loads no page, and asks for none: `aula dev` has no version (ADR 43).
+    // The root page gives the name of the new site list, one time for the edit.
+    const views = page.getByRole("navigation", { name: "Views" });
+    await views.getByRole("link", { name: "Slides" }).click();
+    await expect(page).toHaveURL(/\/slides\//);
+    await views.getByRole("link", { name: "Video" }).click();
+    await expect(page.locator("main > .player")).toBeVisible();
+    expect(asked.map((url) => new URL(url).pathname)).toEqual(["/"]);
     await expect(page.locator("body")).toHaveAttribute("data-mark", "same page");
     await expect(page.getByRole("alert")).toBeHidden();
   } finally {
@@ -202,4 +220,18 @@ test("a paragraph too long to narrate shows its place and its longest say, and h
   }
   await expect(page.getByRole("alert")).toBeHidden({ timeout: 60_000 });
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 3 * 60_000 });
+});
+
+test("a file that is missing: the page of aula dev shows the error, does not load again and asks for no version", async ({
+  browser,
+}) => {
+  await using context = await browser.newContext();
+  const other = await context.newPage();
+  await fakeNarrator(other, recordSpeech, 0);
+  await other.route("**/build-task.js", (route) => route.fulfill({ status: 404 }));
+  const asked = pageRequests(other);
+  await other.goto("/two-columns/");
+  await expect(other.getByRole("alert")).toContainText("build-task.js did not load", { timeout: 60_000 });
+  expect(await other.locator("script[data-aula-host]").count()).toBe(0);
+  expect(asked.map((url) => new URL(url).pathname)).toEqual(["/two-columns/"]);
 });
