@@ -2039,7 +2039,7 @@ export function VideoDiff({
               </p>
             )}
           </div>
-          <div className={`rounded-lg px-4 py-1 ${SURFACE}`}>
+          <div className={`rounded-lg px-4 pt-3 pb-1 ${SURFACE}`}>
             <VideoChapterChanges
               capabilities={capabilities}
               video={video}
