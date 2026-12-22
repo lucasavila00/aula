@@ -11,7 +11,8 @@
 // It also builds the sampler of the scene (crates/aula-sampler) as a plain core module, with no
 // component: packages/aula-engine/src/generated/sampler.wasm. The render worker of the web app
 // loads it (src/sampler.ts). The native `constants` binary of the engine
-// (crates/aula-engine/src/bin/constants.rs) gives generated/constants.ts. Last, the license
+// (crates/aula-engine/src/bin/constants.rs) gives generated/constants.ts. The program of
+// crates/aula-cloud-contract gives packages/aula-cloud-core/src/generated/contract.ts. Last, the license
 // texts of the Rust crates in the three wasm files: generated/rust-crates-LICENSES.txt
 // (rust-licenses.ts).
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
@@ -468,23 +469,32 @@ function buildSampler(): void {
   writeFileSync(join(dir, "sampler-exports.ts"), samplerExportsSource(bytes));
 }
 
-/** Runs the native `constants` binary of crates/aula-engine and writes its JSON as the
- * TypeScript values into the engine's generated folder. */
+/** What the native program `bin` of the crate `crate` prints. */
+function printed(crate: string, bin: string): string {
+  const args = ["run", "--release", "--locked", "--quiet", "-p", crate, "--bin", bin];
+  const run = spawnSync("cargo", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+  if (run.status !== 0) throw new Error(`cargo could not run ${bin} of crates/${crate} (see the errors above)`);
+  return run.stdout;
+}
+
+/** Writes the JSON of the native `constants` binary of crates/aula-engine as the TypeScript values
+ * into the engine's generated folder. */
 function writeConstants(): void {
-  const run = spawnSync(
-    "cargo",
-    ["run", "--release", "--locked", "--quiet", "-p", "aula-engine", "--bin", "constants"],
-    { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
-  );
-  if (run.status !== 0)
-    throw new Error("cargo could not run the constants of crates/aula-engine (see the errors above)");
-  const constants: GeneratedConstants = JSON.parse(run.stdout);
+  const constants: GeneratedConstants = JSON.parse(printed("aula-engine", "constants"));
   writeFileSync(join(ROOT, COMPONENT_OUTPUTS.engine, "constants.ts"), constantsSource(constants));
+}
+
+/** Writes the types of the pages and the actions of aula-cloud (crates/aula-cloud-contract). */
+function writeCloudContract(): void {
+  const dir = join(ROOT, COMPONENT_OUTPUTS.contract);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "contract.ts"), printed("aula-cloud-contract", "aula-cloud-contract"));
 }
 
 writeSccacheConfig(ROOT, process.env);
 for (const component of COMPONENTS) await build(component);
 writeConstants();
+writeCloudContract();
 buildSampler();
 // The licenses of the Rust crates in the three wasm files (rust-licenses.ts).
 writeRustLicenses(ROOT, join(ROOT, COMPONENT_OUTPUTS.engine, RUST_LICENSES_FILE), WASM);

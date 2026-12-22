@@ -23,6 +23,8 @@ An install is one Docker image, one settings file, one secret and two volumes, o
 
 The web app, the player and the browser tests do not change for this server. For the same request, it gives the status, the headers and the body that the Worker gives. `cloud.spec.ts` is one spec for the two servers.
 
+The pages and the actions of this server are Rust types in [`crates/aula-cloud-contract`](../../crates/aula-cloud-contract), which writes them as TypeScript. A type test compares them with the types of the web app.
+
 ## No caches
 
 Each request reads SQLite, the files and git. A sign-in reads the discovery and the keys of the issuer again.

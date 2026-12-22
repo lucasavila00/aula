@@ -1,14 +1,14 @@
 //! The versions of a project: the list, the page of a version, and the diff of a video of it.
 
+use aula_cloud_contract::{
+    DiffFrom, HistoryProps, RepositoryPath, VersionPath, VersionProps, VersionRow,
+    VersionVideoPath, VideoDiffProps, ViewQuery,
+};
 use aula_git_server::Version;
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
 use super::changes::changes_line;
-use super::props::{
-    self, DiffFrom, HistoryProps, RepositoryPath, VersionPath, VersionProps, VersionRow,
-    VersionVideoPath, VideoDiffProps, ViewQuery,
-};
 use super::view::{View, missing, version_of};
 use crate::records::current;
 
@@ -20,13 +20,13 @@ const fn number_of(version: &Version) -> f64 {
 
 fn version_href(repository: &str, version: &Version) -> String {
     let path = VersionPath { repository: repository.to_owned(), version: number_of(version) };
-    props::VERSION.href(&path, &ViewQuery::default())
+    aula_cloud_contract::VERSION.href(&path, &ViewQuery::default())
 }
 
 fn video_href(repository: &str, version: &Version, video: &str) -> String {
     let (repository, video) = (repository.to_owned(), video.to_owned());
     let path = VersionVideoPath { repository, version: number_of(version), video };
-    props::VERSION_VIDEO.href(&path, &())
+    aula_cloud_contract::VERSION_VIDEO.href(&path, &())
 }
 
 /// The version `number` of `versions`, or the answer when there is none.

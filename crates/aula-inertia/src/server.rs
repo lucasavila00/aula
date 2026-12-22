@@ -188,7 +188,7 @@ impl<A: App> Inertia<A> {
         self
     }
 
-    /// The path and the component of each page, for a test that compares them with those of the client.
+    /// The path and the component of each page, for a test that compares them with those of the declaration.
     pub fn pages(&self) -> impl Iterator<Item = (&'static str, &'static str)> {
         self.pages.iter().map(|page| (page.path, page.component))
     }

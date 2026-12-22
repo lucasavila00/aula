@@ -1,5 +1,5 @@
-//! The web app: its pages, and the pictures of its videos. `packages/aula-cloud-core/src/app.ts`
-//! declares the pages, and the browser renders them.
+//! The web app: its pages, and the pictures of its videos. `aula-cloud-contract` declares the pages, and
+//! the browser renders them.
 //!
 //! Each page reads git, the database and the stored files again: nothing is kept between two requests.
 
@@ -9,7 +9,6 @@ mod code;
 mod drafts;
 mod history;
 mod projects;
-pub mod props;
 #[cfg(test)]
 mod tests;
 mod video;
@@ -18,6 +17,7 @@ pub mod view;
 use std::io::Read as _;
 use std::sync::{Arc, LazyLock};
 
+use aula_cloud_contract::ErrorProps;
 use aula_inertia::{App, Fault, Inertia, Reply, away, failure};
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
@@ -25,7 +25,6 @@ use axum::response::{IntoResponse as _, Response};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use url::Url;
 
-use self::props::ErrorProps;
 use self::view::{View, reading};
 use crate::answer::{Failure, text};
 use crate::server::Server;
@@ -40,26 +39,26 @@ pub struct WebApp {
 /// The pages and the actions, each with its handler.
 static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
     Inertia::new()
-        .page(props::VIDEOS, projects::videos)
-        .page(props::REPOSITORY, projects::repository)
-        .page(props::DRAFTS, drafts::drafts)
-        .page(props::DRAFT, drafts::draft)
-        .page(props::DRAFT_VIDEO, drafts::video)
-        .page(props::COMMITS, drafts::commits)
-        .page(props::COMMIT, drafts::commit)
-        .page(props::HISTORY, history::history)
-        .page(props::VERSION, history::version)
-        .page(props::VERSION_VIDEO, history::video)
-        .page(props::TREE_ROOT, code::root)
-        .page(props::TREE, code::folder)
-        .page(props::BLOB, code::file)
-        .page(props::REPOSITORY_BUILDS, builds::repository_builds)
-        .page(props::REPOSITORY_DEPLOYMENTS, builds::repository_deployments)
-        .page(props::BUILDS, builds::builds)
-        .page(props::DEPLOYMENTS, builds::deployments)
-        .page(props::BUILD, builds::build)
-        .page(props::VIDEO, video::video)
-        .action(session::SIGN_OUT, session::sign_out)
+        .page(aula_cloud_contract::VIDEOS, projects::videos)
+        .page(aula_cloud_contract::REPOSITORY, projects::repository)
+        .page(aula_cloud_contract::DRAFTS, drafts::drafts)
+        .page(aula_cloud_contract::DRAFT, drafts::draft)
+        .page(aula_cloud_contract::DRAFT_VIDEO, drafts::video)
+        .page(aula_cloud_contract::COMMITS, drafts::commits)
+        .page(aula_cloud_contract::COMMIT, drafts::commit)
+        .page(aula_cloud_contract::HISTORY, history::history)
+        .page(aula_cloud_contract::VERSION, history::version)
+        .page(aula_cloud_contract::VERSION_VIDEO, history::video)
+        .page(aula_cloud_contract::TREE_ROOT, code::root)
+        .page(aula_cloud_contract::TREE, code::folder)
+        .page(aula_cloud_contract::BLOB, code::file)
+        .page(aula_cloud_contract::REPOSITORY_BUILDS, builds::repository_builds)
+        .page(aula_cloud_contract::REPOSITORY_DEPLOYMENTS, builds::repository_deployments)
+        .page(aula_cloud_contract::BUILDS, builds::builds)
+        .page(aula_cloud_contract::DEPLOYMENTS, builds::deployments)
+        .page(aula_cloud_contract::BUILD, builds::build)
+        .page(aula_cloud_contract::VIDEO, video::video)
+        .action(aula_cloud_contract::SIGN_OUT, session::sign_out)
 });
 
 impl App for WebApp {

@@ -3,9 +3,8 @@
 
 use std::collections::BTreeMap;
 
+use aula_cloud_contract::{BuildStep, NarratorPick, SiteRoot};
 use serde::{Deserialize, Serialize};
-
-use crate::pages::props::{BuildStep, NarratorPick, SiteRoot};
 
 /// The end of a build, and the time of each step that ran.
 #[derive(Deserialize)]

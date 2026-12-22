@@ -6,12 +6,12 @@
 //! | `/r/<repository>/@<commit>/<video>/` | The video of the build of a commit |
 //! | `/r/<repository>/@<commit>/` | The first page of the site of that build |
 
+use aula_cloud_contract::{SiteRoot, VideoPath, VideoProps, VideoQuery};
 use aula_git_server::CommitId;
 use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
 use super::drafts::whole;
-use super::props::{SiteRoot, VideoPath, VideoProps, VideoQuery};
 use super::view::{View, missing, project_href};
 use crate::records::current;
 use crate::server::Server;

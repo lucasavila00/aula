@@ -2,13 +2,13 @@
 
 use std::io;
 
-use aula_inertia::{Reply, Request};
-
-use super::WebApp;
-use super::props::{
+use aula_cloud_contract::{
     ProjectErrors, Published, RepositoryPath, RepositoryProps, RepositoryRow, Series, SiteRoot,
     VideosProps,
 };
+use aula_inertia::{Reply, Request};
+
+use super::WebApp;
 use super::view::{Project, View};
 use crate::records::{Build, current};
 use crate::server::Server;

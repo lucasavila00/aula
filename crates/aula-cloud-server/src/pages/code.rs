@@ -1,10 +1,10 @@
 //! The code browser of a project: the web app reads the files and the commits with
 //! `/api/artifacts/` (`artifacts.rs`). The page only says where it is.
 
+use aula_cloud_contract::{CodeLocation, CodePath, CodeProps, CodeQuery, CodeTab, RepositoryPath};
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
-use super::props::{CodeLocation, CodePath, CodeProps, CodeQuery, CodeTab, RepositoryPath};
 use super::view::{Project, View, missing};
 
 pub async fn root(

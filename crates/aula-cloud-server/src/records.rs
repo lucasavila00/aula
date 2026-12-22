@@ -5,9 +5,14 @@
 
 use std::collections::{HashMap, HashSet};
 
-use sqlx::Result;
+use aula_cloud_contract::BuildState;
+use serde::Deserialize as _;
+use serde::de::IntoDeserializer as _;
+use serde::de::value::{Error as WrongState, StrDeserializer};
+use sqlx::error::BoxDynError;
+use sqlx::sqlite::{SqliteTypeInfo, SqliteValueRef};
+use sqlx::{Decode, Result, Sqlite, Type};
 
-use crate::pages::props::BuildState;
 use crate::server::Server;
 
 /// A row of `builds`.
@@ -45,12 +50,34 @@ pub fn current(builds: &[Build]) -> Option<&Build> {
     builds.iter().filter(|build| build.state == BuildState::Passed).max_by_key(|build| build.n)
 }
 
+/// The column `state` of `builds`: the text of a `BuildState`.
+struct StateColumn(BuildState);
+
+impl Type<Sqlite> for StateColumn {
+    fn type_info() -> SqliteTypeInfo {
+        <str as Type<Sqlite>>::type_info()
+    }
+}
+
+impl<'r> Decode<'r, Sqlite> for StateColumn {
+    fn decode(value: SqliteValueRef<'r>) -> Result<Self, BoxDynError> {
+        let text = <&str as Decode<Sqlite>>::decode(value)?.into_deserializer();
+        Ok(Self(BuildState::deserialize::<StrDeserializer<WrongState>>(text)?))
+    }
+}
+
+impl From<StateColumn> for BuildState {
+    fn from(column: StateColumn) -> Self {
+        column.0
+    }
+}
+
 /// The rows of `builds` of the end of a query.
 macro_rules! builds {
     ($end:literal, $($value:expr),+ $(,)?) => {
         sqlx::query_as!(
             Build,
-            r#"SELECT id, repository, branch, "commit", n, state AS "state: BuildState", step, site,
+            r#"SELECT id, repository, branch, "commit", n, state AS "state: StateColumn", step, site,
                  error, created_at, queued_at, ended_at FROM builds "# + $end,
             $($value),+
         )

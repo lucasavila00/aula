@@ -1,14 +1,14 @@
 //! What a commit changes: the diff of the snapshots of two builds, with the titles, the headings and
 //! the links.
 
+use aula_cloud_contract::{
+    AulaChange, BeforeAfter, ChangeSpan, ChangeState, Changes, ChapterChange, HeadChange,
+    ParagraphChange, VideoChange,
+};
 use aula_git_server::Version;
 use aula_inertia::Reply;
 use serde::Deserialize;
 
-use super::props::{
-    AulaChange, BeforeAfter, ChangeSpan, ChangeState, Changes, ChapterChange, HeadChange,
-    ParagraphChange, VideoChange,
-};
 use super::view::{Project, reading, video_at};
 use crate::records::current;
 use crate::server::Server;

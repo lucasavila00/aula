@@ -48,7 +48,7 @@
 //! # Tests
 //!
 //! `src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft. It also
-//! compares the pages with those that the web app declares (`packages/aula-cloud-core/src/app.ts`).
+//! checks that each page of `aula-cloud-contract` has a handler.
 //!
 //! The browser tests run the image: the Playwright project `cloud-server-chromium`
 //! (`packages/web-tests`). `cloud.spec.ts` is one spec for the Worker and for this server. It stops
