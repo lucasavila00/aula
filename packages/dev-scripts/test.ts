@@ -1,9 +1,9 @@
-// `pnpm test`: the Rust tests, the tests of the build host and the aula program, the tests of the speech
-// server, then Vitest, with one summary. Vitest runs its three projects in one run: "node", "dom" and "narration" (vitest.config.ts). The
+// `pnpm test`: the Rust tests, the tests of the build host and the aula program, those of the build runner and
+// of the speech server, then Vitest, with one summary. Vitest runs its three projects in one run: "node", "dom" and "narration" (vitest.config.ts). The
 // tests get the model and music files as a
 // user's install does: the product's download puts a missing file in the asset cache (#1530).
 // Agents run this same command. Every suite runs, also after a failure.
-// `pnpm test <suite> [args]` runs one suite (rust, build-host, phonon-native or vitest), with the args added to its command:
+// `pnpm test <suite> [args]` runs one suite (rust, build-host, cloud-build, phonon-native or vitest), with the args added to its command:
 // CI runs each suite in its own job. `pnpm test vitest --project narration` runs only the
 // narration tests.
 import { spawnSync } from "node:child_process";
@@ -25,7 +25,8 @@ const all: {
   args: string[];
   cwd: string;
 }[] = [
-  // The build host and the aula program have their own suite: they link V8.
+  // The build host and the aula program have their own suite: they link V8. So does the build runner, whose
+  // tests start `target/aula`.
   {
     id: "rust",
     name: "Rust",
@@ -33,12 +34,7 @@ const all: {
     args: [
       "test",
       "--workspace",
-      "--exclude",
-      "aula-build",
-      "--exclude",
-      "aula-cli",
-      "--exclude",
-      "phonon-native",
+      ...["aula-build", "aula-cli", "aula-cloud-build", "phonon-native"].flatMap((crate) => ["--exclude", crate]),
       "--locked",
     ],
     cwd: root,
@@ -66,6 +62,13 @@ const all: {
       "crates/phonon-native/x86-64-v3.toml",
       ...TARGET_ARGS,
     ],
+    cwd: root,
+  },
+  {
+    id: "cloud-build",
+    name: "Build runner",
+    command: "cargo",
+    args: ["test", "-p", "aula-cloud-build", "--locked"],
     cwd: root,
   },
   {

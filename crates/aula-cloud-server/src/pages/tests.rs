@@ -1,0 +1,403 @@
+//! The pages of an install with one project: `finance` has a version and a draft with a change.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+use std::sync::Arc;
+
+use aula_git_server::{CommitId, Publish, Repositories, RepositoryId};
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, Response, StatusCode, header};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sha2::{Digest as _, Sha256};
+use tempfile::TempDir;
+use tower::ServiceExt as _;
+use url::Url;
+
+use super::{PAGES, props};
+use crate::files::Files;
+use crate::server::{Server, router};
+use crate::settings::{Origin, Settings};
+use crate::web_app::WebApp;
+
+/// The pages, the components and the fields of their data that the web app declares. The test of
+/// `packages/aula-cloud-core/test/app.test.ts` writes the file.
+#[test]
+fn the_pages_are_those_of_the_web_app() {
+    #[derive(Deserialize)]
+    struct Declaration {
+        pages: BTreeMap<String, String>,
+        components: BTreeMap<String, BTreeSet<String>>,
+    }
+    let mut declared: Declaration = serde_json::from_str(include_str!("declaration.json")).unwrap();
+    // The consent page of the OAuth server has no path in the web app.
+    declared.components.remove("Authorize");
+    let pages: BTreeMap<_, _> =
+        PAGES.pages().map(|(path, component)| (path.to_owned(), component.to_owned())).collect();
+    assert_eq!(pages, declared.pages);
+    let mut components = BTreeMap::new();
+    for (component, schema) in props::schemas() {
+        let mut fields = BTreeSet::new();
+        add_fields(schema.as_value(), schema.as_value(), "", &mut fields);
+        components.insert(component.to_owned(), fields);
+    }
+    assert_eq!(components, declared.components);
+}
+
+/// Adds the name of each field of `schema`, with the fields that it is in: `builds.n`.
+fn add_fields(root: &Value, schema: &Value, start: &str, fields: &mut BTreeSet<String>) {
+    if let Some(name) = schema["$ref"].as_str() {
+        let name = name.strip_prefix('#').unwrap();
+        return add_fields(root, root.pointer(name).unwrap(), start, fields);
+    }
+    if !schema.is_object() {
+        return;
+    }
+    for (name, part) in schema["properties"].as_object().into_iter().flatten() {
+        fields.insert(format!("{start}{name}"));
+        add_fields(root, part, &format!("{start}{name}."), fields);
+    }
+    let parts = ["items", "additionalProperties", "anyOf", "oneOf", "allOf"];
+    for part in parts.map(|name| &schema[name]) {
+        let parts = part.as_array().map_or(std::slice::from_ref(part), Vec::as_slice);
+        parts.iter().for_each(|part| add_fields(root, part, start, fields));
+    }
+}
+
+struct Install {
+    server: Arc<Server>,
+    folder: TempDir,
+}
+
+const ANA: &str = "ana@example.com";
+
+impl Install {
+    async fn new() -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let origin = |url: &str| Origin {
+            url: url.to_owned(),
+            host: url.strip_prefix("http://").unwrap().to_owned(),
+            root: Url::parse(url).unwrap(),
+        };
+        let (data, builds) = (folder.path().join("data"), folder.path().join("builds"));
+        let repositories = data.join("repositories");
+        fs::create_dir_all(&repositories).unwrap();
+        fs::create_dir(folder.path().join("work")).unwrap();
+        let app = origin("http://app.test");
+        let server = Server {
+            database: crate::database::open(&data).await.unwrap(),
+            files: Files::open(&builds).unwrap(),
+            repositories: Repositories::open(&repositories, app.root.clone()).unwrap(),
+            http: reqwest::Client::new(),
+            web_app: WebApp {
+                folder: folder.path().join("app"),
+                version: "2.0.0".to_owned(),
+                aula: "1.10.0".to_owned(),
+                commit: "f".repeat(40),
+                document: "<html><!--page--></html>".to_owned(),
+            },
+            settings: Settings {
+                app,
+                media: origin("http://media.test"),
+                issuer: "http://issuer.test".to_owned(),
+                client_id: "aula".to_owned(),
+                client_secret: "secret".to_owned(),
+                data,
+                builds,
+            },
+        };
+        let id = format!("{:x}", Sha256::digest("ana"));
+        sqlx::query(r#"INSERT INTO sessions (id, "user", email, expires_at) VALUES (?, ?, ?, ?)"#)
+            .bind(id)
+            .bind(ANA)
+            .bind(ANA)
+            .bind(i64::MAX)
+            .execute(&server.database)
+            .await
+            .unwrap();
+        Self { server: Arc::new(server), folder }
+    }
+
+    async fn sql(&self, text: &'static str) {
+        sqlx::raw_sql(text).execute(&self.server.database).await.unwrap();
+    }
+
+    fn work(&self) -> std::path::PathBuf {
+        self.folder.path().join("work")
+    }
+
+    fn git(&self, arguments: &[&str]) -> String {
+        git(&self.work(), arguments)
+    }
+
+    /// A commit of the draft with `text` in a file, pushed.
+    fn commit(&self, draft: &str, text: &str) -> String {
+        fs::create_dir_all(self.work().join("videos")).unwrap();
+        fs::write(self.work().join("videos/index.ts"), text).unwrap();
+        self.git(&["add", "."]);
+        self.git(&["commit", "-q", "-m", text]);
+        self.git(&["push", "-q", "origin", &format!("HEAD:{draft}")]);
+        self.git(&["rev-parse", "HEAD"])
+    }
+
+    /// A build of a commit that passed, with one video that has the chapters `chapters`.
+    async fn passed(&self, branch: &str, commit: &str, at: &str, chapters: Value) {
+        let site = &commit[..8];
+        let id = format!("finance@{commit}/1");
+        sqlx::query(
+            r#"INSERT INTO builds (id, repository, branch, "commit", n, state, site, created_at, ended_at)
+               VALUES (?, 'finance', ?, ?, 1, 'passed', ?, ?, ?)"#,
+        )
+        .bind(&id)
+        .bind(branch)
+        .bind(commit)
+        .bind(site)
+        .bind(at)
+        .bind(at)
+        .execute(&self.server.database)
+        .await
+        .unwrap();
+        let count = chapters.as_array().unwrap().len();
+        let video = json!({
+            "id": "bonds", "title": "Bonds", "description": null, "chapters": count,
+            "page": "bonds/", "thumbnail": "bonds-0123456789abcdef.png",
+        });
+        let result = json!({
+            "state": "passed", "site": site, "videos": ["bonds"],
+            "narrators": { "bonds": { "narrator": "nova", "preNarrators": [] } },
+            "preparedVoices": [],
+            "snapshot": { "aula": "1.9.0", "videos": [
+                { "id": "bonds", "title": "Bonds", "head": "h", "chapters": chapters },
+            ] },
+            "steps": [{ "step": "aula check", "ms": 12.5 }],
+        });
+        let record = json!({
+            "contract": 1, "aula": "1.9.0", "videos": [video], "files": {},
+            "site": { "root": "series", "series": [
+                { "title": "Money", "videos": ["bonds"] }, { "title": "Empty", "videos": [] },
+            ] },
+        });
+        let write = |key: String, value: Value| {
+            self.server.files.write(&key, value.to_string().as_bytes()).unwrap();
+        };
+        write(format!("builds/{id}.json"), result);
+        write(format!("sites/{site}.json"), record);
+    }
+
+    async fn send(&self, path: &str, headers: &[(&str, &str)]) -> Response<Body> {
+        let mut request = Request::builder().uri(path).header(header::HOST, "app.test");
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        let request = request.body(Body::empty()).unwrap();
+        router(self.server.clone()).oneshot(request).await.unwrap()
+    }
+
+    /// The answer to a person with a session.
+    async fn get(&self, path: &str) -> (StatusCode, Vec<u8>) {
+        let answer = self.send(path, &[("cookie", "aula-session=ana")]).await;
+        let status = answer.status();
+        (status, to_bytes(answer.into_body(), usize::MAX).await.unwrap().into())
+    }
+
+    /// The component and the props of the page at `path`.
+    async fn page(&self, path: &str) -> (String, Value) {
+        let headers =
+            [("cookie", "aula-session=ana"), ("x-inertia", "true"), ("x-inertia-version", "2.0.0")];
+        let answer = self.send(path, &headers).await;
+        let body = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
+        let mut page: Value = serde_json::from_slice(&body)
+            .unwrap_or_else(|_| panic!("{path}: {}", String::from_utf8_lossy(&body)));
+        (page["component"].as_str().unwrap().to_owned(), page["props"].take())
+    }
+
+    async fn api(&self, path: &str) -> Value {
+        let path = format!("/api/artifacts/namespaces/default/repos/finance{path}");
+        let (status, body) = self.get(&path).await;
+        let body: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["success"], json!(status == StatusCode::OK), "{path}: {body}");
+        if status == StatusCode::OK { body["result"].clone() } else { body["errors"][0].clone() }
+    }
+}
+
+fn git(folder: &Path, arguments: &[&str]) -> String {
+    let output = Command::new("git")
+        .current_dir(folder)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .args(["-c", "user.name=Ana", "-c"])
+        .arg(format!("user.email={ANA}"))
+        .args(arguments)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    String::from_utf8(output.stdout).unwrap().trim().to_owned()
+}
+
+fn chapter(id: &str, text: &str) -> Value {
+    json!({
+        "id": id, "heading": id.to_uppercase(), "fingerprint": text, "picture": "p", "seconds": 4.5,
+        "items": [{ "kind": "say", "seconds": 0.5, "text": text, "timing": null }],
+    })
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_project_with_a_version_and_a_draft() {
+    let install = Install::new().await;
+    let finance = RepositoryId::parse("finance").unwrap();
+    install.server.repositories.create(&finance).unwrap();
+    install.git(&["init", "-q", "-b", "work"]);
+    let bare = install.server.settings.data.join("repositories/finance.git");
+    install.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
+    install.sql("INSERT INTO repository_names VALUES ('finance', 'Finance course')").await;
+    install.sql("INSERT INTO drafts VALUES ('finance', 'ana/bonds', 'Two bonds')").await;
+
+    // Before the first publish.
+    let first = install.commit("ana/bonds", "first");
+    install
+        .passed("ana/bonds", &first, "2026-12-01T10:00:00.000Z", json!([chapter("one", "a")]))
+        .await;
+    let (component, props) = install.page("/").await;
+    assert_eq!(component, "Videos");
+    assert_eq!(props["repositories"][0]["series"], json!([]));
+    let (_, props) = install.page("/projects/finance/drafts/ana/bonds").await;
+    assert_eq!((&props["state"], &props["changesFrom"]), (&json!("open"), &json!("nothing")));
+    assert_eq!(props["changes"]["videos"][0]["state"], "new");
+
+    let publish = Publish {
+        draft: "ana/bonds",
+        commit: &CommitId::parse(&first).unwrap(),
+        base: None,
+        title: "Bonds",
+        published_by: ANA,
+        aula: "1.9.0",
+    };
+    let main = install.server.repositories.publish(&finance, &publish).unwrap().commit;
+    let main = main.as_str();
+    let chapters = json!([chapter("one", "a")]);
+    install.passed("main", main, "2026-12-02T10:00:00.000Z", chapters).await;
+    let second = install.commit("ana/bonds", "second");
+    let chapters = json!([chapter("one", "a b"), chapter("two", "c")]);
+    install.passed("ana/bonds", &second, "2026-12-03T10:00:00.000Z", chapters).await;
+
+    // The published videos, and the top bar.
+    let (_, props) = install.page("/").await;
+    assert_eq!(props["bar"]["user"], ANA);
+    assert_eq!(props["bar"]["projects"][0]["name"], "Finance course");
+    let video = json!({
+        "video": "bonds", "title": "Bonds", "description": null, "chapters": 1,
+        "link": "http://app.test/r/finance/bonds/",
+        "still": "/stills/finance/bonds-0123456789abcdef.png",
+    });
+    let series = json!([{ "title": "Money", "videos": [video] }]);
+    assert_eq!(props["repositories"][0]["series"], series);
+    let (_, props) = install.page("/projects/finance").await;
+    assert_eq!((&props["series"], &props["hasDraft"]), (&series, &json!(true)));
+    assert_eq!(props["connector"], "http://app.test/mcp");
+    assert_eq!(props["bar"]["projects"], json!([]));
+
+    // The draft.
+    let (_, props) = install.page("/projects/finance/drafts").await;
+    assert_eq!(props["branches"][0]["name"], "Two bonds");
+    assert_eq!(props["branches"][0]["check"], json!({ "state": "passed" }));
+    let (component, props) = install.page("/projects/finance/drafts/ana/bonds?view=videos").await;
+    assert_eq!((component.as_str(), &props["view"]), ("Branch", &json!("videos")));
+    assert_eq!((&props["changesFrom"], &props["author"]), (&json!("version 1"), &json!("Ana")));
+    assert_eq!(props["commits"], json!([{ "commit": second, "subject": "second" }]));
+    assert_eq!(props["videos"][0]["main"], "http://app.test/r/finance/bonds/");
+    assert_eq!(props["current"]["videos"][0]["seconds"], 9.0);
+    let link = format!("http://app.test/r/finance/@{second}/bonds/");
+    assert_eq!(props["current"]["videos"][0]["chapters"][1]["link"], format!("{link}?t=4"));
+    assert!(props["behind"].as_str().unwrap().starts_with("Made with aula 1.9.0."));
+    let changed = &props["changes"]["videos"][0];
+    assert_eq!((&changed["state"], &changed["link"]), (&json!("changed"), &json!(link)));
+    let states = [&changed["chapters"][0]["state"], &changed["chapters"][1]["state"]];
+    assert_eq!(states, ["changed", "new"]);
+    let (component, props) = install.page(changed["href"].as_str().unwrap()).await;
+    assert_eq!((component.as_str(), &props["base"]), ("VideoDiff", &json!("version 1")));
+    let path = props["bar"]["path"].as_array().unwrap();
+    let kinds: Vec<_> = path.iter().map(|level| level["kind"].as_str().unwrap()).collect();
+    assert_eq!(kinds, ["project", "draft", "video"]);
+
+    // The versions.
+    let (_, props) = install.page("/projects/finance/history").await;
+    assert_eq!(props["versions"][0]["summary"], "1 video: 1 new.");
+    let (_, props) = install.page("/projects/finance/history/1").await;
+    assert_eq!(props["version"]["publishedBy"], ANA);
+    assert_eq!(props["draftName"], "Two bonds");
+    let (_, props) = install.page("/projects/finance/history/1/changes/bonds").await;
+    assert_eq!((&props["base"], &props["video"]["state"]), (&json!("nothing"), &json!("new")));
+    let (component, props) = install.page("/projects/finance/history/7").await;
+    assert_eq!((component.as_str(), &props["status"]), ("Error", &json!(404)));
+
+    // The commits and the builds.
+    let (_, props) = install.page("/projects/finance/commits/ana/bonds?offset=1").await;
+    assert_eq!((&props["commits"][0]["hash"], &props["hasMore"]), (&json!(first), &json!(false)));
+    let (_, props) = install.page(&format!("/projects/finance/commit/{second}")).await;
+    assert_eq!((&props["name"], &props["retryable"]), (&json!("Two bonds"), &json!(true)));
+    let (_, props) = install.page("/builds").await;
+    assert_eq!(props["builds"].as_array().unwrap().len(), 3);
+    let (_, props) = install.page("/projects/finance/builds?before=2026-12-03").await;
+    assert_eq!(props["builds"][0]["version"], 1);
+    for path in ["/deployments", "/projects/finance/deployments"] {
+        let (_, props) = install.page(path).await;
+        assert_eq!(props["deployments"].as_array().unwrap().len(), 1);
+        assert_eq!(props["deployments"][0]["draft"], "ana/bonds");
+    }
+    let (_, props) = install.page(&format!("/projects/finance/builds/{second}/1")).await;
+    assert_eq!(props["build"]["picks"]["bonds"]["narrator"], "nova");
+    assert_eq!(props["build"]["steps"], json!([{ "step": "aula check", "ms": 12.5 }]));
+
+    // The video links.
+    let (_, props) = install.page("/r/finance/bonds/?t=5").await;
+    let frame = format!("http://media.test/s/{}/bonds/?t=5", &main[..8]);
+    assert_eq!((&props["title"], &props["frame"]), (&json!("Bonds"), &json!(frame)));
+    let (_, props) = install.page(&format!("/r/finance/@{second}/")).await;
+    assert_eq!((&props["video"], &props["title"]), (&json!(""), &json!("Finance course")));
+    assert_eq!(install.get("/r/finance/").await.0, StatusCode::SEE_OTHER);
+    assert_eq!(install.get("/r/finance/none/").await.0, StatusCode::NOT_FOUND);
+
+    // The Code tab.
+    let (_, props) = install.page("/projects/finance/blob/ana/bonds/videos/index.ts").await;
+    let location = json!({
+        "repo": "finance", "ref": "ana/bonds", "tab": "files", "path": "videos",
+        "file": "videos/index.ts",
+    });
+    assert_eq!(props["location"], location);
+    assert_eq!(install.api("/_sdk/refs").await["defaultBranch"], "main");
+    assert_eq!(install.api("/_sdk/paths?ref=main").await, json!(["videos/index.ts"]));
+    let log = install.api("/commits?ref=ana/bonds&limit=1").await;
+    assert_eq!((&log[0]["hash"], &log[0]["parents"]), (&json!(second), &json!([first])));
+    let tree = install.api(&format!("/tree/{}", log[0]["treeHash"].as_str().unwrap())).await;
+    assert_eq!((&tree[0]["type"], &tree[0]["mode"]), (&json!("tree"), &json!("40000")));
+    assert_eq!(install.api("/commits?limit=0").await["code"], 10100);
+    assert_eq!(install.api(&format!("/commit/{}", "0".repeat(40))).await["code"], 10200);
+    let api = "/api/artifacts/namespaces/default/repos/finance";
+    let raw = format!("{api}/raw/ana%2Fbonds/videos/index.ts");
+    let answer = install.send(&raw, &[("cookie", "aula-session=ana")]).await;
+    assert_eq!(answer.headers()[header::CONTENT_TYPE], "text/plain;charset=utf-8");
+    assert_eq!(answer.headers()[header::CACHE_CONTROL], "private, no-store");
+    assert_eq!(to_bytes(answer.into_body(), 100).await.unwrap(), "second");
+    assert_eq!(install.get(&format!("{api}/log?ref=main")).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(install.send(&raw, &[]).await.status(), StatusCode::UNAUTHORIZED);
+
+    // The pictures.
+    install.server.files.write("stills/finance/bonds-0123456789abcdef.png", b"png").unwrap();
+    let still = "/stills/finance/bonds-0123456789abcdef.png";
+    assert_eq!(install.get(still).await, (StatusCode::OK, b"png".to_vec()));
+    assert_eq!(install.get("/stills/finance/none.png").await.0, StatusCode::NOT_FOUND);
+
+    // With no session, the browser signs in and comes back.
+    let answer = install.send("/projects/finance?a=b", &[]).await;
+    assert_eq!(answer.status(), StatusCode::FOUND);
+    assert_eq!(answer.headers()[header::LOCATION], "/login?next=%2Fprojects%2Ffinance%3Fa%3Db");
+
+    // An archived project is gone: its links also with no session.
+    install.sql("INSERT INTO archived_repositories VALUES ('finance', 'ana', '2026-12-04')").await;
+    assert_eq!(install.page("/").await.1["repositories"], json!([]));
+    assert_eq!(install.page("/projects/finance").await.0, "Error");
+    assert_eq!(install.send("/r/finance/bonds/", &[]).await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(install.get(&raw).await.0, StatusCode::NOT_FOUND);
+}

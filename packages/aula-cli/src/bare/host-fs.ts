@@ -30,7 +30,15 @@ function later<A extends unknown[], R>(call: (...args: A) => R): (...args: A) =>
 /** The file system of the commands on the files of `host`. `name` gives a new name for a temporary
  * folder. */
 export function hostFs(host: HostFs, name: () => string): Fs {
-  const existsSync = (file: At): boolean => host.stat(pathOf(file)) != null;
+  // As in Node, it never throws: a file that the host does not permit is not there. The search of a package
+  // looks in each folder above the repository.
+  const existsSync = (file: At): boolean => {
+    try {
+      return host.stat(pathOf(file)) != null;
+    } catch {
+      return false;
+    }
+  };
   const statSync = (file: At, options?: { throwIfNoEntry?: boolean | null | undefined } | null | undefined) => {
     const at = pathOf(file);
     const found = host.stat(at);

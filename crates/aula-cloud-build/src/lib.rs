@@ -1,0 +1,207 @@
+//! The build runner of aula-cloud: makes the site of a commit with the aula program that the repository
+//! pins.
+//!
+//! It is a separate crate because it is only the build. It has no HTTP server, no database and no queue:
+//! the server that uses it says which commit to build and what to do with the result. The contract between
+//! the server and the program is [`docs/contracts/build-play.md`](../../docs/contracts/build-play.md).
+//!
+//! ## The calls
+//!
+//! | Function | What it gives |
+//! | --- | --- |
+//! | `build` | The site of a commit and its metadata, or why there is none |
+//! | `Site::cues` | Each narration cue that the site needs, with its hash |
+//! | `narrate` | The audio of the cues that the server does not have |
+//!
+//! ```no_run
+//! use aula_cloud_build::{Commit, Install, build, narrate};
+//! # async fn example(install: Install, commit: Commit<'_>, stored: impl Fn(&str) -> bool)
+//! # -> Result<(), aula_cloud_build::Failure> {
+//! let work = tempfile::tempdir()?;
+//! let report = build(&install, commit, work.path(), |step| println!("{}", step.name())).await;
+//! let site = report.result?;
+//! let missing: Vec<_> = site.cues()?.into_iter().filter(|cue| !stored(&cue.hash)).collect();
+//! let speech = "http://127.0.0.1:9000".parse().expect("a URL");
+//! let folder = narrate(&install, &site, &missing, &speech).await.result?;
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! ## The steps
+//!
+//! A report has the time of each step, by the name that the web app shows.
+//!
+//! | Step | What it does |
+//! | --- | --- |
+//! | `git checkout` | Writes the files of the commit in the work folder. |
+//! | `npm ci` | Gets each package of `package-lock.json` from npm, checks its `integrity` and unpacks it. There is no npm and no Node, and no install script runs. |
+//! | `aula program` | Gets the program of the version from its GitHub release and checks its SHA-256. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
+//! | `aula check`, `aula build` | Runs `aula build`. The program gives the time of the two parts. |
+//! | `narration` | Runs `aula narrate`. |
+//!
+//! ## The work folder
+//!
+//! The caller gives an empty folder for each build and removes it at the end. The CDN files (the voice
+//! weights) are in it too: the program gets them from the server, at `<app>/aula-cdn/<key>`. The code of a
+//! video can write in this folder, so two builds never share it.
+//!
+//! ## The wall
+//!
+//! The wall is the V8 isolate of the program ([ADR 45](../../docs/adr/45-files-of-the-cli-and-the-cloud.md)).
+//! The runner starts the program as a child process with an empty environment and the variable `AULA_SERVER`:
+//! the code reaches its folders and the origin of the server, and nothing else.
+//!
+//! The files that come back are data of other people. The runner refuses a site that has a link, because the
+//! server would read the file behind it.
+//!
+//! ## The limits
+//!
+//! | Limit | What happens |
+//! | --- | --- |
+//! | `Limits::time` | The runner kills the program at this time. |
+//! | `Limits::memory` | The program ends the code at this size of its JavaScript and WebAssembly memory. The runner also looks at the resident memory of the process each 50 ms, and kills it above the same size. |
+//!
+//! A process can get more memory between two looks. So give the container of the server more memory than the
+//! builds that run at the same time can have: the system can stop the server when its container is full.
+//! There is no limit of the disk.
+//!
+//! ## Work on this crate
+//!
+//! `pnpm test cloud-build` runs the tests. They start `target/aula`: run `pnpm build:aula` first.
+
+mod metadata;
+mod packages;
+mod program;
+mod run;
+mod source;
+mod steps;
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use reqwest::Client;
+use url::Url;
+
+pub use metadata::{
+    Cdn, CueKey, CueOfVideo, Metadata, MissingCue, Root, Series, SiteList, Times, Video,
+};
+pub use steps::{Failure, Report, State, Step, StepTime};
+
+use steps::Steps;
+
+/// npm's registry.
+pub const REGISTRY: &str = "https://registry.npmjs.org/";
+/// The files of the releases of aula.
+pub const RELEASES: &str = "https://github.com/lucasavila00/aula/releases/download/";
+
+/// What is the same for each build of a server.
+#[derive(Clone, Debug)]
+pub struct Install {
+    /// Sends the requests for the packages and the programs.
+    pub http: Client,
+    /// `REGISTRY`, or the registry of a test. It ends with `/`.
+    pub registry: Url,
+    /// `RELEASES`, or the releases of a test. It ends with `/`.
+    pub releases: Url,
+    /// The folder where the server keeps the program of each version: `aula-<version>`.
+    pub programs: PathBuf,
+    /// The origin of the web app. It serves the CDN files at `/aula-cdn/<key>`.
+    pub app: Url,
+    /// The language of the repositories that the server builds: `en`, `es` or `pt-BR`.
+    pub language: String,
+    /// The limits of a run of the program.
+    pub limits: Limits,
+}
+
+/// The most that a run of the program can use.
+#[derive(Clone, Copy, Debug)]
+pub struct Limits {
+    /// The memory in bytes.
+    pub memory: u64,
+    /// The time.
+    pub time: Duration,
+}
+
+/// A commit of a bare repository.
+#[derive(Clone, Copy, Debug)]
+pub struct Commit<'a> {
+    /// The folder of the repository. The build only reads it.
+    pub repository: &'a Path,
+    /// The full id of the commit.
+    pub id: &'a str,
+}
+
+/// The site of a commit, in the work folder.
+#[derive(Debug)]
+pub struct Site {
+    /// The folder of the site: only folders and files, with no link.
+    pub folder: PathBuf,
+    /// The metadata file. The thumbnail of each video is a file.
+    pub metadata: Metadata,
+    program: PathBuf,
+    work: PathBuf,
+}
+
+impl Site {
+    /// Each cue of each video in the voice of each of its pre-narrators, one time for each hash.
+    ///
+    /// # Errors
+    ///
+    /// The metadata has a cue of a video that is not there.
+    pub fn cues(&self) -> Result<Vec<MissingCue>, Failure> {
+        self.metadata.cues()
+    }
+}
+
+/// Makes the site of `commit` in the empty folder `work`. `started` gets each step when it starts.
+pub async fn build(
+    install: &Install,
+    commit: Commit<'_>,
+    work: &Path,
+    started: impl FnMut(Step) + Send,
+) -> Report<Site> {
+    let mut steps = Steps::new(started);
+    let result = site(install, commit, work, &mut steps).await;
+    steps.end(result)
+}
+
+async fn site(
+    install: &Install,
+    commit: Commit<'_>,
+    work: &Path,
+    steps: &mut Steps<impl FnMut(Step) + Send>,
+) -> Result<Site, Failure> {
+    // The program names its files by paths with no link.
+    let work = work.canonicalize()?;
+    let repository = work.join("repository");
+    steps.start(Step::GitCheckout);
+    source::checkout(commit, &work, &repository).await?;
+    steps.start(Step::NpmCi);
+    packages::install(install, &work, &repository).await?;
+    let version = source::version(install, &repository)?;
+    steps.start(Step::AulaProgram);
+    let program = program::program(install, &version, &work).await?;
+    steps.start(Step::AulaBuild);
+    let metadata = run::build(install, &program, &work, &repository).await?;
+    steps.phases(metadata.times());
+    let metadata = metadata.built(&version)?;
+    let folder = repository.join(run::SITE);
+    run::only_files(&folder)?;
+    Ok(Site { folder, metadata, program, work })
+}
+
+/// Makes the cues `missing` of `site` with the speech service at `speech`: the folder that has the audio of
+/// each one, in a file with the name of its hash. Call it one time for a site.
+///
+/// The program asks `POST <speech>/speech?voice=<id>` for each sentence.
+pub async fn narrate(
+    install: &Install,
+    site: &Site,
+    missing: &[MissingCue],
+    speech: &Url,
+) -> Report<PathBuf> {
+    let mut steps = Steps::new(|_| ());
+    steps.start(Step::Narration);
+    let result = run::narrate(install, &site.program, &site.work, missing, speech).await;
+    steps.end(result)
+}

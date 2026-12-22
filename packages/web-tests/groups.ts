@@ -57,6 +57,13 @@ export type Group = {
 // the slowest: it runs first.
 export const GROUPS: readonly Group[] = [
   { name: "cloud", packages: CLOUD, workers: 1, testMatch: ["cloud.spec.ts", "cloud-app.spec.ts"] },
+  // The same spec on the Docker image of the server in Rust, which has the web app. A crate runs all the groups.
+  {
+    name: "cloud-server",
+    packages: ["packages/aula-cloud-client", "packages/aula-cloud-core"],
+    workers: 1,
+    testMatch: ["cloud.spec.ts", "cloud-sign-in.spec.ts"],
+  },
   {
     name: "player",
     packages: PLAYER,
@@ -110,10 +117,10 @@ export const GROUPS: readonly Group[] = [
 ];
 
 /** The groups that a change of `file` (a path in packages/web-tests) runs: a spec file (and its
- * snapshots) runs its own group, and cloud-setup.ts and keycloak/ run the cloud group, the only
- * group that uses them. Every other file runs all the groups. */
+ * snapshots) runs its own groups, and cloud-setup.ts and keycloak/ run the two cloud groups, the only
+ * groups that use them. Every other file runs all the groups. */
 export function groupsOfFile(file: string): readonly string[] {
-  if (/^(cloud-setup\.ts|keycloak\/)/u.test(file)) return ["cloud"];
+  if (/^(cloud-setup\.ts|keycloak\/)/u.test(file)) return ["cloud", "cloud-server"];
   const spec = /^tests\/([^/]+\.spec\.ts)(?:-snapshots\/|$)/u.exec(file)?.[1];
   const own = GROUPS.filter((group) => spec != null && group.testMatch.includes(spec)).map((group) => group.name);
   return own.length > 0 ? own : GROUPS.map((group) => group.name);
@@ -122,7 +129,8 @@ export function groupsOfFile(file: string): readonly string[] {
 /** The CI jobs of the web tests in Chromium: 3 shards of these groups. The `cloud` group runs in a
  * shard of its own: its Container starts change the machine's network, and Chromium fails requests
  * in flight with `ERR_NETWORK_CHANGED` (cloud.spec.ts), so the other groups cannot run next to it.
- * The other groups are in the shards so that the two take about the same time. */
+ * The other groups are in the shards so that the two take about the same time. The group
+ * `cloud-server` is in none: the job `cloud-server` of CI builds its image and runs it. */
 export const CHROMIUM_SHARDS: readonly (readonly string[])[] = [
   ["cloud"],
   ["player", "pages"],
