@@ -45,7 +45,7 @@ import {
 import type { LocalVideo } from "aula-project";
 
 import { nodeTree } from "../bundler.ts";
-import type { WatchCapability, HostedFilesCapability } from "../capabilities.ts";
+import type { HostedFilesCapability, RepositoryModulesCapability, WatchCapability } from "../capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { exists, host as repositoryFiles } from "../video.ts";
 import { type Resolved, type Site, siteFiles } from "../build.ts";
@@ -57,6 +57,7 @@ type DevCapabilities = Capabilities<
   | AssetsCapability
   | ClockCapability
   | FsCapability
+  | RepositoryModulesCapability
   | HostedFilesCapability
   | RunStorageCapability
   | LogCapability

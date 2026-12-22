@@ -36,13 +36,16 @@ import { plainFrames } from "../../aula-video/src/frames.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import { nodeBundler, nodeTree } from "../../aula-cli/src/bundler.ts";
 import type { FsCapability } from "aula-voice/node";
-import { render } from "../../aula-cli/src/generated/aula-render.js";
+import { getRendererMemoized } from "../../aula-cli/src/renderer.ts";
 import { writtenBundle } from "aula-project/node";
 import { nodeEngine } from "@beff/aula/node";
 import { fixtureVideo } from "./fixture-video.ts";
+import type { RepositoryModulesCapability } from "../../aula-cli/src/capabilities.ts";
+import { nodeModules } from "../../aula-cli/src/node-modules.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
+const render = await getRendererMemoized(tested);
 
 /** The engine as a capability. */
 const engineCapabilities = await nodeEngine();
@@ -51,9 +54,12 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, 
 const FIXTURES = "fixtures/kit-logo";
 const VIDEO = "talk";
 const KIT_LOGO = "fixtures/kit-logo/logo-kit/brand/logo.svg";
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+const capabilities = Capabilities.create<
+  AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
+>({
   ...tested,
   fs: { ...fs, existsSync, statSync, readFileSync },
+  repositoryModules: nodeModules,
 });
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
@@ -136,9 +142,12 @@ test(
       bundled.right.bundle,
       web,
       await writtenBundle(
-        Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+        Capabilities.create<
+          AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
+        >({
           ...tested,
           fs: { ...fs, existsSync, statSync, readFileSync },
+          repositoryModules: nodeModules,
         }),
         modules,
         bundled.right.bundle.files,

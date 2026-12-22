@@ -11,7 +11,7 @@ import { Capabilities } from "@beff/diy";
 import { fakeThreads, renderReply } from "./fixtures/test-pool.ts";
 import { expect, test } from "vitest";
 
-import type { EnvCapability, ThreadCapability } from "../src/capabilities.ts";
+import type { EnvCapability, RepositoryModulesCapability, ThreadCapability } from "../src/capabilities.ts";
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "./fixtures/clock.ts";
@@ -23,6 +23,7 @@ import { resolveRepositoryProjects } from "../src/workspace-load.ts";
 import type { TexCapability, AssetsCapability, RunStorageCapability } from "aula-engine";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
+import { nodeModules } from "../src/node-modules.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -32,9 +33,12 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 test("an error in the scope of a temporary folder removes the folder", async () => {
   await using _run = await videoRun(await nodeEngine());
   await using parent = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-temp-"));
-  const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+  const capabilities = Capabilities.create<
+    AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | TexCapability
+  >({
     ...tested,
     fs: testFs,
+    repositoryModules: nodeModules,
   });
   let made = "";
   const fail = async (): Promise<void> => {
@@ -74,6 +78,7 @@ test("a preview that a render error stops removes its work folder", async () => 
     | ClockCapability
     | EnvCapability
     | FsCapability
+    | RepositoryModulesCapability
     | RunStorageCapability
     | LogCapability
     | NarratorCapability
@@ -84,6 +89,7 @@ test("a preview that a render error stops removes its work folder", async () => 
     clock: stillClock,
     env: { variables: {}, temp: temp.path, cores: 1, freeMemory: () => Number.POSITIVE_INFINITY },
     fs: testFs,
+    repositoryModules: nodeModules,
     log: silentLog,
     narrator: oneNarrator({
       speak: () => Promise.reject(new Error("preview does not speak")),
@@ -113,9 +119,10 @@ test("a project that does not load removes the folder of its loader", async () =
   await fs.writeFile(path.join(repository.path, "theme.ts"), "export default {};\n");
   const removed: string[] = [];
   const capabilities = Capabilities.create<
-    AssetsCapability | FsCapability | RunStorageCapability | LogCapability | TexCapability
+    AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | LogCapability | TexCapability
   >({
     ...tested,
+    repositoryModules: nodeModules,
     fs: {
       ...testFs,
       rm: (folder, options) => {

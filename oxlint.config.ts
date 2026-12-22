@@ -303,12 +303,13 @@ export default defineConfig({
           "packages/aula-player/src/webaudio.ts",
           "packages/aula-player/src/isolation/register.ts",
           "packages/aula-cli/src/cli.ts",
+          "packages/aula-cli/src/build-files/build-files.ts#inRun",
           // The command of aula-cloud: its one top-level handler.
           "packages/aula-cloud/src/main.ts",
           "packages/aula-cli/src/commands.ts",
           "packages/aula-cli/src/pool-node.ts",
           "packages/aula-cli/src/problems.ts",
-          "packages/aula-cli/src/render-errors.ts",
+          "packages/aula-cli/src/renderer.ts",
           "packages/aula-cli/test/fixtures/pool-tasks/kinds.ts",
           "packages/aula-cli/test/manim-parity.ts#noPoints",
           "packages/aula-cli/src/dev/server.ts",
@@ -589,6 +590,10 @@ export default defineConfig({
     {
       files: [
         "packages/aula-cli/src/cli.ts",
+        "packages/aula-cli/src/build-files/build-files.ts",
+        "packages/aula-cli/src/build-files/globals.ts",
+        "packages/aula-cli/scripts/build-files.ts",
+        "packages/aula-cli/test/fixtures/build-files/host.ts",
         "packages/aula-cli/src/pool-worker.ts",
         "packages/aula-cli/test/pool-node.test.ts",
         "packages/aula-cli/test/fixtures/test-pool.ts",
