@@ -140,12 +140,12 @@ cp -r fixtures/first-video examples/example-kit "$install/"
   npx aula timeline
   # aula-cloud serves the player of @beff/aula-cli to the pages that the program builds: the two are the
   # same files.
-  npx aula build site
+  npx aula build ../site
   node -e '
     const { readdirSync, readFileSync } = require("fs");
     const { files } = JSON.parse(readFileSync("../node_modules/@beff/aula-cli/package.json", "utf8")).aulaPlayer;
-    const built = readdirSync("site/aula-npm", { recursive: true, withFileTypes: true }).filter((e) => e.isFile());
-    const names = new Set(built.map((e) => `${e.parentPath}/${e.name}`.slice("site/aula-npm/".length)));
+    const built = readdirSync("../site/aula-npm", { recursive: true, withFileTypes: true }).filter((e) => e.isFile());
+    const names = new Set(built.map((e) => `${e.parentPath}/${e.name}`.slice("../site/aula-npm/".length)));
     const other = [...names].filter((n) => !(n in files)).concat(Object.keys(files).filter((n) => !names.has(n)));
     if (other.length > 0) throw new Error(`the player of the program is not the player of the package: ${other.join(", ")}`);
   '
