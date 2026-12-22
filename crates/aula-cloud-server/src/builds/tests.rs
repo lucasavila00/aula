@@ -430,7 +430,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let (_, shown) = install.tool("show", links).await;
     let cards = &shown["structuredContent"]["cards"];
     assert_eq!((&cards[0]["kind"], &cards[1]["kind"]), (&json!("commit"), &json!("main")));
-    assert_eq!(cards[0]["drafts"], json!(["draft"]));
+    assert_eq!(cards[0]["drafts"], json!(["One"]));
     let text = shown["content"][0]["text"].as_str().unwrap();
     assert!(text.contains(" (finance · draft draft · base none): "), "{text}");
     assert!(text.contains(" (finance, published): "), "{text}");

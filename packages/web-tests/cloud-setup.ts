@@ -576,7 +576,7 @@ export const test = base.extend<object, { server: CloudServer; cloud: Cloud }>({
 });
 
 /** The last step of cloud.spec.ts that the image can do. Each pull request of its server moves it on. */
-const LAST_STEP = "the MCP server says how to use the app: its instructions and the tool descriptions";
+const LAST_STEP = "with no project, the home page says what a project is, and New project asks for a name";
 
 /** Runs a step of the long test of cloud.spec.ts. */
 export type Step = (title: string, body: () => Promise<void>) => Promise<void>;

@@ -44,6 +44,14 @@ needs no backup.
 `src/builds.rs` is the queue, `src/making.rs` makes one build, and `src/media.rs` serves it. The
 server that speaks the cloud voices is another program: `speech` of the settings has its URL.
 
+## What a person does
+
+`src/pages/actions.rs` has the actions of the web app: a project, a draft, Publish and Retry. Publish
+makes no build: the new commit of `main` has the files of the draft, so it takes the build of the draft.
+
+`src/mcp.rs` has the tools of the agent, and `src/card.rs` the cards that the tool `show` puts in a
+chat. `src/limits.rs` counts the calls of the tools.
+
 ## Change a query or a table
 
 The build checks each query with the data in `.sqlx/`. A change of the tables is a new file in
@@ -61,8 +69,8 @@ cargo sqlx prepare
 `src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft. It also
 compares the pages with those that the web app declares (`packages/aula-cloud-core/src/app.ts`).
 
-`src/builds/tests.rs` builds a repository from the push to the player. It starts `target/aula`: run
-`pnpm build:aula` first, then `pnpm test cloud-build`.
+`src/builds/tests.rs` builds a repository from the push to the player, publishes it, and reads its cards
+over MCP. It starts `target/aula`: run `pnpm build:aula` first, then `pnpm test cloud-build`.
 
 The browser tests run the image: the Playwright project `cloud-server-chromium`
 (`packages/web-tests`). `cloud.spec.ts` is one spec for the Worker and for this server. It stops
