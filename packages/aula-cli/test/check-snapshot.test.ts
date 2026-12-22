@@ -230,7 +230,7 @@ test("two processes give the same scene bytes, so the same fingerprints", { time
     const repository = path.join(ROOT, "fixtures");
     const args = [cli, "check", "--repository", repository, "--video", "m-gallery", "--snapshot", file];
     const ran = spawnSync("node", args, { cwd: temp.path, encoding: "utf8" });
-    expect(ran.status, ran.stderr).toBe(0);
+    expect(ran).toMatchObject({ status: 0, stderr: "" });
     return await fs.readFile(file, "utf8");
   };
   expect(await snapshotOf("first.json")).toBe(await snapshotOf("second.json"));
