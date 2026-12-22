@@ -35,7 +35,7 @@ A report has the time of each step, by the name that the web app shows.
 | --- | --- |
 | `git checkout` | Writes the files of the commit in the work folder. |
 | `npm ci` | Gets each package of `package-lock.json` from npm, checks its `integrity` and unpacks it. There is no npm and no Node, and no install script runs. |
-| `aula program` | Gets the program of the version from its GitHub release and checks its SHA-256. The server keeps each program for ever: a second build of the same version downloads nothing. |
+| `aula program` | Gets the program of the version from its GitHub release and checks its SHA-256. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
 | `aula check`, `aula build` | Runs `aula build`. The program gives the time of the two parts. |
 | `narration` | Runs `aula narrate`. |
 

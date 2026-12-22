@@ -35,7 +35,7 @@
 //! | --- | --- |
 //! | `git checkout` | Writes the files of the commit in the work folder. |
 //! | `npm ci` | Gets each package of `package-lock.json` from npm, checks its `integrity` and unpacks it. There is no npm and no Node, and no install script runs. |
-//! | `aula program` | Gets the program of the version from its GitHub release and checks its SHA-256. The server keeps each program for ever: a second build of the same version downloads nothing. |
+//! | `aula program` | Gets the program of the version from its GitHub release and checks its SHA-256. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
 //! | `aula check`, `aula build` | Runs `aula build`. The program gives the time of the two parts. |
 //! | `narration` | Runs `aula narrate`. |
 //!
@@ -103,7 +103,7 @@ pub struct Install {
     pub registry: Url,
     /// `RELEASES`, or the releases of a test. It ends with `/`.
     pub releases: Url,
-    /// The folder where the server keeps the program of each version for ever: `aula-<version>`.
+    /// The folder where the server keeps the program of each version: `aula-<version>`.
     pub programs: PathBuf,
     /// The origin of the web app. It serves the CDN files at `/aula-cdn/<key>`.
     pub app: Url,
