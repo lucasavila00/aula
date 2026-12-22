@@ -1,13 +1,15 @@
 //! The aula program of a version, from its GitHub release (contract 1, "The program").
 
+use std::error::Error;
 use std::fs::{File, Permissions};
 use std::io::{self, BufReader, ErrorKind};
+use std::iter::successors;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use flate2::read::GzDecoder;
-use reqwest::{Client, StatusCode};
+use reqwest::{Client, ClientBuilder, StatusCode};
 use sha2::{Digest as _, Sha256};
 use tar::Archive;
 use tempfile::NamedTempFile;
@@ -86,6 +88,19 @@ fn unpack(archive: &Path, program: &Path) -> io::Result<()> {
     Err(io::Error::other(format!("{} has no {}", archive.display(), name.display())))
 }
 
+/// A client for the servers of others. A server closes a connection that has no request for some seconds
+/// (Node: 5), and a request that is sent at that moment is lost. So a request never uses a connection that
+/// was idle for more than one second.
+pub fn client() -> ClientBuilder {
+    Client::builder().pool_idle_timeout(Duration::from_secs(1))
+}
+
+/// An error and its causes, in one line.
+pub fn causes(error: &dyn Error) -> String {
+    let causes = successors(Some(error), |&error| error.source());
+    causes.map(ToString::to_string).collect::<Vec<_>>().join(": ")
+}
+
 /// Writes the answer of `url` to the new file `to`, and gives its bytes to `see`.
 ///
 /// # Errors
@@ -98,10 +113,7 @@ pub async fn download(
     to: &Path,
     mut see: impl FnMut(&[u8]),
 ) -> Result<(), Failure> {
-    let lost = |error: reqwest::Error| {
-        let why = std::error::Error::source(&error).map(ToString::to_string);
-        Failure::stopped(format!("{error}: {}", why.unwrap_or_default()))
-    };
+    let lost = |error: reqwest::Error| Failure::stopped(causes(&error));
     let mut answer = http.get(url.clone()).send().await.map_err(lost)?;
     match answer.status() {
         StatusCode::OK => {}

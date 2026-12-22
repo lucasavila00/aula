@@ -100,7 +100,9 @@ async fn speak(
     voice: &str,
     text: Bytes,
 ) -> Result<Bytes, String> {
-    let lost = |error: reqwest::Error| format!("the speech server gave no answer: {error}");
+    let lost = |error: reqwest::Error| {
+        format!("the speech server gave no answer: {}", aula_cloud_build::causes(&error))
+    };
     let mut url = settings.speech.join("speech").map_err(|error| error.to_string())?;
     url.query_pairs_mut().append_pair("voice", voice.strip_prefix(CLOUD).unwrap_or(voice));
     let answer = http.post(url).body(text).send().await.map_err(lost)?;

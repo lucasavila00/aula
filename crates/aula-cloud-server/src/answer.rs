@@ -3,6 +3,7 @@
 use std::error::Error;
 use std::{fmt, io};
 
+use aula_cloud_build::causes;
 use aula_inertia::Reply;
 use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -42,13 +43,7 @@ impl From<Failure> for Reply {
 /// The error and its causes, in one line.
 impl fmt::Display for Failure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)?;
-        let mut cause = self.0.source();
-        while let Some(error) = cause {
-            write!(f, ": {error}")?;
-            cause = error.source();
-        }
-        Ok(())
+        f.write_str(&causes(&*self.0))
     }
 }
 
