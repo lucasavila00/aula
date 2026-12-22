@@ -27,3 +27,10 @@ runs:
           sha256sum --check SHA256SUMS
         fi
         echo "RUSTY_V8_ARCHIVE=$HOME/.cache/aula/v8" >> "$GITHUB_ENV"
+    # The build script writes the library next to the folder of its crate (`build_dir` of its
+    # build.rs), and rust-cache does not keep that folder: it keeps only the folders of the crates
+    # (`cleanProfileTarget` of its cleanup.ts). Cargo then sees that the script ran, and does not run
+    # it again. When a change of Cargo.lock makes cargo compile `v8` again, the library is not there.
+    # So cargo always builds this one crate here. It takes about 10 seconds.
+    - shell: bash
+      run: cargo clean --package v8 --locked
