@@ -4,20 +4,12 @@
 import type { Writable } from "node:stream";
 
 import type { Capabilities } from "@beff/diy";
-import { aulaError } from "aula-engine";
-
 import type { SpawnCapability } from "aula-project/node";
 
-/** How a command ended: its exit code (null after a signal) and its output. */
-export interface Ran {
-  code: number | null | undefined;
-  signal: NodeJS.Signals | null | undefined;
-  stdout: string;
-  stderr: string;
-}
+import type { Ran } from "./capabilities.ts";
 
-/** Runs `command` with `args`; rejects only when it cannot start (`<command> is not on the PATH:
- * install <command>`, or `cannot run <command>`), or when `feed` throws. With `feed`, the
+/** Runs `command` with `args`: null when it is not on the PATH. It rejects only when the command
+ * cannot start for another reason (`cannot run <command>`), or when `feed` throws. With `feed`, the
  * child's stdin is a pipe: the feed stops the child when it throws (a SIGTERM alone does not
  * stop a child that waits on a read of its stdin: the end of its stdin wakes the read, so the
  * SIGTERM comes first and the end of the stdin follows). */
@@ -26,7 +18,7 @@ export async function run(
   command: string,
   args: readonly string[],
   options: { cwd?: string | null | undefined; feed?: ((stdin: Writable) => Promise<void>) | null | undefined },
-): Promise<Ran> {
+): Promise<Ran | null | undefined> {
   const { feed } = options;
   const child =
     feed == null
@@ -46,10 +38,9 @@ export async function run(
   child.stderr.on("data", (d: string) => (stderr += d));
   // The exit gives its error as a value, not a rejection: when `feed` throws, nothing awaits
   // the exit after the child stops.
-  const exited = new Promise<{ ran: Ran } | { error: Error }>((resolve) => {
+  const exited = new Promise<{ ran: Ran | null | undefined } | { error: Error }>((resolve) => {
     child.on("error", (e) => {
-      if ("code" in e && e.code === "ENOENT")
-        resolve({ error: aulaError(`${command} is not on the PATH`, `install ${command}`, e) });
+      if ("code" in e && e.code === "ENOENT") resolve({ ran: null });
       else resolve({ error: new Error(`cannot run ${command}: ${e.message}`, { cause: e }) });
     });
     child.on("close", (code, signal) => resolve({ ran: { code, signal, stdout, stderr } }));

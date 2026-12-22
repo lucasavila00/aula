@@ -598,6 +598,7 @@ export default defineConfig({
         "packages/aula-cli/test/bare-dev.test.ts",
         "packages/aula-cli/test/fixtures/bare/commands.ts",
         "packages/aula-cli/test/fixtures/bare/network.ts",
+        "packages/aula-cli/test/fixtures/bare/export.ts",
         "packages/aula-cli/test/fixtures/bare/dev.ts",
         "packages/aula-cli/test/fixtures/bare/ways.ts",
         "packages/aula-project/test/compare-install.ts",

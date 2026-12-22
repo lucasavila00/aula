@@ -29,7 +29,7 @@ export const NO_PROGRAMS = { PATH: "/nonexistent" };
 /** The largest difference of a channel of a pixel (of 255) between two renderers that draw the same. The
  * native one uses the vector instructions of the CPU, which can round in another way than WebAssembly.
  * The largest that we measured is 1, on x86-64. */
-const ROUNDING = 2;
+export const ROUNDING = 2;
 
 /** The result of a command. */
 export interface Ran {
@@ -40,10 +40,13 @@ export interface Ran {
   files: Map<string, Buffer>;
 }
 
-/** Makes the repository of two-columns in `folder`. The chapter of `broken` has one say with no text, and
- * the chapter of `undrawable` has a picture file that ends too early. */
-export async function repositoryIn(folder: string, kind: "good" | "broken" | "undrawable"): Promise<string> {
-  await fs.cp(path.join(ROOT, "fixtures/two-columns"), folder, { recursive: true });
+/** Makes a repository of one video in `folder`: one-frame-streak for `short`, else two-columns. The chapter of
+ * `broken` has one say with no text, and the chapter of `undrawable` has a picture file that ends too
+ * early. */
+export async function repositoryIn(folder: string, kind: "good" | "broken" | "undrawable" | "short"): Promise<string> {
+  await fs.cp(path.join(ROOT, "fixtures", kind === "short" ? "one-frame-streak" : "two-columns"), folder, {
+    recursive: true,
+  });
   await fs.mkdir(path.join(folder, "node_modules"));
   await fs.symlink(path.join(ROOT, "examples/example-kit"), path.join(folder, "node_modules/example-kit"));
   await fs.writeFile(
@@ -51,6 +54,7 @@ export async function repositoryIn(folder: string, kind: "good" | "broken" | "un
     JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
   );
   await fs.writeFile(path.join(folder, "theme.ts"), "export default {};\n");
+  if (kind === "good" || kind === "short") return folder;
   const chapter = path.join(folder, "a-bank-in-two-columns.ts");
   const text = await fs.readFile(chapter, "utf8");
   if (kind === "broken") await fs.writeFile(chapter, text.replace("say`it owes deposits.`", "say``"));

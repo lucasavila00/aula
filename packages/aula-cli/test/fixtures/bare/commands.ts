@@ -91,10 +91,6 @@ export async function compareCommands(host: Command): Promise<void> {
     stderr: "error[wrong-argument]: unknown option --nope\nfix: run `aula check --help`\n",
     files: new Map(),
   });
-  const exported = await inBare(["export", path.join(out, "a.mp4")], good, "");
-  assert.equal(exported.code, 1);
-  assert.match(exported.stderr, /aula export does not run in this aula yet/);
-  assert.equal(exported.files.size, 0);
 }
 
 if (import.meta.main) {

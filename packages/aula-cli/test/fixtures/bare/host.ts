@@ -13,8 +13,8 @@ import { nodeEngine } from "@beff/aula/node";
 import { nodeListen } from "../../../src/dev/node-listen.ts";
 import type { Host } from "../../../src/bare/host.ts";
 import { pictures } from "../../../src/render-task.ts";
-import { stillPng } from "../../../src/still-png.ts";
 import { testFs } from "../capabilities.ts";
+import { testDrawing } from "../drawing.ts";
 
 const [release, ...args] = process.argv.slice(2);
 if (release == null) throw new Error("give the folder of the package");
@@ -112,12 +112,14 @@ const later: <A extends unknown[], R>(call: (...args: A) => Promise<R>) => (...a
     }`,
   context,
 );
-/** What the render tasks of the Node CLI use: they draw for this host. */
+/** What the contact sheets of the Node CLI use: they draw for this host. */
 const drawing = { ...(await nodeEngine()), fs: testFs };
 const kindOf = (entry: fs.Dirent | fs.Stats): "file" | "folder" | "link" => {
   if (entry.isSymbolicLink()) return "link";
   return entry.isDirectory() ? "folder" : "file";
 };
+/** The tests of crates/aula-cli compare `aula export`. */
+const noExport = later(() => Promise.reject(new Error("this host does not export")));
 let stdin: AsyncIterator<string> | null | undefined;
 const host: Host = {
   env: {
@@ -156,7 +158,9 @@ const host: Host = {
   }),
   draw: {
     pictures: later((job) => pictures(drawing, job)),
-    firstFrame: later(async (scene) => bytesOf(await stillPng(drawing, scene))),
+    firstFrame: later(async (scene) => bytesOf(await testDrawing.firstFrame(scene))),
+    clip: noExport,
+    renderer: noExport,
   },
   fetch: later(async (url, { method, headers, body }) => {
     const response = await fetch(url, { method, headers, body: body == null ? null : new Uint8Array(body) });
@@ -174,6 +178,7 @@ const host: Host = {
     return { close: () => watcher.close() };
   },
   stopped: () => new Promise((resolve) => void process.once("SIGINT", () => resolve())),
+  ffmpeg: noExport,
   importModule: async (url, source) => (await importModule(url, source)).namespace,
 };
 
