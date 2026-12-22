@@ -1,0 +1,386 @@
+//! What the pages of aula-cloud read of a repository, with the library `gix`: the refs, the versions
+//! of `main`, the commits, the trees and the files. Each function reads the disk and blocks its thread.
+//!
+//! An id or a name that does not exist gives `None`, or an empty list. An error is a repository that
+//! cannot be read.
+
+use std::collections::{BTreeMap, HashSet};
+use std::path::PathBuf;
+use std::{fs, io};
+
+use gix::object::Kind;
+use gix::object::tree::EntryKind;
+
+use crate::git::{BRANCH, MAIN};
+use crate::ids::{CommitId, RepositoryId};
+use crate::repositories::Repositories;
+
+/// The start of the ref of a draft that was published or closed.
+pub(crate) const ARCHIVE: &str = "refs/archive/";
+
+/// The state of a draft.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DraftState {
+    /// Its head is not published and not closed.
+    Open,
+    /// Its head is a version.
+    Published,
+    /// Its head is closed.
+    Closed,
+}
+
+/// The refs of a repository: `main`, the drafts and their archive.
+#[derive(Debug)]
+pub struct Refs(BTreeMap<String, CommitId>);
+
+impl Refs {
+    /// The commit of `main`, or `None` before the first publish.
+    pub fn main(&self) -> Option<&CommitId> {
+        self.0.get(MAIN)
+    }
+
+    /// The head of a branch: a draft or `main`.
+    pub fn branch(&self, name: &str) -> Option<&CommitId> {
+        self.0.get(&format!("{BRANCH}{name}"))
+    }
+
+    /// Each branch and its head, `main` too, in the order of the names.
+    pub fn branches(&self) -> impl Iterator<Item = (&str, &CommitId)> {
+        self.0.iter().filter_map(|(name, commit)| Some((name.strip_prefix(BRANCH)?, commit)))
+    }
+
+    /// The state of the draft `draft` with the head `commit`: that of its newest archive ref at this
+    /// head.
+    pub fn state(&self, versions: &[Version], draft: &str, commit: &CommitId) -> DraftState {
+        let start = format!("{ARCHIVE}{draft}/");
+        let archives = || {
+            self.0
+                .iter()
+                .filter(|(_, at)| *at == commit)
+                .filter_map(|(name, _)| name.strip_prefix(&start))
+        };
+        let closed =
+            archives().filter_map(|name| name.strip_prefix("closed-")?.parse::<i64>().ok()).max();
+        let published = archives()
+            .filter_map(|name| name.strip_prefix("published-")?.parse::<usize>().ok())
+            .filter_map(|number| versions.iter().find(|version| version.number == number))
+            .map(|version| version.time)
+            .max();
+        match (closed, published) {
+            (None, None) => DraftState::Open,
+            (closed, published) if closed >= published => DraftState::Closed,
+            _ => DraftState::Published,
+        }
+    }
+
+    pub(crate) fn has(&self, name: &str) -> bool {
+        self.0.contains_key(name)
+    }
+}
+
+/// A published version: a commit of `main`, from its message (`docs/contracts/git.md`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Version {
+    /// 1 is the first.
+    pub number: usize,
+    /// The commit of `main`.
+    pub commit: CommitId,
+    /// The time of that commit, in Unix seconds.
+    pub time: i64,
+    /// The title.
+    pub title: String,
+    /// The draft that it published.
+    pub draft: String,
+    /// The head of that draft.
+    pub source: CommitId,
+    /// The commit of `main` before it.
+    pub base: Option<CommitId>,
+    /// The person who published it.
+    pub published_by: String,
+    /// The version of aula that built it.
+    pub aula: String,
+    /// The commits of the draft that it has, oldest first.
+    pub squashed: Vec<Squashed>,
+}
+
+/// A commit of a draft that a version has.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Squashed {
+    /// The commit.
+    pub commit: CommitId,
+    /// The first line of its message.
+    pub subject: String,
+}
+
+/// A person of a commit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Signature {
+    /// The name.
+    pub name: String,
+    /// The email.
+    pub email: String,
+    /// The time, in Unix seconds.
+    pub time: i64,
+}
+
+/// A commit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Commit {
+    /// Its id.
+    pub id: CommitId,
+    /// The id of its tree.
+    pub tree: String,
+    /// Its message, without one line end at the end.
+    pub message: String,
+    /// Who wrote the change.
+    pub author: Signature,
+    /// Who made the commit.
+    pub committer: Signature,
+    /// Its parents.
+    pub parents: Vec<CommitId>,
+}
+
+/// What an entry of a folder is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EntryType {
+    /// A folder.
+    Tree,
+    /// A file.
+    Blob,
+    /// A program.
+    Exec,
+    /// A symbolic link.
+    Symlink,
+    /// A commit of another repository.
+    Gitlink,
+}
+
+/// An entry of a folder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    /// Its name.
+    pub name: String,
+    /// Its mode, as git writes it.
+    pub mode: &'static str,
+    /// The id of its object.
+    pub id: String,
+    /// What it is.
+    pub kind: EntryType,
+}
+
+/// A repository, open to read.
+pub struct Repository {
+    pub(crate) folder: PathBuf,
+    git: gix::Repository,
+}
+
+impl Repositories {
+    /// The ids of the repositories, in the order of the letters.
+    pub fn ids(&self) -> io::Result<Vec<RepositoryId>> {
+        let mut ids = Vec::new();
+        for entry in fs::read_dir(self.folder())? {
+            let name = entry?.file_name();
+            ids.extend(
+                name.to_str()
+                    .and_then(|name| name.strip_suffix(".git"))
+                    .and_then(RepositoryId::parse),
+            );
+        }
+        ids.sort_by_cached_key(|id| (id.as_str().to_lowercase(), id.as_str().to_owned()));
+        Ok(ids)
+    }
+
+    /// The repository, or `None` when there is no such repository.
+    pub fn read(&self, repository: &RepositoryId) -> io::Result<Option<Repository>> {
+        let Some(folder) = self.find(repository) else { return Ok(None) };
+        // No configuration of the machine or the user, and no environment.
+        let options = gix::open::Options::isolated().open_path_as_is(true);
+        let git = gix::open_opts(&folder, options).map_err(io::Error::other)?;
+        Ok(Some(Repository { folder, git }))
+    }
+}
+
+impl Repository {
+    /// The refs.
+    pub fn refs(&self) -> io::Result<Refs> {
+        let references = self.git.references().map_err(io::Error::other)?;
+        let mut refs = BTreeMap::new();
+        for reference in references.all().map_err(io::Error::other)? {
+            let reference = reference.map_err(io::Error::other)?;
+            if let Some(id) = reference.try_id() {
+                refs.insert(reference.name().as_bstr().to_string(), id.detach().into());
+            }
+        }
+        Ok(Refs(refs))
+    }
+
+    /// The commit `id`.
+    pub fn commit(&self, id: &CommitId) -> io::Result<Option<Commit>> {
+        let object = self.object(id.as_str())?.filter(|object| object.kind == Kind::Commit);
+        let Some(object) = object else { return Ok(None) };
+        let commit = object.into_commit();
+        let commit = commit.decode().map_err(io::Error::other)?;
+        let message = commit.message.to_string();
+        Ok(Some(Commit {
+            id: id.clone(),
+            tree: commit.tree.to_string(),
+            message: message.strip_suffix('\n').unwrap_or(&message).to_owned(),
+            author: signature(&commit.author().map_err(io::Error::other)?),
+            committer: signature(&commit.committer().map_err(io::Error::other)?),
+            parents: commit.parents().map(CommitId::from).collect(),
+        }))
+    }
+
+    /// The commits of a branch or of a commit id, newest first, along the first parents: at most
+    /// `limit`, after `offset` commits.
+    pub fn log(&self, at: &str, offset: usize, limit: usize) -> io::Result<Vec<Commit>> {
+        let mut commits = Vec::new();
+        let mut next = self.resolve(at)?;
+        for index in 0..offset.saturating_add(limit) {
+            let Some(commit) = next.map_or(Ok(None), |id| self.commit(&id))? else { break };
+            next = commit.parents.first().cloned();
+            if index >= offset {
+                commits.push(commit);
+            }
+        }
+        Ok(commits)
+    }
+
+    /// The versions of `main`, newest first.
+    pub fn versions(&self, refs: &Refs) -> io::Result<Vec<Version>> {
+        let Some(main) = refs.main() else { return Ok(Vec::new()) };
+        let log = self.log(main.as_str(), 0, usize::MAX)?;
+        let count = log.len();
+        log.iter()
+            .enumerate()
+            .map(|(at, commit)| {
+                version(commit, count - at).ok_or_else(|| {
+                    io::Error::other(format!("the commit {} of main is not a version", commit.id))
+                })
+            })
+            .collect()
+    }
+
+    /// The newest of `versions` that the history of `commit` has: its commit of `main`, or the head of
+    /// the draft that it published. The two have the same tree.
+    pub fn base<'v>(
+        &self,
+        commit: &CommitId,
+        versions: &'v [Version],
+    ) -> io::Result<Option<&'v Version>> {
+        let mut history = HashSet::new();
+        let mut next = vec![commit.clone()];
+        while let Some(id) = next.pop() {
+            if !history.contains(&id)
+                && let Some(commit) = self.commit(&id)?
+            {
+                history.insert(id);
+                next.extend(commit.parents);
+            }
+        }
+        Ok(versions
+            .iter()
+            .find(|version| history.contains(&version.commit) || history.contains(&version.source)))
+    }
+
+    /// The entries of the folder `id`, in the order of git. The id of a commit gives its root folder.
+    pub fn tree(&self, id: &str) -> io::Result<Option<Vec<Entry>>> {
+        let Some(object) = self.object(id)? else { return Ok(None) };
+        let tree = match object.kind {
+            Kind::Commit => object.into_commit().tree().map_err(io::Error::other)?,
+            Kind::Tree => object.into_tree(),
+            Kind::Blob | Kind::Tag => return Ok(None),
+        };
+        let entries = tree.decode().map_err(io::Error::other)?.entries;
+        let entries = entries.iter().map(|entry| {
+            let (mode, kind) = match entry.mode.kind() {
+                EntryKind::Tree => ("40000", EntryType::Tree),
+                EntryKind::Blob => ("100644", EntryType::Blob),
+                EntryKind::BlobExecutable => ("100755", EntryType::Exec),
+                EntryKind::Link => ("120000", EntryType::Symlink),
+                EntryKind::Commit => ("160000", EntryType::Gitlink),
+            };
+            Entry { name: entry.filename.to_string(), mode, id: entry.oid.to_string(), kind }
+        });
+        Ok(Some(entries.collect()))
+    }
+
+    /// The bytes of the file with the object `id`.
+    pub fn blob(&self, id: &str) -> io::Result<Option<Vec<u8>>> {
+        let object = self.object(id)?.filter(|object| object.kind == Kind::Blob);
+        Ok(object.map(|object| object.detach().data))
+    }
+
+    /// The folder at `path` of a branch or of a commit id: the id of its tree. An empty path is the
+    /// root.
+    pub fn folder(&self, at: &str, path: &str) -> io::Result<Option<String>> {
+        let entry = self.entry(at, path)?;
+        Ok(entry.filter(|(_, kind)| *kind == EntryType::Tree).map(|(id, _)| id))
+    }
+
+    /// The file at `path` of a branch or of a commit id. A symbolic link gives its text.
+    pub fn file(&self, at: &str, path: &str) -> io::Result<Option<Vec<u8>>> {
+        self.entry(at, path)?.map_or(Ok(None), |(id, _)| self.blob(&id))
+    }
+
+    fn entry(&self, at: &str, path: &str) -> io::Result<Option<(String, EntryType)>> {
+        let commit = self.resolve(at)?.map_or(Ok(None), |id| self.commit(&id))?;
+        let mut found = commit.map(|commit| (commit.tree, EntryType::Tree));
+        for name in path.split('/').filter(|name| !name.is_empty()) {
+            let Some((id, EntryType::Tree)) = found else { return Ok(None) };
+            found = self
+                .tree(&id)?
+                .unwrap_or_default()
+                .into_iter()
+                .find(|entry| entry.name == name)
+                .map(|entry| (entry.id, entry.kind));
+        }
+        Ok(found)
+    }
+
+    /// The commit of a branch or of a commit id.
+    fn resolve(&self, at: &str) -> io::Result<Option<CommitId>> {
+        match CommitId::parse(at) {
+            None => Ok(self.refs()?.branch(at).cloned()),
+            id => Ok(id),
+        }
+    }
+
+    fn object(&self, id: &str) -> io::Result<Option<gix::Object<'_>>> {
+        let Ok(id) = gix::ObjectId::from_hex(id.as_bytes()) else { return Ok(None) };
+        self.git.try_find_object(id).map_err(io::Error::other)
+    }
+}
+
+fn signature(signature: &gix::actor::SignatureRef<'_>) -> Signature {
+    Signature {
+        name: signature.name.to_string(),
+        email: signature.email.to_string(),
+        time: signature.seconds(),
+    }
+}
+
+/// The version `number` of a commit of `main`, or `None` when its message is not that of a version.
+fn version(commit: &Commit, number: usize) -> Option<Version> {
+    let mut lines = commit.message.lines();
+    let title = lines.next()?.to_owned();
+    lines.next().filter(|line| line.is_empty())?;
+    let mut value = |name: &str| lines.next()?.strip_prefix(name)?.strip_prefix(": ");
+    let draft = value("Draft")?.to_owned();
+    let source = CommitId::parse(value("Source")?)?;
+    let base = match value("Base")? {
+        "none" => None,
+        base => Some(CommitId::parse(base)?),
+    };
+    let published_by = value("Published-by")?.to_owned();
+    let aula = value("Aula")?.to_owned();
+    let squashed = lines
+        .map(|line| {
+            let line = line.strip_prefix("Squashed: ")?;
+            let (commit, subject) = line.split_once(' ').unwrap_or((line, ""));
+            Some(Squashed { commit: CommitId::parse(commit)?, subject: subject.to_owned() })
+        })
+        .collect::<Option<_>>()?;
+    let (commit, time) = (commit.id.clone(), commit.committer.time);
+    Some(Version { number, commit, time, title, draft, source, base, published_by, aula, squashed })
+}
