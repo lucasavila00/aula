@@ -71,8 +71,8 @@ const requests: {
   method: string;
   path: string;
   headers?: Record<string, string> | null | undefined;
-  body?: unknown;
-  answer: { status: number; headers: Record<string, string>; body?: unknown };
+  body?: object | string | null | undefined;
+  answer: { status: number; headers: Record<string, string>; body?: object | string | null | undefined };
 }[] = JSON.parse(readFileSync(new URL("../../../crates/aula-inertia/tests/requests.json", import.meta.url), "utf8"));
 
 test.each(requests)("$name", async ({ method, path, headers, body, answer }) => {
