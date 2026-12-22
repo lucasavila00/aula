@@ -12,7 +12,7 @@
 // Kumo block and of its hooks, and only to a signed-in person (session.ts). Nothing writes
 // through it.
 //
-// The pages of the domains: Projects (the front page and each project, with its Drafts and its
+// The pages of the domains: Projects (the home page and each project, with its Drafts and its
 // History), Builds (code mode) and Video (the page of a video link: the app's top bar, then
 // the video in a frame of the media origin). The History of a project is main in git (ADR 31):
 // its versions, and what each changed. A build link goes to its project, its draft and, if it is
@@ -482,7 +482,7 @@ async function videosPage(
     barOf(capabilities, request, { page: "home" }),
     publishedRepositories(capabilities),
   ]);
-  return { bar, repositories, errors };
+  return { bar, app: settings(capabilities.bindings).app.origin, repositories, errors };
 }
 
 /** The published videos of one repository. */
@@ -515,6 +515,8 @@ async function mainPage(
     bar,
     repository,
     repositoryName: displayNameOf(names, repository),
+    connector: `${settings(capabilities.bindings).app.origin}/mcp`,
+    hasDraft: refs.heads.some(({ name }) => name !== "main"),
     kind: published.kind,
     series: published.series,
   };
@@ -1292,13 +1294,15 @@ async function refusedProject(
   repository: string,
   name: string,
 ): Promise<VideosProps["errors"] | null | undefined> {
-  const noName = cleanName(name) === "" ? { name: "A project needs a name" } : null;
-  if (!validRepository(repository)) return { ...noName, id: REPOSITORY_RULE };
+  const noName = cleanName(name) === "" ? { name: "Type a name." } : null;
+  if (!validRepository(repository)) {
+    return { ...noName, id: "Type an address with 1 to 63 letters, digits and hyphens." };
+  }
   if ((await archivedRepository(capabilities, repository)) != null) {
-    return { ...noName, id: `The ID ${repository} is taken by an archived project` };
+    return { ...noName, id: "An archived project has this address. Change it." };
   }
   using existing = await openRepository(capabilities, repository);
-  if (existing != null) return { ...noName, id: `The ID ${repository} is taken by another project` };
+  if (existing != null) return { ...noName, id: "Another project has this address. Change it." };
   return noName;
 }
 

@@ -13,7 +13,7 @@ export type CloudInertiaCapability = InertiaCapability<CloudDecl>;
 export type HttpCapability = Capability<"http", Window["fetch"]>;
 
 /** The clipboard of the browser. */
-type ClipboardCapability = Capability<"clipboard", { writeText(text: string): Promise<void> }>;
+export type ClipboardCapability = Capability<"clipboard", { writeText(text: string): Promise<void> }>;
 
 /** What a page with no git view uses. */
 export type CloudShellCapability = CloudInertiaCapability | ClipboardCapability;

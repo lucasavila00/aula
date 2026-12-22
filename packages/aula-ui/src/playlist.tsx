@@ -56,6 +56,9 @@ export interface PlaylistProps {
   /** The heading of each series title: 2 (default) or 3, when the row sits in a parent that has
    * a title. At 3 the title uses `text-row font-semibold`. */
   readonly headingLevel?: 2 | 3 | null | undefined;
+  /** The size of the cards. Without it, a card is 240 px wide, and 288 px in the medium layout. At
+   * "small" it is 240 px in each layout, and its title is smaller, in two lines at most. */
+  readonly size?: "small" | null | undefined;
   /** Called on a plain click on a video card: the host plays the video (the browser's link
    * stays in the `href`). */
   readonly onPlay?: ((video: PlaylistVideo) => void) | null | undefined;
@@ -126,7 +129,8 @@ export function PlayLink({
 }
 
 /** The thumbnail of the video: a 16:9 box of the colour of the player box. A host paints its
- * picture as the child (the player does: a canvas), or gives its still URL. An error shows its
+ * picture as the child (the player does: a canvas), or gives its still URL. A box with a still is
+ * light, so a light still has no dark line at its round corners. An error shows its
  * text as the child. */
 export function Thumbnail({
   video,
@@ -144,7 +148,7 @@ export function Thumbnail({
   return (
     <span
       ref={boxRef}
-      className={`thumbnail block aspect-video overflow-hidden bg-stage ${className ?? ""}`}
+      className={`thumbnail block aspect-video overflow-hidden ${still == null || still === "" ? "bg-stage" : "bg-page-hover"} ${className ?? ""}`}
       data-video={video}
     >
       {children ??
@@ -159,12 +163,14 @@ function Card({
   video,
   at,
   strings,
+  small,
   renderThumbnail,
   onPlay,
 }: {
   readonly video: PlaylistVideo;
   readonly at: number;
   readonly strings: PlaylistStrings;
+  readonly small: boolean;
   readonly renderThumbnail?: PlaylistProps["renderThumbnail"] | null | undefined;
   readonly onPlay?: PlaylistProps["onPlay"] | null | undefined;
 }) {
@@ -176,7 +182,7 @@ function Card({
       renderThumbnail(video, "rounded-lg")
     );
   return (
-    <li className="flex w-60 flex-none snap-start medium:w-72">
+    <li className={`flex w-60 flex-none snap-start ${small ? "" : "medium:w-72"}`}>
       <PlayLink
         video={video.id}
         href={video.href}
@@ -191,7 +197,11 @@ function Card({
       >
         {thumbnail}
         <span className="flex flex-col gap-aula-1">
-          <span className="title text-row leading-title font-semibold">{title}</span>
+          <span
+            className={`title leading-title ${small ? "line-clamp-2 text-[14px] font-medium" : "text-row font-semibold"}`}
+          >
+            {title}
+          </span>
           <span className="text-meta text-page-fg-2">{strings.chaptersCount(video.chapters)}</span>
         </span>
       </PlayLink>
@@ -206,6 +216,7 @@ function Row({
   strings,
   showTitle,
   headingLevel,
+  small,
   renderThumbnail,
   onPlay,
   onSeries,
@@ -214,6 +225,7 @@ function Row({
   readonly strings: PlaylistStrings;
   readonly showTitle: boolean;
   readonly headingLevel: 2 | 3;
+  readonly small: boolean;
   readonly renderThumbnail?: PlaylistProps["renderThumbnail"] | null | undefined;
   readonly onPlay?: PlaylistProps["onPlay"] | null | undefined;
   readonly onSeries?: PlaylistProps["onSeries"] | null | undefined;
@@ -294,6 +306,7 @@ function Row({
               video={video}
               at={at}
               strings={strings}
+              small={small}
               renderThumbnail={renderThumbnail}
               onPlay={onPlay}
             />
@@ -301,7 +314,7 @@ function Row({
         </ol>
         <button
           type="button"
-          className="more absolute top-[59px] right-aula-2 flex size-11 cursor-pointer items-center justify-center rounded-round border border-page-line bg-page-bg p-0 text-page-fg hover:bg-page-hover max-medium:hidden"
+          className={`more absolute ${small ? "top-[46px]" : "top-[59px]"} right-aula-2 flex size-11 cursor-pointer items-center justify-center rounded-round border border-page-line bg-page-bg p-0 text-page-fg hover:bg-page-hover max-medium:hidden`}
           aria-label={strings.moreVideos(series.title)}
           hidden={!more}
           onClick={() => {
@@ -322,6 +335,7 @@ export function Playlist({
   strings,
   showSeriesTitles,
   headingLevel,
+  size,
   onPlay,
   onSeries,
   renderThumbnail,
@@ -338,6 +352,7 @@ export function Playlist({
           strings={strings}
           showTitle={showTitle}
           headingLevel={level}
+          small={size === "small"}
           renderThumbnail={renderThumbnail}
           onPlay={onPlay}
           onSeries={onSeries}

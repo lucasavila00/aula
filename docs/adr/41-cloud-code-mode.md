@@ -18,7 +18,7 @@ Code mode is off by default, and it usually stays off. A person turns it on in t
 
 | Part | Regular mode | Code mode adds |
 | --- | --- | --- |
-| Tabs of the home page | Projects | Builds, Deployments |
+| Tabs of the home page | None | Projects, Builds, Deployments |
 | Tabs of a project | Videos, Drafts, History | Code, Builds, Deployments |
 | Project, draft, video, chapter | The name, the title or the heading | The id: the repository, the branch, the video id, the chapter id |
 | Version | The number, the title, who published it, when, and the name of its draft | The commit hashes and the aula version |
@@ -45,7 +45,7 @@ The video card of the MCP tools is for the person in the chat. It always follows
 
 | Place | What it shows |
 | --- | --- |
-| The form that creates a project | The id, because the person chooses it there. |
+| The dialog that creates a project | The address of the project, which ends with its id, because the person can change it there. |
 | **About** in the profile menu | The version and the commit of the install. They identify the app, not a project. |
 
 ## Why

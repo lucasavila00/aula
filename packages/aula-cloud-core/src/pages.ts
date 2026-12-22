@@ -259,13 +259,19 @@ export type AuthorizeProps = {
 
 /** The props of the page of the published videos of each repository. */
 export type VideosProps = PageProps & {
+  /** The origin of the app, for the address of a new project. */
+  readonly app: string;
   readonly repositories: readonly RepositoryRow[];
-  /** Why the form refused the name or the id of a new project. */
+  /** Why the app refused the name or the id of a new project. */
   readonly errors: { readonly name?: string | null | undefined; readonly id?: string | null | undefined };
 };
 
 /** The props of the page of a repository. */
 export type RepositoryProps = RepositoryPageProps & {
+  /** The URL of the MCP server of the app, which a person gives to the agent. */
+  readonly connector: string;
+  /** Whether the project has a draft, open or not. */
+  readonly hasDraft: boolean;
   readonly kind: Published["kind"];
   readonly series: readonly Series[];
 };
@@ -542,9 +548,12 @@ export const videoAt = (link: string, seconds: number | null | undefined): strin
 export const plural = (count: number, one: string, many: string): string =>
   `${String(count)} ${count === 1 ? one : many}`;
 
-/** What a banner says under the name: "2 series · 4 videos", "1 video". */
-export const countLine = (series: number | null | undefined, videos: number): string =>
-  [...(series == null ? [] : [plural(series, "series", "series")]), plural(videos, "video", "videos")].join(" · ");
+/** What a project says under its name: "2 playlists · 4 videos", or "1 video" for a project of one
+ * video, which has no playlist. */
+export const countLine = (playlists: number | null | undefined, videos: number): string =>
+  [...(playlists == null ? [] : [plural(playlists, "playlist", "playlists")]), plural(videos, "video", "videos")].join(
+    " · ",
+  );
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
