@@ -90,6 +90,17 @@ const inContext: <A extends unknown[], R>(call: (...args: A) => R) => (...args: 
   }`,
   context,
 );
+/** `call`, a request, with an error of the context, which has the same cause. */
+const inContextLater: <A extends unknown[], R>(call: (...args: A) => Promise<R>) => (...args: A) => Promise<R> =
+  vm.runInContext(
+    `(call) => async (...args) => {
+      try { return await call(...args); }
+      catch ({ message, cause }) {
+        throw new TypeError(message, { cause: Object.assign(new Error(cause?.message), { code: cause?.code }) });
+      }
+    }`,
+    context,
+  );
 const kindOf = (entry: fs.Dirent | fs.Stats): "file" | "folder" | "link" => {
   if (entry.isSymbolicLink()) return "link";
   return entry.isDirectory() ? "folder" : "file";
@@ -127,6 +138,14 @@ const host: Host = {
     rename: inContext((from, to) => fs.renameSync(from, to)),
     realpath: inContext((at) => fs.realpathSync(at)),
   },
+  fetch: inContextLater(async (url, { method, headers, body }) => {
+    const response = await fetch(url, { method, headers, body: body == null ? null : new Uint8Array(body) });
+    return {
+      status: response.status,
+      headers: Object.fromEntries(response.headers),
+      body: bytesOf(new Uint8Array(await response.arrayBuffer())),
+    };
+  }),
   importModule: async (url, source) => (await importModule(url, source)).namespace,
 };
 
@@ -134,4 +153,5 @@ const url = pathToFileURL(path.join(release, "dist/src/run.js")).href;
 const entry = await importModule(url, (one) => fs.readFileSync(fileURLToPath(one), "utf8"));
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the export of scripts/build-bare.ts
 const { run } = entry.namespace as unknown as { run: (args: readonly string[], host: Host) => Promise<number> };
-process.exitCode = await run(args, host);
+// The end of `run` ends the work that still runs: a request, a chapter after an error.
+process.exit(await run(args, host));

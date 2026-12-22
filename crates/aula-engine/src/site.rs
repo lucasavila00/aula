@@ -16,6 +16,7 @@ use crate::bindings::exports::aula::engine::site::{
     SiteSourceVideo, SiteVideo, SpokenVoice, VideoPaths, Voice, VoicePins,
 };
 use aula_site::catalog;
+use sha2::{Digest, Sha256};
 
 fn pinned(file: PinnedFile) -> aula_site::PinnedFile {
     aula_site::PinnedFile {
@@ -322,6 +323,10 @@ impl Guest for Component {
             .into_iter()
             .map(|file| hosted(aula_site::hosted_file(&pinned(file), cloud.as_deref())))
             .collect()
+    }
+
+    fn sha256(bytes: Vec<u8>) -> String {
+        crate::check::digest_hex(&Sha256::digest(&bytes))
     }
 
     fn earlier_files(out: String) -> Result<WitSiteRemoval, Diagnostic> {

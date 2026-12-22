@@ -1,61 +1,15 @@
 // The commands of aula with no Node (`run(args, host)`) are the commands of the Node CLI: the test
 // runs each one in a bare V8 context (fixtures/bare/host.ts) and in Node, and compares stdout, stderr,
 // the exit code and the files.
-import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { assetCache } from "aula-voice/node";
 import { expect, test } from "vitest";
 
 import { writeBare } from "../scripts/build-bare.ts";
-
-const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const CLI = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-const HOST = fileURLToPath(new URL("fixtures/bare/host.ts", import.meta.url));
-
-/** The result of a command. */
-interface Ran {
-  code: number | null | undefined;
-  stdout: string;
-  stderr: string;
-  /** The SHA-256 of each file that it wrote, by its path. */
-  files: Record<string, string>;
-}
-
-/** Makes the repository of two-columns in `folder`; `broken` has one say with no text. */
-async function repositoryIn(folder: string, broken: boolean): Promise<string> {
-  await fs.cp(path.join(ROOT, "fixtures/two-columns"), folder, { recursive: true });
-  await fs.mkdir(path.join(folder, "node_modules"));
-  await fs.symlink(path.join(ROOT, "examples/example-kit"), path.join(folder, "node_modules/example-kit"));
-  await fs.writeFile(
-    path.join(folder, "aula.json"),
-    JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),
-  );
-  await fs.writeFile(path.join(folder, "theme.ts"), "export default {};\n");
-  if (broken) {
-    const chapter = path.join(folder, "a-bank-in-two-columns.ts");
-    const text = await fs.readFile(chapter, "utf8");
-    await fs.writeFile(chapter, text.replace("say`it owes deposits.`", "say``"));
-  }
-  return folder;
-}
-
-/** The files under `folder`. The times of the metadata of a build are not compared. */
-async function filesOf(folder: string): Promise<Record<string, string>> {
-  const found: Record<string, string> = {};
-  for await (const file of fs.glob("**/*", { cwd: folder, withFileTypes: true })) {
-    if (!file.isFile()) continue;
-    const at = path.join(file.parentPath, file.name);
-    let bytes: Uint8Array | string = await fs.readFile(at);
-    if (file.name === "aula-build.json") bytes = String(bytes).replace(/"times":\{[^}]*\}/, "");
-    found[path.relative(folder, at)] = createHash("sha256").update(bytes).digest("hex");
-  }
-  return found;
-}
+import * as commands from "./fixtures/bare/commands.ts";
 
 test(
   "run(args, host) gives the output, the files and the exit code of the Node CLI",
@@ -63,33 +17,13 @@ test(
   async () => {
     await using work = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-bare-"));
     const at = (name: string): string => path.join(work.path, name);
-    const good = await repositoryIn(at("good"), false);
-    const broken = await repositoryIn(at("broken"), true);
+    const good = await commands.repositoryIn(at("good"), false);
+    const broken = await commands.repositoryIn(at("broken"), true);
     await writeBare(at("package"));
     const out = at("out");
-
-    const ran = async (
-      command: readonly string[],
-      cwd: string,
-      input: string,
-      env: Record<string, string>,
-    ): Promise<Ran> => {
-      await fs.mkdir(out);
-      const { status, stdout, stderr } = spawnSync("node", command, {
-        cwd,
-        input,
-        encoding: "utf8",
-        env: { ...process.env, ...env },
-      });
-      const files = await filesOf(out);
-      await fs.rm(out, { recursive: true });
-      return { code: status, stdout, stderr, files };
-    };
-    const inNode = (args: readonly string[], cwd: string, input: string) => ran([CLI, ...args], cwd, input, {});
+    const inNode = (args: readonly string[], cwd: string, input: string) => commands.inNode(args, cwd, out, input, {});
     const inBare = (args: readonly string[], cwd: string, input: string) =>
-      ran(["--no-warnings", "--experimental-vm-modules", HOST, at("package"), ...args], cwd, input, {
-        AULA_CACHE: at("cache"),
-      });
+      commands.inBare(at("package"), args, cwd, out, input, { AULA_CACHE: at("cache") });
 
     // The first command of the CLI puts the files of the voice in the asset cache.
     await inNode(["check"], good, "");

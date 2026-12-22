@@ -28,7 +28,7 @@ import { declaredRepository, type DeclaredRepository } from "./repository.ts";
 export type { FsCapability };
 
 export type { DeclaredRepository };
-export { refreshLatest } from "./update.ts";
+export { type FetchLatest, refreshLatest } from "./update.ts";
 export { install } from "./install.ts";
 export { runShown } from "./effects.ts";
 export type { Outcome, SpawnCapability } from "./effects.ts";

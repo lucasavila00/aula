@@ -68,10 +68,9 @@ type FsLike = Pick<
 } & Partial<Omit<EngineFs, "readFileSync">>;
 export type FsCapability = Capability<"fs", FsLike>;
 
-/** What a download into the asset cache uses: the files and the network. */
-type DownloadCapabilities = Capabilities<FsCapability | HttpCapability>;
-/** What a download that reports its failure from the engine uses: the above and the engine. */
-type EngineDownloadCapabilities = Capabilities<AssetsCapability | FsCapability | HttpCapability | RunStorageCapability>;
+/** What a download into the asset cache uses: the files, the network, and the engine (the SHA-256 and
+ * the errors). */
+type DownloadCapabilities = Capabilities<AssetsCapability | FsCapability | HttpCapability | RunStorageCapability>;
 /** Why a download failed in transport: the code of its cause (`ECONNRESET`), or the message of
  * the cause, or the message of the error. A rejected `fetch` arrives as `fetch failed`, whose
  * cause alone says what failed; without the cause the reason would name nothing. */
@@ -85,12 +84,6 @@ function transportReason(error: unknown): string {
   if (cause instanceof Error && cause.message !== "") return cause.message;
   if (error instanceof Error && error.message !== "") return error.message;
   return String(error);
-}
-
-/** The SHA-256 of `bytes`, in lowercase hexadecimal (Web Crypto). */
-async function digestHex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 /** Writes `bytes` to `destination` atomically through a unique sibling temporary folder, so
@@ -163,7 +156,8 @@ async function download(
   if (plain && expected != null && !Number.isNaN(expected) && expected !== 0 && body.byteLength !== expected) {
     return { _tag: "Left", left: { url, status: null, reason: "the download is not complete" } };
   }
-  if ((await digestHex(body)) !== hash)
+  const { site } = await getEngineMemoized(capabilities);
+  if (site.sha256(body) !== hash)
     return { _tag: "Left", left: { url, status: null, reason: "the download has the wrong SHA-256" } };
   await writeAtomic(capabilities, destination, body);
   return { _tag: "Right", right: body };
@@ -191,7 +185,7 @@ export function hostedFile(
 /** The bytes of each of the hosted files `files`, in the asset cache `cache` (`hostedFile`). A
  * file that cannot be had is an error. */
 export async function hostedFiles(
-  capabilities: EngineDownloadCapabilities,
+  capabilities: DownloadCapabilities,
   cache: string,
   files: readonly HostedFile[],
 ): Promise<Uint8Array[]> {

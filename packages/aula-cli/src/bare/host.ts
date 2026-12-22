@@ -27,6 +27,15 @@ export interface HostFs {
   readonly realpath: (path: string) => string;
 }
 
+/** The answer of a server. */
+export interface HostResponse {
+  readonly status: number;
+  /** The headers that came, by their names in lowercase. */
+  readonly headers: Readonly<Record<string, string>>;
+  /** The whole body, with no content encoding (gzip) left on it. */
+  readonly body: Uint8Array;
+}
+
 export interface Host {
   readonly env: {
     readonly cwd: string;
@@ -47,6 +56,18 @@ export interface Host {
   /** The next line of stdin with no line end, or null at the end. */
   readonly readLine: () => Promise<string | null | undefined>;
   readonly fs: HostFs;
+  /** Sends one request, after redirects, and gives the answer with its whole body. A server that cannot be
+   * reached and a body that stops rejects as `fetch` of Node does: a `TypeError` with the message
+   * `fetch failed`, whose `cause` is an `Error` with the message and the `code` of the failure
+   * (`ECONNREFUSED`, `ENOTFOUND`, `ECONNRESET`). The host stops the requests that run when `run` ends. */
+  readonly fetch: (
+    url: string,
+    init: {
+      readonly method: "GET" | "POST" | "PUT";
+      readonly headers: Readonly<Record<string, string>>;
+      readonly body: Uint8Array | null | undefined;
+    },
+  ) => Promise<HostResponse>;
   /** Imports the ES module at `url` and gives its exports. `source` gives the text of the module at a
    * URL. The host resolves an `import` or `import()` of a module against the URL of that module, asks
    * `source` for each module one time, and gives the module of `run` for its own URL. */
