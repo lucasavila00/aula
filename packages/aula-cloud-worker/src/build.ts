@@ -689,6 +689,8 @@ ${tail(made.output)}`);
       };
     }
     const packages = await packagesOf(this.capabilities, container, SOURCE, repository, image);
+    // Each end of the build waits for the upload of the packages, then stops the Container.
+    await using uploads = new AsyncDisposableStack();
     let aulaVersion: string | null | undefined = null;
     for (const [name, command] of STEPS) {
       if (name === "npm ci" && packages?.archive != null) {
@@ -748,8 +750,8 @@ ${tail(made.output)}`);
       }
       // Before `aula build` runs the code of the repository.
       if (name === "npm ci" && packages != null && packages.archive == null) {
-        await steps.next("store packages");
-        await packages.store();
+        await steps.next("pack packages");
+        uploads.use(await packages.store());
       }
     }
     if (aulaVersion == null) throw new Error("the step aula build ran with no aula");

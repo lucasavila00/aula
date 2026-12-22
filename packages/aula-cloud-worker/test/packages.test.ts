@@ -95,6 +95,7 @@ test("the archive has the node_modules of each workspace, and its tools run afte
   await using _stop = { [Symbol.asyncDispose]: () => rm(file.path) };
   await using tar = await open(file.path);
   expect((await tar.stat()).size).toBe(file.size);
+  expect(run(temp.path, "sha256sum", file.path)).toBe(`${file.sha256}  ${file.path}\n`);
   await unpackPackages(MACHINE, clean, tar.readableWebStream());
 
   expect(run(clean, "node_modules/.bin/tool")).toBe("tool 1.0.0\n");

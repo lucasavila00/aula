@@ -453,13 +453,13 @@ A page reads the D1 database many times. When the database is far from the peopl
 | The logs of the Worker     | `npx wrangler tail aula-cloud`, with the two Cloudflare settings in the environment.                                                                                                                                                                                                |
 | The logs of `wrangler dev` | Its output.                                                                                                                                                                                                                                                                         |
 
-For each pushed commit, the site Container runs `npm ci` and `aula build`. After `npm ci`, the build stores the packages in R2. The next build of the repository with the same packages unpacks them and does not run `npm ci`: its step is `unpack packages`. [The packages](../../docs/contracts/stored-data.md#the-packages) lists when a repository has no stored packages. The narration step reads the script and checks the cue cache. If cues are missing, a separate Container runs `aula narrate` without the repository.
+For each pushed commit, the site Container runs `npm ci` and `aula build`. After `npm ci`, the build packs the packages (the step `pack packages`) and stores them in R2 while `aula build` runs. The next build of the repository with the same packages unpacks them and does not run `npm ci`: its step is `unpack packages`. [The packages](../../docs/contracts/stored-data.md#the-packages) lists when a repository has no stored packages. The narration step reads the script and checks the cue cache. If cues are missing, a separate Container runs `aula narrate` without the repository.
 
 ```
 aula-cloud build finance@1a2b3c4: Container start 2.1 s
 aula-cloud build finance@1a2b3c4: git checkout 0.8 s
-aula-cloud build finance@1a2b3c4: npm ci 41.3 s
-aula-cloud build finance@1a2b3c4: store packages 1.2 s
+aula-cloud build finance@1a2b3c4: npm ci 4.0 s
+aula-cloud build finance@1a2b3c4: pack packages 0.5 s
 aula-cloud build finance@1a2b3c4: aula build 146.8 s
 aula-cloud build finance@1a2b3c4: hosted files 0.3 s
 aula-cloud build finance@1a2b3c4: store 0.8 s

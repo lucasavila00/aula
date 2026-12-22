@@ -5,13 +5,15 @@
 // - The Container has no access to R2: the Worker reads the tar from the output of a command, and
 //   writes it to the input of a command. The Worker makes the key.
 // - The tar streams: it is larger than the memory of a Durable Object.
+// - The tar goes to R2 while `aula build` runs, because the upload takes seconds. The Worker takes the
+//   SHA-256 of the tar before the code of the repository runs in `aula build`, and R2 refuses other bytes.
 // - An archive that the Worker cannot read or store does not end the build: the log has the error, and
 //   `npm ci` makes the packages.
 
 import type { Capabilities } from "@beff/diy";
 import { settled } from "aula-engine/errors";
 
-import type { BindingsCapability } from "./capabilities.ts";
+import type { BindingsCapability, WallClockCapability } from "./capabilities.ts";
 import { type CommandContainer, runCommand } from "./container.ts";
 import { hex } from "./hosted.ts";
 import { ifAbsent } from "./r2.ts";
@@ -61,12 +63,19 @@ export async function packagesKey(
   return `packages/${repository}/${hex(await crypto.subtle.digest("SHA-256", inputs))}.tar`;
 }
 
-/** Makes the tar file of each node_modules folder that `npm ci` made in `folder`, and gives its path and its size
- * in bytes. Null when `npm ci` made no folder, or changed another file: the tar would not have it. */
+/** A tar file in the Container. */
+interface PackedFile {
+  readonly path: string;
+  /** In bytes. */
+  readonly size: number;
+  readonly sha256: string;
+}
+
+/** Makes the tar file of each node_modules folder that `npm ci` made in `folder`. Null when `npm ci` made no folder, or changed another file: the tar would not have it. */
 export async function packPackages(
   container: CommandContainer,
   folder: string,
-): Promise<{ readonly path: string; readonly size: number } | null | undefined> {
+): Promise<PackedFile | null | undefined> {
   // Each entry is two letters of state, a space and a path. A new folder is one entry, with a / at its end.
   const status = await output(container, folder, ["git", "status", "--porcelain", "--ignored", "-z"]);
   const changed = status
@@ -75,7 +84,10 @@ export async function packPackages(
     .map((entry) => entry.slice(3));
   if (changed.length === 0 || !changed.every((path) => /(^|\/)node_modules\/$/.test(path))) return null;
   await output(container, folder, ["tar", "-cf", TAR, "--", ...changed]);
-  return { path: TAR, size: Number(await output(container, folder, ["stat", "-c", "%s", TAR])) };
+  const size = Number(await output(container, folder, ["stat", "-c", "%s", TAR]));
+  // The output is the hash, two spaces and the path.
+  const sha256 = (await output(container, folder, ["sha256sum", TAR])).slice(0, 64);
+  return { path: TAR, size, sha256 };
 }
 
 /** Unpacks the tar `archive` into `folder`. It throws when a byte is missing: tar can pass on a tar that is cut. */
@@ -99,14 +111,15 @@ export async function unpackPackages(
   if (sent._tag === "Left") throw new Error("the tar of the packages is cut", { cause: sent.left });
 }
 
-/** Sends the tar file to R2 at `key`. R2 gets the size first, and keeps nothing of a stream with another
- * size. When R2 has the key (a build at the same time), the first one stays. */
+/** Sends the tar file to R2 at `key`. R2 keeps nothing when the stream has another size or another
+ * SHA-256. When R2 has the key (a build at the same time), the first one stays. */
 async function sendPackages(
-  capabilities: Capabilities<BindingsCapability>,
+  capabilities: Capabilities<BindingsCapability | WallClockCapability>,
   container: CommandContainer,
-  file: { readonly path: string; readonly size: number },
+  file: PackedFile,
   key: string,
 ): Promise<void> {
+  const started = capabilities.clock.wall();
   const stop = new AbortController();
   const cat = await container.exec(["cat", file.path], {
     stderr: "ignore",
@@ -115,11 +128,15 @@ async function sendPackages(
   if (cat.stdout == null) throw new Error("the Container gave no output for the tar of the packages");
   const { readable, writable } = new FixedLengthStream(file.size);
   const sent = settled(cat.stdout.pipeTo(writable, { signal: stop.signal }));
-  const stored = await settled(capabilities.bindings.BUNDLES.put(key, readable, ifAbsent()));
+  const stored = await settled(
+    capabilities.bindings.BUNDLES.put(key, readable, { sha256: file.sha256, ...ifAbsent() }),
+  );
   // R2 did not read the stream to its end.
   if (stored._tag === "Left" || stored.right == null) stop.abort();
   await sent;
   if (stored._tag === "Left") throw stored.left;
+  const ms = capabilities.clock.wall() - started;
+  console.log(JSON.stringify({ message: "aula-cloud packages stored", key, bytes: file.size, ms }));
 }
 
 /** The packages of one build. */
@@ -128,13 +145,14 @@ export interface Packages {
   readonly archive: ReadableStream<Uint8Array> | null | undefined;
   /** Unpacks the archive: false when it cannot. */
   unpack(archive: ReadableStream<Uint8Array>): Promise<boolean>;
-  /** Stores what `npm ci` made. */
-  store(): Promise<void>;
+  /** Packs what `npm ci` made, and starts to send it to R2. Dispose of the result: that waits for the end
+   * of the upload, which needs the Container. */
+  store(): Promise<AsyncDisposable>;
 }
 
 /** The packages of the commit in `folder`, or null when the build must not keep them. */
 export async function packagesOf(
-  capabilities: Capabilities<BindingsCapability>,
+  capabilities: Capabilities<BindingsCapability | WallClockCapability>,
   container: CommandContainer,
   folder: string,
   repository: string,
@@ -151,10 +169,6 @@ export async function packagesOf(
   const key = await logged("key", packagesKey(container, folder, repository, image));
   if (key == null) return null;
   const object = await logged("read", capabilities.bindings.BUNDLES.get(key));
-  const pack = async (): Promise<void> => {
-    const file = await packPackages(container, folder);
-    if (file != null) await sendPackages(capabilities, container, file, key);
-  };
   return {
     archive: object?.body,
     unpack: async (archive) =>
@@ -163,7 +177,13 @@ export async function packagesOf(
         unpackPackages(container, folder, archive).then(() => true),
       )) ?? false,
     store: async () => {
-      await logged("store", pack());
+      const file = await logged("pack", packPackages(container, folder));
+      const sent = file == null ? null : logged("store", sendPackages(capabilities, container, file, key));
+      return {
+        [Symbol.asyncDispose]: async () => {
+          await sent;
+        },
+      };
     },
   };
 }

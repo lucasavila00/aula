@@ -1171,7 +1171,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // After the build, the time of each step, from the push to the store of the site.
     // The first build of a package-lock.json in a repository runs npm ci and stores the packages. The next
     // one (carol) unpacks them. A repository with the same packages (onboarding) does not get them.
-    const installed = "npm ci \\d+ s · store packages \\d+ s";
+    const installed = "npm ci \\d+ s · pack packages \\d+ s";
     const packages: Record<string, string> = {
       "maria/two-columns": installed,
       "bob/columns": installed,
