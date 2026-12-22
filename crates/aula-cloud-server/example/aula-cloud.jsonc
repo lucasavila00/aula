@@ -1,0 +1,13 @@
+// The settings of an install, at /etc/aula-cloud/aula-cloud.jsonc of the container.
+{
+  // The app and the media origin: two host names that both reach this server.
+  "app": "https://videos.example.com",
+  "media": "https://media.example.com",
+  "issuer": "https://keycloak.example.com/realms/videos",
+  // The client of the app at the issuer. Its secret is the environment variable OIDC_CLIENT_SECRET.
+  "clientId": "aula-cloud",
+  // The two volumes. `data` has the database and the git repositories: back it up.
+  // `builds` has the files that a build can make again: it needs no backup.
+  "data": "/data",
+  "builds": "/builds",
+}

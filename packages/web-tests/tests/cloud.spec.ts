@@ -7,26 +7,26 @@ import { join } from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
 
-import { expect, type Locator } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page } from "@playwright/test";
 import { CDN_FOLDER, CONTRACT_AULA } from "aula-cloud-core";
 import { faviconHref, type SiteList } from "aula-engine";
 
 import {
   APP,
+  type Cloud,
   endIssuerSession,
-  install,
+  inSteps,
   ISSUER,
-  localState,
   MEDIA,
   mcp,
   ROOT,
   findHosted,
   signIn,
+  type Step,
   webSession,
   test,
   appToken,
   CLIENT_SECRET,
-  wranglerDev,
   BAD_PROGRAM,
 } from "../cloud-setup.ts";
 import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
@@ -41,7 +41,8 @@ import { FIXTURES_SITE } from "../sites.ts";
 // aula-cloud end to end, as a company runs it (../cloud-setup.ts): a copy of example/ of
 // @beff/aula-cloud with the packed package, a local fake aula host that serves the hosted files
 // of the asset cache, and `wrangler dev` with the local URLs (on this machine, with its Containers
-// in Docker). The Worker starts with no player and no hosted file in R2: the first build gets
+// in Docker). The project cloud-server-chromium runs the same test on the Docker image of the server
+// in Rust, up to the last step that it can do (`inSteps`). The Worker starts with no player and no hosted file in R2: the first build gets
 // each hosted file that its site names from the fake host one time, and the player of its aula from a
 // fake npm registry one time, and the site plays from R2.
 // The app is the OAuth server of the MCP clients, and a real Keycloak (Docker, the
@@ -594,11 +595,14 @@ const videoCard = (video: string) => new RegExp(`^\\d+\\. ${video} \\d+ chapters
 
 const shellQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
 
-test("aula-cloud: builds give links that play, and git keeps a repository, with the tokens of the app", async ({
+test("aula-cloud: builds give links that play, and git keeps a repository, with the tokens of the app", ({
   browser,
   page,
   cloud,
-}) => {
+}) => inSteps(cloud.server, (step) => wholeApp(browser, page, cloud, step)));
+
+/** The long test: each step uses what the steps before it made. */
+async function wholeApp(browser: Browser, page: Page, cloud: Cloud, step: Step): Promise<void> {
   // About 5 minutes in CI. The limit stops a hang with its trace and the name of its step, before
   // the `globalTimeout` of playwright.config.ts (8.5 minutes, with the fixture `cloud`).
   test.setTimeout(360_000);
@@ -606,19 +610,18 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-e2e-"));
   // The packages at this checkout's version, packed (the fixture `cloud`): aula and its CLI for the
   // repositories in git (built while the app installs), the player and aula-cloud for the app.
-  const { packed } = cloud;
-  const aulaCli = packed.aulaCli();
+  const aulaCli = cloud.aulaCli();
   const app = join(temp.path, "videos-app");
-  await install(app, packed.cloud, HIGH_LIMITS);
-  await using local = await localState(app);
+  await using installed = await cloud.install(app, HIGH_LIMITS);
+  const local = installed.state;
   const { url: hostedUrl, sha256: hostedSha256, name: hostedName } = weightsOfFixtures();
-  await test.step("the install starts with no hosted file in R2", async () => {
-    expect(await local.r2Has(`cdn/${keyOfHostedUrl(hostedUrl)}`)).toBe(false);
+  await step("the install starts with no hosted file in R2", async () => {
+    expect(await local.hasFile(`cdn/${keyOfHostedUrl(hostedUrl)}`)).toBe(false);
     expect(cloud.host.requests).toEqual([]);
   });
-  // `wrangler dev` starts while the test publishes the packed aula and CLI on the fake npm registry and
+  // The server starts while the test publishes the packed aula and CLI on the fake npm registry and
   // makes the repositories.
-  const devStart = wranglerDev(app, "wrangler-dev.log", cloud.host.url, cloud.npm.url, cloud.releases.url);
+  const devStart = installed.start();
   await using _stopped = {
     [Symbol.asyncDispose]: async () => {
       await (await devStart)[Symbol.asyncDispose]();
@@ -698,7 +701,15 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         };
       });
 
-  await test.step("the discovery names the app as the authorization server of /mcp", async () => {
+  await step("/signed-out answers with no session, and does not send the browser to the issuer", async () => {
+    // The page after Sign out at an issuer with no end_session_endpoint (test/session.test.ts of
+    // the Worker): a redirect to the sign-in would sign the browser in again at once.
+    const answer = await fetch(`${APP}/signed-out`, { redirect: "manual" });
+    expect(answer.status).toBe(200);
+    expect(await answer.text()).toContain("You signed out of aula-cloud");
+  });
+
+  await step("the discovery names the app as the authorization server of /mcp", async () => {
     const resource = await fetch(`${APP}/.well-known/oauth-protected-resource/mcp`);
     expect(resource.status).toBe(200);
     expect(await resource.json()).toMatchObject({ resource: `${APP}/mcp`, authorization_servers: [APP] });
@@ -712,15 +723,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     });
   });
 
-  await test.step("/signed-out answers with no session, and does not send the browser to the issuer", async () => {
-    // The page after Sign out at an issuer with no end_session_endpoint (test/session.test.ts of
-    // the Worker): a redirect to the sign-in would sign the browser in again at once.
-    const answer = await fetch(`${APP}/signed-out`, { redirect: "manual" });
-    expect(answer.status).toBe(200);
-    expect(await answer.text()).toContain("You signed out of aula-cloud");
-  });
-
-  await test.step("the MCP server refuses each tool with no token", async () => {
+  await step("the MCP server refuses each tool with no token", async () => {
     const calls: [string, object][] = [
       ["list", {}],
       ["remote", { repository: "finance" }],
@@ -731,7 +734,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     }
   });
 
-  await test.step("the MCP server refuses a call with no token or a wrong token", async () => {
+  await step("the MCP server refuses a call with no token or a wrong token", async () => {
     for (const [what, bearer] of Object.entries({ none: null, "not a token": "abc" })) {
       const answer = await mcp(bearer, "tools/call", { name: "list", arguments: {} });
       expect(answer.status, what).toBe(401);
@@ -749,24 +752,27 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   let site = "";
   let cue = "";
 
-  await test.step("an MCP client registers, signs in, calls a tool, refreshes its token and calls a tool again", async () => {
-    const signed = await signIn(clientBrowser);
-    session = await webSession(clientBrowser);
-    expect(signed.expiresIn).toBe(3600);
-    expect((await tool(signed.access, "list", {})).refused).toBe(false);
-    const refreshed = await appToken({
-      grant_type: "refresh_token",
-      refresh_token: signed.refresh,
-      client_id: signed.client,
-    });
-    expect(refreshed.status).toBe(200);
-    if (refreshed.tokens == null) throw new Error("the refresh gave no tokens");
-    expect(refreshed.tokens.access).not.toBe(signed.access);
-    expect((await tool(refreshed.tokens.access, "list", {})).refused).toBe(false);
-    bearer = refreshed.tokens.access;
-  });
+  await step(
+    "an MCP client registers, signs in, calls a tool, refreshes its token and calls a tool again",
+    async () => {
+      const signed = await signIn(clientBrowser);
+      session = await webSession(clientBrowser);
+      expect(signed.expiresIn).toBe(3600);
+      expect((await tool(signed.access, "list", {})).refused).toBe(false);
+      const refreshed = await appToken({
+        grant_type: "refresh_token",
+        refresh_token: signed.refresh,
+        client_id: signed.client,
+      });
+      expect(refreshed.status).toBe(200);
+      if (refreshed.tokens == null) throw new Error("the refresh gave no tokens");
+      expect(refreshed.tokens.access).not.toBe(signed.access);
+      expect((await tool(refreshed.tokens.access, "list", {})).refused).toBe(false);
+      bearer = refreshed.tokens.access;
+    },
+  );
 
-  await test.step("a refresh fails once the session at Keycloak ended, and the client must sign in again", async () => {
+  await step("a refresh fails once the session at Keycloak ended, and the client must sign in again", async () => {
     // A second client, in its own context. The app's sign-in asks for offline_access, whose
     // offline tokens survive a browser sign-out: revoke alice's consent and offline tokens for
     // the app's client at Keycloak, which makes the refresh fail.
@@ -783,7 +789,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect((await mcp(signed.access, "tools/call", { name: "list", arguments: {} })).status).toBe(401);
   });
 
-  await test.step("the MCP server says how to use the app: its instructions and the tool descriptions", async () => {
+  await step("the MCP server says how to use the app: its instructions and the tool descriptions", async () => {
     const started = await rpc(bearer, "initialize", {
       protocolVersion: "2025-06-18",
       capabilities: {},
@@ -931,7 +937,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   /** The commit of the draft of each row of the build contract (CONTRACT_ROWS), by its version. */
   const rowCommits: Record<string, string> = {};
 
-  await test.step("with no project, the home page says what a project is, and New project asks for a name", async () => {
+  await step("with no project, the home page says what a project is, and New project asks for a name", async () => {
     const first = await clientBrowser.newPage();
     await first.goto(`${APP}/`);
     await expect(first.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
@@ -951,71 +957,77 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await first.close();
   });
 
-  await test.step("remote makes a repository; a branch push goes through, also one over 1 MiB, and list shows it at once", async () => {
-    expect((await tool(bearer, "list", {})).text).toContain("no repository yet");
-    expect((await tool(bearer, "remote", { repository: "../finance" })).refused).toBe(true);
-    const remote = await remoteGit(bearer, "finance");
-    expect(remote.command).toContain('-c user.name="Alice Example"');
-    expect(remote.command).toContain('-c user.email="alice@example.com"');
-    gitShellOk(temp.path, remote.command);
-    expect(gitOk(work, "remote", "get-url", "origin")).toBe(remote.url);
-    expect(gitOk(work, "remote", "get-url", "origin")).not.toContain(remote.token);
-    expect(gitOk(work, "config", "user.name")).toBe("Alice Example");
-    expect(gitOk(work, "config", "user.email")).toBe("alice@example.com");
-    // The repository with recording.bin (2 MiB): over 1 MiB, git sends a
-    // probe request first (its body is only a flush, 0000).
-    await cp(source, work, { recursive: true });
-    gitOk(work, "switch", "-c", "maria/two-columns");
-    gitOk(work, "add", ".");
-    gitOk(work, "commit", "-m", "two columns");
-    gitOk(work, "push", "origin", "maria/two-columns");
-    commits["maria/two-columns"] = gitOk(work, "rev-parse", "HEAD");
-    // The guard writes the head and an accepted build when Artifacts accepts the push: list shows
-    // the draft before the push event starts the Workflow.
-    expect(await listed("finance", "maria/two-columns")).toMatch(
-      /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}: building: [a-zA-Z: ]+, \d+ s\n {4}draft page: \S+$/,
-    );
-  });
+  await step(
+    "remote makes a repository; a branch push goes through, also one over 1 MiB, and list shows it at once",
+    async () => {
+      expect((await tool(bearer, "list", {})).text).toContain("no repository yet");
+      expect((await tool(bearer, "remote", { repository: "../finance" })).refused).toBe(true);
+      const remote = await remoteGit(bearer, "finance");
+      expect(remote.command).toContain('-c user.name="Alice Example"');
+      expect(remote.command).toContain('-c user.email="alice@example.com"');
+      gitShellOk(temp.path, remote.command);
+      expect(gitOk(work, "remote", "get-url", "origin")).toBe(remote.url);
+      expect(gitOk(work, "remote", "get-url", "origin")).not.toContain(remote.token);
+      expect(gitOk(work, "config", "user.name")).toBe("Alice Example");
+      expect(gitOk(work, "config", "user.email")).toBe("alice@example.com");
+      // The repository with recording.bin (2 MiB): over 1 MiB, git sends a
+      // probe request first (its body is only a flush, 0000).
+      await cp(source, work, { recursive: true });
+      gitOk(work, "switch", "-c", "maria/two-columns");
+      gitOk(work, "add", ".");
+      gitOk(work, "commit", "-m", "two columns");
+      gitOk(work, "push", "origin", "maria/two-columns");
+      commits["maria/two-columns"] = gitOk(work, "rev-parse", "HEAD");
+      // The guard writes the head and an accepted build when Artifacts accepts the push: list shows
+      // the draft before the push event starts the Workflow.
+      expect(await listed("finance", "maria/two-columns")).toMatch(
+        /^ {2}two columns \(maria\/two-columns\) @[0-9a-f]{40}: building: [a-zA-Z: ]+, \d+ s\n {4}draft page: \S+$/,
+      );
+    },
+  );
 
-  await test.step("an expired or wrong token, or two tokens, says how to fix it, and a push and fetch after the refresh work", async () => {
-    const message = `fatal: remote error: the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the repository "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>"`;
-    const fresh = await remoteGit(bearer, "finance");
-    // Artifacts does not check the expiry in the text of the token: it keeps the expiry with the
-    // token. Change one character of the token itself so Artifacts refuses it with 401, as it
-    // refuses an expired token.
-    const query = fresh.token.indexOf("?");
-    const end = query < 0 ? fresh.token.length : query;
-    expect(end).toBeGreaterThan(0);
-    const wrong = `${fresh.token.slice(0, end - 1)}${fresh.token.charAt(end - 1) === "0" ? "1" : "0"}${fresh.token.slice(end)}`;
-    expect(wrong).not.toBe(fresh.token);
-    gitOk(work, "config", `http.${APP}/git/.extraHeader`, `Authorization: Bearer ${wrong}`);
-    const pushed = git(work, "push", "origin", "HEAD:refs/heads/wrong-token");
-    expect(pushed.status).not.toBe(0);
-    expect(pushed.output).toContain(message);
-    const fetched = git(work, "fetch", "origin");
-    expect(fetched.status).not.toBe(0);
-    expect(fetched.output).toContain(message);
-    const remote = await remoteGit(bearer, "finance");
-    gitOk(work, "config", `http.${APP}/git/.extraHeader`, `Authorization: Bearer ${remote.token}`);
-    gitOk(work, "push", "origin", "maria/two-columns");
-    gitOk(work, "fetch", "origin");
-    expect(gitOk(work, "ls-remote", "origin", "refs/heads/wrong-token")).toBe("");
-    // A -c with a second token, in a clone that keeps one: git sends two Authorization headers.
-    const twice = git(
-      work,
-      "-c",
-      `http.${APP}/git/.extraHeader=Authorization: Bearer ${fresh.token}`,
-      "push",
-      "origin",
-      "HEAD:refs/heads/two-tokens",
-    );
-    expect(twice.status).not.toBe(0);
-    expect(twice.output).toContain(
-      `fatal: remote error: this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the repository "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>" (it replaces the old one), and do not also pass -c`,
-    );
-  });
+  await step(
+    "an expired or wrong token, or two tokens, says how to fix it, and a push and fetch after the refresh work",
+    async () => {
+      const message = `fatal: remote error: the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the repository "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>"`;
+      const fresh = await remoteGit(bearer, "finance");
+      // Artifacts does not check the expiry in the text of the token: it keeps the expiry with the
+      // token. Change one character of the token itself so Artifacts refuses it with 401, as it
+      // refuses an expired token.
+      const query = fresh.token.indexOf("?");
+      const end = query < 0 ? fresh.token.length : query;
+      expect(end).toBeGreaterThan(0);
+      const wrong = `${fresh.token.slice(0, end - 1)}${fresh.token.charAt(end - 1) === "0" ? "1" : "0"}${fresh.token.slice(end)}`;
+      expect(wrong).not.toBe(fresh.token);
+      gitOk(work, "config", `http.${APP}/git/.extraHeader`, `Authorization: Bearer ${wrong}`);
+      const pushed = git(work, "push", "origin", "HEAD:refs/heads/wrong-token");
+      expect(pushed.status).not.toBe(0);
+      expect(pushed.output).toContain(message);
+      const fetched = git(work, "fetch", "origin");
+      expect(fetched.status).not.toBe(0);
+      expect(fetched.output).toContain(message);
+      const remote = await remoteGit(bearer, "finance");
+      gitOk(work, "config", `http.${APP}/git/.extraHeader`, `Authorization: Bearer ${remote.token}`);
+      gitOk(work, "push", "origin", "maria/two-columns");
+      gitOk(work, "fetch", "origin");
+      expect(gitOk(work, "ls-remote", "origin", "refs/heads/wrong-token")).toBe("");
+      // A -c with a second token, in a clone that keeps one: git sends two Authorization headers.
+      const twice = git(
+        work,
+        "-c",
+        `http.${APP}/git/.extraHeader=Authorization: Bearer ${fresh.token}`,
+        "push",
+        "origin",
+        "HEAD:refs/heads/two-tokens",
+      );
+      expect(twice.status).not.toBe(0);
+      expect(twice.output).toContain(
+        `fatal: remote error: this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the repository "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>" (it replaces the old one), and do not also pass -c`,
+      );
+    },
+  );
 
-  await test.step("a second remote clones the branch back", async () => {
+  await step("a second remote clones the branch back", async () => {
     const back = join(temp.path, "finance-back");
     const remote = await remoteGit(bearer, "finance");
     const clone = remote.command.replace("git clone ", "git clone --branch maria/two-columns ");
@@ -1033,51 +1045,54 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   let firstHosted: string[] = [];
   /** The site list of the first build. */
   let firstList: SiteList;
-  await test.step("the first build gets each hosted file that its site names from aula's host one time, and stores one player", async () => {
-    await expect
-      .poll(
-        async () => {
-          const line = await listed("finance", "maria/two-columns");
-          return line.includes(": building") ? "" : line;
-        },
-        { timeout: 300_000, intervals: [2000] },
-      )
-      .toContain(preview("maria/two-columns", "two-columns"));
-    // The build made new cues, and started one Container.
-    expect(aiCalls().length).toBeGreaterThan(0);
-    expect(containerStarts(base)).toBe(1);
-    firstHosted = [...cloud.host.requests];
-    expect(new Set(firstHosted).size, firstHosted.join("\n")).toBe(firstHosted.length);
-    expect(firstHosted).toContain(new URL(hostedUrl).pathname);
-    const { page: videoPage, get } = await sitePage(preview("maria/two-columns", "two-columns"), session);
-    firstList = await siteListOf(videoPage, get);
-    expect(firstList.paths.hosted.length).toBeGreaterThan(1);
-    for (const { key } of firstList.paths.hosted) {
-      expect(firstHosted, key).toContain(`/${CDN_FOLDER}${key}`);
-      expect(await local.r2Has(`cdn/${key}`), key).toBe(true);
-    }
-    // The player of this aula is in R2, from npm.
-    expect(storedPlayers()).toEqual([VERSION]);
-    expect(askedPlayer(VERSION)).toBe(1);
-    expect(await local.r2Has(`npm/${VERSION}.json`)).toBe(true);
-    // The result of a build is at its build id, and no route writes a running/ object.
-    expect(await local.r2Has(`builds/finance@${base}/1.json`)).toBe(true);
-    expect(await local.r2Has(`running/finance/${base}.json`)).toBe(false);
-  });
+  await step(
+    "the first build gets each hosted file that its site names from aula's host one time, and stores one player",
+    async () => {
+      await expect
+        .poll(
+          async () => {
+            const line = await listed("finance", "maria/two-columns");
+            return line.includes(": building") ? "" : line;
+          },
+          { timeout: 300_000, intervals: [2000] },
+        )
+        .toContain(preview("maria/two-columns", "two-columns"));
+      // The build made new cues, and started one Container.
+      expect(aiCalls().length).toBeGreaterThan(0);
+      expect(containerStarts(base)).toBe(1);
+      firstHosted = [...cloud.host.requests];
+      expect(new Set(firstHosted).size, firstHosted.join("\n")).toBe(firstHosted.length);
+      expect(firstHosted).toContain(new URL(hostedUrl).pathname);
+      const { page: videoPage, get } = await sitePage(preview("maria/two-columns", "two-columns"), session);
+      firstList = await siteListOf(videoPage, get);
+      expect(firstList.paths.hosted.length).toBeGreaterThan(1);
+      for (const { key } of firstList.paths.hosted) {
+        expect(firstHosted, key).toContain(`/${CDN_FOLDER}${key}`);
+        expect(await local.hasFile(`cdn/${key}`), key).toBe(true);
+      }
+      // The player of this aula is in R2, from npm.
+      expect(storedPlayers()).toEqual([VERSION]);
+      expect(askedPlayer(VERSION)).toBe(1);
+      expect(await local.hasFile(`npm/${VERSION}.json`)).toBe(true);
+      // The result of a build is at its build id, and no route writes a running/ object.
+      expect(await local.hasFile(`builds/finance@${base}/1.json`)).toBe(true);
+      expect(await local.hasFile(`running/finance/${base}.json`)).toBe(false);
+    },
+  );
 
-  await test.step("the same push event twice makes one build", async () => {
+  await step("the same push event twice makes one build", async () => {
     // Push the same commit to another branch: Artifacts sends a second push event for the same
     // commit, and the Builder of the commit accepts and runs one build.
     gitOk(work, "push", "origin", `${base}:refs/heads/same-commit-base`);
     await expect
       .poll(() => listed("finance", "same-commit-base"), { timeout: 60_000, intervals: [500] })
       .toContain(`@${base}: `);
-    expect(
-      await local.d1Rows(`SELECT id, n FROM builds WHERE repository = 'finance' AND "commit" = '${base}'`),
-    ).toEqual([{ id: `finance@${base}/1`, n: 1 }]);
+    expect(await local.rows(`SELECT id, n FROM builds WHERE repository = 'finance' AND "commit" = '${base}'`)).toEqual([
+      { id: `finance@${base}/1`, n: 1 },
+    ]);
   });
 
-  await test.step("each push starts a build", async () => {
+  await step("each push starts a build", async () => {
     // A second repository, of one video: its build runs with those of finance.
     const remote = await remoteGit(bearer, "onboarding");
     gitShellOk(temp.path, `${remote.command} ${shellQuote(onboarding)}`);
@@ -1166,7 +1181,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     });
   });
 
-  await test.step("a push with another committer email is refused; the author is not checked", async () => {
+  await step("a push with another committer email is refused; the author is not checked", async () => {
     const name = "bob-wrong-email";
     // From the commit of portuguese: its build fails at once, and adds no full build to the others.
     gitOk(work, "switch", "-c", name, commits["portuguese"] ?? "");
@@ -1188,12 +1203,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     commits[name] = amended;
   });
 
-  await test.step("the builds list shows a build while it is building, and then its state", async () => {
+  await step("the builds list shows a build while it is building, and then its state", async () => {
     await expect
       .poll(() => writerHtml(session, "/builds"), { timeout: 180_000, intervals: [1000] })
       .toMatch(/"state":"(?:accepted|queued|running)"/);
   });
-  await test.step("each push is built: list gives its step while it runs, then its links or its errors", async () => {
+  await step("each push is built: list gives its step while it runs, then its links or its errors", async () => {
     const names = [
       ...Object.keys(commits).map((name) => ["finance", name] as const),
       ["onboarding", "first-week"] as const,
@@ -1291,7 +1306,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(zoey).toContain("hosted files failed");
     const wrong = new RegExp(`${cloud.host.url}/${CDN_FOLDER}(\\S+) does not have its SHA-256`).exec(zoey);
     expect(wrong, zoey).not.toBeNull();
-    expect(await local.r2Has(`cdn/${wrong?.[1] ?? ""}`)).toBe(false);
+    expect(await local.hasFile(`cdn/${wrong?.[1] ?? ""}`)).toBe(false);
     expect(zoey).not.toContain(`${APP}/r/`);
     const noVersion = await listed("finance", "no-version");
     expect(noVersion).toContain("aula 99.0.0 has no program: https://github.com/lucasavila00/aula/releases/download/");
@@ -1301,7 +1316,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       `aula-${BAD_PROGRAM}-linux-x64.tar.gz of the release of aula ${BAD_PROGRAM} does not have its SHA-256`,
     );
     expect(badProgram).not.toContain(`${APP}/r/`);
-    expect(await local.r2Has("npm/99.0.0.json")).toBe(false);
+    expect(await local.hasFile("npm/99.0.0.json")).toBe(false);
     const badVersion = await listed("finance", "bad-version");
     expect(badVersion).toContain("the version of the installed @beff/aula-cli is not x.y.z");
     expect(badVersion).not.toContain("aula build failed");
@@ -1333,46 +1348,52 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(storedPlayers().toSorted()).toEqual([VERSION, ...CONTRACT_ROWS].toSorted());
   });
 
-  await test.step("the builds list has the passed and failed states, and a failed build names its step", async () => {
+  await step("the builds list has the passed and failed states, and a failed build names its step", async () => {
     const html = await writerHtml(session, "/builds");
     expect(html).toContain('"state":"passed"');
     expect(html).toContain('"state":"failed"');
     expect(html).toContain('"step":"aula build"');
   });
 
-  await test.step("with no route to aula's host, a repository whose cloud is the app checks with the hosted files of the app", async () => {
-    // A repository of two-columns whose aula.json names the app as its cloud, with the packages of the
-    // fixtures, and an empty asset cache: the CLI must download the voice weights.
-    const root = join(temp.path, "cloud-root");
-    await cp(join(ROOT, "fixtures/two-columns"), join(root, "two-columns"), { recursive: true });
-    await symlink(join(ROOT, "fixtures/node_modules"), join(root, "node_modules"));
-    await writeFile(join(root, "package.json"), JSON.stringify({ name: "cloud-root", private: true, type: "module" }));
-    await writeFile(
-      join(root, "aula.json"),
-      JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", cloud: APP }),
-    );
-    await writeFile(
-      join(root, "theme.ts"),
-      'const theme = {narration:{narrator:"cloud-aura2/pandora"}};\nexport default theme;\n',
-    );
-    await writeFile(join(root, "index.ts"), 'export { default } from "./two-columns/index.ts";\n');
-    const cache = join(temp.path, "cloud-cache");
-    const env = { ...OFFLINE, AULA_CACHE: cache };
-    const blocked = spawnSync(
-      process.execPath,
-      ["-e", `fetch("${HOSTED_ORIGIN}/").then(() => process.exit(0), () => process.exit(3))`],
-      { env, timeout: 30_000 },
-    );
-    expect(blocked.status).toBe(3);
-    const aula = (...args: string[]) => {
-      const done = spawnSync(AULA, args, { cwd: root, env, encoding: "utf8", timeout: 300_000 });
-      expect(done.status, done.stdout + done.stderr).toBe(0);
-    };
-    aula("check");
-    expect(existsSync(join(cache, hostedSha256, hostedName))).toBe(true);
-  });
+  await step(
+    "with no route to aula's host, a repository whose cloud is the app checks with the hosted files of the app",
+    async () => {
+      // A repository of two-columns whose aula.json names the app as its cloud, with the packages of the
+      // fixtures, and an empty asset cache: the CLI must download the voice weights.
+      const root = join(temp.path, "cloud-root");
+      await cp(join(ROOT, "fixtures/two-columns"), join(root, "two-columns"), { recursive: true });
+      await symlink(join(ROOT, "fixtures/node_modules"), join(root, "node_modules"));
+      await writeFile(
+        join(root, "package.json"),
+        JSON.stringify({ name: "cloud-root", private: true, type: "module" }),
+      );
+      await writeFile(
+        join(root, "aula.json"),
+        JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", cloud: APP }),
+      );
+      await writeFile(
+        join(root, "theme.ts"),
+        'const theme = {narration:{narrator:"cloud-aura2/pandora"}};\nexport default theme;\n',
+      );
+      await writeFile(join(root, "index.ts"), 'export { default } from "./two-columns/index.ts";\n');
+      const cache = join(temp.path, "cloud-cache");
+      const env = { ...OFFLINE, AULA_CACHE: cache };
+      const blocked = spawnSync(
+        process.execPath,
+        ["-e", `fetch("${HOSTED_ORIGIN}/").then(() => process.exit(0), () => process.exit(3))`],
+        { env, timeout: 30_000 },
+      );
+      expect(blocked.status).toBe(3);
+      const aula = (...args: string[]) => {
+        const done = spawnSync(AULA, args, { cwd: root, env, encoding: "utf8", timeout: 300_000 });
+        expect(done.status, done.stdout + done.stderr).toBe(0);
+      };
+      aula("check");
+      expect(existsSync(join(cache, hostedSha256, hostedName))).toBe(true);
+    },
+  );
 
-  await test.step("code in the Container reaches only npm's registry and the hosted files of R2", async () => {
+  await step("code in the Container reaches only npm's registry and the hosted files of R2", async () => {
     const egress = await listed("finance", "egress");
     expect(egress).toContain("npm ci failed");
     for (const line of [
@@ -1400,7 +1421,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   // Chromium fails requests in flight with ERR_NETWORK_CHANGED, which stops the page load. The
   // cloud project preloads a filter of Chromium's network-change detector (playwright.config.ts);
   // signing in after the builds also keeps the browser idle while the Containers stop.
-  await test.step("the web app signs in at Keycloak", async () => {
+  await step("the web app signs in at Keycloak", async () => {
     const link = `${APP}/projects/finance/tree/${commits["maria/two-columns"] ?? ""}?tab=commits`;
     await page.goto(link);
     await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
@@ -1412,7 +1433,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.getByRole("button", { name: "alice@example.com" })).toBeVisible();
   });
 
-  await test.step("the preview link of a commit stays on the app and plays in its frame", async () => {
+  await step("the preview link of a commit stays on the app and plays in its frame", async () => {
     const single = await frameUrlOf(`${APP}/r/onboarding/@${firstWeek}/?t=2`, session);
     expect(new URL(single).searchParams.get("t")).toBe("2");
     const link = preview("maria/two-columns", "two-columns");
@@ -1495,33 +1516,36 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await plays(page);
   });
 
-  await test.step("Cloud speaks the video from the cues of its build at once, with captions, and calls no model", async () => {
-    const calls = aiCalls().length;
-    // Still no kept setting: "Use initial" is the voice of the build.
-    await page.goto(preview("maria/two-columns", "two-columns"));
-    const frame = page.frameLocator("iframe");
-    const player = frame.locator("main");
-    await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    await expectPlayingVoice(page, "voice Pandora", frame, 120_000);
-    // The page of the site is the player full: its Narrator row lists the voice of the build
-    // first, as the initial voice.
-    await press(frame.getByRole("button", { name: "Settings" }), frame);
-    await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
-    const dialog = frame.getByRole("dialog", { name: "Narrator" });
-    await expect(dialog.locator(".voices-list button").first()).toHaveAccessibleName(/^Use initial \(Pandora\)/);
-    await expect(dialog.locator(".voices-list section button").first()).toHaveAttribute(
-      "data-voice",
-      "cloud-aura2/pandora",
-    );
-    await dialog.getByRole("button", { name: "Close" }).click();
-    await expect(dialog).toBeHidden();
-    await frame.locator("main .play").click();
-    await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
-    await expect(frame.getByRole("alert")).toBeHidden();
-    expect(aiCalls().length).toBe(calls);
-  });
+  await step(
+    "Cloud speaks the video from the cues of its build at once, with captions, and calls no model",
+    async () => {
+      const calls = aiCalls().length;
+      // Still no kept setting: "Use initial" is the voice of the build.
+      await page.goto(preview("maria/two-columns", "two-columns"));
+      const frame = page.frameLocator("iframe");
+      const player = frame.locator("main");
+      await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+      await expectPlayingVoice(page, "voice Pandora", frame, 120_000);
+      // The page of the site is the player full: its Narrator row lists the voice of the build
+      // first, as the initial voice.
+      await press(frame.getByRole("button", { name: "Settings" }), frame);
+      await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
+      const dialog = frame.getByRole("dialog", { name: "Narrator" });
+      await expect(dialog.locator(".voices-list button").first()).toHaveAccessibleName(/^Use initial \(Pandora\)/);
+      await expect(dialog.locator(".voices-list section button").first()).toHaveAttribute(
+        "data-voice",
+        "cloud-aura2/pandora",
+      );
+      await dialog.getByRole("button", { name: "Close" }).click();
+      await expect(dialog).toBeHidden();
+      await frame.locator("main .play").click();
+      await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
+      await expect(frame.getByRole("alert")).toBeHidden();
+      expect(aiCalls().length).toBe(calls);
+    },
+  );
 
-  await test.step("the player of each row of the build contract plays its video with the cloud voice", async () => {
+  await step("the player of each row of the build contract plays its video with the cloud voice", async () => {
     for (const row of CONTRACT_ROWS) {
       const commit = rowCommits[row] ?? "";
       await page.goto(`${APP}/r/onboarding/@${commit}/two-columns-short/`);
@@ -1539,112 +1563,115 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     }
   });
 
-  await test.step("watch gives the card URL of a video and its player: a page with no cookie reads them, another token gets 403", async () => {
-    const result = await rpc(bearer, "tools/call", {
-      name: "watch",
-      arguments: { link: preview("maria/two-columns", "two-columns") },
-    });
-    expect(result["isError"], JSON.stringify(result)).not.toBe(true);
-    const urls: unknown = result["structuredContent"];
-    // The lite start data of contract 1: the site root of the card, the video and its page.
-    const start: unknown = Reflect.get(Object(urls), "start");
-    expect(start).toMatchObject({ contract: 1, video: "two-columns", page: "two-columns/" });
-    const card = `${String(Reflect.get(Object(start), "site"))}${String(Reflect.get(Object(start), "page"))}`;
-    const player = String(Reflect.get(Object(urls), "player"));
-    const token = new RegExp(`^${MEDIA}/card/([\\w-]+\\.[\\w-]+)/s/${site}/two-columns/$`).exec(card)?.[1] ?? "";
-    expect(token, "the card URL has a token").not.toBe("");
-    expect(playerAulaOf(player), player).toBe(VERSION);
-    // A video of another commit with the same aula has the same player URL: a browser
-    // keeps one engine.
-    const sameAula = await rpc(bearer, "tools/call", {
-      name: "watch",
-      arguments: { link: preview("bob/columns", "two-columns") },
-    });
-    expect(String(Reflect.get(Object(sameAula["structuredContent"]), "player"))).toBe(player);
-    const html = await (await openFile(card)).text();
-    // The page of a video sets its base at the site root (`../` from `<video>/`): the player
-    // files it names relative to that base are served at /card/<token>/s/<id>/aula-npm/assets/.
-    const baseHref = /<base href="([^"]*)" \/>/.exec(html)?.[1];
-    expect(baseHref, "the page of the video names the site root as its base").toBe("../");
-    const asset = /(?:src|href)="([^"]*aula-npm\/assets\/[^"]+\.js)"/.exec(html)?.[1] ?? "";
-    expect(asset, "the page of the video loads a player file").not.toBe("");
-    const assetUrl = new URL(asset, new URL(baseHref ?? "", card)).href;
-    expect(assetUrl.startsWith(`${MEDIA}/card/${token}/s/${site}/aula-npm/assets/`), assetUrl).toBe(true);
-    const assetBytes = Buffer.from(await (await openFile(assetUrl)).arrayBuffer());
-    const manifest = await manifestUrl(card, async (url) => (await openFile(url)).text());
-    const manifestName = manifest.slice(card.length);
-    const bundle: unknown = await (await openFile(manifest)).json();
-    expect(Reflect.get(Object(bundle), "title")).toBe("Two Columns");
-    expect(await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-host.json`)).json()).toEqual(HOST_DATA);
-    expect(cue).toMatch(/^[0-9a-f]{64}$/);
-    expect(
-      (await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-cue/${cue}`)).arrayBuffer()).byteLength,
-    ).toBeGreaterThan(0);
-    // The player of the aula version, with no token: the same bytes, for every card.
-    const npmPath = assetUrl.slice(`${MEDIA}/card/${token}/s/${site}/aula-npm/`.length);
-    const shared = await openFile(`${MEDIA}/aula-npm/${VERSION}/${npmPath}`);
-    expect(shared.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
-    // The page of the card is asked for again each time, and the token still gives it.
-    const cardPage = await openFile(card);
-    expect(cardPage.headers.get("cache-control")).toBe("no-cache");
-    const knownPage = await fetch(card, { headers: { "If-None-Match": cardPage.headers.get("etag") ?? "" } });
-    expect(knownPage.status).toBe(304);
-    await knownPage.body?.cancel();
-    expect(Buffer.from(await shared.arrayBuffer()).equals(assetBytes)).toBe(true);
-    expect((await fetch(`${MEDIA}/aula-npm/${VERSION}/two-columns/index.html`)).status).toBe(404);
-    // No other path serves the player or a CDN file: not /public/player/<version>/, and not /<key>.
-    expect((await fetch(`${MEDIA}/public/player/${VERSION}/${npmPath}`)).status).toBe(404);
-    const weights = firstList.paths.hosted[0]?.key ?? "";
-    expect(weights).not.toBe("");
-    for (const origin of [APP, MEDIA]) {
-      const answer = await fetch(`${origin}/${weights}`);
-      expect(answer.status, `${origin}/${weights}`).toBe(404);
-      await answer.body?.cancel();
-    }
-    // A CDN file at /aula-cdn/<key> on both origins, for anyone; a key that aula's CDN does not
-    // have is 404.
-    for (const origin of [APP, MEDIA]) {
-      const answer = await fetch(`${origin}/aula-cdn/${weights}`);
-      expect(answer.status, `${origin}/aula-cdn/${weights}`).toBe(200);
-      expect(answer.headers.get("access-control-allow-origin")).toBe("*");
-      await answer.body?.cancel();
-      const missing = `${origin}/aula-cdn/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw`;
-      expect((await fetch(missing)).status, missing).toBe(404);
-    }
-    // A changed token, an expired token and a token of another site get 403.
-    const [payload = "", signature = ""] = token.split(".");
-    const changed = `${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
-    const now = Math.floor(Date.now() / 1000);
-    const expired = signedToken({ kind: "media-card", site, exp: now - 60 });
-    const otherSite = signedToken({ kind: "media-card", site: "nosuchlinkxx", exp: now + 3600 });
-    const grantKind = signedToken({ kind: "media-session", site, exp: now + 3600 });
-    for (const bad of [changed, expired, otherSite, grantKind]) {
-      const answer = await fetch(`${MEDIA}/card/${bad}/s/${site}/two-columns/${manifestName}`, {
-        headers: { Origin: "null" },
+  await step(
+    "watch gives the card URL of a video and its player: a page with no cookie reads them, another token gets 403",
+    async () => {
+      const result = await rpc(bearer, "tools/call", {
+        name: "watch",
+        arguments: { link: preview("maria/two-columns", "two-columns") },
       });
-      expect(answer.status).toBe(403);
-    }
-    // A token that the tests sign for this site works: the 403s above come from their claims.
-    expect(
-      (
-        await fetch(
-          `${MEDIA}/card/${signedToken({ kind: "media-card", site, exp: now + 3600 })}/s/${site}/two-columns/${manifestName}`,
-        )
-      ).status,
-    ).toBe(200);
-    // /s/<id>/ still needs the grant or the cookie, but its player at /s/<id>/aula-npm/ is public.
-    expect((await fetch(`${MEDIA}/s/${site}/two-columns/${manifestName}`)).status).toBe(403);
-    const sitePlayer = await fetch(`${MEDIA}/s/${site}/aula-npm/${npmPath}`);
-    expect(sitePlayer.status).toBe(200);
-    expect(Buffer.from(await sitePlayer.arrayBuffer()).equals(assetBytes)).toBe(true);
-    // watch refuses a link that is not a video of the app.
-    const other = "https://example.com/r/finance/two-columns/";
-    const refused = await tool(bearer, "watch", { link: other });
-    expect(refused.refused).toBe(true);
-    expect(refused.text).toContain(`${other} is not a link of this app`);
-  });
+      expect(result["isError"], JSON.stringify(result)).not.toBe(true);
+      const urls: unknown = result["structuredContent"];
+      // The lite start data of contract 1: the site root of the card, the video and its page.
+      const start: unknown = Reflect.get(Object(urls), "start");
+      expect(start).toMatchObject({ contract: 1, video: "two-columns", page: "two-columns/" });
+      const card = `${String(Reflect.get(Object(start), "site"))}${String(Reflect.get(Object(start), "page"))}`;
+      const player = String(Reflect.get(Object(urls), "player"));
+      const token = new RegExp(`^${MEDIA}/card/([\\w-]+\\.[\\w-]+)/s/${site}/two-columns/$`).exec(card)?.[1] ?? "";
+      expect(token, "the card URL has a token").not.toBe("");
+      expect(playerAulaOf(player), player).toBe(VERSION);
+      // A video of another commit with the same aula has the same player URL: a browser
+      // keeps one engine.
+      const sameAula = await rpc(bearer, "tools/call", {
+        name: "watch",
+        arguments: { link: preview("bob/columns", "two-columns") },
+      });
+      expect(String(Reflect.get(Object(sameAula["structuredContent"]), "player"))).toBe(player);
+      const html = await (await openFile(card)).text();
+      // The page of a video sets its base at the site root (`../` from `<video>/`): the player
+      // files it names relative to that base are served at /card/<token>/s/<id>/aula-npm/assets/.
+      const baseHref = /<base href="([^"]*)" \/>/.exec(html)?.[1];
+      expect(baseHref, "the page of the video names the site root as its base").toBe("../");
+      const asset = /(?:src|href)="([^"]*aula-npm\/assets\/[^"]+\.js)"/.exec(html)?.[1] ?? "";
+      expect(asset, "the page of the video loads a player file").not.toBe("");
+      const assetUrl = new URL(asset, new URL(baseHref ?? "", card)).href;
+      expect(assetUrl.startsWith(`${MEDIA}/card/${token}/s/${site}/aula-npm/assets/`), assetUrl).toBe(true);
+      const assetBytes = Buffer.from(await (await openFile(assetUrl)).arrayBuffer());
+      const manifest = await manifestUrl(card, async (url) => (await openFile(url)).text());
+      const manifestName = manifest.slice(card.length);
+      const bundle: unknown = await (await openFile(manifest)).json();
+      expect(Reflect.get(Object(bundle), "title")).toBe("Two Columns");
+      expect(await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-host.json`)).json()).toEqual(HOST_DATA);
+      expect(cue).toMatch(/^[0-9a-f]{64}$/);
+      expect(
+        (await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-cue/${cue}`)).arrayBuffer()).byteLength,
+      ).toBeGreaterThan(0);
+      // The player of the aula version, with no token: the same bytes, for every card.
+      const npmPath = assetUrl.slice(`${MEDIA}/card/${token}/s/${site}/aula-npm/`.length);
+      const shared = await openFile(`${MEDIA}/aula-npm/${VERSION}/${npmPath}`);
+      expect(shared.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+      // The page of the card is asked for again each time, and the token still gives it.
+      const cardPage = await openFile(card);
+      expect(cardPage.headers.get("cache-control")).toBe("no-cache");
+      const knownPage = await fetch(card, { headers: { "If-None-Match": cardPage.headers.get("etag") ?? "" } });
+      expect(knownPage.status).toBe(304);
+      await knownPage.body?.cancel();
+      expect(Buffer.from(await shared.arrayBuffer()).equals(assetBytes)).toBe(true);
+      expect((await fetch(`${MEDIA}/aula-npm/${VERSION}/two-columns/index.html`)).status).toBe(404);
+      // No other path serves the player or a CDN file: not /public/player/<version>/, and not /<key>.
+      expect((await fetch(`${MEDIA}/public/player/${VERSION}/${npmPath}`)).status).toBe(404);
+      const weights = firstList.paths.hosted[0]?.key ?? "";
+      expect(weights).not.toBe("");
+      for (const origin of [APP, MEDIA]) {
+        const answer = await fetch(`${origin}/${weights}`);
+        expect(answer.status, `${origin}/${weights}`).toBe(404);
+        await answer.body?.cancel();
+      }
+      // A CDN file at /aula-cdn/<key> on both origins, for anyone; a key that aula's CDN does not
+      // have is 404.
+      for (const origin of [APP, MEDIA]) {
+        const answer = await fetch(`${origin}/aula-cdn/${weights}`);
+        expect(answer.status, `${origin}/aula-cdn/${weights}`).toBe(200);
+        expect(answer.headers.get("access-control-allow-origin")).toBe("*");
+        await answer.body?.cancel();
+        const missing = `${origin}/aula-cdn/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw`;
+        expect((await fetch(missing)).status, missing).toBe(404);
+      }
+      // A changed token, an expired token and a token of another site get 403.
+      const [payload = "", signature = ""] = token.split(".");
+      const changed = `${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
+      const now = Math.floor(Date.now() / 1000);
+      const expired = signedToken({ kind: "media-card", site, exp: now - 60 });
+      const otherSite = signedToken({ kind: "media-card", site: "nosuchlinkxx", exp: now + 3600 });
+      const grantKind = signedToken({ kind: "media-session", site, exp: now + 3600 });
+      for (const bad of [changed, expired, otherSite, grantKind]) {
+        const answer = await fetch(`${MEDIA}/card/${bad}/s/${site}/two-columns/${manifestName}`, {
+          headers: { Origin: "null" },
+        });
+        expect(answer.status).toBe(403);
+      }
+      // A token that the tests sign for this site works: the 403s above come from their claims.
+      expect(
+        (
+          await fetch(
+            `${MEDIA}/card/${signedToken({ kind: "media-card", site, exp: now + 3600 })}/s/${site}/two-columns/${manifestName}`,
+          )
+        ).status,
+      ).toBe(200);
+      // /s/<id>/ still needs the grant or the cookie, but its player at /s/<id>/aula-npm/ is public.
+      expect((await fetch(`${MEDIA}/s/${site}/two-columns/${manifestName}`)).status).toBe(403);
+      const sitePlayer = await fetch(`${MEDIA}/s/${site}/aula-npm/${npmPath}`);
+      expect(sitePlayer.status).toBe(200);
+      expect(Buffer.from(await sitePlayer.arrayBuffer()).equals(assetBytes)).toBe(true);
+      // watch refuses a link that is not a video of the app.
+      const other = "https://example.com/r/finance/two-columns/";
+      const refused = await tool(bearer, "watch", { link: other });
+      expect(refused.refused).toBe(true);
+      expect(refused.text).toContain(`${other} is not a link of this app`);
+    },
+  );
 
-  await test.step("Publish refuses a failed build, and publishes onboarding: one squash commit, a version", async () => {
+  await step("Publish refuses a failed build, and publishes onboarding: one squash commit, a version", async () => {
     const draft = { repository: "finance", branch: "maria/two-columns", commit: base, base: "none" };
     const shortId = await actionAs(session, "/actions/draft/publish", "POST", { ...draft, commit: "c3d4" });
     expect(shortId.status).toBe(400);
@@ -1677,15 +1704,17 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const onboardingMain = mainVersion(onboarding);
     expect(onboardingMain.parents).toEqual([]);
     expect(tree(onboarding, onboardingMain.commit)).toBe(tree(onboarding, firstWeek));
-    // The cache of git is eventually consistent: right after the first publish it can still have
-    // no main. The version page reads git on that miss and fills the cache.
-    expect(await local.cacheGet("filled:onboarding")).not.toBeNull();
-    await local.cacheDelete("ref:onboarding:refs/heads/main");
-    await local.cacheDelete(`versions:onboarding:${onboardingMain.commit}`);
+    // The cache of git of the Worker is eventually consistent: right after the first publish it can
+    // still have no main. The version page reads git on that miss and fills the cache.
+    const { cache } = local;
+    const cached = ["ref:onboarding:refs/heads/main", `versions:onboarding:${onboardingMain.commit}`];
+    if (cache != null) {
+      expect(await cache.get("filled:onboarding")).not.toBeNull();
+      for (const key of cached) await cache.delete(key);
+    }
     await page.goto(`${APP}/projects/onboarding/history/1`);
     await expect(page.getByRole("heading", { name: /Version 1/ })).toBeVisible();
-    expect(await local.cacheGet("ref:onboarding:refs/heads/main")).not.toBeNull();
-    expect(await local.cacheGet(`versions:onboarding:${onboardingMain.commit}`)).not.toBeNull();
+    if (cache != null) for (const key of cached) expect(await cache.get(key), key).not.toBeNull();
     expect(onboardingMain.message.split("\n")).toEqual([
       "your first week",
       "",
@@ -1701,10 +1730,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(refOf(onboarding, "refs/archive/first-week/published-1")).toBe(firstWeek);
     // The squash commit has a build copied from the draft's current build: same site, no Container.
     const sourceBuild = (
-      await local.d1Rows(`SELECT id, site FROM builds WHERE repository = 'onboarding' AND "commit" = '${firstWeek}'`)
+      await local.rows(`SELECT id, site FROM builds WHERE repository = 'onboarding' AND "commit" = '${firstWeek}'`)
     )[0];
     expect(sourceBuild?.["id"]).toBe(`onboarding@${firstWeek}/1`);
-    const copied = await local.d1Rows(
+    const copied = await local.rows(
       `SELECT id, state, site, branch FROM builds WHERE repository = 'onboarding' AND "commit" = '${onboardingMain.commit}'`,
     );
     expect(copied).toEqual([
@@ -1715,7 +1744,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         branch: "main",
       },
     ]);
-    expect(await local.r2Has(`builds/onboarding@${onboardingMain.commit}/1.json`)).toBe(true);
+    expect(await local.hasFile(`builds/onboarding@${onboardingMain.commit}/1.json`)).toBe(true);
 
     // The first version of finance.
     expect(await publishAs(session, draft)).toBeNull();
@@ -1725,7 +1754,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(tree(work, first.commit)).toBe(tree(work, base));
   });
 
-  await test.step("show gives one card for each video: its title, project, draft or published, and its link", async () => {
+  await step("show gives one card for each video: its title, project, draft or published, and its link", async () => {
     const link = preview("maria/two-columns", "two-columns");
     const publishedLink = published("two-columns");
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
@@ -1760,53 +1789,56 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(log.blocked).toEqual([]);
   });
 
-  await test.step("Play of a card plays the video in the card, from the media origin only; the code of the video calls no tool", async () => {
-    const link = preview("carol/columns", "two-columns");
-    const callsBeforePlay = aiCalls().length;
-    const buildsOfBase = `SELECT id FROM builds WHERE repository = 'finance' AND "commit" = '${base}'`;
-    const buildsBefore = await local.d1Rows(buildsOfBase);
-    await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
-    const { view, log } = await showInHost(chat.page, bearer, [link]);
-    const card = view.getByRole("article");
-    await card.getByRole("button", { name: "Play" }).click();
-    // The player is a nested frame of a blob: document, with scripts only.
-    const nested = card.locator("iframe");
-    await expect(nested).toHaveAttribute("sandbox", "allow-scripts");
-    expect(await nested.getAttribute("src")).toMatch(/^blob:/);
-    const frame = card.frameLocator("iframe");
-    const player = frame.locator("main");
-    await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    // The person starts the sound with the play button of the player.
-    await frame.locator("main .play").click();
-    await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
-    await expect(frame.getByRole("alert")).toBeHidden();
-    expect(aiCalls()).toHaveLength(callsBeforePlay);
-    // The card offers the pre-narrators of the video.
-    await press(frame.getByRole("button", { name: "Settings" }), frame);
-    await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
-    await expect(frame.locator(".voices-list [data-voice]")).toHaveCount(2);
-    await expect(frame.locator(".voices-list section button")).toHaveAttribute("data-voice", "cloud-aura2/pandora");
-    await frame.getByRole("dialog", { name: "Narrator" }).getByRole("button", { name: "Close" }).click();
-    // The link stays.
-    await card.getByRole("link", { name: "Open in the app", exact: true }).click();
-    await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
-    // The host got the call of watch only: the code of the video posted a call of retry to each
-    // window above it, and it made no build.
-    expect(log.calls.map((call) => Reflect.get(Object(call.params), "name"))).toEqual(["watch"]);
-    expect(await local.d1Rows(buildsOfBase)).toEqual(buildsBefore);
-    // The card and its player made requests to the media origin only, with the cues of the build
-    // and the music stems.
-    expect(log.requests.filter((url) => !url.startsWith(`${MEDIA}/`))).toEqual([]);
-    expect(log.requests.some((url) => /\/aula-cue\/[0-9a-f]{64}$/.test(url))).toBe(true);
-    expect(log.requests.filter((url) => /\/[\w-]+-[0-9a-f]{8}\.wav$/.test(url)).length).toBeGreaterThan(0);
-    // No voice model file, and no chunk of the code that reads it.
-    expect(
-      log.requests.filter((url) => url.endsWith(`/${hostedName}`) || /\/assets\/weights-[\w-]+\.js$/.test(url)),
-    ).toEqual([]);
-    expect(log.blocked).toEqual([]);
-  });
+  await step(
+    "Play of a card plays the video in the card, from the media origin only; the code of the video calls no tool",
+    async () => {
+      const link = preview("carol/columns", "two-columns");
+      const callsBeforePlay = aiCalls().length;
+      const buildsOfBase = `SELECT id FROM builds WHERE repository = 'finance' AND "commit" = '${base}'`;
+      const buildsBefore = await local.rows(buildsOfBase);
+      await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
+      const { view, log } = await showInHost(chat.page, bearer, [link]);
+      const card = view.getByRole("article");
+      await card.getByRole("button", { name: "Play" }).click();
+      // The player is a nested frame of a blob: document, with scripts only.
+      const nested = card.locator("iframe");
+      await expect(nested).toHaveAttribute("sandbox", "allow-scripts");
+      expect(await nested.getAttribute("src")).toMatch(/^blob:/);
+      const frame = card.frameLocator("iframe");
+      const player = frame.locator("main");
+      await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+      // The person starts the sound with the play button of the player.
+      await frame.locator("main .play").click();
+      await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
+      await expect(frame.getByRole("alert")).toBeHidden();
+      expect(aiCalls()).toHaveLength(callsBeforePlay);
+      // The card offers the pre-narrators of the video.
+      await press(frame.getByRole("button", { name: "Settings" }), frame);
+      await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
+      await expect(frame.locator(".voices-list [data-voice]")).toHaveCount(2);
+      await expect(frame.locator(".voices-list section button")).toHaveAttribute("data-voice", "cloud-aura2/pandora");
+      await frame.getByRole("dialog", { name: "Narrator" }).getByRole("button", { name: "Close" }).click();
+      // The link stays.
+      await card.getByRole("link", { name: "Open in the app", exact: true }).click();
+      await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
+      // The host got the call of watch only: the code of the video posted a call of retry to each
+      // window above it, and it made no build.
+      expect(log.calls.map((call) => Reflect.get(Object(call.params), "name"))).toEqual(["watch"]);
+      expect(await local.rows(buildsOfBase)).toEqual(buildsBefore);
+      // The card and its player made requests to the media origin only, with the cues of the build
+      // and the music stems.
+      expect(log.requests.filter((url) => !url.startsWith(`${MEDIA}/`))).toEqual([]);
+      expect(log.requests.some((url) => /\/aula-cue\/[0-9a-f]{64}$/.test(url))).toBe(true);
+      expect(log.requests.filter((url) => /\/[\w-]+-[0-9a-f]{8}\.wav$/.test(url)).length).toBeGreaterThan(0);
+      // No voice model file, and no chunk of the code that reads it.
+      expect(
+        log.requests.filter((url) => url.endsWith(`/${hostedName}`) || /\/assets\/weights-[\w-]+\.js$/.test(url)),
+      ).toEqual([]);
+      expect(log.blocked).toEqual([]);
+    },
+  );
 
-  await test.step("show refuses a link that is not a video of the app", async () => {
+  await step("show refuses a link that is not a video of the app", async () => {
     const other = "https://example.com/r/finance/two-columns/";
     const refused = await tool(bearer, "show", { links: [other] });
     expect(refused.refused).toBe(true);
@@ -1816,10 +1848,10 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(missing.text).toContain(`${published("no-such-video")} is no video`);
   });
 
-  await test.step("a card of a link shows Loading… while its build runs and Error when it failed", async () => {
+  await step("a card of a link shows Loading… while its build runs and Error when it failed", async () => {
     const commit = "e".repeat(40);
     const at = new Date().toISOString();
-    await local.d1Run(
+    await local.run(
       `INSERT INTO builds (id, repository, branch, "commit", n, state, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${commit}/1', 'finance', 'waiting-draft', '${commit}', 1, 'accepted', NULL, NULL, NULL, '${at}', NULL, NULL)`,
     );
     const link = `${APP}/r/finance/@${commit}/two-columns/`;
@@ -1829,11 +1861,11 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await card.getByRole("button", { name: "Play" }).click();
     await expect(card.getByText("Loading…", { exact: true })).toBeVisible();
     await expect(card.locator("iframe")).toHaveCount(0);
-    await local.d1Run(`UPDATE builds SET state = 'failed', ended_at = '${at}' WHERE id = 'finance@${commit}/1'`);
+    await local.run(`UPDATE builds SET state = 'failed', ended_at = '${at}' WHERE id = 'finance@${commit}/1'`);
     await expect(card.getByText("Error", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(card.locator("iframe")).toHaveCount(0);
     await expect(card.getByRole("link", { name: "Open in the app", exact: true })).toBeVisible();
-    await local.d1Run(`DELETE FROM builds WHERE id = 'finance@${commit}/1'`);
+    await local.run(`DELETE FROM builds WHERE id = 'finance@${commit}/1'`);
   });
 
   /** The panel of a repository on the home page. */
@@ -1845,7 +1877,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     loads += 1;
   });
 
-  await test.step("a project shows its playlists", async () => {
+  await step("a project shows its playlists", async () => {
     await page.goto(`${APP}/`);
     await expect(page.getByRole("button", { name: "alice@example.com" })).toBeVisible();
     // aula's mark is the favicon, and the home button of the top bar (its box is that of mark.svg).
@@ -1908,7 +1940,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(401);
   });
 
-  await test.step("a new person sees no Code tab, Builds tab or code diff until they turn on code mode", async () => {
+  await step("a new person sees no Code tab, Builds tab or code diff until they turn on code mode", async () => {
     const tabs = page.getByRole("navigation", { name: "Project tabs" });
     await expect(tabs.getByRole("link", { name: "Code", exact: true })).toHaveCount(0);
     await expect(tabs.getByRole("link", { name: "Builds", exact: true })).toHaveCount(0);
@@ -2087,73 +2119,76 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(loads).toBe(loaded);
   });
 
-  await test.step("a published draft keeps its ref; a new push opens it again, and the next publish squashes only what is new", async () => {
-    // The Drafts page lists every draft, in code mode with its id. The published draft is there, and the
-    // archive keeps its head.
-    await page.goto(`${APP}/projects/finance/drafts`);
-    await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Id", "Updated"]);
-    await expect(
-      page.getByRole("row").filter({ hasText: "maria/two-columns" }).getByRole("img", { name: "Published" }),
-    ).toBeVisible();
-    expect(refOf(work, "refs/heads/maria/two-columns")).toBe(base);
-    expect(refOf(work, "refs/archive/maria/two-columns/published-1")).toBe(base);
-    expect(await listed("finance", "maria/two-columns")).toBe("");
-    // A plain push of a new commit goes through the guard, and opens the draft again. It changes
-    // one cue: its build calls the model for that cue only.
-    gitOk(work, "switch", "maria/two-columns");
-    const calls = aiCalls().length;
-    await edit(CHAPTER, "say`the gap between them is equity.`", "say`the gap between them is the equity.`");
-    await writeFile(join(work, "review.txt"), "a newer version\n");
-    gitOk(work, "add", "review.txt", CHAPTER);
-    gitOk(work, "commit", "-m", "a newer version");
-    gitOk(work, "push", "origin", "maria/two-columns");
-    const newer = gitOk(work, "rev-parse", "HEAD");
-    // The draft page shows its banner while the build runs, with Publish disabled, and reloads its
-    // data until the build passes. The site of the draft lists its videos.
-    await page.goto(`${APP}/projects/finance/drafts/maria/two-columns`);
-    const building = page.getByRole("link", { name: "Building the newest push", exact: true });
-    await expect(building).toBeVisible();
-    await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
-    await expect(building).toHaveCount(0, { timeout: 180_000 });
-    await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
-    const newerSite = `${APP}/r/finance/@${newer}/`;
-    await page.goto(newerSite);
-    await expect(page.locator("iframe")).toBeVisible();
-    const draftSite = page.frameLocator("iframe");
-    await expect(draftSite.getByRole("link", { name: /Two Columns(?! Short)/ })).toBeVisible();
-    await expect(draftSite.getByRole("link", { name: /Two Columns Short/ })).toBeVisible();
-    await expect
-      .poll(
-        async () => {
-          const line = (await listed("finance", "maria/two-columns")).split("\n")[0] ?? "";
-          return line.includes(": building") ? "" : line;
-        },
-        { timeout: 180_000, intervals: [2000] },
-      )
-      .toContain(`@${newer}: `);
-    const made = aiCalls().slice(calls);
-    expect(made.length).toBeGreaterThan(0);
-    expect(made.filter(({ text }) => !text.includes("the gap between them is the equity."))).toEqual([]);
-    const previous = main();
-    expect(await listed("finance", "maria/two-columns")).toContain(`base ${previous}`);
-    const newerDraft = { repository: "finance", branch: "maria/two-columns", commit: newer };
-    expect(await publishAs(session, { ...newerDraft, base: previous })).toBeNull();
-    const secondVersion = mainVersion(work);
-    expect(secondVersion.parents).toEqual([previous]);
-    expect(tree(work, secondVersion.commit)).toBe(tree(work, newer));
-    const lines = secondVersion.message.split("\n");
-    expect(lines[0]).toBe("two columns");
-    expect(lines).toContain(`Source: ${newer}`);
-    expect(lines).toContain(`Base: ${previous}`);
-    expect(lines.filter((line) => line.startsWith("Squashed: "))).toEqual([`Squashed: ${newer} a newer version`]);
-    expect(refOf(work, "refs/archive/maria/two-columns/published-2")).toBe(newer);
-    // Nothing new: a publish of the same commit again is refused.
-    expect(await publishAs(session, { ...newerDraft, base: secondVersion.commit })).toContain(
-      "has nothing new to publish: version 2 has it",
-    );
-  });
+  await step(
+    "a published draft keeps its ref; a new push opens it again, and the next publish squashes only what is new",
+    async () => {
+      // The Drafts page lists every draft, in code mode with its id. The published draft is there, and the
+      // archive keeps its head.
+      await page.goto(`${APP}/projects/finance/drafts`);
+      await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Id", "Updated"]);
+      await expect(
+        page.getByRole("row").filter({ hasText: "maria/two-columns" }).getByRole("img", { name: "Published" }),
+      ).toBeVisible();
+      expect(refOf(work, "refs/heads/maria/two-columns")).toBe(base);
+      expect(refOf(work, "refs/archive/maria/two-columns/published-1")).toBe(base);
+      expect(await listed("finance", "maria/two-columns")).toBe("");
+      // A plain push of a new commit goes through the guard, and opens the draft again. It changes
+      // one cue: its build calls the model for that cue only.
+      gitOk(work, "switch", "maria/two-columns");
+      const calls = aiCalls().length;
+      await edit(CHAPTER, "say`the gap between them is equity.`", "say`the gap between them is the equity.`");
+      await writeFile(join(work, "review.txt"), "a newer version\n");
+      gitOk(work, "add", "review.txt", CHAPTER);
+      gitOk(work, "commit", "-m", "a newer version");
+      gitOk(work, "push", "origin", "maria/two-columns");
+      const newer = gitOk(work, "rev-parse", "HEAD");
+      // The draft page shows its banner while the build runs, with Publish disabled, and reloads its
+      // data until the build passes. The site of the draft lists its videos.
+      await page.goto(`${APP}/projects/finance/drafts/maria/two-columns`);
+      const building = page.getByRole("link", { name: "Building the newest push", exact: true });
+      await expect(building).toBeVisible();
+      await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
+      await expect(building).toHaveCount(0, { timeout: 180_000 });
+      await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
+      const newerSite = `${APP}/r/finance/@${newer}/`;
+      await page.goto(newerSite);
+      await expect(page.locator("iframe")).toBeVisible();
+      const draftSite = page.frameLocator("iframe");
+      await expect(draftSite.getByRole("link", { name: /Two Columns(?! Short)/ })).toBeVisible();
+      await expect(draftSite.getByRole("link", { name: /Two Columns Short/ })).toBeVisible();
+      await expect
+        .poll(
+          async () => {
+            const line = (await listed("finance", "maria/two-columns")).split("\n")[0] ?? "";
+            return line.includes(": building") ? "" : line;
+          },
+          { timeout: 180_000, intervals: [2000] },
+        )
+        .toContain(`@${newer}: `);
+      const made = aiCalls().slice(calls);
+      expect(made.length).toBeGreaterThan(0);
+      expect(made.filter(({ text }) => !text.includes("the gap between them is the equity."))).toEqual([]);
+      const previous = main();
+      expect(await listed("finance", "maria/two-columns")).toContain(`base ${previous}`);
+      const newerDraft = { repository: "finance", branch: "maria/two-columns", commit: newer };
+      expect(await publishAs(session, { ...newerDraft, base: previous })).toBeNull();
+      const secondVersion = mainVersion(work);
+      expect(secondVersion.parents).toEqual([previous]);
+      expect(tree(work, secondVersion.commit)).toBe(tree(work, newer));
+      const lines = secondVersion.message.split("\n");
+      expect(lines[0]).toBe("two columns");
+      expect(lines).toContain(`Source: ${newer}`);
+      expect(lines).toContain(`Base: ${previous}`);
+      expect(lines.filter((line) => line.startsWith("Squashed: "))).toEqual([`Squashed: ${newer} a newer version`]);
+      expect(refOf(work, "refs/archive/maria/two-columns/published-2")).toBe(newer);
+      // Nothing new: a publish of the same commit again is refused.
+      expect(await publishAs(session, { ...newerDraft, base: secondVersion.commit })).toContain(
+        "has nothing new to publish: version 2 has it",
+      );
+    },
+  );
 
-  await test.step("builds list the builds, and the History tab lists the versions with who published them", async () => {
+  await step("builds list the builds, and the History tab lists the versions with who published them", async () => {
     const broken = commits["broken"] ?? "";
     await page.goto(`${APP}/builds`);
     await expect(page.getByRole("columnheader")).toHaveText(["State", "Project", "Draft", "Commit", "Time"]);
@@ -2243,94 +2278,100 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(await financeDeployments.text()).toContain('"project":"finance"');
   });
 
-  await test.step("a build stopped in the middle is retried in the web app, passes, and the commit page lists both builds", async () => {
-    const carol = commits["carol/columns"] ?? "";
-    const before = await local.d1Rows(
-      `SELECT id, state, site FROM builds WHERE repository = 'finance' AND "commit" = '${carol}' ORDER BY n`,
-    );
-    expect(before).toEqual([{ id: `finance@${carol}/1`, state: "passed", site: expect.any(String) }]);
-    const frameBefore = await frameUrlOf(preview("carol/columns", "two-columns"), session);
-    const siteBefore = /\/s\/([a-z2-7]+)\//.exec(frameBefore)?.[1] ?? "";
-    expect(siteBefore).toBe(String(before[0]?.site));
-    const requestsBefore = cloud.host.requests.length;
-    const playersBefore = storedPlayers().length;
-    const callsBefore = aiCalls().length;
-    // The build 1 stopped in the middle: its Container went away during aula build. Its state is
-    // `stopped`, with no site; the commit has no links until a build passes.
-    const stoppedAt = new Date().toISOString();
-    await local.d1Run(
-      `UPDATE builds SET state = 'stopped', site = NULL, error = 'the build failed: the Container stopped', ended_at = '${stoppedAt}' WHERE id = 'finance@${carol}/1'`,
-    );
-    const stoppedPage = await writerHtml(session, `/projects/finance/builds/${carol}/1`);
-    expect(stoppedPage).toContain('"state":"stopped"');
-    expect(stoppedPage).toContain("the build failed: the Container stopped");
-    // Retry on the build page starts a new build of the commit and shows its page.
-    await page.goto(`${APP}/projects/finance/builds/${carol}/1`);
-    const retryButton = page.getByRole("button", { name: "Retry", exact: true });
-    await expect(retryButton).toBeEnabled();
-    await retryButton.click();
-    await page.waitForURL(`${APP}/projects/finance/builds/${carol}/2`, { timeout: 180_000 });
-    await expect(page.getByText("passed", { exact: true }).first()).toBeVisible();
-    const after = await local.d1Rows(
-      `SELECT id, n, state, site FROM builds WHERE repository = 'finance' AND "commit" = '${carol}' ORDER BY n`,
-    );
-    expect(after.map(({ id, n, state }) => ({ id, n, state }))).toEqual([
-      { id: `finance@${carol}/1`, n: 1, state: "stopped" },
-      { id: `finance@${carol}/2`, n: 2, state: "passed" },
-    ]);
-    expect(after[0]?.["site"]).toBeNull();
-    expect(after[1]?.site).not.toBe(siteBefore);
-    expect(await local.r2Has(`builds/finance@${carol}/2.json`)).toBe(true);
-    // The new build wrote only the objects that R2 did not have.
-    expect(cloud.host.requests.length).toBe(requestsBefore);
-    expect(storedPlayers().length).toBe(playersBefore);
-    expect(aiCalls().length).toBe(callsBefore);
-    const frameAfter = await frameUrlOf(preview("carol/columns", "two-columns"), session);
-    expect(/\/s\/([a-z2-7]+)\//.exec(frameAfter)?.[1]).toBe(String(after[1]?.site));
-    const listLine = await listed("finance", "carol/columns");
-    expect(listLine).toContain(`@${carol}: ${preview("carol/columns", "two-columns")}`);
-    expect(listLine).toContain(`build 1 stopped: the build failed: the Container stopped (finance@${carol}/1)`);
-    // The commit page lists both builds, newest first, and passed builds can be retried.
-    await page.goto(`${APP}/projects/finance/commit/${carol}`);
-    const builds = page.getByRole("region", { name: "Builds" });
-    await expect(builds).toContainText(`finance@${carol}/1`);
-    await expect(builds).toContainText(`finance@${carol}/2`);
-    await expect(builds).toContainText("stopped");
-    await expect(builds).toContainText("passed");
-    await expect(builds.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
-  });
+  await step(
+    "a build stopped in the middle is retried in the web app, passes, and the commit page lists both builds",
+    async () => {
+      const carol = commits["carol/columns"] ?? "";
+      const before = await local.rows(
+        `SELECT id, state, site FROM builds WHERE repository = 'finance' AND "commit" = '${carol}' ORDER BY n`,
+      );
+      expect(before).toEqual([{ id: `finance@${carol}/1`, state: "passed", site: expect.any(String) }]);
+      const frameBefore = await frameUrlOf(preview("carol/columns", "two-columns"), session);
+      const siteBefore = /\/s\/([a-z2-7]+)\//.exec(frameBefore)?.[1] ?? "";
+      expect(siteBefore).toBe(String(before[0]?.site));
+      const requestsBefore = cloud.host.requests.length;
+      const playersBefore = storedPlayers().length;
+      const callsBefore = aiCalls().length;
+      // The build 1 stopped in the middle: its Container went away during aula build. Its state is
+      // `stopped`, with no site; the commit has no links until a build passes.
+      const stoppedAt = new Date().toISOString();
+      await local.run(
+        `UPDATE builds SET state = 'stopped', site = NULL, error = 'the build failed: the Container stopped', ended_at = '${stoppedAt}' WHERE id = 'finance@${carol}/1'`,
+      );
+      const stoppedPage = await writerHtml(session, `/projects/finance/builds/${carol}/1`);
+      expect(stoppedPage).toContain('"state":"stopped"');
+      expect(stoppedPage).toContain("the build failed: the Container stopped");
+      // Retry on the build page starts a new build of the commit and shows its page.
+      await page.goto(`${APP}/projects/finance/builds/${carol}/1`);
+      const retryButton = page.getByRole("button", { name: "Retry", exact: true });
+      await expect(retryButton).toBeEnabled();
+      await retryButton.click();
+      await page.waitForURL(`${APP}/projects/finance/builds/${carol}/2`, { timeout: 180_000 });
+      await expect(page.getByText("passed", { exact: true }).first()).toBeVisible();
+      const after = await local.rows(
+        `SELECT id, n, state, site FROM builds WHERE repository = 'finance' AND "commit" = '${carol}' ORDER BY n`,
+      );
+      expect(after.map(({ id, n, state }) => ({ id, n, state }))).toEqual([
+        { id: `finance@${carol}/1`, n: 1, state: "stopped" },
+        { id: `finance@${carol}/2`, n: 2, state: "passed" },
+      ]);
+      expect(after[0]?.["site"]).toBeNull();
+      expect(after[1]?.site).not.toBe(siteBefore);
+      expect(await local.hasFile(`builds/finance@${carol}/2.json`)).toBe(true);
+      // The new build wrote only the objects that R2 did not have.
+      expect(cloud.host.requests.length).toBe(requestsBefore);
+      expect(storedPlayers().length).toBe(playersBefore);
+      expect(aiCalls().length).toBe(callsBefore);
+      const frameAfter = await frameUrlOf(preview("carol/columns", "two-columns"), session);
+      expect(/\/s\/([a-z2-7]+)\//.exec(frameAfter)?.[1]).toBe(String(after[1]?.site));
+      const listLine = await listed("finance", "carol/columns");
+      expect(listLine).toContain(`@${carol}: ${preview("carol/columns", "two-columns")}`);
+      expect(listLine).toContain(`build 1 stopped: the build failed: the Container stopped (finance@${carol}/1)`);
+      // The commit page lists both builds, newest first, and passed builds can be retried.
+      await page.goto(`${APP}/projects/finance/commit/${carol}`);
+      const builds = page.getByRole("region", { name: "Builds" });
+      await expect(builds).toContainText(`finance@${carol}/1`);
+      await expect(builds).toContainText(`finance@${carol}/2`);
+      await expect(builds).toContainText("stopped");
+      await expect(builds).toContainText("passed");
+      await expect(builds.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
+    },
+  );
 
-  await test.step("a retry by the MCP tool or the web app is refused while a newer build of the commit is not ended", async () => {
-    const carol = commits["carol/columns"] ?? "";
-    // A retry of a commit whose newest build is not ended is refused, and the buttons are
-    // disabled. A request with no session goes to the sign-in page.
-    const at = new Date().toISOString();
-    await local.d1Run(
-      `INSERT INTO builds (id, repository, branch, "commit", n, state, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${carol}/3', 'finance', 'carol/columns', '${carol}', 3, 'accepted', NULL, NULL, NULL, '${at}', NULL, NULL)`,
-    );
-    for (const buildState of ["accepted", "running"]) {
-      await local.d1Run(`UPDATE builds SET state = '${buildState}' WHERE id = 'finance@${carol}/3'`);
-      const refused = await tool(bearer, "retry", { build: `finance@${carol}/2` });
-      expect(refused.refused, refused.text).toBe(true);
-      expect(refused.text).toContain(`a build that is not ended (build 3 is ${buildState})`);
-    }
-    const retry = { repository: "finance", commit: carol, n: 2, redirect: "build" };
-    const webRefused = await actionAs(session, "/actions/build/retry", "POST", retry);
-    expect(webRefused.status).toBe(409);
-    expect(await webRefused.text()).toContain("this build cannot run again now: load its page again");
-    const signedOut = await actionAs(null, "/actions/build/retry", "POST", retry);
-    expect(signedOut.status).toBe(302);
-    expect(signedOut.headers.get("location")).toContain("/login?next=");
-    await page.goto(`${APP}/projects/finance/commit/${carol}`);
-    await expect(
-      page.getByRole("region", { name: "Builds" }).getByRole("button", { name: "Retry", exact: true }),
-    ).toBeDisabled();
-    await page.goto(`${APP}/projects/finance/builds/${carol}/2`);
-    await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeDisabled();
-    await local.d1Run(`DELETE FROM builds WHERE id = 'finance@${carol}/3'`);
-  });
+  await step(
+    "a retry by the MCP tool or the web app is refused while a newer build of the commit is not ended",
+    async () => {
+      const carol = commits["carol/columns"] ?? "";
+      // A retry of a commit whose newest build is not ended is refused, and the buttons are
+      // disabled. A request with no session goes to the sign-in page.
+      const at = new Date().toISOString();
+      await local.run(
+        `INSERT INTO builds (id, repository, branch, "commit", n, state, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${carol}/3', 'finance', 'carol/columns', '${carol}', 3, 'accepted', NULL, NULL, NULL, '${at}', NULL, NULL)`,
+      );
+      for (const buildState of ["accepted", "running"]) {
+        await local.run(`UPDATE builds SET state = '${buildState}' WHERE id = 'finance@${carol}/3'`);
+        const refused = await tool(bearer, "retry", { build: `finance@${carol}/2` });
+        expect(refused.refused, refused.text).toBe(true);
+        expect(refused.text).toContain(`a build that is not ended (build 3 is ${buildState})`);
+      }
+      const retry = { repository: "finance", commit: carol, n: 2, redirect: "build" };
+      const webRefused = await actionAs(session, "/actions/build/retry", "POST", retry);
+      expect(webRefused.status).toBe(409);
+      expect(await webRefused.text()).toContain("this build cannot run again now: load its page again");
+      const signedOut = await actionAs(null, "/actions/build/retry", "POST", retry);
+      expect(signedOut.status).toBe(302);
+      expect(signedOut.headers.get("location")).toContain("/login?next=");
+      await page.goto(`${APP}/projects/finance/commit/${carol}`);
+      await expect(
+        page.getByRole("region", { name: "Builds" }).getByRole("button", { name: "Retry", exact: true }),
+      ).toBeDisabled();
+      await page.goto(`${APP}/projects/finance/builds/${carol}/2`);
+      await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeDisabled();
+      await local.run(`DELETE FROM builds WHERE id = 'finance@${carol}/3'`);
+    },
+  );
 
-  await test.step("a signed-in preview link stays on the app, has the top bar, and its grant works once", async () => {
+  await step("a signed-in preview link stays on the app, has the top bar, and its grant works once", async () => {
     const link = preview("bob/columns", "two-columns");
     await page.goto(link);
     expect(page.url()).toBe(link);
@@ -2362,7 +2403,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.waitForURL(`${APP}/projects/finance`);
   });
 
-  await test.step("the home page creates a project, and lists the published videos of each repository", async () => {
+  await step("the home page creates a project, and lists the published videos of each repository", async () => {
     await page.goto(`${APP}/`);
     await page.getByRole("button", { name: "New project", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "New project" });
@@ -2393,7 +2434,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(heading).toBeFocused();
     await expect(page.locator(".aula-top-bar").locator('[aria-current="true"]')).toHaveText("Safety training");
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP });
-    for (const [step, button, text] of [
+    for (const [stepTitle, button, text] of [
       ["1. Connect Claude", "Copy the address", `${APP}/mcp`],
       [
         "2. Ask for a video",
@@ -2401,7 +2442,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
         "Make a video about strong passwords in the project “Safety training”.",
       ],
     ] as const) {
-      const item = page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2, name: step }) });
+      const item = page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2, name: stepTitle }) });
       await expect(item.getByText(text, { exact: true })).toBeVisible();
       await item.getByRole("button", { name: button }).click();
       await expect(item.getByRole("button", { name: "Copied" })).toBeVisible();
@@ -2484,7 +2525,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(report).toContain(`\`\`\`text\n${message}\n`);
   });
 
-  await test.step("a visit whose page data misses a prop shows the error screen with the page and the prop", async () => {
+  await step("a visit whose page data misses a prop shows the error screen with the page and the prop", async () => {
     // The Worker sends the Drafts page without its `branches`: the parser of the page in `cloudApp`
     // refuses the props, and the web app stops with the error screen, not a crash deep in React.
     await page.goto(`${APP}/projects/finance`);
@@ -2503,7 +2544,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await page.unroute(`${APP}/projects/finance/drafts`);
   });
 
-  await test.step("an error answer to an Inertia visit is a page of the app, not plain text", async () => {
+  await step("an error answer to an Inertia visit is a page of the app, not plain text", async () => {
     // A page of the app that answers 404 to an Inertia visit gives the Error page, in the shell
     // with the top bar and the same status, not plain text that Inertia shows in a modal.
     await page.goto(`${APP}/projects/safety`);
@@ -2531,12 +2572,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     // An archived project has no rename, and a restored one keeps its name.
     const rename = { repository: "safety", name: "Closed", back: "/" };
     expect((await actionAs(session, "/actions/project/rename", "POST", rename)).status).toBe(404);
-    await local.d1Run("DELETE FROM archived_repositories WHERE repository = 'safety'");
+    await local.run("DELETE FROM archived_repositories WHERE repository = 'safety'");
     expect((await tool(bearer, "list", {})).text).toContain("Safety 2027 (safety): ");
     expect((await actionAs(session, "/actions/project/archive", "POST", { repository: "safety" })).status).toBe(303);
   });
 
-  await test.step("a push that names main is refused as a whole", async () => {
+  await step("a push that names main is refused as a whole", async () => {
     const protectedMain = "(main is protected: push a draft, and a person publishes it in the web app)";
     const before = main();
     // A commit that main does not have, so that each push changes main. Each push is forced: git
@@ -2558,49 +2599,52 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(main()).toBe(before);
   });
 
-  await test.step("git only grows: a force push, a deletion, a tag and other history on a taken draft branch are refused", async () => {
-    const egress = commits["egress"] ?? "";
-    // A force push: the draft's head is not in the history of the new commit.
-    gitOk(work, "switch", "egress");
-    gitOk(work, "commit", "--amend", "-m", "egress, rewritten");
-    const forced = git(work, "push", "--force", "origin", "egress");
-    expect(forced.status).not.toBe(0);
-    expect(forced.output).toContain(`! [remote rejected] egress -> egress ${taken("egress")}`);
-    // Other history on a taken name: a draft of another person with the same name.
-    gitOk(work, "switch", "--orphan", "other-person");
-    await writeFile(join(work, "other.txt"), "another draft\n");
-    gitOk(work, "add", "other.txt");
-    gitOk(work, "commit", "-m", "another draft");
-    const other = git(work, "push", "--force", "origin", "HEAD:refs/heads/portuguese");
-    expect(other.status).not.toBe(0);
-    expect(other.output).toContain(`! [remote rejected] HEAD -> portuguese ${taken("portuguese")}`);
-    gitOk(work, "switch", "-f", "maria/two-columns");
-    // A deletion, and a ref that is not a draft.
-    const deleted = git(work, "push", "origin", ":egress");
-    expect(deleted.status).not.toBe(0);
-    expect(deleted.output).toContain("! [remote rejected] egress (a draft is never deleted: close it in the app)");
-    const tag = git(work, "push", "origin", "HEAD:refs/tags/v1");
-    expect(tag.status).not.toBe(0);
-    expect(tag.output).toContain("(push a draft: a ref of refs/heads/)");
-    expect(refOf(work, "refs/heads/egress")).toBe(egress);
-    expect(refOf(work, "refs/heads/portuguese")).toBe(commits["portuguese"] ?? "");
-    expect(refOf(work, "refs/tags/v1")).toBe("");
-    gitOk(work, "switch", "-c", "erin/one", base);
-    await writeFile(join(work, "erin.txt"), "erin\n");
-    gitOk(work, "add", ".");
-    gitOk(work, "commit", "-m", "erin");
-    gitOk(work, "switch", "-c", "erin/two", base);
-    await writeFile(join(work, "erin-two.txt"), "erin two\n");
-    gitOk(work, "add", ".");
-    gitOk(work, "commit", "-m", "erin two");
-    const two = git(work, "push", "origin", "erin/one", "erin/two");
-    expect(two.status).not.toBe(0);
-    expect(two.output).toContain("(push one draft at a time: git push origin <draft>)");
-    expect(gitOk(work, "ls-remote", "origin", "refs/heads/erin/one")).toBe("");
-    expect(gitOk(work, "ls-remote", "origin", "refs/heads/erin/two")).toBe("");
-  });
+  await step(
+    "git only grows: a force push, a deletion, a tag and other history on a taken draft branch are refused",
+    async () => {
+      const egress = commits["egress"] ?? "";
+      // A force push: the draft's head is not in the history of the new commit.
+      gitOk(work, "switch", "egress");
+      gitOk(work, "commit", "--amend", "-m", "egress, rewritten");
+      const forced = git(work, "push", "--force", "origin", "egress");
+      expect(forced.status).not.toBe(0);
+      expect(forced.output).toContain(`! [remote rejected] egress -> egress ${taken("egress")}`);
+      // Other history on a taken name: a draft of another person with the same name.
+      gitOk(work, "switch", "--orphan", "other-person");
+      await writeFile(join(work, "other.txt"), "another draft\n");
+      gitOk(work, "add", "other.txt");
+      gitOk(work, "commit", "-m", "another draft");
+      const other = git(work, "push", "--force", "origin", "HEAD:refs/heads/portuguese");
+      expect(other.status).not.toBe(0);
+      expect(other.output).toContain(`! [remote rejected] HEAD -> portuguese ${taken("portuguese")}`);
+      gitOk(work, "switch", "-f", "maria/two-columns");
+      // A deletion, and a ref that is not a draft.
+      const deleted = git(work, "push", "origin", ":egress");
+      expect(deleted.status).not.toBe(0);
+      expect(deleted.output).toContain("! [remote rejected] egress (a draft is never deleted: close it in the app)");
+      const tag = git(work, "push", "origin", "HEAD:refs/tags/v1");
+      expect(tag.status).not.toBe(0);
+      expect(tag.output).toContain("(push a draft: a ref of refs/heads/)");
+      expect(refOf(work, "refs/heads/egress")).toBe(egress);
+      expect(refOf(work, "refs/heads/portuguese")).toBe(commits["portuguese"] ?? "");
+      expect(refOf(work, "refs/tags/v1")).toBe("");
+      gitOk(work, "switch", "-c", "erin/one", base);
+      await writeFile(join(work, "erin.txt"), "erin\n");
+      gitOk(work, "add", ".");
+      gitOk(work, "commit", "-m", "erin");
+      gitOk(work, "switch", "-c", "erin/two", base);
+      await writeFile(join(work, "erin-two.txt"), "erin two\n");
+      gitOk(work, "add", ".");
+      gitOk(work, "commit", "-m", "erin two");
+      const two = git(work, "push", "origin", "erin/one", "erin/two");
+      expect(two.status).not.toBe(0);
+      expect(two.output).toContain("(push one draft at a time: git push origin <draft>)");
+      expect(gitOk(work, "ls-remote", "origin", "refs/heads/erin/one")).toBe("");
+      expect(gitOk(work, "ls-remote", "origin", "refs/heads/erin/two")).toBe("");
+    },
+  );
 
-  await test.step("a branch in code mode shows its commit, its code diff and its commits", async () => {
+  await step("a branch in code mode shows its commit, its code diff and its commits", async () => {
     const bob = commits["bob/columns"] ?? "";
     await page.goto(`${APP}/projects/finance/drafts`);
     const row = page.getByRole("row").filter({ hasText: "bob/columns" });
@@ -2626,7 +2670,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     );
   });
 
-  await test.step("the Code tab shows the files and the commits in a browser with an ad blocker", async () => {
+  await step("the Code tab shows the files and the commits in a browser with an ad blocker", async () => {
     // EasyPrivacy has the rule `/log?ref=`, the URL of the library for the commits of a ref (#2477).
     const blocked: string[] = [];
     const tracker = /\/log\?ref=/;
@@ -2651,146 +2695,149 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(log.status()).toBe(404);
   });
 
-  await test.step("Publish in the web app requires a new review after main moves, and the version page shows what it changed", async () => {
-    const original = commits["bob/columns"] ?? "";
-    const previous = main();
-    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
-    // The top bar of a draft shows the name of the project. The name of the draft is the subject of
-    // its first commit. Rename it in the menu of the top bar, with the dialog that renames a project.
-    const draftBar = page.locator(".aula-top-bar");
-    await expect(draftBar.locator('[aria-current="true"]')).toHaveText("finance");
-    await draftBar.getByRole("button", { name: "Options" }).click();
-    await page.getByRole("menuitem", { name: "Rename draft" }).click();
-    const renameDialog = page.getByRole("dialog", { name: "Rename bob/columns" });
-    const nameField = renameDialog.getByRole("textbox", { name: "Name" });
-    await nameField.fill("Bob's title");
-    await nameField.press("Enter");
-    await expect(renameDialog).toBeHidden();
-    await expect(draftBar.locator('[aria-current="true"]')).toHaveText("finance");
-    await expect(page.getByRole("heading", { level: 1, name: "Bob's title" })).toBeVisible();
-    expect((await listed("finance", "bob/columns")).split("\n")[0]).toContain("Bob's title (bob/columns)");
-    await page.goto(`${APP}/projects/finance/drafts`);
-    const renamedRow = page.getByRole("row").filter({ hasText: "bob/columns" });
-    await expect(renamedRow).toContainText("Bob's title");
-    await expect(renamedRow).toContainText("bob/columns");
-    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
-    await expect(page.getByLabel("Title of the version")).toHaveCount(0);
-    // The reviewed base is version 1. Version 2 has since shipped.
-    const moved = "main moved: merge main into the draft, then review the new diff";
-    await page.getByRole("button", { name: "Publish", exact: true }).click();
-    await expect(page.getByText(moved, { exact: false })).toBeVisible();
-    expect(main()).toBe(previous);
-    // Giving the new main as the base cannot bypass the check of the reviewed pair.
-    expect(
-      await publishAs(session, { repository: "finance", branch: "bob/columns", commit: original, base: previous }),
-    ).toContain(moved);
-    // The first squash and the draft have separate roots. Keep Bob's title on conflict.
-    gitOk(work, "switch", "bob/columns");
-    gitOk(work, "merge", "--allow-unrelated-histories", "-X", "ours", "-m", "Merge main", previous);
-    const bob = gitOk(work, "rev-parse", "HEAD");
-    gitOk(work, "push", "origin", "bob/columns");
-    await expect
-      .poll(async () => await listed("finance", "bob/columns"), { timeout: 180_000, intervals: [2000] })
-      .toContain(`base ${previous}`);
-    await page.reload();
-    await expect(page.getByRole("region", { name: "Code diff" })).toContainText("Two Columns by Bob");
-    await page.getByRole("button", { name: "Publish", exact: true }).click();
-    await expect(page.getByText("Published", { exact: true })).toBeVisible({ timeout: 240_000 });
-    await expect(page.getByText("published as version 3")).toBeVisible();
-    expect(page.url()).toBe(`${APP}/projects/finance/drafts/bob/columns`);
-    await expect(page.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
-    await page.goto(`${APP}/projects/finance/history/3`);
-    await expect(page.getByRole("heading", { name: /Version 3/ })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
-    // The version page has the tabs of the draft page, and links to the draft by its name.
-    await expect(page.getByRole("main").getByRole("link", { name: "Bob's title", exact: true })).toHaveAttribute(
-      "href",
-      "/projects/finance/drafts/bob/columns",
-    );
-    await page.getByRole("tab", { name: "Videos", exact: true }).click();
-    await page.waitForURL(`${APP}/projects/finance/history/3?view=videos`);
-    await expect(
-      page
-        .getByRole("region", { name: "Videos", exact: true })
-        .getByRole("link", { name: "Watch Two Columns by Bob", exact: true }),
-    ).toBeVisible();
-    const third = mainVersion(work);
-    const copiedBuilds = await local.d1Rows(
-      `SELECT id, state, site, branch FROM builds WHERE repository = 'finance' AND "commit" = '${third.commit}'`,
-    );
-    expect(copiedBuilds).toHaveLength(1);
-    expect(copiedBuilds[0]).toMatchObject({
-      id: `finance@${third.commit}/1`,
-      state: "passed",
-      branch: "main",
-    });
-    const bobBuild = (
-      await local.d1Rows(
-        `SELECT site FROM builds WHERE repository = 'finance' AND "commit" = '${bob}' AND state = 'passed' ORDER BY n DESC LIMIT 1`,
-      )
-    )[0];
-    expect(copiedBuilds[0]?.["site"]).toBe(bobBuild?.["site"]);
-    expect(third.parents).toEqual([previous]);
-    const lines = third.message.split("\n");
-    expect(lines[0]).toBe("Bob's title");
-    expect(lines).toContain("Draft: bob/columns");
-    expect(lines).toContain(`Source: ${bob}`);
-    expect(tree(work, third.commit)).toBe(tree(work, bob));
-    expect(lines).toContain(`Base: ${previous}`);
-    expect(lines.filter((line) => line.startsWith("Squashed: "))).toEqual([
-      `Squashed: ${original} bob/columns`,
-      `Squashed: ${bob} Merge main`,
-    ]);
-    expect(await title("two-columns", session)).toBe("Two Columns by Bob");
-    // A publish runs no step, so list has no line of times.
-    expect(await listed("finance", "main")).toBe(
-      `  main @${third.commit}: ${published("two-columns")} ${published("two-columns-short")} (finance@${third.commit}/1)`,
-    );
-    expect(copiedBuilds[0]?.["site"]).toMatch(/^[a-z2-7]{52}$/);
-    await page.goto(`${APP}/`);
-    await expect(section("finance").getByRole("link", { name: videoCard("Two Columns by Bob") })).toHaveAttribute(
-      "href",
-      published("two-columns"),
-    );
+  await step(
+    "Publish in the web app requires a new review after main moves, and the version page shows what it changed",
+    async () => {
+      const original = commits["bob/columns"] ?? "";
+      const previous = main();
+      await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
+      // The top bar of a draft shows the name of the project. The name of the draft is the subject of
+      // its first commit. Rename it in the menu of the top bar, with the dialog that renames a project.
+      const draftBar = page.locator(".aula-top-bar");
+      await expect(draftBar.locator('[aria-current="true"]')).toHaveText("finance");
+      await draftBar.getByRole("button", { name: "Options" }).click();
+      await page.getByRole("menuitem", { name: "Rename draft" }).click();
+      const renameDialog = page.getByRole("dialog", { name: "Rename bob/columns" });
+      const nameField = renameDialog.getByRole("textbox", { name: "Name" });
+      await nameField.fill("Bob's title");
+      await nameField.press("Enter");
+      await expect(renameDialog).toBeHidden();
+      await expect(draftBar.locator('[aria-current="true"]')).toHaveText("finance");
+      await expect(page.getByRole("heading", { level: 1, name: "Bob's title" })).toBeVisible();
+      expect((await listed("finance", "bob/columns")).split("\n")[0]).toContain("Bob's title (bob/columns)");
+      await page.goto(`${APP}/projects/finance/drafts`);
+      const renamedRow = page.getByRole("row").filter({ hasText: "bob/columns" });
+      await expect(renamedRow).toContainText("Bob's title");
+      await expect(renamedRow).toContainText("bob/columns");
+      await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
+      await expect(page.getByLabel("Title of the version")).toHaveCount(0);
+      // The reviewed base is version 1. Version 2 has since shipped.
+      const moved = "main moved: merge main into the draft, then review the new diff";
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
+      await expect(page.getByText(moved, { exact: false })).toBeVisible();
+      expect(main()).toBe(previous);
+      // Giving the new main as the base cannot bypass the check of the reviewed pair.
+      expect(
+        await publishAs(session, { repository: "finance", branch: "bob/columns", commit: original, base: previous }),
+      ).toContain(moved);
+      // The first squash and the draft have separate roots. Keep Bob's title on conflict.
+      gitOk(work, "switch", "bob/columns");
+      gitOk(work, "merge", "--allow-unrelated-histories", "-X", "ours", "-m", "Merge main", previous);
+      const bob = gitOk(work, "rev-parse", "HEAD");
+      gitOk(work, "push", "origin", "bob/columns");
+      await expect
+        .poll(async () => await listed("finance", "bob/columns"), { timeout: 180_000, intervals: [2000] })
+        .toContain(`base ${previous}`);
+      await page.reload();
+      await expect(page.getByRole("region", { name: "Code diff" })).toContainText("Two Columns by Bob");
+      await page.getByRole("button", { name: "Publish", exact: true }).click();
+      await expect(page.getByText("Published", { exact: true })).toBeVisible({ timeout: 240_000 });
+      await expect(page.getByText("published as version 3")).toBeVisible();
+      expect(page.url()).toBe(`${APP}/projects/finance/drafts/bob/columns`);
+      await expect(page.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
+      await page.goto(`${APP}/projects/finance/history/3`);
+      await expect(page.getByRole("heading", { name: /Version 3/ })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
+      // The version page has the tabs of the draft page, and links to the draft by its name.
+      await expect(page.getByRole("main").getByRole("link", { name: "Bob's title", exact: true })).toHaveAttribute(
+        "href",
+        "/projects/finance/drafts/bob/columns",
+      );
+      await page.getByRole("tab", { name: "Videos", exact: true }).click();
+      await page.waitForURL(`${APP}/projects/finance/history/3?view=videos`);
+      await expect(
+        page
+          .getByRole("region", { name: "Videos", exact: true })
+          .getByRole("link", { name: "Watch Two Columns by Bob", exact: true }),
+      ).toBeVisible();
+      const third = mainVersion(work);
+      const copiedBuilds = await local.rows(
+        `SELECT id, state, site, branch FROM builds WHERE repository = 'finance' AND "commit" = '${third.commit}'`,
+      );
+      expect(copiedBuilds).toHaveLength(1);
+      expect(copiedBuilds[0]).toMatchObject({
+        id: `finance@${third.commit}/1`,
+        state: "passed",
+        branch: "main",
+      });
+      const bobBuild = (
+        await local.rows(
+          `SELECT site FROM builds WHERE repository = 'finance' AND "commit" = '${bob}' AND state = 'passed' ORDER BY n DESC LIMIT 1`,
+        )
+      )[0];
+      expect(copiedBuilds[0]?.["site"]).toBe(bobBuild?.["site"]);
+      expect(third.parents).toEqual([previous]);
+      const lines = third.message.split("\n");
+      expect(lines[0]).toBe("Bob's title");
+      expect(lines).toContain("Draft: bob/columns");
+      expect(lines).toContain(`Source: ${bob}`);
+      expect(tree(work, third.commit)).toBe(tree(work, bob));
+      expect(lines).toContain(`Base: ${previous}`);
+      expect(lines.filter((line) => line.startsWith("Squashed: "))).toEqual([
+        `Squashed: ${original} bob/columns`,
+        `Squashed: ${bob} Merge main`,
+      ]);
+      expect(await title("two-columns", session)).toBe("Two Columns by Bob");
+      // A publish runs no step, so list has no line of times.
+      expect(await listed("finance", "main")).toBe(
+        `  main @${third.commit}: ${published("two-columns")} ${published("two-columns-short")} (finance@${third.commit}/1)`,
+      );
+      expect(copiedBuilds[0]?.["site"]).toMatch(/^[a-z2-7]{52}$/);
+      await page.goto(`${APP}/`);
+      await expect(section("finance").getByRole("link", { name: videoCard("Two Columns by Bob") })).toHaveAttribute(
+        "href",
+        published("two-columns"),
+      );
 
-    // The History tab lists the three versions, newest first, and each opens its page.
-    await page.goto(`${APP}/projects/finance/history`);
-    const versions = page.getByRole("list", { name: "Versions" }).getByRole("listitem");
-    await expect(versions).toHaveCount(3);
-    await expect(versions.nth(0)).toContainText("Version 3 · Bob's title");
-    await expect(versions.nth(1)).toContainText("Version 2 · two columns");
-    await expect(versions.nth(2)).toContainText("Version 1 · two columns");
-    await versions.nth(1).getByRole("link").click();
-    await page.waitForURL(`${APP}/projects/finance/history/2`);
-    await expect(page.getByRole("heading", { name: "Version 2 · two columns", exact: true })).toBeVisible();
-    await expect(page.locator('.aula-top-bar [aria-current="true"]')).toHaveText("finance");
+      // The History tab lists the three versions, newest first, and each opens its page.
+      await page.goto(`${APP}/projects/finance/history`);
+      const versions = page.getByRole("list", { name: "Versions" }).getByRole("listitem");
+      await expect(versions).toHaveCount(3);
+      await expect(versions.nth(0)).toContainText("Version 3 · Bob's title");
+      await expect(versions.nth(1)).toContainText("Version 2 · two columns");
+      await expect(versions.nth(2)).toContainText("Version 1 · two columns");
+      await versions.nth(1).getByRole("link").click();
+      await page.waitForURL(`${APP}/projects/finance/history/2`);
+      await expect(page.getByRole("heading", { name: "Version 2 · two columns", exact: true })).toBeVisible();
+      await expect(page.locator('.aula-top-bar [aria-current="true"]')).toHaveText("finance");
 
-    // The published draft stays on the Drafts page.
-    await page.goto(`${APP}/projects/finance/drafts`);
-    await expect(
-      page.getByRole("row").filter({ hasText: "bob/columns" }).getByRole("img", { name: "Published" }),
-    ).toBeVisible();
-    expect(refOf(work, "refs/archive/bob/columns/published-3")).toBe(bob);
+      // The published draft stays on the Drafts page.
+      await page.goto(`${APP}/projects/finance/drafts`);
+      await expect(
+        page.getByRole("row").filter({ hasText: "bob/columns" }).getByRole("img", { name: "Published" }),
+      ).toBeVisible();
+      expect(refOf(work, "refs/archive/bob/columns/published-3")).toBe(bob);
 
-    // The top bar of a published video shows the name of the video.
-    await page.goto(published("two-columns"));
-    expect(page.url()).toBe(published("two-columns"));
-    await plays(page);
-    // The watch page is the top bar and the player: the narrators are in the source.
-    await expect(page.getByRole("button", { name: "Update narration for this commit" })).toHaveCount(0);
-    await expect(page.getByText("Pre-narrators")).toHaveCount(0);
-    const bar = page.locator(".aula-top-bar");
-    await expect(bar.locator('[aria-current="true"]')).toHaveText("Two Columns by Bob");
-    await bar.getByRole("button", { name: "Options" }).click();
-    const path = page.getByRole("menu", { name: "Options" }).getByRole("menuitem");
-    await expect(path.nth(0)).toHaveAttribute("href", "/projects/finance");
-    await expect(path.nth(1)).toHaveAttribute("aria-current", "true");
-    await expect(path.getByText("v3", { exact: true })).toHaveCount(0);
-    await page.keyboard.press("Escape");
-  });
+      // The top bar of a published video shows the name of the video.
+      await page.goto(published("two-columns"));
+      expect(page.url()).toBe(published("two-columns"));
+      await plays(page);
+      // The watch page is the top bar and the player: the narrators are in the source.
+      await expect(page.getByRole("button", { name: "Update narration for this commit" })).toHaveCount(0);
+      await expect(page.getByText("Pre-narrators")).toHaveCount(0);
+      const bar = page.locator(".aula-top-bar");
+      await expect(bar.locator('[aria-current="true"]')).toHaveText("Two Columns by Bob");
+      await bar.getByRole("button", { name: "Options" }).click();
+      const path = page.getByRole("menu", { name: "Options" }).getByRole("menuitem");
+      await expect(path.nth(0)).toHaveAttribute("href", "/projects/finance");
+      await expect(path.nth(1)).toHaveAttribute("aria-current", "true");
+      await expect(path.getByText("v3", { exact: true })).toHaveCount(0);
+      await page.keyboard.press("Escape");
+    },
+  );
 
-  await test.step("remote names a new repository, and refuses a name for one that exists", async () => {
+  await step("remote names a new repository, and refuses a name for one that exists", async () => {
     const named = { repository: "handbook", name: "Team handbook" };
     const made = await tool(bearer, "remote", named);
     expect(made.refused, made.text).toBe(false);
@@ -2803,7 +2850,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect((await tool(bearer, "list", {})).text).toContain("Team handbook (handbook): ");
   });
 
-  await test.step("Publish refuses an old base", async () => {
+  await step("Publish refuses an old base", async () => {
     const merge = main();
     const refused = await publishAs(session, {
       repository: "finance",
@@ -2815,7 +2862,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect(main()).toBe(merge);
   });
 
-  await test.step("the web app archives a repository", async () => {
+  await step("the web app archives a repository", async () => {
     await page.goto(`${APP}/`);
     // Archive with the name hides the repository from the pages and the MCP tools, refuses its
     // links, pushes and publishes, and refuses a new repository with its name.
@@ -2830,7 +2877,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(section("onboarding")).toBeHidden();
     await expect(section("finance")).toBeVisible();
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
-    const archived = await local.d1Rows(
+    const archived = await local.rows(
       "SELECT repository, archived_by, archived_at FROM archived_repositories WHERE repository = 'onboarding'",
     );
     expect(archived).toHaveLength(1);
@@ -2881,104 +2928,107 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
   });
 
-  await test.step("limits: a build over the limit is refused, a new commit under it builds, and a token over the limit gets HTTP 429", async () => {
-    const email = "alice@example.com";
-    const limit = HIGH_LIMITS.buildsPerPersonPerHour;
-    // Fill D1 up to buildsPerPersonPerHour with builds of alice in the last hour, in a repository
-    // that git does not have: a restart of `wrangler dev` with low limits takes too long for the
-    // test, and a restart during a build keeps the build's slot of the gate.
-    const now = new Date().toISOString();
-    await local.d1Run(`INSERT INTO builds (id, repository, branch, "commit", n, state, pushed_by, created_at, queued_at)
+  await step(
+    "limits: a build over the limit is refused, a new commit under it builds, and a token over the limit gets HTTP 429",
+    async () => {
+      const email = "alice@example.com";
+      const limit = HIGH_LIMITS.buildsPerPersonPerHour;
+      // Fill D1 up to buildsPerPersonPerHour with builds of alice in the last hour, in a repository
+      // that git does not have: a restart of `wrangler dev` with low limits takes too long for the
+      // test, and a restart during a build keeps the build's slot of the gate.
+      const now = new Date().toISOString();
+      await local.run(`INSERT INTO builds (id, repository, branch, "commit", n, state, pushed_by, created_at, queued_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(limit)})
        SELECT 'limits-fill@' || i || '/1', 'limits-fill', 'main', 'fill' || i, 1, 'passed', '${email}', '${now}', '${now}' FROM k`);
-    const reached = `Build limit reached: ${String(limit)} builds in one hour (buildsPerPersonPerHour) for ${email}.`;
-    // A new push over the limit is refused. From the commit of portuguese: under the limit, its
-    // build runs and fails at once.
-    gitOk(work, "switch", "-c", "limits/refused", commits["portuguese"] ?? "");
-    await writeFile(join(work, "limits.txt"), "over the limit\n");
-    gitOk(work, "add", "limits.txt");
-    gitOk(work, "commit", "-m", "over the limit");
-    gitOk(work, "push", "origin", "limits/refused");
-    const refusedCommit = gitOk(work, "rev-parse", "HEAD");
-    commits["limits/refused"] = refusedCommit;
-    await expect
-      .poll(async () => (await listed("finance", "limits/refused")).split("\n")[0] ?? "", { timeout: 60_000 })
-      .toContain(": the build was refused");
-    const refused = await listed("finance", "limits/refused");
-    expect(refused).toContain(reached);
-    expect(refused).toMatch(/The commit [0-9a-f]{7} was not built\. After \d\d:\d\d, push a new commit to build it:/);
-    expect(refused).toContain(`The commit ${refusedCommit.slice(0, 7)} was not built. After `);
-    expect(refused).toContain('git commit --allow-empty -m "Build again" && git push');
-    expect(refused).not.toContain("/r/finance/@");
-    expect(await local.r2Has(`builds/finance@${refusedCommit}/1.json`)).toBe(true);
-    expect(await local.r2Has(`running/finance/${refusedCommit}.json`)).toBe(false);
-    expect(
-      (
-        await local.d1Rows(
-          `SELECT state FROM builds WHERE repository = 'finance' AND "commit" = '${refusedCommit}' AND id = 'finance@${refusedCommit}/1'`,
+      const reached = `Build limit reached: ${String(limit)} builds in one hour (buildsPerPersonPerHour) for ${email}.`;
+      // A new push over the limit is refused. From the commit of portuguese: under the limit, its
+      // build runs and fails at once.
+      gitOk(work, "switch", "-c", "limits/refused", commits["portuguese"] ?? "");
+      await writeFile(join(work, "limits.txt"), "over the limit\n");
+      gitOk(work, "add", "limits.txt");
+      gitOk(work, "commit", "-m", "over the limit");
+      gitOk(work, "push", "origin", "limits/refused");
+      const refusedCommit = gitOk(work, "rev-parse", "HEAD");
+      commits["limits/refused"] = refusedCommit;
+      await expect
+        .poll(async () => (await listed("finance", "limits/refused")).split("\n")[0] ?? "", { timeout: 60_000 })
+        .toContain(": the build was refused");
+      const refused = await listed("finance", "limits/refused");
+      expect(refused).toContain(reached);
+      expect(refused).toMatch(/The commit [0-9a-f]{7} was not built\. After \d\d:\d\d, push a new commit to build it:/);
+      expect(refused).toContain(`The commit ${refusedCommit.slice(0, 7)} was not built. After `);
+      expect(refused).toContain('git commit --allow-empty -m "Build again" && git push');
+      expect(refused).not.toContain("/r/finance/@");
+      expect(await local.hasFile(`builds/finance@${refusedCommit}/1.json`)).toBe(true);
+      expect(await local.hasFile(`running/finance/${refusedCommit}.json`)).toBe(false);
+      expect(
+        (
+          await local.rows(
+            `SELECT state FROM builds WHERE repository = 'finance' AND "commit" = '${refusedCommit}' AND id = 'finance@${refusedCommit}/1'`,
+          )
+        )[0]?.["state"],
+      ).toBe("refused");
+      // The build page, the draft page and the commit page show the state and the message.
+      expect(await writerHtml(session, `/projects/finance/builds/${refusedCommit}/1`)).toContain('"state":"refused"');
+      await page.goto(`${APP}/projects/finance/drafts/limits/refused`);
+      await expect(page.getByRole("link", { name: "The newest build was refused", exact: true })).toHaveAttribute(
+        "href",
+        `/projects/finance/builds/${refusedCommit}/1`,
+      );
+      await expect(page.locator("pre").filter({ hasText: reached }).first()).toBeVisible();
+      await page.goto(`${APP}/projects/finance/commit/${refusedCommit}`);
+      await expect(page.getByRole("link", { name: "Error", exact: true })).toHaveAttribute(
+        "href",
+        `/projects/finance/builds/${refusedCommit}/1`,
+      );
+      await expect(page.locator("pre").filter({ hasText: reached }).first()).toBeVisible();
+      // A retry counts as a build of its person for buildsPerPersonPerHour: over the limit, it is
+      // refused too.
+      const refusedRetry = await tool(bearer, "retry", { build: `finance@${refusedCommit}/1` });
+      expect(refusedRetry.refused, refusedRetry.text).toBe(true);
+      expect(refusedRetry.text).toContain(reached);
+      expect(
+        (await local.rows(`SELECT state, pushed_by FROM builds WHERE id = 'finance@${refusedCommit}/2'`))[0],
+      ).toEqual({
+        state: "refused",
+        pushed_by: email,
+      });
+
+      // Under the limit again (as after the hour), an empty commit builds: its build runs (and fails
+      // at the language of portuguese), and is not refused.
+      await local.run("DELETE FROM builds WHERE repository = 'limits-fill'");
+      gitOk(work, "commit", "--allow-empty", "-m", "Build again");
+      gitOk(work, "push", "origin", "limits/refused");
+      const afterHour = gitOk(work, "rev-parse", "HEAD");
+      commits["limits/refused"] = afterHour;
+      await expect
+        .poll(
+          async () => {
+            const line = (await listed("finance", "limits/refused")).split("\n")[0] ?? "";
+            return line.includes(": building") ? "" : line;
+          },
+          { timeout: 90_000, intervals: [2000] },
         )
-      )[0]?.["state"],
-    ).toBe("refused");
-    // The build page, the draft page and the commit page show the state and the message.
-    expect(await writerHtml(session, `/projects/finance/builds/${refusedCommit}/1`)).toContain('"state":"refused"');
-    await page.goto(`${APP}/projects/finance/drafts/limits/refused`);
-    await expect(page.getByRole("link", { name: "The newest build was refused", exact: true })).toHaveAttribute(
-      "href",
-      `/projects/finance/builds/${refusedCommit}/1`,
-    );
-    await expect(page.locator("pre").filter({ hasText: reached }).first()).toBeVisible();
-    await page.goto(`${APP}/projects/finance/commit/${refusedCommit}`);
-    await expect(page.getByRole("link", { name: "Error", exact: true })).toHaveAttribute(
-      "href",
-      `/projects/finance/builds/${refusedCommit}/1`,
-    );
-    await expect(page.locator("pre").filter({ hasText: reached }).first()).toBeVisible();
-    // A retry counts as a build of its person for buildsPerPersonPerHour: over the limit, it is
-    // refused too.
-    const refusedRetry = await tool(bearer, "retry", { build: `finance@${refusedCommit}/1` });
-    expect(refusedRetry.refused, refusedRetry.text).toBe(true);
-    expect(refusedRetry.text).toContain(reached);
-    expect(
-      (await local.d1Rows(`SELECT state, pushed_by FROM builds WHERE id = 'finance@${refusedCommit}/2'`))[0],
-    ).toEqual({
-      state: "refused",
-      pushed_by: email,
-    });
+        .toContain(`@${afterHour}: the build failed`);
+      expect(await listed("finance", "limits/refused")).toContain("the repository is in pt-BR");
 
-    // Under the limit again (as after the hour), an empty commit builds: its build runs (and fails
-    // at the language of portuguese), and is not refused.
-    await local.d1Run("DELETE FROM builds WHERE repository = 'limits-fill'");
-    gitOk(work, "commit", "--allow-empty", "-m", "Build again");
-    gitOk(work, "push", "origin", "limits/refused");
-    const afterHour = gitOk(work, "rev-parse", "HEAD");
-    commits["limits/refused"] = afterHour;
-    await expect
-      .poll(
-        async () => {
-          const line = (await listed("finance", "limits/refused")).split("\n")[0] ?? "";
-          return line.includes(": building") ? "" : line;
-        },
-        { timeout: 90_000, intervals: [2000] },
-      )
-      .toContain(`@${afterHour}: the build failed`);
-    expect(await listed("finance", "limits/refused")).toContain("the repository is in pt-BR");
-
-    // A write token of remote over tokensPerPersonPerHour gets HTTP 429 with the time: fill the
-    // starts of the last hour up to the limit, as the builds above.
-    const tokens = HIGH_LIMITS.tokensPerPersonPerHour;
-    await local.d1Run(`INSERT INTO starts (kind, person, at)
+      // A write token of remote over tokensPerPersonPerHour gets HTTP 429 with the time: fill the
+      // starts of the last hour up to the limit, as the builds above.
+      const tokens = HIGH_LIMITS.tokensPerPersonPerHour;
+      await local.run(`INSERT INTO starts (kind, person, at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(tokens)})
        SELECT 'token', '${email}', ${String(Date.now())} FROM k`);
-    const refusedToken = await mcp(bearer, "tools/call", { name: "remote", arguments: { repository: "finance" } });
-    expect(refusedToken.status).toBe(429);
-    const tokenRefused = await refusedToken.text();
-    expect(tokenRefused).toContain(
-      `Token limit reached: ${String(tokens)} write tokens in one hour (tokensPerPersonPerHour) for ${email}.`,
-    );
-    expect(tokenRefused).toMatch(/Try again after \d\d:\d\d\./);
-  });
+      const refusedToken = await mcp(bearer, "tools/call", { name: "remote", arguments: { repository: "finance" } });
+      expect(refusedToken.status).toBe(429);
+      const tokenRefused = await refusedToken.text();
+      expect(tokenRefused).toContain(
+        `Token limit reached: ${String(tokens)} write tokens in one hour (tokensPerPersonPerHour) for ${email}.`,
+      );
+      expect(tokenRefused).toMatch(/Try again after \d\d:\d\d\./);
+    },
+  );
 
-  await test.step("Sign out ends the session at Keycloak too", async () => {
+  await step("Sign out ends the session at Keycloak too", async () => {
     // A deploy of a new version of @beff/aula-cloud changes the web app (#2244): a tab of the old
     // one does not render the props of the new Worker with its old code. Its next visit gets 409
     // and loads the page in full. The version of the pages is the semver of the package.
@@ -3014,34 +3064,37 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     await expect(page.getByText("alice@example.com")).toHaveCount(0);
   });
 
-  await test.step("every page and link sends the browser to sign-in, and the media origin refuses a direct request", async () => {
-    // Every page and link needs a session: with no session the app sends the browser to /login with
-    // next.
-    const root = await fetch(`${APP}/`, { redirect: "manual" });
-    expect(root.status).toBe(302);
-    expect(root.headers.get("location")).toBe(`/login?next=${encodeURIComponent("/")}`);
-    for (const link of [published("two-columns"), preview("maria/two-columns", "two-columns")]) {
-      const path = new URL(link).pathname;
-      const answer = await fetch(link, { redirect: "manual" });
-      expect(answer.status, link).toBe(302);
-      expect(answer.headers.get("location"), link).toBe(`/login?next=${encodeURIComponent(path)}`);
-    }
-    // The link of a series with no video asks for sign-in first, and keeps the link for next.
-    const series = await fetch(`${APP}/r/finance/`, { redirect: "manual" });
-    expect(series.status).toBe(302);
-    expect(series.headers.get("location")).toBe(`/login?next=${encodeURIComponent("/r/finance/")}`);
-    // The media origin checks the sign-in before it reads the site: no grant or cookie gets 403,
-    // also for a site that does not exist.
-    for (const path of [
-      `/s/${site}/two-columns/`,
-      `/s/${site}/two-columns/aula-bundle-0a1b2c3d.json`,
-      "/s/nosuchlinkxx/",
-    ]) {
-      expect((await fetch(`${MEDIA}${path}`)).status, path).toBe(403);
-    }
-  });
+  await step(
+    "every page and link sends the browser to sign-in, and the media origin refuses a direct request",
+    async () => {
+      // Every page and link needs a session: with no session the app sends the browser to /login with
+      // next.
+      const root = await fetch(`${APP}/`, { redirect: "manual" });
+      expect(root.status).toBe(302);
+      expect(root.headers.get("location")).toBe(`/login?next=${encodeURIComponent("/")}`);
+      for (const link of [published("two-columns"), preview("maria/two-columns", "two-columns")]) {
+        const path = new URL(link).pathname;
+        const answer = await fetch(link, { redirect: "manual" });
+        expect(answer.status, link).toBe(302);
+        expect(answer.headers.get("location"), link).toBe(`/login?next=${encodeURIComponent(path)}`);
+      }
+      // The link of a series with no video asks for sign-in first, and keeps the link for next.
+      const series = await fetch(`${APP}/r/finance/`, { redirect: "manual" });
+      expect(series.status).toBe(302);
+      expect(series.headers.get("location")).toBe(`/login?next=${encodeURIComponent("/r/finance/")}`);
+      // The media origin checks the sign-in before it reads the site: no grant or cookie gets 403,
+      // also for a site that does not exist.
+      for (const path of [
+        `/s/${site}/two-columns/`,
+        `/s/${site}/two-columns/aula-bundle-0a1b2c3d.json`,
+        "/s/nosuchlinkxx/",
+      ]) {
+        expect((await fetch(`${MEDIA}${path}`)).status, path).toBe(403);
+      }
+    },
+  );
 
-  await test.step("a member signs in at a video link, and the link plays", async () => {
+  await step("a member signs in at a video link, and the link plays", async () => {
     const timed = published("two-columns") + "?t=1";
     await page.goto(timed);
     await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
@@ -3060,4 +3113,4 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     ).toBe(true);
     await expect(player.getByRole("alert")).toBeHidden();
   });
-});
+}
