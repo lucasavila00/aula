@@ -26,9 +26,16 @@ const CLI = fileURLToPath(new URL("../../../src/cli.ts", import.meta.url));
  * The largest that we measured is 1, on x86-64. */
 const ROUNDING = 2;
 
-/** As `ROUNDING`, of the frames of two videos: the encoder makes the difference larger. The largest that we
- * measured is 5. Another frame, or a caption that is not there, differs by more than 100. */
-const ENCODED = 16;
+/** An ffmpeg that encodes with no loss, with the next one on the PATH: the encoder can make a difference
+ * of 1 in a frame a difference of 40 in the video. */
+const LOSSLESS = `#!/bin/sh
+for arg; do
+  shift
+  if [ "$last" = -crf ]; then set -- "$@" 0; else set -- "$@" "$arg"; fi
+  last=$arg
+done
+PATH="\${PATH#*:}" exec ffmpeg "$@"
+`;
 
 /** The result of a command. */
 interface Ran {
@@ -230,13 +237,14 @@ const linesOf = (text: string): string[] => [...new Set(text.slice(Math.max(0, t
 export async function compareExports(host: Command): Promise<void> {
   await using work = await fs.mkdtempDisposable(path.join(await fs.realpath(os.tmpdir()), "aula-bare-"));
   const { at, out, inNode, inBare, linkCache } = await commandsOf(host, work.path);
-  // Programs with no ffmpeg, and with one that reads no frame and fails.
-  for (const folder of ["none", "failing"]) {
+  // An ffmpeg that reads no frame and fails, none, and one with no loss.
+  for (const folder of ["none", "failing", "lossless"]) {
     await fs.mkdir(at(folder));
     await fs.symlink(process.execPath, path.join(at(folder), "node"));
   }
   const failing = '#!/bin/sh\nfor arg; do [ "$arg" = -version ] && exit 0; done\necho "no codec" >&2\nexit 3\n';
   await fs.writeFile(path.join(at("failing"), "ffmpeg"), failing, { mode: 0o755 });
+  await fs.writeFile(path.join(at("lossless"), "ffmpeg"), LOSSLESS, { mode: 0o755 });
 
   const mp4 = path.join(out, "a.mp4");
   const cases: {
@@ -255,7 +263,7 @@ export async function compareExports(host: Command): Promise<void> {
   const runs = cases.map((one) => ({
     ...one,
     args: ["export", mp4, "--fps", "30", ...one.args],
-    env: one.path == null ? {} : { PATH: at(one.path) },
+    env: { PATH: one.path == null ? `${at("lossless")}:${process.env["PATH"] ?? ""}` : at(one.path) },
   }));
   const fixtures = path.join(ROOT, "fixtures");
   const expected: Ran[] = [];
@@ -281,7 +289,7 @@ export async function compareExports(host: Command): Promise<void> {
       await fs.writeFile(node, video);
       assert.deepEqual(videoOf(own), videoOf(node), `the video of ${name}`);
       const difference = videoDifference(own, node);
-      assert.ok(difference <= ENCODED, `the frames of ${name} differ by ${String(difference)}`);
+      assert.ok(difference <= ROUNDING, `the frames of ${name} differ by ${String(difference)}`);
       actual.files.delete("a.mp4");
       wanted.files.delete("a.mp4");
     }
