@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
 
-/// The functions of `host.fs`.
-pub trait Files {
+/// The functions of `host.fs`. The threads that draw use them too.
+pub trait Files: Send + Sync {
     /// The bytes of the file `path`.
     fn read(&self, path: &Path) -> io::Result<Vec<u8>>;
     /// Writes the file `path`, new or in place of its bytes.

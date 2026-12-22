@@ -4,7 +4,6 @@
 
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import { EventEmitter } from "node:events";
-import path from "node:path";
 import { Worker, type WorkerOptions } from "node:worker_threads";
 
 import { Capabilities } from "@beff/diy";
@@ -12,7 +11,7 @@ import type { ParentMessage, Pool, TaskRequest, WorkerMessage } from "aula-proje
 import { onTestFinished } from "vitest";
 import { type AssetsCapability, memoryStorage, type RunStorage, type RunStorageCapability } from "aula-engine";
 
-import type { EnvCapability, Pictures, ThreadCapability } from "../../src/capabilities.ts";
+import type { EnvCapability, ThreadCapability } from "../../src/capabilities.ts";
 import { silentLog } from "./capabilities.ts";
 import { getPoolMemoized } from "../../src/pool-node.ts";
 import { nodeEngine } from "@beff/aula/node";
@@ -118,14 +117,4 @@ export function fakeThreads(answer: (request: TaskRequest) => Reply | undefined 
       for (const { request, worker } of held.splice(0)) worker.emit("message", answerOf(request, reply(request)));
     },
   };
-}
-
-/** The answer of a fake render worker that draws nothing: the path of the contact sheet of a
- * `pictures` task, and no value for a `clip` task. */
-export function renderReply(request: TaskRequest): Reply {
-  if (request.name !== "pictures") return { kind: "result", value: undefined };
-  const out: unknown = Reflect.get(Object(request.arg), "out");
-  const page: unknown = Reflect.get(Object(request.arg), "page");
-  const { folder, file }: Partial<Pictures["page"]> = Object(page);
-  return { kind: "result", value: path.join(String(out), String(folder), String(file)) };
 }

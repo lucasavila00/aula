@@ -65,15 +65,14 @@ import {
   videoTimeline,
 } from "aula-video";
 import { PoolFailure, thumbnailModule, thumbnailScene } from "aula-project";
-import { stillPng } from "./still-png.ts";
 import { diskPath, type SpawnCapability } from "aula-project/node";
 import type { FsCapability } from "aula-voice/node";
-import type { EnvCapability, RepositoryModulesCapability, ThreadCapability } from "./capabilities.ts";
+import type { DrawCapability, EnvCapability, RepositoryModulesCapability, ThreadCapability } from "./capabilities.ts";
 
 import { duration, ffmpeg, hasAudio } from "./media.ts";
 import { exportHost } from "./export-host.ts";
 import { narrate } from "./narrate.ts";
-import { renderClip, renderPictures } from "./render.ts";
+import { renderClip } from "./render.ts";
 import { RENDERER } from "./renderer.ts";
 import { Parsers } from "./parsers.ts";
 
@@ -84,14 +83,13 @@ import { repositoryLayoutWarnings, repositoryPartFindingsOf, withRepository } fr
 
 /** The capabilities of the commands that draw frames. */
 type Draw =
-  | ClockCapability
   | AssetsCapability
+  | ClockCapability
   | EnvCapability
   | FsCapability
   | LogCapability
   | NarratorCapability
-  | RunStorageCapability
-  | ThreadCapability;
+  | RunStorageCapability;
 
 /** One error of the check of a repository, as `aula build --json-metadata` writes it to its metadata file: its video,
  * its chapter (null for the video or the repository), the message and the fix. */
@@ -629,7 +627,7 @@ async function endPreview(
  * `noGuides` the stills leave out the dashed guide of the safe area, so each still is the frame
  * as the player and the export show it. */
 export async function preview(
-  capabilities: Capabilities<Draw>,
+  capabilities: Capabilities<Draw | DrawCapability>,
   repository: string,
   folder: string,
   project: ResolvedVideo,
@@ -709,7 +707,7 @@ export async function preview(
     const writes = drawn.map(({ job, scene, pages }) =>
       Promise.all(
         pages.map((page) =>
-          renderPictures(capabilities, {
+          capabilities.draw.pictures({
             scene,
             out: job.out,
             page,
@@ -751,7 +749,7 @@ async function nativeThumbnail(
 /** Writes the thumbnail of `project` into `<out>/thumbnail.png` and gives its path, or its
  * diagnostics. */
 async function thumbnailFile(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | DrawCapability | FsCapability | RunStorageCapability>,
   repository: string,
   folder: string,
   project: ResolvedVideo,
@@ -763,14 +761,14 @@ async function thumbnailFile(
   const engine = await getEngineMemoized(capabilities);
   const file = engine.engine.previewThumbnailFile(out);
   await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
-  await capabilities.fs.writeFile(file, await stillPng(capabilities, drawn.right));
+  await capabilities.fs.writeFile(file, await capabilities.draw.firstFrame(drawn.right));
   return { _tag: "Right", right: file };
 }
 
 /** `aula preview <out> thumbnail`: draws the thumbnail of the video into
  * `<out>/thumbnail.png` and prints its path, or prints its errors. */
 async function previewThumbnail(
-  capabilities: Capabilities<AssetsCapability | FsCapability | LogCapability | RunStorageCapability>,
+  capabilities: Capabilities<AssetsCapability | DrawCapability | FsCapability | LogCapability | RunStorageCapability>,
   repository: string,
   folder: string,
   project: ResolvedVideo,
@@ -805,7 +803,7 @@ async function previewThumbnail(
  * `hostUrl` (`--host-url`), the speech of each cue is the finished cue of the host, and the host
  * keeps the video of each chapter by its hash: a chapter that it has is not drawn. */
 export async function exportVideo(
-  capabilities: Capabilities<Draw | HttpCapability | NarratorCapability | SpawnCapability>,
+  capabilities: Capabilities<Draw | HttpCapability | SpawnCapability | ThreadCapability>,
   repository: string,
   folder: string,
   project: ResolvedVideo,

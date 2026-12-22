@@ -39,6 +39,7 @@ the caller: any other import is an error that names it.
 | --- | --- |
 | `env`, `stdout`, `stderr`, `readLine` | What the caller gives with the trait `Host` |
 | `fs` | The files that the caller gives |
+| `draw` | Draws the frames of a scene to PNG files, in native code |
 | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
 
 #### `fs`
@@ -60,6 +61,15 @@ const { a } = await host.importModule("file:///made/a.js", (url) => texts[url]);
 that is already loaded, or that the caller gave, keeps its text: the made code and the code of the
 caller then share it.
 
+#### `draw`
+
+The engine gives the scene of a chapter: its draw commands over time. `aula-render` draws its frames
+here, on threads: the functions give a promise, and the code goes on while they draw. They read and
+write the files of `fs`, and no other file.
+
+The number of threads follows `Env::cores` and `Host::free_memory`. When the run ends, a job stops
+at its next picture, and the jobs that wait do not start.
+
 ### The two limits
 
 | Limit | What it counts |
@@ -74,7 +84,8 @@ that has a defect. They are not a wall against code that attacks the host:
   on a very large value can go over the two limits before it ends.
 - V8 stops the process, and not only the isolate, when code asks for an array over its largest size
   (`split("")` on a text of 268 million characters). Node does the same.
-- A `SharedArrayBuffer` is not counted.
+- A `SharedArrayBuffer` is not counted, and the memory of the threads that draw is not.
+- A picture that a thread draws at the end of the time is drawn first.
 
 So a server that builds code of other people runs each build in its own process, with a memory limit
 of the system, and kills the process at the deadline.

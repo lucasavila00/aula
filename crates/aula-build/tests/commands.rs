@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::path::Path;
 use std::process::{Command, ExitCode};
+use std::sync::Arc;
 use std::time::Duration;
 use std::{env, fs, thread};
 
@@ -39,8 +40,8 @@ impl Host for Terminal {
     fn read_line(&mut self) -> io::Result<Option<String>> {
         io::stdin().lock().lines().next().transpose()
     }
-    fn files(&self) -> &dyn Files {
-        &Disk
+    fn files(&self) -> Arc<dyn Files> {
+        Arc::new(Disk)
     }
 }
 

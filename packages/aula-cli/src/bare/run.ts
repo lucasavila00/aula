@@ -33,6 +33,7 @@ import { assetCache, CUE_TASK, type FsCapability, hostedBytes, hostedFiles } fro
 import { commandLine, type Args, type CommandName } from "../args.ts";
 import { pooledNarrators } from "../aula-voice.ts";
 import type {
+  DrawCapability,
   EnvCapability,
   HostedFilesCapability,
   RepositoryModulesCapability,
@@ -41,8 +42,6 @@ import type {
 import { getCloud, startCloud } from "../cloud.ts";
 import { cliVersion, PACKAGE } from "../package.ts";
 import { prepare, runCommand, runLine, withErrors } from "../program.ts";
-import * as renderTask from "../render-task.ts";
-import { RENDER_TASK } from "../render.ts";
 import { runLog } from "../run-log.ts";
 import { repositoryOf } from "../run.ts";
 import { hostFs } from "./host-fs.ts";
@@ -62,6 +61,7 @@ export type Provided = Readonly<Record<string, Readonly<Record<string, unknown>>
 type HostCapability =
   | AssetsCapability
   | ClockCapability
+  | DrawCapability
   | EnvCapability
   | FsCapability
   | HostedFilesCapability
@@ -76,10 +76,7 @@ type HostCapability =
   | ThreadCapability;
 
 /** The modules of the tasks of the pool: they are in this bundle. */
-const TASKS: Readonly<Record<string, Record<string, unknown>>> = {
-  [CUE_TASK.href]: { ...cueTask },
-  [RENDER_TASK.href]: { ...renderTask },
-};
+const TASKS: Readonly<Record<string, Record<string, unknown>>> = { [CUE_TASK.href]: { ...cueTask } };
 
 /** The text of a module that gives the exports `names` of the provided package `name`. The entry
  * exports `provided`, so the videos and the commands have one engine. */
@@ -110,6 +107,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
   const capabilities: Capabilities<HostCapability> = Capabilities.create<HostCapability>({
     runStorage,
     fs,
+    draw: host.draw,
     log: output.log,
     assets: {
       ...own,

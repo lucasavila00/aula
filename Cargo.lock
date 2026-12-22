@@ -67,9 +67,14 @@ dependencies = [
 name = "aula-build"
 version = "0.1.0"
 dependencies = [
+ "aula-mobject",
+ "aula-render",
+ "aula-scene",
  "cap-std",
  "getrandom",
  "nix",
+ "serde",
+ "serde_json",
  "url",
  "v8",
 ]

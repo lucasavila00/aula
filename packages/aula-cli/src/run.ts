@@ -16,7 +16,7 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import type { SpawnCapability } from "aula-project/node";
-import type { EnvCapability, ThreadCapability } from "./capabilities.ts";
+import type { DrawCapability, EnvCapability, ThreadCapability } from "./capabilities.ts";
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/node";
 import { argumentAt, type Args } from "./args.ts";
@@ -93,6 +93,7 @@ export async function run(
   capabilities: Capabilities<
     | AssetsCapability
     | ClockCapability
+    | DrawCapability
     | EnvCapability
     | FsCapability
     | HttpCapability

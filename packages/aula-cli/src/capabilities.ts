@@ -48,6 +48,16 @@ export interface Pictures {
   guides: boolean;
 }
 
+/** Draws frames of a scene to pictures. */
+export interface Drawing {
+  /** Writes the pictures of the page of `job`: each tile as `<out>/<folder>/<name>.png`, and the contact
+   * sheet `<out>/<folder>/<file>` that tiles them. Gives the path of the sheet. */
+  readonly pictures: (job: Pictures) => Promise<string>;
+  /** The PNG file of the first frame of `scene`: a thumbnail. */
+  readonly firstFrame: (scene: Uint8Array) => Promise<Uint8Array>;
+}
+export type DrawCapability = Capability<"draw", Drawing>;
+
 /** One chapter video of `aula export`: its scene file, the MP4 file to write, the frame of the
  * scene for each of its video frames (`VideoChapter.frames`), the size to draw it at, the
  * captions to draw over its frames: each over the video frames `from..to` of the chapter

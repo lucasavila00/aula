@@ -1,10 +1,16 @@
-//! The renderer of aula, as a WebAssembly component. It draws the frames of a scene (the scene of a
+//! The renderer of aula. It draws the frames of a scene (the scene of a
 //! chapter from `aula-scene`): the pictures for a review, the contact sheets and the frames of a
 //! video. The sampler of `aula-scene` gives the commands of a frame, and vello_cpu draws them.
 //!
-//! It is a separate component, apart from the engine, because only the CLI draws frames. The web
-//! app draws the same commands with Canvas 2D in the browser and does not load the renderer, so
-//! the browser does not download it.
+//! It has two builds of the same code:
+//!
+//! - Native, in the build host (`aula-build`), which draws on all the cores.
+//! - A WebAssembly component (`wit/render.wit`), for the CLI in Node. It is apart from the engine,
+//!   because the web app draws the same commands with Canvas 2D: the browser does not download the
+//!   renderer.
+//!
+//! vello_cpu uses the vector instructions of the machine, so the frames of two builds can differ a
+//! little in the rounding of a colour.
 //!
 //! To update the text golden picture: `UPDATE_SNAPSHOTS=1 cargo test -p aula-render text_glyphs`,
 //! then look at the PNG and commit it.
@@ -17,7 +23,10 @@ mod sheet;
 
 use std::cell::RefCell;
 
+pub use embed::still as embed_still;
+pub use encode::png;
 pub use player::Player;
+pub use sheet::tile as sheet;
 
 /// The bindings that wit-bindgen generates from `wit/render.wit`.
 #[allow(unsafe_code, missing_docs, clippy::all)]
@@ -50,7 +59,7 @@ impl Guest for Component {
             .iter()
             .map(|t| (t.name.as_str(), &t.picture.get::<PictureResource>().0))
             .collect();
-        sheet::tile(&tiles, cols, rows)
+        self::sheet(&tiles, cols, rows)
     }
 
     fn embed_still(
@@ -59,14 +68,14 @@ impl Guest for Component {
         lines: Vec<String>,
     ) -> Result<Picture, String> {
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-        let still = embed::still(&held.get::<PictureResource>().0, picture.as_deref(), &lines)?;
+        let still = embed_still(&held.get::<PictureResource>().0, picture.as_deref(), &lines)?;
         Ok(Picture::new(PictureResource(still)))
     }
 }
 
 impl GuestPicture for PictureResource {
     fn png(&self) -> Vec<u8> {
-        encode::png(self.0.clone())
+        self::png(self.0.clone())
     }
 }
 

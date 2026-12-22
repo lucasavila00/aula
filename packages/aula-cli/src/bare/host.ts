@@ -1,6 +1,8 @@
 // What a host gives to the commands of aula (`run`, run.ts), next to the globals of a bare V8 context
 // that scripts/build-bare.ts lists. This type is the contract with the host.
 
+import type { Drawing } from "../capabilities.ts";
+
 /** What is at a path. */
 interface Entry {
   readonly kind: "file" | "folder" | "link";
@@ -47,6 +49,9 @@ export interface Host {
   /** The next line of stdin with no line end, or null at the end. */
   readonly readLine: () => Promise<string | null | undefined>;
   readonly fs: HostFs;
+  /** Draws while the code goes on. It reads and writes the files of `fs`. A job that fails rejects with an
+   * `Error`: for a file, the one that the call of `fs` throws. */
+  readonly draw: Drawing;
   /** Imports the ES module at `url` and gives its exports. `source` gives the text of the module at a
    * URL. The host resolves an `import` or `import()` of a module against the URL of that module, asks
    * `source` for each module one time, and gives the module of `run` for its own URL. */

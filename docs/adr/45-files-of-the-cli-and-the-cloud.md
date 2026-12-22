@@ -1,6 +1,7 @@
 # ADR 45: The CLI reads the disk; aula-cloud reads only its folders
 
 The code of aula and of the videos runs in a V8 isolate of the build host ([`crates/aula-build`](../../crates/aula-build)). The isolate has no global that reaches a file. Only the function `run(args, host)` of aula gets `host`, and `host.fs` reads and writes the files. aula does not give `host` to the code of a video.
+The native drawing of `host.draw` uses the same files.
 
 The program that starts the isolate chooses the files:
 
