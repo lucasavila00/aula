@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "sites": "node build-sites.ts",
-    "test": "pnpm --filter @beff/aula-player build && node build-sites.ts && playwright test",
+    "test": "pnpm --filter @beff/aula-player build && pnpm -w build:aula && node build-sites.ts && playwright test",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {

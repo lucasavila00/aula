@@ -7,10 +7,10 @@
 # - no manifest has development dependencies or scripts, or names a private package;
 # - no tarball has tests or TypeScript sources (only declarations), each tarball has its
 #   CHANGELOG.md, and no file breaks the rule of pack-sizes-check.ts;
+# - the `aula` command of @beff/aula-cli runs the program of this commit;
 # - the license files and fields: the engine has eSpeak NG (GPL-3.0-or-later), Skia PathOps and
-#   the texts of misaki, spaCy and the Rust crates of its wasm (rust-licenses.ts), and the CLI
-#   has the page's third-party licenses; the CLI build itself stops when it inlines a package with
-#   no license file (scripts/bundle.ts of aula-cli, from esbuild's metafile); each tarball has
+#   the texts of misaki, spaCy and the Rust crates of its wasm (rust-licenses.ts), and the player of
+#   @beff/aula-cli has the same texts and its third-party licenses; each tarball has
 #   LICENSE, and each manifest has keywords;
 # - the CLI from its tarball runs `aula check` and `aula timeline` on an example with its kit, in
 #   an empty folder without the workspace, and `aula --help` in a new folder;
@@ -20,6 +20,7 @@
 #   and `aula check` works, also under version skew;
 # - types-pack-check.ts: the types of the tarball match its JS, and their comments have no issue
 #   number and name no private package.
+# PATH must have the program of this commit as `aula-<version>`: the `aula` command of the package runs it.
 # `aula timeline` narrates with aula-voice: the CLI downloads the model on first use.
 # `grep -q` stops reading early and fails a pipe under pipefail, so the checks send grep to
 # /dev/null.
@@ -34,9 +35,12 @@ out=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 
-# @beff/aula-cli (packages/aula-cli) is one bundle: the private package @beff/aula-cli
-# (packages/aula-cli/scripts/bundle.ts) bundles its sources, the private packages
-# (aula-voice, aula-project, aula-video) and the web app into it.
+program="aula-$(node -p 'require("./packages/aula-cli/package.json").version')"
+if [ "$("$program" --commit)" != "$(git rev-parse HEAD)" ]; then
+  echo "pack-check.sh: PATH has no $program of this commit: run \`pnpm build:aula\` and link target/release/aula to it" >&2
+  exit 1
+fi
+
 pnpm --filter @beff/aula build
 pnpm --filter @beff/aula-cli build
 pnpm --filter @beff/aula-method build
@@ -66,34 +70,25 @@ done
 # or from the asset cache (pack-sizes.ts).
 node packages/dev-scripts/pack-sizes-check.ts "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz" \
   "$out/aula-cloud.tgz"
-# The packages that ship the engine have the license file of eSpeak NG and the license field
-# "MIT AND GPL-3.0-or-later".
+# The packages that ship the engine have its license files: eSpeak NG (with the license field "MIT AND
+# GPL-3.0-or-later"), Skia PathOps, and misaki (Apache-2.0) and spaCy (MIT), whose data the engine has
+# (gb_gold.bin, gb_silver.bin, tagger.bin). @beff/aula-cli has them in the player, with the hash of the
+# file in the name.
 license() { tar -xOzf "$out/$1.tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).license'; }
-for package in aula aula-cli; do
-  tar -tzf "$out/$package.tgz" | grep -x 'package/dist/licenses/espeak-ng-COPYING.txt' > /dev/null
-  tar -tzf "$out/$package.tgz" | grep -x 'package/dist/licenses/skia-pathops-NOTICE.txt' > /dev/null
-  [ "$(license "$package")" = "MIT AND GPL-3.0-or-later" ]
+player=package/dist/web/site/aula-npm
+for file in espeak-ng-COPYING skia-pathops-NOTICE misaki-LICENSE spacy-LICENSE spacy-en_core_web_sm-LICENSE rust-crates-LICENSES; do
+  tar -tzf "$out/aula.tgz" | grep -x "package/dist/licenses/$file.txt" > /dev/null
+  hash=$(tar -xOzf "$out/aula.tgz" "package/dist/licenses/$file.txt" | sha256sum | cut -c1-8)
+  tar -tzf "$out/aula-cli.tgz" | grep -x "$player/third-party-licenses/$file-$hash.txt" > /dev/null
 done
+for package in aula aula-cli; do [ "$(license "$package")" = "MIT AND GPL-3.0-or-later" ]; done
 [ "$(license aula-method)" = "MIT" ]
 [ "$(license aula-cloud)" = "MIT" ]
-# Both have the license texts of every Rust crate compiled into the engine wasm (#1609).
-node packages/aula-engine/scripts/rust-licenses.ts --check "$out/aula.tgz" "$out/aula-cli.tgz"
-tar -tzf "$out/aula-cli.tgz" | grep -Ex 'package/dist/web/site/aula-npm/third-party-licenses-[0-9a-f]{8}\.md' > /dev/null
-# The names of the player's files that `aula build` reads.
+# The license texts of every Rust crate compiled into the engine wasm (#1609).
+node packages/aula-engine/scripts/rust-licenses.ts --check "$out/aula.tgz"
+tar -tzf "$out/aula-cli.tgz" | grep -Ex "$player/third-party-licenses-[0-9a-f]{8}\.md" > /dev/null
+# The names of the player's files.
 tar -tzf "$out/aula-cli.tgz" | grep -x 'package/dist/web/site/.player.json' > /dev/null
-# The page's notices of the engine, and the license texts of misaki (Apache-2.0) and spaCy (MIT), are
-# the files of dist/licenses/ (web/shared.json), with the hash of the file in the name.
-for file in espeak-ng-COPYING rust-crates-LICENSES misaki-LICENSE spacy-LICENSE spacy-en_core_web_sm-LICENSE; do
-  hash=$(tar -xOzf "$out/aula-cli.tgz" "package/dist/licenses/$file.txt" | sha256sum | cut -c1-8)
-  grep -F "\"web/site/aula-npm/third-party-licenses/$file-$hash.txt\": \"licenses/$file.txt\"" <(tar -xOzf "$out/aula-cli.tgz" package/dist/web/shared.json) > /dev/null
-done
-# The license texts of misaki (Apache-2.0) and spaCy (MIT), whose data the engine ships
-# (gb_gold.bin, gb_silver.bin, tagger.bin).
-for package in aula aula-cli; do
-  for file in misaki-LICENSE.txt spacy-LICENSE.txt spacy-en_core_web_sm-LICENSE.txt; do
-    tar -tzf "$out/$package.tgz" | grep -x "package/dist/licenses/$file" > /dev/null
-  done
-done
 # Each tarball has the MIT text of aula's own code at its root, and each manifest has keywords.
 for package in $packages; do
   tar -tzf "$out/$package.tgz" | grep -x 'package/LICENSE' > /dev/null

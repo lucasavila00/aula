@@ -71,7 +71,7 @@ import type { FsCapability } from "aula-voice/node";
 import { nodeTree } from "./bundler.ts";
 import { type CheckError, checkRepository } from "./commands.ts";
 import { listCues } from "./cloud-narration.ts";
-import { cliVersion, PACKAGE, sharedFiles } from "./package.ts";
+import { cliVersion, PACKAGE } from "./package.ts";
 import { Parsers, type PlayerFiles, type ProvidedModules } from "./parsers.ts";
 import { tempFolder } from "./temp.ts";
 import { resolveRepositoryProjects } from "./workspace-load.ts";
@@ -159,20 +159,13 @@ function scriptProblems(projects: readonly LocalVideo[]): Diagnostic[] {
   });
 }
 
-/** The files of the page, as paths from its folder, each with the URL to read it from: the npm
- * package ships a file of the page that is the same as another file of the package one time
- * (`SHARED`). */
+/** The files of the page, as paths from its folder, each with the URL to read it from. */
 async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<Map<string, URL>> {
   if (!capabilities.fs.existsSync(new URL("index.html", PAGE))) {
     fault("the site page is not built", "run `pnpm --filter @beff/aula-player build`");
   }
-  const shared = await sharedFiles(capabilities, PACKAGE);
-  const own = "web/site/";
-  const elsewhere = Object.keys(shared)
-    .filter((file) => file.startsWith(own))
-    .map((file) => file.slice(own.length));
-  const files = [...(await walk(capabilities, PAGE_FOLDER, "")), ...elsewhere].toSorted();
-  return new Map(files.map((file) => [file, new URL(shared[own + file] ?? own + file, PACKAGE)]));
+  const files = await walk(capabilities, PAGE_FOLDER, "");
+  return new Map(files.toSorted().map((file) => [file, new URL(file, PAGE)]));
 }
 
 /** The module of each package that the player provides (`provided` of `PlayerFiles`): the code of a

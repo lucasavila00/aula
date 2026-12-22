@@ -98,6 +98,13 @@ export interface BuildVideo extends NarratorPick {
   readonly thumbnail: string | null | undefined;
 }
 
+/** The field `aulaProgram` of the package.json of `@beff/aula-cli`: the package runs the native program
+ * `aula-<version>` of the release. `commit` is the commit of its build. A package with no such field has the
+ * whole CLI. */
+export interface AulaProgram {
+  readonly commit: string;
+}
+
 /** The field `aulaPlayer` of the package.json of `@beff/aula-cli`: the player that the package has.
  * `lite` is the path in `aula-npm/` of the page of the lite player. `files` gives, for each path in
  * `aula-npm/`, the path in the package of a file with its bytes, and their SHA-256. */

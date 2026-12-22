@@ -28,10 +28,11 @@ concurrency:
 # Each job sets up the checkout with .github/actions/setup, and the rust job only Rust and Node.
 # The engine and renderer components come from a cache, under a key from their inputs
 # (packages/aula-engine/scripts/components.ts). `changes` looks the key up; on a miss, the job
-# `engine` builds the components once and saves them, and `build-host`, `vitest`, `lint` and `web`
-# wait for it
-# and restore them. On a hit, `engine` is skipped. If its save fails, the setup of each job
+# `engine` builds the components once and saves them, and `build-host`, `program`, `vitest`, `lint` and
+# `web` wait for it and restore them. On a hit, `engine` is skipped. If its save fails, the setup of each job
 # builds the components itself.
+# The aula program (`target/release/aula`) is built once for the run, in the job `program`. `vitest`, `lint`
+# and `web` wait for it and get it with .github/actions/program.
 # The narrator here is aula-voice on aula's engine (aula-voice-tts, WebAssembly), the one narrator of the
 # CLI.
 # Time limits: a run that takes more than 10 minutes fails (#966). Each job has `timeout-minutes`
@@ -141,10 +142,17 @@ jobs:
       - run: pnpm test rust
         timeout-minutes: 7
 
+  # The aula program, for the jobs that run it.
+  program:
+    needs: [changes, engine]
+    if: >-
+      ${{ !cancelled() && !failure() && (needs.changes.outputs.vitest != '' ||
+      needs.changes.outputs.lint == 'true' || needs.changes.outputs.web != '') }}
+    uses: ./.github/workflows/program.yml
+
   # `pnpm test build-host`: the tests of crates/aula-build and crates/aula-cli. Its own job: they link
-  # V8, and they need the Node packages and the engine components: they compare the two programs, and run
-  # the tests of Vitest that start the CLI (the tag `program`) with the aula program. The job `vitest` runs
-  # these with the Node CLI.
+  # V8, and they need the Node packages and the engine components. The tests of the commands of the
+  # program are in Vitest (the tag `program`).
   build-host:
     needs: [changes, engine]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
@@ -172,9 +180,9 @@ jobs:
   # run, so the long narration files share the workers with the other files. When the change
   # does not reach the fixtures, only the test files of the affected folders run: the folders are
   # file filters of Vitest.
-  # Each job that waits for `engine` runs also when `engine` is skipped (a cache hit).
+  # `!cancelled() && !failure()`: the job runs also when `engine` is skipped (a cache hit).
   vitest:
-    needs: [changes, engine]
+    needs: [changes, program]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.vitest != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -182,6 +190,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
         timeout-minutes: 7
+      - uses: ./.github/actions/program
+        timeout-minutes: 2
       - uses: ./.github/actions/test-tools
         timeout-minutes: 5
       # The checkout has no tag. The test of the migration files of aula-cloud compares them with the
@@ -206,7 +216,7 @@ jobs:
   # was cancelled. A job that the change does not affect is skipped, and a skipped job passes.
   checks:
     if: always()
-    needs: [changes, engine, rust, build-host, vitest, lint, web]
+    needs: [changes, engine, program, rust, build-host, vitest, lint, web]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -225,7 +235,7 @@ jobs:
   # is bench.yml. `aula check` runs on the affected roots only, and the bundle, Storybook and pack
   # checks when the change reaches a package of packages/.
   lint:
-    needs: [changes, engine]
+    needs: [changes, program]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.lint == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -236,6 +246,8 @@ jobs:
         with:
           rust: "true"
       - uses: ./.github/actions/v8
+        timeout-minutes: 2
+      - uses: ./.github/actions/program
         timeout-minutes: 2
       # `aula check` and `aula timeline` narrate, and narration downloads aula-voice's weight file
       # on first use.
@@ -302,7 +314,10 @@ jobs:
       # lint step failed.
       - name: Pack the npm packages and check the tarballs
         if: ${{ !cancelled() && needs.changes.outputs.pack == 'true' }}
-        run: bash packages/dev-scripts/pack-check.sh "$RUNNER_TEMP/pack"
+        run: |
+          mkdir "$RUNNER_TEMP/bin"
+          ln -s "$PWD/target/release/aula" "$RUNNER_TEMP/bin/aula-$(target/release/aula --version)"
+          PATH="$RUNNER_TEMP/bin:$PATH" bash packages/dev-scripts/pack-check.sh "$RUNNER_TEMP/pack"
         timeout-minutes: 6
 
   # The web player in Chromium, Firefox and WebKit (the engine of Safari). Chromium runs every
@@ -319,7 +334,7 @@ jobs:
   # test at a time: a timing test flaked under two workers locally.
   web:
     name: web (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.shards }})
-    needs: [changes, engine]
+    needs: [changes, program]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.web != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -333,6 +348,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
         timeout-minutes: 7
+      - uses: ./.github/actions/program
+        timeout-minutes: 2
       # Its apt cache hit takes about 1 minute (.github/actions/playwright).
       - uses: ./.github/actions/playwright
         timeout-minutes: 4

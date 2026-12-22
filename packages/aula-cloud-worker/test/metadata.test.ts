@@ -11,10 +11,10 @@ import { expect, test } from "vitest";
 
 import { CONTRACT_AULA } from "aula-cloud-core";
 
+import { AULA } from "../../aula-cli/test/program.ts";
 import { buildSteps, errorsText, NO_CLI, parseMetadata, tooOldAula } from "../src/metadata.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
-const CLI = path.join(ROOT, "packages/aula-cli/src/cli.ts");
 
 const failed = {
   contract: 1,
@@ -71,7 +71,7 @@ test("the errors of the check become one line for each error, with its fix", () 
 
 test(
   "the Worker accepts a real metadata file of aula build, and refuses a file of another contract",
-  { timeout: 120_000 },
+  { timeout: 120_000, tags: "program" },
   async () => {
     await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-metadata-"));
     const repository = path.join(folder.path, "repository");
@@ -86,9 +86,8 @@ test(
     await fs.writeFile(path.join(repository, "theme.ts"), "export default {};\n");
     const metadataFile = path.join(folder.path, "aula-build.json");
     const ran = spawnSync(
-      "node",
+      AULA,
       [
-        CLI,
         "build",
         path.join(folder.path, "dist"),
         "--json-metadata",

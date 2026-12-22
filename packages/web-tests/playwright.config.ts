@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig, devices } from "@playwright/test";
 
-import { AULA, AULA_ARGS } from "../aula-cli/test/program.ts";
+import { AULA } from "../aula-cli/test/program.ts";
 import { type Browser, GROUPS, runsIn, selectedGroups } from "./groups.ts";
 import { BASE_PATH, BASE_SITE, FIXTURES_SITE, ISOLATION_SITE, OFFLINE_SITE, PAGES_SITE } from "./sites.ts";
 
@@ -159,7 +159,7 @@ function networkChangePreload(): string | null | undefined {
 const CLOUD_PRELOAD = usesServerOf("cloud") ? networkChangePreload() : undefined;
 
 /** The command line of `aula dev`. */
-const DEV = [AULA, ...AULA_ARGS, "dev"].map((part) => JSON.stringify(part)).join(" ");
+const DEV = [AULA, "dev"].map((part) => JSON.stringify(part)).join(" ");
 
 export default defineConfig({
   testDir: "tests",

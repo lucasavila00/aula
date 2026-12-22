@@ -55,7 +55,7 @@ import { buildSite, runBuild } from "../src/build.ts";
 import { withRepository } from "../src/workspace-load.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { nodeModules } from "../src/node-modules.ts";
-import { AULA, AULA_ARGS } from "./program.ts";
+import { AULA } from "./program.ts";
 
 /** The engine of the tests. */
 /** The root bag of a test. */
@@ -929,7 +929,7 @@ test(
     await using outFolder = await temp();
     const out = path.join(outFolder.path, "site");
     const folder = fileURLToPath(new URL("fixtures/static-chapter", import.meta.url));
-    const ran = spawnSync(AULA, [...AULA_ARGS, "build", out], { cwd: folder, encoding: "utf8" });
+    const ran = spawnSync(AULA, ["build", out], { cwd: folder, encoding: "utf8" });
     expect(ran.status).toBe(1);
     expect(`${ran.stdout}${ran.stderr}`).toContain("error[chapter-static-import]");
     expect(existsSync(out)).toBe(false);
@@ -963,7 +963,7 @@ test(
       "",
     ].join("\n");
     await write(repository, { ...aulaJson(undefined, true), "index.ts": strict, "chapter.ts": strictChapter });
-    const ran = spawnSync(AULA, [...AULA_ARGS, "build", out], { cwd: repository, encoding: "utf8" });
+    const ran = spawnSync(AULA, ["build", out], { cwd: repository, encoding: "utf8" });
     expect(ran.status).toBe(1);
     expect(ran.stdout).toContain("error[strict-warning]: a warning that is an error here");
     expect(existsSync(out)).toBe(false);
@@ -1895,14 +1895,13 @@ test(
 
 test(
   "aula build --json-metadata with a check error: the CLI writes a failed file and exits with 0",
-  { timeout: 120_000 },
+  { timeout: 120_000, tags: "program" },
   async () => {
     await using folder = await temp();
     const repository = await twoColumns(folder.path, true);
     const out = path.join(folder.path, "dist");
     const metadataFile = path.join(folder.path, "aula-build.json");
-    const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-    const ran = spawnSync("node", [cli, "build", out, "--json-metadata", metadataFile], {
+    const ran = spawnSync(AULA, ["build", out, "--json-metadata", metadataFile], {
       cwd: repository,
       encoding: "utf8",
     });

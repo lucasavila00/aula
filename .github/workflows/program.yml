@@ -1,0 +1,31 @@
+name: aula program
+
+# The aula program for Linux x64 (`pnpm build:aula`), built one time for a run. The jobs of a workflow
+# that calls this one get it with .github/actions/program.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  program:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+        timeout-minutes: 7
+        with:
+          rust: "true"
+      - uses: ./.github/actions/v8
+        timeout-minutes: 2
+      - run: pnpm build:aula
+        timeout-minutes: 8
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: aula-program
+          path: target/release/aula
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 1

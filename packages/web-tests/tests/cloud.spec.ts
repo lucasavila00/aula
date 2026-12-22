@@ -29,7 +29,7 @@ import {
   wranglerDev,
 } from "../cloud-setup.ts";
 import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
-import { AULA, AULA_ARGS } from "../../aula-cli/test/program.ts";
+import { AULA } from "../../aula-cli/test/program.ts";
 import { expectPlayingVoice, press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "../hosts.ts";
 import { plays } from "../host-page.ts";
@@ -1366,7 +1366,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     );
     expect(blocked.status).toBe(3);
     const aula = (...args: string[]) => {
-      const done = spawnSync(AULA, [...AULA_ARGS, ...args], { cwd: root, env, encoding: "utf8", timeout: 300_000 });
+      const done = spawnSync(AULA, args, { cwd: root, env, encoding: "utf8", timeout: 300_000 });
       expect(done.status, done.stdout + done.stderr).toBe(0);
     };
     aula("check");

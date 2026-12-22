@@ -42,6 +42,7 @@ export type { ContractAula, Read } from "./contract.ts";
 export { Parsers } from "./parsers.ts";
 export type {
   AulaPlayer,
+  AulaProgram,
   BuildBuilt,
   BuildError,
   BuildFailed,

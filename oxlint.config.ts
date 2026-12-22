@@ -588,6 +588,10 @@ export default defineConfig({
     {
       files: [
         "packages/aula-cli/src/cli.ts",
+        // The `aula` command of the npm package, and that of the checkout.
+        "packages/aula-cli/src/proxy.ts",
+        "packages/aula-cli/scripts/aula.ts",
+        "packages/aula-cli/test/proxy.test.ts",
         "packages/aula-cli/src/bare/run.ts",
         "packages/aula-cli/src/bare/globals.ts",
         "packages/aula-cli/scripts/build-bare.ts",
@@ -680,8 +684,8 @@ export default defineConfig({
       },
     },
     // Tests, tooling and build scripts parse their own JSON in Node; only aula's source uses
-    // `parseJson`. `parseJson` itself and the splash's standalone browser script are the
-    // exceptions: the script cannot import the engine.
+    // `parseJson`. `parseJson` itself, the splash's standalone browser script and the `aula` command
+    // of the npm package are the exceptions: the two scripts cannot import the engine.
     {
       files: [
         "packages/*/test/**/*.ts",
@@ -691,6 +695,7 @@ export default defineConfig({
         "packages/web-tests/**/*.ts",
         "packages/aula-player/vite.ts",
         "packages/aula-engine/src/errors.ts",
+        "packages/aula-cli/src/proxy.ts",
         "packages/aula-cloud-client/vite.config.ts",
         "packages/aula-player/src/splash/markup.ts",
       ],

@@ -117,6 +117,10 @@
       // 04-unlisted video is in no series: the test shows that a series lists only its imports.
       "entry": [
         "src/pool-worker.ts",
+        // The `aula` command of the npm package: scripts/bundle.ts writes it by its path.
+        "src/proxy.ts",
+        // The tests start the CLI in Node by its path.
+        "src/cli.ts",
         // The commands with no Node: scripts/build-bare.ts bundles these by their paths, and
         // bare.test.ts starts the host of the test. The tests of crates/aula-cli run commands.ts.
         "src/bare/{run,globals,node-url,node-worker-threads}.ts",

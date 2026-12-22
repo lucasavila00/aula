@@ -19,7 +19,7 @@
     "directory": "packages/aula-cli"
   },
   "bin": {
-    "aula": "src/cli.ts"
+    "aula": "scripts/aula.ts"
   },
   "files": [
     "dist",
@@ -31,10 +31,6 @@
   },
   "engines": {
     "node": ">=26"
-  },
-  "dependencies": {
-    "esbuild-wasm": "^0.28.2",
-    "phonon-tts": "0.8.5"
   },
   "scripts": {
     "prepare": "beff -p beff.json",
@@ -55,6 +51,8 @@
     "aula-project": "workspace:*",
     "aula-video": "workspace:*",
     "aula-voice": "workspace:*",
-    "path-browserify": "^1.0.1"
+    "esbuild-wasm": "^0.28.2",
+    "path-browserify": "^1.0.1",
+    "phonon-tts": "0.8.5"
   }
 }
