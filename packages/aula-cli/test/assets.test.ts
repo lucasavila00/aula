@@ -59,7 +59,7 @@ import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 import type { RepositoryModulesCapability } from "../src/capabilities.ts";
 import { nodeModules } from "../src/node-modules.ts";
-import { AULA, AULA_ARGS } from "./program.ts";
+import { AULA } from "./program.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -299,7 +299,7 @@ const isDiagnostics = (value: unknown): value is Diagnostic[] =>
 
 /** `aula check --json`, run in the repository `cwd`: the exit code and the findings. */
 function check(cwd: string): { status: number | null | undefined; findings: Diagnostic[] } {
-  const ran = spawnSync(AULA, [...AULA_ARGS, "check", "--json"], { cwd, encoding: "utf8" });
+  const ran = spawnSync(AULA, ["check", "--json"], { cwd, encoding: "utf8" });
   const out: unknown = JSON.parse(ran.stdout);
   const findings: unknown = typeof out === "object" && out != null ? Reflect.get(out, "findings") : undefined;
   if (!isDiagnostics(findings)) throw new Error(`no findings: ${ran.stdout}${ran.stderr}`);
@@ -309,7 +309,7 @@ function check(cwd: string): { status: number | null | undefined; findings: Diag
 /** `aula check`, run in the repository `cwd`: the exit code and what it prints. A module that cannot be
  * imported stops the command before its checks, with the error of the import. */
 function checkText(cwd: string): { status: number | null | undefined; out: string } {
-  const ran = spawnSync(AULA, [...AULA_ARGS, "check"], { cwd, encoding: "utf8" });
+  const ran = spawnSync(AULA, ["check"], { cwd, encoding: "utf8" });
   return { status: ran.status, out: ran.stdout + ran.stderr };
 }
 
@@ -340,7 +340,7 @@ describe("aula check of a card on the title card", () => {
     { timeout: 60_000, tags: "program" },
     async () => {
       await using _run = await videoRun(await nodeEngine());
-      const ran = spawnSync(AULA, [...AULA_ARGS, "check"], {
+      const ran = spawnSync(AULA, ["check"], {
         cwd: path.join(ROOT, FIXTURES, "title-logo"),
         encoding: "utf8",
       });

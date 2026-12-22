@@ -23,7 +23,7 @@ import { checkRepository } from "../src/commands.ts";
 import { collectingLog, oneNarrator, testFs } from "./fixtures/capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
 import { nodeModules } from "../src/node-modules.ts";
-import { AULA, AULA_ARGS } from "./program.ts";
+import { AULA } from "./program.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -234,7 +234,7 @@ test(
     const snapshotOf = async (name: string): Promise<string> => {
       const file = path.join(temp.path, name);
       const repository = path.join(ROOT, "fixtures");
-      const args = [...AULA_ARGS, "check", "--repository", repository, "--video", "m-gallery", "--snapshot", file];
+      const args = ["check", "--repository", repository, "--video", "m-gallery", "--snapshot", file];
       const ran = spawnSync(AULA, args, { cwd: temp.path, encoding: "utf8" });
       expect(ran).toMatchObject({ status: 0, stderr: "" });
       return await fs.readFile(file, "utf8");
@@ -415,7 +415,7 @@ test(
     await fs.writeFile(source, changed);
     expect(await checkSnapshot(repository, after, false)).toMatchObject({ ok: true });
 
-    const ran = spawnSync(AULA, [...AULA_ARGS, "diff", before, after], { cwd: temp.path, encoding: "utf8" });
+    const ran = spawnSync(AULA, ["diff", before, after], { cwd: temp.path, encoding: "utf8" });
     expect(ran.stderr).toBe("");
     expect(ran.status).toBe(0);
     const parsed: unknown = JSON.parse(ran.stdout);
@@ -458,7 +458,7 @@ test(
     expect(textOf).toContain("added");
 
     // Without a base snapshot, every video is new.
-    const onlyHead = spawnSync(AULA, [...AULA_ARGS, "diff", after], { cwd: temp.path, encoding: "utf8" });
+    const onlyHead = spawnSync(AULA, ["diff", after], { cwd: temp.path, encoding: "utf8" });
     expect(onlyHead.status).toBe(0);
     const fresh: unknown = JSON.parse(onlyHead.stdout);
     expect(fresh).toMatchObject({
@@ -469,7 +469,7 @@ test(
     // A snapshot that does not parse is a wrong argument.
     const bad = path.join(temp.path, "bad.json");
     await fs.writeFile(bad, "{");
-    const failed = spawnSync(AULA, [...AULA_ARGS, "diff", bad, after], { cwd: temp.path, encoding: "utf8" });
+    const failed = spawnSync(AULA, ["diff", bad, after], { cwd: temp.path, encoding: "utf8" });
     expect(failed.status).toBe(1);
     expect(failed.stderr).toContain("error[wrong-argument]");
   },

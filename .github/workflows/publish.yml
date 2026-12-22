@@ -28,7 +28,9 @@ jobs:
 
   programs:
     needs: check
-    uses: ./.github/workflows/programs.yml
+    uses: ./.github/workflows/program.yml
+    with:
+      systems: '["linux-x64", "linux-arm64", "macos-x64", "macos-arm64"]'
 
   # Build, pack and check the four npm packages (packages/dev-scripts/pack-check.sh), with the program of
   # this release on the PATH. CI runs the same script on each pull request.

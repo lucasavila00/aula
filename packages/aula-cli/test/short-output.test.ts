@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
-import { AULA, AULA_ARGS } from "./program.ts";
+import { AULA } from "./program.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURES = path.join(ROOT, "fixtures");
@@ -18,7 +18,7 @@ function run(
   cwd: string,
   args: readonly string[],
 ): { status: number | null | undefined; stdout: string; stderr: string } {
-  const ran = spawnSync(AULA, [...AULA_ARGS, ...args], { cwd, encoding: "utf8" });
+  const ran = spawnSync(AULA, args, { cwd, encoding: "utf8" });
   return { status: ran.status, stdout: ran.stdout, stderr: ran.stderr };
 }
 

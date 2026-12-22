@@ -18,6 +18,7 @@ import {
   parseArgs,
   usageLine,
 } from "../src/args.ts";
+import { AULA } from "./program.ts";
 
 const ROOT = new URL("../../../", import.meta.url);
 
@@ -177,11 +178,10 @@ describe("aula", () => {
     });
   });
 
-  test("the entry point: bare aula, --version and check --help", { timeout: 60_000 }, async () => {
-    const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
+  test("the entry point: bare aula, --version and check --help", { timeout: 60_000, tags: "program" }, async () => {
     const run = (args: string[]) =>
       new Promise<{ code: number | null | undefined; stdout: string; stderr: string }>((resolve) => {
-        const child = spawn("node", [cli, ...args], { cwd: fileURLToPath(ROOT), stdio: ["ignore", "pipe", "pipe"] });
+        const child = spawn(AULA, args, { cwd: fileURLToPath(ROOT), stdio: ["ignore", "pipe", "pipe"] });
         let stdout = "";
         let stderr = "";
         child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
