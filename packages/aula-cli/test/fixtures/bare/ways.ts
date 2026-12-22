@@ -9,15 +9,10 @@ import * as consumers from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
 import { decodePng, diff } from "../../png.ts";
-
-/** A program and its first arguments. */
-export type Command = readonly [string, ...string[]];
+import type { Command } from "../../program.ts";
 
 const ROOT = fileURLToPath(new URL("../../../../..", import.meta.url));
 const HOST = fileURLToPath(new URL("host.ts", import.meta.url));
-
-/** The Node CLI. */
-export const NODE_CLI: Command = [process.execPath, fileURLToPath(new URL("../../../src/cli.ts", import.meta.url))];
 
 /** The host in Node, with the package in the folder `release` (scripts/build-bare.ts). */
 export const nodeHost = (release: string): Command => [

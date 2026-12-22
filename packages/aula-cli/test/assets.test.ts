@@ -59,6 +59,7 @@ import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { nodeEngine } from "@beff/aula/node";
 import type { RepositoryModulesCapability } from "../src/capabilities.ts";
 import { nodeModules } from "../src/node-modules.ts";
+import { AULA, AULA_ARGS } from "./program.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -93,9 +94,6 @@ const here = (): number => {
 
 /** This file, as the host of Node names it. */
 const THIS = "packages/aula-cli/test/assets.test.ts";
-
-/** The CLI, run from its sources. */
-const CLI = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 
 /** The video `id` of the series of an example folder, with the fields that its series gives, as
  * `aula check --video <id>` loads it. */
@@ -297,7 +295,7 @@ const isDiagnostics = (value: unknown): value is Diagnostic[] =>
 
 /** `aula check --json`, run in the repository `cwd`: the exit code and the findings. */
 function check(cwd: string): { status: number | null | undefined; findings: Diagnostic[] } {
-  const ran = spawnSync("node", [CLI, "check", "--json"], { cwd, encoding: "utf8" });
+  const ran = spawnSync(AULA, [...AULA_ARGS, "check", "--json"], { cwd, encoding: "utf8" });
   const out: unknown = JSON.parse(ran.stdout);
   const findings: unknown = typeof out === "object" && out != null ? Reflect.get(out, "findings") : undefined;
   if (!isDiagnostics(findings)) throw new Error(`no findings: ${ran.stdout}${ran.stderr}`);
@@ -307,7 +305,7 @@ function check(cwd: string): { status: number | null | undefined; findings: Diag
 /** `aula check`, run in the repository `cwd`: the exit code and what it prints. A module that cannot be
  * imported stops the command before its checks, with the error of the import. */
 function checkText(cwd: string): { status: number | null | undefined; out: string } {
-  const ran = spawnSync("node", [CLI, "check"], { cwd, encoding: "utf8" });
+  const ran = spawnSync(AULA, [...AULA_ARGS, "check"], { cwd, encoding: "utf8" });
   return { status: ran.status, out: ran.stdout + ran.stderr };
 }
 
@@ -333,16 +331,23 @@ function withKit<T>(name: string, run: (folder: string) => T): T {
 }
 
 describe("aula check of a card on the title card", () => {
-  test("the card of #922 passes aula check: the hooks of Node import its file", { timeout: 60_000 }, async () => {
-    await using _run = await videoRun(await nodeEngine());
-    const ran = spawnSync("node", [CLI, "check"], { cwd: path.join(ROOT, FIXTURES, "title-logo"), encoding: "utf8" });
-    expect(ran.stdout + ran.stderr).toContain("0 errors");
-    expect(ran.status).toBe(0);
-  });
+  test(
+    "the card of #922 passes aula check: the hooks of Node import its file",
+    { timeout: 60_000, tags: "program" },
+    async () => {
+      await using _run = await videoRun(await nodeEngine());
+      const ran = spawnSync(AULA, [...AULA_ARGS, "check"], {
+        cwd: path.join(ROOT, FIXTURES, "title-logo"),
+        encoding: "utf8",
+      });
+      expect(ran.stdout + ran.stderr).toContain("0 errors");
+      expect(ran.status).toBe(0);
+    },
+  );
 
   test(
     "a kit in node_modules that imports a file that it does not have: the error is at its line, named node_modules/<name>/…",
-    { timeout: 60_000 },
+    { timeout: 60_000, tags: "program" },
     async () => {
       await using _run = await videoRun(await nodeEngine());
       const { status, out } = withKit("kit-missing", (folder) => checkText(folder));
@@ -353,7 +358,7 @@ describe("aula check of a card on the title card", () => {
     },
   );
 
-  test("a card that throws on the title card has a place", { timeout: 60_000 }, async () => {
+  test("a card that throws on the title card has a place", { timeout: 60_000, tags: "program" }, async () => {
     await using _run = await videoRun(await nodeEngine());
     const { status, findings } = withKit("kit-throws", (folder) => check(folder));
     expect(status).toBe(1);
@@ -388,7 +393,7 @@ const importing = (specifier: string): string =>
 describe("the import of a file in Node", () => {
   test(
     "a file that is not there is an error at the line of its import, with the fix",
-    { timeout: 60_000 },
+    { timeout: 60_000, tags: "program" },
     async () => {
       await using _run = await videoRun(await nodeEngine());
       const { status, out } = await checkFolder({ "video/index.ts": importing("./pictures/gone.png") });
@@ -401,7 +406,7 @@ describe("the import of a file in Node", () => {
 
   test(
     "a file that is neither a module nor a file of a scene is an error at its import",
-    { timeout: 60_000 },
+    { timeout: 60_000, tags: "program" },
     async () => {
       await using _run = await videoRun(await nodeEngine());
       const { status, out } = await checkFolder({

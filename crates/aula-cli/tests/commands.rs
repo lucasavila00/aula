@@ -33,6 +33,18 @@ fn install_is_that_of_the_node_cli() {
     compare("aula-project/test/compare-install.ts");
 }
 
+/// The tests of the CLI in Vitest that start it as a program: packages/aula-cli/test/program.ts.
+#[test]
+fn the_tests_of_the_node_cli_pass() {
+    let tested = Command::new("pnpm")
+        .args(["exec", "vitest", "run", "--tags-filter", "program", "packages/aula-cli/test"])
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .env("AULA_PROGRAM", env!("CARGO_BIN_EXE_aula"))
+        .status()
+        .expect("pnpm is on PATH");
+    assert!(tested.success(), "a test fails with the program: the output above names it");
+}
+
 #[test]
 fn the_commit_is_that_of_the_checkout() {
     let text = |command: &mut Command| {

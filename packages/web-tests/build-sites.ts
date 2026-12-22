@@ -19,12 +19,12 @@ import type { HttpCapability } from "aula-engine/capability";
 import { packagedFiles } from "aula-engine/node";
 import { assetCache, type FsCapability, hostedBytes } from "aula-voice/node";
 
+import { AULA, AULA_ARGS } from "../aula-cli/test/program.ts";
 import { selectedGroups } from "./groups.ts";
 import { HOSTED_ORIGIN } from "./hosts.ts";
 import { BASE_PATH, BASE_SITE, FIXTURES_SITE, OFFLINE_SITE, PAGES_SITE } from "./sites.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const CLI = fileURLToPath(new URL("../aula-cli/src/cli.ts", import.meta.url));
 
 type Site = "pages" | "fixtures" | "base" | "offline";
 
@@ -50,7 +50,7 @@ const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
  * the reason. */
 const build = ([, repository, args]: readonly [Site, string, readonly string[]]): Promise<string | null | undefined> =>
   new Promise((resolve) => {
-    const child = spawn(process.execPath, [CLI, "build", ...args], {
+    const child = spawn(AULA, [...AULA_ARGS, "build", ...args], {
       cwd: path.join(ROOT, repository),
       stdio: "inherit",
     });

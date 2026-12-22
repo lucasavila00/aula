@@ -55,6 +55,7 @@ import { buildSite, runBuild } from "../src/build.ts";
 import { withRepository } from "../src/workspace-load.ts";
 import { nodeEngine } from "@beff/aula/node";
 import { nodeModules } from "../src/node-modules.ts";
+import { AULA, AULA_ARGS } from "./program.ts";
 
 /** The engine of the tests. */
 /** The root bag of a test. */
@@ -922,50 +923,52 @@ test("a video with a chapter that throws: no site is written, the error prints, 
 
 test(
   "aula build stops on a chapter that an import statement brings in (chapter-static-import)",
-  { timeout: 120_000 },
+  { timeout: 120_000, tags: "program" },
   async () => {
     await using _run = await videoRun(await nodeEngine());
     await using outFolder = await temp();
     const out = path.join(outFolder.path, "site");
     const folder = fileURLToPath(new URL("fixtures/static-chapter", import.meta.url));
-    const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-    const ran = spawnSync("node", [cli, "build", out], { cwd: folder, encoding: "utf8" });
+    const ran = spawnSync(AULA, [...AULA_ARGS, "build", out], { cwd: folder, encoding: "utf8" });
     expect(ran.status).toBe(1);
     expect(`${ran.stdout}${ran.stderr}`).toContain("error[chapter-static-import]");
     expect(existsSync(out)).toBe(false);
   },
 );
 
-test("aula build runs aula check first: a check error means no site and exit 1", { timeout: 120_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
-  await using repositoryFolder = await temp();
-  const repository = repositoryFolder.path;
-  await using outFolder = await temp();
-  const out = path.join(outFolder.path, "site");
-  // A warning of a move is an error under the warningsAreErrors of aula.json: only the check sees it.
-  const strictChapter = [
-    'import { AulaChapter, m, paragraph, say, show } from "@beff/aula";',
-    "export default AulaChapter({",
-    '  id: "one", heading: say`One`, metaphor: "a square", camera: "off",',
-    "  timeline: () => [paragraph({}, {}), say`A square appears.`, show`a square``25%`((s) => {",
-    '    s.warn("strict-warning", "a warning that is an error here");',
-    "    s.play(m.FadeIn(m.Square()));",
-    "  })],",
-    "});",
-    "",
-  ].join("\n");
-  const strict = [
-    'import { AulaVideo, say } from "@beff/aula";',
-    'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "strict", music: false, title: say`Strict`, chapters: [() => import("./chapter.ts")] });',
-    "",
-  ].join("\n");
-  await write(repository, { ...aulaJson(undefined, true), "index.ts": strict, "chapter.ts": strictChapter });
-  const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-  const ran = spawnSync("node", [cli, "build", out], { cwd: repository, encoding: "utf8" });
-  expect(ran.status).toBe(1);
-  expect(ran.stdout).toContain("error[strict-warning]: a warning that is an error here");
-  expect(existsSync(out)).toBe(false);
-});
+test(
+  "aula build runs aula check first: a check error means no site and exit 1",
+  { timeout: 120_000, tags: "program" },
+  async () => {
+    await using _run = await videoRun(await nodeEngine());
+    await using repositoryFolder = await temp();
+    const repository = repositoryFolder.path;
+    await using outFolder = await temp();
+    const out = path.join(outFolder.path, "site");
+    // A warning of a move is an error under the warningsAreErrors of aula.json: only the check sees it.
+    const strictChapter = [
+      'import { AulaChapter, m, paragraph, say, show } from "@beff/aula";',
+      "export default AulaChapter({",
+      '  id: "one", heading: say`One`, metaphor: "a square", camera: "off",',
+      "  timeline: () => [paragraph({}, {}), say`A square appears.`, show`a square``25%`((s) => {",
+      '    s.warn("strict-warning", "a warning that is an error here");',
+      "    s.play(m.FadeIn(m.Square()));",
+      "  })],",
+      "});",
+      "",
+    ].join("\n");
+    const strict = [
+      'import { AulaVideo, say } from "@beff/aula";',
+      'export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "strict", music: false, title: say`Strict`, chapters: [() => import("./chapter.ts")] });',
+      "",
+    ].join("\n");
+    await write(repository, { ...aulaJson(undefined, true), "index.ts": strict, "chapter.ts": strictChapter });
+    const ran = spawnSync(AULA, [...AULA_ARGS, "build", out], { cwd: repository, encoding: "utf8" });
+    expect(ran.status).toBe(1);
+    expect(ran.stdout).toContain("error[strict-warning]: a warning that is an error here");
+    expect(existsSync(out)).toBe(false);
+  },
+);
 
 test("only drafts: skip lines and no site files, --include-drafts keeps them", async () => {
   await using _run = await videoRun(await nodeEngine());

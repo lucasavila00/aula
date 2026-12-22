@@ -23,6 +23,7 @@ import { checkRepository } from "../src/commands.ts";
 import { collectingLog, oneNarrator, testFs } from "./fixtures/capabilities.ts";
 import { stillClock } from "./fixtures/clock.ts";
 import { nodeModules } from "../src/node-modules.ts";
+import { AULA, AULA_ARGS } from "./program.ts";
 
 /** The root bag of a test. */
 const tested = await nodeEngine();
@@ -225,19 +226,22 @@ test("check --snapshot writes the same JSON bytes for two runs of the same fixtu
   }
 });
 
-test("two processes give the same scene bytes, so the same fingerprints", { timeout: 120_000 }, async () => {
-  await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-snapshot-processes-"));
-  const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-  const snapshotOf = async (name: string): Promise<string> => {
-    const file = path.join(temp.path, name);
-    const repository = path.join(ROOT, "fixtures");
-    const args = [cli, "check", "--repository", repository, "--video", "m-gallery", "--snapshot", file];
-    const ran = spawnSync("node", args, { cwd: temp.path, encoding: "utf8" });
-    expect(ran).toMatchObject({ status: 0, stderr: "" });
-    return await fs.readFile(file, "utf8");
-  };
-  expect(await snapshotOf("first.json")).toBe(await snapshotOf("second.json"));
-});
+test(
+  "two processes give the same scene bytes, so the same fingerprints",
+  { timeout: 120_000, tags: "program" },
+  async () => {
+    await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-snapshot-processes-"));
+    const snapshotOf = async (name: string): Promise<string> => {
+      const file = path.join(temp.path, name);
+      const repository = path.join(ROOT, "fixtures");
+      const args = [...AULA_ARGS, "check", "--repository", repository, "--video", "m-gallery", "--snapshot", file];
+      const ran = spawnSync(AULA, args, { cwd: temp.path, encoding: "utf8" });
+      expect(ran).toMatchObject({ status: 0, stderr: "" });
+      return await fs.readFile(file, "utf8");
+    };
+    expect(await snapshotOf("first.json")).toBe(await snapshotOf("second.json"));
+  },
+);
 
 test(
   "a changed word of one say changes the fingerprint and items of that chapter only",
@@ -394,76 +398,79 @@ test("a draft video is not in the snapshot, even with --include-drafts", { timeo
   expect(parsed.videos.map((video) => video.id)).toEqual(["start-here", "next-steps"]);
 });
 
-test("aula diff shows the changed chapter and its narration, with no aula.json", { timeout: 120_000 }, async () => {
-  await using _run = await videoRun(await nodeEngine());
-  await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-diff-"));
-  const repository = await fixtureRepository(temp.path, "image-scene", false);
-  const before = path.join(temp.path, "before.json");
-  const after = path.join(temp.path, "after.json");
-  expect(await checkSnapshot(repository, before, false)).toMatchObject({ ok: true });
-  const source = path.join(repository, "a-picture-that-zooms.ts");
-  const text = await fs.readFile(source, "utf8");
-  const changed = text.replace("Two copies of one logo appear.", "Two copies of one logo fade in.");
-  expect(changed).not.toBe(text);
-  await fs.writeFile(source, changed);
-  expect(await checkSnapshot(repository, after, false)).toMatchObject({ ok: true });
+test(
+  "aula diff shows the changed chapter and its narration, with no aula.json",
+  { timeout: 120_000, tags: "program" },
+  async () => {
+    await using _run = await videoRun(await nodeEngine());
+    await using temp = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-diff-"));
+    const repository = await fixtureRepository(temp.path, "image-scene", false);
+    const before = path.join(temp.path, "before.json");
+    const after = path.join(temp.path, "after.json");
+    expect(await checkSnapshot(repository, before, false)).toMatchObject({ ok: true });
+    const source = path.join(repository, "a-picture-that-zooms.ts");
+    const text = await fs.readFile(source, "utf8");
+    const changed = text.replace("Two copies of one logo appear.", "Two copies of one logo fade in.");
+    expect(changed).not.toBe(text);
+    await fs.writeFile(source, changed);
+    expect(await checkSnapshot(repository, after, false)).toMatchObject({ ok: true });
 
-  const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
-  const ran = spawnSync("node", [cli, "diff", before, after], { cwd: temp.path, encoding: "utf8" });
-  expect(ran.stderr).toBe("");
-  expect(ran.status).toBe(0);
-  const parsed: unknown = JSON.parse(ran.stdout);
-  expect(parsed).toMatchObject({
-    aula: null,
-    videos: [
-      {
-        id: "image-scene",
-        state: "changed",
-        whole: false,
-        head: "same",
-        chapters: [
-          { id: "pictures-in-a-scene", state: "same" },
-          {
-            id: "a-picture-that-zooms",
-            state: "changed",
-            narration: true,
-            picture: false,
-          },
-        ],
-      },
-    ],
-  });
-  if (!isRecord(parsed)) throw new Error("the diff is not an object");
-  const videos: unknown = parsed["videos"];
-  if (!Array.isArray(videos)) throw new Error("the diff has no videos");
-  const video: unknown = videos[0];
-  if (!isRecord(video)) throw new Error("the video is not an object");
-  const chapters: unknown = video["chapters"];
-  if (!Array.isArray(chapters)) throw new Error("the video has no chapters");
-  const chapter: unknown = chapters[1];
-  if (!isRecord(chapter)) throw new Error("the chapter is not an object");
-  const paragraphs: unknown = chapter["paragraphs"];
-  expect(Array.isArray(paragraphs)).toBe(true);
-  if (!Array.isArray(paragraphs)) throw new Error("the changed chapter has no paragraphs");
-  const textOf = JSON.stringify(paragraphs);
-  expect(textOf).toContain("appear.");
-  expect(textOf).toContain("fade in.");
-  expect(textOf).toContain("removed");
-  expect(textOf).toContain("added");
+    const ran = spawnSync(AULA, [...AULA_ARGS, "diff", before, after], { cwd: temp.path, encoding: "utf8" });
+    expect(ran.stderr).toBe("");
+    expect(ran.status).toBe(0);
+    const parsed: unknown = JSON.parse(ran.stdout);
+    expect(parsed).toMatchObject({
+      aula: null,
+      videos: [
+        {
+          id: "image-scene",
+          state: "changed",
+          whole: false,
+          head: "same",
+          chapters: [
+            { id: "pictures-in-a-scene", state: "same" },
+            {
+              id: "a-picture-that-zooms",
+              state: "changed",
+              narration: true,
+              picture: false,
+            },
+          ],
+        },
+      ],
+    });
+    if (!isRecord(parsed)) throw new Error("the diff is not an object");
+    const videos: unknown = parsed["videos"];
+    if (!Array.isArray(videos)) throw new Error("the diff has no videos");
+    const video: unknown = videos[0];
+    if (!isRecord(video)) throw new Error("the video is not an object");
+    const chapters: unknown = video["chapters"];
+    if (!Array.isArray(chapters)) throw new Error("the video has no chapters");
+    const chapter: unknown = chapters[1];
+    if (!isRecord(chapter)) throw new Error("the chapter is not an object");
+    const paragraphs: unknown = chapter["paragraphs"];
+    expect(Array.isArray(paragraphs)).toBe(true);
+    if (!Array.isArray(paragraphs)) throw new Error("the changed chapter has no paragraphs");
+    const textOf = JSON.stringify(paragraphs);
+    expect(textOf).toContain("appear.");
+    expect(textOf).toContain("fade in.");
+    expect(textOf).toContain("removed");
+    expect(textOf).toContain("added");
 
-  // Without a base snapshot, every video is new.
-  const onlyHead = spawnSync("node", [cli, "diff", after], { cwd: temp.path, encoding: "utf8" });
-  expect(onlyHead.status).toBe(0);
-  const fresh: unknown = JSON.parse(onlyHead.stdout);
-  expect(fresh).toMatchObject({
-    aula: null,
-    videos: [{ id: "image-scene", state: "new" }],
-  });
+    // Without a base snapshot, every video is new.
+    const onlyHead = spawnSync(AULA, [...AULA_ARGS, "diff", after], { cwd: temp.path, encoding: "utf8" });
+    expect(onlyHead.status).toBe(0);
+    const fresh: unknown = JSON.parse(onlyHead.stdout);
+    expect(fresh).toMatchObject({
+      aula: null,
+      videos: [{ id: "image-scene", state: "new" }],
+    });
 
-  // A snapshot that does not parse is a wrong argument.
-  const bad = path.join(temp.path, "bad.json");
-  await fs.writeFile(bad, "{");
-  const failed = spawnSync("node", [cli, "diff", bad, after], { cwd: temp.path, encoding: "utf8" });
-  expect(failed.status).toBe(1);
-  expect(failed.stderr).toContain("error[wrong-argument]");
-});
+    // A snapshot that does not parse is a wrong argument.
+    const bad = path.join(temp.path, "bad.json");
+    await fs.writeFile(bad, "{");
+    const failed = spawnSync(AULA, [...AULA_ARGS, "diff", bad, after], { cwd: temp.path, encoding: "utf8" });
+    expect(failed.status).toBe(1);
+    expect(failed.stderr).toContain("error[wrong-argument]");
+  },
+);

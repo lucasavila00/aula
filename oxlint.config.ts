@@ -591,6 +591,7 @@ export default defineConfig({
         "packages/aula-cli/src/bare/run.ts",
         "packages/aula-cli/src/bare/globals.ts",
         "packages/aula-cli/scripts/build-bare.ts",
+        "packages/aula-cli/test/program.ts",
         "packages/aula-cli/test/fixtures/bare/host.ts",
         "packages/aula-cli/test/bare.test.ts",
         "packages/aula-cli/test/bare-network.test.ts",

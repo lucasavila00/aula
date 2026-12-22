@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig, devices } from "@playwright/test";
 
+import { AULA, AULA_ARGS } from "../aula-cli/test/program.ts";
 import { type Browser, GROUPS, runsIn, selectedGroups } from "./groups.ts";
 import { BASE_PATH, BASE_SITE, FIXTURES_SITE, ISOLATION_SITE, OFFLINE_SITE, PAGES_SITE } from "./sites.ts";
 
@@ -157,6 +158,9 @@ function networkChangePreload(): string | null | undefined {
  * interface changes (groups.ts runs the cloud group in a shard of its own for the same reason). */
 const CLOUD_PRELOAD = usesServerOf("cloud") ? networkChangePreload() : undefined;
 
+/** The command line of `aula dev`. */
+const DEV = [AULA, ...AULA_ARGS, "dev"].map((part) => JSON.stringify(part)).join(" ");
+
 export default defineConfig({
   testDir: "tests",
   // A stuck test fails after 1 minute. The slowest test with no limit of its own takes about 40 s
@@ -210,7 +214,7 @@ export default defineConfig({
     ...(usesServerOf("node", "edit")
       ? [
           {
-            command: `pnpm aula dev --port ${String(node)}`,
+            command: `${DEV} --port ${String(node)}`,
             cwd: "../../fixtures",
             url: `http://127.0.0.1:${String(node)}/`,
             reuseExistingServer: false,
@@ -218,7 +222,7 @@ export default defineConfig({
             timeout: 120_000,
           },
           {
-            command: `pnpm aula dev --port ${String(spanish)}`,
+            command: `${DEV} --port ${String(spanish)}`,
             cwd: "../../fixtures/language-es",
             url: `http://127.0.0.1:${String(spanish)}/`,
             reuseExistingServer: false,
