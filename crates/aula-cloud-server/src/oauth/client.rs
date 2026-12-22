@@ -102,6 +102,9 @@ pub async fn register(
     let kept_method = named.then_some(auth_method);
     let kept_secret = secret.as_deref().map(id_of);
     let kept_uris = serde_json::to_string(&redirect_uris)?;
+    sqlx::query!("DELETE FROM oauth_clients WHERE expires_at <= ?", now)
+        .execute(&server.database)
+        .await?;
     sqlx::query!(
         "INSERT INTO oauth_clients (id, name, redirect_uris, auth_method, secret, expires_at)
            VALUES (?, ?, ?, ?, ?, ?)",
