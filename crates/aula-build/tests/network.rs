@@ -288,7 +288,7 @@ fn the_variable_of_node_gives_more_certificates() {
     );
     let ran =
         |variable: Option<&Path>| {
-            let files = Folders::open(&[&folder]).expect("the folder opens");
+            let files = Folders::open([&folder]).expect("the folder opens");
             let (mut host, output) = support::host(files);
             host.variables.extend(variable.map(|path| {
                 ("NODE_EXTRA_CA_CERTS".to_owned(), path.to_string_lossy().into_owned())
