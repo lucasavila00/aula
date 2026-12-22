@@ -36,8 +36,7 @@ pub trait App: Clone + Send + Sync + 'static {
     /// The URL of the app. Only a page of its origin can post an action.
     fn url(&self) -> &Url;
 
-    /// The HTML of a first load. `page` is the JSON of the page: write each `<` in a `<script>` as
-    /// `\u003c`.
+    /// The HTML of a first load. `page` is the JSON of the page, for a `<script>`: it has no `<`.
     fn document(&self, page: &str) -> String;
 
     /// Runs before each page and each action. `Err` is the answer of a request that cannot go on.
@@ -302,6 +301,8 @@ fn show(
         let headers = [(CONTENT_TYPE, JSON), (X_INERTIA, HeaderValue::from_static("true")), vary];
         (status, headers, json).into_response()
     } else {
+        // In JSON, a `<` is only in a string: no text of the props ends the script of the document.
+        let json = json.replace('<', r"\u003c");
         (status, [(CONTENT_TYPE, HTML), vary], app.document(&json)).into_response()
     })
 }

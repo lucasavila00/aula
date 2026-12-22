@@ -67,6 +67,19 @@
     }
   },
   {
+    "name": "the document has no < of the props",
+    "method": "GET",
+    "path": "/repositories/%3C%2Fscript%3E/jobs/abc/build/3",
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "vary": "X-Inertia"
+      },
+      "body": "<html>{\"component\":\"Job\",\"props\":{\"errors\":{},\"project\":\"\\u003c/script>\",\"commit\":\"abc\",\"kind\":\"build\",\"n\":3},\"url\":\"/repositories/%3C%2Fscript%3E/jobs/abc/build/3\",\"version\":\"1\",\"flash\":{},\"rescuedProps\":[]}</html>"
+    }
+  },
+  {
     "name": "a number parameter that is no number is no page",
     "method": "GET",
     "path": "/repositories/demo/jobs/abc/build/three",

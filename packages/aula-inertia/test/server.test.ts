@@ -15,7 +15,8 @@ const ORIGIN = "https://app.example";
 /** The server of crates/aula-inertia/tests/protocol.rs, in TypeScript. */
 const server = createServer<Capability<"clock", { wall(): number }>>()(app, {
   version: "1",
-  document: (pageJson) => `<html>${pageJson}</html>`,
+  // The Rust server escapes the JSON itself. Here the document does it, as in aula-cloud-worker.
+  document: (pageJson) => `<html>${pageJson.replace(/</g, "\\u003c")}</html>`,
   origin: () => ORIGIN,
   guard: (_capabilities, request) => (request.headers.has("X-Signed-Out") ? away("/login?next=%2F") : null),
   error: (_capabilities, _request, status, message) => ({ component: "Error", props: { status, message } }),
