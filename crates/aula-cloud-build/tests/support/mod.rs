@@ -170,7 +170,7 @@ impl Server {
         fs::create_dir(&programs).unwrap();
         let url = |path: &str| format!("{app}{path}").parse().unwrap();
         let install = Install {
-            http: reqwest::Client::new(),
+            http: aula_cloud_build::client().build().unwrap(),
             registry: url("/registry/"),
             releases: url("/releases/"),
             programs,

@@ -85,7 +85,7 @@ use url::Url;
 pub use metadata::{
     CONTRACT, Cdn, CueKey, CueOfVideo, Metadata, MissingCue, Root, Series, SiteList, Times, Video,
 };
-pub use program::download;
+pub use program::{causes, client, download};
 pub use steps::{Failure, Report, State, Step, StepTime};
 
 use steps::Steps;
