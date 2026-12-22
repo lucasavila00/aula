@@ -23,12 +23,18 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { type PageData, PROVIDED_IMPORTS, VIEWS } from "aula-project";
 import { assetCache, hostedFiles } from "aula-voice/node";
-import type { HostedFilesCapability, RepositoryModulesCapability, WatchCapability } from "../../src/capabilities.ts";
+import type {
+  HostedFilesCapability,
+  ListenCapability,
+  RepositoryModulesCapability,
+  WatchCapability,
+} from "../../src/capabilities.ts";
 import type { FsCapability } from "aula-voice/node";
 import { stillClock } from "../fixtures/clock.ts";
 import { lineLog, testFs } from "../fixtures/capabilities.ts";
 import { THUMBNAIL_MODULE } from "../fixtures/thumbnail-module.ts";
 import { buildSite } from "../../src/build.ts";
+import { nodeListen } from "../../src/dev/node-listen.ts";
 import { serve } from "../../src/dev/server.ts";
 import { videoRun } from "@beff/aula";
 import { nodeEngine } from "@beff/aula/node";
@@ -161,13 +167,14 @@ describe("aula dev", () => {
     const watched: string[] = [];
     /** The paths of the hosted files that the server asked for. */
     const hosted: string[] = [];
-    const stop = new AbortController();
+    const stop = Promise.withResolvers<void>();
     const capabilities = Capabilities.create<
       | AssetsCapability
       | ClockCapability
       | FsCapability
       | RepositoryModulesCapability
       | HostedFilesCapability
+      | ListenCapability
       | RunStorageCapability
       | LogCapability
       | TexCapability
@@ -178,6 +185,7 @@ describe("aula dev", () => {
       fs: testFs,
       repositoryModules: nodeModules,
       log: lineLog(lines, null),
+      listen: nodeListen,
       watch: (folder) => {
         watched.push(folder);
         return { close: () => undefined };
@@ -188,7 +196,7 @@ describe("aula dev", () => {
       },
     });
 
-    const running = serve(capabilities, { repository, port: 0, stop: stop.signal });
+    const running = serve(capabilities, { repository, port: 0, stopped: stop.promise });
     const url = await loopbackUrl(lines, 0);
     try {
       const listRes = await fetch(`${url}/${await listNameAt(url)}`);
@@ -275,7 +283,7 @@ describe("aula dev", () => {
       // Timing warnings are not a web route: use `aula check` / `aula preview`.
       expect((await fetch(`${url}/warnings`, { method: "POST", body: "[]" })).status).toBe(404);
     } finally {
-      stop.abort();
+      stop.resolve();
       await running;
     }
   });
@@ -293,13 +301,14 @@ describe("aula dev", () => {
     await writeRepository(repository, "./01-demo/index.ts");
 
     const lines: string[] = [];
-    const stop = new AbortController();
+    const stop = Promise.withResolvers<void>();
     const capabilities = Capabilities.create<
       | AssetsCapability
       | ClockCapability
       | FsCapability
       | RepositoryModulesCapability
       | HostedFilesCapability
+      | ListenCapability
       | RunStorageCapability
       | LogCapability
       | TexCapability
@@ -310,11 +319,12 @@ describe("aula dev", () => {
       fs: testFs,
       repositoryModules: nodeModules,
       log: lineLog(lines, null),
+      listen: nodeListen,
       watch: () => ({ close: () => undefined }),
       hostedFiles: (files) => Promise.resolve(files.map((file) => new TextEncoder().encode(`voice ${file.path}`))),
     });
 
-    const running = serve(capabilities, { repository, port: 0, host: "0.0.0.0", stop: stop.signal });
+    const running = serve(capabilities, { repository, port: 0, host: "0.0.0.0", stopped: stop.promise });
     const url = await loopbackUrl(lines, 0);
     expect(lines.find((line) => line.includes("in a browser")) ?? "").toMatch(
       /open http:\/\/127\.0\.0\.1:\d+\/ in a browser \(listening on 0\.0\.0\.0\)/,
@@ -322,7 +332,7 @@ describe("aula dev", () => {
     try {
       expect((await fetch(`${url}/${await listNameAt(url)}`)).status).toBe(200);
     } finally {
-      stop.abort();
+      stop.resolve();
       await running;
     }
   });
@@ -355,15 +365,16 @@ describe("aula dev", () => {
     await writeRepository(repository, "./index.ts");
 
     const lines: string[] = [];
-    let timers: AbortController[] = [];
+    let timers: (() => void)[] = [];
     let changed: ((file: string) => void) | undefined | null;
-    const stop = new AbortController();
+    const stop = Promise.withResolvers<void>();
     const capabilities = Capabilities.create<
       | AssetsCapability
       | ClockCapability
       | FsCapability
       | RepositoryModulesCapability
       | HostedFilesCapability
+      | ListenCapability
       | RunStorageCapability
       | LogCapability
       | TexCapability
@@ -372,15 +383,15 @@ describe("aula dev", () => {
       ...tested,
       clock: {
         ...stillClock,
-        timeout: () => {
-          const controller = new AbortController();
-          timers.push(controller);
-          return controller.signal;
+        after: (_seconds, then) => {
+          timers.push(then);
+          return { [Symbol.dispose]: () => void (timers = timers.filter((one) => one !== then)) };
         },
       },
       fs: testFs,
       repositoryModules: nodeModules,
       log: lineLog(lines, lines),
+      listen: nodeListen,
       watch: (_folder, listener) => {
         changed = listener;
         return { close: () => undefined };
@@ -388,7 +399,7 @@ describe("aula dev", () => {
       hostedFiles: () => Promise.resolve([]),
     });
 
-    const running = serve(capabilities, { repository, port: 0, stop: stop.signal });
+    const running = serve(capabilities, { repository, port: 0, stopped: stop.promise });
     const url = await loopbackUrl(lines, 0);
     /** The name of the site list before each change. */
     const names: string[] = [];
@@ -400,7 +411,7 @@ describe("aula dev", () => {
       for (const file of files) changed?.(path.join(repository, file));
       const due = timers;
       timers = [];
-      for (const controller of due) controller.abort();
+      for (const then of due) then();
       // The root page names the new list.
       expect((await listAt(url)).root).toBe("series");
       return lines.slice(start);
@@ -435,7 +446,7 @@ describe("aula dev", () => {
       expect(new Set(names).size).toBe(4);
       expect((await fetch(`${url}/${names[0] ?? ""}`)).status).toBe(404);
     } finally {
-      stop.abort();
+      stop.resolve();
       await running;
     }
   }, 30_000);
@@ -474,7 +485,7 @@ const urlOf = (file: string): string => `/${file.split("/").map(encodeURICompone
 // files, which are the files of `aula build` in fixtures. The files of the asset cache are real.
 describe("aula dev in fixtures", () => {
   const lines: string[] = [];
-  const stop = new AbortController();
+  const stop = Promise.withResolvers<void>();
   let running: Promise<void> | undefined | null;
   let url = "";
   let written: fs.DisposableTempDir | undefined | null;
@@ -518,8 +529,9 @@ describe("aula dev in fixtures", () => {
     });
     const capabilities = Capabilities.extend(
       base,
-      Capabilities.create<ClockCapability | HostedFilesCapability | WatchCapability>({
+      Capabilities.create<ClockCapability | HostedFilesCapability | ListenCapability | WatchCapability>({
         clock: stillClock,
+        listen: nodeListen,
         watch: () => ({ close: () => undefined }),
         hostedFiles: (files) => hostedFiles(base, CACHE, files),
       }),
@@ -528,7 +540,7 @@ describe("aula dev in fixtures", () => {
     if (!(await buildSite(capabilities, { folder: FIXTURES, out: written.path, base: null }))) {
       throw new Error(`aula build in fixtures failed: ${lines.join("\n")}`);
     }
-    running = serve(capabilities, { repository: FIXTURES, port: 0, stop: stop.signal });
+    running = serve(capabilities, { repository: FIXTURES, port: 0, stopped: stop.promise });
     const start = lines.length;
     url = await loopbackUrl(lines, start);
     // The server makes its files once, at its start: the tests wait for them here.
@@ -537,7 +549,7 @@ describe("aula dev in fixtures", () => {
   }, 60_000);
 
   afterAll(async () => {
-    stop.abort();
+    stop.resolve();
     await running;
     await written?.[Symbol.asyncDispose]();
     await suiteRun?.[Symbol.asyncDispose]();
