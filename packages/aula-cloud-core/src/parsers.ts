@@ -145,11 +145,10 @@ export type BuildMetadata = BuildBuilt | BuildFailed;
 
 /** The host data `aula-host.json`: the base URL of the CDN files and the cloud voice of the
  * site. A URL is absolute, or relative to the URL of `aula-host.json`. `app` is the origin of the page
- * that shows the full player in a frame: the player sends its messages (`PlayerMessage`) only to it,
- * and none when it is absent. */
+ * that shows the full player in a frame: the player sends its messages (`PlayerMessage`) only to it. */
 export interface HostData {
   readonly contract: number;
-  readonly app?: string | null | undefined;
+  readonly app: string;
   readonly cdn: string;
   readonly narration: {
     readonly narrators: readonly { readonly id: string; readonly name: string; readonly description: string }[];

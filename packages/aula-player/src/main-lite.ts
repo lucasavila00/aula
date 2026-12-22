@@ -105,10 +105,10 @@ const download = async (url: URL): Promise<Response> => {
 const data = pageDataOf(document, await (await download(new URL(start.page, root))).text(), root);
 const host = pageHost(
   async (url) => (await download(url)).text(),
-  data.host.kind === "cloud" ? data.host.data : null,
+  data.host.kind === "cloud" ? data.host.data : fault("the card needs host data", "open a video on aula-cloud"),
   root,
 );
-if ((await host) == null) fault("the card needs host data", "open a video on aula-cloud");
+await host;
 document.documentElement.lang = data.language;
 const element =
   document.getElementById(PAGE_DATA_ID) ?? fault(`the lite page has no element #${PAGE_DATA_ID}`, "report it");

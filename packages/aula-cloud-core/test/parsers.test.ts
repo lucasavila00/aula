@@ -111,6 +111,7 @@ test("a built metadata file with no thumbnail, or cues is refused", () => {
 
 const host = {
   contract: 1,
+  app: "https://videos.example",
   cdn: "/aula-cdn/",
   narration: {
     narrators: [],

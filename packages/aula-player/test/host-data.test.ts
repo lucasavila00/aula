@@ -41,12 +41,6 @@ test("the host data gives the CDN files and the cues, each URL absolute from aul
   expect(host.asked).toEqual(["https://media.example/s/abc/aula-host.json"]);
 });
 
-test("a page with no host data reads none", async () => {
-  const host = serving("");
-  expect(await pageHost(host.download, null, ROOT)).toBeNull();
-  expect(host.asked).toEqual([]);
-});
-
 test("a host of another contract, or data that is not of the type, is refused with one line", async () => {
   await expect(
     pageHost(serving(JSON.stringify({ ...HOST, contract: 2 })).download, "aula-host.json", ROOT),

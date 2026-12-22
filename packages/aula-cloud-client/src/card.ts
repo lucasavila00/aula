@@ -71,7 +71,6 @@ async function playerFrame(
   if (answer.error != null) return { refused: answer.error.message ?? "the host refused the call of watch" };
   const result: ToolResult<unknown> = Object(answer.result);
   if (result.isError === true) return { refused: text(result) };
-  // The card of an open chat can be older than aula-cloud.
   const watched = Parsers.Watched.safeParse(result.structuredContent);
   if (!watched.success)
     return { refused: "This card cannot read the answer of aula-cloud. Open the video in the app." };

@@ -1,5 +1,5 @@
 // The version of a site on a static host (ADR 43). `aula build` writes it in the data of each page
-// (`SiteHost` of aula-project). This module is the one place that reads it on the server and
+// (`PageDataHost` of aula-project). This module is the one place that reads it on the server and
 // compares it with the version of the open page. It is the handler of the events of the player there
 // (main.ts), and an inline script of the page's head calls it too (`versionScript` of early.ts),
 // because the entry script can be the file that is missing. It imports only leaf modules, so that

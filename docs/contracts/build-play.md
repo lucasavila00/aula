@@ -220,9 +220,8 @@ The host gives the player a list of narrators and a selection for each video ID.
 interface HostData {
   /** The contract that the host follows. */
   contract: 1;
-  /** The app origin: the origin of the page that shows the full player in a frame. With no value,
-   * the full player sends no messages. */
-  app?: string | null;
+  /** The app origin: the origin of the page that shows the full player in a frame. */
+  app: string;
   /** The base URL of the CDN files. The URL of a file is `cdn` and then its key. Ends with "/". */
   cdn: string;
   narration: {

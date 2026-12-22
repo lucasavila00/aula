@@ -32,7 +32,7 @@ export type PackageExports = string | null | PackageExports[] | { [key: string]:
  *   the URL of its host data from the site root (`aula-host.json`), which the player reads when the
  *   page opens.
  * - `dev`: `aula dev`, which sends each change to the open page. */
-type SiteHost = { kind: "static"; version: string } | { kind: "cloud"; data: string } | { kind: "dev" };
+type PageDataHost = { kind: "static"; version: string } | { kind: "cloud"; data: string } | { kind: "dev" };
 
 /** The data of a page of a site, in the element `PAGE_DATA_ID` of the engine of its HTML: `aula
  * build` and `aula dev` write it, and the page reads it before its site list. `list` is the
@@ -47,7 +47,7 @@ export interface PageData {
   weights: { url: string; host: string; name: string; bytes: number; sha256: string };
   language: NarrationLanguage;
   voices: string[];
-  host: SiteHost;
+  host: PageDataHost;
 }
 
 /** The `aula.json` a bundle was built from, as its synthetic entry exports it

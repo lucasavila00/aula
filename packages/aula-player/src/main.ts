@@ -34,11 +34,8 @@ const download = async (url: URL): Promise<Response> => {
 };
 const data = pageData(document);
 /** The host data of a site on aula-cloud, read one time now (src/host-data.ts). */
-const host = pageHost(
-  async (url) => (await download(url)).text(),
-  data.host.kind === "cloud" ? data.host.data : null,
-  root,
-);
+const host =
+  data.host.kind === "cloud" ? pageHost(async (url) => (await download(url)).text(), data.host.data, root) : null;
 
 const files = siteFiles(
   async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),
@@ -56,16 +53,15 @@ const files = siteFiles(
   // The version of aula of this page (vite.ts): it plays a video bundle of this version only.
   typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,
-  host,
+  Promise.resolve(host),
 );
 
 /** The handler of the events of the player, for the host of the site (ADR 43). */
 const handlerOf = async (): Promise<PlayerEventHandler | null | undefined> => {
-  const { kind } = data.host;
-  if (kind === "static")
+  if (host != null) return frameHost(window.parent, (await host).app);
+  if (data.host.kind === "static")
     return ({ moment }) => loadNewVersion(window, { root: root.href, pageDataId: PAGE_DATA_ID }, moment);
-  const app = kind === "cloud" ? (await host)?.app : null;
-  return app == null ? null : frameHost(window.parent, app);
+  return null;
 };
 
 // The app reads no URL: it makes the bag of capabilities of the page, and the props of its React
