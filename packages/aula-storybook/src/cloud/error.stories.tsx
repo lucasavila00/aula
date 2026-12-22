@@ -1,4 +1,4 @@
-// The Error page of the aula-cloud web app: an error answer of the Worker to an Inertia visit,
+// The Error page of the aula-cloud web app: an error answer of the server to an Inertia visit,
 // in the shell with the top bar, the HTTP status and the message.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 

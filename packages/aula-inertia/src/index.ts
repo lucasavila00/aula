@@ -1,5 +1,5 @@
 // The declaration of an Inertia app: each page, each action, and the parsers of their values.
-// `href` writes a link from that declaration. This entry has no React and no Worker API.
+// `href` writes a link from that declaration. This entry has no React.
 
 import type { BeffParser, JSONSchema7, TypeOf } from "@beff/client";
 
@@ -9,7 +9,7 @@ export type { BeffParser };
 export type Components = Readonly<Record<string, BeffParser<unknown>>>;
 
 /** One page of an app: the component that it shows, and the parsers of its query and its path. */
-export interface PageDecl {
+interface PageDecl {
   readonly component: string;
   readonly search?: BeffParser<unknown> | null | undefined;
   readonly params?: BeffParser<unknown> | null | undefined;
@@ -25,7 +25,7 @@ export interface Decl {
 type BeforeRest<P extends string> = P extends `${infer Before}{...${string}}` ? Before : P;
 
 /** The names of the path parameters of `P`. */
-export type ParamNames<P extends string> = P extends `${string}{...${infer Name}}`
+type ParamNames<P extends string> = P extends `${string}{...${infer Name}}`
   ? Name | ParamNames<BeforeRest<P>>
   : P extends `${string}{${infer Name}}${infer Rest}`
     ? Name | ParamNames<Rest>
@@ -36,12 +36,12 @@ type DefaultParams<P extends string> = [ParamNames<P>] extends [never]
   : { readonly [K in ParamNames<P>]: string };
 
 /** The path parameters of one page. */
-export type ParamsOf<Page, Path extends string> = Page extends { readonly params: BeffParser<infer T> }
+type ParamsOf<Page, Path extends string> = Page extends { readonly params: BeffParser<infer T> }
   ? T
   : DefaultParams<Path>;
 
 /** The query of one page, or `never` when the page declares none. */
-export type SearchOf<Page> = Page extends { readonly search: BeffParser<infer T> } ? T : never;
+type SearchOf<Page> = Page extends { readonly search: BeffParser<infer T> } ? T : never;
 
 type HasParams<Path extends string> = [ParamNames<Path>] extends [never] ? false : true;
 type HasSearch<Page> = [SearchOf<Page>] extends [never] ? false : true;
@@ -193,7 +193,7 @@ function textOf(value: unknown): string | null | undefined {
 }
 
 /** The values of a match of `pattern` on `pathname`, or null when the path is no match. */
-export function matchPath(pattern: string, pathname: string): Record<string, string> | null | undefined {
+function matchPath(pattern: string, pathname: string): Record<string, string> | null | undefined {
   const parts = partsOf(pattern);
   if (parts == null) return null;
   const path = pathname.startsWith("/") ? pathname.slice(1) : pathname;
@@ -280,7 +280,7 @@ export function defineApp<const D extends Decl>(decl: D & ValidDecl<D>): App<D> 
 }
 
 /** The parsed path parameters of `page` at `pathname`, or null when the path is no match. */
-export function readParams(
+function readParams(
   pattern: string,
   page: PageDecl,
   pathname: string,
@@ -295,7 +295,7 @@ export function readParams(
 }
 
 /** The query of the request as an object of texts, with numbers where the parser schema says so. */
-export function readSearch(url: URL, parser: BeffParser<unknown> | null | undefined): Record<string, unknown> {
+function readSearch(url: URL, parser: BeffParser<unknown> | null | undefined): Record<string, unknown> {
   const values: Record<string, string> = {};
   url.searchParams.forEach((text, name) => {
     if (!(name in values)) values[name] = text;

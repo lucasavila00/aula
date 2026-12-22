@@ -6,13 +6,13 @@ use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
     AulaJsonFields as WitAulaJsonFields, BedDucks, BedMix, BuiltSeries, BuiltVideo, BundleRead,
-    BundledContent, BundledFile, NamedFile,
-    BundledVoices as WitBundledVoices, CodeText, CopyFile, DownloadFailure, FileRepository, Gender,
-    Guest, HostedFile, LanguageFiles, LanguageInfo, MusicInstrument, MusicTrack, NarrationCatalog,
-    PagePath, Paths, PinnedFile, PlayerPageData, PlayerPageOptions, Provider, RepositoryInput,
-    RepositoryPlan, SeriesPaths, SiteBuilt, SiteContent, SiteFile, SiteFilesOptions,
-    SiteFilesResult, SiteHost, SiteOptions, SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot,
-    SiteSource, SiteSourceVideo, SiteVideo, SpokenVoice, VideoPaths, Voice, VoicePins,
+    BundledContent, BundledFile, BundledVoices as WitBundledVoices, CodeText, CopyFile,
+    DownloadFailure, FileRepository, Gender, Guest, HostedFile, LanguageFiles, LanguageInfo,
+    MusicInstrument, MusicTrack, NamedFile, NarrationCatalog, PagePath, Paths, PinnedFile,
+    PlayerPageData, PlayerPageOptions, Provider, RepositoryInput, RepositoryPlan, SeriesPaths,
+    SiteBuilt, SiteContent, SiteFile, SiteFilesOptions, SiteFilesResult, SiteHost, SiteOptions,
+    SiteRemoval as WitSiteRemoval, SiteRoot as WitSiteRoot, SiteSource, SiteSourceVideo, SiteVideo,
+    SpokenVoice, VideoPaths, Voice, VoicePins,
 };
 use aula_site::catalog;
 

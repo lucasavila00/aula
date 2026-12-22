@@ -2,7 +2,7 @@
   "name": "aula-cloud-client",
   "version": "0.0.0",
   "private": true,
-  "description": "The web app and the MCP card of aula-cloud, bundled into dist/app/ and dist/card.html for aula-cloud-worker.",
+  "description": "The web app and the MCP card of aula-cloud, bundled into dist/app/ and dist/card.html for the image of the server.",
   "license": "MIT",
   "type": "module",
   "exports": {

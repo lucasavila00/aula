@@ -11,7 +11,7 @@ corepack enable
 pnpm install
 ```
 
-- `pnpm install` builds the two WebAssembly components (the engine and `crates/aula-cloud`), the Beff validators and the colour palette (`generated/`). TypeScript imports each component through bindings generated from its WIT file: the WIT file is the whole interface.
+- `pnpm install` builds the WebAssembly component of the engine, the Beff validators and the colour palette (`generated/`). TypeScript imports the component through bindings generated from its WIT file: the WIT file is the whole interface.
 - When sccache is installed, `pnpm install` writes `.cargo/sccache.toml`, which Git ignores. Each `cargo` command then uses the compile cache that all worktrees share (`~/.cache/aula/sccache`). After you install or remove sccache, run `pnpm install` again.
 - After a change to a crate or a WIT file, run `pnpm build:engine`. Chapter and kit edits need no build.
 
@@ -19,7 +19,7 @@ pnpm install
 
 - A repository is a folder with an `aula.json`. No file lists the videos, and `package.json` has no aula configuration. A video imports only its own files and packages. Do not add a second shape.
 - The JS packages have layers: shells (the CLI and the app) do only I/O, core packages bind the engine (the logic is in Rust, [ADR 21](docs/adr/21-every-boundary-is-chosen.md)), userspace builds on the core, and tooling can import all. Imports go down only. `LAYERS` and `MAY_IMPORT` of `packages/dev-scripts/test/boundary.test.ts` give the layer of each package and check the imports. A new package needs a line in `LAYERS`. Put new logic in the engine (Rust).
-- Import a package only by an entry of its `exports`. Only `@beff/aula`, `@beff/aula-method`, `@beff/aula-cli` and `@beff/aula-cloud` are public; split code by role, not by what npm publishes.
+- Import a package only by an entry of its `exports`. Only `@beff/aula`, `@beff/aula-method` and `@beff/aula-cli` are public; split code by role, not by what npm publishes.
 - Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. The generic presentation of every video (the chapter card, the docked heading, the theme) belongs in `m`, the TypeScript standard library of `@beff/aula` (`m.card`, `m.theme`). The engine gives it only small hooks. `kit` is only an example of one: add to it only what the videos and fixtures need.
 - Fix defects in the engine first. When a review finds a defect, ask if the engine could prevent it with a better API, a safer default or an automatic check.
 - All React code of aula has one rule set and one build with the React Compiler ([ADR 35](docs/adr/35-one-react-approach.md)).
@@ -31,8 +31,8 @@ pnpm install
 - Keep inference imports lazy (`packages/aula-voice/src/program.ts`).
 - Hard-wire good defaults. Do not add settings, flags or version fields unless something must vary.
 - Dead code fails CI (knip, `cargo shear`, rustc's `dead_code`): delete it. Make a Rust item `pub` only when another crate uses it.
-- Until aula v1, we can reset an aula-cloud install ([ADR 27](docs/adr/27-cloud-reset-before-v1.md)): write no code that supports the R2 files or the links of an older release. Change the R2 layout or a link format in place.
-- A change of the D1 tables of aula-cloud is a new file in `packages/aula-cloud/migrations/` ([ADR 42](docs/adr/42-cloud-forward-migrations.md)). A released file never changes.
+- Until aula v1, we can reset an aula-cloud install ([ADR 27](docs/adr/27-cloud-reset-before-v1.md)): write no code that supports the stored files or the links of an older release. Change the layout of the files or a link format in place.
+- A change of the tables of aula-cloud is a new file in `crates/aula-cloud-server/migrations/` ([ADR 46](docs/adr/46-cloud-server.md#the-migrations)). A released file never changes.
 
 ## Errors
 

@@ -13,10 +13,10 @@ Git is the only record of what people and agents did in a project: each draft, e
 
 The history of a project is the first-parent history of `main`.
 
-Only Publish writes `main`. Each version has the previous tip as its only parent. The [version writer and parser](../../packages/aula-cloud-core/src/version.ts) keep the draft id, source commit, reviewed base and publisher in Git trailers. A draft can continue from the source commit of a version because the source and its squash have the same tree.
+Only Publish writes `main`. Each version has the previous tip as its only parent. The [version writer](../../crates/aula-git-server/src/publish.rs) keeps the draft id, source commit, reviewed base and publisher in Git trailers. A draft can continue from the source commit of a version because the source and its squash have the same tree.
 
 Pushes can only advance a draft. Publish and Close retain its ref and record the head under an archive ref. The branch id stays taken even when the display name changes. This makes commit links stable for reviews.
 
-The [ref cache](../../packages/aula-cloud-worker/src/cache.ts) reads Git on a miss. A separate history table could disagree with the repository. D1 holds data outside Git work, including draft names, preferences and [builds](39-cloud-build-states.md).
+Each page reads Git. A separate history table could disagree with the repository. The database holds data outside Git work, including draft names, preferences and [builds](39-cloud-build-states.md).
 
 The narrators of a video are in its source. A change of them is a commit, like any other change.

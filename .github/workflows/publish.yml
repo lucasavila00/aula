@@ -1,7 +1,7 @@
 name: Publish a release
 
 # A pushed tag `v<version>` (for example `v0.49.0`) makes the whole release: the program on GitHub
-# Releases, the image of aula-cloud on ghcr.io and the four packages on npm, at the versions in the tagged
+# Releases, the image of aula-cloud on ghcr.io and the three packages on npm, at the versions in the tagged
 # commit. Refer to .changeset/README.md. The first job that fails stops the release. The npm trusted
 # publisher uses the name of this file.
 on:
@@ -48,7 +48,7 @@ jobs:
           path: ${{ runner.temp }}/packages/*.tgz
           if-no-files-found: error
 
-  # Build the image of aula-cloud with the steps of the job `cloud-server` of ci.yml, which tests it.
+  # Build the image of aula-cloud with the steps of the job `cloud` of ci.yml, which tests it.
   image:
     needs: check
     runs-on: ubuntu-24.04
@@ -139,7 +139,7 @@ jobs:
           subject-digest: ${{ steps.image.outputs.digest }}
       - name: Publish to npm with OIDC
         run: |
-          for package in aula aula-cli aula-method aula-cloud; do
+          for package in aula aula-cli aula-method; do
             npm publish "./packages/$package.tgz" --access public
           done
       - name: Publish the release

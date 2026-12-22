@@ -22,7 +22,7 @@ The engine writes the host in the data of each page (`host`). The entry reads it
 | Host | Handler |
 | --- | --- |
 | A static site of `aula build` | It asks the server for the version of the page, and loads the page in full when it is another version. |
-| The page of a video in aula-cloud | It sends a [message](../contracts/build-play.md#the-messages-of-a-player-in-a-frame) to the web app, which asks the Worker for its version. The frame never loads itself again, and shows its error. |
+| The page of a video in aula-cloud | It sends a [message](../contracts/build-play.md#the-messages-of-a-player-in-a-frame) to the web app, which asks the server for its version. The frame never loads itself again, and shows its error. |
 | The card of aula-cloud in a chat | It sends the same message to the card, which asks for the player again, one time for each click on Play. If a file is missing again, the card shows the error and the link to the app. |
 
 ### The version on a static site
@@ -38,7 +38,7 @@ An inline script in the head does the same check when a file of the first load i
 
 ### The version of the web app of aula-cloud
 
-The version is the one of its Inertia pages, and Inertia checks it on each visit. A missing chunk of the web app and a message of the player use one function: an Inertia visit to the URL of the page. With another version, the Worker answers 409 and Inertia loads the page in full. With the same version, the page does not change.
+The version is the one of its Inertia pages, and Inertia checks it on each visit. A missing chunk of the web app and a message of the player use one function: an Inertia visit to the URL of the page. With another version, the server answers 409 and Inertia loads the page in full. With the same version, the page does not change.
 
 ## Why
 

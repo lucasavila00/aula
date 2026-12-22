@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# `bash packages/dev-scripts/pack-check.sh <folder>`: builds and packs the four npm packages
-# into <folder> (aula.tgz, aula-cli.tgz, aula-method.tgz, aula-cloud.tgz), then
-# checks the tarballs as a user gets them. CI runs it on each pull request (the job `pack` of ci.yml), and publish.yml runs it
+# `bash packages/dev-scripts/pack-check.sh <folder>`: builds and packs the three npm packages
+# into <folder> (aula.tgz, aula-cli.tgz, aula-method.tgz), then checks the tarballs as a user gets them. CI runs it on each pull request (the job `pack` of ci.yml), and publish.yml runs it
 # before `npm publish`, so a defect in a package shows on its pull request.
 # The checks:
 # - no manifest has development dependencies or scripts, or names a private package;
@@ -15,8 +14,6 @@
 #   third-party licenses; each tarball has LICENSE, and each manifest has keywords;
 # - the CLI from its tarball runs `aula check`, `aula timeline` and `aula build` on an example with its kit,
 #   in an empty folder without the workspace; the player of the built site is the player of the package; and `aula --help` in a new folder;
-# - a copy of the example/ of aula-cloud, with aula-cloud from its tarball, passes
-#   `wrangler deploy --dry-run`;
 # - consumer-pack-check.ts: no aula-engine import in the files, `tsc` passes on a chapter,
 #   and `aula check` works, also under version skew;
 # - types-pack-check.ts: the types of the tarball are those of the source, and their comments have no issue
@@ -45,9 +42,9 @@ fi
 pnpm --filter @beff/aula build
 pnpm --filter @beff/aula-cli build
 pnpm --filter @beff/aula-method build
-# The build of @beff/aula-cloud runs the build of its Worker, then bundles its command.
-pnpm --filter @beff/aula-cloud build
-packages="aula aula-cli aula-method aula-cloud"
+# The web app of aula-cloud, for the stylesheet check of CI.
+pnpm --filter aula-cloud-client build
+packages="aula aula-cli aula-method"
 for package in $packages; do
   pnpm --dir "packages/$package" pack --out "$out/$package.tgz"
 done
@@ -69,8 +66,7 @@ for package in $packages; do
 done
 # No model, voice or music file: the CLI and the page load the hosted files from their hosts,
 # or from the asset cache (pack-sizes.ts).
-node packages/dev-scripts/pack-sizes-check.ts "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz" \
-  "$out/aula-cloud.tgz"
+node packages/dev-scripts/pack-sizes-check.ts "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz"
 # What a repository imports from @beff/aula and @beff/aula-method is in the program: the packages give the types.
 if tar -tzf "$out/aula.tgz" | grep -vxE 'package/(package\.json|README\.md|CHANGELOG\.md|LICENSE|dist/.*\.d\.ts)'; then exit 1; fi
 if tar -tzf "$out/aula-method.tgz" | grep -E '\.(js|map|wasm)$'; then exit 1; fi
@@ -83,7 +79,7 @@ for file in espeak-ng-COPYING skia-pathops-NOTICE misaki-LICENSE spacy-LICENSE s
   tar -tzf "$out/aula-cli.tgz" | grep -Ex "$player/third-party-licenses/$file-[0-9a-f]{8}\.txt" > /dev/null
 done
 [ "$(license aula-cli)" = "MIT AND GPL-3.0-or-later" ]
-for package in aula aula-method aula-cloud; do [ "$(license "$package")" = "MIT" ]; done
+for package in aula aula-method; do [ "$(license "$package")" = "MIT" ]; done
 tar -tzf "$out/aula-cli.tgz" | grep -Ex "$player/third-party-licenses-[0-9a-f]{8}\.md" > /dev/null
 # The names of the player's files.
 tar -tzf "$out/aula-cli.tgz" | grep -x 'package/dist/web/site/.player.json' > /dev/null
@@ -93,34 +89,6 @@ for package in $packages; do
   tar -xOzf "$out/$package.tgz" package/package.json |
     node -e 'const k = JSON.parse(require("fs").readFileSync(0, "utf8")).keywords; if (!Array.isArray(k) || k.length === 0) process.exit(1)'
 done
-
-# aula-cloud from its tarball: its manifest has no dependency, only Wrangler as a peer. A copy of
-# its example/ that installs the tarball writes its Wrangler config (`aula-cloud wrangler`), applies
-# the migration files to a local database and passes `wrangler deploy --dry-run`: Wrangler bundles
-# the Worker with its classes, reads the web app and builds the image of the Container (Docker).
-# cloud.spec.ts of the web tests runs such an install with `wrangler dev`.
-cloud=$(mktemp -d)
-(
-  cd "$cloud"
-  tar -xzf "$out/aula-cloud.tgz"
-  # The headers of the files of the web app.
-  grep -x '/app/app-.*\.js' package/dist/public/_headers > /dev/null
-  if node -e 'process.exit(require("./package/package.json").dependencies ? 0 : 1)'; then exit 1; fi
-  node -e 'process.exit(require("./package/package.json").peerDependencies.wrangler ? 0 : 1)'
-  cp -r package/example install
-  cd install
-  node -e '
-    const p = require("./package.json");
-    p.dependencies["@beff/aula-cloud"] = "file:" + process.argv[1];
-    require("fs").writeFileSync("package.json", JSON.stringify(p));
-  ' "$out/aula-cloud.tgz"
-  npm install --no-audit --no-fund
-  npx aula-cloud wrangler
-  WRANGLER_SEND_METRICS=false npx wrangler d1 migrations apply DB --local --config .aula-cloud/wrangler.jsonc
-  WRANGLER_SEND_METRICS=false npx wrangler deploy --dry-run --outdir out
-  for name in Build BuildGate Builder Hosted Publisher Registry Source; do grep -x "  $name," out/worker.js > /dev/null; done
-)
-rm -rf "$cloud"
 
 # The CLI from its tarball, in an empty folder: an example with its kit, and the
 # theme of @beff/aula-method. The kit is a plain

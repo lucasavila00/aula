@@ -1,6 +1,6 @@
 //! Reads the body of an action, the query and the path parameters of a page into their types. It reads
-//! all the fields, and gives one text with all the errors: the text of the Beff parsers of the TypeScript
-//! server.
+//! all the fields, and gives one text with all the errors: the text of the Beff parsers of the
+//! web app.
 
 use serde::de::value::{Error, StrDeserializer};
 use serde::de::{

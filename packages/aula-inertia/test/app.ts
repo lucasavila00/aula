@@ -1,12 +1,9 @@
 // The small app of the tests: parsers from `b.Object` of `@beff/client`, and from the runtypes that Beff
-// generates for the optional fields, the unions and the empty objects of a type.
+// generates for an optional field.
 import { b } from "@beff/client";
 import {
-  AnyOfConstsRuntype,
   AnyOfRuntype,
   buildParserFromRuntype,
-  ConstRuntype,
-  NeverRuntype,
   NullishRuntype,
   ObjectRuntype,
   OptionalFieldRuntype,
@@ -17,7 +14,7 @@ import { type BeffParser, defineApp } from "../src/index.ts";
 
 const HomeProps = b.Object({ title: b.String() });
 const BranchProps = b.Object({ repository: b.String(), branch: b.String() });
-const CommitsProps = b.Object({ repository: b.String(), branch: b.String(), offset: b.Number(), view: b.Any() });
+const CommitsProps = b.Object({ repository: b.String(), branch: b.String(), offset: b.Number() });
 const JobProps = b.Object({
   project: b.String(),
   commit: b.String(),
@@ -28,10 +25,8 @@ const ErrorProps = b.Object({ status: b.Number(), message: b.String() });
 
 interface CommitsQuery {
   readonly offset?: number | null | undefined;
-  readonly view?: "changes" | "videos" | null | undefined;
 }
 
-const text = new TypeofRuntype(undefined, "string");
 const number = new TypeofRuntype(undefined, "number");
 const nullish = [new NullishRuntype(undefined, "null"), new NullishRuntype(undefined, "undefined")];
 
@@ -40,13 +35,6 @@ const CommitsSearch: BeffParser<CommitsQuery> = buildParserFromRuntype(
     undefined,
     {
       offset: new OptionalFieldRuntype(new AnyOfRuntype(undefined, [...nullish, number])),
-      view: new OptionalFieldRuntype(
-        new AnyOfRuntype(undefined, [
-          ...nullish,
-          new ConstRuntype(undefined, "changes"),
-          new ConstRuntype(undefined, "videos"),
-        ]),
-      ),
     },
     [],
   ),
@@ -65,29 +53,6 @@ const PublishDraft = b.Object({
   commit: b.String(),
   repository: b.String(),
 });
-const RetryJob: BeffParser<{
-  readonly codeMode: boolean;
-  readonly n: number;
-  readonly redirect: "build" | "commit";
-}> = buildParserFromRuntype(
-  new ObjectRuntype(
-    undefined,
-    {
-      codeMode: new TypeofRuntype(undefined, "boolean"),
-      n: number,
-      redirect: new AnyOfConstsRuntype(undefined, ["build", "commit"]),
-    },
-    [],
-  ),
-  "RetryJob",
-  false,
-);
-const Leave: BeffParser<Readonly<Record<string, never>>> = buildParserFromRuntype(
-  new ObjectRuntype(undefined, {}, [{ key: text, value: new NeverRuntype(undefined) }]),
-  "Leave",
-  false,
-);
-
 export const app = defineApp({
   components: {
     Home: HomeProps,
@@ -102,5 +67,5 @@ export const app = defineApp({
     "/projects/{repository}/commits/{...branch}": { component: "Commits", search: CommitsSearch },
     "/repositories/{project}/jobs/{commit}/{kind}/{n}": { component: "Job", params: JobParams },
   },
-  actions: { "/actions/draft/publish": PublishDraft, "/actions/job/retry": RetryJob, "/actions/leave": Leave },
+  actions: { "/actions/draft/publish": PublishDraft },
 });

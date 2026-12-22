@@ -1,5 +1,5 @@
 // The props of pages of the live aula-cloud install (project test123), in real/: the draft and
-// version pages show the data of real work. The app trusts the props of the Worker (main.tsx of
+// version pages show the data of real work. The app trusts the props of the server (main.tsx of
 // aula-cloud-client), and so do the stories. The Storybook has no copy of their repositories, so
 // the stories of the code diff (code mode) use fixtures.ts.
 //

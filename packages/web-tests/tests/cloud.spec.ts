@@ -8,7 +8,7 @@ import process from "node:process";
 import { promisify } from "node:util";
 
 import { type Browser, expect, type Locator, type Page } from "@playwright/test";
-import { CDN_FOLDER, CONTRACT_AULA } from "aula-cloud-core";
+import { CONTRACT_AULA } from "aula-cloud-core";
 import { faviconHref, type SiteList } from "aula-engine";
 
 import {
@@ -71,6 +71,9 @@ import { FIXTURES_SITE } from "../sites.ts";
 
 /** The source of aula's mark: the favicon of the app. */
 const MARK = readFileSync(join(ROOT, "packages/aula-engine/src/mark.svg"), "utf8");
+
+/** The folder of the files of aula's CDN on aula's host. */
+const CDN_FOLDER = "aula-cdn/";
 
 /** The version of aula of this checkout: the app is on it. */
 const VERSION = String(

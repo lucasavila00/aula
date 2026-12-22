@@ -1,11 +1,11 @@
-// The pages of the web app: each shows the props that its route of the Worker gives
+// The pages of the web app: each shows the props that its route of the server gives
 // (src/web.ts). The home page shows each project as one panel, with one row for each playlist, and
 // its button New project opens the dialog that creates a project. The page of a project has tabs
 // for its published videos, its drafts and its history (the versions of main), and its code, builds
 // and deployments with code mode on. A video opens at its published link, in the player of its aula version. The git views of a draft and
 // of the code page are Cloudflare's Kumo block (kumo/artifacts/, copied in by
 // `npx @cloudflare/kumo add Artifacts`) and the hooks of @cloudflare/artifacts, which read the
-// handler of the Worker at /api/artifacts/. The playlist of videos is `Playlist` of aula-ui
+// server at /api/artifacts/. The playlist of videos is `Playlist` of aula-ui
 // (#2155), at its small size. Each card shows the thumbnail that the build stored.
 //
 // Each move between pages of the app is an Inertia visit (#2246), through the `inertia` capability
@@ -100,7 +100,7 @@ import { RenameDialog } from "./rename-dialog.tsx";
 import { SURFACE } from "aula-ui/surface";
 import { Chevron, CodeId, VideoList } from "./videos.tsx";
 
-/** The namespace of the binding ARTIFACTS, as the handler of the Worker names it. */
+/** The namespace of the git views, as the server names it. */
 const NAMESPACE = "default";
 
 /** The look of every page of the app: the mockup's 14 px/20 px text on Kumo's light tokens. */
@@ -221,7 +221,7 @@ const signOut = (capabilities: Capabilities<CloudInertiaCapability>): void => {
   void capabilities.inertia.post("/actions/sign-out", {});
 };
 
-/** Turns code mode on or off for the signed-in person. The Worker saves it and sends the
+/** Turns code mode on or off for the signed-in person. The server saves it and sends the
  * browser back to the page `back` (303): Inertia loads its new props and keeps the open menu. */
 const changeCodeMode = (capabilities: Capabilities<CloudInertiaCapability>, codeMode: boolean, back: string): void => {
   void capabilities.inertia.post(
@@ -1092,7 +1092,7 @@ function artifactsLocation(location: CodeLocation): ArtifactsRepoLocation {
   };
 }
 
-/** The Artifacts provider of a page: it reads the git views of the Worker. The library gives each
+/** The Artifacts provider of a page: it reads the git views of the server. The library gives each
  * URL to `fetch` as a string. */
 function ArtifactsScope({
   capabilities,
@@ -2040,7 +2040,7 @@ export function VideoDiff({
   );
 }
 
-/** The component of each page, by the name that the Worker gives. */
+/** The component of each page, by the name that the server gives. */
 export const pages = {
   Authorize,
   Videos,

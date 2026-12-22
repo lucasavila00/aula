@@ -36,7 +36,7 @@ const inDialog =
     if (name !== "") await userEvent.type(dialog.getByRole("textbox", { name: "Name" }), name);
     for (const button of then) await userEvent.click(dialog.getByRole("button", { name: button }));
   };
-/** The page whose action to create a project refuses it with `errors`, as the Worker does. */
+/** The page whose action to create a project refuses it with `errors`, as the server does. */
 const refusedWith = (errors: VideosProps["errors"]): NonNullable<Story["render"]> =>
   function Refused(args) {
     return (

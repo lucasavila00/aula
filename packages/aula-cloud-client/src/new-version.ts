@@ -1,4 +1,4 @@
-// The web app asks the Worker if it has a new version (ADR 43). A chunk of the web app that is
+// The web app asks the server if it has a new version (ADR 43). A chunk of the web app that is
 // missing (missing-chunks.ts) and a message of the player (player-messages.ts) both use `versionCheck`.
 
 import type { RouterOptions } from "aula-inertia/react";
@@ -7,7 +7,7 @@ import type { RouterOptions } from "aula-inertia/react";
  * the page that loads starts its video there. */
 export type AskVersion = (stays: () => void, seconds?: number | null | undefined) => void;
 
-/** The question: an Inertia visit to the URL of the page, `url`. The Worker answers a visit of
+/** The question: an Inertia visit to the URL of the page, `url`. The server answers a visit of
  * another version with 409, and Inertia then loads the URL in full. Else the answer changes nothing
  * on the page: it is a partial reload with none of the props, because a new URL of the frame of a
  * video would load the player again.

@@ -2,13 +2,13 @@
 
 ## Decision
 
-aula-cloud is the OAuth authorization server of the MCP clients (Claude Code, claude.ai and others). The OIDC issuer of the company (Cloudflare Access in production) is only the sign-in. This is the pattern of Cloudflare for an MCP server behind Access, with `@cloudflare/workers-oauth-provider`.
+aula-cloud is the OAuth authorization server of the MCP clients (Claude Code, claude.ai and others). The OIDC issuer of the company is only the sign-in.
 
 | Part | Who does it |
 | --- | --- |
 | Client registration | aula-cloud: dynamic client registration at `/register`. |
 | Consent | aula-cloud: the person allows each client before the sign-in. |
-| Sign-in | The issuer, with the one client of the app and its secret. Its redirect URI is `<APP_URL>/callback`. |
+| Sign-in | The issuer, with the one client of the app and its secret. Its redirect URI is `<app>/callback`. |
 | Tokens for `/mcp` | aula-cloud: an access token of 1 hour and a refresh token. A grant lasts 30 days from the sign-in. |
 
 A person connects with the URL only:
@@ -37,6 +37,6 @@ An MCP client can register with the URL alone. The company manages one confident
 
 ## Consequences
 
-- An install has a KV namespace (`OAUTH_KV`) for the clients, grants and tokens. It also keeps the email of each git write token of `remote` and the media grants. The first `wrangler deploy` makes it.
+- The database has the clients, the grants and the tokens. It has only the SHA-256 of each secret, code and token of aula-cloud.
 - The client of the app at the issuer is confidential (`OIDC_CLIENT_SECRET`), and has the refresh tokens on.
 - The consent page is a page of the web app. It shows the name that the client registered and the host that gets the tokens.

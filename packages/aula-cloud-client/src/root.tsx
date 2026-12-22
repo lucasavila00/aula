@@ -21,7 +21,7 @@ const STRINGS: CrashStrings = {
 
 /** What the bug report says of the page, and what the buttons of the screen do. */
 export interface AppFacts {
-  /** The version of `@beff/aula-cloud` that built the web app. */
+  /** The version of aula that built the web app. */
   version: string;
   /** The URL of the page when the first error came. */
   url: string;

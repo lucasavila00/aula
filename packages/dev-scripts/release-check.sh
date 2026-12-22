@@ -17,7 +17,7 @@ no() {
 
 commit=$(git rev-parse HEAD)
 git merge-base --is-ancestor "$commit" origin/main || no "the commit $commit is not in main"
-for package in aula aula-cli aula-method aula-cloud; do
+for package in aula aula-cli aula-method; do
   version=$(node -p "require('./packages/$package/package.json').version")
   [ "$tag" = "v$version" ] || no "the version of @beff/$package is $version, so its tag is v$version"
 done

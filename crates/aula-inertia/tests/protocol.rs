@@ -1,5 +1,4 @@
-//! Sends the requests of `requests.json` to a small app over HTTP. The test of the TypeScript server
-//! (`packages/aula-inertia/test/server.test.ts`) has the same app and the same requests.
+//! Sends the requests of `requests.json` to a small app over HTTP, and compares the answers.
 
 use std::collections::BTreeMap;
 
@@ -260,7 +259,7 @@ const HEADERS: [&str; 6] =
     ["content-type", "location", "set-cookie", "vary", "x-inertia", "x-inertia-location"];
 
 #[tokio::test]
-async fn the_answers_are_those_of_the_typescript_server() {
+async fn each_request_gets_its_answer() {
     let inertia = Inertia::new()
         .page(HOME, home)
         .page(BRANCH, branch)

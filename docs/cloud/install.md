@@ -25,7 +25,7 @@ The server must reach these addresses:
 
 ## Install it
 
-1. Make a client for the app at your issuer. [The OIDC issuer](../../packages/aula-cloud/OPERATING.md#the-oidc-issuer) has its settings. `<APP_URL>` there is the setting `app` here.
+1. Make a client for the app at your issuer. [The OIDC issuer](#the-oidc-issuer) has its settings.
 2. Start a [speech server](#the-speech-server).
 3. Copy [`aula-cloud.jsonc`](../../crates/aula-cloud-server/example/aula-cloud.jsonc), and change [the settings](#the-settings).
 4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`.
@@ -48,6 +48,38 @@ To check that GitHub built the image from this repository:
 ```bash
 gh attestation verify oci://ghcr.io/lucasavila00/aula-cloud:<version> --repo lucasavila00/aula
 ```
+
+To connect Claude Code, use the URL of the app and `/mcp`. Another MCP client takes the same URL:
+
+```bash
+claude mcp add --transport http aula-cloud https://videos.example.com/mcp
+```
+
+## The OIDC issuer
+
+The issuer is only the sign-in. The web app and the MCP clients sign in with one client at the issuer. The issuer decides who can sign in. There are no roles: each person who signs in can use each page and each tool.
+
+| Setting of the client | Value |
+| --- | --- |
+| Its id | The setting `clientId` |
+| Its secret | `OIDC_CLIENT_SECRET` |
+| Flow | The authorization code, with PKCE (`S256`) |
+| Redirect URI | `<app>/callback` |
+| Scopes | `openid` and `offline_access` |
+| Refresh tokens | On: an MCP client stays signed in for 30 days. |
+| Access token | A JWT that is for the app: its `aud` is `<app>` or the id of the client, or its `client_id` is the id of the client. |
+
+A session of the web app ends when the access token of the issuer ends.
+
+In Keycloak, make one client in the realm of `issuer`:
+
+| Setting | Value |
+| --- | --- |
+| Client authentication | On |
+| Flow | The standard flow, with PKCE (`S256`) |
+| Redirect URI | `<app>/callback` |
+| Post logout redirect URI | `<app>/` |
+| Mapper | A mapper of the type _Audience_ with `<app>` as its _Included Custom Audience_, added to the access token |
 
 ## The settings
 
@@ -158,6 +190,17 @@ No video plays until its commit is built again. The home page and the page of a 
 2. Open `<app>/projects/<project>/tree/<commit>`, turn on **Code mode** in the profile menu, and click **Retry**.
 
 Do the same for the commit of each draft that you want to watch.
+
+## Restore an archived project
+
+An archived project is hidden, and its git repository and its files stay. To show it again, stop the server, delete its row of the database, and start the server:
+
+```bash
+docker stop aula-cloud
+docker run --rm --volume aula-cloud-data:/data alpine sh -c \
+  "apk add --no-cache sqlite && sqlite3 /data/aula-cloud.sqlite \"DELETE FROM archived_repositories WHERE repository = '<project>'\""
+docker start aula-cloud
+```
 
 ## Update to a new version
 

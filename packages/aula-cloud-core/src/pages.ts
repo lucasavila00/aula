@@ -1,11 +1,10 @@
-// The data of each page of aula-cloud's web app, and the links of its videos. The Worker
-// (aula-cloud-worker) builds these props and sends them with Inertia, and the web app
-// (aula-cloud-client) renders them. No I/O, no React and no Worker API.
+// The data of each page of aula-cloud's web app, and the links of its videos. The server
+// (crates/aula-cloud-server) builds these props and sends them with Inertia, and the web app
+// (aula-cloud-client) renders them. No I/O and no React.
 
 import type { TopBarData } from "aula-ui/data";
 
 import { cloudApp } from "./app.ts";
-import type { Squashed, Version } from "./version.ts";
 
 /** What every page gets: the top bar. */
 export type PageProps = {
@@ -17,6 +16,29 @@ export type PageProps = {
 type RepositoryPageProps = PageProps & {
   readonly repository: string;
   readonly repositoryName: string;
+};
+
+/** One commit of the draft that a version squashed: its id and its subject. */
+export type Squashed = {
+  readonly commit: string;
+  readonly subject: string;
+};
+
+/** A published version (ADR 31): the number of the commit of main (1 is the first), its title, the draft
+ * and the draft commit that was built and reviewed (`source`), who published it, the aula version
+ * of its build, the draft commits that it squashed (oldest first), the time of the commit (ISO
+ * 8601), and the commit of main. */
+export type Version = {
+  readonly number: number;
+  readonly title: string;
+  readonly draft: string;
+  readonly source: string;
+  readonly base: string | null | undefined;
+  readonly publishedBy: string;
+  readonly aula: string;
+  readonly squashed: readonly Squashed[];
+  readonly date: string;
+  readonly commit: string;
 };
 
 /** The result of the check of a commit: its build (npm ci, aula check, aula build). `none`: the
@@ -109,7 +131,7 @@ export type DeploymentRow = BuildRow & {
   readonly draft: string;
 };
 
-/** One build: its row and its result in R2. */
+/** One build: its row and its result. */
 export type BuildDetail = BuildRow & {
   readonly picks?:
     | Record<string, { readonly narrator: string; readonly preNarrators: readonly string[] }>
@@ -266,13 +288,6 @@ export type BranchesProps = PageProps & {
   readonly repository: string;
   readonly branches: readonly BranchRow[];
 };
-
-/** The warning of a build that was made with an older aula than the app. */
-export const behindWarning = (made: string, app: string): string =>
-  `Made with aula ${made}. This app is on ${app}, so this video misses newer player features. Update @beff/aula-cli to ${app}.`;
-
-/** The line of `list` of a commit that was made with an older aula than the app. */
-export const behindListLine = (made: string, app: string): string => `aula ${made} (the app is on ${app})`;
 
 /** A video of one passed build, as the Videos tab of a draft or a version shows it: its title,
  * the link that plays it, the URL of its thumbnail, its length in seconds (null when a chapter has
@@ -497,38 +512,6 @@ export const codeUrl = (repository: string, location: LinkLocation): string => {
   return cloudApp.href(path === "" ? tree : { ...tree, params: { repository, path: `${ref}/${path}` } });
 };
 
-/** Splits the path after tree or blob into a ref and a path of the repository. A branch name can
- * hold `/`: the longest branch of the repository that prefixes the path wins, else the first
- * segment is the ref (a commit hash, for example). */
-export const splitCodePath = (decoded: string, branchNames: readonly string[]): { ref: string; path: string } => {
-  const names = [...new Set([...branchNames, "main"])]
-    .filter((name) => decoded === name || decoded.startsWith(`${name}/`))
-    .toSorted((a, b) => b.length - a.length);
-  const ref = names[0];
-  if (ref != null) return { ref, path: decoded === ref ? "" : decoded.slice(ref.length + 1) };
-  const slash = decoded.indexOf("/");
-  return slash === -1
-    ? { ref: decoded === "" ? "main" : decoded, path: "" }
-    : { ref: decoded.slice(0, slash), path: decoded.slice(slash + 1) };
-};
-
-/** The URL of the thumbnail `name` of a repository: the Worker serves the PNG that a build stored.
- * `name` is `<video>-<hash>.png`, with a hash of the bytes, so the content of the URL never changes. */
-export const stillUrl = (repository: string, name: string): string =>
-  `/stills/${encodeURIComponent(repository)}/${encodeURIComponent(name)}`;
-
-/** The link of each video of a build: of the commit (`@<commit>`), or of main (published). */
-export const videoLinks = (
-  app: URL,
-  repository: string,
-  videos: readonly string[],
-  commit: string | null | undefined,
-): string[] => videos.map((video) => `${app.origin}/r/${repository}/${commit == null ? "" : `@${commit}/`}${video}/`);
-
-/** A video link that starts at `seconds`. */
-export const videoAt = (link: string, seconds: number | null | undefined): string =>
-  seconds == null ? link : `${link}?t=${String(Math.max(0, Math.floor(seconds)))}`;
-
 /** A count with its singular or plural noun. */
 export const plural = (count: number, one: string, many: string): string =>
   `${String(count)} ${count === 1 ? one : many}`;
@@ -548,13 +531,6 @@ export const dayTime = (time: string): string =>
 
 /** A time of git (ISO 8601, UTC) as `2026-12-18 14:05 UTC`. */
 export const shortTime = (time: string): string => `${time.slice(0, 16).replace("T", " ")} UTC`;
-
-/** True when the Changes section stays a short list of closed rows. */
-export const manyChanges = (changes: Pick<Changes, "aula" | "videos">): boolean => {
-  if (changes.aula != null) return true;
-  const changed = changes.videos.flatMap((video) => video.chapters).filter((chapter) => chapter.state !== "same");
-  return changed.length > 10;
-};
 
 /** What a version changes, in one line: "3 videos: 1 new, 1 changed, 1 unchanged.", or the
  * summary of many changes. */

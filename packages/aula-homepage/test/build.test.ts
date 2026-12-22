@@ -86,7 +86,7 @@ test("the homepage plays a video, gives the install line and leads to the videos
     "pt-br/from-request-to-video/",
     "es/from-request-to-video/",
     "./docs/",
-    "https://github.com/lucasavila00/aula/tree/main/packages/aula-cloud#readme",
+    "https://github.com/lucasavila00/aula/blob/main/docs/cloud/install.md",
   ]) {
     expect(links).toContain(link);
   }

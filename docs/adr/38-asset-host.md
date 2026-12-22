@@ -4,7 +4,7 @@
 
 aula downloads its large files (voice weights, models, music stems) from one asset host. For aula, the host is only a CDN at one URL: aula knows nothing of how it stores the files. aula needs one thing from it: each file is written one time and never changed or deleted.
 
-This host is not the storage of an aula-cloud install, which has its own rule ([ADR 33](33-cloud-r2-is-immutable.md)).
+This host is not the storage of an aula-cloud install, which has its own rule ([ADR 46](46-cloud-server.md#a-file-never-changes)).
 
 - **One URL shape.** A CDN file is at `<origin>/aula-cdn/<key>`. The origin is aula's host, or the `cloud` of `aula.json` for an aula-cloud install. The `key` is `<prefix><name>-<hash>.<ext>`, or `<prefix><name>-<hash>` for a file with no extension. `aula build --copy-cdn` copies a file to `aula-cdn/<key>`.
 - **A key names its content.** The `<hash>` is the first 8 hex digits of the SHA-256 of the file. A new version of a file (new weights, new stems) is a new file with a new key.
@@ -55,7 +55,7 @@ A site with copies of the CDN files has the three texts of each tagger that it c
 
 ### Readers and checks
 
-The [manifest build](../../crates/aula-cdn/build.rs) validates the columns, key order and file identities. It generates the table of the files for `hosted`, and the table of the SHA-256 of each key for `hosted_sha256`: the Worker of aula-cloud checks a file with it before it stores the file. The [site registries](../../crates/aula-site/src/) name their files by SHA-256. A pin without an `engine` row fails to compile. The site tests check that each active engine file has a user.
+The [manifest build](../../crates/aula-cdn/build.rs) validates the columns, key order and file identities. It generates the table of the files for `hosted`, and the table of the SHA-256 of each key for `hosted_sha256`: the server of aula-cloud checks a file with it before it stores the file. The [site registries](../../crates/aula-site/src/) name their files by SHA-256. A pin without an `engine` row fails to compile. The site tests check that each active engine file has a user.
 
 The engine exposes `HOSTED_ORIGIN` through `hosted-origin` in the site interface. The [repository checks](../../crates/aula-cdn/tests/one_place.rs) limit where the host name, keys and hashes can appear. This keeps a copy in a caller from drifting away from the registry.
 

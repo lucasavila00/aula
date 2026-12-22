@@ -276,17 +276,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "aula-cloud"
-version = "0.1.0"
-dependencies = [
- "aula-cdn",
- "aula-diagnostic",
- "aula-script",
- "aula-site",
- "wit-bindgen 0.46.0",
-]
-
-[[package]]
 name = "aula-cloud-build"
 version = "0.1.0"
 dependencies = [

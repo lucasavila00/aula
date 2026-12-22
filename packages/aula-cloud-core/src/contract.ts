@@ -4,17 +4,13 @@
 // refusal is one line: what is wrong, then the fix.
 //
 // `pnpm version-packages` updates contract-aula.json (packages/dev-scripts/contract-aula.ts). The
-// Worker refuses an aula older than the first of its contract, and the cloud test builds with the
-// first and the last.
+// cloud test builds with the first and the last.
 
 import { printErrors } from "@beff/client";
 
 import table from "./contract-aula.json" with { type: "json" };
 import {
-  type BuildBuilt,
   type BuildCueKey,
-  type BuildFailed,
-  type BuildMetadata,
   type HostData,
   type LiteStart,
   type PlayerMessage,
@@ -31,9 +27,6 @@ export type ContractAula = { readonly first: string; readonly last: string };
  * released aula writes yet has no entry. */
 export const CONTRACT_AULA: Readonly<Partial<Record<string, ContractAula>>> = { ...table };
 
-/** The metadata file that `aula build --json-metadata` writes, in the repository folder. */
-export const METADATA_FILE = "aula-build.json";
-
 /** The file of the host data, at the site root. */
 export const HOST_FILE = "aula-host.json";
 
@@ -41,20 +34,9 @@ export const HOST_FILE = "aula-host.json";
  * the player; aula-cloud keeps the player of each version of aula one time and serves it to anyone. */
 export const NPM_FOLDER = "aula-npm/";
 
-/** The folder of the copies of aula's CDN files in a site, and the path of the CDN files on an
- * aula-cloud install: a file is at `aula-cdn/<key>`. */
-export const CDN_FOLDER = "aula-cdn/";
-
-/** The line of a contract mismatch: an aula that writes another contract than this install reads
- * (`aula`), or a host that follows another contract than this player (`host`). */
-export function contractMismatch(
-  mismatch: { readonly aula: string; readonly contract: number } | { readonly host: number },
-): string {
-  if ("host" in mismatch) {
-    return `aula-cloud follows contract ${String(mismatch.host)}: the player of this video follows contract ${String(CONTRACT)}: build the video again`;
-  }
-  return `aula ${mismatch.aula} writes contract ${String(mismatch.contract)}: this install reads contract ${String(CONTRACT)}: update aula-cloud`;
-}
+/** The line of a contract mismatch: a host that follows another contract than this player. */
+const otherContract = (host: number): string =>
+  `aula-cloud follows contract ${String(host)}: the player of this video follows contract ${String(CONTRACT)}: build the video again`;
 
 /** A record of contract 1, or the one line of its refusal. */
 export type Read<T> = { readonly value: T } | { readonly refused: string };
@@ -77,52 +59,10 @@ function parsed<T>(value: unknown, parser: Parser<T>, notOfType: (error: string)
   return { value: result.data };
 }
 
-/** The line of a metadata file that is missing, is not JSON or is not of its type. */
-export const noMetadata = (why: string): string =>
-  `aula build wrote no metadata file of contract ${String(CONTRACT)} (${METADATA_FILE}): ${why}`;
-
-/** The metadata file `value` of the aula `version` (the version that the Worker read before the
- * build, for a file with no `aula`): its contract, then its type and the rules that Beff cannot
- * say (a `built` file has a video, and each page is `""` or ends with `/`; each `thumbnail` is present; a `failed` file has an error). Beff treats
- * a field whose type includes `null` as optional, so a missing key is not a parser error. */
-export function readMetadata(value: unknown, version: string): Read<BuildMetadata> {
-  const contract = contractOf(value);
-  if (contract != null && contract !== CONTRACT) {
-    const aula: unknown = Reflect.get(Object(value), "aula");
-    return { refused: contractMismatch({ aula: typeof aula === "string" ? aula : version, contract }) };
-  }
-  const result: unknown = Reflect.get(Object(value), "result");
-  if (result === "failed") {
-    const read = parsed<BuildFailed>(value, Parsers.BuildFailed, noMetadata);
-    if ("value" in read && read.value.errors.length === 0)
-      return { refused: noMetadata("a failed check has no error") };
-    return read;
-  }
-  if (result !== "built") return { refused: noMetadata('its result is not "built" or "failed"') };
-  const read = parsed<BuildBuilt>(value, Parsers.BuildBuilt, noMetadata);
-  if (!("value" in read)) return read;
-  if (read.value.videos.length === 0) return { refused: noMetadata("the site has no video") };
-  const page = read.value.videos.find((video) => video.page !== "" && !video.page.endsWith("/"));
-  if (page != null) return { refused: noMetadata(`the page ${page.page} of ${page.id} does not end with /`) };
-  const raw = Object(value);
-  const videos: unknown = Reflect.get(raw, "videos");
-  if (Array.isArray(videos)) {
-    for (const video of videos) {
-      if (video == null || typeof video !== "object" || !("thumbnail" in video)) {
-        const id: unknown = video != null && typeof video === "object" ? Reflect.get(video, "id") : undefined;
-        return {
-          refused: noMetadata(`the thumbnail of ${typeof id === "string" ? id : "a video"} is absent`),
-        };
-      }
-    }
-  }
-  return read;
-}
-
 /** The host data `value` (`aula-host.json`), as a player of this contract reads it. */
 export function readHostData(value: unknown): Read<HostData> {
   const contract = contractOf(value);
-  if (contract != null && contract !== CONTRACT) return { refused: contractMismatch({ host: contract }) };
+  if (contract != null && contract !== CONTRACT) return { refused: otherContract(contract) };
   return parsed<HostData>(
     value,
     Parsers.HostData,
@@ -134,7 +74,7 @@ export function readHostData(value: unknown): Read<HostData> {
  * contract reads it. */
 export function readLiteStart(value: unknown): Read<LiteStart> {
   const contract = contractOf(value);
-  if (contract != null && contract !== CONTRACT) return { refused: contractMismatch({ host: contract }) };
+  if (contract != null && contract !== CONTRACT) return { refused: otherContract(contract) };
   return parsed<LiteStart>(
     value,
     Parsers.LiteStart,

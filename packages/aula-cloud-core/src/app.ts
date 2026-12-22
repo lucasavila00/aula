@@ -1,6 +1,6 @@
 // The web app of aula-cloud, declared once (aula-inertia): each page component and the parser of
 // its props, each page path and the component that it shows, and each action path and the parser
-// of its body. The Worker serves it (`createServer`), and the browser renders it (`resolve`). Each
+// of its body. The server has the same pages and actions, and the browser renders it (`resolve`). Each
 // link, each action call, each handler type and each run-time check comes from it.
 
 import { defineApp } from "aula-inertia";
