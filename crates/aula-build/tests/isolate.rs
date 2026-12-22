@@ -362,6 +362,8 @@ fn the_code_uses_the_host() {
         host.stdout(JSON.stringify([args, env, env.freeMemory()]));
         host.stdout('|');
         host.stdout([await host.readLine(), await host.readLine(), await host.readLine()].join());
+        host.stdout(JSON.stringify(host.install('/a', '1.0.0', false)));
+        try { host.install('/a', '1.0.0', true) } catch (error) { host.stdout(error.message) }
         console.log('a', 1, { b: [2] }, null, undefined);
         host.stderr('exact');
         console.error(new Error('no').message);
@@ -370,8 +372,9 @@ fn the_code_uses_the_host() {
     let (code, output) = run_with(main, &[], LIMITS, folders(&[])).expect("the run passes");
     assert_eq!(code, 3);
     let env = r#"{"cwd":"/work","home":"/home/a","temp":"/tmp","cores":4,"terminal":true,"variables":{"NAME":"é"}}"#;
+    let installed = r#"{"lines":["/a 1.0.0"],"failed":[{"message":"no","code":"install-failed","hint":"do it"}]}this host does not install, install"#;
     let expected = format!(
-        "[[\"first\",\"é\"],{env},21474836480]|one,é two,a 1 {{\"b\":[2]}} null undefined\n"
+        "[[\"first\",\"é\"],{env},21474836480]|one,é two,{installed}a 1 {{\"b\":[2]}} null undefined\n"
     );
     assert_eq!(*output.stdout.borrow(), expected);
     assert_eq!(*output.stderr.borrow(), "exactno\n");

@@ -40,7 +40,7 @@ import type {
 } from "../capabilities.ts";
 import { getCloud, startCloud } from "../cloud.ts";
 import { cliVersion, PACKAGE } from "../package.ts";
-import { prepare, runCommand, runLine, withErrors } from "../program.ts";
+import { prepare, printInstall, runCommand, runLine, withErrors } from "../program.ts";
 import * as renderTask from "../render-task.ts";
 import { RENDER_TASK } from "../render.ts";
 import { runLog } from "../run-log.ts";
@@ -49,8 +49,8 @@ import { hostFs } from "./host-fs.ts";
 import type { Host } from "./host.ts";
 import { isolateThread } from "./isolate-thread.ts";
 
-/** The commands that need no network, no process and no server. */
-const COMMANDS: readonly CommandName[] = ["build", "check", "diff", "preview", "timeline", "tokens"];
+/** The commands that this entry runs. */
+const COMMANDS: readonly CommandName[] = ["build", "check", "diff", "install", "preview", "timeline", "tokens"];
 
 /** The scheme of the modules of `@beff/aula` and `@beff/aula-method` for the videos. */
 const PROVIDED = "aula-provided:";
@@ -160,8 +160,17 @@ export async function run(args: readonly string[], host: Host, provided: Provide
   const start = async (command: CommandName, given: Args): Promise<number> => {
     if (!COMMANDS.includes(command))
       fault(`aula ${command} does not run in this aula yet`, "run it with @beff/aula-cli in Node");
+    const version = await cliVersion(capabilities, PACKAGE);
+    // `install` puts the three aula packages at one version: it runs on any versions.
+    if (command === "install") {
+      const { lines: done, failed } = host.install(repositoryOf(cwd, given), version, given.flags.has("--dry-run"));
+      return printInstall(capabilities, {
+        lines: [...done],
+        failed: failed.map((one) => ({ severity: "error", stack: [], related: [], ...one })),
+      });
+    }
     await startCloud(capabilities, cwd, repositoryOf(cwd, given));
-    await prepare(capabilities, cwd, command, given, await cliVersion(capabilities, PACKAGE));
+    await prepare(capabilities, cwd, command, given, version);
     return await runCommand(capabilities, cwd, command, given, lines);
   };
   async function* lines(): AsyncGenerator<string> {

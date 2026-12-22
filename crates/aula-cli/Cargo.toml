@@ -13,6 +13,8 @@ path = "src/main.rs"
 
 [dependencies]
 aula-build.workspace = true
+aula-install.workspace = true
+nix = { version = "0.32", default-features = false }
 rustix = { version = "1", features = ["process"] }
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 
