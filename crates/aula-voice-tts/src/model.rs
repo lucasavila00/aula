@@ -907,6 +907,7 @@ mod tests {
             voices: 1,
             head_blocks: 0,
             unvoiced_noise,
+            g2p: crate::G2p::Misaki,
             tensors: tensor_list(1, 1, 0)
                 .iter()
                 .map(|(_, s)| vec![0.0; s.iter().product()])

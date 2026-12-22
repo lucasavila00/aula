@@ -1,0 +1,158 @@
+//! The neural English G2P: its text rules and its choice of words on a small model that reads each
+//! letter as itself, and parity with the Python model of aula-voice.
+
+use aula_voice_g2p::neural::{NeuralG2p, clean};
+
+/// A model whose output is the input: the letter `a` to `z` gives itself in its first slot, and the
+/// other characters give themselves too. The blocks change nothing, and `readings` is the list of
+/// pronunciations.
+fn letters(readings: &str) -> NeuralG2p {
+    const CHANNELS: usize = 192;
+    let characters = " \"',-.?abcdefghijklmnopqrstuvwxyz—…";
+    let count = characters.chars().count();
+    // The first channels are the characters, and the channel after them is "not the first slot".
+    let mut embedding = vec![0f32; (count + 1) * CHANNELS];
+    let mut slots = vec![0f32; 16 * CHANNELS];
+    let mut out = vec![0f32; (count + 1) * CHANNELS];
+    for n in 1..=count {
+        embedding[n * CHANNELS + n] = 1.0;
+        out[n * CHANNELS + n] = 1.0;
+    }
+    for slot in 1..16 {
+        slots[slot * CHANNELS + count + 1] = 4.0;
+    }
+    out[count + 1] = 4.0;
+    let mut tensors: Vec<(String, Vec<usize>, Vec<f32>)> = vec![
+        ("characters.weight".into(), vec![count + 1, CHANNELS], embedding),
+        ("slots.weight".into(), vec![16, CHANNELS], slots),
+        ("out.weight".into(), vec![count + 1, CHANNELS], out),
+        ("out.bias".into(), vec![count + 1], vec![0.0; count + 1]),
+    ];
+    let (c, f, kernel) = (CHANNELS, 8, 5);
+    for part in ["encoder", "decoder"] {
+        let block = format!("{part}.blocks.0");
+        for (name, shape) in [
+            (format!("{block}.norm1.weight"), vec![c]),
+            (format!("{block}.norm1.bias"), vec![c]),
+            (format!("{block}.attention.qkv.weight"), vec![3 * c, c]),
+            (format!("{block}.attention.qkv.bias"), vec![3 * c]),
+            (format!("{block}.attention.out.weight"), vec![c, c]),
+            (format!("{block}.attention.out.bias"), vec![c]),
+            (format!("{block}.norm2.weight"), vec![c]),
+            (format!("{block}.norm2.bias"), vec![c]),
+            (format!("{block}.depthwise.weight"), vec![c, 1, kernel]),
+            (format!("{block}.depthwise.bias"), vec![c]),
+            (format!("{block}.expand.weight"), vec![f, c]),
+            (format!("{block}.expand.bias"), vec![f]),
+            (format!("{block}.project.weight"), vec![c, f]),
+            (format!("{block}.project.bias"), vec![c]),
+            (format!("{part}.norm.weight"), vec![c]),
+            (format!("{part}.norm.bias"), vec![c]),
+        ] {
+            let size = shape.iter().product();
+            let value = if name.ends_with("norm.weight") { 1.0 } else { 0.0 };
+            tensors.push((name, shape, vec![value; size]));
+        }
+    }
+    let config = serde_json::json!({
+        "characters": characters, "symbols": characters, "channels": c, "heads": 4,
+        "feedforward": f, "kernel": kernel, "layers": 1, "slot_layers": 1, "dropout": 0.1,
+    });
+    let mut header = serde_json::Map::new();
+    header.insert(
+        "__metadata__".into(),
+        serde_json::json!({ "config": config.to_string(), "readings": readings }),
+    );
+    let mut data = Vec::new();
+    for (name, shape, values) in tensors {
+        let start = data.len();
+        data.extend(values.iter().flat_map(|v| v.to_le_bytes()));
+        header.insert(
+            name,
+            serde_json::json!({ "dtype": "F32", "shape": shape, "data_offsets": [start, data.len()] }),
+        );
+    }
+    let header = serde_json::Value::Object(header).to_string();
+    let mut file = (header.len() as u64).to_le_bytes().to_vec();
+    file.extend(header.as_bytes());
+    file.extend(data);
+    NeuralG2p::new(&file).unwrap()
+}
+
+#[test]
+fn each_mark_has_one_form() {
+    for (text, want) in [
+        ("‘Hello there’, the boys’ bikes", "\"Hello there\", the boys' bikes"),
+        ("Wait... what -- that--yes – no", "Wait… what — that — yes — no"),
+        ("a well-known  \n thing", "a well-known thing"),
+        ("Mr. Smith met Ms. Lee", "Mr Smith met Ms Lee"),
+        ("cafe\u{301}, fac\u{327}ade", "café, façade"),
+        ("a soft\u{ad}hyphen", "a softhyphen"),
+    ] {
+        assert_eq!(clean(text), want);
+    }
+}
+
+#[test]
+fn a_given_word_has_its_phonemes_and_the_other_words_stay() {
+    let mut g2p = letters("{}");
+    for (text, want) in [
+        ("say it", "say it"),
+        ("say [it](/xyz/)", "say xyz"),
+        ("[say](/x y/), it.", "x y, it."),
+        ("\"[say](/x/)\" it", "\"x\" it"),
+        ("‘[say](/x/)’ it", "\"x\" it"),
+        ("a [b.c](/x/) d", "a x d"),
+        ("a [b](/x/)-c d", "a x-c d"),
+        ("[a](/x/) [b](/y/) [c](/z/)", "x y z"),
+        // The sentences are read one by one.
+        ("a b. [c](/x/)? — d", "a b. x? — d"),
+        ("a b. [c](/x/) d", "a b. x d"),
+        ("[Б](/x/) a", "x a"),
+        ("", ""),
+    ] {
+        assert_eq!(g2p.read(text).unwrap(), want, "{text}");
+    }
+}
+
+#[test]
+fn a_word_of_the_list_has_one_of_its_pronunciations() {
+    let mut g2p = letters(r#"{"lead": ["lzd", "leqd"], "bass": ["bq"]}"#);
+    // The one that fits the slots best, with the marks around the word.
+    assert_eq!(g2p.read("the \"lead\", or lead.").unwrap(), "the \"leqd\", or leqd.");
+    assert_eq!(g2p.read("a bass's place").unwrap(), "a bqz place");
+    // A given word is not looked up.
+    assert_eq!(g2p.read("[lead](/x/) lead").unwrap(), "x leqd");
+}
+
+#[test]
+fn a_file_that_is_not_a_model_is_an_error() {
+    let error = NeuralG2p::new(b"{}").err().unwrap();
+    assert_eq!(error, "the G2P model is truncated in its header length");
+}
+
+/// The phonemes of Python (`tools/export_neural_parity.py`) for each text of `neural_en.tsv`. Then
+/// each word of the texts as a given word: only the phonemes of that word change.
+#[test]
+#[ignore = "needs the model file of aula-voice: AULA_G2P_MODEL=<g2p.safetensors>"]
+fn phonemes_match_python() {
+    let path = std::env::var("AULA_G2P_MODEL").unwrap();
+    let mut g2p = NeuralG2p::new(&std::fs::read(path).unwrap()).unwrap();
+    let (mut given, mut wrong) = (0, Vec::new());
+    for line in include_str!("data/neural_en.tsv").lines() {
+        let (text, want) = line.split_once('\t').unwrap();
+        assert_eq!(g2p.read(text).unwrap(), want, "{text}");
+        for word in text.split(' ').filter(|w| w.len() > 1 && w.chars().all(char::is_alphabetic)) {
+            let at = word.as_ptr() as usize - text.as_ptr() as usize;
+            let (before, after) = (&text[..at], &text[at + word.len()..]);
+            let got = g2p.read(&format!("{before}[{word}](/ɒɒ/){after}")).unwrap();
+            let (left, right) = got.split_once("ɒɒ").unwrap();
+            let old = want.strip_prefix(left).and_then(|rest| rest.strip_suffix(right));
+            given += 1;
+            if old.is_none_or(|old| old.is_empty() || old.contains(' ')) {
+                wrong.push(format!("{text}\n  {word}\n  {want}\n  {got}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{} of {given}:\n{}", wrong.len(), wrong.join("\n"));
+}

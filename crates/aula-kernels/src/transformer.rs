@@ -97,7 +97,7 @@ pub fn linear<A: Allocator>(
 }
 
 /// A depthwise convolution over time with the kernel `K` (5 or 7), zero padded: x, y [rows, c],
-/// w [K, c], b [c]. The order of MLAS's GEMV: w0 x0, then taps 1 to 4 one by one (the last rows % 4
+/// `w` [K, c], `b` of `c`. The order of MLAS's GEMV: w0 x0, then taps 1 to 4 one by one (the last rows % 4
 /// outputs of each slice of 2048 add them as ((w1 x1 + w2 x2) + w3 x3) + w4 x4), then the other
 /// taps, then the bias.
 pub fn depthwise<const K: usize, A: Allocator>(
@@ -262,7 +262,7 @@ impl StackWork {
 
     /// Bytes [`StackWork::reserve`] asks of the arena for these sizes, including alignment slack.
     pub fn bytes_for(rows: usize, columns: usize, feedforward: usize) -> usize {
-        let strips = columns.max(rows).max(feedforward).div_ceil(L).max(1);
+        let strips = columns.max(rows).max(feedforward).max(3 * CHANNELS).div_ceil(L).max(1);
         let acc = strips * 4 * 4 * 2;
         let floats = 2 * rows * PAIRS
             + rows * CHANNELS
@@ -292,7 +292,7 @@ impl StackWork {
         self.scores = fill(arena, QUERIES * rows);
         self.out = fill(arena, QUERIES * WIDTH);
         self.zeros = fill(arena, CHANNELS);
-        let strips = columns.max(rows).max(feedforward).div_ceil(L);
+        let strips = columns.max(rows).max(feedforward).max(3 * CHANNELS).div_ceil(L);
         // The stride rule used here never asks for a K block longer than 1024.
         // 2048 leaves room for that block and for the DFT block list's longest step.
         self.gemm = GemmScratch::new_in(strips, 2048, arena.clone());

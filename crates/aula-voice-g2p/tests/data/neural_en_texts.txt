@@ -1,0 +1,121 @@
+She said ‘hello there’, and the boys’ bikes - all of them - were gone.
+It is a 'quoted' word, not the 'end of "it"'.
+Wait... what? Yes -- that is it--really.
+Mr. Smith and Mrs. Jones met Ms. Lee. (Mr. Brown was late.)
+The range is 10–20, or 10 – 20, or 10 - 20.
+A - - b --- c ---- d.
+He said "Stop!" Then he left. "Why?" she asked. e.g. this one.
+“Curly quotes,” he said, “are common.”
+A soft­hyphen and a zero​width space.
+Café, naïve, über, façade, jalapeño and Zürich.
+What is x² + y³? It is 5°C, ½ of £3.50 or €20, about 50%.
+Tabs and   many    spaces .
+“Is it?” “It is!” … “Good.”
+I like 日本語 and Привет, and emoji 🙂 too.
+Rock 'n' roll in the '90s, and the dogs' owner's.
+'Twas the night. The cat's 'meow'!
+no capital here. and here. But here.
+The router, the lead pipe, and the lead singer read the record.
+Bass's record; Reading's wound; the "minute" details; LEAD; US; us.
+I will present the present, and object to the object.
+...
+—
+"
+A person asks a coding agent for a video, in plain words. The agent makes the video with aula, and the person watches it in a browser.
+This video follows the work between the request and the screen. There the agent makes four assets in a chain: the sources, the script, the storyboard and the animation. The agent makes each one from the one before it.
+Each asset passes a check before the agent builds on it. A problem goes back to the asset that holds it, and the agent fixes it there. The video reaches the person only after the last check.
+The animation is code, with one function for each show. Each function draws the picture that its note says, and nothing more.
+The chapters are independent now, so several agents can animate them in parallel. Each chapter starts as soon as the review passes its text.
+aula reads each chapter and reports what a program can find. Here a label sits outside the safe area, too near the edge of the frame. The agent moves the label back inside, and the red mark goes away.
+aula preview draws one still of each move, and sheets of frames every half second. A second agent compares each still with its note, and sends a failed move back to the code.
+The script states only what the sources say. The person can give the sources: files, a folder, links or a text. With only a subject, the agent researches first, and saves word-for-word extracts in the notes folder.
+Each paragraph of the script names the files it comes from. A sentence with no source has no thread, so the agent removes it. A video is only as correct as its sources.
+Research stops when each question of the video has a source. A question with no source is a gap, so the script leaves it out. The agent lists each gap for the person.
+The narrator speaks every say, and its voice is the clock of the chapter. aula knows when each word starts.
+Each move starts with its say, a tenth of a second before the first word. To start a move on a later word, the agent splits the say at that word.
+A move longer than its say makes the narration wait. aula warns at a wait of one second or more, and the agent shortens the move.
+aula web and aula export run the same narrator. So the page in the browser and the exported file have the same times.
+When the checks pass, the agent starts aula web and gives the person its address. The person watches the video there, and asks for changes in plain words.
+A request for a change goes back to the latest asset that is wrong. For new pictures, the agent makes the storyboard and the animation again, and keeps the script.
+The page builds the changed chapter again, and the playhead keeps its place. The person sees the change at once, with no reload.
+When the person likes the video, the work is done. To send it to other people, the agent exports one MP4 file.
+A request becomes four assets in a chain, and each one passes its check. The voice keeps the clock, so each picture moves on its words. The person watches, and a change goes back only as far as it must.
+Next the agent writes the script, as a set of chapters with one idea each. Each chapter is a TypeScript file that lists its items in time order. A paragraph holds one mechanism, in two to four sentences.
+A say item holds the next words of the narration. The narrator speaks the says of a paragraph in one run, with no pause.
+Under a say, a show item holds the storyboard: a note of what the picture does. Its socket stays empty until the animation.
+The agent writes the words and the notes together, one change on screen for each spoken idea. The picture shows the mechanism, so a viewer with the sound off still sees what happens.
+A second agent then reviews the text, with no memory of writing it. It checks each claim against the sources, and the animation waits for its pass.
+aula reads the timeline again to make the picture, now with the word times. This time each move runs from the first word of its say.
+A move takes a share of its say, usually a quarter. Each call to play in it gets a slice of that time, in proportion to its run time. Then the picture holds until the next say.
+The engine records the whole chapter as one scene, in one binary file.
+aula check runs the moves in order with every rule. It needs no word times, and it draws no frames.
+A move can also give its length in seconds. A move longer than its say makes the narration wait. Preview warns when the narration waits for one second or more.
+Preview draws the frames with a second WebAssembly component, the renderer. The renderer makes each frame a PNG image.
+Each chapter draws in its own Node child process. That process saves each image as a file.
+Preview draws only the frames that a review needs, one at each move and one each half second.
+The renderer then tiles these pictures into contact sheets for the reviewer.
+To read a chapter, aula calls its timeline function and hands each item in turn to the engine. It never calls a move function.
+The engine gives back the chapter text, which holds each paragraph with its words and its notes. Each of them still knows its file and its line.
+The script and timeline commands print this text. aula check runs its text rules on the same text, and the narration starts from it. None of these needs animation code, so you can finish and narrate the script before any move exists.
+aula web starts a small local server. The build runs in the page. The server sends the files of the folder, and tells the page when one changes. It also sends the narrator's model file.
+The page bundles the chapter modules with a WebAssembly build of esbuild.
+Then the page runs the same read and render functions as the command line tool, on the same engine.
+The page narrates one cue at a time. It draws each chapter after its last cue.
+A render worker paints each built chapter with Canvas 2D, in time with its audio.
+Save a file, and the page builds again. It keeps your place. The page replaces only a chapter whose sound or picture changed.
+The GitHub Pages build is the same app with no server. It lists the videos of this repository in order and plays the one that you choose. It can also open your own folder.
+A chapter is text and functions. aula reads the text without running a move, and speaks it to get the word times. Then it runs each move on its word, with the same engine in Node and in the browser.
+An aula chapter is one TypeScript module. This video follows the file until it becomes a narrated video whose pictures move on the words. It stays on the Node.js side. The Rust engine under it has its own video, Inside the Rust Engine.
+A project module lists its chapters in order. A project is one folder, and an aula dot json names its project module. Each command takes the folder path. It imports the project module, and with it every chapter module.
+Define chapter makes no engine call. It stores the fields, with the file and line of its own call. It reads these from the call stack.
+The timeline function returns the items, in time order. A say item holds the next words of the narration.
+A show item holds a note, and can hold a function that changes the picture.
+A show with no function is an open move. Until someone writes it, the picture holds still.
+The engine is Rust, built as a WebAssembly component. The jco tool turns the component into a JavaScript module, so Node imports it like any other module.
+The TypeScript layer gives the engine Manim's names and defaults. So m dot Circle fills in the radius and the colour, and calls the engine to make the circle. The engine keeps the circle, and gives back only a handle.
+Each item crosses the wall the same way, with its file and its line. So an engine error points at the item's line in the chapter.
+Some calls go the other way. An updater is a JavaScript function, so it stays on this side in a numbered table. The engine sends the number back, and the host runs that function on each frame.
+An error in the function stays on this side. aula reports it with its own stack.
+The engine turns the text into the narration script. It makes one cue for the title, one for each heading and one for each paragraph. Each cue ends in a pause of silence.
+The package aula narration speaks each cue. The command line tool and the web app both run this pipeline, with the same model call.
+The narrator speaks each cue alone. Its text front end, misaki, turns the words into phonemes. misaki sends each word that it does not know to eSpeak N G.
+The narrator cuts a long strip into batches that fit the model. It cuts at a sentence, a clause or a word.
+Each batch goes to the model in one call. The model gives back the audio and each phoneme's length. The command line tool and the browser run this model on aula's own engine, in WebAssembly.
+aula reads each word of the text alone, and matches its phonemes to the spoken ones. So each word gets a start and an end, with no second speech model.
+The model has no noise input, so nothing in its speech is random. Speak the same text again, and you get the same audio and the same word times.
+The video From Chapter Module to Video follows a chapter through Node. This one goes under Node, into the Rust crates. Each aula picture is a tree of nodes. This video shows how Rust turns that tree into frames that keep time with the voice.
+A node holds its own points, a style for its fill and stroke, and its children. Its kind is group, shape, text, arrow or axis.
+A text node makes no font call. Its children are the outlines of its letters, shaped from the house font.
+A Mob is Rust's shared handle to one node. Clone the handle, and both names change the same node. Copy makes a new tree. Move a group through its handle, and every point of every node under it moves.
+The stage lists the top-level nodes in drawing order.
+After every play, the engine inspects the frame. It measures each visible text and puts a box around it.
+A text below size twenty-eight is a finding. So is a text that leaves the frame. So are two texts nearer than six hundredths of a unit.
+Another finding is an arrow that crosses a text. A text that one move shows and removes is too brief to read.
+Each finding carries the file and line of the call that played it, so it points at your chapter.
+These checks need no voice and no clock. The engine runs the moves in order, and each animation jumps to its end.
+On the word times, each move starts on the first word of its say and takes its stated share. Here each takes a quarter.
+A move can also set its own length in seconds. A move longer than its say makes the narration wait, so the next say starts later.
+The engine also records the texts and dashed shapes on screen in each paragraph. It does not judge them. A framework's paragraph check gives them a meaning.
+A picture is a tree of shared nodes, and each animation morphs them from start to target. The clock counts whole frames. The words snap onto its ticks. The engine records and checks the frames as one scene. The renderer always draws the same pixels.
+An animation in the engine answers three calls. Begin does the setup. Interpolate runs once for each frame with the progress from zero to one. Finish sets the end state.
+Most animations are one kind, a morph. On begin, the morph builds a start state and a target state for every node. It gives both the same number of points.
+A fade in starts from a transparent copy and ends on the node unchanged.
+The progress is linear. Each animation bends it with its own rate function. The default, smooth, starts slow and ends slow, so the box eases in and out.
+The engine hands each frame to a recorder. On every frame, the recorder reads each leaf, a node with points. It keeps a leaf's look only when that look changes.
+Each stretch of frames that a leaf is on screen becomes one layer of the scene. The scene is one binary file.
+A change that only moves or scales the outline leaves the path fixed. The layer gets position and scale keyframes. Any other change keyframes the path.
+Text is already letter outlines, so the scene has no fonts and no text layers. A letter is only a path and a fill colour.
+The renderer loads the scene of a chapter, and reads it in place with a sampler. Ask for a frame number. The sampler gives the draw commands of that frame. Vello C P U draws them on the processor, as a grid of pixels.
+It can draw any frame directly, and it does not play the earlier frames.
+The processor draws the reference. Every run of the same scene gives the same pixels. A test draws the same frames two times and compares every pixel.
+The renderer also tiles named review stills into a contact sheet.
+The crates build into two WebAssembly components, the engine and the renderer. Each has a WIT file, a typed list of everything that crosses its edge. Nothing else gets in or out.
+The engine's world imports two interfaces, the host and eSpeak N G. Its three exports are the engine, the music bed, and T T S, the narrator's inference.
+The build plugs the eSpeak N G component into the engine. So the only calls out are the host interface's JavaScript callbacks and its panic report.
+The renderer's world imports nothing, so the renderer can make no call out.
+Every engine call that can fail returns a result that holds a value, or a diagnostic with its place and its fix. A Rust panic is an engine bug. A hook reports it to the host, and then the instance stops.
+The engine's clock does not count seconds. It counts whole frames, fifteen each second. The narration gives each word its start as an audio sample. The engine divides by the sample rate, multiplies by the frames per second, and rounds to the nearest frame.
+Each chapter has its own narration from sample zero. So its clock starts at frame zero. A chapter lasts as long as its narration, rounded to the nearest frame. Its words still sit on frame ticks.
+A move starts on the first word of its say and gets the frames of its share. Each play in it gets whole frames in proportion to its Manim run time.
+The longest animation of a play fills the part. A shorter one keeps its length in proportion and holds its end state. Finish runs for all of them on the last frame.
+After the move, the engine holds the picture and draws still frames until the next say. A move with no animation runs as a hold.

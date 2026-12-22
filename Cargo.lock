@@ -499,6 +499,7 @@ dependencies = [
  "aula-bench",
  "aula-kernels",
  "fancy-regex 0.16.2",
+ "libm",
  "serde_json",
 ]
 

@@ -135,16 +135,18 @@ pub(crate) fn sign_len(t: &str) -> usize {
 
 /// True when `word` has misaki's inline form (`[word](/phonemes/)`) in it.
 pub fn has_inline_form(word: &str) -> bool {
-    word.char_indices().any(|(i, _)| inline_len(&word[i..]).is_some())
+    word.char_indices().any(|(i, _)| inline_form(&word[i..]).is_some())
 }
 
-/// The byte length of misaki's inline form at the start of `text`, if it starts with one.
-fn inline_len(text: &str) -> Option<usize> {
+/// The word, the phonemes and the byte length of the inline form `[word](/phonemes/)` at the start
+/// of `text`, if it starts with one.
+pub(crate) fn inline_form(text: &str) -> Option<(&str, &str, usize)> {
     let rest = text.strip_prefix('[')?;
     let close = rest.find(|c: char| c == ']' || c == '[' || c.is_whitespace())?;
     let after = rest[close..].strip_prefix("](/")?;
     let end = after.find('/')?;
-    after[end + 1..].starts_with(')').then(|| 1 + close + 3 + end + 2)
+    let form = (&rest[..close], &after[..end], 1 + close + 3 + end + 2);
+    after[end + 1..].starts_with(')').then_some(form)
 }
 
 /// The marks that can come before a word.
