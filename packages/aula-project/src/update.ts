@@ -11,15 +11,15 @@ import { Parsers } from "./parsers.ts";
 /** The npm registry's answer for the latest version of the CLI. */
 export const LATEST_URL = "https://registry.npmjs.org/@beff/aula-cli/latest";
 
-/** The part of `fetch` that the request uses: `signal` ends it. */
-export type FetchLatest = (url: string, init: { signal: AbortSignal }) => Promise<Response>;
+/** The request of the entry: it rejects when `ended` resolves before the answer. */
+export type FetchLatest = (url: string, ended: Promise<void>) => Promise<Response>;
 
 /** The latest version of the CLI on npm, or nothing: the registry is another server, so a request
- * that fails or is ended by `signal`, a status that is not 200 and an answer of another shape
+ * that fails or is ended by `ended`, a status that is not 200 and an answer of another shape
  * are all no answer. */
-async function latestOnNpm(fetch: FetchLatest, signal: AbortSignal): Promise<string | undefined | null> {
+async function latestOnNpm(fetch: FetchLatest, ended: Promise<void>): Promise<string | undefined | null> {
   try {
-    const response = await fetch(LATEST_URL, { signal });
+    const response = await fetch(LATEST_URL, ended);
     if (response.status !== 200) return undefined;
     const parsed = Parsers.RegistryLatest.safeParse(await response.json());
     return parsed.success ? parsed.data.version : undefined;
@@ -30,18 +30,18 @@ async function latestOnNpm(fetch: FetchLatest, signal: AbortSignal): Promise<str
 
 /** Asks the npm registry for the latest version of the CLI and writes it to the cache file `file`
  * with the time `now` (milliseconds since 1970), when the engine says the file is due
- * (`update-due`). The caller runs it next to its command and ends it with `signal` when the command
+ * (`update-due`). The caller runs it next to its command and ends it with `ended` when the command
  * ends. */
 export async function refreshLatest(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   fetch: FetchLatest,
   now: number,
   file: string,
-  signal: AbortSignal,
+  ended: Promise<void>,
 ): Promise<void> {
   const { engine } = await getEngineMemoized(capabilities);
   if (!engine.updateDue(file, now)) return;
-  const latest = await latestOnNpm(fetch, signal);
+  const latest = await latestOnNpm(fetch, ended);
   if (latest == null) return;
   engine.keepLatest(file, now, latest);
 }

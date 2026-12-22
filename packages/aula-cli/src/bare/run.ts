@@ -4,8 +4,8 @@
 //
 // It is an entry, as cli.ts is: it makes the bag of the run from what the host gives, and runs the
 // same code (program.ts). The bundler is the browser build of esbuild-wasm, and the tasks of the worker
-// pool run in this isolate (`isolateThread`). It has no network and starts no process: a file that is
-// not in the asset cache is an error, and so is a command that needs one of them.
+// pool run in this isolate (`isolateThread`). It starts no process and no server: a command that needs
+// one is an error.
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,17 +39,27 @@ import type {
   RepositoryModulesCapability,
   ThreadCapability,
 } from "../capabilities.ts";
-import { getCloud, startCloud } from "../cloud.ts";
+import { getCloud } from "../cloud.ts";
 import { cliVersion, PACKAGE } from "../package.ts";
-import { prepare, printInstall, runCommand, runLine, withErrors } from "../program.ts";
+import { printInstall, runCommand, runLine, startCommand, withErrors } from "../program.ts";
 import { runLog } from "../run-log.ts";
 import { repositoryOf } from "../run.ts";
+import { hostHttp } from "./host-http.ts";
 import { hostFs } from "./host-fs.ts";
 import type { Host } from "./host.ts";
 import { isolateThread } from "./isolate-thread.ts";
 
 /** The commands that this entry runs. */
-const COMMANDS: readonly CommandName[] = ["build", "check", "diff", "install", "preview", "timeline", "tokens"];
+const COMMANDS: readonly CommandName[] = [
+  "build",
+  "check",
+  "diff",
+  "install",
+  "narrate",
+  "preview",
+  "timeline",
+  "tokens",
+];
 
 /** The scheme of the modules of `@beff/aula` and `@beff/aula-method` for the videos. */
 const PROVIDED = "aula-provided:";
@@ -88,12 +98,19 @@ const providedModule = (name: string, names: readonly string[]): string =>
     "",
   ].join("\n");
 
+/** Rejects when `ended` resolves. */
+async function stopped(ended: Promise<void>): Promise<never> {
+  await ended;
+  throw new Error("the command ended");
+}
+
 /** Runs `aula <args>` on `host`: the exit code. */
 export async function run(args: readonly string[], host: Host, provided: Provided): Promise<number> {
   const { cwd, home, temp, cores, terminal, variables, freeMemory } = host.env;
   using output = runLog(host.stdout, host.stderr, terminal);
   await using runStorage = memoryStorage();
   const fs = hostFs(host.fs, (bytes) => void crypto.getRandomValues(bytes));
+  const http = hostHttp(host);
   const cache = assetCache(variables, home);
   const own = packagedFiles((url) => fs.readFile(url));
   const source = (url: string): string => {
@@ -114,7 +131,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
       hosted: async (file: PinnedFile) => hostedBytes(capabilities, cache, await getCloud(capabilities), file),
     },
     hostedFiles: (files) => hostedFiles(capabilities, cache, files),
-    http: () => Promise.reject(new Error("it is not in the asset cache, and this aula does not download yet")),
+    http,
     phonon: () => fault("this aula makes no speech yet", "report it"),
     spawn: () => fault("this aula starts no process yet", "report it"),
     tex: { async: importTex },
@@ -131,7 +148,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     clock: {
       now: () => performance.now(),
       wall: () => Date.now(),
-      timeout: () => fault("this aula has no network yet", "report it"),
+      timeout: () => fault("no command of this aula waits for a time", "report it"),
       // The workers run in this isolate: they go on at each `await`.
       pause: () => Promise.resolve(),
       after: (seconds, then) => {
@@ -158,18 +175,21 @@ export async function run(args: readonly string[], host: Host, provided: Provide
   const start = async (command: CommandName, given: Args): Promise<number> => {
     if (!COMMANDS.includes(command))
       fault(`aula ${command} does not run in this aula yet`, "run it with @beff/aula-cli in Node");
-    const version = await cliVersion(capabilities, PACKAGE);
     // `install` puts the three aula packages at one version: it runs on any versions.
     if (command === "install") {
+      const version = await cliVersion(capabilities, PACKAGE);
       const { lines: done, failed } = host.install(repositoryOf(cwd, given), version, given.flags.has("--dry-run"));
       return printInstall(capabilities, {
         lines: [...done],
         failed: failed.map((one) => ({ severity: "error", stack: [], related: [], ...one })),
       });
     }
-    await startCloud(capabilities, cwd, repositoryOf(cwd, given));
-    await prepare(capabilities, cwd, command, given, version);
-    return await runCommand(capabilities, cwd, command, given, lines);
+    return await startCommand(capabilities, cwd, command, given, {
+      here: fileURLToPath(import.meta.url),
+      output,
+      fetchLatest: (url, ended) => Promise.race([http(url), stopped(ended)]),
+      run: () => runCommand(capabilities, cwd, command, given, lines),
+    });
   };
   async function* lines(): AsyncGenerator<string> {
     for (let line = await host.readLine(); line != null; line = await host.readLine()) yield line;

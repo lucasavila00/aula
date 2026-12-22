@@ -30,6 +30,8 @@ const HOST = {
   },
   now: () => performance.now(),
   random: (bytes: Uint8Array<ArrayBuffer>) => void crypto.getRandomValues(bytes),
+  digest: async (name: string, bytes: Uint8Array<ArrayBuffer>) =>
+    new Uint8Array(await crypto.subtle.digest(name, new Uint8Array(bytes))),
   setTimeout: (done: () => void, ms: number) => Number(setTimeout(done, ms)),
   clearTimeout: (timer: number) => clearTimeout(timer),
   log: (line: string) => process.stdout.write(`${line}\n`),
@@ -38,7 +40,7 @@ const HOST = {
 const context = vm.createContext({ HOST });
 vm.runInContext(
   `{
-    const { encode, encodeInto, decode, url, now, random, setTimeout, clearTimeout, log, error } = HOST;
+    const { encode, encodeInto, decode, url, now, random, digest, setTimeout, clearTimeout, log, error } = HOST;
     delete globalThis.HOST;
     Object.assign(globalThis, {
       TextEncoder: class {
@@ -54,7 +56,10 @@ vm.runInContext(
         toString() { return this.href; }
       },
       performance: { now },
-      crypto: { getRandomValues: (bytes) => { random(bytes); return bytes; } },
+      crypto: {
+        getRandomValues: (bytes) => { random(bytes); return bytes; },
+        subtle: { digest: async (name, bytes) => new Uint8Array(await digest(name, bytes)).buffer },
+      },
       console: { log, error },
       setTimeout, clearTimeout,
     });
@@ -105,6 +110,17 @@ const later: <A extends unknown[], R>(call: (...args: A) => Promise<R>) => (...a
 );
 /** What the render tasks of the Node CLI use: they draw for this host. */
 const drawing = { ...(await nodeEngine()), fs: testFs };
+/** `call`, a request, with an error of the context, which has the same cause. */
+const inContextLater: <A extends unknown[], R>(call: (...args: A) => Promise<R>) => (...args: A) => Promise<R> =
+  vm.runInContext(
+    `(call) => async (...args) => {
+      try { return await call(...args); }
+      catch ({ message, cause }) {
+        throw new TypeError(message, { cause: Object.assign(new Error(cause?.message), { code: cause?.code }) });
+      }
+    }`,
+    context,
+  );
 const kindOf = (entry: fs.Dirent | fs.Stats): "file" | "folder" | "link" => {
   if (entry.isSymbolicLink()) return "link";
   return entry.isDirectory() ? "folder" : "file";
@@ -149,6 +165,14 @@ const host: Host = {
     pictures: later((job) => pictures(drawing, job)),
     firstFrame: later(async (scene) => bytesOf(await stillPng(drawing, scene))),
   },
+  fetch: inContextLater(async (url, { method, headers, body }) => {
+    const response = await fetch(url, { method, headers, body: body == null ? null : new Uint8Array(body) });
+    return {
+      status: response.status,
+      headers: Object.fromEntries(response.headers),
+      body: bytesOf(new Uint8Array(await response.arrayBuffer())),
+    };
+  }),
   importModule: async (url, source) => (await importModule(url, source)).namespace,
 };
 
@@ -156,4 +180,5 @@ const url = pathToFileURL(path.join(release, "dist/src/run.js")).href;
 const entry = await importModule(url, (one) => fs.readFileSync(fileURLToPath(one), "utf8"));
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the export of scripts/build-bare.ts
 const { run } = entry.namespace as unknown as { run: (args: readonly string[], host: Host) => Promise<number> };
-process.exitCode = await run(args, host);
+// The end of `run` ends the work that still runs: a request, a chapter after an error.
+process.exit(await run(args, host));
