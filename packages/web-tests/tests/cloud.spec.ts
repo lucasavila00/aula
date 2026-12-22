@@ -409,7 +409,9 @@ const SPEECH_PROBE = `fetch("http://narration/speech?voice=cloud-aura2/pandora",
 `;
 
 /** The script that the branch `egress` runs in the Container (the preinstall script of npm ci):
- * one line for each request, with its status or `blocked`, then it fails the build. */
+ * one line for each request, with its status or `no answer: <reason>`, then it fails the build. A
+ * request that must get an answer has no time limit: the builds that run at the same time read the same
+ * large file from the R2 of Miniflare, and the file can take more than 30 seconds. */
 const probe = (hosted: string) => `const net = require("node:net");
 const { createHash } = require("node:crypto");
 const tcp = (host, port) =>
@@ -419,37 +421,39 @@ const tcp = (host, port) =>
     socket.setTimeout(5000);
     socket.on("connect", () => socket.write("GET / HTTP/1.0\\r\\nHost: " + host + "\\r\\n\\r\\n"));
     socket.on("data", () => { socket.destroy(); resolve("open"); });
-    socket.on("end", () => resolve("blocked"));
-    socket.on("timeout", () => { socket.destroy(); resolve("blocked"); });
-    socket.on("error", () => resolve("blocked"));
+    socket.on("end", () => resolve("no answer: closed with no bytes"));
+    socket.on("timeout", () => { socket.destroy(); resolve("no answer: no bytes in 5 s"); });
+    socket.on("error", (error) => resolve("no answer: " + error.code));
   });
-async function http(method, url, hash) {
+async function http(method, url, { limit, hash } = {}) {
   try {
-    const answer = await fetch(url, { method, signal: AbortSignal.timeout(10000), body: method === "GET" ? undefined : "x" });
+    const signal = limit == null ? undefined : AbortSignal.timeout(limit);
+    const answer = await fetch(url, { method, signal, body: method === "GET" ? undefined : "x" });
     const bytes = Buffer.from(await answer.arrayBuffer());
     return String(answer.status) + (hash ? " " + createHash("sha256").update(bytes).digest("hex") : "");
-  } catch {
-    return "blocked";
+  } catch (error) {
+    return "no answer: " + (error.cause?.code ?? error.cause?.message ?? error.message);
   }
 }
 (async () => {
-  // All the requests at the same time: a blocked one waits for its timeout.
+  // All the requests at the same time. Only a request that must be blocked has a limit.
+  const blocked = { limit: 10000 };
   const lines = [];
-  for (const [method, url, hash] of [
-    ["GET", "https://example.com/"],
-    ["GET", "http://example.com/"],
-    ["GET", "http://1.1.1.1/"],
-    ["GET", "https://1.1.1.1/"],
+  for (const [method, url, options] of [
+    ["GET", "https://example.com/", blocked],
+    ["GET", "http://example.com/", blocked],
+    ["GET", "http://1.1.1.1/", blocked],
+    ["GET", "https://1.1.1.1/", blocked],
     ["GET", "https://registry.npmjs.org/left-pad"],
     ["PUT", "https://registry.npmjs.org/left-pad"],
     ["GET", "${HOSTED_ORIGIN}/"],
     ["GET", "${HOSTED_ORIGIN}/aula-cdn/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw"],
     ["GET", "${HOSTED_ORIGIN}/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw"],
-    ["GET", ${JSON.stringify(hosted)}, true],
+    ["GET", ${JSON.stringify(hosted)}, { hash: true }],
     ["POST", "http://source/finance.git/git-receive-pack"],
-    ["POST", "http://narration/speech?voice=cloud-aura2/pandora"],
+    ["POST", "http://narration/speech?voice=cloud-aura2/pandora", blocked],
   ]) {
-    lines.push(http(method, url, hash).then((result) => method + " " + url + " " + result));
+    lines.push(http(method, url, options).then((result) => method + " " + url + " " + result));
   }
   for (const [host, port] of [["1.1.1.1", 80], ["github.com", 22]]) {
     lines.push(tcp(host, port).then((result) => "TCP " + host + ":" + String(port) + " " + result));
@@ -1354,12 +1358,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
     const egress = await listed("finance", "egress");
     expect(egress).toContain("npm ci failed");
     for (const line of [
-      "GET https://example.com/ blocked",
-      "GET http://example.com/ blocked",
-      "GET http://1.1.1.1/ blocked",
-      "GET https://1.1.1.1/ blocked",
-      "TCP 1.1.1.1:80 blocked",
-      "TCP github.com:22 blocked",
+      "GET https://example.com/ no answer: ",
+      "GET http://example.com/ no answer: ",
+      "GET http://1.1.1.1/ no answer: ",
+      "GET https://1.1.1.1/ no answer: ",
+      "TCP 1.1.1.1:80 no answer: ",
+      "TCP github.com:22 no answer: ",
       "GET https://registry.npmjs.org/left-pad 200",
       "PUT https://registry.npmjs.org/left-pad 403",
       `GET ${HOSTED_ORIGIN}/ 403`,
@@ -1368,7 +1372,7 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
       `GET ${hostedUrl} 200 ${hostedSha256}`,
       "POST http://source/finance.git/git-receive-pack 403",
       // The Container gets the speech service only after its site is in R2.
-      "POST http://narration/speech?voice=cloud-aura2/pandora blocked",
+      "POST http://narration/speech?voice=cloud-aura2/pandora no answer: ",
     ]) {
       expect(egress, line).toContain(line);
     }
