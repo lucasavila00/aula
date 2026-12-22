@@ -12,13 +12,13 @@
 //! | `Actions` | The type of the body of each action |
 //! | The other types | One for each type of this crate, with its comment |
 //!
-//! `packages/aula-cloud-core/test/contract.test.ts` compares these types with those that the web app
-//! uses. It is a type test: `pnpm typecheck` runs it.
+//! The web app does not use the file yet (#2573): it has its own types, and no test compares the two. To
+//! compare them by hand, open the file next to `pages.ts` and `actions.ts` of `packages/aula-cloud-core/src`.
 //!
 //! # Change a page or an action
 //!
 //! 1. Change the type here, and in `packages/aula-cloud-core/src`.
-//! 2. Run `pnpm build:engine`, then `pnpm typecheck`.
+//! 2. Run `pnpm build:engine`, and compare the two by hand.
 //!
 //! A new page is a line of `pages!`, a new component a line of `components!`, and a new action a line of
 //! `actions!`.

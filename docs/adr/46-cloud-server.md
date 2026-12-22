@@ -34,7 +34,7 @@ The setting `speech` has the URL of [`crates/phonon-native-en`](../../crates/pho
 
 The web app, the player and the browser tests do not change for this server. For the same request, it gives the status, the headers and the body that the Worker gives. `cloud.spec.ts` is one spec for the two servers.
 
-The pages and the actions of this server are Rust types in [`crates/aula-cloud-contract`](../../crates/aula-cloud-contract), which writes them as TypeScript. A type test compares them with the types of the web app.
+The pages and the actions of this server are Rust types in [`crates/aula-cloud-contract`](../../crates/aula-cloud-contract), which writes them as TypeScript. The web app has its own types until it uses these (#2573). No test compares the two: a person does.
 
 ## No caches
 
