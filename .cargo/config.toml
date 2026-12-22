@@ -7,3 +7,11 @@ rustflags = ["-C", "target-feature=+simd128"]
 # for its compilers. musl takes the default from the program: 8 MB, as with glibc.
 [target.'cfg(target_env = "musl")']
 rustflags = ["-C", "link-arg=-Wl,-z,stack-size=8388608"]
+
+# V8 clears the instruction cache of an arm64 CPU with `__clear_cache` of the library of GCC.
+[target.aarch64-unknown-linux-musl]
+rustflags = ["-C", "link-arg=-lgcc"]
+
+# The C compiler for musl. The cc crate finds it by itself only on x64.
+[env]
+CC_aarch64_unknown_linux_musl = "musl-gcc"

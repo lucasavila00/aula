@@ -31,7 +31,7 @@
 //!
 //! There is no program for Windows (WSL runs the Linux one) and none for a Mac with an Intel processor.
 //! `packages/dev-scripts/pack-program.sh` builds the program of a release for its system, and CI runs the
-//! tests of this crate and of `aula-build` on each system.
+//! tests of this crate and of `aula-build` on each system: on Ubuntu 24.04 and macOS 26.
 //!
 //! ## Limits
 //!
