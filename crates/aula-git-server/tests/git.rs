@@ -381,6 +381,9 @@ fn a_draft_only_grows() {
     ana.commit("other.txt", "another draft");
     let other = format!("! [remote rejected] HEAD -> {taken}");
     site.refused(&ana, &["--force", "HEAD:refs/heads/rates"], &other);
+    // Git cannot have a branch and a branch below it.
+    let both = "(git cannot have the draft rates/x and the draft rates: push to a new name, for example rates-x)";
+    site.refused(&ana, &["HEAD:refs/heads/rates/x"], both);
     // After a merge the push has the head of the draft, as a second parent.
     ana.git(&["merge", "-q", "--allow-unrelated-histories", "--no-edit", &head]);
     ana.git(&["push", "-q", "origin", "HEAD:refs/heads/rates"]);

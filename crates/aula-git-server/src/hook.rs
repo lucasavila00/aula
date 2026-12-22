@@ -143,8 +143,19 @@ fn verdict(input: &str, email: &str) -> io::Result<Verdict> {
             short(commit)
         )));
     }
+    let refs = git.refs()?;
+    // Git cannot have the branches `a` and `a/b`. It says so only after it keeps the objects.
+    let below =
+        |one: &str, other: &str| one.strip_prefix(other).is_some_and(|rest| rest.starts_with('/'));
+    if let Some(other) = refs.keys().find(|name| below(name, reference) || below(reference, name)) {
+        return Ok(Verdict::Refused(format!(
+            "git cannot have the draft {draft} and the draft {}: push to a new name, for example {}",
+            other.trim_start_matches(BRANCH),
+            draft.replace('/', "-")
+        )));
+    }
     // The head that the draft has now, not the one that the client saw.
-    if let Some(head) = git.refs()?.get(reference)
+    if let Some(head) = refs.get(reference)
         && !git.is_ancestor(head, new)?
     {
         return Ok(Verdict::Refused(format!(
