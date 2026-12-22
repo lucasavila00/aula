@@ -1,9 +1,9 @@
-// `pnpm test`: the Rust tests, the tests of the build host and the aula program, then Vitest, with one
-// summary. Vitest runs its three projects in one run: "node", "dom" and "narration" (vitest.config.ts). The
+// `pnpm test`: the Rust tests, the tests of the build host and the aula program, the tests of the speech
+// server, then Vitest, with one summary. Vitest runs its three projects in one run: "node", "dom" and "narration" (vitest.config.ts). The
 // tests get the model and music files as a
 // user's install does: the product's download puts a missing file in the asset cache (#1530).
 // Agents run this same command. Every suite runs, also after a failure.
-// `pnpm test <suite> [args]` runs one suite (rust, build-host or vitest), with the args added to its command:
+// `pnpm test <suite> [args]` runs one suite (rust, build-host, phonon-native or vitest), with the args added to its command:
 // CI runs each suite in its own job. `pnpm test vitest --project narration` runs only the
 // narration tests.
 import { spawnSync } from "node:child_process";
@@ -30,7 +30,17 @@ const all: {
     id: "rust",
     name: "Rust",
     command: "cargo",
-    args: ["test", "--workspace", "--exclude", "aula-build", "--exclude", "aula-cli", "--locked"],
+    args: [
+      "test",
+      "--workspace",
+      "--exclude",
+      "aula-build",
+      "--exclude",
+      "aula-cli",
+      "--exclude",
+      "phonon-native",
+      "--locked",
+    ],
     cwd: root,
   },
   {
@@ -40,6 +50,22 @@ const all: {
     before: "build:bare",
     command: "cargo",
     args: ["test", "-p", "aula-build", "-p", "aula-cli", "--locked", ...TARGET_ARGS],
+    cwd: root,
+  },
+  // The speech server has its own flags of the compiler.
+  {
+    id: "phonon-native",
+    name: "Speech server",
+    command: "cargo",
+    args: [
+      "test",
+      "-p",
+      "phonon-native",
+      "--locked",
+      "--config",
+      "crates/phonon-native/x86-64-v3.toml",
+      ...TARGET_ARGS,
+    ],
     cwd: root,
   },
   {
