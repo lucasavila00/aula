@@ -1,6 +1,7 @@
 // A host of `run(args, host)` in a bare V8 context, for bare.test.ts:
 // `node --experimental-vm-modules host.ts <package> <arg> …` is `aula <arg> …`. The context has only
 // JavaScript, WebAssembly and the functions of `HOST` below.
+import { once } from "node:events";
 import * as fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -8,6 +9,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
 
+import { nodeListen } from "../../../src/dev/node-listen.ts";
 import type { Host } from "../../../src/bare/host.ts";
 
 const [release, ...args] = process.argv.slice(2);
@@ -95,12 +97,13 @@ const inContext: <A extends unknown[], R>(call: (...args: A) => R) => (...args: 
   }`,
   context,
 );
-/** `call`, a request, with an error of the context, which has the same cause. */
+/** `call`, which gives a promise, with an error of the context, which has the same cause. */
 const inContextLater: <A extends unknown[], R>(call: (...args: A) => Promise<R>) => (...args: A) => Promise<R> =
   vm.runInContext(
     `(call) => async (...args) => {
       try { return await call(...args); }
-      catch ({ message, cause }) {
+      catch ({ message, code, cause }) {
+        if (cause == null) throw Object.assign(new Error(message), { code });
         throw new TypeError(message, { cause: Object.assign(new Error(cause?.message), { code: cause?.code }) });
       }
     }`,
@@ -151,6 +154,19 @@ const host: Host = {
       body: bytesOf(new Uint8Array(await response.arrayBuffer())),
     };
   }),
+  listen: inContextLater(nodeListen),
+  watch: (folder, changed) => {
+    if (!fs.existsSync(folder)) return { close: () => undefined };
+    const watcher = fs.watch(folder, (_event, file) => changed(file == null ? folder : path.join(folder, file)));
+    watcher.on("error", () => changed(folder));
+    return { close: () => watcher.close() };
+  },
+  stopped: async () => {
+    const signaled = new AbortController();
+    const { signal } = signaled;
+    await Promise.race([once(process, "SIGINT", { signal }), once(process, "SIGTERM", { signal })]);
+    signaled.abort();
+  },
   importModule: async (url, source) => (await importModule(url, source)).namespace,
 };
 

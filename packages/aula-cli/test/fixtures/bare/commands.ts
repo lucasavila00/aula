@@ -74,6 +74,18 @@ async function ran(
   return { code, stdout, stderr, files };
 }
 
+/** The arguments of `node` that run `aula <args>` with the Node CLI. */
+export const nodeCommand = (args: readonly string[]): string[] => [CLI, ...args];
+
+/** The arguments of `node` that run `aula <args>` in a bare V8 context with the package `release`. */
+export const bareCommand = (release: string, args: readonly string[]): string[] => [
+  "--no-warnings",
+  "--experimental-vm-modules",
+  HOST,
+  release,
+  ...args,
+];
+
 /** Runs `aula <args>` with the Node CLI. */
 export const inNode = (
   args: readonly string[],
@@ -81,7 +93,7 @@ export const inNode = (
   out: string,
   input: string,
   env: Record<string, string>,
-): Promise<Ran> => ran([CLI, ...args], cwd, out, input, env);
+): Promise<Ran> => ran(nodeCommand(args), cwd, out, input, env);
 
 /** Runs `aula <args>` in a bare V8 context with the package `release` (scripts/build-bare.ts). */
 export const inBare = (
@@ -91,4 +103,4 @@ export const inBare = (
   out: string,
   input: string,
   env: Record<string, string>,
-): Promise<Ran> => ran(["--no-warnings", "--experimental-vm-modules", HOST, release, ...args], cwd, out, input, env);
+): Promise<Ran> => ran(bareCommand(release, args), cwd, out, input, env);

@@ -1,6 +1,8 @@
 // What a host gives to the commands of aula (`run`, run.ts), next to the globals of a bare V8 context
 // that scripts/build-bare.ts lists. This type is the contract with the host.
 
+import type { Listen, Watch } from "../capabilities.ts";
+
 /** What is at a path. */
 interface Entry {
   readonly kind: "file" | "folder" | "link";
@@ -68,6 +70,13 @@ export interface Host {
       readonly body: Uint8Array | null | undefined;
     },
   ) => Promise<HostResponse>;
+  /** Serves HTTP for `aula dev`: `Listen` has the rules. The host does the socket and the protocol. */
+  readonly listen: Listen;
+  /** Watches one folder for `aula dev`: `Watch` has the rules. */
+  readonly watch: Watch;
+  /** Resolves on the first SIGINT or SIGTERM after this call; that signal does not end the program, and
+   * the next one does. With no call, a signal ends the program at once. */
+  readonly stopped: () => Promise<void>;
   /** Imports the ES module at `url` and gives its exports. `source` gives the text of the module at a
    * URL. The host resolves an `import` or `import()` of a module against the URL of that module, asks
    * `source` for each module one time, and gives the module of `run` for its own URL. */

@@ -6,20 +6,20 @@ import type { WatchCapability } from "../../src/capabilities.ts";
 import { QUIET, watcher } from "../../src/dev/reload.ts";
 import { stillClock } from "../fixtures/clock.ts";
 
-/** A clock whose timeouts fire when the test calls `pass()`, and a watcher that the test drives
+/** A clock whose timers fire when the test calls `pass()`, and a watcher that the test drives
  * with `touch()`. */
 function setup() {
-  let timers: { seconds: number; controller: AbortController }[] = [];
+  let timers: { seconds: number; then: () => void }[] = [];
   const folders: string[] = [];
   const closed: string[] = [];
   let listener: ((path: string) => void) | null | undefined = null;
   const capabilities = Capabilities.create<ClockCapability | WatchCapability>({
     clock: {
       ...stillClock,
-      timeout: (seconds) => {
-        const controller = new AbortController();
-        timers.push({ seconds, controller });
-        return controller.signal;
+      after: (seconds, then) => {
+        const timer = { seconds, then };
+        timers.push(timer);
+        return { [Symbol.dispose]: () => void (timers = timers.filter((one) => one !== timer)) };
       },
       pause: () => Promise.resolve(),
     },
@@ -45,7 +45,7 @@ function setup() {
     pass: () => {
       const due = timers;
       timers = [];
-      for (const { controller } of due) controller.abort();
+      for (const { then } of due) then();
     },
   };
 }
@@ -59,7 +59,7 @@ describe("aula dev reloads", () => {
     touch("/w/videos/a.ts");
     touch("/w/videos/a.ts");
     expect(reloads()).toBe(0);
-    expect(timers().map((timer) => timer.seconds)).toEqual([QUIET, QUIET, QUIET]);
+    expect(timers().map((timer) => timer.seconds)).toEqual([QUIET]);
     pass();
     expect(reloads()).toBe(1);
     touch("/w/videos/a.ts");

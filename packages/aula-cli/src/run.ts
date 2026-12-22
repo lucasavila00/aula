@@ -87,7 +87,7 @@ export function exportFormat(
 }
 
 /** Runs project command `command` on `project`, which the CLI entry loaded, with the arguments
- * `rest`; resolves true when it found no error. `dev` is cli.ts's. `cwd` is the
+ * `rest`; resolves true when it found no error. `cwd` is the
  * working directory of the command line: paths are relative to it. `folder` is the repository. */
 export async function run(
   capabilities: Capabilities<
