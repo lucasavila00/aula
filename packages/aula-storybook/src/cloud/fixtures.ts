@@ -1638,7 +1638,7 @@ export const branchComments: BranchProps = { ...branchChanges, fixes: [wrongSum]
 
 // The threads of a draft.
 const splitChapter = "5d0e7aa1c94b3f6e8d2a70b5c1f4e9d3a6b8c702";
-const message = (person: string, time: string, text: string, more: Partial<Message> = {}): Message => ({
+const message = (person: string, time: string, text: string, more?: Partial<Message> | null | undefined): Message => ({
   person,
   agent: false,
   time: `2026-12-21T${time}:00.000Z`,

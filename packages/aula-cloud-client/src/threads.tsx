@@ -117,7 +117,7 @@ function ThreadItem({
   const [asking, setAsking] = useState(false);
   /** The change of the dialog. It stays while the dialog closes. */
   const [change, setChange] = useState<ThreadChange>("close");
-  const send = (does: ThreadChange | null) => (text: string, sent: Sent) =>
+  const send = (does: ThreadChange | null | undefined) => (text: string, sent: Sent) =>
     void write.submit({ address, branch, thread: id, text, does }, { ...STAY, ...sent });
   const ask = (next: ThreadChange) => () => {
     setChange(next);
