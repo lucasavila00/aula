@@ -22,6 +22,8 @@ pnpm build:phonon-native-en
 pnpm --filter web-tests exec playwright test --project=cloud-chromium
 ```
 
+`tests/cloud-conformance.spec.ts` runs the official MCP tests ([`@modelcontextprotocol/conformance`](https://github.com/modelcontextprotocol/conformance)) against the OAuth server and the MCP server. Its list `DO_NOT_APPLY` has the checks that do not apply to aula-cloud, with the reasons.
+
 `tests/golden.spec.ts` shows the golden frames in the player and compares the canvas with its baseline of each browser and with the export's frame.
 
 ## Golden frames
