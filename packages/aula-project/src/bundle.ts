@@ -24,10 +24,11 @@ import {
   error,
   fault,
   parseJson,
+  PROVIDE,
 } from "aula-engine";
 import { printErrors } from "@beff/client";
 
-import type { SiteCode } from "./site.ts";
+import type { SiteCode } from "aula-engine/site";
 
 import { type PackageExports, type PackageJson, Parsers } from "./parsers.ts";
 import { BROWSER_TARGETS } from "./browsers.ts";
@@ -94,7 +95,7 @@ const PROVIDED: readonly string[] = ["@beff/aula", "@beff/aula-method"];
 
 /** The names by which a `WorkspaceBundle` imports the packages that the player provides. Each host
  * links them to its own module URLs when it writes the files (`linkBundle` of `Site`). */
-export const PROVIDED_IMPORTS: ImportMap = Object.fromEntries(PROVIDED.map((name) => [name, `aula-provide:${name}`]));
+export const PROVIDED_IMPORTS: ImportMap = Object.fromEntries(PROVIDED.map((name) => [name, `${PROVIDE}${name}`]));
 
 /** The canonical prebuilt bundle of a workspace, consumed identically by `aula build` and the other
  * commands: its files, with the canonical `PROVIDED_IMPORTS` externals, which each host links to
@@ -468,10 +469,11 @@ export function siteCode(
   const lazyImports = Object.entries(metafile.inputs).flatMap(([input, { imports }]) => {
     const module = treePath(input);
     const dynamic = imports.filter((one) => one.kind === "dynamic-import").flatMap((one) => treePath(one.path) ?? []);
-    return module == null || dynamic.length === 0 ? [] : [[module, dynamic] as const];
+    return module == null || dynamic.length === 0 ? [] : [[module, dynamic] satisfies [string, string[]]];
   });
   const packages = Object.keys(PROVIDED_IMPORTS).map(
-    (name) => [name, (provided[name] ?? fault(`the player provides no ${name}`)).exports] as const,
+    (name) =>
+      [name, (provided[name] ?? fault(`the player provides no ${name}`)).exports] satisfies [string, readonly string[]],
   );
   return {
     entry,

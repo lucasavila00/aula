@@ -6,7 +6,7 @@
 // - `<root>/<series>/`: the page of a series of a library. It is the route of the player of a
 //   video: a series and a video share the one namespace of the ids, and the list of the site
 //   tells which one an id is (`useListPage` of library.tsx);
-// - `<root>/<video>/<path>` for each view of `VIEWS` (aula-video, the one list of the views
+// - `<root>/<video>/<path>` for each view of `VIEWS` (the engine, the one list of the views
 //   and their paths, which `aula build` reads too): the player at `<video>/`, the
 //   article at `<video>/article/`, the slides at `<video>/slides/`. Each route names its view in its static data. A view reads
 //   the loaded video, as the player does (#1283): no route reads a file of its own.
@@ -33,8 +33,7 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router";
 
-import type { ViewName } from "aula-engine";
-import { VIEWS } from "aula-project";
+import { type ViewName, VIEWS } from "aula-engine";
 
 import type { Place, Router } from "../route.ts";
 import type { ReactNode } from "react";

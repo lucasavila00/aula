@@ -40,6 +40,7 @@ import { writtenBundle } from "aula-project/program";
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import { type BuildWorkerIo, buildHost } from "../../src/build/host.ts";
 import { portNarrator } from "../../src/narrator/port.ts";
+import { manifestText } from "../fixtures/manifest.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
@@ -117,13 +118,8 @@ const pageFiles = (bundle: WorkspaceBundle, inputs: readonly string[], asked: st
   videos: () => Promise.resolve({ aula: "0.34.0", videos: [{ id: NAME, bundle: "", manifest: MANIFEST }] }),
   file: async (_video, file) => {
     if (file === MANIFEST) {
-      const manifest = {
-        format: 2,
-        aula: "0.34.0",
-        entry: bundle.entry,
-        media: Object.fromEntries(inputs.map((input) => [input, `media/${input}`])),
-      };
-      return new TextEncoder().encode(JSON.stringify(manifest));
+      const media = Object.fromEntries(inputs.map((input) => [input, `media/${input}`]));
+      return new TextEncoder().encode(manifestText({ entry: bundle.entry, media }));
     }
     const at = file.slice("media/".length);
     asked.push(at);

@@ -6,19 +6,18 @@ use aula_diagnostic as d;
 
 use crate::bindings::aula::engine::types::{Diagnostic, NarrationLanguage};
 use crate::bindings::exports::aula::engine::engine::{
-    CommandPlan, HostName, HostPackage, PackageParts,
+    CommandName, CommandPlan, HostName, HostPackage, PackageParts,
 };
 
-/// The commands that narrate (or time the narration): their first tasks are cues, so the CLI
-/// starts the voice of the language of their repository before it loads the repository.
-const NARRATES: [&str; 5] = ["check", "build", "preview", "export", "timeline"];
-
-/// The plan of `command` (`plan-command`).
-pub(crate) fn plan_command(command: &str) -> CommandPlan {
+/// The plan of `command` (`plan-command`). A command that narrates, or times the narration, has cues as
+/// its first tasks, so the CLI starts the voice of the language of its repository before it loads the
+/// repository.
+pub(crate) fn plan_command(command: CommandName) -> CommandPlan {
+    use CommandName::{Build, Check, Export, Install, Preview, Timeline};
     CommandPlan {
-        narrates: NARRATES.contains(&command),
-        checks_version: command != "install",
-        checks_videos: command == "build",
+        narrates: matches!(command, Check | Build | Preview | Export | Timeline),
+        checks_version: command != Install,
+        checks_videos: command == Build,
     }
 }
 
@@ -172,19 +171,20 @@ mod tests {
 
     #[test]
     fn command_plan_has_the_narrating_version_and_site_rules() {
-        for command in ["check", "build", "preview", "export", "timeline"] {
-            assert!(plan_command(command).narrates, "{command}");
+        use CommandName::{Build, Check, Export, Install, Preview, Timeline, Tokens};
+        for command in [Check, Build, Preview, Export, Timeline] {
+            assert!(plan_command(command).narrates, "{command:?}");
         }
-        for command in ["install", "tokens"] {
-            assert!(!plan_command(command).narrates, "{command}");
+        for command in [Install, Tokens] {
+            assert!(!plan_command(command).narrates, "{command:?}");
         }
-        assert!(!plan_command("install").checks_version);
-        for command in ["check", "build", "tokens", "preview", "export", "timeline"] {
-            assert!(plan_command(command).checks_version, "{command}");
+        assert!(!plan_command(Install).checks_version);
+        for command in [Check, Build, Tokens, Preview, Export, Timeline] {
+            assert!(plan_command(command).checks_version, "{command:?}");
         }
-        assert!(plan_command("build").checks_videos);
-        for command in ["check", "tokens", "install"] {
-            assert!(!plan_command(command).checks_videos, "{command}");
+        assert!(plan_command(Build).checks_videos);
+        for command in [Check, Tokens, Install] {
+            assert!(!plan_command(command).checks_videos, "{command:?}");
         }
     }
 

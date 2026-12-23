@@ -82,7 +82,7 @@ impl Default for Style {
             fill_opacity: 0.0,
             stroke: ink,
             stroke_opacity: 1.0,
-            stroke_width: 4.0,
+            stroke_width: crate::defaults::DEFAULT_STROKE_WIDTH,
             cap: CapStyle::Auto,
             joint: JointType::Auto,
         }

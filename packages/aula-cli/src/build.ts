@@ -27,14 +27,14 @@ import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 
 import {
-  type BuildError,
-  type BuildWarning,
   type BuildMetadata,
   CONTRACT,
+  type Finding,
   HOST_FILE,
-  Parsers as CloudParsers,
+  PLAYER_FOLDER,
   type Snapshot,
-} from "aula-cloud-core";
+} from "aula-engine/contract";
+import { Parsers as ContractParsers } from "aula-engine/parsers";
 import type { NarrationLanguage } from "@beff/aula";
 import {
   fault,
@@ -49,14 +49,8 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import { firstParagraph, type LoadedWorkspace, siteCode, type WorkspaceBundle, type LocalVideo } from "aula-project";
-import type {
-  SiteBuilt,
-  SiteCapability,
-  SiteContent,
-  SiteFiles,
-  SiteSource,
-  SiteSourceVideo,
-} from "aula-project/program";
+import type { SiteBuilt, SiteContent, SiteFiles, SiteSource, SiteSourceVideo } from "aula-engine/site";
+import type { SiteCapability } from "aula-project/program";
 import type { NarratorCapability } from "aula-voice";
 
 import type {
@@ -168,7 +162,7 @@ async function providedModules(
 ): Promise<ProvidedModules> {
   const { provided } = await playerNames(capabilities);
   const at =
-    page.get(`aula-npm/${provided}`) ??
+    page.get(`${PLAYER_FOLDER}${provided}`) ??
     fault(`the site page has no ${provided}`, "run `pnpm --filter @beff/aula-player build`");
   const json = parseJson(await capabilities.fs.readFile(at, "utf8"));
   if (json._tag === "Left") throw json.left;
@@ -400,19 +394,19 @@ async function playerNames(capabilities: Capabilities<FsCapability>): Promise<Pl
 async function readSnapshot(capabilities: Capabilities<FsCapability>, file: string): Promise<Snapshot> {
   const json = parseJson(await capabilities.fs.readFile(file, "utf8"));
   if (json._tag === "Left") fault(`the snapshot of the check is not JSON: ${json.left.message}`, "report it");
-  const parsed = CloudParsers.Snapshot.safeParse(json.right);
+  const parsed = ContractParsers.Snapshot.safeParse(json.right);
   if (!parsed.success) fault(`the snapshot of the check is not one: ${printErrors(parsed.errors)}`, "report it");
   return parsed.data;
 }
 
 /** The errors of the check as the metadata file writes them. */
-const buildErrors = (findings: readonly CheckFinding[]): BuildError[] =>
+const buildErrors = (findings: readonly CheckFinding[]): Finding[] =>
   findings
     .filter(({ severity }) => severity === "error")
     .map(({ video, chapter, message, fix }) => ({ video, chapter, message, fix }));
 
 /** The warnings of the check as the metadata file writes them. */
-const buildWarnings = (findings: readonly CheckFinding[]): BuildWarning[] =>
+const buildWarnings = (findings: readonly CheckFinding[]): Finding[] =>
   findings
     .filter(({ severity }) => severity === "warning")
     .map(({ video, chapter, message, fix, rule }) => ({ video, chapter, message, fix, rule }));
@@ -456,7 +450,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   );
   const check = elapsed(start);
   const warnings = buildWarnings(findings);
-  const fail = async (errors: readonly BuildError[]): Promise<boolean> => {
+  const fail = async (errors: readonly Finding[]): Promise<boolean> => {
     if (jsonMetadata == null) return false;
     await writeMetadata(capabilities, jsonMetadata, {
       contract: CONTRACT,
@@ -487,7 +481,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     for (const video of built.videos) {
       const scene = scenes.get(video.id);
       if (scene == null) {
-        const missing: BuildError = {
+        const missing: Finding = {
           video: video.id,
           chapter: null,
           message: `the thumbnail of ${video.id} cannot be drawn`,

@@ -14,6 +14,7 @@ import {
   LEFT,
   MathTex,
   Mobject,
+  PURE_YELLOW,
   RIGHT,
   Tex,
   VGroup,
@@ -26,9 +27,6 @@ import { AnimationGroup, Create, FadeIn, Write } from "./animations.ts";
 import { BackgroundRectangle, Polygon } from "./geometry.ts";
 
 import { Paragraph } from "./text-layouts.ts";
-
-/** Manim's `PURE_YELLOW`, the default colour of a highlighted cell. */
-const PURE_YELLOW: Color = "#FFFF00";
 
 /** An entry of a table or a matrix: a string, a number or a mobject. */
 export type Entry = string | number | Mobject;

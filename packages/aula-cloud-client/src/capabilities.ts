@@ -3,8 +3,9 @@
 // each page as its `capabilities` prop, and each component passes it down (ADR 35).
 
 import type { Capability } from "@beff/diy";
-import type { CloudDecl } from "aula-cloud-core";
 import type { InertiaCapability } from "aula-inertia/react";
+
+import type { CloudDecl } from "./app.ts";
 
 /** The visits and the actions of the web app. */
 export type CloudInertiaCapability = InertiaCapability<CloudDecl>;

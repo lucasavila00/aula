@@ -15,15 +15,23 @@ pub enum FileUse {
 }
 
 impl FileUse {
-    /// The use that the author names `name`: `m.Image`, `embed`, `embed image` or `fonts`.
-    pub fn named(name: &str) -> Option<FileUse> {
-        match name {
-            "m.Image" => Some(FileUse::Image),
-            "embed" => Some(FileUse::Embed),
-            "embed image" => Some(FileUse::EmbedImage),
-            "fonts" => Some(FileUse::Font),
-            _ => None,
+    /// Each use.
+    pub const ALL: [FileUse; 4] =
+        [FileUse::Embed, FileUse::Image, FileUse::EmbedImage, FileUse::Font];
+
+    /// The name of the use for the author: `m.Image`, `embed`, `embed image` or `fonts`.
+    pub fn name(self) -> &'static str {
+        match self {
+            FileUse::Image => "m.Image",
+            FileUse::Embed => "embed",
+            FileUse::EmbedImage => "embed image",
+            FileUse::Font => "fonts",
         }
+    }
+
+    /// The use that the author names `name`.
+    pub fn named(name: &str) -> Option<FileUse> {
+        FileUse::ALL.into_iter().find(|used| used.name() == name)
     }
 
     /// The extensions (in lowercase) of the files that the use takes.
@@ -55,9 +63,7 @@ impl FileUse {
 /// True when `path` has an extension that a file of a scene can take: a picture, a clip, a
 /// sound or a font (the extensions of every [`FileUse`], in any case).
 pub fn is_asset_file(path: &str) -> bool {
-    [FileUse::Image, FileUse::Embed, FileUse::EmbedImage, FileUse::Font]
-        .into_iter()
-        .any(|used| used.takes(path))
+    FileUse::ALL.into_iter().any(|used| used.takes(path))
 }
 
 /// The extension of the file `path`, in lowercase ("" for none, and for a name that starts with

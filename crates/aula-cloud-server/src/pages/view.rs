@@ -4,13 +4,13 @@
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::ops::Deref;
-use std::path::Path;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
     BuildRow, BuildState, Check, DraftState, ProjectHead, RepositoryPath, Squashed, TabChapter,
     TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarUp, Video, VideoLink,
 };
+use aula_contract::BuildVideo;
 use aula_git_server::{CommitId, Refs, Repository, RepositoryId, Version};
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
@@ -22,7 +22,7 @@ use super::{COMPONENT, WebApp};
 use crate::records::{Build, current, name_of};
 use crate::server::Server;
 use crate::session::Person;
-use crate::stored::{BuildResult, End, Site};
+use crate::stored::{BuildResult, End, Site, seconds, times};
 
 /// What a request reads first: who asks, and the projects.
 pub struct View {
@@ -348,7 +348,7 @@ impl Server {
                 description: known.description.clone(),
                 chapters: known.chapters,
                 link: self.video_link(&build.repository, commit, &id),
-                still: still_url(&build.repository, &known.thumbnail),
+                still: still_url(&build.repository, known),
                 video: id,
             })
         });
@@ -364,7 +364,7 @@ impl Server {
             let known = site.as_ref().and_then(|site| site.video(&video.id));
             let known = known.ok_or_else(|| no_video(build, &video.id))?;
             let link = self.video_link(&build.repository, Some(&build.commit), &video.id);
-            let (seconds, starts) = (video.seconds(), video.times());
+            let (seconds, starts) = (seconds(&video), times(&video));
             let chapters = video.chapters.into_iter().zip(starts).map(|(chapter, start)| {
                 let link = link.clone();
                 TabChapter { id: chapter.id, heading: chapter.heading, start, link }
@@ -372,7 +372,7 @@ impl Server {
             Ok(TabVideo {
                 chapters: chapters.collect(),
                 seconds,
-                still: still_url(&build.repository, &known.thumbnail),
+                still: still_url(&build.repository, known),
                 id: video.id,
                 title: video.title,
                 link,
@@ -391,9 +391,9 @@ fn no_video(build: &Build, video: &str) -> io::Error {
     io::Error::other(format!("the site of the build {} has no video {video}", build.id))
 }
 
-fn still_url(repository: &str, name: &Path) -> String {
-    let name = name.to_string_lossy();
-    let name = percent_encoding::utf8_percent_encode(&name, COMPONENT);
+fn still_url(repository: &str, video: &BuildVideo) -> String {
+    let name = video.thumbnail.as_deref().unwrap_or_default();
+    let name = percent_encoding::utf8_percent_encode(name, COMPONENT);
     format!("/stills/{repository}/{name}")
 }
 

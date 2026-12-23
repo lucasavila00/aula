@@ -1,11 +1,12 @@
 //! Makes a build: the site with the build runner (`crates/aula-cloud-build`), what the store keeps of
 //! it, and its audio.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::{fs, io};
 
-use aula_cloud_build::{Commit, Failure, Finding, Metadata, MissingCue, Site, State, build};
+use aula_cloud_build::{Commit, Failure, Site, State, build};
+use aula_contract::{BuildBuilt, CUE_FOLDER, Finding, MissingCue};
 use futures_util::future::try_join_all;
 use sha2::{Digest as _, Sha256};
 use tokio::task::spawn_blocking;
@@ -34,8 +35,6 @@ pub async fn make(
     *warnings = report.warnings;
     let site = report.result?;
     let narrators = speech::picks(&site.metadata, &server.settings.language).map_err(failed)?;
-    let snapshot = serde_json::from_value(site.metadata.snapshot.clone())
-        .map_err(|error| failed(format!("the snapshot of the build is wrong: {error}")))?;
     let cues = site.cues()?;
 
     steps.next("hosted files");
@@ -68,13 +67,13 @@ pub async fn make(
         site: id,
         videos: site.metadata.videos.iter().map(|video| video.id.clone()).collect(),
         narrators,
-        snapshot,
+        snapshot: site.metadata.snapshot,
     })
 }
 
 /// The key of the audio of a cue.
 pub fn cue_key(hash: &str) -> String {
-    format!("aula-cue/{hash}")
+    format!("{CUE_FOLDER}{hash}")
 }
 
 /// Keeps the pictures and the site of a build. It blocks its thread.
@@ -82,15 +81,17 @@ fn store(
     files: &Files,
     id: &str,
     folder: &Path,
-    mut metadata: Metadata,
+    mut metadata: BuildBuilt,
     stills: &str,
 ) -> Result<(), Failure> {
     for video in &mut metadata.videos {
-        let png = fs::read(&video.thumbnail)?;
+        // `build` refuses a site that has a video with no thumbnail.
+        let Some(thumbnail) = &mut video.thumbnail else { continue };
+        let png = fs::read(&*thumbnail)?;
         let hash = format!("{:x}", Sha256::digest(&png));
         let name = format!("{}-{}.png", video.id, &hash[..8]);
         files.write(&format!("{stills}/{name}"), &png)?;
-        video.thumbnail = PathBuf::from(name);
+        *thumbnail = name;
     }
     sites::store(files, id, folder, metadata)
 }

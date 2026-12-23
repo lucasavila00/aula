@@ -3,8 +3,9 @@
 
 import type { Capabilities } from "@beff/diy";
 import { aulaError } from "aula-engine";
+import type { Ran } from "aula-engine/site";
 
-import type { FfmpegCapability, Ran } from "./capabilities.ts";
+import type { FfmpegCapability } from "./capabilities.ts";
 
 /** The arguments of an ffmpeg that writes a file with `args`: it writes only errors, and it asks nothing. */
 export const quiet = (args: readonly string[]): string[] => [

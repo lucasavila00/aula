@@ -4,7 +4,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
 
-import { TopBar, type TopBarProps } from "../../../aula-ui/src/top-bar.tsx";
+import { TopBar, type TopBarProps } from "../../../aula-cloud-client/src/top-bar.tsx";
 
 /** A made-up commit. */
 const HASH = "0123456789abcdef0123456789abcdef01234567";

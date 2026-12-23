@@ -5,7 +5,8 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { HostedFile, Overlay, Sheet } from "aula-engine";
+import type { HostedFile } from "aula-engine";
+import type { Clip, Pictures, Ran } from "aula-engine/site";
 import type { ImportMap } from "aula-project";
 import type { LoadModule } from "aula-project/program";
 
@@ -33,16 +34,6 @@ interface RepositoryModules {
 }
 export type RepositoryModulesCapability = Capability<"repositoryModules", RepositoryModules>;
 
-/** One job of the renderer: one contact sheet of a chapter (`previewPlan` of the engine),
- * with its scene file and the folder of the pictures of the chapter. */
-interface Pictures {
-  scene: string;
-  out: string;
-  page: Sheet;
-  /** Draw the dashed guide of the safe area on each still (the default of `preview`). */
-  guides: boolean;
-}
-
 /** Draws frames of a scene to pictures. */
 export interface Drawing {
   /** Writes the pictures of the page of `job`: each tile as `<out>/<folder>/<name>.png`, and the contact
@@ -58,29 +49,6 @@ export interface Drawing {
   readonly renderer: () => Promise<Uint8Array>;
 }
 export type DrawCapability = Capability<"draw", Drawing>;
-
-/** One chapter video of `aula export`: its scene file, the MP4 file to write, the frame of the
- * scene for each of its video frames (`VideoChapter.frames`), the size to draw it at, the
- * captions to draw over its frames: each over the video frames `from..to` of the chapter
- * (`CaptionBlock`), as the engine's draw commands (`captionPicture`), and all the arguments of
- * ffmpeg, which reads the frames from its stdin (`ExportChapter.ffmpeg`). */
-export interface Clip {
-  scene: string;
-  out: string;
-  frames: Uint32Array;
-  width: number;
-  height: number;
-  captions: readonly { from: number; to: number; over: Overlay }[];
-  ffmpeg: readonly string[];
-}
-
-/** How a program ended: its exit code (null after a signal) and its output. */
-export interface Ran {
-  code: number | null | undefined;
-  signal: string | null | undefined;
-  stdout: string;
-  stderr: string;
-}
 
 /** Runs ffmpeg with `args` and an empty stdin. Null when ffmpeg is not on the PATH. */
 export type Ffmpeg = (args: readonly string[]) => Promise<Ran | null | undefined>;

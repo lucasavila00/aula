@@ -1,21 +1,21 @@
-// Contract 1 between aula-cloud and the aula of a video (ADR 36, docs/contracts/build-play.md): the number
-// that each file and each first message carries, and the readers of its records. A reader accepts one
-// number: its own `CONTRACT`. It reads `contract` first, then parses the record with its Beff type
-// (parsers.ts). A refusal is one line: what is wrong, then the fix.
+// Contract 1 between aula and a host of its videos (docs/contracts/build-play.md): its records and its paths,
+// from crates/aula-contract, and the readers of the records. A reader accepts one number: its own
+// `CONTRACT`. It reads `contract` first, then parses the record with its Beff type (parsers.ts). A refusal
+// is one line: what is wrong, then the fix.
 
 import { printErrors } from "@beff/client";
 
-import { type BuildCueKey, type HostData, type LiteStart, type PlayerMessage, Parsers } from "./parsers.ts";
+import {
+  type BuildCueKey,
+  CONTRACT,
+  HOST_FILE,
+  type HostData,
+  type LiteStart,
+  type PlayerMessage,
+} from "./generated/contract.ts";
+import { Parsers } from "./parsers.ts";
 
-/** The contract of this source: the one number that its readers accept, on both sides. */
-export const CONTRACT = 1;
-
-/** The file of the host data, at the site root. */
-export const HOST_FILE = "aula-host.json";
-
-/** The folder of the player in a site: the files of the npm package of the CLI. A path in it is of
- * the player; aula-cloud keeps the player of each version of aula one time and serves it to anyone. */
-export const NPM_FOLDER = "aula-npm/";
+export * from "./generated/contract.ts";
 
 /** The line of a contract mismatch: a host that follows another contract than this player. */
 const otherContract = (host: number): string =>

@@ -90,6 +90,8 @@ export type {
   TexClient,
 } from "aula-engine";
 export type { Asset } from "aula-engine";
+/** The tracks of aula's music: the ids of the tracks of the stem library (aula-ost). */
+export { TRACKS } from "aula-engine";
 export { catalogLanguage, catalogVoice } from "aula-engine";
 export type {
   Gender,
@@ -190,5 +192,5 @@ export type {
 } from "aula-engine";
 export type { ChapterCheckOptions, FontProject, ReadOptions, RenderOptions } from "./chapter-run.ts";
 export type { Lexicon, FamilyPhonemes, Reading } from "aula-engine";
-export { checkThemePart, themePartProblems, TRACKS } from "./theme.ts";
+export { checkThemePart, themePartProblems } from "./theme.ts";
 export type { Captions, ColorPair, ColorPart, Mode, Theme, ThemePart, Track } from "./theme.ts";

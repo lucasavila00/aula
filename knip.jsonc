@@ -55,10 +55,8 @@
       // app's entry (src/main.tsx). Its Kumo block is a `kumo add` copy with aula's patches.
       "entry": ["src/card.ts"],
       "ignore": ["src/kumo/**"],
-    },
-    "packages/aula-cloud-core": {
-      // Its prepare script reads the types that the prepare script of aula-engine writes: this gives the order.
-      "ignoreDependencies": ["aula-engine"],
+      // The parsers that Beff makes import it.
+      "ignoreDependencies": ["@beff/client"],
     },
     "packages/aula-homepage": {
       // build.ts reads the stylesheet that the prepare script of aula-ui builds.

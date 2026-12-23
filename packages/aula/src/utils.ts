@@ -4,9 +4,28 @@
 import { engine } from "./run-engine.ts";
 import { type PathFunc, PI, RIGHT, TAU } from "./engine.ts";
 import type { Point } from "aula-engine";
-import { fault, register } from "aula-engine";
+import {
+  DEFAULT_DOT_RADIUS as ENGINE_DEFAULT_DOT_RADIUS,
+  DEFAULT_ARROW_TIP_LENGTH as ENGINE_DEFAULT_ARROW_TIP_LENGTH,
+  DEFAULT_STROKE_WIDTH as ENGINE_DEFAULT_STROKE_WIDTH,
+  DEFAULT_FONT_SIZE as ENGINE_DEFAULT_FONT_SIZE,
+  MED_LARGE_BUFF as ENGINE_MED_LARGE_BUFF,
+  MED_SMALL_BUFF as ENGINE_MED_SMALL_BUFF,
+  fault,
+  register,
+} from "aula-engine";
 
 // --- constants -------------------------------------------------------------------------
+
+// The defaults that the engine has too (`constants` of the engine).
+const constants = {
+  DEFAULT_DOT_RADIUS: ENGINE_DEFAULT_DOT_RADIUS,
+  DEFAULT_ARROW_TIP_LENGTH: ENGINE_DEFAULT_ARROW_TIP_LENGTH,
+  DEFAULT_STROKE_WIDTH: ENGINE_DEFAULT_STROKE_WIDTH,
+  DEFAULT_FONT_SIZE: ENGINE_DEFAULT_FONT_SIZE,
+  MED_LARGE_BUFF: ENGINE_MED_LARGE_BUFF,
+  MED_SMALL_BUFF: ENGINE_MED_SMALL_BUFF,
+} as const;
 
 /** The weights and slants of `Text` (Manim's Pango names). The house font has only `NORMAL`
  * and `BOLD`: `Text` takes only those two. */
@@ -27,20 +46,18 @@ export const Y_AXIS: Point = [0, 1];
 /** Manim's `START_X` and `START_Y` (Manim CE does not use them either). */
 export const START_X = 30;
 export const START_Y = 20;
-export const DEFAULT_DOT_RADIUS = 0.08;
+export const DEFAULT_DOT_RADIUS: number = constants.DEFAULT_DOT_RADIUS;
+export const DEFAULT_ARROW_TIP_LENGTH: number = constants.DEFAULT_ARROW_TIP_LENGTH;
+export const DEFAULT_STROKE_WIDTH: number = constants.DEFAULT_STROKE_WIDTH;
+export const DEFAULT_FONT_SIZE: number = constants.DEFAULT_FONT_SIZE;
 export const DEFAULT_SMALL_DOT_RADIUS = 0.04;
 export const DEFAULT_DASH_LENGTH = 0.05;
-export const DEFAULT_ARROW_TIP_LENGTH = 0.35;
-// Numbers, not MED_LARGE_BUFF and MED_SMALL_BUFF: engine.ts imports this module, so its top
-// level reads nothing of engine.ts.
-export const DEFAULT_MOBJECT_TO_EDGE_BUFFER = 0.5;
-export const DEFAULT_MOBJECT_TO_MOBJECT_BUFFER = 0.25;
+export const DEFAULT_MOBJECT_TO_EDGE_BUFFER: number = constants.MED_LARGE_BUFF;
+export const DEFAULT_MOBJECT_TO_MOBJECT_BUFFER: number = constants.MED_SMALL_BUFF;
 export const DEFAULT_POINTWISE_FUNCTION_RUN_TIME = 3.0;
 export const DEFAULT_WAIT_TIME = 1.0;
 export const DEFAULT_POINT_DENSITY_2D = 25;
 export const DEFAULT_POINT_DENSITY_1D = 10;
-export const DEFAULT_STROKE_WIDTH = 4;
-export const DEFAULT_FONT_SIZE = 48;
 export const SCALE_FACTOR_PER_FONT_POINT = 1 / 960;
 /** The corner styles of a stroke (Manim `LineJointType`). */
 export const LineJointType = { AUTO: "AUTO", ROUND: "ROUND", BEVEL: "BEVEL", MITER: "MITER" } as const;

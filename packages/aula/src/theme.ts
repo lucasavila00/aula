@@ -13,18 +13,16 @@ import {
   fault,
   PAGE_TOKENS,
   runUserCode,
+  TRACKS,
 } from "aula-engine";
 import { card } from "./card.ts";
 import { type Card, type Notice, type Weight, weightNumber } from "./engine.ts";
 import type { Rule, RuleOptions, RuleSeverity, RuleSetting } from "./rules.ts";
 import type { FontFile } from "./video.ts";
 
-/** The tracks of aula's music: the ids of the tracks of the stem library (aula-ost), each
- * with its own key, tempo and chords. A bed is one take of each instrument of one track. */
-export const TRACKS = ["minor-94", "major-107", "major-125"] as const;
-
 /** A track of aula's music: `"minor-94"` (E minor, 93.75 BPM), `"major-107"` (D major,
- * 107.14 BPM) or `"major-125"` (F major, 125 BPM). */
+ * 107.14 BPM) or `"major-125"` (F major, 125 BPM). Each has its own key, tempo and chords, and a bed is one take of each instrument of
+ * one track. */
 export type Track = (typeof TRACKS)[number];
 
 /** A mode of the page: light or dark. */
@@ -378,7 +376,7 @@ const narrator: FieldCheck = (at, value) => {
   if (typeof value !== "string") fault(`${at} must be a voice id`, 'narration: { narrator: "phonon/maeve" }');
 };
 
-/** The tracks, for a hint: `"minor-94", "major-107", "major-125"`. */
+/** The tracks, for a hint. */
 const trackList = TRACKS.map((t) => JSON.stringify(t)).join(", ");
 
 const track: FieldCheck = (at, value, call) => {

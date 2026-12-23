@@ -197,7 +197,7 @@ test("the music track of a series wins over the kit, and a video's over the seri
   );
   const ran = runUserCode(() => videoWith({ music: { track: "lofi" } }));
   expect(ran._tag === "Left" && ran.left instanceof AulaError ? ran.left.diagnostic.hint : null).toBe(
-    'give one of the tracks: "minor-94", "major-107", "major-125"',
+    'give one of the tracks: "major-125", "minor-94", "major-107"',
   );
   expect(() => videoWith({ music: { seed: "a" } })).toThrow("AulaVideo: theme.music has no field seed");
 });

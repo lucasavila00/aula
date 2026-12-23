@@ -2,10 +2,10 @@
 // `linkAt` of `cloudApp` reads it back into a typed link, for `Link` and `navigate` of aula-inertia.
 
 import type { Capabilities } from "@beff/diy";
-import { cloudApp, type CloudDecl } from "aula-cloud-core";
 import type { Link } from "aula-inertia";
 import { navigate } from "aula-inertia/react";
 
+import { cloudApp, type CloudDecl } from "./app.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 
 /** The link of the page at `href`. A text that is no page of the app is an error of the server. */

@@ -12,6 +12,7 @@
 // temporary folder that the command removes. A result goes to the path that the command takes.
 
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
+import { Parsers as ContractParsers } from "aula-engine/parsers";
 import path from "node:path";
 
 import { printErrors } from "@beff/client";
@@ -805,12 +806,18 @@ export async function exportVideo(
               );
         if (hash != null && (await host?.readChapter(hash, chapter.video)) === true) return;
         const encoded = await capabilities.draw.clip({
-          captions: chapter.captions,
+          // The job goes to the renderer as JSON, which has no typed array.
+          captions: chapter.captions.map(({ from, to, over }) => ({
+            from,
+            to,
+            commands: [...over.commands],
+            geometry: [...over.geometry],
+          })),
           scene,
           out: chapter.video,
           width: format.width,
           height: format.height,
-          frames: chapter.frames,
+          frames: [...chapter.frames],
           ffmpeg: quiet(chapter.ffmpeg),
         });
         succeeded(encoded);
@@ -863,7 +870,7 @@ async function readSnapshot(capabilities: Capabilities<FsCapability>, file: stri
   if (json._tag === "Left") {
     throw wrongArgument(`${file}: ${json.left.message}`, "give a snapshot file written by `aula check --snapshot`");
   }
-  const parsed = Parsers.Snapshot.safeParse(json.right);
+  const parsed = ContractParsers.Snapshot.safeParse(json.right);
   if (!parsed.success) {
     throw wrongArgument(
       `${file}: ${printErrors(parsed.errors)}`,

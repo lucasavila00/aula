@@ -4,8 +4,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
-import type { VideosProps } from "aula-cloud-core";
-
+import type { VideosProps } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { Videos } from "../../../aula-cloud-client/src/pages.tsx";
 import { home } from "../happy-path/data.ts";
 

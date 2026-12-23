@@ -3,7 +3,7 @@
 // so no command parses its own arguments. Each argument error has one form and one hint
 // (`run \`aula <command> --help\``). This module does no I/O: cli.ts prints what it returns.
 
-import { wrongArgument } from "aula-engine";
+import { type CommandName, wrongArgument } from "aula-engine";
 
 /** An argument of a command, in its place on the command line. */
 interface Argument {
@@ -201,10 +201,7 @@ export const COMMANDS = {
     description:
       'Kokoro v1.0\'s token ids of texts, for training data: it reads JSON lines {"id"?, "text"} on stdin, and writes {"id"?, "batches": [{"phonemes", "ids"}]} on stdout, with the whole text in one batch. With no --video, give --language. With --video, it reads the texts in the language and with the lexicon of the video: the phonemes that the narrator reads, to test a reading.',
   },
-} as const satisfies Readonly<Record<string, Command>>;
-
-/** The name of a command. */
-export type CommandName = keyof typeof COMMANDS;
+} as const satisfies Readonly<Record<CommandName, Command>>;
 
 const isCommand = (name: string): name is CommandName => Object.hasOwn(COMMANDS, name);
 const NAMES: readonly CommandName[] = Object.keys(COMMANDS).filter(isCommand);

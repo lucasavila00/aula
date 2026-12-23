@@ -1,4 +1,4 @@
-// Contract 1 of aula-cloud-core: the host data and the lite start data, each read with its contract
+// Contract 1: the host data and the lite start data, each read with its contract
 // number first and refused in one line.
 
 import { expect, test } from "vitest";

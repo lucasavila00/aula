@@ -7,6 +7,7 @@ import type { Capabilities } from "@beff/diy";
 import { type LazyVideo, resolveChapters, videoRun } from "@beff/aula";
 import {
   type AssetsCapability,
+  type CommandName,
   type Diagnostic,
   diagnosticsOf,
   type Either,
@@ -31,7 +32,7 @@ import { targetChapters } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/program";
 
-import { argumentAt, type Args, type CommandLine, type CommandName } from "./args.ts";
+import { argumentAt, type Args, type CommandLine } from "./args.ts";
 import type {
   DrawCapability,
   EnvCapability,

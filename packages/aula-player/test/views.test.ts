@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 
 import type { Listing } from "aula-engine";
-import { VIEWS } from "aula-project";
 import { nextOf } from "../src/library.ts";
 import { viewTitle } from "../src/views.ts";
 
@@ -33,5 +32,4 @@ test("the labels of a view as the caller resolved them (#1459)", () => {
     video: library.series[0]?.videos[1],
     label: "Próximo: 2. B",
   });
-  expect(VIEWS.map((view) => view.name)).toEqual(["video", "article", "slides"]);
 });

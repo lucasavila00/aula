@@ -5,9 +5,8 @@ use std::future::Future;
 use std::io;
 use std::time::{Duration, Instant};
 
+use aula_contract::Finding;
 use serde::{Deserialize, Serialize};
-
-use crate::Finding;
 
 /// A step of a build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

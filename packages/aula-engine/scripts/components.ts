@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 export const COMPONENT_OUTPUTS = {
   engine: "packages/aula-engine/src/generated",
   // Not a component: the pages and the actions of aula-cloud as TypeScript, from crates/aula-cloud-contract.
-  contract: "packages/aula-cloud-core/src/generated",
+  cloud: "packages/aula-cloud-client/src/generated",
 } as const;
 
 /** The files that the components come from, as globs from the root of the checkout. */
@@ -22,12 +22,14 @@ export const COMPONENT_INPUTS = [
   "packages/aula-engine/scripts/components.ts",
   "packages/aula-engine/scripts/rust-licenses.ts",
   "packages/aula-engine/licenses/**",
+  "packages/aula-engine/beff.json",
+  "packages/aula-engine/src/parsers.ts",
 ] as const;
 
-/** The npm packages that the engine build imports (`engine-build.ts`). The key has their locked
+/** The npm packages that the engine build uses (`engine-build.ts`). The key has their locked
  * versions and those of all their dependencies, not the whole `pnpm-lock.yaml`: a change of
  * another package does not build the components again. */
-export const COMPONENT_PACKAGES = ["@bytecodealliance/jco", "@bytecodealliance/jco-transpile"] as const;
+export const COMPONENT_PACKAGES = ["@beff/cli", "@bytecodealliance/jco", "@bytecodealliance/jco-transpile"] as const;
 
 const unquote = (text: string): string => text.replace(/^'(.*)'$/, "$1");
 

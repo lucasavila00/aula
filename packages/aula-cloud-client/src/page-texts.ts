@@ -1,5 +1,4 @@
-// The texts and the links that the pages of aula-cloud's web app write from their data. No I/O and
-// no React.
+// The texts and the links that the pages of the web app write from their data. No I/O and no React.
 
 import { cloudApp } from "./app.ts";
 import type { ChapterChange, Changes, VideoChange } from "./generated/contract.ts";

@@ -11,6 +11,7 @@ license.workspace = true
 aula-cdn.workspace = true
 aula-cloud-build.workspace = true
 aula-cloud-contract.workspace = true
+aula-contract.workspace = true
 aula-git-server.workspace = true
 aula-inertia.workspace = true
 aula-site.workspace = true

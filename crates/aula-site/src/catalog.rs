@@ -7,6 +7,8 @@
 //! interface); TypeScript has no copy.
 
 use aula_diagnostic::Diagnostic;
+use serde::Serialize;
+use ts_rs::TS;
 
 use crate::PinnedFile;
 pub use crate::voices::NarrationLanguage;
@@ -275,6 +277,15 @@ pub fn voice_files(id: &str, language: NarrationLanguage) -> Result<VoiceFiles, 
     Ok(VoiceFiles { files, key })
 }
 
+/// The voice of a run.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct RunVoice {
+    /// Its id.
+    pub id: String,
+    /// Its notice, when its licence needs one.
+    pub notice: Option<&'static str>,
+}
+
 /// The voice of a run in `language`: `given` (`--voice`), else `recommended` (the narrator of the
 /// theme), and its notice. `voice-unknown` when it is not a voice, or an error of `check_run`.
 pub fn run_voice(
@@ -282,11 +293,11 @@ pub fn run_voice(
     recommended: &str,
     language: NarrationLanguage,
     hosted: bool,
-) -> Result<(String, Option<&'static str>), Diagnostic> {
+) -> Result<RunVoice, Diagnostic> {
     let id = given.unwrap_or(recommended);
     let voice = voice(id).ok_or_else(|| unknown(id, given.is_some()))?;
     check_run(voice, language, hosted)?;
-    Ok((voice.id.to_string(), voice.notice()))
+    Ok(RunVoice { id: voice.id.to_string(), notice: voice.notice() })
 }
 
 /// `voice-language` when `voice` does not speak `language`, `voice-not-live` when the engine does
@@ -449,7 +460,7 @@ mod tests {
         assert_eq!(wrong.message, "--voice phonon/hugh cannot speak a pt-BR video");
         assert!(wrong.hint.unwrap().starts_with("give a voice of pt-BR: aula/dora-pt, phonon/"));
         let theme = run_voice(None, "phonon/hugh", NarrationLanguage::En, false).unwrap();
-        assert_eq!(theme.0, "phonon/hugh");
+        assert_eq!(theme.id, "phonon/hugh");
         let aula_wrong =
             run_voice(Some("aula/george"), "aula/dora-pt", NarrationLanguage::PtBr, false)
                 .unwrap_err();

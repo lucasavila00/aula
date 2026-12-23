@@ -17,6 +17,7 @@ use crate::bindings::exports::aula::engine::engine::{
     NoteKind, OrderChecked, Pace, PaceStretch, ScriptCue, SnapshotChapter, SnapshotVideo,
     TimelineEntry, UnclearKind, UnclearWord, VideoLength, WordNote,
 };
+use aula_contract as contract;
 use aula_diagnostic as d;
 use aula_scene::{SceneView, binary};
 
@@ -1831,9 +1832,8 @@ fn head_fingerprint(v: &SnapshotVideo) -> String {
     digest_hex(&hash.finalize())
 }
 
-/// One item of a snapshot: its kind, second, text and, for a move, its timing. No source line, no
-/// finding and no note.
-fn snapshot_item_json(item: &CheckedItem) -> J {
+/// One item of a snapshot. It has no source line, no finding and no note.
+fn snapshot_item(item: &CheckedItem) -> contract::SnapshotItem {
     let kind = match item.kind {
         ItemKind::Paragraph => "paragraph",
         ItemKind::Say => "say",
@@ -1841,56 +1841,49 @@ fn snapshot_item_json(item: &CheckedItem) -> J {
         ItemKind::Open => "open",
         ItemKind::Embed => "embed",
     };
-    obj(vec![
-        ("kind", Some(s(kind))),
-        ("seconds", Some(item.seconds.map_or(J::Null, n))),
-        ("text", Some(s(&item.text))),
-        ("timing", item.timing.as_deref().filter(|timing| !timing.is_empty()).map(s)),
-    ])
+    contract::SnapshotItem {
+        kind: kind.to_string(),
+        seconds: item.seconds,
+        text: item.text.clone(),
+        timing: item.timing.clone().filter(|timing| !timing.is_empty()),
+    }
 }
 
-/// One chapter of a snapshot: its id (`name` of the checked chapter), heading, fingerprint,
-/// picture hash, seconds and items.
-fn snapshot_chapter_json(c: &ChapterCheck, extra: Option<&SnapshotChapter>) -> J {
+/// One chapter of a snapshot. Its id is the `name` of the checked chapter.
+fn snapshot_chapter(
+    c: &ChapterCheck,
+    extra: Option<&SnapshotChapter>,
+) -> contract::SnapshotChapter {
     let none = SnapshotChapter { scene: vec![], script: vec![], clips: vec![], files: vec![] };
     let extra = extra.unwrap_or(&none);
-    let fingerprint = chapter_fingerprint(extra);
-    let picture = chapter_picture(&extra.scene, &extra.files);
-    obj(vec![
-        ("id", Some(s(&c.name))),
-        ("heading", Some(s(&c.heading))),
-        ("fingerprint", Some(s(&fingerprint))),
-        ("picture", Some(s(&picture))),
-        ("seconds", Some(c.seconds.map_or(J::Null, n))),
-        ("items", Some(J::Arr(c.items.iter().map(snapshot_item_json).collect()))),
-    ])
+    contract::SnapshotChapter {
+        id: c.name.clone(),
+        heading: c.heading.clone(),
+        fingerprint: chapter_fingerprint(extra),
+        picture: chapter_picture(&extra.scene, &extra.files),
+        seconds: c.seconds,
+        items: c.items.iter().map(snapshot_item).collect(),
+    }
 }
 
-/// One video of a snapshot: its id, title, head, the seconds of its title card and its chapters.
-fn snapshot_video_json(v: &SnapshotVideo) -> J {
-    let chapters: Vec<J> = v
-        .checked
-        .chapters
-        .iter()
-        .enumerate()
-        .map(|(i, c)| snapshot_chapter_json(c, v.chapters.get(i)))
-        .collect();
-    obj(vec![
-        ("id", Some(s(&v.checked.name))),
-        ("title", Some(s(&v.checked.title))),
-        ("head", Some(s(&head_fingerprint(v)))),
-        ("titleSeconds", Some(n(chapter_seconds(&v.title_timeline)))),
-        ("chapters", Some(J::Arr(chapters))),
-    ])
+/// One video of a snapshot.
+fn snapshot_video(v: &SnapshotVideo) -> contract::SnapshotVideo {
+    let chapters = v.checked.chapters.iter().enumerate();
+    contract::SnapshotVideo {
+        id: v.checked.name.clone(),
+        title: v.checked.title.clone(),
+        head: head_fingerprint(v),
+        title_seconds: Some(chapter_seconds(&v.title_timeline)),
+        chapters: chapters.map(|(i, c)| snapshot_chapter(c, v.chapters.get(i))).collect(),
+    }
 }
 
 /// `aula check --snapshot`: the JSON of `videos`, made by aula version `aula`.
 pub(crate) fn snapshot(aula: &str, videos: &[SnapshotVideo]) -> String {
-    obj(vec![
-        ("aula", Some(s(aula))),
-        ("videos", Some(J::Arr(videos.iter().map(snapshot_video_json).collect()))),
-    ])
-    .text()
+    let videos = videos.iter().map(snapshot_video).collect();
+    let snapshot = contract::Snapshot { aula: aula.to_string(), videos };
+    let text = serde_json::to_string_pretty(&snapshot).expect("a snapshot is JSON");
+    format!("{text}\n")
 }
 
 #[cfg(test)]

@@ -40,7 +40,7 @@ export interface DeclaredRepository {
   language: NarrationLanguage;
   /** What `aula build --copy-cdn` bundles (#1560): the `bundle` field of `aula.json`, or
    * undefined when it has none. */
-  bundle: { voices: "all" | string[] } | null | undefined;
+  bundle: { voices: "all" | readonly string[] } | null | undefined;
   /** The `warningsAreErrors` field of `aula.json`, false when it has none: `aula check` reports
    * each warning of every video of the repository as an error. */
   warningsAreErrors: boolean;
@@ -68,7 +68,7 @@ export async function declaredRepository(
   const { entry, theme: themeWritten, themeIsPackage, language, bundleVoices, warningsAreErrors, cloud } = parsed.right;
   const themeSpecifier = themeIsPackage ? themeWritten : undefined;
   const theme = themeSpecifier == null ? path.resolve(dir, themeWritten) : null;
-  let bundle: { voices: "all" | string[] } | null | undefined;
+  let bundle: { voices: "all" | readonly string[] } | null | undefined;
   if (bundleVoices == null) bundle = undefined;
   else if (bundleVoices.tag === "all") bundle = { voices: "all" };
   else bundle = { voices: bundleVoices.val };

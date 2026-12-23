@@ -18,6 +18,7 @@
 import type { Capabilities } from "@beff/diy";
 
 import { fault } from "./errors.ts";
+import { FILE_USES } from "./generated/constants.ts";
 import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { Diagnostic, Location } from "./generated/interfaces/aula-engine-types.js";
@@ -58,9 +59,17 @@ export function isAsset(value: unknown): value is Asset {
   );
 }
 
+/** What takes a file: `m.Image`, the clip of an `embed`, the `image` of an `embed`, or a font of
+ * a theme. */
+export type AssetUse = (typeof FILE_USES)[number]["use"];
+
+/** The extensions of the files that `use` takes. */
+const extensionsOf = (use: AssetUse): readonly string[] =>
+  FILE_USES.flatMap((one) => (one.use === use ? one.extensions : []));
+
 /** The extensions of the files that a scene can load: the pictures, the clips and the fonts. An
  * import of a file with one of them gives an asset (`assetModule`). */
-export const ASSET_EXTENSIONS = ["mp4", "webm", "wav", "mp3", "png", "jpg", "jpeg", "webp", "gif", "svg", "ttf", "otf"];
+export const ASSET_EXTENSIONS: readonly string[] = [...new Set(FILE_USES.flatMap((one) => one.extensions))];
 
 /** The extension of the file `path`, in lowercase ("" for none). */
 const extension = (path: string): string => {
@@ -73,6 +82,9 @@ const extension = (path: string): string => {
 export function isAssetFile(path: string): boolean {
   return ASSET_EXTENSIONS.includes(extension(path));
 }
+
+/** True when `use` takes the file `path`, by its extension (in any case). */
+export const takesFile = (use: AssetUse, path: string): boolean => extensionsOf(use).includes(extension(path));
 
 /** The extensions of the modules that aula imports. */
 const MODULE_EXTENSIONS = ["ts", "mts", "cts", "js", "mjs", "cjs", "json"];
@@ -108,10 +120,6 @@ export function unknownFile(specifier: string): ImportProblem {
     hint: `import a module (${MODULE_EXTENSIONS.map((e) => `.${e}`).join(", ")}) or a file with one of these extensions: ${ASSET_EXTENSIONS.join(", ")}`,
   };
 }
-
-/** What takes a file: `m.Image`, the clip of an `embed`, the `image` of an `embed`, or a font of
- * a theme. The engine has the extensions that each takes (`check-file`). */
-export type AssetUse = "m.Image" | "embed" | "embed image" | "fonts";
 
 /** What `resolveAsset` needs of the host (`Host` in run.ts). */
 interface AssetHost {

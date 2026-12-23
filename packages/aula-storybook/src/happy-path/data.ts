@@ -2,6 +2,8 @@
 // that changes one video, and its publish as version 3. The videos are those of `videos/`, with the
 // thumbnails that `aula build` draws (build-player-site.ts), so each page shows the video that the
 // player plays. The people and the rest are made up.
+
+import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import type {
   BranchesProps,
   BranchProps,
@@ -18,9 +20,8 @@ import type {
   VersionProps,
   VideoProps,
   VideosProps,
-} from "aula-cloud-core";
-import { changesLine, cloudApp } from "aula-cloud-core";
-
+} from "../../../aula-cloud-client/src/generated/contract.ts";
+import { changesLine } from "../../../aula-cloud-client/src/page-texts.ts";
 import { storyHttpOf } from "../cloud/fixtures.ts";
 
 /** The URL of a file of `player-site/`, which the Storybook serves at `player-site/`. It is read

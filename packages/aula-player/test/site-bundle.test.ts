@@ -4,6 +4,7 @@ import type { Listing, NarrationCatalog, SiteList, SitePaths, Video } from "aula
 
 import type { PageHost } from "../src/host-data.ts";
 import { siteFiles } from "../src/site-bundle.ts";
+import { manifestText } from "./fixtures/manifest.ts";
 import { FileError } from "aula-ui/crash";
 
 /** The version of aula of the page. */
@@ -108,7 +109,7 @@ function site(list: SiteList | string, host: Promise<PageHost | null | undefined
   const text = new TextEncoder();
   const served: Record<string, string> = {
     [LIST_URL]: typeof list === "string" ? list : JSON.stringify(list),
-    "a/aula-bundle-0a1b2c3d.json": JSON.stringify({ media: { "clips/demo.mp4": "media/clips/demo.mp4" } }),
+    "a/aula-bundle-0a1b2c3d.json": manifestText({ media: { "clips/demo.mp4": "media/clips/demo.mp4" } }),
     "a/media/clips/demo.mp4": "mp4-bytes",
     "b%20c/media/my%20photo.png": "png-bytes",
   };

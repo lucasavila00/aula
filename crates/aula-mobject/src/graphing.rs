@@ -201,7 +201,7 @@ mod points_tests {
 
     #[test]
     fn points_round_trip_and_keep_the_style() {
-        let a = rectangle(2.0, 1.0).set_stroke(crate::color::YELLOW, 2.0, 0.5);
+        let a = rectangle(2.0, 1.0).set_stroke(crate::color::PURE_YELLOW, 2.0, 0.5);
         let b = crate::shapes::line([0.0, 0.0], [1.0, 1.0]);
         b.set_points(&a.points()).unwrap();
         assert!(b.is_closed() && (b.width() - 2.0).abs() < 1e-9);

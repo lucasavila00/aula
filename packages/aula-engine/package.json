@@ -12,6 +12,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./contract": "./src/contract.ts",
+    "./parsers": "./src/parsers.ts",
+    "./site": "./src/generated/site.ts",
     "./page-tokens": "./src/page-tokens.ts",
     "./mark": "./src/mark.ts",
     "./test": "./test/page-engine.ts",
@@ -29,6 +32,7 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
+    "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.39",
     "mathjax-full": "3.2.2"
   },

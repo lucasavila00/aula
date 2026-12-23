@@ -1,5 +1,6 @@
 //! `host.site`: the functions of `aula-site` that only the program uses. JavaScript gives the arguments of a
-//! function and gets its value as JSON. `Site` of packages/aula-project/src/site.ts has the types.
+//! function and gets its value as JSON. `Site` of packages/aula-project/src/site.ts lists the functions, with
+//! the types that `aula-site` gives to TypeScript.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -102,16 +103,10 @@ fn repository_theme_error(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Retur
 /// `runVoice(given, recommended, language, hosted)`: the id of the voice and its notice, or why it cannot
 /// speak.
 fn run_voice(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    #[derive(Serialize)]
-    struct SpokenVoice {
-        id: String,
-        notice: Option<&'static str>,
-    }
     type Input = (Option<String>, String, catalog::NarrationLanguage, bool);
     let input = arguments::<Input>(scope, &args, 4, "site.runVoice");
     let Some((chosen, recommended, language, hosted)) = input else { return };
-    let voice = catalog::run_voice(chosen.as_deref(), &recommended, language, hosted)
-        .map(|(id, notice)| SpokenVoice { id, notice });
+    let voice = catalog::run_voice(chosen.as_deref(), &recommended, language, hosted);
     answer(scope, given, &Either::from(voice));
 }
 

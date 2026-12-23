@@ -58,7 +58,7 @@ The pages and the actions of the server are Rust types in [`crates/aula-cloud-co
 - A page or an action with no handler does not compile.
 - The browser checks the props of each page with these parsers.
 
-The data of [the build and play contract](../contracts/build-play.md) is not in this crate: the player and the CLI also read it.
+The data of [the build and play contract](../contracts/build-play.md) is not in this crate, but in [`crates/aula-contract`](../../crates/aula-contract): it is of aula, and the player and the CLI also use it.
 
 ## What the server keeps in memory
 

@@ -4,9 +4,9 @@
 // repositories. The bag stays out of the page props that Inertia keeps in the history state.
 import { Capabilities } from "@beff/diy";
 import { App } from "@inertiajs/react";
-import { cloudApp } from "aula-cloud-core";
 import type { ComponentType } from "react";
 
+import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import type { CloudAppCapability, CloudShellCapability } from "../../../aula-cloud-client/src/capabilities.ts";
 import { storyHttp } from "./fixtures.ts";
 

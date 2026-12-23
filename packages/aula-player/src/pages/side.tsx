@@ -19,9 +19,8 @@ import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { Fragment, type ReactElement, type Ref, useRef, useState } from "react";
 
-import type { Video, ViewName } from "aula-engine";
+import { type Video, type ViewName, VIEWS } from "aula-engine";
 import { Icon } from "aula-ui/icon";
-import { VIEWS } from "aula-project";
 import { shownAt } from "../library.ts";
 import { chapterLabel, viewOf } from "../views.ts";
 import { fill, type UiStrings } from "../ui-catalog/index.ts";

@@ -8,8 +8,8 @@ use std::net::Ipv4Addr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use aula_cloud_build::{Failure, Finding, Metadata, MissingCue, Site};
-use aula_cloud_contract::NarratorPick;
+use aula_cloud_build::{Failure, Site};
+use aula_contract::{BuildBuilt, Finding, MissingCue, NarratorPick};
 use aula_site::catalog;
 use axum::Router;
 use axum::body::Bytes;
@@ -28,7 +28,7 @@ use crate::settings::Settings;
 /// The voices of each video of a build, or why the install does not make their audio. `language` is that of
 /// the install.
 pub fn picks(
-    metadata: &Metadata,
+    metadata: &BuildBuilt,
     language: &str,
 ) -> Result<BTreeMap<String, NarratorPick>, String> {
     let mut picks = BTreeMap::new();

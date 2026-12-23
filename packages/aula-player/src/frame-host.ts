@@ -2,7 +2,7 @@
 // the page that shows the frame (`PlayerMessage`, docs/contracts/build-play.md). That page decides
 // what to do. The player waits for no answer, and shows its error.
 
-import { CONTRACT, type PlayerMessage } from "aula-cloud-core";
+import { CONTRACT, type PlayerMessage } from "aula-engine/contract";
 
 import type { PlayerEvent, PlayerEventHandler } from "./player-events.ts";
 

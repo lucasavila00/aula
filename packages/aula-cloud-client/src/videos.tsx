@@ -4,10 +4,11 @@
 // a click plays the video. A list of one video starts open. Code mode adds the ids.
 import type { Capabilities } from "@beff/diy";
 import { Collapsible } from "@cloudflare/kumo";
-import { clockOf, type TabVideo, type TabVideos, plural } from "aula-cloud-core";
 import { Link } from "aula-inertia/react";
 import { useState } from "react";
 
+import type { TabVideo, TabVideos } from "./generated/contract.ts";
+import { clockOf, plural } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { pageLink } from "./links.ts";
 import { SURFACE } from "aula-ui/surface";

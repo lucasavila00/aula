@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { type BuildMetadata, cueHash, HOST_FILE, type HostData, type MissingCue } from "aula-cloud-core";
+import { type BuildMetadata, cueHash, HOST_FILE, type HostData, type MissingCue } from "aula-engine/contract";
 
 const OUT = fileURLToPath(new URL("player-site/", import.meta.url));
 /** The videos that the stories show (src/happy-path/data.ts). */

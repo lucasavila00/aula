@@ -5,12 +5,13 @@
 use aula_diagnostic::{Diagnostic, Location};
 use serde::Serialize;
 use serde_json::Value;
+use ts_rs::TS;
 
 use crate::catalog::{self, NarrationLanguage};
 
 /// The voices that `bundle.voices` of `aula.json` bundles (#1560): every voice, or the ids it
 /// names.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "tag", content = "val", rename_all = "lowercase")]
 pub enum BundledVoices {
     /// Every voice of the catalog.
@@ -22,7 +23,7 @@ pub enum BundledVoices {
 /// The fields of an `aula.json`: its entry and theme modules as written, whether `theme` is a
 /// package specifier (#1444), the language of the catalog, `bundle.voices` (none when the file
 /// has no `bundle`) and `warningsAreErrors` (false when the file has no value).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AulaJsonFields {
     /// The `entry` field as written.
