@@ -20,7 +20,7 @@ use std::sync::OnceLock;
 
 use aula_kernels::json::{self, Value};
 use aula_kernels::transformer::{
-    BLOCK_TENSORS, CHANNELS, HEADS, Shape, StackWork, linear, stack, take,
+    BLOCK_TENSORS, CHANNELS, HEADS, Shape, StackWork, fill, linear, stack,
 };
 use aula_kernels::{Arena, decode_f16_le, decode_f32_le, pack, safetensors};
 use fancy_regex::Regex;
@@ -32,8 +32,11 @@ const BLANK: usize = 0;
 /// The marks around a word with given phonemes, while the text is cleaned and cut.
 const OPEN: char = '\u{e000}';
 const CLOSE: char = '\u{e001}';
-/// The most slots of one sentence: about 5,000 letters. The time grows with the square of the slots.
-const MAX_SLOTS: usize = 16_384;
+/// The most slots of one sentence: the size of the work space of the model. A sentence in capitals has
+/// about 2,800 slots at the limits of `aula check` (22 words and 250 phonemes). A paragraph that
+/// the G2P does not cut (for example, each sentence ends in a quote) can have more: this is about 250
+/// usual words.
+const MAX_SLOTS: usize = 4096;
 
 /// How many symbols a character can give, as the model was trained: "7" is "seven", "W" is
 /// "double-u", and a point can be " dot " and the names of the letters after it.
@@ -221,6 +224,41 @@ fn word_shape(symbols: &[String]) -> Result<Regex, String> {
         .map_err(|e| format!("has symbols that give no shape of a word: {e}"))
 }
 
+/// The buffers of one inference, in one [`Arena`] with space for [`MAX_SLOTS`] slots.
+struct Work {
+    stack: StackWork,
+    /// The input of the model for each character.
+    ids: Vec<usize, Arena>,
+    /// The first slot of each character, and the end.
+    edges: Vec<usize, Arena>,
+    x: Vec<f32, Arena>,
+    hidden: Vec<f32, Arena>,
+    /// The log chance of each symbol in each slot: [slots, symbols + 1].
+    scores: Vec<f32, Arena>,
+}
+
+impl Work {
+    /// The work space of a model with `columns` outputs for each slot.
+    fn new(feedforward: usize, columns: usize) -> Work {
+        let widest = MAX_SLOTS.max(columns);
+        let arena = Arena::with_bytes(
+            (2 * MAX_SLOTS + 1) * size_of::<usize>()
+                + MAX_SLOTS * (2 * CHANNELS + columns) * size_of::<f32>()
+                + StackWork::bytes_for(MAX_SLOTS, widest, feedforward),
+        );
+        let mut stack = StackWork::default();
+        stack.reserve(MAX_SLOTS, widest, feedforward, &arena);
+        Work {
+            stack,
+            ids: Vec::with_capacity_in(MAX_SLOTS, arena.clone()),
+            edges: Vec::with_capacity_in(MAX_SLOTS + 1, arena.clone()),
+            x: fill(&arena, MAX_SLOTS * CHANNELS),
+            hidden: fill(&arena, MAX_SLOTS * CHANNELS),
+            scores: fill(&arena, MAX_SLOTS * columns),
+        }
+    }
+}
+
 /// The neural G2P: a model and its work space.
 pub struct NeuralG2p {
     language: Language,
@@ -233,9 +271,7 @@ pub struct NeuralG2p {
     slot_layers: usize,
     shape: Shape,
     tensors: Vec<Vec<f32>>,
-    work: StackWork,
-    /// The slots that `work` has space for.
-    space: usize,
+    work: Work,
     /// The reading of each sentence of the run: the checks, the clock and the voice read the same
     /// texts.
     kept: HashMap<(Vec<char>, Vec<Given>), Reading>,
@@ -335,6 +371,7 @@ impl NeuralG2p {
             let matrix = shape.len() == 2 && !table && !name.contains("depthwise");
             tensors.push(if matrix { pack(&values, shape[0], shape[1]) } else { values });
         }
+        let work = Work::new(shape.feedforward, symbols.len() + 1);
         Ok(NeuralG2p {
             language,
             characters: characters.into_iter().zip(1..).collect(),
@@ -346,8 +383,7 @@ impl NeuralG2p {
             slot_layers,
             shape,
             tensors,
-            work: StackWork::default(),
-            space: 0,
+            work,
             kept: HashMap::new(),
         })
     }
@@ -417,24 +453,7 @@ impl NeuralG2p {
         if chars.is_empty() {
             return Ok(Reading::default());
         }
-        let ids: Vec<usize> =
-            chars.iter().map(|c| self.characters.get(c).copied().unwrap_or(BLANK)).collect();
-        // The first slot of each character, and the end.
-        let mut edges = Vec::with_capacity(chars.len() + 1);
-        let mut total = 0;
-        for (&c, &id) in chars.iter().zip(&ids) {
-            edges.push(total);
-            total += if id == BLANK { 1 } else { slots(c) };
-        }
-        edges.push(total);
-        if total > MAX_SLOTS {
-            return Err(format!(
-                "a sentence of {} characters is too long for the G2P",
-                chars.len()
-            ));
-        }
-        let mut scores = self.logits(&ids, &edges);
-        scores.chunks_exact_mut(self.symbols.len() + 1).for_each(log_softmax);
+        self.infer(chars)?;
         let mut choices: Vec<Choice> = given
             .iter()
             .map(|(first, last, ipa)| Choice {
@@ -451,29 +470,41 @@ impl NeuralG2p {
             }
         }
         choices.sort_by_key(|c| c.first);
-        Ok(self.choose(chars, &edges, &scores, &choices))
+        let slots = self.work.edges[chars.len()];
+        let scores = &self.work.scores[..slots * (self.symbols.len() + 1)];
+        Ok(self.choose(chars, &self.work.edges, scores, &choices))
     }
 
-    /// The scores of each symbol in each slot: [slots, symbols + 1].
-    fn logits(&mut self, ids: &[usize], edges: &[usize]) -> Vec<f32> {
-        let total = edges[ids.len()];
-        if total > self.space {
-            let rows = total.next_power_of_two();
-            let feedforward = self.shape.feedforward;
-            let arena = Arena::with_bytes(StackWork::bytes_for(rows, rows, feedforward));
-            self.work = StackWork::default();
-            self.work.reserve(rows, rows, feedforward, &arena);
-            self.space = rows;
+    /// One inference: the log chance of each symbol in each slot of the sentence `chars`, in the work
+    /// space. It allocates nothing. A sentence with too many slots for the work space is an error.
+    pub fn infer(&mut self, chars: &[char]) -> Result<&[f32], String> {
+        let Work { stack: work, ids, edges, x, hidden, scores } = &mut self.work;
+        let id = |c: &char| self.characters.get(c).copied().unwrap_or(BLANK);
+        let width = |c: &char| if id(c) == BLANK { 1 } else { slots(*c) };
+        let total: usize = chars.iter().map(width).sum();
+        if total > MAX_SLOTS {
+            return Err(format!(
+                "a sentence of {} characters is too long for the G2P",
+                chars.len()
+            ));
         }
+        ids.clear();
+        ids.extend(chars.iter().map(id));
+        edges.clear();
+        edges.push(0);
+        let mut end = 0;
+        edges.extend(chars.iter().map(|c| {
+            end += width(c);
+            end
+        }));
         let t = &self.tensors;
-        let row = |table: &[f32], i: usize| table[i * CHANNELS..(i + 1) * CHANNELS].to_vec();
-        let mut x: Vec<f32> = ids.iter().flat_map(|&id| row(&t[0], id)).collect();
-        let mut hidden = vec![0.0; x.len()];
+        for (row, &id) in x.as_chunks_mut::<CHANNELS>().0.iter_mut().zip(ids.iter()) {
+            row.copy_from_slice(&t[0][id * CHANNELS..][..CHANNELS]);
+        }
         let encoder = 4..4 + self.layers * BLOCK_TENSORS + 2;
         let decoder = encoder.end..t.len();
-        stack(self.shape, &t[encoder], self.layers, &mut x, ids.len(), &mut hidden, &mut self.work);
-        let x = take(&mut x, total * CHANNELS);
-        for (i, h) in hidden.as_chunks::<CHANNELS>().0.iter().enumerate() {
+        stack(self.shape, &t[encoder], self.layers, x, ids.len(), hidden, work);
+        for (i, h) in hidden.as_chunks::<CHANNELS>().0[..ids.len()].iter().enumerate() {
             for slot in edges[i]..edges[i + 1] {
                 let within = &t[1][(slot - edges[i]) * CHANNELS..][..CHANNELS];
                 for c in 0..CHANNELS {
@@ -481,12 +512,12 @@ impl NeuralG2p {
                 }
             }
         }
-        let y = take(&mut hidden, total * CHANNELS);
-        stack(self.shape, &t[decoder], self.slot_layers, x, total, y, &mut self.work);
+        stack(self.shape, &t[decoder], self.slot_layers, x, total, hidden, work);
         let n = self.symbols.len() + 1;
-        let mut out = vec![0.0; total * n];
-        linear(y, total, CHANNELS, &t[2], &t[3], n, &mut out, false, &mut self.work.gemm);
-        out
+        let scores = &mut scores[..total * n];
+        linear(hidden, total, CHANNELS, &t[2], &t[3], n, scores, false, &mut work.gemm);
+        scores.chunks_exact_mut(n).for_each(log_softmax);
+        Ok(scores)
     }
 
     /// True when each word of `ipa` can be a word, and there is one or more: each has the shape of
