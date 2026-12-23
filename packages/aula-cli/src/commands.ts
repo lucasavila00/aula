@@ -51,6 +51,7 @@ import { loadMusicBed, musicStems, pickBed, seriesChecks } from "aula-music";
 import { type NarratedChapter, projectNarrator, type NarratorCapability } from "aula-voice";
 import {
   checkTimed,
+  chapterReadings,
   checkedChapter,
   clockPredicted,
   checkModel,
@@ -893,6 +894,19 @@ export async function diffSnapshots(
   const engine = await getEngineMemoized(capabilities);
   const text = planned(capabilities, () => engine.engine.diffSnapshots(baseText, headText));
   capabilities.log.write(text);
+  return true;
+}
+
+/** `aula tokens <chapter>`: for each `say` of the chapters `given` (`<chapter>` or `<chapter>:<line>`),
+ * one JSON line with its file, its line, its text and the phonemes of its speech. */
+export async function chapterTokens(
+  capabilities: Capabilities<AssetsCapability | LogCapability | RunStorageCapability>,
+  project: ResolvedVideo,
+  given: readonly string[],
+  files: Host,
+): Promise<boolean> {
+  for (const { place, text, phonemes } of await chapterReadings(capabilities, project, files, given))
+    capabilities.log.out(JSON.stringify({ file: place.file, line: place.line, text, phonemes }));
   return true;
 }
 

@@ -140,7 +140,10 @@ struct Sentence {
 }
 
 /// The phonemes of the sentence `words` that the model reads.
-fn sentence_phonemes(reader: &mut dyn Reader, words: &[String]) -> Result<String, Diagnostic> {
+pub(crate) fn sentence_phonemes(
+    reader: &mut dyn Reader,
+    words: &[String],
+) -> Result<String, Diagnostic> {
     Ok(tokens::keep_vocab(&reader.phonemes(&words.join(" "))?))
 }
 

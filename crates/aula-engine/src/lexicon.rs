@@ -15,20 +15,87 @@
 //! the same phonemizer (`timesOfWords`), so the lexicon gives it the same phonemes there.
 
 use aula_site::catalog::NarrationLanguage;
-use aula_voice_g2p::spoken::{self, CLOSING, Language, OPENING, marks};
+use aula_voice_g2p::spoken::{self, Language, OPENING, is_end_mark, marks};
 use unicode_normalization::UnicodeNormalization;
 
-/// The symbols of the phonemes of English: those that the neural G2P writes. Each is in the token
-/// table of the voices, which has other symbols too (`A` for eɪ), so a reading with one
-/// of those is an error.
-const ENGLISH_SYMBOLS: &str = " ;:,.!?—…\"()“”ˈˌː\u{303}aæɑɒɔəɛɜeiɪuʊʌbdfhjklmnpstvwxzðŋɡɹʃʒθʤʧ";
+/// The symbols of the phonemes of a language: those that its neural G2P writes. Each is of the token
+/// table of the voices, which has other symbols too (`A` for eɪ), so a reading with one of those is
+/// an error.
+pub(crate) struct Symbols {
+    /// The symbols of one character.
+    one: &'static str,
+    /// The symbols of more characters. A part of one is not a symbol, if it is not in `one` too.
+    more: &'static [&'static str],
+}
 
-/// The symbols of the phonemes of Portuguese, as [`ENGLISH_SYMBOLS`].
-const PORTUGUESE_SYMBOLS: &str = " ;:,.!?—…\"()“”ˈˌ\u{303}aɐɛeiɪɔouʊbdfjklmnpstvwxzɡɲɾrʃʎʒʤʧ";
+impl Symbols {
+    /// The symbol at the start of `phonemes`: the longest one.
+    fn first<'a>(&self, phonemes: &'a str) -> Option<&'a str> {
+        let more = self.more.iter().filter(|s| phonemes.starts_with(**s)).map(|s| s.len()).max();
+        let one = || phonemes.chars().next().filter(|c| self.one.contains(*c)).map(char::len_utf8);
+        more.or_else(one).map(|length| &phonemes[..length])
+    }
 
-/// The symbols of the phonemes of Spanish, as [`ENGLISH_SYMBOLS`]. The G2P also writes "¿" and "¡", which
-/// are not in the token table: the narrator leaves them out.
-const SPANISH_SYMBOLS: &str = " ;:,.!?—…\"()“”¿¡ˈˌaeioubdfjklmnpstwxɡɲɾrʃʝʧ";
+    /// The characters of `phonemes` that are not a part of a symbol, each one time.
+    pub(crate) fn other(&self, phonemes: &str) -> String {
+        let mut other = String::new();
+        let mut rest = phonemes;
+        while let Some(c) = rest.chars().next() {
+            let symbol = self.first(rest);
+            if symbol.is_none() && !other.contains(c) {
+                other.push(c);
+            }
+            rest = &rest[symbol.map_or(c.len_utf8(), str::len)..];
+        }
+        other
+    }
+
+    /// True when the one character `c` is a symbol.
+    pub(crate) fn has(&self, c: char) -> bool {
+        self.one.contains(c)
+    }
+}
+
+/// The symbols of English. A long vowel and a diphthong are each one symbol.
+const ENGLISH_SYMBOLS: Symbols = Symbols {
+    one: " ;:,.!?—…\"()“”ˈˌæɒəɛɪiʊuʌbdfhjklmnpstvwxzðŋɡɹʃʒθʤʧ",
+    more: &[
+        "eɪ",
+        "aɪ",
+        "aʊ",
+        "ɔɪ",
+        "əʊ",
+        "ɪə",
+        "ɛə",
+        "ʊə",
+        "iː",
+        "uː",
+        "ɑː",
+        "ɔː",
+        "ɜː",
+        "æ\u{303}",
+        "æ\u{303}ː",
+        "ɑ\u{303}",
+        "ɑ\u{303}ː",
+        "ɒ\u{303}",
+        "ɒ\u{303}ː",
+        "ɔ\u{303}",
+        "ɔ\u{303}ː",
+        "ɛ\u{303}",
+        "ɛ\u{303}ː",
+    ],
+};
+
+/// The symbols of Portuguese. The tilde can be on each vowel.
+const PORTUGUESE_SYMBOLS: Symbols = Symbols {
+    one: " ;:,.!?—…\"()“”ˈˌ\u{303}aɐɛeiɪɔouʊbdfjklmnpstvwxzɡɲɾrʃʎʒʤʧ",
+    more: &[],
+};
+
+/// The symbols of Spanish. The G2P also writes "¿" and "¡", which are not in the token table: the
+/// narrator leaves them out.
+const SPANISH_SYMBOLS: Symbols =
+    Symbols { one: " ;:,.!?—…\"()“”¿¡ˈˌaeioubdfjklmnpstwxɡɲɾrʃʝʧ", more: &[] };
 
 /// Each word, in lower case, and its phonemes. The match has any case. The phonemes use the
 /// symbols of the English G2P ([`ENGLISH_SYMBOLS`]), with each stress mark before its vowel. The
@@ -256,7 +323,7 @@ fn token(token: &str) -> String {
 /// tokens go to [`token`] whole (`WASM-based`, `SHA-256`).
 fn hyphens(t: &str) -> String {
     let parts: Vec<&str> = t.split('-').collect();
-    let later = |p: &&str| entry(p.trim_end_matches(|c| CLOSING.contains(c))).is_some();
+    let later = |p: &&str| entry(p.trim_end_matches(is_end_mark)).is_some();
     if parts.len() > 1 && parts.iter().skip(1).any(later) && parts.iter().all(|p| !p.is_empty()) {
         parts.into_iter().map(token).collect::<Vec<_>>().join(" ")
     } else {
@@ -527,7 +594,9 @@ impl Project {
             plain.push_str(&text[at..start]);
             at = start + t.len();
             let (lead, core, trail) = marks(t);
-            let found = (!core.is_empty() && !aula_stage::has_inline_form(t))
+            // A key `n` is not the `n` of the English "n factorial".
+            let factorial = self.possessive && spoken::en::is_factorial(core, trail);
+            let found = (!core.is_empty() && !factorial && !aula_stage::has_inline_form(t))
                 .then(|| self.readings(core))
                 .flatten();
             match found {
@@ -613,11 +682,11 @@ impl FrontEnd {
     }
 
     /// The symbols that the neural G2P of this front end writes.
-    pub(crate) fn symbols(self) -> &'static str {
+    pub(crate) fn symbols(self) -> &'static Symbols {
         match self {
-            FrontEnd::British => ENGLISH_SYMBOLS,
-            FrontEnd::Portuguese => PORTUGUESE_SYMBOLS,
-            FrontEnd::Spanish => SPANISH_SYMBOLS,
+            FrontEnd::British => &ENGLISH_SYMBOLS,
+            FrontEnd::Portuguese => &PORTUGUESE_SYMBOLS,
+            FrontEnd::Spanish => &SPANISH_SYMBOLS,
         }
     }
 
@@ -626,11 +695,12 @@ impl FrontEnd {
         self == FrontEnd::British
     }
 
-    /// The symbols of the given phonemes `phonemes` that the voices of this language do not read.
+    /// The characters of the given phonemes `phonemes` that are in no symbol that the voices of this
+    /// language read.
     fn unread_symbols(self, phonemes: &str) -> String {
-        let reads = |c: char| self.symbols().contains(c) && aula_voice_tts::tokens::is_phoneme(c);
-        let mut unread = String::new();
-        for c in phonemes.chars().filter(|&c| !reads(c)) {
+        let mut unread = self.symbols().other(phonemes);
+        // "¿" and "¡" are symbols of the G2P, but not of the voices.
+        for c in phonemes.chars().filter(|&c| !aula_voice_tts::tokens::is_phoneme(c)) {
             if !unread.contains(c) {
                 unread.push(c);
             }
@@ -925,18 +995,19 @@ mod project_tests {
                 entry("Mobject", Some("M object"), Some("ɛm/x")),
                 entry("x", None, Some(" ")),
                 entry("Felix", Some(" "), Some("fˈilɪks")),
-                entry("vin", None, Some("v\u{e3}")),
+                entry("cat", None, Some("kˈat")),
+                entry("eye", None, Some("ˈaɪ aʊ")),
                 entry("ich", None, Some("ɪç")),
             ],
             super::FrontEnd::British,
         );
         // A say with a problem is left out, and so are phonemes with a problem: "Mobject" keeps
         // its say, and "Felix" its phonemes.
-        // The one character "ã" becomes the two symbols of the model. "ç" is one symbol of the token table,
-        // so it stays, and the English G2P has no such symbol.
+        // "ç" is one symbol of the token table, so it stays, and the English G2P has no such symbol.
+        // An English "a" is a symbol only in "aɪ" and "aʊ".
         assert_eq!(
-            lexicon.apply("aula GB Mobject x Felix vin"),
-            "[aula](/ˈaʊlə/) GB Mobject x [Felix](/fˈilɪks/) [vin](/va\u{303}/)"
+            lexicon.apply("aula GB Mobject x Felix cat eye"),
+            "[aula](/ˈaʊlə/) GB Mobject x [Felix](/fˈilɪks/) cat [eye](/ˈaɪ aʊ/)"
         );
         assert_eq!(
             lexicon.split("Mobject"),
@@ -951,6 +1022,7 @@ mod project_tests {
                 r#"lexicon: the aula phonemes of "Mobject" have symbols that the voices do not read: "/""#,
                 r#"lexicon: the reading of "x" has no phonemes"#,
                 r#"lexicon: the say of "Felix" is empty"#,
+                r#"lexicon: the aula phonemes of "cat" have symbols that the voices do not read: "a""#,
                 r#"lexicon: the aula phonemes of "ich" have symbols that the voices do not read: "ç""#,
             ]
         );
@@ -998,6 +1070,34 @@ mod project_tests {
                 "gigabytes/"
             );
         }
+    }
+
+    #[test]
+    fn a_word_before_each_end_mark_is_the_word() {
+        let p = project();
+        for end in [".", "?", "!", "…", "?!", "!\"", "!)", "]…"] {
+            assert_eq!(p.apply(&format!("aula{end}")), format!("[aula](/ˈaʊlə/){end}"));
+        }
+        // The factorial is not the word "n".
+        let n = Project::new(vec![("n".into(), "ˈɛn".into())]);
+        assert_eq!(n.apply("n! n."), "n! [n](/ˈɛn/).");
+    }
+
+    #[test]
+    fn each_language_has_its_symbols() {
+        let unread = |front_end: FrontEnd, phonemes| front_end.unread_symbols(phonemes);
+        for (phonemes, other) in [
+            ("ˈastɹə", "a"),
+            ("ˈaɪ aʊ nˈaɪəz", ""),
+            ("bˈA1d", "A1"),
+            ("ɹɛstəɹˈɒ\u{303} kˈɔː", ""),
+            ("kˈɔt ɡˈet", "ɔe"),
+        ] {
+            assert_eq!(unread(FrontEnd::British, phonemes), other, "{phonemes}");
+        }
+        assert_eq!(unread(FrontEnd::Portuguese, "ˈastɾa a\u{303} kˈɔt"), "");
+        assert_eq!(unread(FrontEnd::Spanish, "ˈastɾa"), "");
+        assert_eq!(unread(FrontEnd::Spanish, "¿sˈi"), "¿");
     }
 
     #[test]

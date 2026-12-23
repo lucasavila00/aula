@@ -2997,6 +2997,21 @@ impl Guest for Component {
             crate::lexicon::FrontEnd::of(language.into()),
         )
     }
+    fn chapter_readings(
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
+        title: bindings::aula::engine::types::Location,
+        cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
+        text: Option<bindings::aula::engine::types::ChapterText>,
+        cue: Option<u32>,
+    ) -> Result<Vec<bindings::exports::aula::engine::engine::SayReading>, Diagnostic> {
+        text::chapter_readings(
+            crate::convert::place(&title),
+            cues,
+            text,
+            cue.map(|i| i as usize),
+            crate::lexicon::FrontEnd::of(language.into()),
+        )
+    }
     fn unclear_words(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         words: Vec<String>,
@@ -3031,8 +3046,9 @@ impl Guest for Component {
     fn tokens_language(
         language: Option<String>,
         video: Option<String>,
+        chapters: bool,
     ) -> Result<Option<bindings::aula::engine::types::NarrationLanguage>, Diagnostic> {
-        command::tokens_language(language, video)
+        command::tokens_language(language, video, chapters)
     }
     fn one_version(
         cli: String,

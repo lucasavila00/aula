@@ -153,7 +153,7 @@ describe("aula", () => {
         "fixtures",
       );
     }
-    expectFails(["tokens", "fixtures"], "unexpected argument fixtures");
+    expectFails(["install", "fixtures"], "unexpected argument fixtures");
     expect(commandList()).not.toContain("--repository");
   });
 

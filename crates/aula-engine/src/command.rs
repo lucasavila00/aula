@@ -27,11 +27,12 @@ fn tags() -> String {
 }
 
 /// The language of `aula tokens` from `--language <tag>` and `--video <id>`
-/// (`tokens-language`): the tag must be one of the catalog's, `--language` takes no `--video`,
-/// and without `--video` a language is needed.
+/// (`tokens-language`): the tag must be one of the catalog's, `--language` takes no `--video` and no
+/// chapter, and a language is needed without `--video` and with no chapter (`chapters` false).
 pub(crate) fn tokens_language(
     language: Option<String>,
     video: Option<String>,
+    chapters: bool,
 ) -> Result<Option<NarrationLanguage>, Diagnostic> {
     let hint = "run `aula tokens --help`";
     if let Some(tag) = language {
@@ -43,16 +44,17 @@ pub(crate) fn tokens_language(
                 "wrong-argument",
             ));
         };
-        if video.is_some() {
+        if video.is_some() || chapters {
+            let other = if video.is_some() { "--video" } else { "<chapter>" };
             return Err(crate::convert::err_code(
-                format!("aula tokens --language {tag} takes no --video"),
+                format!("aula tokens --language {tag} takes no {other}"),
                 Some(hint),
                 "wrong-argument",
             ));
         }
         return Ok(Some(language.into()));
     }
-    if video.is_none() {
+    if video.is_none() && !chapters {
         return Err(crate::convert::err_code(
             format!("aula tokens needs --language <language> ({}) or --video <id>", tags()),
             Some(hint),
@@ -191,18 +193,21 @@ mod tests {
     #[test]
     fn tokens_language_checks_the_tag_the_video_and_the_requirement() {
         assert_eq!(
-            tokens_language(Some("pt-BR".into()), None).unwrap(),
+            tokens_language(Some("pt-BR".into()), None, false).unwrap(),
             Some(NarrationLanguage::PtBr)
         );
-        assert_eq!(tokens_language(None, Some("talk".into())).unwrap(), None);
-        let wrong = tokens_language(Some("fr".into()), None).unwrap_err();
+        assert_eq!(tokens_language(None, Some("talk".into()), false).unwrap(), None);
+        assert_eq!(tokens_language(None, None, true).unwrap(), None);
+        let chapter = tokens_language(Some("en".into()), None, true).unwrap_err();
+        assert_eq!(chapter.message, "aula tokens --language en takes no <chapter>");
+        let wrong = tokens_language(Some("fr".into()), None, false).unwrap_err();
         assert_eq!(wrong.code.as_deref(), Some("wrong-argument"));
         assert_eq!(wrong.message, "--language fr must be one of en, pt-BR, es");
         assert_eq!(wrong.hint.as_deref(), Some("run `aula tokens --help`"));
-        let both = tokens_language(Some("en".into()), Some("talk".into())).unwrap_err();
+        let both = tokens_language(Some("en".into()), Some("talk".into()), false).unwrap_err();
         assert_eq!(both.message, "aula tokens --language en takes no --video");
         assert_eq!(both.hint.as_deref(), Some("run `aula tokens --help`"));
-        let absent = tokens_language(None, None).unwrap_err();
+        let absent = tokens_language(None, None, false).unwrap_err();
         assert_eq!(
             absent.message,
             "aula tokens needs --language <language> (en, pt-BR, es) or --video <id>"
