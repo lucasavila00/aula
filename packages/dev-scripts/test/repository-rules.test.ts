@@ -33,22 +33,22 @@ export default AulaSeries({ id: "all", title: "All", videos: [one, two] });
       "second/index.ts": noChapters("two", 'import { c } from "../shared/words.ts";\nexport const d = c;'),
       "shared/words.ts": 'import { b } from "../one/index.ts";\nexport const c = b;\n',
       "helpers.ts": "export const a = 1;\n",
-      // No module imports these.
+      // No module imports these. Only the names of the code files have a check.
       "README.md": "",
-      ".hidden/Not Read.txt": "",
+      Dockerfile: "",
+      "Inter-OFL.txt": "",
+      ".hidden/Not Read.ts": "",
       "one/Chart Final (2).svg": "",
       "one/OldDrafts/maçã-verde.test.ts": "",
+      "one/OldDrafts/WhatInterestIs.ts": "",
       // Another repository.
       "Other/aula.json": aulaJson({}),
       "Other/Bad Name.ts": "",
     });
     expect(said(await files.run(["check"]))).toMatchInlineSnapshot(`
-      "one/Chart Final (2).svg
-        1:1 warning[file-names]: the file name Chart Final (2).svg is not kebab-case (the pattern **)
-            fix: rename it to chart-final-2.svg
-      one/OldDrafts
-        1:1 warning[file-names]: the folder name OldDrafts is not kebab-case (the pattern **/)
-            fix: rename it to old-drafts
+      "one/OldDrafts/WhatInterestIs.ts
+        1:1 warning[file-names]: the file name WhatInterestIs.ts is not kebab-case (the pattern **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs})
+            fix: rename it to what-interest-is.ts
       second/index.ts
         4:16 warning[repository-layout]: video two: the video module second/index.ts is not two/index.ts
              fix: move the video module to two/index.ts
@@ -60,7 +60,7 @@ export default AulaSeries({ id: "all", title: "All", videos: [one, two] });
       shared/words.ts
         1:19 warning[repository-import]: the shared module shared/words.ts imports one/index.ts, which is not in shared/ or a package
              fix: import only files of shared/ and packages from shared/
-      repository: 2 videos, 0 errors, 6 warnings, 0 open moves, 0 notes
+      repository: 2 videos, 0 errors, 5 warnings, 0 open moves, 0 notes
       next: aula timeline --video one
       exit 0
       "
@@ -70,7 +70,7 @@ export default AulaSeries({ id: "all", title: "All", videos: [one, two] });
 
     await files.write({
       "theme.ts": methodTheme(`{
-        "file-names": ["error", { names: { "one/**": "snake_case", "one/**/*.ts": "any", "**/": "PascalCase", "one/": "any" } }],
+        "file-names": ["error", { names: { "one/**": "snake_case", "one/**/*.ts": "any" } }],
         "repository-layout": "off",
         "repository-import": "off",
       }`),
@@ -79,13 +79,7 @@ export default AulaSeries({ id: "all", title: "All", videos: [one, two] });
       "one/Chart Final (2).svg
         1:1 error[file-names]: the file name Chart Final (2).svg is not snake_case (the pattern one/**)
             fix: rename it to chart_final_2.svg
-      second
-        1:1 error[file-names]: the folder name second is not PascalCase (the pattern **/)
-            fix: rename it to Second
-      shared
-        1:1 error[file-names]: the folder name shared is not PascalCase (the pattern **/)
-            fix: rename it to Shared
-      repository: 2 videos, 3 errors, 0 warnings, 0 open moves, 0 notes
+      repository: 2 videos, 1 errors, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -93,13 +87,13 @@ export default AulaSeries({ id: "all", title: "All", videos: [one, two] });
 
     await files.write({
       "theme.ts": methodTheme(`{
-        "file-names": ["warn", { names: { "**": "kebab" as never } }],
+        "file-names": ["warn", { names: { "**/*.ts": "kebab" as never } }],
         "repository-layout": "off",
         "repository-import": "off",
       }`),
     });
     expect(said(await files.run(["check"]))).toMatchInlineSnapshot(`
-      "warning[file-names]: the pattern ** has the style "kebab", which is not a style
+      "warning[file-names]: the pattern **/*.ts has the style "kebab", which is not a style
       fix: give the pattern one of these: kebab-case, camelCase, PascalCase, snake_case, any
       repository: 2 videos, 0 errors, 1 warnings, 0 open moves, 0 notes
       next: aula timeline --video one

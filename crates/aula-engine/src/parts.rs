@@ -10,7 +10,7 @@ use aula_diagnostic as d;
 use crate::bindings::aula::engine::types::{Diagnostic, Location};
 use crate::bindings::exports::aula::engine::engine::{
     BundleGraph, BundleVideo, RepositoryFacts, RepositoryFile, RepositoryImport, RepositoryInfo,
-    RepositoryModule, RepositoryVideo, TreeFile,
+    RepositoryModule, RepositoryVideo,
 };
 use aula_site::paths::{relative, resolve};
 
@@ -42,7 +42,7 @@ pub(crate) fn repository_facts(
     graph: &BundleGraph,
     videos: &[BundleVideo],
     info: &RepositoryInfo,
-    files: Vec<TreeFile>,
+    files: Vec<String>,
 ) -> RepositoryFacts {
     let folder = resolve(&info.tree_root, &info.root);
     let path = |module: &str| relative(&folder, &resolve(&info.tree_root, module));
@@ -91,10 +91,9 @@ pub(crate) fn repository_facts(
         theme: info.theme.as_deref().map(path),
         files: files
             .into_iter()
-            .map(|TreeFile { path, kind }| RepositoryFile {
+            .map(|path| RepositoryFile {
                 place: start(relative(&info.cwd, &resolve(&folder, &path))),
                 path,
-                kind,
             })
             .collect(),
         modules,
