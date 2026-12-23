@@ -6,9 +6,9 @@ use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
     BedDucks, BedMix, BundleRead, BundledContent, BundledFile, DownloadFailure, Gender, Guest,
-    HostedFile, LanguageInfo, MusicInstrument, MusicTrack, NamedFile, NarrationCatalog, PagePath,
-    Paths, PinnedFile, PlayerPageData, PlayerPageOptions, Provider, SeriesPaths, SiteHost,
-    SiteOptions, SiteVideo, VideoPaths, Voice, VoicePins,
+    HostedFile, LanguageFiles, LanguageInfo, MusicInstrument, MusicTrack, NamedFile,
+    NarrationCatalog, PagePath, Paths, PinnedFile, PlayerPageData, PlayerPageOptions, Provider,
+    SeriesPaths, SiteHost, SiteOptions, SiteVideo, VideoPaths, Voice, VoicePins,
 };
 use aula_site::catalog;
 
@@ -201,6 +201,13 @@ impl Guest for Component {
             sample_rate: catalog::SAMPLE_RATE,
             fps: catalog::FPS,
             sentence_words: catalog::SENTENCE_WORDS as u32,
+            text_models: aula_site::text_models::text_models()
+                .into_iter()
+                .map(|(language, files)| LanguageFiles {
+                    language: language.into(),
+                    files: files.into_iter().map(wit_pinned).collect(),
+                })
+                .collect(),
             tracks: aula_site::stems::tracks()
                 .iter()
                 .map(|track| MusicTrack {

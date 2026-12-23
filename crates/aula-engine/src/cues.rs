@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::SpokenCue;
+use crate::bindings::exports::aula::engine::engine::{UnclearKind, UnclearWord};
 use crate::bindings::exports::aula::engine::tts::{
     CueKey, CuePhonemes, CueSpeech, KeptClock, KeptReference, KeptTiming, NoSpeech,
 };
@@ -177,7 +178,7 @@ fn clock_json(clock: &KeptClock) -> Value {
             json!({
                 "phonemes": &cue.phonemes,
                 "alone": &cue.alone,
-                "unknowns": &cue.unknowns,
+                "guesses": cue.guesses.iter().map(guess_json).collect::<Vec<_>>(),
             }),
         );
     }
@@ -264,10 +265,13 @@ fn optional_u32_list(map: &Map<String, Value>, field: &str) -> Result<Option<Vec
     }
 }
 
-fn string_list(map: &Map<String, Value>, field: &str) -> Result<Vec<String>, String> {
+fn list<'a>(map: &'a Map<String, Value>, field: &str) -> Result<&'a Vec<Value>, String> {
     let value = map.get(field).ok_or_else(|| format!("missing field `{field}`"))?;
-    let items = value.as_array().ok_or_else(|| format!("{field}: expected an array"))?;
-    items
+    value.as_array().ok_or_else(|| format!("{field}: expected an array"))
+}
+
+fn string_list(map: &Map<String, Value>, field: &str) -> Result<Vec<String>, String> {
+    list(map, field)?
         .iter()
         .enumerate()
         .map(|(index, item)| {
@@ -278,12 +282,32 @@ fn string_list(map: &Map<String, Value>, field: &str) -> Result<Vec<String>, Str
         .collect()
 }
 
+/// A word that the G2P guesses, as JSON: `unsure` is true for a word that it knows.
+fn guess_json(guess: &UnclearWord) -> Value {
+    json!({
+        "word": &guess.word,
+        "unsure": guess.kind == UnclearKind::Unsure,
+        "reading": &guess.reading,
+    })
+}
+
+fn parse_guess(value: &Value) -> Result<UnclearWord, String> {
+    let map = object(value, "guess")?;
+    let unsure = map.get("unsure").and_then(Value::as_bool);
+    let unsure = unsure.ok_or_else(|| "unsure: expected true or false".to_string())?;
+    Ok(UnclearWord {
+        word: required_string(map, "word")?.to_string(),
+        kind: if unsure { UnclearKind::Unsure } else { UnclearKind::Unknown },
+        reading: required_string(map, "reading")?.to_string(),
+    })
+}
+
 fn parse_cue(value: &Value) -> Result<CuePhonemes, String> {
     let map = object(value, "cue")?;
     Ok(CuePhonemes {
         phonemes: required_string(map, "phonemes")?.to_string(),
         alone: string_list(map, "alone")?,
-        unknowns: string_list(map, "unknowns")?,
+        guesses: list(map, "guesses")?.iter().map(parse_guess).collect::<Result<_, _>>()?,
     })
 }
 

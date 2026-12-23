@@ -51,10 +51,12 @@ export const ENGLISH_WEIGHTS = englishWeights;
 /** The path of aula-voice's weight file on a site, from the site root. */
 export const SITE_WEIGHTS = await siteUrlOf(bag, ENGLISH_WEIGHTS);
 
+/** The files of the English G2P. */
+export const ENGLISH_G2P = CATALOG.textModels.filter((one) => one.language === "en").flatMap((one) => one.files);
+
 const SITE_URLS = new Map<string, string>([[ENGLISH_WEIGHTS.sha256, SITE_WEIGHTS]]);
-for (const voice of CATALOG.voices) {
-  for (const file of voice.files) SITE_URLS.set(file.sha256, await siteUrlOf(bag, file));
-}
+for (const file of [...ENGLISH_G2P, ...CATALOG.voices.flatMap((voice) => voice.files)])
+  SITE_URLS.set(file.sha256, await siteUrlOf(bag, file));
 
 /** Where a site with copies serves `file`, from the site root. */
 export function siteUrl(file: PinnedFile): string {
@@ -70,5 +72,5 @@ export const isSiteWeights = (url: string): boolean => new URL(url).pathname.end
 const STEM_HOST = CATALOG.tracks[0]?.instruments[0]?.takes[0]?.host ?? "";
 
 export const isHosted = (url: string): boolean =>
-  CATALOG.voices.some((voice) => voice.files.some((file) => url.startsWith(file.host))) ||
+  [...ENGLISH_G2P, ...CATALOG.voices.flatMap((voice) => voice.files)].some((file) => url.startsWith(file.host)) ||
   (STEM_HOST !== "" && url.startsWith(STEM_HOST));

@@ -150,4 +150,4 @@ Open limits that we keep. Do not report them again. If one causes a real problem
 | aula-voice-tts runs on one thread (30× real time is enough). | #366 |
 | aula does not stop chapter code that uses `Math.random()`, `Date` or outside state. | #414 |
 | Playwright's WebKit on Linux sometimes freezes during playback. Re-run the job. Remove this row when Playwright ships WebKit r2411. | #1565 |
-| eSpeak NG reads some words badly (for example a hyphenated or dotted word such as `aula-cloud`). The fix is a lexicon entry in the video, not a change to the engine. | #2012 |
+| A G2P (the English one, or eSpeak NG) reads some words badly (for example a hyphenated or dotted word such as `aula-cloud`). The fix is a lexicon entry in the video, not a change to the engine. | #2012 |

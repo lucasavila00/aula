@@ -1,116 +1,18 @@
-//! English text to the phonemes of the narrator. It is a port of misaki's British path, the G2P of
-//! Kokoro, with the tokenizer and the part-of-speech tagger of spaCy. With it, aula gets the
-//! phonemes that Kokoro gets, with no Python.
+//! The front ends of the narrator: text to phonemes.
+//!
+//! - `neural`: the neural G2P of aula-voice for English. One pass of a small transformer gives the
+//!   phonemes, with no dictionary, no tagger and no eSpeak NG. The model is a file of the asset host.
+//! - `espeak`: misaki's `EspeakG2P` for Brazilian Portuguese and Spanish, over eSpeak NG.
+//! - `spoken`: numbers, amounts, dates and symbols as words, for each language.
 //!
 //! It is a separate crate because the front end of the narrator is a different job from the
-//! model: it has its own reference (misaki and spaCy) and its own parity tests. eSpeak NG is not in
-//! this crate. The caller gives it, so this crate stays plain Rust, and eSpeak NG stays a separate
-//! component.
+//! model: it has its own references (aula-voice and misaki) and its own parity tests. eSpeak
+//! NG is not in this crate. The caller gives it, so this crate stays plain Rust, and eSpeak NG stays
+//! a separate component.
 
-pub mod en;
 pub mod espeak;
+pub mod neural;
 pub mod numbers;
-pub mod pyunicode;
 pub mod spoken;
-pub mod tagger;
-pub mod tokenizer;
 
-pub use en::Error;
 pub use espeak::Espeak;
-
-/// The labels of the English tagger (`tools/export_tagger.py`): 180 bytes, compiled in.
-const LABELS_EN: &str = include_str!("../data/labels_en.txt");
-
-/// The most tagger tokens in one text: the work space of the tagger, sized once at load. A
-/// longer text is an error.
-pub const MAX_TOKENS: usize = tagger::SCRATCH_TOKENS;
-
-/// misaki's fallback. It keeps each text that it reads.
-struct Fallback<'a> {
-    espeak: &'a mut dyn Espeak,
-    read: Vec<String>,
-}
-
-impl en::Fallback for Fallback<'_> {
-    fn phonemes(&mut self, text: &str) -> Option<String> {
-        self.read.push(text.to_string());
-        espeak::fallback(text, self.espeak)
-    }
-}
-
-/// misaki's British G2P with its data.
-pub struct G2p {
-    inner: en::G2p,
-}
-
-impl G2p {
-    /// The G2P from the prebuilt binary tables of [`en::Lexicon::from_bin`] and the tagger weights of the
-    /// static data: each slice borrows the caller's memory for the life of the G2P.
-    pub fn from_static_parts(
-        gold: &'static [u8],
-        silver: &'static [u8],
-        spacy: &'static [u8],
-        tagger: &'static [u8],
-        symbols: &'static [u8],
-    ) -> Result<G2p, String> {
-        let lexicon = en::Lexicon::from_bin(gold, silver)?;
-        let tokenizer = tokenizer::Tokenizer::from_bin(spacy)?;
-        let tagger = tagger::Tagger::from_static_symbols(tagger, symbols, LABELS_EN)?;
-        Ok(G2p { inner: en::G2p::new(lexicon, tokenizer, tagger) })
-    }
-
-    /// The G2P with the data of this crate (`data/`), prebuilding dictionaries and spaCy tables
-    /// into zero-copy binary tables and decoding `tagger.bin` weights once at load.
-    ///
-    /// The data is compiled into the program: in the engine (wasm32), the host gives it at
-    /// runtime with [`G2p::from_static_parts`], so this constructor is not linked there.
-    #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
-    pub fn new() -> Result<G2p, String> {
-        Self::from_static_parts(
-            include_bytes!(concat!(env!("OUT_DIR"), "/gb_gold.bin")),
-            include_bytes!(concat!(env!("OUT_DIR"), "/gb_silver.bin")),
-            include_bytes!(concat!(env!("OUT_DIR"), "/spacy_en.bin")),
-            include_bytes!("../data/tagger.bin"),
-            include_bytes!(concat!(env!("OUT_DIR"), "/symbols.bin")),
-        )
-    }
-
-    /// The phonemes of `text`, as misaki gives them, and the words that the dictionaries cannot
-    /// read (each text that goes to `espeak`), in the order of the text. One G2P pass. The caller
-    /// keeps the result and passes it on; this crate stores no process-wide map.
-    pub fn phonemize_with_unknowns(
-        &self,
-        text: &str,
-        espeak: &mut dyn Espeak,
-    ) -> Result<(String, Vec<String>), Error> {
-        let mut fallback = Fallback { espeak, read: Vec::new() };
-        let phonemes = self.inner.call(text, &mut fallback)?;
-        // misaki reads the words from the last to the first.
-        fallback.read.reverse();
-        Ok((phonemes, fallback.read))
-    }
-
-    /// The phonemes of `text`, as misaki gives them. The words that the dictionaries cannot read
-    /// go to `espeak`.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn phonemize(&self, text: &str, espeak: &mut dyn Espeak) -> Result<String, Error> {
-        Ok(self.phonemize_with_unknowns(text, espeak)?.0)
-    }
-
-    /// The phonemes of many independent texts. The tagger batches its matrix products across
-    /// the documents. Each string equals `phonemize` of that text alone.
-    pub fn phonemize_many(
-        &self,
-        texts: &[&str],
-        espeak: &mut dyn Espeak,
-    ) -> Result<Vec<String>, Error> {
-        let mut fallback = Fallback { espeak, read: Vec::new() };
-        self.inner.call_many(texts, &mut fallback)
-    }
-
-    /// The number of tagger tokens of `text` (words and marks, as spaCy splits them). A text of
-    /// more than [`MAX_TOKENS`] is an error from `phonemize`.
-    pub fn token_count(&self, text: &str) -> Result<usize, Error> {
-        self.inner.token_count(text)
-    }
-}

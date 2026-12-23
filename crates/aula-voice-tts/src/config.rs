@@ -10,9 +10,10 @@
 //! is an error too: a new setting of aula-voice can change the sound (as `source_fade` did,
 //! aula-voice PR #139), so the engine must learn it before it loads such a model.
 
+use aula_kernels::json::Value;
+use aula_kernels::transformer::HEADS;
+
 use crate::Error;
-use crate::json::Value;
-use crate::kernels::HEADS;
 use crate::model::{
     F0_MAX, F0_MIN, FFT, HARMONIC_LIMIT, HOP, PITCH_REF, SAMPLE_RATE, SOURCE_FADE, UNVOICED_NOISE,
 };
@@ -91,6 +92,30 @@ pub(crate) const ADDED: &[(&str, Setting)] = &[("context", Setting::Flag(false))
 /// such rule.
 const NOISE_RULE: &str = "unvoiced_noise";
 
+/// The key of the G2P whose phonemes the model reads ([`G2p`]). The exports of the older releases do
+/// not have the key: their models read misaki's.
+const G2P: &str = "g2p";
+
+/// The G2P whose phonemes a model reads. Both write them with the symbols of the token table
+/// ([`crate::tokens::VOCAB`]), but not with the same symbols: the vowel of "day" is `A` in misaki and
+/// `eɪ` in the neural G2P.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum G2p {
+    /// misaki (Kokoro's own G2P), or eSpeak NG through it.
+    Misaki,
+    /// The neural English G2P of aula-voice: `"g2p": "aula-en"`.
+    AulaEn,
+}
+
+/// What the settings of a model choose.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Chosen {
+    /// The model has the noise rule of the head ([`NOISE_RULE`]).
+    pub(crate) unvoiced_noise: bool,
+    /// The G2P whose phonemes the model reads.
+    pub(crate) g2p: G2p,
+}
+
 /// The keys of `student_config` that do not change the engine's output: training settings, and settings that the weight file has in another form
 /// (`voiced_vowels` is the vowel table, `n_fft` is the window of the labels, not of the head).
 pub(crate) const NOT_USED: &[&str] = &[
@@ -112,8 +137,8 @@ pub(crate) const NOT_USED: &[&str] = &[
 
 /// Checks the model's settings (`student_config` of its config.json) against the engine's
 /// constants, and its `vocab_size` and `head_blocks` against the weight file's header. Returns
-/// whether the model has the noise rule of the head ([`NOISE_RULE`]).
-pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Result<bool, Error> {
+/// what the settings choose.
+pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Result<Chosen, Error> {
     let Value::Object(fields) = settings else {
         return Err(Error::new("the model's config.json: student_config is not an object"));
     };
@@ -123,6 +148,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
             || header.iter().any(|&(k, _)| k == key)
             || ADDED.iter().any(|&(k, _)| k == key)
             || key == NOISE_RULE
+            || key == G2P
             || NOT_USED.contains(&key)
     };
     for &(key, want) in ADDED {
@@ -151,20 +177,32 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
         };
         return Err(Error::new(message));
     }
-    match settings.get(NOISE_RULE) {
-        None => Ok(false),
-        Some(got) if Setting::Number(0.0).matches(got) => Ok(false),
-        Some(got) if Setting::Number(UNVOICED_NOISE).matches(got) => Ok(true),
-        Some(got) => Err(Error::new(format!(
-            "the model's config.json has {NOISE_RULE} {got}; the engine has 0 or {UNVOICED_NOISE}"
-        ))),
-    }
+    let unvoiced_noise = match settings.get(NOISE_RULE) {
+        None => false,
+        Some(got) if Setting::Number(0.0).matches(got) => false,
+        Some(got) if Setting::Number(UNVOICED_NOISE).matches(got) => true,
+        Some(got) => {
+            return Err(Error::new(format!(
+                "the model's config.json has {NOISE_RULE} {got}; the engine has 0 or {UNVOICED_NOISE}"
+            )));
+        }
+    };
+    let g2p = match settings.get(G2P) {
+        None => G2p::Misaki,
+        Some(got) if Setting::Text("aula-en").matches(got) => G2p::AulaEn,
+        Some(got) => {
+            return Err(Error::new(format!(
+                "the model's config.json has {G2P} {got}; the engine has \"aula-en\""
+            )));
+        }
+    };
+    Ok(Chosen { unvoiced_noise, g2p })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::json;
+    use aula_kernels::json;
 
     use crate::weights::STUDENT_CONFIG as FITS;
 
@@ -233,13 +271,24 @@ mod tests {
     fn the_noise_rule_is_off_or_at_the_frequency_of_the_engine() {
         let rule = |value| check(&with(NOISE_RULE, value), 178, 8);
         for (value, on) in [(None, false), (Some("0.0"), false), (Some("4000.0"), true)] {
-            assert_eq!(rule(value).unwrap(), on, "{value:?}");
+            assert_eq!(rule(value).unwrap().unvoiced_noise, on, "{value:?}");
         }
         assert_eq!(
             rule(Some("5000")).unwrap_err().to_string(),
             "the model's config.json has unvoiced_noise 5000; the engine has 0 or 4000"
         );
         assert!(rule(Some("true")).is_err());
+    }
+
+    #[test]
+    fn the_model_names_the_g2p_that_it_reads() {
+        let g2p = |value| check(&with(G2P, value), 178, 8);
+        assert_eq!(g2p(None).unwrap().g2p, G2p::Misaki);
+        assert_eq!(g2p(Some("\"aula-en\"")).unwrap().g2p, G2p::AulaEn);
+        assert_eq!(
+            g2p(Some("\"other\"")).unwrap_err().to_string(),
+            "the model's config.json has g2p \"other\"; the engine has \"aula-en\""
+        );
     }
 
     #[test]

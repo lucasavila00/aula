@@ -288,12 +288,16 @@ mod tests {
 
     use super::*;
     use crate::stems;
+    use crate::text_models;
 
     #[test]
-    fn a_voice_or_a_track_names_each_file_of_the_role_engine() {
+    fn a_language_a_voice_a_text_model_or_a_track_names_each_file_of_the_role_engine() {
         let mut named = BTreeSet::new();
         for voice in voices() {
             named.extend(voice.all_files().into_iter().map(|file| file.sha256));
+        }
+        for (_, files) in text_models::text_models() {
+            named.extend(files.into_iter().map(|file| file.sha256));
         }
         for track in stems::tracks() {
             for instrument in track.instruments {

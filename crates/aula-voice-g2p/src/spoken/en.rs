@@ -1,5 +1,5 @@
-//! The English rules of the spoken step. The number words are misaki's (`crate::numbers`, as
-//! misaki's `get_number` chooses them): four digits are a year ("twenty twenty four"), a number
+//! The English rules of the spoken step. The number words are those of
+//! `crate::numbers`: four digits are a year ("twenty twenty four"), a number
 //! has no "and" and no hyphen, and a decimal is "point" and its digits. A number with a leading
 //! zero is said digit by digit.
 
@@ -40,28 +40,102 @@ impl Rules for English {
         ("!==", "not equal to"),
         ("#", "hash"),
         ("$", "dollar"),
+        ("%", "percent"),
+        ("&", "and"),
         ("&&", "and"),
         ("*", "times"),
+        ("+", "plus"),
         ("++", "plus plus"),
         ("->", "arrow"),
+        ("/", "slash"),
         ("<", "less than"),
+        ("<=", "less than or equal to"),
+        ("=", "equals"),
+        ("==", "equals"),
+        ("===", "equals"),
         ("=>", "arrow"),
         (">", "greater than"),
+        (">=", "greater than or equal to"),
         ("@", "at"),
         ("C#", "C sharp"),
+        ("C++", "C plus plus"),
         ("F#", "F sharp"),
+        ("\\", "backslash"),
         ("||", "or"),
         ("~", "tilde"),
         ("£", "pound"),
         ("¥", "yen"),
+        ("§", "section"),
+        ("©", "copyright"),
         ("¬", "not"),
+        ("®", "registered"),
+        ("°", "degrees"),
         ("°C", "degrees Celsius"),
         ("°F", "degrees Fahrenheit"),
+        ("±", "plus or minus"),
         ("·", "dot"),
+        ("¼", "a quarter"),
+        ("½", "a half"),
+        ("¾", "three quarters"),
+        ("×", "times"),
         ("÷", "divided by"),
+        ("Γ", "gamma"),
+        ("Δ", "delta"),
+        ("Θ", "theta"),
+        ("Λ", "lambda"),
+        ("Ξ", "xi"),
+        ("Π", "pi"),
+        ("Σ", "sigma"),
+        ("Φ", "phi"),
+        ("Ψ", "psi"),
+        ("Ω", "omega"),
+        ("α", "alpha"),
+        ("β", "beta"),
+        ("γ", "gamma"),
+        ("δ", "delta"),
+        ("ε", "epsilon"),
+        ("ζ", "zeta"),
+        ("η", "eta"),
+        ("θ", "theta"),
+        ("ι", "iota"),
+        ("κ", "kappa"),
+        ("λ", "lambda"),
+        ("μ", "mu"),
+        ("ν", "nu"),
+        ("ξ", "xi"),
+        ("π", "pi"),
+        ("ρ", "rho"),
+        ("σ", "sigma"),
+        ("τ", "tau"),
+        ("υ", "upsilon"),
+        ("φ", "phi"),
         ("χ", "chi"),
+        ("ψ", "psi"),
+        ("ω", "omega"),
         ("′", "prime"),
         ("″", "double prime"),
+        ("₀", "zero"),
+        ("₁", "one"),
+        ("₂", "two"),
+        ("₃", "three"),
+        ("₄", "four"),
+        ("₅", "five"),
+        ("₆", "six"),
+        ("₇", "seven"),
+        ("₈", "eight"),
+        ("₉", "nine"),
+        ("€", "euros"),
+        ("ℕ", "N"),
+        ("ℝ", "R"),
+        ("™", "trademark"),
+        ("ℤ", "Z"),
+        ("⅓", "a third"),
+        ("⅔", "two thirds"),
+        ("←", "left arrow"),
+        ("↑", "up arrow"),
+        ("→", "right arrow"),
+        ("↓", "down arrow"),
+        ("↔", "left right arrow"),
         ("⇒", "implies"),
         ("⇔", "if and only if"),
         ("∀", "for all"),
@@ -73,18 +147,25 @@ impl Rules for English {
         ("∉", "not in"),
         ("∏", "product"),
         ("∑", "sum"),
+        ("−", "minus"),
         ("∓", "minus or plus"),
+        ("√", "square root of"),
+        ("∞", "infinity"),
         ("∧", "and"),
         ("∨", "or"),
         ("∩", "intersection"),
         ("∪", "union"),
+        ("∫", "integral"),
+        ("≈", "approximately"),
+        ("≠", "not equal to"),
+        ("≡", "identical to"),
         ("≤", "less than or equal to"),
         ("≥", "greater than or equal to"),
         ("⊂", "subset of"),
         ("⊆", "subset of or equal to"),
     ];
 
-    /// misaki reads `MHz` and `GHz` well, and the lexicon has `Hz` and `kHz`, so they are not
+    /// The G2P reads `MHz` and `GHz` well, and the lexicon has `Hz` and `kHz`, so they are not
     /// here: a number joined to them is said apart from them.
     const UNITS: &'static [Unit] = &[
         unit("%", "percent", "percent", false),
@@ -118,7 +199,7 @@ impl Rules for English {
         unit("µs", "microsecond", "microseconds", true),
     ];
 
-    /// misaki's currencies (`currency_units`): pence for one and for more. `US$` comes before `$`.
+    /// The currencies: pence for one and for more. `US$` comes before `$`.
     const MONEY: &'static [Money] = &[
         Money {
             sign: "US$",
@@ -186,7 +267,6 @@ impl Rules for English {
         let minus = if sign > 0 { "minus " } else { "" };
         let body = &n[sign..];
         let said = match body.split_once('.') {
-            // misaki says only "2" for `2.0`.
             Some((int, "0")) => format!("{} point oh", whole(int, sign == 0)),
             Some((int, frac)) => match numbers::float(&body.replace(',', "")) {
                 Some(words) => clean(&words),
@@ -204,7 +284,7 @@ impl Rules for English {
         (cents.len() == 2).then_some((int, cents))
     }
 
-    /// The number of an amount: misaki reads no year in an amount.
+    /// The number of an amount: there is no year in an amount.
     fn amount(n: &str, gender: Gender) -> String {
         if n.contains('.') { Self::number(n, Some(gender)) } else { cardinal(&n.replace(',', "")) }
     }
@@ -242,8 +322,7 @@ impl Rules for English {
     }
 }
 
-/// num2words' words in misaki's form (`re.split(r'[^a-z]+')`): no "and", no comma and no hyphen,
-/// so misaki reads "twenty four" as two words, as it reads the digits.
+/// num2words' words with no "and", no comma and no hyphen: "twenty four" is two words.
 fn clean(words: &str) -> String {
     words
         .split([' ', ',', '-'])
@@ -286,6 +365,36 @@ pub fn is_number(t: &str) -> bool {
 /// A symbol alone, as words.
 pub fn symbol(t: &str) -> Option<&'static str> {
     super::symbol::<English>(t)
+}
+
+/// The word `t` with the words of each symbol in it that is not ASCII (`2π`, `a→b`), and with a
+/// letter in place of each letter of mathematics (`𝑥`): the G2P reads none of them.
+pub(super) fn symbols(t: &str) -> String {
+    let mut out = String::with_capacity(t.len());
+    for c in t.chars() {
+        let mut bytes = [0; 4];
+        match symbol(c.encode_utf8(&mut bytes)).filter(|_| !c.is_ascii()) {
+            Some(words) => {
+                let after_word = out.ends_with(|c: char| !c.is_whitespace());
+                out.push_str(if after_word { " " } else { "" });
+                out.push_str(words);
+                out.push(' ');
+            }
+            None => out.push(letter(c)),
+        }
+    }
+    out.trim_end().to_string()
+}
+
+/// The letter of a letter of mathematics: 13 alphabets of `A` to `Z` and `a` to `z`.
+fn letter(c: char) -> char {
+    match c {
+        '\u{1D400}'..='\u{1D6A3}' => {
+            let at = ((c as u32 - 0x1D400) % 52) as u8;
+            char::from(if at < 26 { b'A' + at } else { b'a' + at - 26 })
+        }
+        _ => c,
+    }
 }
 
 /// The words of a unit that is said as words alone (`in ms`).
@@ -491,7 +600,7 @@ mod tests {
             ("the 1990s", "the nineteen nineties"),
             ("a s", "a s"),
             ("min(a, b)", "min(a, b)"),
-            ("the %", "the %"),
+            ("the %", "the percent"),
         ] {
             assert_eq!(say(text), expected, "{text}");
         }

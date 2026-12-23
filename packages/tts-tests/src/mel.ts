@@ -1,5 +1,5 @@
-// The log-mel distance of two signals of the narrator (24 kHz): the gate of a voice whose
-// waveform drifts in phase while its spectrum stays the same.
+// The log-mel distance of two versions of the same speech of the narrator (24 kHz): of their audio,
+// and of the levels that the model asks for (`levelDifference`), which do not depend on the phase.
 
 import { fft } from "./fft.ts";
 
@@ -17,18 +17,26 @@ const RATE = 24000;
 const toMel = (hz: number): number => 2595 * Math.log10(1 + hz / 700);
 const toHz = (mel: number): number => 700 * (10 ** (mel / 2595) - 1);
 
-/** The triangular mel filters (HTK scale, 0 Hz to half the rate) on the bins of `MEL_WINDOW`. */
-function melFilters(): Float64Array[] {
+/** The triangular mel filters (HTK scale, 0 Hz to half the rate) on the bins of a window. */
+function melFilters(window: number): Float64Array[] {
   const edges = Array.from({ length: MEL_BANDS + 2 }, (_, i) => toHz((toMel(RATE / 2) * i) / (MEL_BANDS + 1)));
   return Array.from({ length: MEL_BANDS }, (_band, band) => {
     const [low, mid, high] = [edges[band] ?? 0, edges[band + 1] ?? 0, edges[band + 2] ?? 0];
-    return Float64Array.from({ length: MEL_WINDOW / 2 + 1 }, (_bin, k) => {
-      const f = (k * RATE) / MEL_WINDOW;
+    return Float64Array.from({ length: window / 2 + 1 }, (_bin, k) => {
+      const f = (k * RATE) / window;
       return Math.max(0, Math.min((f - low) / (mid - low), (high - f) / (high - mid)));
     });
   });
 }
-const MEL_FILTERS = melFilters();
+const MEL_FILTERS = melFilters(MEL_WINDOW);
+
+/** The log-mel bands (dB) of a power spectrum. */
+const bands = (filters: readonly Float64Array[], power: Float64Array): Float64Array =>
+  Float64Array.from(filters, (filter) => {
+    let sum = 0;
+    for (let k = 0; k < filter.length; k++) sum += (filter[k] ?? 0) * (power[k] ?? 0);
+    return 10 * Math.log10(Math.max(sum, 1e-10));
+  });
 
 const MEL_HANN = Float64Array.from(
   { length: MEL_WINDOW },
@@ -50,23 +58,50 @@ function logMel(x: ArrayLike<number>): Float64Array[] {
       const m = im[k] ?? 0;
       power[k] = r * r + m * m;
     }
-    const frame = new Float64Array(MEL_BANDS);
-    for (let band = 0; band < MEL_BANDS; band++) {
-      const filter = MEL_FILTERS[band];
-      if (filter == null) continue;
-      let sum = 0;
-      for (let k = 0; k < filter.length; k++) sum += (filter[k] ?? 0) * (power[k] ?? 0);
-      frame[band] = 10 * Math.log10(Math.max(sum, 1e-10));
-    }
-    frames.push(frame);
+    frames.push(bands(MEL_FILTERS, power));
   }
   return frames;
 }
 
-/** The mean difference (dB) over the mel bands of each frame of `ours` against `reference`: its
- * mean and its 99th percentile over the frames. */
-export function logMelDifference(ours: ArrayLike<number>, reference: ArrayLike<number>): { mean: number; p99: number } {
-  const [a, b] = [logMel(ours), logMel(reference)];
+/** The window of the spectrum of the model, and its bins. */
+const MODEL_WINDOW = 600;
+const BINS = MODEL_WINDOW / 2 + 1;
+const MODEL_FILTERS = melFilters(MODEL_WINDOW);
+
+/** The power of a log magnitude, at the limit of the head. */
+const power = (log: number): number => Math.exp(2 * Math.min(log, 6));
+
+/** The log-mel levels (dB) of each frame of a `spectrum` of the model (`TtsOutput.spectrum`): the
+ * power of the voice and of the noise in each bin, with no phase. */
+function levels(spectrum: ArrayLike<number>): Float64Array[] {
+  return Array.from({ length: spectrum.length / (3 * BINS) }, (_, t) =>
+    bands(
+      MODEL_FILTERS,
+      Float64Array.from({ length: BINS }, (_bin, k) => {
+        const at = t * 3 * BINS + k;
+        return power(spectrum[at] ?? 0) + power(spectrum[at + 2 * BINS] ?? 0);
+      }),
+    ),
+  );
+}
+
+/** The mean and the 99th percentile over the frames of a distance (dB). */
+interface Distance {
+  mean: number;
+  p99: number;
+}
+
+/** The distance of the audio `ours` from `reference`. */
+export const logMelDifference = (ours: ArrayLike<number>, reference: ArrayLike<number>): Distance =>
+  distance(logMel(ours), logMel(reference));
+
+/** The distance of the levels of the spectrum `ours` of the model from those of `reference`. */
+export const levelDifference = (ours: ArrayLike<number>, reference: ArrayLike<number>): Distance =>
+  distance(levels(ours), levels(reference));
+
+/** The mean difference (dB) over the mel bands of each frame, then its mean and its 99th
+ * percentile over the frames. */
+function distance(a: readonly Float64Array[], b: readonly Float64Array[]): Distance {
   const frames = a.map((frame, f) => frame.reduce((sum, v, i) => sum + Math.abs(v - (b[f]?.[i] ?? 0)), 0) / MEL_BANDS);
   const sorted = frames.toSorted((x, y) => x - y);
   return {

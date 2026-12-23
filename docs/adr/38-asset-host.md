@@ -73,9 +73,13 @@ The [asset tool](../../crates/aula-cdn/README.md) checks both the bucket invento
 
 The weights, the tokenizer and the config of Phonon 31M (English, Apache-2.0) and of Phonon 40M (Portuguese and Spanish, CC BY-NC 4.0), the file of each voice, and `voices.jsonl`, the catalogue of the voices. Each row has a Hugging Face URL that is pinned by commit. The license files and the notices are the Apache-2.0 license of Phonon 31M, `packages/dev-scripts/phonon/LICENSE-CC-BY-NC-4.0`, and the two notices `NOTICE-<hash>` and `NOTICE-CC-BY-NC-4.0-<hash>` of `packages/dev-scripts/phonon/`. A notice gives the name of its license file, so a new license file needs a new notice.
 
-#### The spaCy taggers (`aula-models/spacy/<model>-3.8.0/`)
+#### The English G2P (`aula-models/g2p/`)
 
-The weights and the labels of the taggers of spaCy's `pt_core_news_sm` 3.8.0 (CC BY-SA 4.0) and `es_core_news_sm` 3.8.0 (GPL-3.0), with their license files. No registry names them. Each row has a URL of this repository that is pinned by commit.
+The model file `g2p_en-<hash>.safetensors` (about 5.8 MB, fp16, CC BY-SA 4.0). It is an asset of the G2P release of [aula-voice](https://github.com/lucasavila00/aula-voice) with the same bytes. Its `NOTICE` is `crates/aula-voice-g2p/NOTICE-g2p_en`. Its license text is that of the pt-BR tagger, which is the same file.
+
+#### The taggers (`aula-models/spacy/<model>-3.8.0/`)
+
+The weights and the labels of the taggers of spaCy's `pt_core_news_sm` 3.8.0 (CC BY-SA 4.0) and `es_core_news_sm` 3.8.0 (GPL-3.0), with their license files. No registry names them, except the license text of CC BY-SA 4.0, which the English G2P uses. Each row has a URL of this repository that is pinned by commit.
 
 #### aula-voice (`aula-voice/models/<family>/`)
 
@@ -83,7 +87,7 @@ The weight file `aula-voice-<hash>.avw` (AVW2, about 20.3 MB) of each aula voice
 
 | Voice | Language | Family | Release |
 | --- | --- | --- | --- |
-| `aula/george` | en | `aula-voice-george` | `v0.0.2-george` |
+| `aula/george` | en | `aula-voice-george` | `v0.0.3-george` |
 | `aula/dora-pt` | pt-BR | `aula-voice-pt-br` | `v0.0.1-pt-br` |
 | `aula/dora-es` | es | `aula-voice-es-419` | `v0.0.2-es-419` |
 

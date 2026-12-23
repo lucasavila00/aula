@@ -96,17 +96,14 @@ export default AulaSeries({ id: "all", title: "All", videos: [${series.map((_, i
         2:16 error[chapter-static-import]: video static: the chapter module static/chapter.ts loads with the entry of the site: an import statement in static/index.ts imports it
              fix: write chapters: [() => import("./chapter.ts")], and import the chapter nowhere else
         11:9 warning[test-warning]: a warning of a move
-        8 note[unknown]: "Vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/
-          fix: give the word its reading with pronounce or in the video lexicon
-      static: 1 errors, 1 warnings, 0 open moves, 1 notes
+      static: 1 errors, 1 warnings, 0 open moves, 0 notes
       node_modules/a-kit/card.js
         2:9 error[thrown]: video kit, chapter 0: the card failed
       kit: 1 errors, 0 warnings, 0 open moves, 0 notes
       good/chapter.ts
         11:9 warning[test-warning]: a warning of a move
-        8 note[unknown]: "Vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/
-      good: 0 errors, 1 warnings, 0 open moves, 1 notes
-      repository: 6 videos, 5 errors, 2 warnings, 0 open moves, 2 notes
+      good: 0 errors, 1 warnings, 0 open moves, 0 notes
+      repository: 6 videos, 5 errors, 2 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video no-file
       exit 1
       "
@@ -115,9 +112,7 @@ export default AulaSeries({ id: "all", title: "All", videos: [${series.map((_, i
     expect(said(await loaded.run(["check", "--video", "good", "1"]))).toMatchInlineSnapshot(`
       "good/chapter.ts
         11:9 warning[test-warning]: a warning of a move
-        8 note[unknown]: "Vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/
-          fix: give the word its reading with pronounce or in the video lexicon
-      good: 0 errors, 1 warnings, 0 open moves, 1 notes
+      good: 0 errors, 1 warnings, 0 open moves, 0 notes
       next: aula timeline --video good
       exit 0
       "
@@ -138,9 +133,7 @@ test(
     expect(said(await strict.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
         11:9 error[test-warning]: a warning of a move
-        8 note[unknown]: "Vello": no dictionary has it, and eSpeak NG says /vˈɛlQ/
-          fix: give the word its reading with pronounce or in the video lexicon
-      one: 1 errors, 0 warnings, 0 open moves, 1 notes
+      one: 1 errors, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "

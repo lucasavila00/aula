@@ -4,14 +4,14 @@
 import type { LexiconEntry, WordReading } from "./generated/interfaces/aula-engine-engine.js";
 
 /** The phonemes of a word for each provider of voices that reads phonemes: today only `aula`,
- * with the symbols of Kokoro's token table (misaki's symbols, as `aula tokens` shows them). A
+ * with the symbols that `aula tokens` shows for a text of the language. A
  * voice that reads text says only the `say`. */
 export interface ProviderPhonemes {
   readonly aula: string;
 }
 
 /** How the voices read a word: `say` is text that every provider reads (for the voices
- * of `aula` it goes through aula's lexicon and misaki), and `phonemes` has the phonemes of each
+ * of `aula` it goes through aula's lexicon and the G2P), and `phonemes` has the phonemes of each
  * provider that reads phonemes. A provider says its phonemes, else the `say`, else the word as
  * written. Give a `say`, `phonemes` or both: `{ say: "M object", phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } }`. */
 export type Reading =
@@ -27,7 +27,7 @@ export type Lexicon = Readonly<Record<string, Reading>>;
 const PHONEME_READERS: readonly string[] = ["aula"];
 
 /** The form of a reading, for the hints. */
-export const READING_FORM = '{ say: "words" }, { phonemes: { aula: "fˈQnimz" } } or both';
+export const READING_FORM = '{ say: "words" }, { phonemes: { aula: "fˈəʊnimz" } } or both';
 
 /** True for an object that is not an array. */
 const isObject = (v: unknown): v is object => typeof v === "object" && v != null && !Array.isArray(v);

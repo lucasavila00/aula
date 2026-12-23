@@ -66,7 +66,7 @@ export function timeCue(
       sentences: clock.sentences,
       sounds: clock.sounds,
       ...(clock.spoken == null ? {} : { spoken: clock.spoken }),
-      cue: { phonemes: phonemes.phonemes, alone: phonemes.alone, unknowns: phonemes.unknowns },
+      cue: { phonemes: phonemes.phonemes, alone: phonemes.alone, guesses: phonemes.guesses },
     },
   };
 }

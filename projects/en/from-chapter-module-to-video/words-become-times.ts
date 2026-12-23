@@ -266,7 +266,7 @@ export default AulaChapter({
       paragraph`each cue is spoken alone, and its words become phonemes.`({
         sources: [SCRIPT, FRONT_END, G2P, AULA_VOICE],
       }),
-      say`The narrator speaks each cue alone. Its text front end, misaki, turns the words into phonemes.`,
+      say`The narrator speaks each cue alone. Its text front end, a small neural model, turns the words into phonemes.`,
       show`the code panel leaves; one paragraph cue lifts off the time line into a small grey front end box, and comes out as a strip of small phoneme squares``50%`(
         (s) => {
           const spoken = cues[SPOKEN] ?? line;
@@ -278,7 +278,7 @@ export default AulaChapter({
           s.play(m.ReplacementTransform(spoken, phonemes), m.FadeIn(phonemesName));
         },
       ),
-      say`misaki sends each word that it does not know to eSpeak N G.`,
+      say`The model reads letters, so it can read a word that it does not know.`,
 
       paragraph`a long strip of phonemes is cut into batches that fit the model, at a sentence, a clause or a word.`({
         sources: [SCRIPT, FRONT_END, G2P, AULA_VOICE],

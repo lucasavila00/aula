@@ -2,13 +2,16 @@
 
 <!-- cargo-rdme start -->
 
-English text to the phonemes of the narrator. It is a port of misaki's British path, the G2P of
-Kokoro, with the tokenizer and the part-of-speech tagger of spaCy. With it, aula gets the
-phonemes that Kokoro gets, with no Python.
+The front ends of the narrator: text to phonemes.
+
+- `neural`: the neural G2P of aula-voice for English. One pass of a small transformer gives the
+  phonemes, with no dictionary, no tagger and no eSpeak NG. The model is a file of the asset host.
+- `espeak`: misaki's `EspeakG2P` for Brazilian Portuguese and Spanish, over eSpeak NG.
+- `spoken`: numbers, amounts, dates and symbols as words, for each language.
 
 It is a separate crate because the front end of the narrator is a different job from the
-model: it has its own reference (misaki and spaCy) and its own parity tests. eSpeak NG is not in
-this crate. The caller gives it, so this crate stays plain Rust, and eSpeak NG stays a separate
-component.
+model: it has its own references (aula-voice and misaki) and its own parity tests. eSpeak
+NG is not in this crate. The caller gives it, so this crate stays plain Rust, and eSpeak NG stays
+a separate component.
 
 <!-- cargo-rdme end -->

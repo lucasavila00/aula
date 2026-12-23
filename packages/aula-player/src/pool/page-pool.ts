@@ -23,14 +23,7 @@ import {
   once,
   type RunStorageCapability,
 } from "aula-engine";
-import {
-  type ClockCapability,
-  CORE,
-  type HttpCapability,
-  type LogCapability,
-  PACKAGED_FILES,
-  SAMPLER,
-} from "aula-engine/capability";
+import { type ClockCapability, CORE, type HttpCapability, type LogCapability, SAMPLER } from "aula-engine/capability";
 import { browserSize, phononWorkers, type Pool } from "aula-project";
 import { CrashError } from "aula-ui/crash";
 // The SIMD file of each build of Phonon (no Relaxed SIMD: it can give other bits on another CPU).
@@ -153,9 +146,9 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
           ]),
         ),
         [wasmName(SAMPLER)]: () => capabilities.assets.wasm(SAMPLER),
-        // G2P files and the core bytes for the cue hash, read on first use.
+        // The core bytes for the cue hash, read on first use.
         ...Object.fromEntries(
-          [...PACKAGED_FILES, ...Object.values(CORE)].map((url) => [
+          Object.values(CORE).map((url) => [
             packagedName(url),
             async () => share(capabilities, await capabilities.assets.packaged(url)),
           ]),
@@ -166,7 +159,7 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
       },
       // The hosted files whose pins are in the catalog: the weight file of each aula voice (the
       // page preloads the default voice of the language, the others download from the site list),
-      // the files of each voice (with the progress of the load of its voice) and
+      // the files of each voice (with the progress of the load of its voice), the files of the text models and
       // the stems of the music library. A stem that does not download is shared as its message,
       // and the build shows it as an error of the music.
       unlisted: (name) => {
@@ -184,6 +177,12 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
               if (got._tag === "Right") return share(capabilities, got.right);
             }
             const got = await voiceFile(capabilities, file);
+            if (got._tag === "Left") throw new Error(got.left);
+            return got.right;
+          }
+          const textModel = catalog.textModels.flatMap((row) => row.files).find((one) => one.sha256 === sha256);
+          if (textModel != null) {
+            const got = await hostedShare(capabilities, textModel, () => undefined);
             if (got._tag === "Left") throw new Error(got.left);
             return got.right;
           }

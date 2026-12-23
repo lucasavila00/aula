@@ -33,7 +33,7 @@ interface types {
 
   /// One `say`: the next words of the narration. `text` is as written (the screen, the word
   /// times, the script); `spoken` is what the narrator speaks: `text` with each `pronounce` word
-  /// in misaki's inline form `[word](/phonemes/)`.
+  /// in the inline form `[word](/phonemes/)`.
   /// `plain` is the text that a voice that reads text speaks for each word of `spoken` (#934):
   /// the words of its `say`, else the written word. `readers` is, for each word of
   /// `spoken`, the readers that have a reading for it (`pronounce` or the project lexicon).
@@ -69,7 +69,7 @@ interface types {
     /// The heading as written: the cards and the script show it.
     heading: string,
     /// The heading that the narrator speaks: `heading` with each `pronounce` word and each word
-    /// of the project lexicon in misaki's inline form `[word](/phonemes/)`.
+    /// of the project lexicon in the inline form `[word](/phonemes/)`.
     heading-spoken: string,
     /// The text that a voice that reads text speaks for each word of `heading-spoken`.
     heading-plain: list<string>,
@@ -1328,12 +1328,12 @@ interface engine {
   /// (`pronounce`).
   record say-part { text: string, reading: option<word-reading> }
   /// Why the reading of a word is not clear. `ambiguous`: the context decides its reading, and
-  /// aula's lexicon gives it one reading. `unknown`: no dictionary has it, so eSpeak NG guesses
-  /// its phonemes.
-  enum unclear-kind { ambiguous, unknown }
+  /// aula's lexicon gives it one reading. `unknown`: the G2P does not know it and guesses its
+  /// phonemes. `unsure`: the G2P knows it, and is not sure of its phonemes here.
+  enum unclear-kind { ambiguous, unknown, unsure }
   /// One use of a word whose reading is not clear: the written word with no marks around it,
   /// and its reading now. The reading of an `ambiguous` word is in words ("gigabytes"). The
-  /// reading of an `unknown` word is the phonemes of the word alone.
+  /// reading of an `unknown` or an `unsure` word is its phonemes.
   record unclear-word { word: string, kind: unclear-kind, reading: string }
   /// One entry of the project lexicon (`theme.narration.lexicon`): a written word and its
   /// reading.
@@ -1508,7 +1508,7 @@ interface engine {
   enum cue-kind { title, heading, paragraph }
   /// One cue of the narration script: its text as written, the words that the narrator speaks
   /// (`words`: one for each word of the written text, with each `pronounce` word and each word
-  /// of the project lexicon in misaki's inline form), its kind, the chapter line (`file:line`)
+  /// of the project lexicon in the inline form), its kind, the chapter line (`file:line`)
   /// of its heading or paragraph (none for the title), and the seconds of silence after it
   /// (`pause`, from its last sound to the next first sound: the last cue of a chapter has the gap
   /// between chapters, the video's last cue has none). No cue has silence before it: a chapter
@@ -1526,7 +1526,7 @@ interface engine {
   /// The narration script, one list of cues for each chapter: the title card (the title), then
   /// each chapter (its heading and paragraphs). The title is the parts of a `say` (a plain
   /// string is one part). Its words have each `pronounce` word and each word of the project
-  /// lexicon `lexicon` in misaki's inline form, as each `say` has (an entry with
+  /// lexicon `lexicon` in the inline form, as each `say` has (an entry with
   /// a problem, `lexicon.problems`, is left out). A `pronounce` whose reading the narrator cannot
   /// read is the error of this call: no title part is spoken as written or dropped. The words
   /// of each heading are the words of the `heading-spoken` of its chapter text.
@@ -1762,7 +1762,7 @@ interface engine {
   /// The narration of a chapter estimated from its script cues, at the rate of `language`, the
   /// language of the narration.
   estimate-narration: func(language: narration-language, cues: list<script-cue>) -> narration;
-  /// The words of a narration text: its runs with no space, with misaki's inline form as a part
+  /// The words of a narration text: its runs with no space, with the inline form as a part
   /// of one word. The engine's one word splitter (`narration-script` gives the words of each
   /// cue); for a text that is not a cue of a script.
   words: func(text: string) -> list<string>;
@@ -1803,11 +1803,11 @@ interface engine {
   matches-glob: func(pattern: string, path: string) -> bool;
 
   /// One note of a check: a word of the narration whose reading is not clear. `ambiguous`: the
-  /// context decides its reading, and aula's lexicon gives it one reading. `unknown`: no
-  /// dictionary has it, so eSpeak NG guesses it. `reader`: it has a reading for one reader, but
+  /// context decides its reading, and aula's lexicon gives it one reading. `unknown`: the
+  /// G2P does not know it and guesses it. `unsure`: the G2P is not sure of its phonemes. `reader`: it has a reading for one reader, but
   /// none for the other (`reading` names the reader). `missing-data`: the language has no data
   /// for the word notes, so `word` is the language and `reading` names what is missing.
-  enum note-kind { ambiguous, unknown, reader, missing-data }
+  enum note-kind { ambiguous, unknown, unsure, reader, missing-data }
   /// `reading` is the reading now (words, phonemes, the reader with no reading, or the missing
   /// data); `uses` the number of times the narration has the word (for `missing-data`, its cues);
   /// `place` the first use (`file:line`), none for the title.
@@ -2074,18 +2074,15 @@ interface engine {
   timeline-json: func(v: checked-video) -> string;
   /// The last line of a check: `<name>: 2 errors, 1 warnings, 0 open moves, 0 notes`.
   count-line: func(name: string, errors: u32, warnings: u32, open-moves: u32, notes: u32) -> string;
-  /// The phonemes of English text as Kokoro's British voices read it: the project lexicon
+  /// The phonemes of English text as the English voices of aula read it: the project lexicon
   /// `lexicon` (an entry with a problem, `lexicon.problems`, is left out), then aula's pronunciation
-  /// lexicon (crates/aula-engine/src/lexicon.rs), then misaki 0.9.4's British G2P
-  /// (crates/aula-voice-g2p), with eSpeak NG for the words its dictionaries do not have. An error
-  /// where misaki raises one (for example a number of more than 4,300 digits).
+  /// lexicon (crates/aula-engine/src/lexicon.rs), then the neural English G2P of aula-voice
+  /// (crates/aula-voice-g2p). An error for a sentence that is too long for it.
   phonemize: func(text: string, lexicon: list<lexicon-entry>) -> result<string, diagnostic>;
-  /// The G2P's data, as the host downloads it (#600): `gb_gold.bin`, `gb_silver.bin`,
-  /// `spacy_en.bin`, `tagger.bin` and `symbols.bin`, in that order. The engine builds misaki's
-  /// G2P from them and keeps it for the process. Without this call, the G2P functions fail.
-  load-g2p-data: func(
-    gold: list<u8>, silver: list<u8>, spacy: list<u8>, tagger: list<u8>, symbols: list<u8>,
-  ) -> result<_, diagnostic>;
+  /// The model file of the English G2P, as the host downloads it from the asset host (`text-models`
+  /// of the catalog). The engine keeps it for the process. Without this call, the G2P functions of
+  /// English fail.
+  load-g2p: func(model: list<u8>) -> result<_, diagnostic>;
   /// The problems of the `pronounce` words of the title, at `place` (the line of its `say`): the
   /// problems that a `say` item with the same parts gives in `language`, the language of the
   /// narration.
@@ -2095,18 +2092,14 @@ interface engine {
   /// `pronounce` or the project lexicon decides is never in the list. `aula check` gives a note
   /// for each word. `language` is the language of the narration.
   unclear-words: func(language: narration-language, words: list<string>) -> result<list<unclear-word>, diagnostic>;
-  /// Like `unclear-words`, but the caller already has the eSpeak fallback parts of the spoken cue
-  /// and the alone-phonemes of each word (same order as `words`). No new G2P pass.
+  /// Like `unclear-words`, but the caller gives the words that the G2P guesses in the spoken cue
+  /// (`cue-phonemes.guesses`) and the alone-phonemes of each word (same order as `words`). No new G2P pass.
   unclear-words-from: func(
     language: narration-language,
     words: list<string>,
-    unknowns: list<string>,
+    guesses: list<unclear-word>,
     alone-phonemes: list<string>,
   ) -> result<list<unclear-word>, diagnostic>;
-  /// `phonemize` without aula's lexicon: misaki alone. Only the parity tests with Python
-  /// misaki use it.
-  misaki: func(text: string) -> result<string, diagnostic>;
-
   // the update check of the CLI (#1755)
   /// The line that says that aula is out of date: when the command `command` prints a notice,
   /// the cache file `file` has a latest version higher than `installed`, the version of the
@@ -2177,7 +2170,7 @@ interface engine {
 /// language of a cue is the `language` of each call.
 interface tts {
   use types.{diagnostic, narration-language};
-  use engine.{spoken-cue, lexicon-entry};
+  use engine.{spoken-cue, lexicon-entry, unclear-word};
 
   /// The options of one call. The model always speaks at its normal speed: no option changes it.
   record speak-options {
@@ -2186,8 +2179,9 @@ interface tts {
     /// The frames of each token, in place of the predicted durations.
     durations: option<list<u32>>,
   }
-  /// The audio and the frames of each token.
-  record tts-output { audio: list<f32>, durations: list<u32> }
+  /// The audio, the frames of each token, and the spectrum that the model asks for: for each
+  /// frame, the log magnitude, the phase and the log magnitude of the noise of each of 301 bins.
+  record tts-output { audio: list<f32>, durations: list<u32>, spectrum: list<f32> }
   /// The encoder output [tokens, 192] and the duration logits of each token (for the parity tests).
   record encoding { encoder: list<f32>, logits: list<f32> }
   /// The text of a cue: its words (`script-cue.words`, or `script-cue.plain` for a voice that
@@ -2198,9 +2192,9 @@ interface tts {
   record cue-speech { samples: list<f32>, clock: spoken-cue }
   /// Why a cue has no speech: no phonemes, or phonemes with no sound.
   enum no-speech { no-phonemes, no-spoken }
-  /// The notes of `aula check`: the phonemes of the cue, of each word alone, and the words that
-  /// the dictionary does not have (only English names them).
-  record cue-phonemes { phonemes: string, alone: list<string>, unknowns: list<string> }
+  /// The notes of `aula check`: the phonemes of the cue, of each word alone, and the words of
+  /// the spoken cue that the G2P guesses (`unknown` or `unsure`).
+  record cue-phonemes { phonemes: string, alone: list<string>, guesses: list<unclear-word> }
   /// The clock of a cue with no sound, and its phonemes.
   record cue-timing { clock: spoken-cue, phonemes: cue-phonemes }
   /// The key of a kept cue time (#1755): the voice (none for the predicted clock), the language,
@@ -2466,6 +2460,8 @@ interface site {
     catalog: narration-catalog,
     files: list<string>,
   }
+  /// The hosted files of the text model of a language: its G2P. Only English has one.
+  record language-files { language: narration-language, files: list<pinned-file> }
   /// The program that serves a site: a static host (`aula build`), a host that follows the contract
   /// of aula-cloud (`aula build --json-metadata`), with the URL of its host data from the site root
   /// (`aula-host.json`).
@@ -2552,8 +2548,8 @@ interface site {
     files: list<pinned-file>,
     notice: option<string>,
   }
-  /// The registry of the narration languages and of the voices (crates/aula-site), the music
-  /// library (the tracks and their files, and the mix), and the numbers that
+  /// The registry of the narration languages and of the voices (crates/aula-site), the files
+  /// of the text models, the music library (the tracks and their files, and the mix), and the numbers that
   /// the TypeScript side shares with the engine: the samples a second of each voice and of the
   /// mix, the frames a second of a chapter, and the most words of one sentence. The site
   /// bundle has it for the page.
@@ -2563,6 +2559,7 @@ interface site {
     sample-rate: u32,
     fps: u32,
     sentence-words: u32,
+    text-models: list<language-files>,
     tracks: list<music-track>,
     mix: bed-mix,
   }

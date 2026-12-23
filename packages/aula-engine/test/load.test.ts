@@ -71,8 +71,8 @@ test("a client refuses a value that is not a compiled core module", async () => 
   await expect(engineClient({}, browserFiles)).rejects.toThrow(/has no compiled core module/);
 });
 
-/** The G2P data files of English. */
-const ENGLISH = ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin"];
+/** The model file of the English G2P. */
+const ENGLISH = "g2p_en.safetensors";
 
 /** The reads of `assets` that are not a core file of the engine. */
 const textReads = (assets: { readonly reads: readonly string[] }): string[] =>
@@ -87,18 +87,19 @@ test("a pt-BR or es run reads no text data", { timeout: 60_000 }, async () => {
   }
 });
 
-test("an en run reads the English G2P data one time", { timeout: 30_000 }, async () => {
+test("an en run reads the English G2P one time", { timeout: 30_000 }, async () => {
   const assets = countingAssets();
   await using runStorage = memoryStorage();
   const bag = { assets, runStorage };
   await Promise.all([textEngine(bag, "en"), getG2pMemoized(bag)]);
-  expect(textReads(assets).toSorted()).toEqual([...ENGLISH, "symbols.bin"].toSorted());
+  expect(textReads(assets)).toEqual([ENGLISH]);
 });
 
-test("a G2P file that fails to read rejects each call with its error", { timeout: 30_000 }, async () => {
-  const failed = new Error("no G2P file here");
+test("a file of a text model that fails to read rejects each call with its error", { timeout: 30_000 }, async () => {
+  const failed = "no file of a text model here";
   await using runStorage = memoryStorage();
-  const bag = { assets: { ...countingAssets(), packaged: () => Promise.reject(failed) }, runStorage };
-  await expect(getG2pMemoized(bag)).rejects.toBe(failed);
-  await expect(getG2pMemoized(bag)).rejects.toBe(failed);
+  const hosted = async () => ({ _tag: "Left" as const, left: failed });
+  const bag = { assets: { ...countingAssets(), hosted }, runStorage };
+  await expect(getG2pMemoized(bag)).rejects.toThrow(failed);
+  await expect(getG2pMemoized(bag)).rejects.toThrow(failed);
 });

@@ -1,5 +1,5 @@
-//! A golden picture of text that needs the fallback face (#551): the IPA letters of Kokoro
-//! and misaki (`ʃ ɹ ɛ ɒ ː`), the arrows and a Greek letter, in regular, semibold and slanted
+//! A golden picture of text that needs the fallback face (#551): the IPA letters of
+//! phonemes (`ʃ ɹ ɛ ɒ ː`), the arrows and a Greek letter, in regular, semibold and slanted
 //! text. The test draws the frame and compares it with `fixtures/text-glyphs.png`. Before the
 //! fallback face, every one of these characters was the box of a missing glyph.
 //!

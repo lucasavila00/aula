@@ -8,7 +8,7 @@ data), the site list (`site-<hash>.json`) and `llms.txt` as text, the bundle of 
 (`<video>/`: its manifest `aula-bundle-<hash>.json`, its code and its media files), the paths
 of the site (the page of each view of each video and of each series, the folder of each video
 bundle, the name of its manifest), the hosted files that a site has and the place of each, and the headers of cross-origin isolation. It also has the one registry of the narration languages and
-of the voices (`catalog`) and the music stem library (`stems`):
+of the voices (`catalog`), the text models (`text_models`) and the music stem library (`stems`):
 a site lists them, and each hosted file is pinned there. It reads and checks `aula.json`
 (`aula_json`) with that catalog, and writes its diagnostics. It diffs two snapshots
 of `aula check --snapshot` (`snapshot`), for `aula diff` and aula-cloud.

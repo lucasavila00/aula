@@ -3,7 +3,7 @@
 //! Each lane is one IEEE float32 operation (no fused multiply-add), so every target gives the same
 //! bytes. The compiler does not vectorize the matrix product's loop by itself, so it uses this.
 //!
-//! This is the one `V4` for the voice model and the tagger. Do not copy it into another crate.
+//! This is the one `V4` for the voice model and the neural G2P. Do not copy it into another crate.
 //!
 //! The lane methods are named `add` and `mul` on purpose. They are not the `std::ops` traits.
 //! A trait impl would not change the separate multiply and add, and the call sites stay on methods.

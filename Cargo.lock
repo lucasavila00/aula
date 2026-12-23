@@ -410,6 +410,9 @@ dependencies = [
 [[package]]
 name = "aula-kernels"
 version = "0.1.0"
+dependencies = [
+ "libm",
+]
 
 [[package]]
 name = "aula-media"
@@ -484,7 +487,6 @@ version = "0.1.0"
 dependencies = [
  "aula-diagnostic",
  "aula-mobject",
- "aula-voice-tts",
 ]
 
 [[package]]
@@ -503,9 +505,9 @@ dependencies = [
 name = "aula-voice-g2p"
 version = "0.1.0"
 dependencies = [
- "aula-bench",
  "aula-kernels",
  "fancy-regex",
+ "libm",
  "serde_json",
 ]
 

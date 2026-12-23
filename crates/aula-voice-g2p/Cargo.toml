@@ -1,32 +1,20 @@
 [package]
 name = "aula-voice-g2p"
-description = "English text to Kokoro phonemes: misaki's British path (Kokoro's own G2P), with spaCy's English tokenizer and tagger, in Rust."
+description = "Text to the phonemes of the narrator: the neural English G2P of aula-voice, and misaki's eSpeak NG front end for Portuguese and Spanish, in Rust."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
-[features]
-# The test helpers of the crate (`G2p::new` and `G2p::phonemize`): tests turn this on.
-test-support = []
-
 [dependencies]
 aula-kernels.workspace = true
 fancy-regex = "0.16"
+# musl's exp and log1p: the same bits on every target.
+libm = "=0.2.16"
 
 [dev-dependencies]
-aula-bench.workspace = true
 serde_json.workspace = true
-
-[build-dependencies]
-fancy-regex = "0.16"
-serde_json.workspace = true
-
-[[test]]
-name = "zero_alloc"
-path = "tests/zero_alloc.rs"
-harness = false
 
 [lints]
 workspace = true

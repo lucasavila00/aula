@@ -1,11 +1,15 @@
 [package]
 name = "aula-kernels"
-description = "Shared float kernels for the voice model and the part-of-speech tagger. One matrix product, the voice layer norm, GELU, and little-endian f32 loads."
+description = "Shared float kernels for the voice model and the neural G2P: one matrix product, one transformer stack, and the readers of the weight files."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
+
+[dependencies]
+# musl's sinf and cosf (the workspace already has libm 0.2.16).
+libm = "=0.2.16"
 
 [lints]
 workspace = true

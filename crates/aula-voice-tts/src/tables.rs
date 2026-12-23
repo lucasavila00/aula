@@ -37,14 +37,6 @@ pub const LOGF_DATA_TAB: [u64; 32] = [
     0x3FD4043057B6EE09,
 ];
 
-/// The rotary inverse frequencies as the ONNX graphs hold them (a constant [1, 24] that the exporter
-/// computed in float32): 13 of the 24 differ from 1 / 10000^(2i / 48) by 1 to 3 ULP.
-pub const INVERSE_FREQUENCIES: [u32; 24] = [
-    1065353216, 1060006184, 1055761980, 1050798235, 1046256949, 1041649018, 1036831949, 1032554324,
-    1027481237, 1023510243, 1018199495, 1014004726, 1008981770, 1004486377, 999823482, 995049016,
-    990720361, 985686830, 981668463, 976394426, 972249692, 967166816, 962717863, 957999346,
-];
-
 /// The student's Hann window of 600, bit for bit as its ONNX graph holds it (a constant).
 pub const STUDENT_WINDOW: [u32; 600] = [
     0x00000000, 0x37E60000, 0x38E60000, 0x39815C00, 0x39E5F400, 0x3A33A200, 0x3A815200, 0x3AB00000,

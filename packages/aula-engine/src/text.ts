@@ -133,12 +133,11 @@ export function estimateNarration(
   return getEngine(capabilities).engine.estimateNarration(language, [...cues]);
 }
 
-/** The phonemes of English text as Kokoro's British voices read it: the video lexicon
- * `lexicon` (`theme.narration.lexicon`), aula's pronunciation lexicon, then misaki 0.9.4's
- * British G2P (crates/aula-voice-g2p), with eSpeak NG for the words that its dictionaries do not
- * have. The same on every run, in the commands and in the browser. Test a reading of the project
+/** The phonemes of English text as the English voices of aula read it: the video lexicon
+ * `lexicon` (`theme.narration.lexicon`), aula's pronunciation lexicon, then the neural G2P
+ * (crates/aula-voice-g2p). The same on every run, in the commands and in the browser. Test a reading of the project
  * lexicon with it before the narration. An entry with a problem (`checkLexicon`) is left out.
- * Throws where misaki raises an error. */
+ * Throws for a sentence that is too long for the G2P. */
 export function phonemize(capabilities: Capabilities<RunStorageCapability>, text: string, lexicon: Lexicon): string {
   return getEngine(capabilities).engine.phonemize(text, lexiconEntries(lexicon));
 }
@@ -146,9 +145,9 @@ export function phonemize(capabilities: Capabilities<RunStorageCapability>, text
 /** The words of one narration text whose reading is not clear, in the order of the text: each
  * use. `given` is the words of a script cue (`ScriptCue.words`), or the `words` of a plain text.
  * A word is `ambiguous` when the context decides its reading and aula's lexicon gives it one
- * reading (`sin`, `GB`, `3:00`): `reading` is that reading in words. A word is `unknown` when no
- * dictionary has it, so eSpeak NG guesses it: `reading` is the phonemes of the word alone. A
- * word that `pronounce` or the video lexicon decides is never in the list. `aula check` gives
+ * reading (`sin`, `GB`, `3:00`): `reading` is that reading in words. A word is `unknown` when
+ * the G2P does not know it, and `unsure` when the G2P is not sure of its phonemes: `reading` is its
+ * phonemes. A word that `pronounce` or the video lexicon decides is never in the list. `aula check` gives
  * a note for each word. */
 export function unclearWords(
   capabilities: Capabilities<RunStorageCapability>,
@@ -158,14 +157,14 @@ export function unclearWords(
   return getEngine(capabilities).engine.unclearWords(language, [...given]);
 }
 
-/** Like `unclearWords`, but the caller already has the eSpeak fallback parts of the spoken cue
- * and the alone-phonemes of each word (same order as `given`). No new G2P pass. */
+/** Like `unclearWords`, but the caller gives the words that the G2P guesses in the spoken cue
+ * (`CuePhonemes.guesses`) and the alone-phonemes of each word (same order as `given`). No new G2P pass. */
 export function unclearWordsFrom(
   capabilities: Capabilities<RunStorageCapability>,
   language: NarrationLanguage,
   given: readonly string[],
-  unknowns: readonly string[],
+  guesses: readonly UnclearWord[],
   alonePhonemes: readonly string[],
 ): UnclearWord[] {
-  return getEngine(capabilities).engine.unclearWordsFrom(language, [...given], [...unknowns], [...alonePhonemes]);
+  return getEngine(capabilities).engine.unclearWordsFrom(language, [...given], [...guesses], [...alonePhonemes]);
 }

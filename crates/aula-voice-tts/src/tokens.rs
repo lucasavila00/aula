@@ -332,8 +332,8 @@ mod tests {
     #[test]
     fn the_table_is_the_pinned_tokenizer() {
         let file = include_bytes!("../../../packages/dev-scripts/fixtures/kokoro-tokenizer.json");
-        let json = crate::json::parse(file).unwrap();
-        let Some(crate::json::Value::Object(vocab)) =
+        let json = aula_kernels::json::parse(file).unwrap();
+        let Some(aula_kernels::json::Value::Object(vocab)) =
             json.get("model").and_then(|m| m.get("vocab"))
         else {
             panic!("no model.vocab");

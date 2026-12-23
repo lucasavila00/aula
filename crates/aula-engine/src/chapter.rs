@@ -445,11 +445,10 @@ impl GuestChapter for ChapterRes {
         wit_text(self.inner.borrow().text())
     }
 
-    /// The text problems, and the narration limit of each text (`narration_limits`): a text
-    /// that the narrator cannot read stops each command at its place, before the narration.
+    /// The text problems, and the sentence limits of each text (`text_limits`).
     fn problems(&self) -> Vec<Diagnostic> {
         let inner = self.inner.borrow();
-        let limits = crate::text::narration_limits(inner.text(), self.front_end);
+        let limits = crate::text::text_limits(inner.text(), self.front_end);
         inner.problems().iter().chain(&limits).map(diagnostic).collect()
     }
 

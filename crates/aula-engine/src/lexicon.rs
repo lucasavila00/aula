@@ -1,18 +1,15 @@
-//! aula's pronunciation lexicon: the words that misaki reads badly.
+//! aula's pronunciation lexicon: the words that the English G2P reads badly.
 //!
 //! The narrator reads the words of the spoken step first (`aula_voice_g2p::spoken`, #1541): it
 //! writes numbers, amounts, units, dates, times, symbols and file names as words, for each
 //! language, so no digit gets to a G2P or a voice. This lexicon then keeps only pronunciations:
-//! for English, a word of [`WORDS`] (any case) or of [`CASED`] (this case only) becomes misaki's
+//! for English, a word of [`WORDS`] (any case) or of [`CASED`] (this case only) gets the
 //! inline form `[word](/phonemes/)`. The match is the whole word. A plural of a word that ends in
-//! a capital letter (`IDEs`) gets the phonemes of the word and `s`. misaki's data does not change,
-//! so the parity tests of aula-voice-g2p stay as they are. Issue #438 started it, and issue #460
-//! measured the words of the videos and of a course to find more. The CLI and the
+//! a capital letter (`IDEs`) gets the phonemes of the word and `s`. The CLI and the
 //! browser read the same lexicon (`text::phonemize`).
 //!
-//! A text that the lexicon changes has one space between its words (misaki puts an inline form
-//! on the wrong word after a new line, a tab or two spaces), and round brackets in place of
-//! square ones (misaki's inline form would take them).
+//! A text that the lexicon changes has one space between its words, and round brackets in place of
+//! square ones (the inline form would take them).
 //!
 //! A word keeps its place in the word timings: the narrator reads each word of a cue alone with
 //! the same phonemizer (`timesOfWords`), so the lexicon gives it the same phonemes there.
@@ -20,31 +17,36 @@
 use aula_site::catalog::NarrationLanguage;
 use aula_voice_g2p::spoken::{self, CLOSING, Language, OPENING, marks};
 
-/// Each word, in lower case, and its phonemes. The match has any case. The phonemes use misaki's
-/// symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), and each symbol is in Kokoro's
-/// token table. The standard is British English, as a teacher says the word in a lesson. Issues
-/// #438 and #460 have the source of each entry.
+/// The symbols of the phonemes of English: those that the neural G2P writes. Each is in the token
+/// table of the voices, which has other symbols too (misaki's `A` for eɪ), so an English reading
+/// with one of those is an error.
+pub(crate) const ENGLISH_SYMBOLS: &str =
+    " ;:,.!?—…\"()“”ˈˌː\u{303}aæɑɒɔəɛɜeiɪuʊʌbdfhjklmnpstvwxzðŋɡɹʃʒθʤʧ";
+
+/// Each word, in lower case, and its phonemes. The match has any case. The phonemes use the
+/// symbols of the English G2P ([`ENGLISH_SYMBOLS`]), with each stress mark before its vowel. The
+/// standard is British English, as a teacher says the word in a lesson.
 const WORDS: &[(&str, &str)] = &[
     // "arc cos", "arc sine", "arc tan", not "arcoz", "arksin", "arktan".
     ("arccos", "ˈɑːk kˈɒz"),
-    ("arcsin", "ˈɑːk sˈIn"),
-    ("arctan", "ˈɑːk tˈan"),
+    ("arcsin", "ˈɑːk sˈaɪn"),
+    ("arctan", "ˈɑːk tˈæn"),
     // "arg max", "arg min", not "ogmax".
-    ("argmax", "ˈɑːɡ mˈaks"),
+    ("argmax", "ˈɑːɡ mˈæks"),
     ("argmin", "ˈɑːɡ mˈɪn"),
     // "ber-NOO-lee", not "ber-NOO-ee".
-    ("bernoulli", "bəːnˈuːli"),
+    ("bernoulli", "bɜːnˈuːli"),
     // "KOH-shee", not "KAW-chee".
-    ("cauchy", "kˈQʃi"),
+    ("cauchy", "kˈəʊʃi"),
     // "change log", not "C H A N G E L O G".
-    ("changelog", "ʧˈAnʤ lˈɒɡ"),
-    // "CON-fig" (stress on the first syllable), not eSpeak NG's "con-FIG".
+    ("changelog", "ʧˈeɪnʤ lˈɒɡ"),
+    // "CON-fig" (stress on the first syllable), not "con-FIG".
     ("config", "kˈɒnfɪɡ"),
     ("configs", "kˈɒnfɪɡz"),
     // "koz", the maths function, not "koss".
     ("cos", "kˈɒz"),
     // "cosec", not "C S C".
-    ("csc", "kˈQsɛk"),
+    ("csc", "kˈəʊsɛk"),
     // "EE-num", not "i-NUM".
     ("enum", "ˈiːnəm"),
     // "gigaflops", not "G F L O P S".
@@ -54,28 +56,28 @@ const WORDS: &[(&str, &str)] = &[
     // "hertz", not "H Z".
     ("hz", "hˈɜːts"),
     // "I D E", not "eyed".
-    ("ide", "ˌIdˌiːˈiː"),
+    ("ide", "ˌaɪdˌiːˈiː"),
     // "I triple E", not "I E E E".
-    ("ieee", "ˌI tɹˈɪpᵊl ˈiː"),
+    ("ieee", "ˌaɪ tɹˈɪpəl ˈiː"),
     // "I O", not "Iowa".
-    ("io", "ˌIˈQ"),
+    ("io", "ˌaɪˈəʊ"),
     // "I P V four", not "ipv four".
-    ("ipv4", "ˌIpˌiːvˈiː fˈɔː"),
-    ("ipv6", "ˌIpˌiːvˈiː sˈɪks"),
+    ("ipv4", "ˌaɪpˌiːvˈiː fˈɔː"),
+    ("ipv6", "ˌaɪpˌiːvˈiː sˈɪks"),
     // "I size", not "is-ize".
-    ("isize", "ˈI sˈIz"),
+    ("isize", "ˈaɪ sˈaɪz"),
     // "jason", not "J S O N".
-    ("json", "ʤˈAsᵊn"),
+    ("json", "ʤˈeɪsən"),
     // "jason L", not "J S O N L".
-    ("jsonl", "ʤˈAsᵊn ˈɛl"),
+    ("jsonl", "ʤˈeɪsən ˈɛl"),
     // "kilohertz", not "K H Z".
-    ("khz", "kˈɪlQhəːts"),
+    ("khz", "kˈɪləʊhɜːts"),
     // "la-GRAHNZH", not "LAG-range".
-    ("lagrange", "ləɡɹˈɑːnʒ"),
+    ("lagrange", "ləɡɹˈɑːnʤ"),
     // "la-PLAHSS", not "LAP-lace".
     ("laplace", "ləplˈɑːs"),
     // "LIBE-nits", not "LAYB-niz".
-    ("leibniz", "lˈIbnɪts"),
+    ("leibniz", "lˈaɪbnɪts"),
     // "mute" (Rust), not "moot".
     ("mut", "mjˈuːt"),
     // "NER-ta", not "no there".
@@ -83,54 +85,72 @@ const WORDS: &[(&str, &str)] = &[
     // "PWAH-son", not "poison".
     ("poisson", "pwˈɑːsɒn"),
     // "print line", not "println".
-    ("println", "pɹˈɪnt lˈIn"),
+    ("println", "pɹˈɪnt lˈaɪn"),
     // "ra-MAH-nu-jan".
     ("ramanujan", "ɹəmˈɑːnʊʤən"),
     // "read me", not "R E A D M E".
     ("readme", "ɹˈiːd mˌiː"),
     // "RAY-loo", not "R E L U".
-    ("relu", "ɹˈAluː"),
+    ("relu", "ɹˈeɪluː"),
     // "signum", not "S G N".
     ("sgn", "sˈɪɡnəm"),
     // "SIM-dee", not "S I M D".
     ("simd", "sˈɪmdiː"),
     // "sine", the maths function, not "sin".
-    ("sin", "sˈIn"),
+    ("sin", "sˈaɪn"),
     // "shine", not "sin".
-    ("sinh", "ʃˈIn"),
+    ("sinh", "ʃˈaɪn"),
     // "square root", not "S Q R T".
-    ("sqrt", "skwˈɛː ɹˈuːt"),
+    ("sqrt", "skwˈɛə ɹˈuːt"),
     // "standard error", "standard in", "standard out", not "S T D err".
-    ("stderr", "stˈandəd ˈɛɹə"),
-    ("stdin", "stˈandəd ˈɪn"),
-    ("stdout", "stˈandəd ˈWt"),
+    ("stderr", "stˈændəd ˈɛɹə"),
+    ("stdin", "stˈændəd ˈɪn"),
+    ("stdout", "stˈændəd ˈaʊt"),
     // "than", not "tan".
-    ("tanh", "θˈan"),
+    ("tanh", "θˈæn"),
     // "teraflops", not "T F L O P S".
     ("tflops", "tˈɛɹəflɒps"),
     // "to do", not "T O D O".
     ("todo", "tˈuː dˈuː"),
     // "TOM-el", not "T O M L".
-    ("toml", "tˈɒmᵊl"),
+    ("toml", "tˈɒməl"),
     // "U size", not "use-ize".
-    ("usize", "jˈuː sˈIz"),
+    ("usize", "jˈuː sˈaɪz"),
     // "wazzy", not "W A S I".
     ("wasi", "wˈɒzi"),
     // "wazzum", not "W A S M".
     ("wasm", "wˈɒzəm"),
     // "wave", not "W A V".
-    ("wav", "wˈAv"),
+    ("wav", "wˈeɪv"),
     // "YAM-el", not "W Y A M L" or "IM-el".
-    ("yaml", "jˈamᵊl"),
-    ("yml", "jˈamᵊl"),
+    ("yaml", "jˈæməl"),
+    ("yml", "jˈæməl"),
+    // The abbreviations that the spoken step puts alone: the ending of a file name (`dot js`), and a
+    // letter or a unit before or after a number (`v 1.2`, `60 fps`).
+    ("css", "sˌiːˌɛsˈɛs"),
+    ("fps", "ˌɛfpˌiːˈɛs"),
+    ("js", "ʤˌeɪˈɛs"),
+    ("jsx", "ʤˌeɪˌɛsˈɛks"),
+    ("md", "ˌɛmdˈiː"),
+    ("mp", "ˌɛmpˈiː"),
+    ("pdf", "pˌiːdˌiːˈɛf"),
+    ("png", "pˌiːˌɛnʤˈiː"),
+    ("py", "pˈaɪ"),
+    ("rs", "ˌɑːˈɛs"),
+    ("svg", "ˌɛsvˌiːʤˈiː"),
+    ("ts", "tˌiːˈɛs"),
+    ("tsx", "tˌiːˌɛsˈɛks"),
+    ("txt", "tˌiːˌɛkstˈiː"),
+    ("uk", "jˌuːkˈeɪ"),
+    ("v", "vˈiː"),
 ];
 
 /// The words that match only in this case: in another case they are other words (`nan`, `os`).
 const CASED: &[(&str, &str)] = &[
     // "nan", not "N A N".
-    ("NaN", "nˈan"),
+    ("NaN", "nˈæn"),
     // "O S", not "oss".
-    ("OS", "ˌQˈɛs"),
+    ("OS", "ˌəʊˈɛs"),
     // "quick", not "Q U I C".
     ("QUIC", "kwˈɪk"),
 ];
@@ -158,7 +178,7 @@ fn entry(word: &str) -> Option<String> {
     Some(format!("{p}{}", possessive(p)))
 }
 
-/// The phonemes of the possessive `'s` after `phonemes`, as misaki gives them.
+/// The phonemes of the possessive `'s` after `phonemes`.
 fn possessive(phonemes: &str) -> &'static str {
     match phonemes.chars().last() {
         Some(c) if "ptkfθ".contains(c) => "s",
@@ -167,8 +187,8 @@ fn possessive(phonemes: &str) -> &'static str {
     }
 }
 
-/// One word of the text and its possessive `'s` (or nothing): the word as misaki must read it.
-/// The `'s` goes inside the inline form, so misaki does not read the word a second time. With
+/// One word of the text and its possessive `'s` (or nothing): the word as the G2P must read it.
+/// The `'s` goes inside the inline form. With
 /// `inline` false, the word stays as it is.
 fn word(word: &str, s: &str, inline: bool) -> String {
     match entry(word) {
@@ -196,8 +216,8 @@ fn possessive_at(after: &str) -> &str {
 
 /// One token of the text (no spaces in it). A word of the table gets the inline form only when
 /// it is the first word of the token, after opening marks only, and no other word is joined to
-/// it (a hyphen can join one: `WASM-based`). Elsewhere (`x(WASM`, `a/WASM`, `WASM'll`) misaki
-/// puts the inline form on the wrong word, so the word stays as misaki reads it.
+/// it (a hyphen can join one: `WASM-based`). Elsewhere (`x(WASM`, `a/WASM`, `WASM'll`) the
+/// word stays as the G2P reads it.
 fn token(token: &str) -> String {
     let mut out = String::with_capacity(token.len());
     let mut rest = token;
@@ -271,10 +291,10 @@ fn step<S: AsRef<str>>(words: &[S], front_end: FrontEnd) -> Vec<String> {
 }
 
 /// The text as the narrator of `front_end` reads it: the words of the spoken step, then, in
-/// English, each word of the tables in misaki's inline form. A word that has misaki's inline form
+/// English, each word of the tables in the inline form. A word that has the inline form
 /// already (a `pronounce` word of a `say`, whose phonemes can have spaces) stays as it is.
 pub(crate) fn say(text: &str, front_end: FrontEnd) -> String {
-    // misaki's inline form has square brackets: a square bracket of the text would take a part
+    // The inline form has square brackets: a square bracket of the text would take a part
     // of the text into the inline form. So a changed text has round brackets.
     let words: Vec<String> = aula_stage::words(text)
         .into_iter()
@@ -300,9 +320,6 @@ pub(crate) fn say(text: &str, front_end: FrontEnd) -> String {
     if said == words {
         return text.to_string();
     }
-    // misaki puts an inline form on the wrong word when a space that is not one plain space (a
-    // new line, a tab, two spaces) comes before it. So a changed text has one space between
-    // its words. The narrator reads a new line as a space too.
     said.join(" ")
 }
 
@@ -404,7 +421,7 @@ use crate::bindings::exports::aula::engine::engine::{LexiconEntry, SayPart, Word
 /// project and its reading (#1132): the phonemes for `aula` (its phonemes, else its `say`) and
 /// the words of its `say`. The narrator speaks a word of it as a `pronounce` word: the
 /// chapter splits each `say` at its words ([`Project::split`]), so the written word keeps its
-/// word time. It comes before the tables of this file, which do not read a word in misaki's
+/// word time. It comes before the tables of this file, which do not read a word in the
 /// inline form.
 ///
 /// The match is the match of [`token`]: the whole word, after opening marks and before
@@ -479,7 +496,7 @@ impl Project {
     }
 
     /// The parts of `text`: plain text (none), and each word of the lexicon with its readings.
-    /// The parts in order are `text`. A word in misaki's inline form (a `pronounce` word) stays
+    /// The parts in order are `text`. A word in the inline form (a `pronounce` word) stays
     /// in the plain text.
     pub(crate) fn split(&self, text: &str) -> Vec<(String, Option<Found>)> {
         let mut out: Vec<(String, Option<Found>)> = Vec::new();
@@ -513,7 +530,7 @@ impl Project {
         out
     }
 
-    /// `text` with each word of the lexicon that has a reading for `aula` in misaki's inline form
+    /// `text` with each word of the lexicon that has a reading for `aula` in the inline form
     /// `[word](/phonemes/)`.
     pub(crate) fn apply(&self, text: &str) -> String {
         self.split(text)
@@ -527,7 +544,7 @@ impl Project {
 }
 
 /// How the voices of `aula` read a word: words, which the front end of the narrator reads, or
-/// phonemes of Kokoro's token table.
+/// phonemes.
 enum Pronunciation {
     Words(String),
     Phonemes(String),
@@ -561,6 +578,21 @@ impl FrontEnd {
         }
     }
 
+    /// The symbols of the given phonemes `phonemes` that the voices of this language do not read.
+    fn unread_symbols(self, phonemes: &str) -> String {
+        let reads = |c: char| match self {
+            FrontEnd::British => ENGLISH_SYMBOLS.contains(c),
+            FrontEnd::Portuguese | FrontEnd::Spanish => aula_voice_tts::tokens::is_phoneme(c),
+        };
+        let mut unread = String::new();
+        for c in phonemes.chars().filter(|&c| !reads(c)) {
+            if !unread.contains(c) {
+                unread.push(c);
+            }
+        }
+        unread
+    }
+
     /// True when the front end has the data of the word notes of `aula check` (its list of the
     /// ambiguous words): English only. Another language gets one `missing-data` note.
     pub(crate) fn has_word_data(self) -> bool {
@@ -573,7 +605,7 @@ impl FrontEnd {
 
 /// The phonemes of a reading: phonemes as they are, or words with the front end of the
 /// narrator of its language (this lexicon of the language, then its G2P). Of words, only the
-/// symbols of Kokoro's token table stay, as the narrator keeps only those. Phonemes given as
+/// symbols of the token table stay, as the narrator keeps only those. Phonemes given as
 /// they are stay as they are, so the caller can name a symbol that is not in the token table
 /// (`pronounce-symbols` of a `say`, `lexicon-symbols` of the lexicon) instead of dropping it.
 fn reading_phonemes(reading: Pronunciation, front_end: FrontEnd) -> Result<String, Diagnostic> {
@@ -606,20 +638,24 @@ pub(crate) fn say_parts(
         let Some(reading) = part.reading else {
             out.extend(lexicon.split(&part.text).into_iter().map(
                 |(text, reading)| match reading {
-                    Some((phonemes, said)) => {
-                        aula_stage::SayPart::Pronounce { written: text, phonemes, said }
-                    }
+                    Some((phonemes, said)) => aula_stage::SayPart::Pronounce {
+                        written: text,
+                        phonemes,
+                        unread: String::new(),
+                        said,
+                    },
                     None => aula_stage::SayPart::Text(text),
                 },
             ));
             continue;
         };
         let WordReading { say, phonemes } = reading;
+        let unread = front_end.unread_symbols(phonemes.as_deref().unwrap_or_default());
         let phonemes = aula_reading(phonemes, say.as_deref())
             .map(|r| reading_phonemes(r, front_end))
             .transpose()?;
         let said = say.map(|w| w.trim().to_string());
-        out.push(aula_stage::SayPart::Pronounce { written: part.text, phonemes, said });
+        out.push(aula_stage::SayPart::Pronounce { written: part.text, phonemes, unread, said });
     }
     Ok(out)
 }
@@ -677,15 +713,14 @@ fn aula_phonemes(
     front_end: FrontEnd,
 ) -> Result<String, (String, String, String)> {
     if let Pronunciation::Phonemes(p) = &reading {
-        let unknown: String =
-            p.chars().filter(|&c| !aula_voice_tts::tokens::is_phoneme(c)).collect();
-        if !unknown.is_empty() {
+        let unread = front_end.unread_symbols(p);
+        if !unread.is_empty() {
             return Err((
                 "lexicon-symbols".into(),
                 format!(
-                    "lexicon: the aula phonemes of {word:?} have symbols that are not in Kokoro's token table: {unknown:?}"
+                    "lexicon: the aula phonemes of {word:?} have symbols that the voices do not read: {unread:?}"
                 ),
-                "write the phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as `aula tokens` shows them, or give only a say: { say: \"…\" }".into(),
+                "write the phonemes as `aula tokens` shows them for a similar word, or give only a say: { say: \"…\" }".into(),
             ));
         }
     }
@@ -766,34 +801,34 @@ mod project_tests {
 
     fn project() -> Project {
         Project::new(vec![
-            ("aula".into(), "ˈWlə".into()),
+            ("aula".into(), "ˈaʊlə".into()),
             ("Mobject".into(), "ˈɛm ˈɒbʤɪkt".into()),
-            ("GB".into(), "ɡɹˈAt bɹˈɪtᵊn".into()),
-            ("Node.js".into(), "nˈQd ʤˈAɛs".into()),
+            ("GB".into(), "ɡɹˈeɪt bɹˈɪtən".into()),
+            ("Node.js".into(), "nˈəʊd ʤˈeɪɛs".into()),
         ])
     }
 
     #[test]
     fn a_word_of_the_project_becomes_the_inline_form() {
         let p = project();
-        assert_eq!(p.apply("I like aula."), "I like [aula](/ˈWlə/).");
+        assert_eq!(p.apply("I like aula."), "I like [aula](/ˈaʊlə/).");
         assert_eq!(p.apply("the Mobject class"), "the [Mobject](/ˈɛm ˈɒbʤɪkt/) class");
-        assert_eq!(p.apply("in GB, then"), "in [GB](/ɡɹˈAt bɹˈɪtᵊn/), then");
-        assert_eq!(p.apply("Node.js."), "[Node.js](/nˈQd ʤˈAɛs/).");
+        assert_eq!(p.apply("in GB, then"), "in [GB](/ɡɹˈeɪt bɹˈɪtən/), then");
+        assert_eq!(p.apply("Node.js."), "[Node.js](/nˈəʊd ʤˈeɪɛs/).");
         // The spaces of the text stay as they are.
-        assert_eq!(p.apply("a\n  aula  b "), "a\n  [aula](/ˈWlə/)  b ");
+        assert_eq!(p.apply("a\n  aula  b "), "a\n  [aula](/ˈaʊlə/)  b ");
         assert_eq!(p.apply(""), "");
         // A `pronounce` word stays as it is, also with spaces in its phonemes.
-        assert_eq!(p.apply("[aula](/a b/) aula"), "[aula](/a b/) [aula](/ˈWlə/)");
+        assert_eq!(p.apply("[aula](/æ b/) aula"), "[aula](/æ b/) [aula](/ˈaʊlə/)");
     }
 
     #[test]
     fn the_match_has_marks_around_the_word_and_a_possessive() {
         let p = project();
-        assert_eq!(p.apply("(aula)"), "([aula](/ˈWlə/))");
-        assert_eq!(p.apply("“aula”,"), "“[aula](/ˈWlə/)”,");
-        assert_eq!(p.apply("aula's engine"), "[aula's](/ˈWləz/) engine");
-        assert_eq!(p.apply("aula’s"), "[aula’s](/ˈWləz/)");
+        assert_eq!(p.apply("(aula)"), "([aula](/ˈaʊlə/))");
+        assert_eq!(p.apply("“aula”,"), "“[aula](/ˈaʊlə/)”,");
+        assert_eq!(p.apply("aula's engine"), "[aula's](/ˈaʊləz/) engine");
+        assert_eq!(p.apply("aula’s"), "[aula’s](/ˈaʊləz/)");
         assert_eq!(p.apply("Mobject's"), "[Mobject's](/ˈɛm ˈɒbʤɪkts/)");
         // Only the whole word.
         for text in ["aulas", "x(aula", "aula-based", "a/aula", "aula'll", "Mobjects"] {
@@ -804,7 +839,7 @@ mod project_tests {
     #[test]
     fn the_case_is_the_same_or_a_capital_first_letter_of_a_lowercase_key() {
         let p = project();
-        assert_eq!(p.apply("Aula is"), "[Aula](/ˈWlə/) is");
+        assert_eq!(p.apply("Aula is"), "[Aula](/ˈaʊlə/) is");
         for text in ["AULA", "aUla", "mobject", "MOBJECT", "gb", "Gb"] {
             assert_eq!(p.apply(text), text);
         }
@@ -826,9 +861,9 @@ mod project_tests {
             p.split("So (aula's) GB."),
             vec![
                 ("So (".to_string(), None),
-                ("aula's".to_string(), Some((Some("ˈWləz".to_string()), None))),
+                ("aula's".to_string(), Some((Some("ˈaʊləz".to_string()), None))),
                 (") ".to_string(), None),
-                ("GB".to_string(), Some((Some("ɡɹˈAt bɹˈɪtᵊn".to_string()), None))),
+                ("GB".to_string(), Some((Some("ɡɹˈeɪt bɹˈɪtən".to_string()), None))),
                 (".".to_string(), None),
             ]
         );
@@ -846,7 +881,7 @@ mod project_tests {
         };
         let (lexicon, problems) = project(
             vec![
-                entry("aula", None, Some("ˈWlə")),
+                entry("aula", None, Some("ˈaʊlə")),
                 entry("two words", None, Some("tˈuː")),
                 entry("GB", Some(" "), None),
                 entry("Mobject", Some("M object"), Some("ɛm/x")),
@@ -859,7 +894,7 @@ mod project_tests {
         // its say, and "Felix" its phonemes.
         assert_eq!(
             lexicon.apply("aula GB Mobject x Felix"),
-            "[aula](/ˈWlə/) GB Mobject x [Felix](/fˈilɪks/)"
+            "[aula](/ˈaʊlə/) GB Mobject x [Felix](/fˈilɪks/)"
         );
         assert_eq!(
             lexicon.split("Mobject"),
@@ -871,7 +906,7 @@ mod project_tests {
             [
                 r#"lexicon: the key "two words" is not one word"#,
                 r#"lexicon: the say of "GB" is empty"#,
-                r#"lexicon: the aula phonemes of "Mobject" have symbols that are not in Kokoro's token table: "/""#,
+                r#"lexicon: the aula phonemes of "Mobject" have symbols that the voices do not read: "/""#,
                 r#"lexicon: the reading of "x" has no phonemes"#,
                 r#"lexicon: the say of "Felix" is empty"#,
             ]
@@ -885,7 +920,7 @@ mod project_tests {
             ("GB".into(), None, Some("gigabytes".into())),
         ]);
         // Only the reading for `aula` is in the inline form: a word with no reading for `aula` stays as
-        // written, and misaki reads it in its context.
+        // written, and the G2P reads it in its context.
         assert_eq!(p.apply("Felix's GB."), "[Felix's](/fˈilɪksɪz/) GB.");
         assert_eq!(
             p.split("Felix's GB."),
@@ -904,7 +939,7 @@ mod project_tests {
     #[test]
     fn phonemes_given_as_they_are_stay_as_they_are() {
         use super::{FrontEnd, Pronunciation, reading_phonemes};
-        // A symbol that is not in Kokoro's token table stays in the phonemes, so the caller
+        // A symbol that the voices do not read stays in the phonemes, so the caller
         // names it (`pronounce-symbols`): filtering it here would drop the error.
         for front_end in [FrontEnd::British, FrontEnd::Portuguese, FrontEnd::Spanish] {
             assert_eq!(
@@ -945,8 +980,8 @@ mod tests {
             "the [Mobject](/ˈɛm ˈɒbʤɪkt/) class"
         );
         assert_eq!(
-            apply("4 [GB](/ɡˈɪɡə bˌIts/), in  JSON [1]."),
-            "four [GB](/ɡˈɪɡə bˌIts/), in [JSON](/ʤˈAsᵊn/) (one)."
+            apply("4 [GB](/ɡˈɪɡə bˌaɪts/), in  JSON [1]."),
+            "four [GB](/ɡˈɪɡə bˌaɪts/), in [JSON](/ʤˈeɪsən/) (one)."
         );
         for front_end in [FrontEnd::Portuguese, FrontEnd::Spanish] {
             assert_eq!(
@@ -979,7 +1014,7 @@ mod tests {
 
     #[test]
     fn a_word_of_the_tables_with_a_digit_keeps_its_phonemes() {
-        assert_eq!(apply("the ipv4 address"), "the [ipv4](/ˌIpˌiːvˈiː fˈɔː/) address");
+        assert_eq!(apply("the ipv4 address"), "the [ipv4](/ˌaɪpˌiːvˈiː fˈɔː/) address");
         assert_eq!(super::say("o ipv4", FrontEnd::Portuguese), "o ipv quatro");
     }
 
@@ -1040,12 +1075,12 @@ mod tests {
         for text in ["Quic Smith", "a quic", "my nan", "the os module", "Ok, so", "nAn"] {
             assert_eq!(apply(text), text);
         }
-        assert_eq!(apply("OS"), "[OS](/ˌQˈɛs/)");
+        assert_eq!(apply("OS"), "[OS](/ˌəʊˈɛs/)");
     }
 
     #[test]
     fn a_plural_of_capitals_has_the_phonemes_and_s() {
-        assert_eq!(apply("IDEs"), "[IDEs](/ˌIdˌiːˈiːz/)");
+        assert_eq!(apply("IDEs"), "[IDEs](/ˌaɪdˌiːˈiːz/)");
         assert_eq!(apply("GUIDs"), "[GUIDs](/ɡˈuːɪdz/)");
         assert_eq!(apply("the ides"), "the ides");
     }
@@ -1053,15 +1088,15 @@ mod tests {
     #[test]
     fn a_word_of_the_table_in_the_words_of_the_step_becomes_the_inline_form() {
         for (text, expected) in [
-            ("24kHz", "twenty four [kHz](/kˈɪlQhəːts/)"),
+            ("24kHz", "twenty four [kHz](/kˈɪləʊhɜːts/)"),
             ("60 Hz", "sixty [Hz](/hˈɜːts/)"),
-            (".json", "dot [json](/ʤˈAsᵊn/)"),
-            ("(.yml)", "(dot [yml](/jˈamᵊl/))"),
+            (".json", "dot [json](/ʤˈeɪsən/)"),
+            ("(.yml)", "(dot [yml](/jˈæməl/))"),
             ("join.wasm", "join dot [wasm](/wˈɒzəm/)"),
-            ("package.json", "package dot [json](/ʤˈAsᵊn/)"),
-            ("Open package.json.", "Open package dot [json](/ʤˈAsᵊn/)."),
-            ("package.json's keys", "package dot [json's](/ʤˈAsᵊnz/) keys"),
-            ("Node.js", "Node dot js"),
+            ("package.json", "package dot [json](/ʤˈeɪsən/)"),
+            ("Open package.json.", "Open package dot [json](/ʤˈeɪsən/)."),
+            ("package.json's keys", "package dot [json's](/ʤˈeɪsənz/) keys"),
+            ("Node.js", "Node dot [js](/ʤˌeɪˈɛs/)"),
         ] {
             assert_eq!(apply(text), expected, "{text}");
         }
@@ -1069,24 +1104,24 @@ mod tests {
 
     #[test]
     fn a_word_of_the_table_after_a_hyphen_is_a_word() {
-        assert_eq!(apply("json-yaml"), "[json](/ʤˈAsᵊn/) [yaml](/jˈamᵊl/)");
-        assert_eq!(apply("OS-level"), "[OS](/ˌQˈɛs/)-level");
-        assert_eq!(apply("a-yaml."), "a [yaml](/jˈamᵊl/).");
+        assert_eq!(apply("json-yaml"), "[json](/ʤˈeɪsən/) [yaml](/jˈæməl/)");
+        assert_eq!(apply("OS-level"), "[OS](/ˌəʊˈɛs/)-level");
+        assert_eq!(apply("a-yaml."), "a [yaml](/jˈæməl/).");
         assert_eq!(apply("well-known"), "well-known");
     }
 
     #[test]
     fn each_word_of_the_table_becomes_the_inline_form() {
         for (text, expected) in [
-            ("stdout", "[stdout](/stˈandəd ˈWt/)"),
-            ("kHz", "[kHz](/kˈɪlQhəːts/)"),
+            ("stdout", "[stdout](/stˈændəd ˈaʊt/)"),
+            ("kHz", "[kHz](/kˈɪləʊhɜːts/)"),
             ("simd", "[simd](/sˈɪmdiː/)"),
             ("SIMD", "[SIMD](/sˈɪmdiː/)"),
-            ("JSON", "[JSON](/ʤˈAsᵊn/)"),
-            ("json", "[json](/ʤˈAsᵊn/)"),
+            ("JSON", "[JSON](/ʤˈeɪsən/)"),
+            ("json", "[json](/ʤˈeɪsən/)"),
             ("WASM", "[WASM](/wˈɒzəm/)"),
-            ("TOML", "[TOML](/tˈɒmᵊl/)"),
-            ("println", "[println](/pɹˈɪnt lˈIn/)"),
+            ("TOML", "[TOML](/tˈɒməl/)"),
+            ("println", "[println](/pɹˈɪnt lˈaɪn/)"),
             ("Noether", "[Noether](/nˈɜːtə/)"),
             ("config", "[config](/kˈɒnfɪɡ/)"),
             ("Config.", "[Config](/kˈɒnfɪɡ/)."),
@@ -1101,7 +1136,7 @@ mod tests {
         assert_eq!(apply("jsonish wasmtime rustcode"), "jsonish wasmtime rustcode");
         assert_eq!(
             apply("The WASM file, at 24 kHz."),
-            "The [WASM](/wˈɒzəm/) file, at twenty four [kHz](/kˈɪlQhəːts/)."
+            "The [WASM](/wˈɒzəm/) file, at twenty four [kHz](/kˈɪləʊhɜːts/)."
         );
         assert_eq!(apply("(WASM)"), "([WASM](/wˈɒzəm/))");
     }
@@ -1111,7 +1146,7 @@ mod tests {
         for (text, expected) in [
             ("Noether's voice", "[Noether's](/nˈɜːtəz/) voice"),
             ("Laplace’s file", "[Laplace’s](/ləplˈɑːsɪz/) file"),
-            ("the kHz's", "the [kHz's](/kˈɪlQhəːtsɪz/)"),
+            ("the kHz's", "the [kHz's](/kˈɪləʊhɜːtsɪz/)"),
             ("Noether'sBBC", "Noether'sBBC"),
             ("Noether'll", "Noether'll"),
         ] {

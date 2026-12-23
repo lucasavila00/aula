@@ -1,7 +1,7 @@
-// The `assets` of the tests: the files of this package. Each read goes into `reads`, by its
-// file name.
+// The `assets` of the tests: the files of this package, and the English G2P from the asset cache. Each
+// read goes into `reads`, by its file name (with no hash).
 import type { Assets } from "../../src/files.ts";
-import { diskFiles } from "../page-engine.ts";
+import { diskFiles, hostedFile } from "../page-engine.ts";
 
 /** The file name at the end of `path`. */
 const nameOf = (path: string): string => path.split("/").at(-1) ?? path;
@@ -21,8 +21,8 @@ export function countingAssets(): Assets & { readonly reads: string[] } {
       return diskFiles.wasm(url);
     },
     hosted: async (file) => {
-      reads.push(file.name);
-      return { _tag: "Left", left: `the tests have no hosted file ${file.name}` };
+      reads.push(file.name.replace(/-[0-9a-f]{8}(?=\.)/, ""));
+      return { _tag: "Right" as const, right: await hostedFile(file) };
     },
   };
 }

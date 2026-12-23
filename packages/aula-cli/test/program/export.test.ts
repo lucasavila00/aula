@@ -55,7 +55,7 @@ function likeness(video: string, second: number, still: string, crop: string): n
 
 /** The streams of an export at 30 frames each second. */
 const VIDEO = {
-  video: { codec_name: "h264", width: 1280, height: 720, r_frame_rate: "30/1", pix_fmt: "yuv420p", nb_frames: "304" },
+  video: { codec_name: "h264", width: 1280, height: 720, r_frame_rate: "30/1", pix_fmt: "yuv420p", nb_frames: "303" },
   audio: { codec_name: "aac", sample_rate: "48000", channels: 1 },
 };
 
@@ -105,19 +105,19 @@ test(
     expect(loudest(video)).toBeGreaterThan(-12);
     expect(outputOf("ffmpeg", ["-v", "error", "-i", video, "-map", "0:s", "-f", "srt", "-"])).toMatchInlineSnapshot(`
       "1
-      00:00:00,150 --> 00:00:01,430
+      00:00:00,150 --> 00:00:01,420
       One Frame Streak.
 
       2
-      00:00:03,250 --> 00:00:04,370
+      00:00:03,250 --> 00:00:04,350
       A cup shrinks.
 
       3
-      00:00:05,670 --> 00:00:08,230
+      00:00:05,650 --> 00:00:08,220
       A cup appears and waits.
 
       4
-      00:00:08,230 --> 00:00:10,130
+      00:00:08,220 --> 00:00:10,080
       Then it shrinks to the upper right.
 
       "

@@ -2,8 +2,8 @@
 // (aula-player's pool-browser.ts) in a page, as `window.poolHarness`. The test calls it with
 // `page.evaluate`.
 
-import { PACKAGED_FILES, WASM_FILES } from "aula-engine/capability";
-import { packagedName, wasmName } from "../../aula-player/src/pool/voice-files.ts";
+import { WASM_FILES } from "aula-engine/capability";
+import { wasmName } from "../../aula-player/src/pool/voice-files.ts";
 import { browserPool } from "../../aula-player/src/pool/pool-browser.ts";
 import { compileWasm, PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
 import type { TaskRef } from "aula-project";
@@ -57,16 +57,6 @@ function pool(url: string, size: number, files: Record<string, string>) {
     shared: {
       ...Object.fromEntries(
         WASM_FILES.map((file) => [wasmName(file), () => compileWasm(file.href, (given) => fetch(given))]),
-      ),
-      ...Object.fromEntries(
-        PACKAGED_FILES.map((file) => [
-          packagedName(file),
-          async () => {
-            const response = await fetch(file.href);
-            if (!response.ok) throw new Error(`${file.href}: HTTP ${String(response.status)}`);
-            return response.arrayBuffer();
-          },
-        ]),
       ),
       // Each build of Phonon's runtime, compiled by the page, as the player's page does.
       ...Object.fromEntries(

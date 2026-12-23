@@ -1,7 +1,7 @@
 // `node packages/dev-scripts/program-licenses.ts <target> <folder>` (pack-program.sh, after `pnpm build:aula`):
 // writes the licenses of all that is in the aula program for <target> into <folder>:
 // - the license files of the player that the program has: the npm packages of the page, and eSpeak NG, Skia
-//   PathOps, misaki, spaCy, the fonts, Phonon and the Rust crates of the wasm. The commands use the
+//   PathOps, misaki, the fonts, Phonon and the Rust crates of the wasm. The commands use the
 //   same engine and data (packages/aula-player/vite.ts);
 // - `npm-packages-LICENSES.txt`: the npm packages of the commands;
 // - `rust-program-LICENSES.txt`: the Rust crates of the program, V8 with its parts too (rust-licenses.ts);

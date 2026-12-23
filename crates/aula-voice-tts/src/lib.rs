@@ -9,12 +9,9 @@ mod align;
 mod config;
 mod engine;
 mod fft;
-mod json;
 mod kernels;
-mod mlas;
 mod model;
 mod musl;
-mod simd;
 mod tables;
 #[cfg(test)]
 mod tests;
@@ -24,6 +21,7 @@ mod weights;
 
 pub use align::{Phone, Span, align_words};
 
+pub use config::G2p;
 pub use engine::{Encoding, Engine, Error, MAX_TOKENS, Options, SAMPLE_RATE, Speech};
 pub use warp::warp;
 #[cfg(any(test, feature = "test-support"))]

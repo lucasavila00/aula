@@ -1,7 +1,7 @@
 //! aula's host of files ([ADR 38](../../docs/adr/38-asset-host.md)): its origin, and the files of
 //! its manifest `hosted.tsv`. A file has one URL shape on its origin: `<origin>/aula-cdn/<key>`. The
 //! key is `<prefix><name>-<hash>.<ext>`, where the hash is the first 8 hex digits of the SHA-256 of
-//! the file. A registry of `aula-site` (the voices, the stems) names a file by its
+//! the file. A registry of `aula-site` (the voices, the English G2P, the stems) names a file by its
 //! SHA-256 with `hosted`: a file that is not in the manifest with such a key and the role `engine`
 //! does not compile. `hosted_sha256` gives the full SHA-256 of a key, to check a download.
 //! `cache_control` gives the `Cache-Control` of each server of aula, and of each upload.

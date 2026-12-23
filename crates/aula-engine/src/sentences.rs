@@ -23,7 +23,7 @@ pub(crate) fn word_count(plain: &str) -> usize {
         .sum()
 }
 
-/// The number of words of `plain` that a narrator with no tagger speaks (#1416, decision 6): a
+/// The number of words of `plain` that a narrator speaks (#1416, decision 6): a
 /// number counts as the words eSpeak NG reads for it (the runs with a sound in its phonemes),
 /// each other token as one word. `plain` has the rules of the lexicon of its language said as
 /// words already. `g2p` reads the number with the voice of its language (`espeak_g2p` for pt-BR,
@@ -85,7 +85,7 @@ pub(crate) fn too_long(words: &[&str], plain: &[String]) -> Vec<LongSentence> {
     long_sentences(words, plain.len(), |i| word_count(&plain[i]))
 }
 
-/// [`too_long`] for a cue whose narrator has no tagger: each number counts as the words eSpeak
+/// [`too_long`] for a cue of a narrator that eSpeak reads for: each number counts as the words eSpeak
 /// NG reads for it ([`word_count_espeak`]). `plain` has the rules of the lexicon of its language
 /// said as words already.
 fn too_long_espeak(

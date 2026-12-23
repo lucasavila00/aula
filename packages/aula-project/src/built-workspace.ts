@@ -114,7 +114,7 @@ export function fileReader(files: { bytes: (path: string) => Promise<Uint8Array 
   };
 }
 
-/** The engine and MathJax: what a read of the words of a chapter waits for. The G2P data loads
+/** The engine and MathJax: what a read of the words of a chapter waits for. The English G2P loads
  * on the first English text. MathJax loads after the engine: it does not take the bandwidth of the
  * engine's wasm. */
 export async function wordsReady(

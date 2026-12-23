@@ -93,6 +93,7 @@ export type { Asset } from "aula-engine";
 export { catalogLanguage, catalogVoice } from "aula-engine";
 export type {
   Gender,
+  LanguageFiles,
   LanguageInfo,
   NarrationCatalog,
   NarrationLanguage,

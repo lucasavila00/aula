@@ -13,7 +13,7 @@ import { aulaVoiceUrl, type ModelFile } from "aula-voice";
 export const AULA_VOICE_ONNX: ModelFile = {
   name: "model.onnx",
   bytes: 34_578_539,
-  sha256: "155cc65b081138eba893ad9c0bcab1ef78d3b8dcefac15795b42d3b9808a08ba",
+  sha256: "8b939b7efbb12502a1abfb737a0d82d1e3a4035aca34a3b1726ee41be7652303",
 };
 
 /** The pt-BR release's ONNX export (#1429, `AULA_VOICE_RELEASE_PT`). */
@@ -29,6 +29,20 @@ export const AULA_VOICE_ONNX_ES: ModelFile = {
   bytes: 34_576_910,
   sha256: "91b953558e87c7403bf311e4d0ec17c03b58eb3ec1ec782294866dc594a27d16",
 };
+
+/** The tensor of the graph with the spectrum that the model asks for: `TtsOutput.spectrum`. */
+export const ONNX_SPECTRUM = "/Cast_6_output_0";
+
+/** A protobuf field with bytes. */
+const field = (id: number, body: readonly number[]): number[] => [(id << 3) | 2, body.length, ...body];
+
+/** The graph `onnx` with the output `ONNX_SPECTRUM` too. A protobuf message that is appended to
+ * another adds its values to it, so this appends a model that has only the output. */
+export function withSpectrum(onnx: Uint8Array): Uint8Array {
+  const name = field(1, [...new TextEncoder().encode(ONNX_SPECTRUM)]);
+  // ModelProto.graph (7), GraphProto.output (12), ValueInfoProto.name (1).
+  return Uint8Array.from([...onnx, ...field(7, field(12, name))]);
+}
 
 /** `file` of the release `release`: kept in the asset cache at its place (`hosted-files` of the
  * engine), downloaded from the release, which serves it by its name. */

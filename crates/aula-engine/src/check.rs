@@ -270,6 +270,7 @@ fn word_notes(
                 let kind = match kind {
                     UnclearKind::Ambiguous => NoteKind::Ambiguous,
                     UnclearKind::Unknown => NoteKind::Unknown,
+                    UnclearKind::Unsure => NoteKind::Unsure,
                 };
                 let key = format!("{kind:?} {lower}");
                 match notes.find(&key) {
@@ -325,7 +326,7 @@ fn missing_data(
     }]
 }
 
-/// The written word of a spoken word: the word of misaki's inline form (`[word](/phonemes/)`),
+/// The written word of a spoken word: the word of the inline form (`[word](/phonemes/)`),
 /// else the word with no marks around it and no possessive `'s`.
 fn written_word(spoken: &str) -> String {
     if let Some(open) = (0..spoken.len()).filter(|&i| spoken.is_char_boundary(i)).find_map(|i| {
@@ -661,6 +662,7 @@ fn note_kind_name(kind: NoteKind) -> &'static str {
     match kind {
         NoteKind::Ambiguous => "ambiguous",
         NoteKind::Unknown => "unknown",
+        NoteKind::Unsure => "unsure",
         NoteKind::Reader => "reader",
         NoteKind::MissingData => "missing-data",
     }
@@ -681,7 +683,8 @@ fn note_message(note: &WordNote) -> String {
             "aula has {r} for {}, so a word whose reading the context decides gets no note here",
             note.word
         ),
-        NoteKind::Unknown => format!("no dictionary has it, and eSpeak NG says /{r}/"),
+        NoteKind::Unknown => format!("the G2P does not know it, and guesses /{r}/"),
+        NoteKind::Unsure => format!("the G2P is not sure of it, and says /{r}/"),
     };
     format!("{}: {why}", quoted(&note.word))
 }
@@ -1464,15 +1467,9 @@ fn diagnostics_json(list: &[Diagnostic]) -> J {
 }
 
 fn note_json(note: &WordNote) -> J {
-    let kind = match note.kind {
-        NoteKind::Ambiguous => "ambiguous",
-        NoteKind::Unknown => "unknown",
-        NoteKind::Reader => "reader",
-        NoteKind::MissingData => "missing-data",
-    };
     obj(vec![
         ("word", Some(s(&note.word))),
-        ("kind", Some(s(kind))),
+        ("kind", Some(s(note_kind_name(note.kind)))),
         ("reading", Some(s(&note.reading))),
         ("uses", Some(n(note.uses))),
         ("place", Some(note.place.as_deref().map_or(J::Null, s))),

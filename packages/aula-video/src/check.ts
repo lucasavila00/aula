@@ -134,7 +134,7 @@ function unclearFromTiming(
 ): UnclearWord[] {
   const cue = timing.cue;
   if (cue == null) return unclearWords(capabilities, language, words);
-  return unclearWordsFrom(capabilities, language, words, cue.unknowns, cue.alone);
+  return unclearWordsFrom(capabilities, language, words, cue.guesses, cue.alone);
 }
 
 /** The predicted clock with the cue timing `time` (`predict`, #1362). */

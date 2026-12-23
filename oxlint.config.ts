@@ -577,6 +577,8 @@ export default defineConfig({
         "packages/dev-scripts/test/golden-frames.test.ts",
         "packages/dev-scripts/test/draw-frames.ts",
         "packages/aula-engine/scripts/engine-build.ts",
+        // The entry of the tests: the hosted files of its bag come from the asset cache.
+        "packages/aula-engine/test/page-engine.ts",
         "packages/aula-engine/scripts/components-cache.ts",
         "packages/aula-engine/scripts/rust-licenses.ts",
         "packages/aula/scripts/*.ts",

@@ -13,7 +13,7 @@ import type * as MusicExports from "./generated/interfaces/aula-engine-music.js"
 import type * as SiteExports from "./generated/interfaces/aula-engine-site.js";
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import * as host from "./host.ts";
-import { CORE, G2P_DATA } from "./capability.ts";
+import { CORE } from "./capability.ts";
 import { diagnosticErrors } from "./engine-errors.ts";
 import { AulaError, fault } from "./errors.ts";
 import { browserFiles, type AssetsCapability, type EngineFiles } from "./files.ts";
@@ -118,13 +118,6 @@ export async function engineClient(modules: EngineModules, files: EngineFiles): 
   };
 }
 
-/** The names of the G2P data files of English, in the order of `loadG2pData`. */
-const G2P_ORDER = ["gb_gold.bin", "gb_silver.bin", "spacy_en.bin", "tagger.bin", "symbols.bin"] as const;
-
-/** The bytes of the G2P data file `name` of this package. */
-const g2pFile = (capabilities: Capabilities<AssetsCapability>, name: string): Promise<Uint8Array> =>
-  capabilities.assets.packaged(G2P_DATA[name] ?? fault(`the G2P data has no file ${name}`));
-
 /** The compiled core modules of the engine, by the `href` of each file: made one time for the run
  * (`assets.wasm`). The main thread gives them to its workers. */
 export function getEngineModulesMemoized(capabilities: EngineCapabilities): Promise<EngineModules> {
@@ -160,26 +153,30 @@ export function getEngine(capabilities: Capabilities<RunStorageCapability>): Eng
   return client;
 }
 
-/** The engine with the G2P data in it (English's text rules): loaded one time, on the
- * first call. The engine's G2P functions fail without the data. */
+/** The engine with the English G2P in it: its model file is on the asset host, and loads one time,
+ * on the first call. The engine's G2P functions of English fail without it. */
 export function getG2pMemoized(capabilities: EngineCapabilities): Promise<EngineClient> {
   return once(capabilities, "g2p", async () => {
-    const [client, [gold, silver, spacy, taggerFile, symbols]] = await Promise.all([
-      getEngineMemoized(capabilities),
-      Promise.all(G2P_ORDER.map((name) => g2pFile(capabilities, name))),
-    ]);
-    client.engine.loadG2pData(
-      gold ?? fault("no G2P file gb_gold.bin"),
-      silver ?? fault("no G2P file gb_silver.bin"),
-      spacy ?? fault("no G2P file spacy_en.bin"),
-      taggerFile ?? fault("no G2P file tagger.bin"),
-      symbols ?? fault("no G2P file symbols.bin"),
-    );
+    const client = await getEngineMemoized(capabilities);
+    // The model is the first file of the row; its license files come after it.
+    const [model] = client.site.catalog().textModels.find((one) => one.language === "en")?.files ?? [];
+    const bytes = await capabilities.assets.hosted(model ?? fault("the catalog has no English G2P"));
+    if (bytes._tag === "Left") {
+      throw new AulaError({
+        severity: "error",
+        code: "voice-download",
+        message: bytes.left,
+        hint: "check the network, and try again",
+        stack: [],
+        related: [],
+      });
+    }
+    client.engine.loadG2p(bytes.right);
     return client;
   });
 }
 
-/** The engine with what it reads the text of `language` with: English's G2P data (misaki), or
+/** The engine with what it reads the text of `language` with: the English G2P, or
  * nothing more for pt-BR and es, whose text eSpeak NG in the engine reads. Call it where text of
  * the language is first read (the load of a repository, a narrator). */
 export function textEngine(capabilities: EngineCapabilities, language: NarrationLanguage): Promise<EngineClient> {

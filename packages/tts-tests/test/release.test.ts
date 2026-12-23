@@ -24,19 +24,22 @@
 // But a 50 dB floor against ORT would be too loose: that number already budgets for the
 // CPU-vs-CUDA gap, and the parity build is ~70 dB above it, so a real engine bug could still
 // clear 50 dB. The floors of both builds are therefore equal durations, median frame SNR ≥ 100 dB
-// (catches engine bugs the way `sameBytes` did) and whole-call SNR ≥ 40 dB.
+// (catches engine bugs the way `sameBytes` did), whole-call SNR ≥ 40 dB, and the levels below.
 // An engine bug makes many frames bad, and the median finds it; the 40 dB floor finds a very
 // large error in a few frames.
 //
-// The English weights turn a rounding difference of one unit in the last place into a drift of the
-// phase at 5.0 to 5.1 kHz: PyTorch on the CPU against PyTorch on the GPU is 18 to 47 dB SNR, with
-// the same spectrum (log-mel mean 0.019 dB or less; the model card of v0.0.1-george). The engine
-// has the same drift on a smaller scale (median frame SNR about 80 dB), so for this voice the gate
-// of both builds is equal durations and log-mel 99th percentile ≤ 0.01 dB.
+// In a few frames of the English weights, the phase that the head gives is very sensitive: one
+// rounding step in the source turns it by a large angle. PyTorch then differs from itself by up to
+// 0.9 dB (log-mel 99th percentile of the audio), and the levels that the model asks for stay
+// almost the same. The phase of these frames has no right value, so a distance of the audio there
+// does not find a fault of the engine. Thus the worst frames of the float32 file have the distance
+// of the levels (`levelDifference`: the power of each bin that the head gives, before the phase),
+// for each voice. The phase has the median frame SNR: a fault in it is in many frames. It is 100 dB
+// or more for a voice with no such frames, and 70 dB or more for the English voice, which has a
+// small drift in each frame (about 80 dB).
 //
 // The reference is ONNX Runtime's plain graph for both builds. Its optimized graph drifts from its
-// own plain graph (log-mel 99th percentile up to 0.27 dB on the cues of this test), so a
-// comparison with it measures ONNX Runtime and not the engine.
+// own plain graph, so a comparison with it measures ONNX Runtime and not the engine.
 //
 // The inputs are the token batches of real cues (the engine's `tokenBatches`: the G2P of the
 // language and Kokoro's token table).
@@ -64,9 +67,16 @@ import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import { difference, sha256 } from "../src/fixtures.ts";
-import { LOG_MEL_GATES, logMelDifference } from "../src/mel.ts";
+import { LOG_MEL_GATES, levelDifference, logMelDifference } from "../src/mel.ts";
 import { ASSETS, sharedStorage, voiceBag } from "../../dev-scripts/assets.ts";
-import { AULA_VOICE_ONNX, AULA_VOICE_ONNX_ES, AULA_VOICE_ONNX_PT, releaseFile } from "../src/release-files.ts";
+import {
+  AULA_VOICE_ONNX,
+  AULA_VOICE_ONNX_ES,
+  AULA_VOICE_ONNX_PT,
+  ONNX_SPECTRUM,
+  releaseFile,
+  withSpectrum,
+} from "../src/release-files.ts";
 import { load, options } from "../src/narrator.ts";
 import { pageEngine } from "aula-engine/test";
 import { catalogLanguage, catalogVoice, getEngine, getCatalogMemoized } from "aula-engine";
@@ -128,8 +138,8 @@ function medianFrameSnr(ours: Float32Array, reference: Float32Array): number {
   const mid = snrs.length >> 1;
   return snrs.length % 2 === 1 ? (snrs[mid] ?? 0) : ((snrs[mid - 1] ?? 0) + (snrs[mid] ?? 0)) / 2;
 }
-/** The log-mel 99th percentile gate (dB) of the float32 file on a release with a phase drift. */
-const DRIFT_LOG_MEL_P99 = 0.01;
+/** The gate (dB) of the levels of the float32 file against ONNX Runtime, 99th percentile. */
+const LEVEL_P99 = 0.01;
 
 /** The quality gates of the hosted (quantized) file against the float32 file of the same release. */
 const GATES = { medianFrameSnr: 30, wholeSnr: 25, logMelMean: LOG_MEL_GATES.mean, logMelP99: LOG_MEL_GATES.p99 };
@@ -162,13 +172,13 @@ test(
       {
         name: "en",
         files: AULA_VOICE_FILES,
-        f32: "6139e798fd8bd6fa12f9fbe7b0706056ec55a4b339f73271900428aba7845c8a",
+        f32: "e3ba39463cd1e62fb6422badf8f07268d02bbac49000842c12e247c153f02cc1",
         language: "en" as const,
         cues: CUES,
         onnxFile: AULA_VOICE_ONNX,
         release: AULA_VOICE_RELEASE,
         full: true,
-        phaseDrift: true,
+        floors: { medianFrameSnr: 70 },
       },
       {
         name: "pt-BR",
@@ -179,7 +189,7 @@ test(
         onnxFile: AULA_VOICE_ONNX_PT,
         release: AULA_VOICE_RELEASE_PT,
         full: false,
-        phaseDrift: false,
+        floors: { medianFrameSnr: 100, wholeSnr: 40 },
       },
       {
         name: "es",
@@ -190,7 +200,7 @@ test(
         onnxFile: AULA_VOICE_ONNX_ES,
         release: AULA_VOICE_RELEASE_ES,
         full: false,
-        phaseDrift: false,
+        floors: { medianFrameSnr: 100, wholeSnr: 40 },
       },
     ];
     const catalog = await getCatalogMemoized(tested);
@@ -240,7 +250,7 @@ test(
       const results = [];
       /** The optimized build's output of each call, reused in the hosted comparison below. */
       const optimized: ReturnType<typeof model.speak>[] = [];
-      const session = await ort.InferenceSession.create(reference, {
+      const session = await ort.InferenceSession.create(withSpectrum(reference), {
         executionProviders: ["wasm"],
         graphOptimizationLevel: "disabled",
       });
@@ -257,19 +267,27 @@ test(
           });
           const audio = out["audio"]?.data;
           const durations = out["durations"]?.data;
-          if (!(audio instanceof Float32Array) || !(durations instanceof BigInt64Array)) {
-            throw new Error("the graph has no audio or durations");
+          const spectrum = out[ONNX_SPECTRUM]?.data;
+          if (
+            !(audio instanceof Float32Array) ||
+            !(durations instanceof BigInt64Array) ||
+            !(spectrum instanceof Float32Array)
+          ) {
+            throw new Error("the graph has no audio, durations or spectrum");
           }
           const equal = Array.from(ours.durations).join() === Array.from(durations, Number).join();
           const snr = equal ? difference(ours.audio, audio).snr : 0;
           const frameSnr = equal ? medianFrameSnr(Float32Array.from(ours.audio), audio) : 0;
           const mel = logMelDifference(ours.audio, audio);
-          const gates = kase.phaseDrift
-            ? { logMelP99: mel.p99 <= DRIFT_LOG_MEL_P99 }
-            : { medianFrameSnrAtLeast100: frameSnr >= 100, snrAtLeast40: snr >= 40 };
+          const level = levelDifference(ours.spectrum, spectrum);
+          const gates = {
+            medianFrameSnr: frameSnr >= kase.floors.medianFrameSnr,
+            wholeSnr: snr >= (kase.floors.wholeSnr ?? -Infinity),
+            levelP99: level.p99 <= LEVEL_P99,
+          };
           results.push({ build: parity ? "parity" : "optimized", tokens: ids.length, equalDurations: equal, ...gates });
           console.log(
-            `${kase.name} ${parity ? "parity" : "optimized"}, ${String(ids.length)} tokens: median frame SNR ${frameSnr.toFixed(1)} dB, whole SNR ${snr.toFixed(1)} dB, log-mel ${mel.mean.toFixed(3)} / p99 ${mel.p99.toFixed(3)} dB` +
+            `${kase.name} ${parity ? "parity" : "optimized"}, ${String(ids.length)} tokens: median frame SNR ${frameSnr.toFixed(1)} dB, whole SNR ${snr.toFixed(1)} dB, log-mel ${mel.mean.toFixed(3)} / p99 ${mel.p99.toFixed(3)} dB, levels p99 ${level.p99.toFixed(4)} dB` +
               (equal && sha256(ours.audio) === sha256(audio) ? ", same bytes" : ""),
           );
         }

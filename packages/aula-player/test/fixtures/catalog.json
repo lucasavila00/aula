@@ -40,9 +40,9 @@
       "files": [
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-voice/models/aula-voice-george/",
-          "name": "aula-voice-4b14e9fc.avw",
-          "bytes": 20317856,
-          "sha256": "4b14e9fcc0c911c53cfa155fdfc4d0f06b046afab7552c50bef7d15cc0d99558"
+          "name": "aula-voice-c67e9e2f.avw",
+          "bytes": 20317872,
+          "sha256": "c67e9e2f8c95ad63021138028f73f54f1312589bad2cb17ac6e9ac0e5196bbce"
         }
       ]
     },
@@ -2291,6 +2291,31 @@
   "sampleRate": 24000,
   "fps": 60,
   "sentenceWords": 22,
+  "textModels": [
+    {
+      "language": "en",
+      "files": [
+        {
+          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/g2p/",
+          "name": "g2p_en-7d743bb7.safetensors",
+          "bytes": 5753808,
+          "sha256": "7d743bb7ed6c75e7ea44af55ea8e1e87f2f856958c40a3da58dc311b90dd6945"
+        },
+        {
+          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/spacy/pt_core_news_sm-3.8.0/",
+          "name": "LICENSE-3b2890ea",
+          "bytes": 20138,
+          "sha256": "3b2890eacd851373001c4a14623458e3adaf1b1967939aa9c38a318e28d61c00"
+        },
+        {
+          "host": "https://aula.lucasavila.com/aula-cdn/aula-models/g2p/",
+          "name": "NOTICE-ac8e5bb5",
+          "bytes": 921,
+          "sha256": "ac8e5bb5cf4b9a2636473fa22ec8cd07024aecb4010da0168289c77dbb4edef5"
+        }
+      ]
+    }
+  ],
   "tracks": [
     {
       "id": "major-125",

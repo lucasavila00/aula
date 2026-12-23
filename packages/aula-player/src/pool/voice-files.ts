@@ -1,10 +1,10 @@
 // The names of the shared values of the page (`BrowserPoolOptions.shared`): the URL of the site
 // root, and aula's own files: the files of its packages, their compiled modules, and the hosted
-// files of the voices that are not aula-voice, and of the music. The page reads a
+// files of the voices that are not aula-voice, of the text models and of the music. The page reads a
 // file when a worker asks for it.
 
 import { fault, type FileUrl, type PinnedFile } from "aula-engine";
-import { CORE, G2P_DATA, SAMPLER } from "aula-engine/capability";
+import { CORE, SAMPLER } from "aula-engine/capability";
 
 /** The name of the shared value that holds the URL of the site root (`FilesLike.root`): a worker
  * reads the code of a video bundle and the cues of the voice of aula-cloud from it, not from its own URL (the
@@ -18,10 +18,7 @@ export const HOST_DATA = "host-data";
 /** The file name of each file of aula's packages, by its URL in this bundle. A bundler gives a file
  * another URL in each build, so a page and a worker of two builds name the file by its file name. */
 const FILE_NAMES = new Map(
-  [...Object.entries(CORE), ["sampler.wasm", SAMPLER] as const, ...Object.entries(G2P_DATA)].map(([name, url]) => [
-    url.href,
-    name,
-  ]),
+  [...Object.entries(CORE), ["sampler.wasm", SAMPLER] as const].map(([name, url]) => [url.href, name]),
 );
 
 /** The file name of the file of aula's packages at `url`. */

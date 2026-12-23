@@ -6,7 +6,6 @@ import moveErrors from "./move-errors/index.ts";
 import unloaded from "./unloaded/index.ts";
 import notes from "./notes/index.ts";
 import camera from "./camera/index.ts";
-import longParagraph from "./long-paragraph/index.ts";
 import heldPicture from "./held-picture/index.ts";
 import voiceLanguage from "./voice-language/index.ts";
 import badFont from "./bad-font/index.ts";
@@ -25,7 +24,6 @@ export default AulaSeries({
     unloaded,
     notes,
     camera,
-    longParagraph,
     heldPicture,
     voiceLanguage,
     badFont,

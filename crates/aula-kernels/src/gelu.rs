@@ -1,5 +1,5 @@
 //! GELU as the voice graphs have it (Div, Erf, Add, Mul, Mul). The erf steps are MLAS
-//! (`MlasComputeErf`), moved here with GELU. Exp and the softmax stay in `aula-voice-tts`.
+//! (`MlasComputeErf`), as in GELU. Exp and the softmax are in `exp.rs`.
 
 use crate::simd::V4;
 

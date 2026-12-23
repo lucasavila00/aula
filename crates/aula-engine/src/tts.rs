@@ -3,7 +3,7 @@
 
 use std::cell::RefCell;
 
-use aula_voice_tts::{Engine, Options};
+use aula_voice_tts::{Engine, G2p, Options};
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::LexiconEntry;
@@ -30,6 +30,28 @@ fn with_options<T>(o: &SpeakOptions, f: impl FnOnce(&Options) -> T) -> T {
 
 /// The model of the speech of a cue: the first voice, with the predicted durations.
 struct Model<'a>(&'a mut Engine);
+
+impl<'a> Model<'a> {
+    /// The model of `engine` for the text of `front_end`: an error when the model reads the phonemes
+    /// of another G2P.
+    fn of(engine: &'a mut Engine, front_end: FrontEnd) -> Result<Model<'a>, Diagnostic> {
+        let writes = match front_end {
+            FrontEnd::British => G2p::AulaEn,
+            FrontEnd::Portuguese | FrontEnd::Spanish => G2p::Misaki,
+        };
+        let reads = engine.g2p();
+        if reads != writes {
+            return Err(crate::convert::err_code(
+                format!(
+                    "the model of the voice reads the phonemes of {reads:?}, and the text has those of {writes:?}"
+                ),
+                None,
+                "tts-g2p",
+            ));
+        }
+        Ok(Model(engine))
+    }
+}
 
 impl speech::Voice for Model<'_> {
     fn hop(&self) -> i64 {
@@ -136,9 +158,10 @@ impl GuestTtsModel for TtsModelRes {
     }
     fn speak(&self, tokens: Vec<u32>, options: SpeakOptions) -> Result<TtsOutput, Diagnostic> {
         run(|| {
-            let s =
-                with_options(&options, |o| self.0.borrow_mut().speak(&tokens, o)).map_err(fail)?;
-            Ok(TtsOutput { audio: s.audio, durations: s.durations })
+            let mut engine = self.0.borrow_mut();
+            let s = with_options(&options, |o| engine.speak(&tokens, o)).map_err(fail)?;
+            let spectrum = engine.spectrum(&s);
+            Ok(TtsOutput { audio: s.audio, durations: s.durations, spectrum })
         })
     }
     fn durations(&self, tokens: Vec<u32>, options: SpeakOptions) -> Result<Vec<u32>, Diagnostic> {
@@ -164,8 +187,10 @@ impl GuestTtsModel for TtsModelRes {
     ) -> Result<Result<CueSpeech, NoSpeech>, Diagnostic> {
         run(|| {
             let mut engine = self.0.borrow_mut();
-            let mut reader = Readings::new(lexicon, FrontEnd::of(language.into()));
-            let spoken = speech::speak(&mut Model(&mut engine), &mut reader, &cue(c))?;
+            let front_end = FrontEnd::of(language.into());
+            let mut model = Model::of(&mut engine, front_end)?;
+            let mut reader = Readings::new(lexicon, front_end);
+            let spoken = speech::speak(&mut model, &mut reader, &cue(c))?;
             Ok(spoken
                 .map(|(samples, clock)| CueSpeech { samples, clock: spoken_record(clock) })
                 .map_err(no_speech))
@@ -179,16 +204,18 @@ impl GuestTtsModel for TtsModelRes {
     ) -> Result<Result<CueTiming, NoSpeech>, Diagnostic> {
         run(|| {
             let mut engine = self.0.borrow_mut();
-            let mut reader = Readings::new(lexicon, FrontEnd::of(language.into()));
+            let front_end = FrontEnd::of(language.into());
+            let mut model = Model::of(&mut engine, front_end)?;
+            let mut reader = Readings::new(lexicon, front_end);
             let c = cue(c);
-            let clock = match speech::time(&mut Model(&mut engine), &mut reader, &c)? {
+            let clock = match speech::time(&mut model, &mut reader, &c)? {
                 Ok(clock) => clock,
                 Err(no) => return Ok(Err(no_speech(no))),
             };
-            let (phonemes, alone, unknowns) = speech::cue_phonemes(&mut reader, &c.words)?;
+            let (phonemes, alone, guesses) = speech::cue_phonemes(&mut reader, &c.words)?;
             Ok(Ok(CueTiming {
                 clock: spoken_record(clock),
-                phonemes: CuePhonemes { phonemes, alone, unknowns },
+                phonemes: CuePhonemes { phonemes, alone, guesses },
             }))
         })
     }

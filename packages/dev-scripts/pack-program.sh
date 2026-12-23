@@ -45,7 +45,7 @@ tar -xzf "$archive" -C "$work/install"
 [ "$(ls "$work/install")" = "$name"$'\n'"$name-licenses" ]
 licenses="$work/install/$name-licenses"
 for file in aula-LICENSE.txt npm-packages-LICENSES.txt rust-program-LICENSES.txt rust-std-COPYRIGHT.html \
-  third-party-licenses-*.md third-party-licenses/{espeak-ng-COPYING,skia-pathops-NOTICE,misaki-LICENSE,spacy-LICENSE,rust-crates-LICENSES}-*.txt; do
+  third-party-licenses-*.md third-party-licenses/{espeak-ng-COPYING,skia-pathops-NOTICE,misaki-LICENSE,rust-crates-LICENSES}-*.txt; do
   # A pattern with no file stays as it is, and is no file.
   compgen -G "$licenses/$file" > /dev/null || { echo "$archive has no license file $file" >&2; exit 1; }
 done

@@ -60,22 +60,22 @@ A tiny example project for tests: one balance sheet, a few seconds of video. Col
 ## a-bank-in-two-columns
 Metaphor: the bank as a two-column balance sheet.
 Camera: drift
-A bank in two columns (12.0 s)  two-columns/a-bank-in-two-columns.ts
+A bank in two columns (11.8 s)  two-columns/a-bank-in-two-columns.ts
    22    2.9s paragraph
-   23    3.1s   say  A bank owns loans. On the other side,
-   24    3.1s   show the loans block rises on the left, matched by gold equity on the right (25%)
-   28    6.7s   say  it owes deposits.
-   29    6.7s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
-   33    9.6s paragraph
-   34    9.8s   say  So
-   35   10.1s   say  the gap between them is equity.
-   36   10.1s   show the gold equity block pulses (25%)
+   23    3.0s   say  A bank owns loans. On the other side,
+   24    3.0s   show the loans block rises on the left, matched by gold equity on the right (25%)
+   28    6.6s   say  it owes deposits.
+   29    6.6s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
+   33    9.5s paragraph
+   34    9.7s   say  So
+   35    9.9s   say  the gap between them is equity.
+   36    9.9s   show the gold equity block pulses (25%)
 
-Pace: 115 words a minute (23 words in 11.9 s)
-  Longest paragraph: 11 words, 5.1 s  two-columns/a-bank-in-two-columns.ts:22
-  Silence: 27% (3.3 s)
-  Longest silence: 1.8 s at 8.0 s  two-columns/a-bank-in-two-columns.ts:22
-  Longest still picture: 3.6 s at 3.1 s  two-columns/a-bank-in-two-columns.ts:24
+Pace: 117 words a minute (23 words in 11.8 s)
+  Longest paragraph: 11 words, 5.0 s  two-columns/a-bank-in-two-columns.ts:22
+  Silence: 28% (3.3 s)
+  Longest silence: 1.8 s at 7.9 s  two-columns/a-bank-in-two-columns.ts:22
+  Longest still picture: 3.5 s at 3.0 s  two-columns/a-bank-in-two-columns.ts:24
   Mean shot length: 3.5 s (2 shots)
   Waits: 0 (0.0 s)
 

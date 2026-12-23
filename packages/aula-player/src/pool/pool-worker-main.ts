@@ -9,7 +9,7 @@
 // the module `cue-threads` runs Phonon's thread build; the others its one-thread build. The page
 // compiles each build one time and posts the module (phonon-wasm.ts). The worker's `assets` are
 // the page's: each compiled wasm module (the engine's core modules, the sampler) and each file of
-// aula's packages (the G2P data) that the page shares, and each hosted file (a stem of the music)
+// aula's packages (the core of the engine) that the page shares, and each hosted file (the English G2P, a stem of the music)
 // that the page downloads, asked for on its first use. MathJax (`tex`) loads when a run of the
 // build first opens, after the engine.
 

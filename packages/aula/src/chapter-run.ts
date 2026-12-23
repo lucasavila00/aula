@@ -335,7 +335,7 @@ export function checkChapter(
 /** The problems of the lexicon of the theme (`theme.narration.lexicon`), at the `AulaVideo`
  * call: a reading with the wrong shape (a key that is not `say` or `phonemes`, a provider in
  * `phonemes` that does not read phonemes, no `say` and no phonemes), a key that is not one word,
- * an empty `say`, and a phoneme that is not in Kokoro's token table. `aula check` gives them
+ * an empty `say`, and a phoneme that the voices do not read. `aula check` gives them
  * once for the project. A chapter leaves out an entry with a problem. */
 export function checkLexicon(
   project: Pick<ResolvedVideo, "theme" | "call" | "language">,
@@ -353,7 +353,7 @@ export function checkLexicon(
 
 /** The problems of the `pronounce` words of the project title (``AulaVideo({ id: "video", title: say`…` })``),
  * at the line of its `say`: the problems that a `say` item with the same text gives (the written
- * part is not one word, a phoneme is not in Kokoro's token table, the reading has no
+ * part is not one word, the voices do not read a phoneme, the reading has no
  * phonemes). `aula check` gives them once for the project. A plain string has none. */
 export function checkTitle(
   project: Pick<ResolvedVideo, "titleParts" | "titleCall" | "call" | "language">,
