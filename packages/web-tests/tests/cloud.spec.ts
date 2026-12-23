@@ -779,6 +779,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(dialog.getByRole("textbox")).toHaveCount(1);
     await first.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    await first.getByRole("tab", { name: "Activity", exact: true }).click();
+    await first.waitForURL(`${APP}/activity`);
+    await expect(first.getByText("No activity yet", { exact: true })).toBeVisible();
     await first.close();
   });
 
@@ -1819,8 +1822,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(home.locator("svg")).toHaveAttribute("viewBox", "0 0 32 32");
     const loaded = loads;
     await expect(page.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
-    // One tab gives no choice: the row of tabs shows only with code mode on.
-    await expect(page.getByRole("tablist", { name: "Home tabs" })).toHaveCount(0);
+    await expect(page.getByRole("tablist", { name: "Home tabs" }).getByRole("tab")).toHaveText([
+      "Projects",
+      "Activity",
+    ]);
     await section("finance")
       .getByRole("link", { name: /^finance/ })
       .click();
@@ -2067,8 +2072,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL(`${APP}/`);
     const homeTabs = page.getByRole("tablist", { name: "Home tabs" });
     await expect(homeTabs.getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true");
-    await expect(homeTabs.getByRole("tab", { name: "Builds", exact: true })).toBeVisible();
-    await expect(homeTabs.getByRole("tab", { name: "Deployments", exact: true })).toBeVisible();
+    await expect(homeTabs.getByRole("tab")).toHaveText(["Projects", "Activity", "Builds", "Deployments"]);
     expect(loads).toBe(loaded);
   });
 
@@ -3015,6 +3019,22 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(duplicate.status).toBe(200);
     expect(await duplicate.text()).toContain("An archived project has this address. Change it.");
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
+  });
+
+  await step("the tab Activity lists the actions of all the projects, newest first, in pages", async () => {
+    await page.goto(`${APP}/`);
+    await page.getByRole("tab", { name: "Activity", exact: true }).click();
+    await page.waitForURL(`${APP}/activity`);
+    const list = page.getByRole("list", { name: "Activity", exact: true });
+    const rows = list.getByRole("listitem");
+    await expect(rows).toHaveCount(10);
+    await expect(rows.first()).toContainText("alice@example.com archived the project onboarding");
+    await expect(rows.filter({ hasText: "published the draft Bob's title in finance" })).toHaveCount(1);
+    await expect(list.getByRole("link")).toHaveCount(0);
+    await page.getByRole("button", { name: "Next page" }).click();
+    await expect(page.getByText(/^11–20 of \d+$/)).toBeVisible();
+    await expect(rows.filter({ hasText: "archived the project onboarding" })).toHaveCount(0);
+    await expect(page).toHaveURL(`${APP}/activity`);
   });
 
   await step(

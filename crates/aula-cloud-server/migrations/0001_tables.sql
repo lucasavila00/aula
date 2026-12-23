@@ -39,6 +39,15 @@ CREATE TABLE drafts (
   PRIMARY KEY (repository, branch)
 );
 
+-- One row for each action of a person or an agent in a project. A higher id is a newer action.
+CREATE TABLE activity (
+  id INTEGER PRIMARY KEY NOT NULL,
+  at TEXT NOT NULL,
+  person TEXT NOT NULL,
+  -- The JSON of an `Action` of src/activity.rs.
+  action TEXT NOT NULL
+);
+
 CREATE TABLE preferences (
   "user" TEXT PRIMARY KEY NOT NULL,
   code_mode INTEGER NOT NULL

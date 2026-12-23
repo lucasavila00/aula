@@ -1,0 +1,52 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT projects.id AS project, projects.name AS project_name, ?2 AS \"branch!: String\",\n                 COALESCE(NULLIF(drafts.name, ''), ?2) AS \"draft_name!: String\"\n               FROM projects LEFT JOIN drafts ON drafts.project = projects.id AND drafts.branch = ?2\n               WHERE projects.id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "project",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "project_name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "branch!: String",
+        "ordinal": 2,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "draft_name!: String",
+        "ordinal": 3,
+        "type_info": "Null",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "9d2d7c76d77d6c3fef71f47db01d26ce35fcedeb3cd1d6fe165fc3f78bf74c61"
+}

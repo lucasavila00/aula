@@ -5,8 +5,8 @@
 
 use aula_cloud_contract::{
     AfterRetry, ArchiveProject, BranchPath, BuildPath, BuildState, CloseDraft, CommitPath,
-    CreateProject, PublishDraft, RenameDraft, RenameProject, RetryBuild, SetCodeMode, ShowCommits,
-    ShowWarnings,
+    CreateProject, PublishDraft, RenameDraft, RenameProject, RetryBuild, SetCodeMode, ShowActivity,
+    ShowCommits, ShowWarnings,
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing};
 use aula_inertia::{Reply, Request, failure, page_again, page_at, redirect};
@@ -14,9 +14,11 @@ use axum::http::StatusCode;
 use serde::Serialize;
 
 use super::WebApp;
+use super::activity::activity_page;
 use super::builds::build_page;
 use super::drafts::{commits_page, draft_href, draft_page, whole};
 use super::view::{Project, View, drafts_href, missing, project_href, reading};
+use crate::activity::{Action, Draft, record};
 use crate::answer::Failure;
 use crate::builds;
 use crate::projects::{Address, ProjectId};
@@ -86,10 +88,11 @@ async fn project_of_draft(view: &View, address: &str, branch: &str) -> Result<Pr
 }
 
 /// Makes a project. The home page shows why it cannot.
-pub async fn create(app: WebApp, _: Request, body: CreateProject) -> Result<Reply, Reply> {
+pub async fn create(app: WebApp, request: Request, body: CreateProject) -> Result<Reply, Reply> {
+    let person = app.person(&request).await?;
     let (name, address) = (clean_name(&body.name), Address::parse(&body.address));
     if let (false, Some(address)) = (name.is_empty(), &address)
-        && app.server.create_project(address, &name).await?
+        && app.server.create_project(address, &name, &person.user).await?
     {
         return Ok(redirect(project_href(address)));
     }
@@ -99,11 +102,12 @@ pub async fn create(app: WebApp, _: Request, body: CreateProject) -> Result<Repl
 
 /// Gives a project its name and its main address. The page `back` shows why it cannot.
 pub async fn rename(app: WebApp, request: Request, body: RenameProject) -> Result<Reply, Reply> {
-    let project = View::of(&app, &request).await?.project(&body.address).await?;
+    let view = View::of(&app, &request).await?;
+    let project = view.project(&body.address).await?;
     let back = page_of(&app, &body.back)?;
     let (name, address) = (clean_name(&body.name), Address::parse(&body.new_address));
     if let (false, Some(address)) = (name.is_empty(), &address)
-        && app.server.rename_project(&project.id, &name, address).await?
+        && app.server.rename_project(&project.id, &name, address, view.user()).await?
     {
         // A page of the project moves to its main address.
         return Ok(redirect(back));
@@ -127,7 +131,8 @@ pub async fn rename_draft(
     body: RenameDraft,
 ) -> Result<Reply, Reply> {
     let RenameDraft { address, branch, name } = &body;
-    let project = project_of_draft(&View::of(&app, &request).await?, address, branch).await?;
+    let view = View::of(&app, &request).await?;
+    let project = project_of_draft(&view, address, branch).await?;
     let name = clean_name(name);
     if name.is_empty() {
         return Err(bad("a draft needs a name"));
@@ -135,7 +140,7 @@ pub async fn rename_draft(
     if project.refs.branch(branch).is_none() {
         return Err(missing("the project has no such draft"));
     }
-    app.server.rename_draft(&project.id, branch, &name).await?;
+    app.server.rename_draft(&project.id, branch, &name, view.user()).await?;
     Ok(redirect(draft_href(&project.address, branch)))
 }
 
@@ -169,7 +174,8 @@ pub async fn publish(app: WebApp, request: Request, body: PublishDraft) -> Resul
     };
     match reading(|| server.repositories.publish(project.id.repository(), &publishing)) {
         Ok(published) => {
-            builds::copy_to_main(server, &project.id, &commit, &published.commit).await?;
+            let (id, main) = (&project.id, &published.commit);
+            builds::copy_to_main(server, id, &commit, main, &branch, view.user()).await?;
             Ok(redirect(draft_href(&project.address, &branch)))
         }
         Err(Error::Refused(why)) => refused_publish(&view, &project, branch, &why).await,
@@ -246,6 +252,17 @@ pub async fn show_warnings(
     Ok(page_at(&aula_cloud_contract::BUILD, &path, &(), &page))
 }
 
+/// The page of the activity, with another page of its actions.
+pub async fn show_activity(
+    app: WebApp,
+    request: Request,
+    body: ShowActivity,
+) -> Result<Reply, Reply> {
+    let view = View::of(&app, &request).await?;
+    let page = activity_page(&view, body.cursor.as_deref()).await?;
+    Ok(page_at(&aula_cloud_contract::ACTIVITY, &(), &(), &page))
+}
+
 /// Builds the commit of a build again.
 pub async fn retry(app: WebApp, request: Request, body: RetryBuild) -> Result<Reply, Reply> {
     let RetryBuild { address, commit, n, redirect: after } = body;
@@ -285,7 +302,12 @@ pub async fn close(app: WebApp, request: Request, body: CloseDraft) -> Result<Re
     let project = project_of_draft(&view, &address, &branch).await?;
     let commit = CommitId::parse(&commit).ok_or_else(|| bad("Close needs the whole commit id"))?;
     match reading(|| app.server.repositories.close(project.id.repository(), &branch, &commit)) {
-        Ok(()) => Ok(redirect(drafts_href(&project.address))),
+        Ok(()) => {
+            let database = &app.server.database;
+            let closed = Action::DraftClosed(Draft::of(database, &project.id, &branch).await?);
+            record(&mut *database.acquire().await?, view.user(), &closed).await?;
+            Ok(redirect(drafts_href(&project.address)))
+        }
         Err(Error::Refused(why)) => {
             let why = format!("Close refused: {why}");
             refused(&view, &project, branch, why).await
