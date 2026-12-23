@@ -1,6 +1,6 @@
 // The Build page of the aula-cloud web app: a passed, failed (with its errors, steps and failed
 // step), stopped, not started, queued and running build (Retry disabled), long names, with a
-// signed-in user in code mode; and a failed build outside code mode, as one item: the draft, the state, the failed step and the errors.
+// signed-in user in code mode; and a failed build outside code mode, as one item: the draft, the state, the failed step and the errors. Also a passed build and a failed build with warnings.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Build } from "../../../aula-cloud-client/src/pages.tsx";
@@ -9,11 +9,13 @@ import {
   buildBuilding,
   buildFailedBuild,
   buildFailedBuildPlain,
+  buildFailedWarnings,
   buildLongNames,
   buildNotStarted,
   buildQueued,
   buildStopped,
   buildTypicalWriter,
+  buildWarnings,
 } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
@@ -31,6 +33,8 @@ type Story = StoryObj<typeof meta>;
 
 export const Typical: Story = { args: buildTypicalWriter };
 export const Writer: Story = { args: buildTypicalWriter };
+export const Warnings: Story = { args: buildWarnings };
+export const FailedWarnings: Story = { args: buildFailedWarnings };
 export const FailedBuild: Story = { args: buildFailedBuild };
 export const FailedBuildPlain: Story = { args: buildFailedBuildPlain };
 export const StoppedBuild: Story = { args: buildStopped };

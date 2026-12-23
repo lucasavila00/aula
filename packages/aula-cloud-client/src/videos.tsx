@@ -1,7 +1,7 @@
 // The Videos tab of a draft page and of a version page: the videos of one passed build. Each video
 // is one row: its thumbnail (a click plays it; the length is on the thumbnail), its title, and its
 // chapters as a disclosure ("4 chapters"). Each chapter has its number, its heading and its start;
-// a click plays the video from that start. A list of one video starts open. Code mode adds the ids.
+// a click plays the video. A list of one video starts open. Code mode adds the ids.
 import type { Capabilities } from "@beff/diy";
 import { Collapsible } from "@cloudflare/kumo";
 import { clockOf, type TabVideo, type TabVideos, plural } from "aula-cloud-core";

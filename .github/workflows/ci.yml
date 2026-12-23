@@ -17,7 +17,7 @@ concurrency:
 
 # A failed job shows as "failure", and the other jobs run to their end: nothing cancels the run
 # (#966), the other shards of the web matrix too.
-# Jobs in parallel: the Rust tests, the tests of the build host, the aula program, the Vitest tests (the narration
+# Jobs in parallel: the Rust tests, the tests of the build host, the aula program of each system, the Vitest tests (the narration
 # tests too), the static checks of Rust, the lint and `aula check` with the npm packages from their tarballs,
 # the web player in Chromium in 2 shards and in Firefox and WebKit in 1 job each, and the Docker image of
 # aula-cloud. Each job pays a fixed cost before its work
@@ -48,7 +48,7 @@ concurrency:
 #   Vitest;
 # - the engine (the inputs of the components), .github/, .githooks/, packages/dev-scripts/, a
 #   root file that is not *.md, or a path with no rule: all the jobs. Only these run `rust`,
-#   `build-host` and `phonon-native-en`.
+#   `build-host`, `phonon-native-en` and `arm-programs`.
 # On main, all the jobs run. `checks` is the one result of the run.
 jobs:
   # The jobs that this run runs, from the changed paths of the pull request: `git diff` of the
@@ -149,6 +149,14 @@ jobs:
       ${{ !cancelled() && !failure() && (needs.changes.outputs.vitest != '' ||
       needs.changes.outputs.lint == 'true' || needs.changes.outputs.web != '') }}
     uses: ./.github/workflows/program.yml
+
+  # The aula program for arm64, on Linux and on macOS: built, packed, and one test of each.
+  arm-programs:
+    needs: [changes, engine]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
+    uses: ./.github/workflows/program.yml
+    with:
+      systems: '["linux-arm64", "macos-arm64"]'
 
   # `pnpm test build-host`: the tests of crates/aula-build and crates/aula-cli. Its own job: they link
   # V8, and they need the Node packages and the engine components. Then `pnpm test cloud-build`: the tests of
@@ -257,7 +265,8 @@ jobs:
   # was cancelled. A job that the change does not affect is skipped, and a skipped job passes.
   checks:
     if: always()
-    needs: [changes, engine, program, rust, build-host, phonon-native-en, vitest, rust-lint, lint, web, cloud]
+    needs:
+      [changes, engine, program, arm-programs, rust, build-host, phonon-native-en, vitest, rust-lint, lint, web, cloud]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

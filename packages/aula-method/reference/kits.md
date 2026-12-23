@@ -26,7 +26,7 @@ A picture of one video stays in its folder. When a second video needs it, move i
 
 ### Editorial rules
 
-The core has no style rule. The rules are in `theme.rules`: a record from the rule id to its rule or its setting. The types `Rule`, `Hooks` and the facts (`Stage`, `ParagraphFacts`, `ChapterFacts`, `TimedMove`, `TimedChapter`, `VideoFacts`) document each hook. `ThemePart["rules"]` types the ids and options of the rules that the program ships.
+The core has no style rule. The rules are in `theme.rules`: a record from the rule id to its rule or its setting. The types `Rule`, `Hooks` and the facts (`Stage`, `ParagraphFacts`, `ChapterFacts`, `TimedMove`, `TimedChapter`, `VideoFacts`, `RepositoryFacts`) document each hook. `ThemePart["rules"]` types the ids and options of the rules that the program ships.
 
 - `method` of `@beff/aula-method` is a theme part that gives the rules of the method. The repository gives it in its theme module.
 - A theme part that gives `rules` adds its rules and settings to the parts before it. So a video adds a rule with `theme: { rules: { mine } }` and turns a rule off with `theme: { rules: { "slow-move": "off" } }`.
@@ -90,7 +90,98 @@ The rules of the method, their default severity, their options and their values 
 | `fast-chapter` | `warn` | `maxWordsAMinute = 185` | `pt-BR`: `maxWordsAMinute = 165`; `es-419`: `maxWordsAMinute = 165` | A chapter speaks more words a minute than the maximum over its length on the narrator's clock. |
 | `music-same-seed` | `warn` | — | — | Two videos of the series have the same music seed. |
 | `music-same-bed` | `warn` | — | — | Two videos of the series with different seeds get the same music bed. |
+| `file-names` | `warn` | `names = {"**/":"kebab-case","**":"kebab-case","**/*.{ttf,otf}":"any","**/{README,CHANGELOG,LICENSE,NOTICE,AGENTS,CLAUDE,SKILL,GUIDE,OFL}*":"any"}` | — | The name of a file or a folder does not have the style of its pattern. |
+| `repository-layout` | `warn` | — | — | A module of a series or a library is not in the folder of its video or in `shared/`. |
+| `repository-import` | `warn` | — | — | A module of a video imports another video, or `shared/` or the theme imports a module that is not shared. |
 <!-- rules:end -->
+
+### Rules of the repository
+
+Three rules of the method read the repository, and not one video:
+
+- `file-names` checks the name of each file and folder.
+- `repository-layout` checks the place of each module. Refer to [Repository layout](cli.md#repository-layout).
+- `repository-import` checks what each module imports.
+
+`aula check` runs them one time for the repository. It does not run them when you give chapter numbers. When the videos have different themes, the rule comes from the first video whose theme has it.
+
+A kit sets the rules in its theme. Each repository that uses this theme gets them:
+
+```ts
+export default m.mergeTheme(method, {
+  rules: {
+    "file-names": [
+      "error",
+      {
+        names: {
+          "**/": "kebab-case",
+          "**": "kebab-case",
+          "**/*.{png,svg}": "snake_case",
+          "**/README.md": "any",
+        },
+      },
+    ],
+    "repository-layout": "error",
+    "repository-import": "off",
+  },
+});
+```
+
+The options of `file-names`:
+
+```ts
+type NameStyle =
+  | "kebab-case" // interest-rate
+  | "camelCase" // interestRate
+  | "PascalCase" // InterestRate
+  | "snake_case" // interest_rate
+  | "any"; // No check.
+
+type FileNamesOptions = {
+  // The key is a glob pattern for the path from the folder of aula.json.
+  // A pattern that ends with "/" is for folders. Each other pattern is for files.
+  // The last pattern that matches a path gives its style.
+  // A path that matches no pattern has no check.
+  names: Record<string, NameStyle>;
+};
+```
+
+- The `names` that you give replace all the default `names`.
+- In a pattern, `*` is any text in one name, `**` is any number of folders, `?` is one character, `[a-z]` is one character of a set, and `{a,b}` is one of its parts.
+- The style applies to the name of a file before its first dot: `interest-rate` in `interest-rate.test.ts`.
+- A letter can have an accent, and a name can have digits.
+- By default, a font file (`.ttf`, `.otf`) and a document with a usual name in capital letters (for example `README.md` or `LICENSE`) can have any name.
+- The rule does not read `node_modules`, a name that starts with a dot, or a folder that has its own `aula.json`.
+
+To write another rule of the repository, use the hook `repository`. Its argument has the type `RepositoryFacts`, and `matchesGlob(pattern, path)` compares a path with a pattern:
+
+```ts
+import { matchesGlob, type NoOptions, type Rule } from "@beff/aula";
+
+export const noJpeg: Rule<NoOptions> = {
+  summary: "A picture is a JPEG file.",
+  options: {},
+  create: () => ({
+    repository({ files }, report) {
+      for (const { path, place } of files) {
+        if (!matchesGlob("**/*.{jpg,jpeg}", path)) continue;
+        report({ message: `${path} is a JPEG file`, hint: "save it as a PNG file", at: place });
+      }
+    },
+  }),
+};
+```
+
+| Field of `RepositoryFacts` | Meaning |
+| --- | --- |
+| `singleVideo` | True when the entry is one video, and not a series or a library. |
+| `entry`, `theme` | The path of the entry module and of the theme module. `theme` is absent when the theme is a package. |
+| `files` | Each file and folder, a `RepositoryFile`: `{ path, kind, place }`. `kind` is a `FileKind`: `"file"` or `"folder"`. |
+| `modules` | Each module that the entry, the theme or a video loads, a `RepositoryModule`: `{ path, place }`. A picture or a font that a module imports is here too. `place` is the first `import` statement of the module. |
+| `videos` | Each video, a `RepositoryVideo`: `{ id, module, chapters }`. `module` and each chapter are `{ path, place }`, with the place of the `AulaVideo` or `AulaChapter` call. A video that the check skips has no chapters here. |
+| `imports` | Each `import` statement between two modules of the repository, a `RepositoryImport`: `{ from, to, place }`. An `import()` is not here. |
+
+Each path starts at the folder of `aula.json`. A module of a package is in none of these fields.
 
 ### Check the sources
 

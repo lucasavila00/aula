@@ -9,7 +9,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { TARGET_ARGS } from "./program-target.ts";
+import { SERVER_TARGET, TARGET_ARGS } from "./program-target.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 // The suite `rust` runs every crate's parallel suite and aula-bench's serial
@@ -62,7 +62,8 @@ const all: {
       "--locked",
       "--config",
       "crates/phonon-native-en/x86-64-v3.toml",
-      ...TARGET_ARGS,
+      "--target",
+      SERVER_TARGET,
     ],
     cwd: root,
   },

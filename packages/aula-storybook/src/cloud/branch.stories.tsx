@@ -3,7 +3,7 @@
 // failed. The other stories (fixtures.ts, with code mode on) are the states that the
 // live install does not have: no video, long names, a stopped build (with the videos of an older
 // passed build), a commit with no build, a refused Publish, an older aula, and each case of the
-// changes section. The page opens on the Changes tab; most stories show the Videos tab. The Design
+// changes section. The page opens on the Changes tab; most stories click the Videos tab. The Design
 // stories are the frames of the design of #2410.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
@@ -22,6 +22,7 @@ import {
   branchOlderAula,
   branchPublishRefused,
   branchStopped,
+  branchWarnings,
   designBuilding,
   designCodeMode,
   designCodeModeFailed,
@@ -44,17 +45,23 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Opens the chapters of the video `at` of the list. */
+/** Shows the Videos tab. */
+const showVideos: NonNullable<Story["play"]> = async ({ canvas, userEvent }) => {
+  await userEvent.click(await canvas.findByRole("tab", { name: "Videos" }));
+};
+
+/** Shows the Videos tab, and opens the chapters of the video `at` of the list. */
 const openVideo =
   (at: number): NonNullable<Story["play"]> =>
-  async ({ canvas, userEvent }) => {
-    const triggers = await canvas.findAllByRole("button", { name: /^\d+ chapters?$/ });
+  async (context) => {
+    await showVideos(context);
+    const triggers = await context.canvas.findAllByRole("button", { name: /^\d+ chapters?$/ });
     const trigger = triggers[at];
-    if (trigger != null) await userEvent.click(trigger);
+    if (trigger != null) await context.userEvent.click(trigger);
   };
 
-export const RealPublished: Story = { args: realDraftPublished };
-export const DerivedPassed: Story = { args: realDraftPassed };
+export const RealPublished: Story = { args: realDraftPublished, play: showVideos };
+export const DerivedPassed: Story = { args: realDraftPassed, play: showVideos };
 /** The dialog of Rename draft, from the options menu (a sheet below 640 px). */
 export const RenameOpen: Story = {
   args: realDraftPassed,
@@ -64,23 +71,24 @@ export const RenameOpen: Story = {
     await userEvent.click(await screen.findByText("Rename draft"));
   },
 };
-export const DerivedBuilding: Story = { args: realDraftBuilding };
-export const DerivedFailed: Story = { args: realDraftFailed };
-export const Empty: Story = { args: branchEmptyWriter };
-export const LongNames: Story = { args: branchLongNames };
-export const Stopped: Story = { args: branchStopped };
-export const NotBuilt: Story = { args: branchNotBuilt };
-export const PublishRefused: Story = { args: branchPublishRefused };
-export const OlderAula: Story = { args: branchOlderAula };
+export const DerivedBuilding: Story = { args: realDraftBuilding, play: showVideos };
+export const DerivedFailed: Story = { args: realDraftFailed, play: showVideos };
+export const Empty: Story = { args: branchEmptyWriter, play: showVideos };
+export const LongNames: Story = { args: branchLongNames, play: showVideos };
+export const Stopped: Story = { args: branchStopped, play: showVideos };
+export const NotBuilt: Story = { args: branchNotBuilt, play: showVideos };
+export const PublishRefused: Story = { args: branchPublishRefused, play: showVideos };
+export const OlderAula: Story = { args: branchOlderAula, play: showVideos };
 export const Changes: Story = { args: branchChanges };
 export const FirstVersion: Story = { args: branchFirstVersion };
 export const ChangesCodeMode: Story = { args: branchChangesCodeMode };
 export const ChangesWholeAndRemoved: Story = { args: branchChangesWholeAndRemoved };
+export const Warnings: Story = { args: branchWarnings };
 export const NoChange: Story = { args: branchNoChange };
-export const DesignMain: Story = { args: designMain };
-export const DesignSeveral: Story = { args: designSeveral };
+export const DesignMain: Story = { args: designMain, play: showVideos };
+export const DesignSeveral: Story = { args: designSeveral, play: showVideos };
 export const DesignExpanded: Story = { args: designSeveral, play: openVideo(1) };
-export const DesignFailed: Story = { args: designFailed };
-export const DesignBuilding: Story = { args: designBuilding };
+export const DesignFailed: Story = { args: designFailed, play: showVideos };
+export const DesignBuilding: Story = { args: designBuilding, play: showVideos };
 export const DesignCodeMode: Story = { args: designCodeMode, play: openVideo(0) };
-export const DesignCodeModeFailed: Story = { args: designCodeModeFailed };
+export const DesignCodeModeFailed: Story = { args: designCodeModeFailed, play: showVideos };

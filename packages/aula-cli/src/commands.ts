@@ -75,42 +75,46 @@ import { Parsers } from "./parsers.ts";
 
 import { tempFolder } from "./temp.ts";
 import { cliVersion } from "./package.ts";
-import { repositoryLayoutWarnings, repositoryPartFindingsOf, withRepository } from "./workspace-load.ts";
+import { repositoryRuleFindings, repositoryPartFindingsOf, withRepository } from "./workspace-load.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = AssetsCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability;
 
-/** One error of the check of a repository, as `aula build --json-metadata` writes it to its metadata file: its video,
- * its chapter (null for the video or the repository), the message and the fix. */
-export interface CheckError {
-  readonly video: string;
+/** One finding of the check of a repository, as `aula build --json-metadata` writes it to its metadata file: its
+ * video (null: of the repository), its chapter (null: of the video or the repository), the message, the fix and
+ * the name of its rule. */
+export interface CheckFinding {
+  readonly severity: Diagnostic["severity"];
+  readonly video: string | null | undefined;
   readonly chapter: number | null | undefined;
   readonly message: string;
   readonly fix: string | null | undefined;
+  readonly rule: string | null | undefined;
 }
 
-/** Adds the errors of `findings` for `video` and `chapter` to `errors`. */
-function collectCheckErrors(
-  video: string,
+/** The findings `diagnostics` of `video` and `chapter`. */
+const findingsOf = (
+  video: string | null | undefined,
   chapter: number | null | undefined,
-  findings: readonly Diagnostic[],
-  errors: CheckError[],
-): void {
-  for (const finding of findings) {
-    if (finding.severity !== "error") continue;
-    errors.push({ video, chapter, message: finding.message, fix: finding.hint == null ? null : finding.hint });
-  }
-}
+  diagnostics: readonly Diagnostic[],
+): CheckFinding[] =>
+  diagnostics.map(({ severity, message, hint, code }) => ({
+    severity,
+    video,
+    chapter,
+    message,
+    fix: hint == null ? null : hint,
+    rule: code == null ? null : code,
+  }));
 
-/** Adds the errors of the checked model `model` of `video` to `errors`: those of the video, then
- * those of each chapter and its items. Chapter numbers count the title card as 0. */
-function collectModelErrors(video: string, model: VideoTimeline, errors: CheckError[]): void {
-  collectCheckErrors(video, null, model.findings, errors);
-  model.chapters.forEach((chapter, index) => {
-    collectCheckErrors(video, index + 1, chapter.findings, errors);
-    for (const item of chapter.items) collectCheckErrors(video, index + 1, item.findings, errors);
-  });
-}
+/** The findings of the checked model `model` of `video`: those of the video, then those of each chapter and
+ * its items. Chapter numbers count the title card as 0. */
+const findingsOfModel = (video: string, model: VideoTimeline): CheckFinding[] => [
+  ...findingsOf(video, null, model.findings),
+  ...model.chapters.flatMap((chapter, index) =>
+    findingsOf(video, index + 1, [...chapter.findings, ...chapter.items.flatMap((item) => item.findings)]),
+  ),
+];
 
 /** Runs `f` with a new temporary folder for the work files of one command, then removes it. */
 async function withWork<T>(
@@ -269,7 +273,8 @@ async function checkProjectLines(
  * (the checks of a plain `aula build`), it draws no thumbnail: the page draws them. With `snapshot`,
  * it writes one JSON snapshot of the checked videos to that file after a running check with no
  * error: a draft is not in it, and no file is written when an error stops the check. With
- * `thumbnails`, it keeps the thumbnail scene of each checked video in that map. */
+ * `thumbnails`, it keeps the thumbnail scene of each checked video in that map. With `findings`, it adds each
+ * finding to that list, in the order of the videos, then those of the repository. */
 export async function checkRepository(
   capabilities: Capabilities<
     | AssetsCapability
@@ -287,7 +292,7 @@ export async function checkRepository(
   videoId?: string | null | undefined,
   site?: boolean | null | undefined,
   snapshot?: string | null | undefined,
-  errors?: CheckError[] | null | undefined,
+  findings?: CheckFinding[] | null | undefined,
   thumbnails?: Map<string, Uint8Array> | null | undefined,
 ): Promise<boolean> {
   const found = await withRepository(
@@ -320,6 +325,7 @@ export async function checkRepository(
         { checked: VideoTimeline; snapshot: SnapshotVideoData; thumbnail: Uint8Array }
       >();
       const thumbnailScenes = new Map<string, Uint8Array>();
+      const collected: CheckFinding[] = [];
       using checks = new engine.engine.CheckRun(
         path.basename(folder),
         loaded.map((entry) => ({ id: entry.label, skip: entry.skip })),
@@ -356,7 +362,7 @@ export async function checkRepository(
             );
       const failedVideo = async (index: number, id: string, error: Error): Promise<void> => {
         const diagnostics = diagnosticsOf(capabilities, error, built.host);
-        if (errors != null) collectCheckErrors(id, null, diagnostics, errors);
+        collected.push(...findingsOf(id, null, diagnostics));
         showProgress(capabilities, checks.failed(index, diagnostics));
       };
       const checkOne = async (video: LazyVideo, index: number): Promise<void> => {
@@ -388,7 +394,7 @@ export async function checkRepository(
                 ),
                 snapshot: null,
               };
-          if (errors != null) collectModelErrors(video.id, made.model, errors);
+          collected.push(...findingsOfModel(video.id, made.model));
           showProgress(capabilities, checks.checked(index, made.model));
           if ((wantSnapshot || wantThumbnails) && (made.snapshot != null || wantThumbnails)) {
             let thumbnail = thumbnailScenes.get(video.id);
@@ -435,21 +441,22 @@ export async function checkRepository(
         projects.map((each) => each.video),
         built.host,
       );
-      const layout =
+      // The repository hooks of the rules: one call with the files of the repository.
+      const files =
         only.length > 0
           ? []
-          : await repositoryLayoutWarnings(
+          : await repositoryRuleFindings(
               capabilities,
               built,
               projects.map((each) => each.video.id),
             );
-      const seriesFindings = [...series, ...layout];
-      if (errors != null) {
-        const asErrors = built.declared.warningsAreErrors
-          ? seriesFindings.map((finding) => ({ ...finding, severity: "error" as const }))
-          : seriesFindings;
-        collectCheckErrors(path.basename(folder), null, asErrors, errors);
-      }
+      const seriesFindings = [...series, ...files];
+      collected.push(...findingsOf(null, null, seriesFindings));
+      const placeOf = ({ video }: CheckFinding): number =>
+        video == null ? loaded.length : loaded.findIndex(({ label }) => label === video);
+      const inOrder = collected.toSorted((a, b) => placeOf(a) - placeOf(b));
+      const { warningsAreErrors } = built.declared;
+      findings?.push(...inOrder.map((one) => (warningsAreErrors ? { ...one, severity: "error" as const } : one)));
       showProgress(capabilities, checks.series(path.basename(folder), seriesFindings));
       const end = checks.end();
       printCheckLines(capabilities, end.lines);
@@ -488,8 +495,8 @@ export async function checkRepository(
     },
   );
   if (found._tag === "Left") {
-    if (errors != null) {
-      collectCheckErrors(path.basename(folder), null, found.left, errors);
+    if (findings != null) {
+      findings.push(...findingsOf(null, null, found.left));
       return false;
     }
     throw new Problems(found.left);

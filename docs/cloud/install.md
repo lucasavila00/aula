@@ -10,7 +10,7 @@ This page is for the person who runs the server of aula-cloud. An install is one
 | Two host names | One for the app and one for the media, for example `videos.example.com` and `media.example.com`. |
 | A proxy | It has the TLS certificates of the two host names, and sends their requests to the server. |
 | An OIDC issuer | The sign-in of your company, for example Keycloak. |
-| A speech server | It speaks the cloud voices. We do not publish it: refer to [The speech server](#the-speech-server). |
+| A speech server | It speaks the cloud voices of Phonon. We do not publish it: refer to [The speech server](#the-speech-server). |
 
 The server must reach these addresses:
 
@@ -102,7 +102,7 @@ The server reads the file one time, when it starts. Each setting is necessary.
 
 Each limit is a whole number of 1 or more.
 
-The secret is not in the file. The server reads it from the environment variable `OIDC_CLIENT_SECRET`, and does not start without it.
+The secret is not in the file. The server reads it from the environment variable `OIDC_CLIENT_SECRET`, and does not start without it. After a change of the secret, each person signs in again in their MCP clients.
 
 ## The two origins and the proxy
 
@@ -143,10 +143,9 @@ The server of aula-cloud starts without a speech server. Then this is what works
 | --- | --- |
 | The sign-in, the web app, MCP and git | They work. |
 | A video that has a build that passed | It plays, with its audio. |
-| A build with a new sentence | It fails at the step `narration`. Start the speech server, then retry the build. |
+| A build with a voice of aula only, `cloud-aula/george` | It passes. |
+| A build with a new sentence in a voice of Phonon | It fails at the step `narration`. Start the speech server, then retry the build. |
 | A build in which each sentence has its audio from an earlier build | It passes. |
-
-A video must start with a cloud voice, so the first build of each video needs the speech server.
 
 ## The volumes and the backup
 
@@ -179,17 +178,7 @@ docker run --rm --volume aula-cloud-data:/data --volume "$PWD:/backup:ro" \
 
 ### When the volume `builds` is lost
 
-No video plays until its commit is built again. The home page and the page of a project give an error until the published version of each project is built again. For each project:
-
-1. Get the commit of the published version:
-
-   ```bash
-   docker exec aula-cloud git -C /data/repositories/<project>.git rev-parse main
-   ```
-
-2. Open `<app>/projects/<project>/tree/<commit>`, turn on **Code mode** in the profile menu, and click **Retry**.
-
-Do the same for the commit of each draft that you want to watch.
+No video plays until its commit is built again. Turn on **Code mode** in the profile menu, open **Builds**, open the newest build of each version or draft that you want to watch, and click **Retry**.
 
 ## Restore an archived project
 

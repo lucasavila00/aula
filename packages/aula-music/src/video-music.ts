@@ -1,7 +1,7 @@
 // The series hook of the rules of a check: one call with the videos of the checked folder (the
 // rules of aula-method warn there when two videos get the same music bed).
 
-import { type LazyVideo, type Rule, seriesFindings, type VideoFacts } from "@beff/aula";
+import { type LazyVideo, rulesOf, seriesFindings, type VideoFacts } from "@beff/aula";
 import type { Capabilities } from "@beff/diy";
 import { definedAt, type Host, type Diagnostic, type RunStorageCapability } from "aula-engine";
 import { pickBed } from "./music.ts";
@@ -35,14 +35,10 @@ export function seriesChecks(
   videos: readonly SeriesVideo[],
   host: Host,
 ): Diagnostic[] {
-  const rules = new Map<string, Rule>();
-  for (const video of videos) {
-    for (const [id, rule] of Object.entries(video.theme.rules)) if (!rules.has(id)) rules.set(id, rule);
-  }
   const first = videos[0];
-  if (rules.size === 0 || first == null) return [];
+  if (first == null) return [];
   return seriesFindings(
-    Object.fromEntries(rules),
+    rulesOf(videos),
     videos.map((video) => factsOf(capabilities, video, host)),
     first.language,
   );

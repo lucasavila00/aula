@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::io::{self, BufReader};
 
-use aula_cloud_build::{SiteList, Video};
+use aula_cloud_build::{Finding, SiteList, Video};
 use aula_cloud_contract::{BuildStep, NarratorPick};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -13,11 +13,12 @@ use crate::files::Files;
 use crate::sites::Place;
 use crate::speech::VoiceName;
 
-/// The end of a build, and the time of each step that ran.
+/// The end of a build, the warnings of its check, and the time of each step that ran.
 #[derive(Deserialize, Serialize)]
 pub struct BuildResult {
     #[serde(flatten)]
     pub end: End,
+    pub warnings: Vec<Finding>,
     pub steps: Vec<BuildStep>,
 }
 
@@ -53,6 +54,11 @@ impl End {
             }
         }
     }
+}
+
+/// The text of findings, as that of the errors of a build.
+pub fn text_of(findings: &[Finding]) -> String {
+    findings.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n")
 }
 
 /// What each chapter of a build says and shows. The diff of two of them is what a version changes.
@@ -123,6 +129,16 @@ impl Files {
     pub fn keep_result(&self, id: &str, result: BuildResult) -> io::Result<BuildResult> {
         self.write(&format!("builds/{id}.json"), &serde_json::to_vec(&result)?)?;
         Ok(self.result(id)?.unwrap_or(result))
+    }
+
+    /// Whether the store has the files of the build `id`, which made the site `site`.
+    pub fn has_build(&self, id: &str, site: &str) -> bool {
+        let files = [
+            format!("builds/{id}.json"),
+            format!("sites/{site}.json"),
+            format!("sites/{site}.tar"),
+        ];
+        files.iter().all(|key| self.has(key))
     }
 
     /// The site `id`.

@@ -7,7 +7,6 @@ import { Commits } from "../../../aula-cloud-client/src/pages.tsx";
 import {
   commitsCodeModeOff,
   commitsEmptyWriter,
-  commitsLaterPageWriter,
   commitsLongNames,
   commitsMoreWriter,
   commitsTypicalWriter,
@@ -32,4 +31,3 @@ export const Writer: Story = { args: commitsTypicalWriter };
 export const LongNames: Story = { args: commitsLongNames };
 export const CodeModeOff: Story = { args: commitsCodeModeOff };
 export const More: Story = { args: commitsMoreWriter };
-export const LaterPage: Story = { args: commitsLaterPageWriter };

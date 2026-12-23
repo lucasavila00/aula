@@ -1,9 +1,11 @@
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { text as textOf } from "node:stream/consumers";
+import { setTimeout } from "node:timers/promises";
 
 import { expect } from "@playwright/test";
 
@@ -27,7 +29,7 @@ import {
 // cannot do.
 
 /** A page that needs a session. Its project does not exist: a person with a session gets 404. */
-const PAGE = "/projects/finance?tab=commits&file=a%3Bb";
+const PAGE = "/projects/finance?a=1&file=a%3Bb";
 
 const get = (path: string, headers: Record<string, string>) => fetch(`${APP}${path}`, { redirect: "manual", headers });
 
@@ -125,20 +127,25 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
 /** A part of a JWT. */
 const encode = (part: object): string => Buffer.from(JSON.stringify(part)).toString("base64url");
 
+/** The answer of the token endpoint of `plainIssuer`: the client of the access token, the refresh token and
+ * the status. */
+interface Answer {
+  client: string;
+  refresh?: string | null | undefined;
+  status?: number | null | undefined;
+}
+
 /** An issuer that is not like Keycloak: it has no page of its own for the sign-out, and the
- * audience of its access token is the redirect URI. `next` gives the next answer of its token endpoint: the
- * client and the refresh token, and the status. */
-async function plainIssuer(
-  next: () => { client: string; refresh?: string | null | undefined; status?: number | null | undefined },
-) {
+ * audience of its access token is the redirect URI. `next` gives the answer of its token endpoint to a form. */
+async function plainIssuer(next: (form: URLSearchParams) => Answer | Promise<Answer>) {
   const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-  const accessToken = (issuer: string): string => {
+  const accessToken = (issuer: string, client: string): string => {
     const now = Math.floor(Date.now() / 1000);
     const claims = {
       iss: issuer,
       sub: "alice",
       aud: [`${APP}/callback`],
-      client_id: next().client,
+      client_id: client,
       iat: now,
       exp: now + 900,
     };
@@ -159,18 +166,23 @@ async function plainIssuer(
       subject_types_supported: ["public"],
     }),
     "/jwks": () => ({ keys: [{ ...publicKey.export({ format: "jwk" }), alg: "ES256", kid: "key", use: "sig" }] }),
-    "/token": (issuer) => {
-      const { refresh } = next();
-      const access = { access_token: accessToken(issuer), token_type: "Bearer", expires_in: 900 };
-      return refresh == null ? access : { ...access, refresh_token: refresh };
-    },
   };
-  const server = createServer((request, response) => {
-    const answer = answers[request.url ?? ""];
-    const status = request.url === "/token" ? (next().status ?? 200) : 200;
-    response.writeHead(answer == null ? 404 : status, { "Content-Type": "application/json" });
-    response.end(JSON.stringify(answer?.(`http://${String(request.headers.host)}`) ?? {}));
-  });
+  const answered = async (request: IncomingMessage, response: ServerResponse) => {
+    const issuer = `http://${String(request.headers.host)}`;
+    const send = (status: number, body: object) => {
+      response.writeHead(status, { "Content-Type": "application/json" });
+      response.end(JSON.stringify(body));
+    };
+    if (request.url !== "/token") {
+      const answer = answers[request.url ?? ""];
+      send(answer == null ? 404 : 200, answer?.(issuer) ?? {});
+      return;
+    }
+    const { client, refresh, status } = await next(new URLSearchParams(await textOf(request)));
+    const access = { access_token: accessToken(issuer, client), token_type: "Bearer", expires_in: 900 };
+    send(status ?? 200, refresh == null ? access : { ...access, refresh_token: refresh });
+  };
+  const server = createServer((request, response) => void answered(request, response));
   return await listening(server);
 }
 
@@ -192,9 +204,9 @@ test("a person signs in at an issuer with no sign-out page", async () => {
   };
 
   for (const [next, back] of [
-    ["/r/finance/demo/?t=95", "/r/finance/demo/?t=95"],
+    ["/r/finance/demo/?a=1", "/r/finance/demo/?a=1"],
     ["/tree?file=a;b", "/tree?file=a%3Bb"],
-    ["//elsewhere.example/?t=1", "/"],
+    ["//elsewhere.example/?a=1", "/"],
     ["/\\elsewhere.example/", "/"],
   ] as const) {
     const answer = await signedIn(next);
@@ -253,6 +265,124 @@ const tokenRefusal = (form: Record<string, string>, more: string, headers: Recor
 const listStatus = async (access: string | null | undefined) =>
   (await mcp(access, "tools/call", { name: "list", arguments: {} })).status;
 
+/** An MCP client on the computer of the person, and the steps of its sign-ins. */
+const mcpClient = async (clientState: string) => {
+  const registered = await register({
+    client_name: "A client",
+    redirect_uris: ["http://127.0.0.1/callback"],
+    token_endpoint_auth_method: "none",
+  });
+  const client = String(Reflect.get(Object(registered.json), "client_id"));
+  // A client on the computer of the person listens on any port.
+  const callback = "http://127.0.0.1:4321/callback";
+  const verifier = randomBytes(32).toString("base64url");
+  const authorizeUrl = (query: Record<string, string>, more: string) => {
+    const asked = new URLSearchParams({
+      response_type: "code",
+      client_id: client,
+      redirect_uri: callback,
+      state: clientState,
+      code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+      code_challenge_method: "S256",
+      ...query,
+    });
+    return `/authorize?${asked.toString()}${more}`;
+  };
+  const authorize = (query: Record<string, string>, more: string) => get(authorizeUrl(query, more), {});
+  /** Opens the consent page: its cookie, and what sends an answer to it. */
+  const consent = async () => {
+    const page = await authorize({}, "");
+    expect(page.status).toBe(200);
+    expect(page.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+    const html = (await page.text()).replaceAll("&quot;", '"');
+    const handle = /"handle":"([\w-]+)"/.exec(html)?.[1] ?? "";
+    const answer = (decision: string, cookie: string) =>
+      fetch(`${APP}/authorize`, {
+        method: "POST",
+        redirect: "manual",
+        headers: { Cookie: cookie },
+        body: new URLSearchParams({ handle, decision }),
+      });
+    return { answer, cookie: cookies(page) };
+  };
+  /** The answer of /callback to a person who allowed the client and signed in. */
+  const signedIn = async () => {
+    const page = await consent();
+    const allowed = await page.answer("allow", page.cookie);
+    const state = goesTo(allowed).searchParams.get("state") ?? "";
+    return await get(`/callback?code=c&state=${state}`, { Cookie: cookies(allowed) });
+  };
+  /** A code of the app for a person who signed in. */
+  const newCode = async () => goesTo(await signedIn()).searchParams.get("code") ?? "";
+  const exchange = (code: string, codeVerifier: string) =>
+    appToken({
+      grant_type: "authorization_code",
+      client_id: client,
+      code,
+      code_verifier: codeVerifier,
+      redirect_uri: callback,
+    });
+  /** The tokens of a new sign-in. */
+  const newTokens = async () => {
+    const { tokens } = await exchange(await newCode(), verifier);
+    if (tokens == null) throw new Error("/token gave no tokens for the code");
+    return tokens;
+  };
+  const refresh = (token: string) => appToken({ grant_type: "refresh_token", client_id: client, refresh_token: token });
+  const consentUrl = `${APP}${authorizeUrl({}, "")}`;
+  return {
+    client,
+    callback,
+    verifier,
+    consentUrl,
+    authorize,
+    consent,
+    signedIn,
+    newCode,
+    exchange,
+    newTokens,
+    refresh,
+  };
+};
+
+test("the MCP client gets its state back after consent and after cancellation", async () => {
+  await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-state-"));
+  await using issuer = await plainIssuer(() => ({ client: CLIENT_ID, refresh: "issuer-refresh" }));
+  const installed = await installImage(temp.path, issuer.url, LOW_LIMITS, null);
+  await using _stopped = await installed.start();
+  const state = "project=first+draft&return=/work%20in%20progress#scene";
+  const { callback, consent, signedIn, exchange, verifier } = await mcpClient(state);
+  const page = await consent();
+  const cancelled = goesTo(await page.answer("deny", page.cookie));
+  const allowed = goesTo(await signedIn());
+  for (const redirect of [cancelled, allowed]) {
+    expect(redirect.origin + redirect.pathname).toBe(callback);
+    expect(redirect.searchParams.getAll("state")).toEqual([state]);
+  }
+  expect(cancelled.searchParams.get("error")).toBe("access_denied");
+  const signed = await exchange(allowed.searchParams.get("code") ?? "", verifier);
+  expect(await listStatus(signed.tokens?.access)).toBe(200);
+});
+
+test("an MCP client can refresh its sign-in after the server restarts", async () => {
+  await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-restart-"));
+  await using issuer = await plainIssuer(() => ({ client: CLIENT_ID, refresh: "issuer-refresh" }));
+  const limits = { ...LOW_LIMITS, toolCallsPerPersonPerHour: 2 };
+  const installed = await installImage(temp.path, issuer.url, limits, null);
+  const signIn = async () => {
+    await using _stopped = await installed.start();
+    const { newTokens, refresh } = await mcpClient("s");
+    const tokens = await newTokens();
+    expect(await listStatus(tokens.access)).toBe(200);
+    return { refresh, tokens };
+  };
+  const { refresh, tokens } = await signIn();
+  await using _stopped = await installed.start();
+  const renewed = await refresh(tokens.refresh);
+  expect(renewed.status).toBe(200);
+  expect(await listStatus(renewed.tokens?.access)).toBe(200);
+});
+
 test("the OAuth server refuses a code, a token and a browser that are not the right ones", async () => {
   let status = 200;
   let refresh: string | null | undefined = "the refresh token of the issuer";
@@ -282,78 +412,64 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
     const body = "a".repeat(1024 * 1024 + 1);
     expect(await refusal(path, { method: "POST", body })).toEqual([413, "invalid_request"]);
   }
-  const registered = await register({
-    client_name: "A client",
-    redirect_uris: ["http://127.0.0.1/callback"],
-    token_endpoint_auth_method: "none",
-  });
-  const client = String(Reflect.get(Object(registered.json), "client_id"));
-  // A client on the computer of the person listens on any port.
-  const callback = "http://127.0.0.1:4321/callback";
-  const verifier = randomBytes(32).toString("base64url");
-  const authorize = (query: Record<string, string>, more: string) => {
-    const asked = new URLSearchParams({
-      response_type: "code",
-      client_id: client,
-      redirect_uri: callback,
-      state: "s",
-      code_challenge: createHash("sha256").update(verifier).digest("base64url"),
-      code_challenge_method: "S256",
-      ...query,
-    });
-    return get(`/authorize?${asked.toString()}${more}`, {});
-  };
-  /** Opens the consent page: its cookie, and what sends an answer to it. */
-  const consent = async () => {
-    const page = await authorize({}, "");
-    expect(page.status).toBe(200);
-    expect(page.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
-    const html = (await page.text()).replaceAll("&quot;", '"');
-    const handle = /"handle":"([\w-]+)"/.exec(html)?.[1] ?? "";
-    const answer = (decision: string, cookie: string) =>
-      fetch(`${APP}/authorize`, {
-        method: "POST",
-        redirect: "manual",
-        headers: { Cookie: cookie },
-        body: new URLSearchParams({ handle, decision }),
-      });
-    return { answer, cookie: cookies(page) };
-  };
-  /** The answer of /callback to a person who allowed the client and signed in. */
-  const signedIn = async () => {
-    const page = await consent();
-    const allowed = await page.answer("allow", page.cookie);
-    const state = goesTo(allowed).searchParams.get("state") ?? "";
-    return await get(`/callback?code=c&state=${state}`, { Cookie: cookies(allowed) });
-  };
-  const newCode = async () => goesTo(await signedIn()).searchParams.get("code") ?? "";
-  const exchange = (code: string, codeVerifier: string) =>
-    appToken({
-      grant_type: "authorization_code",
-      client_id: client,
-      code,
-      code_verifier: codeVerifier,
-      redirect_uri: callback,
-    });
+  const { client, callback, verifier, authorize, consent, signedIn, newCode, exchange } = await mcpClient("s");
 
   // A redirect URI that the client did not register gets nothing. Another error goes to the client.
   expect((await authorize({ redirect_uri: "https://elsewhere.example/" }, "")).status).toBe(400);
   const plain = await authorize({ code_challenge_method: "plain" }, "");
   expect(plain.headers.get("location")).toContain(`${callback}?error=invalid_request`);
   expect((await authorize({ client_id: "unknown" }, "")).status).toBe(400);
+  // A client with no secret must use PKCE.
+  const open = await authorize({ code_challenge: "", code_challenge_method: "" }, "");
+  expect(goesTo(open).searchParams.get("error")).toBe("invalid_request");
   const implicit = await authorize({ response_type: "token" }, "");
   expect(goesTo(implicit).searchParams.get("error")).toBe("unsupported_response_type");
   // Each resource must be the app.
   const resources = await authorize({ resource: `${APP}/mcp` }, "&resource=https%3A%2F%2Felsewhere.example");
   expect(goesTo(resources).searchParams.get("error")).toBe("invalid_target");
 
+  // A redirect URI is the whole registered one: with another host, path or scheme, the browser goes nowhere.
+  const web = await register({ redirect_uris: ["https://client.example/callback"] });
+  const webClient = String(Reflect.get(Object(web.json), "client_id"));
+  for (const [id, uri] of [
+    [client, "http://127.0.0.1:4321/other"],
+    [client, "http://127.0.0.1:4321/callback/../other"],
+    [client, "http://127.0.0.1:4321/callback?more=1"],
+    [client, "http://localhost:4321/callback"],
+    [client, "https://127.0.0.1:4321/callback"],
+    [client, "http://127.0.0.1.elsewhere.example/callback"],
+    [webClient, "http://client.example/callback"],
+    [webClient, "https://client.example:8443/callback"],
+    [webClient, "https://client.example/callback/"],
+    [webClient, "https://client.example/callback#part"],
+    [webClient, "https://client.example.elsewhere.example/callback"],
+    [webClient, "https://client.example@elsewhere.example/callback"],
+    [webClient, "https://elsewhere.example\\@client.example/callback"],
+    [webClient, "client.example:/callback"],
+  ] as const) {
+    const refused = await authorize({ client_id: id, redirect_uri: uri }, "");
+    expect([refused.status, refused.headers.get("location")], uri).toEqual([400, null]);
+  }
+  const known = await authorize({ client_id: webClient, redirect_uri: "https://client.example/callback" }, "");
+  expect(known.status).toBe(200);
+
   // The answer to the consent page is of the browser that opened it, one time.
   const page = await consent();
   expect((await page.answer("allow", "")).status).toBe(400);
+  const other = await consent();
+  expect((await page.answer("allow", other.cookie)).status).toBe(400);
   const deny = await page.answer("deny", page.cookie);
   expect(deny.headers.get("cache-control")).toBe("no-store");
   expect(Object.fromEntries(goesTo(deny).searchParams)).toEqual({ error: "access_denied", state: "s", iss: APP });
   expect((await page.answer("allow", page.cookie)).status).toBe(400);
+
+  // A sign-in that one browser started, and another one ends: the link of a stranger signs nobody in.
+  const mine = await consent();
+  const theirs = goesTo(await mine.answer("allow", mine.cookie)).searchParams.get("state") ?? "";
+  for (const cookie of ["", cookies(await other.answer("allow", other.cookie))]) {
+    const moved = await get(`/callback?code=c&state=${theirs}`, { Cookie: cookie });
+    expect([moved.status, moved.headers.get("location")]).toEqual([400, null]);
+  }
 
   // The issuer refuses the person: the client gets the error, and the browser forgets the sign-in.
   const next = await consent();
@@ -411,13 +527,24 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   expect(await exchange(code, verifier)).toMatchObject({ status: 400, error: "invalid_grant" });
   expect(await listStatus(tokens?.access)).toBe(401);
 
-  // An issuer that is down keeps the grant. The refresh token before the last one works too.
+  // Two uses at the same time: the two cannot have tokens, and those of the first one end.
+  const twice = await newCode();
+  const uses = await Promise.all([exchange(twice, verifier), exchange(twice, verifier)]);
+  expect(uses.map((use) => use.status).toSorted((a, b) => a - b)).toEqual([200, 400]);
+  const won = uses.find((use) => use.tokens != null)?.tokens;
+  await expect.poll(() => listStatus(won?.access)).toBe(401);
+
+  // An issuer that is down keeps the grant.
   const signed = await exchange(await newCode(), verifier);
   const again = { grant_type: "refresh_token", client_id: client, refresh_token: signed.tokens?.refresh ?? "" };
   status = 503;
   expect(await appToken(again)).toMatchObject({ status: 503, error: "temporarily_unavailable" });
   status = 200;
-  expect((await appToken(again)).status).toBe(200);
+  // A refresh of another client, or for another resource, gets nothing, and the grant stays.
+  const { client_id: _own, ...stolen } = again;
+  expect(await tokenRefusal(stolen, "", proved)).toEqual([400, "invalid_grant"]);
+  const elsewhere = "&resource=https%3A%2F%2Felsewhere.example%2Fmcp";
+  expect(await tokenRefusal(again, elsewhere, {})).toEqual([400, "invalid_target"]);
   const last = await appToken(again);
   expect(await listStatus(last.tokens?.access)).toBe(200);
   // Another client cannot end the sign-in. The client ends it.
@@ -435,8 +562,163 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   expect(ended.status).toBe(200);
   expect(await listStatus(last.tokens?.access)).toBe(401);
 
+  // The person lost the access at the issuer: the next refresh ends the grant, also when the access comes back.
+  const lost = await exchange(await newCode(), verifier);
+  const lostGrant = { ...again, refresh_token: lost.tokens?.refresh ?? "" };
+  status = 400;
+  expect(await appToken(lostGrant)).toMatchObject({ status: 400, error: "invalid_grant" });
+  expect(await listStatus(lost.tokens?.access)).toBe(401);
+  status = 200;
+  expect(await appToken(lostGrant)).toMatchObject({ status: 400, error: "invalid_grant" });
+
   refresh = null;
   const none = await signedIn();
   expect(none.status).toBe(403);
   expect(await none.text()).toContain(`${issuer.url} gave no refresh token (its answer had access_token, `);
+});
+
+test("an old refresh token ends the sign-in, and the database keeps no token that works", async () => {
+  test.setTimeout(90_000);
+  // An issuer whose refresh token works one time. `hold` stops its next answer.
+  const live = new Set<string>();
+  let count = 0;
+  let hold: (() => Promise<void>) | null | undefined;
+  await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-refresh-"));
+  await using issuer = await plainIssuer(async (form) => {
+    const given = form.get("refresh_token");
+    if (given != null && !live.delete(given)) return { client: CLIENT_ID, status: 400 };
+    const refresh = `issuer-refresh-${String(++count)}`;
+    live.add(refresh);
+    await hold?.();
+    return { client: CLIENT_ID, refresh };
+  });
+  const limits = { ...LOW_LIMITS, toolCallsPerPersonPerHour: 1000 };
+  const installed = await installImage(temp.path, issuer.url, limits, null);
+  const { state } = installed;
+  const ended = { status: 400, error: "invalid_grant" };
+  let kept = { client: "", refresh: "" };
+  {
+    await using _stopped = await installed.start();
+    const { newTokens, refresh } = await mcpClient("s");
+
+    // A client that lost the answer sends the same token again. The new answer takes the place of the lost one.
+    const first = await newTokens();
+    const lost = await refresh(first.refresh);
+    const again = await refresh(first.refresh);
+    expect(await listStatus(lost.tokens?.access)).toBe(401);
+    expect(await listStatus(again.tokens?.access)).toBe(200);
+    const next = await refresh(again.tokens?.refresh ?? "");
+    expect(await listStatus(next.tokens?.access)).toBe(200);
+    // The lost answer was not lost: two clients have the sign-in, and it ends for the two.
+    expect(await refresh(lost.tokens?.refresh ?? "")).toMatchObject(ended);
+    expect(await listStatus(next.tokens?.access)).toBe(401);
+    expect(await refresh(next.tokens?.refresh ?? "")).toMatchObject(ended);
+
+    // One minute after the refresh, the token before it is old.
+    const early = await newTokens();
+    const late = await refresh(early.refresh);
+    expect(late.status).toBe(200);
+    await state.run("UPDATE oauth_refresh_tokens SET accepted_until = accepted_until - 60");
+    expect(await refresh(early.refresh)).toMatchObject(ended);
+    expect(await listStatus(late.tokens?.access)).toBe(401);
+    expect(await refresh(late.tokens?.refresh ?? "")).toMatchObject(ended);
+
+    // The client used the answer: its token before that is old at once.
+    const one = await newTokens();
+    const two = await refresh(one.refresh);
+    const three = await refresh(two.tokens?.refresh ?? "");
+    expect(three.status).toBe(200);
+    expect(await refresh(one.refresh)).toMatchObject(ended);
+    expect(await listStatus(three.tokens?.access)).toBe(401);
+
+    // Two requests at the same time use the token of the issuer one after the other.
+    const both = await newTokens();
+    const answers = await Promise.all([refresh(both.refresh), refresh(both.refresh)]);
+    expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+    const works = await Promise.all(answers.map(({ tokens }) => listStatus(tokens?.access)));
+    expect(works.toSorted((a, b) => a - b)).toEqual([200, 401]);
+
+    // A client that goes away while the issuer answers: the server keeps the new token of the issuer.
+    const { client, newTokens: ownTokens, refresh: ownRefresh } = await mcpClient("s");
+    const gone = await ownTokens();
+    const neighbour = await mcpClient("s");
+    const near = await neighbour.newTokens();
+    const asked = Promise.withResolvers<void>();
+    const answer = Promise.withResolvers<void>();
+    hold = async () => {
+      asked.resolve();
+      await answer.promise;
+    };
+    const left = new AbortController();
+    const request = fetch(`${APP}/token`, {
+      method: "POST",
+      signal: left.signal,
+      body: new URLSearchParams({ grant_type: "refresh_token", client_id: client, refresh_token: gone.refresh }),
+    });
+    await asked.promise;
+    hold = null;
+    // The refresh of another grant does not wait. The ids of the two grants follow each other: they have two locks.
+    expect((await neighbour.refresh(near.refresh)).status).toBe(200);
+    left.abort();
+    await expect(request).rejects.toThrow("aborted");
+    // The server sees the end of the connection before the issuer answers.
+    await setTimeout(200);
+    answer.resolve();
+    const back = await ownRefresh(gone.refresh);
+    expect(back.status).toBe(200);
+
+    // The database and its log have no token of the issuer as text.
+    for (const file of readdirSync(join(temp.path, "data")).filter((name) => name.startsWith("aula-cloud.sqlite"))) {
+      expect((await readFile(join(temp.path, "data", file))).includes("issuer-refresh-"), file).toBe(false);
+    }
+    // The encrypted token of one sign-in does not work in the row of another one.
+    const stranger = await mcpClient("s");
+    const moved = await stranger.newTokens();
+    await state.run(
+      "UPDATE oauth_grants SET upstream = (SELECT upstream FROM oauth_grants ORDER BY id LIMIT 1) WHERE id = (SELECT MAX(id) FROM oauth_grants)",
+    );
+    expect(await stranger.refresh(moved.refresh)).toMatchObject(ended);
+    kept = { client, refresh: (await ownTokens()).refresh };
+  }
+
+  // Another client secret: the clients sign in again.
+  await using server = await installed.start("another secret");
+  const grant = { grant_type: "refresh_token", client_id: kept.client, refresh_token: kept.refresh };
+  expect(await appToken(grant)).toMatchObject(ended);
+  const { newTokens, refresh } = await mcpClient("s");
+  expect((await refresh((await newTokens()).refresh)).status).toBe(200);
+  expect(server.log()).not.toContain("aula-cloud error");
+});
+
+test("a page of another site cannot show the consent page or answer it", async ({ page }) => {
+  await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-consent-"));
+  await using issuer = await plainIssuer(() => ({ client: CLIENT_ID, refresh: "a refresh token" }));
+  const installed = await installImage(temp.path, issuer.url, LOW_LIMITS, null);
+  await using _stopped = await installed.start();
+  const { consentUrl } = await mcpClient("s");
+  let html = `<iframe src="${consentUrl.replaceAll("&", "&amp;")}"></iframe>`;
+  const elsewhere = createServer((_request, response) => {
+    response.writeHead(200, { "Content-Type": "text/html" });
+    response.end(html);
+  });
+  await using site = await listening(elsewhere);
+
+  await page.goto(site.url);
+  await expect.poll(() => page.frames()[1]?.url()).toBe("chrome-error://chromewebdata/");
+
+  // The person has the consent page open. The other site knows even its handle.
+  const consent = await page.context().newPage();
+  const opened = await consent.goto(consentUrl);
+  const allow = consent.getByRole("button", { name: "Allow" });
+  await expect(allow).toBeVisible();
+  const handle = /"handle":"([\w-]+)"/.exec(((await opened?.text()) ?? "").replaceAll("&quot;", '"'))?.[1] ?? "";
+  expect(handle).not.toBe("");
+  html = `<form method="post" action="${APP}/authorize"><input name="handle" value="${handle}"><input name="decision" value="allow"><button>Win a prize</button></form>`;
+  await page.goto(site.url);
+  await page.getByRole("button", { name: "Win a prize" }).click();
+  await expect(page.getByText("This authorization was not started in this browser")).toBeVisible();
+
+  // The click of the person on the page still works.
+  await allow.click();
+  await consent.waitForURL((url) => url.href.startsWith(`${issuer.url}/authorization?`));
 });

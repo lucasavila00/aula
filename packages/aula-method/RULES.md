@@ -108,6 +108,12 @@ The storyboard is the `metaphor` and the `camera` of each chapter, the `storyboa
 12. **Keep what the viewer must read above the caption band.** The caption band is the bottom quarter of the frame (y below −2). The captions show there: the web player draws them there, the exported MP4 has them as a subtitle track that players draw at the bottom, and the controls of a player cover the bottom edge when the viewer pauses. A caption hides what is under it. So put above the band each text, each number, and the object that the note of the move is about. The band can hold a shape that the viewer does not need to read at that moment: the lower part of a large shape, a ground line, an object that passes through or waits. Do not move a picture down to fill the frame: centre a small picture between the docked heading and the band, at about y 0.65. The stills of `aula preview` draw the top of the band as an amber dashed line. Refer to [Caption band](reference/chapters.md#caption-band). [check: `caption-overlap`]
 13. **Dim with a colour, not with opacity.** To take the attention off a text, change its colour to the grey of the palette (`m.GRAY_C`, or the secondary text colour of the kit). Do not lower the opacity of the text. To dim a fill under a text, lower the fill opacity. A text that the viewer must not read leaves (Pictures 9). [check: `layout-contrast`]
 
+## Files
+
+1. **Each module is at its place.** The module of a video is `<id>/index.ts`, and its chapters are directly in that folder. Code that two or more videos use is in `shared/`. Refer to [Repository layout](reference/cli.md#repository-layout). [check: `repository-layout`]
+2. **A video imports only its own folder, `shared/` and packages.** [check: `repository-import`]
+3. **Each file and folder has a name in `kebab-case`,** unless the theme gives another style. [check: `file-names`]
+
 ## Priorities
 
 Teaching value is first: a faithful script, and pictures that make each mechanism clear. Polish is second: fix a polish defect when the fix is cheap, but it never blocks a video, and it is never more important than accuracy or understanding. Refer to [Blocking and polish](REVIEW.md#blocking-and-polish).

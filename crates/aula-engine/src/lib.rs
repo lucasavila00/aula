@@ -2893,6 +2893,9 @@ impl Guest for Component {
     fn ends_sentence(text: String) -> bool {
         aula_script::sentences::ends_sentence(&text)
     }
+    fn matches_glob(pattern: String, path: String) -> bool {
+        glob_match::glob_match(&pattern, &path)
+    }
     fn video_check(
         chapters: Vec<bindings::exports::aula::engine::engine::CheckedChapter>,
         options: bindings::exports::aula::engine::engine::CheckOptions,
@@ -2905,12 +2908,13 @@ impl Guest for Component {
     ) -> Vec<Vec<Diagnostic>> {
         parts::static_chapters(&graph, &videos)
     }
-    fn repository_warnings(
+    fn repository_facts_of(
         graph: bindings::exports::aula::engine::engine::BundleGraph,
         videos: Vec<bindings::exports::aula::engine::engine::BundleVideo>,
         info: bindings::exports::aula::engine::engine::RepositoryInfo,
-    ) -> Vec<Diagnostic> {
-        parts::repository_warnings(&graph, &videos, &info)
+        files: Vec<bindings::exports::aula::engine::engine::TreeFile>,
+    ) -> bindings::exports::aula::engine::engine::RepositoryFacts {
+        parts::repository_facts(&graph, &videos, &info, files)
     }
     fn part_findings(
         parts: Vec<Diagnostic>,

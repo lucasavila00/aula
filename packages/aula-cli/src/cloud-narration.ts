@@ -9,6 +9,7 @@ import {
   type Diagnostic,
   type Either,
   fault,
+  getCatalogMemoized,
   getEngineMemoized,
   narrationScript,
   parseJson,
@@ -24,7 +25,7 @@ import { texts } from "aula-video";
 import type { RepositoryModulesCapability } from "./capabilities.ts";
 import { withRepository } from "./workspace-load.ts";
 
-/** The cues of the voice of aula-cloud that a build makes at the same time. */
+/** The cues that a build makes at the same time. */
 const AT_ONCE = 4;
 
 /** What the narration uses. */
@@ -105,6 +106,13 @@ export async function narrate(
   const missing = parsed.data;
   const { site, tts } = await getEngineMemoized(capabilities);
   const build = await getCueBuildMemoized(capabilities);
+  const { voices } = await getCatalogMemoized(capabilities);
+  /** The local voice that speaks `voice`: a cloud voice of aula is the voice of aula with `cloud-` before its
+   * id. None: the host speaks it. */
+  const localVoice = (voice: string): string | null | undefined =>
+    voice.startsWith("cloud-")
+      ? voices.find(({ id, provider }) => provider === "aula" && voice === `cloud-${id}`)?.id
+      : voice;
   const hashes = new Set<string>();
   for (const { hash, key, voice } of missing) {
     if (key.build !== build || tts.cueHash(build, cueKeyOf(voice, key.language, key.words, key)) !== hash)
@@ -134,15 +142,17 @@ export async function narrate(
   const work = async (): Promise<void> => {
     for (let at = next++; at < missing.length; at = next++) {
       const { key, voice, hash } = missing[at] ?? fault("no cue");
-      const speech = voice.startsWith("cloud-")
-        ? await warpedSpeech(
-            capabilities,
-            key.words,
-            key,
-            sound(voice),
-            capabilities.narrator.of(site.defaultVoice(key.language), key.language),
-          )
-        : await capabilities.narrator.of(voice, key.language).speak(key.words, key);
+      const local = localVoice(voice);
+      const speech =
+        local == null
+          ? await warpedSpeech(
+              capabilities,
+              key.words,
+              key,
+              sound(voice),
+              capabilities.narrator.of(site.defaultVoice(key.language), key.language),
+            )
+          : await capabilities.narrator.of(local, key.language).speak(key.words, key);
       const bytes = tts.finishedCue({
         samples: speech.samples,
         clock: {

@@ -5,15 +5,15 @@
 
 use aula_cloud_contract::{
     AfterRetry, ArchiveProject, BranchPath, BuildPath, BuildState, CloseDraft, CommitPath,
-    CreateProject, PageView, ProjectErrors, PublishDraft, RenameDraft, RenameProject,
-    RepositoryPath, RetryBuild, SetCodeMode, ViewQuery,
+    CreateProject, ProjectErrors, PublishDraft, RenameDraft, RenameProject, RepositoryPath,
+    RetryBuild, SetCodeMode, ShowCommits,
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing, RepositoryId};
 use aula_inertia::{Reply, Request, failure, page_at, redirect};
 use axum::http::StatusCode;
 
 use super::WebApp;
-use super::drafts::{draft_href, draft_page};
+use super::drafts::{commits_page, draft_href, draft_page, whole};
 use super::projects::videos_page;
 use super::view::{Project, View, missing, project_href, reading};
 use crate::answer::Failure;
@@ -187,6 +187,20 @@ async fn built(
     Ok(Err(why.to_owned()))
 }
 
+/// The history of a branch, with more commits than the page shows.
+pub async fn show_commits(
+    app: WebApp,
+    request: Request,
+    body: ShowCommits,
+) -> Result<Reply, Reply> {
+    let view = View::of(&app, &request).await?;
+    let ShowCommits { repository, branch, shown } = body;
+    let shown = whole(shown).ok_or_else(|| bad("shown is a count of commits"))?;
+    let path = BranchPath { repository, branch };
+    let page = commits_page(&view, &path, shown).await?;
+    Ok(page_at(&aula_cloud_contract::COMMITS, &path, &(), &page))
+}
+
 /// Builds the commit of a build again.
 pub async fn retry(app: WebApp, request: Request, body: RetryBuild) -> Result<Reply, Reply> {
     let RetryBuild { repository, commit, n, redirect: after } = body;
@@ -232,8 +246,8 @@ pub async fn close(app: WebApp, request: Request, body: CloseDraft) -> Result<Re
 
 /// The page of a draft, with why its action is refused.
 async fn refused(view: &View, path: BranchPath, why: String) -> Result<Reply, Reply> {
-    let page = draft_page(view, &path, PageView::Changes, Some(why)).await?;
-    Ok(page_at(&aula_cloud_contract::DRAFT, &path, &ViewQuery::default(), &page))
+    let page = draft_page(view, &path, Some(why)).await?;
+    Ok(page_at(&aula_cloud_contract::DRAFT, &path, &(), &page))
 }
 
 pub async fn code_mode(app: WebApp, request: Request, body: SetCodeMode) -> Result<Reply, Reply> {

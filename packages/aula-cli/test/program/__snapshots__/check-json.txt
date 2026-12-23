@@ -574,39 +574,4 @@
   "findings": [],
   "notes": []
 }
-{
-  "name": "findings",
-  "errors": 0,
-  "warnings": 2,
-  "openMoves": 0,
-  "findings": [
-    {
-      "severity": "warning",
-      "code": "repository-layout",
-      "message": "the module rules.ts is not in a video folder or shared/",
-      "location": {
-        "file": "held-picture/index.ts",
-        "line": 4,
-        "col": 23
-      },
-      "stack": [],
-      "hint": "move it into shared/ or the folder of a video, or make it the entry or the theme",
-      "related": []
-    },
-    {
-      "severity": "warning",
-      "code": "repository-import",
-      "message": "video held-picture: the module held-picture/index.ts imports rules.ts, outside held-picture/ and shared/",
-      "location": {
-        "file": "held-picture/index.ts",
-        "line": 4,
-        "col": 23
-      },
-      "stack": [],
-      "hint": "import only files of held-picture/, shared/ and packages",
-      "related": []
-    }
-  ],
-  "notes": []
-}
 exit 1

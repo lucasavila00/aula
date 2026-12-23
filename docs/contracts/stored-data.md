@@ -47,6 +47,7 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | `step` | `TEXT` | Yes | What a running build does, for example `npm ci`, or did when it failed or stopped. |
 | `site` | `TEXT` | Yes | `<site id>` of a passed build. It is the link of the commit. |
 | `error` | `TEXT` | Yes | The first line of the error of a build that did not pass. |
+| `warnings` | `INTEGER` | No | The number of the warnings of the check. The result file has their texts. |
 | `pushed_by` | `TEXT` | Yes | The email of the person who pushed, or of the person who retried. It is null for a publish. |
 | `created_at` | `TEXT` | No | The time of the row, ISO 8601. For a push, it is the time of the push. |
 | `queued_at` | `TEXT` | Yes | The time when the run of the build took it, ISO 8601. |
@@ -130,7 +131,8 @@ These tables have only the SHA-256 of each secret, code and token of aula-cloud.
 | --- | --- | --- |
 | `oauth_clients` | MCP client that registered | `expires_at` |
 | `oauth_requests` | Sign-in of an MCP client that is not complete | `expires_at` |
-| `oauth_grants` | Person who allowed an MCP client. It has the refresh token of the issuer, as it is. | 30 days after the sign-in |
+| `oauth_grants` | Person who allowed an MCP client. It has the refresh token of the issuer, encrypted with a key of the client secret. | 30 days after the sign-in |
+| `oauth_refresh_tokens` | Refresh token of an MCP client, also the old ones | With its grant |
 | `oauth_tokens` | Access token of an MCP client | 1 hour |
 | `git_tokens` | Write token of the MCP tool `remote` | 1 hour |
 | `media_grants` | Grant of the media origin, which works one time | 60 seconds |
@@ -158,7 +160,7 @@ aula-cloud writes each key one time. It never changes or deletes a key.
 ## The build types
 
 ```ts
-/** builds/<build id>.json: the end of a build, and the time of each step that ran. A publish has no
+/** builds/<build id>.json: the end of a build, the warnings of its check, and the time of each step that ran. A publish has no
  * steps. */
 type BuildResult = (
   | {
@@ -178,7 +180,11 @@ type BuildResult = (
    * stopped: the install stopped the build, for example in a deploy or at a deadline. Retry it.
    * refused: over buildsPerPersonPerHour. The text tells when the person can push again. */
   | { state: "failed" | "stopped" | "refused"; errors: string }
-) & { steps: { step: string; ms: number }[] };
+) & {
+  /** `warnings` of the metadata file: empty when the build has none. */
+  warnings: BuildWarning[];
+  steps: { step: string; ms: number }[];
+};
 
 /** The state column of `builds`. The ended states are the states of BuildResult.
  * "accepted": the app wrote the row, and no run has it. "queued": its run waits for a slot of

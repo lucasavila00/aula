@@ -1,8 +1,9 @@
 //! The metadata file of `aula build` (contract 1, "The metadata file"). The code of a video can write it, so
 //! each value is checked before the server uses it.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::mem;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -31,6 +32,9 @@ pub struct Metadata {
     pub cues: Vec<CueOfVideo>,
     /// The snapshot, which `aula_site::snapshot` reads.
     pub snapshot: Value,
+    /// The warnings of the check. An older aula writes none.
+    #[serde(default)]
+    warnings: Vec<Finding>,
 }
 
 /// The time of each part of a build in milliseconds.
@@ -146,13 +150,19 @@ pub struct MissingCue {
     pub voice: String,
 }
 
-/// An error of the check.
-#[derive(Deserialize)]
-pub struct CheckError {
-    video: Option<String>,
-    chapter: Option<u32>,
-    message: String,
-    fix: Option<String>,
+/// An error of the check, or a warning, which has the name of its rule.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Finding {
+    /// The id of the video. `None`: the finding is of the repository.
+    pub video: Option<String>,
+    /// The number of the chapter. `None`: the finding is of the video or of the repository.
+    pub chapter: Option<u32>,
+    /// What is wrong.
+    pub message: String,
+    /// How to correct it.
+    pub fix: Option<String>,
+    /// The name of the rule.
+    pub rule: Option<String>,
 }
 
 /// The time of a check that found errors.
@@ -166,7 +176,12 @@ pub struct CheckTime {
 #[serde(tag = "result", rename_all = "lowercase")]
 pub enum Read {
     Built(Metadata),
-    Failed { errors: Vec<CheckError>, times: CheckTime },
+    Failed {
+        errors: Vec<Finding>,
+        #[serde(default)]
+        warnings: Vec<Finding>,
+        times: CheckTime,
+    },
 }
 
 impl Read {
@@ -196,6 +211,15 @@ impl Read {
                 StepTime { step: Step::AulaBuild, ms: times.site },
             ],
             Self::Failed { times, .. } => vec![StepTime { step: Step::AulaCheck, ms: times.check }],
+        }
+    }
+
+    /// Takes the warnings of the check.
+    pub fn take_warnings(&mut self) -> Vec<Finding> {
+        match self {
+            Self::Built(Metadata { warnings, .. }) | Self::Failed { warnings, .. } => {
+                mem::take(warnings)
+            }
         }
     }
 
@@ -240,26 +264,32 @@ impl Read {
     }
 }
 
-impl fmt::Display for CheckError {
+impl fmt::Display for Finding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (&self.video, self.chapter) {
             (None, _) => f.write_str("the repository")?,
             (Some(video), None) => f.write_str(video)?,
-            (Some(video), Some(chapter)) => write!(f, "{video} chapter {chapter}")?,
+            (Some(video), Some(chapter)) => write!(f, "{video}, chapter {chapter}")?,
         }
         write!(f, ": {}", self.message)?;
+        if let Some(rule) = &self.rule {
+            write!(f, " ({rule})")?;
+        }
         match self.fix.as_deref() {
             None | Some("") => Ok(()),
-            Some(fix) => write!(f, "\n  {fix}"),
+            Some(fix) => write!(f, "\n  fix: {fix}"),
         }
     }
 }
 
 impl Metadata {
+    /// The cues of the build, each one time. The voices of a cue are next to each other: `aula narrate`
+    /// keeps its last speeches, so it speaks a cue one time for a voice of aula and for the times of the
+    /// others.
     pub(crate) fn cues(&self) -> Result<Vec<MissingCue>, Failure> {
         let voices: HashMap<&str, &Vec<String>> =
             self.videos.iter().map(|video| (&*video.id, &video.pre_narrators)).collect();
-        let mut cues = BTreeMap::new();
+        let (mut hashes, mut cues) = (HashSet::new(), Vec::new());
         for CueOfVideo { video, key } in &self.cues {
             let Some(voices) = voices.get(&**video) else {
                 return Err(Failure::failed(format!("invalid cue of {video}")));
@@ -267,10 +297,11 @@ impl Metadata {
             for voice in *voices {
                 let json = serde_json::to_vec(&Cue { key, voice }).map_err(Failure::stopped)?;
                 let hash = format!("{:x}", Sha256::digest(json));
-                let cue = MissingCue { hash: hash.clone(), key: key.clone(), voice: voice.clone() };
-                cues.insert(hash, cue);
+                if hashes.insert(hash.clone()) {
+                    cues.push(MissingCue { hash, key: key.clone(), voice: voice.clone() });
+                }
             }
         }
-        Ok(cues.into_values().collect())
+        Ok(cues)
     }
 }

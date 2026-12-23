@@ -51,8 +51,7 @@ export interface LocalVideo {
   /** The file of its `AulaVideo` call, as the host names it (in a workspace: its path from the
    * root, such as `01-intro/video.ts`). */
   file: string;
-  /** The place of its `AulaVideo` call: `repository-layout` warns there when the video module is
-   * not `<id>/index.ts`. */
+  /** The place of its `AulaVideo` call. */
   place: Location;
   /** The id of its series (`ResolvedVideo.series`). */
   series: string;

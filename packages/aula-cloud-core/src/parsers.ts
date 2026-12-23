@@ -37,6 +37,11 @@ export interface BuildError {
   readonly fix: string | null | undefined;
 }
 
+/** One warning of the check: the fields of an error, and the name of its rule. */
+export interface BuildWarning extends BuildError {
+  readonly rule: string | null | undefined;
+}
+
 /** What the site lists: what its root is, and each series with the ids of its videos. */
 export interface BuildSite {
   readonly root: "video" | "series" | "library";
@@ -84,6 +89,8 @@ export interface BuildFailed {
   readonly aula: string;
   readonly result: "failed";
   readonly errors: readonly BuildError[];
+  /** Absent: the aula that wrote the file is older than this field. */
+  readonly warnings?: readonly BuildWarning[] | null | undefined;
   readonly times: { readonly check: number };
 }
 
@@ -92,6 +99,8 @@ export interface BuildBuilt {
   readonly contract: number;
   readonly aula: string;
   readonly result: "built";
+  /** Absent: the aula that wrote the file is older than this field. */
+  readonly warnings?: readonly BuildWarning[] | null | undefined;
   readonly times: {
     readonly check: number;
     readonly site: number;
@@ -136,14 +145,10 @@ export type Watched =
   | { readonly state: "loading" }
   | { readonly state: "error" };
 
-/** The person opened another page of the site in the player: a video, a view of it or a list.
- * `video` is the id of its video (null: a list), and `seconds` the time of the video (null: its
- * start). */
+/** The person opened another page of the site in the player: a video, a view of it or a list. */
 interface PlayerPageOpened {
   readonly contract: number;
   readonly type: "aula-page-opened";
-  readonly video: string | null | undefined;
-  readonly seconds: number | null | undefined;
 }
 
 /** A file of the player or of the video did not load. `file` is its name, with no folder: its URL
@@ -152,8 +157,6 @@ interface PlayerFileMissing {
   readonly contract: number;
   readonly type: "aula-file-missing";
   readonly file: string;
-  readonly video: string | null | undefined;
-  readonly seconds: number | null | undefined;
 }
 
 /** A message of a player to the page that shows it in a frame. */

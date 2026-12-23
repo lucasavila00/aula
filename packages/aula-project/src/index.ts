@@ -11,7 +11,7 @@ export {
   siteCode,
 } from "./bundle.ts";
 export type { Bundle, Bundler, BundleOutput, ImportMap, Tree, WorkspaceBundle } from "./bundle.ts";
-export { partFindings, repositoryWarnings } from "./parts.ts";
+export { partFindings, repositoryFacts } from "./parts.ts";
 export { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 export { Parsers } from "./parsers.ts";
 export type { PageData } from "./parsers.ts";

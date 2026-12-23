@@ -16,7 +16,6 @@ use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use hmac::{Hmac, Mac as _};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
-use url::form_urlencoded;
 
 use crate::answer::{Failure, found};
 use crate::media::{OPEN, put};
@@ -104,13 +103,7 @@ pub async fn authorize(
     if used.rows_affected() == 0 {
         return Ok(Access::Denied);
     }
-    let rest = form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes());
-    let rest = form_urlencoded::Serializer::new(String::new())
-        .extend_pairs(rest.filter(|(name, _)| name != GRANT))
-        .finish();
-    let path = uri.path();
-    let to = if rest.is_empty() { path.to_owned() } else { format!("{path}?{rest}") };
-    let mut answer = found(&to)?;
+    let mut answer = found(uri.path())?;
     // The page of the app, which is isolated, has this answer in its frame.
     put(&mut answer, [OPEN[1].clone()]);
     let token = sign(server, Kind::MediaSession, site)?;

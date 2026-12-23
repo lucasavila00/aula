@@ -94,6 +94,9 @@ const CONTRACT_ROWS = [
 /** The cloud voice of the test repositories. */
 const VOICE = { id: "cloud-phonon/hugh", name: "Hugh" } as const;
 
+/** The cloud voice of aula, which `aula narrate` speaks with no speech server. */
+const GEORGE = "cloud-aula/george";
+
 /** The host data (`aula-host.json`, contract 1) of each site of the install, on both routes. */
 const HOST_DATA = {
   contract: 1,
@@ -286,6 +289,20 @@ const FINANCE = [
 
 /** The entry of the repository "onboarding": one video, two-columns-short with another title. */
 const ONBOARDING = 'import video from "./two-columns-short/index.ts";\n\nexport default video;\n';
+
+/** A theme module whose rule `test-pace` gives `count` warnings for each chapter. */
+const warningTheme = (count: number) => `const pace = {
+  summary: "A test rule.",
+  options: {},
+  create: () => ({
+    chapter: (_chapter, report) => {
+      for (let part = 1; part <= ${String(count)}; part++)
+        report({ message: \`part \${String(part)} is slow\`, hint: "say it in fewer words" });
+    },
+  }),
+};
+export default { narration: { narrator: "${VOICE.id}" }, rules: { "test-pace": pace } };
+`;
 
 /** The key of a CDN file at its URL `<origin>/aula-cdn/<key>`. */
 function keyOfHostedUrl(url: string): string {
@@ -936,9 +953,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await edit(COLUMNS, "  theme,\n", '  theme: { ...theme, music: { track: "major-125" } },\n');
       await edit(CHAPTER, "export default AulaChapter(", `${intruder(`finance@${base}/1`)}export default AulaChapter(`);
     });
-    await branch("broken", base, () =>
-      edit(CHAPTER, "export default AulaChapter(", 'throw new Error("a broken chapter");\nexport default AulaChapter('),
-    );
+    // The other video of the repository has more warnings than list shows.
+    await branch("broken", base, async () => {
+      await edit(
+        CHAPTER,
+        "export default AulaChapter(",
+        'throw new Error("a broken chapter");\nexport default AulaChapter(',
+      );
+      await writeFile(join(work, "theme.ts"), warningTheme(21));
+    });
+    await branch("warned", base, () => writeFile(join(work, "theme.ts"), warningTheme(1)));
     await branch("portuguese", base, () => edit("aula.json", '"language": "en"', '"language": "pt-BR"'));
     // The fake host gives other bytes for the files of this voice: the build fails, and the install keeps
     // none of them.
@@ -966,6 +990,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         await writeLock(work, cloud.npm.url);
       });
     }
+    await branch("george", base, () => edit("theme.ts", VOICE.id, GEORGE));
     await branch("local-initial", base, () => edit("theme.ts", VOICE.id, "aula/george"));
     // aula-cloud builds only a repository whose aula.json sets cloud.
     await branch("no-cloud", base, () => edit("aula.json", `\n  "cloud": "${APP}",`, ""));
@@ -1068,6 +1093,26 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(broken).toContain("a broken chapter");
     expect(broken).not.toContain(`${APP}/r/`);
     expect(broken).toContain(`\n    draft page: ${APP}/projects/finance/drafts/broken`);
+    expect(broken).toContain(`
+    21 warnings: correct them in the same push as the errors
+      two-columns-short, chapter 1: part 1 is slow (test-pace)
+        fix: say it in fewer words
+      two-columns-short, chapter 1: part 2 is slow (test-pace)
+`);
+    expect(broken).toContain(`part 20 is slow (test-pace)
+        fix: say it in fewer words
+      and 1 more warning: run aula check in the repository to see all of them
+`);
+    // A build that passed with warnings has its links, and then the warnings.
+    const warned = await listed("finance", "warned");
+    expect(warned).toContain(preview("warned", "two-columns-short"));
+    expect(warned).toContain(`)
+    passed with 2 warnings: correct them, and push again
+      two-columns, chapter 1: part 1 is slow (test-pace)
+        fix: say it in fewer words
+      two-columns-short, chapter 1: part 1 is slow (test-pace)
+        fix: say it in fewer words
+    draft page: `);
     expect(
       (
         await fetch(preview("broken", "two-columns"), {
@@ -1178,6 +1223,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       };
       aula("check");
       expect(existsSync(join(cache, hostedSha256, hostedName))).toBe(true);
+      // `aula check` of the commit "warned" on a computer gives the warnings of its build.
+      const warned = join(temp.path, "warned-root");
+      gitOk(work, "worktree", "add", "--detach", warned, commits["warned"] ?? "");
+      await symlink(join(ROOT, "fixtures/node_modules"), join(warned, "node_modules"));
+      const check = spawnSync(AULA, ["check", "--json"], { cwd: warned, env, encoding: "utf8", timeout: 300_000 });
+      gitOk(work, "worktree", "remove", "--force", warned);
+      const messages = [...check.stdout.matchAll(/"message": "([^"]*)"/g)].map(([, message]) => message);
+      expect(messages, check.stdout + check.stderr).toEqual(["part 1 is slow", "part 1 is slow"]);
     },
   );
 
@@ -1189,7 +1242,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("the web app signs in at Keycloak", async () => {
-    const link = `${APP}/projects/finance/tree/${commits["maria/two-columns"] ?? ""}?tab=commits`;
+    const link = `${APP}/projects/finance/tree/${commits["maria/two-columns"] ?? ""}`;
     await page.goto(link);
     await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
     await page.locator("#username").fill("alice");
@@ -1201,10 +1254,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("the preview link of a commit stays on the app and plays in its frame", async () => {
-    const single = await frameUrlOf(`${APP}/r/onboarding/@${firstWeek}/?t=2`, session);
-    expect(new URL(single).searchParams.get("t")).toBe("2");
+    const single = await frameUrlOf(`${APP}/r/onboarding/@${firstWeek}/`, session);
+    expect(new URL(single).pathname).toMatch(/^\/s\/[^/]+\/two-columns-short\/$/);
     const link = preview("maria/two-columns", "two-columns");
-    expect(new URL(await frameUrlOf(link + "?t=3", session)).searchParams.get("t")).toBe("3");
     const target = await fetch(link, {
       redirect: "manual",
       headers: { Cookie: `aula-session=${session}` },
@@ -1310,6 +1362,27 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(cloud.speechCalls.length).toBe(calls);
     },
   );
+
+  await step("a video in the voice of aula plays its cues in the full player and in a card", async () => {
+    const link = preview("george", "two-columns");
+    await page.goto(link);
+    const full = page.frameLocator("iframe");
+    await expect(full.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(full.locator(".build-tag .playing-voice")).toHaveText(`voice ${GEORGE}`, { timeout: 120_000 });
+    await full.locator("main .play").click();
+    await expect(full.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
+    await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
+    const { view } = await showInHost(chat.page, bearer, [link]);
+    const card = view.getByRole("article");
+    await card.getByRole("button", { name: "Play" }).click();
+    const lite = card.frameLocator("iframe");
+    await expect(lite.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await lite.locator("main .play").click();
+    await expect(lite.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
+    await press(lite.getByRole("button", { name: "Settings" }), lite);
+    await lite.getByRole("menuitem", { name: /^Narrator/ }).click();
+    await expect(lite.locator(".voices-list section button")).toHaveAttribute("data-voice", GEORGE);
+  });
 
   await step("the player of each row of the build contract plays its video with the cloud voice", async () => {
     for (const row of CONTRACT_ROWS) {
@@ -1712,11 +1785,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toContainText("Two Columns by Bob");
     await expect(page.getByRole("region", { name: "Commits", exact: true })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Open player", exact: true })).toHaveCount(0);
-    // The Videos tab has its own URL: each video of the newest passed build, with its thumbnail
-    // (a click plays it) and its chapters, each of which plays the video from its start.
+    // The Videos tab: each video of the newest passed build, with its thumbnail
+    // (a click plays it) and its chapters, each of which plays the video.
     const bobLink = preview("bob/columns", "two-columns").slice(APP.length);
     await page.getByRole("tab", { name: "Videos", exact: true }).click();
-    await page.waitForURL(`${APP}/projects/finance/drafts/bob/columns?view=videos`);
+    expect(page.url()).toBe(`${APP}/projects/finance/drafts/bob/columns`);
     const draftVideos = page.getByRole("region", { name: "Videos", exact: true });
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toHaveCount(0);
     const bobVideo = draftVideos.getByRole("listitem").filter({ hasText: "Two Columns by Bob" }).first();
@@ -1725,12 +1798,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bobWatch.locator("img")).toHaveAttribute("src", /^\/stills\/finance\/two-columns-[0-9a-f]{8}\.png$/);
     const bobChapters = bobVideo.getByRole("button", { name: /^\d+ chapters?$/ });
     if ((await bobChapters.getAttribute("aria-expanded")) !== "true") await bobChapters.click();
-    await expect(bobVideo.getByRole("link", { name: /A bank in two columns/ })).toHaveAttribute(
-      "href",
-      `${bobLink}?t=0`,
-    );
-    await page.reload();
-    await expect(page.getByRole("tab", { name: "Videos", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(bobVideo.getByRole("link", { name: /A bank in two columns/ })).toHaveAttribute("href", bobLink);
     await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     const bob = commits["bob/columns"] ?? "";
     // A writer publishes or closes an open draft: no approval step.
@@ -1753,9 +1821,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await error.click();
     await page.waitForURL(`${APP}/projects/finance/builds/${brokenCommit}/1`);
     expect(loads).toBe(visits);
+    await expect(page.getByRole("region", { name: "Warnings" })).toContainText("part 21 is slow (test-pace)");
     // Outside code mode a build is one item: its draft, its state, its failed step, its errors and
     // Retry, with no step times and no id.
-    await expect(page.locator("pre")).toContainText("a broken chapter");
+    await expect(page.locator("pre").first()).toContainText("a broken chapter");
     await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
     await expect(page.getByRole("region", { name: "Steps" })).toHaveCount(0);
     await expect(page.locator("dl")).toHaveText(/^Failed step\s*aula build$/);
@@ -1767,13 +1836,22 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
     await expect(page.getByRole("main")).not.toContainText("maria/two-columns");
     await expect(page.getByRole("main")).not.toContainText(base.slice(0, 7));
+    // A draft whose build passed with warnings says their number, with the link of its build.
+    await page.goto(`${APP}/projects/finance/drafts/warned`);
+    await page.getByRole("link", { name: "The newest build passed with 2 warnings", exact: true }).click();
+    await page.waitForURL(`${APP}/projects/finance/builds/${commits["warned"] ?? ""}/1`);
+    await expect(page.getByRole("main")).toContainText(/passed\s*2 warnings/);
+    await expect(page.getByRole("region", { name: "Warnings" }).locator("pre")).toHaveText(
+      "two-columns, chapter 1: part 1 is slow (test-pace)\n  fix: say it in fewer words\n" +
+        "two-columns-short, chapter 1: part 1 is slow (test-pace)\n  fix: say it in fewer words",
+    );
     // The commit page of the failed draft has the same Error link.
     await page.goto(`${APP}/projects/finance/commit/${brokenCommit}`);
     const commitError = page.getByRole("link", { name: "Error", exact: true });
     await expect(commitError).toHaveAttribute("href", `/projects/finance/builds/${brokenCommit}/1`);
     await commitError.click();
     await page.waitForURL(`${APP}/projects/finance/builds/${brokenCommit}/1`);
-    await expect(page.locator("pre")).toContainText("a broken chapter");
+    await expect(page.locator("pre").first()).toContainText("a broken chapter");
     // The Drafts page is one table: each draft has its name and its state, and no id and no button.
     await page.goto(`${APP}/projects/finance/drafts`);
     await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Updated"]);
@@ -1970,7 +2048,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL(`${APP}/projects/finance/builds/${broken}/1`);
     await expect(page.getByText("failed", { exact: true }).first()).toBeVisible();
     await expect(page.locator("dl").getByText("aula build", { exact: true })).toBeVisible();
-    await expect(page.locator("pre")).toContainText("a broken chapter");
+    await expect(page.locator("pre").first()).toContainText("a broken chapter");
     await expect(page.getByRole("region", { name: "Steps" })).toContainText(
       /npm ci\s*\d+ s\s*aula program\s*\d+ s\s*aula check\s*\d+ s/,
     );
@@ -2443,7 +2521,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL((url) => url.pathname.startsWith("/projects/finance/tree"));
     await expect(page.getByRole("main").getByRole("link", { name: "aula.json", exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "Commits", exact: true }).click();
-    await page.waitForURL((url) => url.searchParams.get("tab") === "commits");
     await expect(page.getByRole("main").getByRole("link", { name: "two columns", exact: true }).first()).toBeVisible();
     await page.unroute(tracker);
     expect(blocked).toEqual([]);
@@ -2512,7 +2589,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         "/projects/finance/drafts/bob/columns",
       );
       await page.getByRole("tab", { name: "Videos", exact: true }).click();
-      await page.waitForURL(`${APP}/projects/finance/history/3?view=videos`);
       await expect(
         page
           .getByRole("region", { name: "Videos", exact: true })
@@ -2856,22 +2932,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   );
 
   await step("a member signs in at a video link, and the link plays", async () => {
-    const timed = published("two-columns") + "?t=1";
-    await page.goto(timed);
+    const link = published("two-columns");
+    await page.goto(link);
     await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
     await page.locator("#username").fill("alice");
     await page.locator("#password").fill("alice");
     await page.locator("#kc-login").click();
-    await page.waitForURL(timed);
-    expect(page.url()).toBe(timed);
+    await page.waitForURL(link);
     await expect(page.locator(".aula-top-bar")).toBeVisible();
     const player = page.frameLocator("iframe");
     await expect(player.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    expect(
-      page
-        .frames()
-        .some((frame) => frame.url().startsWith(MEDIA) && new URL(frame.url()).searchParams.get("t") === "1"),
-    ).toBe(true);
     await expect(player.getByRole("alert")).toBeHidden();
   });
 }

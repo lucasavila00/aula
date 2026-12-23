@@ -5,13 +5,15 @@
 //! 2. `/callback` gives the client a code of the app, and the client takes its tokens at `/token`.
 //!    The grant keeps the refresh token of the issuer.
 //! 3. Each refresh of a token of the app first refreshes at the issuer. When the issuer refuses, the app
-//!    refuses too and deletes the grant: the client signs in again.
+//!    refuses too and deletes the grant: the client signs in again. An old refresh token of the app that
+//!    comes back deletes the grant too.
 //!
 //! It is our own: the core of `oxide-auth` has had no release since June 2024, and the newer crates have
 //! almost no users.
 
 mod authorize;
 mod client;
+mod sealed;
 mod token;
 
 use std::sync::Arc;
