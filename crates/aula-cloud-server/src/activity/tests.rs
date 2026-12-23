@@ -58,8 +58,8 @@ fn a_stored_action_never_changes() {
             "commented on the video Bonds in Finance course",
         ),
         (
-            r#"{"kind":"commentClosed","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","comment":"c"}"#,
-            "closed a comment on the video Bonds in Finance course",
+            r#"{"kind":"commentClosed","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","comment":"c","closedText":"The new version says 110."}"#,
+            r#"closed a comment on the video Bonds in Finance course: "The new version says 110.""#,
         ),
     ];
     for (row, text) in stored {

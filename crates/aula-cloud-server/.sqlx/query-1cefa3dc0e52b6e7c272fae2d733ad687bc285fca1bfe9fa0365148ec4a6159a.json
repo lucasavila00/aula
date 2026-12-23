@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE comments SET closed_by = ?, closed_text = ?, closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')\n             WHERE id = ? AND project = ? AND closed_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "1cefa3dc0e52b6e7c272fae2d733ad687bc285fca1bfe9fa0365148ec4a6159a"
+}

@@ -1,19 +1,20 @@
 // The comments on the videos: the list below a video, and what a draft does to the comments.
 import type { Capabilities } from "@beff/diy";
 import { Badge, Banner, Button } from "@cloudflare/kumo";
-import { usePage } from "@inertiajs/react";
-import { useAction } from "aula-inertia/react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
-import type { CloudInertiaCapability } from "./capabilities.ts";
+import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
+import { CloseCommentDialog } from "./close-comment-dialog.tsx";
 import type { BranchProps, Comment, OpenComment, VideoProps } from "./generated/contract.ts";
 import { clockOf, dayTime, plural, shortTime } from "./page-texts.ts";
+import { PromptDialog } from "./prompt-dialog.tsx";
+import { commentPrompt, type PromptText } from "./prompts.ts";
 import { CodeId } from "./videos.tsx";
 
 /** The start of the id of a comment: a person gives it to an agent. */
 const shortId = ({ id }: Comment): string => `#${id.slice(0, 8)}`;
 
-/** The id of a comment, the person and the text, then a button at the end of the line. */
+/** The id of a comment, the person and the text, then the button of the comment at the end of the line. */
 function CommentRow({
   label,
   comment,
@@ -24,7 +25,7 @@ function CommentRow({
   readonly comment: Comment;
   /** The line under the text. */
   readonly below?: ReactNode | null | undefined;
-  readonly children: ReactNode;
+  readonly children?: ReactNode | null | undefined;
 }) {
   return (
     <li className="flex items-start gap-3">
@@ -45,28 +46,39 @@ export function LostComments({ count }: { readonly count: number }) {
   return <Badge variant="warning">{plural(count, "comment lost its sentence", "comments lost their sentences")}</Badge>;
 }
 
-/** The comments that a draft fixes, then the warning of the comments whose sentence it removes. */
+/** The button that opens the prompt about a comment whose sentence a draft removes. */
+function AskAgent({
+  capabilities,
+  prompt,
+}: {
+  readonly capabilities: Capabilities<ClipboardCapability>;
+  readonly prompt: PromptText;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+        Ask agent
+      </Button>
+      <PromptDialog capabilities={capabilities} prompt={prompt} open={open} onOpenChange={setOpen} />
+    </>
+  );
+}
+
+/** The comments that a draft fixes, then the warning of the comments whose sentence it removes. Only the
+ * agent changes the list, with the MCP tool `fixes`. */
 export function DraftComments({
   capabilities,
   draft: { address, branch, state, fixes, removed },
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<ClipboardCapability>;
   readonly draft: Pick<BranchProps, "address" | "branch" | "state" | "fixes" | "removed">;
 }) {
-  const fix = useAction(capabilities, "/actions/draft/fix");
-  const set = (comment: Comment, on: boolean) =>
-    void fix.submit({ address, branch, comment: comment.id, fixes: on }, { preserveScroll: true, preserveState: true });
   return (
     <>
       <ul aria-label="Comments that this draft fixes" className="flex flex-col gap-2 empty:hidden">
         {fixes.map((comment) => (
-          <CommentRow key={comment.id} label="Fixes" comment={comment}>
-            {state !== "published" && (
-              <Button variant="ghost" size="sm" disabled={fix.pending} onClick={() => set(comment, false)}>
-                Remove
-              </Button>
-            )}
-          </CommentRow>
+          <CommentRow key={comment.id} label="Fixes" comment={comment} />
         ))}
       </ul>
       {removed.length > 0 && (
@@ -83,9 +95,9 @@ export function DraftComments({
               <ul className="flex flex-col gap-3">
                 {removed.map((comment) => (
                   <CommentRow key={comment.id} comment={comment} below={`The sentence was: “${comment.sentence}”`}>
-                    <Button variant="secondary" size="sm" disabled={fix.pending} onClick={() => set(comment, true)}>
-                      This draft fixes it
-                    </Button>
+                    {state === "open" && (
+                      <AskAgent capabilities={capabilities} prompt={commentPrompt({ address, branch }, comment)} />
+                    )}
                   </CommentRow>
                 ))}
               </ul>
@@ -112,8 +124,9 @@ export function VideoComments({
   address,
   comments,
 }: Pick<VideoProps, "address" | "comments"> & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
-  const { url } = usePage();
-  const close = useAction(capabilities, "/actions/comment/close");
+  const [open, setOpen] = useState(false);
+  /** The comment of the dialog. It stays while the dialog closes. */
+  const [closing, setClosing] = useState<Comment | null | undefined>(null);
   return (
     <section
       aria-label="Comments"
@@ -139,14 +152,10 @@ export function VideoComments({
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={close.pending}
-                onClick={() =>
-                  // Only the comments: a new `frame` starts the video again.
-                  void close.submit(
-                    { address, comment: comment.id, back: url },
-                    { only: ["comments"], preserveScroll: true, preserveState: true },
-                  )
-                }
+                onClick={() => {
+                  setClosing(comment);
+                  setOpen(true);
+                }}
               >
                 Close
               </Button>
@@ -154,6 +163,13 @@ export function VideoComments({
           ))}
         </ul>
       )}
+      <CloseCommentDialog
+        capabilities={capabilities}
+        address={address}
+        comment={closing}
+        open={open}
+        onOpenChange={setOpen}
+      />
     </section>
   );
 }
