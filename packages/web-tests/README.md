@@ -14,11 +14,10 @@ The tests build their sites with `target/aula`: run `pnpm build:aula` first.
 
 `tests/playback.spec.ts` goes through each path of the player (play, a click on a chapter, pause, seek, the end, a reload, an error, a slow network) and checks what the viewer sees: the loading indicator, the ring on the chapter that loads and the play button.
 
-The group `cloud` (Chromium only) tests the Docker image of [`aula-cloud-server`](../../crates/aula-cloud-server/README.md) with a real Keycloak in Docker and the voices of [`phonon-native-en`](../../crates/phonon-native-en/README.md). Build the two programs first:
+The group `cloud` (Chromium only) tests the Docker image of [`aula-cloud-server`](../../crates/aula-cloud-server/README.md) with a real Keycloak in Docker and the voices of the image [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en), which Docker downloads (`PHONON_IMAGE` of `cloud-setup.ts`). Build the image of the server first:
 
 ```bash
 pnpm build:cloud-image
-pnpm build:phonon-native-en
 pnpm --filter web-tests exec playwright test --project=cloud-chromium
 ```
 

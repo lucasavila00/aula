@@ -43,7 +43,7 @@ import { manifestUrl, siteListOf } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // aula-cloud end to end, as a company runs it (../cloud-setup.ts): the Docker image of the server, with the
-// voices of phonon-native-en and a local fake aula host that serves the hosted files of the asset cache.
+// voices of the image phonon-native-en and a local fake aula host that serves the hosted files of the asset cache.
 // The server starts with no player and no hosted file: the first build gets each hosted file that its site
 // names from the fake host one time, and the player of its aula from a fake npm registry one time, and the
 // site plays from the files of the install.

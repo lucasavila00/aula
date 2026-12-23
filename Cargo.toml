@@ -15,8 +15,7 @@
 # aula-cloud: the packages, the program and the limits of one build),
 # aula-inertia (the server half of Inertia for axum: the pages and the actions of a web app),
 # aula-cloud-contract (the pages and the actions of aula-cloud, in Rust and in TypeScript),
-# aula-cloud-server (the server of aula-cloud),
-# phonon-native-en (the speech server: a program of its own, that no other crate uses).
+# aula-cloud-server (the server of aula-cloud).
 [workspace]
 resolver = "3"
 members = ["crates/*"]

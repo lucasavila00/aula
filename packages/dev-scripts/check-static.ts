@@ -34,8 +34,6 @@ const skipComponents = missing.length > 0 && (process.env["CI"] ?? "") === "";
 const pnpm = (script: string): Command => ({ command: "pnpm", args: ["--silent", script], cwd: root });
 // Clippy and rustdoc link nothing, so they use the target of the machine and need no library of V8.
 const rustEnv = hasCargo ? { RUSTY_V8_SKIP_DOWNLOAD: "1" } : {};
-// phonon-native-en has code for x64 only.
-const crates = ["--workspace", ...(process.arch === "x64" ? [] : ["--exclude", "phonon-native-en"])];
 const cargo = (...args: string[]): Command => ({ command: "cargo", args, cwd: root, env: rustEnv });
 
 const rust: Check[] = hasCargo
@@ -50,7 +48,7 @@ const rust: Check[] = hasCargo
       {
         name: "cargo clippy",
         fix: "the errors above (cargo clippy --workspace --all-targets)",
-        commands: [cargo("clippy", ...crates, "--all-targets", "--locked", "--", "-D", "warnings")],
+        commands: [cargo("clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings")],
         components: true,
       },
       {
@@ -58,7 +56,7 @@ const rust: Check[] = hasCargo
         fix: "the errors above (cargo doc --workspace --no-deps)",
         commands: [
           {
-            ...cargo("doc", ...crates, "--no-deps", "--locked"),
+            ...cargo("doc", "--workspace", "--no-deps", "--locked"),
             env: { ...rustEnv, RUSTDOCFLAGS: "-D warnings" },
           },
         ],
