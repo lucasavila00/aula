@@ -198,6 +198,35 @@ const flush = async (): Promise<void> => {
   for (let i = 0; i < 5; i++) await Promise.resolve();
 };
 
+const CHROME = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+const firefox = (version: number): string =>
+  `Mozilla/5.0 (X11; Linux x86_64; rv:${String(version)}.0) Gecko/20100101 Firefox/${String(version)}.0`;
+
+/** The heard time in the browser `userAgent`, and what the page asked it for. */
+const heardIn = (userAgent: string): { heard: number; asked: string[] } => {
+  const asked: string[] = [];
+  const { context } = fakeContext(10, 24_000, true);
+  Object.defineProperty(context, "outputLatency", {
+    get: () => {
+      asked.push("outputLatency");
+      return 0.04;
+    },
+  });
+  Object.assign(context, {
+    getOutputTimestamp: () => {
+      asked.push("getOutputTimestamp");
+      return { contextTime: 0, performanceTime: 0 };
+    },
+  });
+  const audio = webAudio(
+    () => context,
+    () => 0,
+    fakeWorklet().worklet,
+    userAgent,
+  );
+  return { heard: audio.heard(), asked };
+};
+
 describe("webAudio", () => {
   test("the messages to the worklet wait for its module, then go to its node in order, with their buffers", async () => {
     await using _run = await videoRun(await pageEngine());
@@ -207,6 +236,7 @@ describe("webAudio", () => {
       () => fake.context,
       () => 0,
       worklet,
+      CHROME,
     );
     const heard: unknown[] = [];
     audio.listen((message) => heard.push(message));
@@ -243,6 +273,7 @@ describe("webAudio", () => {
       () => fake.context,
       () => 0,
       fakeWorklet().worklet,
+      CHROME,
     );
     expect(() => audio.now()).toThrow("The sound needs a secure page");
   });
@@ -258,6 +289,7 @@ describe("webAudio", () => {
       },
       () => 0,
       fakeWorklet().worklet,
+      CHROME,
     );
     const rates: number[] = [];
     audio.made((rate) => rates.push(rate));
@@ -277,6 +309,7 @@ describe("webAudio", () => {
         () => fakeContext(10, 24_000, true).context,
         () => 0,
         fakeWorklet().worklet,
+        CHROME,
       ).heard(),
     ).toBeCloseTo(10 - 0.04 - 0.01, 9);
     const fake = fakeContext(10, 24_000, true);
@@ -285,6 +318,7 @@ describe("webAudio", () => {
       () => fake.context,
       () => page,
       fakeWorklet().worklet,
+      CHROME,
     );
     // The speaker played audio time 9.9 at page time 4 980 ms: now, 20 ms later, it plays 9.92.
     Object.assign(fake.context, { stamp: { contextTime: 9.9, performanceTime: 4_980 } });
@@ -297,6 +331,12 @@ describe("webAudio", () => {
     expect(audio.heard()).toBe(10);
   });
 
+  test("Firefox before 164 can stop for ever when a page asks for the output latency: the page does not ask it", async () => {
+    await using _run = await videoRun(await pageEngine());
+    expect(heardIn(firefox(163))).toEqual({ heard: 10 - 0.01, asked: [] });
+    expect(heardIn(firefox(164))).toEqual({ heard: 10 - 0.04 - 0.01, asked: ["getOutputTimestamp", "outputLatency"] });
+  });
+
   test("concurrent resume() calls share one browser resume from the click", async () => {
     await using _run = await videoRun(await pageEngine());
     const fake = fakeContext(16.001451247165534, 44_100, true);
@@ -305,6 +345,7 @@ describe("webAudio", () => {
       () => fake.context,
       () => 0,
       fakeWorklet().worklet,
+      CHROME,
     );
     const first = audio.resume();
     const second = audio.resume();
@@ -324,6 +365,7 @@ describe("webAudio", () => {
       () => fake.context,
       () => 0,
       fakeWorklet().worklet,
+      CHROME,
     );
     // Drop / autoplay: resume without a gesture can hang.
     const hung = audio.resume();

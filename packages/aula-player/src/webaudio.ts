@@ -44,13 +44,37 @@ export interface WorkletLike {
   node: (context: AudioContext, name: string, options: AudioWorkletNodeOptions) => AudioWorkletNode;
 }
 
-/** `webAudio(create, clock, worklet)`: `clock` is the page's clock in milliseconds
- * (`performance.now`), the clock of `AudioContext.getOutputTimestamp`. */
+/** Whether the page can ask the browser `userAgent` for the latency of its sound output. Firefox
+ * before 164 can stop for ever in `outputLatency`, and in `getOutputTimestamp`, which reads it: the
+ * page's thread waits for the audio thread, which waits for the page's thread
+ * (https://bugzilla.mozilla.org/show_bug.cgi?id=2087988). It happens when the sound starts, for
+ * example at the first click, and then the tab is dead. Remove this when `BROWSERS` of aula-project
+ * starts at Firefox 164. */
+const givesOutputLatency = (userAgent: string): boolean => {
+  const firefox = /\bFirefox\/([0-9]+)/.exec(userAgent)?.[1];
+  return firefox == null || Number(firefox) >= 164;
+};
+
+/** The audio time of the sample that the speaker plays now, `clock()`: from the output timestamp of
+ * `context`. Without one, its clock less the latency of the output. */
+function atSpeaker(context: AudioContext, clock: () => number): number {
+  const stamp = "getOutputTimestamp" in context ? context.getOutputTimestamp() : null;
+  if (stamp?.contextTime != null && stamp.performanceTime != null && stamp.performanceTime > 0)
+    return stamp.contextTime + (clock() - stamp.performanceTime) / 1000;
+  const latency = "outputLatency" in context ? context.outputLatency : 0;
+  return context.currentTime - latency - context.baseLatency;
+}
+
+/** `webAudio(create, clock, worklet, userAgent)`: `clock` is the page's clock in milliseconds
+ * (`performance.now`), the clock of `AudioContext.getOutputTimestamp`. `userAgent` is
+ * `navigator.userAgent`. */
 export function webAudio(
   create: (options: AudioContextOptions) => AudioContext,
   clock: () => number,
   worklet: WorkletLike,
+  userAgent: string,
 ): AudioLike {
+  const outputLatency = givesOutputLatency(userAgent);
   let level = 1;
   /** The last time that `heard` gave: the heard time does not go back. */
   let heard = 0;
@@ -206,15 +230,7 @@ export function webAudio(
     heard: () => {
       const { context } = get();
       const now = context.currentTime;
-      // The output timestamp: the audio time of the sample that the speaker plays at a time of the
-      // page's clock. From it, the audio time that the speaker plays now. Without it, the clock
-      // less the output latency.
-      const stamp = "getOutputTimestamp" in context ? context.getOutputTimestamp() : null;
-      const latency = ("outputLatency" in context ? context.outputLatency : 0) + context.baseLatency;
-      const at =
-        stamp?.contextTime != null && stamp.performanceTime != null && stamp.performanceTime > 0
-          ? stamp.contextTime + (clock() - stamp.performanceTime) / 1000
-          : now - latency;
+      const at = outputLatency ? atSpeaker(context, clock) : now - context.baseLatency;
       // Never after the clock (a clock that stopped does not run on), never back, and never more
       // than one second behind (a wrong timestamp).
       heard = Math.min(now, Math.max(at, heard, now - 1));
