@@ -485,13 +485,13 @@ function Up({ shell, id }: { shell: Pick<Shell, "side" | "strings" | "cloud">; i
   const listing = useSelector(shell.side, (side) => side.listing);
   const shown = listing == null ? null : shownAt(listing, id);
   if (listing == null || listing.root === "video" || shown?.kind !== "video") return null;
-  const type = shell.cloud ? shell.strings.library.playlist : null;
+  const kind = shell.cloud ? shell.strings.library.playlist : null;
   return listing.root === "library" ? (
-    <UpLink to="/$video/" params={{ video: shown.series.id }} type={type}>
+    <UpLink to="/$video/" params={{ video: shown.series.id }} kind={kind}>
       {shown.series.title}
     </UpLink>
   ) : (
-    <UpLink to="/" type={type}>
+    <UpLink to="/" kind={kind}>
       {shown.series.title}
     </UpLink>
   );
