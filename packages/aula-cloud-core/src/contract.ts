@@ -81,9 +81,7 @@ export function readLiteStart(value: unknown): Read<LiteStart> {
 export function readPlayerMessage(value: unknown): PlayerMessage | null | undefined {
   if (contractOf(value) !== CONTRACT) return null;
   const message = Parsers.PlayerMessage.safeParse(value);
-  if (!message.success) return null;
-  const { seconds } = message.data;
-  return seconds == null || (Number.isFinite(seconds) && seconds >= 0) ? message.data : null;
+  return message.success ? message.data : null;
 }
 
 /** Canonical JSON in lexicographic property order, with the same hash as the engine. */

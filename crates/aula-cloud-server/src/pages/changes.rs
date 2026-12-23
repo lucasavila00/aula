@@ -8,7 +8,7 @@ use aula_cloud_contract::{
 use aula_git_server::Version;
 use serde::Deserialize;
 
-use super::view::{Project, reading, video_at};
+use super::view::{Project, reading};
 use crate::answer::Failure;
 use crate::records::current;
 use crate::server::Server;
@@ -143,7 +143,7 @@ fn video_change(
             .or_else(|| old.and_then(|chapter| chapter.seconds));
         let paragraphs = chapter.paragraphs.into_iter().map(|paragraph| ParagraphChange {
             state: paragraph.state,
-            link: Some(video_at(&link, paragraph.seconds)),
+            link: Some(link.clone()),
             seconds: paragraph.seconds,
             text: paragraph.text,
         });
@@ -158,7 +158,7 @@ fn video_change(
                 before: old.map(|chapter| chapter.fingerprint.clone()),
                 after: new.map(|chapter| chapter.fingerprint.clone()),
             },
-            link: (chapter.state != ChangeState::Same).then(|| video_at(&link, seconds)),
+            link: (chapter.state != ChangeState::Same).then(|| link.clone()),
             id: chapter.id,
         }
     });

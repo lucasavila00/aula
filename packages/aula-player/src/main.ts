@@ -17,7 +17,7 @@ import { siteFiles } from "./site-bundle.ts";
 import { siteRoot } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
 import { siteStore } from "./settings.ts";
-import { loadNewVersion, startMoment } from "./site-version.ts";
+import { loadNewVersion, startsPlaying } from "./site-version.ts";
 
 // The site root, before the URL changes: a page of a video (`<video>/index.html`) has a
 // `<base href>` at the root. The downloads resolve against it, because the URL can change to a
@@ -50,7 +50,7 @@ const files = siteFiles(
 const handlerOf = async (): Promise<PlayerEventHandler | null | undefined> => {
   if (host != null) return frameHost(window.parent, (await host).app);
   if (data.host.kind === "static")
-    return ({ moment }) => loadNewVersion(window, { root: root.href, pageDataId: PAGE_DATA_ID }, moment);
+    return ({ plays }) => loadNewVersion(window, { root: root.href, pageDataId: PAGE_DATA_ID }, plays);
   return null;
 };
 
@@ -82,5 +82,5 @@ const app = await createApp(platform, {
   events: await handlerOf(),
 });
 const router = siteRouter(app.shell, root, createBrowserHistory(), window);
-app.start(appRouter(router), startMoment(window, root.href));
+app.start(appRouter(router), startsPlaying(window, root.href));
 mountPages(document, router);

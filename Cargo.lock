@@ -314,6 +314,7 @@ dependencies = [
  "aula-git-server",
  "aula-inertia",
  "aula-site",
+ "aws-lc-rs",
  "axum",
  "base64 0.23.1",
  "chrono",

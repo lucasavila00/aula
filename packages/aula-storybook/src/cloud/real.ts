@@ -26,18 +26,7 @@ const has = <Props extends object>(props: object, fields: readonly (keyof Props)
 
 function branch(props: object): BranchProps {
   if (
-    !has<BranchProps>(props, [
-      "bar",
-      "branch",
-      "name",
-      "author",
-      "builds",
-      "commits",
-      "videos",
-      "current",
-      "changes",
-      "view",
-    ])
+    !has<BranchProps>(props, ["bar", "branch", "name", "author", "builds", "commits", "videos", "current", "changes"])
   ) {
     throw new Error("a draft page of real/ has an older shape: run cloud-fixtures.ts again");
   }
@@ -53,7 +42,7 @@ function branch(props: object): BranchProps {
 }
 
 function version(props: object): VersionProps {
-  if (!has<VersionProps>(props, ["bar", "version", "draftName", "check", "current", "changes", "view"])) {
+  if (!has<VersionProps>(props, ["bar", "version", "draftName", "check", "current", "changes"])) {
     throw new Error("a version page of real/ has an older shape: run cloud-fixtures.ts again");
   }
   if (

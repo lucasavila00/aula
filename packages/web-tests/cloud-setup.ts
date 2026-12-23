@@ -1,4 +1,5 @@
-// What the tests of aula-cloud (tests/cloud.spec.ts, tests/cloud-sign-in.spec.ts) use: a real Keycloak in
+// What the tests of aula-cloud (tests/cloud.spec.ts, tests/cloud-sign-in.spec.ts,
+// tests/cloud-conformance.spec.ts) use: a real Keycloak in
 // Docker (the realm of keycloak/), an install of the Docker image of the server, a fake of aula's
 // CDN, a fake npm registry that has the packed aula, a fake GitHub that has the release of its program,
 // the sign-in of an MCP client at the OAuth server of the app, and the calls of the MCP server and of git.
@@ -135,8 +136,8 @@ interface LocalState {
 /** An install of the server. */
 interface Install {
   readonly state: LocalState;
-  /** Starts the server on the data of the install. */
-  start(): Promise<Running>;
+  /** Starts the server on the data of the install, with another client secret when `secret` is one. */
+  start(secret?: string | null | undefined): Promise<Running>;
   /** Deploys the server again, as version `to` of aula-cloud in place of `from`. It runs. */
   deploy(from: string, to: string): Promise<void>;
 }
@@ -220,7 +221,8 @@ export async function installImage(
   let before = "";
   return {
     state: volumesState(data, builds),
-    start: async () => {
+    start: async (secret) => {
+      env.OIDC_CLIENT_SECRET = secret ?? CLIENT_SECRET;
       running = await container();
       return logged(
         {
@@ -666,25 +668,59 @@ export async function appToken(
   };
 }
 
-/** An MCP client that signs in at the app as Claude Code does, with no client ID or port of its
- * own: it registers (/register), the person allows it and signs in at Keycloak as alice in
- * `context` (a browser context of its own: the web app signs in in another), and the client takes
- * the tokens of the code (/token). */
-export async function signIn(context: BrowserContext): Promise<{ client: string } & Tokens> {
-  await using callback = await callbackServer();
+/** Registers an MCP client with no secret (/register), and gives its ID. */
+export async function registerClient(name: string, redirect: string): Promise<string> {
   const registered = await fetch(`${APP}/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      client_name: "the MCP client of the tests",
-      redirect_uris: [callback.url],
+      client_name: name,
+      redirect_uris: [redirect],
       token_endpoint_auth_method: "none",
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
     }),
   });
   expect(registered.status).toBe(201);
-  const client = String(Reflect.get(Object(await registered.json()), "client_id"));
+  return String(Reflect.get(Object(await registered.json()), "client_id"));
+}
+
+/** The person opens `authorize` in `context`, allows the client `name` and signs in at Keycloak as alice,
+ * if they are not signed in. Gives the query that the browser takes back to `redirect`. */
+export async function allowClient(
+  context: BrowserContext,
+  authorize: string,
+  name: string,
+  redirect: string,
+): Promise<URLSearchParams> {
+  const page = await context.newPage();
+  await page.goto(authorize, { timeout: 60_000 });
+  await expect(page.getByText(`Allow ${name} to use aula-cloud?`)).toBeVisible();
+  await expect(page.getByText("An app on your computer")).toBeVisible();
+  await page.getByRole("button", { name: "Allow" }).click();
+  const back = (url: URL) => url.href.startsWith(`${redirect}?`);
+  await page.waitForURL((url) => back(url) || url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`), {
+    timeout: 60_000,
+  });
+  if (!back(new URL(page.url()))) {
+    await page.locator("#username").fill("alice");
+    await page.locator("#password").fill("alice");
+    await page.locator("#kc-login").click();
+    await page.waitForURL(back, { timeout: 60_000 });
+  }
+  const returned = new URL(page.url()).searchParams;
+  await page.close();
+  return returned;
+}
+
+/** An MCP client that signs in at the app as Claude Code does, with no client ID or port of its
+ * own: it registers (/register), the person allows it and signs in at Keycloak as alice in
+ * `context` (a browser context of its own: the web app signs in in another), and the client takes
+ * the tokens of the code (/token). */
+export async function signIn(context: BrowserContext): Promise<{ client: string } & Tokens> {
+  await using callback = await callbackServer();
+  const clientName = "the MCP client of the tests";
+  const client = await registerClient(clientName, callback.url);
   const verifier = randomBytes(32).toString("base64url");
   const authorize = new URL(`${APP}/authorize`);
   for (const [name, value] of [
@@ -698,23 +734,7 @@ export async function signIn(context: BrowserContext): Promise<{ client: string 
   ] as const) {
     authorize.searchParams.set(name, value);
   }
-  const page = await context.newPage();
-  await page.goto(authorize.href, { timeout: 60_000 });
-  await expect(page.getByText("Allow the MCP client of the tests to use aula-cloud?")).toBeVisible();
-  await expect(page.getByText("An app on your computer")).toBeVisible();
-  await page.getByRole("button", { name: "Allow" }).click();
-  const back = (url: URL) => url.href.startsWith(`${callback.url}?`);
-  await page.waitForURL((url) => back(url) || url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`), {
-    timeout: 60_000,
-  });
-  if (!back(new URL(page.url()))) {
-    await page.locator("#username").fill("alice");
-    await page.locator("#password").fill("alice");
-    await page.locator("#kc-login").click();
-    await page.waitForURL(back, { timeout: 60_000 });
-  }
-  const returned = new URL(page.url()).searchParams;
-  await page.close();
+  const returned = await allowClient(context, authorize.href, clientName, callback.url);
   expect(returned.get("state")).toBe("the state of the client");
   const { status, tokens } = await appToken({
     grant_type: "authorization_code",

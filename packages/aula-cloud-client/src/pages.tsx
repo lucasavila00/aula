@@ -38,7 +38,6 @@ import {
   cloudApp,
   type CloudDecl,
   codeUrl,
-  COMMITS_PER_PAGE,
   dayTime,
   plural,
   shortTime,
@@ -56,7 +55,6 @@ import {
   type ErrorProps,
   type HistoryProps,
   type TabVideos,
-  type PageView,
   type BuildProps,
   type BuildRow,
   type BuildState,
@@ -435,21 +433,10 @@ function BuildStateBadge({ state }: { state: BuildState }) {
 }
 
 /** A video in the player of its aula version, in a frame of the media origin. */
-function VideoFrame({
-  title,
-  video,
-  src,
-  full,
-}: {
-  title: string;
-  /** The id of the video: "" for the list of a site. */
-  video: string;
-  src: string;
-  full?: boolean | null | undefined;
-}) {
+function VideoFrame({ title, src, full }: { title: string; src: string; full?: boolean | null | undefined }) {
   return (
     <iframe
-      {...{ [PLAYER_FRAME]: video }}
+      {...{ [PLAYER_FRAME]: "" }}
       title={title}
       src={src}
       // The frame is on the media origin: `*`, as the default allowlist is the origin of the link.
@@ -791,8 +778,11 @@ const REVIEW = "flex flex-col gap-6 upto640:gap-5";
  * the strong colour when it is selected. */
 const VIEW_TAB = "px-3 py-0 text-[14px] leading-5 font-medium text-kumo-subtle aria-selected:text-kumo-strong";
 
-/** The tabs of a draft page and of a version page: Changes (the default), then Videos. Each tab has
- * its own URL (`?view=videos`): a click shows the tab at once and visits that URL. */
+/** The tab of a draft page and of a version page: a state of the page in the browser (ADR 48). */
+type PageView = "changes" | "videos";
+
+/** The tabs of a draft page and of a version page: Changes (the first one), then Videos. The page has
+ * the data of both. */
 function ViewTabs({ label, view, onView }: { label: string; view: PageView; onView: (view: PageView) => void }) {
   return (
     <KumoTabs
@@ -808,10 +798,6 @@ function ViewTabs({ label, view, onView }: { label: string; view: PageView; onVi
     />
   );
 }
-
-/** The search of the URL of a tab: none for Changes, the default. */
-const viewSearch = (view: PageView): { readonly view?: "videos" | null | undefined } =>
-  view === "videos" ? { view } : {};
 
 /** The banner of a draft whose head build did not pass: what the head build does, as a link to its
  * page, and, on the Videos tab, the build whose videos the list shows. */
@@ -894,7 +880,7 @@ function HeadBanner({
 }
 
 /** The page of a draft, in the order of a review: its name with Close and Publish, why
- * Publish refused, its errors in code mode, its two tabs (Changes from its base, the default, and
+ * Publish refused, its errors in code mode, its two tabs (Changes from its base, the first one, and
  * the Videos of its newest passed build), and in code mode the commits that Publish squashes.
  * Rename draft is in the menu of the top bar. Code mode adds the ids, the commit hash and the code
  * diff against its reviewed base. */
@@ -917,21 +903,12 @@ export function Branch({
   changesFrom,
   refused,
   behind,
-  view: initialView,
 }: BranchProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  const [view, setView] = useState(initialView);
+  const [view, setView] = useState<PageView>("changes");
   const publish = useAction(capabilities, "/actions/draft/publish");
   const close = useAction(capabilities, "/actions/draft/close");
   const rename = useAction(capabilities, "/actions/draft/rename");
   const [renaming, setRenaming] = useState(false);
-  const showView = (next: PageView): void => {
-    setView(next);
-    navigate(
-      capabilities,
-      { to: "/projects/{repository}/drafts/{...branch}", params: { repository, branch }, search: viewSearch(next) },
-      { preserveState: true, preserveScroll: true, replace: true },
-    );
-  };
   return (
     <Shell
       capabilities={capabilities}
@@ -1026,7 +1003,7 @@ export function Branch({
           </Part>
         )}
         <div className="flex flex-col gap-4">
-          <ViewTabs label="Draft views" view={view} onView={showView} />
+          <ViewTabs label="Draft views" view={view} onView={setView} />
           <HeadBanner
             capabilities={capabilities}
             check={check}
@@ -1081,15 +1058,28 @@ export function Branch({
   );
 }
 
-/** A code location of a page as the Kumo Artifacts block takes it: a missing field is left out. */
-function artifactsLocation(location: CodeLocation): ArtifactsRepoLocation {
+/** The tab of the code browser, and the open commit of the commits tab: a state of the page in the
+ * browser (ADR 48). */
+interface CodeView {
+  readonly tab: "files" | "commits";
+  readonly commit?: string | null | undefined;
+}
+
+/** The place of a page as the Kumo Artifacts block takes it: a missing field is left out. */
+function artifactsLocation(location: CodeLocation, view: CodeView): ArtifactsRepoLocation {
+  if (view.tab === "commits") {
+    return {
+      repo: location.repo,
+      ref: location.ref,
+      tab: "commits",
+      ...(view.commit == null ? {} : { commit: view.commit }),
+    };
+  }
   return {
     repo: location.repo,
     ref: location.ref,
-    tab: location.tab,
     ...(location.path == null ? {} : { path: location.path }),
     ...(location.file == null ? {} : { file: location.file }),
-    ...(location.commit == null ? {} : { commit: location.commit }),
   };
 }
 
@@ -1115,8 +1105,8 @@ function ArtifactsScope({
   );
 }
 
-/** The code browser of a project: the Kumo Artifacts block, at a ref and a path, controlled by
- * the URL of the page. */
+/** The code browser of a project: the Kumo Artifacts block, at the ref and the path of the
+ * URL of the page. The tab and the open commit are its state. */
 function CodeBrowser({
   capabilities,
   repository,
@@ -1124,7 +1114,7 @@ function CodeBrowser({
 }: {
   capabilities: Capabilities<CloudInertiaCapability | HttpCapability>;
   repository: string;
-  location: ArtifactsRepoLocation;
+  location: CodeLocation;
 }) {
   return (
     <ArtifactsScope capabilities={capabilities}>
@@ -1140,23 +1130,35 @@ function CodeBlock({
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
   repository: string;
-  location: ArtifactsRepoLocation;
+  location: CodeLocation;
 }) {
   const loaders = useArtifactsLoaders();
+  const [view, setView] = useState<CodeView>({ tab: "files" });
   // Compare stays out of this page: a branch page shows the diff of a branch against main. Without
   // the loader the block hides its Compare tab.
   const { compare: _compare, ...read } = loaders;
   const props: ArtifactsProps = {
     ...read,
-    location,
+    location: artifactsLocation(location, view),
     onLocationChange: (next, details) => {
       if (next == null || next.view === "create") return;
+      const commits = next.tab === "commits";
+      setView(commits ? { tab: "commits", commit: next.commit } : { tab: "files" });
+      // Another tab of the same ref keeps the page: its folder or its file shows again on the tab Files.
+      const tabOnly = commits || (view.tab === "commits" && next.path == null && next.file == null);
+      if (tabOnly && next.ref === location.ref) return;
       navigate(capabilities, pageLink(codeUrl(repository, next)), { preserveState: true, replace: details.replace });
     },
-    getHref: (next) =>
-      next == null
-        ? cloudApp.href({ to: "/projects/{repository}", params: { repository } })
-        : codeUrl(repository, next),
+    getHref: (next) => {
+      if (next == null) return cloudApp.href({ to: "/projects/{repository}", params: { repository } });
+      if (next.view !== "create" && next.commit != null) {
+        return cloudApp.href({
+          to: "/projects/{repository}/commit/{commit}",
+          params: { repository, commit: next.commit },
+        });
+      }
+      return codeUrl(repository, next);
+    },
   };
   // The block has no prop for the layout of one repository: the provider takes the props and
   // `ArtifactsLayout` takes the repository view, without the repository picker.
@@ -1176,7 +1178,7 @@ export function Code({
 }: CodeProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="code">
-      <CodeBrowser capabilities={capabilities} repository={repository} location={artifactsLocation(location)} />
+      <CodeBrowser capabilities={capabilities} repository={repository} location={location} />
     </ProjectShell>
   );
 }
@@ -1192,7 +1194,7 @@ const commitBody = (message: string): string => {
 
 /** The history of a draft, newest first: each change with its author and time. Code mode
  * also shows the branch, the short hash and the state of the build. The author of a commit of main
- * is who published it. A page has 30 commits. */
+ * is who published it. **Show more** adds the next commits below the list. */
 export function Commits({
   capabilities,
   bar,
@@ -1201,13 +1203,10 @@ export function Commits({
   name,
   branch,
   commits,
-  offset,
   hasMore,
 }: CommitsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const newer = offset > 0 ? Math.max(0, offset - COMMITS_PER_PAGE) : null;
-  const older = hasMore ? offset + COMMITS_PER_PAGE : null;
+  const more = useAction(capabilities, "/actions/commits/show");
   const published = branch === "main";
-  const page = { to: "/projects/{repository}/commits/{...branch}", params: { repository, branch } } as const;
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <div className="flex flex-col gap-1">
@@ -1267,29 +1266,20 @@ export function Commits({
           ))}
         </ul>
       )}
-      {(newer != null || older != null) && (
-        <nav aria-label="Commit pages" className="flex items-center gap-2">
-          {newer != null && (
-            <Link
-              capabilities={capabilities}
-              {...page}
-              search={newer > 0 ? { offset: newer } : null}
-              className="inline-flex min-h-8 items-center rounded-md border border-kumo-line bg-kumo-base px-3 text-sm font-medium text-kumo-strong hover:underline"
-            >
-              Newer
-            </Link>
-          )}
-          {older != null && (
-            <Link
-              capabilities={capabilities}
-              {...page}
-              search={{ offset: older }}
-              className="inline-flex min-h-8 items-center rounded-md border border-kumo-line bg-kumo-base px-3 text-sm font-medium text-kumo-strong hover:underline"
-            >
-              Older
-            </Link>
-          )}
-        </nav>
+      {hasMore && (
+        <Button
+          variant="secondary"
+          className="self-start"
+          loading={more.pending}
+          onClick={() =>
+            void more.submit(
+              { repository, branch, shown: commits.length },
+              { preserveScroll: true, preserveState: true },
+            )
+          }
+        >
+          Show more
+        </Button>
       )}
     </Shell>
   );
@@ -1743,7 +1733,6 @@ export function Build({
 export function Video({
   capabilities,
   bar,
-  video,
   title,
   frame,
 }: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
@@ -1759,7 +1748,7 @@ export function Video({
         onCopy={(text) => capabilities.clipboard.writeText(text)}
       />
       <main className="min-h-0 flex-1">
-        <VideoFrame title={title} video={video} src={frame} full />
+        <VideoFrame title={title} src={frame} full />
       </main>
     </div>
   );
@@ -1833,21 +1822,8 @@ export function Version({
   check,
   current,
   changes,
-  view: initialView,
 }: VersionProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  const [view, setView] = useState(initialView);
-  const showView = (next: PageView): void => {
-    setView(next);
-    navigate(
-      capabilities,
-      {
-        to: "/projects/{repository}/history/{version}",
-        params: { repository, version: version.number },
-        search: viewSearch(next),
-      },
-      { preserveState: true, preserveScroll: true, replace: true },
-    );
-  };
+  const [view, setView] = useState<PageView>("changes");
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <div className={REVIEW}>
@@ -1882,7 +1858,7 @@ export function Version({
           </p>
         </div>
         <div className="flex flex-col gap-4">
-          <ViewTabs label="Version views" view={view} onView={showView} />
+          <ViewTabs label="Version views" view={view} onView={setView} />
           {view === "videos" ? (
             <VideoList capabilities={capabilities} current={current} codeMode={bar.codeMode} build={false} />
           ) : (
