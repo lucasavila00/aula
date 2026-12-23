@@ -45,12 +45,12 @@ function Thumbnail({ capabilities, video }: { capabilities: Capabilities<CloudIn
       capabilities={capabilities}
       {...pageLink(video.link)}
       aria-label={`Watch ${video.title}`}
-      className="relative block aspect-video w-[224px] shrink-0 self-start overflow-hidden rounded-lg bg-[#14171f]"
+      className="relative block aspect-video w-[224px] shrink-0 self-start overflow-hidden rounded-lg bg-stage"
     >
       {video.still !== "" && <img src={video.still} alt="" className="block size-full object-cover" />}
       <span className="absolute bottom-2 left-2 flex size-7 items-center justify-center rounded-full bg-white/95">
         <svg viewBox="0 0 16 16" aria-hidden="true" className="ml-0.5 size-3">
-          <path d="M4 2.5v11l9-5.5z" fill="#0a0a0a" />
+          <path d="M4 2.5v11l9-5.5z" className="fill-stage" />
         </svg>
       </span>
       {length !== "" && (

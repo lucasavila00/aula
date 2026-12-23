@@ -71,7 +71,7 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
       expect((await fetch(`${origin}/app/${script}`, { headers: { "If-None-Match": etag } })).status).toBe(304);
       const missing = await fetch(`${origin}/app/app-00000000.js`);
       expect(missing.status).toBe(404);
-      expect(missing.headers.get("cache-control")).toBeNull();
+      expect(missing.headers.get("cache-control")).toBe("no-cache");
     }
     expect((await get("/app/%2e%2e%2faula-cloud-server", {})).status).toBe(404);
 
@@ -95,7 +95,7 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
     await page.locator("#password").fill("alice");
     await page.locator("#kc-login").click();
     await page.waitForURL(`${APP}${PAGE}`);
-    await expect(page.getByText("there is no repository finance")).toBeVisible();
+    await expect(page.getByText("there is no project finance")).toBeVisible();
     const cookies = await page.context().cookies(APP);
     expect(cookies.map(({ name }) => name)).toEqual(["aula-session"]);
     expect(cookies[0]).toMatchObject({ path: "/", httpOnly: true, sameSite: "Lax", secure: false });

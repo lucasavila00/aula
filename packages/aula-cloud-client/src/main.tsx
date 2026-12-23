@@ -3,7 +3,7 @@
 // `cloudApp`, and gives the page the bag. It has no routes and no data of its own. After a deploy,
 // the next visit of an open tab gets 409 from the server (the version of its web app is old) and
 // loads the page in full. A missing chunk and a message of the player make such a visit (ADR 43).
-import type { Capabilities } from "@beff/diy";
+import { Capabilities } from "@beff/diy";
 import { createInertiaApp, router } from "@inertiajs/react";
 import { cloudApp } from "aula-cloud-core";
 import { inertia, resolve } from "aula-inertia/react";
@@ -19,11 +19,11 @@ import { appRoot } from "./root.tsx";
 declare const AULA_CLOUD_VERSION: string;
 
 // The bag of the web app: the entry makes it one time.
-const capabilities: Capabilities<CloudAppCapability> = {
+const capabilities = Capabilities.create<CloudAppCapability>({
   inertia: inertia(cloudApp, router),
   http: (input, init) => fetch(input, init),
   clipboard: { writeText: (text) => navigator.clipboard.writeText(text) },
-};
+});
 
 // The one handler of the page (AGENTS.md, "Errors"): an error that no code handled, in a page
 // component or outside React, puts the error screen of the root in place of the page (#2266).
