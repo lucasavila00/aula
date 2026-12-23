@@ -1,0 +1,82 @@
+// What a person can ask the agent about a playlist and about a video: the items of their "…" menus, and
+// the prompt of each. The app makes none of these changes itself: they are in the source of the project.
+
+/** What a prompt names. */
+export interface PromptOf {
+  /** The project, in quotes, with its id in code mode. */
+  readonly project: string;
+  /** The playlist or the video, in quotes. A video has its playlist too, when the project has playlists. */
+  readonly it: string;
+  /** The last video of the playlist, in quotes. */
+  readonly last: string;
+}
+
+/** An item of a menu, and its dialog. */
+export interface Prompt {
+  readonly item: string;
+  readonly title: string;
+  /** What the person changes in the prompt, when a part of it is an example. */
+  readonly example?: string | null | undefined;
+  readonly text: (names: PromptOf) => string;
+}
+
+/** A name in a prompt. A name that has a curly quote or a line break is a JSON string, so its end is
+ * clear. */
+export const quoted = (name: string): string => (/[“”\p{Cc}]/u.test(name) ? JSON.stringify(name) : `“${name}”`);
+
+export const PLAYLIST_PROMPTS: readonly Prompt[] = [
+  {
+    item: "Rename",
+    title: "Rename a playlist",
+    example: "Change “New name” to the name that you want.",
+    text: ({ project, it }) => `In the aula-cloud project ${project}, rename ${it} to “New name”. Show me the draft.`,
+  },
+  {
+    item: "Change the order of the videos",
+    title: "Change the order of the videos",
+    example: "Change this to the order that you want.",
+    text: ({ project, it, last }) =>
+      `In the aula-cloud project ${project}, make ${last} the first video of ${it}. Show me the draft.`,
+  },
+  {
+    item: "Add a video",
+    title: "Add a video",
+    example: "Change “strong passwords” to your subject.",
+    text: ({ project, it }) =>
+      `In the aula-cloud project ${project}, add a video about strong passwords to ${it}. Show me the draft.`,
+  },
+  {
+    item: "Remove the playlist",
+    title: "Remove a playlist",
+    text: ({ project, it }) =>
+      `In the aula-cloud project ${project}, remove ${it} and all its videos. Show me the draft.`,
+  },
+];
+
+export const VIDEO_PROMPTS: readonly Prompt[] = [
+  {
+    item: "Rename",
+    title: "Rename a video",
+    example: "Change “New name” to the name that you want.",
+    text: ({ project, it }) => `In the aula-cloud project ${project}, rename ${it} to “New name”. Show me the draft.`,
+  },
+  {
+    item: "Change something in the video",
+    title: "Change something in a video",
+    example: "Change “make its first chapter shorter” to what you want.",
+    text: ({ project, it }) =>
+      `In the aula-cloud project ${project}, change ${it}: make its first chapter shorter. Show me the draft.`,
+  },
+  {
+    item: "Change the narrator",
+    title: "Change the narrator of a video",
+    example: "Change “George” to the voice that you want. Your agent can list the voices.",
+    text: ({ project, it }) =>
+      `In the aula-cloud project ${project}, change the narrator of ${it} to “George”. Show me the draft.`,
+  },
+  {
+    item: "Remove the video",
+    title: "Remove a video",
+    text: ({ project, it }) => `In the aula-cloud project ${project}, remove ${it}. Show me the draft.`,
+  },
+];

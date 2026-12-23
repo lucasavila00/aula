@@ -411,6 +411,8 @@ data! {
         pub repository: String,
         /// The name of the repository: what people read.
         pub name: String,
+        /// The number of the drafts that are open.
+        pub open_drafts: usize,
         #[serde(flatten)]
         pub published: Published,
     }
@@ -705,6 +707,8 @@ data! {
         pub bar: TopBarData,
         /// The origin of the app, for the address of a new project.
         pub app: String,
+        /// The URL of the MCP server of the app, which a person gives to the agent.
+        pub connector: String,
         pub repositories: Vec<RepositoryRow>,
         pub errors: ProjectErrors,
     }
@@ -725,6 +729,8 @@ data! {
         pub name: String,
         /// What is published, or null for a new project: it has no video and no draft.
         pub counts: Option<ProjectCounts>,
+        /// The number of the drafts that are open.
+        pub open_drafts: usize,
     }
     /// The number of the published playlists and videos of a project. `playlists` is null for a project
     /// of one video.

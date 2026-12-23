@@ -28,7 +28,7 @@ pub async fn folder(
     let project = view.project(&path.repository)?;
     let (at, path) = split(&project, &path.path);
     let location = CodeLocation { repo: project.id.clone(), at, path: Some(path), file: None };
-    let head = view.head_of(&project).await?;
+    let head = view.head_of(&project, &project.versions()?).await?;
     Ok(CodeProps { bar: view.bar_of_project(), project: head, location })
 }
 
@@ -48,7 +48,7 @@ pub async fn file(
     let folder = file.rsplit_once('/').map_or("", |(folder, _)| folder).to_owned();
     let location =
         CodeLocation { repo: project.id.clone(), at, path: Some(folder), file: Some(file) };
-    let head = view.head_of(&project).await?;
+    let head = view.head_of(&project, &project.versions()?).await?;
     Ok(CodeProps { bar: view.bar_of_project(), project: head, location })
 }
 

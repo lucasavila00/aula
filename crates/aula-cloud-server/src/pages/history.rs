@@ -65,7 +65,7 @@ pub async fn history(
     }
     Ok(HistoryProps {
         bar: view.bar_of_project(),
-        project: view.head_of(&project).await?,
+        project: view.head_of(&project, &versions).await?,
         versions: rows,
     })
 }

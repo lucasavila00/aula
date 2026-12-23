@@ -369,6 +369,16 @@ test("a chapter has no field but its own: `rows` is not accepted (#1419)", async
   ).toThrow("AulaChapter: a chapter has no field bogus");
 });
 
+test("a chapter with no metaphor or no timeline, or with a bad one, is an error that names the field (#2730)", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const fields = { id: "c", heading: say`H`, metaphor: "m", camera: "off", timeline };
+  const chapter = (more: object) => () => Reflect.apply(AulaChapter, undefined, [{ ...fields, ...more }]);
+  expect(chapter({ metaphor: undefined })).toThrow("AulaChapter: the chapter has no metaphor");
+  expect(chapter({ metaphor: 3 })).toThrow("AulaChapter: the metaphor is not a string");
+  expect(chapter({ timeline: undefined })).toThrow("AulaChapter: the chapter has no timeline");
+  expect(chapter({ timeline: [] })).toThrow("AulaChapter: the timeline is not a function");
+});
+
 test("two chapters with one id, two videos or series with one id, or one video two times are errors", async () => {
   await using _run = await videoRun(await pageEngine());
   await expect(

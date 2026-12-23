@@ -87,4 +87,25 @@ export const RenameOpen: Story = {
     await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
   },
 };
+/** The steps to connect an agent, on the page with projects. */
+export const ConnectOpen: Story = {
+  args: home,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Connect your agent" }));
+  },
+};
+const openPlaylistMenu = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  const [button] = within(canvasElement).getAllByRole("button", { name: /^More about the playlist/ });
+  if (button != null) await userEvent.click(button);
+};
+/** The menu of a playlist: what to ask the agent. */
+export const PlaylistMenuOpen: Story = { args: home, play: openPlaylistMenu };
+/** The dialog of a prompt. */
+export const PromptOpen: Story = {
+  args: home,
+  play: async (context) => {
+    await openPlaylistMenu(context);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+  },
+};
 export const CodeModeOff: Story = { args: videosCodeModeOff };
