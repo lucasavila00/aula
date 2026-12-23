@@ -96,5 +96,5 @@ mod server;
 
 pub use page::Props;
 pub use path::{Action, Page};
-pub use reply::{Fault, Reply, away, failure, page_at, page_here, redirect};
+pub use reply::{Fault, Reply, away, failure, page_again, page_at, page_here, redirect};
 pub use server::{ActionHandler, App, Inertia, PageHandler, Request, action_handler, page_handler};

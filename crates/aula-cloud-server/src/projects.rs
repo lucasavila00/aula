@@ -1,0 +1,200 @@
+//! The projects and their addresses.
+//!
+//! | | What it is |
+//! | --- | --- |
+//! | `ProjectId` | The key of a project in the database and in the files. It never changes. It has no `Display`: it goes in no URL and in no text for a person or an agent. |
+//! | `Address` | The part of a URL that names a project. A project has one or more, and one is the main one: the app writes its links with it. |
+//!
+//! `Server::project_at` gives the project of an address from outside. Nothing else reads an address.
+
+use aula_git_server::{RepositoryId, is_name};
+use sqlx::encode::IsNull;
+use sqlx::error::BoxDynError;
+use sqlx::sqlite::{SqliteArgumentsBuffer, SqliteTypeInfo, SqliteValueRef};
+use sqlx::{Decode, Encode, Result, Sqlite, Type};
+use uuid::Uuid;
+
+use crate::answer::Failure;
+use crate::pages::view::reading;
+use crate::server::Server;
+
+/// The id of a project. It is also the id of its git repository.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct ProjectId(RepositoryId);
+
+impl ProjectId {
+    /// The project of a repository that `repository` gave.
+    pub const fn of(repository: RepositoryId) -> Self {
+        Self(repository)
+    }
+
+    pub const fn repository(&self) -> &RepositoryId {
+        &self.0
+    }
+
+    /// The id as the database and the keys of the files have it.
+    pub fn key(&self) -> &str {
+        self.0.as_str()
+    }
+}
+
+impl Type<Sqlite> for ProjectId {
+    fn type_info() -> SqliteTypeInfo {
+        <str as Type<Sqlite>>::type_info()
+    }
+}
+
+impl<'q> Encode<'q, Sqlite> for ProjectId {
+    fn encode_by_ref(&self, buffer: &mut SqliteArgumentsBuffer) -> Result<IsNull, BoxDynError> {
+        <String as Encode<'q, Sqlite>>::encode(self.key().to_owned(), buffer)
+    }
+}
+
+impl<'r> Decode<'r, Sqlite> for ProjectId {
+    fn decode(value: SqliteValueRef<'r>) -> Result<Self, BoxDynError> {
+        let text = <&str as Decode<Sqlite>>::decode(value)?;
+        Ok(Self(RepositoryId::parse(text).ok_or("the id of a project is wrong")?))
+    }
+}
+
+/// An address of a project: 1 to 63 letters, digits, `-` and `_`. The first is a letter or a digit.
+#[derive(Clone, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+pub struct Address(String);
+
+impl Address {
+    /// The address, or `None` when `text` cannot be one.
+    pub fn parse(text: &str) -> Option<Self> {
+        is_name(text).then(|| Self(text.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Display for Address {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// A row of `projects`, with the main address.
+#[derive(Clone)]
+pub struct ProjectRow {
+    pub id: ProjectId,
+    /// The main address.
+    pub address: Address,
+    /// What people read.
+    pub name: String,
+    pub archived: bool,
+}
+
+impl Server {
+    /// The project that `address` opens. It can be archived. `address` is a text from outside: it can be an
+    /// address that is not the main one, or no address.
+    pub async fn project_at(&self, address: &str) -> Result<Option<ProjectRow>> {
+        sqlx::query_as!(
+            ProjectRow,
+            r#"SELECT projects.id AS "id: ProjectId", main.address AS "address: Address", projects.name,
+                 projects.archived_at IS NOT NULL AS "archived: bool"
+               FROM project_addresses asked JOIN projects ON projects.id = asked.project
+                 JOIN project_addresses main ON main.project = projects.id AND main.main = 1
+               WHERE asked.address = ?"#,
+            address,
+        )
+        .fetch_optional(&self.database)
+        .await
+    }
+
+    /// The projects that are not archived, in the order of their main addresses.
+    pub async fn projects(&self) -> Result<Vec<ProjectRow>> {
+        sqlx::query_as!(
+            ProjectRow,
+            r#"SELECT projects.id AS "id: ProjectId", main.address AS "address: Address", projects.name,
+                 FALSE AS "archived: bool"
+               FROM projects JOIN project_addresses main ON main.project = projects.id AND main.main = 1
+               WHERE projects.archived_at IS NULL ORDER BY main.address COLLATE NOCASE, main.address"#
+        )
+        .fetch_all(&self.database)
+        .await
+    }
+
+    /// Makes a project with no commit. `false` when `address` has a project. `name` is one line
+    /// (`clean_name`).
+    ///
+    /// The rows are there only when the repository is: a stop between the two leaves an empty folder that
+    /// nothing uses, and the address stays free.
+    pub async fn create_project(&self, address: &Address, name: &str) -> Result<bool, Failure> {
+        let id = Uuid::new_v4().to_string();
+        let id = ProjectId(RepositoryId::parse(&id).ok_or("a UUID is no id of a repository")?);
+        let mut change = self.database.begin().await?;
+        sqlx::query!("INSERT INTO projects (id, name) VALUES (?, ?)", id, name)
+            .execute(&mut *change)
+            .await?;
+        let added = sqlx::query!(
+            "INSERT INTO project_addresses (address, project, main) VALUES (?, ?, 1)
+             ON CONFLICT (address) DO NOTHING",
+            address,
+            id,
+        )
+        .execute(&mut *change)
+        .await?;
+        if added.rows_affected() == 0 {
+            return Ok(false);
+        }
+        reading(|| self.repositories.create(id.repository()))?;
+        change.commit().await?;
+        Ok(true)
+    }
+
+    /// Gives a project the name `name` (`clean_name`) and the main address `address`. Its other addresses
+    /// stay. `false` when `address` has another project: nothing changes then.
+    pub async fn rename_project(
+        &self,
+        id: &ProjectId,
+        name: &str,
+        address: &Address,
+    ) -> Result<bool> {
+        let mut change = self.database.begin().await?;
+        sqlx::query!("UPDATE projects SET name = ? WHERE id = ?", name, id)
+            .execute(&mut *change)
+            .await?;
+        sqlx::query!(
+            "INSERT INTO project_addresses (address, project, main) VALUES (?, ?, 0)
+             ON CONFLICT (address) DO NOTHING",
+            address,
+            id,
+        )
+        .execute(&mut *change)
+        .await?;
+        sqlx::query!("UPDATE project_addresses SET main = 0 WHERE project = ? AND main = 1", id)
+            .execute(&mut *change)
+            .await?;
+        let main = sqlx::query!(
+            "UPDATE project_addresses SET main = 1 WHERE address = ? AND project = ?",
+            address,
+            id,
+        )
+        .execute(&mut *change)
+        .await?;
+        if main.rows_affected() == 0 {
+            return Ok(false);
+        }
+        change.commit().await?;
+        Ok(true)
+    }
+
+    /// Archives a project.
+    pub async fn archive(&self, id: &ProjectId, user: &str) -> Result<()> {
+        sqlx::query!(
+            "UPDATE projects SET archived_by = ?, archived_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+             WHERE id = ? AND archived_at IS NULL",
+            user,
+            id,
+        )
+        .execute(&self.database)
+        .await?;
+        Ok(())
+    }
+}

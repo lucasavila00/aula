@@ -1,9 +1,9 @@
-//! What the pages read of the database: the builds, the archived projects, the names and the
+//! What the pages read of the database: the builds, the names of the drafts and the
 //! preferences. `docs/contracts/stored-data.md` says what each column means.
 //!
 //! The newest build that passed is the current build of its commit: its site is the link of the commit.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use aula_cloud_contract::BuildState;
 use serde::Deserialize as _;
@@ -13,13 +13,30 @@ use sqlx::error::BoxDynError;
 use sqlx::sqlite::{SqliteTypeInfo, SqliteValueRef};
 use sqlx::{Decode, Result, Sqlite, Type};
 
+use crate::projects::{Address, ProjectId};
 use crate::server::Server;
+
+/// The id of a build: `<project id>@<commit>/<n>`. It is only for the database and the files, so it has no
+/// `Display`: `Build::name` is for people and agents.
+#[derive(Clone, Debug, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+pub struct BuildId(String);
+
+impl BuildId {
+    pub fn of(project: &ProjectId, commit: &str, n: i64) -> Self {
+        Self(format!("{}@{commit}/{n}", project.key()))
+    }
+
+    /// The id as the database, the keys of the files and the log have it.
+    pub fn key(&self) -> &str {
+        &self.0
+    }
+}
 
 /// A row of `builds`.
 pub struct Build {
-    /// `<repository>@<commit>/<n>`.
-    pub id: String,
-    pub repository: String,
+    pub id: BuildId,
+    pub project: ProjectId,
     pub branch: String,
     pub commit: String,
     /// 1 for the first build of the commit, then one more for each retry.
@@ -36,6 +53,11 @@ pub struct Build {
 }
 
 impl Build {
+    /// `<main address>@<commit>/<n>`: what people and agents call the build.
+    pub fn name(&self, address: &Address) -> String {
+        format!("{address}@{}/{}", self.commit, self.n)
+    }
+
     /// Whether it is not ended.
     pub const fn is_active(&self) -> bool {
         matches!(self.state, BuildState::Accepted | BuildState::Queued | BuildState::Running)
@@ -79,8 +101,9 @@ macro_rules! builds {
     ($end:literal, $($value:expr),+ $(,)?) => {
         sqlx::query_as!(
             Build,
-            r#"SELECT id, repository, branch, "commit", n, state AS "state: StateColumn", step, site,
-                 error, warnings, created_at, queued_at, ended_at FROM builds "# + $end,
+            r#"SELECT id AS "id: BuildId", project AS "project: ProjectId", branch, "commit", n,
+                 state AS "state: StateColumn", step, site, error, warnings, created_at, queued_at,
+                 ended_at FROM builds "# + $end,
             $($value),+
         )
     };
@@ -88,10 +111,10 @@ macro_rules! builds {
 
 impl Server {
     /// The builds of a commit, newest first.
-    pub async fn builds_of(&self, repository: &str, commit: &str) -> Result<Vec<Build>> {
+    pub async fn builds_of(&self, project: &ProjectId, commit: &str) -> Result<Vec<Build>> {
         builds!(
-            r#"WHERE repository = ? AND "commit" = ? ORDER BY created_at DESC, id DESC"#,
-            repository,
+            r#"WHERE project = ? AND "commit" = ? ORDER BY created_at DESC, id DESC"#,
+            project,
             commit,
         )
         .fetch_all(&self.database)
@@ -99,11 +122,11 @@ impl Server {
     }
 
     /// The newest build of a draft that passed, of any of its commits.
-    pub async fn newest_passed(&self, repository: &str, branch: &str) -> Result<Option<Build>> {
+    pub async fn newest_passed(&self, project: &ProjectId, branch: &str) -> Result<Option<Build>> {
         builds!(
-            "WHERE repository = ? AND branch = ? AND state = 'passed'
+            "WHERE project = ? AND branch = ? AND state = 'passed'
              ORDER BY created_at DESC, n DESC LIMIT 1",
-            repository,
+            project,
             branch,
         )
         .fetch_optional(&self.database)
@@ -111,57 +134,41 @@ impl Server {
     }
 
     /// The build with this id.
-    pub async fn build(&self, id: &str) -> Result<Option<Build>> {
+    pub async fn build(&self, id: &BuildId) -> Result<Option<Build>> {
         builds!("WHERE id = ?", id).fetch_optional(&self.database).await
     }
 
-    /// The 50 newest builds of the repositories that are not archived: of one repository and of one
+    /// The 50 newest builds of the projects that are not archived: of one project and of one
     /// branch, when these are given.
     pub async fn builds(
         &self,
-        repository: Option<&str>,
+        project: Option<&ProjectId>,
         branch: Option<&str>,
     ) -> Result<Vec<Build>> {
         builds!(
-            "WHERE (?1 IS NULL OR repository = ?1) AND (?2 IS NULL OR branch = ?2)
-             AND repository NOT IN (SELECT repository FROM archived_repositories)
+            "WHERE (?1 IS NULL OR project = ?1) AND (?2 IS NULL OR branch = ?2)
+             AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)
              ORDER BY created_at DESC, id DESC LIMIT 50",
-            repository,
+            project,
             branch,
         )
         .fetch_all(&self.database)
         .await
     }
 
-    /// The archived repositories.
-    pub async fn archived(&self) -> Result<HashSet<String>> {
-        let ids = sqlx::query_scalar!("SELECT repository FROM archived_repositories")
-            .fetch_all(&self.database)
-            .await?;
-        Ok(ids.into_iter().collect())
-    }
-
-    /// The names of the repositories, by id.
-    pub async fn repository_names(&self) -> Result<HashMap<String, String>> {
-        let rows = sqlx::query!("SELECT repository, name FROM repository_names")
-            .fetch_all(&self.database)
-            .await?;
-        Ok(rows.into_iter().map(|row| (row.repository, row.name)).collect())
-    }
-
-    /// The names of the drafts of a repository, by branch.
-    pub async fn draft_names(&self, repository: &str) -> Result<HashMap<String, String>> {
-        let rows = sqlx::query!("SELECT branch, name FROM drafts WHERE repository = ?", repository)
+    /// The names of the drafts of a project, by branch.
+    pub async fn draft_names(&self, project: &ProjectId) -> Result<HashMap<String, String>> {
+        let rows = sqlx::query!("SELECT branch, name FROM drafts WHERE project = ?", project)
             .fetch_all(&self.database)
             .await?;
         Ok(rows.into_iter().map(|row| (row.branch, row.name)).collect())
     }
 
     /// The name of a branch: that of its draft, or the branch when the draft has none.
-    pub async fn branch_name(&self, repository: &str, branch: &str) -> Result<String> {
+    pub async fn branch_name(&self, project: &ProjectId, branch: &str) -> Result<String> {
         let name = sqlx::query_scalar!(
-            "SELECT name FROM drafts WHERE repository = ? AND branch = ?",
-            repository,
+            "SELECT name FROM drafts WHERE project = ? AND branch = ?",
+            project,
             branch,
         )
         .fetch_optional(&self.database)
@@ -178,40 +185,14 @@ impl Server {
         Ok(mode == Some(1))
     }
 
-    /// Names a repository: a new one, or one that a person renames. `name` is one line (`clean_name`).
-    pub async fn name_repository(&self, repository: &str, name: &str) -> Result<()> {
-        sqlx::query!(
-            "INSERT INTO repository_names (repository, name) VALUES (?, ?)
-                   ON CONFLICT (repository) DO UPDATE SET name = excluded.name",
-            repository,
-            name,
-        )
-        .execute(&self.database)
-        .await?;
-        Ok(())
-    }
-
     /// Changes the name of a draft. `name` is one line (`clean_name`).
-    pub async fn rename_draft(&self, repository: &str, branch: &str, name: &str) -> Result<()> {
+    pub async fn rename_draft(&self, project: &ProjectId, branch: &str, name: &str) -> Result<()> {
         sqlx::query!(
-            "INSERT INTO drafts (repository, branch, name) VALUES (?, ?, ?)
-                   ON CONFLICT (repository, branch) DO UPDATE SET name = excluded.name",
-            repository,
+            "INSERT INTO drafts (project, branch, name) VALUES (?, ?, ?)
+                   ON CONFLICT (project, branch) DO UPDATE SET name = excluded.name",
+            project,
             branch,
             name,
-        )
-        .execute(&self.database)
-        .await?;
-        Ok(())
-    }
-
-    /// Archives a repository.
-    pub async fn archive(&self, repository: &str, user: &str) -> Result<()> {
-        sqlx::query!(
-            "INSERT INTO archived_repositories (repository, archived_by, archived_at)
-             VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT DO NOTHING",
-            repository,
-            user,
         )
         .execute(&self.database)
         .await?;
@@ -232,9 +213,9 @@ impl Server {
     }
 }
 
-/// The name to show for `id`: the one of `names`, or the id when it has none.
-pub fn name_of(names: &HashMap<String, String>, id: &str) -> String {
-    names.get(id).filter(|name| !name.is_empty()).map_or(id, String::as_str).to_owned()
+/// The name of the draft `branch`: the one of `names`, or the branch when it has none.
+pub fn name_of(names: &HashMap<String, String>, branch: &str) -> String {
+    names.get(branch).filter(|name| !name.is_empty()).map_or(branch, String::as_str).to_owned()
 }
 
 /// A name as one line.

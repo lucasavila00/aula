@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO git_tokens (id, project, email, expires_at) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "324adc4cc8150cbf886a8bc4e894cd29ebfbbdc090b122c0afd3bd91568d3e0a"
+}

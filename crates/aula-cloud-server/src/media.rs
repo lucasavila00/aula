@@ -19,6 +19,7 @@ use crate::files::Files;
 use crate::grants::{self, Access};
 use crate::making::cue_key;
 use crate::players;
+use crate::records::BuildId;
 use crate::server::Server;
 use crate::stored::{End, Site};
 
@@ -155,7 +156,7 @@ async fn site(
 async fn host_data(server: &Server, id: &str) -> Result<Response, Failure> {
     // A publish shares the site of its draft. The two results are the same.
     let build = sqlx::query_scalar!(
-        "SELECT id FROM builds WHERE site = ? AND state = 'passed' LIMIT 1",
+        r#"SELECT id AS "id: BuildId" FROM builds WHERE site = ? AND state = 'passed' LIMIT 1"#,
         id
     )
     .fetch_optional(&server.database)

@@ -1,4 +1,4 @@
-//! Git's smart HTTP: `/git/<repository>.git/info/refs`, `git-upload-pack` and `git-receive-pack`.
+//! Git's smart HTTP: `/git/<address>.git/info/refs`, `git-upload-pack` and `git-receive-pack`.
 //! The packs go through in both directions as they come.
 
 use std::future::Future;
@@ -21,7 +21,7 @@ use tokio_util::io::{ReaderStream, StreamReader};
 
 use crate::git::command;
 use crate::hook::{EMAIL, HOOK, Move, VERDICT, Verdict};
-use crate::ids::{CommitId, RepositoryId};
+use crate::ids::{CommitId, RepositoryId, is_name};
 use crate::pkt::{FLUSH, band, payloads, pkt, read_line};
 use crate::repositories::Repositories;
 
@@ -44,6 +44,8 @@ pub enum Permission {
 pub enum Access {
     /// The token is good for the repository.
     Granted {
+        /// The repository of the address.
+        repository: RepositoryId,
         /// The email of the person. Each new commit of a push has it as its committer.
         email: String,
         /// What the token can do.
@@ -53,6 +55,8 @@ pub enum Access {
     Expired,
     /// The repository is archived.
     Archived,
+    /// The address opens no repository.
+    Missing,
 }
 
 /// An accepted push: a draft moved.
@@ -72,9 +76,9 @@ pub struct Push {
 
 /// What the git server asks of the server that uses it.
 pub trait Host: Send + Sync + 'static {
-    /// Who has the token of a request on a repository.
-    fn access(&self, repository: &RepositoryId, token: &str)
-    -> impl Future<Output = Access> + Send;
+    /// The repository at `address`, and who has the token of the request on it. A request with no token
+    /// never has access.
+    fn access(&self, address: &str, token: Option<&str>) -> impl Future<Output = Access> + Send;
 
     /// A push moved a draft. The client gets its answer when this ends. It runs also when the
     /// client is gone.
@@ -119,7 +123,7 @@ enum Step {
     Result,
 }
 
-/// The service of a request, from its method, its path after `<repository>.git/` and its query.
+/// The service of a request, from its method, its path after `<address>.git/` and its query.
 fn service_of(method: &Method, path: &str, query: &str) -> Option<(Service, Step)> {
     let asks = |service: &str| query.split('&').any(|part| part == service);
     match (method, path) {
@@ -139,13 +143,13 @@ async fn serve<H: Host>(State(server): State<Arc<Server<H>>>, request: Request) 
     let (parts, body) = request.into_parts();
     let found =
         parts.uri.path().strip_prefix("/git/").and_then(|path| path.split_once(".git/")).and_then(
-            |(repository, path)| {
+            |(address, path)| {
                 let service =
                     service_of(&parts.method, path, parts.uri.query().unwrap_or_default())?;
-                Some((RepositoryId::parse(repository)?, service))
+                is_name(address).then_some((address, service))
             },
         );
-    let Some((repository, (service, step))) = found else {
+    let Some((address, (service, step))) = found else {
         return (StatusCode::NOT_FOUND, "not a git URL of aula-cloud").into_response();
     };
     let refuse = |message: &str| {
@@ -165,28 +169,27 @@ async fn serve<H: Host>(State(server): State<Arc<Server<H>>>, request: Request) 
         .collect();
     if authorization.len() > 1 {
         return refuse(&format!(
-            "this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the repository \"{repository}\", then run: {set_token} (it replaces the old one), and do not also pass -c"
+            "this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the address \"{address}\", then run: {set_token} (it replaces the old one), and do not also pass -c"
         ));
     }
-    let Some(folder) = server.repositories.find(&repository) else {
-        let message = format!("there is no repository {repository}: call the tool remote");
-        return (StatusCode::NOT_FOUND, message).into_response();
+    let missing = || {
+        let message = format!("there is no repository {address}: call the tool remote");
+        (StatusCode::NOT_FOUND, message).into_response()
     };
-    let access = match authorization.first().and_then(|value| bearer(value)) {
-        Some(token) => server.host.access(&repository, token).await,
-        None => Access::Expired,
-    };
-    let (email, permission) = match access {
-        Access::Granted { email, permission } => (email, permission),
+    let token = authorization.first().and_then(|value| bearer(value));
+    let (repository, email, permission) = match server.host.access(address, token).await {
+        Access::Granted { repository, email, permission } => (repository, email, permission),
         Access::Expired => {
             return refuse(&format!(
-                "the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the repository \"{repository}\", then run: {set_token}"
+                "the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the address \"{address}\", then run: {set_token}"
             ));
         }
-        Access::Archived => return refuse(&format!("the repository {repository} is archived")),
+        Access::Archived => return refuse(&format!("the repository {address} is archived")),
+        Access::Missing => return missing(),
     };
+    let Some(folder) = server.repositories.find(&repository) else { return missing() };
     if service == Service::ReceivePack && permission == Permission::Read {
-        return refuse(&format!("this token can only read the repository {repository}"));
+        return refuse(&format!("this token can only read the repository {address}"));
     }
     let done = match (step, service) {
         (Step::Advertisement, _) => advertise(service, &folder, &parts.headers).await,

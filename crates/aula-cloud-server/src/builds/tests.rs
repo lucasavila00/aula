@@ -10,7 +10,7 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 
-use aula_git_server::{CommitId, RepositoryId};
+use aula_git_server::CommitId;
 use axum::http::{HeaderMap, StatusCode, header};
 use reqwest::redirect::Policy;
 use serde_json::{Value, json};
@@ -21,6 +21,9 @@ use url::Url;
 
 use super::{Pushed, accept, retry};
 use crate::grants::{card_url, frame_url};
+use crate::pages::view::Project;
+use crate::projects::{Address, ProjectId, ProjectRow};
+use crate::records::BuildId;
 use crate::server::{Server, router};
 use crate::settings::{Limits, Origin, Settings, Sources};
 use crate::web_app::WebApp;
@@ -36,7 +39,7 @@ struct Install {
 }
 
 impl Install {
-    /// An install that listens, with a repository `finance`. A person has `hourly` builds in an hour.
+    /// An install that listens, with a project at `finance`. A person has `hourly` builds in an hour.
     async fn new(hourly: u32) -> Self {
         let mut fakes = support::Server::start().await;
         fakes.keep_program();
@@ -59,7 +62,7 @@ impl Install {
         let path = format!("/registry/@beff/aula-cli/{version}");
         fakes.shared.files.lock().unwrap().insert(path, about.to_string().into_bytes());
         let (server, listens) = Self::serve(&fakes, hourly, 0).await;
-        server.repositories.create(&finance()).unwrap();
+        assert!(server.create_project(&address("finance"), "finance").await.unwrap());
         fakes.files = {
             let mut files = support::repository(Some(&server.settings.app.url));
             for name in ["package.json", "package-lock.json"] {
@@ -149,7 +152,8 @@ impl Install {
     /// Commits the files of the repository, pushes them and starts their build: the commit.
     async fn push(&self) -> String {
         let (repository, commit) = self.fakes.commit(|_| ());
-        let bare = self.server.settings.data.join("repositories/finance.git");
+        let bare = format!("repositories/{}.git", self.finance().await.key());
+        let bare = self.server.settings.data.join(bare);
         let refs = format!("{commit}:refs/heads/draft");
         let pushed = Command::new("git")
             .args(["--git-dir", repository.to_str().unwrap(), "push", "--quiet"])
@@ -162,7 +166,7 @@ impl Install {
 
     async fn accept(&self, commit: &str) {
         let pushed = Pushed {
-            repository: finance(),
+            project: self.finance().await,
             branch: "draft".to_owned(),
             commit: CommitId::parse(commit).unwrap(),
             person: ANA.to_owned(),
@@ -170,8 +174,31 @@ impl Install {
         accept(&self.server, pushed).await.unwrap();
     }
 
+    async fn row(&self) -> ProjectRow {
+        self.server.project_at("finance").await.unwrap().unwrap()
+    }
+
+    /// The id of the project.
+    async fn finance(&self) -> ProjectId {
+        self.row().await.id
+    }
+
+    async fn project(&self) -> Project {
+        self.server.open_project(self.row().await).unwrap().unwrap()
+    }
+
+    /// The build `n` of a commit of the project.
+    async fn build(&self, commit: &str, n: i64) -> BuildId {
+        BuildId::of(&self.finance().await, commit, n)
+    }
+
+    /// Retries the newest build of a commit of the project.
+    async fn retry(&self, commit: &str) -> Result<BuildId, String> {
+        retry(&self.server, &self.row().await, commit, ANA.to_owned()).await.unwrap()
+    }
+
     /// The build `id` when it ended: its state and its error.
-    async fn ended(&self, id: &str) -> (String, String) {
+    async fn ended(&self, id: &BuildId) -> (String, String) {
         let build = super::ended(&self.server, id).await.unwrap();
         (format!("{:?}", build.state), build.error.unwrap_or_default())
     }
@@ -187,8 +214,8 @@ impl Install {
     }
 }
 
-fn finance() -> RepositoryId {
-    RepositoryId::parse("finance").unwrap()
+fn address(text: &str) -> Address {
+    Address::parse(text).unwrap()
 }
 
 fn client() -> reqwest::Client {
@@ -210,9 +237,11 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     let install = Install::new(10).await;
     let commit = install.push().await;
     install.accept(&commit).await;
-    let id = format!("finance@{commit}/1");
+    let id = install.build(&commit, 1).await;
     let result = || {
-        fs::read_to_string(install.server.settings.builds.join(format!("files/builds/{id}.json")))
+        fs::read_to_string(
+            install.server.settings.builds.join(format!("files/builds/{}.json", id.key())),
+        )
     };
     assert_eq!(install.ended(&id).await.0, "Passed", "{:?}", result());
     let result: Value = serde_json::from_str(&result().unwrap()).unwrap();
@@ -308,8 +337,8 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
 
     // The same commit again: the audio and the player are in the store.
     install.fakes.shared.requests.lock().unwrap().clear();
-    let next = retry(&install.server, &id, ANA.to_owned()).await.unwrap().unwrap();
-    assert_eq!(next, format!("finance@{commit}/2"));
+    let next = install.retry(&commit).await.unwrap();
+    assert!(next == install.build(&commit, 2).await);
     assert_eq!(install.ended(&next).await.0, "Passed");
     let requests = install.fakes.shared.requests.lock().unwrap().clone();
     assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
@@ -331,7 +360,7 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
 
     install.fakes.files.insert("theme.ts".to_owned(), "export default {};".to_owned());
     let commit = install.push().await;
-    let id = format!("finance@{commit}/1");
+    let id = install.build(&commit, 1).await;
     let (state, error) = install.ended(&id).await;
     assert_eq!(state, "Passed", "{error}");
     let requests = install.fakes.shared.requests.lock().unwrap().clone();
@@ -351,22 +380,22 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let mut install = Install::new(2).await;
     install.narrator("phonon/debora");
     let commit = install.push().await;
-    let id = format!("finance@{commit}/1");
-    let active = retry(&install.server, &id, ANA.to_owned()).await.unwrap().unwrap_err();
+    let id = install.build(&commit, 1).await;
+    let active = install.retry(&commit).await.unwrap_err();
     assert!(active.contains("has a build that is not ended"), "{active}");
     assert_eq!(install.ended(&id).await.0, "Failed");
     let result = install.server.files.result(&id).unwrap().unwrap();
     let error = result.end.errors().unwrap();
     let expected = "the video one pre-narrates phonon/debora, but aula-cloud does not prepare it\n  fix: name only these voices";
     assert!(error.contains(expected), "{error}");
-    assert!(retry(&install.server, "finance@0/1", ANA.to_owned()).await.unwrap().is_err());
+    assert_eq!(install.retry("0").await.unwrap_err(), "finance@0 has no build");
 
     // The server stops while a build runs. The next start ends it.
     sqlx::query("UPDATE builds SET state = 'running', ended_at = NULL")
         .execute(&install.server.database)
         .await
         .unwrap();
-    let result = install.server.settings.builds.join(format!("files/builds/{id}.json"));
+    let result = install.server.settings.builds.join(format!("files/builds/{}.json", id.key()));
     fs::remove_file(result).unwrap();
     super::stop_unfinished(&install.server).await.unwrap();
     let (state, error) = install.ended(&id).await;
@@ -374,9 +403,9 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert!(error.contains("the server stopped"), "{error}");
 
     // The two builds of this hour, then one more.
-    let second = retry(&install.server, &id, ANA.to_owned()).await.unwrap().unwrap();
+    let second = install.retry(&commit).await.unwrap();
     assert_eq!(install.ended(&second).await.0, "Failed");
-    let third = retry(&install.server, &second, ANA.to_owned()).await.unwrap().unwrap();
+    let third = install.retry(&commit).await.unwrap();
     let (state, error) = install.ended(&third).await;
     assert_eq!(state, "Refused");
     assert_eq!(
@@ -430,9 +459,9 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
 
     // Before the build passed.
     let commit = install.push().await;
-    let id = format!("finance@{commit}/1");
+    let id = install.build(&commit, 1).await;
     let draft =
-        json!({ "repository": "finance", "branch": "draft", "commit": commit, "base": "none" });
+        json!({ "address": "finance", "branch": "draft", "commit": commit, "base": "none" });
     let (status, page) = install.act("draft/publish", draft.clone()).await;
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(DRAFT)));
     assert_eq!(
@@ -446,11 +475,11 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
 
     // Publish starts no build: the commit of main has the site of the draft.
     assert_eq!(install.act("draft/publish", draft.clone()).await, (SEE, json!(DRAFT)));
-    let project = server.project(&finance(), String::new()).unwrap().unwrap();
+    let project = install.project().await;
     let main = project.refs.main().unwrap().as_str().to_owned();
-    let of = async |commit: &str| server.builds_of("finance", commit).await.unwrap().remove(0);
+    let of = async |commit: &str| server.builds_of(&project.id, commit).await.unwrap().remove(0);
     let (copied, built) = (of(&main).await, of(&commit).await);
-    assert_eq!((&*copied.id, &*copied.branch), (&*format!("finance@{main}/1"), "main"));
+    assert!(copied.id == install.build(&main, 1).await && copied.branch == "main");
     assert_eq!(copied.site, built.site);
     assert!(server.files.result(&copied.id).unwrap().unwrap().steps.is_empty());
     let (_, page) = install.act("draft/publish", draft).await;
@@ -464,8 +493,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(of(&main).await.site, built.site);
 
     // Retry of the web app. Two at the same time start one build, and that one answers when it is ended.
-    let mut again =
-        json!({ "repository": "finance", "commit": commit, "n": 1, "redirect": "build" });
+    let mut again = json!({ "address": "finance", "commit": commit, "n": 1, "redirect": "build" });
     let retry = || install.act("build/retry", again.clone());
     let (one, two) = tokio::join!(retry(), retry());
     let (made, refused) = if one.0 == SEE { (one, two) } else { (two, one) };
@@ -515,7 +543,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert!(text.ends_with(&format!("the build of {main} has no video two")), "{text}");
 
     // The limits: 1 token and 5 calls of a tool. The second `remote` is the fifth call.
-    let remote = json!({ "repository": "finance" });
+    let remote = json!({ "address": "finance" });
     assert_eq!(install.tool("remote", remote.clone()).await.0, StatusCode::OK);
     for limit in [
         "Token limit reached: 1 write token in one hour (tokensPerPersonPerHour) for ana@acme.com.\nTry again after ",
@@ -532,18 +560,18 @@ async fn a_lost_volume_of_the_builds_needs_only_retry() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
     let commit = install.push().await;
-    assert_eq!(install.ended(&format!("finance@{commit}/1")).await.0, "Passed");
+    assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Passed");
     let draft =
-        json!({ "repository": "finance", "branch": "draft", "commit": commit, "base": "none" });
+        json!({ "address": "finance", "branch": "draft", "commit": commit, "base": "none" });
     assert_eq!(install.act("draft/publish", draft).await.0, StatusCode::SEE_OTHER);
-    let project = install.server.project(&finance(), String::new()).unwrap().unwrap();
+    let project = install.project().await;
     let main = project.refs.main().unwrap().as_str().to_owned();
 
     install.lose_builds().await;
     let lost = ("Stopped".to_owned(), "the files of this build are gone".to_owned());
     for commit in [&commit, &main] {
-        assert_eq!(install.ended(&format!("finance@{commit}/1")).await, lost);
-        assert_eq!(install.server.builds_of("finance", commit).await.unwrap().len(), 1);
+        assert_eq!(install.ended(&install.build(commit, 1).await).await, lost);
+        assert_eq!(install.server.builds_of(&project.id, commit).await.unwrap().len(), 1);
     }
     let app = install.server.settings.app.url.clone();
     let person = [("cookie", "aula-session=ana")];
@@ -557,14 +585,63 @@ async fn a_lost_volume_of_the_builds_needs_only_retry() {
     assert_eq!(page("/r/finance/one/").await.0, StatusCode::NOT_FOUND);
 
     // Retry of the published version: the video plays again.
-    let again = json!({ "repository": "finance", "commit": main, "n": 1, "redirect": "build" });
+    let again = json!({ "address": "finance", "commit": main, "n": 1, "redirect": "build" });
     assert_eq!(install.act("build/retry", again).await.0, StatusCode::SEE_OTHER);
-    assert_eq!(install.ended(&format!("finance@{main}/2")).await.0, "Passed");
+    assert_eq!(install.ended(&install.build(&main, 2).await).await.0, "Passed");
     assert_eq!(page("/r/finance/one/").await.0, StatusCode::OK);
-    let build = install.server.build(&format!("finance@{main}/2")).await.unwrap().unwrap();
+    let build = install.server.build(&install.build(&main, 2).await).await.unwrap().unwrap();
     let frame = frame_url(&install.server, &build.site.unwrap(), "one/").await.unwrap();
     let (_, headers, _) = install.get(&frame, &[]).await;
     let cookie = headers[header::SET_COOKIE].to_str().unwrap().split_once(';').unwrap().0;
     let player = install.get(frame.split_once('?').unwrap().0, &[("cookie", cookie)]).await;
     assert_eq!(player.0, StatusCode::OK);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn git_and_the_tools_take_an_old_address() {
+    let install = Install::new(10).await;
+    install.sign_in().await;
+    let app = &install.server.settings.app.url;
+    let id = install.finance().await;
+    let renamed = install.server.rename_project(&id, "Money", &address("money")).await;
+    assert!(renamed.unwrap());
+
+    // The tool remote gives the main address, and makes no second project.
+    let (_, given) = install.tool("remote", json!({ "address": "finance" })).await;
+    let given = given["content"][0]["text"].as_str().unwrap().to_owned();
+    assert!(given.starts_with(&format!("Git URL: {app}/git/money.git\n")), "{given}");
+    assert_eq!(install.server.projects().await.unwrap().len(), 1);
+
+    // A clone with the old address pushes, and the build starts.
+    let token = given.split_once("Authorization: Bearer ").unwrap().1.split('"').next().unwrap();
+    let (repository, commit) = install.fakes.commit(|_| ());
+    let header = format!("http.{app}/git/.extraHeader=Authorization: Bearer {token}");
+    let git = async |args: &[&str]| {
+        let mut git = tokio::process::Command::new("git");
+        git.args(["--git-dir", repository.to_str().unwrap(), "-c", &header]).args(args);
+        let ran = git.output().await.unwrap();
+        assert!(ran.status.success(), "{ran:?}");
+        String::from_utf8(ran.stdout).unwrap()
+    };
+    let old = format!("{app}/git/finance.git");
+    git(&["push", "--quiet", &old, "HEAD:refs/heads/draft"]).await;
+    assert!(git(&["ls-remote", &old]).await.starts_with(&commit));
+    assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Passed");
+
+    // Each text of a tool has the main address, also for a link and a build with the old one.
+    let (_, listed) = install.tool("list", json!({})).await;
+    let link = format!("{app}/r/finance/@{commit}/one/");
+    let (_, shown) = install.tool("show", json!({ "links": [link] })).await;
+    let retry = json!({ "build": format!("finance@{commit}/1") });
+    let (_, retried) = install.tool("retry", retry).await;
+    for (answer, part) in [
+        (listed, format!("(money@{commit}/1)")),
+        (shown, format!("{app}/r/money/@{commit}/one/")),
+        (retried, format!("(money@{commit}/2)")),
+    ] {
+        let text = answer.to_string();
+        assert_eq!(answer["isError"].as_bool().unwrap_or(false), false, "{text}");
+        assert!(text.contains(&part), "{part}: {text}");
+        assert!(!text.contains("finance") && !text.contains(id.key()), "{text}");
+    }
 }

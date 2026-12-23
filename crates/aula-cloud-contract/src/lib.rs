@@ -112,23 +112,23 @@ pub fn web_app<A: App>(pages: Pages<A>, actions: Actions<A>) -> Inertia<A> {
 
 pages! {
     VIDEOS: "/" ((), ()) -> VideosProps,
-    REPOSITORY: "/projects/{repository}" (RepositoryPath, ()) -> RepositoryProps,
-    DRAFTS: "/projects/{repository}/drafts" (RepositoryPath, ()) -> BranchesProps,
-    DRAFT: "/projects/{repository}/drafts/{...branch}" (BranchPath, ()) -> BranchProps,
-    DRAFT_VIDEO: "/projects/{repository}/changes/{video}/{...branch}" (BranchVideoPath, ()) -> VideoDiffProps,
-    COMMITS: "/projects/{repository}/commits/{...branch}" (BranchPath, ()) -> CommitsProps,
-    COMMIT: "/projects/{repository}/commit/{commit}" (CommitPath, ()) -> CommitProps,
-    HISTORY: "/projects/{repository}/history" (RepositoryPath, ()) -> HistoryProps,
-    VERSION: "/projects/{repository}/history/{version}" (VersionPath, ()) -> VersionProps,
-    VERSION_VIDEO: "/projects/{repository}/history/{version}/changes/{video}" (VersionVideoPath, ()) -> VideoDiffProps,
-    TREE_ROOT: "/projects/{repository}/tree" (RepositoryPath, ()) -> CodeProps,
-    TREE: "/projects/{repository}/tree/{...path}" (CodePath, ()) -> CodeProps,
-    BLOB: "/projects/{repository}/blob/{...path}" (CodePath, ()) -> CodeProps,
-    REPOSITORY_BUILDS: "/projects/{repository}/builds" (RepositoryPath, ()) -> RepositoryBuildsProps,
-    REPOSITORY_DEPLOYMENTS: "/projects/{repository}/deployments" (RepositoryPath, ()) -> RepositoryDeploymentsProps,
+    PROJECT: "/projects/{address}" (ProjectPath, ()) -> ProjectProps,
+    DRAFTS: "/projects/{address}/drafts" (ProjectPath, ()) -> BranchesProps,
+    DRAFT: "/projects/{address}/drafts/{...branch}" (BranchPath, ()) -> BranchProps,
+    DRAFT_VIDEO: "/projects/{address}/changes/{video}/{...branch}" (BranchVideoPath, ()) -> VideoDiffProps,
+    COMMITS: "/projects/{address}/commits/{...branch}" (BranchPath, ()) -> CommitsProps,
+    COMMIT: "/projects/{address}/commit/{commit}" (CommitPath, ()) -> CommitProps,
+    HISTORY: "/projects/{address}/history" (ProjectPath, ()) -> HistoryProps,
+    VERSION: "/projects/{address}/history/{version}" (VersionPath, ()) -> VersionProps,
+    VERSION_VIDEO: "/projects/{address}/history/{version}/changes/{video}" (VersionVideoPath, ()) -> VideoDiffProps,
+    TREE_ROOT: "/projects/{address}/tree" (ProjectPath, ()) -> CodeProps,
+    TREE: "/projects/{address}/tree/{...path}" (CodePath, ()) -> CodeProps,
+    BLOB: "/projects/{address}/blob/{...path}" (CodePath, ()) -> CodeProps,
+    PROJECT_BUILDS: "/projects/{address}/builds" (ProjectPath, ()) -> ProjectBuildsProps,
+    PROJECT_DEPLOYMENTS: "/projects/{address}/deployments" (ProjectPath, ()) -> ProjectDeploymentsProps,
     BUILDS: "/builds" ((), ()) -> BuildsProps,
     DEPLOYMENTS: "/deployments" ((), ()) -> DeploymentsProps,
-    BUILD: "/projects/{repository}/builds/{commit}/{n}" (BuildPath, ()) -> BuildProps,
+    BUILD: "/projects/{address}/builds/{commit}/{n}" (BuildPath, ()) -> BuildProps,
     VIDEO: "/r/{...link}" (VideoPath, ()) -> VideoProps,
 }
 
@@ -145,32 +145,35 @@ actions! {
     SIGN_OUT: "/actions/sign-out" (SignOut),
 }
 
-/// Makes the repository with the id `repository` and the name `name`.
+/// Makes a project with the address `address` and the name `name`.
 #[derive(Deserialize, TS)]
 pub struct CreateProject {
-    pub repository: String,
+    pub address: String,
     pub name: String,
 }
 
-/// Gives the repository the name `name`. Its id never changes.
+/// Gives the project the name `name` and the main address `new_address`. Its other addresses stay.
 #[derive(Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct RenameProject {
-    pub repository: String,
+    /// The address that the page has.
+    pub address: String,
     pub name: String,
+    pub new_address: String,
     /// The page to show again.
     pub back: String,
 }
 
-/// Archives the repository.
+/// Archives the project.
 #[derive(Deserialize, TS)]
 pub struct ArchiveProject {
-    pub repository: String,
+    pub address: String,
 }
 
 /// Gives the draft `branch` the name `name`.
 #[derive(Deserialize, TS)]
 pub struct RenameDraft {
-    pub repository: String,
+    pub address: String,
     pub branch: String,
     pub name: String,
 }
@@ -178,7 +181,7 @@ pub struct RenameDraft {
 /// Publishes the draft.
 #[derive(Deserialize, TS)]
 pub struct PublishDraft {
-    pub repository: String,
+    pub address: String,
     pub branch: String,
     /// The head of the draft that the page showed.
     pub commit: String,
@@ -189,7 +192,7 @@ pub struct PublishDraft {
 /// Closes the draft.
 #[derive(Deserialize, TS)]
 pub struct CloseDraft {
-    pub repository: String,
+    pub address: String,
     pub branch: String,
     /// The head of the draft that the page showed.
     pub commit: String,
@@ -199,7 +202,7 @@ pub struct CloseDraft {
 /// nothing on the server.
 #[derive(Deserialize, TS)]
 pub struct ShowCommits {
-    pub repository: String,
+    pub address: String,
     pub branch: String,
     /// How many commits the page shows.
     pub shown: f64,
@@ -208,7 +211,7 @@ pub struct ShowCommits {
 /// Starts a new build of the commit of a build.
 #[derive(Deserialize, TS)]
 pub struct RetryBuild {
-    pub repository: String,
+    pub address: String,
     pub commit: String,
     pub n: f64,
     pub redirect: AfterRetry,
@@ -238,16 +241,16 @@ pub struct SignOut {}
 
 components! {
     "Videos": VideosProps,
-    "Repository": RepositoryProps,
+    "Project": ProjectProps,
     "Code": CodeProps,
     "Branches": BranchesProps,
     "Branch": BranchProps,
     "Commits": CommitsProps,
     "Commit": CommitProps,
     "Builds": BuildsProps,
-    "RepositoryBuilds": RepositoryBuildsProps,
+    "ProjectBuilds": ProjectBuildsProps,
     "Deployments": DeploymentsProps,
-    "RepositoryDeployments": RepositoryDeploymentsProps,
+    "ProjectDeployments": ProjectDeploymentsProps,
     "Build": BuildProps,
     "History": HistoryProps,
     "Version": VersionProps,
@@ -257,23 +260,23 @@ components! {
     "Authorize": AuthorizeProps,
 }
 
-/// The path of a page of a repository.
+/// The path of a page of a project. The address can be each one of the project.
 #[derive(Deserialize, Serialize, TS)]
-pub struct RepositoryPath {
-    pub repository: String,
+pub struct ProjectPath {
+    pub address: String,
 }
 
 /// A draft, or `main`.
 #[derive(Deserialize, Serialize, TS)]
 pub struct BranchPath {
-    pub repository: String,
+    pub address: String,
     pub branch: String,
 }
 
 /// The path of the diff of one video of a draft.
 #[derive(Deserialize, Serialize, TS)]
 pub struct BranchVideoPath {
-    pub repository: String,
+    pub address: String,
     pub video: String,
     pub branch: String,
 }
@@ -281,41 +284,41 @@ pub struct BranchVideoPath {
 /// The path of the page of one commit.
 #[derive(Deserialize, Serialize, TS)]
 pub struct CommitPath {
-    pub repository: String,
+    pub address: String,
     pub commit: String,
 }
 
 /// The path of the page of a version.
 #[derive(Deserialize, Serialize, TS)]
 pub struct VersionPath {
-    pub repository: String,
+    pub address: String,
     pub version: f64,
 }
 
 /// The path of the page of the diff of one video of a version.
 #[derive(Deserialize, Serialize, TS)]
 pub struct VersionVideoPath {
-    pub repository: String,
+    pub address: String,
     pub version: f64,
     pub video: String,
 }
 
-/// A ref, then a path of the repository.
+/// A ref, then a path in the code of the project.
 #[derive(Deserialize, Serialize, TS)]
 pub struct CodePath {
-    pub repository: String,
+    pub address: String,
     pub path: String,
 }
 
 /// The path of the page of a build.
 #[derive(Deserialize, Serialize, TS)]
 pub struct BuildPath {
-    pub repository: String,
+    pub address: String,
     pub commit: String,
     pub n: f64,
 }
 
-/// `<repository>/[@<commit>/][<video>/]`.
+/// `<address>/[@<commit>/][<video>/]`.
 #[derive(Deserialize, Serialize, TS)]
 pub struct VideoPath {
     pub link: String,
@@ -390,16 +393,16 @@ data! {
         pub link: String,
         pub still: String,
     }
-    /// A series of a repository, and its published videos.
+    /// A series of a project, and its published videos.
     pub struct Series {
         pub title: String,
         pub videos: Vec<Video>,
     }
-    /// A repository on the front page: its id, its name, its kind, and its published series with their
+    /// A project on the front page: its main address, its name, its kind, and its published series with their
     /// videos.
-    pub struct RepositoryRow {
-        pub repository: String,
-        /// The name of the repository: what people read.
+    pub struct ProjectRow {
+        pub address: String,
+        /// The name of the project: what people read.
         pub name: String,
         /// The number of the drafts that are open.
         pub open_drafts: usize,
@@ -432,8 +435,10 @@ data! {
     }
     /// A build row of the lists.
     pub struct BuildRow {
+        /// `<main address>@<commit>/<n>`.
         pub id: String,
-        pub project: String,
+        /// The main address of the project.
+        pub address: String,
         /// The name of the project: what people read.
         pub project_name: String,
         pub branch: String,
@@ -563,7 +568,7 @@ data! {
         pub to: String,
     }
 
-    /// A draft of a repository: its name, its id (the branch), its state, its check, and the time of its
+    /// A draft of a project: its name, its id (the branch), its state, its check, and the time of its
     /// newest commit. `updated` is that time as relative text ("12 min ago").
     pub struct BranchRow {
         /// The name of the draft: what people read, and the title that Publish gives the version.
@@ -625,8 +630,9 @@ data! {
         pub video: Video,
         pub main: Option<String>,
     }
-    /// A place in the code of a repository: a folder or a file, at a ref.
+    /// A place in the code of a project: a folder or a file, at a ref.
     pub struct CodeLocation {
+        /// The main address of the project.
         pub repo: String,
         #[serde(rename = "ref")]
         pub at: String,
@@ -683,10 +689,10 @@ data! {
         Commit {
             link: String,
             title: String,
-            /// The id of the repository.
-            repository: String,
-            /// The name of the repository: what people read.
-            repository_name: String,
+            /// The main address of the project.
+            address: String,
+            /// The name of the project: what people read.
+            project_name: String,
             /// The names of the drafts at the commit, each one time: two drafts can have one name.
             drafts: Vec<String>,
             /// The number of the version that the commit is, or null.
@@ -698,38 +704,30 @@ data! {
         Main {
             link: String,
             title: String,
-            /// The id of the repository.
-            repository: String,
-            /// The name of the repository: what people read.
-            repository_name: String,
+            /// The main address of the project.
+            address: String,
+            /// The name of the project: what people read.
+            project_name: String,
         },
     }
 
     // The props of the pages.
-    /// The page of the published videos of each repository.
+    /// The page of the published videos of each project.
     pub struct VideosProps {
         pub bar: TopBarData,
         /// The origin of the app, for the address of a new project.
         pub app: String,
         /// The URL of the MCP server of the app, which a person gives to the agent.
         pub connector: String,
-        pub repositories: Vec<RepositoryRow>,
-        pub errors: ProjectErrors,
-    }
-    /// Why the app refused the name or the id of a new project. Inertia reads each field that is
-    /// there as an error.
-    #[derive(Default)]
-    pub struct ProjectErrors {
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        pub name: Option<String>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        pub id: Option<String>,
+        pub projects: Vec<ProjectRow>,
     }
     /// The head of each tab of a project.
     pub struct ProjectHead {
-        /// The id of the repository.
-        pub id: String,
-        /// The name of the repository: what people read.
+        /// The origin of the app, for the address of the project.
+        pub app: String,
+        /// The main address of the project.
+        pub address: String,
+        /// The name of the project: what people read.
         pub name: String,
         /// What is published.
         pub counts: ProjectCounts,
@@ -742,8 +740,8 @@ data! {
         pub playlists: Option<usize>,
         pub videos: usize,
     }
-    /// The page of a repository.
-    pub struct RepositoryProps {
+    /// The page of a project.
+    pub struct ProjectProps {
         pub bar: TopBarData,
         pub project: ProjectHead,
         /// The URL of the MCP server of the app, which a person gives to the agent.
@@ -751,7 +749,7 @@ data! {
         pub kind: SiteRoot,
         pub series: Vec<Series>,
     }
-    /// The Drafts tab of a repository: every draft, newest first.
+    /// The Drafts tab of a project: every draft, newest first.
     pub struct BranchesProps {
         pub bar: TopBarData,
         pub project: ProjectHead,
@@ -760,7 +758,7 @@ data! {
     /// The page of a draft.
     pub struct BranchProps {
         pub bar: TopBarData,
-        pub repository: String,
+        pub address: String,
         /// The name of the draft: what people read, and the title that Publish gives the version.
         pub name: String,
         /// The branch of git: the id of the draft.
@@ -792,12 +790,12 @@ data! {
         #[ts(optional = nullable)]
         pub behind: Option<String>,
     }
-    /// The history of a branch of a repository, newest first: its first commits.
+    /// The history of a branch of a project, newest first: its first commits.
     pub struct CommitsProps {
         pub bar: TopBarData,
-        pub repository: String,
-        /// The name of the repository: what people read.
-        pub repository_name: String,
+        pub address: String,
+        /// The name of the project: what people read.
+        pub project_name: String,
         /// The name of the draft, or `main`.
         pub name: String,
         /// The branch of git: the id of the draft, or `main`.
@@ -809,7 +807,7 @@ data! {
     /// The page of one commit.
     pub struct CommitProps {
         pub bar: TopBarData,
-        pub repository: String,
+        pub address: String,
         /// The name of the draft of the newest build of the commit, or `main`; null when it has no build.
         pub name: Option<String>,
         /// The branch of the newest build of the commit; null when it has no build.
@@ -833,7 +831,7 @@ data! {
     /// The page of one version, and what it changed from the version before it.
     pub struct VersionProps {
         pub bar: TopBarData,
-        pub repository: String,
+        pub address: String,
         pub version: Version,
         /// The name of the draft that the version published.
         pub draft_name: String,
@@ -846,7 +844,7 @@ data! {
     /// The page of the diff of one video of a draft or of a version.
     pub struct VideoDiffProps {
         pub bar: TopBarData,
-        pub repository: String,
+        pub address: String,
         pub video: VideoChange,
         pub changes: Changes,
         pub from: DiffFrom,
@@ -861,7 +859,7 @@ data! {
     }
     /// What a page of a diff belongs to.
     pub enum DiffFromKind { Draft, Version }
-    /// The code browser of a repository.
+    /// The code browser of a project.
     pub struct CodeProps {
         pub bar: TopBarData,
         pub project: ProjectHead,
@@ -871,11 +869,10 @@ data! {
     /// The page of all the builds.
     pub struct BuildsProps {
         pub bar: TopBarData,
-        pub repository: Option<String>,
         pub builds: Vec<BuildRow>,
     }
-    /// The page of the builds of one repository.
-    pub struct RepositoryBuildsProps {
+    /// The page of the builds of one project.
+    pub struct ProjectBuildsProps {
         pub bar: TopBarData,
         pub project: ProjectHead,
         pub builds: Vec<BuildRow>,
@@ -883,11 +880,10 @@ data! {
     /// The page of all the deployments.
     pub struct DeploymentsProps {
         pub bar: TopBarData,
-        pub repository: Option<String>,
         pub deployments: Vec<DeploymentRow>,
     }
-    /// The page of the deployments of one repository.
-    pub struct RepositoryDeploymentsProps {
+    /// The page of the deployments of one project.
+    pub struct ProjectDeploymentsProps {
         pub bar: TopBarData,
         pub project: ProjectHead,
         pub deployments: Vec<DeploymentRow>,
@@ -919,7 +915,7 @@ data! {
     /// The page of a video link: the app's top bar and the video in a frame of the media origin.
     pub struct VideoProps {
         pub bar: TopBarData,
-        pub repository: String,
+        pub address: String,
         pub title: String,
         /// The URL of the frame, with a single-use grant when the install or the visitor needs one.
         pub frame: String,

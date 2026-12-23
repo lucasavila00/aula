@@ -10,6 +10,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::files::Files;
+use crate::records::BuildId;
 use crate::sites::Place;
 
 /// The end of a build, the warnings of its check, and the time of each step that ran.
@@ -84,7 +85,7 @@ pub struct Site {
     /// The version of aula that made it, and so of its player.
     pub aula: String,
     pub site: BuildSite,
-    /// `thumbnail` is the name of the picture in `stills/<repository>/`.
+    /// `thumbnail` is the name of the picture in `stills/<project id>/`.
     pub videos: Vec<BuildVideo>,
     /// Each file by its path in the site.
     pub files: BTreeMap<String, Place>,
@@ -104,20 +105,20 @@ impl Files {
     }
 
     /// The result of the build `id`, or `None` while it is not ended.
-    pub fn result(&self, id: &str) -> io::Result<Option<BuildResult>> {
-        self.json(&format!("builds/{id}.json"))
+    pub fn result(&self, id: &BuildId) -> io::Result<Option<BuildResult>> {
+        self.json(&format!("builds/{}.json", id.key()))
     }
 
     /// Keeps the result of the build `id`, and gives the one that the store has.
-    pub fn keep_result(&self, id: &str, result: BuildResult) -> io::Result<BuildResult> {
-        self.write(&format!("builds/{id}.json"), &serde_json::to_vec(&result)?)?;
+    pub fn keep_result(&self, id: &BuildId, result: BuildResult) -> io::Result<BuildResult> {
+        self.write(&format!("builds/{}.json", id.key()), &serde_json::to_vec(&result)?)?;
         Ok(self.result(id)?.unwrap_or(result))
     }
 
     /// Whether the store has the files of the build `id`, which made the site `site`.
-    pub fn has_build(&self, id: &str, site: &str) -> bool {
+    pub fn has_build(&self, id: &BuildId, site: &str) -> bool {
         let files = [
-            format!("builds/{id}.json"),
+            format!("builds/{}.json", id.key()),
             format!("sites/{site}.json"),
             format!("sites/{site}.tar"),
         ];

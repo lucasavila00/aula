@@ -1,16 +1,16 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT repository FROM archived_repositories",
+  "query": "SELECT id AS \"id: BuildId\" FROM builds WHERE state IN ('accepted', 'queued', 'running')",
   "describe": {
     "columns": [
       {
-        "name": "repository",
+        "name": "id: BuildId",
         "ordinal": 0,
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "archived_repositories",
-            "name": "repository"
+            "table": "builds",
+            "name": "id"
           }
         }
       }
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "4ca1e330e92cf175fb17f9d3e1615cd89f160bf82533a5bbd2317fd53c96c6b9"
+  "hash": "833676d0064aa26841b50ca11dad3d6f3ef4db235d4c1cb0242b26404c26d47e"
 }

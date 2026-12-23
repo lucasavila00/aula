@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use aula_cloud_contract::{
     BranchPath, BranchProps, BranchRow, BranchVideo, BranchVideoPath, BranchesProps, CommitDetail,
-    CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, DiffFromKind, RepositoryPath,
+    CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, DiffFromKind, ProjectPath,
     VideoDiffProps,
 };
 use aula_git_server::{CommitId, DraftState};
@@ -17,19 +17,20 @@ use super::view::{
     Project, View, behind, drafts_href, iso_time, links_of, missing, project_href, reading,
     relative_time, squashed_of,
 };
+use crate::projects::Address;
 use crate::records::{Build, current, name_of, newest};
 
 /// The commits of the page of a history, and those that **Show more** adds.
 const COMMITS: usize = 30;
 
-pub fn draft_href(repository: &str, branch: &str) -> String {
-    let path = BranchPath { repository: repository.to_owned(), branch: branch.to_owned() };
+pub fn draft_href(address: &Address, branch: &str) -> String {
+    let path = BranchPath { address: address.to_string(), branch: branch.to_owned() };
     aula_cloud_contract::DRAFT.href(&path, &())
 }
 
-fn video_href(repository: &str, branch: &str, video: &str) -> String {
-    let (repository, branch) = (repository.to_owned(), branch.to_owned());
-    let path = BranchVideoPath { repository, video: video.to_owned(), branch };
+fn video_href(address: &Address, branch: &str, video: &str) -> String {
+    let (address, branch) = (address.to_string(), branch.to_owned());
+    let path = BranchVideoPath { address, video: video.to_owned(), branch };
     aula_cloud_contract::DRAFT_VIDEO.href(&path, &())
 }
 
@@ -55,11 +56,11 @@ fn retryable(builds: &[Build]) -> bool {
 pub async fn drafts(
     app: WebApp,
     request: Request,
-    path: RepositoryPath,
+    path: ProjectPath,
     (): (),
 ) -> Result<BranchesProps, Reply> {
     let view = View::of(&app, &request).await?;
-    let project = view.project(&path.repository)?;
+    let project = view.project(&path.address).await?;
     let names = app.server.draft_names(&project.id).await?;
     let mut branches = Vec::new();
     for (branch, head) in project.drafts() {
@@ -98,35 +99,35 @@ pub async fn draft_page(
     refused: Option<String>,
 ) -> Result<BranchProps, Reply> {
     let server = &view.server;
-    let project = view.project(&path.repository)?;
-    let (repository, branch) = (&project.id, path.branch.as_str());
+    let project = view.project(&path.address).await?;
+    let (id, address, branch) = (&project.id, &project.address, path.branch.as_str());
     if branch == "main" {
-        return Err(redirect(project_href(repository)));
+        return Err(redirect(project_href(address)));
     }
     let head = project.refs.branch(branch).ok_or_else(|| missing("no draft at this link"))?;
     let commit = head.as_str();
     let versions = project.versions()?;
-    let builds = server.builds_of(repository, commit).await?;
+    let builds = server.builds_of(id, commit).await?;
     let passed = current(&builds);
     let older = match passed {
         Some(_) => None,
-        None => server.newest_passed(repository, branch).await?,
+        None => server.newest_passed(id, branch).await?,
     };
     let current_videos = match passed.or(older.as_ref()) {
-        Some(build) => server.tab_videos(build)?,
+        Some(build) => server.tab_videos(address, build)?,
         None => None,
     };
     let published = match project.refs.main() {
-        Some(main) => server.builds_of(repository, main.as_str()).await?,
+        Some(main) => server.builds_of(id, main.as_str()).await?,
         None => Vec::new(),
     };
     let published: HashMap<_, _> = server
-        .videos(current(&published), None)?
+        .videos(address, current(&published), None)?
         .into_iter()
         .map(|video| (video.video, video.link))
         .collect();
-    let videos = server.videos(passed, Some(commit))?.into_iter();
-    let href = |video: &str| Some(video_href(repository, branch, video));
+    let videos = server.videos(address, passed, Some(commit))?.into_iter();
+    let href = |video: &str| Some(video_href(address, branch, video));
     let base = base_of(&project, &versions, head)?;
     let changes = server.changes(&project, &base, commit, None, href).await?;
     let author = reading(|| project.commit(head))?.map(|commit| commit.author);
@@ -134,9 +135,9 @@ pub async fn draft_page(
     let version = versions.iter().find(|version| version.draft == branch);
     let site = passed.map(|build| server.site(build)).transpose()?.flatten();
     Ok(BranchProps {
-        bar: view.bar_in_project(repository, drafts_href(repository)),
-        repository: repository.clone(),
-        name: server.branch_name(repository, branch).await?,
+        bar: view.bar_in_project(&project, drafts_href(address)),
+        address: address.to_string(),
+        name: server.branch_name(id, branch).await?,
         commit: commit.to_owned(),
         time: author.as_ref().map(|author| iso_time(author.time)).unwrap_or_default(),
         author: author.map(|author| author.name).unwrap_or_default(),
@@ -144,7 +145,7 @@ pub async fn draft_page(
         version: version.map(|version| version.number),
         check: server.check(&builds)?,
         retryable: retryable(&builds),
-        builds: builds.iter().map(|build| view.row_of(build, &versions)).collect(),
+        builds: View::rows_of(&project, &builds, &versions),
         commits: squashed.iter().map(squashed_of).collect(),
         videos: videos
             .map(|video| BranchVideo { main: published.get(&video.video).cloned(), video })
@@ -166,25 +167,25 @@ pub async fn video(
     (): (),
 ) -> Result<VideoDiffProps, Reply> {
     let view = View::of(&app, &request).await?;
-    let project = view.project(&path.repository)?;
-    let (repository, branch) = (&project.id, &path.branch);
+    let project = view.project(&path.address).await?;
+    let (address, branch) = (&project.address, &path.branch);
     if branch == "main" {
-        return Err(redirect(project_href(repository)));
+        return Err(redirect(project_href(address)));
     }
     let head = project.refs.branch(branch).ok_or_else(|| missing("no draft at this link"))?;
     let versions = project.versions()?;
-    let href = |video: &str| Some(video_href(repository, branch, video));
+    let href = |video: &str| Some(video_href(address, branch, video));
     let base = base_of(&project, &versions, head)?;
     let changes = app.server.changes(&project, &base, head.as_str(), None, href).await?;
     let changes = changes.ok_or_else(|| missing("the changes show when the build passes"))?;
     let video = changes.videos.iter().find(|video| video.id == path.video).cloned();
     let video = video.ok_or_else(|| missing(format!("this draft has no video {}", path.video)))?;
-    let name = app.server.branch_name(repository, branch).await?;
+    let name = app.server.branch_name(&project.id, branch).await?;
     Ok(VideoDiffProps {
-        bar: view.bar_in_project(repository, project_href(repository)),
-        repository: repository.clone(),
+        bar: view.bar_in_project(&project, project_href(address)),
+        address: address.to_string(),
         video,
-        from: DiffFrom { kind: DiffFromKind::Draft, name, href: draft_href(repository, branch) },
+        from: DiffFrom { kind: DiffFromKind::Draft, name, href: draft_href(address, branch) },
         base,
         changes,
     })
@@ -207,7 +208,7 @@ pub async fn commits_page(
     shown: usize,
 ) -> Result<CommitsProps, Reply> {
     let server = &view.server;
-    let project = view.project(&path.repository)?;
+    let project = view.project(&path.address).await?;
     if project.refs.branch(&path.branch).is_none() {
         return Err(missing("no draft at this link"));
     }
@@ -221,10 +222,10 @@ pub async fn commits_page(
         commits.push(row_of(&commit, server.check(&builds)?));
     }
     Ok(CommitsProps {
-        bar: view.bar_in_project(&project.id, project_href(&project.id)),
+        bar: view.bar_in_project(&project, project_href(&project.address)),
         name: server.branch_name(&project.id, &path.branch).await?,
-        repository: project.id,
-        repository_name: project.name,
+        address: project.address.to_string(),
+        project_name: project.name,
         branch: path.branch.clone(),
         commits,
         has_more,
@@ -260,7 +261,7 @@ pub async fn commit(
 ) -> Result<CommitProps, Reply> {
     let view = View::of(&app, &request).await?;
     let server = &app.server;
-    let project = view.project(&path.repository)?;
+    let project = view.project(&path.address).await?;
     let id = CommitId::parse(&path.commit).ok_or_else(|| missing("not found"))?;
     let commit = reading(|| project.commit(&id))?;
     let commit = commit.ok_or_else(|| missing("no commit at this link"))?;
@@ -276,18 +277,18 @@ pub async fn commit(
     let changes = server.changes(&project, &base, id.as_str(), None, |_| None).await?;
     let site = passed.map(|build| server.site(build)).transpose()?.flatten();
     Ok(CommitProps {
-        bar: view.bar_in_project(&project.id, project_href(&project.id)),
+        bar: view.bar_in_project(&project, project_href(&project.address)),
         name,
         branch,
         commit: CommitDetail {
             commit: row_of(&commit, server.check(&builds)?),
-            videos: links_of(server.videos(passed, Some(id.as_str()))?),
-            builds: builds.iter().map(|build| view.row_of(build, &versions)).collect(),
+            videos: links_of(server.videos(&project.address, passed, Some(id.as_str()))?),
+            builds: View::rows_of(&project, &builds, &versions),
         },
         changes,
         base,
         behind: behind(server, site.as_ref()),
         retryable: retryable(&builds),
-        repository: project.id,
+        address: project.address.to_string(),
     })
 }

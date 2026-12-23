@@ -2,9 +2,9 @@
 //!
 //! | Link | What it plays |
 //! | --- | --- |
-//! | `/r/<repository>/<video>/` | The published video |
-//! | `/r/<repository>/@<commit>/<video>/` | The video of the build of a commit |
-//! | `/r/<repository>/@<commit>/` | The first page of the site of that build |
+//! | `/r/<address>/<video>/` | The published video |
+//! | `/r/<address>/@<commit>/<video>/` | The video of the build of a commit |
+//! | `/r/<address>/@<commit>/` | The first page of the site of that build |
 
 use aula_cloud_contract::{TopBarData, TopBarDraft, VideoPath, VideoProps};
 use aula_contract::BuildRoot;
@@ -25,17 +25,18 @@ pub async fn video(
     (): (),
 ) -> Result<VideoProps, Reply> {
     let no_video = || missing("no video at this link");
-    let (repository, rest) = path.link.split_once('/').ok_or_else(no_video)?;
+    let (address, rest) = path.link.split_once('/').ok_or_else(no_video)?;
     let (commit, page) = split(rest);
     let video = page.strip_suffix('/').unwrap_or_default();
     if !page.is_empty() && video.is_empty() {
         return Err(no_video());
     }
     let view = View::of(&app, &request).await?;
-    let project = view.project(repository)?;
+    let project = view.project(address).await?;
+    let address = &project.address;
     let at = commit.as_ref().or_else(|| project.refs.main());
-    let at = at.ok_or_else(|| missing(format!("{repository} has no published video")))?;
-    let builds = app.server.builds_of(repository, at.as_str()).await?;
+    let at = at.ok_or_else(|| missing(format!("{address} has no published video")))?;
+    let builds = app.server.builds_of(&project.id, at.as_str()).await?;
     let no_build = || missing("the video has no build yet");
     let build = current(&builds).ok_or_else(no_build)?;
     let result = app.server.result(build)?.ok_or_else(no_build)?;
@@ -50,21 +51,21 @@ pub async fn video(
             Some(head) => state_of(&project, &build.branch, head),
             None => return Err(no_video()),
         };
-        let href = draft_href(repository, &build.branch);
-        let bar = view.bar_in_project(repository, drafts_href(repository));
+        let href = draft_href(address, &build.branch);
+        let bar = view.bar_in_project(&project, drafts_href(address));
         TopBarData { draft: Some(TopBarDraft { state, href }), ..bar }
     } else {
-        view.bar_in_project(repository, project_href(repository))
+        view.bar_in_project(&project, project_href(address))
     };
     let known = if video.is_empty() {
         if commit.is_none() {
-            return Err(redirect(project_href(repository)));
+            return Err(redirect(project_href(address)));
         }
         if site.site.root != BuildRoot::Video {
             return Ok(VideoProps {
                 bar,
-                repository: repository.to_owned(),
-                title: project.name,
+                address: address.to_string(),
+                title: project.name.clone(),
                 frame: frame("").await?,
             });
         }
@@ -75,7 +76,7 @@ pub async fn video(
     let known = known.ok_or_else(no_video)?;
     Ok(VideoProps {
         bar,
-        repository: repository.to_owned(),
+        address: address.to_string(),
         title: known.title.clone(),
         frame: frame(&known.page).await?,
     })

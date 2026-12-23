@@ -1,8 +1,9 @@
-//! The git server of aula-cloud: git's smart HTTP for `/git/<repository>.git`, the rules of a
+//! The git server of aula-cloud: git's smart HTTP for `/git/<address>.git`, the rules of a
 //! push, Publish and Close. Its contract is `docs/contracts/git.md`.
 //!
 //! It is a separate crate because it is only git. It has no database, no sign-in and no builds: the
-//! server that uses it says who a token is and what to do after a push (`Host`).
+//! server that uses it says which repository an address opens, who a token is and what to do after a push
+//! (`Host`).
 //!
 //! It runs the program `/usr/bin/git`, with a clean environment and no configuration of the machine
 //! or the user. It never searches `PATH`. A repository is one bare repository in the folder of
@@ -56,7 +57,7 @@ mod repositories;
 
 pub use hook::pre_receive;
 pub use http::{Access, Host, Permission, Push, router};
-pub use ids::{CommitId, RepositoryId};
+pub use ids::{CommitId, RepositoryId, is_name};
 pub use publish::{Publish, Published};
 pub use read::{
     Commit, DraftState, Entry, EntryType, Refs, Repository, Signature, Squashed, Version,

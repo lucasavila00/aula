@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT email FROM git_tokens WHERE id = ? AND repository = ? AND expires_at > ?",
+  "query": "SELECT email FROM git_tokens WHERE id = ? AND project = ? AND expires_at > ?",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "7649b1a6583eb62033cf8cbbf2b0572692fa346e0c69b82993899516ce256f23"
+  "hash": "fa3095dba6ec34955202563a4270ef1278a45e6ab9a5c57255b17d5d8ebee958"
 }

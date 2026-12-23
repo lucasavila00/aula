@@ -1,7 +1,7 @@
 //! The code of a project: the web app reads the files and the commits with
 //! `/api/artifacts/` (`artifacts.rs`). The page only says where it is.
 
-use aula_cloud_contract::{CodeLocation, CodePath, CodeProps, RepositoryPath};
+use aula_cloud_contract::{CodeLocation, CodePath, CodeProps, ProjectPath};
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
@@ -10,10 +10,10 @@ use super::view::{Project, View, missing};
 pub async fn root(
     app: WebApp,
     request: Request,
-    path: RepositoryPath,
+    path: ProjectPath,
     (): (),
 ) -> Result<CodeProps, Reply> {
-    let path = CodePath { repository: path.repository, path: String::new() };
+    let path = CodePath { address: path.address, path: String::new() };
     folder(app, request, path, ()).await
 }
 
@@ -25,7 +25,7 @@ pub async fn folder(
     (): (),
 ) -> Result<CodeProps, Reply> {
     let view = View::of(&app, &request).await?;
-    let project = view.project(&path.repository)?;
+    let project = view.project(&path.address).await?;
     let (at, path) = split(&project, &path.path);
     let location = location(&project, at, path, None);
     let head = view.head_of(&project).await?;
@@ -40,7 +40,7 @@ pub async fn file(
     (): (),
 ) -> Result<CodeProps, Reply> {
     let view = View::of(&app, &request).await?;
-    let project = view.project(&path.repository)?;
+    let project = view.project(&path.address).await?;
     let (at, file) = split(&project, &path.path);
     if file.is_empty() {
         return Err(missing("no file at this link"));
@@ -59,7 +59,7 @@ fn location(
     file: Option<String>,
 ) -> Option<CodeLocation> {
     let known = at != "main" || project.refs.main().is_some();
-    known.then(|| CodeLocation { repo: project.id.clone(), at, path: Some(path), file })
+    known.then(|| CodeLocation { repo: project.address.to_string(), at, path: Some(path), file })
 }
 
 /// The ref and the path of a link. The name of a branch can have a `/`: the longest branch that starts

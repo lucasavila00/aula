@@ -11,6 +11,7 @@ use serde::Deserialize;
 
 use super::view::{Project, reading};
 use crate::answer::Failure;
+use crate::projects::ProjectId;
 use crate::records::current;
 use crate::server::Server;
 use crate::stored::{End, seconds};
@@ -84,7 +85,7 @@ impl Server {
         let Diff { aula, videos } = serde_json::from_str(&diff)?;
         let videos = videos.into_iter().map(|video| {
             let commit = if video.state == ChangeState::Removed { base } else { Some(commit) };
-            let link = self.video_link(&project.id, commit, &video.id);
+            let link = self.video_link(&project.address, commit, &video.id);
             let href = href(&video.id);
             video_change(video, before.as_ref(), &head, link, href)
         });
@@ -95,8 +96,12 @@ impl Server {
     }
 
     /// The snapshot of the current build of a commit.
-    async fn snapshot(&self, repository: &str, commit: &str) -> Result<Option<Snapshot>, Failure> {
-        let builds = self.builds_of(repository, commit).await?;
+    async fn snapshot(
+        &self,
+        project: &ProjectId,
+        commit: &str,
+    ) -> Result<Option<Snapshot>, Failure> {
+        let builds = self.builds_of(project, commit).await?;
         let Some(build) = current(&builds) else { return Ok(None) };
         Ok(match self.result(build)?.map(|result| result.end) {
             Some(End::Passed { snapshot, .. }) => Some(snapshot),

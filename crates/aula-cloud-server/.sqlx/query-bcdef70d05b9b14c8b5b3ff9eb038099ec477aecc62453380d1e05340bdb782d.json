@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT name FROM drafts WHERE repository = ? AND branch = ?",
+  "query": "SELECT name FROM drafts WHERE project = ? AND branch = ?",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "0e9e47b614d8edf76be53eac9f5556f67ead6c14bd1d541bcf349f9e611e86ed"
+  "hash": "bcdef70d05b9b14c8b5b3ff9eb038099ec477aecc62453380d1e05340bdb782d"
 }

@@ -1,27 +1,27 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT repository, name FROM repository_names",
+  "query": "SELECT id AS \"id: BuildId\", site AS \"site!\" FROM builds WHERE state = 'passed' AND site IS NOT NULL",
   "describe": {
     "columns": [
       {
-        "name": "repository",
+        "name": "id: BuildId",
         "ordinal": 0,
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "repository_names",
-            "name": "repository"
+            "table": "builds",
+            "name": "id"
           }
         }
       },
       {
-        "name": "name",
+        "name": "site!",
         "ordinal": 1,
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "repository_names",
-            "name": "name"
+            "table": "builds",
+            "name": "site"
           }
         }
       }
@@ -31,8 +31,8 @@
     },
     "nullable": [
       false,
-      false
+      true
     ]
   },
-  "hash": "c2ab0c7a5793cf6a6430bdeb6635ec2c8862bb679804398f039a49fe34f4d7ce"
+  "hash": "5def04554bba6e373067cb30c69084be83a4b1d5f96e8050574696bd476bb9b0"
 }

@@ -1,10 +1,10 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, repository, branch, \"commit\", n, state AS \"state: StateColumn\", step, site,\n                 error, warnings, created_at, queued_at, ended_at FROM builds WHERE repository = ? AND branch = ? AND state = 'passed'\n             ORDER BY created_at DESC, n DESC LIMIT 1",
+  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\", step, site, error, warnings, created_at, queued_at,\n                 ended_at FROM builds WHERE (?1 IS NULL OR project = ?1) AND (?2 IS NULL OR branch = ?2)\n             AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)\n             ORDER BY created_at DESC, id DESC LIMIT 50",
   "describe": {
     "columns": [
       {
-        "name": "id",
+        "name": "id: BuildId",
         "ordinal": 0,
         "type_info": "Text",
         "origin": {
@@ -15,13 +15,13 @@
         }
       },
       {
-        "name": "repository",
+        "name": "project: ProjectId",
         "ordinal": 1,
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "builds",
-            "name": "repository"
+            "name": "project"
           }
         }
       },
@@ -166,5 +166,5 @@
       true
     ]
   },
-  "hash": "1bf5de4b966cde41dc13b78e6b84e9351911df56875d8292aa1a68a7f3d7abd6"
+  "hash": "a5bef682e506ffaf923fabea24f09ccb6088963954c9f8fcbcc6eb8bd754ee41"
 }
