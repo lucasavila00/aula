@@ -123,7 +123,9 @@ export function PlayLink({
 /** The thumbnail of the video: a 16:9 box of the colour of the player box. A host paints its
  * picture as the child (the player does: a canvas), or gives its still URL. A box with a still is
  * light, so a light still has no dark line at its round corners. An error shows its
- * text as the child. */
+ * text as the child. The box is `contain-strict`: a picture that comes or goes does not lay out the
+ * row again. In Firefox, that layout snaps the row back to its last card and stops the scroll of an
+ * arrow. */
 export function Thumbnail({
   video,
   className,
@@ -140,7 +142,7 @@ export function Thumbnail({
   return (
     <span
       ref={boxRef}
-      className={`thumbnail block aspect-video overflow-hidden ${still == null || still === "" ? "bg-stage" : "bg-page-hover"} ${className ?? ""}`}
+      className={`thumbnail block aspect-video overflow-hidden contain-strict ${still == null || still === "" ? "bg-stage" : "bg-page-hover"} ${className ?? ""}`}
       data-video={video}
     >
       {children ??
