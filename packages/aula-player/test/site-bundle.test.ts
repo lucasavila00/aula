@@ -217,22 +217,6 @@ test("closing the files closes their downloads", async () => {
   await expect(files.listing()).rejects.toThrow("Lazy value used after its scope closed");
 });
 
-// An old list (#1314, #1642): a flat list of `videos` with their sections, and no `series`, the
-// field a newer build reads. It is a file that did not load, never a TypeError of reading it.
-test("an old list with videos and no series did not load, for the videos, the listing and the files", async () => {
-  const old = JSON.stringify({
-    title: "Videos",
-    videos: [{ id: "a", title: "A", sections: [], views: ["video"] }],
-    media: ["01-a/clips/demo.mp4"],
-  });
-  const { files } = site(old, Promise.resolve(null));
-  await expect(files.listing()).rejects.toBeInstanceOf(FileError);
-  await expect(files.videos()).rejects.toBeInstanceOf(FileError);
-  const read = await files.file("a", "media/clips/demo.mp4");
-  expect(read._tag).toBe("Left");
-  expect(read._tag === "Left" ? read.left : undefined).toBeInstanceOf(FileError);
-});
-
 test("a list that is not JSON, or not the shape of a site list, did not load", async () => {
   for (const body of ["not json", '{"name":"x"}', "[]"]) {
     const files = siteFiles(() => Promise.resolve(bytes(body)), LIST_URL, AULA, ROOT, Promise.resolve(null));

@@ -41,7 +41,7 @@ One SQL file, `crates/aula-cloud-server/migrations/0001_tables.sql`, has all the
 | Before aula v1 | Edit the file in place. Do not add a second file. Each install then needs a [reset](27-cloud-reset-before-v1.md). |
 | From aula v1 | The file never changes. Each change is a new numbered file, and it goes only forward. An install upgrades from each 1.x release to each later 1.x release, and keeps all its data. |
 
-The server does not start on a database that another text of the file made, also when only a comment is different. Its error says to reset the install.
+The server does not start on a database that another text of the file made, also when only a comment is different. Its error says to start with new, empty volumes.
 
 ## A build is a child process
 
