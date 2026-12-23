@@ -6,6 +6,7 @@
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
+import type { CompilerHost } from "typescript";
 
 import { type Diagnostic, error, parseJson } from "aula-engine";
 import { type BundledWorkspace, PROVIDED_IMPORTS, SOURCE_PREFIX } from "aula-project";
@@ -19,28 +20,29 @@ const NO_TYPES = 7016;
 
 /** The compiler host on the files of the run, with the text `entry` as the file `entryFile`. */
 function compilerHost(
-  { fs, repositoryModules: { types } }: Capabilities<FsCapability | RepositoryModulesCapability>,
+  capabilities: Capabilities<FsCapability | RepositoryModulesCapability>,
   ts: TypeScript,
   root: string,
   entryFile: string,
   entry: string,
-): import("typescript").CompilerHost {
-  const isFile = (file: string): boolean => fs.existsSync(file) && fs.statSync(file).isFile();
-  const readFile = (file: string): string | undefined => {
+): CompilerHost {
+  const lib = path.join(capabilities.repositoryModules.types, "lib");
+  const isFile = (file: string): boolean => capabilities.fs.existsSync(file) && capabilities.fs.statSync(file).isFile();
+  const readFile = (file: string) => {
     if (file === entryFile) return entry;
-    return isFile(file) ? fs.readFileSync(file, "utf8") : undefined;
+    return isFile(file) ? capabilities.fs.readFileSync(file, "utf8") : undefined;
   };
-  const host: import("typescript").CompilerHost = {
+  const host: CompilerHost = {
     fileExists: (file) => file === entryFile || isFile(file),
     readFile,
-    directoryExists: (folder) => fs.existsSync(folder) && fs.statSync(folder).isDirectory(),
-    realpath: (file) => (fs.existsSync(file) ? fs.realpathSync(file) : file),
+    directoryExists: (folder) => capabilities.fs.existsSync(folder) && capabilities.fs.statSync(folder).isDirectory(),
+    realpath: (file) => (capabilities.fs.existsSync(file) ? capabilities.fs.realpathSync(file) : file),
     getSourceFile: (file, options) => {
       const text = readFile(file);
       return text == null ? undefined : ts.createSourceFile(file, text, options);
     },
-    getDefaultLibLocation: () => path.join(types, "lib"),
-    getDefaultLibFileName: (options) => path.join(types, "lib", ts.getDefaultLibFileName(options)),
+    getDefaultLibLocation: () => lib,
+    getDefaultLibFileName: (options) => path.join(lib, ts.getDefaultLibFileName(options)),
     getCurrentDirectory: () => root,
     getCanonicalFileName: (file) => file,
     useCaseSensitiveFileNames: () => true,
@@ -50,7 +52,7 @@ function compilerHost(
       literals.map(({ text }) =>
         ts.resolveModuleName(
           text,
-          PROVIDED_IMPORTS[text] == null ? from : path.join(types, "index.ts"),
+          PROVIDED_IMPORTS[text] == null ? from : path.join(capabilities.repositoryModules.types, "index.ts"),
           options,
           host,
           cache,
@@ -58,9 +60,12 @@ function compilerHost(
         ),
       ),
   };
-  const cache = ts.createModuleResolutionCache(root, host.getCanonicalFileName);
+  const cache = ts.createModuleResolutionCache(root, (file) => file);
   return host;
 }
+
+/** The place of `diagnostic` as one text. */
+const placeOf = ({ location: at }: Diagnostic): string => `${at?.file}:${at?.line}:${at?.col}`;
 
 /** The type errors of the author's files in the folder `root` that the module `entry` imports, with the errors of
  * the modules of `bundled` that do not build. None when there is no type error. `entry` is the text of the module
@@ -72,26 +77,26 @@ export async function typeErrors(
   entry: string,
   { bundle, broken }: BundledWorkspace,
 ): Promise<Diagnostic[]> {
-  const { fs, repositoryModules } = capabilities;
-  const ts = await repositoryModules.typescript();
-  const config = parseJson(await fs.readFile(path.join(repositoryModules.types, "tsconfig.json"), "utf8"));
+  const ts = await capabilities.repositoryModules.typescript();
+  const config = parseJson(
+    await capabilities.fs.readFile(path.join(capabilities.repositoryModules.types, "tsconfig.json"), "utf8"),
+  );
   if (config._tag === "Left") throw config.left;
   const { options } = ts.parseJsonConfigFileContent(
     config.right,
     { fileExists: () => false, readFile: () => undefined, readDirectory: () => [], useCaseSensitiveFileNames: true },
     root,
   );
-  const real = fs.realpathSync(root);
+  const real = capabilities.fs.realpathSync(root);
   const entryFile = path.join(real, entryName);
   const program = ts.createProgram([entryFile], options, compilerHost(capabilities, ts, real, entryFile, entry));
 
-  const placeOf = ({ location: at }: Diagnostic): string => `${at?.file}:${at?.line}:${at?.col}`;
-  const packages = path.join(repositoryModules.types, "node_modules/");
+  const packages = path.join(capabilities.repositoryModules.types, "node_modules/");
   const known = new Set(broken.map(placeOf));
   const found: Diagnostic[] = [];
   for (const source of program.getSourceFiles()) {
     if (source.fileName === entryFile || source.isDeclarationFile || !/\.[cm]?ts$/.test(source.fileName)) continue;
-    const file = path.relative(real, fs.realpathSync(source.fileName));
+    const file = path.relative(real, capabilities.fs.realpathSync(source.fileName));
     const folders = file.split(path.sep);
     // A package, or a file out of the project: not the author's.
     if (folders[0] === ".." || folders.includes("node_modules")) continue;
