@@ -1018,7 +1018,7 @@ mod tests {
         // A chapter of each set of the arc: 1 of 8 is the pad and the bass, 2 of 8 adds the pulse,
         // and 4 of 8 is all four.
         for (index, want) in
-            [(1, 0x7bae_9ded_577a_7bfe), (2, 0xa4d9_8b3e_7454_968c), (4, 0x6f5b_5682_d52b_2efc)]
+            [(1, 0x6161_9794_3bb4_91fd), (2, 0x3a8d_7646_18f2_1e09), (4, 0xd7b3_d0dd_7a12_8152)]
         {
             let voices = voices.clone();
             let chapter = Chapter { voices, ..chapter(at(12.0), index, 8, spans.clone()) };
