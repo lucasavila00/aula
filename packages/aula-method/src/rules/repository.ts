@@ -39,22 +39,16 @@ export type NameStyle = keyof typeof STYLES | "any";
 
 /** The options of `file-names`. */
 export type FileNamesOptions = {
-  /** The style of the names that match each glob pattern of a path from the folder of `aula.json`. A
-   * pattern that ends with `/` is for folders, and each other pattern is for files. The last pattern
-   * that matches applies. A name that matches no pattern has no check. */
+  /** The style of the file names that match each glob pattern of a path from the folder of `aula.json`.
+   * The last pattern that matches applies. A file that matches no pattern has no check. */
   readonly names: Readonly<Record<string, NameStyle>>;
 };
 
-/** `file-names`: the name of a file (before its first dot) or of a folder does not have its style. */
+/** `file-names`: the name of a file, before its first dot, does not have its style. */
 export const fileNames: Rule<FileNamesOptions> = {
-  summary: "The name of a file or a folder does not have the style of its pattern.",
+  summary: "The name of a file does not have the style of its pattern.",
   options: {
-    names: {
-      "**/": "kebab-case",
-      "**": "kebab-case",
-      "**/*.{ttf,otf}": "any",
-      "**/{README,CHANGELOG,LICENSE,NOTICE,AGENTS,CLAUDE,SKILL,GUIDE,OFL}*": "any",
-    },
+    names: { "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}": "kebab-case" },
   },
   create({ names }) {
     const patterns = Object.entries(names).toReversed();
@@ -68,20 +62,17 @@ export const fileNames: Rule<FileNamesOptions> = {
           });
         }
         if (unknown.length > 0) return;
-        for (const { path, kind, place } of files) {
-          const found = patterns.find(
-            ([pattern]) =>
-              pattern.endsWith("/") === (kind === "folder") && matchesGlob(pattern.replace(/\/$/, ""), path),
-          );
+        for (const { path, place } of files) {
+          const found = patterns.find(([pattern]) => matchesGlob(pattern, path));
           if (found == null || found[1] === "any") continue;
           const [pattern, style] = found;
           const name = path.slice(path.lastIndexOf("/") + 1);
-          const dot = kind === "folder" ? -1 : name.indexOf(".");
+          const dot = name.indexOf(".");
           const stem = (dot < 0 ? name : name.slice(0, dot)).normalize("NFC");
           if (STYLES[style].has.test(stem)) continue;
           const better = STYLES[style].of(wordsOf(stem));
           report({
-            message: `the ${kind} name ${name} is not ${style} (the pattern ${pattern})`,
+            message: `the file name ${name} is not ${style} (the pattern ${pattern})`,
             hint: better === "" ? `give it a ${style} name` : `rename it to ${better}${dot < 0 ? "" : name.slice(dot)}`,
             at: place,
           });

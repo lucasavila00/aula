@@ -112,7 +112,7 @@ The storyboard is the `metaphor` and the `camera` of each chapter, the `storyboa
 
 1. **Each module is at its place.** The module of a video is `<id>/index.ts`, and its chapters are directly in that folder. Code that two or more videos use is in `shared/`. Refer to [Repository layout](reference/cli.md#repository-layout). [check: `repository-layout`]
 2. **A video imports only its own folder, `shared/` and packages.** [check: `repository-import`]
-3. **Each file and folder has a name in `kebab-case`,** unless the theme gives another style. [check: `file-names`]
+3. **Each code file (`.ts`, `.js` and the like) has a name in `kebab-case`,** unless the theme gives another style. [check: `file-names`]
 
 ## Priorities
 
