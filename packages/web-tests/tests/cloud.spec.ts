@@ -2399,7 +2399,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step("the bar of a published video opens its playlist, and Play and each video are visits", async () => {
     const desktop = page.viewportSize();
     const bar = page.getByRole("navigation", { name: "Playlist" });
-    const main = page.getByRole("main");
+    const content = page.getByRole("main");
     for (const width of [1920, 375]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(published("two-columns"));
@@ -2408,8 +2408,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await bar.getByRole("link", { name: /Finance/ }).click();
       await page.waitForURL(new RegExp(`^${APP}/projects/finance/playlists/[^/]+$`));
       const playlist = page.url();
-      await expect(main.getByRole("heading", { level: 1, name: "Finance", exact: true })).toBeVisible();
-      await main.getByRole("link", { name: /Two Columns Short/ }).click();
+      await expect(content.getByRole("heading", { level: 1, name: "Finance", exact: true })).toBeVisible();
+      await content.getByRole("link", { name: /Two Columns Short/ }).click();
       await page.waitForURL(published("two-columns-short"));
       await expect(bar).toContainText("2 of 2");
       expect(loads).toBe(loaded);
@@ -2418,7 +2418,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(bar).toContainText("2 of 2");
       await page.goBack();
       await expect(page).toHaveURL(playlist);
-      await main.getByRole("link", { name: "Play", exact: true }).click();
+      await content.getByRole("link", { name: "Play", exact: true }).click();
       await page.waitForURL(published("two-columns"));
     }
     if (desktop != null) await page.setViewportSize(desktop);
