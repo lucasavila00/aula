@@ -10,7 +10,7 @@ const phonemize = reader({}, "es");
 test("the engine gives the voice the tokens of the Python model", { timeout: 120_000 }, async () => {
   await using _run = await videoRun(engineCapabilities);
   const python = pythonTokens("es");
-  expect(python.length).toBe(122);
+  expect(python.length).toBe(363);
   expect(
     await engineTokens(
       "es",
@@ -53,6 +53,7 @@ test("the Spanish rules of the lexicon are said as words, then read by the G2P",
     ["cuesta $ 3,5 millones", "cuesta 3,5 millones de pesos"],
     ["cuesta US$ 20", "cuesta 20 dólares"],
     ["en 12%", "en 12 por ciento"],
+    ["Mira la figura No. 5. Es clara.", "Mira la figura número 5. Es clara."],
   ];
   for (const [text, words] of pairs) {
     expect(await phonemize(text)).toBe(await phonemize(words));

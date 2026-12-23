@@ -168,6 +168,13 @@ pub const CLAUSE: &str = ",;:";
 /// The closing marks that can come after the mark of a sentence or a clause.
 pub const CLOSING: &str = "\"”’')]»";
 
+/// True when `before` ends with the "No." of the number that `after` starts with ("figura No. 5"):
+/// its full stop does not end a sentence.
+pub fn is_number_sign(before: &str, after: &str) -> bool {
+    before.strip_suffix("No.").is_some_and(|rest| !rest.ends_with(char::is_alphanumeric))
+        && after.starts_with(char::is_numeric)
+}
+
 /// True for a mark that can end a token after its word.
 pub fn is_end_mark(c: char) -> bool {
     [FINAL, CLAUSE, CLOSING].iter().any(|marks| marks.contains(c))

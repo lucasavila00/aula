@@ -9,7 +9,7 @@ const phonemize = reader({}, "pt-br");
 test("the engine gives the voice the tokens of the Python model", { timeout: 120_000 }, async () => {
   await using _run = await videoRun(engineCapabilities);
   const python = pythonTokens("pt-br");
-  expect(python.length).toBe(139);
+  expect(python.length).toBe(397);
   expect(
     await engineTokens(
       "pt-br",
