@@ -1,16 +1,18 @@
 //! The home page, and the page of a project: the published videos.
 
+use std::collections::HashMap;
 use std::io;
 
 use aula_cloud_contract::{
-    ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow, Published, Series, SiteRoot,
-    VideosProps,
+    ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow, Published, PublishedVideo,
+    Series, SiteRoot, VideosProps,
 };
 use aula_contract::BuildRoot;
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
 use super::view::{Project, View};
+use crate::answer::Failure;
 use crate::records::{Build, current};
 use crate::server::Server;
 
@@ -68,13 +70,27 @@ pub async fn published(server: &Server, project: &Project) -> Result<Published, 
         None => Vec::new(),
     };
     Ok(match current(&builds) {
-        Some(build) => series_of(server, project, build)?,
+        Some(build) => series_of(server, project, build).await?,
         None => Published { kind: SiteRoot::Series, series: Vec::new() },
     })
 }
 
-fn series_of(server: &Server, project: &Project, build: &Build) -> io::Result<Published> {
-    let videos = server.videos(&project.address, Some(build), None)?;
+async fn series_of(
+    server: &Server,
+    project: &Project,
+    build: &Build,
+) -> Result<Published, Failure> {
+    let lost = match server.snapshot(&project.id, &build.commit).await? {
+        Some(snapshot) => server.lost_comments(&project.id, &snapshot).await?,
+        None => HashMap::new(),
+    };
+    let videos = server.videos(&project.address, Some(build), None)?.into_iter();
+    let videos: Vec<_> = videos
+        .map(|video| PublishedVideo {
+            lost_comments: lost.get(&video.video).copied().unwrap_or_default(),
+            video,
+        })
+        .collect();
     let site = server.site(build)?;
     let site =
         site.ok_or_else(|| io::Error::other(format!("{} has no site", build.id.key())))?.site;
@@ -83,7 +99,7 @@ fn series_of(server: &Server, project: &Project, build: &Build) -> io::Result<Pu
         videos: series
             .videos
             .iter()
-            .filter_map(|id| videos.iter().find(|video| video.video == *id).cloned())
+            .filter_map(|id| videos.iter().find(|one| one.video.video == *id).cloned())
             .collect(),
     });
     Ok(Published {

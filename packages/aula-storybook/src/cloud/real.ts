@@ -37,6 +37,8 @@ function branch(props: object): BranchProps {
       "current",
       "changes",
       "base",
+      "fixes",
+      "removed",
     ])
   ) {
     throw new Error("a draft page of real/ has an older shape: run cloud-fixtures.ts again");

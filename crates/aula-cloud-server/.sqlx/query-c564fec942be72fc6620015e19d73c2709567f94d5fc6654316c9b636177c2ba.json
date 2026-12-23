@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT video, \"commit\" FROM comments WHERE id = ? AND project = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "video",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "comments",
+            "name": "video"
+          }
+        }
+      },
+      {
+        "name": "commit",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "comments",
+            "name": "commit"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "c564fec942be72fc6620015e19d73c2709567f94d5fc6654316c9b636177c2ba"
+}

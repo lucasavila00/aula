@@ -9,6 +9,7 @@ import { useState } from "react";
 import type { ProjectCounts as Counts, ProjectRow } from "./generated/contract.ts";
 import { countLine, plural } from "./page-texts.ts";
 import type { CloudInertiaCapability, CloudShellCapability } from "./capabilities.ts";
+import { LostComments } from "./comments.tsx";
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import { visitHref } from "./links.ts";
 import { MoreMenu } from "./more-menu.tsx";
@@ -123,6 +124,7 @@ export function PlaylistRows({
   /** The heading of the name of a playlist: one level below the name of the project. */
   readonly headingLevel: 2 | 3;
 }) {
+  const lost = new Map(series.flatMap((one) => one.videos).map((video) => [video.video, video.lostComments]));
   const project = codeMode ? `${quoted(name)} (address: ${address})` : quoted(name);
   return (
     <Playlist
@@ -141,6 +143,7 @@ export function PlaylistRows({
       showSeriesTitles={kind !== "video"}
       headingLevel={headingLevel}
       onPlay={(video) => visitHref(capabilities, video.href)}
+      renderNote={(video) => <LostComments count={lost.get(video.id) ?? 0} />}
       renderMenu={(one, video) => {
         const playlist = `the playlist ${quoted(one.title)}`;
         const last = quoted(one.videos.at(-1)?.title ?? "");

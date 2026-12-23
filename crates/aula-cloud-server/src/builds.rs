@@ -20,6 +20,7 @@ use tokio::time::timeout;
 
 use crate::activity::{Action, Draft, record};
 use crate::answer::Failure;
+use crate::comments::close_fixed;
 use crate::making::make;
 use crate::pages::view::reading;
 use crate::paging::page;
@@ -156,7 +157,8 @@ pub async fn retry(
 }
 
 /// Gives the commit of `main` that published `source` the build of `source`: the two have the same tree.
-/// Nothing when it has a build. `person` published the draft `draft`.
+/// Nothing when it has a build. `person` published the draft `draft`. The same transaction closes the
+/// comments that the draft fixes: a server that stops before it leaves no build, and the next start does all.
 pub async fn copy_to_main(
     server: &Server,
     project: &ProjectId,
@@ -191,6 +193,7 @@ pub async fn copy_to_main(
     .await?;
     if inserted.rows_affected() > 0 {
         record(&mut change, person, &published).await?;
+        close_fixed(&mut change, project, draft, main).await?;
     }
     change.commit().await?;
     Ok(())

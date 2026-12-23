@@ -2385,6 +2385,28 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     if (desktop != null) await page.setViewportSize(desktop);
   });
 
+  await step("a comment on a sentence shows below the video until a person closes it", async () => {
+    const answer = await actionAs(session, "/actions/comment/write", "POST", {
+      address: "finance",
+      video: "two-columns",
+      commit: mainVersion(work).commit,
+      chapter: "a-bank-in-two-columns",
+      number: 1,
+      text: "Say what a loan is.",
+      back: "/r/finance/two-columns/",
+    });
+    expect(answer.status).toBe(303);
+    expect((await tool(bearer, "comments", { address: "finance" })).text).toContain("Say what a loan is.");
+    await page.goto(published("two-columns"));
+    const comments = page.getByRole("region", { name: "Comments", exact: true });
+    await expect(comments).toContainText(/#[0-9a-f]{8} alice@example\.com: Say what a loan is\./);
+    const frame = await page.locator("iframe").getAttribute("src");
+    await comments.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(comments).toHaveText("No open comments.");
+    // The video does not load again.
+    expect(await page.locator("iframe").getAttribute("src")).toBe(frame);
+  });
+
   await step("the home page creates a project, and lists the published videos of each repository", async () => {
     await page.goto(`${APP}/`);
     await page.getByRole("button", { name: "New project", exact: true }).click();
