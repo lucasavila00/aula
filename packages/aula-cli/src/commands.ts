@@ -75,7 +75,7 @@ import { Parsers } from "./parsers.ts";
 
 import { tempFolder } from "./temp.ts";
 import { cliVersion } from "./package.ts";
-import { repositoryLayoutWarnings, repositoryPartFindingsOf, withRepository } from "./workspace-load.ts";
+import { repositoryRuleFindings, repositoryPartFindingsOf, withRepository } from "./workspace-load.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = AssetsCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability;
@@ -441,15 +441,16 @@ export async function checkRepository(
         projects.map((each) => each.video),
         built.host,
       );
-      const layout =
+      // The repository hooks of the rules: one call with the files of the repository.
+      const files =
         only.length > 0
           ? []
-          : await repositoryLayoutWarnings(
+          : await repositoryRuleFindings(
               capabilities,
               built,
               projects.map((each) => each.video.id),
             );
-      const seriesFindings = [...series, ...layout];
+      const seriesFindings = [...series, ...files];
       collected.push(...findingsOf(null, null, seriesFindings));
       const placeOf = ({ video }: CheckFinding): number =>
         video == null ? loaded.length : loaded.findIndex(({ label }) => label === video);

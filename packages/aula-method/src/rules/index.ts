@@ -23,6 +23,7 @@ import {
   sharedObjectPlay,
 } from "./layout.ts";
 import { methodMissingSource, methodNoMechanism } from "./method.ts";
+import { fileNames, repositoryImport, repositoryLayout } from "./repository.ts";
 import { musicSameBed, musicSameSeed } from "./series.ts";
 import { embedNoSentence, heldPictureSays, noMetaphor, paragraphNoMove, sparsePictures } from "./story.ts";
 
@@ -55,4 +56,7 @@ export const rules = {
   "fast-chapter": fastChapter,
   "music-same-seed": musicSameSeed,
   "music-same-bed": musicSameBed,
+  "file-names": fileNames,
+  "repository-layout": repositoryLayout,
+  "repository-import": repositoryImport,
 } satisfies Record<string, Rule>;

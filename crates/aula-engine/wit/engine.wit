@@ -1800,6 +1800,9 @@ interface engine {
   /// True when `text` ends a sentence (the rule of crates/aula-script): its last word ends with
   /// `.`, `!`, `?` or `…`, with closing marks after it allowed.
   ends-sentence: func(text: string) -> bool;
+  /// True when `path` matches the glob pattern `pattern`: `*` is any text in one name, `**` is any
+  /// folders, `?` is one character, `[a-z]` is one character of a set, and `{a,b}` is one of its parts.
+  matches-glob: func(pattern: string, path: string) -> bool;
 
   /// One note of a check: a word of the narration whose reading is not clear. `ambiguous`: the
   /// context decides its reading, and aula's lexicon gives it one reading. `unknown`: no
@@ -1991,21 +1994,55 @@ interface engine {
   /// each chapter module (its `AulaChapter` call), from the root of the tree.
   record bundle-video { id: string, file: string, place: location, chapters: list<location> }
   /// The repository of a bundle: the module of its entry, the module of its theme (none when the
-  /// theme is a package), whether its root is a series or a library, and the folder of the
-  /// repository from the root of the tree (empty when they are the same folder). A repository of
-  /// one video has no layout warnings.
-  record repository-info { entry: string, theme: option<string>, series: bool, root: string }
+  /// theme is a package), whether its entry is one video, and the folder of the repository (paths
+  /// from the root of the tree); the root of the tree and the working directory, which names the files
+  /// (absolute paths).
+  record repository-info { entry: string, theme: option<string>, single-video: bool, root: string, tree-root: string, cwd: string }
+  /// What a path of a repository is.
+  enum file-kind { file, folder }
+  /// A file or a folder of the repository, by its path from the folder of `aula.json`.
+  record tree-file { path: string, kind: file-kind }
+  /// A file or a folder of the repository, by its path from the folder of `aula.json`. Each has
+  /// its place.
+  record repository-file { path: string, kind: file-kind, place: location }
+  /// A module of the repository, by its path from the folder of `aula.json`. A module that is outside
+  /// this folder has a path that starts with `../`.
+  record repository-module { path: string, place: location }
+  /// An `import` statement of a module of the repository that imports another module of the
+  /// repository, by their paths from the folder of `aula.json`.
+  record repository-import { %from: string, to: string, place: location }
+  /// A video of the repository: its id, its module at its `AulaVideo` call, and each chapter module
+  /// at its `AulaChapter` call. A video that the check skips has no chapters here.
+  record repository-video { id: string, module: repository-module, chapters: list<repository-module> }
+  /// The repository, as a rule of the theme reads it. Each path is from the folder of `aula.json`.
+  record repository-facts {
+    /// True when the entry is one video, and not a series or a library.
+    single-video: bool,
+    /// The entry module.
+    entry: string,
+    /// The theme module. None when the theme is a package.
+    theme: option<string>,
+    /// Each file and folder, in the order of their paths. Not a `node_modules` folder, a name that
+    /// starts with a dot, or a folder that has its own `aula.json`: that is another repository.
+    files: list<repository-file>,
+    /// Each module that the entry, the theme or a video loads, also a picture or a font that a module
+    /// imports, in the order of their paths. The place is the first `import` statement that imports
+    /// it, or its first line. Not a module of a package.
+    modules: list<repository-module>,
+    /// Each video, drafts too.
+    videos: list<repository-video>,
+    /// Each `import` statement between two of `modules`. An `import()` is not here.
+    imports: list<repository-import>,
+  }
   /// The error `chapter-static-import` of each of `videos`, in their order: at each chapter whose
   /// module loads with the entry of the bundle, or with a part that is not a chapter (a
   /// thumbnail). The page imports the entry to list the videos, so a chapter must load only
   /// when it plays.
   static-chapters: func(graph: bundle-graph, videos: list<bundle-video>) -> list<list<diagnostic>>;
-  /// The warnings `repository-layout` and `repository-import` of `videos` in the repository
-  /// `info`, in the order of the videos and then the modules: a video module that is not
-  /// `<id>/index.ts`, a chapter module not directly in its video folder, another module not in a
-  /// video folder or `shared/` (nor the entry or the theme), and an import statement outside the
-  /// rules of the repository layout. None when the root is a single video.
-  repository-warnings: func(graph: bundle-graph, videos: list<bundle-video>, info: repository-info) -> list<diagnostic>;
+  /// The facts of the repository `info` for the rules of the theme: `graph` is its bundle, with paths
+  /// from the root of the tree; `videos` are its videos, with the names of their files; `files` are the
+  /// files of its folder.
+  repository-facts-of: func(graph: bundle-graph, videos: list<bundle-video>, info: repository-info, files: list<tree-file>) -> repository-facts;
   /// The findings of the lazy parts of one video: `parts` of its bundle (`static-chapters`,
   /// paths from `tree-root`), the `module` diagnostic of its thumbnail module that did not
   /// load (paths from `host-repository`), and the `scene` diagnostics of its thumbnail scene
