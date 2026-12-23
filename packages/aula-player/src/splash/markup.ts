@@ -28,7 +28,6 @@ import { MODE_FRAME } from "aula-engine/contract";
 
 import { RELOAD_MARK } from "../isolation/register.ts";
 import { SETTINGS } from "../settings.ts";
-import { siteKey } from "../site-key.ts";
 import { UI_CATALOGS, uiStrings, type UiStrings } from "../ui-catalog/index.ts";
 
 /** The tags of the languages that the page has a text of. */
@@ -118,8 +117,7 @@ ${LANGUAGE_STYLE}
  * anything else. It sets the mode of the page (`data-mode` of the root, #1214) before the first
  * paint, so a dark page has no white flash: on aula-cloud the mode of the web app, which is in the name of the
  * frame (`MODE_FRAME`, docs/contracts/build-play.md); else the viewer's kept mode (`SETTINGS.mode` of
- * src/settings.ts, under the key of the page's site: `siteKey`, whose source this script carries,
- * as `siteStore` reads it), else the browser's. This read is display-only: it cannot import the
+ * src/settings.ts), else the browser's. This read is display-only: it cannot import the
  * app's Beff parsers, and it decides nothing trusted — `SETTINGS.mode` re-reads the same key with
  * `Parsers.KeptMode` (src/parsers.ts) when the app starts, and an invalid kept value falls back
  * there as it does here. The UI sets it again when it starts, with the mode that a video forces.
@@ -133,11 +131,10 @@ function splashScriptRun(
   modeFrame: string,
   modeKey: string,
   reloadMark: string,
-  siteKeyOf: (baseURI: string, key: string) => string,
 ): void {
   let mode = ["light", "dark"].find((one) => page.name === modeFrame + one);
   try {
-    const kept = page.localStorage.getItem(siteKeyOf(page.document.baseURI, modeKey));
+    const kept = page.localStorage.getItem(modeKey);
     const parsed: unknown = kept == null ? null : JSON.parse(kept);
     if (typeof parsed === "object" && parsed != null && "mode" in parsed) {
       const value = parsed.mode;
@@ -162,10 +159,8 @@ function splashScriptRun(
 }
 
 /** The inline script. A page with no `kept` settings (the card:
- * an opaque origin has no `localStorage`) reads no kept mode: it has the browser's. It has no site
- * key either: its document is a `blob:` URL, which `siteKey` cannot resolve a path against. */
+ * an opaque origin has no `localStorage`) reads no kept mode: it has the browser's. */
 export function splashScript(kept: boolean): string {
   const store = kept ? "localStorage" : "{getItem:function(){return null}}";
-  const keyOf = kept ? siteKey.toString() : 'function(){return ""}';
-  return `(${splashScriptRun.toString()})({name:window.name,localStorage:${store},document:document,matchMedia:function(q){return matchMedia(q)},addEventListener:function(t,f,c){addEventListener(t,f,c)}},${JSON.stringify(MODE_FRAME)},${JSON.stringify(SETTINGS.mode.key)},${JSON.stringify(RELOAD_MARK)},(${keyOf}));`;
+  return `(${splashScriptRun.toString()})({name:window.name,localStorage:${store},document:document,matchMedia:function(q){return matchMedia(q)},addEventListener:function(t,f,c){addEventListener(t,f,c)}},${JSON.stringify(MODE_FRAME)},${JSON.stringify(SETTINGS.mode.key)},${JSON.stringify(RELOAD_MARK)});`;
 }

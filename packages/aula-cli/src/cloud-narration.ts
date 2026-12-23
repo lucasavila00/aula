@@ -1,4 +1,4 @@
-// Contract 1. The site gives the text and build of each cue. Only narrate makes speech.
+// Contract 2. The site gives the text and build of each cue. Only narrate makes speech.
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
@@ -111,7 +111,7 @@ export async function narrate(
   const json = parseJson(await capabilities.fs.readFile(file, "utf8"));
   if (json._tag === "Left") throw json.left;
   const parsed = Parsers.MissingCues.safeParse(json.right);
-  if (!parsed.success) return fault("invalid list of missing cues", "give the cue list of contract 1");
+  if (!parsed.success) return fault("invalid list of missing cues", "give the cue list of contract 2");
   const missing = parsed.data;
   const { site, tts } = await getEngineMemoized(capabilities);
   const build = await getCueBuildMemoized(capabilities);

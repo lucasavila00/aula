@@ -1,8 +1,6 @@
 // The player's settings that the browser keeps (#1024, #1158): one key for each setting in the
-// origin's `localStorage`, so a setting holds for each video of the site. Every site of an origin
-// (the site of each language, at `/aula/en/`, `/aula/pt-br/`, …) keeps its own settings (#1528): the
-// app reads and writes them only through `siteStore`, which puts the path of the site's root before
-// each key. Each setting is one of two
+// origin's `localStorage`, so a setting holds for each video of each site of the origin (#2794). Each
+// setting is one of two
 // choices (`Choice`): the video's value, with no key, or the viewer's value, with a key. The video's
 // value comes from the theme of the video (`VideoTheme`); a setting with no field in the theme (the
 // speed, the volume, the mark of the spoken word, the mix of the music) has its hard-wired default as
@@ -10,13 +8,12 @@
 // first build, and writes it when the viewer changes the setting: a pick keeps a key, and the reset
 // ("Auto: the video's value") removes it. A kept value that is not valid here (bad JSON, a shape
 // that its Beff parser rejects, for example from a newer version, or a voice id that is not a voice
-// of the page: a voice of the site that speaks the language of the repository) is ignored: the setting is the video's value, and the key stays, so a newer player
-// still finds its value. An error of the storage goes up: nothing here catches it.
+// of the page or of the video) is ignored: the setting is the video's value, and the key stays, so a
+// newer player, or a video that has the voice, still finds its value. An error of the storage goes up: nothing here catches it.
 
 import { catalogLanguage, type Mode, type NarrationCatalog, type NarrationLanguage, type Theme } from "@beff/aula";
 import type { MusicMix } from "aula-music";
 import type { Pauses } from "aula-project";
-import { siteKey } from "./site-key.ts";
 import { uiStrings } from "./ui-catalog/index.ts";
 
 import { parseJson, type CaptionColors, type CaptionSize } from "aula-engine";
@@ -24,14 +21,6 @@ import { type KeptCaptions, type KeptVolume, Parsers } from "./parsers.ts";
 
 /** The browser's storage of the settings: the page's `localStorage`. */
 export type SettingStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-
-/** `store` for the site of the page whose base URL is `baseURI` (`siteKey`): the one store of the
- * settings that the app uses. Take `baseURI` when the page opens, before the URL changes. */
-export const siteStore = (store: SettingStore, baseURI: string): SettingStore => ({
-  getItem: (key) => store.getItem(siteKey(baseURI, key)),
-  setItem: (key, value) => store.setItem(siteKey(baseURI, key), value),
-  removeItem: (key) => store.removeItem(siteKey(baseURI, key)),
-});
 
 /** The choice of a setting: the video's value (no key), or the viewer's value (a key). */
 export type Choice<T> = { _tag: "video" } | { _tag: "viewer"; value: T };
@@ -103,7 +92,7 @@ export interface VideoTheme {
   background: Theme["picture"]["background"];
 }
 
-/** The key of the player's Appearance setting (`siteKey`): `{ "mode": "dark" }` (#1214). */
+/** The key of the player's Appearance setting: `{ "mode": "dark" }` (#1214). */
 const MODE_KEY = "aula.mode";
 
 /** The kept shape of a viewer's value that is the value itself (the captions, the speed). */
@@ -130,13 +119,11 @@ const times =
 /** The settings of the player.
  *
  * Each key has one shape, and a changed shape changes in place. A value that this player cannot
- * parse is ignored and kept: its key changes only when the viewer changes that setting. Each key is
- * the key of the setting on the page's site (`siteKey`): `aula.mode` is `/aula/en/aula.mode` on the
- * site at `/aula/en/`.
+ * parse is ignored and kept: its key changes only when the viewer changes that setting.
  *
  * - `aula.narrator`: `{ "_tag": "picked", "narrator": "phonon/hugh" }` (#1040). The id of a voice
- *   that is not a voice of the page (`PageData.voices`: a voice of another repository that a server
- *   had at the same origin and path, of another language) is not valid here: the video uses its
+ *   that is not a voice of the page (`PageData.voices`) or of the video (`offeredNarrators`), for
+ *   example a voice of the site of another language, is not valid here: the video uses its
  *   initial voice. `{ "_tag": "recommended" }` is the video's value.
  * - `aula.captions`: `{ "on": false, "size": "large" }`.
  * - `aula.captions.colors`: `{ "colors": "yellow-on-dark" }` (#1159).

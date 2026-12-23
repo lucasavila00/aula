@@ -40,7 +40,7 @@ struct Linked {
     project: ProjectRow,
     /// `None` for a link of `main`.
     commit: Option<CommitId>,
-    /// The video in its site. Empty for the video at the top.
+    /// The video in its site.
     video: String,
     state: State,
 }
@@ -159,14 +159,11 @@ async fn read(server: &Server, link: &str) -> Result<Result<Linked, String>, Fai
         State::Error
     };
     let of = commit.as_ref().map(CommitId::as_str);
-    let link = match video {
-        "" => server.site_link(&project.address, of),
-        video => server.video_link(&project.address, of, video),
-    };
+    let link = server.video_link(&project.address, of, video);
     Ok(Ok(Linked { link, project, commit, video: video.to_owned(), state }))
 }
 
-/// `/r/<address>/@<commit>/<video>/`, with no commit for `main` and no video for the one at the top.
+/// `/r/<address>/@<commit>/<video>/`, with no commit for `main`.
 fn parts(path: &str) -> Option<(&str, Option<CommitId>, &str)> {
     let (address, rest) = path.strip_prefix("/r/")?.split_once('/')?;
     let (commit, rest) = match rest.strip_prefix('@') {
@@ -176,8 +173,8 @@ fn parts(path: &str) -> Option<(&str, Option<CommitId>, &str)> {
         }
         None => (None, rest),
     };
-    let video = if rest.is_empty() { "" } else { rest.strip_suffix('/')? };
-    let whole = !video.contains('/') && (rest.is_empty() || !video.is_empty());
+    let video = rest.strip_suffix('/')?;
+    let whole = !video.contains('/') && !video.is_empty();
     whole.then_some((address, commit, video))
 }
 
@@ -191,7 +188,6 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
     };
     let title = match site.and_then(|site| site.video(&video)) {
         Some(video) => &video.title,
-        None if video.is_empty() => &name,
         None => &video,
     };
     let Some(commit) = commit else {

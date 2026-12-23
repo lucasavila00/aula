@@ -2,7 +2,7 @@
 // aula-cloud in the card of the tool show, in a sandboxed frame that a page of any origin makes
 // from a `blob:` document. The card makes each URL of the lite page absolute at the folder of the
 // player (`/aula-npm/<aula version>/`), with no `<base>` (the CSP of Claude has `base-uri
-// 'self'`), and adds the `aula-lite` element: the lite start data of contract 1 (the site root, the
+// 'self'`), and adds the `aula-lite` element: the lite start data of contract 2 (the site root, the
 // video and its page, which the tool `watch` gives; src/host-data.ts). The page reads no base URL
 // of its own: the files of the player resolve from the URL of each module, and those of the site
 // from the `site` of the lite start data.
@@ -121,6 +121,7 @@ const files = siteFiles(
   typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,
   host,
+  start.video,
 );
 
 /** The settings of the card, in memory: none is kept, so the player starts with the narrator. */

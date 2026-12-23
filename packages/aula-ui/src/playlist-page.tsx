@@ -131,6 +131,7 @@ export function PlaylistPage({
   up,
   title,
   description,
+  stacked,
   videos,
   strings,
   onPlay,
@@ -140,6 +141,8 @@ export function PlaylistPage({
   readonly up?: ReactNode | null | undefined;
   readonly title: string;
   readonly description?: string | null | undefined;
+  /** On a phone, the button is below the title. */
+  readonly stacked?: boolean | null | undefined;
   readonly videos: readonly PlaylistPageVideo[];
   readonly strings: PlaylistPageStrings;
   /** Called on a plain click on a video and on the button. */
@@ -152,6 +155,7 @@ export function PlaylistPage({
       <ListHead
         title={title}
         description={description}
+        stacked={stacked}
         counts={[
           strings.videosCount(videos.length),
           strings.chaptersCount(videos.reduce((sum, video) => sum + video.chapters, 0)),

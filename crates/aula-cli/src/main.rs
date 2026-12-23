@@ -17,7 +17,7 @@
 //!
 //! With the variable `AULA_SERVER`, the program runs a build of a server, whose code other people wrote: it
 //! has only its folders, the servers that it needs, and its limits, and it starts no other program.
-//! [Contract 1](../../docs/contracts/build-play.md#the-variable-aula_server) has the variable.
+//! [Contract 2](../../docs/contracts/build-play.md#the-variable-aula_server) has the variable.
 //!
 //! `aula --commit` prints the hash of the commit that the program is made from. It is the only argument
 //! that this crate reads.

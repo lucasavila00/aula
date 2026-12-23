@@ -4,6 +4,7 @@ import type { Listing, Video } from "aula-engine";
 import { seriesListing, video } from "../fixtures/listing.ts";
 import { type LoadedText, openPage, shown, type TestPage } from "../fixtures/page.ts";
 import { appRouter } from "../../src/pages/router.tsx";
+import { AULA_URL } from "../../src/markup.ts";
 import type { Moment } from "../../src/player.ts";
 
 // The React part of the page (#1281) in each view: the side column, the same components in the
@@ -196,6 +197,25 @@ test("opened at the root with no `<base>`, a move to the article in the app keep
     ["Video", "/site/intro/", null],
     ["Article", "/site/intro/article/", "page"],
   ]);
+});
+
+test("a root video, the page of a video on aula-cloud, has no way out of its folder in each of its views", async () => {
+  const views: Video["views"] = ["video", "article", "slides"];
+  const only: Listing = { ...seriesListing("Intro", [video("intro", "Intro", views)]), root: "video" };
+  for (const path of ["intro/", "intro/article/", "intro/slides/"]) {
+    open?.root.unmount();
+    open = await openPage(path, { intro: LOADED }, undefined, [], "en");
+    shown(() => {
+      open?.page.videos(only);
+      open?.page.pick("intro");
+      open?.page.article(LOADED.paragraphs, MARKDOWN);
+    });
+    expect(document.querySelector(".side .video-title")?.textContent).toBe("Intro");
+    expect(document.querySelectorAll(".up-link")).toHaveLength(0);
+    const hrefs = [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
+    // The mark of aula in the controls opens the website of aula.
+    expect(hrefs).toEqual([AULA_URL, "/site/intro/", "/site/intro/article/", "/site/intro/slides/"]);
+  }
 });
 
 test("the app puts the URL of a player in the history one time, and hears each move: a link, back and forward", async () => {

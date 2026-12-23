@@ -351,16 +351,11 @@ impl Server {
         })
     }
 
-    /// The link of the videos of a commit, or of `main` when `commit` is `None`.
-    pub fn site_link(&self, address: &Address, commit: Option<&str>) -> String {
-        let app = &self.settings.app.url;
-        let commit = commit.map(|commit| format!("@{commit}/")).unwrap_or_default();
-        format!("{app}/r/{address}/{commit}")
-    }
-
     /// The link of a video: of a commit, or of `main` when `commit` is `None`.
     pub fn video_link(&self, address: &Address, commit: Option<&str>, video: &str) -> String {
-        format!("{}{video}/", self.site_link(address, commit))
+        let app = &self.settings.app.url;
+        let commit = commit.map(|commit| format!("@{commit}/")).unwrap_or_default();
+        format!("{app}/r/{address}/{commit}{video}/")
     }
 
     /// The videos of a build of the project at `address`, with the links of its commit, or of `main` when

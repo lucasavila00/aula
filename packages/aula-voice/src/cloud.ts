@@ -50,7 +50,7 @@ function getCloudReferenceMemoized(
 }
 
 /** The speech of the cue `words` of `voice`: its finished cue, whose bytes `read` gives for the hash
- * of its key (contract 1). */
+ * of its key (contract 2). */
 export async function finishedSpeech(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   voice: string,

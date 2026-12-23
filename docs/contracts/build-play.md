@@ -4,12 +4,12 @@ The host runs the CLI that the repository pins and serves the site it builds. Th
 
 | Host  | aula of the repository | Works                                                                                                                          |
 | ----- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Newer | Older                  | Yes, when the older aula has a program ([`aulaProgram`](#the-program)). A host update does not break the videos that people made before it. |
+| Newer | Older                  | Yes. A host update does not break the videos that people made before it.                                                       |
 | Older | Newer                  | Yes. A person gets each new aula release (fixes of aula, of `@beff/aula-method`, of the player) without an update of the host. |
 
 Both releases must use the same contract number and support the features the video needs. For example, the host must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
 
-Each reader accepts only its own contract number (`CONTRACT`, currently `1`). The Rust types of [`crates/aula-contract`](../../crates/aula-contract) define the data below. The TypeScript of aula comes from them.
+Each reader accepts only its own contract number (`CONTRACT`, currently `2`). The Rust types of [`crates/aula-contract`](../../crates/aula-contract) define the data below. The TypeScript of aula comes from them.
 
 ## Terms
 
@@ -59,10 +59,7 @@ In the snapshot, the `head` of a video and the `fingerprint` of each of its chap
 
 The package.json of `@beff/aula-cli` says how the version runs. The host reads it from `node_modules/@beff/aula-cli/package.json` after it installs the dependencies.
 
-| `aulaProgram` | What the version needs                                                                               |
-| ------------- | ---------------------------------------------------------------------------------------------------- |
-| There         | The `aula` command of the package runs the native program `aula-<version>`, which must be on `PATH`. |
-| Not there     | The host cannot run this version. It refuses the build, and says to update `@beff/aula-cli`.         |
+The `aula` command of the package runs the native program `aula-<version>`, which must be on `PATH`.
 
 ```ts
 /** The field aulaProgram of package.json. */
@@ -74,10 +71,10 @@ interface AulaProgram {
 
 The program is in the release `v<version>` of aula on GitHub: `https://github.com/lucasavila00/aula/releases/download/v<version>/<file>`. `<version>` must be exactly `x.y.z`, with an optional prerelease.
 
-| File | What it is |
-| --- | --- |
+| File                                                                                              | What it is                                                                                                                              |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `aula-<version>-<system>.tar.gz`, where the system is `linux-x64`, `linux-arm64` or `macos-arm64` | An archive with the program `aula-<version>`, and the folder `aula-<version>-licenses` with the licenses of all that is in the program. |
-| `SHA256SUMS` | One line for each archive: its SHA-256 in lowercase hexadecimal, two spaces and its name. |
+| `SHA256SUMS`                                                                                      | One line for each archive: its SHA-256 in lowercase hexadecimal, two spaces and its name.                                               |
 
 The host checks the SHA-256 of the archive before it uses the program. A build fails when a file is not there or has another SHA-256.
 
@@ -137,11 +134,11 @@ aula narrate missing.json out --narrator-url http://narration
 
 The CLI checks every requested hash. The field `prepare` of the voice in the [catalogue](voices.md#who-speaks-a-voice) gives what it does then:
 
-| `prepare` | What the CLI does |
-| --- | --- |
-| `engine` | It speaks the cue itself. |
-| `server` | It asks the host for the speech of each sentence, and adds the word times. |
-| None | It stops with the error `aula narrate cannot prepare <id>`. |
+| `prepare` | What the CLI does                                                          |
+| --------- | -------------------------------------------------------------------------- |
+| `engine`  | It speaks the cue itself.                                                  |
+| `server`  | It asks the host for the speech of each sentence, and adds the word times. |
+| None      | It stops with the error `aula narrate cannot prepare <id>`.                |
 
 For the speech of a sentence, the CLI sends its UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The voice ID is URL-encoded, with its slash. The CLI sends each sentence of each cue of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its words of `plain` that are not empty, with one space between them. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
 
@@ -177,26 +174,26 @@ type BuildMetadata = BuildBuilt | BuildFailed;
 
 /** The check found errors, or a thumbnail cannot be drawn. `dist/` can have files: ignore them. */
 interface BuildFailed {
-  contract: 1;
+  contract: 2;
   /** The version of the aula CLI that wrote the file. */
   aula: string;
   result: "failed";
   /** The errors of the check or of the thumbnail. One or more. */
   errors: Finding[];
   /** The warnings of the check. */
-  warnings?: Finding[];
+  warnings: Finding[];
   /** The time of the check, in milliseconds. */
   times: { check: number };
 }
 
 /** The check passed. The site is in dist/. */
 interface BuildBuilt {
-  contract: 1;
+  contract: 2;
   /** The version of the aula CLI that wrote the file. */
   aula: string;
   result: "built";
   /** The warnings of the check. They do not stop a build. */
-  warnings?: Finding[];
+  warnings: Finding[];
   /** The time of each phase, in milliseconds. */
   times: { check: number; site: number };
   /** What the site lists. */
@@ -221,15 +218,25 @@ interface Finding {
   /** How to fix it. */
   fix: string | null;
   /** The name of the rule of a warning. An error has none. */
-  rule?: string | null;
+  rule: string | null;
 }
 
 /** What the site lists. */
 interface BuildSite {
   /** What the root of the site is. */
   root: "video" | "series" | "library";
-  /** Each series, with the ids of its videos, in order. */
-  series: { title: string; videos: string[] }[];
+  /** Each series, in order. */
+  series: BuildSeries[];
+}
+
+/** One series of the site. */
+interface BuildSeries {
+  id: string;
+  title: string;
+  /** What it is about. */
+  description: string | null;
+  /** The ids of its videos, in order. */
+  videos: string[];
 }
 
 /** One video of the site. */
@@ -244,7 +251,7 @@ interface BuildVideo {
   description: string | null;
   /** How many chapters it has. */
   chapters: number;
-  /** The path of the page of its player, from the root of the site. "" or a path that ends with "/". */
+  /** The path of the page of its player, from the root of the site: `<id>/`. */
   page: string;
   /** The path of its PNG: `<folder>/<id>.png`. Null without --thumbnails. */
   thumbnail: string | null;
@@ -261,8 +268,6 @@ interface BuildCdn {
 }
 ```
 
-A field with `?` is newer than the first release of contract 1. The CLI always writes it. When it is not there, an older aula wrote the file: the host reads `warnings` as no warnings.
-
 ### The site folder
 
 The first folder of a path in `dist/` tells what the file is.
@@ -272,6 +277,8 @@ The first folder of a path in `dist/` tells what the file is.
 | `aula-npm/`      | The player of this aula version. The host does not use these files: it gets [the player](#the-player-on-npm) from npm. |
 | `aula-cdn/<key>` | A copy of a CDN file. The host command above omits these files.                                                        |
 | Every other path | Site content.                                                                                                          |
+
+With `--json-metadata`, the only pages of the site are those of the videos: `<id>/`, `<id>/article/` and `<id>/slides/`. The site has no page at its root and no page of a series. The player shows one video, and has no link to another page: the host shows the lists.
 
 ### The player on npm
 
@@ -324,7 +331,7 @@ The host gives the player the voices of each video ID. The initial `narrator` mu
 ```ts
 interface HostData {
   /** The contract that the host follows. */
-  contract: 1;
+  contract: 2;
   /** The app origin: the origin of the page that shows the full player in a frame. */
   app: string;
   /** The base URL of the CDN files. The URL of a file is `cdn` and then its key. Ends with "/". */
@@ -347,7 +354,7 @@ The host supplies the lite player with `LiteStart` as JSON in `<script id="aula-
 ```ts
 interface LiteStart {
   /** The contract that the host follows. */
-  contract: 1;
+  contract: 2;
   /** The root of the site: an absolute URL that ends with "/". */
   site: string;
   /** The id of the video. */
@@ -359,23 +366,16 @@ interface LiteStart {
 
 ### The messages of a player in a frame
 
-A player in a frame tells the page that shows it what happened. The page can then get a new version of itself or of the player.
+A player in a frame tells the page that shows it when a file does not load. The page can then get a new version of itself or of the player.
 
 ```ts
-/** A message of a player to the page that shows it in a frame: a union on `type`. */
-type PlayerMessage = PlayerPageOpened | PlayerFileMissing;
-
-/** The person opened another page of the site in the player: a video, a view of it or a list. */
-interface PlayerPageOpened {
-  /** The contract that the player follows. */
-  contract: 1;
-  type: "aula-page-opened";
-}
+/** A message of a player to the page that shows it in a frame. */
+type PlayerMessage = PlayerFileMissing;
 
 /** A file of the player or of the video did not load. */
 interface PlayerFileMissing {
   /** The contract that the player follows. */
-  contract: 1;
+  contract: 2;
   type: "aula-file-missing";
   /** The name of the file, with no folder. The URL of a file can have a token, so it is not in the message. */
   file: string;
@@ -386,7 +386,7 @@ An example:
 
 ```json
 {
-  "contract": 1,
+  "contract": 2,
   "type": "aula-file-missing",
   "file": "pool-worker-3f9a1c2b.js"
 }
@@ -394,7 +394,7 @@ An example:
 
 #### Who sends it
 
-The player sends each message with `postMessage` to its parent window. It sends `aula-page-opened` when the page shows, and `aula-file-missing` when the file does not load.
+The player sends the message with `postMessage` to its parent window.
 
 | Player | Its origin       | The receiver | The target origin                                                                                  |
 | ------ | ---------------- | ------------ | -------------------------------------------------------------------------------------------------- |
@@ -419,8 +419,7 @@ The frame runs the code of a video, so it can send any message. The receiver ign
 
 | Message                          | The web app                                        | The card                                                                                                                                                                                                 |
 | -------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `aula-page-opened`               | It asks the host if the web app has a new version. | Nothing.                                                                                                                                                                                                 |
-| `aula-file-missing`              | The same.                                          | It calls the tool `watch` again and makes a new frame, one time for each click on Play. The second time, or when `watch` fails, it removes the frame and shows the error and the link "Open in the app". |
+| `aula-file-missing`              | It asks the host if the web app has a new version. | It calls the tool `watch` again and makes a new frame, one time for each click on Play. The second time, or when `watch` fails, it removes the frame and shows the error and the link "Open in the app". |
 | Another type or another contract | Nothing.                                           | Nothing.                                                                                                                                                                                                 |
 
 When the web app has a new version, the browser loads its page in full. The video starts from its start. When the version is the same, the page and the frame do not change.
@@ -429,9 +428,9 @@ When the web app has a new version, the browser loads its page in full. The vide
 
 On a page of aula-cloud, the full player has the mode of the web app: light or dark. It has no setting **Appearance** there.
 
-| When | How the web app gives the mode |
-| --- | --- |
-| At the start, before the first paint | The name of the frame: `aula-mode-light` or `aula-mode-dark`. The player reads `window.name`. |
+| When                                      | How the web app gives the mode                                                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| At the start, before the first paint      | The name of the frame: `aula-mode-light` or `aula-mode-dark`. The player reads `window.name`.                |
 | At each change, and when the frame loaded | The message `aula-mode` to the window of the frame. The target origin is the origin of the URL of the frame. |
 
 ```ts
@@ -441,7 +440,7 @@ type PageMessage = PageMode;
 /** The page is in this mode: the player shows in it too. */
 interface PageMode {
   /** The contract that the web app follows. */
-  contract: 1;
+  contract: 2;
   type: "aula-mode";
   mode: "light" | "dark";
 }
@@ -449,10 +448,10 @@ interface PageMode {
 
 The full player ignores a message that fails one of these checks:
 
-| Check | The full player |
-| --- | --- |
-| `event.source` | Its parent window. |
+| Check          | The full player                         |
+| -------------- | --------------------------------------- |
+| `event.source` | Its parent window.                      |
 | `event.origin` | The app origin: `app` of the host data. |
-| `event.data` | A `PageMessage` of its own contract. |
+| `event.data`   | A `PageMessage` of its own contract.    |
 
 A video whose theme forces a mode (`theme.mode`) keeps it. The lite player follows the browser, and listens to no message.

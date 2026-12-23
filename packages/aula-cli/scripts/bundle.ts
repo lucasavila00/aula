@@ -1,6 +1,6 @@
 // Writes the npm package into packages/aula-cli/dist/ (`pnpm build`, run before packing):
 // - `dist/proxy.js`: the `aula` command (src/proxy.ts), which runs the native program;
-// - `dist/web/site/`: the player, which aula-cloud reads from npm (contract 1), with its licenses.
+// - `dist/web/site/`: the player, which aula-cloud reads from npm (contract 2), with its licenses.
 // The published manifest (package.publish.json, which `prepack` puts in place of package.json) has no
 // dependency. `aulaProgram` says that the package needs the program, and of which commit. `aulaPlayer`
 // lists the files of the player.

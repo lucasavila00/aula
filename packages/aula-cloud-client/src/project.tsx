@@ -19,7 +19,8 @@ import { RenameProjectDialog } from "./rename-project-dialog.tsx";
 import { SURFACE } from "aula-ui/surface";
 import { CodeId } from "./videos.tsx";
 
-const STRINGS: PlaylistStrings = {
+/** The strings of the lists of playlists and of the page of a playlist. */
+export const PLAYLIST_STRINGS: PlaylistStrings = {
   previousVideos: (playlist) => `Previous videos of ${playlist}`,
   moreVideos: (playlist) => `Next videos of ${playlist}`,
   videosCount: (count) => plural(count, "video", "videos"),
@@ -107,7 +108,8 @@ function DraftsLink({
   );
 }
 
-/** The playlists of a project, one row for each, with a line between two rows. Each playlist and each
+/** The playlists of a project, one row for each, with a line between two rows. The title of a playlist is
+ * the link of its page. Each playlist and each
  * video has the menu of its prompts. A project of one video has no playlist: its row has only the
  * video. */
 export function PlaylistRows({
@@ -131,6 +133,7 @@ export function PlaylistRows({
       series={series.map((one, at) => ({
         id: `${address}-${String(at)}`,
         title: kind === "video" ? name : one.title,
+        href: one.link,
         videos: one.videos.map((video) => ({
           id: video.video,
           title: video.title,
@@ -139,10 +142,13 @@ export function PlaylistRows({
           still: video.still,
         })),
       }))}
-      strings={STRINGS}
+      strings={PLAYLIST_STRINGS}
       showSeriesTitles={kind !== "video"}
       headingLevel={headingLevel}
       onPlay={(video) => visitHref(capabilities, video.href)}
+      onSeries={({ href }) => {
+        if (href != null) visitHref(capabilities, href);
+      }}
       renderNote={(video) => <LostComments count={lost.get(video.id) ?? 0} />}
       renderMenu={(one, video) => {
         const playlist = `the playlist ${quoted(one.title)}`;

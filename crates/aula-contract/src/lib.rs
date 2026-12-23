@@ -1,4 +1,4 @@
-//! Contract 1 between aula and a host of its videos ([the records](../../docs/contracts/build-play.md)):
+//! Contract 2 between aula and a host of its videos ([the records](../../docs/contracts/build-play.md)):
 //! what `aula build` writes, and what a player reads. It is the one source of both sides. A host in Rust
 //! uses the types of this crate, and its program writes them as TypeScript for the CLI and the player.
 //!
@@ -32,7 +32,7 @@ use sha2::{Digest as _, Sha256};
 use ts_rs::TS;
 
 /// The number of the contract that this source follows.
-pub const CONTRACT: u64 = 1;
+pub const CONTRACT: u64 = 2;
 /// The file of the host data, at the root of a site.
 pub const HOST_FILE: &str = "aula-host.json";
 /// The folder of the player in a site. A path in it is of the player, and no path of a video is in it.
@@ -57,8 +57,7 @@ pub struct BuildBuilt {
     pub contract: u64,
     /// The version of aula that made the site.
     pub aula: String,
-    /// The warnings of the check. An aula older than this field writes none.
-    #[serde(default)]
+    /// The warnings of the check.
     pub warnings: Vec<Finding>,
     /// The time of each part.
     pub times: BuildTimes,
@@ -83,8 +82,7 @@ pub struct BuildFailed {
     pub aula: String,
     /// The errors. One or more.
     pub errors: Vec<Finding>,
-    /// The warnings of the check. An aula older than this field writes none.
-    #[serde(default)]
+    /// The warnings of the check.
     pub warnings: Vec<Finding>,
     /// The time of the check.
     pub times: CheckTimes,
@@ -119,7 +117,6 @@ pub struct Finding {
     /// How to correct it.
     pub fix: Option<String>,
     /// The name of the rule of a warning. An error has none.
-    #[ts(optional = nullable)]
     pub rule: Option<String>,
 }
 
@@ -166,8 +163,12 @@ pub enum BuildRoot {
 /// A series of a site.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct BuildSeries {
+    /// Its id.
+    pub id: String,
     /// Its title.
     pub title: String,
+    /// What it is about.
+    pub description: Option<String>,
     /// The ids of its videos, in order.
     pub videos: Vec<String>,
 }
@@ -184,7 +185,7 @@ pub struct BuildVideo {
     pub description: Option<String>,
     /// The number of its chapters.
     pub chapters: u32,
-    /// The path of its page from the root of the site: empty, or it ends with `/`.
+    /// The path of its page from the root of the site: `<id>/`.
     pub page: String,
     /// The path of the PNG file of its thumbnail. `null`: the command has no `--thumbnails`.
     pub thumbnail: Option<String>,
@@ -293,9 +294,8 @@ pub struct SnapshotVideo {
     pub title: String,
     /// The hash of what is not in a chapter: its title card, its thumbnail and its settings.
     pub head: String,
-    /// The length of its title card in seconds. A snapshot of an aula older than this field has none.
-    #[ts(optional = nullable)]
-    pub title_seconds: Option<f64>,
+    /// The length of its title card in seconds.
+    pub title_seconds: f64,
     /// Each chapter.
     pub chapters: Vec<SnapshotChapter>,
 }
@@ -385,11 +385,6 @@ pub struct LiteStart {
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum PlayerMessage {
-    /// The person opened another page of the site in the player: a video, a view of it or a list.
-    AulaPageOpened {
-        /// `CONTRACT`.
-        contract: u64,
-    },
     /// A file of the player or of the video did not load.
     AulaFileMissing {
         /// `CONTRACT`.
@@ -426,7 +421,7 @@ pub enum PageMessage {
 }
 
 /// The field `aulaProgram` of the package.json of `@beff/aula-cli`: the package runs the program
-/// `aula-<version>` of the release. A host refuses a version with no such field.
+/// `aula-<version>` of the release.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct AulaProgram {
     /// The commit of the program.

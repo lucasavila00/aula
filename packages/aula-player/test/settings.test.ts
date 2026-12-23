@@ -12,7 +12,6 @@ import {
   type Setting,
   SETTINGS,
   type SettingStore,
-  siteStore,
   SPEEDS,
   VIDEO,
   valueOf,
@@ -20,7 +19,6 @@ import {
   viewer,
   writeSetting,
 } from "../src/settings.ts";
-import { siteKey } from "../src/site-key.ts";
 
 /** Each narration language. */
 const LANGUAGES = CATALOG.languages.map((row) => row.language);
@@ -91,7 +89,7 @@ test("a narrator value that does not parse here, or an id that is not a voice of
 });
 
 test("a kept voice that does not speak the language of the repository is the video's value, and its key stays (#1528)", () => {
-  // Another repository that a server had at the same origin and path kept it.
+  // The site of another language on the same origin kept it.
   for (const language of LANGUAGES)
     for (const narrator of CATALOG.voices.map((voice) => voice.id).filter((id) => !pageVoices(language).includes(id))) {
       const text = JSON.stringify({ _tag: "picked", narrator });
@@ -103,11 +101,8 @@ test("a kept voice that does not speak the language of the repository is the vid
     }
 });
 
-test("each setting kept on one site is not seen on another site of the same origin (#1528)", () => {
+test("each setting has one key on every site of the origin, and a page of another language ignores the kept voice and keeps it (#2794)", () => {
   const origin = memory({});
-  const en = siteStore(origin, "https://example.com/aula/en/");
-  const ptBr = siteStore(origin, "https://example.com/aula/pt-br/");
-  const top = siteStore(origin, "https://example.com/");
   const picked: Choices = {
     narrator: viewer("aula/george"),
     captions: viewer({ on: false, size: "large" }),
@@ -119,35 +114,27 @@ test("each setting kept on one site is not seen on another site of the same orig
     mix: viewer({ ...MIX, underVoiceLu: 30 }),
     mode: viewer("dark"),
   };
-  keepChoice(en, "narrator", picked.narrator);
-  keepChoice(en, "captions", picked.captions);
-  keepChoice(en, "captionColors", picked.captionColors);
-  keepChoice(en, "captionWords", picked.captionWords);
-  keepChoice(en, "speed", picked.speed);
-  keepChoice(en, "volume", picked.volume);
-  keepChoice(en, "pauses", picked.pauses);
-  keepChoice(en, "mix", picked.mix);
-  keepChoice(en, "mode", picked.mode);
-  expect(readSettings(en, pageVoices("en"))).toEqual(picked);
-  const none = Object.fromEntries(Object.keys(picked).map((name) => [name, VIDEO]));
-  expect(readSettings(ptBr, pageVoices("pt-br"))).toEqual(none);
-  expect(readSettings(top, pageVoices("en"))).toEqual(none);
-  // Each key of the origin is the key of the setting after the path of its site.
+  keepChoice(origin, "narrator", picked.narrator);
+  keepChoice(origin, "captions", picked.captions);
+  keepChoice(origin, "captionColors", picked.captionColors);
+  keepChoice(origin, "captionWords", picked.captionWords);
+  keepChoice(origin, "speed", picked.speed);
+  keepChoice(origin, "volume", picked.volume);
+  keepChoice(origin, "pauses", picked.pauses);
+  keepChoice(origin, "mix", picked.mix);
+  keepChoice(origin, "mode", picked.mode);
+  expect(readSettings(origin, pageVoices("en"))).toEqual(picked);
   expect([...origin.entries.keys()].toSorted()).toEqual(
     Object.values(SETTINGS)
-      .map((setting) => `/aula/en/${setting.key}`)
+      .map((setting) => setting.key)
       .toSorted(),
   );
-  // A page of a video has a `<base href>` at the site root: the same keys as the root page.
-  expect(siteStore(origin, "https://example.com/aula/en/some-video/../").getItem(SETTINGS.mode.key)).toBe(
-    '{"mode":"dark"}',
-  );
-  expect(siteKey("https://example.com/aula/en/index.html", SETTINGS.mode.key)).toBe("/aula/en/aula.mode");
-  // The reset removes the key of its site only.
-  ptBr.setItem(SETTINGS.speed.key, '{"speed":2}');
-  keepChoice(en, "speed", VIDEO);
-  expect(readSettings(en, pageVoices("en")).speed).toEqual(VIDEO);
-  expect(readSettings(ptBr, pageVoices("pt-br")).speed).toEqual(viewer(2));
+  expect(origin.getItem("aula.speed")).toBe('{"speed":1.5}');
+  expect(readSettings(origin, pageVoices("pt-br"))).toEqual({ ...picked, narrator: VIDEO });
+  expect(readSettings(origin, pageVoices("en")).narrator).toEqual(picked.narrator);
+  // The reset removes the key.
+  keepChoice(origin, "speed", VIDEO);
+  expect(origin.getItem("aula.speed")).toBeNull();
 });
 
 test("the captions parser takes the valid shapes, and ignores the fields that it does not know", () => {

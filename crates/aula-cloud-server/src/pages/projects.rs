@@ -11,6 +11,7 @@ use aula_contract::BuildRoot;
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
+use super::playlist::{playlist_href, playlists, videos_of};
 use super::view::{Project, View};
 use crate::answer::Failure;
 use crate::records::{Build, current};
@@ -84,22 +85,20 @@ async fn series_of(
         Some(snapshot) => server.lost_comments(&project.id, &snapshot).await?,
         None => HashMap::new(),
     };
-    let videos = server.videos(&project.address, Some(build), None)?.into_iter();
-    let videos: Vec<_> = videos
-        .map(|video| PublishedVideo {
-            lost_comments: lost.get(&video.video).copied().unwrap_or_default(),
-            video,
-        })
-        .collect();
+    let videos = server.videos(&project.address, Some(build), None)?;
     let site = server.site(build)?;
     let site =
         site.ok_or_else(|| io::Error::other(format!("{} has no site", build.id.key())))?.site;
-    let series = site.series.into_iter().map(|series| Series {
-        title: series.title,
-        videos: series
-            .videos
-            .iter()
-            .filter_map(|id| videos.iter().find(|one| one.video.video == *id).cloned())
+    let has_pages = !playlists(&site).is_empty();
+    let series = site.series.iter().map(|series| Series {
+        title: series.title.clone(),
+        link: has_pages.then(|| playlist_href(&project.address, None, &series.id)),
+        videos: videos_of(series, &videos)
+            .into_iter()
+            .map(|video| PublishedVideo {
+                lost_comments: lost.get(&video.video).copied().unwrap_or_default(),
+                video,
+            })
             .collect(),
     });
     Ok(Published {

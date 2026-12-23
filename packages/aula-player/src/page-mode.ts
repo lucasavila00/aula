@@ -28,10 +28,11 @@ export const browserMode = (page: Pick<Window, "matchMedia">): PageModeSource =>
 
 /** The mode of the web app that shows the window `page` in its frame. It listens at once, because the web app
  * can send a mode before the host data gives the app origin: only a message of the parent window from that
- * origin counts. */
+ * origin counts. It also reads the first mode at once: the first draw of the player writes the root. */
 export function frameMode(
   page: Pick<Window, "parent" | "document" | "addEventListener">,
 ): (app: string) => PageModeSource {
+  const first = page.document.documentElement.getAttribute("data-mode") === "dark" ? "dark" : "light";
   let last: Pick<MessageEvent, "data" | "origin"> | null | undefined = null;
   let came = (): void => undefined;
   page.addEventListener("message", (event) => {
@@ -42,7 +43,7 @@ export function frameMode(
   return (app) => ({
     ofHost: true,
     watch: (show) => {
-      show(page.document.documentElement.getAttribute("data-mode") === "dark" ? "dark" : "light");
+      show(first);
       came = () => {
         const message = last?.origin === app ? readPageMessage(last.data) : null;
         if (message != null) show(message.mode);

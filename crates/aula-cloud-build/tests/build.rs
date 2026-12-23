@@ -162,9 +162,9 @@ async fn a_program_with_another_hash_is_refused() {
     assert_eq!(server.errors().await, expected);
     assert_eq!(fs::read_dir(&server.install.programs).unwrap().count(), 0);
 
-    let old = json!({ "version": "0.40.0" });
+    let no_release = json!({ "version": "0.40.0" });
     server = Server::start().await;
-    server.package("@beff/aula-cli", &old);
+    server.package("@beff/aula-cli", &no_release);
     assert!(server.errors().await.starts_with("aula 0.40.0 has no program"));
 }
 

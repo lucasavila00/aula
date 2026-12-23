@@ -119,7 +119,7 @@ for (const language of LANGUAGES) {
 test("a pt-BR page with JavaScript off shows its splash in Portuguese, and no English text", async ({ browser }) => {
   const html = await playerPage(fileURLToPath(new URL("../../aula-cli/web/site/", import.meta.url)), {
     title: "Finanças",
-    video: false,
+    video: null,
     head: "",
     data: {
       list: "site.json",

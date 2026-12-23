@@ -408,11 +408,11 @@ async function readSnapshot(capabilities: Capabilities<FsCapability>, file: stri
   return parsed.data;
 }
 
-/** The errors of the check as the metadata file writes them. */
+/** The errors of the check as the metadata file writes them: an error has no rule. */
 const buildErrors = (findings: readonly CheckFinding[]): Finding[] =>
   findings
     .filter(({ severity }) => severity === "error")
-    .map(({ video, chapter, message, fix }) => ({ video, chapter, message, fix }));
+    .map(({ video, chapter, message, fix }) => ({ video, chapter, message, fix, rule: null }));
 
 /** The warnings of the check as the metadata file writes them. */
 const buildWarnings = (findings: readonly CheckFinding[]): Finding[] =>
@@ -420,7 +420,7 @@ const buildWarnings = (findings: readonly CheckFinding[]): Finding[] =>
     .filter(({ severity }) => severity === "warning")
     .map(({ video, chapter, message, fix, rule }) => ({ video, chapter, message, fix, rule }));
 
-/** Writes the metadata file of contract 1. */
+/** Writes the metadata file of contract 2. */
 async function writeMetadata(
   capabilities: Capabilities<FsCapability>,
   file: string,
@@ -480,7 +480,8 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     host: jsonMetadata == null ? null : { tag: "cloud", val: HOST_FILE },
   });
   if (built == null) {
-    if (jsonMetadata != null) return fail([{ video: null, chapter: null, message: "the site failed", fix: null }]);
+    if (jsonMetadata != null)
+      return fail([{ video: null, chapter: null, message: "the site failed", fix: null, rule: null }]);
     return false;
   }
 
@@ -495,6 +496,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
           chapter: null,
           message: `the thumbnail of ${video.id} cannot be drawn`,
           fix: "fix the thumbnail of the video",
+          rule: null,
         };
         if (jsonMetadata != null) return fail([missing]);
         capabilities.log.err(missing.message);
@@ -520,7 +522,12 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
       },
       site: {
         root: built.root,
-        series: built.series.map(([title, videos]) => ({ title, videos })),
+        series: built.series.map(({ id, title, description, videos }) => ({
+          id,
+          title,
+          description: description == null ? null : description,
+          videos,
+        })),
       },
       videos: built.videos.map(({ id, title, description, chapters, page }) => ({
         id,

@@ -31,6 +31,7 @@ import type {
   BuildDetail,
   BuildProps,
   BuildRow,
+  PlaylistProps,
   ProjectBuildsProps,
   ProjectDeploymentsProps,
   ProjectHead,
@@ -339,6 +340,12 @@ const tabOf = (
   ...page(PROJECTS, options),
   project: { app: APP, address, name: projectName(address), counts, openDrafts: 2 },
 });
+/** The title of a long playlist. */
+const LONG_PLAYLIST = "A very long series title for the company's video catalog and its many chapters";
+/** The page of the playlist `playlist` of the published build. */
+const playlistHref = (address: string, playlist: string): string =>
+  cloudApp.href({ to: "/projects/{address}/playlists/{playlist}", params: { address, playlist } });
+
 /** The counts of a project of two playlists, and of one with no published video. */
 const TWO_PLAYLISTS = { playlists: 2, videos: 3 };
 const NOTHING_PUBLISHED = { playlists: 0, videos: 0 };
@@ -354,8 +361,8 @@ const typicalProjects: VideosProps["projects"] = [
     openDrafts: 2,
     kind: "library",
     series: [
-      { title: "Getting started", videos: typicalVideos.slice(0, 2) },
-      { title: "Publishing", videos: typicalVideos.slice(2) },
+      { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
+      { title: "Publishing", link: playlistHref("demo-videos", "publishing"), videos: typicalVideos.slice(2) },
     ],
   },
   {
@@ -363,7 +370,7 @@ const typicalProjects: VideosProps["projects"] = [
     name: projectName("product-launch"),
     openDrafts: 2,
     kind: "series",
-    series: [{ title: "Launch", videos: typicalVideos.slice(2) }],
+    series: [{ title: "Launch", link: playlistHref("product-launch", "launch"), videos: typicalVideos.slice(2) }],
   },
   { address: "safety", name: projectName("safety"), openDrafts: 0, kind: "series", series: [] },
 ];
@@ -404,8 +411,8 @@ export const projectTypicalWriter: ProjectProps = {
   ...INSTALL,
   kind: "library",
   series: [
-    { title: "Getting started", videos: typicalVideos.slice(0, 2) },
-    { title: "Publishing", videos: typicalVideos.slice(2) },
+    { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
+    { title: "Publishing", link: playlistHref("demo-videos", "publishing"), videos: typicalVideos.slice(2) },
   ],
 };
 export const projectLongNames: ProjectProps = {
@@ -414,7 +421,8 @@ export const projectLongNames: ProjectProps = {
   kind: "series",
   series: [
     {
-      title: "A very long series title for the company's video catalog and its many chapters",
+      title: LONG_PLAYLIST,
+      link: playlistHref(longAddress, "catalog"),
       videos: [{ ...makeVideo("long-video", longTitle, 24, longTitle), lostComments: 0 }],
     },
   ],
@@ -1565,8 +1573,8 @@ export const projectCodeModeOff: ProjectProps = {
   ...INSTALL,
   kind: "library",
   series: [
-    { title: "Getting started", videos: typicalVideos.slice(0, 2) },
-    { title: "Publishing", videos: typicalVideos.slice(2) },
+    { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
+    { title: "Publishing", link: playlistHref("demo-videos", "publishing"), videos: typicalVideos.slice(2) },
   ],
 };
 
@@ -1576,8 +1584,11 @@ export const videoTypical: VideoProps = {
   address: "demo-videos",
   title: "Introducing the video catalog",
   frame: "about:blank",
+  playlist: { title: "Getting started", href: playlistHref("demo-videos", "start"), position: 1, count: 2 },
   comments: [],
 };
+/** The video of a project of one video: it has no playlist. */
+export const videoAlone: VideoProps = { ...videoTypical, playlist: null };
 /** A video of a draft. The bar has the state of the draft and the way to it. */
 const videoOfDraft = (state: DraftState): VideoProps => ({
   ...page(inDrafts("demo-videos"), {
@@ -1593,6 +1604,15 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
   address: "demo-videos",
   title: "Review a branch before publishing",
   frame: "about:blank",
+  playlist: {
+    title: "Publishing",
+    href: cloudApp.href({
+      to: "/projects/{address}/commit/{commit}/playlists/{playlist}",
+      params: { address: "demo-videos", commit: DEMO_MAIN, playlist: "publishing" },
+    }),
+    position: 1,
+    count: 1,
+  },
   comments: [],
 });
 export const videoOfOpenDraft: VideoProps = videoOfDraft("open");
@@ -1603,6 +1623,7 @@ export const videoLongNames: VideoProps = {
   address: longAddress,
   title: longTitle,
   frame: "about:blank",
+  playlist: { title: LONG_PLAYLIST, href: playlistHref(longAddress, "catalog"), position: 12, count: 24 },
   comments: [],
 };
 
@@ -1644,9 +1665,30 @@ export const projectLostComments: ProjectProps = {
   series: [
     {
       title: "Getting started",
+      link: playlistHref("demo-videos", "start"),
       videos: typicalVideos.slice(0, 2).map((video, at) => ({ ...video, lostComments: at === 0 ? 1 : 0 })),
     },
   ],
+};
+
+// The page of a playlist.
+export const playlistTypical: PlaylistProps = {
+  ...page(inVideos("demo-videos"), { codeMode: false }),
+  address: "demo-videos",
+  title: "Getting started",
+  description: "The first videos to watch: what the catalog is, and how a video gets there.",
+  videos: typicalVideos,
+};
+/** The playlist of the build of a draft. */
+export const playlistOfDraft: PlaylistProps = { ...playlistTypical, bar: videoOfOpenDraft.bar };
+export const playlistLongNames: PlaylistProps = {
+  bar: videoLongNames.bar,
+  address: longAddress,
+  title: LONG_PLAYLIST,
+  description: `${longTitle}. ${longTitle}.`,
+  videos: Array.from({ length: 12 }, (_, at) =>
+    makeVideo(`long-${String(at)}`, longTitle, 24, `${longTitle}. ${longTitle}.`),
+  ),
 };
 
 // An error answer of the app: an Inertia visit gets the Error page with its status and message.

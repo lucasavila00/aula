@@ -191,7 +191,7 @@ test("the Speed row of the settings menu: 2× is kept, and the video plays 2 sec
     );
     await speeds.getByRole("menuitemradio", { name: "2×" }).click();
     await expect(speeds.getByRole("menuitemradio", { name: "2×" })).toHaveAttribute("aria-checked", "true");
-    expect(await page.evaluate(() => localStorage.getItem("/aula.speed"))).toBe('{"speed":2}');
+    expect(await page.evaluate(() => localStorage.getItem("aula.speed"))).toBe('{"speed":2}');
     await page.keyboard.press("ArrowLeft");
     await expect(page.getByRole("menuitem", { name: "Speed: 2×" })).toBeFocused();
     await page.keyboard.press("Escape");

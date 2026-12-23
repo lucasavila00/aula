@@ -75,7 +75,7 @@ const mediaServer = (app: () => string, has: Has) =>
     if (path === "/aula-host.json") {
       const voice = "phonon/zoey";
       const host: HostData = {
-        contract: 1,
+        contract: 2,
         app: new URL(app()).origin,
         cdn: "/aula-cdn/",
         narration: {
@@ -98,7 +98,10 @@ const mediaServer = (app: () => string, has: Has) =>
       path.endsWith("/")
         ? readFileSync(file, "utf8")
             .replace(/<script data-aula-host="static">.*?<\/script>/s, "")
-            .replace(/"host":\{"kind":"static"[^}]*\}/, '"host":{"kind":"cloud","data":"aula-host.json"}')
+            .replace(
+              /"host":\{"kind":"static"[^}]*\}/,
+              `"host":{"kind":"cloud","data":"aula-host.json","video":${JSON.stringify(path.split("/")[1])}}`,
+            )
         : readFileSync(file),
     );
     return true;
@@ -177,7 +180,7 @@ async function appServer(app: App, pages: Record<string, Shown>, has: Has) {
 }
 
 /** The message of a player whose file did not load. */
-const FILE_MISSING = { contract: 1, type: "aula-file-missing", file: "a.js" };
+const FILE_MISSING = { contract: 2, type: "aula-file-missing", file: "a.js" };
 
 /** Counts the loads of the documents of `page` whose URL starts with `url()`. */
 function countLoads(page: Page, url: () => string): () => number {
@@ -379,7 +382,7 @@ test("the player in its frame has the mode of the web app: from the first paint,
 
   // The code of a video cannot change the mode: a message counts only from the page of the app.
   await frame().evaluate(() => {
-    window.postMessage({ contract: 1, type: "aula-mode", mode: "dark" }, "*");
+    window.postMessage({ contract: 2, type: "aula-mode", mode: "dark" }, "*");
   });
   expect(await modes(frame())).toEqual(["light", "dark", "light"]);
   await page.emulateMedia({ colorScheme: "dark" });
@@ -464,7 +467,7 @@ const watched = (media: string): Watched => {
   return {
     state: "ready",
     player: `${media}aula-npm/${lite}`,
-    start: { contract: 1, site: media, video: VIDEO, page: `${VIDEO}/` },
+    start: { contract: 2, site: media, video: VIDEO, page: `${VIDEO}/` },
   };
 };
 

@@ -1,4 +1,4 @@
-// Contract 1 between aula and a host of its videos (docs/contracts/build-play.md): its records and its paths,
+// Contract 2 between aula and a host of its videos (docs/contracts/build-play.md): its records and its paths,
 // from crates/aula-contract, and the readers of the records. A reader accepts one number: its own
 // `CONTRACT`. It reads `contract` first, then parses the record with its Beff type (parsers.ts). A refusal
 // is one line: what is wrong, then the fix.
@@ -21,7 +21,7 @@ export * from "./generated/contract.ts";
 const otherContract = (host: number): string =>
   `aula-cloud follows contract ${String(host)}: the player of this video follows contract ${String(CONTRACT)}: build the video again`;
 
-/** A record of contract 1, or the one line of its refusal. */
+/** A record of contract 2, or the one line of its refusal. */
 export type Read<T> = { readonly value: T } | { readonly refused: string };
 
 /** The parser of one Beff type. */

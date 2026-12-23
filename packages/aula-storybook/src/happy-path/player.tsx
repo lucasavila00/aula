@@ -5,11 +5,15 @@
 
 import { MODE_FRAME } from "aula-engine/contract";
 
+import { SETTINGS } from "../../../aula-player/src/settings.ts";
 import { playerFile } from "./data.ts";
 import type { Mode } from "./overview.tsx";
 
-/** The root of the site of the player, and the folder of the video that the stories show. */
+/** The root of the site of the player, as aula-cloud gives it, and of the site of a static host, which has
+ * the pages of the lists. */
 const SITE = playerFile("site/");
+const LISTS = playerFile("lists/");
+/** The folder of the video that the stories show. */
 const VIDEO = "bank-funding-and-solvency/";
 
 /** Waits until `test` is true of the document `page`. Each change of an attribute or an element
@@ -71,9 +75,10 @@ async function openRow(page: Document, row: string): Promise<void> {
   click(page, `[data-item=${row}]`);
 }
 
-/** A moment: the folder of its page in the site, and what it does there. */
+/** A moment: the folder of its page, its site when it is not `SITE`, and what it does there. */
 interface MomentPage {
   readonly folder: string;
+  readonly site?: string | null | undefined;
   readonly show?: ((page: Document) => Promise<void>) | null | undefined;
 }
 
@@ -88,8 +93,8 @@ const inVideo = (show: (page: Document) => Promise<void>): MomentPage => ({
 });
 
 const MOMENTS = {
-  allVideos: { folder: "" },
-  playlist: { folder: "how-banks-work/" },
+  allVideos: { folder: "", site: LISTS },
+  playlist: { folder: "how-banks-work/", site: LISTS },
   // The title card fades in from an empty picture: at this second it is complete.
   ready: inVideo(async (page) => seek(page, 1.5)),
   playing: inVideo((page) => seekFar(page, MIDDLE)),
@@ -113,21 +118,22 @@ const MOMENTS = {
 
 export type Moment = keyof typeof MOMENTS;
 
-/** The player at `moment`, in the mode of the toolbar: the viewer's Appearance setting. */
+/** The player at `moment`, in the mode of the toolbar. */
 export function PlayerAt({ moment, mode }: { readonly moment: Moment; readonly mode: Mode }) {
   // A plain ref callback (#1554): it opens the page of the player in the new frame.
   const open = (frame: HTMLIFrameElement | null | undefined): void => {
     if (frame == null) return;
-    const { folder, show }: MomentPage = MOMENTS[moment];
+    localStorage.setItem(SETTINGS.mode.key, JSON.stringify(SETTINGS.mode.keep(mode)));
+    const { folder, site, show }: MomentPage = MOMENTS[moment];
     const start = async (): Promise<void> => {
       const page = frame.contentDocument;
       if (page != null) await show?.(page);
     };
     frame.addEventListener("load", () => void start(), { once: true });
     // The URL names `index.html`: the server of `pnpm storybook` does not find it for a folder.
-    frame.src = new URL(`${folder}index.html`, SITE).href;
+    frame.src = new URL(`${folder}index.html`, site ?? SITE).href;
   };
-  // The name of the frame gives the player the mode of the page, as in aula-cloud.
+  // The name of the frame gives the mode, as in aula-cloud. A page of a static host reads the kept setting.
   return (
     <iframe
       key={`${moment} ${mode}`}

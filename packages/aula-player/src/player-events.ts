@@ -6,7 +6,7 @@ import type { Crash } from "aula-ui/crash";
 
 /** An event of the player: another page is open, or the file at the URL `file` did not load. `plays`
  * says if the viewer wants playback now: a handler that waits asks it after its wait. */
-export type PlayerEvent = { plays: () => boolean } & ({ kind: "page-opened" } | { kind: "file-missing"; file: string });
+type PlayerEvent = { plays: () => boolean } & ({ kind: "page-opened" } | { kind: "file-missing"; file: string });
 
 /** The handler of a host. It gives true when it puts another page in place of this one: the player
  * then shows no error. */

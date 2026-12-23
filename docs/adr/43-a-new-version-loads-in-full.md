@@ -22,8 +22,8 @@ The engine writes the host in the data of each page (`host`). The entry reads it
 | Host                              | Handler                                                                                                                                                                                              |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A static site of `aula build`     | It asks the server for the version of the page, and loads the page in full when it is another version.                                                                                               |
-| The page of a video in aula-cloud | It sends a [message](../contracts/build-play.md#the-messages-of-a-player-in-a-frame) to the web app, which asks the server for its version. The frame never loads itself again, and shows its error. |
-| The card of aula-cloud in a chat  | It sends the same message to the card, which asks for the player again, one time for each click on Play. If a file is missing again, the card shows the error and the link to the app.               |
+| The page of a video in aula-cloud | For `file-missing`, it sends a [message](../contracts/build-play.md#the-messages-of-a-player-in-a-frame) to the web app, which asks the server for its version. Another page is a visit of the web app, which has the same check. The frame never loads itself again, and shows its error. |
+| The card of aula-cloud in a chat  | For `file-missing`, it sends the same message to the card, which asks for the player again, one time for each click on Play. If a file is missing again, the card shows the error and the link to the app.               |
 
 ### The version on a static site
 

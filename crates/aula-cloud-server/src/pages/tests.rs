@@ -184,9 +184,10 @@ impl Install {
             "steps": [{ "step": "aula check", "ms": 12.5 }],
         });
         let record = json!({
-            "contract": 1, "aula": "1.9.0", "videos": [video], "files": {},
+            "contract": 2, "aula": "1.9.0", "videos": [video], "files": {},
             "site": { "root": "series", "series": [
-                { "title": "Money", "videos": ["bonds"] }, { "title": "Empty", "videos": [] },
+                { "id": "money", "title": "Money", "description": "On money.", "videos": ["bonds"] },
+                { "id": "empty", "title": "Empty", "description": null, "videos": [] },
             ] },
         });
         let write = |key: String, value: Value| {
@@ -342,7 +343,9 @@ async fn a_project_with_a_version_and_a_draft() {
         "link": "http://app.test/r/finance/bonds/",
         "still": "/stills/finance/bonds-0123456789abcdef.png", "lostComments": 0,
     });
-    let series = json!([{ "title": "Money", "videos": [video] }]);
+    let series = json!([
+        { "title": "Money", "link": "/projects/finance/playlists/money", "videos": [video] },
+    ]);
     assert_eq!(props["projects"][0]["series"], series);
     let (_, props) = install.page("/projects/finance").await;
     assert_eq!(props["series"], series);
@@ -435,12 +438,38 @@ async fn a_project_with_a_version_and_a_draft() {
     assert!(frame.starts_with(&start) && !frame.contains('&'), "{frame}");
     assert_eq!((&props["bar"]["up"], &props["bar"]["draft"]), (&project, &json!(null)));
     let drafts = json!("/projects/finance/drafts");
-    let (_, props) = install.page(&format!("/r/finance/@{second}/")).await;
-    assert_eq!(props["title"], "Finance course");
+    let playlist =
+        |href: &str| json!({ "title": "Money", "href": href, "position": 1, "count": 1 });
+    assert_eq!(props["playlist"], playlist("/projects/finance/playlists/money"));
+    let (_, props) = install.page(&format!("/r/finance/@{second}/bonds/")).await;
+    let of_commit = format!("/projects/finance/commit/{second}/playlists/money");
+    assert_eq!(props["playlist"], playlist(&of_commit));
     let draft = json!({ "state": "open", "href": "/projects/finance/drafts/ana/more-bonds" });
     assert_eq!((&props["bar"]["up"]["href"], &props["bar"]["draft"]), (&drafts, &draft));
     assert_eq!(install.get("/r/finance/").await.0, StatusCode::SEE_OTHER);
-    assert_eq!(install.get("/r/finance/none/").await.0, StatusCode::NOT_FOUND);
+    for path in ["none/".to_owned(), format!("@{second}/"), format!("@{second}/bonds")] {
+        let (status, _) = install.get(&format!("/r/finance/{path}")).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
+    }
+
+    // The playlists: each link goes to the build of its page.
+    let (component, props) = install.page("/projects/finance/playlists/money").await;
+    assert_eq!(component, "Playlist");
+    assert_eq!((&props["title"], &props["description"]), (&json!("Money"), &json!("On money.")));
+    let mut videos = series[0]["videos"].clone();
+    // Only the cards of the project have the number of the comments that lost their sentence.
+    videos[0].as_object_mut().unwrap().remove("lostComments");
+    assert_eq!(props["videos"], videos);
+    assert_eq!((&props["bar"]["up"], &props["bar"]["draft"]), (&project, &json!(null)));
+    let (component, props) = install.page(&of_commit).await;
+    assert_eq!(component, "Playlist");
+    assert_eq!((&props["bar"]["up"]["href"], &props["bar"]["draft"]), (&drafts, &draft));
+    assert_eq!(props["videos"][0]["link"], link);
+    // No such series, a series with no video, and no such commit.
+    for path in ["playlists/none", "playlists/empty", "commit/none/playlists/money"] {
+        let (status, _) = install.get(&format!("/projects/finance/{path}")).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
+    }
 
     // The Code tab.
     let (_, props) = install.page("/projects/finance/blob/ana/more-bonds/videos/index.ts").await;
@@ -820,10 +849,11 @@ async fn the_addresses_of_a_project() {
     paths.extend([
         ("/projects/", format!("/commit/{draft}")),
         ("/projects/", format!("/builds/{draft}/1")),
+        ("/projects/", "/playlists/money".to_owned()),
+        ("/projects/", format!("/commit/{draft}/playlists/money")),
         ("/r/", "/bonds/".to_owned()),
         ("/r/", "/bonds/?t=12.5".to_owned()),
         ("/r/", format!("/@{draft}/bonds/?t=3")),
-        ("/r/", format!("/@{draft}/")),
     ]);
     for (start, rest) in &paths {
         let new = format!("{start}money-course{rest}");

@@ -316,11 +316,10 @@ export class Page implements View {
   }
 
   /** The shell of the page: this island, and what the app gives in `app`. */
-  shell(app: Pick<Shell, "cloud" | "slides" | "splash" | "stills">): Shell {
+  shell(app: Pick<Shell, "slides" | "splash" | "stills">): Shell {
     return {
       mounts: { main: this.main, player: this.box, dialogs: find(this.box, ".dialogs", HTMLElement) },
       strings: this.strings,
-      cloud: app.cloud,
       side: this.side,
       ui: {
         state: this.ui.store,
