@@ -29,15 +29,26 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  programs:
+  # The engine components, built once into their cache before the jobs that use them start, as the job `engine`
+  # of ci.yml does. Rust gives other wasm bytes on arm64 than on x64: when each job builds its own, the programs
+  # and the packages have different players. Its name is that of the job of ci.yml: the Rust cache has it.
+  engine:
     needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+
+  programs:
+    needs: engine
     uses: ./.github/workflows/program.yml
     with:
       systems: '["linux-x64", "linux-arm64"]'
 
   # Linux builds it: a release uses no Mac.
   program-macos:
-    needs: check
+    needs: engine
     uses: ./.github/workflows/program-macos.yml
 
   # Build, pack and check the four npm packages (packages/dev-scripts/pack-check.sh), with the program of
@@ -60,7 +71,7 @@ jobs:
 
   # Build the image of aula-cloud with the steps of the job `cloud` of ci.yml, which tests it.
   image:
-    needs: check
+    needs: engine
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
