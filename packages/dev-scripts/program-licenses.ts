@@ -6,7 +6,7 @@
 // - `npm-packages-LICENSES.txt`: the npm packages of the commands;
 // - `rust-program-LICENSES.txt`: the Rust crates of the program, V8 with its parts too (rust-licenses.ts);
 // - `rust-std-COPYRIGHT.html`: the standard library of Rust, from the toolchain;
-// - `musl-COPYRIGHT.txt`: the C library.
+// - `musl-COPYRIGHT.txt`: the C library, on Linux. On macOS it is that of the system.
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempDisposableSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,5 +48,7 @@ writeRustLicenses(root, join(out, "rust-program-LICENSES.txt"), {
 });
 const toolchain = execFileSync("rustc", ["--print", "sysroot"], { cwd: root, encoding: "utf8" }).trim();
 cpSync(join(toolchain, "share/doc/rust/COPYRIGHT-library.html"), join(out, "rust-std-COPYRIGHT.html"));
-cpSync(join(root, "packages/aula-engine/licenses/musl-1.2.5/COPYRIGHT"), join(out, "musl-COPYRIGHT.txt"));
+if (process.platform === "linux") {
+  cpSync(join(root, "packages/aula-engine/licenses/musl-1.2.5/COPYRIGHT"), join(out, "musl-COPYRIGHT.txt"));
+}
 cpSync(join(root, "LICENSE"), join(out, "aula-LICENSE.txt"));

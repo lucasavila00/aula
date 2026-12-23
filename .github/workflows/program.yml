@@ -1,18 +1,33 @@
 name: aula program
 
-# The aula program of a release, for Linux x64, built one time for a run: it builds the program, packs it and
-# starts it (packages/dev-scripts/pack-program.sh), and gives the artifact `program`. The jobs of a workflow
-# that calls this one get the program with .github/actions/program. publish.yml puts it in the release.
+# The aula program of a release, built one time for a run, for each system of `systems`: linux-x64,
+# linux-arm64 and macos-arm64. Each job builds the program on its own system, packs it and
+# starts it (packages/dev-scripts/pack-program.sh), and gives the artifact `program-<system>`. On arm64, one test
+# then exports a video: it uses V8, the engine, the voice and the drawing, so it shows that the program is
+# linked correctly. All the other tests of the program run on Linux x64 (ci.yml). The jobs of a
+# workflow that calls this one get the program with .github/actions/program. publish.yml puts the three
+# in the release.
 on:
   workflow_call:
+    inputs:
+      systems:
+        description: The systems, as a JSON list.
+        type: string
+        default: '["linux-x64"]'
 
 permissions:
   contents: read
 
 jobs:
   program:
-    runs-on: ubuntu-24.04
+    name: ${{ matrix.system }}
+    # The program is for macOS 15 and later (.cargo/config.toml).
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-26"}')[matrix.system] }}
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(inputs.systems) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
@@ -20,9 +35,20 @@ jobs:
           rust: "true"
       - uses: ./.github/actions/v8
       - run: bash packages/dev-scripts/pack-program.sh "$RUNNER_TEMP/program"
+      - if: matrix.system != 'linux-x64'
+        uses: ./.github/actions/asset-cache
+        with:
+          files: program
+      - if: matrix.system != 'linux-x64'
+        uses: ./.github/actions/ffmpeg
+      - if: matrix.system != 'linux-x64'
+        run: >
+          pnpm exec vitest run packages/aula-cli/test/program/export.test.ts
+          -t "export writes a video with the voice, the frames and the captions"
+        timeout-minutes: 2
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: program
+          name: program-${{ matrix.system }}
           path: ${{ runner.temp }}/program/*.tar.gz
           if-no-files-found: error
           compression-level: 0
