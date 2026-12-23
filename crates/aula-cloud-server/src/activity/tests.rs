@@ -62,6 +62,10 @@ fn a_stored_action_never_changes() {
             r#"closed a comment on the video Bonds in Finance course: "The new version says 110.""#,
         ),
         (
+            r#"{"kind":"commentArchived","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","comment":"c"}"#,
+            "archived a comment on the video Bonds in Finance course",
+        ),
+        (
             r#"{"kind":"threadStarted","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","thread":"t"}"#,
             "started a thread on the draft Fix the intro in Finance course",
         ),

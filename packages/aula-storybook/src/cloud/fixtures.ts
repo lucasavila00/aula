@@ -1590,6 +1590,7 @@ const comment = (id: string, person: string, text: string, sentence: string): Co
   chapter: "interest-on-interest",
   sentence,
   text,
+  platform: "web",
   person,
   time: "2026-12-21T10:02:00.000Z",
 });

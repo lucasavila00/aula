@@ -91,6 +91,7 @@ pub enum Action {
         /// Why the person closed it.
         closed_text: String,
     },
+    CommentArchived(OnVideo),
     ThreadStarted(OnDraft),
     ThreadClosed(OnDraft),
     ThreadReopened(OnDraft),
@@ -157,6 +158,9 @@ impl Action {
             Self::ThreadArchived(on) => format!("archived a thread on {}", on.draft.text()),
             Self::CommentCreated(OnVideo { video_title, project_name, .. }) => {
                 format!("commented on the video {video_title} in {project_name}")
+            }
+            Self::CommentArchived(OnVideo { video_title, project_name, .. }) => {
+                format!("archived a comment on the video {video_title} in {project_name}")
             }
             Self::CommentClosed { on: OnVideo { video_title, project_name, .. }, closed_text } => {
                 format!(

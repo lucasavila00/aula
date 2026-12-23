@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO fixes (project, branch, comment)\n         SELECT ?1, ?2, id FROM comments\n           WHERE id = ?3 AND project = ?1 AND archived_at IS NULL ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "d028e517b5507ea0c41a76c3abb77eca91f7a81810ecc271f96df997816d7103"
+}

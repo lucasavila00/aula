@@ -7,7 +7,7 @@ import { type ReactNode, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { BranchProps, Comment, OpenComment, VideoProps } from "./generated/contract.ts";
-import { clockOf, dayTime, plural, shortTime } from "./page-texts.ts";
+import { actorOf, clockOf, dayTime, plural, shortTime } from "./page-texts.ts";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { commentPrompt } from "./prompts.ts";
 import { ReasonDialog } from "./reason-dialog.tsx";
@@ -33,7 +33,7 @@ function CommentRow({
     <li className="flex items-start gap-3">
       <div className="min-w-0 flex-1 wrap-anywhere">
         {label != null && `${label} `}
-        <CodeId>{shortId(comment)}</CodeId> <span className="font-medium">{comment.person}</span>:{" "}
+        <CodeId>{shortId(comment)}</CodeId> <span className="font-medium">{actorOf(comment)}</span>:{" "}
         <span className="whitespace-pre-wrap">{comment.text}</span>
         {below != null && <p className="m-0 text-kumo-subtle">{below}</p>}
       </div>
@@ -169,7 +169,7 @@ export function VideoComments({
       >
         {closing != null && (
           <div className="wrap-anywhere">
-            <span className="font-medium">{closing.person}</span>:{" "}
+            <span className="font-medium">{actorOf(closing)}</span>:{" "}
             <span className="whitespace-pre-wrap">{closing.text}</span>
             <p className="m-0 text-kumo-subtle">“{closing.sentence}”</p>
           </div>

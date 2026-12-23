@@ -835,8 +835,9 @@ data! {
         pub sentence: String,
         /// What the person wrote.
         pub text: String,
-        /// The person who wrote it.
+        /// The person who wrote it, or the person whose agent wrote it.
         pub person: String,
+        pub platform: Platform,
         /// The time of the comment (ISO 8601).
         pub time: String,
     }
