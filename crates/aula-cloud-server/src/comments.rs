@@ -13,7 +13,7 @@ use aula_site::snapshot::{Place, find_paragraph, paragraph_at};
 use sqlx::{Result, SqliteConnection};
 use uuid::Uuid;
 
-use crate::activity::{Action, OnVideo, record};
+use crate::activity::{Action, Actor, OnVideo, record};
 use crate::answer::Failure;
 use crate::pages::view::Project;
 use crate::projects::ProjectId;
@@ -228,7 +228,7 @@ impl Server {
         .execute(&mut *change)
         .await?;
         let created = Action::CommentCreated(on_video(project, video, video_title, &id));
-        record(&mut change, person, &created).await?;
+        record(&mut change, Actor::web(person), &created).await?;
         change.commit().await?;
         Ok(true)
     }
@@ -268,7 +268,7 @@ impl Server {
                 on: on_video(project, &comment.video, title, id),
                 closed_text: text.to_owned(),
             };
-            record(&mut change, person, &closed).await?;
+            record(&mut change, Actor::web(person), &closed).await?;
         }
         change.commit().await?;
         Ok(())

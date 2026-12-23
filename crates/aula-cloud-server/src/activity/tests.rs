@@ -73,6 +73,10 @@ fn a_stored_action_never_changes() {
             r#"{"kind":"threadReopened","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","thread":"t"}"#,
             "opened a thread again on the draft Fix the intro in Finance course",
         ),
+        (
+            r#"{"kind":"threadArchived","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","thread":"t"}"#,
+            "archived a thread on the draft Fix the intro in Finance course",
+        ),
     ];
     for (row, text) in stored {
         let action: Action = serde_json::from_str(row).unwrap();

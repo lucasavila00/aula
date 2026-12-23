@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT COUNT(*) FROM draft_threads WHERE project = ? AND branch = ? AND open = 1",
+  "query": "SELECT COUNT(*) FROM draft_threads WHERE project = ? AND branch = ?\n               AND open = 1 AND archived_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -17,5 +17,5 @@
       false
     ]
   },
-  "hash": "fa30e0f9d17d1775ab7c46626a36cf83a2334d27546f0580b0e3c0634e2987f4"
+  "hash": "51629a0d2d9459cc6617bf808ea5b706a8696da308a3e9ff7f12237ea405298f"
 }

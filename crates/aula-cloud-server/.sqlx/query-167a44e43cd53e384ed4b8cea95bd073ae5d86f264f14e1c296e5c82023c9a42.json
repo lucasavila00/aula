@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT open AS \"open: bool\", archived_at FROM draft_threads\n                       WHERE id = ? AND project = ? AND branch = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "open: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "draft_threads",
+            "name": "open"
+          }
+        }
+      },
+      {
+        "name": "archived_at",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_threads",
+            "name": "archived_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "167a44e43cd53e384ed4b8cea95bd073ae5d86f264f14e1c296e5c82023c9a42"
+}

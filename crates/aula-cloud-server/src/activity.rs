@@ -1,6 +1,6 @@
 //! The actions of persons and agents in the projects: the table `activity`, and the page that lists it.
 
-use aula_cloud_contract::{ActivityRow, Page};
+use aula_cloud_contract::{ActivityRow, Page, Platform};
 use serde::{Deserialize, Serialize};
 use sqlx::{Result, SqliteConnection, SqliteExecutor};
 
@@ -12,6 +12,38 @@ use crate::server::Server;
 
 /// The most actions that the page shows at a time.
 const ACTIONS_OF_PAGE: usize = 10;
+
+/// Who does an action: a person on a page, or the agent of the person.
+#[derive(Clone, Copy)]
+pub struct Actor<'a> {
+    pub person: &'a str,
+    pub platform: Platform,
+}
+
+impl<'a> Actor<'a> {
+    /// The person, on a page.
+    pub fn web(person: &'a str) -> Self {
+        Self { person, platform: Platform::Web }
+    }
+
+    /// The agent of the person, with a tool.
+    pub fn agent(person: &'a str) -> Self {
+        Self { person, platform: Platform::Mcp }
+    }
+
+    /// The text of a column `platform`.
+    pub fn column(self) -> &'static str {
+        match self.platform {
+            Platform::Web => "web",
+            Platform::Mcp => "mcp",
+        }
+    }
+}
+
+/// The platform of a column `platform`.
+pub fn platform(column: &str) -> Platform {
+    if column == "mcp" { Platform::Mcp } else { Platform::Web }
+}
 
 /// One action, as the column `action` of `activity` has it in JSON. It has the names of the time of the
 /// action.
@@ -62,6 +94,7 @@ pub enum Action {
     ThreadStarted(OnDraft),
     ThreadClosed(OnDraft),
     ThreadReopened(OnDraft),
+    ThreadArchived(OnDraft),
 }
 
 /// The draft of an action. Its fields are fields of the variant, with the same rule.
@@ -121,6 +154,7 @@ impl Action {
             Self::ThreadStarted(on) => format!("started a thread on {}", on.draft.text()),
             Self::ThreadClosed(on) => format!("closed a thread on {}", on.draft.text()),
             Self::ThreadReopened(on) => format!("opened a thread again on {}", on.draft.text()),
+            Self::ThreadArchived(on) => format!("archived a thread on {}", on.draft.text()),
             Self::CommentCreated(OnVideo { video_title, project_name, .. }) => {
                 format!("commented on the video {video_title} in {project_name}")
             }
@@ -158,17 +192,18 @@ impl Draft {
     }
 }
 
-/// Writes the row of an action of `person`. `connection` is the transaction of the action.
+/// Writes the row of an action of `by`. `connection` is the transaction of the action.
 pub async fn record(
     connection: &mut SqliteConnection,
-    person: &str,
+    by: Actor<'_>,
     action: &Action,
 ) -> Result<(), Failure> {
-    let action = serde_json::to_string(action)?;
+    let (action, platform) = (serde_json::to_string(action)?, by.column());
     sqlx::query!(
-        "INSERT INTO activity (at, person, action)
-         VALUES (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?, ?)",
-        person,
+        "INSERT INTO activity (at, person, platform, action)
+         VALUES (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?, ?, ?)",
+        by.person,
+        platform,
         action,
     )
     .execute(connection)
@@ -195,7 +230,7 @@ impl Server {
         };
         let (count, start) = (i64::try_from(asked.len())?, i64::try_from(asked.start)?);
         let rows = sqlx::query!(
-            "SELECT at, person, action FROM activity ORDER BY id DESC LIMIT ? OFFSET ?",
+            "SELECT at, person, platform, action FROM activity ORDER BY id DESC LIMIT ? OFFSET ?",
             count,
             start,
         )
@@ -204,7 +239,12 @@ impl Server {
         let mut items = Vec::new();
         for row in rows {
             let text = serde_json::from_str::<Action>(&row.action)?.text();
-            items.push(ActivityRow { person: row.person, text, time: relative_time(&row.at) });
+            items.push(ActivityRow {
+                person: row.person,
+                platform: platform(&row.platform),
+                text,
+                time: relative_time(&row.at),
+            });
         }
         Ok(Ok(Page { items, ..page }))
     }

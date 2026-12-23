@@ -8,8 +8,8 @@ import { type ReactNode, useState } from "react";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { BranchProps, Comment, OpenComment, VideoProps } from "./generated/contract.ts";
 import { clockOf, dayTime, plural, shortTime } from "./page-texts.ts";
-import { PromptDialog } from "./prompt-dialog.tsx";
-import { commentPrompt, type PromptText } from "./prompts.ts";
+import { AskAgent } from "./prompt-dialog.tsx";
+import { commentPrompt } from "./prompts.ts";
 import { ReasonDialog } from "./reason-dialog.tsx";
 import { CodeId } from "./videos.tsx";
 
@@ -48,25 +48,6 @@ export function LostComments({ count }: { readonly count: number }) {
   return <Badge variant="warning">{plural(count, "comment lost its sentence", "comments lost their sentences")}</Badge>;
 }
 
-/** The button that opens the prompt about a comment whose sentence a draft removes. */
-function AskAgent({
-  capabilities,
-  prompt,
-}: {
-  readonly capabilities: Capabilities<ClipboardCapability>;
-  readonly prompt: PromptText;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-        Ask agent
-      </Button>
-      <PromptDialog capabilities={capabilities} prompt={prompt} open={open} onOpenChange={setOpen} />
-    </>
-  );
-}
-
 /** The comments that a draft fixes, then the warning of the comments whose sentence it removes. Only the
  * agent changes the list, with the MCP tool `fixes`. */
 export function DraftComments({
@@ -98,7 +79,12 @@ export function DraftComments({
                 {removed.map((comment) => (
                   <CommentRow key={comment.id} comment={comment} below={`The sentence was: “${comment.sentence}”`}>
                     {state === "open" && (
-                      <AskAgent capabilities={capabilities} prompt={commentPrompt({ address, branch }, comment)} />
+                      <AskAgent
+                        capabilities={capabilities}
+                        variant="secondary"
+                        size="sm"
+                        prompt={commentPrompt({ address, branch }, comment)}
+                      />
                     )}
                   </CommentRow>
                 ))}

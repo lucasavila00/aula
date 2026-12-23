@@ -13,7 +13,7 @@ use sqlx::error::BoxDynError;
 use sqlx::sqlite::{SqliteTypeInfo, SqliteValueRef};
 use sqlx::{Decode, Result, Sqlite, Type};
 
-use crate::activity::{Action, Draft, record};
+use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
 use crate::projects::{Address, ProjectId};
 use crate::server::Server;
@@ -216,7 +216,7 @@ impl Server {
                 was: was.draft_name,
                 became: name.to_owned(),
             };
-            record(&mut change, person, &action).await?;
+            record(&mut change, Actor::web(person), &action).await?;
         }
         change.commit().await?;
         Ok(())

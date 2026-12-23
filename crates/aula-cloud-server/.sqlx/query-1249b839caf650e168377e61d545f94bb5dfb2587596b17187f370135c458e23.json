@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT person, platform FROM draft_messages WHERE thread = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "person",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_messages",
+            "name": "person"
+          }
+        }
+      },
+      {
+        "name": "platform",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_messages",
+            "name": "platform"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "1249b839caf650e168377e61d545f94bb5dfb2587596b17187f370135c458e23"
+}

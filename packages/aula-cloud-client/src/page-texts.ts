@@ -1,7 +1,7 @@
 // The texts and the links that the pages of the web app write from their data. No I/O and no React.
 
 import { cloudApp } from "./app.ts";
-import type { ChapterChange, VideoChange } from "./generated/contract.ts";
+import type { ChapterChange, Platform, VideoChange } from "./generated/contract.ts";
 
 /** What the code URL reads of a place in the code browser. */
 type LinkLocation = {
@@ -87,3 +87,7 @@ export const clockOf = (seconds: number | null | undefined): string => {
   const whole = Math.max(0, Math.floor(seconds));
   return `${String(Math.floor(whole / 60))}:${String(whole % 60).padStart(2, "0")}`;
 };
+
+/** Who did something: the person on a page, or the agent of the person with a tool. */
+export const actorOf = ({ person, platform }: { readonly person: string; readonly platform: Platform }): string =>
+  platform === "mcp" ? `${person}'s agent` : person;
