@@ -367,7 +367,8 @@ test("the MCP client gets its state back after consent and after cancellation", 
 test("an MCP client can refresh its sign-in after the server restarts", async () => {
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-restart-"));
   await using issuer = await plainIssuer(() => ({ client: CLIENT_ID, refresh: "issuer-refresh" }));
-  const installed = await installImage(temp.path, issuer.url, LOW_LIMITS, null);
+  const limits = { ...LOW_LIMITS, toolCallsPerPersonPerHour: 2 };
+  const installed = await installImage(temp.path, issuer.url, limits, null);
   const signIn = async () => {
     await using _stopped = await installed.start();
     const { newTokens, refresh } = await mcpClient("s");
