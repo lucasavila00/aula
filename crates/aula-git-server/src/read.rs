@@ -175,7 +175,7 @@ pub struct Repository {
 
 impl Repositories {
     /// The ids of the repositories, in the order of the letters.
-    pub fn ids(&self) -> io::Result<Vec<RepositoryId>> {
+    pub(crate) fn ids(&self) -> io::Result<Vec<RepositoryId>> {
         let mut ids = Vec::new();
         for entry in fs::read_dir(self.folder())? {
             let name = entry?.file_name();

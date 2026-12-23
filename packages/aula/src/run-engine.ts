@@ -6,7 +6,6 @@ import type { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,
   type EngineClient,
-  type NarrationCatalog,
   type NarrationLanguage,
   fault,
   getEngine,
@@ -36,9 +35,6 @@ interface OpenRun {
 
 let run: OpenRun | undefined | null;
 
-/** The catalog of the last run opened, or undefined before one. */
-let catalog: NarrationCatalog | null | undefined;
-
 const OUTSIDE_HINT = "call it in the code of a chapter, which aula runs";
 
 /** Opens an aula run on the engine and the MathJax of `capabilities` (it awaits
@@ -61,7 +57,6 @@ export async function videoRun(capabilities: RunCapabilities): Promise<AsyncDisp
     open: 0,
     random: seededRandom(0),
   };
-  catalog = given.site.catalog();
   const opened = run;
   opened.open += 1;
   let closed = false;
@@ -86,13 +81,8 @@ export const currentEngine = (): EngineClient => currentRun().engine;
 /** The functions of the engine of the open run. */
 export const engine = (): EngineClient["engine"] => currentEngine().engine;
 
-/** The default voice of `language` in the catalog of the last run opened (English before a
- * language is given), or undefined before a run and for a language that the catalog does not have. */
-export const runDefaultVoice = (language?: NarrationLanguage | null | undefined): string | null | undefined => {
-  const rows = catalog?.languages ?? [];
-  if (language == null) return rows[0]?.defaultVoice;
-  return rows.find((row) => row.language === language)?.defaultVoice;
-};
+/** The default voice of `language` in the catalog of the open run. */
+export const runDefaultVoice = (language: NarrationLanguage): string => currentEngine().site.defaultVoice(language);
 
 /** The project lexicon of `video` in the open run (`getLexiconMemoized`). */
 export const runLexicon = (video: LexiconOf): ProjectLexicon => currentRun().lexicon(video);

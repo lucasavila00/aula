@@ -2,12 +2,11 @@
 // line with its counts, and its playlists (`Playlist` of aula-ui).
 import type { Capabilities } from "@beff/diy";
 import { DropdownMenu } from "@cloudflare/kumo";
-import { usePage } from "@inertiajs/react";
-import { Link, useAction } from "aula-inertia/react";
+import { Link } from "aula-inertia/react";
 import { Playlist, type PlaylistStrings } from "aula-ui/playlist";
 import { useState } from "react";
 
-import type { ProjectCounts as Counts, RepositoryRow } from "./generated/contract.ts";
+import type { ProjectCounts as Counts, ProjectRow } from "./generated/contract.ts";
 import { countLine, plural } from "./page-texts.ts";
 import type { CloudInertiaCapability, CloudShellCapability } from "./capabilities.ts";
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
@@ -15,7 +14,7 @@ import { visitHref } from "./links.ts";
 import { MoreMenu } from "./more-menu.tsx";
 import { PromptMenu } from "./prompt-menu.tsx";
 import { PLAYLIST_PROMPTS, quoted, VIDEO_PROMPTS } from "./prompts.ts";
-import { RenameDialog } from "./rename-dialog.tsx";
+import { RenameProjectDialog } from "./rename-project-dialog.tsx";
 import { SURFACE } from "aula-ui/surface";
 import { CodeId } from "./videos.tsx";
 
@@ -30,15 +29,16 @@ export const PLAYLIST_STRINGS: PlaylistStrings = {
 /** The menu of a project: Rename, then Archive, each with its dialog. */
 export function ProjectMenu({
   capabilities,
-  repository,
+  app,
+  address,
   name,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
-  repository: string;
+  /** The origin of the app. */
+  app: string;
+  address: string;
   name: string;
 }) {
-  const { url } = usePage();
-  const rename = useAction(capabilities, "/actions/project/rename");
   const [dialog, setDialog] = useState<"rename" | "archive" | null | undefined>(null);
   return (
     <>
@@ -48,38 +48,39 @@ export function ProjectMenu({
           Archive
         </DropdownMenu.Item>
       </MoreMenu>
-      <RenameDialog
+      <RenameProjectDialog
+        capabilities={capabilities}
+        app={app}
+        address={address}
         name={name}
-        pending={rename.pending}
         open={dialog === "rename"}
         onOpenChange={(open) => setDialog(open ? "rename" : null)}
-        onRename={(next) => rename.submit({ repository, name: next, back: url }, { preserveScroll: true })}
       />
       <DeleteDialog
         open={dialog === "archive"}
         onOpenChange={(open) => setDialog(open ? "archive" : null)}
         repo={name}
-        onDelete={() => capabilities.inertia.post("/actions/project/archive", { repository })}
+        onDelete={() => capabilities.inertia.post("/actions/project/archive", { address })}
       />
     </>
   );
 }
 
 /** What the page says under the name of a project: its counts, or that nothing is published. Code
- * mode adds the id. */
+ * mode adds the address. */
 export function ProjectCounts({
   codeMode,
-  repository,
+  address,
   counts,
 }: {
   readonly codeMode: boolean;
-  readonly repository: string;
+  readonly address: string;
   readonly counts: Counts;
 }) {
   return (
     <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-kumo-subtle">
       <span>{counts.videos === 0 ? "Nothing is published yet." : countLine(counts.playlists, counts.videos)}</span>
-      {codeMode && <CodeId>{repository}</CodeId>}
+      {codeMode && <CodeId>{address}</CodeId>}
     </p>
   );
 }
@@ -87,18 +88,18 @@ export function ProjectCounts({
 /** The link of the drafts of a project: how many are open. */
 function DraftsLink({
   capabilities,
-  repository,
+  address,
   openDrafts,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly repository: string;
+  readonly address: string;
   readonly openDrafts: number;
 }) {
   return (
     <Link
       capabilities={capabilities}
-      to="/projects/{repository}/drafts"
-      params={{ repository }}
+      to="/projects/{address}/drafts"
+      params={{ address }}
       className="inline-flex h-9 flex-none items-center px-2 font-medium text-accent no-underline hover:underline"
     >
       {plural(openDrafts, "open draft", "open drafts")}
@@ -113,22 +114,22 @@ function DraftsLink({
 export function PlaylistRows({
   capabilities,
   codeMode,
-  repository,
+  address,
   name,
   kind,
   series,
   headingLevel,
-}: Omit<RepositoryRow, "openDrafts"> & {
+}: Omit<ProjectRow, "openDrafts"> & {
   readonly capabilities: Capabilities<CloudShellCapability>;
   readonly codeMode: boolean;
   /** The heading of the name of a playlist: one level below the name of the project. */
   readonly headingLevel: 2 | 3;
 }) {
-  const project = codeMode ? `${quoted(name)} (id: ${repository})` : quoted(name);
+  const project = codeMode ? `${quoted(name)} (address: ${address})` : quoted(name);
   return (
     <Playlist
       series={series.map((one, at) => ({
-        id: `${repository}-${String(at)}`,
+        id: `${address}-${String(at)}`,
         title: kind === "video" ? name : one.title,
         href: one.link,
         videos: one.videos.map((video) => ({
@@ -174,14 +175,17 @@ export function PlaylistRows({
  * drafts and its menu, then its playlists. */
 export function ProjectPanel({
   capabilities,
+  app,
   codeMode,
   openDrafts,
   ...project
-}: RepositoryRow & {
+}: ProjectRow & {
   readonly capabilities: Capabilities<CloudShellCapability>;
+  /** The origin of the app. */
+  readonly app: string;
   readonly codeMode: boolean;
 }) {
-  const { repository, name, kind, series } = project;
+  const { address, name, kind, series } = project;
   const counts = {
     playlists: kind === "video" ? null : series.length,
     videos: series.flatMap((one) => one.videos).length,
@@ -193,17 +197,17 @@ export function ProjectPanel({
           <h2 className="m-0 text-[24px] leading-8 font-bold tracking-tight wrap-anywhere upto640:text-[22px]">
             <Link
               capabilities={capabilities}
-              to="/projects/{repository}"
-              params={{ repository }}
+              to="/projects/{address}"
+              params={{ address }}
               className="text-kumo-default no-underline hover:underline"
             >
               {name}
             </Link>
           </h2>
-          <ProjectCounts codeMode={codeMode} repository={repository} counts={counts} />
+          <ProjectCounts codeMode={codeMode} address={address} counts={counts} />
         </div>
-        <DraftsLink capabilities={capabilities} repository={repository} openDrafts={openDrafts} />
-        <ProjectMenu capabilities={capabilities} repository={repository} name={name} />
+        <DraftsLink capabilities={capabilities} address={address} openDrafts={openDrafts} />
+        <ProjectMenu capabilities={capabilities} app={app} address={address} name={name} />
       </div>
       {series.length > 0 && (
         <div className="border-t border-kumo-interact">

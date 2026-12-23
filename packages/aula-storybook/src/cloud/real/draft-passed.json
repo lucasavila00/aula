@@ -20,7 +20,7 @@
     },
     "signIn": null
   },
-  "repository": "test123",
+  "address": "test123",
   "branch": "lucas-aula-0-43-0-1220",
   "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
   "author": "lucas@example.com",
@@ -33,7 +33,7 @@
   "builds": [
     {
       "id": "test123@0c5dd18e557c8532c23e8022ab497068cb1a7b55/1",
-      "project": "test123",
+      "address": "test123",
       "projectName": "test123",
       "branch": "lucas-aula-0-43-0-1220",
       "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",

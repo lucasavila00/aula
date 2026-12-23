@@ -15,7 +15,7 @@ import type {
   BuildRow,
   PlaylistProps,
   ProjectHead,
-  RepositoryProps,
+  ProjectProps,
   TabVideos,
   TopBarData,
   Version,
@@ -30,7 +30,8 @@ import { storyHttpOf } from "../cloud/fixtures.ts";
 const PLAYER_FILES = new URL("player-site/", document.baseURI);
 export const playerFile = (path: string): string => new URL(path, PLAYER_FILES).href;
 
-const REPOSITORY = "explainer-videos";
+const APP = "https://videos.example.com";
+const ADDRESS = "explainer-videos";
 export const PROJECT_NAME = "Explainer videos";
 const ANA = "ana@acme.test";
 const BEN = "ben@acme.test";
@@ -202,18 +203,18 @@ const ONBOARDING: readonly StorySeries[] = [
 ];
 
 const still = (id: string): string => playerFile(`thumbnails/${id}.png`);
-const videoLinkOf = (repository: string, id: string): string => `/r/${repository}/${id}/`;
-const videoLink = (id: string): string => videoLinkOf(REPOSITORY, id);
-const draftLink = (id: string): string => `/r/${REPOSITORY}/@${HEAD}/${id}/`;
+const videoLinkOf = (address: string, id: string): string => `/r/${address}/${id}/`;
+const videoLink = (id: string): string => videoLinkOf(ADDRESS, id);
+const draftLink = (id: string): string => `/r/${ADDRESS}/@${HEAD}/${id}/`;
 
 /** The page of a playlist of a project. */
-const playlistHref = (repository: string, playlist: string): string =>
-  cloudApp.href({ to: "/projects/{repository}/playlists/{playlist}", params: { repository, playlist } });
+const playlistHref = (address: string, playlist: string): string =>
+  cloudApp.href({ to: "/projects/{address}/playlists/{playlist}", params: { address, playlist } });
 
-const params = { repository: REPOSITORY };
-const projectHref = cloudApp.href({ to: "/projects/{repository}", params });
-const draftsHref = cloudApp.href({ to: "/projects/{repository}/drafts", params });
-const historyHref = cloudApp.href({ to: "/projects/{repository}/history", params });
+const params = { address: ADDRESS };
+const projectHref = cloudApp.href({ to: "/projects/{address}", params });
+const draftsHref = cloudApp.href({ to: "/projects/{address}/drafts", params });
+const historyHref = cloudApp.href({ to: "/projects/{address}/history", params });
 
 /** The bar of a page below `up`. */
 const page = (up: TopBarData["up"]): { readonly bar: TopBarData } => ({
@@ -237,7 +238,7 @@ const page = (up: TopBarData["up"]): { readonly bar: TopBarData } => ({
 });
 const homePage = page(null);
 /** A page of the project: the tab of the project that has it. */
-const inProject = (href: string) => ({ ...page({ project: PROJECT_NAME, href }), repository: REPOSITORY });
+const inProject = (href: string) => ({ ...page({ project: PROJECT_NAME, href }), address: ADDRESS });
 /** The open drafts of the project: the one of these stories. A new project has none. */
 const OPEN_DRAFTS = 1;
 /** A tab of the project, and its head. */
@@ -246,7 +247,7 @@ const tabOf = (
   openDrafts: number,
 ): { readonly bar: TopBarData; readonly project: ProjectHead } => ({
   ...page({ project: null, href: "/" }),
-  project: { id: REPOSITORY, name: PROJECT_NAME, counts, openDrafts },
+  project: { app: APP, address: ADDRESS, name: PROJECT_NAME, counts, openDrafts },
 });
 const projectTab = tabOf(
   {
@@ -256,56 +257,55 @@ const projectTab = tabOf(
   OPEN_DRAFTS,
 );
 
-type Row = VideosProps["repositories"][number];
+type Row = VideosProps["projects"][number];
 
-const seriesOf = (repository: string, series: readonly StorySeries[]): Row["series"] =>
+const seriesOf = (address: string, series: readonly StorySeries[]): Row["series"] =>
   series.map(({ id: playlist, title, videos }) => ({
     title,
-    link: playlistHref(repository, playlist),
+    link: playlistHref(address, playlist),
     videos: videos.map(({ id, title: videoTitle, chapters }) => ({
       video: id,
       title: videoTitle,
       description: null,
       chapters: chapters.length,
-      link: videoLinkOf(repository, id),
+      link: videoLinkOf(address, id),
       still: still(id),
     })),
   }));
 
 const row: Row = {
-  repository: REPOSITORY,
+  address: ADDRESS,
   name: PROJECT_NAME,
   openDrafts: OPEN_DRAFTS,
   kind: "library",
-  series: seriesOf(REPOSITORY, EXPLAINERS),
+  series: seriesOf(ADDRESS, EXPLAINERS),
 };
-const repositories: readonly Row[] = [
+const projects: readonly Row[] = [
   row,
   {
-    repository: "team-onboarding",
+    address: "team-onboarding",
     name: "Team onboarding",
     openDrafts: 0,
     kind: "library",
     series: seriesOf("team-onboarding", ONBOARDING),
   },
   // Nothing is published: the server knows no playlist.
-  { repository: "product-launch", name: "Product launch", openDrafts: 2, kind: "series", series: [] },
+  { address: "product-launch", name: "Product launch", openDrafts: 2, kind: "series", series: [] },
 ];
 
-const APP = "https://videos.example.com";
 const connector = `${APP}/mcp`;
 
-export const home: VideosProps = { ...homePage, app: APP, connector, repositories, errors: {} };
+export const home: VideosProps = { ...homePage, app: APP, connector, projects };
 /** The home page of an install with no project. */
-export const noProject: VideosProps = { ...home, repositories: [] };
+export const noProject: VideosProps = { ...home, projects: [] };
 /** The project just after its creation: no draft and no video. */
-export const newProject: RepositoryProps = {
+export const newProject: ProjectProps = {
   ...tabOf({ playlists: 0, videos: 0 }, 0),
   connector,
   kind: "series",
   series: [],
 };
-export const project: RepositoryProps = {
+export const project: ProjectProps = {
   ...projectTab,
   connector,
   kind: row.kind,
@@ -330,7 +330,7 @@ const FILE = `${VIDEO}/insured-up-to-a-line.ts`;
 
 /** The repository of the code diff: version 2 on main, and the draft. */
 export const http = storyHttpOf({
-  [REPOSITORY]: {
+  [ADDRESS]: {
     branch: "main",
     commits: [
       { message: "Add the equity video", author: { name: "Ben", email: BEN }, files: { [FILE]: scriptFile("") } },
@@ -441,15 +441,15 @@ const changesWith = (linkOf: (id: string) => string): Changes => {
       seconds,
       head: { changed: false, before: "e2c680078e", after: "e2c680078e" },
       link,
-      href: `/projects/${REPOSITORY}/changes/${id}/${BRANCH}`,
+      href: `/projects/${ADDRESS}/changes/${id}/${BRANCH}`,
       chapters: id === VIDEO ? chapters.map((one) => chapterOf(one.id, one.heading, one.start ?? 0)) : [],
     })),
   };
 };
 
 const build: BuildRow = {
-  id: `${REPOSITORY}@${HEAD}/1`,
-  project: REPOSITORY,
+  id: `${ADDRESS}@${HEAD}/1`,
+  address: ADDRESS,
   projectName: PROJECT_NAME,
   branch: BRANCH,
   commit: HEAD,
@@ -532,7 +532,7 @@ export const video = (frame: string): VideoProps => ({
   frame,
   playlist: {
     title: playlistOf.title,
-    href: playlistHref(REPOSITORY, playlistOf.id),
+    href: playlistHref(ADDRESS, playlistOf.id),
     position: 1,
     count: playlistOf.videos.length,
   },
@@ -601,6 +601,6 @@ export const card: Card = {
   kind: "main",
   link: `${APP}${videoLink(VIDEO)}`,
   title: VIDEO_TITLE,
-  repository: REPOSITORY,
-  repositoryName: PROJECT_NAME,
+  address: ADDRESS,
+  projectName: PROJECT_NAME,
 };

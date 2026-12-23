@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id: BuildId\" FROM builds WHERE state IN ('accepted', 'queued', 'running')",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: BuildId",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "833676d0064aa26841b50ca11dad3d6f3ef4db235d4c1cb0242b26404c26d47e"
+}

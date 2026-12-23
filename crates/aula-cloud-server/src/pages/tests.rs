@@ -1,4 +1,4 @@
-//! The pages of an install with one project: `finance` has a version and a draft with a change.
+//! The pages and the actions of an install, with no build.
 
 use std::fs;
 use std::num::NonZeroU32;
@@ -15,6 +15,8 @@ use tempfile::TempDir;
 use tower::ServiceExt as _;
 use url::Url;
 
+use crate::projects::{Address, ProjectId};
+use crate::records::BuildId;
 use crate::server::{Server, router};
 use crate::settings::{Limits, Origin, Settings, Sources};
 use crate::web_app::WebApp;
@@ -98,10 +100,27 @@ impl Install {
         git(&self.work(), arguments)
     }
 
-    /// Makes the folder of work a repository that pushes to `finance`.
-    fn clone_of_finance(&self) {
+    /// The id of the project that `address` opens.
+    async fn id(&self, address: &str) -> ProjectId {
+        self.server.project_at(address).await.unwrap().unwrap().id
+    }
+
+    /// Makes the project `finance`, with a clone: its repository.
+    async fn finance(&self) -> RepositoryId {
+        assert!(self.create("finance").await);
+        self.clone_of("finance").await;
+        self.id("finance").await.repository().clone()
+    }
+
+    async fn create(&self, address: &str) -> bool {
+        self.server.create_project(&Address::parse(address).unwrap(), address).await.unwrap()
+    }
+
+    /// Makes the folder of work a repository that pushes to the project at `address`.
+    async fn clone_of(&self, address: &str) {
         self.git(&["init", "-q", "-b", "work"]);
-        let bare = self.server.settings.data.join("repositories/finance.git");
+        let bare = format!("repositories/{}.git", self.id(address).await.key());
+        let bare = self.server.settings.data.join(bare);
         self.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
     }
 
@@ -118,12 +137,14 @@ impl Install {
     /// A build of a commit that passed, with one video that has the chapters `chapters`.
     async fn passed(&self, branch: &str, commit: &str, at: &str, chapters: Value) {
         let site = &commit[..8];
-        let id = format!("finance@{commit}/1");
+        let project = self.id("finance").await;
+        let id = BuildId::of(&project, commit, 1);
         sqlx::query(
-            r#"INSERT INTO builds (id, repository, branch, "commit", n, state, site, created_at, ended_at)
-               VALUES (?, 'finance', ?, ?, 1, 'passed', ?, ?, ?)"#,
+            r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, created_at, ended_at)
+               VALUES (?, ?, ?, ?, 1, 'passed', ?, ?, ?)"#,
         )
         .bind(&id)
+        .bind(&project)
         .bind(branch)
         .bind(commit)
         .bind(site)
@@ -157,7 +178,7 @@ impl Install {
         let write = |key: String, value: Value| {
             self.server.files.write(&key, value.to_string().as_bytes()).unwrap();
         };
-        write(format!("builds/{id}.json"), result);
+        write(format!("builds/{}.json", id.key()), result);
         write(format!("sites/{site}.json"), record);
     }
 
@@ -243,12 +264,10 @@ fn chapter(id: &str, text: &str) -> Value {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_project_with_a_version_and_a_draft() {
     let install = Install::new().await;
-    let finance = RepositoryId::parse("finance").unwrap();
-    install.server.repositories.create(&finance).unwrap();
-    install.clone_of_finance();
-    install.sql("INSERT INTO repository_names VALUES ('finance', 'Finance course')").await;
-    install.sql("INSERT INTO drafts VALUES ('finance', 'ana/bonds', 'Two bonds')").await;
-    install.sql("INSERT INTO drafts VALUES ('finance', 'ana/more-bonds', 'More bonds')").await;
+    let finance = install.finance().await;
+    install.sql("UPDATE projects SET name = 'Finance course'").await;
+    install.sql("INSERT INTO drafts SELECT id, 'ana/bonds', 'Two bonds' FROM projects").await;
+    install.sql("INSERT INTO drafts SELECT id, 'ana/more-bonds', 'More bonds' FROM projects").await;
 
     // Before the first publish.
     let first = install.commit("ana/bonds", "first");
@@ -257,7 +276,7 @@ async fn a_project_with_a_version_and_a_draft() {
         .await;
     let (component, props) = install.page("/").await;
     assert_eq!(component, "Videos");
-    assert_eq!(props["repositories"][0]["series"], json!([]));
+    assert_eq!(props["projects"][0]["series"], json!([]));
     let (_, props) = install.page("/projects/finance/drafts/ana/bonds").await;
     assert_eq!((&props["state"], &props["base"]), (&json!("open"), &json!({ "kind": "first" })));
     assert_eq!(props["changes"]["videos"][0]["state"], "new");
@@ -293,13 +312,13 @@ async fn a_project_with_a_version_and_a_draft() {
     let series = json!([
         { "title": "Money", "link": "/projects/finance/playlists/money", "videos": [video] },
     ]);
-    assert_eq!(props["repositories"][0]["series"], series);
+    assert_eq!(props["projects"][0]["series"], series);
     let (_, props) = install.page("/projects/finance").await;
     assert_eq!(props["series"], series);
     assert_eq!(props["connector"], "http://app.test/mcp");
     assert_eq!(props["bar"]["up"], json!({ "project": null, "href": "/" }));
     let head = json!({
-        "id": "finance", "name": "Finance course", "counts": { "playlists": 1, "videos": 1 },
+        "app": "http://app.test", "address": "finance", "name": "Finance course", "counts": { "playlists": 1, "videos": 1 },
         "openDrafts": 1,
     });
     assert_eq!(props["project"], head);
@@ -440,7 +459,11 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(install.send(&raw, &[]).await.status(), StatusCode::UNAUTHORIZED);
 
     // The pictures.
-    install.server.files.write("stills/finance/bonds-0123456789abcdef.png", b"png").unwrap();
+    install
+        .server
+        .files
+        .write(&format!("stills/{finance}/bonds-0123456789abcdef.png"), b"png")
+        .unwrap();
     let still = "/stills/finance/bonds-0123456789abcdef.png";
     assert_eq!(install.get(still).await, (StatusCode::OK, b"png".to_vec()));
     assert_eq!(install.get("/stills/finance/none.png").await.0, StatusCode::NOT_FOUND);
@@ -451,8 +474,8 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(answer.headers()[header::LOCATION], "/login?next=%2Fprojects%2Ffinance%3Fa%3Db");
 
     // An archived project is gone: its links also with no session.
-    install.sql("INSERT INTO archived_repositories VALUES ('finance', 'ana', '2026-12-04')").await;
-    assert_eq!(install.page("/").await.1["repositories"], json!([]));
+    install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;
+    assert_eq!(install.page("/").await.1["projects"], json!([]));
     assert_eq!(install.page("/projects/finance").await.0, "Error");
     assert_eq!(install.send("/r/finance/bonds/", &[]).await.status(), StatusCode::NOT_FOUND);
     assert_eq!(install.get(&raw).await.0, StatusCode::NOT_FOUND);
@@ -462,9 +485,7 @@ async fn a_project_with_a_version_and_a_draft() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_number_of_open_drafts() {
     let install = Install::new().await;
-    let finance = RepositoryId::parse("finance").unwrap();
-    install.server.repositories.create(&finance).unwrap();
-    install.clone_of_finance();
+    let finance = install.finance().await;
     let publish = Publish {
         draft: "ana/published",
         commit: &CommitId::parse(&install.commit("ana/published", "published")).unwrap(),
@@ -475,12 +496,12 @@ async fn the_number_of_open_drafts() {
     };
     install.server.repositories.publish(&finance, &publish).unwrap();
     let commit = install.commit("ana/closed", "closed");
-    let close = json!({ "repository": "finance", "branch": "ana/closed", "commit": commit });
+    let close = json!({ "address": "finance", "branch": "ana/closed", "commit": commit });
     assert_eq!(install.act("draft/close", close).await.0, StatusCode::SEE_OTHER);
     install.commit("ana/open", "open");
 
     let (_, home) = install.page("/").await;
-    assert_eq!(home["repositories"][0]["openDrafts"], 1);
+    assert_eq!(home["projects"][0]["openDrafts"], 1);
     assert_eq!(home["connector"], "http://app.test/mcp");
     for tab in ["", "/drafts", "/history", "/tree", "/builds", "/deployments"] {
         let (_, props) = install.page(&format!("/projects/finance{tab}")).await;
@@ -495,36 +516,37 @@ async fn the_actions_of_a_project() {
 
     // A new project.
     let create = "project/create";
-    let (status, page) = install.act(create, json!({ "repository": "a b", "name": " \n" })).await;
+    let (status, page) = install.act(create, json!({ "address": "a b", "name": " \n" })).await;
     let errors = json!({
         "name": "Type a name.",
-        "id": "Type an address with 1 to 63 letters, digits and hyphens.",
+        "address": "Type an address with 1 to 63 letters, digits and hyphens.",
     });
     assert_eq!(
         (status, &page["url"], &page["props"]["errors"]),
         (StatusCode::OK, &json!("/"), &errors)
     );
-    let finance = json!({ "repository": "finance", "name": " Finance\r\n  course " });
+    let finance = json!({ "address": "finance", "name": " Finance\r\n  course " });
     let project = json!("/projects/finance");
     assert_eq!(install.act(create, finance.clone()).await, (SEE, project));
-    assert_eq!(install.page("/").await.1["repositories"][0]["name"], "Finance course");
+    assert_eq!(install.page("/").await.1["projects"][0]["name"], "Finance course");
     let (_, page) = install.act(create, finance.clone()).await;
-    let errors = json!({ "id": "Another project has this address. Change it." });
+    let errors = json!({ "address": "Another project has this address. Change it." });
     assert_eq!(page["props"]["errors"], errors);
 
     // The names.
     let back = "/projects/finance?a=b";
-    let named = json!({ "repository": "finance", "name": "Money", "back": back });
+    let named =
+        json!({ "address": "finance", "name": "Money", "newAddress": "finance", "back": back });
     assert_eq!(install.act("project/rename", named).await, (SEE, json!(back)));
-    assert_eq!(install.page("/").await.1["repositories"][0]["name"], "Money");
-    let away = json!({ "repository": "finance", "name": "Money", "back": "//other.test/" });
+    assert_eq!(install.page("/").await.1["projects"][0]["name"], "Money");
+    let away = json!({ "address": "finance", "name": "Money", "newAddress": "finance", "back": "//other.test/" });
     let (status, page) = install.act("project/rename", away).await;
     let message = json!("back is a path of the web app");
     assert_eq!((status, &page["props"]["message"]), (StatusCode::BAD_REQUEST, &message));
-    install.clone_of_finance();
+    install.clone_of("finance").await;
     let first = install.commit("ana/bonds", "first");
     let draft = |more: Value| {
-        let mut body = json!({ "repository": "finance", "branch": "ana/bonds" });
+        let mut body = json!({ "address": "finance", "branch": "ana/bonds" });
         body.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         body
     };
@@ -532,9 +554,9 @@ async fn the_actions_of_a_project() {
     let answer = install.act("draft/rename", draft(json!({ "name": "Two bonds" }))).await;
     assert_eq!(answer, (SEE, json!(link)));
     assert_eq!(install.page(link).await.1["name"], "Two bonds");
-    let none = json!({ "repository": "finance", "branch": "none", "name": "None" });
+    let none = json!({ "address": "finance", "branch": "none", "name": "None" });
     assert_eq!(install.act("draft/rename", none).await.0, StatusCode::NOT_FOUND);
-    let main = json!({ "repository": "finance", "branch": "main", "name": "Main" });
+    let main = json!({ "address": "finance", "branch": "main", "name": "Main" });
     assert_eq!(install.act("draft/rename", main).await.0, StatusCode::BAD_REQUEST);
 
     // Show more of the history: the page with the next commits, at the same link.
@@ -567,14 +589,158 @@ async fn the_actions_of_a_project() {
     assert_eq!(install.page("/").await.1["bar"]["codeMode"], true);
 
     // An archived project is gone, and it keeps its address.
-    let answer = install.act("project/archive", json!({ "repository": "finance" })).await;
+    let answer = install.act("project/archive", json!({ "address": "finance" })).await;
     assert_eq!(answer, (SEE, json!("/")));
-    assert_eq!(install.page("/").await.1["repositories"], json!([]));
+    assert_eq!(install.page("/").await.1["projects"], json!([]));
     let (_, page) = install.act(create, finance).await;
-    let errors = json!({ "id": "An archived project has this address. Change it." });
+    let errors = json!({ "address": "An archived project has this address. Change it." });
     assert_eq!(page["props"]["errors"], errors);
     let renamed = install.act("draft/rename", draft(json!({ "name": "Bonds" }))).await;
     assert_eq!(renamed.0, StatusCode::FORBIDDEN);
+}
+
+/// Each address of a project opens it, and the app writes only the main one. The id is nowhere.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_addresses_of_a_project() {
+    const SEE: StatusCode = StatusCode::SEE_OTHER;
+    let install = Install::new().await;
+    let finance = install.finance().await;
+    let draft = install.commit("ana/bonds", "first");
+    let publish = Publish {
+        draft: "ana/bonds",
+        commit: &CommitId::parse(&draft).unwrap(),
+        base: None,
+        title: "Bonds",
+        published_by: ANA,
+        aula: "1.9.0",
+    };
+    let main = install.server.repositories.publish(&finance, &publish).unwrap().commit;
+    let main = main.as_str();
+    for (branch, commit) in [("ana/bonds", &*draft), ("main", main)] {
+        let chapters = json!([chapter("one", "a")]);
+        install.passed(branch, commit, "2026-12-01T10:00:00.000Z", chapters).await;
+    }
+    install.create("other").await;
+    install.create("gone").await;
+    assert_eq!(install.act("project/archive", json!({ "address": "gone" })).await.0, SEE);
+
+    let rename = async |address: &str, new: &str, back: &str| {
+        let body = json!({ "address": address, "name": "Money", "newAddress": new, "back": back });
+        install.act("project/rename", body).await
+    };
+    // An address of another project, and a text that is no address: the page shows it again.
+    let used = "Another project has this address. Change it.";
+    let archived = "An archived project has this address. Change it.";
+    let rule = "Type an address with 1 to 63 letters, digits and hyphens.";
+    let page = "/projects/finance/drafts?a=b";
+    for (new, error) in [("other", used), ("gone", archived), ("a b", rule), ("", rule)] {
+        let (status, shown) = rename("finance", new, page).await;
+        assert_eq!((status, &shown["url"]), (StatusCode::OK, &json!(page)), "{new}");
+        assert_eq!(shown["component"], "Branches");
+        assert_eq!(shown["props"]["errors"], json!({ "address": error }), "{new}");
+        // Nothing changed.
+        assert_eq!(shown["props"]["project"]["name"], "finance");
+    }
+
+    assert_eq!(rename("finance", "money-course", page).await, (SEE, json!(page)));
+
+    // Each page and each video link moves, with the rest of the path and the query.
+    let link = async |path: &str| {
+        let answer = install.send(path, &[("cookie", "aula-session=ana")]).await;
+        let to = answer.headers().get(header::LOCATION).map(|to| to.to_str().unwrap().to_owned());
+        (answer.status(), to)
+    };
+    let mut paths: Vec<_> = ["", "/drafts", "/history", "/history/1", "/tree", "/tree/main/videos"]
+        .into_iter()
+        .chain(["/blob/main/videos/index.ts", "/builds", "/deployments", "/drafts/ana/bonds"])
+        .chain(["/changes/bonds/ana/bonds", "/commits/ana/bonds", "/history/1/changes/bonds"])
+        .map(|rest| ("/projects/", rest.to_owned()))
+        .collect();
+    paths.extend([
+        ("/projects/", format!("/commit/{draft}")),
+        ("/projects/", format!("/builds/{draft}/1")),
+        ("/projects/", "/playlists/money".to_owned()),
+        ("/projects/", format!("/commit/{draft}/playlists/money")),
+        ("/r/", "/bonds/".to_owned()),
+        ("/r/", "/bonds/?t=12.5".to_owned()),
+        ("/r/", format!("/@{draft}/bonds/?t=3")),
+    ]);
+    for (start, rest) in &paths {
+        let new = format!("{start}money-course{rest}");
+        assert_eq!(link(&format!("{start}finance{rest}")).await, (SEE, Some(new.clone())));
+        let (status, body) = install.get(&new).await;
+        let body = String::from_utf8(body).unwrap();
+        assert_eq!(status, StatusCode::OK, "{new}: {body}");
+        assert!(!body.contains(finance.as_str()), "{new}: {body}");
+        assert!(!body.contains("finance"), "{new}: {body}");
+    }
+    assert_eq!(
+        link("/r/finance%2Fbonds/?t=1").await,
+        (SEE, Some("/r/money-course/bonds/?t=1".to_owned()))
+    );
+    for path in ["/", "/builds", "/deployments"] {
+        let body = String::from_utf8(install.get(path).await.1).unwrap();
+        assert!(body.contains("money-course") && !body.contains(finance.as_str()), "{path}");
+    }
+    // With no session, the browser signs in first.
+    let answer = install.send("/projects/finance", &[]).await;
+    assert_eq!(answer.headers()[header::LOCATION], "/login?next=%2Fprojects%2Ffinance");
+    // The Code tab and the pictures work at each address.
+    let repository = install.api("").await;
+    assert_eq!(repository["name"], "money-course");
+    assert_eq!(repository["remote"], "http://app.test/git/money-course.git");
+
+    // A page that was open before the change has the old address.
+    let named = json!({ "address": "finance", "branch": "ana/bonds", "name": "Bonds" });
+    let moved = json!("/projects/money-course/drafts/ana/bonds");
+    assert_eq!(install.act("draft/rename", named).await, (SEE, moved));
+
+    // An old address is not free, for each other project.
+    assert_eq!(rename("other", "finance", "/").await.1["props"]["errors"]["address"], used);
+    let new = json!({ "address": "finance", "name": "Finance" });
+    let (_, page) = install.act("project/create", new).await;
+    assert_eq!(page["props"]["errors"], json!({ "address": used }));
+
+    // Back to the first address: no new row, and the other one stays.
+    assert_eq!(rename("money-course", "finance", "/").await, (SEE, json!("/")));
+    let rows: Vec<(String, bool)> = sqlx::query_as(
+        "SELECT address, main FROM project_addresses WHERE project = ? ORDER BY address",
+    )
+    .bind(finance.as_str())
+    .fetch_all(&install.server.database)
+    .await
+    .unwrap();
+    assert_eq!(rows, [("finance".to_owned(), true), ("money-course".to_owned(), false)]);
+    let old = Some("/projects/finance/drafts".to_owned());
+    assert_eq!(link("/projects/money-course/drafts").await, (SEE, old));
+}
+
+/// Two persons take one address at the same time: one gets it.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_address_has_one_project() {
+    let install = Install::new().await;
+    let folders = || fs::read_dir(install.server.settings.data.join("repositories")).unwrap();
+    let made = tokio::join!(
+        install.create("finance"),
+        install.create("finance"),
+        install.create("finance"),
+        install.create("finance"),
+    );
+    let made = [made.0, made.1, made.2, made.3];
+    assert_eq!(made.into_iter().filter(|made| *made).count(), 1);
+    assert_eq!(folders().count(), 1);
+
+    assert!(install.create("one").await && install.create("two").await);
+    let (one, two) = (install.id("one").await, install.id("two").await);
+    let new = Address::parse("new").unwrap();
+    let renamed = tokio::join!(
+        install.server.rename_project(&one, "One", &new),
+        install.server.rename_project(&two, "Two", &new),
+    );
+    let (one, two) = (renamed.0.unwrap(), renamed.1.unwrap());
+    assert!(one != two);
+    let lost = install.server.project_at(if one { "two" } else { "one" }).await.unwrap().unwrap();
+    assert_eq!(lost.address.as_str(), lost.name);
 }
 
 #[tokio::test(flavor = "multi_thread")]

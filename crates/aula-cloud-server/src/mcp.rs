@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use aula_cloud_contract::{BuildState, BuildStep, BuildWarnings, ChangeState, WarningCount};
 use aula_contract::Finding;
-use aula_git_server::{CommitId, DraftState, RepositoryId, Version};
+use aula_git_server::{CommitId, DraftState, Version};
 use aula_site::catalog;
 use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
@@ -31,15 +31,16 @@ use serde_json::{Map, Value, json};
 use crate::answer::Failure;
 use crate::pages::changes::{base_of, commit_of, plural};
 use crate::pages::drafts::draft_href;
-use crate::pages::view::{Project, is_behind, reading};
+use crate::pages::view::{Project, is_behind};
+use crate::projects::Address;
 use crate::records::{Build, clean_name, current, name_of};
 use crate::server::Server;
 use crate::sign_in::Person;
 use crate::stored::{BuildResult, End};
 use crate::{builds, card};
 
-const REPOSITORY_RULE: &str =
-    "An ID has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
+const ADDRESS_RULE: &str =
+    "An address has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
 
 /// The service of `/mcp`.
 pub fn service(server: Arc<Server>) -> StreamableHttpService<Tools, NeverSessionManager> {
@@ -74,7 +75,7 @@ type Answer<T = String> = Result<Result<T, String>, Failure>;
 
 #[derive(Deserialize)]
 struct RemoteInput {
-    repository: String,
+    address: String,
     name: Option<String>,
 }
 
@@ -119,8 +120,8 @@ impl ServerHandler for Tools {
         _: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
         let text = |description: &str| json!({ "type": "string", "description": description });
-        let name = "The name that people read, for a new repository only, for example Finance course. With no name, the name is the id.";
-        let repository = "The repository: its id, as list gives it, or a new id.";
+        let name = "The name that people read, for a new project only, for example Finance course. With no name, the name is the address.";
+        let address = "The address of the project, as list gives it, or a new address.";
         Ok(ListToolsResult::with_all_items(vec![
             tool(
                 "voices",
@@ -132,8 +133,8 @@ impl ServerHandler for Tools {
             tool(
                 "remote",
                 include_str!("mcp/remote.txt"),
-                json!({ "repository": text(repository), "name": text(name) }),
-                &["repository"],
+                json!({ "address": text(address), "name": text(name) }),
+                &["address"],
             ),
             tool(
                 "retry",
@@ -310,28 +311,24 @@ impl Tools {
         Ok(Ok(serde_json::to_string(&voices.collect::<Vec<_>>())?))
     }
 
-    /// Each repository with its newest version, `main` and its open drafts.
+    /// Each project with its newest version, `main` and its open drafts.
     async fn list(&self) -> Answer {
         let server = &self.server;
-        let archived = server.archived().await?;
-        let names = server.repository_names().await?;
-        let mut ids = reading(|| server.repositories.ids())?;
-        ids.retain(|id| !archived.contains(id.as_str()));
-        if ids.is_empty() {
-            let none = "The app keeps no repository yet. Call remote with a new repository id to make one.";
+        let projects = server.projects().await?;
+        if projects.is_empty() {
+            let none = "The app keeps no project yet. Call remote with a new address to make one.";
             return Ok(Ok(none.to_owned()));
         }
         let mut lines = Vec::new();
-        for id in &ids {
-            let name = name_of(&names, id.as_str());
-            let Some(project) = server.project(id, name)? else { continue };
+        for row in projects {
+            let Some(project) = server.open_project(row)? else { continue };
             let versions = project.versions()?;
-            let drafts = server.draft_names(id.as_str()).await?;
+            let drafts = server.draft_names(&project.id).await?;
             let latest = versions.first().map_or_else(
                 || "no version yet".to_owned(),
                 |latest| format!("version {}, \"{}\"", latest.number, latest.title),
             );
-            lines.push(format!("{} ({id}): {latest}", project.name));
+            lines.push(format!("{} ({}): {latest}", project.name, project.address));
             let mut ended = 0;
             for (branch, commit) in project.refs.branches() {
                 if branch == "main" {
@@ -345,7 +342,7 @@ impl Tools {
                 }
                 let state = self.commit(&project, &versions, commit, true).await?;
                 lines.push(format!("  {} ({branch}) @{commit}: {state}", name_of(&drafts, branch)));
-                let page = draft_href(id.as_str(), branch);
+                let page = draft_href(&project.address, branch);
                 lines.push(format!("    draft page: {}{page}", server.settings.app.url));
             }
             if ended > 0 {
@@ -369,14 +366,14 @@ impl Tools {
         let Some(shown) = current(&builds).or_else(|| builds.first()) else {
             return Ok("not built".to_owned());
         };
-        let id = &shown.id;
+        let id = shown.name(&project.address);
         let result = server.result(shown)?;
         let steps = result.as_ref().map(|result| step_line(&result.steps)).unwrap_or_default();
         let mut text = if shown.is_active() {
             building(shown)
         } else if let Some(BuildResult { end: End::Passed { videos, .. }, .. }) = &result {
             let of = draft.then_some(commit);
-            let links = videos.iter().map(|video| server.video_link(&project.id, of, video));
+            let links = videos.iter().map(|video| server.video_link(&project.address, of, video));
             let mut text = format!("{} ({id})", links.collect::<Vec<_>>().join(" "));
             if let Some(site) = server.site(shown)?.filter(|site| is_behind(server, site)) {
                 let app = &server.web_app.version;
@@ -411,11 +408,16 @@ impl Tools {
             let warnings = warnings_line(result.as_ref(), draft);
             format!("{state} ({id}){at}{steps}\n    {errors}{warnings}")
         };
-        for other in builds.iter().filter(|other| other.id != *id) {
+        for other in builds.iter().filter(|other| other.n != shown.n) {
             let state = if other.is_active() { building(other) } else { state_name(other) };
             let error = other.error.as_ref().filter(|error| !error.is_empty());
             let error = error.map(|error| format!(": {error}")).unwrap_or_default();
-            write!(text, "\n    build {} {state}{error} ({})", other.n, other.id)?;
+            write!(
+                text,
+                "\n    build {} {state}{error} ({})",
+                other.n,
+                other.name(&project.address)
+            )?;
         }
         Ok(text)
     }
@@ -423,17 +425,24 @@ impl Tools {
     /// Runs a new build of the commit of a build to its end.
     async fn retry(&self, person: &Person, input: RetryInput) -> Answer {
         let server = &self.server;
-        let id = match builds::retry(server, input.build.trim(), person.user.clone()).await? {
+        let refused = |reason: String| Ok(Err(format!("retry refused: {reason}")));
+        let (project, build) = match builds::known(server, input.build.trim()).await? {
+            Ok(known) => known,
+            Err(reason) => return refused(reason),
+        };
+        let person = person.user.clone();
+        let id = match builds::retry(server, &project, &build.commit, person).await? {
             Ok(id) => id,
-            Err(reason) => return Ok(Err(format!("retry refused: {reason}"))),
+            Err(reason) => return refused(reason),
         };
         let build = builds::ended(server, &id).await?;
         let result = server.result(&build)?;
-        let of = format!("build {} of {}@{}", build.n, build.repository, build.commit);
+        let (address, id) = (&project.address, build.name(&project.address));
+        let of = format!("build {} of {address}@{}", build.n, build.commit);
         if let Some(BuildResult { end: End::Passed { videos, .. }, .. }) = &result {
             let mut lines = vec![format!("{of} passed ({id})")];
             let commit = Some(&*build.commit);
-            lines.extend(videos.iter().map(|id| server.video_link(&build.repository, commit, id)));
+            lines.extend(videos.iter().map(|id| server.video_link(address, commit, id)));
             return Ok(Ok(
                 lines.join("\n") + &warnings_line(result.as_ref(), build.branch != "main")
             ));
@@ -452,11 +461,11 @@ impl Tools {
 
     /// A page of the warnings of a build, and the number of them for each video and rule.
     async fn warnings(&self, input: WarningsInput) -> Answer<card::Told> {
-        let build = match builds::known(&self.server, input.build.trim()).await? {
-            Ok(build) => build,
+        let (project, build) = match builds::known(&self.server, input.build.trim()).await? {
+            Ok(known) => known,
             Err(reason) => return Ok(Err(reason)),
         };
-        let id = &build.id;
+        let id = build.name(&project.address);
         if build.is_active() {
             return Ok(Err(format!(
                 "the build {id} has not ended: call list, and call warnings when it ends"
@@ -474,41 +483,40 @@ impl Tools {
             Err(reason) => return Ok(Err(reason)),
         };
         let summary = summary_of(&all);
-        let data = serde_json::to_value(BuildWarnings { build: build.id, summary, warnings })?;
+        let data = serde_json::to_value(BuildWarnings { build: id, summary, warnings })?;
         Ok(Ok(card::Told { text: data.to_string(), data }))
     }
 
-    /// The git URL and the clone command of a repository, and while it has no commit, the commands that
-    /// push a folder that has the source. The first call makes the repository.
+    /// The git URL and the clone command of a project, and while it has no commit, the commands that
+    /// push a folder that has the source. The first call makes the project.
     async fn remote(&self, person: &Person, input: RemoteInput) -> Answer {
         let server = &self.server;
-        let Some(id) = RepositoryId::parse(&input.repository) else {
-            return Ok(Err(REPOSITORY_RULE.to_owned()));
+        let Some(address) = Address::parse(&input.address) else {
+            return Ok(Err(ADDRESS_RULE.to_owned()));
         };
-        if server.archived().await?.contains(id.as_str()) {
-            return Ok(Err(format!("the repository {id} is archived")));
-        }
         let name = input.name.as_deref().map(clean_name);
-        if let Some(name) = &name {
-            if name.is_empty() {
-                let reason = "a repository needs a name: give one, or leave out name";
-                return Ok(Err(reason.to_owned()));
-            }
-            if reading(|| server.repositories.read(&id))?.is_some() {
-                return Ok(Err(format!(
-                    "the repository {id} exists already: call remote with no name. A person renames it in the web app, with Rename in the menu of the project"
-                )));
-            }
+        if name.as_ref().is_some_and(String::is_empty) {
+            let reason = "a project needs a name: give one, or leave out name";
+            return Ok(Err(reason.to_owned()));
         }
-        reading(|| server.repositories.create(&id))?;
-        let refs = reading(|| server.repositories.read(&id)?.map(|one| one.refs()).transpose())?;
-        let empty = refs.is_none_or(|refs| refs.branches().next().is_none());
-        if let Some(name) = name {
-            server.name_repository(id.as_str(), &name).await?;
+        // Two calls can ask for the same address at the same time: one makes the project.
+        let made = server.project_at(address.as_str()).await?.is_none()
+            && server.create_project(&address, name.as_deref().unwrap_or(address.as_str())).await?;
+        let project = server.project_at(address.as_str()).await?;
+        let project = project.ok_or_else(|| format!("the address {address} has no project"))?;
+        if project.archived {
+            return Ok(Err(format!("the project {address} is archived")));
         }
-        let token = server.git_token(&id, person.sign_in).await?;
+        if name.is_some() && !made {
+            return Ok(Err(format!(
+                "the project {address} exists already: call remote with no name. A person renames it in the web app, with Rename in the menu of the project"
+            )));
+        }
+        let token = server.git_token(&project.id, person.sign_in).await?;
         let app = &server.settings.app.url;
-        let url = format!("{app}/git/{id}.git");
+        let url = format!("{app}/git/{}.git", project.address);
+        let project = server.open_project(project)?;
+        let empty = project.is_none_or(|project| project.refs.branches().next().is_none());
         let header = format!("http.{app}/git/.extraHeader");
         let authorization = double_quote(&format!("Authorization: Bearer {token}"));
         let (name, email) = (double_quote(&person.name), double_quote(&person.user));

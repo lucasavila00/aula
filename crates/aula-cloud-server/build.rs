@@ -1,4 +1,4 @@
-//! `sqlx::migrate!` puts the migration files in the program: a new file builds it again.
+//! `sqlx::migrate!` puts the file of the tables in the program: a change of the file builds it again.
 
 fn main() {
     println!("cargo:rerun-if-changed=migrations");

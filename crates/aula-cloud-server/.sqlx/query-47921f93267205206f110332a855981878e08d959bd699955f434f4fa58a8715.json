@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id: BuildId\" FROM builds WHERE site = ? AND state = 'passed' LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: BuildId",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "47921f93267205206f110332a855981878e08d959bd699955f434f4fa58a8715"
+}

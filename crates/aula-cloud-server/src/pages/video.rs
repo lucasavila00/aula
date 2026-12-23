@@ -2,10 +2,10 @@
 //!
 //! | Link | What it plays |
 //! | --- | --- |
-//! | `/r/<repository>/<video>/` | The published video |
-//! | `/r/<repository>/@<commit>/<video>/` | The video of the build of a commit |
+//! | `/r/<address>/<video>/` | The published video |
+//! | `/r/<address>/@<commit>/<video>/` | The video of the build of a commit |
 //!
-//! `/r/<repository>/` goes to the page of the project.
+//! `/r/<address>/` goes to the page of the project.
 
 use aula_cloud_contract::{VideoPath, VideoPlaylist, VideoProps};
 use aula_git_server::CommitId;
@@ -24,11 +24,12 @@ pub async fn video(
     (): (),
 ) -> Result<VideoProps, Reply> {
     let no_video = || missing("no video at this link");
-    let (repository, rest) = path.link.split_once('/').ok_or_else(no_video)?;
+    let (address, rest) = path.link.split_once('/').ok_or_else(no_video)?;
     let view = View::of(&app, &request).await?;
-    let project = view.project(repository)?;
+    let project = view.project(address).await?;
+    let address = &project.address;
     if rest.is_empty() {
-        return Err(redirect(project_href(repository)));
+        return Err(redirect(project_href(address)));
     }
     let (commit, page) = split(rest);
     let video = page.strip_suffix('/').ok_or_else(no_video)?;
@@ -42,7 +43,7 @@ pub async fn video(
         let at = series.videos.iter().position(|id| id == video)?;
         Some(VideoPlaylist {
             title: series.title.clone(),
-            href: playlist_href(repository, commit.as_ref(), &series.id),
+            href: playlist_href(address, commit.as_ref(), &series.id),
             position: at + 1,
             count: series.videos.len(),
         })
@@ -50,7 +51,7 @@ pub async fn video(
     let id = build.site.as_deref().unwrap_or_default();
     Ok(VideoProps {
         bar: bar_of(&view, &project, &build, commit.as_ref()),
-        repository: repository.to_owned(),
+        address: address.to_string(),
         title: known.title.clone(),
         frame: frame_url(&app.server, view.sign_in(), id, &known.page).await?,
         playlist,

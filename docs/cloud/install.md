@@ -204,12 +204,12 @@ No video plays until its commit is built again. Turn on **Code mode** in the pro
 
 ## Restore an archived project
 
-An archived project is hidden, and its git repository and its files stay. To show it again, stop the server, delete its row of the database, and start the server:
+An archived project is hidden, and its git repository and its files stay. To show it again, stop the server, remove the archive from its row of the database, and start the server. `<address>` is an address of the project:
 
 ```bash
 docker stop aula-cloud
 docker run --rm --volume aula-cloud-data:/data alpine sh -c \
-  "apk add --no-cache sqlite && sqlite3 /data/aula-cloud.sqlite \"DELETE FROM archived_repositories WHERE repository = '<project>'\""
+  "apk add --no-cache sqlite && sqlite3 /data/aula-cloud.sqlite \"UPDATE projects SET archived_by = NULL, archived_at = NULL WHERE id = (SELECT project FROM project_addresses WHERE address = '<address>')\""
 docker start aula-cloud
 ```
 
@@ -225,6 +225,6 @@ docker start aula-cloud
    docker rm aula-cloud
    ```
 
-The new version changes the tables of the database when it starts. To go back to the old version, put back the backup.
+To go back to the old version, put back the backup.
 
 The app does not answer during the change. A build that runs gets the state `stopped`: retry it.

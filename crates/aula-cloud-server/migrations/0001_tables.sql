@@ -1,8 +1,27 @@
 -- docs/contracts/stored-data.md says what each column means.
 
+-- A project has an id that never changes and one or more addresses.
+CREATE TABLE projects (
+  -- A UUID.
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL,
+  -- NULL for a project that is not archived.
+  archived_by TEXT,
+  archived_at TEXT
+);
+
+CREATE TABLE project_addresses (
+  -- The primary key: an address opens one project only.
+  address TEXT PRIMARY KEY NOT NULL,
+  project TEXT NOT NULL REFERENCES projects (id),
+  main INTEGER NOT NULL CHECK (main IN (0, 1))
+);
+-- A project has one main address.
+CREATE UNIQUE INDEX project_addresses_main ON project_addresses (project) WHERE main = 1;
+
 CREATE TABLE builds (
   id TEXT PRIMARY KEY NOT NULL,
-  repository TEXT NOT NULL,
+  project TEXT NOT NULL,
   branch TEXT NOT NULL,
   "commit" TEXT NOT NULL,
   n INTEGER NOT NULL,
@@ -13,29 +32,19 @@ CREATE TABLE builds (
   pushed_by TEXT,
   created_at TEXT NOT NULL,
   queued_at TEXT,
-  ended_at TEXT
+  ended_at TEXT,
+  warnings INTEGER NOT NULL DEFAULT 0
 );
-CREATE UNIQUE INDEX builds_commit_n ON builds (repository, "commit", n);
-CREATE INDEX builds_repository_created_at ON builds (repository, created_at);
+CREATE UNIQUE INDEX builds_commit_n ON builds (project, "commit", n);
+CREATE INDEX builds_project_created_at ON builds (project, created_at);
 CREATE INDEX builds_pushed_by_queued_at ON builds (pushed_by, queued_at);
 CREATE INDEX builds_site ON builds (site);
 
-CREATE TABLE archived_repositories (
-  repository TEXT PRIMARY KEY NOT NULL,
-  archived_by TEXT NOT NULL,
-  archived_at TEXT NOT NULL
-);
-
-CREATE TABLE repository_names (
-  repository TEXT PRIMARY KEY NOT NULL,
-  name TEXT NOT NULL
-);
-
 CREATE TABLE drafts (
-  repository TEXT NOT NULL,
+  project TEXT NOT NULL,
   branch TEXT NOT NULL,
   name TEXT NOT NULL,
-  PRIMARY KEY (repository, branch)
+  PRIMARY KEY (project, branch)
 );
 
 CREATE TABLE preferences (
@@ -51,13 +60,82 @@ CREATE TABLE starts (
 );
 CREATE INDEX starts_kind_person_at ON starts (kind, person, at);
 
--- The sessions of the web app.
-CREATE TABLE sessions (
-  -- The SHA-256 of the cookie, in hexadecimal: who reads this table cannot sign in with it.
-  id TEXT PRIMARY KEY NOT NULL,
-  -- The email of the person, or the subject of the issuer when it gives no email.
+-- The sign-ins and their keys. A secret, a code or a token is here only as its SHA-256, in hexadecimal: who
+-- reads these tables cannot use it. Each time is in seconds since 1970-01-01 UTC.
+
+-- What the issuer gave for one person, to one browser or to one MCP client.
+CREATE TABLE sign_ins (
+  -- AUTOINCREMENT: a signed link has this id, so no later sign-in can get it.
+  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+  -- The person, at the issuer.
+  subject TEXT NOT NULL,
+  -- The email of the person, or the subject when the issuer gives no email.
   "user" TEXT NOT NULL,
   email TEXT,
-  -- The end of the access token of the issuer, in seconds since 1970-01-01 UTC.
+  name TEXT NOT NULL,
+  -- The refresh token of the issuer, encrypted with a key of the client secret. `subject` is its associated
+  -- data: it cannot be read in the row of another person.
+  upstream BLOB NOT NULL,
+  -- The last time that the issuer said yes.
+  confirmed_at INTEGER NOT NULL,
+  -- The SHA-256 of the cookie `aula-session`. NULL for an MCP client.
+  cookie TEXT UNIQUE
+);
+CREATE INDEX sign_ins_confirmed_at ON sign_ins (confirmed_at);
+
+-- The consents that gave a complete sign-in: each one gives only one.
+CREATE TABLE oauth_consents (
+  -- The SHA-256 of the handle of the consent page.
+  id TEXT PRIMARY KEY NOT NULL,
+  -- After this time, no sign-in of the consent works.
   expires_at INTEGER NOT NULL
 );
+
+-- What a person allowed to an MCP client. Its id is the id of its sign-in.
+CREATE TABLE oauth_grants (
+  id INTEGER PRIMARY KEY NOT NULL REFERENCES sign_ins (id) ON DELETE CASCADE,
+  client TEXT NOT NULL,
+  redirect_uri TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  code_challenge TEXT,
+  code TEXT NOT NULL UNIQUE,
+  -- 1 when the client used the code.
+  code_used INTEGER NOT NULL DEFAULT 0,
+  -- The client has 10 minutes to use the code.
+  code_ends INTEGER NOT NULL
+);
+
+-- The refresh tokens of the grants, also the old ones: an old one that comes back ends its sign-in.
+CREATE TABLE oauth_refresh_tokens (
+  id TEXT PRIMARY KEY NOT NULL,
+  "grant" INTEGER NOT NULL REFERENCES oauth_grants (id) ON DELETE CASCADE,
+  -- NULL for the newest one. The one before it works until this time, and an older one has 0.
+  accepted_until INTEGER
+);
+CREATE INDEX oauth_refresh_tokens_grant ON oauth_refresh_tokens ("grant");
+
+-- The access tokens of the grants.
+CREATE TABLE oauth_tokens (
+  id TEXT PRIMARY KEY NOT NULL,
+  "grant" INTEGER NOT NULL REFERENCES oauth_grants (id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX oauth_tokens_grant ON oauth_tokens ("grant");
+
+-- The write tokens that the tool remote gives.
+CREATE TABLE git_tokens (
+  id TEXT PRIMARY KEY NOT NULL,
+  sign_in INTEGER NOT NULL REFERENCES sign_ins (id) ON DELETE CASCADE,
+  project TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX git_tokens_sign_in ON git_tokens (sign_in);
+
+-- The grants of the media origin. A browser changes one for the cookie of its site, one time.
+CREATE TABLE media_grants (
+  id TEXT PRIMARY KEY NOT NULL,
+  sign_in INTEGER NOT NULL REFERENCES sign_ins (id) ON DELETE CASCADE,
+  site TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX media_grants_sign_in ON media_grants (sign_in);

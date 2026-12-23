@@ -27,7 +27,7 @@ pub async fn make(
     warnings: &mut Vec<Finding>,
 ) -> Result<End, Failure> {
     let work = server.files.work()?;
-    let repository = server.settings.data.join(format!("repositories/{}.git", order.repository));
+    let repository = server.settings.data.join(format!("repositories/{}.git", order.project.key()));
     let commit = Commit { repository: &repository, id: order.commit.as_str() };
     steps.close();
     let report = build(&server.install, commit, work.path(), |step| steps.say(step.name())).await;
@@ -47,11 +47,11 @@ pub async fn make(
     players::store(server, &site.metadata.aula)
         .await
         .map_err(|failure| within("the player", failure))?;
-    let id = sites::id(&order.id());
+    let id = sites::id(order.id().key());
     {
         let (files, id) = (server.files.clone(), id.clone());
         let (folder, metadata) = (site.folder.clone(), site.metadata.clone());
-        let stills = format!("stills/{}", order.repository);
+        let stills = format!("stills/{}", order.project.key());
         spawn_blocking(move || store(&files, &id, &folder, metadata, &stills))
             .await
             .map_err(stopped)??;

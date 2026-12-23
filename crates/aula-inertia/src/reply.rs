@@ -4,6 +4,7 @@ use std::error::Error;
 
 use axum::http::{HeaderMap, StatusCode};
 use serde::Serialize;
+use serde_json::value::{RawValue, to_raw_value};
 
 use crate::page::{Fields, Props, fields};
 use crate::path::Page;
@@ -21,6 +22,7 @@ pub(crate) enum Kind {
     Away { url: String, headers: HeaderMap },
     Failure { status: StatusCode, message: String },
     Refused(String),
+    Again { href: String, errors: Box<RawValue> },
     Page { component: &'static str, props: Fields, url: String },
     Fault(Fault),
 }
@@ -59,6 +61,16 @@ pub fn page_at<P: Serialize, S: Serialize, T: Props>(
     props: &T,
 ) -> Reply {
     shown(props, page.href(params, search))
+}
+
+/// Only for an action that is refused: the page at `href` of the app, a path and its query, with `errors`.
+/// Each field of `errors` is an error of a form of the page, which the client gives to `onError`.
+#[must_use]
+pub fn page_again(href: impl Into<String>, errors: &impl Serialize) -> Reply {
+    match to_raw_value(errors) {
+        Ok(errors) => Reply(Kind::Again { href: href.into(), errors }),
+        Err(error) => error.into(),
+    }
 }
 
 /// The page of `props` at the URL of `request`, for a page that has no path in the declaration.

@@ -12,11 +12,12 @@ import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/program";
+import type { EsbuildCapability } from "../src/bundler.ts";
 import { loadFixture } from "./bundled-repository.ts";
 import type { BuildState, Tuning, VoiceCapability } from "../src/video-types.ts";
 import { getEngine, type TexCapability, type AssetsCapability, type RunStorageCapability } from "aula-engine";
 import { videoBuild } from "../src/videos.ts";
-import { localProject } from "../src/workspace.ts";
+import { localProject } from "../src/loaded-repository.ts";
 import { listedOf } from "./listed.ts";
 import { videoRun } from "@beff/aula";
 import { pageEngine } from "aula-engine/test";
@@ -38,8 +39,11 @@ function trackOf(track: string) {
   if (found == null) throw new Error(`the catalog has no track ${track}`);
   return found;
 }
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+const capabilities = Capabilities.create<
+  AssetsCapability | EsbuildCapability | FsCapability | RunStorageCapability | TexCapability
+>({
   ...tested,
+  esbuild: () => import("esbuild-wasm"),
   fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });
 

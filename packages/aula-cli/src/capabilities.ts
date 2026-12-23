@@ -10,17 +10,12 @@ import type { Clip, Pictures, Ran } from "aula-engine/site";
 import type { ImportMap } from "aula-project";
 import type { LoadModule } from "aula-project/program";
 
-/** What the bundler uses of `esbuild-wasm`. */
-export type Esbuild = Pick<typeof import("esbuild-wasm"), "build" | "stop">;
-
 /** The TypeScript compiler. */
 export type TypeScript = typeof import("typescript");
 
-/** How a run bundles a repository and loads the modules of its bundle, which has one file for each
+/** How a run checks the types of a repository and loads the modules of its bundle, which has one file for each
  * part. */
 interface RepositoryModules {
-  /** Starts esbuild. */
-  readonly esbuild: () => Promise<Esbuild>;
   /** Loads the TypeScript compiler. */
   readonly typescript: () => Promise<TypeScript>;
   /** The folder of the declarations that a check of the types reads (scripts/build-bare.ts). */

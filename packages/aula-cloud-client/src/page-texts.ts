@@ -14,19 +14,19 @@ type LinkLocation = {
 
 /** The URL of the code browser at a place: the tree and blob paths of GitHub, with the ref before
  * the path. The commits of a ref have the URL of its tree. */
-export const codeUrl = (repository: string, location: LinkLocation): string => {
-  if (location.view === "create") return cloudApp.href({ to: "/projects/{repository}", params: { repository } });
+export const codeUrl = (address: string, location: LinkLocation): string => {
+  if (location.view === "create") return cloudApp.href({ to: "/projects/{address}", params: { address } });
   const ref = location.ref == null || location.ref === "" ? "main" : location.ref;
-  const tree = { to: "/projects/{repository}/tree/{...path}", params: { repository, path: ref } } as const;
+  const tree = { to: "/projects/{address}/tree/{...path}", params: { address, path: ref } } as const;
   if (location.tab != null && location.tab !== "files") return cloudApp.href(tree);
   if (location.file != null && location.file !== "") {
     return cloudApp.href({
-      to: "/projects/{repository}/blob/{...path}",
-      params: { repository, path: `${ref}/${location.file}` },
+      to: "/projects/{address}/blob/{...path}",
+      params: { address, path: `${ref}/${location.file}` },
     });
   }
   const path = location.path ?? "";
-  return cloudApp.href(path === "" ? tree : { ...tree, params: { repository, path: `${ref}/${path}` } });
+  return cloudApp.href(path === "" ? tree : { ...tree, params: { address, path: `${ref}/${path}` } });
 };
 
 /** A count with its singular or plural noun. */

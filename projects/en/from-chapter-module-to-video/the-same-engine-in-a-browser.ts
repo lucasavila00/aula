@@ -10,7 +10,7 @@ const { ENGINE, TEXT, FAINT, GREY, HOST, arrow, box, engineBox, label, timelineC
 const SERVER = "from-chapter-module-to-video/server.ts.txt";
 const WEB = "../../packages/aula-player/README.md";
 const BUNDLE = "../../packages/aula-project/src/bundle.ts";
-const WORKSPACE = "../../packages/aula-project/src/workspace.ts";
+const REPOSITORY = "../../packages/aula-project/src/loaded-repository.ts";
 const VIDEOS = "../../packages/aula-project/src/videos.ts";
 const NARRATOR = "../../packages/aula-voice/src/narrator.ts";
 const PLAYER = "../../packages/aula-player/src/player.ts";
@@ -195,7 +195,7 @@ export default AulaChapter({
       }),
 
       paragraph`esbuild, built as WebAssembly, bundles the chapter modules in the page.`({
-        sources: [BUNDLE, WORKSPACE],
+        sources: [BUNDLE, REPOSITORY],
       }),
       say`The page bundles the chapter modules with a WebAssembly build of esbuild.`,
       show`chapter tiles ride the files arrow into the browser, pass through a small grey esbuild box and merge into one grey bundle block``45%`(
@@ -212,7 +212,7 @@ export default AulaChapter({
       ),
 
       paragraph`the page runs the same read and render functions as the command line tool, on the same engine.`({
-        sources: [BUNDLE, WORKSPACE],
+        sources: [BUNDLE, REPOSITORY],
       }),
       say`Then the page runs the same read and render functions as the command line tool, on the same engine.`,
       show`the bundle block opens into the timeline column, and the violet engine box from the earlier chapters slides in beside it, inside the browser``25%`(

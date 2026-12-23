@@ -57,7 +57,7 @@ export interface FilesLike {
 
 /** The module of an entry that provides `files`. */
 export interface FilesModule {
-  /** The workspace's source; null while there is none. */
+  /** The repository's source; null while there is none. */
   files(): FilesLike | null | undefined;
 }
 

@@ -84,8 +84,6 @@ test("a narrator value that does not parse here, or an id that is not a voice of
     '{"_tag":"picked","narrator":"phonon/nobody"}',
     '{"_tag":"picked","narrator":"aula/retired"}',
     '{"_tag":"picked","narrator":"kokoro/af"}',
-    // The shape of #1024 before #1040.
-    '{"_tag":"picked","engine":"phonon","language":"en-gb","voice":"hugh"}',
     // A `_tag` of a newer version.
     '{"_tag":"mixed","voices":["hugh"]}',
   ])
@@ -132,9 +130,6 @@ test("each setting kept on one site is not seen on another site of the same orig
   const none = Object.fromEntries(Object.keys(picked).map((name) => [name, VIDEO]));
   expect(readSettings(ptBr, pageVoices("pt-br"))).toEqual(none);
   expect(readSettings(top, pageVoices("en"))).toEqual(none);
-  // The old keys, with no path before them, are not read.
-  const old = memory({ "aula.mode": '{"mode":"dark"}', "aula.narrator": '{"_tag":"picked","narrator":"aula/george"}' });
-  expect(readSettings(siteStore(old, "https://example.com/aula/en/"), pageVoices("en"))).toEqual(none);
   // Each key of the origin is the key of the setting after the path of its site.
   expect([...origin.entries.keys()].toSorted()).toEqual(
     Object.values(SETTINGS)

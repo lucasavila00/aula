@@ -1,9 +1,9 @@
-// The app of a site: the player and its page, the build of the workspace's videos
+// The app of a site: the player and its page, the build of the repository's videos
 // on the worker pool, and the narrator of the build (cue tasks on the same pool). `pageApp` takes the bag of the
 // page (src/services.ts) and what the page's data says of the site (`Site`).
 //
 // The list of videos, the chosen video and the video and the view of the URL are one state
-// (src/workspace.ts): each event goes through its function `next`, and `send` here runs the effects
+// (src/repository-state.ts): each event goes through its function `next`, and `send` here runs the effects
 // that it gives. The app starts one time for each load of the page (#1281): a move to another video
 // or view changes the URL and the state, and the engine and the narrator stay. `pageApp` reads no
 // URL: it gives the React part of the page (src/pages/) its props (`Shell`), and `start` takes the
@@ -47,13 +47,13 @@ import { readSettings } from "./settings.ts";
 import { setting, tuning, voiceChoice } from "./ui/state.ts";
 import { Page } from "./view.ts";
 import {
-  type WorkspaceEffect,
+  type RepositoryEffect,
   next,
   pageView,
-  start as startWorkspace,
-  type Workspace,
-  type WorkspaceEvent,
-} from "./workspace.ts";
+  start as startRepository,
+  type RepositoryState,
+  type RepositoryEvent,
+} from "./repository-state.ts";
 
 /** The bag of the page. */
 type PageCapabilities = Capabilities<PageIo>;
@@ -86,7 +86,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   splash.start();
   /** The list of videos and the chosen video: `send` changes it. `start` gives it the place of
    * the URL, and says if the first video plays (`firstPlays`). */
-  let state: Workspace = startWorkspace(null, "video");
+  let state: RepositoryState = startRepository(null, "video");
   let firstPlays = false;
   const current = () => (state.kind === "open" ? capabilities.files.files() : null);
   // The UI (src/ui/) does the effects of the voice setting through the app: the downloads of a
@@ -166,8 +166,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
    * of the error screen again. */
   const later: Crash[] = [];
   let reported: (() => void) | null | undefined = null;
-  /** Runs `effect` of an event of the workspace. */
-  const run = (effect: WorkspaceEffect): void => {
+  /** Runs `effect` of an event of the state of the repository. */
+  const run = (effect: RepositoryEffect): void => {
     switch (effect.kind) {
       case "show":
         show(effect.listing);
@@ -230,8 +230,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
       }
     }
   };
-  /** Gives `event` to the workspace, and runs its effects. */
-  const send = (event: WorkspaceEvent): void => {
+  /** Gives `event` to the state of the repository, and runs its effects. */
+  const send = (event: RepositoryEvent): void => {
     const step = next(state, event, (view) => strings.views[view]);
     state = step.state;
     for (const effect of step.effects) run(effect);
@@ -316,7 +316,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     if (count === 0) splash.end();
     page.videos(listing);
   }
-  /** The URL is at `place`: the workspace and the slides follow it. */
+  /** The URL is at `place`: the state of the repository and the slides follow it. */
   const placed = (place: Place): void => {
     send({ type: "url changed", name: place.video, view: place.view });
     getSlidesMemoized(capabilities).placed(place);

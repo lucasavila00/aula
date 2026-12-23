@@ -1,16 +1,17 @@
-// aula-project: repositories, workspace, series, the bundler, the video load, the worker pool, the build
+// aula-project: repositories, series, the bundler, the video load, the worker pool, the build
 // loop and its schedule. `./program` has the parts that only the command uses: the host over the disk and the video load.
 export { BROWSERS, BROWSER_TARGETS } from "./browsers.ts";
 export {
   PROVIDED_IMPORTS,
   SOURCE_PREFIX,
   bundle,
-  bundleWorkspace,
+  bundleRepository,
   noAulaJson,
   resolvePackage,
   siteCode,
 } from "./bundle.ts";
-export type { Bundle, BundledWorkspace, Bundler, BundleOutput, ImportMap, Tree, WorkspaceBundle } from "./bundle.ts";
+export type { Bundle, BundledRepository, BundleOutput, ImportMap, Tree, RepositoryBundle } from "./bundle.ts";
+export type { EsbuildCapability } from "./bundler.ts";
 export { partFindings, repositoryFacts } from "./parts.ts";
 export { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 export { Parsers } from "./parsers.ts";
@@ -19,16 +20,16 @@ export type { ParentMessage, Pool, RunOptions, TaskRef, WorkerMessage } from "./
 export { readyEnd, readyParts } from "./ready.ts";
 export type { ReadyChapter, Span } from "./ready.ts";
 export { NOT_LISTED_CODE, localVideos, videoBuild } from "./videos.ts";
-export type { ListedWorkspace } from "./videos.ts";
-export { fileReader, openBundle, wordsReady } from "./built-workspace.ts";
+export type { ListedRepository } from "./videos.ts";
+export { fileReader, openBundle, wordsReady } from "./built-repository.ts";
 export type {
   ListedBundle,
   ModulesCapability,
   SiteBundles,
   StageCapability,
-  WorkspaceCapability,
-  WorkspaceFiles,
-} from "./built-workspace.ts";
+  RepositoryCapability,
+  RepositoryFiles,
+} from "./built-repository.ts";
 export {
   declaredEntryTree,
   entryVideos,
@@ -37,9 +38,9 @@ export {
   loadedVideo,
   loadProject,
   REPOSITORY_ENTRY,
-  workspaceHost,
-} from "./workspace.ts";
-export type { DeclaredModules, LoadedWorkspace, LoadFile, LocalVideo, SlideTextLayout } from "./workspace.ts";
+  bundledRepositoryHost,
+} from "./loaded-repository.ts";
+export type { DeclaredModules, LoadedRepository, LoadFile, LocalVideo, SlideTextLayout } from "./loaded-repository.ts";
 export type {
   BuildLike,
   BuildState,

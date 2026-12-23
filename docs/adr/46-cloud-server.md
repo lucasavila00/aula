@@ -34,11 +34,14 @@ The first write of a key wins. A retry, a publish and an archive leave each stor
 
 ## The migrations
 
-A migration is a numbered SQL file in `crates/aula-cloud-server/migrations/`. The program has the files in it, and applies the new ones when it starts, before it answers a request.
+One SQL file, `crates/aula-cloud-server/migrations/0001_tables.sql`, has all the tables. The program has the file in it, and makes the tables of a new database when it starts.
 
-1. A change of the tables is a new file. A released file never changes: the server does not start on a database that has another text of that file.
-2. A migration goes only forward. To undo a change, write a new migration.
-3. From v1, an install upgrades from each 1.x release to each later 1.x release, and keeps all its data.
+| When | How the tables change |
+| --- | --- |
+| Before aula v1 | Edit the file in place. Do not add a second file. Each install then needs a [reset](27-cloud-reset-before-v1.md). |
+| From aula v1 | The file never changes. Each change is a new numbered file, and it goes only forward. An install upgrades from each 1.x release to each later 1.x release, and keeps all its data. |
+
+The server does not start on a database that another text of the file made, also when only a comment is different. Its error says to start with new, empty volumes.
 
 ## A build is a child process
 
@@ -69,9 +72,9 @@ Each request reads SQLite, the files and git again. The server keeps the discove
 | A sign-in starts, and the last read is less than 5 minutes old | Uses it: no request to the issuer. |
 | The last read is older | Reads again. One request reads, and the others wait for its result. |
 | The issuer signed a token with a key that the server does not have | Reads again, at least 5 seconds after the last read. |
-| The read fails | Gives the error to each sign-in of the next 5 seconds. |
+| The read fails | Gives the error to each sign-in of the next 5 seconds: 503 when the issuer is down, 500 when a setting is wrong. |
 
-At `/callback`, the server sends the code to the token endpoint of the issuer: only the issuer can say if a code is right.
+At `/callback`, the server sends the code to the token endpoint of the issuer: only the issuer can say if a code is right. It asks only for a sign-in that it started, and that is not late.
 
 A page asks the issuer at most one time each hour: [ADR 28](28-cloud-own-oauth-for-mcp.md#a-sign-in-and-its-keys) has the rule. The sign-in is a row of SQLite, and its cookie is a random value. In memory, the server has only the last sign-in of each lock for which the issuer was down, for 5 seconds.
 

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO project_addresses (address, project, main) VALUES (?, ?, 1)\n             ON CONFLICT (address) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "424555030b51451f398036c0910d33888d44f1a8561c59105952a9637d0e8526"
+}

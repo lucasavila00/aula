@@ -248,7 +248,10 @@ impl<A: App> Inertia<A> {
             };
             let json: &[u8] = if bytes.is_empty() { b"{}" } else { &bytes };
             match serde_json::from_slice(json) {
-                Ok(body) => action(app.clone(), request.clone(), body).await,
+                Ok(body) => match action(app.clone(), request.clone(), body).await.0 {
+                    Kind::Again { href, errors } => self.again(app, request, &href, errors).await,
+                    reply => Reply(reply),
+                },
                 Err(error) => Reply(Kind::Refused(error.to_string())),
             }
         } else if let Some(run) = self.pages.iter().find_map(|page| page(pathname)) {
@@ -269,6 +272,25 @@ impl<A: App> Inertia<A> {
             return Ok(None);
         };
         self.reply(app, request, reply).await.map(Some)
+    }
+
+    /// The page at `href` with `errors`, for the visit `request` of an action.
+    async fn again(&self, app: &A, request: &Request, href: &str, errors: Box<RawValue>) -> Reply {
+        let url = match app.url().join(href) {
+            Ok(url) => url,
+            Err(error) => return error.into(),
+        };
+        let Some(run) = self.pages.iter().find_map(|page| page(url.path())) else {
+            return Reply(Kind::Refused(format!("{href} is no page")));
+        };
+        let request = Request { method: Method::GET, url, headers: request.headers.clone() };
+        match run(app.clone(), request).await.0 {
+            Kind::Page { component, mut props, url } => {
+                props.0.push(("errors".into(), errors));
+                Reply(Kind::Page { component, props, url })
+            }
+            reply => Reply(reply),
+        }
     }
 
     /// The answer of `reply` to `request`: [`failure`](crate::failure) for a path that `fetch` does not
@@ -301,6 +323,8 @@ impl<A: App> Inertia<A> {
             Kind::Refused(message) => {
                 Ok((StatusCode::BAD_REQUEST, [(CONTENT_TYPE, TEXT)], message).into_response())
             }
+            // Only an action gives it, and `fetch` makes its page.
+            Kind::Again { .. } => Err("only an action shows a page again".into()),
             Kind::Page { component, props, url } => {
                 show(app, request, StatusCode::OK, component, props, &url)
             }

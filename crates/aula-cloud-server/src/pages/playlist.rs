@@ -2,8 +2,8 @@
 //!
 //! | Page | The build |
 //! | --- | --- |
-//! | `/projects/<repository>/playlists/<playlist>` | The published build |
-//! | `/projects/<repository>/commit/<commit>/playlists/<playlist>` | The newest build of the commit that passed |
+//! | `/projects/<address>/playlists/<playlist>` | The published build |
+//! | `/projects/<address>/commit/<commit>/playlists/<playlist>` | The newest build of the commit that passed |
 //!
 //! Each link of a page goes to the same build as the page.
 
@@ -18,6 +18,7 @@ use aula_inertia::{Reply, Request};
 use super::WebApp;
 use super::drafts::{draft_href, state_of};
 use super::view::{Project, View, drafts_href, missing, project_href};
+use crate::projects::Address;
 use crate::records::{Build, current};
 
 pub async fn playlist(
@@ -26,7 +27,7 @@ pub async fn playlist(
     path: PlaylistPath,
     (): (),
 ) -> Result<PlaylistProps, Reply> {
-    page(&app, &request, &path.repository, None, &path.playlist).await
+    page(&app, &request, &path.address, None, &path.playlist).await
 }
 
 pub async fn commit_playlist(
@@ -36,7 +37,7 @@ pub async fn commit_playlist(
     (): (),
 ) -> Result<PlaylistProps, Reply> {
     let commit = CommitId::parse(&path.commit).ok_or_else(no_playlist)?;
-    page(&app, &request, &path.repository, Some(&commit), &path.playlist).await
+    page(&app, &request, &path.address, Some(&commit), &path.playlist).await
 }
 
 fn no_playlist() -> Reply {
@@ -46,23 +47,26 @@ fn no_playlist() -> Reply {
 async fn page(
     app: &WebApp,
     request: &Request,
-    repository: &str,
+    address: &str,
     commit: Option<&CommitId>,
     playlist: &str,
 ) -> Result<PlaylistProps, Reply> {
     let view = View::of(app, request).await?;
-    let project = view.project(repository)?;
+    let project = view.project(address).await?;
     let build = shown_build(&view, &project, commit).await?;
     let site = app.server.site(&build)?.ok_or_else(no_playlist)?.site;
     let series = playlists(&site).iter().find(|series| series.id == playlist);
     let series = series.ok_or_else(no_playlist)?;
-    let videos = videos_of(series, &app.server.videos(Some(&build), commit.map(CommitId::as_str))?);
+    let videos = videos_of(
+        series,
+        &app.server.videos(&project.address, Some(&build), commit.map(CommitId::as_str))?,
+    );
     if videos.is_empty() {
         return Err(no_playlist());
     }
     Ok(PlaylistProps {
         bar: bar_of(&view, &project, &build, commit),
-        repository: repository.to_owned(),
+        address: project.address.to_string(),
         title: series.title.clone(),
         description: series.description.clone(),
         videos,
@@ -81,14 +85,14 @@ pub fn videos_of(series: &BuildSeries, videos: &[Video]) -> Vec<Video> {
 }
 
 /// The link of a playlist of the build of `commit`, or of the published one when it is `None`.
-pub fn playlist_href(repository: &str, commit: Option<&CommitId>, playlist: &str) -> String {
-    let (repository, playlist) = (repository.to_owned(), playlist.to_owned());
+pub fn playlist_href(address: &Address, commit: Option<&CommitId>, playlist: &str) -> String {
+    let (address, playlist) = (address.to_string(), playlist.to_owned());
     match commit {
         Some(commit) => {
             let commit = commit.to_string();
-            COMMIT_PLAYLIST.href(&CommitPlaylistPath { repository, commit, playlist }, &())
+            COMMIT_PLAYLIST.href(&CommitPlaylistPath { address, commit, playlist }, &())
         }
-        None => PLAYLIST.href(&PlaylistPath { repository, playlist }, &()),
+        None => PLAYLIST.href(&PlaylistPath { address, playlist }, &()),
     }
 }
 
@@ -100,7 +104,7 @@ pub async fn shown_build(
     commit: Option<&CommitId>,
 ) -> Result<Build, Reply> {
     let at = commit.or_else(|| project.refs.main());
-    let at = at.ok_or_else(|| missing(format!("{} has no published video", project.id)))?;
+    let at = at.ok_or_else(|| missing(format!("{} has no published video", project.address)))?;
     let builds = view.server.builds_of(&project.id, at.as_str()).await?;
     current(&builds).cloned().ok_or_else(|| missing("this version has no build yet"))
 }
@@ -114,10 +118,10 @@ pub fn bar_of(
 ) -> TopBarData {
     let head = project.refs.branch(&build.branch);
     let Some(head) = head.filter(|_| commit.is_some() && build.branch != "main") else {
-        return view.bar_in_project(&project.id, project_href(&project.id));
+        return view.bar_in_project(project, project_href(&project.address));
     };
     let state = state_of(project, &build.branch, head);
-    let href = draft_href(&project.id, &build.branch);
-    let bar = view.bar_in_project(&project.id, drafts_href(&project.id));
+    let href = draft_href(&project.address, &build.branch);
+    let bar = view.bar_in_project(project, drafts_href(&project.address));
     TopBarData { draft: Some(TopBarDraft { state, href }), ..bar }
 }

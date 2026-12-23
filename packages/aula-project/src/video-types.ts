@@ -88,7 +88,7 @@ export interface BuildState {
   /** The sample of the player's sound where each chapter starts (`soundStart` of the engine), at
    * `speed` and at the rate of the player's sound; 0 before the player gives its rate. */
   soundStarts: number[];
-  /** The diagnostics of the workspace's code that stopped the build; empty when none did. */
+  /** The diagnostics of the repository's code that stopped the build; empty when none did. */
   errors: Diagnostic[];
   /** The files that the video needs before its first sound, while they load: `done` of `total`
    * stems of its music. Null when every one is loaded (always for a video with no music). The
@@ -161,7 +161,7 @@ export interface BuildWatcher {
   changed(state: BuildState): void;
 }
 
-/** The build of the workspace's videos, which runs while a video plays. */
+/** The build of the repository's videos, which runs while a video plays. */
 export interface BuildLike {
   /** Builds `name`, and gives its state to `watcher` until the next watch, also after the build
    * ends: after a new setting, the build draws the chapters again and speaks the changed cues. The build

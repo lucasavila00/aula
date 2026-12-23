@@ -278,7 +278,7 @@ The first folder of a path in `dist/` tells what the file is.
 | `aula-cdn/<key>` | A copy of a CDN file. The host command above omits these files.                                                        |
 | Every other path | Site content.                                                                                                          |
 
-With `--json-metadata`, the only pages of the site are those of the videos: `<id>/index.html`. The site has no page at its root and no page of a series. The player shows one video, and has no link to another page: the host shows the lists.
+With `--json-metadata`, the only pages of the site are those of the videos: `<id>/`, `<id>/article/` and `<id>/slides/`. The site has no page at its root and no page of a series. The player shows one video, and has no link to another page: the host shows the lists.
 
 ### The player on npm
 

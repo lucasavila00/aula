@@ -25,6 +25,7 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { EsbuildCapability } from "aula-project";
 import type { SiteCapability } from "aula-project/program";
 import { type NarratorCapability, type Narrators, type PhononCapability } from "aula-voice";
 import { assetCache, type FsCapability, hostedBytes, hostedFiles } from "aula-voice/program";
@@ -72,6 +73,7 @@ type HostCapability =
   | LogCapability
   | NarratorCapability
   | PhononCapability
+  | EsbuildCapability
   | RepositoryModulesCapability
   | RunStorageCapability
   | SiteCapability
@@ -139,15 +141,15 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     ffmpeg: host.ffmpeg,
     site: host.site,
     tex: importTex,
+    esbuild: async () => {
+      const wasmModule = await own.wasm(new URL("esbuild.wasm", import.meta.url));
+      await esbuild.initialize({ wasmModule, worker: false });
+      return esbuild;
+    },
     repositoryModules: {
       folder: temp,
       provided: Object.fromEntries(Object.keys(provided).map((name) => [name, `${PROVIDED}${name}`])),
       load: (url) => host.importModule(url, source),
-      esbuild: async () => {
-        const wasmModule = await own.wasm(new URL("esbuild.wasm", import.meta.url));
-        await esbuild.initialize({ wasmModule, worker: false });
-        return esbuild;
-      },
       typescript: async () => {
         const url = new URL("typescript.js", import.meta.url).href;
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- scripts/build-bare.ts writes the module

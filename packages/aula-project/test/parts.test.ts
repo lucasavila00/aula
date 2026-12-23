@@ -17,7 +17,7 @@ import type { FsCapability } from "aula-voice/program";
 import { SOURCE_PREFIX } from "../src/bundle.ts";
 import { writtenBundle } from "../src/program.ts";
 import { partFindings } from "../src/parts.ts";
-import { loadBuiltVideos, loadProject, workspaceHost } from "../src/workspace.ts";
+import { loadBuiltVideos, loadProject, bundledRepositoryHost } from "../src/loaded-repository.ts";
 import { bundled, chapter, thumbnail, video } from "./repository-tree.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -49,7 +49,7 @@ async function findingsOf(files: Record<string, string>): Promise<Diagnostic[]> 
       maps.add(at, map, SOURCE_PREFIX);
     },
   );
-  const host = workspaceHost(await bundleFrames(engineCapabilities, maps.original));
+  const host = bundledRepositoryHost(await bundleFrames(engineCapabilities, maps.original));
   const loaded = await loadBuiltVideos(engineCapabilities, bundle, host, modules);
   if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
   const projects = await Promise.all(loaded.right.videos.map((one) => loadProject(engineCapabilities, one, host)));

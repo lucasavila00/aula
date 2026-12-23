@@ -16,7 +16,7 @@
 // - a hosted file (`aula-cdn/<key>`, only with `--copy-cdn`):
 //   the files of the voices of the site and the stems of the music beds, from the CLI's asset cache;
 // - a file of the code of a video (`<video>/code/`): the text that the crate made from the files of
-//   the `WorkspaceBundle` that the video loads (split at each `import()`, ADR 16): each file, its
+//   the `RepositoryBundle` that the video loads (split at each `import()`, ADR 16): each file, its
 //   source map, and the module of each package that the player provides.
 // The name of each file that the crate makes, and of each imported file, has the hash of its bytes.
 
@@ -48,7 +48,14 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
-import { firstParagraph, type LoadedWorkspace, siteCode, type WorkspaceBundle, type LocalVideo } from "aula-project";
+import {
+  type EsbuildCapability,
+  firstParagraph,
+  type LoadedRepository,
+  siteCode,
+  type RepositoryBundle,
+  type LocalVideo,
+} from "aula-project";
 import type { SiteBuilt, SiteContent, SiteFiles, SiteSource, SiteSourceVideo } from "aula-engine/site";
 import type { SiteCapability } from "aula-project/program";
 import type { NarratorCapability } from "aula-voice";
@@ -61,13 +68,13 @@ import type {
 } from "./capabilities.ts";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/program";
-import { diskTree } from "./bundler.ts";
+import { diskTree } from "./disk-tree.ts";
 import { type CheckFinding, checkRepository } from "./commands.ts";
 import { listCues } from "./cloud-narration.ts";
 import { cliVersion, PACKAGE } from "./package.ts";
 import { Parsers, type PlayerFiles, type ProvidedModules } from "./parsers.ts";
 import { tempFolder } from "./temp.ts";
-import { resolveRepositoryProjects } from "./workspace-load.ts";
+import { resolveRepositoryProjects } from "./repository-load.ts";
 
 /** The options of `aula build`: absolute folders, the base path (null: none), and
  * whether the site has the hosted files (`--copy-cdn`). */
@@ -99,9 +106,9 @@ interface Site {
 
 /** The videos of a folder and what its repository gives the site, as `resolveRepositoryProjects` gives
  * them. */
-type Resolved = Pick<LoadedWorkspace, "root" | "title" | "description" | "series"> & {
+type Resolved = Pick<LoadedRepository, "root" | "title" | "description" | "series"> & {
   projects: LocalVideo[];
-  bundle: WorkspaceBundle;
+  bundle: RepositoryBundle;
   inputs: readonly string[];
   bundled: "all" | readonly string[];
   /** The `cloud` of the repository's `aula.json`: the aula-cloud install of the hosted files. */
@@ -300,6 +307,7 @@ async function writeSite(
     | FsCapability
     | HostedFilesCapability
     | LogCapability
+    | EsbuildCapability
     | RepositoryModulesCapability
     | SiteCapability
   >,
@@ -375,6 +383,7 @@ type BuildCapabilities = Capabilities<
   | HostedFilesCapability
   | LogCapability
   | NarratorCapability
+  | EsbuildCapability
   | RepositoryModulesCapability
   | RunStorageCapability
   | SiteCapability

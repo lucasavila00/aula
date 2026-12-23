@@ -2,13 +2,15 @@
 
 use std::path::Path;
 
+use sqlx::migrate::MigrateError;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqliteSynchronous};
 use sqlx::{ConnectOptions as _, Connection as _, SqlitePool};
 use tokio::time::timeout;
 
 use crate::answer::Failure;
 
-/// Opens the database in the folder `data`, and applies each migration that it does not have.
+/// Opens the database in the folder `data`. A new one gets its tables. One whose tables come from another
+/// text of the file in `migrations/` is refused.
 pub async fn open(data: &Path) -> Result<SqlitePool, Failure> {
     let options = SqliteConnectOptions::new()
         .filename(data.join("aula-cloud.sqlite"))
@@ -18,8 +20,16 @@ pub async fn open(data: &Path) -> Result<SqlitePool, Failure> {
         // An answered write is on the disk.
         .synchronous(SqliteSynchronous::Full);
     let database = SqlitePool::connect_with(options).await?;
-    sqlx::migrate!().run(&database).await?;
-    Ok(database)
+    match sqlx::migrate!().run(&database).await {
+        Err(error @ (MigrateError::VersionMismatch(_) | MigrateError::VersionMissing(_))) => {
+            Err(format!(
+                "the database is of another version of aula-cloud: start the server with new, empty volumes \
+                 `data` and `builds` ({error})"
+            )
+            .into())
+        }
+        done => Ok(done.map(|()| database)?),
+    }
 }
 
 /// Reads the file of `database`, in the time that the pool gives to a connection. It opens the file
@@ -34,3 +44,6 @@ pub async fn check(database: &SqlitePool) -> Result<(), Failure> {
     .await??;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

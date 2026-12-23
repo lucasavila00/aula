@@ -16,8 +16,8 @@
 // from its URL in the list.
 //
 // The list comes from a host, so it is not data this build wrote: it is validated here, at the
-// load boundary. A list that does not decode, or whose shape is not the shape this build reads
-// (an old list from a cache, #1314), is a file of the site that did not load (`FileError`).
+// load boundary. A list that does not decode, or whose shape is not the shape this build reads,
+// is a file of the site that did not load (`FileError`).
 
 import { printErrors } from "@beff/client";
 import { Lazy, parseJson, settled } from "aula-engine";

@@ -3,8 +3,8 @@
 use std::io;
 
 use aula_cloud_contract::{
-    ProjectCounts, ProjectErrors, ProjectHead, Published, RepositoryPath, RepositoryProps,
-    RepositoryRow, Series, SiteRoot, VideosProps,
+    ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow, Published, Series, SiteRoot,
+    VideosProps,
 };
 use aula_contract::BuildRoot;
 use aula_inertia::{Reply, Request};
@@ -17,37 +17,32 @@ use crate::server::Server;
 
 pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<VideosProps, Reply> {
     let view = View::of(&app, &request).await?;
-    videos_page(&view, ProjectErrors::default()).await
-}
-
-/// The home page. `errors` say why a new project is refused.
-pub async fn videos_page(view: &View, errors: ProjectErrors) -> Result<VideosProps, Reply> {
-    let mut repositories = Vec::new();
-    for id in &view.projects {
-        let project = view.project(id.as_str())?;
-        repositories.push(RepositoryRow {
-            published: published(&view.server, &project).await?,
+    let mut projects = Vec::new();
+    for row in app.server.projects().await? {
+        let Some(project) = app.server.open_project(row)? else { continue };
+        projects.push(ProjectRow {
+            published: published(&app.server, &project).await?,
             open_drafts: project.open_drafts(),
-            repository: project.id,
+            address: project.address.to_string(),
             name: project.name,
         });
     }
-    let (bar, app) = (view.bar_of_home(), view.server.settings.app.url.clone());
-    Ok(VideosProps { bar, app, connector: view.connector(), repositories, errors })
+    let (bar, app) = (view.bar_of_home(), app.server.settings.app.url.clone());
+    Ok(VideosProps { bar, app, connector: view.connector(), projects })
 }
 
-pub async fn repository(
+pub async fn project(
     app: WebApp,
     request: Request,
-    path: RepositoryPath,
+    path: ProjectPath,
     (): (),
-) -> Result<RepositoryProps, Reply> {
+) -> Result<ProjectProps, Reply> {
     let view = View::of(&app, &request).await?;
-    let project = view.project(&path.repository)?;
+    let project = view.project(&path.address).await?;
     let published = published(&app.server, &project).await?;
-    Ok(RepositoryProps {
+    Ok(ProjectProps {
         bar: view.bar_of_project(),
-        project: head_of(&project, &published),
+        project: head_of(&app.server, &project, &published),
         connector: view.connector(),
         kind: published.kind,
         series: published.series,
@@ -55,11 +50,12 @@ pub async fn repository(
 }
 
 /// The head of a tab of a project, from what `published` gives.
-pub fn head_of(project: &Project, published: &Published) -> ProjectHead {
+pub fn head_of(server: &Server, project: &Project, published: &Published) -> ProjectHead {
     let videos = published.series.iter().map(|series| series.videos.len()).sum();
     let playlists = (published.kind != SiteRoot::Video).then_some(published.series.len());
     ProjectHead {
-        id: project.id.clone(),
+        app: server.settings.app.url.clone(),
+        address: project.address.to_string(),
         name: project.name.clone(),
         counts: ProjectCounts { playlists, videos },
         open_drafts: project.open_drafts(),
@@ -73,19 +69,20 @@ pub async fn published(server: &Server, project: &Project) -> Result<Published, 
         None => Vec::new(),
     };
     Ok(match current(&builds) {
-        Some(build) => series_of(server, build)?,
+        Some(build) => series_of(server, project, build)?,
         None => Published { kind: SiteRoot::Series, series: Vec::new() },
     })
 }
 
-fn series_of(server: &Server, build: &Build) -> io::Result<Published> {
-    let videos = server.videos(Some(build), None)?;
+fn series_of(server: &Server, project: &Project, build: &Build) -> io::Result<Published> {
+    let videos = server.videos(&project.address, Some(build), None)?;
     let site = server.site(build)?;
-    let site = site.ok_or_else(|| io::Error::other(format!("{} has no site", build.id)))?.site;
+    let site =
+        site.ok_or_else(|| io::Error::other(format!("{} has no site", build.id.key())))?.site;
     let has_pages = !playlists(&site).is_empty();
     let series = site.series.iter().map(|series| Series {
         title: series.title.clone(),
-        link: has_pages.then(|| playlist_href(&build.repository, None, &series.id)),
+        link: has_pages.then(|| playlist_href(&project.address, None, &series.id)),
         videos: videos_of(series, &videos),
     });
     Ok(Published {

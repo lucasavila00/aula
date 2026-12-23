@@ -20,7 +20,9 @@ use std::io::Read as _;
 use std::sync::{Arc, LazyLock};
 
 use aula_cloud_contract::{Actions, ErrorProps, Pages, web_app};
-use aula_inertia::{App, Fault, Inertia, Reply, action_handler, away, failure, page_handler};
+use aula_inertia::{
+    App, Fault, Inertia, Reply, action_handler, away, failure, page_handler, redirect,
+};
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
@@ -29,6 +31,7 @@ use url::Url;
 
 use self::view::{View, reading};
 use crate::answer::{Failure, text};
+use crate::projects::Address;
 use crate::server::Server;
 use crate::session;
 use crate::sign_in::{Person, Renewed};
@@ -60,7 +63,7 @@ impl WebApp {
 pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
     let pages = Pages {
         VIDEOS: page_handler(projects::videos),
-        REPOSITORY: page_handler(projects::repository),
+        PROJECT: page_handler(projects::project),
         DRAFTS: page_handler(drafts::drafts),
         DRAFT: page_handler(drafts::draft),
         DRAFT_VIDEO: page_handler(drafts::video),
@@ -74,8 +77,8 @@ pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
         TREE_ROOT: page_handler(code::root),
         TREE: page_handler(code::folder),
         BLOB: page_handler(code::file),
-        REPOSITORY_BUILDS: page_handler(builds::repository_builds),
-        REPOSITORY_DEPLOYMENTS: page_handler(builds::repository_deployments),
+        PROJECT_BUILDS: page_handler(builds::project_builds),
+        PROJECT_DEPLOYMENTS: page_handler(builds::project_deployments),
         BUILDS: page_handler(builds::builds),
         DEPLOYMENTS: page_handler(builds::deployments),
         BUILD: page_handler(builds::build),
@@ -153,13 +156,23 @@ pub async fn page(
     let (parts, body) = request.into_parts();
     let request = aula_inertia::Request::new(&app, &parts);
     let path = parts.uri.path();
-    // A link of an archived project is gone for everyone, also with no sign-in.
-    if let Some(repository) = linked(path)
-        && app.server.archived().await?.contains(&repository)
+    if let Some(asked) = Asked::of(path)
+        && let Some(project) = app.server.project_at(&asked.address).await?
     {
-        let gone = format!("the project {repository} is archived");
-        let reply = failure(StatusCode::NOT_FOUND, gone);
-        return Ok(PAGES.reply(&app, &request, reply).await?);
+        // A link of an archived project is gone for everyone, also with no sign-in.
+        if project.archived && asked.start == LINKS {
+            let gone = format!("the project {} is archived", asked.address);
+            let reply = failure(StatusCode::NOT_FOUND, gone);
+            return Ok(PAGES.reply(&app, &request, reply).await?);
+        }
+        let reads = request.method == Method::GET || request.method == Method::HEAD;
+        if !project.archived && project.address.as_str() != asked.address && reads {
+            let reply = match app.guard(&request).await {
+                Ok(()) => redirect(asked.at(&project.address, parts.uri.query())),
+                Err(reply) => reply,
+            };
+            return Ok(PAGES.reply(&app, &request, reply).await?);
+        }
     }
     if let Some(answer) = PAGES.fetch(&app, &request, body).await? {
         return Ok(answer);
@@ -174,7 +187,7 @@ pub async fn page(
         if request.method != Method::GET && request.method != Method::HEAD {
             return Ok(StatusCode::METHOD_NOT_ALLOWED.into_response());
         }
-        if let Some(answer) = still(&app.server, picture)? {
+        if let Some(answer) = still(&app.server, picture).await? {
             return Ok(answer);
         }
     }
@@ -189,22 +202,55 @@ fn in_web_app(path: &str) -> bool {
     path == "/" || path == "/projects" || PREFIXES.iter().any(|prefix| path.starts_with(prefix))
 }
 
-/// The repository of the path of a video link. The page of the link decodes its whole path
-/// (`/r/finance%2Fvideo/`), so this does too.
-fn linked(path: &str) -> Option<String> {
-    let path = percent_decode_str(path.strip_prefix("/r/")?).decode_utf8().ok()?;
-    Some(path.split_once('/')?.0.to_owned())
+/// The start of the path of a video link.
+const LINKS: &str = "/r/";
+/// The start of the path of a page of a project.
+const PROJECTS: &str = "/projects/";
+/// What the rest of a link writes with `%`: a `/` stays, and an `@`, as a path allows them.
+const REST: &AsciiSet = &COMPONENT.remove(b'/').remove(b'@').remove(b':');
+
+/// The address in the path of a page of a project or of a video link.
+struct Asked {
+    start: &'static str,
+    address: String,
+    /// The path after the address.
+    rest: String,
 }
 
-/// The picture of a video: `<repository>/<name>`. Its name has a hash of its bytes.
-fn still(server: &Server, path: &str) -> Result<Option<Response>, Failure> {
-    let Some((repository, name)) = path.split_once('/') else { return Ok(None) };
+impl Asked {
+    fn of(path: &str) -> Option<Self> {
+        let decoded = |text| percent_decode_str(text).decode_utf8().ok();
+        if let Some(link) = path.strip_prefix(LINKS) {
+            // The page of a video link decodes its whole path (`/r/finance%2Fvideo/`), so this does too.
+            let link = decoded(link)?;
+            let (address, _) = link.split_once('/')?;
+            let rest = utf8_percent_encode(&link[address.len()..], REST).to_string();
+            return Some(Self { start: LINKS, address: address.to_owned(), rest });
+        }
+        let page = path.strip_prefix(PROJECTS)?;
+        let (address, rest) = page.split_at(page.find('/').unwrap_or(page.len()));
+        let address = decoded(address)?.into_owned();
+        Some(Self { start: PROJECTS, address, rest: rest.to_owned() })
+    }
+
+    /// The same page, at the address `address`.
+    fn at(&self, address: &Address, query: Option<&str>) -> String {
+        let query = query.map(|query| format!("?{query}")).unwrap_or_default();
+        format!("{}{address}{}{query}", self.start, self.rest)
+    }
+}
+
+/// The picture of a video: `<address>/<name>`. Its name has a hash of its bytes.
+async fn still(server: &Server, path: &str) -> Result<Option<Response>, Failure> {
+    let Some((address, name)) = path.split_once('/') else { return Ok(None) };
     let decoded = |part| percent_decode_str(part).decode_utf8().ok();
-    let (Some(repository), Some(name)) = (decoded(repository), decoded(name)) else {
+    let (Some(address), Some(name)) = (decoded(address), decoded(name)) else {
         return Ok(None);
     };
+    let Some(project) = server.project_at(&address).await? else { return Ok(None) };
+    let key = format!("stills/{}/{name}", project.id.key());
     let bytes = reading(|| {
-        let Some(mut file) = server.files.read(&format!("stills/{repository}/{name}"))? else {
+        let Some(mut file) = server.files.read(&key)? else {
             return Ok(None);
         };
         let mut bytes = Vec::new();

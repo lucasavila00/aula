@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT sign_in FROM git_tokens WHERE id = ? AND project = ? AND expires_at > ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "sign_in",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "git_tokens",
+            "name": "sign_in"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b7ede552b4f860597bad722de5e187caacbdc4b8706e443d4ca7da6f09d9f0b5"
+}

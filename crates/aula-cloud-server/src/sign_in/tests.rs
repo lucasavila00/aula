@@ -9,8 +9,8 @@ use url::Url;
 use super::*;
 use crate::grants::{card_url, frame_url};
 use crate::oauth::sign_ins::{
-    CALLBACK, Got, Provider, Says, VERIFIER, answer, callback_url, consent_page, count, form, give,
-    install, new_key, open, register, send,
+    CALLBACK, Got, LATE, Provider, Says, VERIFIER, answer, callback_url, consent_page, count, form,
+    give, install, new_key, open, register, send,
 };
 
 const SITE: &str = "asite";
@@ -53,6 +53,16 @@ async fn browser(server: &Arc<Server>, cookies: &str) -> String {
     let done = open(server, &callback_url(&login, &random_code()), &cookies).await;
     assert_eq!(done.status, StatusCode::FOUND, "{}", done.body);
     done.cookies
+}
+
+/// Asks for **Sign out**.
+async fn sign_out(server: &Arc<Server>, session: &str) -> Got {
+    let request = Request::post("/actions/sign-out")
+        .header(header::HOST, "app.test")
+        .header(header::ORIGIN, "http://app.test")
+        .header(header::COOKIE, session)
+        .header(header::CONTENT_TYPE, "application/json");
+    send(server, request.body(Body::from("{}")).unwrap()).await
 }
 
 fn random_code() -> String {
@@ -111,7 +121,7 @@ impl Keys {
         let client = register(server).await;
         let (access, refresh) = chat(server, &client).await;
         let mcp = newest(server).await;
-        let finance = aula_git_server::RepositoryId::parse("finance").unwrap();
+        let finance = server.project_at("finance").await.unwrap().unwrap().id;
         Self {
             ids: [web, mcp],
             session,
@@ -215,11 +225,11 @@ async fn row(server: &Server, id: i64) -> Option<i64> {
     row.fetch_optional(&server.database).await.unwrap()
 }
 
-/// An install with the repository `finance`.
+/// An install with the project `finance`.
 async fn start(issuer: &Provider) -> crate::pages::tests::Install {
     let install = install(issuer).await;
-    let finance = aula_git_server::RepositoryId::parse("finance").unwrap();
-    install.server.repositories.create(&finance).unwrap();
+    let finance = crate::projects::Address::parse("finance").unwrap();
+    assert!(install.server.create_project(&finance, "finance").await.unwrap());
     install
 }
 
@@ -435,12 +445,7 @@ async fn a_sign_in_ends_when_the_person_ends_it_or_does_not_use_it() {
 
     // Sign out ends the sign-in of the browser. The client stays.
     let keys = Keys::new(server).await;
-    let request = Request::post("/actions/sign-out")
-        .header(header::HOST, "app.test")
-        .header(header::ORIGIN, "http://app.test")
-        .header(header::COOKIE, &keys.session)
-        .header(header::CONTENT_TYPE, "application/json");
-    let out = send(server, request.body(Body::from("{}")).unwrap()).await;
+    let out = sign_out(server, &keys.session).await;
     assert_eq!(out.location.unwrap().path(), "/signed-out");
     for key in ["page", "visit", "artifacts", "media", "grant"] {
         keys.ended(server, key).await;
@@ -465,4 +470,81 @@ async fn a_sign_in_ends_when_the_person_ends_it_or_does_not_use_it() {
         .await
         .unwrap();
     keys.ended(server, "token").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_a_sign_in_that_the_server_started_asks_the_issuer() {
+    let issuer = Provider::start().await;
+    let install = start(&issuer).await;
+    let server = &install.server;
+    let secret = &server.settings.client_secret;
+    let login = open(server, "/login?next=%2Ffinance", "").await;
+    let url = callback_url(&login, "a");
+    let state = login.parameter("state").unwrap();
+    let sealed = login.cookies.strip_prefix("aula-login=").unwrap();
+    let value: Value = sealed::open_value(secret, Use::Login, &state, sealed).unwrap();
+    let mut late = value.clone();
+    late["expires_at"] = json!(now().unwrap());
+    for cookie in [
+        format!("{state}.verifier./"),
+        open(server, "/login", "").await.cookies.replace("aula-login=", ""),
+        sealed::seal_value("another secret", Use::Login, &state, &value).unwrap(),
+        sealed::seal_value(secret, Use::SignIn, &state, &value).unwrap(),
+        sealed::seal_value(secret, Use::Login, &state, &late).unwrap(),
+    ] {
+        let got = open(server, &url, &format!("aula-login={cookie}")).await;
+        assert_eq!((got.status, &*got.body), (StatusCode::BAD_REQUEST, LATE), "{cookie}");
+    }
+    assert_eq!(*issuer.asked.lock().unwrap(), 0);
+
+    let done = open(server, &url, &login.cookies).await;
+    assert_eq!(done.location.unwrap().path(), "/finance");
+    assert_eq!(*issuer.asked.lock().unwrap(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_step_says_to_try_again_when_the_issuer_is_down() {
+    let issuer = Provider::start().await;
+    let install = start(&issuer).await;
+    let server = &install.server;
+    let again = format!("{} is down: try again", server.settings.issuer);
+    let session = browser(server, "").await;
+    let login = open(server, "/login", "").await;
+    let client = register(server).await;
+    let (handle, cookies) = consent_page(server, &client).await;
+    let allowed = answer(server, &handle, &cookies, "allow").await;
+    let down = |got: Got| {
+        assert_eq!(got.status, StatusCode::SERVICE_UNAVAILABLE, "{}", got.body);
+        assert!(got.body.contains(&again), "{}", got.body);
+    };
+
+    // Only the token endpoint is down.
+    *issuer.says.lock().unwrap() = Says::This(503, "");
+    down(open(server, &callback_url(&login, "a"), &login.cookies).await);
+    down(open(server, &callback_url(&allowed, "b"), &allowed.cookies).await);
+    *issuer.says.lock().unwrap() = Says::Yes;
+
+    *issuer.down.lock().unwrap() = true;
+    server.discovery.pass(Duration::from_secs(5 * 60)).await;
+    down(open(server, "/login", "").await);
+    down(open(server, &callback_url(&login, "a"), &login.cookies).await);
+    down(answer(server, &handle, &cookies, "allow").await);
+    down(open(server, &callback_url(&allowed, "b"), &allowed.cookies).await);
+    down(sign_out(server, &session).await);
+    // The sign-in here ended.
+    assert_eq!(open(server, "/", &session).await.status, StatusCode::FOUND);
+
+    // The same sign-ins work when the issuer is up again.
+    *issuer.down.lock().unwrap() = false;
+    server.discovery.pass(Duration::from_secs(5)).await;
+    for (sign_in, code) in [(&login, "a"), (&allowed, "b")] {
+        let done = open(server, &callback_url(sign_in, code), &sign_in.cookies).await;
+        assert_eq!(done.status, StatusCode::FOUND, "{}", done.body);
+    }
+
+    // A wrong issuer in the settings is not down.
+    let wrong = format!("{}/wrong", server.settings.issuer);
+    let install = crate::pages::tests::Install::with(|settings| settings.issuer = wrong).await;
+    let failed = open(&install.server, "/login", "").await;
+    assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
 }

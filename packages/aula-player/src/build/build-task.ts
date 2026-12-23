@@ -5,7 +5,7 @@
 // each cue as a task on the pool. So the build never puts a task on the pool and waits for it.
 //
 // The entry of the worker (pool-worker-main.ts) makes the one bag of capabilities: its four
-// capabilities (`voice`, `workspace`, `modules` and `stage`) read the worker's slot of the build's
+// capabilities (`voice`, `repository`, `modules` and `stage`) read the worker's slot of the build's
 // ports. `open` fills the slot from `BuildStart`, then starts the build over that bag. An error
 // that no code handles goes to the handler of the pool worker, which gives it to the page with its
 // stack as the browser gives it.

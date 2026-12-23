@@ -24,8 +24,10 @@ pub enum Use {
     Client,
     /// What a client asks for, in the consent page.
     Consent,
-    /// A sign-in at the issuer, in the cookie of its browser.
+    /// A sign-in at the issuer for an MCP client, in the cookie of its browser.
     SignIn,
+    /// A sign-in at the issuer for the web app, in the cookie of its browser.
+    Login,
 }
 
 impl Use {
@@ -35,6 +37,7 @@ impl Use {
             Self::Client => b"aula-cloud: the registrations of the MCP clients",
             Self::Consent => b"aula-cloud: the consent pages",
             Self::SignIn => b"aula-cloud: the sign-ins of the MCP clients",
+            Self::Login => b"aula-cloud: the sign-ins of the web app",
         }
     }
 }
