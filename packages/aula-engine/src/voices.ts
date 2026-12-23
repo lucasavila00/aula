@@ -21,7 +21,7 @@ export function getCatalogMemoized(
 }
 
 /** The voice `id` of `catalog`. An id that is not in it is a bug: the engine checks each id that
- * a person gives (`run-voice`). */
+ * a person gives (`runVoice` of `Site`). */
 export function catalogVoice(catalog: NarrationCatalog, id: string): Voice {
   const found = catalog.voices.find((voice) => voice.id === id);
   if (found == null) throw new Error(`the catalog has no voice ${id}`);

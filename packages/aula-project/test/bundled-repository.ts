@@ -13,9 +13,9 @@ import type { Capabilities } from "@beff/diy";
 import { resolveChapters, videoRun, type ResolvedVideo } from "@beff/aula";
 import {
   type AssetsCapability,
+  getCatalogMemoized,
   type Host,
   type MediaSource,
-  type NarrationLanguage,
   Problems,
   type RunStorageCapability,
   type TexCapability,
@@ -75,9 +75,12 @@ export async function loadFixtures(
 ): Promise<{ projects: ResolvedVideo[]; host: Host }> {
   const repository = path.resolve(folder);
   const declared = path.join(repository, "aula.json");
-  const json: { entry: string; theme: string; language: NarrationLanguage } = JSON.parse(
-    await fs.readFile(declared, "utf8"),
-  );
+  /** `language` is the tag of a language of the catalog: `pt-BR`. */
+  const json: { entry: string; theme: string; language: string } = JSON.parse(await fs.readFile(declared, "utf8"));
+  const language = (await getCatalogMemoized(capabilities)).languages.find(
+    (row) => row.tag === json.language,
+  )?.language;
+  if (language == null) throw new Error(`the catalog has no language ${json.language}`);
   const rel = (at: string): string => path.relative(ROOT, path.resolve(repository, at)).split(path.sep).join("/");
   const tree = diskTree();
   const modules = {
@@ -87,7 +90,7 @@ export async function loadFixtures(
     entryPath: rel(json.entry),
     themePath: rel(json.theme),
     themeIsPackage: false,
-    language: json.language,
+    language,
     warningsAreErrors: false,
   };
   const bundled = await bundleWorkspace(
