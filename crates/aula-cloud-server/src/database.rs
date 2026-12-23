@@ -2,8 +2,9 @@
 
 use std::path::Path;
 
-use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqliteSynchronous};
+use sqlx::{ConnectOptions as _, Connection as _, SqlitePool};
+use tokio::time::timeout;
 
 use crate::answer::Failure;
 
@@ -19,4 +20,17 @@ pub async fn open(data: &Path) -> Result<SqlitePool, Failure> {
     let database = SqlitePool::connect_with(options).await?;
     sqlx::migrate!().run(&database).await?;
     Ok(database)
+}
+
+/// Reads the file of `database`, in the time that the pool gives to a connection. It opens the file
+/// again: a connection of the pool can answer from its memory when the file is gone.
+pub async fn check(database: &SqlitePool) -> Result<(), Failure> {
+    let options = database.connect_options().as_ref().clone().create_if_missing(false);
+    timeout(database.options().get_acquire_timeout(), async {
+        let mut connection = options.connect().await?;
+        sqlx::query!("SELECT id FROM builds LIMIT 1").fetch_optional(&mut connection).await?;
+        connection.close().await
+    })
+    .await??;
+    Ok(())
 }

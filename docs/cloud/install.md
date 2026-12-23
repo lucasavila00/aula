@@ -44,6 +44,8 @@ The server must reach these addresses:
 6. Set up [the proxy](#the-two-origins-and-the-proxy).
 7. Read the log with `docker logs aula-cloud`. The server is ready when it says `aula-cloud is ready at <app>`. A setting that is not correct stops the server, and the log says which one.
 
+For the probes of Kubernetes or a monitor, use `GET /health`, on the port 8787 and with any `Host` header. It answers 200 when the server can read its database, and 503 when it cannot: the log then has the cause.
+
 To check that GitHub built the image from this repository:
 
 ```bash
