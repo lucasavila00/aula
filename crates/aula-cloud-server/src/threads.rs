@@ -3,12 +3,12 @@
 //!
 //! A thread is not a comment on a published video: `comments.rs` has those.
 
-use aula_cloud_contract::{Message, Platform, Thread, ThreadChange};
+use aula_cloud_contract::{Message, Thread, ThreadChange};
 use aula_git_server::{CommitId, DraftState};
 use sqlx::Result;
 use uuid::Uuid;
 
-use crate::activity::{Action, Draft, OnDraft, record};
+use crate::activity::{Action, Actor, Draft, OnDraft, platform, record};
 use crate::answer::Failure;
 use crate::projects::ProjectId;
 use crate::server::Server;
@@ -38,11 +38,22 @@ pub enum Refused {
     Rule(String),
 }
 
+impl Refused {
+    /// The text for an agent: it has no field to show it at.
+    pub fn why(self) -> String {
+        match self {
+            Self::Text(why) => why.to_owned(),
+            Self::Rule(why) => why,
+        }
+    }
+}
+
 impl Server {
     /// The threads of a draft with their messages, the oldest first.
     pub async fn threads(&self, project: &ProjectId, branch: &str) -> Result<Vec<Thread>> {
         let rows = sqlx::query!(
-            r#"SELECT thread, open AS "open: bool", person, platform, at, text, "commit", did
+            r#"SELECT thread, open AND archived_at IS NULL AS "open!: bool",
+                 archived_at IS NOT NULL AS "archived!: bool", person, platform, at, text, "commit", did
                FROM draft_messages JOIN draft_threads ON draft_threads.id = thread
                WHERE project = ? AND branch = ? ORDER BY draft_messages.id"#,
             project,
@@ -54,10 +65,7 @@ impl Server {
         for row in rows {
             let message = Message {
                 person: row.person,
-                platform: match row.platform.as_str() {
-                    "mcp" => Platform::Mcp,
-                    _ => Platform::Web,
-                },
+                platform: platform(&row.platform),
                 time: row.at,
                 text: row.text,
                 commit: row.commit,
@@ -68,9 +76,12 @@ impl Server {
             };
             match threads.iter_mut().find(|thread| thread.id == row.thread) {
                 Some(thread) => thread.messages.push(message),
-                None => {
-                    threads.push(Thread { id: row.thread, open: row.open, messages: vec![message] })
-                }
+                None => threads.push(Thread {
+                    id: row.thread,
+                    open: row.open,
+                    archived: row.archived,
+                    messages: vec![message],
+                }),
             }
         }
         Ok(threads)
@@ -79,7 +90,8 @@ impl Server {
     /// The number of the open threads of a draft.
     pub async fn open_threads(&self, project: &ProjectId, branch: &str) -> Result<usize> {
         let count = sqlx::query_scalar!(
-            "SELECT COUNT(*) FROM draft_threads WHERE project = ? AND branch = ? AND open = 1",
+            "SELECT COUNT(*) FROM draft_threads WHERE project = ? AND branch = ?
+               AND open = 1 AND archived_at IS NULL",
             project,
             branch,
         )
@@ -88,16 +100,16 @@ impl Server {
         Ok(usize::try_from(count).unwrap_or_default())
     }
 
-    /// Writes a message of a person, or of their agent, on the draft `branch` of the project at `address`, or says why not.
+    /// Writes a message of a person, or of their agent, on the draft `branch` of the project at `address`: the id of
+    /// the thread, or why not.
     pub async fn write_message(
         &self,
         address: &str,
         branch: &str,
         write: Write<'_>,
         text: &str,
-        person: &str,
-        platform: Platform,
-    ) -> Result<Result<(), Refused>, Failure> {
+        by: Actor<'_>,
+    ) -> Result<Result<String, Refused>, Failure> {
         let refused = |why: String| Ok(Err(Refused::Rule(why)));
         // A publish has the same lock. The refs are read after the lock: the draft can be published now.
         let _turn = self.threads.lock().await;
@@ -136,14 +148,20 @@ impl Server {
             | Write::Close(thread)
             | Write::CloseWith { thread, .. }
             | Write::Reopen(thread) => {
-                let open = sqlx::query_scalar!(
-                    r#"SELECT open AS "open: bool" FROM draft_threads
+                let found = sqlx::query!(
+                    r#"SELECT open AS "open: bool", archived_at FROM draft_threads
                        WHERE id = ? AND project = ? AND branch = ?"#,
                     thread,
                     project.id,
                     branch,
                 );
-                match (open.fetch_optional(&self.database).await?, write) {
+                let found = found.fetch_optional(&self.database).await?;
+                if found.as_ref().is_some_and(|found| found.archived_at.is_some()) {
+                    return refused(format!(
+                        "the thread {thread} is archived: nobody writes in it"
+                    ));
+                }
+                match (found.map(|found| found.open), write) {
                     (None, _) => {
                         return refused(format!(
                             "the draft has no thread {thread}: give an id that threads gives"
@@ -191,15 +209,12 @@ impl Server {
             .await?;
         }
         let commit = head.as_str();
-        let platform = match platform {
-            Platform::Web => "web",
-            Platform::Mcp => "mcp",
-        };
+        let platform = by.column();
         sqlx::query!(
             r#"INSERT INTO draft_messages (thread, person, platform, at, text, "commit", did)
                VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?, ?, ?)"#,
             thread,
-            person,
+            by.person,
             platform,
             text,
             commit,
@@ -208,10 +223,10 @@ impl Server {
         .execute(&mut *change)
         .await?;
         if let Some(action) = action {
-            record(&mut change, person, &action).await?;
+            record(&mut change, by, &action).await?;
         }
         change.commit().await?;
-        Ok(Ok(()))
+        Ok(Ok(thread))
     }
 
     /// Why `commit` cannot do what a thread asks. A push only adds commits: the newest commit that is not

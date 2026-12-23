@@ -14,7 +14,7 @@ use sqlx::sqlite::{SqliteArgumentsBuffer, SqliteTypeInfo, SqliteValueRef};
 use sqlx::{Decode, Encode, Result, Sqlite, Type};
 use uuid::Uuid;
 
-use crate::activity::{Action, record};
+use crate::activity::{Action, Actor, record};
 use crate::answer::Failure;
 use crate::pages::view::reading;
 use crate::server::Server;
@@ -137,7 +137,7 @@ impl Server {
         &self,
         address: &Address,
         name: &str,
-        person: &str,
+        by: Actor<'_>,
     ) -> Result<bool, Failure> {
         let id = ProjectId::new()?;
         let mut change = self.database.begin().await?;
@@ -156,7 +156,7 @@ impl Server {
             return Ok(false);
         }
         let action = Action::ProjectCreated { project: id.key().to_owned(), name: name.to_owned() };
-        record(&mut change, person, &action).await?;
+        record(&mut change, by, &action).await?;
         reading(|| self.repositories.create(id.repository()))?;
         change.commit().await?;
         Ok(true)
@@ -212,7 +212,7 @@ impl Server {
                 was: was.name,
                 became: name.to_owned(),
             };
-            record(&mut change, person, &action).await?;
+            record(&mut change, Actor::web(person), &action).await?;
         }
         if was.address != address.as_str() {
             let action = Action::ProjectAddressChanged {
@@ -221,7 +221,7 @@ impl Server {
                 was: was.address,
                 became: address.to_string(),
             };
-            record(&mut change, person, &action).await?;
+            record(&mut change, Actor::web(person), &action).await?;
         }
         change.commit().await?;
         Ok(true)
@@ -241,7 +241,7 @@ impl Server {
         if let Some(archived) = archived {
             let action =
                 Action::ProjectArchived { project: id.key().to_owned(), name: archived.name };
-            record(&mut change, user, &action).await?;
+            record(&mut change, Actor::web(user), &action).await?;
         }
         change.commit().await?;
         Ok(())

@@ -880,7 +880,10 @@ data! {
     pub struct Thread {
         /// The id: a UUID. The pages show its first 8 characters.
         pub id: String,
+        /// An open thread stops the publish. An archived one is not open.
         pub open: bool,
+        /// The agent that wrote it took it back.
+        pub archived: bool,
         pub messages: Vec<Message>,
     }
     /// A message of a thread.
@@ -899,7 +902,7 @@ data! {
         pub did: Option<ThreadChange>,
     }
     /// Where a person did something: on a page (`web`), or through their agent with a tool (`mcp`).
-    #[derive(JsonSchema)]
+    #[derive(Copy, JsonSchema)]
     pub enum Platform { Web, Mcp }
     /// What a message does to its thread.
     #[derive(Deserialize, JsonSchema)]
@@ -1142,7 +1145,8 @@ data! {
     pub struct ActivityRow {
         /// The email of the person, or the subject from the identity provider.
         pub person: String,
-        /// What the person did, for example "created the project Finance".
+        pub platform: Platform,
+        /// What the person or their agent did, for example "created the project Finance".
         pub text: String,
         /// "just now", "3 min ago", "2 h ago" or "4 d ago".
         pub time: String,

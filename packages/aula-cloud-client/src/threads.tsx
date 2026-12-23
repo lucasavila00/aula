@@ -7,7 +7,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 
 import type { CloudInertiaCapability, CloudShellCapability } from "./capabilities.ts";
 import type { BranchProps, Message, Thread, ThreadChange } from "./generated/contract.ts";
-import { dayTime, shortTime } from "./page-texts.ts";
+import { actorOf, dayTime, shortTime } from "./page-texts.ts";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { threadPrompt } from "./prompts.ts";
 import { ReasonDialog, type Sent } from "./reason-dialog.tsx";
@@ -26,9 +26,6 @@ const CHANGES = {
   close: { title: "Close this thread", label: "Why do you close it?", action: "Close thread" },
   open: { title: "Open this thread again", label: "Why do you open it again?", action: "Open again" },
 } as const;
-
-/** The person, or the agent that worked with the sign-in of the person. */
-const writerOf = ({ person, platform }: Message): string => (platform === "mcp" ? `${person}'s agent` : person);
 
 /** The commit with which an agent closed a thread. */
 function WithCommit({
@@ -115,7 +112,7 @@ function ThreadItem({
   readonly writable: boolean;
   readonly thread: Thread;
 }) {
-  const { id, open, messages } = thread;
+  const { id, open, archived, messages } = thread;
   const write = useAction(capabilities, "/actions/thread/write");
   const [asking, setAsking] = useState(false);
   /** The change of the dialog. It stays while the dialog closes. */
@@ -126,15 +123,15 @@ function ThreadItem({
     setChange(next);
     setAsking(true);
   };
-  const closed = open ? null : messages.findLast((message) => message.did === "close");
+  const closed = open || archived ? null : messages.findLast((message) => message.did === "close");
   return (
     <li className="flex flex-col gap-3 border-b border-kumo-hairline py-5 first:pt-0">
       <div className="flex flex-wrap items-center gap-2 wrap-anywhere">
         <CodeId>{`#${id.slice(0, 8)}`}</CodeId>
-        <Badge variant={open ? "warning" : "secondary"}>{open ? "Open" : "Closed"}</Badge>
+        <Badge variant={open ? "warning" : "secondary"}>{archived ? "Archived" : open ? "Open" : "Closed"}</Badge>
         {closed != null && (
           <span className="min-w-0 text-kumo-subtle">
-            by {writerOf(closed)}
+            by {actorOf(closed)}
             <WithCommit capabilities={capabilities} address={address} message={closed} />
           </span>
         )}
@@ -143,7 +140,7 @@ function ThreadItem({
         {messages.map((message, at) => (
           <li key={at} className={`wrap-anywhere ${at === 0 ? "" : "pl-6 upto640:pl-4"}`}>
             <p className="m-0 text-kumo-subtle">
-              <span className="font-medium text-kumo-default">{writerOf(message)}</span> ·{" "}
+              <span className="font-medium text-kumo-default">{actorOf(message)}</span> ·{" "}
               <time dateTime={message.time} title={shortTime(message.time)}>
                 {dayTime(message.time)}
               </time>
@@ -172,7 +169,7 @@ function ThreadItem({
           />
         </TextForm>
       )}
-      {writable && !open && (
+      {writable && !open && !archived && (
         <Button variant="ghost" className="self-start" onClick={ask("open")}>
           Open again
         </Button>

@@ -67,7 +67,7 @@ import type {
   VideoProps,
   VideosProps,
 } from "./generated/contract.ts";
-import { codeUrl, dayTime, plural, shortTime, videoChangesLine } from "./page-texts.ts";
+import { actorOf, codeUrl, dayTime, plural, shortTime, videoChangesLine } from "./page-texts.ts";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
 import {
@@ -1633,15 +1633,15 @@ export function Activity({
         <Empty title="No activity yet" description="Each action in a project shows here." />
       ) : (
         <ul aria-label="Activity" className={`flex flex-col rounded-lg ${SURFACE}`}>
-          {items.map(({ person, text, time }, at) => (
+          {items.map((row, at) => (
             <li
               key={start + at}
               className="flex items-baseline justify-between gap-4 border-b border-kumo-hairline px-4 py-3 last:border-b-0"
             >
               <span className="min-w-0 wrap-anywhere">
-                <strong className="font-semibold text-kumo-strong">{person}</strong> {text}
+                <strong className="font-semibold text-kumo-strong">{actorOf(row)}</strong> {row.text}
               </span>
-              <span className="whitespace-nowrap text-kumo-subtle">{time}</span>
+              <span className="whitespace-nowrap text-kumo-subtle">{row.time}</span>
             </li>
           ))}
         </ul>

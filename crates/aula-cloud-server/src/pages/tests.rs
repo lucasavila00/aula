@@ -15,6 +15,7 @@ use tempfile::TempDir;
 use tower::ServiceExt as _;
 use url::Url;
 
+use crate::activity::Actor;
 use crate::projects::{Address, ProjectId};
 use crate::records::BuildId;
 use crate::server::{Server, router};
@@ -92,18 +93,22 @@ impl Install {
         sqlx::raw_sql(text).execute(&self.server.database).await.unwrap();
     }
 
-    /// Signs in the MCP client of Ana, with the token `ana`.
+    /// Signs in the MCP clients of Ana and Bruno, with the tokens `ana` and `bruno`.
     async fn agent(&self) {
-        let id = format!("{:x}", Sha256::digest("ana"));
-        let rows = format!(
-            r#"INSERT INTO sign_ins (id, subject, "user", email, name, upstream, confirmed_at)
-                 VALUES (2, 'ana', '{ANA}', '{ANA}', 'Ana', '', 9000000000);
-               INSERT INTO oauth_grants (id, client, redirect_uri, scope, code, code_used, code_ends)
-                 VALUES (2, 'chat', '', '', '', 1, 0);
-               INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES ('{id}', 2, 9000000000);"#
-        );
-        let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
-        rows.execute(&self.server.database).await.unwrap();
+        for (sign_in, name) in [(2, "ana"), (3, "bruno")] {
+            let id = format!("{:x}", Sha256::digest(name));
+            let email = format!("{name}@example.com");
+            let rows = format!(
+                r#"INSERT INTO sign_ins (id, subject, "user", email, name, upstream, confirmed_at)
+                     VALUES ({sign_in}, '{name}', '{email}', '{email}', '{name}', '', 9000000000);
+                   INSERT INTO oauth_grants (id, client, redirect_uri, scope, code, code_used, code_ends)
+                     VALUES ({sign_in}, 'chat', '', '', '{name}', 1, 0);
+                   INSERT INTO oauth_tokens (id, "grant", expires_at)
+                     VALUES ('{id}', {sign_in}, 9000000000);"#
+            );
+            let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
+            rows.execute(&self.server.database).await.unwrap();
+        }
     }
 
     fn work(&self) -> std::path::PathBuf {
@@ -127,7 +132,10 @@ impl Install {
     }
 
     async fn create(&self, address: &str) -> bool {
-        self.server.create_project(&Address::parse(address).unwrap(), address, ANA).await.unwrap()
+        self.server
+            .create_project(&Address::parse(address).unwrap(), address, Actor::web(ANA))
+            .await
+            .unwrap()
     }
 
     /// Makes the folder of work a repository that pushes to the project at `address`.
@@ -247,11 +255,16 @@ impl Install {
 
     /// The answer of the tool `name` to the agent of Ana.
     async fn tool(&self, name: &str, arguments: Value) -> Value {
+        self.tool_of("ana", name, arguments).await
+    }
+
+    /// The answer of the tool `name` to the agent with the token `token`.
+    async fn tool_of(&self, token: &str, name: &str, arguments: Value) -> Value {
         let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
             "params": { "name": name, "arguments": arguments } });
         let request = Request::post("/mcp")
             .header(header::HOST, "app.test")
-            .header(header::AUTHORIZATION, "Bearer ana")
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
             .header(header::ACCEPT, "application/json, text/event-stream")
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(call.to_string()))
@@ -854,14 +867,24 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     );
     assert_eq!((&shown[0]["open"], &shown[1]["open"]), (&json!(false), &json!(false)));
     let (_, props) = install.page("/activity").await;
-    let texts: Vec<_> = props["activity"]["items"].as_array().unwrap()[..6]
+    let rows: Vec<_> = props["activity"]["items"].as_array().unwrap()[..6]
         .iter()
-        .map(|item| item["text"].as_str().unwrap())
+        .map(|item| (item["platform"].as_str().unwrap(), item["text"].as_str().unwrap()))
         .collect();
     let on = |did: &str| format!("{did} on the draft ana/homework in finance");
     let (started, closed) = (on("started a thread"), on("closed a thread"));
     let again = on("opened a thread again");
-    assert_eq!(texts, [&closed, &closed, &again, &closed, &started, &started]);
+    assert_eq!(
+        rows,
+        [
+            ("web", &*closed),
+            ("mcp", &*closed),
+            ("web", &*again),
+            ("web", &*closed),
+            ("web", &*started),
+            ("web", &*started),
+        ]
+    );
 
     // No thread is open: the publish works, and the threads stay as they are.
     assert_eq!(publish("ana/homework", &head, "none").await, done);
@@ -901,6 +924,111 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
             both => panic!("round {round}: published and started: {both:?}"),
         }
     }
+}
+
+/// The agent of Ana starts threads for her, and archives one that was a mistake. It cannot archive a thread
+/// that has a message of a person or of the agent of another person.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_archives_only_the_threads_that_it_wrote() {
+    const PAGE: &str = "/projects/finance/drafts/ana/homework";
+    let install = Install::with(|settings| {
+        settings.limits.tool_calls_per_person_per_hour = NonZeroU32::MAX;
+    })
+    .await;
+    install.agent().await;
+    install.finance().await;
+    let head = install.commit("ana/homework", "homework");
+    let day = "2026-12-01T10:00:00.000Z";
+    install.passed("ana/homework", &head, day, json!([chapter("one", "Hello.")])).await;
+    let call = async |token: &str, tool: &str, more: Value| {
+        let mut input = json!({ "address": "finance" });
+        input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        let answer = install.tool_of(token, tool, input).await;
+        answer["content"][0]["text"].as_str().unwrap().to_owned()
+    };
+    let start = async |text: &str| {
+        let more = json!({ "branch": "ana/homework", "text": text });
+        call("ana", "start_thread", more).await
+    };
+    let archive = async |token: &str, id: &str| call(token, "archive", json!({ "id": id })).await;
+    let threads = async || install.page(PAGE).await.1["threads"].take();
+    let publish = async || {
+        let body = json!({ "address": "finance", "branch": "ana/homework", "commit": head,
+            "base": "none" });
+        install.act("draft/publish", body).await
+    };
+    let write = async |action: &str, more: Value| {
+        let mut body = json!({ "address": "finance", "branch": "ana/homework", "text": "Hello" });
+        body.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        install.act(action, body).await
+    };
+    let not_own = |id: &str| {
+        format!(
+            "archive refused: the thread {id} has a message that you did not write: you can archive only what you wrote for the same person"
+        )
+    };
+
+    // The agent starts a thread: the page says who wrote it, and it stops the publish.
+    assert_eq!(start(" ").await, "start_thread refused: a message needs a text");
+    let said = start("The title has a typing error.").await;
+    let shown = threads().await;
+    let id = |thread: &Value| thread["id"].as_str().unwrap().to_owned();
+    let mistake = id(&shown[0]);
+    assert_eq!(
+        said,
+        format!("Started the thread {mistake}. The draft ana/homework has 1 open thread.")
+    );
+    let message = &shown[0]["messages"][0];
+    assert_eq!((&message["person"], &message["platform"]), (&json!(ANA), &json!("mcp")));
+    let why = "Publish refused: the draft has 1 open thread: close each one, then publish";
+    assert_eq!(publish().await.1["props"]["refused"], why);
+
+    // What it cannot archive: a thread of the agent of Ana for the agent of Bruno, a thread that Ana wrote on the page,
+    // and a thread of the agent with an answer of Ana.
+    assert_eq!(archive("bruno", &mistake).await, not_own(&mistake));
+    write("thread/start", json!({})).await;
+    start("Too fast.").await;
+    let shown = threads().await;
+    let (of_ana, answered) = (id(&shown[1]), id(&shown[2]));
+    write("thread/write", json!({ "thread": answered, "does": null })).await;
+    for one in [&of_ana, &answered] {
+        assert_eq!(archive("ana", one).await, not_own(one));
+        write("thread/write", json!({ "thread": one, "does": "close" })).await;
+    }
+    let why = "archive refused: the project has no thread 3f2a91c4: give an id that threads gives";
+    assert_eq!(archive("ana", "3f2a91c4").await, why);
+
+    // It archives the thread of its mistake. Nothing is deleted.
+    let before = threads().await;
+    assert_eq!(archive("ana", &mistake).await, format!("Archived the thread {mistake}."));
+    let shown = threads().await;
+    assert_eq!((&shown[0]["open"], &shown[0]["archived"]), (&json!(false), &json!(true)));
+    assert_eq!(shown[0]["messages"], before[0]["messages"]);
+    let (_, props) = install.page("/activity").await;
+    let row = &props["activity"]["items"][0];
+    assert_eq!(
+        (&row["person"], &row["platform"], &row["text"]),
+        (
+            &json!(ANA),
+            &json!("mcp"),
+            &json!("archived a thread on the draft ana/homework in finance")
+        )
+    );
+
+    // Nobody writes in an archived thread, and no thread is open.
+    let why = format!("archive refused: the thread {mistake} is archived already");
+    assert_eq!(archive("ana", &mistake).await, why);
+    let why = format!("the thread {mistake} is archived: nobody writes in it");
+    for does in [json!(null), json!("close"), json!("open")] {
+        let (_, page) = write("thread/write", json!({ "thread": mistake, "does": does })).await;
+        assert_eq!(page["props"]["refused"], format!("Message refused: {why}"));
+    }
+    let more = json!({ "branch": "ana/homework", "thread": mistake, "text": "Hello" });
+    assert_eq!(call("ana", "answer", more).await, format!("answer refused: {why}"));
+    let open =
+        install.tool("threads", json!({ "address": "finance", "branch": "ana/homework" })).await;
+    assert_eq!(open["structuredContent"]["threads"]["total"], 0);
+    assert_eq!(publish().await, (StatusCode::SEE_OTHER, json!(PAGE)));
 }
 
 /// Only an open draft counts, the same on the home page and on each tab of the project.
@@ -1218,6 +1346,12 @@ async fn the_activity_of_all_projects() {
     let texts = |props: &Value| -> Vec<String> {
         let items = props["activity"]["items"].as_array().unwrap();
         assert!(items.iter().all(|item| item["person"] == ANA && item["time"] == "just now"));
+        // Only a push is of the agent here.
+        for item in items {
+            let text = item["text"].as_str().unwrap();
+            let pushed = text.starts_with("pushed to") || text.starts_with("created the draft");
+            assert_eq!(item["platform"], if pushed { "mcp" } else { "web" }, "{text}");
+        }
         items.iter().map(|item| item["text"].as_str().unwrap().to_owned()).collect()
     };
     let (_, props) = install.page("/activity").await;
