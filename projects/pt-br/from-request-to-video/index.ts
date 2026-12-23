@@ -1,24 +1,12 @@
-import { AulaVideo, m, say } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 import { theme } from "example-kit";
 
 export default AulaVideo({
   id: "from-request-to-video",
   music: { seed: "from-request-to-video-pt-br" },
   title: say`Do pedido ao vídeo`,
-  // As leituras das palavras em inglês deste vídeo: o item say, o item show, o storyboard e os comandos.
-  theme: m.mergeTheme(theme, {
-    narration: {
-      lexicon: {
-        say: { say: "sei" },
-        says: { say: "seis" },
-        storyboard: { say: "estoribórdi" },
-        export: { say: "ekispórti" },
-        dev: { say: "dévi" },
-        preview: { say: "priviú" },
-        TypeScript: { say: "taipiscrípt" },
-      },
-    },
-  }),
+  // As cores do kit. O léxico dele é para a narração em inglês.
+  theme: { picture: theme.picture },
   storyboard: `Como um pedido em palavras simples vira um vídeo narrado do aula, em linhas gerais: a pessoa, o agente, as quatro peças do método e suas verificações, a voz como relógio e o ato de assistir. Cada afirmação vem de um arquivo deste repositório; cada parágrafo nomeia seus arquivos em \`sources\`.
 
 Objetos recorrentes:

@@ -44,23 +44,21 @@ export const AULA_VOICE_FILES = {
 export const aulaVoiceUrl = (file: ModelFile, release: string): string =>
   `https://github.com/lucasavila00/aula-voice/releases/download/${release}/${file.name}`;
 
-/** The release of aula-voice for Brazilian Portuguese (#1429): the v0.2.13 student with no change,
- * trained from zero on Kokoro `pf_dora` (25.37 h) at step 70,000. Its `config.json` has
- * `"language": "pt-BR"` in `student_config`, a setting the engine does not use (`NOT_USED` of
- * crates/aula-voice-tts/src/config.rs): the weight file is already per-language. */
-export const AULA_VOICE_RELEASE_PT = "v0.0.1-pt-br";
+/** The release of aula-voice for Brazilian Portuguese: a student of Kokoro `pf_dora`, which reads the
+ * phonemes of the neural Portuguese G2P (`"g2p": "aula-pt"` in its `config.json`). */
+export const AULA_VOICE_RELEASE_PT = "v0.0.2-pt-br";
 
 /** The raw model of the pt-BR release, beside the English one (`AULA_VOICE_FILES`). */
 export const AULA_VOICE_FILES_PT = {
   model: {
     name: "model.safetensors",
     bytes: 34_108_276,
-    sha256: "28c5436c99b6e45f44fb8dea93e77b6d483d365d5119af1222caa54cd9d84eb0",
+    sha256: "b2bcfc236de45dd9e4bceb4d240132dc9288daacc19a519bbdf0e230df5a7172",
   },
   config: {
     name: "config.json",
-    bytes: 2312,
-    sha256: "86e8c156a2b0cbc7a6afaf3545e23b84f650f5f78007ea8786b9583445a3e991",
+    bytes: 2412,
+    sha256: "18ba0b55d3dc8eabb8b652e09ec49a28a06d9c784cabff803ba48abe5148662c",
   },
 } as const satisfies Record<string, ModelFile>;
 

@@ -7,7 +7,6 @@ import {
   getEngineMemoized,
   engineClient,
   getEngineModulesMemoized,
-  getG2pMemoized,
   textEngine,
 } from "../src/load.ts";
 import { memoryStorage } from "../src/run-storage.ts";
@@ -71,28 +70,22 @@ test("a client refuses a value that is not a compiled core module", async () => 
   await expect(engineClient({}, browserFiles)).rejects.toThrow(/has no compiled core module/);
 });
 
-/** The model file of the English G2P. */
-const ENGLISH = "g2p_en.safetensors";
-
 /** The reads of `assets` that are not a core file of the engine. */
 const textReads = (assets: { readonly reads: readonly string[] }): string[] =>
   assets.reads.filter((name) => !CORE_FILES.includes(name));
 
-test("a pt-BR or es run reads no text data", { timeout: 60_000 }, async () => {
-  for (const language of ["pt-br", "es"] as const) {
+test("a run reads the G2P of its language one time", { timeout: 60_000 }, async () => {
+  for (const [language, files] of [
+    ["en", ["g2p_en.safetensors"]],
+    ["pt-br", ["g2p_pt.safetensors"]],
+    ["es", []],
+  ] as const) {
     const assets = countingAssets();
     await using runStorage = memoryStorage();
-    await textEngine({ assets, runStorage }, language);
-    expect(textReads(assets)).toEqual([]);
+    const bag = { assets, runStorage };
+    await Promise.all([textEngine(bag, language), textEngine(bag, language)]);
+    expect(textReads(assets)).toEqual(files);
   }
-});
-
-test("an en run reads the English G2P one time", { timeout: 30_000 }, async () => {
-  const assets = countingAssets();
-  await using runStorage = memoryStorage();
-  const bag = { assets, runStorage };
-  await Promise.all([textEngine(bag, "en"), getG2pMemoized(bag)]);
-  expect(textReads(assets)).toEqual([ENGLISH]);
 });
 
 test("a file of a text model that fails to read rejects each call with its error", { timeout: 30_000 }, async () => {
@@ -100,6 +93,6 @@ test("a file of a text model that fails to read rejects each call with its error
   await using runStorage = memoryStorage();
   const hosted = async () => ({ _tag: "Left" as const, left: failed });
   const bag = { assets: { ...countingAssets(), hosted }, runStorage };
-  await expect(getG2pMemoized(bag)).rejects.toThrow(failed);
-  await expect(getG2pMemoized(bag)).rejects.toThrow(failed);
+  await expect(textEngine(bag, "en")).rejects.toThrow(failed);
+  await expect(textEngine(bag, "en")).rejects.toThrow(failed);
 });

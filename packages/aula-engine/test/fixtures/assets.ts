@@ -1,4 +1,4 @@
-// The `assets` of the tests: the files of this package, and the English G2P from the asset cache. Each
+// The `assets` of the tests: the files of this package, and the G2P models from the asset cache. Each
 // read goes into `reads`, by its file name (with no hash).
 import type { Assets } from "../../src/files.ts";
 import { diskFiles, hostedFile } from "../page-engine.ts";

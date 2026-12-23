@@ -1,0 +1,58 @@
+Ela disse ‘olá, gente’, e saiu – sem pressa – pela porta.
+Espere... o quê? Sim -- é isso--de verdade.
+O intervalo é 10–20, ou 10 – 20, ou 10 - 20.
+Ele disse: "Pare!" Depois saiu. "Por quê?", ela perguntou.
+“Aspas curvas”, ele disse, “são comuns.”
+«Aspas de livro» e um hífen sua­ve.
+Ela parou… é claro que parou. Às vezes… às vezes não. Ótimo! é isso.
+Ela parou? água fria! ótima ideia… êxito.
+Um pais com til escrito separado: São Paulo, coração, à noite, você, À noite, Ênio.
+Muito   espaço   aqui .
+“É isso?” “É!” … “Bom.”
+Gosto de 日本語 e de Привет, e de emoji 🙂 também.
+Quanto é x² + y³? São 5 °C, ½ de R$ 3,50 ou € 20, uns 50%.
+O Sr. Silva e a Sra. Souza chegaram às 9h30. O Dr. Lima não veio.
+O McDonald's abriu. O app do Let's Encrypt renova o certificado.
+sem maiúscula aqui. e aqui. Mas aqui.
+...
+—
+"
+Quem quer café? E você, quer chá ou café?
+Por que o céu é azul? Não sei por quê.
+Você vem amanhã, não vem?
+Onde fica a rodoviária de Goiânia?
+Ela tem 21 anos, 2 irmãs e 1 cachorro.
+O preço caiu de R$ 1.250,00 para R$ 999,90 em 24/12/2025.
+A taxa subiu 0,25 ponto, para 13,75% ao ano.
+Em 1822, 200 pessoas e 1.500 cavalos saíram às 6h15.
+A 1ª versão tem 3 erros, e a 2ª tem 101.
+Some 3/4 de xícara com 1/2 litro.
+O vídeo tem 1920x1080 pixels e 60 quadros por segundo.
+O log guardou 1.234.567 linhas em 3,5 GB.
+O Rafael, a Letícia, o Thiago e a Yasmin moram em Florianópolis.
+Machado de Assis nasceu no Rio de Janeiro, e Guimarães Rosa, em Cordisburgo.
+A Petrobras, a Embraer e o Itaú estão na bolsa.
+O Zuckerberg, o Turing, o Dijkstra e o Knuth são nomes de fora.
+Oxóssi, Xangô e Iemanjá são orixás.
+Paranapiacaba, Itaquaquecetuba e Pindamonhangaba ficam em São Paulo.
+Vrelkin e Zantrópico não existem, e o Quibraxo também não.
+O jogo começa, e eu começo o jogo. Eu jogo, e o almoço é meu.
+A colher caiu quando fui colher as uvas.
+A sede da empresa não tem sede de lucro.
+Eu acordo antes do acordo. Eu gosto do gosto.
+O Kubernetes, o PostgreSQL e o nginx rodam no servidor.
+Faça o deploy com o Docker, o Terraform e o GitHub Actions.
+O TypeScript, o Rust e o WebAssembly rodam no navegador.
+Rode pnpm install, abra o package.json e edite o tsconfig.json.
+O endpoint GET /users devolve um JSON de 12 KB.
+O LLM usa embeddings, tokens e um prompt de sistema.
+A thread trava o mutex, e o garbage collector espera.
+A FFT custa O(n log n), e a DFT custa O(n²).
+A derivada de f(x) é f'(x), e o seno de π é 0.
+A partida dobrada registra cada débito e cada crédito.
+O balanço mostra ativos, passivos e patrimônio líquido.
+A fotossíntese transforma dióxido de carbono em glicose.
+O paralelepípedo e o otorrinolaringologista são palavras longas.
+Vamos ver o que muda quando o cache está cheio: primeiro a leitura falha, depois o banco responde e, no fim, o valor fica guardado para a próxima vez.
+Uma pessoa pede um vídeo a um agente, em palavras simples. O agente faz o vídeo com o aula, e a pessoa assiste no navegador.
+Cada etapa passa por uma revisão antes da próxima. Um problema volta para a etapa em que ele nasceu, e o agente corrige ali.

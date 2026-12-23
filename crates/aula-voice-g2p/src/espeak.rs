@@ -16,9 +16,6 @@ fn is_space(c: char) -> bool {
 /// espeak_TextToPhonemes as phonemizer-fork calls it, in [`PHONEME_MODE`]: the phonemes of each
 /// clause of `text`, joined by a space.
 pub trait Espeak {
-    /// The raw eSpeak NG output for `text`, Brazilian voice `pt-br`.
-    fn text_to_phonemes_pt_br(&mut self, text: &str) -> String;
-
     /// The raw eSpeak NG output for `text`, the eSpeak voice `es-419` (not our language id `es`).
     fn text_to_phonemes_es_419(&mut self, text: &str) -> String;
 }
@@ -241,34 +238,24 @@ fn remove_language_flags(text: &str) -> String {
     out
 }
 
-/// misaki 0.9.4 `EspeakG2P` with the version left unset, over the raw phonemes that `raw`
-/// gives for each piece: the preparation, the punctuation, the tie and the `E2M` map that
-/// `EspeakG2P` applies for every language.
-fn espeak_g2p_with(text: &str, raw: impl FnMut(&str) -> String) -> String {
+/// Kokoro's Spanish front end: misaki 0.9.4 `EspeakG2P("es-419")`, version left unset: the
+/// preparation, the punctuation, the tie and the `E2M` map.
+///
+/// `espeak` must be the eSpeak voice `es-419` (not our language id `es`): no `/θ/` (`c` before `e`/`i`
+/// and `z` are `/s/`) and `/ʝ/` for `ll`.
+pub fn espeak_g2p_es(text: &str, espeak: &mut dyn Espeak) -> String {
     let prepared = prepare_g2p(text);
     let (pieces, marks) = preserve(&prepared);
-    let mut raw = raw;
-    let phonemized: Vec<String> =
-        pieces.iter().map(|piece| postprocess_line(&raw(piece))).collect();
+    let phonemized: Vec<String> = pieces
+        .iter()
+        .map(|piece| postprocess_line(&espeak.text_to_phonemes_es_419(piece)))
+        .collect();
     let mut phonemes = remove_language_flags(&restore(phonemized, marks).concat());
     phonemes = phonemes.trim_matches(is_space).to_string();
     for (old, new) in G2P_E2M {
         phonemes = phonemes.replace(old, new);
     }
     phonemes.replace(['^', '-'], "").replace('«', "(").replace('»', ")")
-}
-
-/// Kokoro's Portuguese front end: misaki 0.9.4 `EspeakG2P("pt-br")`, version left unset.
-/// `espeak` must be the `pt-br` voice.
-pub fn espeak_g2p(text: &str, espeak: &mut dyn Espeak) -> String {
-    espeak_g2p_with(text, |piece| espeak.text_to_phonemes_pt_br(piece))
-}
-
-/// Kokoro's Spanish front end: misaki 0.9.4 `EspeakG2P("es-419")`, version left unset.
-/// `espeak` must be the eSpeak voice `es-419` (not our language id `es`): no `/θ/` (`c` before `e`/`i`
-/// and `z` are `/s/`) and `/ʝ/` for `ll`.
-pub fn espeak_g2p_es(text: &str, espeak: &mut dyn Espeak) -> String {
-    espeak_g2p_with(text, |piece| espeak.text_to_phonemes_es_419(piece))
 }
 
 #[cfg(test)]
@@ -302,26 +289,8 @@ mod tests {
         assert_eq!(restore(vec![], vec![("..".into(), Position::Alone)]), s(&[".."]));
     }
 
-    struct RawPt;
-    impl Espeak for RawPt {
-        fn text_to_phonemes_pt_br(&mut self, text: &str) -> String {
-            if text == "coração" { "kˌoɾasˈɐ̃\u{361}ʊ̃".into() } else { String::new() }
-        }
-        fn text_to_phonemes_es_419(&mut self, _: &str) -> String {
-            String::new()
-        }
-    }
-
-    #[test]
-    fn portuguese_coracao_keeps_the_nasal_vowel() {
-        assert_eq!(espeak_g2p("coração", &mut RawPt), "kˌoɾasˈɐ̃ʊ̃");
-    }
-
     struct RawEs;
     impl Espeak for RawEs {
-        fn text_to_phonemes_pt_br(&mut self, _: &str) -> String {
-            String::new()
-        }
         fn text_to_phonemes_es_419(&mut self, text: &str) -> String {
             match text {
                 "cielo" => "sjˈelo".into(),

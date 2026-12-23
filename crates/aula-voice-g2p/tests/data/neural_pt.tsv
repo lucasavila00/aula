@@ -1,0 +1,255 @@
+Instale o Node.js 20.11.1 antes de rodar o projeto.	ĩstˈalɪ ʊ nˌowʤɪʒˌɔtɐˈɛsɪ vˈĩʧɪ pˈõtʊ ˈõzɪ pˈõtʊ ũ ˈɐ̃ʧɪz ʤɪ xodˈar ʊ pɾoʒˈɛtʊ.	
+A versão 3.12 do Python saiu em outubro de 2023.	a versˈɐ̃w̃ tɾˈes pˈõtʊ dˈozɪ dʊ pˈajtõ saˈiw ẽj̃ owtˈubɾʊ ʤɪ dˈojz mˈiw i vˈĩʧɪ i tɾˈes.	
+Atualize para a v2.4.0 ainda hoje.	atualˈizɪ pˌaɾɐ a vˈe dˈojs pˈõtʊ kwˈatɾʊ pˈõtʊ zˈɛɾʊ aˈĩdɐ ˈoʒɪ.	
+O arquivo config.json fica na pasta raiz.	ʊ arkˈivʊ kõfˈiɡɪ pˈõtʊ ʤˈejzõ fˈikɐ na pˈastɐ xaˈis.	
+Abra o index.html no navegador.	ˈabɾɐ ʊ ˈĩdeks pˈõtʊ aɡˌatˌeˌemɪˈɛlɪ nʊ naveɡadˈor.	
+Edite o arquivo vite.config.ts e salve.	eʤˈiʧɪ ʊ arkˈivʊ vˈiʧɪ pˈõtʊ kõfˈiɡɪ pˈõtʊ tˌeˈɛsɪ i sˈawvɪ.	
+O site github.com guarda o código.	ʊ sˈajʧɪ ɡˌiʧɪxˈabɪ pˈõtʊ kõ ɡwˈardɐ ʊ kˈɔʤiɡʊ.	
+Leia a documentação em docs.python.org.	lˈejɐ a dokumẽtasˈɐ̃w̃ ẽj̃ dˈɔks pˈõtʊ pˈajtõ pˈõtʊ ˈɔrɡɪ.	
+O bundle final tem 1,2 MB.	ʊ bˈɐ̃dow finˈaw tẽj̃ ũ vˈirɡulɐ dˈojz mˌɛɡɐbˈajʧɪs.	
+A imagem ocupa 350 KB no disco.	a imˈaʒẽj̃ okˈupɐ tɾezˈẽtʊz i sĩkwˈẽtɐ kˌilʊbˈajʧɪz nʊ ʤˈiskʊ.	
+O servidor responde em 45 ms.	ʊ servidˈor xespˈõʤɪ ẽj̃ kwaɾˈẽtɐ i sˈĩkʊ miliseɡˈũdʊs.	
+O vídeo roda a 60 fps em 1080p.	ʊ vˈiʤjʊ xˈɔdɐ a sesˈẽtɐ kwˈadɾʊs por seɡˈũdʊ ẽj̃ mˈiw i ojtˈẽtɐ pˈe.	
+O áudio tem 44,1 kHz e 16 bits.	ʊ ˈawʤjʊ tẽj̃ kwaɾˈẽtɐ i kwˈatɾʊ vˈirɡulɐ ũ kˌilʊxˈɛrʧɪz i dezesˈejz bˈiʧɪs.	
+A GPU tem 8 GB de memória.	a ʒˌepˌeˈu tẽj̃ ˈojtʊ ʒˌiɡɐbˈajʧɪz ʤɪ memˈɔɾjɐ.	
+Os testes passaram em 12,5 s.	ʊs tˈɛsʧɪs pasˈaɾɐ̃w̃ ẽj̃ dˈozɪ vˈirɡulɐ sˈĩkʊ seɡˈũdʊs.	
+Faça um git commit antes do push.	fˈasɐ ũ ɡˈiʧɪ komˈiʧɪ ˈɐ̃ʧɪz dʊ pˈuʃɪ.	
+O pull request precisa de duas aprovações.	ʊ pˈuw xikwˈɛsʧɪ pɾesˈizɐ ʤɪ dˈuɐz apɾovasˈõj̃s.	
+Rode npm install e depois npm run build.	xˈɔʤɪ ˌenɪpˌeˈemɪ ĩstˈɔw i depˈojz ˌenɪpˌeˈemɪ xˈɐ̃ bˈiwʤɪ.	
+O comando pnpm install baixa tudo de novo.	ʊ komˈɐ̃dʊ pˌeˌenɪpˌeˈemɪ ĩstˈɔw bˈajʃɐ tˈudʊ ʤɪ nˈovʊ.	
+O deploy começou às 14:30.	ʊ deplˈɔj komesˈow as katˈorzɪ i tɾˈĩtɐ.	
+A reunião é às 9h.	a xewniˈɐ̃w̃ ɛ az nˈɔvɪ ˈɔɾɐs.	
+O backup roda todo dia às 3h15.	ʊ bekˈapɪ xˈɔdɐ tˈodʊ ʤˈiɐ as tɾˈez i kˈĩzɪ.	
+O release saiu em 05/03/2024.	ʊ xilˈizɪ saˈiw ẽj̃ sˈĩkʊ ʤɪ mˈarsʊ ʤɪ dˈojz mˈiw i vˈĩʧɪ i kwˈatɾʊ.	
+A API devolve um JSON com três campos.	a ˌapˌeˈi devˈɔwvɪ ũ ʤˈejzõ kõ tɾˈes kˈɐ̃pʊs.	
+O CSS e o HTML ficam separados.	ʊ sˌeˌɛsɪˈɛsɪ i ʊ aɡˌatˌeˌemɪˈɛlɪ fˈikɐ̃w̃ sepaɾˈadʊs.	
+O TypeScript avisa sobre o erro de tipo.	ʊ tˌajpɪiskɾˈipʧɪ avˈizɐ sˌobɾɪ ʊ ˈexʊ ʤɪ ʧˈipʊ.	
+O React atualiza só o que mudou.	ʊ xiˈɛkʧɪ atualˈizɐ sˈɔ ʊ kɪ mudˈow.	
+O CI falhou de novo no último commit.	ʊ sˌeˈi faʎˈow ʤɪ nˈovʊ nʊ ˈuwʧimʊ komˈiʧɪ.	
+A CPU chegou a 95% de uso.	a sˌepˌeˈu ʃeɡˈow a novˈẽtɐ i sˈĩkʊ por sˈẽtʊ ʤɪ ˈuzʊ.	
+O preço subiu 3,5% no mês.	ʊ pɾˈesʊ subˈiw tɾˈez vˈirɡulɐ sˈĩkʊ por sˈẽtʊ nʊ mˈes.	
+O plano custa R$ 49,90 por mês.	ʊ plˈɐ̃nʊ kˈustɐ kwaɾˈẽtɐ i nˈɔvɪ xeˈajz i novˈẽtɐ sẽtˈavʊs por mˈes.	
+A licença custa US$ 20 por usuário.	a lisˈẽsɐ kˈustɐ vˈĩʧɪ dˈɔlaɾɪs por uzuˈaɾjʊ.	
+O curso tem 1.024 alunos.	ʊ kˈursʊ tẽj̃ mˈiw i vˈĩʧɪ i kwˈatɾʊ alˈunʊs.	
+São 21 arquivos e 22 pastas.	sɐ̃w̃ vˈĩʧɪ i ũ arkˈivʊz i vˈĩʧɪ i dˈuɐs pˈastɐs.	
+Foram 200 linhas em duas funções.	fˌoɾɐ̃w̃ duzˈẽtɐz lˈiɲɐz ẽj̃ dˈuɐs fũsˈõj̃s.	
+A tabela tem 1.500.000 linhas.	a tabˈɛlɐ tẽj̃ ũ miʎˈɐ̃w̃ i kiɲˈẽtɐz mˈiw lˈiɲɐs.	
+O SQL usa um SELECT para ler os dados.	ʊ ˌɛsɪkˌeˈɛlɪ ˈuzɐ ũ selˈɛkʧɪ pˌaɾɐ lˈer ʊz dˈadʊs.	
+A porta 8080 já está em uso.	a pˈɔrtɐ ˈojtʊ mˈiw i ojtˈẽtɐ ʒˈa estˌa ẽj̃ ˈuzʊ.	
+O erro 404 diz que a página não existe.	ʊ ˈexʊ kwatɾosˈẽtʊz i kwˈatɾʊ ʤˈis kɪ a pˈaʒinɐ nˌɐ̃w̃ ezˈisʧɪ.	
+O servidor devolveu um erro 500.	ʊ servidˈor devowvˈew ũ ˈexʊ kiɲˈẽtʊs.	
+O PostgreSQL guarda os dados do usuário.	ʊ pˌosʧɪɡˌɛskˌeˈɛlɪ ɡwˈardɐ ʊz dˈadʊz dʊ uzuˈaɾjʊ.	
+O Redis funciona como cache.	ʊ xeʤɪs fũsiˈonɐ kˌomʊ kˈɛʃɪ.	
+O Docker cria um contêiner para cada serviço.	ʊ dˈɔker kɾˈiɐ ũ kõtˈejner pˌaɾɐ kˈadɐ servˈisʊ.	
+O Kubernetes reinicia o pod sozinho.	ʊ kubernˈɛʧɪz xejnisˈiɐ ʊ pˈɔd sˌɔzˈiɲʊ.	
+O Linux abre o terminal com um atalho.	ʊ lˈinuks ˈabɾɪ ʊ terminˈaw kõ ũ atˈaʎʊ.	
+O frontend chama o backend por HTTPS.	ʊ fɾˌõʧɪˈẽʤɪ ʃˈɐ̃mɐ ʊ bˌɛkɪˈẽʤɪ por aɡˌatˌetˌepˌeˈɛsɪ.	
+O protocolo HTTP usa a porta 80.	ʊ pɾˌɔtokˈɔlʊ aɡˌatˌetˌepˈe ˈuzɐ a pˈɔrtɐ ojtˈẽtɐ.	
+A chave SSH fica na sua máquina.	a ʃˈavɪ ˌɛsɪˌɛsɪaɡˈa fˈikɐ na sˌuɐ mˈakinɐ.	
+O PDF tem 12 páginas.	ʊ pˌedˌeˈɛfɪ tẽj̃ dˈozɪ pˈaʒinɐs.	
+A foto está em PNG, não em JPEG.	a fˈɔtʊ estˌa ẽj̃ pˌeˌenɪʒˈe, nˌɐ̃w̃ ẽj̃ ʒˌɔtɐpˈɛɡɪ.	
+O modelo tem 7 bilhões de parâmetros.	ʊ modˈelʊ tẽj̃ sˈɛʧɪ biʎˈõj̃z ʤɪ paɾˈɐ̃metɾʊs.	
+O Claude escreve o código, e você revisa.	ʊ klˈɔʤɪ eskɾˈɛvɪ ʊ kˈɔʤiɡʊ, i vosˌe xevˈizɐ.	
+O ChatGPT respondeu em dois segundos.	ʊ ʧˌɛʧɪʒˌepˌetˈe xespõdˈew ẽj̃ dˈojs seɡˈũdʊs.	
+O Rust não tem coletor de lixo.	ʊ xˈasʧɪ nˌɐ̃w̃ tẽj̃ koletˈor ʤɪ lˈiʃʊ.	
+O Java roda em uma máquina virtual.	ʊ ʒˈavɐ xˈɔdɐ ẽj̃ ˌumɐ mˈakinɐ virtuˈaw.	
+O JavaScript roda no navegador.	ʊ ʒˌavɐiskɾˈipʧɪ xˈɔdɐ nʊ naveɡadˈor.	
+O script lê o arquivo linha por linha.	ʊ iskɾˈipʧɪ lˈe ʊ arkˈivʊ lˈiɲɐ por lˈiɲɐ.	
+O hash muda quando um byte muda.	ʊ xˈɛʃɪ mˈudɐ kwˌɐ̃dʊ ũ bˈajʧɪ mˈudɐ.	
+O token expira em 24 horas.	ʊ tˈokẽj̃ espˈiɾɐ ẽj̃ vˈĩʧɪ i kwˈatɾʊ ˈɔɾɐs.	
+O login pede um código de seis dígitos.	ʊ lˈɔɡĩ pˈɛʤɪ ũ kˈɔʤiɡʊ ʤɪ sˈejz ʤˈiʒitʊs.	
+O cache fica vazio depois do reinício.	ʊ kˈɛʃɪ fˈikɐ vazˈiʊ depˈojz dʊ xejnˈisjʊ.	
+O driver da placa de vídeo está antigo.	ʊ dɾˈajver da plˈakɐ ʤɪ vˈiʤjʊ estˌa ɐ̃ʧˈiɡʊ.	
+O software é livre, mas o hardware não é.	ʊ sˌɔfʧɪwˈɛr ɛ lˈivɾɪ, maz ʊ xˌarʤɪwˈɛr nˌɐ̃w̃ ˈɛ.	
+O mouse parou de funcionar.	ʊ mˈawzɪ paɾˈow ʤɪ fũsionˈar.	
+O link leva para outra página.	ʊ lˈĩkɪ lˈɛvɐ pˌaɾɐ ˈowtɾɐ pˈaʒinɐ.	
+O feedback do time foi bom.	ʊ fˌiʤɪbˈɛkɪ dʊ tˈajmɪ foj bˈõ.	
+O dashboard mostra a média do dia.	ʊ dˌɛʃɪbˈɔrʤɪ mˈɔstɾɐ a mˈɛʤjɐ dʊ ʤˈiɐ.	
+O framework cuida das rotas.	ʊ fɾˌejmɪwˈɔrkɪ kˈujdɐ daz xˈɔtɐs.	
+O bug aparece só no celular.	ʊ bˈaɡɪ apaɾˈɛsɪ sˈɔ nʊ selulˈar.	
+O debug mostrou um valor nulo.	ʊ ʤibˈaɡɪ mostɾˈow ũ valˈor nˈulʊ.	
+O layout quebra em telas pequenas.	ʊ lˌejˈawʧɪ kˈɛbɾɐ ẽj̃ tˈɛlɐs pekˈenɐs.	
+O design ficou mais simples.	ʊ ʤizˈaj̃ fikˈow mˈajs sˈĩplɪs.	
+O app abre em menos de um segundo.	ʊ ˈɛpɪ ˈabɾɪ ẽj̃ mˈenʊz ʤɪ ũ seɡˈũdʊ.	unsure em ẽj̃
+O plugin não funciona na versão 2.0.	ʊ plˈuɡĩ nˌɐ̃w̃ fũsiˈonɐ na versˈɐ̃w̃ dˈojs pˈõtʊ zˈɛɾʊ.	
+O download terminou às 18:05.	ʊ dɐ̃w̃lˈowʤɪ terminˈow az dezˈojtʊ i sˈĩkʊ.	
+O upload falhou duas vezes.	ʊ aplˈowʤɪ faʎˈow dˈuɐz vˈezɪs.	
+O Wi-Fi caiu durante a chamada.	ʊ wˌajfˈaj kaˈiw duɾˈɐ̃ʧɪ a ʃɐmˈadɐ.	
+A taxa de quadros caiu para 24 fps.	a tˈaʃɐ ʤɪ kwˈadɾʊs kaˈiw pˌaɾɐ vˈĩʧɪ i kwˈatɾʊ kwˈadɾʊs por seɡˈũdʊ.	
+A distância é de 384.400 km.	a ʤistˈɐ̃sjɐ ɛ ʤɪ tɾezˈẽtʊz i ojtˈẽtɐ i kwˈatɾʊ mˈiw i kwatɾosˈẽtʊs kilˈometɾʊs.	
+A luz viaja a 299.792 km por segundo.	a lˈuz viˈaʒɐ a duzˈẽtʊz i novˈẽtɐ i nˈɔvɪ mˈiw sˌɛʧisˈẽtʊz i novˈẽtɐ i dˈojs kilˈometɾʊs por seɡˈũdʊ.	
+A água ferve a 100 °C.	a ˈaɡwɐ fˈɛrvɪ a sˈẽj̃ ɡɾˈaws sˈɛwsjʊs.	
+A temperatura caiu para -5 °C.	a tẽpeɾatˈuɾɐ kaˈiw pˌaɾɐ mˈenʊs sˈĩkʊ ɡɾˈaws sˈɛwsjʊs.	
+O pacote pesa 2,5 kg.	ʊ pakˈɔʧɪ pˈɛzɐ dˈojz vˈirɡulɐ sˈĩkʊ kˈilʊs.	
+O pi vale 3,14159.	ʊ pˈi vˈalɪ tɾˈez vˈirɡulɐ ũ kwˈatɾʊ ũ sˈĩkʊ nˈɔvɪ.	
+O número 0,05 é pequeno.	ʊ nˈumeɾʊ zˈɛɾʊ vˈirɡulɐ zˈɛɾʊ sˈĩkʊ ɛ pekˈenʊ.	
+A nota foi 9,5.	a nˈɔtɐ foj nˈɔvɪ vˈirɡulɐ sˈĩkʊ.	
+Isso custa cerca de 1/3 do total.	ˈisʊ kˈustɐ sˈerkɐ ʤɪ ũ tˈersʊ dʊ totˈaw.	
+O 1º passo é ler o erro.	ʊ pɾimˈejɾʊ pˈasʊ ɛ lˈer ʊ ˈexʊ.	
+A 2ª etapa é corrigir o código.	a seɡˈũdɐ etˈapɐ ɛ koxiʒˈir ʊ kˈɔʤiɡʊ.	
+O século XXI começou em 2001.	ʊ sˈɛkulʊ vˈĩʧɪ i ũ komesˈow ẽj̃ dˈojz mˈiw i ˈũ.	
+O evento vai de 10 a 15 de maio.	ʊ evˈẽtʊ vaj ʤɪ dˈɛz a kˈĩzɪ ʤɪ mˈajʊ.	
+A guerra durou de 1939 a 1945.	a ɡˈɛxɐ duɾˈow ʤɪ mˈiw nˌɔvɪsˈẽtʊz i tɾˈĩtɐ i nˈɔvɪ a mˈiw nˌɔvɪsˈẽtʊz i kwaɾˈẽtɐ i sˈĩkʊ.	
+O capítulo 3 explica o algoritmo.	ʊ kapˈitulʊ tɾˈez esplˈikɐ ʊ awɡoɾˈiʧmʊ.	
+O merge entrou na branch main.	ʊ mˈɛrʤɪ ẽtɾˈow na bɾˈẽʧɪ mˈẽj̃.	
+O Firefox e o Chrome mostram a mesma página.	ʊ fˌajerfˈɔks i ʊ kɾˈowmɪ mˈɔstɾɐ̃w̃ a mˈezmɐ pˈaʒinɐ.	
+O WebAssembly roda perto da velocidade nativa.	ʊ wˌɛbɪasˈẽblɪ xˈɔdɐ pˈɛrtʊ da velosidˈaʤɪ naʧˈivɐ.	
+O cursor pisca no fim da linha.	ʊ kursˈor pˈiskɐ nʊ fˈĩ da lˈiɲɐ.	
+O arquivo README.md explica a instalação.	ʊ arkˈivʊ xˌiʤɪmˈi pˈõtʊ ˌemɪdˈe esplˈikɐ a ĩstalasˈɐ̃w̃.	
+Copie o arquivo .env.example antes de começar.	kopˈiɪ ʊ arkˈivʊ pˈõtʊ ˈẽvɪ pˈõtʊ eɡzˈẽpow ˈɐ̃ʧɪz ʤɪ komesˈar.	
+O pixel é o menor ponto da tela.	ʊ pˈiksew ɛ ʊ menˈɔr pˈõtʊ da tˈɛlɐ.	
+O loop termina quando a lista acaba.	ʊ lˈupɪ termˈinɐ kwˌɐ̃dʊ a lˈistɐ akˈabɐ.	
+O jogo de ontem foi ótimo, mas eu jogo melhor.	ʊ ʒˈoɡʊ ʤɪ ˈõtẽj̃ foj ˈɔʧimʊ, maz ew ʒˈɔɡʊ meʎˈɔr.	
+Eu gosto do gosto do café.	ew ɡˈɔstʊ dʊ ɡˈostʊ dʊ kafˈɛ.	
+O começo é difícil, mas eu começo hoje.	ʊ komˈesʊ ɛ ʤifˈisiw, maz ew komˈɛsʊ ˈoʒɪ.	
+Eu acordo cedo e faço um acordo com o sono.	ew akˈɔrdʊ sˈedʊ i fˈasʊ ũ akˈordʊ kõ ʊ sˈonʊ.	
+Eu olho para o olho do furacão.	ew ˈɔʎʊ pˌaɾɐ ʊ ˈoʎʊ dʊ fuɾakˈɐ̃w̃.	
+Ele fez um esforço enorme.	ˌelɪ fˈez ũ esfˈorsʊ enˈɔrmɪ.	
+A sede da empresa fica em Recife.	a sˈɛʤɪ da ẽpɾˈezɐ fˈikɐ ẽj̃ xesˈifɪ.	
+Depois da corrida, ele tinha muita sede.	depˈojz da koxˈidɐ, ˌelɪ ʧˈiɲɐ mˈũj̃tɐ sˈeʤɪ.	
+Use a colher para mexer a sopa.	ˈuzɪ a koʎˈɛr pˌaɾɐ meʃˈer a sˈopɐ.	
+Vamos colher as laranjas amanhã.	vˈɐ̃mʊs koʎˈer az laɾˈɐ̃ʒɐz ɐmɐ̃ɲˈɐ̃.	
+A forma do bolo é redonda.	a fˈormɐ dʊ bˈolʊ ɛ xedˈõdɐ.	
+Eu almoço ao meio-dia.	ew awmˈɔsʊ aw mˈejʊ ʤˈiɐ.	
+O almoço está na mesa.	ʊ awmˈosʊ estˌa na mˈezɐ.	
+Os ovos caíram, mas um ovo ficou inteiro.	ʊz ˈɔvʊs kaˈiɾɐ̃w̃, maz ũ ˈovʊ fikˈow ĩtˈejɾʊ.	
+Os olhos dela são castanhos.	ʊz ˈɔʎʊz dˌɛlɐ sɐ̃w̃ kastˈɐ̃ɲʊs.	
+Os porcos comem milho.	ʊs pˈɔrkʊs kˈomẽj̃ mˈiʎʊ.	
+As pessoas famosas moram longe.	as pesˈoɐs fɐmˈɔzɐz mˈɔɾɐ̃w̃ lˈõʒɪ.	
+O homem é curioso, e as crianças são curiosas.	ʊ ˈomẽj̃ ɛ kuɾiˈozʊ, i as kɾiˈɐ̃sɐs sɐ̃w̃ kuɾiˈɔzɐs.	
+Os jogos novos chegaram.	ʊz ʒˈɔɡʊz nˈɔvʊs ʃeɡˈaɾɐ̃w̃.	
+O avô e a avó moram juntos.	ʊ avˈo i a avˈɔ mˈɔɾɐ̃w̃ ʒˈũtʊs.	
+Ele pode sair hoje, mas ontem não pôde.	ˌelɪ pˈɔʤɪ saˈir ˈoʒɪ, maz ˈõtẽj̃ nˌɐ̃w̃ pˈoʤɪ.	
+A gente vai, e vocês vêm depois.	a ʒˈẽʧɪ vˈaj, i vosˌez vˈẽj̃ depˈojs.	
+Os pães e os cães são do padeiro.	ʊs pˈɐ̃j̃z i ʊs kˈɐ̃j̃s sɐ̃w̃ dʊ padˈejɾʊ.	
+O coração bate cem vezes por minuto.	ʊ koɾasˈɐ̃w̃ bˈaʧɪ sˈẽj̃ vˈezɪs por minˈutʊ.	
+A mãe põe as mãos na mesa.	a mˈɐ̃j̃ pˈõj̃ az mˈɐ̃w̃z na mˈezɐ.	
+O exame é fácil, mas o táxi atrasou.	ʊ ezˈɐ̃mɪ ɛ fˈasiw, maz ʊ tˈaksɪ atɾazˈow.	
+O próximo texto explica o exemplo.	ʊ pɾˈɔsimʊ tˈejstʊ esplˈikɐ ʊ ezˈẽplʊ.	
+O máximo que consigo é um trecho.	ʊ mˈasimʊ kɪ kõsˈiɡʊ ɛ ũ tɾˈeʃʊ.	
+Ele trouxe a caixa de peixe.	ˌelɪ tɾˈowsɪ a kˈajʃɐ ʤɪ pˈejʃɪ.	
+A tosse e a tensão passaram.	a tˈɔsɪ i a tẽsˈɐ̃w̃ pasˈaɾɐ̃w̃.	
+As asas dos pássaros batem rápido.	az ˈazɐz dʊs pˈasaɾʊz bˈatẽj̃ xˈapidʊ.	
+Os amigos dos meus irmãos estão aqui.	ʊz ɐmˈiɡʊz dʊz mewz irmˈɐ̃w̃z estˌɐ̃w̃ akˈi.	
+O carro parou na rua Rui Barbosa.	ʊ kˈaxʊ paɾˈow na xˈuɐ xˈuj barbˈɔzɐ.	
+O rato roeu a roupa do rei de Roma.	ʊ xˈatʊ xoˈew a xˈowpɐ dʊ xˈej ʤɪ xˈomɐ.	
+Guilherme comprou uma guitarra e um pinguim.	ɡiʎˈɛrmɪ kõpɾˈow ˌumɐ ɡitˈaxɐ i ũ pĩɡwˈĩ.	
+A linguiça e o queijo estão na geladeira.	a lĩɡwˈisɐ i ʊ kˈejʒʊ estˌɐ̃w̃ na ʒeladˈejɾɐ.	
+Tranquilo, o cinquentão pagou a conta.	tɾɐ̃kwˈilʊ, ʊ sĩkwẽtˈɐ̃w̃ paɡˈow a kˈõtɐ.	
+O advogado admite o erro técnico.	ʊ aʤvoɡˈadʊ aʤmˈiʧɪ ʊ ˈexʊ tˈɛknikʊ.	
+O ritmo da música é lento.	ʊ xˈiʧmʊ da mˈuzikɐ ɛ lˈẽtʊ.	
+Subtraia dois de oito.	subtɾˈajɐ dˈojz ʤɪ ˈojtʊ.	
+O país tem muitos rios, e o pai é geógrafo.	ʊ paˈis tẽj̃ mˈũj̃tʊz xˈiʊs, i ʊ pˈaj ɛ ʒeˈɔɡɾafʊ.	
+Aquele aluno saiu cedo; ele caiu na saída.	akˈelɪ alˈunʊ saˈiw sˈedʊ; ˌelɪ kaˈiw na saˈidɐ.	
+Quero dois pastéis, três anéis e um pão.	kˈɛɾʊ dˈojs pastˈɛjs, tɾˈez ɐnˈɛjz i ũ pˈɐ̃w̃.	
+O Sr. Silva e a Dra. Souza chegaram.	ʊ seɲˈor sˈiwvɐ i a dowˈa. sˈowzɐ ʃeɡˈaɾɐ̃w̃.	
+Traga pregos, parafusos, etc.	tɾˈaɡɐ pɾˈɛɡʊs, paɾafˈuzʊs, etsˈɛteɾɐ.	
+Ele nasceu em 1º de janeiro de 1999.	ˌelɪ nasˈew ẽj̃ pɾimˈejɾʊ ʤɪ ʒɐnˈejɾʊ ʤɪ mˈiw nˌɔvɪsˈẽtʊz i novˈẽtɐ i nˈɔvɪ.	
+Comprei 2 canetas e 1 caderno.	kõpɾˈej dˈuɐs kɐnˈetɐz i ũ kadˈɛrnʊ.	
+Há 31 dias em março e 30 em abril.	a tɾˈĩtɐ i ũ ʤˈiɐz ẽj̃ mˈarsʊ i tɾˈĩtɐ ẽj̃ abɾˈiw.	
+A loja abre às 8:00 e fecha às 22:00.	a lˈɔʒɐ ˈabɾɪ az ˈojtʊ ˈɔɾɐz i fˈeʃɐ az vˈĩʧɪ i dˈuɐz ˈɔɾɐs.	
+Ele pagou R$ 1.250,75 pelo celular.	ˌelɪ paɡˈow mˈiw duzˈẽtʊz i sĩkwˈẽtɐ xeˈajz i setˈẽtɐ i sˈĩkʊ sẽtˈavʊs pelʊ selulˈar.	
+Os Estados Unidos e a Alemanha assinaram o acordo.	ʊz estˈadʊz unˈidʊz i a alemˈɐ̃ɲɐ asinˈaɾɐ̃w̃ ʊ akˈordʊ.	
+O Brasil venceu por 2 a 1.	ʊ bɾazˈiw vẽsˈew por dˈojz a ˈũ.	
+A ONU publicou o relatório.	a ˈonʊ publikˈow ʊ xelatˈɔɾjʊ.	
+O CPF tem 11 dígitos.	ʊ sˌepˌeˈɛfɪ tẽj̃ ˈõzɪ ʤˈiʒitʊs.	
+Leia a página 200 do livro.	lˈejɐ a pˈaʒinɐ duzˈẽtʊz dʊ lˈivɾʊ.	
+Você quer mais ou menos sal?	vosˌe kˈɛr mˈajz ow mˈenʊs sˈaw?	
+Que horas são?	kɪ ˈɔɾɐs sˈɐ̃w̃?	
+"Não sei", disse ela, "mas vou descobrir."	"nˌɐ̃w̃ sˈej", ʤˈisɪ ˈɛlɐ, "maz vow deskobɾˈir."	
+O sul é quente; o mel é doce.	ʊ sˈuw ɛ kˈẽʧɪ; ʊ mˈɛw ɛ dˈosɪ.	
+O Windows travou de novo.	ʊ wˈĩdows tɾavˈow ʤɪ nˈovʊ.	
+A 2ª fase do curso começa em março.	a seɡˈũdɐ fˈazɪ dʊ kˈursʊ komˈɛsɐ ẽj̃ mˈarsʊ.	unsure do dʊ
+Li o 1º capítulo na cama.	lˈi ʊ pɾimˈejɾʊ kapˈitulʊ na kˈɐ̃mɐ.	
+O escritório fica no 13º andar.	ʊ eskɾitˈɔɾjʊ fˈikɐ nʊ dˈɛsimʊ tersˈejɾʊ ɐ̃dˈar.	
+Chegamos na 21ª semana do ano.	ʃeɡˈɐ̃mʊz na viʒˈɛzimɐ pɾimˈejɾɐ semˈɐ̃nɐ dʊ ˈɐ̃nʊ.	
+Meu irmão terminou em 3º lugar na corrida.	mew irmˈɐ̃w̃ terminˈow ẽj̃ tersˈejɾʊ luɡˈar na koxˈidɐ.	
+Abra a 4ª aba da planilha.	ˈabɾɐ a kwˈartɐ ˈabɐ da plɐnˈiʎɐ.	
+A 100ª corrida foi a melhor.	a sẽtˈɛzimɐ koxˈidɐ foj a meʎˈɔr.	
+Apague a 10ª coluna.	apˈaɡɪ a dˈɛsimɐ kolˈunɐ.	
+Faz -5 °C lá fora.	fˈaz mˈenʊs sˈĩkʊ ɡɾˈaws sˈɛwsjʊz lˈa fˈɔɾɐ.	
+De madrugada o termômetro marcou -12 °C.	ʤɪ madɾuɡˈadɐ ʊ termˈometɾʊ markˈow mˈenʊz dˈozɪ ɡɾˈaws sˈɛwsjʊs.	
+A função devolve -1 quando não acha nada.	a fũsˈɐ̃w̃ devˈɔwvɪ mˈenʊz ũ kwˌɐ̃dʊ nˌɐ̃w̃ ˈaʃɐ nˈadɐ.	
+O volume está em -14 dB.	ʊ volˈumɪ estˌa ẽj̃ mˈenʊs katˈorzɪ desibˈes.	
+O lucro mudou -3,5% no trimestre.	ʊ lˈukɾʊ mudˈow mˈenʊs tɾˈez vˈirɡulɐ sˈĩkʊ por sˈẽtʊ nʊ tɾimˈɛstɾɪ.	
+Some 8 com -20.	sˈomɪ ˈojtʊ kõ mˈenʊz vˈĩʧɪ.	
+Quase 1/3 dos alunos faltou.	kwˈazɪ ũ tˈersʊ dʊz alˈunʊs fawtˈow.	
+Coloque 3/4 da farinha na tigela.	kolˈɔkɪ tɾˈes kwˈartʊz da faɾˈiɲɐ na ʧiʒˈɛlɐ.	
+Ele comeu 2/5 do bolo.	ˌelɪ komˈew dˈojs kˈĩtʊz dʊ bˈolʊ.	
+Só 1/10 da energia vira luz.	sˈɔ ũ dˈɛsimʊ da enerʒˈiɐ vˈiɾɐ lˈus.	
+Bebi 1/2 litro de leite.	bebˈi mˈejʊ lˈitɾʊ ʤɪ lˈejʧɪ.	
+A consulta leu 1.500.000 linhas.	a kõsˈuwtɐ lˈew ũ miʎˈɐ̃w̃ i kiɲˈẽtɐz mˈiw lˈiɲɐs.	
+O canal tem 2.000.000 de inscritos.	ʊ kɐnˈaw tẽj̃ dˈojz miʎˈõj̃z ʤɪ ĩskɾˈitʊs.	
+O vídeo passou de 1.000.000 de visualizações.	ʊ vˈiʤjʊ pasˈow ʤɪ ũ miʎˈɐ̃w̃ ʤɪ vizualizasˈõj̃s.	
+O estado tem 7.200.000 habitantes.	ʊ estˈadʊ tẽj̃ sˈɛʧɪ miʎˈõj̃z i duzˈẽtʊz mˈiw abitˈɐ̃ʧɪs.	
+A loja vendeu 300.000 livros.	a lˈɔʒɐ vẽdˈew tɾezˈẽtʊz mˈiw lˈivɾʊs.	
+Sobrou 1 caderno na mesa.	sobɾˈow ũ kadˈɛrnʊ na mˈezɐ.	
+Só tenho 1 caneta azul.	sˈɔ tˈeɲʊ ˌumɐ kɐnˈetɐ azˈuw.	
+Vi 101 cachorros no parque.	vˈi sˈẽtʊ i ũ kaʃˈoxʊz nʊ pˈarkɪ.	
+O livro tem 201 páginas.	ʊ lˈivɾʊ tẽj̃ duzˈẽtɐz i ˌumɐ pˈaʒinɐs.	
+O teste gerou 1.001 mensagens.	ʊ tˈɛsʧɪ ʒeɾˈow mˈiw i ˌumɐ mẽsˈaʒẽj̃s.	
+O prédio tem 31 janelas.	ʊ pɾˈɛʤjʊ tẽj̃ tɾˈĩtɐ i ˌumɐ ʒɐnˈɛlɐs.	
+A turma tem 21 meninas e 21 meninos.	a tˈurmɐ tẽj̃ vˈĩʧɪ i ˌumɐ menˈinɐz i vˈĩʧɪ i ũ menˈinʊs.	
+O pacote pede Python 3.12 ou mais novo.	ʊ pakˈɔʧɪ pˈɛʤɪ pˈajtõ tɾˈes pˈõtʊ dˈozɪ ow mˈajz nˈovʊ.	
+Saímos do 3.9 para o 3.13 ontem.	saˈimʊz dʊ tɾˈes pˈõtʊ nˈɔvɪ pˌaɾɐ ʊ tɾˈes pˈõtʊ tɾˈezɪ ˈõtẽj̃.	
+O Ubuntu 24.10 já saiu.	ʊ ubˈũtʊ vˈĩʧɪ i kwˈatɾʊ pˈõtʊ dˈɛz ʒˈa saˈiw.	
+A versão 1.17.2 quebrou o build.	a versˈɐ̃w̃ ũ pˈõtʊ dezesˈɛʧɪ pˈõtʊ dˈojs kebɾˈow ʊ bˈiwʤɪ.	
+Ela custa US$ 20 por mês.	ˌɛlɐ kˈustɐ vˈĩʧɪ dˈɔlaɾɪs por mˈes.	
+Ela disse ‘olá, gente’, e saiu – sem pressa – pela porta.	ˌɛlɐ ʤˈisɪ "olˈa, ʒˈẽʧɪ", i saˈiw — sẽj̃ pɾˈɛsɐ — pelɐ pˈɔrtɐ.	
+Espere... o quê? Sim -- é isso--de verdade.	espˈɛɾɪ… ʊ kˈe? sˈĩ — ɛ ˈisʊ — ʤɪ verdˈaʤɪ.	
+O intervalo é 10–20, ou 10 – 20, ou 10 - 20.	ʊ ĩtervˈalʊ ɛ dˈɛs — vˈĩʧɪ, ow dˈɛs — vˈĩʧɪ, ow dˈɛs — vˈĩʧɪ.	
+Ele disse: "Pare!" Depois saiu. "Por quê?", ela perguntou.	ˌelɪ ʤˈisɪ: "pˈaɾɪ!" depˈojs saˈiw. "por kˈe?", ˌɛlɐ perɡũtˈow.	
+“Aspas curvas”, ele disse, “são comuns.”	“ˈaspɐs kˈurvɐs”, ˌelɪ ʤˈisɪ, “sɐ̃w̃ komˈũs.”	
+«Aspas de livro» e um hífen sua­ve.	"ˈaspɐz ʤɪ lˈivɾʊ" i ũ ˈifẽj̃ suˈavɪ.	
+Ela parou… é claro que parou. Às vezes… às vezes não. Ótimo! é isso.	ˌɛlɐ paɾˈow… ɛ klˈaɾʊ kɪ paɾˈow. az vˈezɪs… az vˈezɪz nˈɐ̃w̃. ˈɔʧimʊ! ɛ ˈisʊ.	
+Ela parou? água fria! ótima ideia… êxito.	ˌɛlɐ paɾˈow? ˈaɡwɐ fɾˈiɐ! ˈɔʧimɐ idˈɛjɐ… ˈezitʊ.	
+Um pais com til escrito separado: São Paulo, coração, à noite, você, À noite, Ênio.	ũ pˈajs kõ ʧˈiw eskɾˈitʊ sepaɾˈadʊ: sɐ̃w̃ pˈawlʊ, koɾasˈɐ̃w̃, a nˈojʧɪ, vosˈe, a nˈojʧɪ, ˈenjʊ.	
+Muito   espaço   aqui .	mˈũj̃tʊ espˈasʊ akˈi .	
+“É isso?” “É!” … “Bom.”	“ɛ ˈisʊ?” “ˈɛ!” … “bˈõ.”	
+Gosto de 日本語 e de Привет, e de emoji 🙂 também.	ɡˈɔstʊ ʤɪ ˈe i ʤɪ ˈɔ, i ʤɪ emˈoʒɪ ˈe tɐ̃bˈẽj̃.	new 日本語 ˈe|new Привет ˈɔ
+Quanto é x² + y³? São 5 °C, ½ de R$ 3,50 ou € 20, uns 50%.	kwˈɐ̃tʊ ɛ ʃˈis mˈaj ˈipsil? sɐ̃w̃ sˈĩkʊ ɡɾˈaws sˈɛwsjʊs ˈa ʤɪ tɾˈez xeˈajz i sĩkwˈẽtɐ sẽtˈavʊz ow vˈĩʧɪ ˈewɾʊs, ũs sĩkwˈẽtɐ por sˈẽtʊ.	new x² ʃˈis|new y³ ˈipsil|new ½ ˈa
+O Sr. Silva e a Sra. Souza chegaram às 9h30. O Dr. Lima não veio.	ʊ seɲˈor sˈiwvɐ i a seɲˈɔɾ. sˈowzɐ ʃeɡˈaɾɐ̃w̃ az nˈɔvɪ i tɾˈĩtɐ. ʊ dowtˈo. lˈimɐ nˌɐ̃w̃ vˈejʊ.	
+O McDonald's abriu. O app do Let's Encrypt renova o certificado.	ʊ mkdonawʤɪz abɾˈiw. ʊ ˈɛpɪ dʊ lˈɛɪz ẽkɾˈipʧɪ xenˈɔvɐ ʊ serʧifikˈadʊ.	new Let's lˈɛɪz|new Encrypt ẽkɾˈipʧɪ
+sem maiúscula aqui. e aqui. Mas aqui.	sẽj̃ majˈuskulɐ akˈi. i akˈi. maz akˈi.	
+...	…	
+—	—	
+"	"	
+Quem quer café? E você, quer chá ou café?	kˌẽj̃ kˈɛr kafˈɛ? i vosˈe, kˈɛr ʃˈa ow kafˈɛ?	
+Por que o céu é azul? Não sei por quê.	por kɪ ʊ sˈɛw ɛ azˈuw? nˌɐ̃w̃ sˈej por kˈe.	
+Você vem amanhã, não vem?	vosˌe vˈẽj̃ ɐmɐ̃ɲˈɐ̃, nˌɐ̃w̃ vˈẽj̃?	
+Onde fica a rodoviária de Goiânia?	ˌõʤɪ fˈikɐ a xodoviˈaɾjɐ ʤɪ ɡojˈɐ̃njɐ?	
+Ela tem 21 anos, 2 irmãs e 1 cachorro.	ˌɛlɐ tẽj̃ vˈĩʧɪ i ũ ˈɐ̃nʊs, dˈuɐz irmˈɐ̃z i ũ kaʃˈoxʊ.	
+O preço caiu de R$ 1.250,00 para R$ 999,90 em 24/12/2025.	ʊ pɾˈesʊ kaˈiw ʤɪ mˈiw duzˈẽtʊz i sĩkwˈẽtɐ xeˈajs pˌaɾɐ nˌɔvɪsˈẽtʊz i novˈẽtɐ i nˈɔvɪ xeˈajz i novˈẽtɐ sẽtˈavʊz ẽj̃ vˈĩʧɪ i kwˈatɾʊ ʤɪ dezˈẽbɾʊ ʤɪ dˈojz mˈiw i vˈĩʧɪ i sˈĩkʊ.	
+A taxa subiu 0,25 ponto, para 13,75% ao ano.	a tˈaʃɐ subˈiw zˈɛɾʊ vˈirɡulɐ vˈĩʧɪ i sˈĩkʊ pˈõtʊ, pˌaɾɐ tɾˈezɪ vˈirɡulɐ setˈẽtɐ i sˈĩkʊ por sˈẽtʊ aw ˈɐ̃nʊ.	
+Em 1822, 200 pessoas e 1.500 cavalos saíram às 6h15.	ẽj̃ mˈiw ojtosˈẽtʊz i vˈĩʧɪ i dˈojs, duzˈẽtɐs pesˈoɐz i mˈiw i kiɲˈẽtʊs kavˈalʊs saˈiɾɐ̃w̃ as sˈejz i kˈĩzɪ.	
+A 1ª versão tem 3 erros, e a 2ª tem 101.	a pɾimˈejɾɐ versˈɐ̃w̃ tẽj̃ tɾˈez ˈexʊs, i a seɡˈũdɐ tẽj̃ sˈẽtʊ i ˈũ.	
+Some 3/4 de xícara com 1/2 litro.	sˈomɪ tɾˈes kwˈartʊz ʤɪ ʃˈikaɾɐ kõ mˈejʊ lˈitɾʊ.	
+O vídeo tem 1920x1080 pixels e 60 quadros por segundo.	ʊ vˈiʤjʊ tẽj̃ mˈiw nˌɔvɪsˈẽtʊz i vˈĩʧɪ vw z w i ojtˈẽtɐ pˈiksewz i sesˈẽtɐ kwˈadɾʊs por seɡˈũdʊ.	unsure x vw
+O log guardou 1.234.567 linhas em 3,5 GB.	ʊ lˈɔɡɪ ɡwardˈow mˈiw duzˈẽtɐz i tɾˈĩtɐ i kwˈatɾʊ mˈiw kiɲˈẽtɐz i sesˈẽtɐ i sˈɛʧɪ lˈiɲɐz ẽj̃ tɾˈez vˈirɡulɐ sˈĩkʊ ʒˌiɡɐbˈajʧɪs.	
+O Rafael, a Letícia, o Thiago e a Yasmin moram em Florianópolis.	ʊ xafaˈɛw, a leʧˈisjɐ, ʊ ʧiˈaɡʊ i a iazmˈĩ mˈɔɾɐ̃w̃ ẽj̃ floɾiɐnˈɔpolɪs.	new Florianópolis floɾiɐnˈɔpolɪs
+Machado de Assis nasceu no Rio de Janeiro, e Guimarães Rosa, em Cordisburgo.	maʃˈadʊ ʤɪ asˈiz nasˈew nʊ xˈiʊ ʤɪ ʒɐnˈejɾʊ, i ɡimaɾˈɐ̃j̃z xˈɔzɐ, ẽj̃ korʤizbˈurɡʊ.	
+A Petrobras, a Embraer e o Itaú estão na bolsa.	a petɾˈɔbɾɐs, a ẽbɾaˈɛr i ʊ itaˈu estˌɐ̃w̃ na bˈowsɐ.	new Petrobras petɾˈɔbɾɐs
+O Zuckerberg, o Turing, o Dijkstra e o Knuth são nomes de fora.	ʊ zˈakerberɡɪ, ʊ tˈuɾĩ, ʊ dˈajkistɾɐ i ʊ ibnˈufɪ sɐ̃w̃ nˈomɪz ʤɪ fˈɔɾɐ.	new Zuckerberg zˈakerberɡɪ|new Knuth ibnˈufɪ
+Oxóssi, Xangô e Iemanjá são orixás.	ozˈɔsɪ, ʃɐ̃ɡˈo i iemɐ̃ʒˈa sɐ̃w̃ oɾiʃˈas.	new Oxóssi ozˈɔsɪ
+Paranapiacaba, Itaquaquecetuba e Pindamonhangaba ficam em São Paulo.	paɾɐnapiakˈabɐ, itakwakesetˈubɐ i pĩdɐmoɲɐ̃ɡˈabɐ fˈikɐ̃w̃ ẽj̃ sɐ̃w̃ pˈawlʊ.	new Paranapiacaba paɾɐnapiakˈabɐ
+Vrelkin e Zantrópico não existem, e o Quibraxo também não.	vɾˈɛwkĩ i zɐ̃tɾˈɔpikʊ nˌɐ̃w̃ ezˈistẽj̃, i ʊ kibɾˈaʃʊ tɐ̃bˈẽj̃ nˈɐ̃w̃.	new Vrelkin vɾˈɛwkĩ|new Zantrópico zɐ̃tɾˈɔpikʊ|new Quibraxo kibɾˈaʃʊ
+O jogo começa, e eu começo o jogo. Eu jogo, e o almoço é meu.	ʊ ʒˈoɡʊ komˈɛsɐ, i ew komˈɛsʊ ʊ ʒˈoɡʊ. ew ʒˈɔɡʊ, i ʊ awmˈosʊ ɛ mˈew.	
+A colher caiu quando fui colher as uvas.	a koʎˈɛr kaˈiw kwˌɐ̃dʊ fˈuj koʎˈer az ˈuvɐs.	
+A sede da empresa não tem sede de lucro.	a sˈɛʤɪ da ẽpɾˈezɐ nˌɐ̃w̃ tẽj̃ sˈeʤɪ ʤɪ lˈukɾʊ.	
+Eu acordo antes do acordo. Eu gosto do gosto.	ew akˈɔrdʊ ˈɐ̃ʧɪz dʊ akˈordʊ. ew ɡˈɔstʊ dʊ ɡˈostʊ.	
+O Kubernetes, o PostgreSQL e o nginx rodam no servidor.	ʊ kubernˈɛʧɪs, ʊ pˌosʧɪɡˌɛskˌeˈɛlɪ i ʊ nʤĩˈɛks xˈɔdɐ̃w̃ nʊ servidˈor.	
+Faça o deploy com o Docker, o Terraform e o GitHub Actions.	fˈasɐ ʊ deplˈɔj kõ ʊ dˈɔker, ʊ texafˈɔrm i ʊ ɡˌiʧɪxˈabɪ akʧiˈõs.	new Actions akʧiˈõs
+O TypeScript, o Rust e o WebAssembly rodam no navegador.	ʊ tˌajpɪiskɾˈipʧɪ, ʊ xˈasʧɪ i ʊ wˌɛbɪasˈẽblɪ xˈɔdɐ̃w̃ nʊ naveɡadˈor.	
+Rode pnpm install, abra o package.json e edite o tsconfig.json.	xˈɔʤɪpˌeˌenɪpˌeˈemɪ ĩstˈɔw, ˈabɾɐ ʊ pˈɛkeʤɪ pˈõtʊ ʤˈejzõ i eʤˈiʧɪ ʊ tiskõfˈiɡɪ pˈõtʊ ʤˈejzõ.	unsure Rode xˈɔʤɪpˌeˌenɪpˌeˈemɪ|unsure pnpm xˈɔʤɪpˌeˌenɪpˌeˈemɪ|new tsconfig tiskõfˈiɡɪ
+O endpoint GET /users devolve um JSON de 12 KB.	ʊ ˌẽʤɪpˈõj̃ʧɪ ɡˈɛʧɪ mˈuzerz devˈɔwvɪ ũ ʤˈejzõ ʤɪ dˈozɪ kˌilʊbˈajʧɪs.	unsure users mˈuzerz
+O LLM usa embeddings, tokens e um prompt de sistema.	ʊ ˌɛlɪˌɛlɪˈemɪ ˈuzɐ ẽbˈɛʤĩs, tˈokẽj̃z i ũ pɾˈõpʧɪ ʤɪ sistˈemɐ.	
+A thread trava o mutex, e o garbage collector espera.	a tɾˈɛʤɪ tɾˈavɐ ʊ miutˈɛks, i ʊ ɡˈarbiʤɪ kolektˈor espˈɛɾɐ.	new collector kolektˈor
+A FFT custa O(n log n), e a DFT custa O(n²).	a ˌɛfɪˌɛfɪtˈe kˈustɐ ˈɔ(ˈenɪ lˈɔɡɪ ˈenɪ), i a dˌeˌɛfɪtˈe kˈustɐ ˈɔ(ˈen).	unsure O ˈɔ(ˈen|new n² ˈɔ(ˈen
+A derivada de f(x) é f'(x), e o seno de π é 0.	a deɾivˈadɐ ʤɪ ˈɛfɪ(ʃˈis) ɛ ˈɛfr(ʃˈis), i ʊ sˈenʊ ʤɪ ˈɛ ɛ zˈɛɾʊ.	unsure f' ˈɛfr(ʃˈis|unsure x ˈɛfr(ʃˈis|new π ˈɛ
+A partida dobrada registra cada débito e cada crédito.	a parʧˈidɐ dobɾˈadɐ xeʒˈistɾɐ kˈadɐ dˈɛbitʊ i kˈadɐ kɾˈɛʤitʊ.	
+O balanço mostra ativos, passivos e patrimônio líquido.	ʊ balˈɐ̃sʊ mˈɔstɾɐ aʧˈivʊs, pasˈivʊz i patɾimˈonjʊ lˈikidʊ.	
+A fotossíntese transforma dióxido de carbono em glicose.	a fˌɔtosˈĩtezɪ tɾɐ̃sfˈɔrmɐ ʤiˈɔksidʊ ʤɪ karbˈonʊ ẽj̃ ɡlikˈɔzɪ.	
+O paralelepípedo e o otorrinolaringologista são palavras longas.	ʊ paɾalelepˈipedʊ i ʊ otoxinolaɾĩɡoloʒˈistɐ sɐ̃w̃ palˈavɾɐz lˈõɡɐs.	
+Vamos ver o que muda quando o cache está cheio: primeiro a leitura falha, depois o banco responde e, no fim, o valor fica guardado para a próxima vez.	vˈɐ̃mʊz vˈer ʊ kɪ mˈudɐ kwˌɐ̃dʊ ʊ kˈɛʃɪ estˌa ʃˈejʊ: pɾimˈejɾʊ a lejtˈuɾɐ fˈaʎɐ, depˈojz ʊ bˈɐ̃kʊ xespˈõʤɪ ˈi, nʊ fˈĩ, ʊ valˈor fˈikɐ ɡwardˈadʊ pˌaɾɐ a pɾˈɔsimɐ vˈes.	
+Uma pessoa pede um vídeo a um agente, em palavras simples. O agente faz o vídeo com o aula, e a pessoa assiste no navegador.	ˌumɐ pesˈoɐ pˈɛʤɪ ũ vˈiʤjʊ a ũ aʒˈẽʧɪ, ẽj̃ palˈavɾɐs sˈĩplɪs. ʊ aʒˈẽʧɪ fˈaz ʊ vˈiʤjʊ kõ ʊ ˈawlɐ, i a pesˈoɐ asˈisʧɪ nʊ naveɡadˈor.	
+Cada etapa passa por uma revisão antes da próxima. Um problema volta para a etapa em que ele nasceu, e o agente corrige ali.	kˈadɐ etˈapɐ pˈasɐ por ˌumɐ xevizˈɐ̃w̃ ˈɐ̃ʧɪz da pɾˈɔsimɐ. ũ pɾoblˈemɐ vˈɔwtɐ pˌaɾɐ a etˈapɐ ẽj̃ kɪ ˌelɪ nasˈew, i ʊ aʒˈẽʧɪ koxˈiʒɪ alˈi.	

@@ -121,6 +121,39 @@ export default AulaSeries({ id: "all", title: "All", videos: [${series.map((_, i
 );
 
 test(
+  "check has a note for each word that the G2P of the language guesses, until the lexicon has its reading",
+  { tags: ["program"], timeout: 60_000 },
+  async () => {
+    const chapter = CHAPTER.replace("Vello draws a square.", "O Vrelkin de GB roda o nginx às 3:00.");
+    const video = (fields: string): string =>
+      videoModule("one", { ...ONE_CHAPTER, fields }).replace("The video one", "O vídeo");
+    await using portuguese = await writtenRepository({
+      "aula.json": aulaJson({ language: "pt-BR" }),
+      "theme.ts": NO_THEME,
+      "index.ts": video(""),
+      "chapter.ts": chapter.replace('      s.warn("test-warning", "a warning of a move");\n', ""),
+    });
+    expect(said(await portuguese.run(["check"]))).toMatchInlineSnapshot(`
+      "chapter.ts
+        8 note[unknown]: "Vrelkin": the G2P does not know it, and guesses /vɾˈɛwki/
+          fix: give the word its reading with pronounce or in the video lexicon
+        8 note[unsure]: "nginx": the G2P is not sure of it, and says /ˌẽʤĩˈɛks/
+      one: 0 errors, 0 warnings, 0 open moves, 2 notes
+      next: aula timeline --video one
+      exit 0
+      "
+    `);
+    const fields = 'theme: { narration: { lexicon: { Vrelkin: { say: "vrélquin" }, nginx: { say: "engine xis" } } } },';
+    await portuguese.write({ "index.ts": video(fields) });
+    expect(said(await portuguese.run(["check"]))).toMatchInlineSnapshot(`
+      "one: 0 errors, 0 warnings, 0 open moves, 0 notes
+      exit 0
+      "
+    `);
+  },
+);
+
+test(
   "warningsAreErrors of aula.json makes each warning of a check an error, and no note",
   { tags: ["program"], timeout: 60_000 },
   async () => {

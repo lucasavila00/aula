@@ -1,6 +1,6 @@
 // `aula-engine/test`: how the tests and the private tools of this repository load the browser code.
 // `pageEngine()` is the bag of a worker of the page (packages/aula-player/src/pool/pool-worker-main.ts):
-// the engine, the English G2P and MathJax. The files of this package come from the disk, and the hosted
+// the engine, the G2P of English and of Portuguese, and MathJax. The files of this package come from the disk, and the hosted
 // files from aula's asset cache (`AULA_CACHE`, or `~/.cache/aula/assets`): a missing file is
 // downloaded into it.
 import { createHash } from "node:crypto";
@@ -13,7 +13,7 @@ import { Capabilities } from "@beff/diy";
 
 import type { Assets, AssetsCapability } from "../src/files.ts";
 import type { PinnedFile } from "../src/generated/interfaces/aula-engine-site.js";
-import { getEngineMemoized, getG2pMemoized } from "../src/load.ts";
+import { getEngineMemoized, textEngine } from "../src/load.ts";
 import { memoryStorage, type RunStorageCapability } from "../src/run-storage.ts";
 import { importTex, type TexCapability } from "../src/tex.ts";
 
@@ -58,9 +58,9 @@ const bag: PageBag = Capabilities.create<AssetsCapability | RunStorageCapability
   tex: importTex,
 });
 
-/** The bag of a page, with the English G2P in its engine: each call of a process or a Vitest worker gives
+/** The bag of a page, with the G2P of English and of Portuguese in its engine: each call of a process or a Vitest worker gives
  * the same bag. */
 export async function pageEngine(): Promise<PageBag> {
-  await getG2pMemoized(bag);
+  await Promise.all([textEngine(bag, "en"), textEngine(bag, "pt-br")]);
   return bag;
 }

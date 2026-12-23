@@ -183,7 +183,7 @@ test(
       {
         name: "pt-BR",
         files: AULA_VOICE_FILES_PT,
-        f32: "a44219224b64a994b82d50a2a52fc164b0177648866bca0abc0518f11f172903",
+        f32: "d5ab658ec29108e0ec9d34facd4a4fe12e077aa461d340f29c757ff0c0df8965",
         language: "pt-br" as const,
         cues: CUES_PT,
         onnxFile: AULA_VOICE_ONNX_PT,

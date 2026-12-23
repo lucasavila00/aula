@@ -37,7 +37,8 @@ impl<'a> Model<'a> {
     fn of(engine: &'a mut Engine, front_end: FrontEnd) -> Result<Model<'a>, Diagnostic> {
         let writes = match front_end {
             FrontEnd::British => G2p::AulaEn,
-            FrontEnd::Portuguese | FrontEnd::Spanish => G2p::Misaki,
+            FrontEnd::Portuguese => G2p::AulaPt,
+            FrontEnd::Spanish => G2p::Misaki,
         };
         let reads = engine.g2p();
         if reads != writes {

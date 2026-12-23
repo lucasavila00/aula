@@ -16,11 +16,11 @@ export const AULA_VOICE_ONNX: ModelFile = {
   sha256: "595aebc3ac62bfea071ca5cf5e48b688ccf8de16fa9ab35d8dc3536e34b8d911",
 };
 
-/** The pt-BR release's ONNX export (#1429, `AULA_VOICE_RELEASE_PT`). */
+/** The pt-BR release's ONNX export (`AULA_VOICE_RELEASE_PT`). */
 export const AULA_VOICE_ONNX_PT: ModelFile = {
   name: "model.onnx",
-  bytes: 34_576_910,
-  sha256: "979c10773352395359ddaa0206ca4dc132913b30f7bd0e9f3cb30180797a054a",
+  bytes: 34_580_229,
+  sha256: "1b18adaaa7d59a5615c5dc5e16820f91b60fb28d7ad2ad08d0d146e02198bad0",
 };
 
 /** The Spanish release's ONNX export (#1418, `AULA_VOICE_RELEASE_ES`). */
