@@ -711,7 +711,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
         (&message["text"], &message["person"], &message["commit"], &message["did"]),
         (&json!("Too fast.\nSlower."), &json!(ANA), &json!(head), &json!("open"))
     );
-    assert_eq!((&shown[0]["open"], &message["agent"]), (&json!(true), &json!(false)));
+    assert_eq!((&shown[0]["open"], &message["platform"]), (&json!(true), &json!("web")));
     let answer = publish("ana/homework", &head, "none").await;
     let why = "Publish refused: the draft has 2 open threads: close each one, then publish";
     assert_eq!(refused(&answer), why);

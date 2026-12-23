@@ -1661,7 +1661,7 @@ export const branchComments: BranchProps = { ...branchChanges, fixes: [wrongSum]
 const splitChapter = "5d0e7aa1c94b3f6e8d2a70b5c1f4e9d3a6b8c702";
 const message = (person: string, time: string, text: string, more?: Partial<Message> | null | undefined): Message => ({
   person,
-  agent: false,
+  platform: "web",
   time: `2026-12-21T${time}:00.000Z`,
   text,
   commit: splitChapter,
@@ -1677,7 +1677,7 @@ export const branchThreads: BranchProps = {
       open: true,
       messages: [
         message(AUTHOR, "10:02", "The second chapter is too fast.", { did: "open" }),
-        message(OTHER_AUTHOR, "10:15", "I split the chapter into two.", { agent: true, did: "close" }),
+        message(OTHER_AUTHOR, "10:15", "I split the chapter into two.", { platform: "mcp", did: "close" }),
         message(AUTHOR, "10:40", "Still too fast at 0:40.", { did: "open" }),
       ],
     },
@@ -1686,7 +1686,7 @@ export const branchThreads: BranchProps = {
       open: false,
       messages: [
         message(AUTHOR, "10:03", "The title has a typing error: intrest.", { did: "open" }),
-        message(OTHER_AUTHOR, "10:16", "I corrected the title.", { agent: true, did: "close" }),
+        message(OTHER_AUTHOR, "10:16", "I corrected the title.", { platform: "mcp", did: "close" }),
       ],
     },
     {

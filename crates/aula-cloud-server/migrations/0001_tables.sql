@@ -103,8 +103,8 @@ CREATE TABLE draft_messages (
   id INTEGER PRIMARY KEY NOT NULL,
   thread TEXT NOT NULL REFERENCES draft_threads (id),
   person TEXT NOT NULL,
-  -- 1: it came from an MCP tool, so the agent of the person wrote it.
-  agent INTEGER NOT NULL CHECK (agent IN (0, 1)),
+  -- 'web': the person wrote it on a page. 'mcp': their agent wrote it with a tool.
+  platform TEXT NOT NULL CHECK (platform IN ('web', 'mcp')),
   at TEXT NOT NULL,
   text TEXT NOT NULL CHECK (text <> ''),
   -- The head of the draft at that time.

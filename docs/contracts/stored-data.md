@@ -180,7 +180,7 @@ One row for each message of a thread. The first message of a thread starts it. A
 | `id` | `INTEGER`, primary key | No | The order of the messages. A higher id is a newer message. |
 | `thread` | `TEXT`, foreign key of `draft_threads` | No | The id of the thread. |
 | `person` | `TEXT` | No | The email of the person, or the subject from the identity provider. |
-| `agent` | `INTEGER` | No | `1`: the agent of the person wrote it. `0`: the person wrote it. |
+| `platform` | `TEXT` | No | `web`: the person wrote it on a page. `mcp`: their agent wrote it with a tool. |
 | `at` | `TEXT` | No | The time of the message, ISO 8601. |
 | `text` | `TEXT` | No | The text. It is not empty. |
 | `"commit"` | `TEXT` | No | The `<commit>` that was the newest one of the draft at that time. |

@@ -26,19 +26,19 @@ const CHANGES = {
 } as const;
 
 /** The person, or the agent that worked with the sign-in of the person. */
-const writerOf = ({ person, agent }: Message): string => (agent ? `${person}'s agent` : person);
+const writerOf = ({ person, platform }: Message): string => (platform === "mcp" ? `${person}'s agent` : person);
 
 /** The commit with which an agent closed a thread. */
 function WithCommit({
   capabilities,
   address,
-  message: { agent, commit },
+  message: { platform, commit },
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly address: string;
   readonly message: Message;
 }) {
-  if (!agent) return null;
+  if (platform !== "mcp") return null;
   return (
     <>
       {" "}

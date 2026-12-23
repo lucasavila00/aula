@@ -886,8 +886,7 @@ data! {
     pub struct Message {
         /// The person, or the person whose agent wrote it.
         pub person: String,
-        /// The agent of the person wrote it.
-        pub agent: bool,
+        pub platform: Platform,
         /// ISO 8601.
         pub time: String,
         pub text: String,
@@ -897,6 +896,8 @@ data! {
         /// answer.
         pub did: Option<ThreadChange>,
     }
+    /// Where a person did something: on a page (`web`), or through their agent with a tool (`mcp`).
+    pub enum Platform { Web, Mcp }
     /// What a message does to its thread.
     #[derive(Deserialize)]
     pub enum ThreadChange { Close, Open }

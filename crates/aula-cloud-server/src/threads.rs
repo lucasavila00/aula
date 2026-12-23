@@ -3,7 +3,7 @@
 //!
 //! A thread is not a comment on a published video: `comments.rs` has those.
 
-use aula_cloud_contract::{Message, Thread, ThreadChange};
+use aula_cloud_contract::{Message, Platform, Thread, ThreadChange};
 use aula_git_server::DraftState;
 use sqlx::Result;
 use uuid::Uuid;
@@ -37,7 +37,7 @@ impl Server {
     /// The threads of a draft with their messages, the oldest first.
     pub async fn threads(&self, project: &ProjectId, branch: &str) -> Result<Vec<Thread>> {
         let rows = sqlx::query!(
-            r#"SELECT thread, open AS "open: bool", person, agent AS "agent: bool", at, text, "commit", did
+            r#"SELECT thread, open AS "open: bool", person, platform, at, text, "commit", did
                FROM draft_messages JOIN draft_threads ON draft_threads.id = thread
                WHERE project = ? AND branch = ? ORDER BY draft_messages.id"#,
             project,
@@ -49,7 +49,10 @@ impl Server {
         for row in rows {
             let message = Message {
                 person: row.person,
-                agent: row.agent,
+                platform: match row.platform.as_str() {
+                    "mcp" => Platform::Mcp,
+                    _ => Platform::Web,
+                },
                 time: row.at,
                 text: row.text,
                 commit: row.commit,
@@ -173,8 +176,8 @@ impl Server {
         }
         let commit = head.as_str();
         sqlx::query!(
-            r#"INSERT INTO draft_messages (thread, person, agent, at, text, "commit", did)
-               VALUES (?, ?, 0, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?, ?, ?)"#,
+            r#"INSERT INTO draft_messages (thread, person, platform, at, text, "commit", did)
+               VALUES (?, ?, 'web', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?, ?, ?)"#,
             thread,
             person,
             text,

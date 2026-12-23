@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT thread, open AS \"open: bool\", person, agent AS \"agent: bool\", at, text, \"commit\", did\n               FROM draft_messages JOIN draft_threads ON draft_threads.id = thread\n               WHERE project = ? AND branch = ? ORDER BY draft_messages.id",
+  "query": "SELECT thread, open AS \"open: bool\", person, platform, at, text, \"commit\", did\n               FROM draft_messages JOIN draft_threads ON draft_threads.id = thread\n               WHERE project = ? AND branch = ? ORDER BY draft_messages.id",
   "describe": {
     "columns": [
       {
@@ -37,13 +37,13 @@
         }
       },
       {
-        "name": "agent: bool",
+        "name": "platform",
         "ordinal": 3,
-        "type_info": "Integer",
+        "type_info": "Text",
         "origin": {
           "Table": {
             "table": "draft_messages",
-            "name": "agent"
+            "name": "platform"
           }
         }
       },
@@ -106,5 +106,5 @@
       true
     ]
   },
-  "hash": "62b6de9b92bbfe68e8c698b793d01ed1b38bec052528a0ac779891ad88089f90"
+  "hash": "ede63e151b511c13b02c3d82a1767ca328f45862ba2aeec44e770f2084d63f5c"
 }
