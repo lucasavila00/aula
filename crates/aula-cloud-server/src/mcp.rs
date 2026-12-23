@@ -3,9 +3,11 @@
 //!
 //! Each call stands alone: there is no session, and `oauth.rs` gives the person of its token.
 
+use std::cmp::Reverse;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
+use aula_cloud_build::Finding;
 use aula_cloud_contract::{BuildState, BuildStep, ChangeState};
 use aula_git_server::{DraftState, RepositoryId, Version};
 use aula_site::catalog;
@@ -32,7 +34,7 @@ use crate::pages::drafts::draft_href;
 use crate::pages::view::{Project, is_behind, reading};
 use crate::records::{Build, clean_name, current, name_of};
 use crate::server::Server;
-use crate::stored::{BuildResult, End, text_of};
+use crate::stored::{BuildResult, End};
 use crate::{builds, card};
 
 const REPOSITORY_RULE: &str =
@@ -90,6 +92,14 @@ struct RetryInput {
     build: String,
 }
 
+#[derive(Deserialize)]
+struct WarningsInput {
+    build: String,
+    video: Option<String>,
+    rule: Option<String>,
+    page: Option<usize>,
+}
+
 impl ServerHandler for Tools {
     fn get_info(&self) -> ServerConfig {
         let settings = &self.server.settings;
@@ -128,6 +138,21 @@ impl ServerHandler for Tools {
                 "retry",
                 include_str!("mcp/retry.txt"),
                 json!({ "build": text("The build id from list.") }),
+                &["build"],
+            ),
+            tool(
+                "warnings",
+                include_str!("mcp/warnings.txt"),
+                json!({
+                    "build": text("The build id from list."),
+                    "video": text("Only the warnings of this video, by its id."),
+                    "rule": text("Only the warnings of this rule."),
+                    "page": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "The page, from 1. With no page, page 1.",
+                    },
+                }),
                 &["build"],
             ),
             tool(
@@ -202,6 +227,10 @@ impl ServerHandler for Tools {
             },
             "retry" => match read(input) {
                 Ok(input) => self.retry(person, input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
+            "warnings" => match read(input) {
+                Ok(input) => self.warnings(input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "show" => match read::<ShowInput>(input) {
@@ -369,7 +398,7 @@ impl Tools {
                     changes.base.as_deref().unwrap_or("none"),
                 )?;
             }
-            text + &steps + &warnings_of(result.as_ref(), draft)
+            text + &steps + &warnings_line(result.as_ref(), draft)
         } else {
             let state = match shown.state {
                 BuildState::Refused => "the build was refused".to_owned(),
@@ -378,7 +407,7 @@ impl Tools {
             };
             let at = shown.step.as_ref().map(|step| format!(" at {step}")).unwrap_or_default();
             let errors = errors_of(shown, result.as_ref()).replace('\n', "\n    ");
-            let warnings = warnings_of(result.as_ref(), draft);
+            let warnings = warnings_line(result.as_ref(), draft);
             format!("{state} ({id}){at}{steps}\n    {errors}{warnings}")
         };
         for other in builds.iter().filter(|other| other.id != *id) {
@@ -404,9 +433,9 @@ impl Tools {
             let mut lines = vec![format!("{of} passed ({id})")];
             let commit = Some(&*build.commit);
             lines.extend(videos.iter().map(|id| server.video_link(&build.repository, commit, id)));
-            return Ok(
-                Ok(lines.join("\n") + &warnings_of(result.as_ref(), build.branch != "main")),
-            );
+            return Ok(Ok(
+                lines.join("\n") + &warnings_line(result.as_ref(), build.branch != "main")
+            ));
         }
         let why = match build.state {
             BuildState::Refused => "was refused",
@@ -414,10 +443,38 @@ impl Tools {
             _ => "failed",
         };
         let errors = errors_of(&build, result.as_ref());
-        let warnings = warnings_of(result.as_ref(), build.branch != "main");
+        let warnings = warnings_line(result.as_ref(), build.branch != "main");
         Ok(Err(format!("retry failed: {of} {why} ({id})\n{errors}{warnings}")
             .trim_end()
             .to_owned()))
+    }
+
+    /// A page of the warnings of a build.
+    async fn warnings(&self, input: WarningsInput) -> Answer {
+        let build = match builds::known(&self.server, input.build.trim()).await? {
+            Ok(build) => build,
+            Err(reason) => return Ok(Err(format!("warnings refused: {reason}"))),
+        };
+        let id = &build.id;
+        if build.is_active() {
+            return Ok(Ok(format!(
+                "the build {id} has not ended: call list, and call warnings when it ends"
+            )));
+        }
+        let Some(result) = self.server.result(&build)? else {
+            return Ok(Ok(format!(
+                "the build {id} has no result, so its warnings are not known: call retry with this build id"
+            )));
+        };
+        if result.warnings.is_empty() {
+            let errors = match result.end {
+                End::Passed { .. } => "",
+                _ => ", but it did not pass: list gives its errors",
+            };
+            return Ok(Ok(format!("the build {id} has no warnings{errors}")));
+        }
+        let page = warnings_page(id, &result.warnings, &input);
+        Ok(page.map_err(|reason| format!("warnings refused: {reason}")))
     }
 
     /// The git URL and the clone command of a repository, and while it has no commit, the commands that
@@ -512,31 +569,110 @@ fn errors_of<'a>(build: &'a Build, result: Option<&'a BuildResult>) -> &'a str {
     errors.or(build.error.as_deref()).unwrap_or_default()
 }
 
-/// The most warnings of a build in an answer.
-const MOST_WARNINGS: usize = 20;
-
-/// The warnings of a build, below its other lines: what to do with them, then each one with its fix.
-fn warnings_of(result: Option<&BuildResult>, draft: bool) -> String {
-    let warnings = result.map_or(&[][..], |result| &result.warnings);
-    if warnings.is_empty() {
+/// The number of the warnings of a build, below its other lines, and what to do with them.
+fn warnings_line(result: Option<&BuildResult>, draft: bool) -> String {
+    let count = result.map_or(0, |result| result.warnings.len());
+    if count == 0 {
         return String::new();
     }
     let passed = result.is_some_and(|result| matches!(result.end, End::Passed { .. }));
-    let count = plural(warnings.len(), "warning", "warnings");
-    let them = if warnings.len() == 1 { "it" } else { "them" };
-    let mut text = match (passed, draft) {
-        (true, true) => format!("\n    passed with {count}: correct {them}, and push again"),
-        (true, false) => format!("\n    passed with {count}: correct {them} in a draft"),
-        (false, _) => format!("\n    {count}: correct {them} in the same push as the errors"),
+    let them = if count == 1 { "it" } else { "them" };
+    let (passed, then) = match (passed, draft) {
+        (true, true) => ("passed with ", format!("correct {them}, and push again")),
+        (true, false) => ("passed with ", format!("and correct {them} in a draft")),
+        (false, _) => ("", format!("and correct {them} in the same push as the errors")),
     };
-    let (shown, more) = warnings.split_at(warnings.len().min(MOST_WARNINGS));
-    text += "\n      ";
-    text += &text_of(shown).replace('\n', "\n      ");
-    if !more.is_empty() {
-        let more = plural(more.len(), "more warning", "more warnings");
-        text += &format!("\n      and {more}: run aula check in the repository to see all of them");
+    let count = plural(count, "warning", "warnings");
+    format!("\n    {passed}{count}: call warnings with this build id, {then}")
+}
+
+/// The warnings of a page of the tool `warnings`.
+const WARNINGS_OF_PAGE: usize = 50;
+
+/// The video of a warning, as the summary and the filter `video` name it.
+fn video_of(warning: &Finding) -> &str {
+    warning.video.as_deref().unwrap_or("the repository")
+}
+
+/// The rule of a warning, as the summary and the filter `rule` name it.
+fn rule_of(warning: &Finding) -> &str {
+    warning.rule.as_deref().unwrap_or("no rule")
+}
+
+/// How many warnings have each name, in the order of the first one of each.
+fn counts<'a>(names: impl Iterator<Item = &'a str>) -> Vec<(&'a str, usize)> {
+    let mut counts: Vec<(&str, usize)> = Vec::new();
+    for name in names {
+        match counts.iter_mut().find(|(known, _)| *known == name) {
+            Some((_, count)) => *count += 1,
+            None => counts.push((name, 1)),
+        }
     }
-    text
+    counts
+}
+
+/// Keeps the warnings whose `name_of` is `wanted`. When there is none, the names that exist.
+fn keep_named(
+    warnings: &mut Vec<&Finding>,
+    kind: &str,
+    wanted: Option<&str>,
+    name_of: fn(&Finding) -> &str,
+) -> Result<(), String> {
+    let Some(wanted) = wanted else { return Ok(()) };
+    let names = counts(warnings.iter().map(|warning| name_of(warning)));
+    if !names.iter().any(|(name, _)| *name == wanted) {
+        let names: Vec<_> = names.into_iter().map(|(name, _)| name).collect();
+        return Err(format!(
+            "have the {kind} \"{wanted}\". Each {kind} that they have: {}",
+            names.join(", ")
+        ));
+    }
+    warnings.retain(|warning| name_of(warning) == wanted);
+    Ok(())
+}
+
+/// A page of the warnings of the build `id` that the filters keep. The first page starts with the number of
+/// them for each video and rule.
+fn warnings_page(id: &str, all: &[Finding], input: &WarningsInput) -> Result<String, String> {
+    let (video, rule) = (input.video.as_deref(), input.rule.as_deref());
+    let mut kept: Vec<&Finding> = all.iter().collect();
+    if let Err(why) = keep_named(&mut kept, "video", video, video_of) {
+        return Ok(format!("none of the warnings of {id} {why}"));
+    }
+    if let Err(why) = keep_named(&mut kept, "rule", rule, rule_of) {
+        let of = video.map(|video| format!(" in the video \"{video}\"")).unwrap_or_default();
+        return Ok(format!("none of the warnings of {id}{of} {why}"));
+    }
+    let (page, pages) = (input.page.unwrap_or(1), kept.len().div_ceil(WARNINGS_OF_PAGE));
+    let Some(shown) = page.checked_sub(1).and_then(|at| kept.chunks(WARNINGS_OF_PAGE).nth(at))
+    else {
+        let pages = plural(pages, "page", "pages");
+        return Err(format!("there is no page {page}: these warnings have {pages}"));
+    };
+    let mut filters = String::new();
+    for (name, value) in [("video", video), ("rule", rule)] {
+        filters += &value.map(|value| format!(", {name} \"{value}\"")).unwrap_or_default();
+    }
+    let mut lines = vec![format!("{} ({id}{filters})", plural(kept.len(), "warning", "warnings"))];
+    if page == 1 {
+        for (video, _) in counts(kept.iter().map(|warning| video_of(warning))) {
+            let of_video = kept.iter().filter(|warning| video_of(warning) == video);
+            let mut rules = counts(of_video.map(|warning| rule_of(warning)));
+            rules.sort_by_key(|(_, count)| Reverse(*count));
+            let rules: Vec<_> =
+                rules.into_iter().map(|(rule, count)| format!("{rule} {count}")).collect();
+            lines.push(format!("  {video}: {}", rules.join(", ")));
+        }
+    }
+    let before = (page - 1) * WARNINGS_OF_PAGE;
+    let (first, last) = (before + 1, before + shown.len());
+    lines.push(format!("page {page} of {pages}, warnings {first} to {last}:"));
+    lines.extend(shown.iter().map(|one| format!("  {}", one.to_string().replace('\n', "\n  "))));
+    if page < pages {
+        let next = page + 1;
+        lines.push(format!("next: call warnings with page {next}, build \"{id}\"{filters}"));
+    }
+    Ok(lines.join("\n"))
 }
 
 /// The steps of a build on a line of their own: `npm ci 31 s · aula check 6 s (total 37 s)`.

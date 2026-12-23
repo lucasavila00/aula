@@ -24,6 +24,7 @@ import {
   LayerCard,
   LinkButton,
   Loader,
+  Pagination,
   Table,
   Tabs,
   Text,
@@ -430,9 +431,47 @@ function BuildStateBadge({ build: { state, warningCount } }: { build: BuildRow }
   );
 }
 
-/** What the check of a build said: its errors or its warnings. */
+/** The errors of a build: the output of the step that failed. A long one scrolls in its box. */
 function CheckText({ children }: { children: string }) {
-  return <pre className={`overflow-x-auto rounded-lg p-4 text-xs ${SURFACE}`}>{children}</pre>;
+  return <pre className={`max-h-96 overflow-auto rounded-lg p-4 text-xs ${SURFACE}`}>{children}</pre>;
+}
+
+const WARNINGS_OF_PAGE = 10;
+
+/** The warnings of a build, in pages. */
+function Warnings({ warnings }: { warnings: readonly string[] }) {
+  const [page, setPage] = useState(1);
+  const start = (page - 1) * WARNINGS_OF_PAGE;
+  return (
+    <section aria-label="Warnings" className="flex flex-col gap-2">
+      <Text variant="heading">Warnings ({String(warnings.length)})</Text>
+      <ul className={`flex flex-col rounded-lg ${SURFACE}`}>
+        {warnings.slice(start, start + WARNINGS_OF_PAGE).map((warning, at) => (
+          <li
+            key={start + at}
+            className="border-b border-kumo-hairline px-4 py-2 font-mono text-xs wrap-anywhere whitespace-pre-wrap last:border-b-0"
+          >
+            {warning}
+          </li>
+        ))}
+      </ul>
+      {warnings.length > WARNINGS_OF_PAGE && (
+        <Pagination page={page} setPage={setPage} perPage={WARNINGS_OF_PAGE} totalCount={warnings.length}>
+          <Pagination.Info className="grow">
+            {({ pageShowingRange, totalCount }) => (
+              <span aria-live="polite">
+                {pageShowingRange} of {totalCount}
+              </span>
+            )}
+          </Pagination.Info>
+          <span className="text-sm text-kumo-subtle tabular-nums">
+            {page} / {Math.ceil(warnings.length / WARNINGS_OF_PAGE)}
+          </span>
+          <Pagination.Controls controls="simple" className="grow-0" />
+        </Pagination>
+      )}
+    </section>
+  );
 }
 
 /** A video in the player of its aula version, in a frame of the media origin. */
@@ -1654,12 +1693,7 @@ export function Build({
         </section>
       )}
       {build.errors != null && <CheckText>{build.errors}</CheckText>}
-      {build.warnings !== "" && (
-        <section aria-label="Warnings" className="flex flex-col gap-2">
-          <Text variant="heading">Warnings</Text>
-          <CheckText>{build.warnings}</CheckText>
-        </section>
-      )}
+      {build.warnings.length > 0 && <Warnings warnings={build.warnings} />}
       {build.videos.length > 0 && (
         <section aria-label="Videos" className="flex flex-col gap-2">
           <Text variant="heading">Videos</Text>

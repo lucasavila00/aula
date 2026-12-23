@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT branch, n, state FROM builds WHERE repository = ? AND \"commit\" = ?\n           ORDER BY n DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "branch",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "branch"
+          }
+        }
+      },
+      {
+        "name": "n",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "n"
+          }
+        }
+      },
+      {
+        "name": "state",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "state"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3d387283e5467ca519a994766b0ab1209ecdf00abbcf19d1bdc79e406f55ca2d"
+}

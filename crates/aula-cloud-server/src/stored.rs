@@ -53,11 +53,6 @@ impl End {
     }
 }
 
-/// The text of findings, as that of the errors of a build.
-pub fn text_of(findings: &[Finding]) -> String {
-    findings.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n")
-}
-
 /// What each chapter of a build says and shows. The diff of two of them is what a version changes.
 #[derive(Deserialize, Serialize)]
 pub struct Snapshot {

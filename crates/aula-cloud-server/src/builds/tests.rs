@@ -568,3 +568,68 @@ async fn a_lost_volume_of_the_builds_needs_only_retry() {
     let player = install.get(frame.split_once('?').unwrap().0, &[("cookie", cookie)]).await;
     assert_eq!(player.0, StatusCode::OK);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
+    let mut install = Install::new(10).await;
+    install.sign_in().await;
+    install.fakes.files.insert("theme.ts".to_owned(), "export default {};".to_owned());
+    let commit = install.push().await;
+    let id = format!("finance@{commit}/1");
+    assert_eq!(install.ended(&id).await.0, "Passed");
+    // The result of a check with 61 warnings: one is of the repository, and has no rule.
+    let warning = |video: &str, chapter: u32, rule: &str| json!({ "video": video, "chapter": chapter, "message": "it is small", "fix": "make it larger", "rule": rule });
+    let mut warnings: Vec<Value> = (1..=55).map(|n| warning("bonds", n, "layout-tiny")).collect();
+    warnings.extend((1..=3).map(|n| warning("one", n, "slow-move")));
+    warnings.extend((4..=5).map(|n| warning("one", n, "layout-tiny")));
+    warnings.push(json!({
+        "video": null, "chapter": null, "message": "it is old", "fix": null, "rule": null,
+    }));
+    let file = install.server.settings.builds.join(format!("files/builds/{id}.json"));
+    let mut result: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    result["warnings"] = json!(warnings);
+    fs::remove_file(&file).unwrap();
+    fs::write(&file, result.to_string()).unwrap();
+
+    let call = async |name: &str, arguments: Value| {
+        // The test makes more calls than the limit of an hour.
+        sqlx::query("DELETE FROM starts").execute(&install.server.database).await.unwrap();
+        let (_, answer) = install.tool(name, arguments).await;
+        let text = answer["content"][0]["text"].as_str().unwrap().to_owned();
+        (answer["isError"] == true, text)
+    };
+    let (_, list) = call("list", json!({})).await;
+    let count = "\n    passed with 61 warnings: call warnings with this build id, correct them, and push again\n    draft page: ";
+    assert!(list.contains(count) && !list.contains("it is small"), "{list}");
+
+    let (_, first) = call("warnings", json!({ "build": id })).await;
+    let summary = format!(
+        "61 warnings ({id})\n  bonds: layout-tiny 55\n  one: slow-move 3, layout-tiny 2\n  the repository: no rule 1\n\
+         page 1 of 2, warnings 1 to 50:\n  bonds, chapter 1: it is small (layout-tiny)\n    fix: make it larger\n"
+    );
+    assert!(first.starts_with(&summary), "{first}");
+    let next = format!("\nnext: call warnings with page 2, build \"{id}\"");
+    assert!(first.ends_with(&next), "{first}");
+    let (_, second) = call("warnings", json!({ "build": id, "page": 2 })).await;
+    let start =
+        format!("61 warnings ({id})\npage 2 of 2, warnings 51 to 61:\n  bonds, chapter 51: ");
+    assert!(second.starts_with(&start), "{second}");
+    assert!(second.ends_with("\n  the repository: it is old"), "{second}");
+
+    let (_, tiny) = call("warnings", json!({ "build": id, "rule": "layout-tiny" })).await;
+    assert!(tiny.starts_with(&format!("57 warnings ({id}, rule \"layout-tiny\")\n")), "{tiny}");
+    assert!(tiny.ends_with(&format!("{next}, rule \"layout-tiny\"")), "{tiny}");
+    let none = json!({ "build": id, "video": "one", "rule": "no-such-rule" });
+    let expected = format!(
+        "none of the warnings of {id} in the video \"one\" have the rule \"no-such-rule\". Each rule that they have: slow-move, layout-tiny"
+    );
+    assert_eq!(call("warnings", none).await, (false, expected));
+
+    for page in [0, 3] {
+        let past = call("warnings", json!({ "build": id, "page": page })).await;
+        let why = format!("warnings refused: there is no page {page}: these warnings have 2 pages");
+        assert_eq!(past, (true, why));
+    }
+    let unknown = call("warnings", json!({ "build": "finance@0/1" })).await;
+    assert_eq!(unknown, (true, "warnings refused: there is no build finance@0/1".to_owned()));
+}

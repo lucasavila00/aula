@@ -478,8 +478,8 @@ data! {
         pub picks: Option<BTreeMap<String, NarratorPick>>,
         pub ended_time: Option<String>,
         pub errors: Option<String>,
-        /// The warnings of the check, as the text of `errors`: empty when there is none.
-        pub warnings: String,
+        /// The text of each warning of the check, with its fix on the next line.
+        pub warnings: Vec<String>,
         pub videos: Vec<VideoLink>,
         pub steps: Option<Vec<BuildStep>>,
     }

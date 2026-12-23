@@ -63,6 +63,17 @@ pub async fn accept(server: &Arc<Server>, pushed: Pushed) -> Result<(), Failure>
     Ok(())
 }
 
+/// The build `id` that an agent names, or why there is none for it.
+pub async fn known(server: &Server, id: &str) -> Result<Result<Build, String>, Failure> {
+    let Some(build) = server.build(id).await? else {
+        return Ok(Err(format!("there is no build {id}")));
+    };
+    if server.archived().await?.contains(&build.repository) {
+        return Ok(Err(format!("the repository {} is archived", build.repository)));
+    }
+    Ok(Ok(build))
+}
+
 /// Starts the next build of the commit of the build `id`, when its newest build is ended: the id of
 /// the new build, or why there is none. `person` retries, and the build counts for their hour.
 pub async fn retry(
@@ -70,22 +81,18 @@ pub async fn retry(
     id: &str,
     person: String,
 ) -> Result<Result<String, String>, Failure> {
+    let Build { repository, commit, .. } = match known(server, id).await? {
+        Ok(build) => build,
+        Err(reason) => return Ok(Err(reason)),
+    };
     let newest = sqlx::query!(
-        r#"SELECT newest.repository, newest.branch, newest."commit", newest.n, newest.state,
-             EXISTS (SELECT 1 FROM archived_repositories archived
-               WHERE archived.repository = newest.repository) AS "archived!: bool"
-           FROM builds asked JOIN builds newest
-             ON newest.repository = asked.repository AND newest."commit" = asked."commit"
-           WHERE asked.id = ? ORDER BY newest.n DESC LIMIT 1"#,
-        id,
+        r#"SELECT branch, n, state FROM builds WHERE repository = ? AND "commit" = ?
+           ORDER BY n DESC LIMIT 1"#,
+        repository,
+        commit,
     )
-    .fetch_optional(&server.database)
+    .fetch_one(&server.database)
     .await?;
-    let Some(newest) = newest else { return Ok(Err(format!("there is no build {id}"))) };
-    let (repository, commit) = (&newest.repository, &newest.commit);
-    if newest.archived {
-        return Ok(Err(format!("the repository {repository} is archived")));
-    }
     if ["accepted", "queued", "running"].contains(&&*newest.state) {
         return Ok(Err(format!(
             "{repository}@{commit} has a build that is not ended (build {} is {}): retry it when it ends",
@@ -93,8 +100,8 @@ pub async fn retry(
         )));
     }
     let order = Order {
-        repository: RepositoryId::parse(repository).ok_or("a build has a wrong repository")?,
-        commit: CommitId::parse(commit).ok_or("a build has a wrong commit")?,
+        repository: RepositoryId::parse(&repository).ok_or("a build has a wrong repository")?,
+        commit: CommitId::parse(&commit).ok_or("a build has a wrong commit")?,
         branch: newest.branch,
         n: newest.n + 1,
     };

@@ -13,7 +13,7 @@ use super::WebApp;
 use super::drafts::whole;
 use super::view::{View, links_of, missing, project_href, relative_time};
 use crate::records::{Build, newest};
-use crate::stored::{BuildResult, End, text_of};
+use crate::stored::{BuildResult, End};
 
 /// The builds of a list, with the versions of each project that has a build of `main` in it.
 async fn list(
@@ -129,7 +129,9 @@ pub async fn build(
             build: view.row_of(&build, &versions),
             ended_time: build.ended_at.as_deref().map(relative_time),
             errors: errors.map(ToOwned::to_owned),
-            warnings: result.as_ref().map(|result| text_of(&result.warnings)).unwrap_or_default(),
+            warnings: result.as_ref().map_or_else(Vec::new, |result| {
+                result.warnings.iter().map(ToString::to_string).collect()
+            }),
             videos: links_of(app.server.videos(Some(&build), Some(commit))?),
             steps: result.as_ref().map(|result| result.steps.clone()),
             picks: match result {
