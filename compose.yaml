@@ -1,0 +1,70 @@
+# aula-cloud with its sign-in and its speech server, on one computer:
+#
+#   docker compose up
+#   claude mcp add --transport http aula-cloud http://localhost:8787/mcp
+#
+# Sign in at http://localhost:8787 with the name alice and the password alice.
+# To use the server of this checkout: pnpm build:cloud-image, then AULA_CLOUD_IMAGE=aula-cloud docker compose up
+# To remove the containers and all the data: docker compose down --volumes
+#
+# It is only for tests on one computer. The secret and the password are public: they are those of the browser
+# tests. docs/cloud/install.md is the page for a real install.
+#
+# The browser tests (packages/web-tests/cloud-setup.ts) use the images of `keycloak` and `phonon-native-en`
+# of this file.
+name: aula-cloud-local
+
+services:
+  # The sign-in. The three services have one network, which is the network of this one. So
+  # http://127.0.0.1:8080 is Keycloak for the browser and for the server, and only this computer gets the
+  # two ports.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406
+    command: ["start-dev", "--import-realm"]
+    ports: ["127.0.0.1:8787:8787", "127.0.0.1:8080:8080"]
+    volumes: ["./packages/web-tests/keycloak:/opt/keycloak/data/import:ro"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 2s
+      retries: 60
+
+  # `pnpm version-packages` writes the version of the image.
+  aula-cloud:
+    image: ${AULA_CLOUD_IMAGE:-ghcr.io/lucasavila00/aula-cloud:0.49.0}
+    network_mode: service:keycloak
+    depends_on: { keycloak: { condition: service_healthy } }
+    environment: { OIDC_CLIENT_SECRET: the client secret of the tests }
+    configs: [{ source: settings, target: /etc/aula-cloud/aula-cloud.jsonc }]
+    volumes: ["data:/data", "builds:/builds"]
+
+  phonon-native-en:
+    image: ghcr.io/lucasavila00/phonon-native-en@sha256:8cb58e4611eaa694e49bc5c177a36e945982617a37d8e33c703c6e3c65ef3091
+    command: ["127.0.0.1:8081", "/voices"]
+    network_mode: service:keycloak
+    volumes: ["voices:/voices"]
+
+configs:
+  # crates/aula-cloud-server/example/aula-cloud.jsonc says what each setting is.
+  settings:
+    content: |
+      {
+        "app": "http://localhost:8787",
+        "media": "http://127.0.0.1:8787",
+        "issuer": "http://127.0.0.1:8080/realms/aula",
+        "clientId": "aula-cloud",
+        "language": "en",
+        "speech": "http://127.0.0.1:8081",
+        "limits": {
+          "buildsPerPersonPerHour": 30,
+          "buildsAtOnce": 2,
+          "tokensPerPersonPerHour": 30,
+          "toolCallsPerPersonPerHour": 600,
+        },
+        "data": "/data",
+        "builds": "/builds",
+      }
+
+volumes:
+  data:
+  builds:
+  voices:

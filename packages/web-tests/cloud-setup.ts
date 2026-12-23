@@ -31,16 +31,21 @@ import { AULA } from "../aula-cli/test/program.ts";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const REALMS = fileURLToPath(new URL("keycloak", import.meta.url));
-const KEYCLOAK_IMAGE =
-  "quay.io/keycloak/keycloak:26.8.2@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406";
-/** The speech server of the voices. */
-const PHONON_IMAGE =
-  "ghcr.io/lucasavila00/phonon-native-en@sha256:8cb58e4611eaa694e49bc5c177a36e945982617a37d8e33c703c6e3c65ef3091";
 const KEYCLOAK = "http://127.0.0.1:8080";
 export const ISSUER = `${KEYCLOAK}/realms/aula`;
 /** The app and the media origin of the install: one server, two host names. */
 export const APP = "http://localhost:8787";
 export const MEDIA = "http://127.0.0.1:8787";
+
+/** The image of a service of compose.yaml, with its digest. */
+function imageOf(service: "keycloak" | "phonon-native-en"): string {
+  const { services }: { services: Record<typeof service, { image: string }> } = JSON.parse(
+    execFileSync("docker", ["compose", "--file", join(ROOT, "compose.yaml"), "config", "--format", "json"], {
+      encoding: "utf8",
+    }),
+  );
+  return services[service].image;
+}
 
 /** A child process whose output says when it is ready, until its disposal stops it. */
 async function started(command: string, args: string[], options: SpawnOptions, readyLine: string, stop: () => void) {
@@ -93,7 +98,7 @@ function keycloak() {
   const admin = ["-e", "KC_BOOTSTRAP_ADMIN_USERNAME=admin", "-e", "KC_BOOTSTRAP_ADMIN_PASSWORD=admin"];
   return started(
     "docker",
-    [...args, ...admin, KEYCLOAK_IMAGE, "start-dev", "--import-realm"],
+    [...args, ...admin, imageOf("keycloak"), "start-dev", "--import-realm"],
     {},
     "Listening on:",
     () => execFileSync("docker", ["rm", "-f", name], { stdio: "ignore" }),
@@ -269,7 +274,7 @@ async function speechServer(): Promise<{
   const options = ["--rm", "--network", "host", "--user", user, "-v", `${ASSETS}:/voices`];
   const phonon = await started(
     "docker",
-    ["run", ...options, PHONON_IMAGE, "127.0.0.1:0", "/voices"],
+    ["run", ...options, imageOf("phonon-native-en"), "127.0.0.1:0", "/voices"],
     {},
     "listening on ",
     () => undefined,

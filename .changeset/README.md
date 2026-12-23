@@ -6,7 +6,7 @@ Each command of the CLI stops when the three installed versions are different (A
 
 ## Release
 
-1. Open a "Version packages" PR off `main`, and run `pnpm version-packages` in it: `changeset version`, then the lock file. The owner merges it.
+1. Open a "Version packages" PR off `main`, and run `pnpm version-packages` in it: `changeset version`, the version of the image in `compose.yaml`, then the lock file. The owner merges it.
 2. The owner pushes the tag `v<version>` on a commit of `main`:
 
    ```bash
