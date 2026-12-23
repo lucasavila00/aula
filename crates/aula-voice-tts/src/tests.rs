@@ -241,6 +241,8 @@ fn the_noise_rule_of_the_config_changes_the_audio_and_not_the_durations() {
     assert_eq!(with.durations, without.durations);
     assert_ne!(with.audio, without.audio);
     assert_eq!(speak("4000.0"), with);
+    // The random energies of this model have no quiet frame: the rule of a breath changes nothing.
+    assert_eq!(speak("4000.0, \"breath_noise\": true"), with);
 }
 
 /// The raw files of a release whose model has the tensors of `file` (an engine weight file):

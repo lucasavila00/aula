@@ -40,9 +40,9 @@
       "files": [
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-voice/models/aula-voice-george/",
-          "name": "aula-voice-c67e9e2f.avw",
-          "bytes": 20317872,
-          "sha256": "c67e9e2f8c95ad63021138028f73f54f1312589bad2cb17ac6e9ac0e5196bbce"
+          "name": "aula-voice-54f1db07.avw",
+          "bytes": 20317888,
+          "sha256": "54f1db07abf18ccc0ea9f617e57a82defee83d72a2f037c6322ecdc18c8e1b75"
         }
       ]
     },

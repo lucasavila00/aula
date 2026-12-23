@@ -87,7 +87,7 @@ pub(crate) const VOICES: [Voice; 65] = [
         gender: Gender::Male,
         description: "Fast, and loaded by default. aula's own voice.",
         license: "Apache-2.0",
-        files: &[hosted("c67e9e2f8c95ad63021138028f73f54f1312589bad2cb17ac6e9ac0e5196bbce")],
+        files: &[hosted("54f1db07abf18ccc0ea9f617e57a82defee83d72a2f037c6322ecdc18c8e1b75")],
     },
     Voice {
         id: "aula/dora-pt",
