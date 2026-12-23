@@ -148,12 +148,12 @@ const modules: LoadFile = async (path) => {
   return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
 };
 
-/** The finished cues of the voice of aula-cloud of the page (cloud.ts of aula-voice), from the host
+/** The finished cues of the prepared voices of the page (cloud.ts of aula-voice), from the host
  * data that the page shares (`HOST_DATA`): an error on a page that has none. */
 async function readCloudCues(): Promise<CloudCues> {
   // The page shares its `PageHost` (src/host-data.ts), or null.
   const narration: unknown = Reflect.get(Object(await shared(HOST_DATA)), "narration");
-  if (narration == null) throw new Error("only aula-cloud has the cues of its voice: the page has no host data");
+  if (narration == null) throw new Error("only a host has finished cues: the page has no host data");
   const field = (name: keyof PageHost["narration"]): string => String(Reflect.get(Object(narration), name));
   return {
     read: async (hash) => {
@@ -170,7 +170,7 @@ let buildVoice: VoiceLike | null | undefined = null;
 const voiceOf = (build: BuildStart): VoiceLike => (buildVoice ??= portNarrator(build.narrator, build.workers));
 
 /** The root bag of this worker: the page's files, the clock, the values of the run, MathJax, the
- * Phonon runtime, the finished cues of the voice of aula-cloud, the narrator of each voice,
+ * Phonon runtime, the finished cues of the prepared voices, the narrator of each voice,
  * which loads on its first cue, and the build's
  * capabilities over the ports of its `BuildStart` slot. */
 const capabilities: Capabilities<BuildTaskIo | CloudCuesCapability | NarratorCapability | PhononCapability> =
@@ -201,9 +201,9 @@ const capabilities: Capabilities<BuildTaskIo | CloudCuesCapability | NarratorCap
     tex: importTex,
     voice: {
       speak: async (cue, voice) => voiceOf(await whenOpened()).speak(cue, voice),
-      workers: (provider) => {
+      workers: (family) => {
         if (openBuild == null) throw new Error("the build has not opened");
-        return voiceOf(openBuild).workers(provider);
+        return voiceOf(openBuild).workers(family);
       },
     },
     workspace: files,

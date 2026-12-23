@@ -64,11 +64,6 @@ error[voice-unknown]: --voice nobody is not a voice of aula
 fix: give one of the voices: aula/george, aula/dora-pt, aula/dora-es, phonon/zoey, phonon/juniper, phonon/everly, phonon/harper, phonon/hadley, phonon/delia, phonon/easton, phonon/micah, phonon/trevor, phonon/russell, phonon/preston, phonon/miles, phonon/maeve, phonon/freya, phonon/pippa, phonon/elodie-rose, phonon/imogen, phonon/lottie, phonon/alfie, phonon/hugh, phonon/edwin, phonon/spencer, phonon/toby, phonon/teddy, phonon/noa, phonon/lucia-sol, phonon/candela, phonon/celia, phonon/alba, phonon/alicia, phonon/marcos, phonon/borja, phonon/iker, phonon/nuno, phonon/izan, phonon/guillermo, phonon/rebeca, phonon/regina, phonon/danae, phonon/azucena, phonon/jimena, phonon/ximena, phonon/lalo, phonon/aldo, phonon/yael, phonon/ulises, phonon/leonel, phonon/nico, phonon/manuela-lu, phonon/isadora, phonon/debora, phonon/rafaela, phonon/clarice, phonon/flavia, phonon/davi, phonon/igor, phonon/kaua, phonon/vitor, phonon/otavio, phonon/marcelo, phonon/bryony, phonon/nerea
 exit 1
 
-$ aula export out/a.mp4 --video notes --voice cloud-aura2/pandora --repository <findings>
-error[voice-cloud]: only aula-cloud speaks cloud-aura2/pandora
-fix: give --voice with a voice of en: aula/george, phonon/zoey, phonon/juniper, phonon/everly, phonon/harper, phonon/hadley, phonon/delia, phonon/easton, phonon/micah, phonon/trevor, phonon/russell, phonon/preston, phonon/miles, phonon/maeve, phonon/freya, phonon/pippa, phonon/elodie-rose, phonon/imogen, phonon/lottie, phonon/alfie, phonon/hugh, phonon/edwin, phonon/spencer, phonon/toby, phonon/teddy, phonon/bryony
-exit 1
-
 $ aula tokens --repository <findings>
 error[wrong-argument]: aula tokens needs --language <language> (en, pt-BR, es) or --video <id>
 fix: run `aula tokens --help`

@@ -2247,7 +2247,7 @@ interface tts {
   keep-cue: func(cues: string, build: string, key: cue-key, timing: kept-timing) -> result<_, diagnostic>;
   /// The SHA-256 of canonical JSON {key, voice} (contract 1). The key includes the build.
   cue-hash: func(build: string, key: cue-key) -> string;
-  /// The bytes of a finished cue of the cloud voice: its samples (16-bit) and its clock.
+  /// The bytes of a finished cue of aula-cloud: its samples (16-bit) and its clock.
   finished-cue: func(speech: cue-speech) -> list<u8>;
   /// The finished cue of `bytes` (`finished-cue`). Other bytes are an error.
   read-finished-cue: func(bytes: list<u8>) -> result<cue-speech, diagnostic>;

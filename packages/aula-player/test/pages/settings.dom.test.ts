@@ -458,7 +458,7 @@ test("the Narrator row shows the setting: 'Auto · <initial>', or the name of th
   expect(item("narrator").getAttribute("aria-label")).toBe("Narrator: Auto · George");
 });
 
-test("Use initial is absent when the site does not offer the video's local voice", async () => {
+test("Use initial is absent when the site does not offer the video's voice", async () => {
   const { page } = await settingsPage(memory(), ["aula/george"]);
   onMaeve(page);
   await openDialog("narrator");

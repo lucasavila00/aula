@@ -423,24 +423,12 @@ describe("the app's build", () => {
     expect(new Set(voices)).toEqual(new Set(["speak aula/george"]));
   });
 
-  test("an unavailable local narrator fails without running a voice and the viewer can recover", async () => {
+  test("a narrator that the player does not offer fails without running a voice and the viewer can recover", async () => {
     await using _run = await videoRun(await pageEngine());
     const { watch, voices, built, state } = setup({ initial: "phonon/maeve", liveVoices: ["aula/george"] });
     watch("demo");
     await settle();
     expect(state("demo").errors).toMatchObject([{ code: "voice-unavailable" }]);
-    expect(voices).toEqual([]);
-    built.voices({ picked: "aula/george" }, { chapter: 0, seconds: 0 });
-    await settle();
-    expect(voices).toContain("speak aula/george");
-  });
-
-  test("a host voice without a host fails until the viewer picks a live voice", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const { watch, voices, built, state } = setup({ initial: "cloud-custom/name" });
-    watch("demo");
-    await settle();
-    expect(state("demo").errors).toMatchObject([{ code: "voice-cloud" }]);
     expect(voices).toEqual([]);
     built.voices({ picked: "aula/george" }, { chapter: 0, seconds: 0 });
     await settle();

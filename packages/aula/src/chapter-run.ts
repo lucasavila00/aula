@@ -333,7 +333,7 @@ export function checkChapter(
 }
 
 /** The problems of the lexicon of the theme (`theme.narration.lexicon`), at the `AulaVideo`
- * call: a reading with the wrong shape (a key that is not `say` or `phonemes`, a provider in
+ * call: a reading with the wrong shape (a key that is not `say` or `phonemes`, a family in
  * `phonemes` that does not read phonemes, no `say` and no phonemes), a key that is not one word,
  * an empty `say`, and a phoneme that the voices do not read. `aula check` gives them
  * once for the project. A chapter leaves out an entry with a problem. */
@@ -389,7 +389,6 @@ export function checkNarrator(
     );
   }
   for (const value of new Set([narrator, ...(preNarrators ?? [])])) {
-    if (/^cloud-[^/\s]+\/[^/\s]+$/.test(value)) continue;
     const field = value === narrator ? "narrator" : "preNarrators";
     const voice = voices.find((each) => each.id === value);
     if (voice == null) {

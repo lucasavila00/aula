@@ -8,6 +8,7 @@ import {
   type AssetsCapability,
   type Diagnostic,
   type Either,
+  catalogVoice,
   fault,
   getCatalogMemoized,
   getEngineMemoized,
@@ -18,7 +19,7 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
-import { getCueBuildMemoized, cueKeyOf, type NarratorCapability, warpedSpeech } from "aula-voice";
+import { getCueBuildMemoized, cueKeyOf, type NarratorCapability, type Speech, warpedSpeech } from "aula-voice";
 import type { SiteCapability } from "aula-project/program";
 import type { FsCapability } from "aula-voice/program";
 import { texts } from "aula-video";
@@ -109,13 +110,7 @@ export async function narrate(
   const missing = parsed.data;
   const { site, tts } = await getEngineMemoized(capabilities);
   const build = await getCueBuildMemoized(capabilities);
-  const { voices } = await getCatalogMemoized(capabilities);
-  /** The local voice that speaks `voice`: a cloud voice of aula is the voice of aula with `cloud-` before its
-   * id. None: the host speaks it. */
-  const localVoice = (voice: string): string | null | undefined =>
-    voice.startsWith("cloud-")
-      ? voices.find(({ id, provider }) => provider === "aula" && voice === `cloud-${id}`)?.id
-      : voice;
+  const catalog = await getCatalogMemoized(capabilities);
   const hashes = new Set<string>();
   for (const { hash, key, voice } of missing) {
     if (key.build !== build || tts.cueHash(build, cueKeyOf(voice, key.language, key.words, key)) !== hash)
@@ -140,22 +135,25 @@ export async function narrate(
       );
       return tts.speechWav(new Uint8Array(await spoken.arrayBuffer()));
     };
+  /** The speech of the cue `key` of `voice`, as the catalogue says that a host prepares it. */
+  const speak = (voice: string, key: BuildCueKey): Promise<Speech> => {
+    switch (catalogVoice(catalog, voice).prepare) {
+      case "engine":
+        return capabilities.narrator.of(voice, key.language).speak(key.words, key);
+      case "server": {
+        const reference = capabilities.narrator.of(site.defaultVoice(key.language), key.language);
+        return warpedSpeech(capabilities, key.words, key, sound(voice), reference);
+      }
+      default:
+        return fault(`aula narrate cannot prepare ${voice}`, "name a voice that the host prepares");
+    }
+  };
   let next = 0;
   let done = 0;
   const work = async (): Promise<void> => {
     for (let at = next++; at < missing.length; at = next++) {
       const { key, voice, hash } = missing[at] ?? fault("no cue");
-      const local = localVoice(voice);
-      const speech =
-        local == null
-          ? await warpedSpeech(
-              capabilities,
-              key.words,
-              key,
-              sound(voice),
-              capabilities.narrator.of(site.defaultVoice(key.language), key.language),
-            )
-          : await capabilities.narrator.of(local, key.language).speak(key.words, key);
+      const speech = await speak(voice, key);
       const bytes = tts.finishedCue({
         samples: speech.samples,
         clock: {

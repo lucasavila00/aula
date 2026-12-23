@@ -1,6 +1,6 @@
 aula-cloud keeps the videos of aula: the source of each repository in git, the builds of each pushed commit, and the links that play the videos. A commit has a list of builds; its links are of the newest that passed.
 
-Call voices before choosing a narrator. The app builds only a repository whose aula.json sets cloud. Select a cloud voice as the initial narrator, for example cloud-aula/george or cloud-phonon/zoey, and include it in preNarrators. Pre-narrate only cloud voices. To change the narrators of a video, edit theme.narration and push.
+Call voices before choosing a narrator. The app builds only a repository whose aula.json sets cloud. The install makes the audio of each voice of theme.narration.preNarrators before a person watches, and the initial narrator must be one of them. Name only voices that voices lists, for example aula/george or phonon/zoey. A video with no theme.narration starts with aula/george. To change the narrators of a video, edit theme.narration and push.
 
 A video in a repository:
 1. Call remote with the id of the repository. The first call makes the repository: give the name that people read too ("Finance course" for the id finance). The id is in the git URL, the links and git, and never changes; the name is only what people read, and a person can rename the repository in the web app. The answer has its plain git URL and a clone command that puts a write token of one hour in the Authorization header for the app's /git/ paths only.

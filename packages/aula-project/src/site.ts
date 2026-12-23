@@ -178,13 +178,20 @@ export interface Site {
   ) => Diagnostic | null | undefined;
   /** The voice of a run: `--voice` (`given`), or the voice of the theme (`recommended`), and its notice
    * when its licence needs one. Only a run whose host gives the finished cues (`hosted`) can have a voice
-   * of aula-cloud. */
+   * that the engine does not speak. */
   readonly runVoice: (
     given: string | null | undefined,
     recommended: string,
     language: NarrationLanguage,
     hosted: boolean,
   ) => Either<Diagnostic, { readonly id: string; readonly notice: string | null | undefined }>;
+  /** `voice-not-prepared`: the error of the first pre-narrator of the video that an install of aula-cloud
+   * in `language` does not prepare. Null when it prepares each one. */
+  readonly unprepared: (
+    video: string,
+    preNarrators: readonly string[],
+    language: NarrationLanguage,
+  ) => Diagnostic | null | undefined;
   /** `code`, a file of a bundle, with each package that the player provides linked to its module: `player`
    * gives the name and the URL of each one. Each line stays at its place, for the source map. */
   readonly linkBundle: (code: string, player: readonly (readonly [name: string, url: string])[]) => string;

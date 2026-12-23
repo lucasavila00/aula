@@ -38,7 +38,7 @@ export interface CloudCues {
 /** The finished cues of the page: a page that aula-cloud does not serve has none (an error). */
 export type CloudCuesCapability = Capability<"cloudCues", () => Promise<CloudCues>>;
 
-/** The default aula voice of `language`: the reference of the predicted clock of the cloud voice. */
+/** The default aula voice of `language`: the reference of the predicted clock of a prepared voice. */
 function getCloudReferenceMemoized(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   language: NarrationLanguage,
@@ -73,7 +73,7 @@ export async function finishedSpeech(
   };
 }
 
-/** The narrator of the cloud voice speaking `language`, kept in `runStorage`: each speech is the
+/** The narrator of the prepared voice `voice` speaking `language`, kept in `runStorage`: each speech is the
  * finished cue of its key. Its predicted clock is aula-voice's. */
 function getCloudNarratorMemoized(
   capabilities: Capabilities<AssetsCapability | CloudCuesCapability | RunStorageCapability>,
@@ -92,8 +92,8 @@ function getCloudNarratorMemoized(
   });
 }
 
-/** The narrator of `voice` speaking `language` in a worker of the player: a cloud voice reads the
- * finished cues of the page, another voice is `voiceNarrator`. */
+/** The narrator of `voice` speaking `language` in a worker of the player: a voice that the
+ * host prepared (`preNarrated`) reads the finished cues of the page, another voice is `voiceNarrator`. */
 export function playerNarrator(
   capabilities: Capabilities<AssetsCapability | CloudCuesCapability | PhononCapability | RunStorageCapability>,
   voice: string,

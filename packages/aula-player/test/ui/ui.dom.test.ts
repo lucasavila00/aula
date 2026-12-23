@@ -848,7 +848,7 @@ const rows = (): (string | null | undefined)[] =>
 
 test("without a host the Narrator dialog opens for a live voice", () => {
   const ui = open(fakeEdge(memory()), null, ["aula/george"]);
-  ui.send({ type: "video", name: "host", theme: themeOf("cloud-custom/name") });
+  ui.send({ type: "video", name: "host", theme: themeOf("phonon/zoey") });
   expect(dialog()).not.toBeNull();
   expect(rows()).toEqual(["aula/george"]);
   voiceRow("George (male)").click();
@@ -861,20 +861,20 @@ test("a site of aula build --copy-cdn lists only the voices it bundles in the di
   settingsButton().click();
   menuItem("narrator").click();
   expect(rows()).toEqual(["", "aula/george", "phonon/hugh"]);
-  // On aula-cloud, the voice of the build is the narrator of the host, and it is first.
-  const voices = ["aula/george", "cloud-aura2/pandora", "phonon/hugh"];
+  // On aula-cloud, a voice that the host prepared is one row, in its group.
+  const voices = ["phonon/zoey", "aula/george", "phonon/hugh"];
   const ui = open(fakeEdge(memory()), null, voices);
   ui.send({
     type: "offer narrators",
-    initial: "cloud-aura2/pandora",
-    pre: [{ id: "cloud-aura2/pandora", name: "Pandora", description: "Host" }],
+    initial: "phonon/zoey",
+    prepared: ["phonon/zoey", "aula/george"],
     voices,
     narrator: { _tag: "video" },
   });
   settingsButton().click();
   menuItem("narrator").click();
-  expect(rows()).toEqual(["", "cloud-aura2/pandora", "aula/george", "phonon/hugh"]);
-  expect(voiceRow("Use initial (Pandora)").getAttribute("data-voice")).toBe("");
+  expect(rows()).toEqual(["", "aula/george", "phonon/hugh", "phonon/zoey"]);
+  expect(voiceRow("Use initial (Zoey)").getAttribute("data-voice")).toBe("");
   open(fakeEdge(memory()), null);
   settingsButton().click();
   menuItem("narrator").click();

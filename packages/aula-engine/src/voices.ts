@@ -3,7 +3,7 @@
 // (`catalog`, `voice-files` and `run-notice` of the `site` interface). Its types are the WIT types.
 // TypeScript has no table and no rule of its own: a command reads the catalog of the engine
 // (`getCatalogMemoized`), and the page reads it from the site list. A voice id is
-// `<provider>/<voice>`: `aula/<name>` (the model aula-voice) and `phonon/<name>`.
+// `<family>/<speaker>`: `aula/<name>` (the model aula-voice) and `phonon/<name>`.
 
 import type { Capabilities } from "@beff/diy";
 

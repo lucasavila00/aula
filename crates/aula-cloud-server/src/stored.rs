@@ -11,7 +11,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::files::Files;
 use crate::sites::Place;
-use crate::speech::VoiceName;
 
 /// The end of a build, the warnings of its check, and the time of each step that ran.
 #[derive(Deserialize, Serialize)]
@@ -32,8 +31,6 @@ pub enum End {
         /// The ids of the videos of the site.
         videos: Vec<String>,
         narrators: BTreeMap<String, NarratorPick>,
-        /// The voices that have audio. The names stay when the install no longer offers a voice.
-        prepared_voices: Vec<VoiceName>,
         snapshot: Snapshot,
     },
     /// The repository is wrong: a new commit fixes it.

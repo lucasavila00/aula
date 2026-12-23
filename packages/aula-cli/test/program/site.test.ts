@@ -183,14 +183,8 @@ test(
       "wip/index.ts": videoModule("wip", { ...NONE, fields: "draft: true," }),
     });
     await build(out);
-    // A cloud repository with a local narrator.
-    await written.write({
-      "aula.json": aulaJson({ cloud: "https://videos.example.com" }),
-      "index.ts": series(["one"]),
-    });
-    await build(out);
     // A site list that names no files.
-    await written.write({ "aula.json": aulaJson({}) });
+    await written.write({ "index.ts": series(["one"]), "aula.json": aulaJson({}) });
     await fs.writeFile(path.join(out, "site-deadbeef.json"), JSON.stringify({ _tag: "Right", right: { videos: [] } }));
     await build(out);
     expect(errors.join("\n\n")).toMatchInlineSnapshot(`
@@ -211,14 +205,39 @@ test(
 
     exit 0
 
-    error[cloud-initial-narrator]: The video one needs a cloud initial narrator because aula.json sets cloud. Choose a cloud voice from the install with the voices tool.
-    exit 1
-
     one: 0 errors, 0 warnings, 0 open moves, 0 notes
     error[site-bundle]: the site list in the output folder does not list its files: an older aula wrote it
     fix: remove the output folder, then run \`aula build\` again
     exit 1"
   `);
     expect(await fs.readdir(out)).toEqual(["old", "site-deadbeef.json"]);
+  },
+);
+
+test(
+  "in a repository of aula-cloud, check refuses a voice that no install prepares",
+  { tags: ["program"], timeout: 60_000 },
+  async () => {
+    await using written = await writtenRepository({
+      "aula.json": aulaJson({ cloud: "https://videos.example.com" }),
+      "theme.ts": NO_THEME,
+      "index.ts": videoModule("one", NONE),
+    });
+    const check = async (narration: object): Promise<string> => {
+      await written.write({ "theme.ts": `export default ${JSON.stringify({ narration })};\n` });
+      const { code, stdout, stderr } = await written.run(["check"]);
+      return `${stdout}${stderr}exit ${String(code)}`;
+    };
+    expect(await check({ preNarrators: ["phonon/debora"] })).toMatch(
+      /^error\[voice-not-prepared\]: the video one pre-narrates phonon\/debora, but aula-cloud does not prepare it\nfix: name only these voices in theme\.narration\.narrator and preNarrators: aula\/george, phonon\/zoey, .*\nexit 1$/,
+    );
+    // An id that is no voice is the error of each repository.
+    const unknown = await check({ narrator: "zoey" });
+    expect(unknown).toContain(
+      'error[voice-unknown]: AulaVideo: theme.narration.narrator: "zoey" is not a voice of aula',
+    );
+    expect(unknown).not.toContain("voice-not-prepared");
+    expect(unknown).toMatch(/exit 1$/);
+    expect(await check({})).toMatch(/^one: 0 errors, .*\nexit 0$/);
   },
 );

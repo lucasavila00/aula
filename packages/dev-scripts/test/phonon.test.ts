@@ -136,9 +136,9 @@ const cueOf = async (item: TimelineItem, lexicon: Lexicon) => {
   return cue;
 };
 
-// A reading has a say for every provider and phonemes for aula (#1132): the voices of aula speak
+// A reading has a say for every family and phonemes for aula (#1132): the voices of aula speak
 // the phonemes, and the voices of Phonon the say.
-test("each voice speaks the reading of the lexicon for its provider", { timeout: 600_000 }, async () => {
+test("each voice speaks the reading of the lexicon for its family", { timeout: 600_000 }, async () => {
   await using _run = await videoRun(await pageEngine());
   const lexicon: Lexicon = { Felix: { say: "Fee-lix", phonemes: { aula: "fˈilɪks" } } };
   const both = await cueOf(say`Felix runs.`, lexicon);

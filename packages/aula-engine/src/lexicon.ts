@@ -3,27 +3,27 @@
 // (crates/aula-engine/src/lexicon.rs) finds the words of the lexicon in each `say`.
 import type { LexiconEntry, WordReading } from "./generated/interfaces/aula-engine-engine.js";
 
-/** The phonemes of a word for each provider of voices that reads phonemes: today only `aula`,
+/** The phonemes of a word for each family of voices that reads phonemes: today only `aula`,
  * with the symbols that `aula tokens` shows for a text of the language. A
  * voice that reads text says only the `say`. */
-export interface ProviderPhonemes {
+export interface FamilyPhonemes {
   readonly aula: string;
 }
 
-/** How the voices read a word: `say` is text that every provider reads (for the voices
+/** How the voices read a word: `say` is text that every family reads (for the voices
  * of `aula` it goes through aula's lexicon and the G2P), and `phonemes` has the phonemes of each
- * provider that reads phonemes. A provider says its phonemes, else the `say`, else the word as
+ * family that reads phonemes. A family says its phonemes, else the `say`, else the word as
  * written. Give a `say`, `phonemes` or both: `{ say: "M object", phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } }`. */
 export type Reading =
-  | { readonly say: string; readonly phonemes?: ProviderPhonemes | null | undefined }
-  | { readonly say?: string | null | undefined; readonly phonemes: ProviderPhonemes };
+  | { readonly say: string; readonly phonemes?: FamilyPhonemes | null | undefined }
+  | { readonly say?: string | null | undefined; readonly phonemes: FamilyPhonemes };
 
 /** The project lexicon: each key is a written word, and each value is its reading. A kit
  * exports one, and a project spreads it into its own:
  * `lexicon: { ...lexicon, GB: { say: "Great Britain" } }`. */
 export type Lexicon = Readonly<Record<string, Reading>>;
 
-/** The providers of voices that read phonemes: the keys of `phonemes`. */
+/** The families of voices that read phonemes: the keys of `phonemes`. */
 const PHONEME_READERS: readonly string[] = ["aula"];
 
 /** The form of a reading, for the hints. */
@@ -34,7 +34,7 @@ const isObject = (v: unknown): v is object => typeof v === "object" && v != null
 
 /** The problem of the shape of `reading` (a value from JavaScript with no types), or undefined
  * when it is a reading: a key that is not `say` or `phonemes`, a `say` that is not a string, a
- * provider in `phonemes` that does not read phonemes, and a reading with no `say` and no
+ * family in `phonemes` that does not read phonemes, and a reading with no `say` and no
  * phonemes. */
 export function readingProblem(reading: unknown): string | undefined | null {
   if (!isObject(reading)) return "it is not an object";
@@ -47,12 +47,12 @@ export function readingProblem(reading: unknown): string | undefined | null {
   if ("say" in reading && typeof say !== "string") return "its say is not a string";
   const phonemes: unknown = "phonemes" in reading ? reading.phonemes : undefined;
   if ("phonemes" in reading) {
-    if (!isObject(phonemes)) return "its phonemes are not an object of providers, { aula: string }";
-    for (const [provider, value] of Object.entries(phonemes)) {
-      if (!PHONEME_READERS.includes(provider)) {
-        return `${JSON.stringify(provider)} is not a provider of voices that reads phonemes (aula)`;
+    if (!isObject(phonemes)) return "its phonemes are not an object of families, { aula: string }";
+    for (const [family, value] of Object.entries(phonemes)) {
+      if (!PHONEME_READERS.includes(family)) {
+        return `${JSON.stringify(family)} is not a family of voices that reads phonemes (aula)`;
       }
-      if (typeof value !== "string") return `its phonemes for ${provider} are not a string`;
+      if (typeof value !== "string") return `its phonemes for ${family} are not a string`;
     }
   }
   if (say == null && !(isObject(phonemes) && Object.keys(phonemes).length > 0)) {

@@ -48,7 +48,7 @@ const missing = [...cues.values()].filter(({ hash }) => !existsSync(path.join(CU
 if (missing.length > 0) {
   const list = path.join(OUT, "missing.json");
   writeFileSync(list, JSON.stringify(missing));
-  // The voice of the videos is local: `aula narrate` asks no narration service.
+  // The voice of the videos is of aula: `aula narrate` asks no narration service.
   aula("narrate", list, CUES, "--narrator-url", "http://127.0.0.1");
 }
 
@@ -57,11 +57,6 @@ const host: HostData = {
   app: "http://localhost:6006",
   cdn: "../cdn/",
   narration: {
-    narrators: [...new Set(videos.map(({ narrator }) => narrator))].map((id) => ({
-      id,
-      name: "George",
-      description: "The voice of the videos",
-    })),
     videos: Object.fromEntries(videos.map(({ id, narrator }) => [id, { narrator, preNarrators: [narrator] }])),
     cueFolder: "../cues/",
   },

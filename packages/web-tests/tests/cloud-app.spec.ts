@@ -72,13 +72,12 @@ const mediaHeaders = (file: string) => ({
 const mediaServer = (app: () => string, has: Has) =>
   siteServer(PAGES_SITE, (path, response) => {
     if (path === "/aula-host.json") {
-      const voice = "cloud-test/voice";
+      const voice = "phonon/zoey";
       const host: HostData = {
         contract: 1,
         app: new URL(app()).origin,
         cdn: "/aula-cdn/",
         narration: {
-          narrators: [{ id: voice, name: "Test", description: "A test voice" }],
           videos: { [VIDEO]: { narrator: voice, preNarrators: [voice] } },
           cueFolder: "aula-cue/",
         },

@@ -12,7 +12,7 @@ import { start, type UiState } from "../../src/ui/state.ts";
 export const CATALOG = catalog as NarrationCatalog;
 
 /** The voices of a site of `aula build` in `language` (`PageData.voices`): the aula and Phonon
- * voices of the locales of the language, but the voices of aula-cloud. */
+ * voices of the locales of the language. */
 export const pageVoices = (language: NarrationLanguage): string[] =>
   CATALOG.voices
     .filter((voice) => catalogLanguage(CATALOG, language).locales.includes(voice.locale))

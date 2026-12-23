@@ -3827,8 +3827,8 @@ export interface Pronounce {
 
 /** ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``: one word that the screen,
  * the word times and `aula timeline` show as `written`, and that the voices say with `reading`:
- * `say` is text for every provider, and `phonemes` has the phonemes of each provider that reads
- * phonemes (`{ say: "M object", phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } }`). A provider
+ * `say` is text for every family, and `phonemes` has the phonemes of each family that reads
+ * phonemes (`{ say: "M object", phonemes: { aula: "ˈɛm ˈɒbʤɪkt" } }`). A family
  * says its phonemes, else the `say`, else the word as written. The written part is one word, and
  * its word time covers all of the reading. Use it only for a word whose reading changes with the
  * context. It goes in a `say`: a `say` item, the `title` of `AulaVideo` or the `heading` of

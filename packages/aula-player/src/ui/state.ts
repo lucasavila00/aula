@@ -1,4 +1,4 @@
-import type { offeredNarrators } from "../host-data.ts";
+import type { Offered } from "../host-data.ts";
 // The UI state of the player (#1049): what the controls show, with no DOM, no browser and no time.
 // `reduce` is the one place that changes it: an event in, the new state and the effects out. The
 // render (render.ts) shows a state, and the loop (ui.ts) runs the effects through the edge
@@ -118,7 +118,8 @@ export interface UiState {
   voices: readonly string[];
   /** The host pick for the current video, if any. */
   hostNarrator: string | null | undefined;
-  pre?: ReturnType<typeof offeredNarrators>["pre"] | null | undefined;
+  /** The voices whose finished cues the host has for the current video, if the page has a host. */
+  prepared?: Offered["prepared"] | null | undefined;
   /** The player of the page. */
   page: PlayerPage;
   /** The engine's catalog, from the site list: the names, the groups and the files of the voices.
@@ -396,7 +397,7 @@ export type UiEvent =
   /** The browser's mode (`prefers-color-scheme`), at the start and at each change. */
   | { type: "scheme"; mode: Mode }
   /** The kept settings, read one time at the start. */
-  | ({ type: "offer narrators"; narrator: Choice<string> } & ReturnType<typeof offeredNarrators>)
+  | ({ type: "offer narrators"; narrator: Choice<string> } & Offered)
   | { type: "kept"; settings: Choices }
   /** The engine's catalog, from the site list. */
   | { type: "catalog"; catalog: NarrationCatalog }
@@ -595,7 +596,7 @@ export const choiceOf = (narrator: Choice<string>, hostNarrator: string | null |
 /** The player's setting of the voice in `state`, as the build takes it. */
 export const voiceChoice = (state: UiState): VoiceChoice => ({
   ...choiceOf(state.settings.narrator, state.hostNarrator),
-  ...(state.pre == null ? {} : { preNarrators: state.pre.map((row) => row.id) }),
+  ...(state.prepared == null ? {} : { preNarrators: state.prepared }),
 });
 
 /** The player's pauses and mix in `state`, as the build takes them (#1115): the video's pauses
@@ -1005,12 +1006,11 @@ export function defaultVoice(state: UiState): string {
 }
 
 /** The name of the voice `id` (`voiceOf`). */
-export const voiceName = (state: Pick<UiState, "catalog" | "pre">, id: string): string =>
-  state.pre?.find((row) => row.id === id)?.name ?? (id.startsWith("cloud-") ? id : voiceOf(state, id).name);
+export const voiceName = (state: Pick<UiState, "catalog">, id: string): string => voiceOf(state, id).name;
 
 /** The name of the voice `id` in the menu and in the dialog of the voices: none before the app
  * has the catalog. */
-export const shownName = (state: Pick<UiState, "catalog" | "pre">, id: string): string =>
+export const shownName = (state: Pick<UiState, "catalog">, id: string): string =>
   state.catalog == null ? "" : voiceName(state, id);
 
 /** The setting is `picked` now: the browser keeps it, and the build uses it. */
@@ -1026,18 +1026,14 @@ const choose = (state: UiState, picked: Choice<string>): Step => {
 };
 
 /** The viewer chose `picked` for the video. From the pick to the first sound of the new voice, the
- * player waits once, at its place. The setting changes at once for aula-voice and a cloud voice; a Phonon voice first
+ * player waits once, at its place. The setting changes at once for aula-voice and a prepared voice; a live Phonon voice first
  * downloads its files (`prepare`), and the setting changes when they are here. A newer pick stops
  * the download of the one before. */
 function pick(state: UiState, picked: Choice<string>): Step {
   const before: UiEffect[] = state.picking ? [{ kind: "cancel load" }] : [];
   const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked, state.hostNarrator));
   before.push({ kind: "expect", voice });
-  if (
-    voice.startsWith("cloud-") ||
-    state.pre?.some((row) => row.id === voice) === true ||
-    voiceOf(state, voice).provider !== "phonon"
-  ) {
+  if (state.prepared?.includes(voice) === true || voiceOf(state, voice).family !== "phonon") {
     const chosen = choose(state, picked);
     return { state: chosen.state, effects: [...before, ...chosen.effects] };
   }
@@ -1152,7 +1148,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "offer narrators":
       return same({
         ...state,
-        pre: event.pre,
+        prepared: event.prepared,
         voices: event.voices,
         hostNarrator: event.initial,
         settings: { ...state.settings, narrator: event.narrator },
