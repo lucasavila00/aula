@@ -114,6 +114,7 @@ test("each setting kept on one site is not seen on another site of the same orig
     captionColors: viewer("yellow-on-dark"),
     captionWords: viewer(true),
     speed: viewer(1.5),
+    volume: viewer({ level: 0.5, muted: true }),
     pauses: viewer({ paragraphPauseSeconds: 1, sentencePauseSeconds: 0.5 }),
     mix: viewer({ ...MIX, underVoiceLu: 30 }),
     mode: viewer("dark"),
@@ -123,6 +124,7 @@ test("each setting kept on one site is not seen on another site of the same orig
   keepChoice(en, "captionColors", picked.captionColors);
   keepChoice(en, "captionWords", picked.captionWords);
   keepChoice(en, "speed", picked.speed);
+  keepChoice(en, "volume", picked.volume);
   keepChoice(en, "pauses", picked.pauses);
   keepChoice(en, "mix", picked.mix);
   keepChoice(en, "mode", picked.mode);
@@ -178,6 +180,16 @@ test("the speed parser takes each speed of the menu, and nothing else; a value t
     expect(read(SETTINGS.speed, JSON.stringify({ speed }))).toEqual({ value: viewer(speed), kept: true });
   for (const text of ["{bad", "1.5", '{"speed":3}', '{"speed":"2"}', '{"speed":0.5}', "{}"])
     expect({ text, ...read(SETTINGS.speed, text) }).toEqual({ text, value: VIDEO, kept: true });
+});
+
+test("the volume parser takes a level from 0 to 1 and the mute; another value is the video's value, and its key stays", () => {
+  for (const volume of [
+    { level: 0, muted: false },
+    { level: 1, muted: true },
+  ])
+    expect(read(SETTINGS.volume, JSON.stringify(volume))).toEqual({ value: viewer(volume), kept: true });
+  for (const text of ["{bad", "0.5", '{"level":0.5}', '{"level":1.5,"muted":false}', '{"level":-1,"muted":false}'])
+    expect({ text, ...read(SETTINGS.volume, text) }).toEqual({ text, value: VIDEO, kept: true });
 });
 
 test("the pauses and the mix parsers take their shapes, and ignore the fields that they do not know", () => {

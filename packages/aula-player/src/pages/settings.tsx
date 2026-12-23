@@ -20,7 +20,7 @@ import {
   MENU_ROWS,
   type MenuOption,
   type MenuRowId,
-  type SettingName,
+  type MenuSetting,
   type SettingValues,
 } from "../settings.ts";
 import {
@@ -136,7 +136,7 @@ const mixText = (strings: UiStrings, { underVoiceLu }: MusicMix): string =>
 
 /** The text of the value of each setting in the menu: the label of its option in the table of the
  * settings, or its own text (the captions, the pauses, the mix and the narrator). */
-const texts = (strings: UiStrings, state: UiState): { [K in SettingName]: (value: SettingValues[K]) => string } => ({
+const texts = (strings: UiStrings, state: UiState): { [K in MenuSetting]: (value: SettingValues[K]) => string } => ({
   narrator: (voice) => shownName(state, voice),
   captions: (value) => captionsText(strings, value),
   captionColors: (colors) => valueLabel(strings, MENU_OPTIONS.colors[0].options, colors),
@@ -148,7 +148,7 @@ const texts = (strings: UiStrings, state: UiState): { [K in SettingName]: (value
 });
 
 /** The text of the value `value` of the setting `name`, in the language of `text`. */
-function valueText<K extends SettingName>(
+function valueText<K extends MenuSetting>(
   strings: UiStrings,
   state: UiState,
   name: K,
@@ -158,7 +158,7 @@ function valueText<K extends SettingName>(
 }
 
 /** The text of the video's value of the setting `name`. */
-const videoText = (state: UiState, name: SettingName, strings: UiStrings): string =>
+const videoText = (state: UiState, name: MenuSetting, strings: UiStrings): string =>
   valueText(strings, state, name, state.videoValues[name]);
 
 /** The chevron of a row that opens a panel. */

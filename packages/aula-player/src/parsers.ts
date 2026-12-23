@@ -35,6 +35,12 @@ export interface KeptSpeed {
   speed: number;
 }
 
+/** The kept volume: the value of the slider, from 0 to 1, and whether the sound is muted. */
+export interface KeptVolume {
+  level: number;
+  muted: boolean;
+}
+
 /** The kept pauses of the narration (#1115), in seconds: as the fields of `theme.narration`. */
 export interface KeptPauses {
   paragraphPauseSeconds: number;
@@ -63,6 +69,7 @@ export const Parsers = parse.buildParsers<{
   KeptCaptionColors: KeptCaptionColors;
   KeptCaptionWords: KeptCaptionWords;
   KeptSpeed: KeptSpeed;
+  KeptVolume: KeptVolume;
   KeptPauses: KeptPauses;
   KeptMix: KeptMix;
   KeptMode: KeptMode;

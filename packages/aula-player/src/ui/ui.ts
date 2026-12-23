@@ -9,7 +9,7 @@ import type { UiStrings } from "../ui-catalog/index.ts";
 import { Writes } from "../writes.ts";
 import type { UiEdge } from "./edge.ts";
 import { render, type UiDom } from "./render.ts";
-import { type UiEffect, reduce, setting, tuning, type UiEvent, type UiState } from "./state.ts";
+import { level, type UiEffect, reduce, setting, tuning, type UiEvent, type UiState } from "./state.ts";
 
 export interface Ui {
   /** The state that shows: the one copy, which the side column reads too (src/pages/side.tsx). */
@@ -43,7 +43,7 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState, strings: UiSt
         edge.focus(effect.target);
         return;
       case "volume":
-        edge.volume(effect.level);
+        edge.volume(level(shown));
         return;
       case "fullscreen":
         // At the start of full screen, a phone held upright is asked to turn (fill-screen.ts).

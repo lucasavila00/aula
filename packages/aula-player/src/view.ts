@@ -1034,10 +1034,12 @@ export class Page implements View {
     if (this.clip) this.clip.media.volume = value;
   }
 
-  /** Connects the controls to `player`. `output` sets the output volume of the sound. */
+  /** Connects the controls to `player`. `output` sets the output volume of the sound: it gets the volume
+   * that the page has now. */
   wire(player: Player, output: (level: number) => void): void {
     this.player = player;
     this.output = output;
+    output(this.level);
     this.onChapter = (start) => {
       player.chapter(start);
     };
