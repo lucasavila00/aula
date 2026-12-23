@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT branch, archived_at FROM draft_threads WHERE id = ? AND project = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "branch",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_threads",
+            "name": "branch"
+          }
+        }
+      },
+      {
+        "name": "archived_at",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_threads",
+            "name": "archived_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "d682c7155dd9526c54c570022bbc59b7be10691ba8cf63af0f93ef9c7c547817"
+}

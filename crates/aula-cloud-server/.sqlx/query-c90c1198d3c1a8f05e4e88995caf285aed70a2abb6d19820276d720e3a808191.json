@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT thread, open AS \"open: bool\", person, platform, at, text, \"commit\", did\n               FROM draft_messages JOIN draft_threads ON draft_threads.id = thread\n               WHERE project = ? AND branch = ? ORDER BY draft_messages.id",
+  "query": "SELECT thread, open AND archived_at IS NULL AS \"open!: bool\",\n                 archived_at IS NOT NULL AS \"archived!: bool\", person, platform, at, text, \"commit\", did\n               FROM draft_messages JOIN draft_threads ON draft_threads.id = thread\n               WHERE project = ? AND branch = ? ORDER BY draft_messages.id",
   "describe": {
     "columns": [
       {
@@ -15,19 +15,20 @@
         }
       },
       {
-        "name": "open: bool",
+        "name": "open!: bool",
         "ordinal": 1,
         "type_info": "Integer",
-        "origin": {
-          "Table": {
-            "table": "draft_threads",
-            "name": "open"
-          }
-        }
+        "origin": "Expression"
+      },
+      {
+        "name": "archived!: bool",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
       },
       {
         "name": "person",
-        "ordinal": 2,
+        "ordinal": 3,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -38,7 +39,7 @@
       },
       {
         "name": "platform",
-        "ordinal": 3,
+        "ordinal": 4,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -49,7 +50,7 @@
       },
       {
         "name": "at",
-        "ordinal": 4,
+        "ordinal": 5,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -60,7 +61,7 @@
       },
       {
         "name": "text",
-        "ordinal": 5,
+        "ordinal": 6,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -71,7 +72,7 @@
       },
       {
         "name": "commit",
-        "ordinal": 6,
+        "ordinal": 7,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -82,7 +83,7 @@
       },
       {
         "name": "did",
-        "ordinal": 7,
+        "ordinal": 8,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -103,8 +104,9 @@
       false,
       false,
       false,
+      false,
       true
     ]
   },
-  "hash": "ede63e151b511c13b02c3d82a1767ca328f45862ba2aeec44e770f2084d63f5c"
+  "hash": "c90c1198d3c1a8f05e4e88995caf285aed70a2abb6d19820276d720e3a808191"
 }

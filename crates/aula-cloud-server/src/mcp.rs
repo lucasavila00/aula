@@ -9,7 +9,8 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildState, BuildStep, BuildWarnings, ChangeState, Comment, ProjectComments, WarningCount,
+    BuildState, BuildStep, BuildWarnings, ChangeState, Comment, DraftThreads, ProjectComments,
+    WarningCount,
 };
 use aula_contract::Finding;
 use aula_git_server::{CommitId, DraftState, Version};
@@ -30,6 +31,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
+use crate::activity::Actor;
 use crate::answer::Failure;
 use crate::comments::fixed_list;
 use crate::pages::changes::{base_of, commit_of, plural};
@@ -41,6 +43,7 @@ use crate::records::{Build, clean_name, current, name_of};
 use crate::server::Server;
 use crate::sign_in::Person;
 use crate::stored::{BuildResult, End};
+use crate::threads::Write;
 use crate::{builds, card};
 
 const ADDRESS_RULE: &str =
@@ -119,6 +122,35 @@ struct FixesInput {
     comments: BTreeSet<String>,
 }
 
+#[derive(Deserialize)]
+struct ThreadsInput {
+    address: String,
+    branch: String,
+    cursor: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct AnswerInput {
+    address: String,
+    branch: String,
+    thread: String,
+    text: String,
+    commit: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct StartInput {
+    address: String,
+    branch: String,
+    text: String,
+}
+
+#[derive(Deserialize)]
+struct ArchiveInput {
+    address: String,
+    id: String,
+}
+
 impl ServerHandler for Tools {
     fn get_info(&self) -> ServerConfig {
         let settings = &self.server.settings;
@@ -194,6 +226,48 @@ impl ServerHandler for Tools {
                     },
                 }),
                 &["address", "branch", "comments"],
+            ),
+            tool(
+                "threads",
+                include_str!("mcp/threads.txt"),
+                json!({
+                    "address": text("The address of the project, as list gives it."),
+                    "branch": text("The branch of the draft."),
+                    "cursor": text("The nextCursor of the answer before. With no cursor, the first page."),
+                }),
+                &["address", "branch"],
+            )
+            .with_output_schema::<DraftThreads>(),
+            tool(
+                "answer",
+                include_str!("mcp/answer.txt"),
+                json!({
+                    "address": text("The address of the project, as list gives it."),
+                    "branch": text("The branch of the draft."),
+                    "thread": text("The id of the thread, as threads gives it."),
+                    "text": text("What you changed, or your question."),
+                    "commit": text("The whole id of the commit that does what the thread asks. It closes the thread. With no commit, the thread stays open."),
+                }),
+                &["address", "branch", "thread", "text"],
+            ),
+            tool(
+                "start_thread",
+                include_str!("mcp/start_thread.txt"),
+                json!({
+                    "address": text("The address of the project, as list gives it."),
+                    "branch": text("The branch of the draft."),
+                    "text": text("What the person wants to say about the draft."),
+                }),
+                &["address", "branch", "text"],
+            ),
+            tool(
+                "archive",
+                include_str!("mcp/archive.txt"),
+                json!({
+                    "address": text("The address of the project, as list gives it."),
+                    "id": text("The id of the thread, as start_thread or threads gives it."),
+                }),
+                &["address", "id"],
             ),
             tool(
                 "show",
@@ -279,6 +353,22 @@ impl ServerHandler for Tools {
             },
             "fixes" => match read(input) {
                 Ok(input) => self.fixes(input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
+            "threads" => match read(input) {
+                Ok(input) => keep(self.threads(input).await, "threads", &mut data),
+                Err(reason) => Ok(Err(reason)),
+            },
+            "answer" => match read(input) {
+                Ok(input) => self.answer(person, input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
+            "start_thread" => match read(input) {
+                Ok(input) => self.start_thread(person, input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
+            "archive" => match read(input) {
+                Ok(input) => self.archive(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "show" => match read::<ShowInput>(input) {
@@ -392,6 +482,14 @@ impl Tools {
                 let state = self.commit(&project, &versions, commit, true).await?;
                 lines.push(format!("  {} ({branch}) @{commit}: {state}", name_of(&drafts, branch)));
                 lines.extend(self.comments_of_draft(&project, branch, commit).await?);
+                let open = server.open_threads(&project.id, branch).await?;
+                if open > 0 {
+                    let stop = if open == 1 { "stops" } else { "stop" };
+                    lines.push(format!(
+                        "    {} {stop} the publish: call threads with the address and this branch",
+                        plural(open, "open thread", "open threads")
+                    ));
+                }
                 let page = draft_href(&project.address, branch);
                 lines.push(format!("    draft page: {}{page}", server.settings.app.url));
             }
@@ -480,8 +578,8 @@ impl Tools {
             Ok(known) => known,
             Err(reason) => return refused(reason),
         };
-        let person = person.user.clone();
-        let id = match builds::retry(server, &project, &build.commit, person).await? {
+        let by = Actor::agent(&person.user);
+        let id = match builds::retry(server, &project, &build.commit, by).await? {
             Ok(id) => id,
             Err(reason) => return refused(reason),
         };
@@ -583,6 +681,82 @@ impl Tools {
         Ok(Ok(lines.join("\n")))
     }
 
+    /// A page of the open threads of a draft.
+    async fn threads(&self, input: ThreadsInput) -> Answer<card::Told> {
+        let ThreadsInput { address, branch, cursor } = &input;
+        let project = match self.project(address).await? {
+            Ok(project) => project,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        if branch == "main" || project.refs.branch(branch).is_none() {
+            return Ok(Err("the project has no such draft".to_owned()));
+        }
+        let mut all = self.server.threads(&project.id, branch).await?;
+        all.retain(|thread| thread.open);
+        let threads = page(cursor.as_deref(), THREADS_OF_PAGE, all.len(), |range| {
+            all.into_iter().skip(range.start).take(range.len()).collect()
+        });
+        let threads = match threads {
+            Ok(threads) => threads,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        let data = serde_json::to_value(DraftThreads { threads })?;
+        Ok(Ok(card::Told { text: data.to_string(), data }))
+    }
+
+    /// Answers in a thread of a draft. With a commit, it closes the thread.
+    async fn answer(&self, person: &Person, input: AnswerInput) -> Answer {
+        let AnswerInput { address, branch, thread, text, commit } = &input;
+        let write = match commit {
+            None => Write::Answer(thread),
+            Some(commit) => Write::CloseWith { thread, commit },
+        };
+        let server = &self.server;
+        let written =
+            server.write_message(address, branch, write, text, Actor::agent(&person.user));
+        if let Err(refused) = written.await? {
+            return Ok(Err(format!("answer refused: {}", refused.why())));
+        }
+        let done = match commit {
+            None => format!("Answered the thread {thread}. It is open."),
+            Some(commit) => format!("Closed the thread {thread} with the commit {commit}."),
+        };
+        Ok(Ok(format!("{done} {}", self.open_threads(address, branch).await?)))
+    }
+
+    /// Starts a thread on a draft for the person.
+    async fn start_thread(&self, person: &Person, input: StartInput) -> Answer {
+        let StartInput { address, branch, text } = &input;
+        let by = Actor::agent(&person.user);
+        Ok(match self.server.write_message(address, branch, Write::Start, text, by).await? {
+            Ok(id) => {
+                let open = self.open_threads(address, branch).await?;
+                Ok(format!("Started the thread {id}. {open}"))
+            }
+            Err(refused) => Err(format!("start_thread refused: {}", refused.why())),
+        })
+    }
+
+    /// Archives what the agent wrote.
+    async fn archive(&self, person: &Person, input: ArchiveInput) -> Answer {
+        let ArchiveInput { address, id } = &input;
+        let done = match self.project(address).await? {
+            Ok(project) => self.server.undo(&project, id, &person.user).await?,
+            Err(reason) => Err(reason),
+        };
+        Ok(match done {
+            Ok(()) => Ok(format!("Archived the thread {id}.")),
+            Err(why) => Err(format!("archive refused: {why}")),
+        })
+    }
+
+    /// How many threads stop the publish of a draft.
+    async fn open_threads(&self, address: &str, branch: &str) -> Result<String, Failure> {
+        let project = self.server.project_at(address).await?.ok_or("the project is gone")?;
+        let open = self.server.open_threads(&project.id, branch).await?;
+        Ok(format!("The draft {branch} has {}.", plural(open, "open thread", "open threads")))
+    }
+
     /// The project at `address`, or why a tool cannot read it.
     async fn project(&self, address: &str) -> Answer<Project> {
         let Some(row) = self.server.project_at(address).await? else {
@@ -631,7 +805,7 @@ impl Tools {
         // Two calls can ask for the same address at the same time: one makes the project.
         let new_name = name.as_deref().unwrap_or(address.as_str());
         let made = server.project_at(address.as_str()).await?.is_none()
-            && server.create_project(&address, new_name, &person.user).await?;
+            && server.create_project(&address, new_name, Actor::agent(&person.user)).await?;
         let project = server.project_at(address.as_str()).await?;
         let project = project.ok_or_else(|| format!("the address {address} has no project"))?;
         if project.archived {
@@ -730,6 +904,9 @@ const WARNINGS_OF_PAGE: usize = 50;
 
 /// The most comments of an answer of the tool `comments`.
 const COMMENTS_OF_PAGE: usize = 50;
+
+/// The most threads of an answer of the tool `threads`.
+const THREADS_OF_PAGE: usize = 50;
 
 /// How many warnings have each video and rule, most first.
 fn summary_of(warnings: &[Finding]) -> Vec<WarningCount> {

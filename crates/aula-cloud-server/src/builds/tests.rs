@@ -20,6 +20,7 @@ use tokio::task::JoinHandle;
 use url::Url;
 
 use super::{Pushed, accept, retry};
+use crate::activity::Actor;
 use crate::grants::{card_url, frame_url};
 use crate::pages::view::Project;
 use crate::projects::{Address, ProjectId, ProjectRow};
@@ -66,7 +67,9 @@ impl Install {
         let path = format!("/registry/@beff/aula-cli/{version}");
         fakes.shared.files.lock().unwrap().insert(path, about.to_string().into_bytes());
         let (server, listens) = Self::serve(&fakes, hourly, 0).await;
-        assert!(server.create_project(&address("finance"), "finance", ANA).await.unwrap());
+        assert!(
+            server.create_project(&address("finance"), "finance", Actor::web(ANA)).await.unwrap()
+        );
         fakes.files = {
             let mut files = support::repository(Some(&server.settings.app.url));
             for name in ["package.json", "package-lock.json"] {
@@ -202,7 +205,7 @@ impl Install {
 
     /// Retries the newest build of a commit of the project.
     async fn retry(&self, commit: &str) -> Result<BuildId, String> {
-        retry(&self.server, &self.row().await, commit, ANA.to_owned()).await.unwrap()
+        retry(&self.server, &self.row().await, commit, Actor::web(ANA)).await.unwrap()
     }
 
     /// The build `id` when it ended: its state and its error.

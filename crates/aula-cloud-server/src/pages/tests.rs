@@ -15,6 +15,7 @@ use tempfile::TempDir;
 use tower::ServiceExt as _;
 use url::Url;
 
+use crate::activity::Actor;
 use crate::projects::{Address, ProjectId};
 use crate::records::BuildId;
 use crate::server::{Server, router};
@@ -92,18 +93,22 @@ impl Install {
         sqlx::raw_sql(text).execute(&self.server.database).await.unwrap();
     }
 
-    /// Signs in the MCP client of Ana, with the token `ana`.
+    /// Signs in the MCP clients of Ana and Bruno, with the tokens `ana` and `bruno`.
     async fn agent(&self) {
-        let id = format!("{:x}", Sha256::digest("ana"));
-        let rows = format!(
-            r#"INSERT INTO sign_ins (id, subject, "user", email, name, upstream, confirmed_at)
-                 VALUES (2, 'ana', '{ANA}', '{ANA}', 'Ana', '', 9000000000);
-               INSERT INTO oauth_grants (id, client, redirect_uri, scope, code, code_used, code_ends)
-                 VALUES (2, 'chat', '', '', '', 1, 0);
-               INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES ('{id}', 2, 9000000000);"#
-        );
-        let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
-        rows.execute(&self.server.database).await.unwrap();
+        for (sign_in, name) in [(2, "ana"), (3, "bruno")] {
+            let id = format!("{:x}", Sha256::digest(name));
+            let email = format!("{name}@example.com");
+            let rows = format!(
+                r#"INSERT INTO sign_ins (id, subject, "user", email, name, upstream, confirmed_at)
+                     VALUES ({sign_in}, '{name}', '{email}', '{email}', '{name}', '', 9000000000);
+                   INSERT INTO oauth_grants (id, client, redirect_uri, scope, code, code_used, code_ends)
+                     VALUES ({sign_in}, 'chat', '', '', '{name}', 1, 0);
+                   INSERT INTO oauth_tokens (id, "grant", expires_at)
+                     VALUES ('{id}', {sign_in}, 9000000000);"#
+            );
+            let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
+            rows.execute(&self.server.database).await.unwrap();
+        }
     }
 
     fn work(&self) -> std::path::PathBuf {
@@ -127,7 +132,10 @@ impl Install {
     }
 
     async fn create(&self, address: &str) -> bool {
-        self.server.create_project(&Address::parse(address).unwrap(), address, ANA).await.unwrap()
+        self.server
+            .create_project(&Address::parse(address).unwrap(), address, Actor::web(ANA))
+            .await
+            .unwrap()
     }
 
     /// Makes the folder of work a repository that pushes to the project at `address`.
@@ -247,11 +255,16 @@ impl Install {
 
     /// The answer of the tool `name` to the agent of Ana.
     async fn tool(&self, name: &str, arguments: Value) -> Value {
+        self.tool_of("ana", name, arguments).await
+    }
+
+    /// The answer of the tool `name` to the agent with the token `token`.
+    async fn tool_of(&self, token: &str, name: &str, arguments: Value) -> Value {
         let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
             "params": { "name": name, "arguments": arguments } });
         let request = Request::post("/mcp")
             .header(header::HOST, "app.test")
-            .header(header::AUTHORIZATION, "Bearer ana")
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
             .header(header::ACCEPT, "application/json, text/event-stream")
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(call.to_string()))
@@ -691,12 +704,15 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     assert_eq!(answers, [(id(&ana), None), (id(&bruno), Some(why))]);
 }
 
-/// Persons review a draft in two threads, and an open thread stops the publish. Then a thread and the publish
-/// come at the same time: one of the two is refused.
+/// Persons and an agent work in two threads of a draft, and an open thread stops the publish. Then a thread and
+/// the publish come at the same time: one of the two is refused.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_open_thread_of_a_draft_stops_the_publish() {
     const SEE: StatusCode = StatusCode::SEE_OTHER;
-    let install = Install::new().await;
+    let install = Install::with(|settings| {
+        settings.limits.tool_calls_per_person_per_hour = NonZeroU32::MAX;
+    })
+    .await;
     install.finance().await;
     let day = "2026-12-01T10:00:00.000Z";
     let draft_page = |branch: &str| format!("/projects/finance/drafts/{branch}");
@@ -755,6 +771,142 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     assert_eq!(refused(&unknown), why);
     assert_eq!(refused(&start("ana/none", "Hello").await), Value::Null);
 
+    // An answer, a close, and what a closed thread refuses.
+    assert_eq!(write(fast, "At 0:40.", json!(null)).await, done);
+    assert_eq!(write(fast, "It is slower now.", json!("close")).await, done);
+    let id = fast.as_str().unwrap();
+    for does in [json!(null), json!("close")] {
+        let why = format!(
+            "Message refused: the thread {id} is closed: a person opens it again on the page of the draft"
+        );
+        assert_eq!(refused(&write(fast, "Again", does).await), why);
+    }
+    // A person opens it again.
+    assert_eq!(write(fast, "Still too fast.", json!("open")).await, done);
+    let why = format!("Message refused: the thread {id} is open");
+    assert_eq!(refused(&write(fast, "Again", json!("open")).await), why);
+
+    // The agent reads the two threads.
+    install.agent().await;
+    let text = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
+    let draft = json!({ "address": "finance", "branch": "ana/homework" });
+    let read = install.tool("threads", draft.clone()).await;
+    let read = &read["structuredContent"]["threads"];
+    assert_eq!((&read["total"], &read["items"]), (&json!(2), &threads().await));
+    let line = |threads: &str| {
+        format!(
+            "\n    {threads} the publish: call threads with the address and this branch\n    draft page: "
+        )
+    };
+    let all = text(&install.tool("list", json!({})).await);
+    assert!(all.contains(&line("2 open threads stop")), "{all}");
+    let none = install.tool("threads", json!({ "address": "finance", "branch": "main" })).await;
+    assert_eq!(text(&none), "threads refused:\nthe project has no such draft");
+
+    // It asks a question: the thread stays open. Then what a commit cannot do.
+    let answer = async |thread: &str, text: &str, commit: Option<&str>| {
+        let mut call = draft.clone();
+        call["thread"] = json!(thread);
+        call["text"] = json!(text);
+        if let Some(commit) = commit {
+            call["commit"] = json!(commit);
+        }
+        let answer = install.tool("answer", call).await;
+        (answer["isError"] == true, answer["content"][0]["text"].as_str().unwrap().to_owned())
+    };
+    let on_draft = "The draft ana/homework has";
+    let said = format!("Answered the thread {id}. It is open. {on_draft} 2 open threads.");
+    assert_eq!(answer(id, "How slow?", None).await, (false, said));
+    let push = "push your commit, then call answer again";
+    let (other, main) = ("a".repeat(40), "the project has no such draft");
+    for (thread, text, commit, why) in [
+        (id, " ", None, "a message needs a text".to_owned()),
+        (id, long.as_str(), None, "the text has more than 10,000 characters".to_owned()),
+        (
+            "3f2a91c4",
+            "Done",
+            None,
+            "the draft has no thread 3f2a91c4: give an id that threads gives".to_owned(),
+        ),
+        (id, "Done", Some(&head[..7]), "commit is the whole id of a commit".to_owned()),
+        (
+            id,
+            "Done",
+            Some(&*other),
+            format!("the commit {other} is not the newest commit of the draft ({head}): {push}"),
+        ),
+        (
+            id,
+            "Done",
+            Some(&*head),
+            format!(
+                "the draft had the commit {head} when the thread was opened: push a commit that does what the thread asks, then call answer with it"
+            ),
+        ),
+    ] {
+        assert_eq!(answer(thread, text, commit).await, (true, format!("answer refused: {why}")));
+    }
+    let call = json!({ "address": "finance", "branch": "main", "thread": id, "text": "Done" });
+    assert_eq!(text(&install.tool("answer", call).await), format!("answer refused: {main}"));
+
+    // It pushes a commit: the old head is not the newest one now. The new head closes the thread.
+    let old = head;
+    let head = install.commit("ana/homework", "slower");
+    install.passed("ana/homework", &head, day, json!([chapter("one", "Hello.")])).await;
+    let why = format!(
+        "answer refused: the commit {old} is not the newest commit of the draft ({head}): {push}"
+    );
+    assert_eq!(answer(id, "Done", Some(&old)).await, (true, why));
+    let said = format!("Closed the thread {id} with the commit {head}. {on_draft} 1 open thread.");
+    assert_eq!(answer(id, "I split the chapter.", Some(&head)).await, (false, said));
+    let why = format!(
+        "answer refused: the thread {id} is closed: a person opens it again on the page of the draft"
+    );
+    assert_eq!(answer(id, "Done", Some(&head)).await, (true, why));
+    let all = text(&install.tool("list", json!({})).await);
+    assert!(all.contains(&line("1 open thread stops")), "{all}");
+    let closed = threads().await[0]["messages"].as_array().unwrap().last().unwrap().clone();
+    assert_eq!(
+        (&closed["person"], &closed["platform"], &closed["commit"], &closed["did"]),
+        (&json!(ANA), &json!("mcp"), &json!(head), &json!("close"))
+    );
+    // A person closes the other thread.
+    assert_eq!(write(music, "No.", json!("close")).await, done);
+    let shown = threads().await;
+    let did: Vec<_> =
+        shown[0]["messages"].as_array().unwrap().iter().map(|one| &one["did"]).collect();
+    assert_eq!(
+        did,
+        [
+            &json!("open"),
+            &json!(null),
+            &json!("close"),
+            &json!("open"),
+            &json!(null),
+            &json!("close")
+        ]
+    );
+    assert_eq!((&shown[0]["open"], &shown[1]["open"]), (&json!(false), &json!(false)));
+    let (_, props) = install.page("/activity").await;
+    let rows: Vec<_> = props["activity"]["items"].as_array().unwrap()[..6]
+        .iter()
+        .map(|item| (item["platform"].as_str().unwrap(), item["text"].as_str().unwrap()))
+        .collect();
+    let on = |did: &str| format!("{did} on the draft ana/homework in finance");
+    let (started, closed) = (on("started a thread"), on("closed a thread"));
+    let again = on("opened a thread again");
+    assert_eq!(
+        rows,
+        [
+            ("web", &*closed),
+            ("mcp", &*closed),
+            ("web", &*again),
+            ("web", &*closed),
+            ("web", &*started),
+            ("web", &*started),
+        ]
+    );
+
     // From the video of the draft, the answer and each refusal go to the page of the video.
     let video = format!("/r/finance/@{head}/bonds/");
     assert_eq!(install.page(&video).await.1["draft"], "ana/homework");
@@ -772,40 +924,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     assert_eq!(from_video_done, (SEE, json!(video)));
     let third = threads().await[2]["id"].clone();
     assert_eq!(write(&third, "Done.", json!("close")).await, done);
-
-    // An answer, a close, and what a closed thread refuses.
-    assert_eq!(write(fast, "At 0:40.", json!(null)).await, done);
-    assert_eq!(write(fast, "It is slower now.", json!("close")).await, done);
-    let id = fast.as_str().unwrap();
-    for does in [json!(null), json!("close")] {
-        let why = format!(
-            "Message refused: the thread {id} is closed: a person opens it again on the page of the draft"
-        );
-        assert_eq!(refused(&write(fast, "Again", does).await), why);
-    }
-    // A person opens it again, and closes the two.
-    assert_eq!(write(fast, "Still too fast.", json!("open")).await, done);
-    let why = format!("Message refused: the thread {id} is open");
-    assert_eq!(refused(&write(fast, "Again", json!("open")).await), why);
-    assert_eq!(write(fast, "Now it is fine.", json!("close")).await, done);
-    assert_eq!(write(music, "No.", json!("close")).await, done);
     let shown = threads().await;
-    let did: Vec<_> =
-        shown[0]["messages"].as_array().unwrap().iter().map(|one| &one["did"]).collect();
-    assert_eq!(
-        did,
-        [&json!("open"), &json!(null), &json!("close"), &json!("open"), &json!("close")]
-    );
-    assert_eq!((&shown[0]["open"], &shown[1]["open"]), (&json!(false), &json!(false)));
-    let (_, props) = install.page("/activity").await;
-    let texts: Vec<_> = props["activity"]["items"].as_array().unwrap()[..6]
-        .iter()
-        .map(|item| item["text"].as_str().unwrap())
-        .collect();
-    let on = |did: &str| format!("{did} on the draft ana/homework in finance");
-    let (started, closed) = (on("started a thread"), on("closed a thread"));
-    let again = on("opened a thread again");
-    assert_eq!(texts, [&closed, &closed, &again, &closed, &closed, &started]);
 
     // No thread is open: the publish works, and the threads stay as they are.
     assert_eq!(publish("ana/homework", &head, "none").await, done);
@@ -815,6 +934,8 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     }
     let why = "the draft is published: its threads do not change";
     assert_eq!(from_video("Late").await.1["props"]["errors"]["text"], why);
+    let why = "answer refused: the draft is published: its threads do not change";
+    assert_eq!(answer(id, "Late", None).await, (true, why.to_owned()));
     assert_eq!(threads().await, shown);
 
     // A closed draft takes no message.
@@ -845,6 +966,111 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
             both => panic!("round {round}: published and started: {both:?}"),
         }
     }
+}
+
+/// The agent of Ana starts threads for her, and archives one that was a mistake. It cannot archive a thread
+/// that has a message of a person or of the agent of another person.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_archives_only_the_threads_that_it_wrote() {
+    const PAGE: &str = "/projects/finance/drafts/ana/homework";
+    let install = Install::with(|settings| {
+        settings.limits.tool_calls_per_person_per_hour = NonZeroU32::MAX;
+    })
+    .await;
+    install.agent().await;
+    install.finance().await;
+    let head = install.commit("ana/homework", "homework");
+    let day = "2026-12-01T10:00:00.000Z";
+    install.passed("ana/homework", &head, day, json!([chapter("one", "Hello.")])).await;
+    let call = async |token: &str, tool: &str, more: Value| {
+        let mut input = json!({ "address": "finance" });
+        input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        let answer = install.tool_of(token, tool, input).await;
+        answer["content"][0]["text"].as_str().unwrap().to_owned()
+    };
+    let start = async |text: &str| {
+        let more = json!({ "branch": "ana/homework", "text": text });
+        call("ana", "start_thread", more).await
+    };
+    let archive = async |token: &str, id: &str| call(token, "archive", json!({ "id": id })).await;
+    let threads = async || install.page(PAGE).await.1["threads"].take();
+    let publish = async || {
+        let body = json!({ "address": "finance", "branch": "ana/homework", "commit": head,
+            "base": "none" });
+        install.act("draft/publish", body).await
+    };
+    let write = async |action: &str, more: Value| {
+        let mut body = json!({ "address": "finance", "branch": "ana/homework", "text": "Hello" });
+        body.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        install.act(action, body).await
+    };
+    let not_own = |id: &str| {
+        format!(
+            "archive refused: the thread {id} has a message that you did not write: you can archive only what you wrote for the same person"
+        )
+    };
+
+    // The agent starts a thread: the page says who wrote it, and it stops the publish.
+    assert_eq!(start(" ").await, "start_thread refused: a message needs a text");
+    let said = start("The title has a typing error.").await;
+    let shown = threads().await;
+    let id = |thread: &Value| thread["id"].as_str().unwrap().to_owned();
+    let mistake = id(&shown[0]);
+    assert_eq!(
+        said,
+        format!("Started the thread {mistake}. The draft ana/homework has 1 open thread.")
+    );
+    let message = &shown[0]["messages"][0];
+    assert_eq!((&message["person"], &message["platform"]), (&json!(ANA), &json!("mcp")));
+    let why = "Publish refused: the draft has 1 open thread: close each one, then publish";
+    assert_eq!(publish().await.1["props"]["refused"], why);
+
+    // What it cannot archive: a thread of the agent of Ana for the agent of Bruno, a thread that Ana wrote on the page,
+    // and a thread of the agent with an answer of Ana.
+    assert_eq!(archive("bruno", &mistake).await, not_own(&mistake));
+    write("thread/start", json!({})).await;
+    start("Too fast.").await;
+    let shown = threads().await;
+    let (of_ana, answered) = (id(&shown[1]), id(&shown[2]));
+    write("thread/write", json!({ "thread": answered, "does": null })).await;
+    for one in [&of_ana, &answered] {
+        assert_eq!(archive("ana", one).await, not_own(one));
+        write("thread/write", json!({ "thread": one, "does": "close" })).await;
+    }
+    let why = "archive refused: the project has no thread 3f2a91c4: give an id that threads gives";
+    assert_eq!(archive("ana", "3f2a91c4").await, why);
+
+    // It archives the thread of its mistake. Nothing is deleted.
+    let before = threads().await;
+    assert_eq!(archive("ana", &mistake).await, format!("Archived the thread {mistake}."));
+    let shown = threads().await;
+    assert_eq!((&shown[0]["open"], &shown[0]["archived"]), (&json!(false), &json!(true)));
+    assert_eq!(shown[0]["messages"], before[0]["messages"]);
+    let (_, props) = install.page("/activity").await;
+    let row = &props["activity"]["items"][0];
+    assert_eq!(
+        (&row["person"], &row["platform"], &row["text"]),
+        (
+            &json!(ANA),
+            &json!("mcp"),
+            &json!("archived a thread on the draft ana/homework in finance")
+        )
+    );
+
+    // Nobody writes in an archived thread, and no thread is open.
+    let why = format!("archive refused: the thread {mistake} is archived already");
+    assert_eq!(archive("ana", &mistake).await, why);
+    let why = format!("the thread {mistake} is archived: nobody writes in it");
+    for does in [json!(null), json!("close"), json!("open")] {
+        let (_, page) = write("thread/write", json!({ "thread": mistake, "does": does })).await;
+        assert_eq!(page["props"]["refused"], format!("Message refused: {why}"));
+    }
+    let more = json!({ "branch": "ana/homework", "thread": mistake, "text": "Hello" });
+    assert_eq!(call("ana", "answer", more).await, format!("answer refused: {why}"));
+    let open =
+        install.tool("threads", json!({ "address": "finance", "branch": "ana/homework" })).await;
+    assert_eq!(open["structuredContent"]["threads"]["total"], 0);
+    assert_eq!(publish().await, (StatusCode::SEE_OTHER, json!(PAGE)));
 }
 
 /// Only an open draft counts, the same on the home page and on each tab of the project.
@@ -1162,6 +1388,12 @@ async fn the_activity_of_all_projects() {
     let texts = |props: &Value| -> Vec<String> {
         let items = props["activity"]["items"].as_array().unwrap();
         assert!(items.iter().all(|item| item["person"] == ANA && item["time"] == "just now"));
+        // Only a push is of the agent here.
+        for item in items {
+            let text = item["text"].as_str().unwrap();
+            let pushed = text.starts_with("pushed to") || text.starts_with("created the draft");
+            assert_eq!(item["platform"], if pushed { "mcp" } else { "web" }, "{text}");
+        }
         items.iter().map(|item| item["text"].as_str().unwrap().to_owned()).collect()
     };
     let (_, props) = install.page("/activity").await;

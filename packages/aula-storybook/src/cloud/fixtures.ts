@@ -1712,13 +1712,15 @@ const message = (person: string, time: string, text: string, more?: Partial<Mess
   did: null,
   ...more,
 });
-/** A draft with an open thread, a thread that an agent closed, and a thread that a person closed. */
+/** A draft with an open thread, a thread that an agent closed, a thread that a person closed, and a
+ * thread that its agent took back. */
 export const branchThreads: BranchProps = {
   ...branchChanges,
   threads: [
     {
       id: "3f2a91c4-77a1-4c55-9f52-0d5f3c1b2a90",
       open: true,
+      archived: false,
       messages: [
         message(AUTHOR, "10:02", "The second chapter is too fast.", { did: "open" }),
         message(OTHER_AUTHOR, "10:15", "I split the chapter into two.", { platform: "mcp", did: "close" }),
@@ -1728,6 +1730,7 @@ export const branchThreads: BranchProps = {
     {
       id: "9c41d07e-77a1-4c55-9f52-0d5f3c1b2a90",
       open: false,
+      archived: false,
       messages: [
         message(AUTHOR, "10:03", "The title has a typing error: intrest.", { did: "open" }),
         message(OTHER_AUTHOR, "10:16", "I corrected the title.", { platform: "mcp", did: "close" }),
@@ -1736,10 +1739,17 @@ export const branchThreads: BranchProps = {
     {
       id: "b7720c15-77a1-4c55-9f52-0d5f3c1b2a90",
       open: false,
+      archived: false,
       messages: [
         message(AUTHOR, "10:04", "Is the music too loud in chapter 1?", { did: "open" }),
         message(AUTHOR, "10:30", "No. It is fine with headphones.", { did: "close" }),
       ],
+    },
+    {
+      id: "e15d3a62-77a1-4c55-9f52-0d5f3c1b2a90",
+      open: false,
+      archived: true,
+      messages: [message(AUTHOR, "10:50", "The first chapter is too fast.", { platform: "mcp", did: "open" })],
     },
   ],
 };

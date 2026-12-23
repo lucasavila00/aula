@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT at, person, action FROM activity ORDER BY id DESC LIMIT ? OFFSET ?",
+  "query": "SELECT at, person, platform, action FROM activity ORDER BY id DESC LIMIT ? OFFSET ?",
   "describe": {
     "columns": [
       {
@@ -26,8 +26,19 @@
         }
       },
       {
-        "name": "action",
+        "name": "platform",
         "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "activity",
+            "name": "platform"
+          }
+        }
+      },
+      {
+        "name": "action",
+        "ordinal": 3,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -43,8 +54,9 @@
     "nullable": [
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "73239c2f07ba4cbdebf3367d060bf914ebd003b5525bf60816d356ce4206b80a"
+  "hash": "cecf03f62a8b912507b9ab69da30cd3d9b91ae1769f575b255648ecc2260ad67"
 }

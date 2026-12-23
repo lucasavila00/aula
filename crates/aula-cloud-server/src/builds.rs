@@ -18,7 +18,7 @@ use serde_json::json;
 use tokio::sync::{OwnedSemaphorePermit, watch};
 use tokio::time::timeout;
 
-use crate::activity::{Action, Draft, record};
+use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
 use crate::comments::close_fixed;
 use crate::making::make;
@@ -68,8 +68,9 @@ impl Order {
 pub async fn accept(server: &Arc<Server>, pushed: Pushed) -> Result<(), Failure> {
     let Pushed { project, branch, commit, person, first } = pushed;
     let draft = Draft::of(&server.database, &project, &branch).await?;
+    // The tool `remote` gave the token of the push.
     let action = if first { Action::DraftCreated(draft) } else { Action::DraftPushed(draft) };
-    start(server, Order { project, branch, commit, n: 1 }, person, &action).await?;
+    start(server, Order { project, branch, commit, n: 1 }, Actor::agent(&person), &action).await?;
     Ok(())
 }
 
@@ -120,12 +121,12 @@ fn warning(Finding { video, chapter, message, fix, rule }: Finding) -> Warning {
 }
 
 /// Starts the next build of the commit `commit` of a project, when its newest build is ended: the id of
-/// the new build, or why there is none. `person` retries, and the build counts for their hour.
+/// the new build, or why there is none. `by` retries, and the build counts for the hour of the person.
 pub async fn retry(
     server: &Arc<Server>,
     project: &ProjectRow,
     commit: &str,
-    person: String,
+    by: Actor<'_>,
 ) -> Result<Result<BuildId, String>, Failure> {
     let address = &project.address;
     if project.archived {
@@ -150,7 +151,7 @@ pub async fn retry(
     };
     let next = order.id();
     let draft = Draft::of(&server.database, &order.project, &order.branch).await?;
-    if start(server, order, person, &Action::BuildRetried(draft)).await? {
+    if start(server, order, by, &Action::BuildRetried(draft)).await? {
         return Ok(Ok(next));
     }
     Ok(Err(format!("{address}@{commit} has a newer build: call list, and retry its newest build")))
@@ -192,7 +193,7 @@ pub async fn copy_to_main(
     .execute(&mut *change)
     .await?;
     if inserted.rows_affected() > 0 {
-        record(&mut change, person, &published).await?;
+        record(&mut change, Actor::web(person), &published).await?;
         close_fixed(&mut change, project, draft, main).await?;
     }
     change.commit().await?;
@@ -214,11 +215,11 @@ pub async fn ended(server: &Server, id: &BuildId) -> Result<Build, Failure> {
 }
 
 /// Inserts the build `accepted` and runs it, when it is the next build of its commit and each other
-/// one is ended. Gives whether it did. `action` is what `person` did to start it.
+/// one is ended. Gives whether it did. `action` is what `by` did to start it.
 async fn start(
     server: &Arc<Server>,
     order: Order,
-    person: String,
+    by: Actor<'_>,
     action: &Action,
 ) -> Result<bool, Failure> {
     let id = order.id();
@@ -237,16 +238,16 @@ async fn start(
         order.branch,
         commit,
         order.n,
-        person,
+        by.person,
     )
     .execute(&mut *change)
     .await?;
     if inserted.rows_affected() == 0 {
         return Ok(false);
     }
-    record(&mut change, &person, action).await?;
+    record(&mut change, by, action).await?;
     change.commit().await?;
-    tokio::spawn(run(server.clone(), order, person));
+    tokio::spawn(run(server.clone(), order, by.person.to_owned()));
     Ok(true)
 }
 

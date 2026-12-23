@@ -65,6 +65,7 @@ One row for each action of a person or an agent in a project: a push, a publish,
 | `id` | `INTEGER`, primary key | No | The order of the actions. A higher id is a newer action. |
 | `at` | `TEXT` | No | The time of the action, ISO 8601. |
 | `person` | `TEXT` | No | The email of the person, or the subject from the identity provider. |
+| `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool. A push is `mcp`: its token comes from the tool `remote`. |
 | `action` | `TEXT` | No | The JSON of an `Action` (`crates/aula-cloud-server/src/activity.rs`), with the names of the time of the action. |
 
 For example:
@@ -168,6 +169,7 @@ One row for each thread of a draft: what a person wrote about the draft, and the
 | `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
 | `branch` | `TEXT` | No | `<draft>` |
 | `open` | `INTEGER` | No | `1`: the thread is open. `0`: it is closed. It is what the last message of the thread with a `did` says. |
+| `archived_at` | `TEXT` | Yes | The time when an agent took back the thread that it wrote ([ADR 55](../adr/55-an-agent-can-undo-only-its-own-action.md)), ISO 8601. The thread then stops no publish and takes no message. It is null for each other thread. |
 
 Index `draft_threads_draft` on `project`, `branch`.
 
