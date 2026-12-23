@@ -1,4 +1,4 @@
-// What the page of a project with nothing published says: the two steps to its first video, each with a text to copy.
+// The two steps to a first video, each with a text to copy.
 import type { Capabilities } from "@beff/diy";
 import { Button } from "@cloudflare/kumo";
 import { type ReactNode, useState } from "react";
