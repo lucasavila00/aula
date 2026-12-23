@@ -34,7 +34,7 @@ pnpm install
 - Hard-wire good defaults. Do not add settings, flags or version fields unless something must vary.
 - Dead code fails CI (knip, `cargo shear`, rustc's `dead_code`): delete it. Make a Rust item `pub` only when another crate uses it.
 - Until aula v1, we can reset an aula-cloud install ([ADR 27](docs/adr/27-cloud-reset-before-v1.md)): write no code that supports the stored files or the links of an older release. Change the layout of the files or a link format in place.
-- A change of the tables of aula-cloud is a new file in `crates/aula-cloud-server/migrations/` ([ADR 46](docs/adr/46-cloud-server.md#the-migrations)). A released file never changes.
+- Change the tables of aula-cloud in place too, in their one file ([ADR 46](docs/adr/46-cloud-server.md#the-migrations)).
 
 ## Errors
 

@@ -225,6 +225,6 @@ docker start aula-cloud
    docker rm aula-cloud
    ```
 
-The new version changes the tables of the database when it starts. To go back to the old version, put back the backup.
+To go back to the old version, put back the backup.
 
 The app does not answer during the change. A build that runs gets the state `stopped`: retry it.

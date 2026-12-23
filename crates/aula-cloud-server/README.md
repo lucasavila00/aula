@@ -56,13 +56,13 @@ chat. `src/limits.rs` counts the calls of the tools.
 
 ## Change a query or a table
 
-The build checks each query with the data in `.sqlx/`. A change of the tables is a new file in
-`migrations/`. After a change of a query or of the tables, write the data again, with `sqlx-cli`
-0.9:
+`migrations/0001_tables.sql` has the tables: `docs/adr/46-cloud-server.md`, "The migrations", says how to
+change it. The build checks each query with the data in `.sqlx/`. After a change of a query or of the
+tables, write the data again, with `sqlx-cli` 0.9:
 
 ```sh
 export DATABASE_URL=sqlite:/tmp/aula-cloud.sqlite
-cargo sqlx database setup
+cargo sqlx database reset -y
 cargo sqlx prepare
 ```
 
