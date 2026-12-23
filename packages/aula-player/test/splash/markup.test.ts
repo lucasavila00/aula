@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import { keepChoice, type SettingStore, siteStore, viewer } from "../../src/settings.ts";
 import { SPLASH_STYLE, splashScript } from "../../src/splash/markup.ts";
-import { PAGE_STYLE, PAGE_TOKENS } from "aula-engine";
+import { PAGE_DATA_ID, PAGE_STYLE, PAGE_TOKENS } from "aula-engine";
 
 /** The channels of a colour "#rrggbb", from 0 to 255. */
 const channels = (hex: string): number[] => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
@@ -55,10 +55,15 @@ test("the splash has no colour of its own: it uses the page tokens (#1270)", () 
   expect(PAGE_STYLE).toContain(':root[data-mode="dark"]');
 });
 
-/** The mode that the splash script sets on a page whose base URL is `baseURI`, with the origin's
- * `localStorage` `store` (none when the page keeps no settings), in a browser whose own mode is
+/** The mode that the splash script sets on a page of the host `host` whose base URL is `baseURI`, with
+ * the origin's `localStorage` `store` (none when the page keeps no settings), in a browser whose own mode is
  * light. */
-const splashMode = (store: SettingStore, baseURI: string, kept: boolean): string | null | undefined => {
+const splashMode = (
+  store: SettingStore,
+  host: "static" | "cloud",
+  baseURI: string,
+  kept: boolean,
+): string | null | undefined => {
   let mode: string | null | undefined;
   runInNewContext(splashScript(kept), {
     URL,
@@ -67,6 +72,8 @@ const splashMode = (store: SettingStore, baseURI: string, kept: boolean): string
     addEventListener: () => undefined,
     document: {
       baseURI,
+      getElementById: (id: string) =>
+        id === PAGE_DATA_ID ? { textContent: JSON.stringify({ host: { kind: host } }) } : null,
       documentElement: {
         setAttribute: (name: string, value: string) => {
           if (name === "data-mode") mode = value;
@@ -77,7 +84,7 @@ const splashMode = (store: SettingStore, baseURI: string, kept: boolean): string
   return mode;
 };
 
-test("the splash script reads the mode under the key of the page's site, the key the app keeps it under (#1528)", () => {
+test("the splash script reads the mode under the key that the app keeps it under, on a static site (#1528) and on aula-cloud (#2794)", () => {
   const entries = new Map<string, string>();
   const origin: SettingStore = {
     getItem: (key) => {
@@ -91,11 +98,15 @@ test("the splash script reads the mode under the key of the page's site, the key
       entries.delete(key);
     },
   };
-  keepChoice(siteStore(origin, "https://example.com/aula/en/"), "mode", viewer("dark"));
-  expect(splashMode(origin, "https://example.com/aula/en/", true)).toBe("dark");
-  expect(splashMode(origin, "https://example.com/aula/en/index.html", true)).toBe("dark");
+  keepChoice(siteStore(origin, "static", "https://example.com/aula/en/"), "mode", viewer("dark"));
+  expect(splashMode(origin, "static", "https://example.com/aula/en/", true)).toBe("dark");
+  expect(splashMode(origin, "static", "https://example.com/aula/en/index.html", true)).toBe("dark");
   // Another site of the origin: the browser's mode.
-  expect(splashMode(origin, "https://example.com/aula/pt-br/", true)).toBe("light");
+  expect(splashMode(origin, "static", "https://example.com/aula/pt-br/", true)).toBe("light");
+  // aula-cloud: each build reads the mode that the page of another build kept.
+  expect(splashMode(origin, "cloud", "https://media.example.com/s/one/", true)).toBe("light");
+  keepChoice(siteStore(origin, "cloud", "https://media.example.com/s/one/"), "mode", viewer("dark"));
+  expect(splashMode(origin, "cloud", "https://media.example.com/s/two/", true)).toBe("dark");
 });
 
 test("the splash script of the player lite sets the browser's mode in a blob: document", () => {
@@ -105,5 +116,5 @@ test("the splash script of the player lite sets the browser's mode in a blob: do
     setItem: () => undefined,
     removeItem: () => undefined,
   };
-  expect(splashMode(store, "blob:https://claude.ai/0a1b2c3d", false)).toBe("light");
+  expect(splashMode(store, "cloud", "blob:https://claude.ai/0a1b2c3d", false)).toBe("light");
 });

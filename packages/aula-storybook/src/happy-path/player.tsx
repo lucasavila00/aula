@@ -117,7 +117,7 @@ export function PlayerAt({ moment, mode }: { readonly moment: Moment; readonly m
   // A plain ref callback (#1554): it opens the page of the player in the new frame.
   const open = (frame: HTMLIFrameElement | null | undefined): void => {
     if (frame == null) return;
-    siteStore(localStorage, SITE).setItem(SETTINGS.mode.key, JSON.stringify(SETTINGS.mode.keep(mode)));
+    siteStore(localStorage, "static", SITE).setItem(SETTINGS.mode.key, JSON.stringify(SETTINGS.mode.keep(mode)));
     const { folder, show }: MomentPage = MOMENTS[moment];
     const start = async (): Promise<void> => {
       const page = frame.contentDocument;

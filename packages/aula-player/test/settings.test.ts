@@ -20,7 +20,7 @@ import {
   viewer,
   writeSetting,
 } from "../src/settings.ts";
-import { siteKey } from "../src/site-key.ts";
+import { settingKey } from "../src/site-key.ts";
 
 /** Each narration language. */
 const LANGUAGES = CATALOG.languages.map((row) => row.language);
@@ -103,11 +103,11 @@ test("a kept voice that does not speak the language of the repository is the vid
     }
 });
 
-test("each setting kept on one site is not seen on another site of the same origin (#1528)", () => {
+test("each setting kept on one static site is not seen on another site of the same origin (#1528)", () => {
   const origin = memory({});
-  const en = siteStore(origin, "https://example.com/aula/en/");
-  const ptBr = siteStore(origin, "https://example.com/aula/pt-br/");
-  const top = siteStore(origin, "https://example.com/");
+  const en = siteStore(origin, "static", "https://example.com/aula/en/");
+  const ptBr = siteStore(origin, "static", "https://example.com/aula/pt-br/");
+  const top = siteStore(origin, "static", "https://example.com/");
   const picked: Choices = {
     narrator: viewer("aula/george"),
     captions: viewer({ on: false, size: "large" }),
@@ -139,15 +139,33 @@ test("each setting kept on one site is not seen on another site of the same orig
       .toSorted(),
   );
   // A page of a video has a `<base href>` at the site root: the same keys as the root page.
-  expect(siteStore(origin, "https://example.com/aula/en/some-video/../").getItem(SETTINGS.mode.key)).toBe(
+  expect(siteStore(origin, "static", "https://example.com/aula/en/some-video/../").getItem(SETTINGS.mode.key)).toBe(
     '{"mode":"dark"}',
   );
-  expect(siteKey("https://example.com/aula/en/index.html", SETTINGS.mode.key)).toBe("/aula/en/aula.mode");
+  expect(settingKey("static", "https://example.com/aula/en/index.html", SETTINGS.mode.key)).toBe("/aula/en/aula.mode");
   // The reset removes the key of its site only.
   ptBr.setItem(SETTINGS.speed.key, '{"speed":2}');
   keepChoice(en, "speed", VIDEO);
   expect(readSettings(en, pageVoices("en")).speed).toEqual(VIDEO);
   expect(readSettings(ptBr, pageVoices("pt-br")).speed).toEqual(viewer(2));
+});
+
+test("each setting kept on one build of aula-cloud is seen on each other build, under a key with no path (#2794)", () => {
+  const origin = memory({});
+  const one = siteStore(origin, "cloud", "https://media.example.com/s/one/");
+  const two = siteStore(origin, "cloud", "https://media.example.com/s/two/");
+  keepChoice(one, "speed", viewer(1.5));
+  keepChoice(one, "narrator", viewer("aula/george"));
+  expect([...origin.entries.keys()].toSorted()).toEqual([SETTINGS.narrator.key, SETTINGS.speed.key]);
+  expect(readSettings(two, pageVoices("en"))).toMatchObject({
+    speed: viewer(1.5),
+    narrator: viewer("aula/george"),
+  });
+  // A video that does not offer the voice uses its own, and the other videos keep the pick.
+  expect(readSettings(two, ["phonon/hugh"]).narrator).toEqual(VIDEO);
+  expect(readSettings(one, pageVoices("en")).narrator).toEqual(viewer("aula/george"));
+  keepChoice(two, "speed", VIDEO);
+  expect(readSettings(one, pageVoices("en")).speed).toEqual(VIDEO);
 });
 
 test("the captions parser takes the valid shapes, and ignores the fields that it does not know", () => {

@@ -66,9 +66,9 @@ const app = await createApp(platform, {
   // A worker of the pool: the entry chunk `pool-worker` (vite.ts).
   worker: new URL(/* @vite-ignore */ AULA_FILE_POOL_WORKER, import.meta.url),
   startWorker: (url, name) => new Worker(url, { type: "module", name }),
-  // The settings of this site only (#1528): every site of the origin has its own keys. The base
+  // The settings of this static site (#1528), or of the install of aula-cloud (#2794). The base
   // URL is the site root's now, before the URL changes.
-  settings: siteStore(localStorage, root.href),
+  settings: siteStore(localStorage, data.host.kind, root.href),
   // undefined when the page is not a secure context.
   caches: window.isSecureContext ? caches : null,
   // The weight file of the default voice of the language, from the request of the page's head
