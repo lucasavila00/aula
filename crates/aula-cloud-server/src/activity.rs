@@ -53,7 +53,12 @@ pub enum Action {
     DraftClosed(Draft),
     BuildRetried(Draft),
     CommentCreated(OnVideo),
-    CommentClosed(OnVideo),
+    CommentClosed {
+        #[serde(flatten)]
+        on: OnVideo,
+        /// Why the person closed it.
+        closed_text: String,
+    },
 }
 
 /// The draft of an action. Its fields are fields of the variant, with the same rule.
@@ -104,8 +109,10 @@ impl Action {
             Self::CommentCreated(OnVideo { video_title, project_name, .. }) => {
                 format!("commented on the video {video_title} in {project_name}")
             }
-            Self::CommentClosed(OnVideo { video_title, project_name, .. }) => {
-                format!("closed a comment on the video {video_title} in {project_name}")
+            Self::CommentClosed { on: OnVideo { video_title, project_name, .. }, closed_text } => {
+                format!(
+                    "closed a comment on the video {video_title} in {project_name}: \"{closed_text}\""
+                )
             }
         }
     }

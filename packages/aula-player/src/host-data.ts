@@ -58,7 +58,8 @@ export interface Offered {
   readonly initial: string;
   /** The voices that have finished cues: the player downloads their audio. */
   readonly prepared: readonly string[];
-  /** `prepared`, then the live voices of the page, each id one time. */
+  /** The one voice of `prepared`; or, when `prepared` has two or more, these and then the live
+   * voices of the page, each id one time. */
   readonly voices: readonly string[];
 }
 
@@ -68,5 +69,6 @@ export function offeredNarrators(host: PageHost, video: string, live: readonly s
   if (pick == null || !pick.preNarrators.includes(pick.narrator))
     throw new Error(`the host has no initial pre-narrator of ${video}`);
   const prepared = Array.from(new Set(pick.preNarrators));
-  return { initial: pick.narrator, prepared, voices: Array.from(new Set([...prepared, ...live])) };
+  const voices = prepared.length === 1 ? prepared : Array.from(new Set([...prepared, ...live]));
+  return { initial: pick.narrator, prepared, voices };
 }

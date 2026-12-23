@@ -1,5 +1,7 @@
 // What a person can ask the agent about a playlist and about a video: the items of their "…" menus, and
-// the prompt of each. The app does none of this itself: the agent works in a clone of the project.
+// the prompt of each. Then what they ask about a comment in a draft. The app does none of this itself: the agent works in a clone of the project.
+
+import type { BranchProps, Comment } from "./generated/contract.ts";
 
 /** What a prompt names. */
 export interface PromptOf {
@@ -11,9 +13,8 @@ export interface PromptOf {
   readonly last: string;
 }
 
-/** An item of a menu, and its dialog. */
-export interface Prompt {
-  readonly item: string;
+/** The dialog of a prompt. */
+export interface PromptText {
   readonly title: string;
   /** What the agent does, when it is not a change in a draft. */
   readonly description?: string | null | undefined;
@@ -21,6 +22,12 @@ export interface Prompt {
   readonly example?: string | null | undefined;
   /** What else the person can ask for. */
   readonly options?: readonly string[] | null | undefined;
+  readonly text: string;
+}
+
+/** An item of a menu, and its dialog. */
+export interface Prompt extends Omit<PromptText, "text"> {
+  readonly item: string;
   readonly text: (names: PromptOf) => string;
 }
 
@@ -98,3 +105,18 @@ export const VIDEO_PROMPTS: readonly Prompt[] = [
     text: ({ project, it }) => `In the aula-cloud project ${project}, remove ${it}. Show me the draft.`,
   },
 ];
+
+/** The prompt about a comment whose sentence the draft `branch` removes. */
+export const commentPrompt = (
+  { address, branch }: Pick<BranchProps, "address" | "branch">,
+  { id, text, sentence }: Comment,
+): PromptText => ({
+  title: "Ask your agent about this comment",
+  description: "Your agent looks if the draft does what the comment asks. Copy this and give it to your agent.",
+  text: [
+    `In the aula-cloud project with the address ${address}, look at the comment ${id} and the draft ${branch}.`,
+    `The comment is ${quoted(text)}, on the sentence ${quoted(sentence)}, which the draft removes.`,
+    "Look if the draft does what the comment asks. If it does not, correct the draft and push it.",
+    "Then add the comment to the list of the draft with the tool fixes. Keep the comments that the list already has.",
+  ].join(" "),
+});

@@ -630,10 +630,10 @@ export function banner({
   return { initial, picked: narrator.value };
 }
 
-/** True when the row `item` of the menu shows: the Narrator row when the player offers a voice, the Appearance
- * row when neither the host nor the video sets the mode. */
+/** True when the row `item` of the menu shows: the Narrator row when the player offers a voice (on a
+ * page of a host, two or more), the Appearance row when neither the host nor the video sets the mode. */
 export function rowShown(state: UiState, item: ItemId): boolean {
-  if (item === "narrator") return state.voices.length > 0;
+  if (item === "narrator") return state.voices.length > (state.prepared == null ? 0 : 1);
   return item !== "mode" || (!state.hostMode && forcedMode(state) == null);
 }
 
@@ -1161,15 +1161,22 @@ export function reduce(state: UiState, event: UiEvent): Step {
       return pick(answer(state), viewer(defaultVoice(state)));
     case "cancel click":
       return cancel(state);
-    case "offer narrators":
-      return same({
+    case "offer narrators": {
+      const next = {
         ...state,
         prepared: event.prepared,
         voices: event.voices,
         hostNarrator: event.initial,
         settings: { ...state.settings, narrator: event.narrator },
         videoValues: { ...state.videoValues, narrator: event.initial },
-      });
+      };
+      if (rowShown(next, "narrator")) return same(next);
+      // The video has one voice: a pick on the video before does not go on here.
+      return {
+        state: { ...next, picking: null },
+        effects: [{ kind: "cancel load" }, { kind: "expect", voice: null }],
+      };
+    }
     case "kept":
       return kept(state, event);
     case "catalog":
