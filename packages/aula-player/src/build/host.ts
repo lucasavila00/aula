@@ -1,5 +1,5 @@
 // The build in its worker of the pool (build-task.ts starts it): the video build of
-// aula-video (`localVideos`) over the page's workspace and the narrator, with its state
+// aula-video (`localVideos`) over the page's repository and the narrator, with its state
 // posted to the page.
 //
 // `aula build` supplies a prebuilt bundle for each video: the build worker loads the
@@ -38,8 +38,8 @@ import {
   thumbnailScene,
   type VoiceCapability,
   wordsReady,
-  type WorkspaceCapability,
-  workspaceHost,
+  type RepositoryCapability,
+  bundledRepositoryHost,
 } from "aula-project";
 import { slideTextScene } from "../slide-text.ts";
 import { effectiveVoice, type VoiceChoice } from "aula-voice";
@@ -80,13 +80,13 @@ export type BuildWorkerIo =
   | StageCapability
   | TexCapability
   | VoiceCapability
-  | WorkspaceCapability;
+  | RepositoryCapability;
 export type BuildWorkerCapabilities = Capabilities<BuildWorkerIo>;
 
-/** The build over the page's workspace, with the player's setting of the voice `voices` at the
+/** The build over the page's repository, with the player's setting of the voice `voices` at the
  * start: `post` posts a message to the page, and `sendSlides` sends a chapter's slides straight to
  * the render worker, with the scene and text buffers transferred. Give it each message of
- * the page but the answers of its files (build-task.ts gives those to `workspace`). */
+ * the page but the answers of its files (build-task.ts gives those to `repository`). */
 export function buildHost(
   capabilities: BuildWorkerCapabilities,
   post: (message: FromBuild, transfer: Transferable[]) => void,
@@ -103,7 +103,7 @@ export function buildHost(
     const loaded = await built.projects();
     await wordsReady(capabilities);
     const found = loaded.project(name);
-    if (found == null) throw new Error(`the ${what} of the video ${name}, which the workspace does not have`);
+    if (found == null) throw new Error(`the ${what} of the video ${name}, which the repository does not have`);
     const project = await found;
     return project._tag === "Left" ? null : project.right;
   };
@@ -135,7 +135,7 @@ export function buildHost(
    * waits for the engine and MathJax only: it loads no chapter. */
   const prepareThumbnail = async (name: string): Promise<ThumbnailDraw> => {
     await wordsReady(capabilities);
-    const site = await capabilities.workspace.videos();
+    const site = await capabilities.repository.videos();
     const failed = (problems: readonly Diagnostic[]): Thumbnailed => ({
       scene: null,
       problem: problems[0]?.message ?? `the thumbnail of the video ${name} has an error`,
@@ -148,7 +148,7 @@ export function buildHost(
     const bundle = await openBundle(capabilities, site, name);
     if (bundle._tag === "Left") return error(bundle.left);
     const { media, read } = fileReader(bundle.right);
-    const host = workspaceHost(await plainFrames(capabilities), media);
+    const host = bundledRepositoryHost(await plainFrames(capabilities), media);
     const entry = await entryVideos(capabilities, bundle.right, host, capabilities.modules);
     if (entry._tag === "Left") return error(entry.left);
     const video = entry.right.videos.find((one) => one.id === name);

@@ -24,8 +24,14 @@ import {
 import type { Pauses } from "./video-types.ts";
 import { plainFrames } from "aula-video";
 
-import type { ListedWorkspace } from "./videos.ts";
-import { type LoadFile, type LocalVideo, loadBuiltVideos, loadProject, workspaceHost } from "./workspace.ts";
+import type { ListedRepository } from "./videos.ts";
+import {
+  type LoadFile,
+  type LocalVideo,
+  loadBuiltVideos,
+  loadProject,
+  bundledRepositoryHost,
+} from "./loaded-repository.ts";
 
 /** A video of the site list: its id, and the URL of the folder of its bundle from the site root
  * (`<id>/`), and the name of its manifest in that folder (`aula-bundle-<hash>.json`). */
@@ -44,7 +50,7 @@ export interface SiteBundles {
 
 /** The files of the page: its site list (null when the page has no files), and the bytes of a file of the bundle of a video, by its path
  * from the folder of the bundle (`aula-bundle-<hash>.json`, `media/a-<hash>.png`). */
-export interface WorkspaceFiles {
+export interface RepositoryFiles {
   videos(): Promise<SiteBundles | null | undefined>;
   file(video: string, path: string): Promise<Uint8Array>;
 }
@@ -54,14 +60,14 @@ export interface WorkspaceFiles {
  * repository (a clip of an `embed`, a picture of `m.Image`, a font file), null when the bundle has
  * no such file. A Left is the error of a manifest that this player does not read. */
 export async function openBundle(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability | WorkspaceCapability>,
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability | RepositoryCapability>,
   site: SiteBundles,
   id: string,
 ): Promise<Either<Diagnostic[], { entry: string; bytes: (path: string) => Promise<Uint8Array | null | undefined> }>> {
   const listed = site.videos.find((one) => one.id === id);
   if (listed == null) return { _tag: "Left", left: [] };
   const engine = await getEngineMemoized(capabilities);
-  const manifest = new TextDecoder().decode(await capabilities.workspace.file(id, listed.manifest));
+  const manifest = new TextDecoder().decode(await capabilities.repository.file(id, listed.manifest));
   const read = engineCall(capabilities, () => engine.site.readBundle(id, manifest, site.aula));
   if (read._tag === "Left") return { _tag: "Left", left: [read.left] };
   const media = new Map(read.right.media);
@@ -71,14 +77,14 @@ export async function openBundle(
       entry: `${listed.bundle}${read.right.entry}`,
       bytes: async (path) => {
         const file = media.get(path);
-        return file == null ? null : capabilities.workspace.file(id, file);
+        return file == null ? null : capabilities.repository.file(id, file);
       },
     },
   };
 }
 
 /** The files of the page. */
-export type WorkspaceCapability = Capability<"workspace", WorkspaceFiles>;
+export type RepositoryCapability = Capability<"repository", RepositoryFiles>;
 
 /** Imports the files of the bundle, by their paths from the site root. */
 export type ModulesCapability = Capability<"modules", LoadFile>;
@@ -128,13 +134,13 @@ export async function wordsReady(
  * loads from its bundle when it is built, one time (a keyed lazy of `lazies`, ADR 17): the build
  * imports the entry file of the bundle, takes the video, loads its chapters and reads its clips
  * then. */
-export async function listedWorkspace(
+export async function listedRepository(
   capabilities: Capabilities<
-    AssetsCapability | ModulesCapability | RunStorageCapability | StageCapability | TexCapability | WorkspaceCapability
+    AssetsCapability | ModulesCapability | RunStorageCapability | StageCapability | TexCapability | RepositoryCapability
   >,
   lazies: ReturnType<typeof Lazy.scope>,
-): Promise<ListedWorkspace> {
-  const site = await capabilities.workspace.videos();
+): Promise<ListedRepository> {
+  const site = await capabilities.repository.videos();
   capabilities.stage("engine");
   // No files: no videos.
   if (site == null) {
@@ -152,7 +158,7 @@ export async function listedWorkspace(
       return bundle;
     }
     const { media, read } = fileReader(bundle.right);
-    const host = workspaceHost(await plainFrames(capabilities), media);
+    const host = bundledRepositoryHost(await plainFrames(capabilities), media);
     const loaded = await loadBuiltVideos(capabilities, bundle.right, host, capabilities.modules);
     capabilities.stage("project");
     if (loaded._tag === "Left") return loaded;

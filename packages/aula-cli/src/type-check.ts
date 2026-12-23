@@ -9,7 +9,7 @@ import type { Capabilities } from "@beff/diy";
 import type { CompilerHost } from "typescript";
 
 import { type Diagnostic, error, parseJson } from "aula-engine";
-import { type BundledWorkspace, PROVIDED_IMPORTS, SOURCE_PREFIX } from "aula-project";
+import { type BundledRepository, PROVIDED_IMPORTS, SOURCE_PREFIX } from "aula-project";
 import type { FsCapability } from "aula-voice/program";
 
 import type { RepositoryModulesCapability, TypeScript } from "./capabilities.ts";
@@ -75,7 +75,7 @@ export async function typeErrors(
   root: string,
   entryName: string,
   entry: string,
-  { bundle, broken }: BundledWorkspace,
+  { bundle, broken }: BundledRepository,
 ): Promise<Diagnostic[]> {
   const ts = await capabilities.repositoryModules.typescript();
   const config = parseJson(

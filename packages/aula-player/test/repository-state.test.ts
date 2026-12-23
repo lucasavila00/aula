@@ -4,14 +4,14 @@ import { describe, expect, test } from "vitest";
 
 import type { Crash } from "aula-ui/crash";
 import {
-  type WorkspaceEffect,
+  type RepositoryEffect,
   next,
   type Open,
   start,
   title,
-  type Workspace,
-  type WorkspaceEvent,
-} from "../src/workspace.ts";
+  type RepositoryState,
+  type RepositoryEvent,
+} from "../src/repository-state.ts";
 
 const video = (name: string): Video => ({
   id: name,
@@ -38,22 +38,22 @@ const EMPTY = listing("series");
 const CRASH: Crash = { message: "boom", place: null, stack: [] };
 const EN_LABELS = (view: ViewName): string => uiStrings("en").views[view];
 
-const listed = (all: Listing, site: string | null | undefined): WorkspaceEvent => ({
+const listed = (all: Listing, site: string | null | undefined): RepositoryEvent => ({
   type: "listed",
   listing: all,
   site,
 });
 
 /** The state after each event, from `state`. */
-const run = (state: Workspace, ...events: WorkspaceEvent[]): Workspace =>
+const run = (state: RepositoryState, ...events: RepositoryEvent[]): RepositoryState =>
   events.reduce((now, event) => next(now, event, EN_LABELS).state, state);
 
 /** The effects of `event` in `state`. */
-const effects = (state: Workspace, event: WorkspaceEvent): readonly WorkspaceEffect[] =>
+const effects = (state: RepositoryState, event: RepositoryEvent): readonly RepositoryEffect[] =>
   next(state, event, EN_LABELS).effects;
 
 /** `state`, which must be open. */
-const open = (state: Workspace): Open => {
+const open = (state: RepositoryState): Open => {
   if (state.kind !== "open") throw new Error("the app crashed");
   return state;
 };
@@ -62,7 +62,7 @@ const open = (state: Workspace): Open => {
 const chosenB = (): Open => open(run(start(null, "video"), listed(LIBRARY, SITE), { type: "chose", name: "b" }));
 
 /** One state of each kind of list and choice, and the crashed state. */
-const states = (): Workspace[] => {
+const states = (): RepositoryState[] => {
   const opening = start(null, "video");
   return [opening, start("b", "video"), chosenB(), { kind: "crashed" }];
 };
@@ -71,7 +71,7 @@ const states = (): Workspace[] => {
 const opens = (): Open[] => states().filter((state): state is Open => state.kind === "open");
 
 /** Every kind of event. */
-const EVENTS: WorkspaceEvent[] = [
+const EVENTS: RepositoryEvent[] = [
   listed(TWO, SITE),
   listed(ONE, SITE),
   listed(LIBRARY, SITE),
@@ -84,7 +84,7 @@ const EVENTS: WorkspaceEvent[] = [
 
 describe("the rules, for each state and each event", () => {
   test("after a crash, no event changes the state; a later error goes to the bug report", () => {
-    const crashed: Workspace = { kind: "crashed" };
+    const crashed: RepositoryState = { kind: "crashed" };
     for (const event of EVENTS) {
       const step = next(crashed, event, EN_LABELS);
       expect(step.state).toBe(crashed);

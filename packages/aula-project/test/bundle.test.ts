@@ -1,6 +1,5 @@
 // The bundle of a repository is split at each `import()` (ADR 16): the entry file has the entry module
 // and what it imports with an `import` statement, and each lazy part is an entry file of its own.
-import * as esbuild from "esbuild-wasm";
 import { describe, expect, test } from "vitest";
 
 import { videoRun } from "@beff/aula";
@@ -11,14 +10,14 @@ import {
   type Bundle,
   bundle,
   bundleGraph,
-  bundleWorkspace,
+  bundleRepository,
   lazyOutputs,
   loadedInputs,
   PROVIDED_IMPORTS,
   resolvePackage,
   type Tree,
 } from "../src/bundle.ts";
-import { bundled, chapter, thumbnail, video } from "./repository-tree.ts";
+import { bundled, bundling, chapter, thumbnail, video } from "./repository-tree.ts";
 
 test(
   "the entry file loads no chapter: each chapter and the thumbnail are entry files of their own",
@@ -89,7 +88,7 @@ const files = {
 
 /** The bundle of `entry`; a Left fails the test. */
 async function bundledTree(t: Tree, entry: string): Promise<Bundle> {
-  const out = await bundle(esbuild, t, entry, imports);
+  const out = await bundle(bundling, t, entry, imports);
   expect(out._tag).toBe("Right");
   return out._tag === "Right"
     ? out.right
@@ -127,7 +126,7 @@ describe("bundle", () => {
   test("a syntax error names the original place", async () => {
     await using _run = await videoRun(await pageEngine());
     const broken = { ...files, "videos/first.ts": "export default (;\n" };
-    expect(await bundle(esbuild, tree(broken, {}), "videos/index.ts", imports)).toMatchObject({
+    expect(await bundle(bundling, tree(broken, {}), "videos/index.ts", imports)).toMatchObject({
       _tag: "Left",
       left: [
         {
@@ -152,7 +151,7 @@ describe("bundle", () => {
     const out = await bundledTree(tree(other, {}), "videos/index.ts");
     expect(entryCode(out)).toContain("42");
     const missing = { ...files, "videos/first.ts": `import x from "lodash";\nexport default x;\n` };
-    expect(await bundle(esbuild, tree(missing, {}), "videos/index.ts", imports)).toMatchObject({
+    expect(await bundle(bundling, tree(missing, {}), "videos/index.ts", imports)).toMatchObject({
       _tag: "Left",
       left: [
         {
@@ -248,7 +247,7 @@ describe("a package that is a link (#1072)", () => {
       real: (folder) => Promise.resolve(folder === "node_modules/kit" ? "kit" : null),
     };
     expect(await resolvePackage(t, "kit", "index.ts")).toBe("kit/index.ts");
-    const out = await bundleWorkspace(esbuild, t, "repository", "index.ts");
+    const out = await bundleRepository(bundling, t, "repository", "index.ts");
     if (out._tag !== "Right") throw new Error("the bundle failed");
     expect(out.right.inputs.toSorted()).toEqual(["index.ts", "kit/index.ts"]);
   });
@@ -257,7 +256,7 @@ describe("a package that is a link (#1072)", () => {
     await using _run = await videoRun(await pageEngine());
     const t: Tree = { ...tree(linked, {}), real: () => Promise.resolve(null) };
     expect(await resolvePackage(t, "kit", "index.ts")).toBe("node_modules/kit/index.ts");
-    const out = await bundleWorkspace(esbuild, t, "repository", "index.ts");
+    const out = await bundleRepository(bundling, t, "repository", "index.ts");
     if (out._tag !== "Right") throw new Error("the bundle failed");
     expect(out.right.inputs.toSorted()).toEqual(["index.ts", "node_modules/kit/index.ts"]);
   });
@@ -289,7 +288,7 @@ describe("the import of a file (#1127)", () => {
       },
       {},
     );
-    const out = await bundle(esbuild, t, "video/index.ts", imports);
+    const out = await bundle(bundling, t, "video/index.ts", imports);
     expect(out).toMatchObject({
       _tag: "Left",
       left: [
@@ -312,7 +311,7 @@ describe("the import of a file (#1127)", () => {
       },
       {},
     );
-    const out = await bundle(esbuild, t, "video/index.ts", imports);
+    const out = await bundle(bundling, t, "video/index.ts", imports);
     expect(out).toMatchObject({
       _tag: "Left",
       left: [
@@ -327,15 +326,15 @@ describe("the import of a file (#1127)", () => {
   });
 });
 
-describe("bundleWorkspace", () => {
+describe("bundleRepository", () => {
   test("a tree with no entry module is an error that names it", async () => {
     await using _run = await videoRun(await pageEngine());
     await expect(
-      bundleWorkspace(esbuild, tree({ "a/video.ts": "" }, { "": ["a"] }), "repo", "video.ts"),
+      bundleRepository(bundling, tree({ "a/video.ts": "" }, { "": ["a"] }), "repo", "video.ts"),
     ).rejects.toThrow("no video.ts in repo");
   });
 
-  test("produces a canonical WorkspaceBundle with placeholder externals", async () => {
+  test("produces a canonical RepositoryBundle with placeholder externals", async () => {
     await using _run = await videoRun(await pageEngine());
     const t = tree(
       {
@@ -349,7 +348,7 @@ describe("bundleWorkspace", () => {
       },
       {},
     );
-    const out = await bundleWorkspace(esbuild, t, "course", "index.ts");
+    const out = await bundleRepository(bundling, t, "course", "index.ts");
     expect(out._tag).toBe("Right");
     if (out._tag !== "Right") return;
     expect(out.right.bundle.name).toBe("course");

@@ -1,4 +1,4 @@
-// Load the videos of a repository the way the page does: from the canonical `WorkspaceBundle` of the
+// Load the videos of a repository the way the page does: from the canonical `RepositoryBundle` of the
 // synthetic entry that its `aula.json` declares, split at each `import()` (ADR 16). The host is the
 // compiler frontend: it bundles the repository with esbuild, checks its types (type-check.ts), writes the files to a scratch folder and
 // imports them (`repositoryModules`). Every command loads the repository through `withRepository`, which keeps the one bundle and
@@ -16,17 +16,18 @@ import type { Capabilities } from "@beff/diy";
 import { type LazyVideo, type NarrationLanguage, repositoryFindings, rulesOf } from "@beff/aula";
 
 import {
-  bundleWorkspace,
+  bundleRepository,
   partFindings,
   repositoryFacts,
   declaredEntryTree,
   noAulaJson,
   REPOSITORY_ENTRY,
   SOURCE_PREFIX,
-  type WorkspaceBundle,
+  type RepositoryBundle,
   type DeclaredModules,
+  type EsbuildCapability,
   loadBuiltVideos,
-  type LoadedWorkspace,
+  type LoadedRepository,
   type LoadFile,
   loadProject,
   type LocalVideo,
@@ -50,7 +51,7 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 
-import { getBundlerMemoized, diskTree, type DiskTree } from "./bundler.ts";
+import { diskTree, type DiskTree } from "./disk-tree.ts";
 import type { RepositoryModulesCapability } from "./capabilities.ts";
 
 import { tempFolder } from "./temp.ts";
@@ -81,9 +82,9 @@ export interface BuiltRepository {
   /** The folder of the tree of the bundle. */
   treeRoot: string;
   declared: DeclaredRepository;
-  bundle: WorkspaceBundle;
+  bundle: RepositoryBundle;
   inputs: string[];
-  workspace: LoadedWorkspace;
+  loaded: LoadedRepository;
   /** The ids of the videos of the run that loaded the repository (`run-videos`), in order. */
   ids: readonly string[];
   /** The video of the run `id` with its chapters (`loadProject`): a keyed lazy (ADR 17), so a video's
@@ -96,7 +97,7 @@ export interface BuiltRepository {
 /** A bundle of one repository, written to its scratch folder: the files stay until the run ends, so the lazy thunks of its videos still import them. */
 interface PreparedRepository {
   key: string;
-  bundle: WorkspaceBundle;
+  bundle: RepositoryBundle;
   inputs: string[];
   load: LoadFile;
   close(): Promise<void>;
@@ -124,7 +125,9 @@ const getRepositoryCacheMemoized = (capabilities: Capabilities<RunStorageCapabil
 
 /** Builds and writes the bundle of the repository `folder` for the scratch folder of a prepared repository. */
 async function prepareRepository(
-  capabilities: Capabilities<FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability>,
+  capabilities: Capabilities<
+    EsbuildCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability
+  >,
   folder: string,
   tree: DiskTree,
   treeRoot: string,
@@ -132,12 +135,7 @@ async function prepareRepository(
   key: string,
 ): Promise<Either<Diagnostic[], PreparedRepository>> {
   const withEntry = declaredEntryTree(tree, modules);
-  const bundled = await bundleWorkspace(
-    getBundlerMemoized(capabilities),
-    withEntry,
-    path.basename(folder),
-    REPOSITORY_ENTRY,
-  );
+  const bundled = await bundleRepository(capabilities, withEntry, path.basename(folder), REPOSITORY_ENTRY);
   if (bundled._tag === "Left") return bundled;
   const { bundle, inputs } = bundled.right;
   const entry = (await withEntry.read(REPOSITORY_ENTRY)) ?? fault("the repository has no entry", "report it");
@@ -147,7 +145,7 @@ async function prepareRepository(
     if (wrong.length > 0) return { _tag: "Left", left: wrong };
     typed.add(folder);
   }
-  const scratch = await tempFolder(capabilities, path.join(capabilities.repositoryModules.folder, "aula-workspace-"));
+  const scratch = await tempFolder(capabilities, path.join(capabilities.repositoryModules.folder, "aula-repository-"));
   const scratchPath = scratch.path;
   let closed = false;
   const close = async (): Promise<void> => {
@@ -181,7 +179,9 @@ async function prepareRepository(
 /** The bundle of the repository of `folder`: one time in the run for its declared modules, with its
  * files written to a scratch folder and mapped back through their source maps. */
 async function getPreparedRepository(
-  capabilities: Capabilities<FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability>,
+  capabilities: Capabilities<
+    EsbuildCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability
+  >,
   folder: string,
   tree: DiskTree,
   treeRoot: string,
@@ -202,7 +202,12 @@ async function getPreparedRepository(
  * not exist, and the errors of the bundle. The bundle is built one time in the run. */
 export async function withRepository<T>(
   capabilities: Capabilities<
-    AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability
+    | AssetsCapability
+    | EsbuildCapability
+    | FsCapability
+    | RepositoryModulesCapability
+    | RunStorageCapability
+    | SiteCapability
   >,
   repository: string,
   folder: string,
@@ -313,7 +318,7 @@ export async function withRepository<T>(
     declared,
     bundle,
     inputs: prepared.inputs,
-    workspace: loaded.right,
+    loaded: loaded.right,
     ids,
     project,
     host,
@@ -322,10 +327,10 @@ export async function withRepository<T>(
 
 /** The one video of a run of an open repository, as the engine's `run-videos` picked it when the
  * repository loaded (`BuiltRepository.ids`). Its chapters are not loaded. */
-export function selectVideo(built: Pick<BuiltRepository, "workspace" | "ids">): LazyVideo {
+export function selectVideo(built: Pick<BuiltRepository, "loaded" | "ids">): LazyVideo {
   const first = built.ids[0];
   if (built.ids.length !== 1 || first == null) throw new Error("aula: the engine picked no one video");
-  const found = built.workspace.videos.find((video) => video.id === first);
+  const found = built.loaded.videos.find((video) => video.id === first);
   if (found == null) throw new Error(`aula: no listed video ${first}`);
   return found;
 }
@@ -405,9 +410,9 @@ export async function repositoryRuleFindings(
 ): Promise<Diagnostic[]> {
   const { declared, treeRoot } = built;
   const relative = (at: string): string => path.relative(treeRoot, at).split(path.sep).join("/");
-  return await repositoryFindings(rulesOf(built.workspace.videos), declared.language, async () => {
+  return await repositoryFindings(rulesOf(built.loaded.videos), declared.language, async () => {
     const videos = await Promise.all(
-      built.workspace.videos.map(async (video) => {
+      built.loaded.videos.map(async (video) => {
         const project = ids.includes(video.id) ? await built.project(video.id) : null;
         if (project?._tag === "Right") return project.right;
         const at = definedAt(video, built.host);
@@ -426,7 +431,7 @@ export async function repositoryRuleFindings(
       {
         entry: relative(declared.entry),
         theme: declared.theme == null ? undefined : relative(declared.theme),
-        singleVideo: built.workspace.root === "video",
+        singleVideo: built.loaded.root === "video",
         root: relative(declared.folder),
         treeRoot: path.resolve(treeRoot),
         cwd: path.resolve(built.repository),
@@ -438,14 +443,14 @@ export async function repositoryRuleFindings(
 
 /** The videos of a repository and what it gives the site, after `resolveRepositoryProjects`. */
 interface ResolvedRepository {
-  root: LoadedWorkspace["root"];
+  root: LoadedRepository["root"];
   /** The `language` of the repository's `aula.json`. */
   language: NarrationLanguage;
   title: string;
-  description: LoadedWorkspace["description"];
-  series: LoadedWorkspace["series"];
+  description: LoadedRepository["description"];
+  series: LoadedRepository["series"];
   projects: LocalVideo[];
-  bundle: WorkspaceBundle;
+  bundle: RepositoryBundle;
   inputs: string[];
   /** `bundle.voices` of the repository's aula.json: `"all"`, or the voices that `--copy-cdn`
    * bundles besides the aula voice. */
@@ -460,7 +465,12 @@ interface ResolvedRepository {
  * `chapter-static-import` errors (ADR 16). */
 export async function resolveRepositoryProjects(
   capabilities: Capabilities<
-    AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability
+    | AssetsCapability
+    | EsbuildCapability
+    | FsCapability
+    | RepositoryModulesCapability
+    | RunStorageCapability
+    | SiteCapability
   >,
   repository: string,
 ): Promise<Either<Diagnostic[], ResolvedRepository>> {
@@ -483,11 +493,11 @@ export async function resolveRepositoryProjects(
     },
   );
   if (resolved._tag === "Left") return resolved;
-  const { declared, bundle, inputs, workspace, projects } = resolved.right;
+  const { declared, bundle, inputs, loaded, projects } = resolved.right;
   // The voices that `--copy-cdn` bundles besides the aula voice (#1560): `bundle.voices` of the
   // repository's aula.json.
   const bundledVoices = declared.bundle?.voices ?? [];
-  const { root: kind, title, description, series } = workspace;
+  const { root: kind, title, description, series } = loaded;
   return {
     _tag: "Right",
     right: {

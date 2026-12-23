@@ -1,7 +1,7 @@
-// The video build of the web app: one object over the workspace's projects and the narrator. The
+// The video build of the web app: one object over the repository's projects and the narrator. The
 // build keeps one video, the chosen one, and the player watches the state of its build.
 //
-// The build loads the workspace's projects (the project modules of the bundles) one time. A video loads
+// The build loads the repository's projects (the project modules of the bundles) one time. A video loads
 // its chapters only when it is built. The page lists the videos from the site list, so the build lists
 // nothing.
 //
@@ -120,11 +120,11 @@ import { effectiveVoice, type Speech, timeChapter, type Timing, type VoiceChoice
 import { building, errorsOf, type Facts, IDLE, type Loop, type LoopEvent, next } from "./build-loop.ts";
 
 import {
-  listedWorkspace,
+  listedRepository,
   type ModulesCapability,
   type StageCapability,
-  type WorkspaceCapability,
-} from "./built-workspace.ts";
+  type RepositoryCapability,
+} from "./built-repository.ts";
 import { type Due, workersNeeded } from "./schedule.ts";
 import {
   type BuildLike,
@@ -137,7 +137,7 @@ import {
   type Tuning,
   type VoiceCapability,
 } from "./video-types.ts";
-import { type LocalVideo, playerTheme } from "./workspace.ts";
+import { type LocalVideo, playerTheme } from "./loaded-repository.ts";
 
 /** The build error when the chosen name is not in the list (a rename,
  * a removal, or an empty list). The player shows it and keeps the app running. */
@@ -146,8 +146,8 @@ export const NOT_LISTED_CODE = "not-listed";
 /** The message of {@link NOT_LISTED_CODE}. */
 const notListedMessage = (name: string): string => `This video is not in the list (${name}).`;
 
-/** The listed videos of a workspace. */
-export interface ListedWorkspace {
+/** The listed videos of a repository. */
+export interface ListedRepository {
   /** The ids of the listed videos, in order. */
   ids: readonly string[];
   /** The listed video `id` with its chapters loaded (`loadProject`), one time for each id (a keyed
@@ -155,9 +155,9 @@ export interface ListedWorkspace {
   project(id: string): Promise<Either<Diagnostic[], LocalVideo>> | null | undefined;
 }
 
-/** The workspace's projects, loaded from the files now on each call; a Left has the diagnostics of
- * the workspace's code. */
-export type LoadProjects = () => Promise<ListedWorkspace>;
+/** The repository's projects, loaded from the files now on each call; a Left has the diagnostics of
+ * the repository's code. */
+export type LoadProjects = () => Promise<ListedRepository>;
 
 export type BuildCapabilities = Capabilities<
   AssetsCapability | RunStorageCapability | ClockCapability | VoiceCapability
@@ -874,7 +874,7 @@ async function hostedStems(
   return { _tag: "Right", right: stems };
 }
 
-/** The build over the listed projects of the page's files (`listedWorkspace`), with the player's
+/** The build over the listed projects of the page's files (`listedRepository`), with the player's
  * setting of the voice `voices` at the start, and the stems of the music from aula's hosted
  * files. A new load makes new lazies, then closes the ones of the load before (ADR 17). */
 export function localVideos(
@@ -886,7 +886,7 @@ export function localVideos(
     | StageCapability
     | TexCapability
     | VoiceCapability
-    | WorkspaceCapability
+    | RepositoryCapability
   >,
   voices: VoiceChoice,
 ): ReturnType<typeof videoBuild> {
@@ -899,7 +899,7 @@ export function localVideos(
       const before = scope;
       scope = lazies;
       await before?.[Symbol.asyncDispose]();
-      return listedWorkspace(capabilities, lazies);
+      return listedRepository(capabilities, lazies);
     },
     (files, loaded) => hostedStems(capabilities, files, loaded),
   );
@@ -927,7 +927,7 @@ export function videoBuild(
 ): {
   build: BuildLike;
   /** The projects: the stills and the slides read them. */
-  projects(): Promise<ListedWorkspace>;
+  projects(): Promise<ListedRepository>;
   /** The player's setting of the voice is now `value`, with the player at `place` of its
    * timeline: the build speaks and draws the chapters with the voice that it chooses for the
    * project, without resolving the entry again. */
@@ -966,8 +966,8 @@ export function videoBuild(
   /** The player's setting of the voice now. */
   let choice = voices;
   /** The projects, loaded one time. */
-  let loaded: Promise<ListedWorkspace> | null | undefined = null;
-  const getProjects = (): Promise<ListedWorkspace> => (loaded ??= loadProjects());
+  let loaded: Promise<ListedRepository> | null | undefined = null;
+  const getProjects = (): Promise<ListedRepository> => (loaded ??= loadProjects());
 
   /** Gives `event` to the loop of `build`, and runs the effects of the change: the loop starts
    * when the build starts building, the build drops the cues that the script no longer has at the
@@ -1005,7 +1005,7 @@ export function videoBuild(
     send(build, { type: "spoken", facts: build.facts(capabilities) });
   };
 
-  /** The project and the script of `build`. A Left has the diagnostics of the workspace's code: the
+  /** The project and the script of `build`. A Left has the diagnostics of the repository's code: the
    * player shows them. Null when a new setting or a halt came during the load. */
   const read = async (build: Build): Promise<Either<Diagnostic[], [LocalVideo, ScriptCue[][]]> | null | undefined> => {
     const fresh = (): boolean => build.loop.kind === "loading" && !build.loop.stale;

@@ -32,7 +32,7 @@ const LIBRARY = library(
 );
 
 /** The page at `path` with the list `listing`, as the app gives it: on a page of the list, the
- * workspace shows the list view (`main` has `data-view="list"`). */
+ * repository shows the list view (`main` has `data-view="list"`). */
 async function listed(path: string, listing: Listing, view?: "list" | null | undefined): Promise<TestPage> {
   const page = await openPage(path, {}, undefined, [], "en");
   shown(() => {

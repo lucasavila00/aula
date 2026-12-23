@@ -31,7 +31,7 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import { withProjectFonts } from "@beff/aula";
-import { ENTRY_HINT, type Tree, type WorkspaceBundle } from "./bundle.ts";
+import { ENTRY_HINT, type Tree, type RepositoryBundle } from "./bundle.ts";
 
 import type { Pauses, PlayerTheme } from "./video-types.ts";
 import { Parsers } from "./parsers.ts";
@@ -43,12 +43,12 @@ import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
  * file's source map). */
 export type LoadFile = (path: string) => Promise<{ url: string; exports: unknown }>;
 
-/** One project of the workspace, as the engine runs it. `walk`, `script`, `texts`, `render`,
+/** One project of the repository, as the engine runs it. `walk`, `script`, `texts`, `render`,
  * `thumbnail` and `slideText` run the code of the video: call them in an open `videoRun`. */
 export interface LocalVideo {
   /** The id of the video (`AulaVideo({ id })`): its URL. */
   id: string;
-  /** The file of its `AulaVideo` call, as the host names it (in a workspace: its path from the
+  /** The file of its `AulaVideo` call, as the host names it (in a repository: its path from the
    * root, such as `01-intro/video.ts`). */
   file: string;
   /** The place of its `AulaVideo` call. */
@@ -146,25 +146,24 @@ interface DrawnChapter {
   warnings: Diagnostic[];
 }
 
-/** The name of a frame's file in a workspace: its path from the root, or undefined for a URL. */
-const workspaceName = (file: string): string | undefined | null =>
-  /^[a-z][a-z0-9+.-]*:/.test(file) ? undefined : file;
+/** The name of a frame's file in a repository: its path from the root, or undefined for a URL. */
+const fileName = (file: string): string | undefined | null => (/^[a-z][a-z0-9+.-]*:/.test(file) ? undefined : file);
 
-/** The host of a workspace whose code runs from bundles: `frames` maps the bundles' frames back to
- * the workspace's files (paths from its root), and a frame in any other script (a URL) is glue.
+/** The host of a repository whose code runs from bundles: `frames` maps the bundles' frames back to
+ * the repository's files (paths from its root), and a frame in any other script (a URL) is glue.
  * An imported file has its path from the root of the tree too (`assetModule`), and `media` reads
  * it. There are no other files to look at, so each path is taken as a file. */
-export const workspaceHost = (frames: Host["frames"], media?: Host["media"] | null | undefined): Host => ({
+export const bundledRepositoryHost = (frames: Host["frames"], media?: Host["media"] | null | undefined): Host => ({
   frames,
-  name: workspaceName,
+  name: fileName,
   exists: () => true,
   ...(media ? { media } : {}),
 });
 
-/** The videos of a workspace, in order, with their chapters not loaded (`loadProject`), and what
+/** The videos of a repository, in order, with their chapters not loaded (`loadProject`), and what
  * its root gives the site: its kind, its title, its description and its series (`ResolvedRoot` of
  * `@beff/aula`). */
-export interface LoadedWorkspace {
+export interface LoadedRepository {
   root: Engine.ResolvedRoot["kind"];
   title: string;
   description: string | null | undefined;
@@ -249,17 +248,17 @@ function themePartOf(
   return { _tag: "Right", right: exported };
 }
 
-/** Loads the videos of an already-built `WorkspaceBundle` without touching any bundler: gets the
+/** Loads the videos of an already-built `RepositoryBundle` without touching any bundler: gets the
  * engine (`getEngineMemoized(capabilities)`), then the videos of its entry file (`entryVideos`)
  * and the text data of their language (`textEngine`). With `rules`, the theme `rules` of each video
  * stays (`aula check`); without it, the site and the page check nothing. */
 export async function loadBuiltVideos(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  bundled: Pick<WorkspaceBundle, "entry">,
+  bundled: Pick<RepositoryBundle, "entry">,
   host: Host,
   load: LoadFile,
   rules?: boolean | null | undefined,
-): Promise<Either<Diagnostic[], LoadedWorkspace>> {
+): Promise<Either<Diagnostic[], LoadedRepository>> {
   await getEngineMemoized(capabilities);
   const loaded = await entryVideos(capabilities, bundled, host, load);
   if (loaded._tag === "Left") return loaded;
@@ -271,15 +270,15 @@ export async function loadBuiltVideos(
   return { _tag: "Right", right: { ...loaded.right, videos } };
 }
 
-/** The videos of the entry file of an already-built `WorkspaceBundle`: it imports the file through
+/** The videos of the entry file of an already-built `RepositoryBundle`: it imports the file through
  * `load` (the host has written its files), and resolves each video for its own repository part, language
  * and warnings-are-errors mode. It loads no chapter. The caller has an aula run open (`videoRun`). */
 export async function entryVideos(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  bundled: Pick<WorkspaceBundle, "entry">,
+  bundled: Pick<RepositoryBundle, "entry">,
   host: Host,
   load: LoadFile,
-): Promise<Either<Diagnostic[], LoadedWorkspace>> {
+): Promise<Either<Diagnostic[], LoadedRepository>> {
   await getEngineMemoized(capabilities);
   const loaded = await importUserModule(() => load(bundled.entry));
   if (loaded._tag === "Left")

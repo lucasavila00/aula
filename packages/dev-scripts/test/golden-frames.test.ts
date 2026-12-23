@@ -25,6 +25,7 @@ import { narrationScript, type AssetsCapability, type RunStorageCapability, type
 import { timeChapter, type Timing } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/program";
+import type { EsbuildCapability } from "aula-project";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
@@ -39,8 +40,11 @@ const tested = await pageEngine();
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const GOLDEN = fileURLToPath(new URL("fixtures/golden-frames/", import.meta.url));
 const RESULTS = path.join(ROOT, "test-results/golden-frames");
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+const capabilities = Capabilities.create<
+  AssetsCapability | EsbuildCapability | FsCapability | RunStorageCapability | TexCapability
+>({
   ...tested,
+  esbuild: () => import("esbuild-wasm"),
   fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });
 

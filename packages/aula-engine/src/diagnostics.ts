@@ -24,7 +24,7 @@ export function planned<T>(capabilities: Capabilities<RunStorageCapability>, run
 }
 
 /** The diagnostics of anything thrown: Problems as they are, any other error as one diagnostic
- * (an AulaError and an engine error with their own, an error of a workspace module at its line,
+ * (an AulaError and an engine error with their own, an error of a repository module at its line,
  * as `host` names files). */
 export function diagnosticsOf(capabilities: Capabilities<RunStorageCapability>, e: unknown, host: Host): Diagnostic[] {
   return e instanceof Problems ? e.diagnostics : [diagnosticOf(capabilities, e, "", host)];
