@@ -1184,7 +1184,7 @@ const typicalBuildDetail = (state: "passed" | "failed" | "running", project: str
     ...row,
     endedTime: state === "running" ? null : "2 min ago",
     errors: state === "failed" ? failed.errors : null,
-    warnings: "",
+    warnings: [],
     videos: state === "passed" ? [videoLink("intro", "Introducing the video catalog")] : [],
     steps:
       state === "running"
@@ -1328,16 +1328,25 @@ export const buildTypicalWriter: BuildProps = {
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
-const WARNINGS = `intro, chapter 2: the narration waits 2.1 s for this move (narration-waits)
-  fix: start the move earlier, or make it shorter
-intro, chapter 5: the label "Revenue" covers the axis (layout-overlap)
-  fix: move one of them`;
+const WARNINGS = [
+  "intro, chapter 2: the narration waits 2.1 s for this move (narration-waits)\n  fix: start the move earlier, or make it shorter",
+  'intro, chapter 5: the label "Revenue" covers the axis (layout-overlap)\n  fix: move one of them',
+];
 /** A build that passed with warnings. */
 export const buildWarnings: BuildProps = {
   ...page(inVideos("demo-videos"), { codeMode: false }),
   build: { ...typicalBuildDetail("passed", "demo-videos"), warningCount: 2, warnings: WARNINGS },
   name: "Add the docs page and its screenshots",
   retryable: true,
+};
+/** A build that passed with more warnings than one page of the list has. */
+export const buildManyWarnings: BuildProps = {
+  ...buildWarnings,
+  build: {
+    ...buildWarnings.build,
+    warningCount: 378,
+    warnings: Array.from({ length: 189 }, () => WARNINGS).flat(),
+  },
 };
 /** A build that failed, and has warnings too. */
 export const buildFailedWarnings: BuildProps = {
