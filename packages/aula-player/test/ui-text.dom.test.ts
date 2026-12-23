@@ -81,8 +81,8 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
   expect(document.querySelector(".settings-button")?.getAttribute("aria-label")).toBe("Configurações");
   expect(document.querySelector(".play")?.getAttribute("aria-label")).toBe("Reproduzir");
   expect(document.querySelector(".fullscreen")?.getAttribute("aria-label")).toBe("Tela cheia");
-  // The side column: the view switch and the tabs.
-  expect([...document.querySelectorAll(".views a")].map((link) => link.textContent)).toEqual([
+  // The side column: the view switch (two links and the button of the Markdown) and the tabs.
+  expect([...document.querySelectorAll(".views [role=tab]")].map((tab) => tab.textContent)).toEqual([
     "Vídeo",
     "Artigo",
     "Markdown",
