@@ -12,8 +12,7 @@
 // center buttons of touch, the control bar (the seek bar with its ready parts, the part that is
 // being made and the label of a place, then a row of buttons with the settings button, the aula
 // link (aula's mark, #1532) and full screen), the player's own context menu (whose item opens
-// the Info dialog, as the Info row of the settings menu does), the "Next" button at the end
-// of a video, and the box of the dialogs.
+// the Info dialog, as the Info row of the settings menu does), and the box of the dialogs.
 
 import { iconHtml } from "aula-ui/icon";
 import { PAGE_PART, PLAYER_FOCUS } from "./focus.ts";
@@ -105,7 +104,6 @@ export function markup(strings: UiStrings): string {
         <div class="context-menu absolute left-[clamp(var(--aula-space-2),var(--aula-context-x,0px),100%_-_168px)] top-[clamp(var(--aula-space-2),var(--aula-context-y,0px),100%_-_60px)] z-10 w-40 rounded-lg bg-menu py-aula-2 text-[14px] text-fg" role="menu" aria-label="${controls.player}" hidden>
           <button class="block min-h-control w-full cursor-pointer border-0 bg-transparent px-aula-4 text-left text-inherit hover:bg-menu-hover focus-visible:-outline-offset-2 focus-visible:bg-menu-hover" type="button" role="menuitem" aria-haspopup="dialog">${controls.info}</button>
         </div>
-        <button class="next absolute bottom-[calc(var(--aula-bar-height)_+_var(--aula-space-4))] right-aula-4 z-6 col-start-1 row-start-2 cursor-pointer rounded-m border-0 bg-page-bg px-aula-4 py-aula-2 font-semibold text-page-fg hover:bg-accent-soft" hidden></button>
         <div class="dialogs absolute z-20 ${PAGE_PART}"></div>
       </div>
     </main>

@@ -1,8 +1,7 @@
 // The pages of a site and their order: the root of a site is a library (the landing page,
 // one row for each series), a series (its page) or a video (its player). A library has a page for
 // each series at `<site>/<series>/`. A video is at `<site>/<video>/` in each repository. The number of a
-// video is its place in its series. "Next" is the next video of its series, then the first video
-// of the next series. Pure functions of the `Listing`: `aula build` and the app read the same.
+// video is its place in its series. Pure functions of the `Listing`: `aula build` and the app read the same.
 
 import type { Listing, Series, Video } from "aula-engine";
 
@@ -35,31 +34,6 @@ export function shownAt(listing: Listing, id: string | null | undefined): Shown 
     if (video != null) return { kind: "video", video, series, index };
   }
   return null;
-}
-
-/** Formats the label of the next video's link ("Next: 4. Its title"), as the caller resolved it
- * in the language of its repository (#1459). */
-export type NextLabel = (position: string, title: string) => string;
-
-/** The video after the video `id`, with the label of its link (`label`, #1459): the next video
- * of its series, else the first video of the next series. Null for the last one. */
-export function nextOf(
-  listing: Listing,
-  id: string | null | undefined,
-  label: NextLabel,
-): { video: Video; label: string } | null | undefined {
-  const shown = id == null ? null : shownAt(listing, id);
-  if (shown?.kind !== "video") return null;
-  const inSeries = shown.series.videos[shown.index + 1];
-  if (inSeries != null) return { video: inSeries, label: label(String(shown.index + 2), inSeries.title) };
-  const at = listing.series.indexOf(shown.series);
-  const following = listing.series[at + 1]?.videos[0];
-  return following == null ? null : { video: following, label: label("1", following.title) };
-}
-
-/** The series after `series` on the site of `listing`, or null for the last one. */
-export function nextSeries(listing: Listing, series: Series): Series | null | undefined {
-  return listing.series[listing.series.indexOf(series) + 1];
 }
 
 /** The count of the chapters of `videos`, the title cards not included. */

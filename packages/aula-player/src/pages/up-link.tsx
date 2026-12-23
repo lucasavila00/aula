@@ -6,9 +6,6 @@ import { createLink } from "@tanstack/react-router";
 
 import { Icon } from "aula-ui/icon";
 
-/** A Kumo button that is a link of the router. */
-export const RouteButton = createLink(LinkButton);
-
 /** With a `kind` ("Playlist"), the link has that word before the name, and no "‹". */
 const UpButton = ({ children, kind, ...link }: LinkButtonProps & { readonly kind?: string | null | undefined }) => (
   <LinkButton
