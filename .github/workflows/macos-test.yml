@@ -1,0 +1,41 @@
+name: Test on macOS
+
+# Each day on main, and by hand (`gh workflow run macos-test.yml`): a Mac unpacks the aula program for macOS and
+# exports a video with it. ci.yml and publish.yml do not wait for this test: GitHub has few Macs, and sometimes
+# a job gets none. This workflow then fails: run it again by hand.
+on:
+  schedule:
+    - cron: "23 5 * * *" # UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    uses: ./.github/workflows/engine.yml
+
+  program-macos:
+    needs: engine
+    uses: ./.github/workflows/program-macos.yml
+
+  # It compiles no Rust: the setup takes the engine components from the cache.
+  test:
+    needs: program-macos
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/program
+      - run: |
+          codesign --verify --strict --verbose target/aula
+          [ "$(target/aula --commit)" = "$(git rev-parse HEAD)" ]
+      - uses: ./.github/actions/asset-cache
+        with:
+          files: program
+      - uses: ./.github/actions/ffmpeg
+      - run: >
+          pnpm exec vitest run packages/aula-cli/test/program/export.test.ts
+          -t "export writes a video with the voice, the frames and the captions"
+        timeout-minutes: 2

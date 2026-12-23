@@ -20,7 +20,7 @@ Each command of the CLI stops when the three installed versions are different (A
 | --- | --- |
 | Check | The commit is in `main`, the tag is `v` and the version of the three packages, and the version is newer than each version on npm and each GitHub release. ghcr.io has no image of it (`release-check.sh`). |
 | Engine | Builds the engine components one time, for all the steps below. |
-| Programs | Builds and packs the `aula` program for each system (`pack-program.sh`), and starts those for Linux. Linux builds the one for macOS too, and CI starts it on a Mac on each commit of `main`. |
+| Programs | Builds and packs the `aula` program for each system (`pack-program.sh`), and starts those for Linux. Linux builds the one for macOS too, and `macos-test.yml` tests it on a Mac each day, on `main`. |
 | Packages | Packs and checks the npm packages (`pack-check.sh`). |
 | Image build | Builds the image of aula-cloud, for Linux x64, as CI does (`pnpm build:cloud-image`). |
 | Draft | Makes a draft GitHub release with generated notes, the programs, their checksums and their build attestations. |
