@@ -290,9 +290,13 @@ impl Rules for English {
     }
 
     fn rule(core: &str) -> Option<String> {
-        let rules: [fn(&str) -> Option<String>; 9] =
-            [function, factorial, fraction, slash_pair, time, date, size, ordinal, plural];
+        let rules: [fn(&str) -> Option<String>; 8] =
+            [function, fraction, slash_pair, time, date, size, ordinal, plural];
         rules.iter().find_map(|rule| rule(core))
+    }
+
+    fn factorial(core: &str) -> Option<String> {
+        is_factorial(core, "!").then(|| format!("{core} factorial"))
     }
 
     /// `²` is "squared", `³` "cubed", and others "to the power of" the number (`⁻³`, `ⁿ`).
@@ -421,10 +425,9 @@ fn function(t: &str) -> Option<String> {
     Some(format!("{f}{prime} of {arg}"))
 }
 
-/// A factorial of one letter (`n!`): "n factorial".
-fn factorial(t: &str) -> Option<String> {
-    let l = t.strip_suffix('!')?;
-    (l.len() == 1 && l.chars().all(|c| c.is_ascii_lowercase())).then(|| format!("{l} factorial"))
+/// True when the middle `core` and its end marks `trail` are a factorial of one letter (`n!`).
+pub fn is_factorial(core: &str, trail: &str) -> bool {
+    trail.starts_with('!') && core.len() == 1 && core.chars().all(|c| c.is_ascii_lowercase())
 }
 
 /// A proper fraction with a small denominator (`1/2`, `3/4`): "one half", "three quarters". A
@@ -616,6 +619,8 @@ mod tests {
             ("f'(x)", "f prime of x"),
             ("O(n²).", "O of n squared."),
             ("n!", "n factorial"),
+            ("n!.", "n factorial."),
+            ("(n!)?", "(n factorial)?"),
             ("1/2", "one half"),
             ("3/4", "three quarters"),
             ("01/12", "zero one slash one two"),

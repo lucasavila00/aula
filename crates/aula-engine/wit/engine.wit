@@ -2080,6 +2080,14 @@ interface engine {
   /// `lexicon`: the problems that a `say` item with the same parts gives in `language`, the
   /// language of the narration.
   check-title: func(language: narration-language, place: location, parts: list<say-part>, lexicon: list<lexicon-entry>) -> list<diagnostic>;
+  /// What the voices of `aula` read for a `say` (of a paragraph, a heading or the title): its place,
+  /// its text as written, and the phonemes of its speech.
+  record say-reading { place: location, text: string, phonemes: string }
+  /// `aula tokens <chapter>`: the reading of each `say` of `cues`, the cues of one chapter of
+  /// `narration-script`, or only of its cue `cue`. `text` is the text of the chapter: none for the
+  /// title card, whose title is at `title`. A `say` that starts no sentence is a part of the reading
+  /// of the `say` where its sentence starts.
+  chapter-readings: func(language: narration-language, title: location, cues: list<script-cue>, text: option<chapter-text>, cue: option<u32>) -> result<list<say-reading>, diagnostic>;
   /// The words of one narration text whose reading is not clear, in the order of the text:
   /// each use. `words` is the words of a script cue (`script-cue.words`). A word that
   /// `pronounce` or the project lexicon decides is never in the list. `aula check` gives a note
@@ -2121,9 +2129,10 @@ interface engine {
   plan-command: func(command: string) -> command-plan;
   /// The language of `aula tokens` from `--language <tag>` (`language`, as given) and
   /// `--video <id>` (`video`, as given): the tag must be one of the catalog's, `--language`
-  /// takes no `--video`, and without `--video` a language is needed. A Left is a
-  /// `wrong-argument` diagnostic with the same text and the hint for `aula tokens`.
-  tokens-language: func(language: option<string>, video: option<string>) -> result<option<narration-language>, diagnostic>;
+  /// takes no `--video` and no chapter, and without `--video` and with no chapter (`chapters`
+  /// false) a language is needed. A Left is a `wrong-argument` diagnostic with the same text and
+  /// the hint for `aula tokens`.
+  tokens-language: func(language: option<string>, video: option<string>, chapters: bool) -> result<option<narration-language>, diagnostic>;
   /// The `version-mismatch` diagnostic when `@beff/aula` (`aula`) or `@beff/aula-method`
   /// (`method`) has another version than the running CLI `cli`; none when each installed
   /// package has the CLI's version (a package that is not installed is not compared).

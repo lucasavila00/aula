@@ -8,8 +8,8 @@ use aula_script::storyboard;
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, SayPart, ScriptCue, SpokenCue,
-    TimelineEntry, UnclearKind, UnclearWord,
+    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, SayPart, SayReading, ScriptCue,
+    SpokenCue, TimelineEntry, UnclearKind, UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
 fn texts(t: Vec<ChapterText>) -> Vec<aula_stage::ChapterText> {
@@ -365,6 +365,51 @@ pub(crate) fn narration_script(
         .collect())
 }
 
+/// `aula tokens <chapter>`: what the voices of `aula` read for each `say` of `cues`, the cues of one
+/// chapter, or of its cue `only`. `text` is the text of the chapter (none for the title card, whose
+/// title is at `title`). Each sentence has the phonemes of its speech ([`speech::speak`]), so a
+/// `say` that starts no sentence is in the reading of the `say` where its sentence starts.
+pub(crate) fn chapter_readings(
+    title: aula_stage::Place,
+    cues: Vec<ScriptCue>,
+    text: Option<ChapterText>,
+    only: Option<usize>,
+    front_end: FrontEnd,
+) -> Result<Vec<SayReading>, Diagnostic> {
+    let text = text.map(chapter_text);
+    let mut reader = Readings::new(Vec::new(), front_end);
+    let mut out: Vec<SayReading> = Vec::new();
+    for (i, cue) in cues.iter().enumerate().filter(|(i, _)| only.is_none_or(|k| k == *i)) {
+        let words = aula_stage::words(&cue.text);
+        // Cue 0 is the heading, or the title.
+        let paragraph = text.as_ref().zip(i.checked_sub(1)).and_then(|(t, k)| t.paragraphs.get(k));
+        let place = |word| match paragraph {
+            Some(p) => say_of(p, word),
+            None => text.as_ref().and_then(|t| t.place.as_ref()),
+        };
+        let ranges = aula_script::sentences::sentence_ranges(&cue.sentences, words.len())
+            .map_err(|message| crate::convert::err_code(message, None, "speech-sentences"))?;
+        let mut before = None;
+        for (first, end) in ranges {
+            let written = words[first..end].join(" ");
+            let phonemes = speech::sentence_phonemes(&mut reader, &cue.words[first..end])?;
+            let at = place(first).unwrap_or(&title);
+            match out.last_mut().filter(|_| before == Some(at)) {
+                Some(same) => {
+                    same.text = format!("{} {written}", same.text);
+                    same.phonemes = format!("{} {phonemes}", same.phonemes);
+                }
+                None => {
+                    let place = crate::convert::location(at);
+                    out.push(SayReading { place, text: written, phonemes });
+                }
+            }
+            before = Some(at);
+        }
+    }
+    Ok(out)
+}
+
 /// The narration of a chapter from its script cues and the speech of each cue.
 pub(crate) fn chapter_narration(
     cues: Vec<ScriptCue>,
@@ -492,7 +537,7 @@ pub(crate) fn load_g2p(front_end: FrontEnd, model: &[u8]) -> Result<(), Diagnost
     let fail = |e: String| crate::convert::err_code(e, None, "g2p-load-error");
     let symbols = front_end.symbols();
     let g2p = NeuralG2p::new(front_end.language(), model).map_err(fail)?;
-    let other: String = g2p.symbols().concat().replace(|c| symbols.contains(c), "");
+    let other: String = g2p.symbols().iter().map(|s| symbols.other(s)).collect();
     if !other.is_empty() {
         return Err(fail(format!("the G2P model writes other symbols than the engine: {other:?}")));
     }
@@ -505,7 +550,7 @@ pub(crate) fn load_g2p(front_end: FrontEnd, model: &[u8]) -> Result<(), Diagnost
 fn read_neural(text: &str, front_end: FrontEnd) -> Result<Reading, Diagnostic> {
     if !text.contains(char::is_alphanumeric) {
         let mut marks = clean(text);
-        marks.retain(|c| front_end.symbols().contains(c));
+        marks.retain(|c| front_end.symbols().has(c));
         return Ok(Reading { phonemes: marks, guesses: Vec::new() });
     }
     G2P.with(|g| {

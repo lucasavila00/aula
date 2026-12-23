@@ -122,7 +122,19 @@ A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the sa
 
 ## tokens
 
-It reads JSON lines `{"id"?, "text"}` on stdin and writes the phonemes and token ids on stdout. With `--video <id>`, it uses the language and the lexicon of that video: use it to [test a reading](./narration.md#test-a-reading).
+Use it to [test a reading](./narration.md#test-a-reading).
+
+With `<chapter>` or `<chapter>:<line>`, it writes one JSON line for each `say`: `{"file", "line", "text", "phonemes"}`. The heading is the first line of a chapter, and chapter `0` has the title.
+
+```sh
+npx aula tokens --video <id> 2
+```
+
+- The phonemes are those that the `aula` voices speak, with the video lexicon and each `pronounce`.
+- A voice reads one sentence at a time. When a sentence continues in the next `say`, the line of the first `say` has the full sentence, and the next `say` has no line for it.
+- An error in the text of the chapter, in the title or in the lexicon stops the command. The moves do not run.
+
+With no chapter, it reads JSON lines `{"id"?, "text"}` on stdin and writes the phonemes and token ids on stdout. With `--video <id>`, it uses the language and the lexicon of that video.
 
 ```sh
 echo '{"id": "a", "text": "It costs $5."}' | npx aula tokens --video <id>

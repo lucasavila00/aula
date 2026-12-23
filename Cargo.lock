@@ -446,6 +446,7 @@ name = "aula-script"
 version = "0.1.0"
 dependencies = [
  "aula-stage",
+ "aula-voice-g2p",
 ]
 
 [[package]]

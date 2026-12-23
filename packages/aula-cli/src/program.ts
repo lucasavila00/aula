@@ -245,13 +245,16 @@ export async function runCommand(
     return (await diffSnapshots(capabilities, options.base, options.head)) ? 0 : 1;
   }
   if (command === "tokens") {
+    // With a chapter, it reads the `say`s of the video.
     // With --video, the texts are read with the lexicon of that video, in its language: a test of a
     // reading. With no --video, --language gives the language, with no lexicon.
     const given = args.values.get("--language");
     const videoArg = args.values.get("--video");
     const language = given == null ? undefined : String(given);
     const videoId = videoArg == null ? undefined : String(videoArg);
-    const chosen = planned(capabilities, () => engine.engine.tokensLanguage(language, videoId));
+    const chapters = args.positional.length > 0;
+    const chosen = planned(capabilities, () => engine.engine.tokensLanguage(language, videoId, chapters));
+    if (chapters) return await runOfVideo(capabilities, cwd, command, args);
     if (videoId == null) {
       const read = tokensFor(capabilities, chosen ?? fault("aula tokens needs --language"), {});
       return (await tokens(capabilities, read, lines())) ? 0 : 1;
@@ -273,7 +276,16 @@ export async function runCommand(
     const read = tokensFor(capabilities, video.language, video.theme.narration.lexicon);
     return (await tokens(capabilities, read, lines())) ? 0 : 1;
   }
-  // The commands of one video: the video of the repository, or `--video <id>` of its series.
+  return await runOfVideo(capabilities, cwd, command, args);
+}
+
+/** Runs the command `command` of one video: the video of the repository, or `--video <id>` of its series. */
+async function runOfVideo(
+  capabilities: Capabilities<CommandCapability>,
+  cwd: string,
+  command: CommandName,
+  args: Args,
+): Promise<number> {
   const repository = repositoryOf(cwd, args);
   const videoArg = args.values.get("--video");
   const found = await withRepository(

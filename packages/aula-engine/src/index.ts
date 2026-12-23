@@ -86,6 +86,7 @@ export type {
   Result,
   RoleFont,
   SayPart,
+  SayReading,
   ScriptCue,
   Sheet,
   SnapshotChapter,

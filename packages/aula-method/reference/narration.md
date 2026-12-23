@@ -117,12 +117,23 @@ theme: m.mergeTheme(theme, {
 
 ### Test a reading
 
+Give a chapter to see the reading of each of its `say`s, with the video lexicon and each `pronounce`:
+
+```sh
+npx aula tokens --video <id> <chapter>
+# {"file":"my-video/sizes.ts","line":22,"text":"The file is 4 GB.","phonemes":"ðə fˈaɪl ɪz fˈɔː ɡˈɪɡəbˌaɪts."}
+```
+
+Give a text on stdin to test a word that is not in a `say`. This form uses the video lexicon, and it has no `pronounce`:
+
 ```sh
 echo '{"text": "I like aula."}' | npx aula tokens --video <id>
 # {"batches":[{"phonemes":"aɪ lˈaɪk ˈaʊlə.","ids":[...]}]}
 ```
 
 Compare the `phonemes` with the reading that you want. Change the lexicon or `pronounce` until they agree.
+
+The phonemes are those of the `aula` voices, also when the narrator of the video is a Phonon voice. A Phonon voice reads the `say` of a reading, and `aula tokens` does not show it.
 
 ### Words whose reading is not clear
 

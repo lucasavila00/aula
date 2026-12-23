@@ -112,6 +112,10 @@ pub(crate) trait Rules {
     fn rule(core: &str) -> Option<String>;
     /// The words of a run of superscript characters after a character, or None.
     fn power(run: &str) -> Option<String>;
+    /// The words of the factorial of `core` (`n` of `n!`), or None.
+    fn factorial(_core: &str) -> Option<String> {
+        None
+    }
     /// The words of an amount with a letter for its size (`$1.5M`), or None.
     fn letter_amount(_core: &str) -> Option<String> {
         None
@@ -155,18 +159,30 @@ pub(crate) fn inline_form(text: &str) -> Option<(&str, &str, usize)> {
 /// The marks that can come before a word.
 pub const OPENING: &str = "(\"“‘'«¿¡";
 
-/// The marks that can end a token after a word: a full stop, a comma, a closing mark.
-pub const CLOSING: &str = ".,;:?)\"”’'»";
+/// The marks that end a sentence.
+pub const FINAL: &str = ".!?…";
 
-/// The opening marks, the middle and the closing marks of a token. A closing bracket stays in
-/// the middle when the middle opens it (`f(x)`).
+/// The marks that end a clause.
+pub const CLAUSE: &str = ",;:";
+
+/// The closing marks that can come after the mark of a sentence or a clause.
+pub const CLOSING: &str = "\"”’')]»";
+
+/// True for a mark that can end a token after its word.
+pub fn is_end_mark(c: char) -> bool {
+    [FINAL, CLAUSE, CLOSING].iter().any(|marks| marks.contains(c))
+}
+
+/// The opening marks, the middle and the end marks of a token. A closing bracket stays in the
+/// middle when the middle opens it (`f(x)`, `a[0]`).
 pub fn marks(t: &str) -> (&str, &str, &str) {
     let core = t.trim_start_matches(|c| OPENING.contains(c));
     let lead = &t[..t.len() - core.len()];
     let mut end = core.len();
     while let Some(c) = core[..end].chars().last() {
-        let open = core[..end].matches('(').count() >= core[..end].matches(')').count();
-        if !CLOSING.contains(c) || (c == ')' && open) {
+        let opened =
+            |open: char| core[..end].matches(open).count() >= core[..end].matches(c).count();
+        if !is_end_mark(c) || (c == ')' && opened('(')) || (c == ']' && opened('[')) {
             break;
         }
         end -= c.len_utf8();
@@ -468,6 +484,11 @@ fn say<R: Rules>(t: &str) -> String {
     if core.is_empty() {
         return t.to_string();
     }
+    if let Some(rest) = trail.strip_prefix('!')
+        && let Some(said) = R::factorial(core)
+    {
+        return format!("{lead}{said}{rest}");
+    }
     let rules: [&dyn Fn(&str) -> Option<String>; 8] = [
         &|c| symbol::<R>(c).map(str::to_string),
         &|c| unit_alone::<R>(c).map(str::to_string),
@@ -537,6 +558,40 @@ mod tests {
     #[test]
     fn marks_are_around_the_middle() {
         assert_eq!(marks("(f(x))."), ("(", "f(x)", ")."));
-        assert_eq!(marks("n!"), ("", "n!", ""));
+        assert_eq!(marks("a[0],"), ("", "a[0]", ","));
+        assert_eq!(marks("GB]…"), ("", "GB", "]…"));
+        assert_eq!(marks("(9.5%!\""), ("(", "9.5%", "!\""));
+        assert_eq!(marks("n!"), ("", "n", "!"));
+    }
+
+    #[test]
+    fn each_end_mark_gives_the_same_words() {
+        let say = |text: &str, language| {
+            let words: Vec<&str> = text.split(' ').collect();
+            spoken(&words, language)
+                .into_iter()
+                .filter(|w| !w.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        for (language, text, said) in [
+            (Language::English, "$20", "twenty dollars"),
+            (Language::English, "3.5 GB", "three point five gigabytes"),
+            (Language::English, "5 s", "five seconds"),
+            (Language::English, "9.5%", "nine point five percent"),
+            (Language::English, "3:00", "three o'clock"),
+            (Language::Portuguese, "R$ 20", "vinte reais"),
+            (Language::Portuguese, "3,5 GB", "três vírgula cinco gigabytes"),
+            (Language::Portuguese, "9,5%", "nove vírgula cinco por cento"),
+            (Language::Portuguese, "3:00", "três horas"),
+            (Language::Spanish, "US$ 20", "veinte dólares"),
+            (Language::Spanish, "3,5 GB", "tres coma cinco gigabytes"),
+            (Language::Spanish, "9,5%", "nueve coma cinco por ciento"),
+            (Language::Spanish, "3:00", "tres horas"),
+        ] {
+            for end in [".", "?", "!", "…", "...", "?!", "!\"", ".)"] {
+                assert_eq!(say(&format!("{text}{end}"), language), format!("{said}{end}"));
+            }
+        }
     }
 }

@@ -40,6 +40,7 @@ use aula_scene::{Recording, Sampler};
 use aula_stage::Clock;
 use aula_stage::narration::Narration;
 use aula_stage::timeline::{Time, VideoChapter};
+use aula_voice_g2p::spoken::{CLAUSE, CLOSING};
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::caption_words::{Grammar, grammar};
@@ -104,12 +105,14 @@ impl<'a> Widths<'a> {
     }
 }
 
-/// The marks that can close a clause after its mark.
-const CLOSING: &[char] = &['"', '”', '’', '\'', ')', ']', '»'];
+/// `word` with no closing marks at its end.
+fn unclosed(word: &str) -> &str {
+    word.trim_end_matches(|c| CLOSING.contains(c))
+}
 
 /// True when `word` is a soft break for a length split: `,`, `;` or `:`, with closing marks.
 fn soft_break(word: &str) -> bool {
-    word.trim_end_matches(CLOSING).ends_with([',', ';', ':'])
+    unclosed(word).ends_with(|c| CLAUSE.contains(c))
 }
 
 /// The words `from..to` as one or two lines, at the best split where both lines fit, else as
@@ -172,7 +175,7 @@ fn split(
     let capital =
         |word: &str| word.chars().find(|c| c.is_alphanumeric()).is_some_and(char::is_uppercase);
     let dash = |word: &str| {
-        let word = word.trim_end_matches(CLOSING);
+        let word = unclosed(word);
         word == "-" || word.ends_with(['—', '–'])
     };
     // The best split: (forbidden, rank, difference, first line) and its index.
