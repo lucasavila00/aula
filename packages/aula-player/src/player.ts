@@ -216,7 +216,8 @@ export interface View {
   /** The build of the video `name` is at `state`: the page names its voice in the Info dialog, and
    * shows its theme and its notice. */
   watched(name: string, state: BuildState): void;
-  /** The default voice of the catalog, or null before the page reads it. */
+  /** The default voice of the catalog, or null before the page reads it and when the viewer cannot
+   * pick a voice. */
   defaultVoice?: (() => string | null | undefined) | null | undefined;
 }
 

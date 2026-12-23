@@ -438,6 +438,15 @@ const videoCard = (video: string) => new RegExp(`^\\d+\\. ${video} \\d+ chapters
 const voices = (player: FrameLocator) =>
   player.locator(".voices-list [data-voice]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-voice")));
 
+/** Checks that the settings menu of `player` has no Narrator row: its video has one pre-narrator. */
+const expectNoNarratorRow = async (player: FrameLocator): Promise<void> => {
+  const settings = player.getByRole("button", { name: "Settings" });
+  await press(settings, player);
+  await expect(player.getByRole("menuitem", { name: /^Captions/ })).toBeVisible();
+  await expect(player.getByRole("menuitem", { name: /^Narrator/ })).toHaveCount(0);
+  await press(settings, player);
+};
+
 const shellQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
 
 test("aula-cloud: builds give links that play, and git keeps a repository, with the tokens of the app", ({
@@ -1364,17 +1373,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const player = frame.locator("main");
       await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
       await expectPlayingVoice(page, `voice ${VOICE.name}`, frame, 120_000);
-      // The page of the site is the player full: its Narrator row lists the voice of the build
-      // first, as the initial voice, and the other voices of the page.
-      await press(frame.getByRole("button", { name: "Settings" }), frame);
-      await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
-      const dialog = frame.getByRole("dialog", { name: "Narrator" });
-      await expect(dialog.locator(".voices-list button").first()).toHaveAccessibleName(
-        new RegExp(`^Use initial \\(${VOICE.name}\\)`),
-      );
-      await expect(dialog.locator(`.voices-list [data-voice="${VOICE.id}"]`)).toHaveCount(1);
-      await dialog.getByRole("button", { name: "Close" }).click();
-      await expect(dialog).toBeHidden();
+      await expectNoNarratorRow(frame);
       await frame.locator("main .play").click();
       await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
       await expect(frame.getByRole("alert")).toBeHidden();
@@ -1393,6 +1392,19 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const full = page.frameLocator("iframe");
     await expect(full.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
+    // A live voice that the browser kept from another video does not speak this one.
+    const opened = page.frames().find((one) => one.url() === videoPage);
+    if (opened == null) throw new Error("the page has no frame of the video");
+    await opened.evaluate(
+      (key) => {
+        localStorage.setItem(key, '{"_tag":"picked","narrator":"phonon/maeve"}');
+      },
+      `${new URL("../", videoPage).pathname}aula.narrator`,
+    );
+    await page.reload();
+    await expect(full.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
+    await expectNoNarratorRow(full);
     // The draft page shows the length of the player, with the title card.
     const length = / \/ (\d+:\d\d)$/.exec(await full.locator("main .time").innerText())?.[1] ?? "";
     expect(length).not.toBe("");
@@ -1411,9 +1423,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(lite.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     await lite.locator("main .play").click();
     await expect(lite.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
-    await press(lite.getByRole("button", { name: "Settings" }), lite);
-    await lite.getByRole("menuitem", { name: /^Narrator/ }).click();
-    await expect(lite.locator(".voices-list section button")).toHaveAttribute("data-voice", GEORGE.id);
+    await expectNoNarratorRow(lite);
   });
 
   await step("the dialog has each voice one time; only a prepared voice asks for its cues", async () => {
@@ -1714,12 +1724,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
       await expect(frame.getByRole("alert")).toBeHidden();
       expect(cloud.speechCalls).toHaveLength(callsBeforePlay);
-      // The card offers the pre-narrators of the video.
-      await press(frame.getByRole("button", { name: "Settings" }), frame);
-      await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
-      await expect(frame.locator(".voices-list [data-voice]")).toHaveCount(2);
-      await expect(frame.locator(".voices-list section button")).toHaveAttribute("data-voice", VOICE.id);
-      await frame.getByRole("dialog", { name: "Narrator" }).getByRole("button", { name: "Close" }).click();
+      await expectNoNarratorRow(frame);
       // The link stays.
       await card.getByRole("link", { name: "Open in the app", exact: true }).click();
       await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);

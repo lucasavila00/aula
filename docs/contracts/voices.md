@@ -72,4 +72,4 @@ interface Narration {
 
 An id that is not in the catalogue is the error `voice-unknown`. A voice of another language is the error `voice-language`.
 
-The lite player offers only the pre-narrators. The full player offers the pre-narrators and the live voices of its page.
+The lite player offers only the pre-narrators. In aula-cloud, the full player offers the live voices of its page too, but only when the video has two or more pre-narrators. A video with one pre-narrator always plays with it.

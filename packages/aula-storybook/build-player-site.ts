@@ -53,12 +53,15 @@ if (missing.length > 0) {
   aula("narrate", list, CUES, "--narrator-url", "http://127.0.0.1");
 }
 
+/** The second pre-narrator of each video, so that the settings menu has the Narrator row. It has no
+ * cues: no story picks it. */
+const SECOND = "phonon/zoey";
 const host: HostData = {
   contract: 1,
   app: "http://localhost:6006",
   cdn: "../cdn/",
   narration: {
-    videos: Object.fromEntries(videos.map(({ id, narrator }) => [id, { narrator, preNarrators: [narrator] }])),
+    videos: Object.fromEntries(videos.map(({ id, narrator }) => [id, { narrator, preNarrators: [narrator, SECOND] }])),
     cueFolder: "../cues/",
   },
 };
