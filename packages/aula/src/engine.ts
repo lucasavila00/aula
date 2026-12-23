@@ -3667,6 +3667,8 @@ export function AulaChapter(fields: AulaChapterFields): AulaChapter {
     );
   }
   const heading = spokenField("AulaChapter", "heading", fields.heading, call);
+  checkField("metaphor", fields.metaphor, "string", 'metaphor: "the one picture that the chapter is built on"', call);
+  checkField("timeline", fields.timeline, "function", "timeline: () => [ … ]", call);
   return {
     ...fields,
     _tag: "AulaChapter",
@@ -3675,6 +3677,25 @@ export function AulaChapter(fields: AulaChapterFields): AulaChapter {
     headingCall: heading.call,
     call,
   };
+}
+
+/** Throws `api-error` at the define call `call` when the value of the chapter field `field` is not a
+ * `type`: a chapter of plain JavaScript can leave the field out, or give another value. `example` is
+ * the field as the author writes it. */
+function checkField(field: string, value: unknown, type: "string" | "function", example: string, call: Error): void {
+  if (typeof value === type) return;
+  throw new AulaError(
+    {
+      severity: "error",
+      code: "api-error",
+      message:
+        value == null ? `AulaChapter: the chapter has no ${field}` : `AulaChapter: the ${field} is not a ${type}`,
+      hint: `give the chapter a ${field}: ${example}`,
+      stack: [],
+      related: [],
+    },
+    call,
+  );
 }
 
 /** True when `v` is an object whose `_tag` is `tag`. aula recognizes its values only by the tag:
