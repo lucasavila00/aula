@@ -84,7 +84,7 @@ use crate::loudness::{Biquad, Filter, loudness};
 pub const RATE: f64 = 24_000.0;
 /// The distance of the bed under the voice while the narrator speaks, in LU: it is over the 20 dB
 /// that WCAG 2.2 (1.4.7) asks for, so the voice stays clear.
-pub const UNDER_VOICE: f64 = 26.0;
+pub const UNDER_VOICE: f64 = 28.0;
 /// The loudness that a quieter cue counts as, in LUFS.
 pub const QUIETEST_CUE: f64 = -32.0;
 /// The loudness that a louder cue counts as, in LUFS.

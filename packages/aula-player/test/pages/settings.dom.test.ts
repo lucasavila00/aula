@@ -589,7 +589,7 @@ test("the Pauses and Music panels: each field has its number, its lowest value a
     });
   });
   expect(item("pauses").querySelector(".value")?.textContent).toBe("Auto · 3 s · 0.5 s");
-  expect(item("mix").querySelector(".value")?.textContent).toBe("Auto · 26 LU under the voice");
+  expect(item("mix").querySelector(".value")?.textContent).toBe("Auto · 28 LU under the voice");
   const field = (id: string): HTMLInputElement => {
     const found = item(id);
     if (!(found instanceof HTMLInputElement)) throw new Error(`the ${id} field is not an input`);
@@ -601,10 +601,10 @@ test("the Pauses and Music panels: each field has its number, its lowest value a
     "0.1",
     -1,
   ]);
-  expect([field("mix:level").value, field("mix:bass").value, field("mix:hold").value]).toEqual(["26", "-6", "4"]);
+  expect([field("mix:level").value, field("mix:bass").value, field("mix:hold").value]).toEqual(["28", "-6", "4"]);
   expect(field("mix:level").min).toBe("0");
   expect(field("mix:bass").hasAttribute("min")).toBe(false);
   expect(field("mix:hold").min).toBe("0");
   expect(item("reset:pauses").textContent).toBe("Auto: the video's value (3 s · 0.5 s)");
-  expect(item("reset:mix").textContent).toBe("Auto: the video's value (26 LU under the voice)");
+  expect(item("reset:mix").textContent).toBe("Auto: the video's value (28 LU under the voice)");
 });
