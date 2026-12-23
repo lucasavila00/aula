@@ -2093,11 +2093,14 @@ interface engine {
     guesses: list<unclear-word>,
     alone-phonemes: list<string>,
   ) -> result<list<unclear-word>, diagnostic>;
+  /// A command of the CLI: `COMMANDS` of packages/aula-cli/src/args.ts has the arguments of each.
+  enum command-name { install, check, timeline, preview, %export, narrate, build, diff, tokens }
+
   // the update check of the CLI (#1755)
   /// The line that says that aula is out of date: when the command `command` prints a notice,
   /// the cache file `file` has a latest version higher than `installed`, the version of the
   /// running CLI. Else nothing. An error when the file is not JSON (with its path).
-  update-notice: func(command: string, file: string, installed: string) -> result<option<string>, diagnostic>;
+  update-notice: func(command: command-name, file: string, installed: string) -> result<option<string>, diagnostic>;
   /// True when the cache file `file` is missing, has the shape of another aula, or was checked
   /// more than 24 hours before `now` (milliseconds since 1970).
   update-due: func(file: string, now: f64) -> bool;
@@ -2118,7 +2121,7 @@ interface engine {
     checks-videos: bool,
   }
   /// The plan of `command`.
-  plan-command: func(command: string) -> command-plan;
+  plan-command: func(command: command-name) -> command-plan;
   /// The language of `aula tokens` from `--language <tag>` (`language`, as given) and
   /// `--video <id>` (`video`, as given): the tag must be one of the catalog's, `--language`
   /// takes no `--video`, and without `--video` a language is needed. A Left is a
@@ -2462,7 +2465,7 @@ interface site {
   /// of aula-cloud (`aula build --json-metadata`), with the URL of its host data from the site root
   /// (`aula-host.json`).
   variant site-host { static-host, cloud(string) }
-  /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
+  /// The data of a page (`PageData` of crates/aula-site): the URL of its site list and of its weight
   /// file (from the site root, or absolute), the pin of the weight file (the file of the
   /// language's default voice), its language, the live voices, and the program that serves
   /// the site.

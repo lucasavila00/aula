@@ -3013,11 +3013,11 @@ impl Guest for Component {
         text::unclear_words_from(&words, &guesses, Some(&alone_phonemes), front_end)
     }
     fn update_notice(
-        command: String,
+        command: bindings::exports::aula::engine::engine::CommandName,
         file: String,
         installed: String,
     ) -> Result<Option<String>, Diagnostic> {
-        update::notice(&command, &file, &installed)
+        update::notice(command, &file, &installed)
     }
     fn update_due(file: String, now: f64) -> bool {
         update::due(&file, now)
@@ -3025,8 +3025,8 @@ impl Guest for Component {
     fn keep_latest(file: String, now: f64, latest: String) -> Result<(), Diagnostic> {
         update::keep_latest(&file, now, &latest)
     }
-    fn plan_command(command: String) -> CommandPlan {
-        command::plan_command(&command)
+    fn plan_command(command: bindings::exports::aula::engine::engine::CommandName) -> CommandPlan {
+        command::plan_command(command)
     }
     fn tokens_language(
         language: Option<String>,

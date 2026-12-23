@@ -14,6 +14,7 @@ import * as esbuild from "esbuild-wasm/esm/browser.js";
 import {
   type Assets,
   type AssetsCapability,
+  type CommandName,
   type EngineFilesCapability,
   fault,
   importTex,
@@ -28,7 +29,7 @@ import type { SiteCapability } from "aula-project/program";
 import { type NarratorCapability, type Narrators, type PhononCapability } from "aula-voice";
 import { assetCache, type FsCapability, hostedBytes, hostedFiles } from "aula-voice/program";
 
-import { commandLine, type Args, type CommandName } from "../args.ts";
+import { commandLine, type Args } from "../args.ts";
 import { keptNarrators } from "../aula-voice.ts";
 import type {
   DrawCapability,

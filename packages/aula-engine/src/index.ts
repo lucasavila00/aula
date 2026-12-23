@@ -111,6 +111,7 @@ export type {
   VideoCue,
   VideoFormat,
   WordReading,
+  CommandName,
 } from "./generated/interfaces/aula-engine-engine.js";
 export type {
   ChapterText,
