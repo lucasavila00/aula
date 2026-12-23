@@ -6,14 +6,14 @@ The narration is the clock of the chapters. aula speaks each text in its engine,
 
 A voice id is `<provider>/<voice>`.
 
-| Voice                                             | Model                                                         | Language | License      |
-| ------------------------------------------------- | ------------------------------------------------------------- | -------- | ------------ |
-| `aula/george` (the default for en)                | [aula-voice](https://github.com/lucasavila00/aula-voice)      | en       | Apache-2.0   |
-| `aula/dora-pt` (the default for pt-BR)            | [aula-voice](https://github.com/lucasavila00/aula-voice)      | pt-BR    | Apache-2.0   |
-| `aula/dora-es` (the default for es)               | [aula-voice](https://github.com/lucasavila00/aula-voice)      | es       | Apache-2.0   |
-| `phonon/<name>` (25 voices, e.g. `phonon/maeve`)  | [Phonon 31M](https://huggingface.co/gradium/phonon-31m-en)    | en       | Apache-2.0   |
-| `phonon/<name>` (12 voices, e.g. `phonon/debora`) | [Phonon 40M pt](https://huggingface.co/gradium/phonon-40m-pt) | pt-BR    | CC BY-NC 4.0 |
-| `phonon/<name>` (25 voices, e.g. `phonon/rebeca`) | [Phonon 40M es](https://huggingface.co/gradium/phonon-40m-es) | es       | CC BY-NC 4.0 |
+| Voice | Model | Language | License |
+| --- | --- | --- | --- |
+| `aula/george` (the default for en) | [aula-voice](https://github.com/lucasavila00/aula-voice) | en | Apache-2.0 |
+| `aula/dora-pt` (the default for pt-BR) | [aula-voice](https://github.com/lucasavila00/aula-voice) | pt-BR | Apache-2.0 |
+| `aula/dora-es` (the default for es) | [aula-voice](https://github.com/lucasavila00/aula-voice) | es | Apache-2.0 |
+| `phonon/<name>` (25 voices, e.g. `phonon/maeve`) | [Phonon 31M](https://huggingface.co/gradium/phonon-31m-en) | en | Apache-2.0 |
+| `phonon/<name>` (12 voices, e.g. `phonon/debora`) | [Phonon 40M pt](https://huggingface.co/gradium/phonon-40m-pt) | pt-BR | CC BY-NC 4.0 |
+| `phonon/<name>` (25 voices, e.g. `phonon/rebeca`) | [Phonon 40M es](https://huggingface.co/gradium/phonon-40m-es) | es | CC BY-NC 4.0 |
 
 - `theme.narration.narrator` is the initial narrator. It defaults to the voice of the language. A viewer can select another voice. `aula export --voice <id>` overrides the initial narrator.
 - `theme.narration.preNarrators` lists the voices for which a host makes cues before playback. It defaults to the initial narrator alone. A list without that narrator gives `narrator-not-pre-narrated`.
@@ -31,11 +31,11 @@ A voice id is `<provider>/<voice>`.
 
 The required `language` of the repository's `aula.json` sets the language of every video: `"en"`, `"pt-BR"` or `"es"`. It picks the default voice of the language and its weight file, the G2P and the text of the web app.
 
-| Language | G2P                |
-| -------- | ------------------ |
-| en       | misaki (British)   |
-| pt-BR    | eSpeak NG `pt-br`  |
-| es       | eSpeak NG `es-419` |
+| Language | G2P |
+| --- | --- |
+| en | misaki (British) |
+| pt-BR | eSpeak NG `pt-br` |
+| es | eSpeak NG `es-419` |
 
 A number counts as its spoken words. The rules of the method and their values for each language are in [Editorial rules](./kits.md#editorial-rules).
 
@@ -43,9 +43,9 @@ A number counts as its spoken words. The rules of the method and their values fo
 
 aula makes all the silence.
 
-| Pause              | Value                                         |
-| ------------------ | --------------------------------------------- |
-| Between sentences  | `theme.narration.sentencePauseSeconds` (1.0)  |
+| Pause | Value |
+| --- | --- |
+| Between sentences | `theme.narration.sentencePauseSeconds` (1.0) |
 | Between paragraphs | `theme.narration.paragraphPauseSeconds` (2.0) |
 
 A pause is longer only when the narration waits for a move.

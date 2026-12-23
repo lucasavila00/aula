@@ -4,24 +4,24 @@ This page is for the person who runs the server of aula-cloud. An install is one
 
 ## What you need
 
-| Part            | What it must be                                                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------------- |
-| A computer      | Linux x64 with Docker. Each build can use 4 GiB of memory.                                                    |
-| Two host names  | One for the app and one for the media, for example `videos.example.com` and `media.example.com`.              |
-| A proxy         | It has the TLS certificates of the two host names, and sends their requests to the server.                    |
-| An OIDC issuer  | The sign-in of your company, for example Keycloak.                                                            |
+| Part | What it must be |
+| --- | --- |
+| A computer | Linux x64 with Docker. Each build can use 4 GiB of memory. |
+| Two host names | One for the app and one for the media, for example `videos.example.com` and `media.example.com`. |
+| A proxy | It has the TLS certificates of the two host names, and sends their requests to the server. |
+| An OIDC issuer | The sign-in of your company, for example Keycloak. |
 | A speech server | It speaks the cloud voices of Phonon. We do not publish it: refer to [The speech server](#the-speech-server). |
 
 The server must reach these addresses:
 
-| Address                                                                                  | For                                                                |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| The URL of the app                                                                       | A build downloads its voice files from the app, as a browser does. |
-| The issuer                                                                               | The sign-in.                                                       |
-| The speech server                                                                        | The audio of the videos.                                           |
-| `registry.npmjs.org`                                                                     | The packages of a repository, and the player.                      |
-| `github.com`, and the hosts to which it redirects a download                             | The `aula` program of each version.                                |
-| aula's CDN: the constant `HOSTED_ORIGIN` in [`lib.rs`](../../crates/aula-cdn/src/lib.rs) | The voice files and the music.                                     |
+| Address | For |
+| --- | --- |
+| The URL of the app | A build downloads its voice files from the app, as a browser does. |
+| The issuer | The sign-in. |
+| The speech server | The audio of the videos. |
+| `registry.npmjs.org` | The packages of a repository, and the player. |
+| `github.com`, and the hosts to which it redirects a download | The `aula` program of each version. |
+| aula's CDN: the constant `HOSTED_ORIGIN` in [`lib.rs`](../../crates/aula-cdn/src/lib.rs) | The voice files and the music. |
 
 ## Install it
 
@@ -59,46 +59,46 @@ claude mcp add --transport http aula-cloud https://videos.example.com/mcp
 
 The issuer is only the sign-in. The web app and the MCP clients sign in with one client at the issuer. The issuer decides who can sign in. There are no roles: each person who signs in can use each page and each tool.
 
-| Setting of the client | Value                                                                                                                |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Its id                | The setting `clientId`                                                                                               |
-| Its secret            | `OIDC_CLIENT_SECRET`                                                                                                 |
-| Flow                  | The authorization code, with PKCE (`S256`)                                                                           |
-| Redirect URI          | `<app>/callback`                                                                                                     |
-| Scopes                | `openid` and `offline_access`                                                                                        |
-| Refresh tokens        | On: an MCP client stays signed in for 30 days.                                                                       |
-| Access token          | A JWT that is for the app: its `aud` is `<app>` or the id of the client, or its `client_id` is the id of the client. |
+| Setting of the client | Value |
+| --- | --- |
+| Its id | The setting `clientId` |
+| Its secret | `OIDC_CLIENT_SECRET` |
+| Flow | The authorization code, with PKCE (`S256`) |
+| Redirect URI | `<app>/callback` |
+| Scopes | `openid` and `offline_access` |
+| Refresh tokens | On: an MCP client stays signed in for 30 days. |
+| Access token | A JWT that is for the app: its `aud` is `<app>` or the id of the client, or its `client_id` is the id of the client. |
 
 A session of the web app ends when the access token of the issuer ends.
 
 In Keycloak, make one client in the realm of `issuer`:
 
-| Setting                  | Value                                                                                                     |
-| ------------------------ | --------------------------------------------------------------------------------------------------------- |
-| Client authentication    | On                                                                                                        |
-| Flow                     | The standard flow, with PKCE (`S256`)                                                                     |
-| Redirect URI             | `<app>/callback`                                                                                          |
-| Post logout redirect URI | `<app>/`                                                                                                  |
-| Mapper                   | A mapper of the type _Audience_ with `<app>` as its _Included Custom Audience_, added to the access token |
+| Setting | Value |
+| --- | --- |
+| Client authentication | On |
+| Flow | The standard flow, with PKCE (`S256`) |
+| Redirect URI | `<app>/callback` |
+| Post logout redirect URI | `<app>/` |
+| Mapper | A mapper of the type _Audience_ with `<app>` as its _Included Custom Audience_, added to the access token |
 
 ## The settings
 
 The server reads the file one time, when it starts. Each setting is necessary.
 
-| Setting                            | What it is                                                                                                  |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `app`                              | The URL of the app. The MCP server is at `<app>/mcp`.                                                       |
-| `media`                            | The URL of the media: a second host name. The code of a video runs there, so that it cannot act as the app. |
-| `issuer`                           | The URL of the OIDC issuer, as its discovery document gives it.                                             |
-| `clientId`                         | The client of the app at the issuer.                                                                        |
-| `language`                         | The language of the videos. It must be `en`: aula-cloud supports only English for now.                      |
-| `speech`                           | The URL of the speech server.                                                                               |
-| `limits.buildsPerPersonPerHour`    | The builds that one person starts in one hour. A retry is a build too.                                      |
-| `limits.buildsAtOnce`              | The builds that run at the same time. The next build waits.                                                 |
-| `limits.tokensPerPersonPerHour`    | The git write tokens that one person gets in one hour, from the MCP tool `remote`.                          |
-| `limits.toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour.                                                               |
-| `data`                             | The folder of the volume `data` in the container. Keep `/data`.                                             |
-| `builds`                           | The folder of the volume `builds` in the container. Keep `/builds`.                                         |
+| Setting | What it is |
+| --- | --- |
+| `app` | The URL of the app. The MCP server is at `<app>/mcp`. |
+| `media` | The URL of the media: a second host name. The code of a video runs there, so that it cannot act as the app. |
+| `issuer` | The URL of the OIDC issuer, as its discovery document gives it. |
+| `clientId` | The client of the app at the issuer. |
+| `language` | The language of the videos. It must be `en`: aula-cloud supports only English for now. |
+| `speech` | The URL of the speech server. |
+| `limits.buildsPerPersonPerHour` | The builds that one person starts in one hour. A retry is a build too. |
+| `limits.buildsAtOnce` | The builds that run at the same time. The next build waits. |
+| `limits.tokensPerPersonPerHour` | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
+| `limits.toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour. |
+| `data` | The folder of the volume `data` in the container. Keep `/data`. |
+| `builds` | The folder of the volume `builds` in the container. Keep `/builds`. |
 
 Each limit is a whole number of 1 or more.
 
@@ -139,20 +139,20 @@ The speech server is another program: [`phonon-native-en`](../../crates/phonon-n
 
 The server of aula-cloud starts without a speech server. Then this is what works:
 
-| Part                                                               | Without a speech server                                                          |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| The sign-in, the web app, MCP and git                              | They work.                                                                       |
-| A video that has a build that passed                               | It plays, with its audio.                                                        |
-| A build with a voice of aula only, `cloud-aula/george`             | It passes.                                                                       |
-| A build with a new sentence in a voice of Phonon                   | It fails at the step `narration`. Start the speech server, then retry the build. |
-| A build in which each sentence has its audio from an earlier build | It passes.                                                                       |
+| Part | Without a speech server |
+| --- | --- |
+| The sign-in, the web app, MCP and git | They work. |
+| A video that has a build that passed | It plays, with its audio. |
+| A build with a voice of aula only, `cloud-aula/george` | It passes. |
+| A build with a new sentence in a voice of Phonon | It fails at the step `narration`. Start the speech server, then retry the build. |
+| A build in which each sentence has its audio from an earlier build | It passes. |
 
 ## The volumes and the backup
 
-| Volume   | What it has                                                                          | Backup                 |
-| -------- | ------------------------------------------------------------------------------------ | ---------------------- |
-| `data`   | The database and the git repositories of the projects. Nobody can make them again.   | Each day, for example. |
-| `builds` | The sites, the players, the audio and the `aula` programs. A build makes them again. | Not necessary.         |
+| Volume | What it has | Backup |
+| --- | --- | --- |
+| `data` | The database and the git repositories of the projects. Nobody can make them again. | Each day, for example. |
+| `builds` | The sites, the players, the audio and the `aula` programs. A build makes them again. | Not necessary. |
 
 The server runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
 
