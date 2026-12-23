@@ -5,7 +5,7 @@ import { Badge, Button, Empty, InputArea } from "@cloudflare/kumo";
 import { Link, useAction } from "aula-inertia/react";
 import { type FormEvent, type ReactNode, useState } from "react";
 
-import type { CloudInertiaCapability, CloudShellCapability } from "./capabilities.ts";
+import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { BranchProps, Message, Thread, ThreadChange } from "./generated/contract.ts";
 import { actorOf, dayTime, shortTime } from "./page-texts.ts";
 import { AskAgent } from "./prompt-dialog.tsx";
@@ -106,7 +106,7 @@ function ThreadItem({
   writable,
   thread,
 }: {
-  readonly capabilities: Capabilities<CloudShellCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly draft: DraftOf;
   /** The draft is open. */
   readonly writable: boolean;
@@ -190,7 +190,7 @@ export function Threads({
   capabilities,
   draft: { address, branch, state, threads },
 }: {
-  readonly capabilities: Capabilities<CloudShellCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly draft: DraftOf & Pick<BranchProps, "state" | "threads">;
 }) {
   const start = useAction(capabilities, "/actions/thread/start");
