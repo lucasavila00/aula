@@ -26,6 +26,7 @@ pnpm install
 - All React code of aula has one rule set and one build with the React Compiler ([ADR 35](docs/adr/35-one-react-approach.md)).
 - In aula-cloud, the player only plays the video. A feature of aula-cloud is in the web app: the player sends it an event ([ADR 53](docs/adr/53-the-player-plays-the-web-app-does-the-rest.md)).
 - aula-cloud never closes a comment by itself: a person or an agent names the comment that is done ([ADR 54](docs/adr/54-a-comment-closes-only-when-someone-says-so.md)).
+- An agent can undo only what it did itself, and never what a person did ([ADR 55](docs/adr/55-an-agent-can-undo-only-its-own-action.md)).
 - A list with no items shows its placeholder: `items.length === 0` of that list decides, and nothing else ([ADR 50](docs/adr/50-an-empty-list-shows-its-placeholder.md)).
 - aula has one component library (`aula-ui`), one stylesheet and one palette. The aula-cloud web app and the pages of the player around the video use Kumo; the box of the video and the MCP card do not ([ADR 37](docs/adr/37-one-design-system.md)).
 - The lint and type rules of this section are for aula's implementation. Video code (the top-level folders `examples/`, `fixtures/` and `projects/`) has a lighter profile: `tsconfig.video.json`, the `VIDEO_CODE` override of `oxlint.config.ts`, and no unused-export check in `knip.jsonc`. Write it as plain code; do not change a video or a kit only to please an implementation rule.
