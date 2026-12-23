@@ -5,9 +5,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::Json;
-use axum::body::Bytes;
+use axum::body::Body;
 use axum::extract::State;
-use axum::extract::rejection::BytesRejection;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use base64::Engine as _;
@@ -17,7 +16,7 @@ use sha2::{Digest as _, Sha256};
 use url::{Url, form_urlencoded};
 
 use super::client::Client;
-use super::{NOT_KEPT, OAuthError};
+use super::{MOST_BYTES, NOT_KEPT, OAuthError, read};
 use crate::server::Server;
 use crate::session::{id_of, now, random};
 use crate::sign_in::Renewed;
@@ -33,9 +32,9 @@ type Form = HashMap<String, String>;
 pub async fn token(
     State(server): State<Arc<Server>>,
     headers: HeaderMap,
-    body: Result<Bytes, BytesRejection>,
+    body: Body,
 ) -> Result<Response, OAuthError> {
-    let body = body.map_err(|error| OAuthError::unread(&error))?;
+    let body = read(body, MOST_BYTES).await?;
     let form = form(&headers, &body)?;
     let client = client(&server, &headers, &form)?;
     let grant_type = form.get("grant_type").map(String::as_str);

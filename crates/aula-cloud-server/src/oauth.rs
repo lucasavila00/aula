@@ -20,13 +20,14 @@ mod token;
 
 use std::sync::Arc;
 
-use axum::extract::rejection::BytesRejection;
-use axum::extract::{DefaultBodyLimit, Request, State};
+use axum::body::{Body, Bytes};
+use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
 #[cfg(test)]
@@ -41,6 +42,8 @@ use crate::sign_in::Renewed;
 
 /// The most bytes of a request of a client.
 pub const MOST_BYTES: usize = 1024 * 1024;
+/// The most bytes that the server reads of the body of a request that it refuses.
+const MOST_READ: usize = 8 * MOST_BYTES;
 
 /// The routes of the clients: the OAuth server, and the MCP server behind it.
 pub fn router(server: &Arc<Server>) -> Router {
@@ -52,15 +55,9 @@ pub fn router(server: &Arc<Server>) -> Router {
     let open = Router::new()
         .route("/.well-known/oauth-authorization-server", get(authorization_server))
         .route("/.well-known/oauth-protected-resource/mcp", get(protected_resource))
-        .route(
-            "/register",
-            post(client::register)
-                .fallback(only_post)
-                .layer(DefaultBodyLimit::max(client::MOST_BYTES)),
-        )
+        .route("/register", post(client::register).fallback(only_post))
         .route("/token", post(token::token).fallback(only_post))
         .merge(tools)
-        .layer(DefaultBodyLimit::max(MOST_BYTES))
         .layer(middleware::from_fn(cors));
     open.with_state(server.clone())
 }
@@ -181,6 +178,29 @@ async fn cors(request: Request, next: Next) -> Response {
     answer
 }
 
+/// The body of a request, which has at most `most` bytes. The server refuses a larger one after its end, or
+/// after `MOST_READ`: a client that still writes when the connection closes does not get the answer.
+async fn read(body: Body, most: usize) -> Result<Bytes, OAuthError> {
+    let mut parts = body.into_data_stream();
+    let (mut kept, mut size) = (Vec::new(), 0);
+    while size <= MOST_READ
+        && let Some(part) = parts.next().await
+    {
+        let part = part.map_err(|_| {
+            OAuthError::body(StatusCode::BAD_REQUEST, "The body did not come in full")
+        })?;
+        size += part.len();
+        if size <= most {
+            kept.extend_from_slice(&part);
+        }
+    }
+    if size > most {
+        let reason = format!("The body has more than {most} bytes");
+        return Err(OAuthError::body(StatusCode::PAYLOAD_TOO_LARGE, &reason));
+    }
+    Ok(kept.into())
+}
+
 /// Why a request of a client gets no tokens.
 enum OAuthError {
     /// An error of the protocol. The client reads the code.
@@ -200,10 +220,10 @@ impl OAuthError {
         Self::Refused { status, code, description: description.into(), challenge: None }
     }
 
-    /// The body of the request is too large, or did not come in full.
-    fn unread(error: &BytesRejection) -> Self {
-        let (status, description) = (error.status(), error.body_text());
-        Self::Refused { status, code: "invalid_request", description, challenge: None }
+    /// The body of the request cannot be used.
+    fn body(status: StatusCode, description: &str) -> Self {
+        let (code, description) = ("invalid_request", description.to_owned());
+        Self::Refused { status, code, description, challenge: None }
     }
 }
 

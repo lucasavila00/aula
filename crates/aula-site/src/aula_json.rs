@@ -9,7 +9,7 @@ use ts_rs::TS;
 
 use crate::catalog::{self, NarrationLanguage};
 
-/// The voices that `bundle.voices` of `aula.json` bundles (#1560): every voice, or the ids it
+/// The voices that `bundle.voices` of `aula.json` bundles: every voice, or the ids it
 /// names.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "tag", content = "val", rename_all = "lowercase")]
@@ -21,7 +21,7 @@ pub enum BundledVoices {
 }
 
 /// The fields of an `aula.json`: its entry and theme modules as written, whether `theme` is a
-/// package specifier (#1444), the language of the catalog, `bundle.voices` (none when the file
+/// package specifier, the language of the catalog, `bundle.voices` (none when the file
 /// has no `bundle`) and `warningsAreErrors` (false when the file has no value).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -30,7 +30,7 @@ pub struct AulaJsonFields {
     pub entry: String,
     /// The `theme` field as written.
     pub theme: String,
-    /// True when `theme` is a package specifier (#1444), not a relative path.
+    /// True when `theme` is a package specifier, not a relative path.
     pub theme_is_package: bool,
     /// The narration language whose tag is the `language` field.
     pub language: NarrationLanguage,

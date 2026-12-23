@@ -52,9 +52,6 @@ async function serverVersion(page: VersionPage, id: string, url: string): Promis
   return versionIn(template.content, id);
 }
 
-/** The URL of a page with no fragment: the address that a load asks for. */
-const addressOf = (url: string): string | null | undefined => url.split("#")[0];
-
 /** Loads the page again at its URL. With `plays`, its video plays after the load. */
 function loadAgain({ document, location, sessionStorage }: VersionPage, site: OpenSite, plays: boolean): void {
   const key = siteKey(site.root, PLAYS);
@@ -80,7 +77,7 @@ export async function loadNewVersion(page: VersionPage, site: OpenSite, plays: (
   const loads = (): boolean => {
     const asked = document.documentElement.getAttribute(RELOAD_MARK);
     if (asked == null) return false;
-    if (addressOf(asked) !== addressOf(document.URL)) loadAgain(page, site, plays());
+    if (asked !== document.URL) loadAgain(page, site, plays());
     return true;
   };
   if (loads()) return true;
@@ -88,7 +85,7 @@ export async function loadNewVersion(page: VersionPage, site: OpenSite, plays: (
   const open = versionIn(document, site.pageDataId);
   if (loads()) return true;
   // The person opened another page during the question: its answer counts.
-  if (addressOf(document.URL) !== addressOf(url)) return loadNewVersion(page, site, plays);
+  if (document.URL !== url) return loadNewVersion(page, site, plays);
   if (server == null || open == null) return false;
   const loadedFor = siteKey(site.root, LOADED_FOR);
   if (server === open) {

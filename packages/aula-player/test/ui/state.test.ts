@@ -155,6 +155,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
       focused: false,
     },
     tab: "chapters",
+    article: null,
     canFullscreen: false,
     chosen: false,
   });

@@ -147,7 +147,6 @@ export type {
   ArrowFact,
   PictureFact,
   RegionFact,
-  FileKind,
   RepositoryFacts,
   RepositoryFile,
   RepositoryImport,

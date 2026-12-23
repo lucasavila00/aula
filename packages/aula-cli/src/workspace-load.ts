@@ -48,7 +48,6 @@ import {
   once,
   type AssetsCapability,
   type RunStorageCapability,
-  type TreeFile,
 } from "aula-engine";
 
 import { getBundlerMemoized, diskTree, type DiskTree } from "./bundler.ts";
@@ -380,24 +379,21 @@ export async function repositoryPartFindingsOf(
   return new Map(drawn);
 }
 
-/** The files and the folders of the repository `folder`, by their paths from it, in the order of their
- * paths. It leaves out `node_modules`, each name that starts with a dot, and each folder that has its
- * own `aula.json`: that is another repository. */
-async function repositoryFiles(capabilities: Capabilities<FsCapability>, folder: string): Promise<TreeFile[]> {
-  const found: TreeFile[] = [];
+/** The paths of the files of the repository `folder`, from it, in their order. It leaves out
+ * `node_modules`, each name that starts with a dot, and each folder that has its own `aula.json`: that
+ * is another repository. */
+async function repositoryFiles(capabilities: Capabilities<FsCapability>, folder: string): Promise<string[]> {
+  const found: string[] = [];
   const read = async (inside: string): Promise<void> => {
     for (const entry of await capabilities.fs.readdir(path.join(folder, inside), { withFileTypes: true })) {
       if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
       const at = path.posix.join(inside, entry.name);
-      if (!entry.isDirectory()) found.push({ path: at, kind: "file" });
-      else if (!capabilities.fs.existsSync(path.join(folder, at, "aula.json"))) {
-        found.push({ path: at, kind: "folder" });
-        await read(at);
-      }
+      if (!entry.isDirectory()) found.push(at);
+      else if (!capabilities.fs.existsSync(path.join(folder, at, "aula.json"))) await read(at);
     }
   };
   await read("");
-  return found.toSorted((a, b) => (a.path < b.path ? -1 : 1));
+  return found.toSorted((a, b) => (a < b ? -1 : 1));
 }
 
 /** The findings of the `repository` hooks of the rules of the themes of `built`. `ids` are the checked

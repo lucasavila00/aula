@@ -25,9 +25,7 @@
 
 #![expect(missing_docs, reason = "the comment of a type says what its fields are")]
 
-use std::collections::BTreeMap;
-
-use aula_contract::{LiteStart, NarratorPick};
+use aula_contract::LiteStart;
 use aula_inertia::{Action, ActionHandler, App, Inertia, PageHandler, Props};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -497,8 +495,6 @@ data! {
     pub struct BuildDetail {
         #[serde(flatten)]
         pub build: BuildRow,
-        #[ts(optional = nullable)]
-        pub picks: Option<BTreeMap<String, NarratorPick>>,
         pub ended_time: Option<String>,
         pub errors: Option<String>,
         pub videos: Vec<VideoLink>,
@@ -613,18 +609,27 @@ data! {
         /// This version: its number, and its commit of main.
         Version { number: usize, commit: String },
     }
-    /// What a version changes from its base: the aula versions when they differ, and each video. `many` is
-    /// true when the section stays closed: more than 10 changed chapters, or a new aula.
+    /// What a version changes from its base: each video. `many` is true when the section stays closed: more
+    /// than 10 changed chapters, or a new aula.
     pub struct Changes {
-        pub aula: Option<AulaChange>,
         pub many: bool,
         pub videos: Vec<VideoChange>,
     }
-    /// The aula version of the base and of the version.
-    #[derive(Deserialize)]
-    pub struct AulaChange {
-        pub from: String,
-        pub to: String,
+    /// The Info dialog of a page: what made its videos. The version of the app is in `TopBarAbout`.
+    pub struct Info {
+        /// The version of aula that made the videos.
+        pub aula: String,
+        /// The voices, one item for the videos that have the same ones.
+        pub voices: Vec<InfoVoices>,
+    }
+    /// The voices of some videos of a build.
+    pub struct InfoVoices {
+        /// The titles of the videos.
+        pub videos: Vec<String>,
+        /// The id of the initial narrator.
+        pub narrator: String,
+        /// The ids of the other voices that have audio.
+        pub others: Vec<String>,
     }
 
     /// A draft of a repository: its name, its id (the branch), its state, its check, and the time of its
@@ -660,9 +665,8 @@ data! {
         pub subject: String,
     }
     /// A published version: the number of the commit of main (1 is the first), its title, the draft and
-    /// the draft commit that was built and reviewed (`source`), who published it, the aula version of its
-    /// build, the draft commits that it squashed (oldest first), the time of the commit (ISO 8601), and the
-    /// commit of main.
+    /// the draft commit that was built and reviewed (`source`), who published it, the draft commits that it
+    /// squashed (oldest first), the time of the commit (ISO 8601), and the commit of main.
     pub struct Version {
         pub number: usize,
         pub title: String,
@@ -670,7 +674,6 @@ data! {
         pub source: String,
         pub base: Option<String>,
         pub published_by: String,
-        pub aula: String,
         pub squashed: Vec<Squashed>,
         pub date: String,
         pub commit: String,
@@ -755,9 +758,6 @@ data! {
             drafts: Vec<String>,
             /// The number of the version that the commit is, or null.
             version: Option<usize>,
-            /// The warning when the build used an older aula than the app.
-            #[ts(optional = nullable)]
-            behind: Option<String>,
         },
         Main {
             link: String,
@@ -852,9 +852,8 @@ data! {
         pub base: Base,
         /// Which action was refused, and why: "Publish refused: …", or null.
         pub refused: Option<String>,
-        /// The warning when the build used an older aula than the app.
-        #[ts(optional = nullable)]
-        pub behind: Option<String>,
+        /// Null when no build has videos to show.
+        pub info: Option<Info>,
     }
     /// The history of a branch of a repository, newest first: its first commits.
     pub struct CommitsProps {
@@ -882,9 +881,8 @@ data! {
         /// Null until the build passes.
         pub changes: Option<Changes>,
         pub base: Base,
-        /// The warning when the build used an older aula than the app.
-        #[ts(optional = nullable)]
-        pub behind: Option<String>,
+        /// Null when no build has videos to show.
+        pub info: Option<Info>,
         /// Whether the newest build of the commit is ended: Retry is enabled then.
         pub retryable: bool,
     }
@@ -906,6 +904,8 @@ data! {
         /// Null until the build passes.
         pub changes: Option<Changes>,
         pub base: Base,
+        /// Null when no build has videos to show.
+        pub info: Option<Info>,
     }
     /// The page of the diff of one video of a draft or of a version.
     pub struct VideoDiffProps {
@@ -964,6 +964,8 @@ data! {
         pub warnings: Page<Warning>,
         /// The name of the draft of the build, or `main`.
         pub name: String,
+        /// Null when the build has no videos.
+        pub info: Option<Info>,
         /// Whether the newest build of the commit is ended: Retry is enabled then.
         pub retryable: bool,
     }

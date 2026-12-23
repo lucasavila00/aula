@@ -9,7 +9,9 @@
 // The navigation of the slide show lives here, made one time for the app (#1526): the view
 // (pages/slides.tsx) reads `state`, gives its canvas with the ref callback `canvas`, and calls
 // `go` and `step`; the app gives each keydown of the document to `key` and the place of the URL
-// to `placed` (at its start and after each change), and moves the URL with the slide (`moved`).
+// to `placed` (at its start and after each change). The open slide is only here, never in the URL
+// (ADR 48): the slides open at the last open slide of the video, and at the title slide after a load of
+// the page or after the slides of another video.
 //
 // The target slide moves at the click (#1324): one variable holds it, `at` follows it at once —
 // before any await — so the current dot shows the new slide on the click, and the buttons,
@@ -26,7 +28,7 @@ import type { Capabilities } from "@beff/diy";
 import { once, settled, type Either, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 
-import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideOf, slideRefs, type SlideRef } from "./slide-text.ts";
+import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideRefs, type SlideRef } from "./slide-text.ts";
 import { getBuildClientMemoized } from "./build/page-build.ts";
 import { type ChapterSlidesMeta, slideChapterKey } from "./build/protocol.ts";
 import type {
@@ -89,20 +91,17 @@ export interface Slides {
   state: Readable<SlidesState>;
   // The members below are functions, not methods: the view passes them on unbound (a ref
   // callback, a click handler).
-  /** The ref callback of the slides `<canvas>`: it paints the slide of the URL there, and keeps
+  /** The ref callback of the slides `<canvas>`: it paints the last open slide there, and keeps
    * the canvas's backing size. Its cleanup stops the navigation of that canvas. */
   canvas: (element: HTMLCanvasElement) => () => void;
-  /** Goes to slide `index` (a dot, Home, End), with the fragment by replace. */
+  /** Goes to slide `index` (a dot, a chapter of the side column, Home, End). */
   go: (index: number) => void;
   /** Steps `delta` slides from the target (#1324), never from the painted slide. */
   step: (delta: number) => void;
   /** A keydown of the document: Left, Right, Home and End walk the slides while they show. */
   key: (event: KeyboardEvent) => void;
-  /** The URL is at `place`: the slides go to the slide of its fragment. */
+  /** The URL is at `place`: the slides of its video open. */
   placed: (place: Place) => void;
-  /** Calls `listener` with the video and the id of each slide that the show moves to: the
-   * fragment of the URL follows it, by replace. */
-  moved(listener: (video: string, id: string) => void): void;
 }
 
 /** The backing size of the slide canvas: its CSS size times the device pixel ratio, at
@@ -193,12 +192,10 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
   let move = 0;
   /** The indicator delay timer of the current navigation. */
   let waitTimer: number | null | undefined = null;
-  /** The fragment the last navigation replaced the URL with: its own change is no navigation. */
-  let replaced: string | null | undefined = null;
+  /** The last open slide, of the last video whose slides showed: it stays when the canvas goes. */
+  let last: { video: string; index: number } | null | undefined = null;
   /** The place of the URL that the app last gave to `placed`. */
-  let place: Place = { video: null, view: "video", hash: "" };
-  /** The listeners of `moved`. */
-  const movedListeners: ((video: string, id: string) => void)[] = [];
+  let place: Place = { video: null, view: "video" };
 
   const set = (change: Partial<SlidesState>): void => {
     state.setState((now) => ({ ...now, ...change }));
@@ -331,54 +328,37 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
 
   /** Goes to `dest`: the target and `at` move at once, before any await (#1324), and the engine
    * paints there. The frame waits (busy, then the indicator after the delay) only when the
-   * target's chapter is not the painted one. From the controls (`navigate`) the fragment
-   * follows by replace; from the URL itself the fragment is already the destination, and
-   * navigating would bounce a Back that passes through this view. */
-  const goTo = (video: string, slides: readonly SlideRef[], dest: SlideRef, navigate: boolean): void => {
+   * target's chapter is not the painted one. */
+  const goTo = (video: string, slides: readonly SlideRef[], dest: SlideRef): void => {
     if (dest.id === target?.id) return;
     const from = shown;
     target = dest;
     const seq = ++move;
-    set({ at: slides.findIndex((slide) => slide.id === dest.id) });
+    const index = slides.findIndex((slide) => slide.id === dest.id);
+    last = { video, index };
+    set({ at: index });
     if (from == null || from.key !== slideChapterKey(video, dest.chapter)) {
       startWaiting(seq, dest.chapter);
     } else {
       endWaiting(seq);
     }
-    if (navigate) {
-      replaced = dest.id;
-      for (const listener of movedListeners) listener(video, dest.id);
-    }
     void paint(video, slides, dest, from, seq);
   };
 
-  /** The slide of the URL `place`: on a cold load it lands settled (nothing shown yet, so no
-   * move); a change of the fragment from outside (a Chapters link, Back and Forward) navigates
-   * there. The fragment this show replaced the URL with is its own navigation, already run. */
-  const follow = (): void => {
+  /** Opens the slides at the last open slide of the video (the title slide: none), when the canvas, the place of the URL and the loaded video
+   * are all there: the canvas can come before or after the place. */
+  const open = (): void => {
     const here = loaded(place.video);
-    if (canvasNow == null || place.view !== "slides" || here == null) return;
-    const dest = slideOf(here.slides, place.hash === "" ? "c0" : place.hash);
-    if (dest.id === target?.id) {
-      if (replaced === dest.id) replaced = null;
-      return;
-    }
-    if (dest.id === shown?.slide.id) {
-      target = shown.slide;
-      return;
-    }
-    if (replaced === dest.id) {
-      replaced = null;
-      return;
-    }
-    goTo(here.video, here.slides, dest, false);
+    if (canvasNow == null || place.view !== "slides" || target != null || here == null) return;
+    const dest = here.slides[last?.video === here.video ? last.index : 0];
+    if (dest != null) goTo(here.video, here.slides, dest);
   };
 
   const go = (index: number): void => {
     const here = loaded(place.video);
     if (canvasNow == null || here == null) return;
     const dest = here.slides[Math.min(Math.max(index, 0), here.slides.length - 1)];
-    if (dest != null) goTo(here.video, here.slides, dest, true);
+    if (dest != null) goTo(here.video, here.slides, dest);
   };
 
   const step = (delta: number): void => {
@@ -407,7 +387,7 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
               void slideTask({ kind: "size", ...backingSize(element) });
             });
       observer?.observe(element);
-      follow();
+      open();
       return () => {
         observer?.disconnect();
         if (waitTimer != null) element.ownerDocument.defaultView?.clearTimeout(waitTimer);
@@ -440,10 +420,7 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
     },
     placed: (now) => {
       place = now;
-      follow();
-    },
-    moved: (listener) => {
-      movedListeners.push(listener);
+      open();
     },
   };
 }

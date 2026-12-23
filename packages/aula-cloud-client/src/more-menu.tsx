@@ -1,5 +1,5 @@
-// The "…" button of a project, a playlist, a video and a draft, and its menu with the actions that are
-// not the main one.
+// The "…" button of a project, a playlist, a video, a draft, a version, a commit and a build, and its
+// menu with the actions that are not the main one.
 import { Button, DropdownMenu } from "@cloudflare/kumo";
 import { Icon } from "aula-ui/icon";
 import type { ReactNode } from "react";

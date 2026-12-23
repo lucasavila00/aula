@@ -83,7 +83,8 @@ pub async fn version(
     let version = find(&versions, &project.id, path.version)?;
     let commit = version.commit.as_str();
     let builds = app.server.builds_of(&project.id, commit).await?;
-    let videos = match current(&builds) {
+    let build = current(&builds);
+    let videos = match build {
         Some(build) => app.server.tab_videos(build)?,
         None => None,
     };
@@ -97,6 +98,7 @@ pub async fn version(
         current: videos,
         changes,
         base,
+        info: app.server.info(build)?,
         repository: project.id,
     })
 }

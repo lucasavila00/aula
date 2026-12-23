@@ -1,6 +1,6 @@
 // The slides of a video: the list of its slides and the scene of a paragraph's text.
-// A slide is the title card (`c0`), a chapter card (`c<n>`) or a paragraph (`c<n>p<m>`): the
-// ids are the fragments of the slides page. The text scene is drawn with the engine
+// A slide is the title card (`c0`), a chapter card (`c<n>`) or a paragraph (`c<n>p<m>`).
+// The text scene is drawn with the engine
 // (`renderScene` of `aula-engine`, its glyphs shaped in Rust), with no shadow; the sampler
 // of a slide paints it in the bottom band of the picture's last frame, scaled into the top
 // part, in the same frame (`SceneSampler.slide` of `aula-engine`). No
@@ -11,7 +11,7 @@
 
 import { type Theme, m, renderScene } from "@beff/aula";
 
-/** One slide of a video: its fragment id, its timeline chapter (0 is the title card), and
+/** One slide of a video: its id, its timeline chapter (0 is the title card), and
  * its paragraph in the chapter (null: the title or chapter card). */
 export interface SlideRef {
   id: string;
@@ -57,12 +57,6 @@ export function slideMoveShare(seconds: number): number {
  * (#1350): the frame at the share `slideMoveShare(seconds)` of the way, rounded. */
 export function slideMoveFrame(from: number, to: number, seconds: number): number {
   return Math.round(from + (to - from) * slideMoveShare(seconds));
-}
-
-/** The slide of the fragment `id` (`c0`, `c<n>`, `c<n>p<m>`) in `slides`, or the title slide
- * when the fragment names no slide. */
-export function slideOf(slides: readonly SlideRef[], id: string): SlideRef {
-  return slides.find((slide) => slide.id === id) ?? slides[0] ?? { id: "c0", chapter: 0, paragraph: null };
 }
 
 /** The scene of the paragraph text of a slide: its `lines` at `fontSize`, the one size of the

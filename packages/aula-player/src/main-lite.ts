@@ -168,12 +168,11 @@ const app = await createApp(platform, {
 // The app's handler takes each error from now.
 removeEventListener("error", early);
 removeEventListener("unhandledrejection", earlyRejection);
-const place: Place = { video: start.video, view: "video", hash: "" };
+const place: Place = { video: start.video, view: "video" };
 app.start(
   {
     current: () => place,
     push: () => undefined,
-    slide: () => undefined,
     changed: () => undefined,
   },
   false,

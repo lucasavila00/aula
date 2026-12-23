@@ -38,8 +38,8 @@ export interface SideState {
    * card first, with none), as the build gives them (`BuildState.paragraphs`): the article shows
    * them (#1283). Empty before the build loads the video. */
   paragraphs: readonly string[][];
-  /** The text of the chosen video as Markdown (`BuildState.markdown`): the article shows it at
-   * `#markdown`. Empty before the build loads the video. */
+  /** The text of the chosen video as Markdown (`BuildState.markdown`): the article shows it in its
+   * Markdown view. Empty before the build loads the video. */
   markdown: string;
   /** The text of the notice of the chosen video (the notice of the voice and of the theme, as the build gives it):
    * the title block shows it under the title, and the article at its top. Null: none. */
@@ -80,7 +80,7 @@ export interface Shell {
   /** What the side column shows: the island writes it. */
   side: Readable<SideState>;
   /** The UI state of the controls (src/ui/), which the island writes, and the events of the viewer
-   * for it: a tab, a pick in the settings menu, a dialog that closes. */
+   * for it: a tab, the Markdown or a chapter of the article, a pick in the settings menu, a dialog that closes. */
   ui: { state: Readable<UiState>; send(event: UiEvent): void };
   /** The player: `choose` plays the video that the viewer clicked, and `seek` plays from the
    * chapter, the block or the word that the viewer clicked. */
