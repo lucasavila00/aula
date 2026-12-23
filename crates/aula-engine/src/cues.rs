@@ -52,7 +52,7 @@ pub(crate) fn build(core: &[Vec<u8>]) -> String {
     hex(&digest)
 }
 
-/// The hash of the cue `key` for the build `build` (`cue_hash` of contract 1).
+/// The hash of the cue `key` for the build `build` (`cue_hash` of contract 2).
 pub(crate) fn hash(build: &str, key: &CueKey) -> String {
     let CueKey { voice, language, words, plain, sentences, sentence_pause } = key;
     let key = BuildCueKey {

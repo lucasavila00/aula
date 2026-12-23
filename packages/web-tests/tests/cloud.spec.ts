@@ -85,9 +85,9 @@ const VOICE = { id: "phonon/hugh", name: "Hugh" } as const;
 /** The voice of aula, which `aula narrate` speaks with no speech server. */
 const GEORGE = { id: "aula/george", name: "George" } as const;
 
-/** The host data (`aula-host.json`, contract 1) of each site of the install, on both routes. */
+/** The host data (`aula-host.json`, contract 2) of each site of the install, on both routes. */
 const HOST_DATA = {
-  contract: 1,
+  contract: 2,
   app: APP,
   cdn: "/aula-cdn/",
   narration: {
@@ -163,9 +163,9 @@ async function openFile(url: string): Promise<Response> {
   return answer;
 }
 
-/** Checks each file of the site at `root`, read with `init`: its name has the hash of its content, or
+/** Checks each file of the site at `root`, read with `init`, from the page of its `video`: its name has the hash of its content, or
  * it is a page or `llms.txt`, and its `Cache-Control` is the one of its name (ADR 44). */
-async function servedNames(root: string, init: RequestInit): Promise<void> {
+async function servedNames(root: string, video: string, init: RequestInit): Promise<void> {
   const caches: Record<string, string | null | undefined> = {};
   const read = async (file: string): Promise<Buffer> => {
     const answer = await fetch(`${root}${file}`, init);
@@ -173,9 +173,9 @@ async function servedNames(root: string, init: RequestInit): Promise<void> {
     caches[file] = answer.headers.get("cache-control");
     return Buffer.from(await answer.arrayBuffer());
   };
-  const list = /"list":"([^"]+)"/.exec((await read("")).toString("utf8"))?.[1] ?? "";
+  const list = /"list":"([^"]+)"/.exec((await read(`${video}/`)).toString("utf8"))?.[1] ?? "";
   const siteList: SiteList = JSON.parse((await read(list)).toString("utf8"));
-  for (const page of siteList.paths.videos.flatMap((video) => video.views)) await read(page.href);
+  for (const page of siteList.paths.videos.flatMap((one) => one.views)) await read(page.href);
   const files = new Map<string, Buffer>();
   for (const file of [list, ...siteList.files]) {
     const bytes = await read(file);
@@ -1267,8 +1267,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("the preview link of a commit stays on the app and plays in its frame", async () => {
-    const single = await frameUrlOf(`${APP}/r/onboarding/@${firstWeek}/`, session);
+    const single = await frameUrlOf(`${APP}/r/onboarding/@${firstWeek}/two-columns-short/`, session);
     expect(new URL(single).pathname).toMatch(/^\/s\/[^/]+\/two-columns-short\/$/);
+    // A link of a build names its video.
+    const noVideo = await fetch(`${APP}/r/onboarding/@${firstWeek}/`, {
+      headers: { Cookie: `aula-session=${session}` },
+    });
+    expect(noVideo.status).toBe(404);
     const link = preview("maria/two-columns", "two-columns");
     const target = await fetch(link, {
       redirect: "manual",
@@ -1340,13 +1345,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect((await fetch(`${MEDIA}/s/${id}/not-in-the-site`, { headers })).status).toBe(404);
     // The build made every cue that its player asks for: a cue of no build is a 404.
     expect((await fetch(`${MEDIA}/s/${id}/aula-cue/${"0".repeat(64)}`, { headers })).status).toBe(404);
-    // The host data of contract 1: the hosted files at the root, the cues in the site.
+    // The host data of contract 2: the hosted files at the root, the cues in the site.
     const host = await fetch(`${MEDIA}/s/${id}/aula-host.json`, { headers });
     expect(host.status).toBe(200);
     expect(host.headers.get("cache-control")).toBe("no-store");
     expect(await host.json()).toEqual(HOST_DATA);
+    // Only the videos have a page.
+    for (const root of ["", "index.html"]) {
+      expect((await fetch(`${MEDIA}/s/${id}/${root}`, { headers })).status, root).toBe(404);
+    }
     // The names and the cache headers of the site (ADR 44).
-    await servedNames(`${MEDIA}/s/${id}/`, { headers });
+    await servedNames(`${MEDIA}/s/${id}/`, "two-columns", { headers });
     // A page is asked for again each time, with the cookie: the grant was for the first load.
     const etag = (await fetch(videoPage, { headers })).headers.get("etag") ?? "";
     const known = await fetch(videoPage, { headers: { ...headers, "If-None-Match": etag } });
@@ -1494,9 +1503,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       });
       expect(result["isError"], JSON.stringify(result)).not.toBe(true);
       const urls: unknown = result["structuredContent"];
-      // The lite start data of contract 1: the site root of the card, the video and its page.
+      // The lite start data of contract 2: the site root of the card, the video and its page.
       const start: unknown = Reflect.get(Object(urls), "start");
-      expect(start).toMatchObject({ contract: 1, video: "two-columns", page: "two-columns/" });
+      expect(start).toMatchObject({ contract: 2, video: "two-columns", page: "two-columns/" });
       const card = `${String(Reflect.get(Object(start), "site"))}${String(Reflect.get(Object(start), "page"))}`;
       const player = String(Reflect.get(Object(urls), "player"));
       const token = new RegExp(`^${MEDIA}/card/([\\w-]+\\.[\\w-]+)/s/${site}/two-columns/$`).exec(card)?.[1] ?? "";
@@ -2141,12 +2150,24 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
       await expect(building).toHaveCount(0, { timeout: 180_000 });
       await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
-      const newerSite = `${APP}/r/finance/@${newer}/`;
-      await page.goto(newerSite);
-      await expect(page.locator("iframe")).toBeVisible();
-      const draftSite = page.frameLocator("iframe");
-      await expect(draftSite.getByRole("link", { name: /Two Columns(?! Short)/ })).toBeVisible();
-      await expect(draftSite.getByRole("link", { name: /Two Columns Short/ })).toBeVisible();
+      // The bar of a video of the draft opens the playlist of the same commit.
+      const ofDraft = (video: string) => `${APP}/r/finance/@${newer}/${video}/`;
+      await page.goto(ofDraft("two-columns"));
+      await page
+        .getByRole("navigation", { name: "Playlist" })
+        .getByRole("link", { name: /Finance/ })
+        .click();
+      await page.waitForURL(new RegExp(`^${APP}/projects/finance/commit/${newer}/playlists/[^/]+$`));
+      await expect(page.locator(".aula-top-bar")).toContainText("Draft, not published");
+      const list = page.getByRole("main");
+      await expect(list.getByRole("link", { name: /Two Columns(?! Short)/ })).toHaveAttribute(
+        "href",
+        ofDraft("two-columns"),
+      );
+      await expect(list.getByRole("link", { name: /Two Columns Short/ })).toHaveAttribute(
+        "href",
+        ofDraft("two-columns-short"),
+      );
       await expect
         .poll(
           async () => {
@@ -2401,10 +2422,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bar.getByRole("button", { name: "alice@example.com" })).toBeVisible();
     await expect(page.frameLocator("iframe").locator(".aula-top-bar")).toHaveCount(0);
     await expect(bar.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/");
-    // The playlist of the video is no second way up: it has its word and no arrow.
-    const playlist = page.frameLocator("iframe").locator(".side .up-link");
-    await expect(playlist).toHaveText("Playlist Finance");
+    // The playlist of the video is no second way up: it has its word and no arrow. The frame has no link
+    // to another page.
+    const playlist = page.getByRole("navigation", { name: "Playlist" });
+    await expect(playlist).toHaveText("Playlist Finance· 1 of 2");
     await expect(playlist.locator("svg")).toHaveCount(0);
+    const inFrame = page.frameLocator("iframe");
+    await expect(inFrame.locator(".up-link")).toHaveCount(0);
+    const links = await inFrame.locator("a[href]").evaluateAll((all) => all.map((one) => one.getAttribute("href")));
+    expect(links.filter((href) => href?.includes("two-columns-short"))).toEqual([]);
     // The frame's grant is in its URL once; the media origin redirects to the same URL without it.
     const frame = await page.locator("iframe").getAttribute("src");
     if (frame == null) throw new Error("the video page has no frame");
@@ -2430,6 +2456,38 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByRole("heading", { level: 1, name: "finance", exact: true })).toBeVisible();
     }
     if (desktop != null) await page.setViewportSize(desktop);
+  });
+
+  await step("the bar of a published video opens its playlist, and Play and each video are visits", async () => {
+    const desktop = page.viewportSize();
+    const bar = page.getByRole("navigation", { name: "Playlist" });
+    const content = page.getByRole("main");
+    for (const width of [1920, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(published("two-columns"));
+      const loaded = loads;
+      await expect(bar).toContainText("1 of 2");
+      await bar.getByRole("link", { name: /Finance/ }).click();
+      await page.waitForURL(new RegExp(`^${APP}/projects/finance/playlists/[^/]+$`));
+      const playlist = page.url();
+      await expect(content.getByRole("heading", { level: 1, name: "Finance", exact: true })).toBeVisible();
+      await content.getByRole("link", { name: /Two Columns Short/ }).click();
+      await page.waitForURL(published("two-columns-short"));
+      await expect(bar).toContainText("2 of 2");
+      expect(loads).toBe(loaded);
+      await page.reload();
+      await expect(page).toHaveURL(published("two-columns-short"));
+      await expect(bar).toContainText("2 of 2");
+      await page.goBack();
+      await expect(page).toHaveURL(playlist);
+      await content.getByRole("link", { name: "Play", exact: true }).click();
+      await page.waitForURL(published("two-columns"));
+    }
+    if (desktop != null) await page.setViewportSize(desktop);
+    // A project of one video has no playlist.
+    await page.goto(`${APP}/r/onboarding/two-columns-short/`);
+    await expect(page.locator("main iframe")).toBeVisible();
+    await expect(bar).toHaveCount(0);
   });
 
   await step("a comment on a sentence shows below the video until a person closes it with an answer", async () => {
@@ -3279,7 +3337,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         expect(answer.status, link).toBe(302);
         expect(answer.headers.get("location"), link).toBe(`/login?next=${encodeURIComponent(path)}`);
       }
-      // The link of a series with no video asks for sign-in first, and keeps the link for next.
+      // A link with no video asks for sign-in first, and keeps the link for next.
       const series = await fetch(`${APP}/r/finance/`, { redirect: "manual" });
       expect(series.status).toBe(302);
       expect(series.headers.get("location")).toBe(`/login?next=${encodeURIComponent("/r/finance/")}`);

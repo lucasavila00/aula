@@ -322,8 +322,6 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     getSlidesMemoized(capabilities).placed(place);
   };
   const shell = page.shell({
-    // Only a site on aula-cloud has host data.
-    cloud: site.narration.mode === "withPrebuilt",
     stills: () => getStillsMemoized(capabilities),
     slides: () => getSlidesMemoized(capabilities),
     splash: {

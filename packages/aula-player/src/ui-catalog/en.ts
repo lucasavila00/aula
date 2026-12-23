@@ -199,7 +199,6 @@ export const ENGLISH_CATALOG = {
     markdown: "Markdown",
   },
   library: {
-    playlist: "Playlist",
     allVideos: "All videos",
     playFirst: "Play the first video",
     play: "Play",
