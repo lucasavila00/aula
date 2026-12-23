@@ -92,6 +92,20 @@ pub(crate) const ADDED: &[(&str, Setting)] = &[("context", Setting::Flag(false))
 /// such rule.
 const NOISE_RULE: &str = "unvoiced_noise";
 
+/// The key of the noise rule in a breath, `true` or `false`. No key is a model without it. Only a
+/// model with [`NOISE_RULE`] can have it.
+const BREATH_RULE: &str = "breath_noise";
+
+/// The noise rule of the head: the frames whose bins above a limit are the noise in time only.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoiseRule {
+    None,
+    /// The unvoiced frames ([`UNVOICED_NOISE`]).
+    Unvoiced,
+    /// The unvoiced frames, and all the bins of a breath.
+    UnvoicedAndBreath,
+}
+
 /// The key of the G2P whose phonemes the model reads ([`G2p`]). The exports of the older releases do
 /// not have the key: their models read misaki's.
 const G2P: &str = "g2p";
@@ -110,8 +124,8 @@ pub enum G2p {
 /// What the settings of a model choose.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Chosen {
-    /// The model has the noise rule of the head ([`NOISE_RULE`]).
-    pub(crate) unvoiced_noise: bool,
+    /// The noise rule of the head ([`NOISE_RULE`] and [`BREATH_RULE`]).
+    pub(crate) noise_rule: NoiseRule,
     /// The G2P whose phonemes the model reads.
     pub(crate) g2p: G2p,
 }
@@ -148,6 +162,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
             || header.iter().any(|&(k, _)| k == key)
             || ADDED.iter().any(|&(k, _)| k == key)
             || key == NOISE_RULE
+            || key == BREATH_RULE
             || key == G2P
             || NOT_USED.contains(&key)
     };
@@ -177,13 +192,23 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
         };
         return Err(Error::new(message));
     }
-    let unvoiced_noise = match settings.get(NOISE_RULE) {
-        None => false,
-        Some(got) if Setting::Number(0.0).matches(got) => false,
-        Some(got) if Setting::Number(UNVOICED_NOISE).matches(got) => true,
-        Some(got) => {
+    let has = |key: &str, off: Setting, on: Setting| match settings.get(key) {
+        None => Ok(false),
+        Some(got) if off.matches(got) => Ok(false),
+        Some(got) if on.matches(got) => Ok(true),
+        Some(got) => Err(Error::new(format!(
+            "the model's config.json has {key} {got}; the engine has {off} or {on}"
+        ))),
+    };
+    let unvoiced = has(NOISE_RULE, Setting::Number(0.0), Setting::Number(UNVOICED_NOISE))?;
+    let breath = has(BREATH_RULE, Setting::Flag(false), Setting::Flag(true))?;
+    let noise_rule = match (unvoiced, breath) {
+        (false, false) => NoiseRule::None,
+        (true, false) => NoiseRule::Unvoiced,
+        (true, true) => NoiseRule::UnvoicedAndBreath,
+        (false, true) => {
             return Err(Error::new(format!(
-                "the model's config.json has {NOISE_RULE} {got}; the engine has 0 or {UNVOICED_NOISE}"
+                "the model's config.json has {BREATH_RULE} without {NOISE_RULE}"
             )));
         }
     };
@@ -196,7 +221,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
             )));
         }
     };
-    Ok(Chosen { unvoiced_noise, g2p })
+    Ok(Chosen { noise_rule, g2p })
 }
 
 #[cfg(test)]
@@ -270,14 +295,37 @@ mod tests {
     #[test]
     fn the_noise_rule_is_off_or_at_the_frequency_of_the_engine() {
         let rule = |value| check(&with(NOISE_RULE, value), 178, 8);
-        for (value, on) in [(None, false), (Some("0.0"), false), (Some("4000.0"), true)] {
-            assert_eq!(rule(value).unwrap().unvoiced_noise, on, "{value:?}");
+        for (value, want) in [
+            (None, NoiseRule::None),
+            (Some("0.0"), NoiseRule::None),
+            (Some("4000.0"), NoiseRule::Unvoiced),
+        ] {
+            assert_eq!(rule(value).unwrap().noise_rule, want, "{value:?}");
         }
         assert_eq!(
             rule(Some("5000")).unwrap_err().to_string(),
             "the model's config.json has unvoiced_noise 5000; the engine has 0 or 4000"
         );
         assert!(rule(Some("true")).is_err());
+    }
+
+    #[test]
+    fn the_rule_of_a_breath_needs_the_noise_rule() {
+        let rule = |noise: &str, breath: &str| {
+            let Value::Object(mut fields) = with(NOISE_RULE, Some(noise)) else { panic!() };
+            fields.push((BREATH_RULE.to_string(), json::parse(breath.as_bytes()).unwrap()));
+            check(&Value::Object(fields), 178, 8).map(|c| c.noise_rule).map_err(|e| e.to_string())
+        };
+        assert_eq!(rule("4000.0", "true"), Ok(NoiseRule::UnvoicedAndBreath));
+        assert_eq!(rule("4000.0", "false"), Ok(NoiseRule::Unvoiced));
+        assert_eq!(
+            rule("4000.0", "300.0").unwrap_err(),
+            "the model's config.json has breath_noise 300; the engine has false or true"
+        );
+        assert_eq!(
+            rule("0.0", "true").unwrap_err(),
+            "the model's config.json has breath_noise without unvoiced_noise"
+        );
     }
 
     #[test]
