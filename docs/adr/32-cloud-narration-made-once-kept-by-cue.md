@@ -6,7 +6,7 @@
 
 aula-cloud looks in its stored files first. For the missing cues only, it runs `aula narrate`, with the aula that the repository installed. With no missing cue, it does not run.
 
-`aula narrate` asks the host for the speech of one sentence at a time. The host chooses the model and speaker by the voice id. A provider failure fails the build.
+`aula narrate` speaks a voice of aula itself. For another voice, it asks the host for the speech of one sentence at a time, and the host chooses the model and speaker by the voice id. A failure of the speech fails the build.
 
 The install keeps each finished cue at `aula-cue/<hash>` forever. The first write wins. The narrators of a video are in its source (`theme.narration`): a change of them is a new commit.
 
@@ -16,6 +16,6 @@ The install keeps each finished cue at `aula-cue/<hash>` forever. The first writ
 
 ## Why
 
-A provider can give different samples on two calls. Keeping the samples and their word times together gives each viewer the same result and lets commits share unchanged cues. Playback makes no provider calls.
+A speech server can give different samples on two calls. Keeping the samples and their word times together gives each viewer the same result and lets commits share unchanged cues. Playback asks for no speech.
 
 Each site has its own version of the cue code. The program of the version that the site pins makes its cues.

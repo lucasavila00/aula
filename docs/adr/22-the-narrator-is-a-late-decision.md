@@ -10,7 +10,7 @@ A video is written one time, and any voice of aula can speak it. Voices differ: 
 
 The narrator is chosen last, at the narration step. Nothing before that step depends on the voice: the script, the text rules and their limits, and the findings of `aula check` are the same for every voice.
 
-The configuration check validates the ids and requires the initial narrator in the list. [Cloud videos](40-cloud-initial-narrator.md) require a cloud initial narrator. Neither field affects script checks, text rules, limits or predicted times.
+The configuration check validates the ids and requires the initial narrator in the list. [Cloud videos](40-cloud-initial-narrator.md) start with a voice that the install prepares. Neither field affects script checks, text rules, limits or predicted times.
 
 A run can change its voice with no change to the video and no change to a check result.
 

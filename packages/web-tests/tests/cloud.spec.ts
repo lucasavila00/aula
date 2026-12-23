@@ -453,6 +453,10 @@ const expectWhiteText = async (button: Locator, token: string) => {
 /** The name of the link of a video card on the home page: its place, its title and its chapters. */
 const videoCard = (video: string) => new RegExp(`^\\d+\\. ${video} \\d+ chapters?$`);
 
+/** The voice of each row of the open Narrator dialog of a player ("" is "Use initial"). */
+const voices = (player: FrameLocator) =>
+  player.locator(".voices-list [data-voice]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-voice")));
+
 const shellQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
 
 test("aula-cloud: builds give links that play, and git keeps a repository, with the tokens of the app", ({
@@ -1392,8 +1396,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("a video in the voice of aula plays its cues in the full player and in a card", async () => {
     const link = preview("george", "two-columns");
-    const site = await sitePage(link, session);
-    const host: unknown = JSON.parse(await site.get(new URL("../aula-host.json", site.page).href));
+    const { page: videoPage, get } = await sitePage(link, session);
+    const host: unknown = JSON.parse(await get(new URL("../aula-host.json", videoPage).href));
     expect(host).toMatchObject({
       narration: { videos: { "two-columns": { narrator: GEORGE.id, preNarrators: [GEORGE.id] } } },
     });
@@ -1432,16 +1436,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     };
     await page.goto(link);
     const full = page.frameLocator("iframe");
-    const main = full.locator("main");
-    await expect(main).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    const voices = (player: FrameLocator) =>
-      player
-        .locator(".voices-list [data-voice]")
-        .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-voice")));
-    const openVoices = async (player: FrameLocator) => {
-      await press(player.getByRole("button", { name: "Settings" }), player);
-      await player.getByRole("menuitem", { name: /^Narrator/ }).click();
-      await expect(player.locator('.voices-list [data-voice=""]')).toHaveAccessibleName(
+    const player = full.locator("main");
+    await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    const openVoices = async (frame: FrameLocator) => {
+      await press(frame.getByRole("button", { name: "Settings" }), frame);
+      await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
+      await expect(frame.locator('.voices-list [data-voice=""]')).toHaveAccessibleName(
         new RegExp(`^Use initial \\(${VOICE.name}\\)`),
       );
     };
@@ -1452,14 +1452,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await pick(GEORGE.id);
     await expect.poll(() => cues.length, { timeout: 30_000 }).toBeGreaterThan(0);
     await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
-    await expect(main).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     const ofGeorge = cues.length;
     // The browser speaks a voice that the host did not prepare.
     await openVoices(full);
     await pick("phonon/maeve");
     await expectPlayingVoice(page, "voice Maeve", full, 120_000);
-    await main.locator(".play").click();
-    await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 120_000 });
+    await player.locator(".play").click();
+    await expect(player).toHaveAttribute("data-playback", "playing", { timeout: 120_000 });
     expect(cues.slice(ofGeorge)).toEqual([]);
     page.off("request", ask);
     // The next steps have no kept setting.

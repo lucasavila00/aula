@@ -30,7 +30,7 @@ Each reader accepts only its own contract number (`CONTRACT`, currently `1`). Th
 
 ### The command
 
-After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. If this field is a string, it must match the language of the install. For Brazilian Portuguese, the configuration uses `pt-BR` and cue keys use `pt-br`. The host also reads the `cloud` URL. A repository without it is refused before `aula build`. Each video must start with a cloud voice that the install offers, and every pre-narrator must be a cloud voice. The initial voice must be a pre-narrator. The pinned CLI interprets the rest of the repository.
+After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. If this field is a string, it must match the language of the install. For Brazilian Portuguese, the configuration uses `pt-BR` and cue keys use `pt-br`. The host also reads the `cloud` URL. A repository without it is refused before `aula build`. Each pre-narrator of a video must be a [voice that the install prepares](voices.md), and the initial voice must be a pre-narrator. The pinned CLI interprets the rest of the repository.
 
 The host runs this command in the repository.
 
@@ -137,7 +137,15 @@ The host writes a JSON array to `missing.json` with one `MissingCue` for each di
 aula narrate missing.json out --narrator-url http://narration
 ```
 
-The CLI checks every requested hash. It makes the audio of a local voice ID itself, and that of `cloud-aula/<name>`, which is the voice `aula/<name>`. For another ID that starts with `cloud-`, the CLI sends one sentence as UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. URL-encode the ID, including any slash. The CLI sends each sentence of each cue of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its words of `plain` that are not empty, with one space between them. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
+The CLI checks every requested hash. The field `prepare` of the voice in the [catalogue](voices.md#who-speaks-a-voice) gives what it does then:
+
+| `prepare` | What the CLI does |
+| --- | --- |
+| `engine` | It speaks the cue itself. |
+| `server` | It asks the host for the speech of each sentence, and adds the word times. |
+| None | It stops with the error `aula narrate cannot prepare <id>`. |
+
+For the speech of a sentence, the CLI sends its UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The voice ID is URL-encoded, with its slash. The CLI sends each sentence of each cue of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its words of `plain` that are not empty, with one space between them. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
 
 The CLI writes one finished cue to `out/<hash>` for each request. A failed command or a missing output fails the build. The host must store and serve each cue unchanged. The player from the same aula release decodes it.
 
@@ -302,7 +310,7 @@ interface AulaPlayerFile {
 | Full   | Every site          | The video's pre-narrators and the live voices the page can run. |
 | Lite   | The aula-cloud card | Only the video's pre-narrators.                                 |
 
-The host supplies the names and descriptions of the pre-narrators. Both players fetch their cues from `cueFolder` followed by the hash, even if the full player could run the same voice live. A site without a host has only live voices and uses the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
+The player takes the name and the description of each voice from the catalogue of its site. Both players fetch the cues of the pre-narrators from `cueFolder` followed by the hash, even if the full player could run the same voice live. A site without a host has only live voices and uses the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
 
 ### What the host serves
 
@@ -315,7 +323,7 @@ The host supplies the names and descriptions of the pre-narrators. Both players 
 
 ### The host data: `aula-host.json`
 
-The host gives the player a list of narrators and a selection for each video ID. Each `preNarrators` entry names a narrator in the list. The initial `narrator` must be one of that video's pre-narrators. The player requests each finished cue by the hash defined in [the narration step](#the-narration-step).
+The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's pre-narrators. The player requests each finished cue by the hash defined in [the narration step](#the-narration-step).
 
 ```ts
 interface HostData {
@@ -326,7 +334,7 @@ interface HostData {
   /** The base URL of the CDN files. The URL of a file is `cdn` and then its key. Ends with "/". */
   cdn: string;
   narration: {
-    narrators: { id: string; name: string; description: string }[];
+    /** For each video ID: the initial narrator, and the voices that have finished cues. */
     videos: Record<string, { narrator: string; preNarrators: string[] }>;
     /** The base URL of the finished cues. The URL of a cue is `cueFolder` and then its hash. Ends with "/". */
     cueFolder: string;

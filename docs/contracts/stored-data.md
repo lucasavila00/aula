@@ -155,7 +155,7 @@ aula-cloud writes each key one time. It never changes or deletes a key.
 | `aula-cue/<hash>` | One finished narration cue for one voice. | Audio |
 
 - Each build that makes a site gives it a new id. A publish of the same tree has the site of its draft.
-- Both players read the prepared voices of the result through `aula-host.json`. The saved names and descriptions stay when the install no longer offers a voice.
+- Both players read the narrators of the result through `aula-host.json`.
 
 ## The build types
 
@@ -171,8 +171,6 @@ type BuildResult = (
       videos: string[];
       /** The narrator pick of each video, by video id. */
       narrators: Record<string, NarratorPick>;
-      /** The voices that have cues, with the name and the description of each. */
-      preparedVoices: { id: string; name: string; description: string }[];
       /** `snapshot` of the metadata file. */
       snapshot: Snapshot;
     }
