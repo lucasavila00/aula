@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE builds SET state = ?1, site = ?2, error = ?3, warnings = ?5,\n           step = CASE ?1 WHEN 'passed' THEN NULL ELSE step END,\n           ended_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')\n         WHERE id = ?4 AND state IN ('accepted', 'queued', 'running')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "890a4595049e8202eeeac0d670343faaa5e87fe077ee1cf0dc8eb74f5d0b76c8"
+}

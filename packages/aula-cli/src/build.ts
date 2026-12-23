@@ -28,6 +28,7 @@ import type { Capabilities } from "@beff/diy";
 
 import {
   type BuildError,
+  type BuildWarning,
   type BuildMetadata,
   CONTRACT,
   HOST_FILE,
@@ -64,7 +65,7 @@ import type {
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/program";
 import { diskTree } from "./bundler.ts";
-import { type CheckError, checkRepository } from "./commands.ts";
+import { type CheckFinding, checkRepository } from "./commands.ts";
 import { listCues } from "./cloud-narration.ts";
 import { cliVersion, PACKAGE } from "./package.ts";
 import { Parsers, type PlayerFiles, type ProvidedModules } from "./parsers.ts";
@@ -401,13 +402,16 @@ async function readSnapshot(capabilities: Capabilities<FsCapability>, file: stri
 }
 
 /** The errors of the check as the metadata file writes them. */
-const asBuildErrors = (errors: readonly CheckError[]): BuildError[] =>
-  errors.map(({ video, chapter, message, fix }) => ({
-    video,
-    chapter: chapter == null ? null : chapter,
-    message,
-    fix: fix == null ? null : fix,
-  }));
+const buildErrors = (findings: readonly CheckFinding[]): BuildError[] =>
+  findings
+    .filter(({ severity }) => severity === "error")
+    .map(({ video, chapter, message, fix }) => ({ video, chapter, message, fix }));
+
+/** The warnings of the check as the metadata file writes them. */
+const buildWarnings = (findings: readonly CheckFinding[]): BuildWarning[] =>
+  findings
+    .filter(({ severity }) => severity === "warning")
+    .map(({ video, chapter, message, fix, rule }) => ({ video, chapter, message, fix, rule }));
 
 /** Writes the metadata file of contract 1. */
 async function writeMetadata(
@@ -431,7 +435,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   await using work = await tempFolder(capabilities, path.join(capabilities.env.temp, "aula-site-"));
   const headSnapshot = wantScenes && jsonMetadata != null ? path.join(work.path, "snapshot.json") : null;
   const scenes = new Map<string, Uint8Array>();
-  const errors: CheckError[] = [];
+  const findings: CheckFinding[] = [];
   const elapsed = (start: number): number => Math.max(0, Math.round(capabilities.clock.now() - start));
 
   let start = capabilities.clock.now();
@@ -445,22 +449,24 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     undefined,
     !wantScenes,
     headSnapshot,
-    jsonMetadata == null ? undefined : errors,
+    jsonMetadata == null ? undefined : findings,
     wantScenes ? scenes : undefined,
   );
   const check = elapsed(start);
-  const fail = async (checks: readonly BuildError[]): Promise<boolean> => {
+  const warnings = buildWarnings(findings);
+  const fail = async (errors: readonly BuildError[]): Promise<boolean> => {
     if (jsonMetadata == null) return false;
     await writeMetadata(capabilities, jsonMetadata, {
       contract: CONTRACT,
       aula,
       result: "failed",
-      errors: checks,
+      errors,
+      warnings,
       times: { check },
     });
     return true;
   };
-  if (!ok) return fail(asBuildErrors(errors));
+  if (!ok) return fail(buildErrors(findings));
 
   start = capabilities.clock.now();
   const built = await writeSite(capabilities, {
@@ -503,6 +509,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
       contract: CONTRACT,
       aula,
       result: "built",
+      warnings,
       times: {
         check,
         site: elapsed(start),

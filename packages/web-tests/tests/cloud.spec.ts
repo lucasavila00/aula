@@ -287,6 +287,20 @@ const FINANCE = [
 /** The entry of the repository "onboarding": one video, two-columns-short with another title. */
 const ONBOARDING = 'import video from "./two-columns-short/index.ts";\n\nexport default video;\n';
 
+/** A theme module whose rule `test-pace` gives `count` warnings for each chapter. */
+const warningTheme = (count: number) => `const pace = {
+  summary: "A test rule.",
+  options: {},
+  create: () => ({
+    chapter: (_chapter, report) => {
+      for (let part = 1; part <= ${String(count)}; part++)
+        report({ message: \`part \${String(part)} is slow\`, hint: "say it in fewer words" });
+    },
+  }),
+};
+export default { narration: { narrator: "${VOICE.id}" }, rules: { "test-pace": pace } };
+`;
+
 /** The key of a CDN file at its URL `<origin>/aula-cdn/<key>`. */
 function keyOfHostedUrl(url: string): string {
   const pathname = new URL(url).pathname;
@@ -936,9 +950,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await edit(COLUMNS, "  theme,\n", '  theme: { ...theme, music: { track: "major-125" } },\n');
       await edit(CHAPTER, "export default AulaChapter(", `${intruder(`finance@${base}/1`)}export default AulaChapter(`);
     });
-    await branch("broken", base, () =>
-      edit(CHAPTER, "export default AulaChapter(", 'throw new Error("a broken chapter");\nexport default AulaChapter('),
-    );
+    // The other video of the repository has more warnings than list shows.
+    await branch("broken", base, async () => {
+      await edit(
+        CHAPTER,
+        "export default AulaChapter(",
+        'throw new Error("a broken chapter");\nexport default AulaChapter(',
+      );
+      await writeFile(join(work, "theme.ts"), warningTheme(21));
+    });
+    await branch("warned", base, () => writeFile(join(work, "theme.ts"), warningTheme(1)));
     await branch("portuguese", base, () => edit("aula.json", '"language": "en"', '"language": "pt-BR"'));
     // The fake host gives other bytes for the files of this voice: the build fails, and the install keeps
     // none of them.
@@ -1068,6 +1089,26 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(broken).toContain("a broken chapter");
     expect(broken).not.toContain(`${APP}/r/`);
     expect(broken).toContain(`\n    draft page: ${APP}/projects/finance/drafts/broken`);
+    expect(broken).toContain(`
+    21 warnings: correct them in the same push as the errors
+      two-columns-short, chapter 1: part 1 is slow (test-pace)
+        fix: say it in fewer words
+      two-columns-short, chapter 1: part 2 is slow (test-pace)
+`);
+    expect(broken).toContain(`part 20 is slow (test-pace)
+        fix: say it in fewer words
+      and 1 more warning: run aula check in the repository to see all of them
+`);
+    // A build that passed with warnings has its links, and then the warnings.
+    const warned = await listed("finance", "warned");
+    expect(warned).toContain(preview("warned", "two-columns-short"));
+    expect(warned).toContain(`)
+    passed with 2 warnings: correct them, and push again
+      two-columns, chapter 1: part 1 is slow (test-pace)
+        fix: say it in fewer words
+      two-columns-short, chapter 1: part 1 is slow (test-pace)
+        fix: say it in fewer words
+    draft page: `);
     expect(
       (
         await fetch(preview("broken", "two-columns"), {
@@ -1178,6 +1219,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       };
       aula("check");
       expect(existsSync(join(cache, hostedSha256, hostedName))).toBe(true);
+      // `aula check` of the commit "warned" on a computer gives the warnings of its build.
+      const warned = join(temp.path, "warned-root");
+      gitOk(work, "worktree", "add", "--detach", warned, commits["warned"] ?? "");
+      await symlink(join(ROOT, "fixtures/node_modules"), join(warned, "node_modules"));
+      const check = spawnSync(AULA, ["check", "--json"], { cwd: warned, env, encoding: "utf8", timeout: 300_000 });
+      gitOk(work, "worktree", "remove", "--force", warned);
+      const messages = [...check.stdout.matchAll(/"message": "([^"]*)"/g)].map(([, message]) => message);
+      expect(messages, check.stdout + check.stderr).toEqual(["part 1 is slow", "part 1 is slow"]);
     },
   );
 
@@ -1753,9 +1802,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await error.click();
     await page.waitForURL(`${APP}/projects/finance/builds/${brokenCommit}/1`);
     expect(loads).toBe(visits);
+    await expect(page.getByRole("region", { name: "Warnings" })).toContainText("part 21 is slow (test-pace)");
     // Outside code mode a build is one item: its draft, its state, its failed step, its errors and
     // Retry, with no step times and no id.
-    await expect(page.locator("pre")).toContainText("a broken chapter");
+    await expect(page.locator("pre").first()).toContainText("a broken chapter");
     await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeEnabled();
     await expect(page.getByRole("region", { name: "Steps" })).toHaveCount(0);
     await expect(page.locator("dl")).toHaveText(/^Failed step\s*aula build$/);
@@ -1767,6 +1817,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
     await expect(page.getByRole("main")).not.toContainText("maria/two-columns");
     await expect(page.getByRole("main")).not.toContainText(base.slice(0, 7));
+    // A draft whose build passed with warnings says their number, with the link of its build.
+    await page.goto(`${APP}/projects/finance/drafts/warned`);
+    await page.getByRole("link", { name: "The newest build passed with 2 warnings", exact: true }).click();
+    await page.waitForURL(`${APP}/projects/finance/builds/${commits["warned"] ?? ""}/1`);
+    await expect(page.getByRole("main")).toContainText(/passed\s*2 warnings/);
+    await expect(page.getByRole("region", { name: "Warnings" }).locator("pre")).toHaveText(
+      "two-columns, chapter 1: part 1 is slow (test-pace)\n  fix: say it in fewer words\n" +
+        "two-columns-short, chapter 1: part 1 is slow (test-pace)\n  fix: say it in fewer words",
+    );
     // The commit page of the failed draft has the same Error link.
     await page.goto(`${APP}/projects/finance/commit/${brokenCommit}`);
     const commitError = page.getByRole("link", { name: "Error", exact: true });

@@ -59,7 +59,6 @@ import {
   type PageView,
   type BuildProps,
   type BuildRow,
-  type BuildState,
   type RepositoryBuildsProps,
   type RepositoryDeploymentsProps,
   type RepositoryProps,
@@ -423,15 +422,26 @@ function CheckBadge({ check }: { check: Pick<Check, "state"> & { readonly step?:
   );
 }
 
-/** The state of a build as a badge: its own word, as the build page and its list show it. */
-function BuildStateBadge({ state }: { state: BuildState }) {
+/** The state of a build as a badge: its own word, as the build page and its list show it. Next to it, the
+ * number of its warnings. */
+function BuildStateBadge({ build: { state, warningCount } }: { build: BuildRow }) {
   const variant =
     state === "passed"
       ? "success"
       : state === "failed" || state === "stopped" || state === "refused"
         ? "error"
         : "warning";
-  return <Badge variant={variant}>{state}</Badge>;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      <Badge variant={variant}>{state}</Badge>
+      {warningCount > 0 && <Badge variant="warning">{plural(warningCount, "warning", "warnings")}</Badge>}
+    </span>
+  );
+}
+
+/** What the check of a build said: its errors or its warnings. */
+function CheckText({ children }: { children: string }) {
+  return <pre className={`overflow-x-auto rounded-lg p-4 text-xs ${SURFACE}`}>{children}</pre>;
 }
 
 /** A video in the player of its aula version, in a frame of the media origin. */
@@ -813,8 +823,8 @@ function ViewTabs({ label, view, onView }: { label: string; view: PageView; onVi
 const viewSearch = (view: PageView): { readonly view?: "videos" | null | undefined } =>
   view === "videos" ? { view } : {};
 
-/** The banner of a draft whose head build did not pass: what the head build does, as a link to its
- * page, and, on the Videos tab, the build whose videos the list shows. */
+/** The banner of a draft whose head build did not pass, or passed with warnings: what the head build does, as a
+ * link to its page, and, on the Videos tab, the build whose videos the list shows. */
 function HeadBanner({
   capabilities,
   check,
@@ -830,18 +840,22 @@ function HeadBanner({
   videos: boolean;
   codeMode: boolean;
 }) {
-  if (check.state === "passed") return null;
+  const passed = check.state === "passed";
+  const newest = newestBuild(passed ? builds.filter(({ state }) => state === "passed") : builds);
+  const warnings = passed ? (newest?.warningCount ?? 0) : 0;
+  if (passed && warnings === 0) return null;
   const failed = check.state === "failed" || check.state === "refused" || check.state === "stopped";
   const title =
-    check.state === "none"
-      ? "The newest push has no build"
-      : check.state === "building"
-        ? "Building the newest push"
-        : `The newest build ${check.state === "failed" ? "failed" : check.state === "refused" ? "was refused" : "stopped"}`;
-  const newest = newestBuild(builds);
-  const color = failed ? "text-kumo-danger" : "text-kumo-info";
+    warnings > 0
+      ? `The newest build passed with ${plural(warnings, "warning", "warnings")}`
+      : check.state === "none"
+        ? "The newest push has no build"
+        : check.state === "building"
+          ? "Building the newest push"
+          : `The newest build ${check.state === "failed" ? "failed" : check.state === "refused" ? "was refused" : "stopped"}`;
+  const color = failed ? "text-kumo-danger" : passed ? "text-kumo-warning" : "text-kumo-info";
   const below =
-    videos && current != null ? (
+    videos && !passed && current != null ? (
       <>
         {" Below: the videos of the build of "}
         {dayTime(current.time)}
@@ -857,11 +871,11 @@ function HeadBanner({
   return (
     <Banner
       role="status"
-      variant={failed ? "error" : "default"}
+      variant={failed ? "error" : passed ? "alert" : "default"}
       className="text-[14px] leading-5 text-kumo-default"
       icon={
         <svg viewBox="0 0 16 16" aria-hidden="true" className={`mt-0.5 size-4 shrink-0 ${color}`}>
-          {failed ? (
+          {failed || passed ? (
             <>
               <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
               <path d="M8 4.5v4M8 11v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -1380,7 +1394,7 @@ export function Commit({
       {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
       {bar.codeMode &&
         (commit.check.state === "failed" || commit.check.state === "refused" || commit.check.state === "stopped") && (
-          <pre className={`overflow-x-auto rounded-lg p-4 text-xs ${SURFACE}`}>{commit.check.errors}</pre>
+          <CheckText>{commit.check.errors}</CheckText>
         )}
       <VideoChanges capabilities={capabilities} changes={changes} check={commit.check} codeMode={bar.codeMode} />
       {bar.codeMode && commit.builds.length > 0 && (
@@ -1411,7 +1425,7 @@ export function Commit({
                 >
                   build {String(build.n)}
                 </Link>
-                <BuildStateBadge state={build.state} />
+                <BuildStateBadge build={build} />
                 <Text variant="mono-secondary">{build.id}</Text>
                 {build.error != null && build.error !== "" && <span className="text-kumo-subtle">{build.error}</span>}
               </li>
@@ -1479,7 +1493,7 @@ function BuildsTable({
                 onClick={() => navigate(capabilities, link)}
               >
                 <Table.Cell>
-                  <BuildStateBadge state={build.state} />
+                  <BuildStateBadge build={build} />
                 </Table.Cell>
                 {showProject && <Table.Cell className="upto640:hidden">{build.projectName}</Table.Cell>}
                 <Table.Cell>
@@ -1627,7 +1641,7 @@ function BuildSubject({
 }
 
 /** The page of one build. For the person, the build is one item: its draft or its version, its
- * state, the step that failed, its errors, its video links, and one Retry that builds
+ * state, the step that failed, its errors, its warnings, its video links, and one Retry that builds
  * the commit again. Code mode adds the ids and the time of each step. */
 export function Build({
   capabilities,
@@ -1645,7 +1659,7 @@ export function Build({
         <Text variant="heading" size="lg" as="h1">
           Build of <BuildSubject capabilities={capabilities} build={build} name={name} />
         </Text>
-        <BuildStateBadge state={build.state} />
+        <BuildStateBadge build={build} />
         {bar.codeMode && <CodeId>{`${build.commit.slice(0, 7)} #${String(build.n)}`}</CodeId>}
         <Button
           variant="secondary"
@@ -1710,8 +1724,12 @@ export function Build({
           </ul>
         </section>
       )}
-      {build.errors != null && (
-        <pre className={`overflow-x-auto rounded-lg p-4 text-xs ${SURFACE}`}>{build.errors}</pre>
+      {build.errors != null && <CheckText>{build.errors}</CheckText>}
+      {build.warnings !== "" && (
+        <section aria-label="Warnings" className="flex flex-col gap-2">
+          <Text variant="heading">Warnings</Text>
+          <CheckText>{build.warnings}</CheckText>
+        </section>
       )}
       {build.videos.length > 0 && (
         <section aria-label="Videos" className="flex flex-col gap-2">

@@ -471,6 +471,7 @@ const buildRow = (
   step,
   site: null,
   error,
+  warningCount: 0,
   created_at: "2026-12-18T14:05:00Z",
   queued_at: state === "accepted" ? null : "2026-12-18T14:05:10Z",
   ended_at: state === "accepted" || state === "queued" || state === "running" ? null : "2026-12-18T14:07:00Z",
@@ -1195,6 +1196,7 @@ const typicalBuildDetail = (state: "passed" | "failed" | "running", project: str
     ...row,
     endedTime: state === "running" ? null : "2 min ago",
     errors: state === "failed" ? failed.errors : null,
+    warnings: "",
     videos: state === "passed" ? [videoLink("intro", "Introducing the video catalog")] : [],
     steps:
       state === "running"
@@ -1351,6 +1353,24 @@ export const repositoryDeploymentsLongNames: RepositoryDeploymentsProps = {
 export const buildTypicalWriter: BuildProps = {
   ...page(projectPath("demo-videos")),
   build: typicalBuildDetail("passed", "demo-videos"),
+  name: "Add the docs page and its screenshots",
+  retryable: true,
+};
+const WARNINGS = `intro, chapter 2: the narration waits 2.1 s for this move (narration-waits)
+  fix: start the move earlier, or make it shorter
+intro, chapter 5: the label "Revenue" covers the axis (layout-overlap)
+  fix: move one of them`;
+/** A build that passed with warnings. */
+export const buildWarnings: BuildProps = {
+  ...page(projectPath("demo-videos"), { codeMode: false }),
+  build: { ...typicalBuildDetail("passed", "demo-videos"), warningCount: 2, warnings: WARNINGS },
+  name: "Add the docs page and its screenshots",
+  retryable: true,
+};
+/** A build that failed, and has warnings too. */
+export const buildFailedWarnings: BuildProps = {
+  ...page(projectPath("demo-videos"), { codeMode: false }),
+  build: { ...typicalBuildDetail("failed", "demo-videos"), warningCount: 2, warnings: WARNINGS },
   name: "Add the docs page and its screenshots",
   retryable: true,
 };

@@ -13,7 +13,7 @@ use super::WebApp;
 use super::drafts::whole;
 use super::view::{View, links_of, missing, relative_time};
 use crate::records::{Build, newest};
-use crate::stored::End;
+use crate::stored::{BuildResult, End, text_of};
 
 /// The builds of a list, with the versions of each project that has a build of `main` in it.
 async fn list(
@@ -133,8 +133,8 @@ pub async fn build(
     let build = build.ok_or_else(not_found)?;
     let versions = view.project(repository)?.versions()?;
     let all = app.server.builds_of(repository, commit).await?;
-    let (end, steps) = app.server.result(&build)?.map(|result| (result.end, result.steps)).unzip();
-    let errors = end.as_ref().and_then(End::errors).or(build.error.as_deref());
+    let result = app.server.result(&build)?;
+    let errors = result.as_ref().and_then(|result| result.end.errors()).or(build.error.as_deref());
     Ok(BuildProps {
         bar: view.bar_of_project(repository),
         name: app.server.branch_name(repository, &build.branch).await?,
@@ -143,12 +143,13 @@ pub async fn build(
             build: view.row_of(&build, &versions),
             ended_time: build.ended_at.as_deref().map(relative_time),
             errors: errors.map(ToOwned::to_owned),
+            warnings: result.as_ref().map(|result| text_of(&result.warnings)).unwrap_or_default(),
             videos: links_of(app.server.videos(Some(&build), Some(commit))?),
-            picks: match end {
-                Some(End::Passed { narrators, .. }) => Some(narrators),
+            steps: result.as_ref().map(|result| result.steps.clone()),
+            picks: match result {
+                Some(BuildResult { end: End::Passed { narrators, .. }, .. }) => Some(narrators),
                 _ => None,
             },
-            steps,
         },
     })
 }

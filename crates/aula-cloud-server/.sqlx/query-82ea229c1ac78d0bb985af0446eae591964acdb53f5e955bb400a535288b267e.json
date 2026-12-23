@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, repository, branch, \"commit\", n, state AS \"state: StateColumn\", step, site,\n                 error, created_at, queued_at, ended_at FROM builds WHERE (?1 IS NULL OR repository = ?1) AND (?2 IS NULL OR branch = ?2)\n             AND (?3 IS NULL OR created_at < ?3) ORDER BY created_at DESC, id DESC LIMIT 50",
+  "query": "SELECT id, repository, branch, \"commit\", n, state AS \"state: StateColumn\", step, site,\n                 error, warnings, created_at, queued_at, ended_at FROM builds WHERE (?1 IS NULL OR repository = ?1) AND (?2 IS NULL OR branch = ?2)\n             AND (?3 IS NULL OR created_at < ?3) ORDER BY created_at DESC, id DESC LIMIT 50",
   "describe": {
     "columns": [
       {
@@ -103,8 +103,19 @@
         }
       },
       {
-        "name": "created_at",
+        "name": "warnings",
         "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "warnings"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 10,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -115,7 +126,7 @@
       },
       {
         "name": "queued_at",
-        "ordinal": 10,
+        "ordinal": 11,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -126,7 +137,7 @@
       },
       {
         "name": "ended_at",
-        "ordinal": 11,
+        "ordinal": 12,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -150,9 +161,10 @@
       true,
       true,
       false,
+      false,
       true,
       true
     ]
   },
-  "hash": "2e29712ef07afaa33f9211593adb32959ba4853c40530344c77df55a372fc08c"
+  "hash": "82ea229c1ac78d0bb985af0446eae591964acdb53f5e955bb400a535288b267e"
 }

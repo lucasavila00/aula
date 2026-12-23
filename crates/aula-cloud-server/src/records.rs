@@ -28,6 +28,8 @@ pub struct Build {
     pub step: Option<String>,
     pub site: Option<String>,
     pub error: Option<String>,
+    /// The number of the warnings of the check.
+    pub warnings: i64,
     pub created_at: String,
     pub queued_at: Option<String>,
     pub ended_at: Option<String>,
@@ -78,7 +80,7 @@ macro_rules! builds {
         sqlx::query_as!(
             Build,
             r#"SELECT id, repository, branch, "commit", n, state AS "state: StateColumn", step, site,
-                 error, created_at, queued_at, ended_at FROM builds "# + $end,
+                 error, warnings, created_at, queued_at, ended_at FROM builds "# + $end,
             $($value),+
         )
     };

@@ -10,7 +10,7 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use aula_cloud_build::State;
+use aula_cloud_build::{Finding, State};
 use aula_git_server::{CommitId, RepositoryId};
 use serde_json::json;
 use tokio::sync::{OwnedSemaphorePermit, watch};
@@ -195,7 +195,7 @@ pub async fn stop_interrupted(server: &Server) -> Result<(), Failure> {
     .await?;
     for id in ids {
         let why = "the build stopped before it ended: the server stopped (for example in a deploy). Retry the build.";
-        end(server, &id, stopped(why), Steps::default()).await?;
+        end(server, &id, stopped(why), Vec::new(), Steps::default()).await?;
     }
     Ok(())
 }
@@ -204,13 +204,14 @@ pub async fn stop_interrupted(server: &Server) -> Result<(), Failure> {
 async fn run(server: Arc<Server>, order: Order, person: String) {
     let id = order.id();
     let mut steps = Steps::start("wait");
+    let mut warnings = Vec::new();
     // The slot is free after the row ended.
     let (ended, _slot) = match slot(&server, &order, &person).await {
-        Ok(Ok(slot)) => (work(&server, &order, &mut steps).await, Some(slot)),
+        Ok(Ok(slot)) => (work(&server, &order, &mut steps, &mut warnings).await, Some(slot)),
         Ok(Err(refused)) => (refused, None),
         Err(error) => (stopped(format!("the build stopped:\n{error}")), None),
     };
-    if let Err(error) = end(&server, &id, ended, steps).await {
+    if let Err(error) = end(&server, &id, ended, warnings, steps).await {
         eprintln!("aula-cloud error: the build {id} has no end: {error}");
     }
 }
@@ -265,7 +266,12 @@ async fn slot(
 }
 
 /// Makes the site and the audio of a running build. The row shows each step.
-async fn work(server: &Arc<Server>, order: &Order, steps: &mut Steps) -> End {
+async fn work(
+    server: &Arc<Server>,
+    order: &Order,
+    steps: &mut Steps,
+    warnings: &mut Vec<Finding>,
+) -> End {
     let id = order.id();
     let (step, mut now) = watch::channel("");
     steps.show(step);
@@ -283,7 +289,7 @@ async fn work(server: &Arc<Server>, order: &Order, steps: &mut Steps) -> End {
         }
     };
     let made = async {
-        let made = timeout(RUNNING, make(server, order, steps)).await;
+        let made = timeout(RUNNING, make(server, order, steps, warnings)).await;
         steps.hide();
         made
     };
@@ -298,8 +304,14 @@ async fn work(server: &Arc<Server>, order: &Order, steps: &mut Steps) -> End {
 }
 
 /// Ends the build `id`: the result file, then the row. A result that is already there is the end.
-async fn end(server: &Server, id: &str, end: End, steps: Steps) -> Result<(), Failure> {
-    let result = BuildResult { end, steps: steps.end() };
+async fn end(
+    server: &Server,
+    id: &str,
+    end: End,
+    warnings: Vec<Finding>,
+    steps: Steps,
+) -> Result<(), Failure> {
+    let result = BuildResult { end, warnings, steps: steps.end() };
     let result = server.files.keep_result(id, result)?;
     let (state, site) = match &result.end {
         End::Passed { site, .. } => ("passed", Some(site)),
@@ -308,8 +320,9 @@ async fn end(server: &Server, id: &str, end: End, steps: Steps) -> Result<(), Fa
         End::Stopped { .. } => ("stopped", None),
     };
     let error = result.end.errors().map(|errors| errors.lines().next().unwrap_or_default());
+    let warnings = i64::try_from(result.warnings.len())?;
     sqlx::query!(
-        "UPDATE builds SET state = ?1, site = ?2, error = ?3,
+        "UPDATE builds SET state = ?1, site = ?2, error = ?3, warnings = ?5,
            step = CASE ?1 WHEN 'passed' THEN NULL ELSE step END,
            ended_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
          WHERE id = ?4 AND state IN ('accepted', 'queued', 'running')",
@@ -317,6 +330,7 @@ async fn end(server: &Server, id: &str, end: End, steps: Steps) -> Result<(), Fa
         site,
         error,
         id,
+        warnings,
     )
     .execute(&server.database)
     .await?;

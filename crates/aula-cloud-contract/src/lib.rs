@@ -483,6 +483,8 @@ data! {
         pub step: Option<String>,
         pub site: Option<String>,
         pub error: Option<String>,
+        /// The number of the warnings of its check.
+        pub warning_count: i64,
         #[serde(rename = "created_at")]
         pub created_at: String,
         #[serde(rename = "queued_at")]
@@ -508,6 +510,8 @@ data! {
         pub picks: Option<BTreeMap<String, NarratorPick>>,
         pub ended_time: Option<String>,
         pub errors: Option<String>,
+        /// The warnings of the check, as the text of `errors`: empty when there is none.
+        pub warnings: String,
         pub videos: Vec<VideoLink>,
         pub steps: Option<Vec<BuildStep>>,
     }

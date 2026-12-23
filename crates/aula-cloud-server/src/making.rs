@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::{fs, io};
 
-use aula_cloud_build::{Commit, Failure, Metadata, MissingCue, Site, State, build};
+use aula_cloud_build::{Commit, Failure, Finding, Metadata, MissingCue, Site, State, build};
 use futures_util::future::try_join_all;
 use sha2::{Digest as _, Sha256};
 use tokio::task::spawn_blocking;
@@ -18,13 +18,20 @@ use crate::stored::End;
 use crate::{cdn, players, sites, speech};
 
 /// Makes the build of `order`. Everything that its players ask for is in the store when it passes.
-pub async fn make(server: &Arc<Server>, order: &Order, steps: &mut Steps) -> Result<End, Failure> {
+/// `warnings` gets the warnings of its check.
+pub async fn make(
+    server: &Arc<Server>,
+    order: &Order,
+    steps: &mut Steps,
+    warnings: &mut Vec<Finding>,
+) -> Result<End, Failure> {
     let work = server.files.work()?;
     let repository = server.settings.data.join(format!("repositories/{}.git", order.repository));
     let commit = Commit { repository: &repository, id: order.commit.as_str() };
     steps.close();
     let report = build(&server.install, commit, work.path(), |step| steps.say(step.name())).await;
     steps.add(&report.steps);
+    *warnings = report.warnings;
     let site = report.result?;
     let narrators = speech::picks(&site.metadata).map_err(failed)?;
     let snapshot = serde_json::from_value(site.metadata.snapshot.clone())

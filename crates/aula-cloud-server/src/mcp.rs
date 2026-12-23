@@ -32,7 +32,7 @@ use crate::pages::drafts::draft_href;
 use crate::pages::view::{Project, is_behind, reading};
 use crate::records::{Build, clean_name, current, name_of};
 use crate::server::Server;
-use crate::stored::{BuildResult, End};
+use crate::stored::{BuildResult, End, text_of};
 use crate::{builds, card, speech};
 
 const REPOSITORY_RULE: &str =
@@ -379,7 +379,7 @@ impl Tools {
                     changes.base.as_deref().unwrap_or("none"),
                 )?;
             }
-            text + &steps
+            text + &steps + &warnings_of(result.as_ref(), draft)
         } else {
             let state = match shown.state {
                 BuildState::Refused => "the build was refused".to_owned(),
@@ -388,7 +388,8 @@ impl Tools {
             };
             let at = shown.step.as_ref().map(|step| format!(" at {step}")).unwrap_or_default();
             let errors = errors_of(shown, result.as_ref()).replace('\n', "\n    ");
-            format!("{state} ({id}){at}{steps}\n    {errors}")
+            let warnings = warnings_of(result.as_ref(), draft);
+            format!("{state} ({id}){at}{steps}\n    {errors}{warnings}")
         };
         for other in builds.iter().filter(|other| other.id != *id) {
             let state = if other.is_active() { building(other) } else { state_name(other) };
@@ -413,7 +414,9 @@ impl Tools {
             let mut lines = vec![format!("{of} passed ({id})")];
             let commit = Some(&*build.commit);
             lines.extend(videos.iter().map(|id| server.video_link(&build.repository, commit, id)));
-            return Ok(Ok(lines.join("\n")));
+            return Ok(
+                Ok(lines.join("\n") + &warnings_of(result.as_ref(), build.branch != "main")),
+            );
         }
         let why = match build.state {
             BuildState::Refused => "was refused",
@@ -421,7 +424,10 @@ impl Tools {
             _ => "failed",
         };
         let errors = errors_of(&build, result.as_ref());
-        Ok(Err(format!("retry failed: {of} {why} ({id})\n{errors}").trim_end().to_owned()))
+        let warnings = warnings_of(result.as_ref(), build.branch != "main");
+        Ok(Err(format!("retry failed: {of} {why} ({id})\n{errors}{warnings}")
+            .trim_end()
+            .to_owned()))
     }
 
     /// The git URL and the clone command of a repository. The first call makes it.
@@ -498,6 +504,33 @@ fn state_name(build: &Build) -> String {
 fn errors_of<'a>(build: &'a Build, result: Option<&'a BuildResult>) -> &'a str {
     let errors = result.and_then(|result| result.end.errors());
     errors.or(build.error.as_deref()).unwrap_or_default()
+}
+
+/// The most warnings of a build in an answer.
+const MOST_WARNINGS: usize = 20;
+
+/// The warnings of a build, below its other lines: what to do with them, then each one with its fix.
+fn warnings_of(result: Option<&BuildResult>, draft: bool) -> String {
+    let warnings = result.map_or(&[][..], |result| &result.warnings);
+    if warnings.is_empty() {
+        return String::new();
+    }
+    let passed = result.is_some_and(|result| matches!(result.end, End::Passed { .. }));
+    let count = plural(warnings.len(), "warning", "warnings");
+    let them = if warnings.len() == 1 { "it" } else { "them" };
+    let mut text = match (passed, draft) {
+        (true, true) => format!("\n    passed with {count}: correct {them}, and push again"),
+        (true, false) => format!("\n    passed with {count}: correct {them} in a draft"),
+        (false, _) => format!("\n    {count}: correct {them} in the same push as the errors"),
+    };
+    let (shown, more) = warnings.split_at(warnings.len().min(MOST_WARNINGS));
+    text += "\n      ";
+    text += &text_of(shown).replace('\n', "\n      ");
+    if !more.is_empty() {
+        let more = plural(more.len(), "more warning", "more warnings");
+        text += &format!("\n      and {more}: run aula check in the repository to see all of them");
+    }
+    text
 }
 
 /// The steps of a build on a line of their own: `npm ci 31 s · aula check 6 s (total 37 s)`.

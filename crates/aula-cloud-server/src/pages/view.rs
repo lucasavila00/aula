@@ -245,6 +245,7 @@ impl View {
             step: step_of(build),
             site: build.site.clone(),
             error: build.error.clone(),
+            warning_count: build.warnings,
             created_at: build.created_at.clone(),
             queued_at: build.queued_at.clone(),
             ended_at: build.ended_at.clone(),
