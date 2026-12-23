@@ -15,7 +15,8 @@ use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
-use tokio::net::TcpListener;
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::net::{TcpListener, TcpStream};
 use tokio::time::sleep;
 use tower::ServiceExt as _;
 
@@ -411,6 +412,28 @@ async fn what_a_client_sends_has_a_limit() {
     assert_eq!(refused.parameter("error").as_deref(), Some("invalid_request"));
     let large = answer(server, &"a".repeat(MOST_BYTES), "", "allow").await;
     assert_eq!(large.status, StatusCode::PAYLOAD_TOO_LARGE);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_client_that_sends_too_much_gets_the_answer() {
+    let issuer = Provider::start().await;
+    let install = install(&issuer).await;
+    let app = router(&install.server).unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    for path in ["/register", "/token"] {
+        // The client writes all of its request, and then reads the answer.
+        let mut client = TcpStream::connect(address).await.unwrap();
+        let size = 4 * MOST_BYTES;
+        let head =
+            format!("POST {path} HTTP/1.1\r\nHost: app.test\r\nContent-Length: {size}\r\n\r\n");
+        client.write_all(head.as_bytes()).await.unwrap();
+        client.write_all(&vec![b'a'; size]).await.unwrap();
+        let mut answer = [0; 12];
+        client.read_exact(&mut answer).await.unwrap();
+        assert_eq!(str::from_utf8(&answer).unwrap(), "HTTP/1.1 413", "{path}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
