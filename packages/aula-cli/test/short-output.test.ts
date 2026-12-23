@@ -49,7 +49,7 @@ async function repositoryWithChapter(theme: string, chapter: string): Promise<st
   return folder;
 }
 
-test("aula timeline prints the items of each chapter and the pace", { timeout: 60_000, tags: "program" }, () => {
+test("aula timeline prints the items of each chapter, the pace and the length", { timeout: 60_000, tags: "program" }, () => {
   const timeline = run(FIXTURES, ["timeline", "--video", "two-columns"]);
   expect(timeline).toEqual({
     status: 0,
@@ -60,7 +60,7 @@ A tiny example project for tests: one balance sheet, a few seconds of video. Col
 ## a-bank-in-two-columns
 Metaphor: the bank as a two-column balance sheet.
 Camera: drift
-A bank in two columns (11.8 s)  two-columns/a-bank-in-two-columns.ts
+A bank in two columns (11.8 s, starts at 2.8 s)  two-columns/a-bank-in-two-columns.ts
    22    2.9s paragraph
    23    3.0s   say  A bank owns loans. On the other side,
    24    3.0s   show the loans block rises on the left, matched by gold equity on the right (25%)
@@ -71,7 +71,7 @@ A bank in two columns (11.8 s)  two-columns/a-bank-in-two-columns.ts
    35    9.9s   say  the gap between them is equity.
    36    9.9s   show the gold equity block pulses (25%)
 
-Pace: 117 words a minute (23 words in 11.8 s)
+Pace: 117 words a minute (23 words in 11.8 s of narration)
   Longest paragraph: 11 words, 5.0 s  two-columns/a-bank-in-two-columns.ts:22
   Silence: 28% (3.3 s)
   Longest silence: 1.8 s at 7.9 s  two-columns/a-bank-in-two-columns.ts:22
@@ -79,10 +79,16 @@ Pace: 117 words a minute (23 words in 11.8 s)
   Mean shot length: 3.5 s (2 shots)
   Waits: 0 (0.0 s)
 
+Length: 14.6 s (title card 2.8 s)
 two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
 `,
     stderr: "",
   });
+  // With a chapter as target, the other parts of the video are not timed: no start and no length.
+  const chapter = run(FIXTURES, ["timeline", "--video", "two-columns", "1"]);
+  expect(chapter.stdout).toBe(
+    timeline.stdout.replace(", starts at 2.8 s", "").replace("Length: 14.6 s (title card 2.8 s)\n", ""),
+  );
 });
 
 const CHAPTER = `import { AulaChapter, paragraph, say } from "@beff/aula";

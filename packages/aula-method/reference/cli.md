@@ -78,7 +78,11 @@ finance/
 - It prints each chapter, each `paragraph`, `say`, `show`, `open` and `embed` with its line and its second, and each finding under its item.
 - Search the output for the first line of a `check` finding (`warning[<code>]: …`) to find its item.
 - The line of a move is the name of its still: item `131` is `stills/L0131.png` in `preview`. An `embed` is `E0131.png`.
-- It prints the pace of each chapter and of the video. A video of one chapter does not print the pace of the video.
+- It prints the pace of each chapter and of the video: the words and the time of the narration, with no title card. A video of one chapter does not print the pace of the video.
+- The line of a chapter gives its length and its start in the video: `What interest is (34.2 s, starts at 1 min 15 s)`.
+- `Length: 4 min 52 s (title card 5 s)` is the length of the video, with the title card. You do not need an `export` for it. It is on the predicted clock ([Arguments](#arguments)): with the real voice, the file can be a little shorter or longer.
+- With a chapter as target, only that chapter is timed: it has no start, and there is no `Length`.
+- `--json` gives the same values in seconds: `start` of each chapter, and `length` with `seconds` and `titleCard`. A value that is not known is `null`.
 - With an error, nothing is timed: each second is `-`.
 
 ## preview

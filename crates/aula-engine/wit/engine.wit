@@ -1836,6 +1836,7 @@ interface engine {
   record check-target { chapter: u32, line: option<u32>, cue: option<u32> }
   /// What a check is of. `findings` are those of the video (its fonts, lexicon, title and lazy
   /// parts), and `title-card` what the passes of the title card gave: both are the video's.
+  /// `title-timeline` is the timeline of the title card, none when it is not timed.
   /// `script` is the narration script (the title card first) and `scope` its chapters
   /// (all when none); `unclear` the unclear words of each cue that the clock found (none: the
   /// engine finds them). `warnings-are-errors` makes each warning an error, the counts too. `open-moves-are-errors`
@@ -1848,6 +1849,7 @@ interface engine {
     voice: string,
     findings: list<diagnostic>,
     title-card: chapter-findings,
+    title-timeline: option<drawn-timeline>,
     targets: list<check-target>,
     script: list<list<script-cue>>,
     scope: option<list<u32>>,
@@ -1873,6 +1875,7 @@ interface engine {
     unclear: list<word-note>,
   }
   /// One chapter of the model of a check, with the findings and the notes that no item owns.
+  /// `start` is its start in the video in seconds, none when the check does not time each chapter.
   /// `line` is there for a `<chapter>:<line>` target, which has only the items of its paragraph.
   record chapter-check {
     name: string,
@@ -1880,6 +1883,7 @@ interface engine {
     file: string,
     metaphor: string,
     camera: string,
+    start: option<f64>,
     seconds: option<f64>,
     findings: list<diagnostic>,
     notes: list<word-note>,
@@ -1887,8 +1891,10 @@ interface engine {
     pace: option<pace>,
     line: option<u32>,
   }
-  /// The model of a check: the findings and the notes of the video, each chapter, the pace of
-  /// the video and the counts.
+  /// The length of a video in seconds, with its title card, and the length of the title card.
+  record video-length { seconds: f64, title-card: f64 }
+  /// The model of a check: the findings and the notes of the video, each chapter, the pace and
+  /// the length of the video (none when the check does not time each chapter) and the counts.
   record checked-video {
     name: string,
     title: string,
@@ -1901,6 +1907,7 @@ interface engine {
     notes: list<word-note>,
     chapters: list<chapter-check>,
     video: option<pace>,
+    length: option<video-length>,
   }
   /// The model of a check: each finding on its item, on its chapter or on the video, the notes
   /// of the words, the seconds and the pace of each timed chapter, and the counts.
