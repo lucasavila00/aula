@@ -8,21 +8,21 @@ use aula_cdn::hosted;
 
 /// English: the model, its license and its notice.
 const EN: &[Pin] = &[
-    hosted("7d743bb7ed6c75e7ea44af55ea8e1e87f2f856958c40a3da58dc311b90dd6945"),
+    hosted("1940c001cf269ae23975c0119678052ae1b4756df56234fa339fc6fc23a005f1"),
     hosted("3b2890eacd851373001c4a14623458e3adaf1b1967939aa9c38a318e28d61c00"),
     hosted("ac8e5bb5cf4b9a2636473fa22ec8cd07024aecb4010da0168289c77dbb4edef5"),
 ];
 
 /// Portuguese: the model, its license and its notice.
 const PT: &[Pin] = &[
-    hosted("d007d61a5788656364f419ede20cd89afb7245f7ba8deefdac41e7d4dfbca8b2"),
+    hosted("2fe56f65ca5aa9f6182c5598453eaa1ac9a0584eaabad3d6515c733de42d1c01"),
     hosted("3b2890eacd851373001c4a14623458e3adaf1b1967939aa9c38a318e28d61c00"),
     hosted("db834ef8527e59c3d5e92f6c7214832af372738f9f2e00946ed64b1910e26750"),
 ];
 
 /// Spanish: the model, its license and its notice.
 const ES: &[Pin] = &[
-    hosted("6bbae2ec8f55fae534dc79254f758029ca83f44af4da29308d2d8c82f75d7d74"),
+    hosted("ce375b1c424ab8ee14dae705b1edf5eca72fc2c0613f574f072f87466cd1376b"),
     hosted("3b2890eacd851373001c4a14623458e3adaf1b1967939aa9c38a318e28d61c00"),
     hosted("fad8cc8349ae8029723d93136acc55f1d24472e2f013fc8d2ccdc365c6350a1e"),
 ];
