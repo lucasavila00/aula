@@ -161,7 +161,16 @@ export function getG2pMemoized(capabilities: EngineCapabilities): Promise<Engine
     // The model is the first file of the row; its license files come after it.
     const [model] = client.site.catalog().textModels.find((one) => one.language === "en")?.files ?? [];
     const bytes = await capabilities.assets.hosted(model ?? fault("the catalog has no English G2P"));
-    if (bytes._tag === "Left") throw new Error(bytes.left);
+    if (bytes._tag === "Left") {
+      throw new AulaError({
+        severity: "error",
+        code: "voice-download",
+        message: bytes.left,
+        hint: "check the network, and try again",
+        stack: [],
+        related: [],
+      });
+    }
     client.engine.loadG2p(bytes.right);
     return client;
   });
