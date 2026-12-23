@@ -7,6 +7,8 @@
 //! 3. A word with two or more pronunciations gets the most probable one of the list of the model
 //!    file. A word in the inline form `[word](/phonemes/)` gets its phonemes: the model still reads
 //!    the written word, so the words around it keep their context.
+//! 4. A word that the training does not have, or whose phonemes the model is not sure of, is a
+//!    [`Guess`]: its phonemes are often wrong.
 //!
 //! The arithmetic is that of `aula-kernels`: the same output on every target.
 
@@ -127,11 +129,88 @@ fn add_s(sounds: &str) -> String {
     format!("{sounds}{end}")
 }
 
+/// Why the phonemes of a word can be wrong.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Doubt {
+    /// The word is not in the training of the model.
+    New,
+    /// The model gives the phonemes less than half of the chance, or they cannot be a word.
+    Unsure,
+}
+
+/// A word whose phonemes can be wrong.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Guess {
+    /// The word, as `clean` text has it.
+    pub word: String,
+    /// Its phonemes in the text.
+    pub phonemes: String,
+    /// Why they can be wrong.
+    pub doubt: Doubt,
+}
+
+/// What the G2P reads for a text.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Reading {
+    /// The phonemes of the text.
+    pub phonemes: String,
+    /// Each use of a word whose phonemes can be wrong, in the order of the text. A word with given
+    /// phonemes is never one.
+    pub guesses: Vec<Guess>,
+}
+
+/// The words of the training, as a Bloom filter: it knows each of them, and it takes about 1 in 100
+/// other words for one of them.
+struct Known(Vec<u8>);
+
+impl Known {
+    fn has(&self, word: &str) -> bool {
+        // "Cat", "cat" and "cat's" are one word. A word in capitals is another one.
+        let word = word.strip_suffix('\'').unwrap_or(word);
+        let word = word.strip_suffix("'s").unwrap_or(word);
+        let name = if capitals(word) { word.to_string() } else { word.to_lowercase() };
+        // The 64-bit FNV-1a hash: its two halves give the seven bits of the word.
+        let hash = name.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3)
+        });
+        let (low, high, size) = (hash & 0xffff_ffff, hash >> 32, 8 * self.0.len() as u64);
+        (0..7)
+            .map(|n| (low + n * high) % size)
+            .all(|bit| self.0[(bit / 8) as usize] >> (bit % 8) & 1 == 1)
+    }
+}
+
+/// True for a word of two or more letters in capitals ("US").
+fn capitals(word: &str) -> bool {
+    word.chars().count() > 1
+        && word.chars().any(char::is_uppercase)
+        && !word.chars().any(char::is_lowercase)
+}
+
+/// True for a character of the sounds of a word: not a space or a mark.
+fn sound(c: char) -> bool {
+    c.is_alphabetic() || matches!(c, 'ˈ' | 'ˌ' | '\u{303}')
+}
+
+/// True when each word of `ipa` can be a word, and there is one or more: consonants and whole
+/// vowels, each stress mark before a vowel, and one main stress at most.
+fn right_shape(ipa: &str) -> bool {
+    static SHAPE: OnceLock<Regex> = OnceLock::new();
+    let shape = regex(
+        &SHAPE,
+        r"^(?:[bdfhjklmnpstvwxzðŋɡɹʃʒθʤʧ]*[ˈˌ]?(?:eɪ|aɪ|aʊ|ɔɪ|əʊ|ɪə|ɛə|ʊə|[iuɑɔɜ]ː|[aæɑɒɔəɛɜeiɪuʊʌ]\x{303}ː?|[æɒəɛɪiʊuʌ]))+[bdfhjklmnpstvwxzðŋɡɹʃʒθʤʧ]*$",
+    );
+    let mut words = ipa.split(|c| !sound(c)).filter(|word| !word.is_empty()).peekable();
+    words.peek().is_some()
+        && words.all(|word| shape.is_match(word).unwrap_or(false) && word.matches('ˈ').count() < 2)
+}
+
 /// The neural G2P: a model and its work space.
 pub struct NeuralG2p {
     characters: HashMap<char, usize>,
-    symbols: Vec<char>,
+    symbols: Vec<String>,
     readings: HashMap<String, Vec<String>>,
+    known: Known,
     layers: usize,
     slot_layers: usize,
     shape: Shape,
@@ -139,17 +218,18 @@ pub struct NeuralG2p {
     work: StackWork,
     /// The slots that `work` has space for.
     space: usize,
-    /// The phonemes of each sentence of the run: the checks, the clock and the voice read the same
+    /// The reading of each sentence of the run: the checks, the clock and the voice read the same
     /// texts.
-    kept: HashMap<(Vec<char>, Vec<Given>), String>,
+    kept: HashMap<(Vec<char>, Vec<Given>), Reading>,
 }
 
 /// The phonemes that the text gives for a word: its characters `[first, last)`, and the phonemes.
 type Given = (usize, usize, String);
 
 impl NeuralG2p {
-    /// The G2P of a model file (`g2p.safetensors` of aula-voice): its weights, and its sizes, its
-    /// characters, its symbols and its list of pronunciations in the header.
+    /// The G2P of a model file (`g2p.safetensors` of aula-voice): its weights and the
+    /// words of its training, and its sizes, its characters, its symbols and its list of
+    /// pronunciations in the header.
     pub fn new(file: &[u8]) -> Result<NeuralG2p, String> {
         let bad = |message: String| format!("the G2P model {message}");
         let file = safetensors::read(file).map_err(bad)?;
@@ -164,10 +244,6 @@ impl NeuralG2p {
                 config.get(key).and_then(Value::as_count).filter(|n| (1..=4096).contains(n));
             value.ok_or_else(|| bad(format!("has no valid {key}")))
         };
-        let text = |key: &str| {
-            let value = config.get(key).and_then(Value::as_str);
-            value.ok_or_else(|| bad(format!("has no {key}")))
-        };
         let shape = Shape { feedforward: count("feedforward")?, kernel: count("kernel")? };
         if count("channels")? != CHANNELS
             || count("heads")? != HEADS
@@ -178,11 +254,21 @@ impl NeuralG2p {
             )));
         }
         let (layers, slot_layers) = (count("layers")?, count("slot_layers")?);
-        let characters: Vec<char> = text("characters")?.chars().collect();
-        let symbols: Vec<char> = text("symbols")?.chars().collect();
-        if !symbols.contains(&' ') {
+        let characters = config.get("characters").and_then(Value::as_str);
+        let characters: Vec<char> =
+            characters.ok_or_else(|| bad("has no characters".into()))?.chars().collect();
+        let symbols = config.get("symbols").and_then(Value::as_array).and_then(|list| {
+            list.iter()
+                .map(|s| s.as_str().filter(|s| !s.is_empty()).map(str::to_string))
+                .collect::<Option<Vec<_>>>()
+        });
+        let symbols = symbols.ok_or_else(|| bad("has no list of symbols".into()))?;
+        if !symbols.iter().any(|s| s == " ") {
             return Err(bad("has no space in its symbols".into()));
         }
+        let known = file.tensors.iter().find(|t| t.name == "known" && !t.bytes.is_empty());
+        let known = known.filter(|t| t.dtype == safetensors::Dtype::U8);
+        let known = Known(known.ok_or_else(|| bad("has no known words".into()))?.bytes.to_vec());
         let Value::Object(list) = header("readings")? else {
             return Err(bad("has a list of pronunciations that is not an object".into()));
         };
@@ -192,9 +278,7 @@ impl NeuralG2p {
                 .as_array()
                 .and_then(|o| o.iter().map(|r| r.as_str().map(str::to_string)).collect());
             let options = options
-                .filter(|o| {
-                    !o.is_empty() && o.iter().flat_map(|r| r.chars()).all(|c| symbols.contains(&c))
-                })
+                .filter(|o| !o.is_empty() && o.iter().all(|r| encode(&symbols, r).is_some()))
                 .ok_or_else(|| bad(format!("has a bad pronunciation of {word:?}")))?;
             readings.insert(word, options);
         }
@@ -225,6 +309,9 @@ impl NeuralG2p {
             let values = match tensor.dtype {
                 safetensors::Dtype::F32 => decode_f32_le(&bytes).map_err(|e| bad(e.into()))?,
                 safetensors::Dtype::F16 => decode_f16_le(&bytes),
+                safetensors::Dtype::U8 => {
+                    return Err(bad(format!("has a tensor {name:?} of the type U8")));
+                }
             };
             let matrix = shape.len() == 2 && !table && !name.contains("depthwise");
             tensors.push(if matrix { pack(&values, shape[0], shape[1]) } else { values });
@@ -233,6 +320,7 @@ impl NeuralG2p {
             characters: characters.into_iter().zip(1..).collect(),
             symbols,
             readings,
+            known,
             layers,
             slot_layers,
             shape,
@@ -243,13 +331,15 @@ impl NeuralG2p {
         })
     }
 
-    /// The symbols that the G2P writes.
-    pub fn symbols(&self) -> &[char] {
+    /// The symbols that the G2P writes: a space, a mark, a consonant, or a whole vowel with its
+    /// stress.
+    pub fn symbols(&self) -> &[String] {
         &self.symbols
     }
 
-    /// The phonemes of `text`. A word in the inline form `[word](/phonemes/)` has its phonemes.
-    pub fn read(&mut self, text: &str) -> Result<String, String> {
+    /// The phonemes of `text`, and its words whose phonemes can be wrong. A word in the inline form
+    /// `[word](/phonemes/)` has its phonemes.
+    pub fn read(&mut self, text: &str) -> Result<Reading, String> {
         // The given words between marks, which stay on their word when the text changes around it.
         let mut marked = String::with_capacity(text.len());
         let mut given = Vec::new();
@@ -267,7 +357,7 @@ impl NeuralG2p {
             }
         }
         let mut given = given.into_iter();
-        let mut out: Vec<String> = Vec::new();
+        let mut out = Reading::default();
         for sentence in sentences(&clean(&marked)) {
             let mut chars = Vec::with_capacity(sentence.len());
             let mut places = Vec::new();
@@ -280,25 +370,27 @@ impl NeuralG2p {
                 }
             }
             let key = (chars, places);
-            let phonemes = if let Some(kept) = self.kept.get(&key) {
+            let reading = if let Some(kept) = self.kept.get(&key) {
                 kept.clone()
             } else {
-                let phonemes = self.sentence(&key.0, &key.1)?;
-                self.kept.insert(key, phonemes.clone());
-                phonemes
+                let reading = self.sentence(&key.0, &key.1)?;
+                self.kept.insert(key, reading.clone());
+                reading
             };
-            if !phonemes.is_empty() {
-                out.push(phonemes);
+            if !out.phonemes.is_empty() && !reading.phonemes.is_empty() {
+                out.phonemes.push(' ');
             }
+            out.phonemes.push_str(&reading.phonemes);
+            out.guesses.extend(reading.guesses);
         }
-        Ok(out.join(" "))
+        Ok(out)
     }
 
-    /// The phonemes of the characters of one sentence, with the given phonemes of some of its
+    /// The reading of the characters of one sentence, with the given phonemes of some of its
     /// characters: `[first, last)` of each.
-    fn sentence(&mut self, chars: &[char], given: &[Given]) -> Result<String, String> {
+    fn sentence(&mut self, chars: &[char], given: &[Given]) -> Result<Reading, String> {
         if chars.is_empty() {
-            return Ok(String::new());
+            return Ok(Reading::default());
         }
         let ids: Vec<usize> =
             chars.iter().map(|c| self.characters.get(c).copied().unwrap_or(BLANK)).collect();
@@ -316,7 +408,8 @@ impl NeuralG2p {
                 chars.len()
             ));
         }
-        let logits = self.logits(&ids, &edges);
+        let mut scores = self.logits(&ids, &edges);
+        scores.chunks_exact_mut(self.symbols.len() + 1).for_each(log_softmax);
         let mut choices: Vec<Choice> = given
             .iter()
             .map(|(first, last, ipa)| Choice {
@@ -333,7 +426,7 @@ impl NeuralG2p {
             }
         }
         choices.sort_by_key(|c| c.first);
-        Ok(self.choose(chars, &edges, &logits, &choices))
+        Ok(self.choose(chars, &edges, &scores, &choices))
     }
 
     /// The scores of each symbol in each slot: [slots, symbols + 1].
@@ -373,10 +466,7 @@ impl NeuralG2p {
 
     /// The pronunciations of `word` in the list, or none. A word in capitals is another word ("US").
     fn find(&self, word: &str) -> Vec<String> {
-        let capitals = word.chars().count() > 1
-            && word.chars().any(char::is_uppercase)
-            && !word.chars().any(char::is_lowercase);
-        let small = if capitals { word.to_string() } else { word.to_lowercase() };
+        let small = if capitals(word) { word.to_string() } else { word.to_lowercase() };
         if let Some(found) = self.readings.get(word).or_else(|| self.readings.get(&small)) {
             return found.clone();
         }
@@ -392,37 +482,41 @@ impl NeuralG2p {
         let mut out = String::new();
         for &n in best {
             if n != BLANK && n != before {
-                out.push(self.symbols[n - 1]);
+                out.push_str(&self.symbols[n - 1]);
             }
             before = n;
         }
         out
     }
 
-    /// The phonemes from the `logits` of the slots. The words of `choices`, in order, get one of
-    /// their pronunciations.
+    /// The log chance that the slots `[start, end)` give `phonemes`.
+    fn chance(&self, scores: &[f32], start: usize, end: usize, phonemes: &str) -> f64 {
+        let n = self.symbols.len() + 1;
+        let ids = encode(&self.symbols, phonemes).unwrap_or_default();
+        chance(&scores[start * n..end * n], n, &ids)
+    }
+
+    /// The reading from the `scores` of the slots (the log chance of each symbol). The words of
+    /// `choices`, in order, get one of their pronunciations.
     fn choose(
         &self,
         chars: &[char],
         edges: &[usize],
-        logits: &[f32],
+        scores: &[f32],
         choices: &[Choice],
-    ) -> String {
+    ) -> Reading {
         let n = self.symbols.len() + 1;
-        let best: Vec<usize> = logits
+        let best: Vec<usize> = scores
             .chunks_exact(n)
             .map(|row| (1..n).fold(0, |top, i| if row[i] > row[top] { i } else { top }))
             .collect();
-        let space = 1 + self.symbols.iter().position(|&s| s == ' ').unwrap_or(0);
+        let space = 1 + self.symbols.iter().position(|s| s == " ").unwrap_or(0);
         let spaces: Vec<usize> = (0..best.len()).filter(|&i| best[i] == space).collect();
         let own = |c: &Choice| (edges[c.first], edges[c.last]);
-        let sound = |c: char| c.is_alphabetic() || matches!(c, 'ˈ' | 'ˌ' | '\u{303}');
-        let (mut out, mut done) = (String::new(), 0);
+        let (mut out, mut done, mut guesses) = (String::new(), 0, Vec::new());
         for (k, choice) in choices.iter().enumerate() {
-            if choice.readings.is_empty() {
-                continue;
-            }
             let (first, last) = own(choice);
+            let listed = !choice.readings.is_empty();
             let (mut start, mut end) = if choice.given {
                 // The output between the spaces of the output that the spaces beside the word gave.
                 let gap = |c: char| c == ' ' || c == '-';
@@ -447,8 +541,8 @@ impl NeuralG2p {
                 )
             } else {
                 // A sound can come out some slots early or late, so the word is the part between two
-                // spaces of the output that has most of its slots. Its own slots are the word when
-                // that part has another word too.
+                // spaces of the output that has most of its slots. The own slots of a word of the
+                // list are the word when that part has another word too.
                 let mut place = (0, best.len());
                 let mut most = i64::MIN;
                 for p in 0..=spaces.len() {
@@ -459,46 +553,83 @@ impl NeuralG2p {
                         (most, place) = (shared, (a, b));
                     }
                 }
-                let other = choices.iter().enumerate().any(|(j, c)| {
-                    let (a, b) = own(c);
-                    j != k && (place.0..place.1).contains(&((a + b) / 2))
-                });
+                let other = listed
+                    && choices.iter().enumerate().any(|(j, c)| {
+                        let (a, b) = own(c);
+                        j != k && (place.0..place.1).contains(&((a + b) / 2))
+                    });
                 if other { (first, last) } else { place }
             };
-            if end <= start {
-                (start, end) = (first, last);
+            if listed {
+                if end <= start {
+                    (start, end) = (first, last);
+                }
+                (start, end) = (start.max(done), end.max(done));
             }
-            (start, end) = (start.max(done), end.max(done));
+            end = end.max(start);
             // The punctuation around the sounds stays.
             let old = self.decode(&best[start..end]);
             let (left, right) = match (old.find(sound), old.rfind(sound)) {
-                (Some(a), Some(b)) => {
-                    (&old[..a], &old[b + old[b..].chars().next().map_or(0, char::len_utf8)..])
-                }
-                _ => (old.as_str(), ""),
+                (Some(a), Some(b)) => (a, b + old[b..].chars().next().map_or(0, char::len_utf8)),
+                _ => (old.len(), old.len()),
             };
-            out.push_str(&self.decode(&best[done..start]));
-            let mut top = (f64::NEG_INFINITY, String::new());
-            for ipa in &choice.readings {
-                let new = format!("{left}{ipa}{right}");
-                if choice.readings.len() == 1 {
-                    top.1 = new;
-                    break;
-                }
-                let ids: Vec<usize> = new
-                    .chars()
-                    .filter_map(|c| self.symbols.iter().position(|&s| s == c).map(|i| i + 1))
-                    .collect();
-                let score = chance(&logits[start * n..end * n], n, &ids);
-                if top.1.is_empty() || score > top.0 {
-                    top = (score, new);
+            let around = |ipa: &str| format!("{}{ipa}{}", &old[..left], &old[right..]);
+            let mut ipa = &old[left..right];
+            if let [one] = &choice.readings[..] {
+                ipa = one;
+            } else if listed {
+                let mut top = f64::NEG_INFINITY;
+                for one in &choice.readings {
+                    let score = self.chance(scores, start, end, &around(one));
+                    if score > top || std::ptr::eq(one, &choice.readings[0]) {
+                        (top, ipa) = (score, one);
+                    }
                 }
             }
-            out.push_str(&top.1);
-            done = end;
+            if listed {
+                out.push_str(&self.decode(&best[done..start]));
+                out.push_str(&around(ipa));
+                done = end;
+            }
+            if choice.given {
+                continue;
+            }
+            let word: String = chars[choice.first..choice.last].iter().collect();
+            let half = -std::f64::consts::LN_2;
+            let doubt = if !self.known.has(&word) {
+                Doubt::New
+            } else if !right_shape(ipa) || self.chance(scores, start, end, &around(ipa)) <= half {
+                Doubt::Unsure
+            } else {
+                continue;
+            };
+            guesses.push(Guess { word, phonemes: ipa.to_string(), doubt });
         }
-        out + &self.decode(&best[done..])
+        out.push_str(&self.decode(&best[done..]));
+        Reading { phonemes: out, guesses }
     }
+}
+
+/// The ids of the symbols of `phonemes`, the longest symbol first, or none when a part of it is no
+/// symbol.
+fn encode(symbols: &[String], phonemes: &str) -> Option<Vec<usize>> {
+    let mut rest = phonemes;
+    let mut ids = Vec::new();
+    while !rest.is_empty() {
+        let fits = symbols.iter().enumerate().filter(|(_, s)| rest.starts_with(s.as_str()));
+        let (i, symbol) = fits.max_by_key(|(_, s)| s.len())?;
+        ids.push(i + 1);
+        rest = &rest[symbol.len()..];
+    }
+    Some(ids)
+}
+
+/// The scores of one slot as log chances.
+fn log_softmax(row: &mut [f32]) {
+    let high = f64::from(row.iter().copied().fold(f32::NEG_INFINITY, f32::max));
+    let sum: f64 = row.iter().map(|&v| libm::exp(f64::from(v) - high)).sum();
+    let total = high + libm::log(sum);
+    row.iter_mut().for_each(|v| *v = (f64::from(*v) - total) as f32);
 }
 
 /// The words of `chars`: letters, with an apostrophe inside or at the end.
@@ -531,14 +662,13 @@ fn log_add(a: f64, b: f64) -> f64 {
     if low == f64::NEG_INFINITY { high } else { high + libm::log1p(libm::exp(low - high)) }
 }
 
-/// The log chance (CTC) that the slots with the scores `logits` [slots, n] give `symbols`, plus a
-/// constant that depends on the slots only.
-fn chance(logits: &[f32], n: usize, symbols: &[usize]) -> f64 {
+/// The log chance (CTC) that the slots with the log chances `scores` [slots, n] give `symbols`.
+fn chance(scores: &[f32], n: usize, symbols: &[usize]) -> f64 {
     // "Nothing" is before, between and after the symbols.
     let states: Vec<usize> =
         [BLANK].into_iter().chain(symbols.iter().flat_map(|&s| [s, BLANK])).collect();
     let mut row = vec![f64::NEG_INFINITY; states.len()];
-    for (slot, scores) in logits.chunks_exact(n).enumerate() {
+    for (slot, row_scores) in scores.chunks_exact(n).enumerate() {
         for s in (0..states.len()).rev() {
             let before = if slot == 0 {
                 if s < 2 { 0.0 } else { f64::NEG_INFINITY }
@@ -553,7 +683,7 @@ fn chance(logits: &[f32], n: usize, symbols: &[usize]) -> f64 {
                 }
                 sum
             };
-            row[s] = before + f64::from(scores[states[s]]);
+            row[s] = before + f64::from(row_scores[states[s]]);
         }
     }
     let last = states.len() - 1;

@@ -2996,11 +2996,11 @@ impl Guest for Component {
     fn unclear_words_from(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         words: Vec<String>,
-        unknowns: Vec<String>,
+        guesses: Vec<bindings::exports::aula::engine::engine::UnclearWord>,
         alone_phonemes: Vec<String>,
     ) -> Result<Vec<bindings::exports::aula::engine::engine::UnclearWord>, Diagnostic> {
         let front_end = crate::lexicon::FrontEnd::of(language.into());
-        text::unclear_words_from(&words, &unknowns, Some(&alone_phonemes), front_end)
+        text::unclear_words_from(&words, &guesses, Some(&alone_phonemes), front_end)
     }
     fn update_notice(
         command: String,

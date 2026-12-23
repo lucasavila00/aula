@@ -1,12 +1,15 @@
 //! The neural English G2P: its text rules and its choice of words on a small model that reads each
 //! letter as itself, and parity with the Python model of aula-voice.
 
-use aula_voice_g2p::neural::{NeuralG2p, clean};
+use aula_voice_g2p::neural::{Doubt, NeuralG2p, clean};
+
+/// A filter that knows every word.
+const ALL: [u8; 8] = [0xff; 8];
 
 /// A model whose output is the input: the letter `a` to `z` gives itself in its first slot, and the
-/// other characters give themselves too. The blocks change nothing, and `readings` is the list of
-/// pronunciations.
-fn letters(readings: &str) -> NeuralG2p {
+/// other characters give themselves too. The blocks change nothing, `readings` is the list of
+/// pronunciations, and `known` is the filter of the known words.
+fn letters(readings: &str, known: &[u8]) -> NeuralG2p {
     const CHANNELS: usize = 192;
     let characters = " \"',-.?abcdefghijklmnopqrstuvwxyz—…";
     let count = characters.chars().count();
@@ -55,8 +58,8 @@ fn letters(readings: &str) -> NeuralG2p {
         }
     }
     let config = serde_json::json!({
-        "characters": characters, "symbols": characters, "channels": c, "heads": 4,
-        "feedforward": f, "kernel": kernel, "layers": 1, "slot_layers": 1, "dropout": 0.1,
+        "characters": characters, "channels": c, "heads": 4,
+        "symbols": characters.chars().map(String::from).collect::<Vec<_>>(), "feedforward": f, "kernel": kernel, "layers": 1, "slot_layers": 1, "dropout": 0.1,
     });
     let mut header = serde_json::Map::new();
     header.insert(
@@ -72,6 +75,12 @@ fn letters(readings: &str) -> NeuralG2p {
             serde_json::json!({ "dtype": "F32", "shape": shape, "data_offsets": [start, data.len()] }),
         );
     }
+    let start = data.len();
+    data.extend(known);
+    header.insert(
+        "known".into(),
+        serde_json::json!({ "dtype": "U8", "shape": [known.len()], "data_offsets": [start, data.len()] }),
+    );
     let header = serde_json::Value::Object(header).to_string();
     let mut file = (header.len() as u64).to_le_bytes().to_vec();
     file.extend(header.as_bytes());
@@ -95,7 +104,7 @@ fn each_mark_has_one_form() {
 
 #[test]
 fn a_given_word_has_its_phonemes_and_the_other_words_stay() {
-    let mut g2p = letters("{}");
+    let mut g2p = letters("{}", &ALL);
     for (text, want) in [
         ("say it", "say it"),
         ("say [it](/xyz/)", "say xyz"),
@@ -111,18 +120,58 @@ fn a_given_word_has_its_phonemes_and_the_other_words_stay() {
         ("[Б](/x/) a", "x a"),
         ("", ""),
     ] {
-        assert_eq!(g2p.read(text).unwrap(), want, "{text}");
+        assert_eq!(g2p.read(text).unwrap().phonemes, want, "{text}");
     }
 }
 
 #[test]
 fn a_word_of_the_list_has_one_of_its_pronunciations() {
-    let mut g2p = letters(r#"{"lead": ["lzd", "leqd"], "bass": ["bq"]}"#);
+    let mut g2p = letters(r#"{"lead": ["lzd", "leqd"], "bass": ["bq"]}"#, &ALL);
     // The one that fits the slots best, with the marks around the word.
-    assert_eq!(g2p.read("the \"lead\", or lead.").unwrap(), "the \"leqd\", or leqd.");
-    assert_eq!(g2p.read("a bass's place").unwrap(), "a bqz place");
+    assert_eq!(g2p.read("the \"lead\", or lead.").unwrap().phonemes, "the \"leqd\", or leqd.");
+    assert_eq!(g2p.read("a bass's place").unwrap().phonemes, "a bqz place");
     // A given word is not looked up.
-    assert_eq!(g2p.read("[lead](/x/) lead").unwrap(), "x leqd");
+    assert_eq!(g2p.read("[lead](/x/) lead").unwrap().phonemes, "x leqd");
+}
+
+/// The model gives letters, and few of its words can be a word: "t" has no vowel.
+#[test]
+fn a_word_that_can_be_wrong_is_a_guess() {
+    let guesses = |g2p: &mut NeuralG2p, text: &str| {
+        let read = g2p.read(text).unwrap().guesses;
+        read.into_iter().map(|g| (g.doubt, g.word, g.phonemes)).collect::<Vec<_>>()
+    };
+    let guess = |doubt, word: &str, phonemes: &str| (doubt, word.to_string(), phonemes.to_string());
+    let mut new = letters("{}", &[0; 8]);
+    assert_eq!(
+        guesses(&mut new, "(bit), [it](/x/) \"it's\""),
+        [guess(Doubt::New, "bit", "bit"), guess(Doubt::New, "it's", "it's")]
+    );
+    // The filter of "cut" and "US": bits from the 64-bit FNV-1a hash.
+    let filter = |names: &[&str]| {
+        let mut table = [0u8; 64];
+        for name in names {
+            let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+            for byte in name.bytes() {
+                hash = (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3);
+            }
+            for n in 0..7 {
+                let bit = ((hash & 0xffff_ffff) + n * (hash >> 32)) % 512;
+                table[bit as usize / 8] |= 1 << (bit % 8);
+            }
+        }
+        table
+    };
+    let mut some = letters("{}", &filter(&["cut", "US"]));
+    let new: Vec<String> = guesses(&mut some, "cut Cut cut's cuts US us US's")
+        .into_iter()
+        .filter(|g| g.0 == Doubt::New)
+        .map(|g| g.1)
+        .collect();
+    assert_eq!(new, ["cuts", "us"]);
+    // A known word with a shape that no word has.
+    let mut known = letters("{}", &ALL);
+    assert_eq!(guesses(&mut known, "bit bt"), [guess(Doubt::Unsure, "bt", "bt")]);
 }
 
 #[test]
@@ -131,7 +180,8 @@ fn a_file_that_is_not_a_model_is_an_error() {
     assert_eq!(error, "the G2P model is truncated in its header length");
 }
 
-/// The phonemes of Python (`tools/export_neural_parity.py`) for each text of `neural_en.tsv`. Then
+/// The phonemes and the guesses of Python (`tools/export_neural_parity.py`) for each text of
+/// `neural_en.tsv`. Then
 /// each word of the texts as a given word: only the phonemes of that word change.
 #[test]
 #[ignore = "needs the model file of aula-voice: AULA_G2P_MODEL=<g2p.safetensors>"]
@@ -140,12 +190,24 @@ fn phonemes_match_python() {
     let mut g2p = NeuralG2p::new(&std::fs::read(path).unwrap()).unwrap();
     let (mut given, mut wrong) = (0, Vec::new());
     for line in include_str!("data/neural_en.tsv").lines() {
-        let (text, want) = line.split_once('\t').unwrap();
-        assert_eq!(g2p.read(text).unwrap(), want, "{text}");
+        let [text, want, doubts] = line.split('\t').collect::<Vec<_>>()[..] else {
+            panic!("{line}")
+        };
+        let guesses = g2p.read(text).unwrap().guesses;
+        let guesses = guesses.iter().map(|g| {
+            let doubt = if g.doubt == Doubt::New { "new" } else { "unsure" };
+            format!("{doubt} {} {}", g.word, g.phonemes)
+        });
+        assert_eq!(guesses.collect::<Vec<_>>().join("|"), doubts, "{text}");
+        assert_eq!(g2p.read(text).unwrap().phonemes, want, "{text}");
+        // Beside another script the model can cut a word in two.
+        if text.chars().any(|c| c.is_alphabetic() && c > '\u{24f}') {
+            continue;
+        }
         for word in text.split(' ').filter(|w| w.len() > 1 && w.chars().all(char::is_alphabetic)) {
             let at = word.as_ptr() as usize - text.as_ptr() as usize;
             let (before, after) = (&text[..at], &text[at + word.len()..]);
-            let got = g2p.read(&format!("{before}[{word}](/ɒɒ/){after}")).unwrap();
+            let got = g2p.read(&format!("{before}[{word}](/ɒɒ/){after}")).unwrap().phonemes;
             let (left, right) = got.split_once("ɒɒ").unwrap();
             let old = want.strip_prefix(left).and_then(|rest| rest.strip_suffix(right));
             given += 1;

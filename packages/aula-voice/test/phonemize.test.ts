@@ -103,7 +103,7 @@ test("a file name is said with dot between its parts, and a full stop does not c
     {
       "It ends here.": "ɪt ˈɛndz hˈɪə.",
       "Node.js": "nˈəʊd dˈɒt ʤˌeɪˈɛs",
-      "e.g. this": "ə ɪɡzˈɑːmpəl ðˈɪs",
+      "e.g. this": "ˈiːə ɪɡzˈɑːmpəl ðˈɪs",
       "index.ts": "ˈɪndɛks dˈɒt tˌiːˈɛs",
       "join.wasm": "ʤˈɔɪn dˈɒt wˈɒzəm",
       "package.json": "pˈækɪʤ dˈɒt ʤˈeɪsən",
@@ -140,10 +140,10 @@ test("a word of the lexicon is read once in context: marks, a possessive, a new 
     Noether on the next": "wˈʌn lˈaɪn nˈɜːtə ɒn ðə nˈɛkst",
       "Open package.json's keys.": "ˈəʊpən pˈækɪʤ dˈɒt ʤˈeɪsənz kˈiːz.",
       "The JSON's keys.": "ðə ʤˈeɪsənz kˈiːz.",
-      "a/Noether": "ˈæʃ nˈəʊːðə",
+      "a/Noether": "əʃnˈuːðə",
       "the WASM-based file": "ðə wˈɒzəm bˈeɪst fˈaɪl",
-      "x(Noether": "ɛs(nˈəʊːðə",
-      "“WASM”": "“wˈɒzəm",
+      "x(Noether": "ks(nˈiːðə",
+      "“WASM”": "wˈɒzəm”",
     }
   `);
 });
@@ -179,11 +179,11 @@ test("symbols, units, maths, times and dates are said as words", async () => {
       "50 ms": "fˈɪfti mˈɪlɪsˌɛkəndz",
       "8GB": "ˈeɪt ɡˈɪɡəbˌaɪts",
       "9:30am": "nˈaɪn θˈɜːti ˌeɪˈɛm",
-      "a => b": "ə ˈæɹəʊ b",
-      "f'(x)": "ɛf pɹˈaɪm əv ˈɛks",
-      "n!": "ɛn fæktˈɔːɹiəl",
-      "x ≠ y": "ɛks nˈɒt ˈiːkwəl tə ˈɪ",
-      "x²": "ɛks skwˈɛəd",
+      "a => b": "ə ˈæɹəʊ bˈiː",
+      "f'(x)": "ˈɛf pɹˈaɪm əv ˈɛks",
+      "n!": "ˈɛn fæktˈɔːɹiəl",
+      "x ≠ y": "ˈɛks nˈɒt ˈiːkwəl tə wˈaɪ",
+      "x²": "ˈɛks skwˈɛəd",
       "∑": "sˈʌm",
     }
   `);

@@ -131,10 +131,12 @@ Compare the `phonemes` with the reading that you want. Change the lexicon or `pr
 `aula check` gives a note (not an error) for each such word, once per video:
 
 - **Ambiguous:** aula's lexicon picks one reading (`sin`, `GB`, `*`, `3:00`).
+- **Unknown:** the English G2P does not know the word and guesses its phonemes (`Manim`). About half of these guesses are wrong.
+- **Unsure:** the English G2P knows the word, but it is not sure of its phonemes here.
 - **No `say`:** a reading has `phonemes` but no `say`.
-- **Missing data:** pt-BR and es have no list of these words, so they give one note for the language.
+- **Missing data:** pt-BR and es have no list of ambiguous words, so they give one note for the language.
 
-To remove a note, give the word its reading in the video lexicon or with `pronounce`.
+A note for an unknown or an unsure word has its phonemes. To remove a note, give the word its reading in the video lexicon or with `pronounce`.
 
 ## The music bed
 

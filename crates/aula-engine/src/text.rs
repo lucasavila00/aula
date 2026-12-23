@@ -16,6 +16,7 @@ fn texts(t: Vec<ChapterText>) -> Vec<aula_stage::ChapterText> {
 }
 
 use crate::lexicon::FrontEnd;
+use aula_voice_g2p::neural::{Doubt, NeuralG2p, Reading, clean};
 
 impl FrontEnd {
     /// The phonemes of `text` as this front end reads it: its lexicon rules, then its G2P
@@ -37,6 +38,25 @@ impl FrontEnd {
             FrontEnd::Spanish => phonemize_es_text(word),
             FrontEnd::British => phonemize(&crate::lexicon::say(word, self))?,
         })
+    }
+
+    /// The words of `text` that the G2P guesses, each use, with its phonemes there. eSpeak NG gives
+    /// none: it reads each word by its rules.
+    pub(crate) fn guesses(self, text: &str) -> Result<Vec<UnclearWord>, Diagnostic> {
+        if self != FrontEnd::British {
+            return Ok(Vec::new());
+        }
+        let guesses = read_english(&crate::lexicon::say(text, self))?.guesses.into_iter();
+        Ok(guesses
+            .map(|g| UnclearWord {
+                word: g.word,
+                kind: match g.doubt {
+                    Doubt::New => UnclearKind::Unknown,
+                    Doubt::Unsure => UnclearKind::Unsure,
+                },
+                reading: g.phonemes,
+            })
+            .collect())
     }
 
     /// The text that a voice that reads text speaks for each word: the words of the spoken step
@@ -437,15 +457,13 @@ pub(crate) fn load_g2p(model: &[u8]) -> Result<(), Diagnostic> {
     let fail = |e: String| crate::convert::err_code(e, None, "g2p-load-error");
     let g2p = NeuralG2p::new(model).map_err(fail)?;
     let other: String =
-        g2p.symbols().iter().filter(|&&c| !crate::lexicon::ENGLISH_SYMBOLS.contains(c)).collect();
+        g2p.symbols().concat().replace(|c| crate::lexicon::ENGLISH_SYMBOLS.contains(c), "");
     if !other.is_empty() {
         return Err(fail(format!("the G2P model writes other symbols than the engine: {other:?}")));
     }
     G2P.with(|g| *g.borrow_mut() = Some(g2p));
     Ok(())
 }
-
-use aula_voice_g2p::neural::NeuralG2p;
 
 /// The parts of a token with the inline form `[word](/phonemes/)`: the marks before it,
 /// its phonemes and the marks after it.
@@ -522,6 +540,17 @@ pub(crate) fn phonemize_es_text(text: &str) -> String {
 /// The phonemes of English text as the neural G2P reads it. The `phonemize` export puts the spoken
 /// step and aula's pronunciation lexicon (`lexicon::say`) before it.
 pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
+    Ok(read_english(text)?.phonemes)
+}
+
+/// What the neural G2P reads for English text: its phonemes, and the words that it guesses.
+/// A text with no letter and no digit has only its marks: the model can give a sound for it.
+fn read_english(text: &str) -> Result<Reading, Diagnostic> {
+    if !text.contains(char::is_alphanumeric) {
+        let mut marks = clean(text);
+        marks.retain(|c| crate::lexicon::ENGLISH_SYMBOLS.contains(c));
+        return Ok(Reading { phonemes: marks, guesses: Vec::new() });
+    }
     G2P.with(|g| {
         let mut borrowed = g.borrow_mut();
         let Some(g2p) = borrowed.as_mut() else {
@@ -544,41 +573,53 @@ pub(crate) fn phonemize(text: &str) -> Result<String, Diagnostic> {
 ///
 /// - Ambiguous: the context decides its reading, and aula's lexicon gives it one reading
 ///   (`lexicon::ambiguous`, the English list). Its reading is in words.
+/// - Unknown or unsure: the G2P guesses it, or a part of it ([`FrontEnd::guesses`]).
 ///
-/// Every language takes this path. A localized language (pt-BR, es) has no ambiguous list, so the
-/// loop finds none. That missing data is named to the author by the check's missing-data note, not
+/// Every language takes this path. A localized language (pt-BR, es) has no ambiguous list and no
+/// guesses, so the loop finds none. That missing data is named to the author by the check's missing-data note, not
 /// by a silent empty list here alone.
 pub(crate) fn unclear_words(
     given: &[String],
     front_end: FrontEnd,
 ) -> Result<Vec<UnclearWord>, Diagnostic> {
-    unclear_words_from(given, &[], None, front_end)
+    unclear_words_from(given, &front_end.guesses(&given.join(" "))?, None, front_end)
 }
 
-/// Like [`unclear_words`], but the caller gives `parts`, the pieces of the spoken cue that its G2P
-/// guesses, and, when given, the alone-phonemes of each word (same order as `given`). No new G2P pass when
-/// `alone` is `Some`; else an unknown word gets the phonemes of `front_end` of the word alone.
+/// Like [`unclear_words`], but the caller gives the words that the G2P guesses in the spoken cue and,
+/// when given, the alone-phonemes of each word (same order as `given`). A guess that is a whole
+/// written word has its phonemes in the cue. A written word with a guess in it (`Node.js`) has the
+/// phonemes of the word alone: from `alone`, else from a G2P pass of `front_end`.
 pub(crate) fn unclear_words_from(
     given: &[String],
-    parts: &[String],
+    guesses: &[UnclearWord],
     alone: Option<&[String]>,
     front_end: FrontEnd,
 ) -> Result<Vec<UnclearWord>, Diagnostic> {
     let words: Vec<&str> = given.iter().map(String::as_str).collect();
-    // The lexicon reads a square bracket as a round one.
-    let said: Vec<String> = words.iter().map(|w| w.replace('[', "(").replace(']', ")")).collect();
+    // The words as the G2P reads their letters.
+    let said: Vec<String> = words.iter().map(|w| clean(w)).collect();
     let open = |i: usize| !aula_stage::has_inline_form(words[i]);
-    // Each part is a piece of one word, and the parts are in the order of the text: `at` is the
-    // word and the byte in it after the last part.
-    let mut unknown = vec![false; words.len()];
+    // A part of a reading that is an error: it has a finding of its own.
+    let broken =
+        |w: &str| w.contains("](") || w.contains('ˈ') || w.contains('[') != w.contains(']');
+    // Each guess is a word or a whole part of one, and the guesses are in the order of the text:
+    // `at` is the word and the byte in it after the last guess.
+    let mut guessed: Vec<Option<&UnclearWord>> = vec![None; words.len()];
     let mut at = (0, 0);
-    for part in parts.iter().filter(|p| p.chars().any(char::is_alphabetic)) {
+    for guess in guesses {
         let found = (at.0..words.len()).filter(|i| open(*i)).find_map(|i| {
             let from = if i == at.0 { at.1 } else { 0 };
-            said[i][from..].find(part.as_str()).map(|p| (i, from + p + part.len()))
+            said[i][from..].match_indices(guess.word.as_str()).find_map(|(p, part)| {
+                let (before, after) = (&said[i][..from + p], &said[i][from + p + part.len()..]);
+                let whole = !before.ends_with(char::is_alphabetic)
+                    && !after.starts_with(char::is_alphabetic);
+                whole.then_some((i, from + p + part.len()))
+            })
         });
         if let Some(found) = found {
-            unknown[found.0] = true;
+            if !broken(words[found.0]) {
+                guessed[found.0].get_or_insert(guess);
+            }
             at = found;
         }
     }
@@ -590,12 +631,18 @@ pub(crate) fn unclear_words_from(
         let ambiguous = front_end.ambiguous(words[i], before);
         if let Some(reading) = ambiguous {
             out.push(UnclearWord { word, kind: UnclearKind::Ambiguous, reading });
-        } else if unknown[i] {
-            let reading = match alone {
-                Some(alone) if alone.get(i).is_some() => alone[i].trim().to_string(),
-                _ => front_end.alone(&word)?.trim().to_string(),
+        } else if let Some(guess) = guessed[i] {
+            let reading = if guess.word == clean(&word) {
+                guess.reading.clone()
+            } else {
+                match alone.and_then(|alone| alone.get(i)) {
+                    Some(alone) => alone.clone(),
+                    None => front_end.alone(&word)?,
+                }
             };
-            out.push(UnclearWord { word, kind: UnclearKind::Unknown, reading });
+            let sound = aula_voice_tts::tokens::is_sound;
+            let reading = reading.trim_matches(|c| !sound(c) && !"ˈˌ".contains(c)).to_string();
+            out.push(UnclearWord { word, kind: guess.kind, reading });
         }
     }
     Ok(out)
@@ -673,21 +720,37 @@ mod tests {
     }
 
     #[test]
-    fn a_portuguese_cue_with_supplied_parts_takes_the_unknown_path() {
+    fn a_guess_is_of_the_written_word_that_has_it() {
         use super::unclear_words_from;
-        use crate::bindings::exports::aula::engine::engine::UnclearKind;
-        // The clock supplies the alone-phonemes of each word: a part that the G2P
-        // guesses is an unknown word with that reading, in Portuguese as in English.
-        let words: Vec<String> = ["O", "Docker"].iter().map(|s| s.to_string()).collect();
-        let parts = vec!["Docker".to_string()];
-        let alone = vec!["u".to_string(), "dˈɔkeʁ".to_string()];
-        let out = unclear_words_from(&words, &parts, Some(&alone), FrontEnd::Portuguese)
-            .expect("the pt-BR cue reads");
-        assert_eq!(out.len(), 1, "{out:?}");
-        let word = &out[0];
-        assert_eq!(word.word, "Docker");
-        assert!(matches!(word.kind, UnclearKind::Unknown), "{word:?}");
-        assert_eq!(word.reading, "dˈɔkeʁ");
+        use crate::bindings::exports::aula::engine::engine::{UnclearKind, UnclearWord};
+        let list = |text: &str| text.split(' ').map(str::to_string).collect::<Vec<_>>();
+        let guess = |word: &str, kind, reading: &str| UnclearWord {
+            word: word.to_string(),
+            kind,
+            reading: reading.to_string(),
+        };
+        let (unknown, unsure) = (UnclearKind::Unknown, UnclearKind::Unsure);
+        let words = list("jars [js](/x/) “Node.js” vello’s (vello), run");
+        let alone = list("ʤˈɑːz x nˈəʊd. vˈɛləʊz vˈɛləʊ. ɹˈʌn");
+        // "js" is not in "jars", and not the word with given phonemes.
+        let guesses = [
+            guess("js", unknown, "s"),
+            guess("vello's", unknown, "vz"),
+            guess("vello", unknown, "vl"),
+            guess("run", unsure, "ɹˈn"),
+        ];
+        let out = unclear_words_from(&words, &guesses, Some(&alone), FrontEnd::British).unwrap();
+        let out: Vec<_> =
+            out.iter().map(|u| (u.word.as_str(), u.kind, u.reading.as_str())).collect();
+        assert_eq!(
+            out,
+            [
+                ("Node.js", unknown, "nˈəʊd"),
+                ("vello", unknown, "vˈɛləʊz"),
+                ("vello", unknown, "vl"),
+                ("run", unsure, "ɹˈn"),
+            ]
+        );
     }
 
     #[test]

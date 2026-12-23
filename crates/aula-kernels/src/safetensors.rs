@@ -1,4 +1,4 @@
-//! The reader of a safetensors file (F32 and F16), and the layout of its tensors in the kernels.
+//! The reader of a safetensors file (F32, F16 and U8), and the layout of its tensors in the kernels.
 
 use crate::json::{self, Value};
 
@@ -9,6 +9,8 @@ pub enum Dtype {
     F32,
     /// IEEE 754 half floats.
     F16,
+    /// Bytes.
+    U8,
 }
 
 impl Dtype {
@@ -17,6 +19,7 @@ impl Dtype {
         match self {
             Dtype::F32 => 4,
             Dtype::F16 => 2,
+            Dtype::U8 => 1,
         }
     }
 }
@@ -67,6 +70,7 @@ pub fn read(file: &[u8]) -> Result<File<'_>, String> {
         let dtype = match entry.get("dtype").and_then(Value::as_str).ok_or_else(bad)? {
             "F32" => Dtype::F32,
             "F16" => Dtype::F16,
+            "U8" => Dtype::U8,
             other => return Err(format!("has a tensor \"{name}\" of the type {other}")),
         };
         let shape = counts(entry.get("shape")).ok_or_else(bad)?;

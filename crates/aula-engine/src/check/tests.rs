@@ -140,7 +140,7 @@ Camera: off
 Double the side (75.3 s)  a.ts
     4    0.0s paragraph
         sources: a, b
-              note[unknown]: \"GB\": no dictionary has it, and eSpeak NG says /ɡˈɪb/
+              note[unknown]: \"GB\": the G2P does not know it, and guesses /ɡˈɪb/
     5    0.3s   say  The side doubles.
               warning[narration-waits]: the narration waits
     6    2.0s   show the square grows (25%)

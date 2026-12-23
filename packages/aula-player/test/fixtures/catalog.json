@@ -2297,9 +2297,9 @@
       "files": [
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-models/g2p/",
-          "name": "g2p_en-3cb79481.safetensors",
-          "bytes": 5458212,
-          "sha256": "3cb79481c488f1ad839a5f495d3f429fa3fbb8bd9dd5867fe413fdb4112ffe3e"
+          "name": "g2p_en-ddd998af.safetensors",
+          "bytes": 5753808,
+          "sha256": "ddd998afd50b5bcf6df88e2e5560472033f1d0590009e1fff990a22809e1c2b6"
         },
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-models/spacy/pt_core_news_sm-3.8.0/",

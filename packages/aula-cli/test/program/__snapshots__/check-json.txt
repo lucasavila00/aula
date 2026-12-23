@@ -75,7 +75,7 @@
         "col": 12
       },
       "stack": [],
-      "hint": "write the phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as `aula tokens` shows them, or give the reading as { say: \"…\" }",
+      "hint": "write the phonemes as `aula tokens` shows them for a similar word, or give the reading as { say: \"…\" }",
       "related": []
     },
     {
@@ -334,6 +334,13 @@
       "place": "notes/words.ts:6"
     },
     {
+      "word": "Vrelkin",
+      "kind": "unknown",
+      "reading": "vɹˈɛlkɪn",
+      "uses": 2,
+      "place": "notes/words.ts:10"
+    },
+    {
       "word": "sin",
       "kind": "ambiguous",
       "reading": "sine",
@@ -392,7 +399,7 @@
     {
       "severity": "warning",
       "code": "test-clock",
-      "message": "20 words in 9 s, word times true, says at 2.5 7.2 11.1",
+      "message": "20 words in 9 s, word times true, says at 2.5 7.3 11.3",
       "location": {
         "file": "held-picture/held.ts",
         "line": 9,
@@ -489,7 +496,7 @@
         "col": 10
       },
       "stack": [],
-      "hint": "write the phonemes with misaki's symbols (`A` = eɪ, `I` = aɪ, `Q` = əʊ, `W` = aʊ, `Y` = ɔɪ), as `aula tokens` shows them, or give the reading as { say: \"…\" }",
+      "hint": "write the phonemes as `aula tokens` shows them for a similar word, or give the reading as { say: \"…\" }",
       "related": []
     },
     {

@@ -21,7 +21,7 @@ use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES, MAX_PHONEME_LENGTH};
 use aula_voice_tts::{Phone, align_words};
 
 use crate::bindings::aula::engine::types::Diagnostic;
-use crate::bindings::exports::aula::engine::engine::LexiconEntry;
+use crate::bindings::exports::aula::engine::engine::{LexiconEntry, UnclearWord};
 use crate::convert::err_code;
 use crate::lexicon::{FrontEnd, Project};
 
@@ -54,6 +54,8 @@ pub(crate) trait Reader {
     fn alone(&mut self, words: &[String]) -> Result<Vec<String>, Diagnostic> {
         words.iter().map(|w| self.phonemes(w)).collect()
     }
+    /// The words of `text` that the G2P guesses.
+    fn guesses(&mut self, text: &str) -> Result<Vec<UnclearWord>, Diagnostic>;
 }
 
 /// The model of a voice: one call of token ids, with the pads.
@@ -105,6 +107,10 @@ impl Reader for Readings {
         let phonemes = self.front_end.phonemize_words(&self.project.apply(text))?;
         self.keep(text, &phonemes);
         Ok(phonemes)
+    }
+
+    fn guesses(&mut self, text: &str) -> Result<Vec<UnclearWord>, Diagnostic> {
+        self.front_end.guesses(&self.project.apply(text))
     }
 }
 
@@ -298,13 +304,15 @@ pub(crate) fn time(
     Ok(Ok(spoken))
 }
 
-/// The notes of `aula check` for the words of a cue: the phonemes of the cue and of each word alone.
+/// The notes of `aula check` for the words of a cue: the phonemes of the cue and of each word alone,
+/// and the words that the G2P guesses.
 pub(crate) fn cue_phonemes(
     reader: &mut dyn Reader,
     words: &[String],
-) -> Result<(String, Vec<String>), Diagnostic> {
+) -> Result<(String, Vec<String>, Vec<UnclearWord>), Diagnostic> {
     let alone = reader.alone(words)?;
-    Ok((reader.phonemes(&words.join(" "))?, alone))
+    let text = words.join(" ");
+    Ok((reader.phonemes(&text)?, alone, reader.guesses(&text)?))
 }
 
 /// The speech of a voice with no durations: `sounds` is its sound of each sentence of `cue`. The
@@ -366,6 +374,9 @@ mod tests {
     impl Reader for Letters {
         fn phonemes(&mut self, text: &str) -> Result<String, Diagnostic> {
             Ok(text.to_lowercase())
+        }
+        fn guesses(&mut self, _: &str) -> Result<Vec<UnclearWord>, Diagnostic> {
+            Ok(Vec::new())
         }
     }
 
@@ -475,7 +486,8 @@ mod tests {
     #[test]
     fn the_notes_have_the_cue_and_each_word_alone() {
         let words = ["Hi".to_string(), "you.".to_string()];
-        let (phonemes, alone) = cue_phonemes(&mut Letters, &words).unwrap();
+        let (phonemes, alone, guesses) = cue_phonemes(&mut Letters, &words).unwrap();
         assert_eq!((phonemes.as_str(), alone), ("hi you.", vec!["hi".into(), "you.".into()]));
+        assert!(guesses.is_empty());
     }
 }

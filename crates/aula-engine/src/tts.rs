@@ -212,10 +212,10 @@ impl GuestTtsModel for TtsModelRes {
                 Ok(clock) => clock,
                 Err(no) => return Ok(Err(no_speech(no))),
             };
-            let (phonemes, alone) = speech::cue_phonemes(&mut reader, &c.words)?;
+            let (phonemes, alone, guesses) = speech::cue_phonemes(&mut reader, &c.words)?;
             Ok(Ok(CueTiming {
                 clock: spoken_record(clock),
-                phonemes: CuePhonemes { phonemes, alone, unknowns: Vec::new() },
+                phonemes: CuePhonemes { phonemes, alone, guesses },
             }))
         })
     }

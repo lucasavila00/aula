@@ -55,7 +55,7 @@ function likeness(video: string, second: number, still: string, crop: string): n
 
 /** The streams of an export at 30 frames each second. */
 const VIDEO = {
-  video: { codec_name: "h264", width: 1280, height: 720, r_frame_rate: "30/1", pix_fmt: "yuv420p", nb_frames: "304" },
+  video: { codec_name: "h264", width: 1280, height: 720, r_frame_rate: "30/1", pix_fmt: "yuv420p", nb_frames: "303" },
   audio: { codec_name: "aac", sample_rate: "48000", channels: 1 },
 };
 

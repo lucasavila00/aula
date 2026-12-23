@@ -146,8 +146,8 @@ export function phonemize(capabilities: Capabilities<RunStorageCapability>, text
  * use. `given` is the words of a script cue (`ScriptCue.words`), or the `words` of a plain text.
  * A word is `ambiguous` when the context decides its reading and aula's lexicon gives it one
  * reading (`sin`, `GB`, `3:00`): `reading` is that reading in words. A word is `unknown` when
- * the G2P guesses it: `reading` is the phonemes of the word alone. A
- * word that `pronounce` or the video lexicon decides is never in the list. `aula check` gives
+ * the G2P does not know it, and `unsure` when the G2P is not sure of its phonemes: `reading` is its
+ * phonemes. A word that `pronounce` or the video lexicon decides is never in the list. `aula check` gives
  * a note for each word. */
 export function unclearWords(
   capabilities: Capabilities<RunStorageCapability>,
@@ -157,14 +157,14 @@ export function unclearWords(
   return getEngine(capabilities).engine.unclearWords(language, [...given]);
 }
 
-/** Like `unclearWords`, but the caller gives the parts of the spoken cue that its G2P guesses
- * and the alone-phonemes of each word (same order as `given`). No new G2P pass. */
+/** Like `unclearWords`, but the caller gives the words that the G2P guesses in the spoken cue
+ * (`CuePhonemes.guesses`) and the alone-phonemes of each word (same order as `given`). No new G2P pass. */
 export function unclearWordsFrom(
   capabilities: Capabilities<RunStorageCapability>,
   language: NarrationLanguage,
   given: readonly string[],
-  unknowns: readonly string[],
+  guesses: readonly UnclearWord[],
   alonePhonemes: readonly string[],
 ): UnclearWord[] {
-  return getEngine(capabilities).engine.unclearWordsFrom(language, [...given], [...unknowns], [...alonePhonemes]);
+  return getEngine(capabilities).engine.unclearWordsFrom(language, [...given], [...guesses], [...alonePhonemes]);
 }

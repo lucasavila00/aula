@@ -1330,12 +1330,12 @@ interface engine {
   /// (`pronounce`).
   record say-part { text: string, reading: option<word-reading> }
   /// Why the reading of a word is not clear. `ambiguous`: the context decides its reading, and
-  /// aula's lexicon gives it one reading. `unknown`: no dictionary has it, so eSpeak NG guesses
-  /// its phonemes.
-  enum unclear-kind { ambiguous, unknown }
+  /// aula's lexicon gives it one reading. `unknown`: the G2P does not know it and guesses its
+  /// phonemes. `unsure`: the G2P knows it, and is not sure of its phonemes here.
+  enum unclear-kind { ambiguous, unknown, unsure }
   /// One use of a word whose reading is not clear: the written word with no marks around it,
   /// and its reading now. The reading of an `ambiguous` word is in words ("gigabytes"). The
-  /// reading of an `unknown` word is the phonemes of the word alone.
+  /// reading of an `unknown` or an `unsure` word is its phonemes.
   record unclear-word { word: string, kind: unclear-kind, reading: string }
   /// One entry of the project lexicon (`theme.narration.lexicon`): a written word and its
   /// reading.
@@ -1802,11 +1802,11 @@ interface engine {
   ends-sentence: func(text: string) -> bool;
 
   /// One note of a check: a word of the narration whose reading is not clear. `ambiguous`: the
-  /// context decides its reading, and aula's lexicon gives it one reading. `unknown`: no
-  /// dictionary has it, so eSpeak NG guesses it. `reader`: it has a reading for one reader, but
+  /// context decides its reading, and aula's lexicon gives it one reading. `unknown`: the
+  /// G2P does not know it and guesses it. `unsure`: the G2P is not sure of its phonemes. `reader`: it has a reading for one reader, but
   /// none for the other (`reading` names the reader). `missing-data`: the language has no data
   /// for the word notes, so `word` is the language and `reading` names what is missing.
-  enum note-kind { ambiguous, unknown, reader, missing-data }
+  enum note-kind { ambiguous, unknown, unsure, reader, missing-data }
   /// `reading` is the reading now (words, phonemes, the reader with no reading, or the missing
   /// data); `uses` the number of times the narration has the word (for `missing-data`, its cues);
   /// `place` the first use (`file:line`), none for the title.
@@ -2057,12 +2057,12 @@ interface engine {
   /// `pronounce` or the project lexicon decides is never in the list. `aula check` gives a note
   /// for each word. `language` is the language of the narration.
   unclear-words: func(language: narration-language, words: list<string>) -> result<list<unclear-word>, diagnostic>;
-  /// Like `unclear-words`, but the caller gives the parts of the spoken cue that its G2P guesses
-  /// and the alone-phonemes of each word (same order as `words`). No new G2P pass.
+  /// Like `unclear-words`, but the caller gives the words that the G2P guesses in the spoken cue
+  /// (`cue-phonemes.guesses`) and the alone-phonemes of each word (same order as `words`). No new G2P pass.
   unclear-words-from: func(
     language: narration-language,
     words: list<string>,
-    unknowns: list<string>,
+    guesses: list<unclear-word>,
     alone-phonemes: list<string>,
   ) -> result<list<unclear-word>, diagnostic>;
   // the update check of the CLI (#1755)
@@ -2135,7 +2135,7 @@ interface engine {
 /// language of a cue is the `language` of each call.
 interface tts {
   use types.{diagnostic, narration-language};
-  use engine.{spoken-cue, lexicon-entry};
+  use engine.{spoken-cue, lexicon-entry, unclear-word};
 
   /// The options of one call. The model always speaks at its normal speed: no option changes it.
   record speak-options {
@@ -2157,9 +2157,9 @@ interface tts {
   record cue-speech { samples: list<f32>, clock: spoken-cue }
   /// Why a cue has no speech: no phonemes, or phonemes with no sound.
   enum no-speech { no-phonemes, no-spoken }
-  /// The notes of `aula check`: the phonemes of the cue, of each word alone, and the words that
-  /// the G2P guesses (no G2P names them yet).
-  record cue-phonemes { phonemes: string, alone: list<string>, unknowns: list<string> }
+  /// The notes of `aula check`: the phonemes of the cue, of each word alone, and the words of
+  /// the spoken cue that the G2P guesses (`unknown` or `unsure`).
+  record cue-phonemes { phonemes: string, alone: list<string>, guesses: list<unclear-word> }
   /// The clock of a cue with no sound, and its phonemes.
   record cue-timing { clock: spoken-cue, phonemes: cue-phonemes }
   /// The key of a kept cue time (#1755): the voice (none for the predicted clock), the language,

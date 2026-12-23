@@ -79,6 +79,16 @@ const lines = (text: string, language: NarrationLanguage) =>
     .engine.unclearWords(language, getEngine(tested).engine.words(text))
     .map((u) => `${u.kind} ${u.word}: ${u.reading}`);
 
+test("an unknown word: the G2P does not know it, and the note has its phonemes", async () => {
+  await using _run = await videoRun(await pageEngine());
+  // The word has no marks around it and no possessive, and each use is in the list.
+  const read = lines("(Vrelkin) and “Vrelkin's” file. Vrelkin, then.", "en");
+  expect(read.map((l) => l.split(":")[0])).toEqual(["unknown Vrelkin", "unknown Vrelkin", "unknown Vrelkin"]);
+  for (const line of read) expect(line).toMatch(/: [^\s.,()"]+$/);
+  // Common words, numbers, symbols and the words of aula's lexicon are known.
+  expect(lines("The river is 50 ms wide at 9:30am, with x² ≤ 1, on GitHub.", "en")).toEqual([]);
+});
+
 test("an ambiguous word: the context decides its reading, and the lexicon gives it one", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(lines("The sin of x and cos x. Sin is here.", "en")).toEqual([
@@ -86,7 +96,7 @@ test("an ambiguous word: the context decides its reading, and the lexicon gives 
     "ambiguous cos: koz",
     "ambiguous Sin: sine",
   ]);
-  expect(lines("In GB, (GB) is a code. a * b", "en")).toEqual([
+  expect(lines("In GB, (GB) is a code. a * 2", "en")).toEqual([
     "ambiguous GB: gigabytes",
     "ambiguous GB: gigabytes",
     "ambiguous *: times",
@@ -105,19 +115,20 @@ const withPronounce = () => [
   show`a hold``25%`,
   say`Then sin is here.`,
 ];
-const plain = () => [paragraph({}, {}), say`Manim's GB and Lottie, with sin and (Manim).`, show`a hold``25%`];
+const plain = () => [paragraph({}, {}), say`Vrelkin's GB and Lottie, with sin and (Vrelkin).`, show`a hold``25%`];
 const short = () => [paragraph({}, {}), say`A square.`, show`a hold``25%`];
 
 test("a word that pronounce decides is not in the list", async () => {
   await using _run = await videoRun(await pageEngine());
   // Only the use with no `pronounce`.
-  expect(await ofTimeline(withPronounce, {})).toEqual([{ word: "sin", kind: "ambiguous", reading: "sine" }]);
+  expect((await ofTimeline(withPronounce, {}))?.map((u) => u.word)).toEqual(["sin"]);
 });
 
 test("a word that the video lexicon decides is not in the list", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect((await ofTimeline(plain, {}))?.map((u) => u.word)).toEqual(["GB", "sin"]);
+  expect((await ofTimeline(plain, {}))?.map((u) => u.word)).toEqual(["Vrelkin", "GB", "sin", "Vrelkin"]);
   const lexicon: Lexicon = {
+    Vrelkin: { say: "vrel kin" },
     GB: { say: "gigabytes" },
     sin: { say: "sine" },
   };
@@ -141,13 +152,12 @@ test("a localized cue takes the same path, with its own data (#1462)", async () 
   // their words — no `GB`/`sin`/`3:00` notes — and `unclearWords` finds none.
   for (const language of ["pt-br", "es"] as const) {
     expect(lines("Em GB, sin, às 3:00.", language)).toEqual([]);
-    // A caller that supplies the parts and the alone-phonemes of its language gets the
-    // unknown notes of that language.
+    // A caller that supplies the guesses of its language gets the unknown notes of that language.
     expect(
       getEngine(tested).engine.unclearWordsFrom(
         language,
         getEngine(tested).engine.words("O Docker aqui"),
-        ["Docker"],
+        [{ word: "Docker", kind: "unknown", reading: "dˈɔkeɾ" }],
         ["u", "dˈɔkeɾ", "akˈi"],
       ),
     ).toEqual([{ word: "Docker", kind: "unknown", reading: "dˈɔkeɾ" }]);

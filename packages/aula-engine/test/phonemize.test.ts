@@ -10,8 +10,9 @@ import { pageEngine } from "./page-engine.ts";
 
 const TEXTS = new URL("../../../crates/aula-voice-g2p/tests/data/neural_en.tsv", import.meta.url);
 
-/** A text that `lexicon::say` changes: a digit, a power, a file name or a word of the lexicon. */
-const CHANGED = /[\d²³]|\w\.\w|\bjson\b/;
+/** A text that the engine changes before the model: a digit, a power, a file name or a word of the
+ * lexicon, or a text with no letter, which the model does not read. */
+const CHANGED = /[\d²³]|\w\.\w|\bjson\b|^\P{L}*$/u;
 
 test("the engine gives the phonemes of the Python model", { timeout: 120_000 }, async () => {
   const bag = await pageEngine();
@@ -21,7 +22,7 @@ test("the engine gives the phonemes of the Python model", { timeout: 120_000 }, 
     .map((line) => line.split("\t"))
     .filter(([text = ""]) => !CHANGED.test(text));
   expect(rows.length).toBe(284);
-  expect(rows.map(([text = ""]) => [text, phonemize(bag, text, {})])).toEqual(rows);
+  expect(rows.map(([text = ""]) => [text, phonemize(bag, text, {})])).toEqual(rows.map((row) => row.slice(0, 2)));
 });
 
 test("phonemize reads empty and whitespace-only text as nothing", async () => {

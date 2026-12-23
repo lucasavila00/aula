@@ -134,7 +134,7 @@ A Phonon voice needs a cross-origin isolated page. A static host cannot send the
 
 ## The model file
 
-The weight file of the narrator's aula voice (aula-voice, about 17 MB, Apache-2.0), the English G2P (about 5.5 MB, CC BY-SA 4.0) and the music stems are not in the site or in an npm package.
+The weight file of the narrator's aula voice (aula-voice, about 17 MB, Apache-2.0), the English G2P (about 5.8 MB, CC BY-SA 4.0) and the music stems are not in the site or in an npm package.
 
 - `aula check`, `aula export` and `aula build --copy-cdn` download them into the asset cache ([Files](./cli.md#files)). A failed download stops the command.
 - The page of a plain `aula build` downloads them from aula's CDN.
