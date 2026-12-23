@@ -7,7 +7,7 @@ import { join } from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
 
-import { type Browser, expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import { type Browser, expect, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import { faviconHref, type SiteList } from "aula-engine";
 
 import {
@@ -1393,18 +1393,24 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(full.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
     // A live voice that the browser kept from another video does not speak this one.
-    const opened = page.frames().find((one) => one.url() === videoPage);
-    if (opened == null) throw new Error("the page has no frame of the video");
-    await opened.evaluate(
-      (key) => {
-        localStorage.setItem(key, '{"_tag":"picked","narrator":"phonon/maeve"}');
-      },
-      `${new URL("../", videoPage).pathname}aula.narrator`,
-    );
+    const opened = (): Frame => {
+      const player = page.frames().find((one) => one.url() === videoPage);
+      if (player == null) throw new Error("the page has no frame of the video");
+      return player;
+    };
+    const maeve = '{"_tag":"picked","narrator":"phonon/maeve"}';
+    await opened().evaluate((value) => {
+      localStorage.setItem("aula.narrator", value);
+    }, maeve);
     await page.reload();
     await expect(full.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
     await expectNoNarratorRow(full);
+    // The voice stays kept for the videos that have it. The next steps have no kept setting.
+    expect(await opened().evaluate(() => localStorage.getItem("aula.narrator"))).toBe(maeve);
+    await opened().evaluate(() => {
+      localStorage.removeItem("aula.narrator");
+    });
     // The draft page shows the length of the player, with the title card.
     const length = / \/ (\d+:\d\d)$/.exec(await full.locator("main .time").innerText())?.[1] ?? "";
     expect(length).not.toBe("");
@@ -2348,6 +2354,37 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await local.run(`DELETE FROM builds WHERE id = '${financeId}@${carol}/3'`);
     },
   );
+
+  await step("the volume, the captions and the speed of a viewer stay in another build of the video", async () => {
+    const frame = page.frameLocator("iframe");
+    const volume = frame.getByRole("slider", { name: "Volume" });
+    const captions = frame.locator(".controls .captions");
+    /** Opens the video of the draft `draft`, and gives the frame of its player. */
+    const open = async (draft: string): Promise<Frame> => {
+      await page.goto(preview(draft, "two-columns"));
+      await expect(frame.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+      const player = page.frames().find((one) => one.url().startsWith(`${MEDIA}/s/`));
+      if (player == null) throw new Error("the page has no frame of the video");
+      return player;
+    };
+    const first = (await open("bob/columns")).url();
+    await expect(captions).toHaveAttribute("aria-pressed", "true");
+    await press(captions, frame);
+    await volume.fill("0.3");
+    await press(frame.getByRole("button", { name: "Settings" }), frame);
+    await frame.getByRole("menuitem", { name: "Speed: Auto · 1×" }).click();
+    await frame.getByRole("menuitemradio", { name: "1.5×" }).click();
+    const player = await open("carol/columns");
+    expect(player.url()).not.toBe(first);
+    await expect(volume).toHaveValue("0.3");
+    await expect(captions).toHaveAttribute("aria-pressed", "false");
+    await press(frame.getByRole("button", { name: "Settings" }), frame);
+    await expect(frame.getByRole("menuitem", { name: "Speed: 1.5×" })).toBeVisible();
+    // The next steps have no kept setting.
+    await player.evaluate(() => {
+      localStorage.clear();
+    });
+  });
 
   await step("a signed-in preview link stays on the app, has the top bar, and its grant works once", async () => {
     const link = preview("bob/columns", "two-columns");

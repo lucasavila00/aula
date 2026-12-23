@@ -16,7 +16,6 @@ import type { PlayerEventHandler } from "./player-events.ts";
 import { siteFiles } from "./site-bundle.ts";
 import { siteRoot } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
-import { siteStore } from "./settings.ts";
 import { loadNewVersion, startsPlaying } from "./site-version.ts";
 
 // The site root, before the URL changes: a page of a video (`<video>/index.html`) has a
@@ -66,9 +65,7 @@ const app = await createApp(platform, {
   // A worker of the pool: the entry chunk `pool-worker` (vite.ts).
   worker: new URL(/* @vite-ignore */ AULA_FILE_POOL_WORKER, import.meta.url),
   startWorker: (url, name) => new Worker(url, { type: "module", name }),
-  // The settings of this site only (#1528): every site of the origin has its own keys. The base
-  // URL is the site root's now, before the URL changes.
-  settings: siteStore(localStorage, root.href),
+  settings: localStorage,
   // undefined when the page is not a secure context.
   caches: window.isSecureContext ? caches : null,
   // The weight file of the default voice of the language, from the request of the page's head

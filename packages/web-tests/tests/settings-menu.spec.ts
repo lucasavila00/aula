@@ -142,9 +142,7 @@ test("each row of the settings menu is one line at each width, and a value too l
     await oneLine(page, menu, "main");
   });
   // A kept voice: its name.
-  await page.evaluate(() =>
-    localStorage.setItem("/aula.narrator", '{"_tag":"picked","narrator":"phonon/elodie-rose"}'),
-  );
+  await page.evaluate(() => localStorage.setItem("aula.narrator", '{"_tag":"picked","narrator":"phonon/elodie-rose"}'));
   await page.reload();
   await ready(page);
   await eachWidth(page, "Elodie-Rose");
@@ -226,7 +224,7 @@ test("the page shows in the browser's mode, and the Appearance row picks Light o
   await expect(page.getByRole("menuitem", { name: "Auto: the browser's mode (Dark)" })).toBeVisible();
   await page.getByRole("menuitemradio", { name: "Light" }).click();
   expect(await pageMode(page)).toEqual(LIGHT);
-  expect(await page.evaluate(() => localStorage.getItem("/aula.mode"))).toBe('{"mode":"light"}');
+  expect(await page.evaluate(() => localStorage.getItem("aula.mode"))).toBe('{"mode":"light"}');
   // The viewer's mode holds on a new page in a dark browser.
   await page.reload();
   await ready(page);
@@ -235,7 +233,7 @@ test("the page shows in the browser's mode, and the Appearance row picks Light o
   await page.getByRole("menuitem", { name: "Appearance: Light" }).click();
   await page.getByRole("menuitem", { name: "Auto: the browser's mode (Dark)" }).click();
   expect(await pageMode(page)).toEqual(DARK);
-  expect(await page.evaluate(() => localStorage.getItem("/aula.mode"))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem("aula.mode"))).toBeNull();
   // The page takes the colours of the theme of the video (#1157): the accent of the page in its
   // mode, and the player box in the background of the picture, which does not change with the
   // mode. The first video has the default accent, and the background of the kit (#11151B).
@@ -260,7 +258,7 @@ test("the splash shows in the viewer's mode before the app's script runs", async
     }));
   await page.goto("/");
   expect(await splash()).toEqual({ mode: "dark", background: "rgb(8, 9, 11)" });
-  await page.evaluate(() => localStorage.setItem("/aula.mode", '{"mode":"light"}'));
+  await page.evaluate(() => localStorage.setItem("aula.mode", '{"mode":"light"}'));
   await page.reload();
   expect(await splash()).toEqual({ mode: "light", background: "rgb(242, 242, 247)" });
 });
