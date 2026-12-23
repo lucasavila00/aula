@@ -4,8 +4,8 @@ use std::io;
 
 use aula_cloud_build::Root;
 use aula_cloud_contract::{
-    ProjectErrors, Published, RepositoryPath, RepositoryProps, RepositoryRow, Series, SiteRoot,
-    VideosProps,
+    ProjectCounts, ProjectErrors, ProjectHead, Published, RepositoryPath, RepositoryProps,
+    RepositoryRow, Series, SiteRoot, VideosProps,
 };
 use aula_inertia::{Reply, Request};
 
@@ -42,20 +42,29 @@ pub async fn repository(
 ) -> Result<RepositoryProps, Reply> {
     let view = View::of(&app, &request).await?;
     let project = view.project(&path.repository)?;
-    let Published { kind, series } = published(&app.server, &project).await?;
+    let published = published(&app.server, &project).await?;
     Ok(RepositoryProps {
-        bar: view.bar_of_project(&project.id),
+        bar: view.bar_of_project(),
+        project: head_of(&project, &published),
         connector: format!("{}/mcp", app.server.settings.app.url),
-        has_draft: project.refs.branches().any(|(branch, _)| branch != "main"),
-        repository: project.id,
-        repository_name: project.name,
-        kind,
-        series,
+        kind: published.kind,
+        series: published.series,
     })
 }
 
+/// The head of a tab of a project, from what `published` gives.
+pub fn head_of(project: &Project, published: &Published) -> ProjectHead {
+    let videos = published.series.iter().map(|series| series.videos.len()).sum();
+    let playlists = (published.kind != SiteRoot::Video).then_some(published.series.len());
+    ProjectHead {
+        id: project.id.clone(),
+        name: project.name.clone(),
+        counts: (videos > 0 || project.has_draft()).then_some(ProjectCounts { playlists, videos }),
+    }
+}
+
 /// The videos of the current build of `main`, by series.
-async fn published(server: &Server, project: &Project) -> Result<Published, Reply> {
+pub async fn published(server: &Server, project: &Project) -> Result<Published, Reply> {
     let builds = match project.refs.main() {
         Some(main) => server.builds_of(&project.id, main.as_str()).await?,
         None => Vec::new(),

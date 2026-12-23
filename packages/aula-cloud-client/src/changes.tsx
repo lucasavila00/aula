@@ -3,7 +3,7 @@
 // who reads no code reads this section; it names videos and chapters by their titles and
 // headings. Code mode adds the ids and the hashes. The server gives the paragraphs; this file only shows them.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Collapsible, LinkButton, Text } from "@cloudflare/kumo";
+import { Badge, Collapsible, Text } from "@cloudflare/kumo";
 import {
   changesLine,
   clockOf,
@@ -38,6 +38,9 @@ const BADGE: { readonly [State in VideoChange["state"]]: "success" | "error" | "
 };
 
 const short = (hash: string | null | undefined): string => (hash == null ? "—" : hash.slice(0, 7));
+
+/** The heading of the changes of a first version: there is no version to compare it with. */
+export const FIRST_VERSION = "The first version";
 
 /** The list of videos of the changes. */
 const VIDEO_LIST = `flex flex-col overflow-hidden rounded-lg ${SURFACE}`;
@@ -356,25 +359,8 @@ export function VideoChapterChanges({
   );
 }
 
-/** The head of the page of the diff of one video. */
-export function VideoDiffHead({ video }: { video: VideoChange }) {
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <Text variant="heading" size="lg" as="h1">
-        {video.title}
-      </Text>
-      <Badge variant={BADGE[video.state]}>{STATE[video.state]}</Badge>
-      {video.link != null && (
-        <LinkButton className="ml-auto" href={video.link} variant="secondary">
-          Watch
-        </LinkButton>
-      )}
-    </div>
-  );
-}
-
-/** What a version changes from its base: `base` names the base (the published version when it is
- * absent; with code mode on, its commit). A build that runs or failed has one line. */
+/** What a version changes from its base: `base` names it (with code mode on, its commit shows), and
+ * it is null for a first version. A build that runs or failed has one line. */
 export function VideoChanges({
   capabilities,
   changes,
@@ -386,7 +372,7 @@ export function VideoChanges({
   changes: Changes | null | undefined;
   check: Check;
   codeMode: boolean;
-  base?: string | null | undefined;
+  base: string | null | undefined;
 }) {
   if (check.state !== "passed") {
     return (
@@ -397,23 +383,23 @@ export function VideoChanges({
     );
   }
   if (changes == null) return null;
-  const name =
-    codeMode && changes.base != null ? (
-      <code>{short(changes.base)}</code>
-    ) : (
-      (base ?? (changes.base == null ? "nothing" : "the published version"))
-    );
   return (
     <section aria-label="Changes" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <Text variant="heading">Changes from {name}</Text>
-        <p>{changesLine(changes)}</p>
+        <Text variant="heading">
+          {base == null ? (
+            FIRST_VERSION
+          ) : (
+            <>Changes from {codeMode && changes.base != null ? <code>{short(changes.base)}</code> : base}</>
+          )}
+        </Text>
+        <p>{base == null ? plural(changes.videos.length, "video", "videos") : changesLine(changes)}</p>
         {changes.many && changes.aula != null && (
           <p className="text-kumo-subtle">
             Built with aula {changes.aula.to}, was {changes.aula.from}.
           </p>
         )}
-        {changes.many && changes.aula == null && (
+        {base != null && changes.many && changes.aula == null && (
           <p className="text-kumo-subtle">The usual cause is a change to shared code, to the theme or to the kit.</p>
         )}
       </div>

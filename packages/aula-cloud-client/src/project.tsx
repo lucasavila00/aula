@@ -1,17 +1,17 @@
 // The parts of a project that its panel on the home page and its own page share: the ⋯ menu, the
 // line with its counts, and its playlists (`Playlist` of aula-ui).
 import type { Capabilities } from "@beff/diy";
-import { Button, DropdownMenu } from "@cloudflare/kumo";
+import { DropdownMenu } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
-import { countLine, plural, type RepositoryRow } from "aula-cloud-core";
+import { countLine, plural, type ProjectCounts as Counts, type RepositoryRow } from "aula-cloud-core";
 import { Link, useAction } from "aula-inertia/react";
-import { Icon } from "aula-ui/icon";
 import { Playlist, type PlaylistStrings } from "aula-ui/playlist";
 import { useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import { visitHref } from "./links.ts";
+import { MoreMenu } from "./more-menu.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { SURFACE } from "aula-ui/surface";
 import { CodeId } from "./videos.tsx";
@@ -41,24 +41,12 @@ export function ProjectMenu({
   const [dialog, setDialog] = useState<"rename" | "archive" | null | undefined>(null);
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenu.Trigger
-          render={
-            <Button
-              variant="ghost"
-              shape="square"
-              icon={<Icon name="dots" className="size-5" />}
-              aria-label={`More about ${name}`}
-            />
-          }
-        />
-        <DropdownMenu.Content align="end" sideOffset={6}>
-          <DropdownMenu.Item onClick={() => setDialog("rename")}>Rename</DropdownMenu.Item>
-          <DropdownMenu.Item variant="danger" onClick={() => setDialog("archive")}>
-            Archive
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu>
+      <MoreMenu name={name}>
+        <DropdownMenu.Item onClick={() => setDialog("rename")}>Rename</DropdownMenu.Item>
+        <DropdownMenu.Item variant="danger" onClick={() => setDialog("archive")}>
+          Archive
+        </DropdownMenu.Item>
+      </MoreMenu>
       <RenameDialog
         name={name}
         pending={rename.pending}
@@ -77,21 +65,26 @@ export function ProjectMenu({
 }
 
 /** What the page says under the name of a project: its counts, or that nothing is published. Code
- * mode adds the id. */
+ * mode adds the id. A new project has no counts. */
 export function ProjectCounts({
   codeMode,
   repository,
-  kind,
-  series,
-}: Pick<RepositoryRow, "repository" | "kind" | "series"> & { readonly codeMode: boolean }) {
-  const videos = series.flatMap((one) => one.videos).length;
+  counts,
+}: {
+  readonly codeMode: boolean;
+  readonly repository: string;
+  readonly counts: Counts | null | undefined;
+}) {
+  if (counts == null && !codeMode) return null;
   return (
     <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-kumo-subtle">
-      <span>
-        {videos === 0
-          ? "Nothing is published yet. Publish a draft to show its videos here."
-          : countLine(kind === "video" ? null : series.length, videos)}
-      </span>
+      {counts != null && (
+        <span>
+          {counts.videos === 0
+            ? "Nothing is published yet. Publish a draft to show its videos here."
+            : countLine(counts.playlists, counts.videos)}
+        </span>
+      )}
       {codeMode && <CodeId>{repository}</CodeId>}
     </p>
   );
@@ -162,7 +155,11 @@ export function ProjectPanel({
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
 }) {
-  const { repository, name, series } = project;
+  const { repository, name, kind, series } = project;
+  const counts = {
+    playlists: kind === "video" ? null : series.length,
+    videos: series.flatMap((one) => one.videos).length,
+  };
   return (
     <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
       <div className="flex items-start gap-2 p-6 pr-4 upto640:p-4 upto640:pr-2">
@@ -177,7 +174,7 @@ export function ProjectPanel({
               {name}
             </Link>
           </h2>
-          <ProjectCounts codeMode={codeMode} {...project} />
+          <ProjectCounts codeMode={codeMode} repository={repository} counts={counts} />
         </div>
         <DraftsLink capabilities={capabilities} repository={repository} />
         <ProjectMenu capabilities={capabilities} repository={repository} name={name} />

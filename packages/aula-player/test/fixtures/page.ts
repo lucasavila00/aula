@@ -185,6 +185,7 @@ export function pageShell(
   const stills = getStillsMemoized(capabilities);
   const slides = getSlidesMemoized(capabilities);
   const shell = page.shell({
+    cloud: false,
     stills: () => stills,
     slides: () => slides,
     splash: {

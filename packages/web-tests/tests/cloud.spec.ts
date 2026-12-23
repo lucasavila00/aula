@@ -1239,17 +1239,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(answer?.headers()["cross-origin-embedder-policy"]).toBe("require-corp");
     const bar = page.locator(".aula-top-bar");
     await expect(bar).toBeVisible();
-    await expect(bar.locator('[aria-current="true"]')).toHaveText("Two Columns");
-    // Code mode is off: the menu of a video of a draft has the project, the draft, then the video.
-    await bar.getByRole("button", { name: "Options" }).click();
-    const options = page.getByRole("menu", { name: "Options" });
-    await expect(options.getByRole("menuitem").nth(0)).toHaveAttribute("href", "/projects/finance");
-    await expect(options.getByRole("menuitem").nth(1)).toHaveAttribute(
+    await expect(bar.getByRole("link", { name: "Project finance", exact: true })).toHaveAttribute(
+      "href",
+      "/projects/finance/drafts",
+    );
+    await expect(bar.getByRole("link", { name: "Review and publish", exact: true })).toHaveAttribute(
       "href",
       "/projects/finance/drafts/maria/two-columns",
     );
-    await expect(options.getByRole("menuitem").nth(2)).toHaveAttribute("aria-current", "true");
-    await page.keyboard.press("Escape");
     const frame = await page.locator("iframe").getAttribute("src");
     if (frame == null) throw new Error("the video page has no frame");
     expect(frame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/\\?grant=`));
@@ -1508,7 +1505,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(onboardingMain.parents).toEqual([]);
     expect(tree(onboarding, onboardingMain.commit)).toBe(tree(onboarding, firstWeek));
     await page.goto(`${APP}/projects/onboarding/history/1`);
-    await expect(page.getByRole("heading", { name: /Version 1/ })).toBeVisible();
+    // Each name says what it is, also when the project, the draft and the video have one name.
+    await expect(page.getByRole("heading", { level: 1, name: "Version 1", exact: true })).toBeVisible();
+    await expect(page.locator(".aula-top-bar").getByRole("link", { name: "Project onboarding" })).toBeVisible();
+    await expect(page.getByRole("main")).toContainText("from the draft your first week");
+    await expect(page.getByText("The first version", { exact: true })).toBeVisible();
     expect(onboardingMain.message.split("\n")).toEqual([
       "your first week",
       "",
@@ -1716,7 +1717,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const loaded = loads;
     await expect(page.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
     // One tab gives no choice: the row of tabs shows only with code mode on.
-    await expect(page.getByRole("navigation", { name: "Home tabs" })).toHaveCount(0);
+    await expect(page.getByRole("tablist", { name: "Home tabs" })).toHaveCount(0);
     await section("finance")
       .getByRole("link", { name: /^finance/ })
       .click();
@@ -1735,11 +1736,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("a new person sees no Code tab, Builds tab or code diff until they turn on code mode", async () => {
-    const tabs = page.getByRole("navigation", { name: "Project tabs" });
-    await expect(tabs.getByRole("link", { name: "Code", exact: true })).toHaveCount(0);
-    await expect(tabs.getByRole("link", { name: "Builds", exact: true })).toHaveCount(0);
-    await expect(tabs.getByRole("link", { name: "Deployments", exact: true })).toHaveCount(0);
-    await expect(tabs.getByRole("link", { name: "Drafts", exact: true })).toBeVisible();
+    const tabs = page.getByRole("tablist", { name: "Project tabs" });
+    await expect(tabs.getByRole("tab", { name: "Code", exact: true })).toHaveCount(0);
+    await expect(tabs.getByRole("tab", { name: "Builds", exact: true })).toHaveCount(0);
+    await expect(tabs.getByRole("tab", { name: "Deployments", exact: true })).toHaveCount(0);
+    await expect(tabs.getByRole("tab", { name: "Drafts", exact: true })).toBeVisible();
     await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
     await expect(page.getByText("check passed")).toHaveCount(0);
@@ -1766,12 +1767,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     const bob = commits["bob/columns"] ?? "";
     // A writer publishes or closes an open draft: no approval step.
-    await expect(page.getByText("Open", { exact: true })).toBeVisible();
+    await expect(page.getByText("Not published", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeEnabled();
     // The primary button has the fill for white text (ADR 37).
     const publish = page.getByRole("button", { name: "Publish", exact: true });
     await expectWhiteText(publish, "--aula-accent-fill");
-    await expect(page.getByRole("button", { name: "Close", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "More about bob/columns" }).click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Rename", "Close"]);
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
     // A failed draft has no error details outside code mode: its banner links to the page of its
     // newest build, with the failed step and its error text, and Publish is disabled.
@@ -1824,17 +1827,18 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("navigation", { name: "Draft states" })).toHaveCount(0);
     const bobRow = page.getByRole("row").filter({ hasText: "bob/columns" });
     await expect(bobRow).toContainText("bob/columns");
-    await expect(bobRow.getByRole("img", { name: "Open, ready" })).toBeVisible();
+    await expect(bobRow).toContainText("Not published");
     await expect(bobRow.getByRole("link", { name: "Open player", exact: true })).toHaveCount(0);
     await expect(bobRow.getByRole("button")).toHaveCount(0);
     const brokenRow = page.getByRole("row").filter({ hasText: "broken" });
-    await expect(brokenRow.getByRole("img", { name: "Open, build failed" })).toBeVisible();
+    await expect(brokenRow).toContainText(/Not published\s*check failed/);
     await bobRow.click();
     await page.waitForURL(`${APP}/projects/finance/drafts/bob/columns`);
     await page.goto(`${APP}/projects/finance/commit/${bob}`);
-    // The top bar of a commit shows the name of the project, with code mode off and on.
-    const barName = page.locator('.aula-top-bar [aria-current="true"]');
-    await expect(barName).toHaveText("finance");
+    // The top bar of a commit has the link to its project, with code mode off and on.
+    const bar = page.locator(".aula-top-bar");
+    const up = bar.getByRole("link", { name: "Project finance", exact: true });
+    await expect(up).toHaveAttribute("href", "/projects/finance");
     // The name of the draft is a link to the draft page.
     await expect(page.getByRole("main").getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute(
       "href",
@@ -1898,23 +1902,20 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(codeMode.getByRole("switch")).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("region", { name: "Builds", exact: true })).toBeVisible();
-    await expect(barName).toHaveText("finance");
 
-    // The project page now has the Code, Builds and Deployments tabs too. The project in the
-    // options menu and the home link of the top bar are Inertia visits.
-    const bar = page.locator(".aula-top-bar");
-    await bar.getByRole("button", { name: "Options" }).click();
-    await page.getByRole("menu", { name: "Options" }).getByRole("menuitem").first().click();
+    // The project page now has the Code, Builds and Deployments tabs too. The links of the top bar
+    // are Inertia visits.
+    await up.click();
     await page.waitForURL(`${APP}/projects/finance`);
-    await expect(tabs.getByRole("link", { name: "Code", exact: true })).toBeVisible();
-    await expect(tabs.getByRole("link", { name: "Builds", exact: true })).toBeVisible();
-    await expect(tabs.getByRole("link", { name: "Deployments", exact: true })).toBeVisible();
+    await expect(tabs.getByRole("tab", { name: "Code", exact: true })).toBeVisible();
+    await expect(tabs.getByRole("tab", { name: "Builds", exact: true })).toBeVisible();
+    await expect(tabs.getByRole("tab", { name: "Deployments", exact: true })).toBeVisible();
     await bar.getByRole("link", { name: "Home", exact: true }).click();
     await page.waitForURL(`${APP}/`);
-    const homeTabs = page.getByRole("navigation", { name: "Home tabs" });
-    await expect(homeTabs.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(homeTabs.getByRole("link", { name: "Builds", exact: true })).toBeVisible();
-    await expect(homeTabs.getByRole("link", { name: "Deployments", exact: true })).toBeVisible();
+    const homeTabs = page.getByRole("tablist", { name: "Home tabs" });
+    await expect(homeTabs.getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(homeTabs.getByRole("tab", { name: "Builds", exact: true })).toBeVisible();
+    await expect(homeTabs.getByRole("tab", { name: "Deployments", exact: true })).toBeVisible();
     expect(loads).toBe(loaded);
   });
 
@@ -1926,7 +1927,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.goto(`${APP}/projects/finance/drafts`);
       await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Id", "Updated"]);
       await expect(
-        page.getByRole("row").filter({ hasText: "maria/two-columns" }).getByRole("img", { name: "Published" }),
+        page.getByRole("row").filter({ hasText: "maria/two-columns" }).getByText("Published", { exact: true }),
       ).toBeVisible();
       expect(refOf(work, "refs/heads/maria/two-columns")).toBe(base);
       expect(refOf(work, "refs/archive/maria/two-columns/published-1")).toBe(base);
@@ -2028,31 +2029,29 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       preview("maria/two-columns", "two-columns").slice(APP.length),
     );
 
-    // At 375 px the top bar of a build page is one line, with the name of the project. Its options
-    // button opens a sheet that goes to the project, and then to another project.
+    // At 375 px the top bar of a build page is one line, with the link to the project.
     const desktop = page.viewportSize();
     await page.setViewportSize({ width: 375, height: 740 });
     const bar = page.locator(".aula-top-bar");
     expect((await bar.boundingBox())?.height).toBeLessThanOrEqual(49);
-    await expect(bar.locator('[aria-current="true"]')).toHaveText("finance");
-    await bar.getByRole("button", { name: "Options" }).click();
-    await page
-      .getByRole("dialog", { name: "Options" })
-      .getByRole("link", { name: /^finance/ })
-      .click();
+    await bar.getByRole("link", { name: "Project finance", exact: true }).click();
     await page.waitForURL(`${APP}/projects/finance`);
-    await bar.getByRole("button", { name: "Options" }).click();
-    await page.getByRole("dialog", { name: "Options" }).getByRole("link", { name: "onboarding", exact: true }).click();
+    await bar.getByRole("link", { name: "Projects", exact: true }).click();
+    await page.waitForURL(`${APP}/`);
+    await section("onboarding")
+      .getByRole("link", { name: /^onboarding/ })
+      .click();
     await page.waitForURL(`${APP}/projects/onboarding`);
     if (desktop != null) await page.setViewportSize(desktop);
 
     // The History tab: each version, newest first, with its title and who published it.
-    await page.getByRole("navigation", { name: "Project tabs" }).getByRole("link", { name: "History" }).click();
+    await page.getByRole("tab", { name: "History", exact: true }).click();
     await page.waitForURL(`${APP}/projects/onboarding/history`);
     const versions = page.getByRole("list", { name: "Versions" }).getByRole("listitem");
     await expect(versions).toHaveCount(1);
-    await expect(versions.first()).toContainText("Version 1 · your first week");
+    await expect(versions.first()).toContainText("Version 1");
     await expect(versions.first()).toContainText("alice@example.com published it");
+    await expect(versions.first()).toContainText("from the draft your first week");
 
     // The Deployments page lists the builds of main (the publishes), newest first, with the
     // draft of the version; a row opens its build page.
@@ -2180,14 +2179,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bar.getByRole("button", { name: "alice@example.com" })).toBeVisible();
     await expect(page.frameLocator("iframe").locator(".aula-top-bar")).toHaveCount(0);
     await expect(bar.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/");
-    await expect(bar.locator('[aria-current="true"]')).toHaveText("Two Columns by Bob");
-    // With code mode on, the menu is the same: the project, the draft, then the video.
-    await bar.getByRole("button", { name: "Options" }).click();
-    const path = page.getByRole("menu", { name: "Options" }).getByRole("menuitem");
-    await expect(path.nth(0)).toHaveAttribute("href", "/projects/finance");
-    await expect(path.nth(1)).toHaveAttribute("href", "/projects/finance/drafts/bob/columns");
-    await expect(path.nth(2)).toHaveAttribute("aria-current", "true");
-    await page.keyboard.press("Escape");
+    // The playlist of the video is no second way up: it has its word and no arrow.
+    const playlist = page.frameLocator("iframe").locator(".side .up-link");
+    await expect(playlist).toHaveText("Playlist Finance");
+    await expect(playlist.locator("svg")).toHaveCount(0);
     // The frame's grant is in its URL once; the media origin redirects to the same URL without it.
     const frame = await page.locator("iframe").getAttribute("src");
     if (frame == null) throw new Error("the video page has no frame");
@@ -2197,9 +2192,22 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // Opening the frame URL with the same grant a second time is refused.
     const replay = await fetch(frame, { redirect: "manual" });
     expect(replay.status).toBe(403);
-    await bar.getByRole("button", { name: "Options" }).click();
-    await path.nth(0).click();
-    await page.waitForURL(`${APP}/projects/finance`);
+    // One click goes from the video to the page that has Publish, and one click from there to the
+    // project, with no menu, also on a phone.
+    const desktop = page.viewportSize();
+    for (const width of [1280, 375]) {
+      await page.setViewportSize({ width, height: 740 });
+      await page.goto(link);
+      await expect(bar).toContainText("Draft, not published");
+      await bar.getByRole("link", { name: "Review and publish", exact: true }).click();
+      await page.waitForURL(`${APP}/projects/finance/drafts/bob/columns`);
+      await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
+      await expect(bar.getByRole("link", { name: "Review and publish" })).toHaveCount(0);
+      await bar.getByRole("link", { name: "Project finance", exact: true }).click();
+      await page.waitForURL(`${APP}/projects/finance/drafts`);
+      await expect(page.getByRole("heading", { level: 1, name: "finance", exact: true })).toBeVisible();
+    }
+    if (desktop != null) await page.setViewportSize(desktop);
   });
 
   await step("the home page creates a project, and lists the published videos of each repository", async () => {
@@ -2231,7 +2239,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const heading = page.getByRole("heading", { level: 1, name: "Safety training", exact: true });
     await expect(heading).toBeVisible();
     await expect(heading).toBeFocused();
-    await expect(page.locator(".aula-top-bar").locator('[aria-current="true"]')).toHaveText("Safety training");
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP });
     for (const [stepTitle, button, text] of [
       ["1. Connect Claude", "Copy the address", `${APP}/mcp`],
@@ -2335,7 +2342,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const broken = Object.fromEntries(props.filter(([name]) => name !== "branches"));
       await route.fulfill({ response: answer, json: { ...Object(data), props: broken } });
     });
-    await page.getByRole("navigation", { name: "Project tabs" }).getByRole("link", { name: "Drafts" }).click();
+    await page.getByRole("tab", { name: "Drafts", exact: true }).click();
     const crash = page.getByRole("alert");
     await expect(crash).toContainText("The app stopped because of an error.");
     await expect(crash.locator(".message")).toContainText("the page Branches got props that are not of its type");
@@ -2351,12 +2358,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(archived.status).toBe(303);
     const loaded = loads;
     const answer = page.waitForResponse((response) => response.url() === `${APP}/projects/safety/drafts`);
-    await page.getByRole("navigation", { name: "Project tabs" }).getByRole("link", { name: "Drafts" }).click();
+    await page.getByRole("tab", { name: "Drafts", exact: true }).click();
     expect((await answer).status()).toBe(404);
     await page.waitForURL(`${APP}/projects/safety/drafts`);
     const bar = page.locator(".aula-top-bar");
     await expect(bar).toBeVisible();
-    await expect(bar).toContainText("Error");
+    await expect(bar.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("href", "/");
     await expect(bar.getByRole("button", { name: "alice@example.com" })).toBeVisible();
     await expect(page.getByRole("main").getByRole("heading", { name: "Error 404" })).toBeVisible();
     await expect(page.getByRole("main")).toContainText("there is no repository safety");
@@ -2448,10 +2455,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${APP}/projects/finance/drafts`);
     const row = page.getByRole("row").filter({ hasText: "bob/columns" });
     await expect(row).toContainText("bob/columns");
-    await expect(row.getByRole("img", { name: "Open, ready" })).toBeVisible();
-    await expect(
-      page.getByRole("row").filter({ hasText: "broken" }).getByRole("img", { name: "Open, build failed" }),
-    ).toBeVisible();
+    await expect(row).toContainText("Not published");
+    await expect(page.getByRole("row").filter({ hasText: "broken" })).toContainText("check failed");
     await row.click();
     await page.waitForURL(`${APP}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("main").locator("p").getByText(bob.slice(0, 7))).toBeVisible();
@@ -2478,10 +2483,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await route.abort("blockedbyclient");
     });
     await page.goto(`${APP}/projects/finance`);
-    await page
-      .getByRole("navigation", { name: "Project tabs" })
-      .getByRole("link", { name: "Code", exact: true })
-      .click();
+    await page.getByRole("tab", { name: "Code", exact: true }).click();
     await page.waitForURL((url) => url.pathname.startsWith("/projects/finance/tree"));
     await expect(page.getByRole("main").getByRole("link", { name: "aula.json", exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "Commits", exact: true }).click();
@@ -2499,18 +2501,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const original = commits["bob/columns"] ?? "";
       const previous = main();
       await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
-      // The top bar of a draft shows the name of the project. The name of the draft is the subject of
-      // its first commit. Rename it in the menu of the top bar, with the dialog that renames a project.
-      const draftBar = page.locator(".aula-top-bar");
-      await expect(draftBar.locator('[aria-current="true"]')).toHaveText("finance");
-      await draftBar.getByRole("button", { name: "Options" }).click();
-      await page.getByRole("menuitem", { name: "Rename draft" }).click();
+      // The name of the draft is the subject of its first commit. Rename it in the menu beside
+      // Publish, with the dialog that renames a project.
+      await page.getByRole("button", { name: "More about bob/columns" }).click();
+      await page.getByRole("menuitem", { name: "Rename" }).click();
       const renameDialog = page.getByRole("dialog", { name: "Rename bob/columns" });
       const nameField = renameDialog.getByRole("textbox", { name: "Name" });
       await nameField.fill("Bob's title");
       await nameField.press("Enter");
       await expect(renameDialog).toBeHidden();
-      await expect(draftBar.locator('[aria-current="true"]')).toHaveText("finance");
       await expect(page.getByRole("heading", { level: 1, name: "Bob's title" })).toBeVisible();
       expect((await listed("finance", "bob/columns")).split("\n")[0]).toContain("Bob's title (bob/columns)");
       await page.goto(`${APP}/projects/finance/drafts`);
@@ -2539,13 +2538,28 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.reload();
       await expect(page.getByRole("region", { name: "Code diff" })).toContainText("Two Columns by Bob");
       await page.getByRole("button", { name: "Publish", exact: true }).click();
-      await expect(page.getByText("Published", { exact: true })).toBeVisible({ timeout: 240_000 });
-      await expect(page.getByText("published as version 3")).toBeVisible();
+      await expect(page.getByText("Published as version 3")).toBeVisible({ timeout: 240_000 });
       expect(page.url()).toBe(`${APP}/projects/finance/drafts/bob/columns`);
       await expect(page.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Close", exact: true })).toHaveCount(0);
+      // Rename is the only other action of a published draft: it is a button, with no menu.
+      await expect(page.getByRole("button", { name: /^More about/ })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Rename", exact: true })).toBeVisible();
       await page.goto(`${APP}/projects/finance/history/3`);
-      await expect(page.getByRole("heading", { name: /Version 3/ })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "Version 3", exact: true })).toBeVisible();
+      // The changes of one video say their version, and one click opens the project.
+      const up = page.locator(".aula-top-bar").getByRole("link", { name: "Project finance", exact: true });
+      await page
+        .getByRole("region", { name: "Changes", exact: true })
+        .getByRole("link", { name: "Two Columns by Bob", exact: true })
+        .click();
+      await page.waitForURL(`${APP}/projects/finance/history/3/changes/two-columns`);
+      await expect(page.getByRole("main").getByRole("link", { name: "version 3", exact: true })).toHaveAttribute(
+        "href",
+        "/projects/finance/history/3",
+      );
+      await up.click();
+      await page.waitForURL(`${APP}/projects/finance`);
+      await page.goto(`${APP}/projects/finance/history/3`);
       await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
       // The version page has the tabs of the draft page, and links to the draft by its name.
       await expect(page.getByRole("main").getByRole("link", { name: "Bob's title", exact: true })).toHaveAttribute(
@@ -2601,22 +2615,23 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.goto(`${APP}/projects/finance/history`);
       const versions = page.getByRole("list", { name: "Versions" }).getByRole("listitem");
       await expect(versions).toHaveCount(3);
-      await expect(versions.nth(0)).toContainText("Version 3 · Bob's title");
-      await expect(versions.nth(1)).toContainText("Version 2 · two columns");
-      await expect(versions.nth(2)).toContainText("Version 1 · two columns");
+      await expect(versions.nth(0)).toContainText(/Version 3.*from the draft Bob's title/s);
+      await expect(versions.nth(1)).toContainText(/Version 2.*from the draft two columns/s);
+      await expect(versions.nth(2)).toContainText(/Version 1.*from the draft two columns/s);
       await versions.nth(1).getByRole("link").click();
       await page.waitForURL(`${APP}/projects/finance/history/2`);
-      await expect(page.getByRole("heading", { name: "Version 2 · two columns", exact: true })).toBeVisible();
-      await expect(page.locator('.aula-top-bar [aria-current="true"]')).toHaveText("finance");
+      await expect(page.getByRole("heading", { name: "Version 2", exact: true })).toBeVisible();
+      await up.click();
+      await page.waitForURL(`${APP}/projects/finance/history`);
 
       // The published draft stays on the Drafts page.
       await page.goto(`${APP}/projects/finance/drafts`);
       await expect(
-        page.getByRole("row").filter({ hasText: "bob/columns" }).getByRole("img", { name: "Published" }),
+        page.getByRole("row").filter({ hasText: "bob/columns" }).getByText("Published", { exact: true }),
       ).toBeVisible();
       expect(refOf(work, "refs/archive/bob/columns/published-3")).toBe(bob);
 
-      // The top bar of a published video shows the name of the video.
+      // The top bar of a published video has only the link to its project.
       await page.goto(published("two-columns"));
       expect(page.url()).toBe(published("two-columns"));
       await plays(page);
@@ -2624,13 +2639,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByRole("button", { name: "Update narration for this commit" })).toHaveCount(0);
       await expect(page.getByText("Pre-narrators")).toHaveCount(0);
       const bar = page.locator(".aula-top-bar");
-      await expect(bar.locator('[aria-current="true"]')).toHaveText("Two Columns by Bob");
-      await bar.getByRole("button", { name: "Options" }).click();
-      const path = page.getByRole("menu", { name: "Options" }).getByRole("menuitem");
-      await expect(path.nth(0)).toHaveAttribute("href", "/projects/finance");
-      await expect(path.nth(1)).toHaveAttribute("aria-current", "true");
-      await expect(path.getByText("v3", { exact: true })).toHaveCount(0);
-      await page.keyboard.press("Escape");
+      await expect(up).toHaveAttribute("href", "/projects/finance");
+      await expect(bar).not.toContainText("Draft");
+      // A video of a published draft says so, with the link of the draft.
+      await page.goto(preview("bob/columns", "two-columns"));
+      await expect(bar.getByRole("link", { name: "Draft, published", exact: true })).toHaveAttribute(
+        "href",
+        "/projects/finance/drafts/bob/columns",
+      );
     },
   );
 
@@ -2662,7 +2678,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step("Close ends a draft: list does not show it", async () => {
     expect(await listed("finance", "zoey")).toContain("(zoey) @");
     await page.goto(`${APP}/projects/finance/drafts/zoey`);
-    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await page.getByRole("button", { name: "More about zoey" }).click();
+    await page.getByRole("menuitem", { name: "Close" }).click();
     await page.waitForURL(`${APP}/projects/finance/drafts`);
     await expect.poll(() => listed("finance", "zoey")).toBe("");
   });

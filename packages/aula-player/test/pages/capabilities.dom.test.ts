@@ -70,12 +70,13 @@ async function renderAt(path: string, data: ViewData, view: () => ReactNode) {
   return { [Symbol.dispose]: () => react.unmount() };
 }
 
-test("the side column renders with only side, ui, strings and playback", async () => {
+test("the side column renders with only side, ui, strings, cloud and playback", async () => {
   const { shell } = loadedPage();
   const only: Pick<Shell, SideColumnShell> = {
     side: shell.side,
     ui: shell.ui,
     strings: shell.strings,
+    cloud: shell.cloud,
     playback: shell.playback,
   };
   using _ = await renderAt("/intro/video/", { view: "video" }, () => createElement(Side, { shell: only }));

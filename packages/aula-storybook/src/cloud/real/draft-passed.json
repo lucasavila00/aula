@@ -2,27 +2,19 @@
   "errors": {},
   "bar": {
     "home": "/",
-    "path": [
-      {
-        "kind": "project",
-        "name": "test123",
-        "href": "/projects/test123"
-      }
-    ],
-    "projects": [
-      {
-        "name": "bank-funding",
-        "href": "/projects/bank-funding"
-      },
-      {
-        "name": "first-video",
-        "href": "/projects/first-video"
-      }
-    ],
+    "up": {
+      "project": "test123",
+      "href": "/projects/test123/drafts"
+    },
+    "draft": null,
     "user": "lucas@example.com",
     "email": "lucas@example.com",
     "codeMode": false,
-    "about": { "name": "aula-cloud", "version": "0.43.2", "commit": null },
+    "about": {
+      "name": "aula-cloud",
+      "version": "0.43.2",
+      "commit": null
+    },
     "signIn": null
   },
   "repository": "test123",
@@ -30,7 +22,6 @@
   "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
   "author": "lucas@example.com",
   "time": "2026-12-20T02:24:56.000Z",
-  "main": null,
   "state": "open",
   "version": null,
   "check": {
@@ -274,5 +265,5 @@
   },
   "refused": null,
   "behind": null,
-  "changesFrom": "nothing"
+  "changesFrom": null
 }

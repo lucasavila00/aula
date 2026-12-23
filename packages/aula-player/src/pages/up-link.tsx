@@ -9,14 +9,25 @@ import { Icon } from "aula-ui/icon";
 /** A Kumo button that is a link of the router. */
 export const RouteButton = createLink(LinkButton);
 
-const UpButton = ({ children, ...link }: LinkButtonProps) => (
+/** With a `type` ("Playlist"), the link has that word before the name, and no "‹". */
+const UpButton = ({
+  children,
+  type,
+  ...link
+}: Omit<LinkButtonProps, "type"> & { readonly type?: string | null | undefined }) => (
   <LinkButton
     {...link}
     variant="ghost"
-    icon={<Icon name="caret-left" className="size-4" />}
+    {...(type == null ? { icon: <Icon name="caret-left" className="size-4" /> } : {})}
     className="up-link -ml-2.5 max-w-full self-start px-2.5 text-kumo-subtle"
   >
-    <span className="truncate">{children}</span>
+    {type == null ? (
+      <span className="truncate">{children}</span>
+    ) : (
+      <span className="truncate">
+        {type} <span className="ml-0.5 font-semibold text-kumo-default">{children}</span>
+      </span>
+    )}
   </LinkButton>
 );
 

@@ -1,31 +1,22 @@
-// The top bar of the aula-cloud web app, as the bar of the Claude artifact viewer: at the left
-// aula's mark as the home button, the icon and the name of the page (its video, else its project)
-// and one options button; at the right the avatar. It draws only the data that it gets.
+// The top bar of the aula-cloud web app: at the left aula's mark (the list of the projects) and one
+// link to the level above the page, at the right the avatar. On the page of a video of a draft it
+// also has the state of the draft and the way to it. It draws only the data that it gets.
 //
-// The options button opens the path of the page (each level a link), the actions of the page and
-// the other projects. At 640 px or more it is Kumo's `DropdownMenu` below the button; below 640 px
-// it is Kumo's `LayerDialog`, a bottom sheet with rows of 48 px. The bar has both buttons, and CSS
-// shows the one of the width. The avatar opens the profile menu: who is signed in, the Code
-// mode switch, About (about-dialog.tsx) and, when the host has it, sign out.
+// The link has the type of the level and its name. Below 640 px the type is above the name, and
+// the state and the button of an open draft have their own line. The avatar opens the profile menu:
+// who is signed in, the Code mode switch, About (about-dialog.tsx) and, when the host has it, sign out.
 
-import { DropdownMenu, LayerDialog, Switch } from "@cloudflare/kumo";
-import type { TopBarData, TopBarKind, TopBarLevel } from "aula-cloud-core";
+import { DropdownMenu, LinkButton, Switch } from "@cloudflare/kumo";
+import type { TopBarData, TopBarDraft, TopBarUp } from "aula-cloud-core";
 import { type MouseEvent, type ReactNode, useState } from "react";
 
 import { AboutDialog } from "./about-dialog.tsx";
+import { DRAFT_STATE, DraftBadge } from "./draft-badge.tsx";
 import { Icon } from "./icon.tsx";
-
-/** An action of the page in the menu: its label and what it does. */
-export interface TopBarAction {
-  readonly label: string;
-  readonly onSelect: () => void;
-}
 
 /** What the bar shows, and what it does on a link, a sign-out, a code mode change or a copy. */
 export interface TopBarProps {
   readonly data: TopBarData;
-  /** The actions of the page, in the order of the menu. */
-  readonly actions?: readonly TopBarAction[] | null | undefined;
   /** Follows a link of the bar in the app (an Inertia visit). With no handler, a link loads the page. */
   readonly onNavigate?: ((href: string) => void) | null | undefined;
   readonly onSignOut?: (() => void) | null | undefined;
@@ -36,26 +27,8 @@ export interface TopBarProps {
   readonly full?: boolean | null | undefined;
 }
 
-/** The word of each type of page, in the menu and as the name of its icon. */
-const KIND_LABEL: { readonly [Kind in TopBarKind]: string } = {
-  projects: "Projects",
-  project: "Project",
-  draft: "Draft",
-  video: "Video",
-};
-
 const FOCUS =
   "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-kumo-brand";
-/** A square button of the bar: the home button and the options button. */
-const ICON_BUTTON =
-  "inline-flex size-8 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-kumo-default no-underline hover:bg-kumo-tint data-popup-open:bg-kumo-tint";
-/** A row of the menu: the classes that are added to Kumo's row. */
-const MENU_ROW = "min-h-9 gap-3 px-3 text-[14px] leading-5";
-/** A row of the sheet: 48 px, the full width of the sheet. */
-const SHEET_ROW =
-  "flex min-h-12 w-full cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-left text-[16px] leading-6 no-underline [font-family:inherit]";
-/** The text of the "Switch project" label, in the menu and in the sheet. */
-const GROUP_LABEL = "text-[12px] leading-4 font-medium text-kumo-subtle";
 
 /** Follows a link in the app, unless a modifier key asks the browser for a new tab or window. */
 function follow(event: MouseEvent, href: string, onNavigate: TopBarProps["onNavigate"]): void {
@@ -66,190 +39,52 @@ function follow(event: MouseEvent, href: string, onNavigate: TopBarProps["onNavi
   onNavigate(href);
 }
 
-/** The content of the menu: the path rows, the actions and the other projects. */
-interface MenuContent {
-  readonly path: readonly TopBarLevel[];
-  readonly actions: readonly TopBarAction[];
-  readonly data: TopBarData;
-  readonly onNavigate: TopBarProps["onNavigate"];
+/** The link to the level above the page: "‹ Projects", or "‹ Project" and the name of the project. A
+ * long name is cut. */
+function Up({ up, onNavigate }: { readonly up: TopBarUp } & Pick<TopBarProps, "onNavigate">) {
+  return (
+    <a
+      href={up.href}
+      onClick={(event) => follow(event, up.href, onNavigate)}
+      className="flex h-9 min-w-0 items-center gap-1.5 rounded-md pr-2.5 pl-1.5 text-kumo-default no-underline hover:bg-kumo-tint upto640:h-11"
+    >
+      <Icon name="caret-left" className="size-4 flex-none" />
+      {up.project == null ? (
+        <span className="font-semibold">Projects</span>
+      ) : (
+        <span className="flex min-w-0 items-center gap-x-1.5 upto640:flex-col upto640:items-start">
+          <span className="flex-none text-kumo-subtle upto640:text-[12px] upto640:leading-4">Project</span>{" "}
+          <span className="min-w-0 truncate font-semibold upto640:max-w-full upto640:leading-[18px]">{up.project}</span>
+        </span>
+      )}
+    </a>
+  );
 }
 
-/** The menu at 640 px or more: Kumo's DropdownMenu below the options button. */
-function OptionsMenu({ path, actions, data, onNavigate }: MenuContent) {
-  const last = path.length - 1;
+/** What the bar of a video of an open draft has: its state, and the button that opens the draft. */
+function OpenDraft({ draft, onNavigate }: { readonly draft: TopBarDraft } & Pick<TopBarProps, "onNavigate">) {
   return (
-    <DropdownMenu>
-      {/* `render`: with one element as its child, Kumo's trigger renders that element. */}
-      <DropdownMenu.Trigger
-        render={<button type="button" className={`${ICON_BUTTON} max-[640px]:hidden`} aria-label="Options" />}
+    <>
+      <DraftBadge state={draft.state}>{DRAFT_STATE[draft.state].ofDraft}</DraftBadge>
+      <LinkButton
+        variant="primary"
+        size="sm"
+        className="h-8 px-3 text-[14px]"
+        href={draft.href}
+        onClick={(event) => follow(event, draft.href, onNavigate)}
       >
-        <Icon name="dots" className="size-4" />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Positioner align="start" sideOffset={6}>
-          <DropdownMenu.Popup aria-label="Options" className="w-[320px] max-w-[calc(100vw-2rem)] font-app">
-            {path.length > 0 && (
-              <DropdownMenu.Group>
-                {path.map((level, at) => (
-                  <DropdownMenu.LinkItem
-                    key={level.href}
-                    href={level.href}
-                    onClick={(event) => follow(event, level.href, onNavigate)}
-                    aria-current={at === last ? "true" : undefined}
-                    className={MENU_ROW}
-                  >
-                    <Icon name={level.kind} className="size-4 text-kumo-subtle" />
-                    <span className={`min-w-0 truncate ${at === last ? "font-semibold" : "font-medium"}`}>
-                      {level.name}
-                    </span>
-                    <span className="ml-auto flex-none pl-4 font-normal text-kumo-subtle">
-                      {KIND_LABEL[level.kind]}
-                    </span>
-                  </DropdownMenu.LinkItem>
-                ))}
-              </DropdownMenu.Group>
-            )}
-            {actions.length > 0 && (
-              <>
-                {path.length > 0 && <DropdownMenu.Separator className="-mx-1.5 my-1.5" />}
-                <DropdownMenu.Group>
-                  {actions.map((action) => (
-                    <DropdownMenu.Item key={action.label} onClick={action.onSelect} className={MENU_ROW}>
-                      {action.label}
-                    </DropdownMenu.Item>
-                  ))}
-                </DropdownMenu.Group>
-              </>
-            )}
-            {(path.length > 0 || actions.length > 0) && <DropdownMenu.Separator className="-mx-1.5 my-1.5" />}
-            <DropdownMenu.Group>
-              <DropdownMenu.Label className={`px-3 pt-2 pb-1 ${GROUP_LABEL}`}>Switch project</DropdownMenu.Label>
-              {data.projects.map((project) => (
-                <DropdownMenu.LinkItem
-                  key={project.href}
-                  href={project.href}
-                  onClick={(event) => follow(event, project.href, onNavigate)}
-                  className={MENU_ROW}
-                >
-                  <span className="min-w-0 truncate">{project.name}</span>
-                </DropdownMenu.LinkItem>
-              ))}
-              <DropdownMenu.LinkItem
-                href={data.home}
-                onClick={(event) => follow(event, data.home, onNavigate)}
-                className={`${MENU_ROW} text-kumo-subtle!`}
-              >
-                All projects
-                <Icon name="caret-right" className="ml-auto size-4 text-kumo-subtle" />
-              </DropdownMenu.LinkItem>
-            </DropdownMenu.Group>
-          </DropdownMenu.Popup>
-        </DropdownMenu.Positioner>
-      </DropdownMenu.Portal>
-    </DropdownMenu>
+        Review and publish
+      </LinkButton>
+    </>
   );
 }
-
-/** The menu below 640 px: Kumo's LayerDialog, a bottom sheet with the same rows, 48 px each. Kumo
- * requires a title: it names the sheet for a screen reader, and the class of the portal hides its
- * row, as the design has the grab handle and then the rows. A swipe down, a tap out of the sheet
- * or Escape closes it. */
-function OptionsSheet({
-  path,
-  actions,
-  data,
-  onNavigate,
-  portal,
-}: MenuContent & { readonly portal: HTMLDivElement | null | undefined }) {
-  const [open, setOpen] = useState(false);
-  const last = path.length - 1;
-  const go = (event: MouseEvent, href: string) => {
-    setOpen(false);
-    follow(event, href, onNavigate);
-  };
-  return (
-    <LayerDialog open={open} onOpenChange={setOpen}>
-      <LayerDialog.Trigger className={`${ICON_BUTTON} min-[640px]:hidden`} aria-label="Options">
-        <Icon name="dots" className="size-4" />
-      </LayerDialog.Trigger>
-      <LayerDialog.Content {...(portal == null ? {} : { container: portal })}>
-        <LayerDialog.Title>Options</LayerDialog.Title>
-        <LayerDialog.Body>
-          {/* Kumo's scroll area grows to the longest row. With no inline size of its own, the list has
-              the width of the sheet: a long name is cut, and the right side keeps its space. */}
-          <nav aria-label="Options" className="flex flex-col pt-1 font-app contain-inline-size">
-            {path.map((level, at) => (
-              <a
-                key={level.href}
-                href={level.href}
-                onClick={(event) => go(event, level.href)}
-                aria-current={at === last ? "true" : undefined}
-                className={`${SHEET_ROW} text-kumo-default`}
-              >
-                <Icon name={level.kind} className="size-[18px] text-kumo-subtle" />
-                <span className={`min-w-0 truncate ${at === last ? "font-semibold" : "font-medium"}`}>
-                  {level.name}
-                </span>
-                <span className="ml-auto flex-none pl-4 text-kumo-subtle">{KIND_LABEL[level.kind]}</span>
-              </a>
-            ))}
-            {actions.length > 0 && (
-              <>
-                {path.length > 0 && <LayerDialog.Separator className="my-2" />}
-                {actions.map((action) => (
-                  <button
-                    key={action.label}
-                    type="button"
-                    onClick={() => {
-                      setOpen(false);
-                      action.onSelect();
-                    }}
-                    className={`${SHEET_ROW} text-kumo-default`}
-                  >
-                    {action.label}
-                  </button>
-                ))}
-              </>
-            )}
-            {(path.length > 0 || actions.length > 0) && <LayerDialog.Separator className="my-2" />}
-            <p className={`m-0 pt-3 pb-1 text-[13px]! ${GROUP_LABEL}`}>Switch project</p>
-            {data.projects.map((project) => (
-              <a
-                key={project.href}
-                href={project.href}
-                onClick={(event) => go(event, project.href)}
-                className={`${SHEET_ROW} text-kumo-default`}
-              >
-                <span className="min-w-0 truncate">{project.name}</span>
-              </a>
-            ))}
-            <a href={data.home} onClick={(event) => go(event, data.home)} className={`${SHEET_ROW} text-kumo-subtle`}>
-              All projects
-              <Icon name="caret-right" className="ml-auto size-4 text-kumo-subtle" />
-            </a>
-          </nav>
-        </LayerDialog.Body>
-      </LayerDialog.Content>
-    </LayerDialog>
-  );
-}
-
-/** The portal of the sheet, out of the bar: above the page. Its classes give the sheet the look of
- * the design: no title row (the grab handle, then the rows), a white sheet with round top corners
- * and no frame. */
-const SHEET_PORTAL = [
-  "relative z-50",
-  "[&_div:has(>div>h2)]:hidden",
-  "[&_[role=dialog]>div]:rounded-t-2xl [&_[role=dialog]>div]:bg-kumo-base [&_[role=dialog]>div]:p-0 [&_[role=dialog]>div]:pb-2 [&_[role=dialog]>div]:ring-0",
-  "[&_[role=dialog]>div>div>div]:ring-0",
-].join(" ");
 
 /** The avatar and its profile menu, or the link to sign in. */
 function Profile({ data, onSignOut, onCodeModeChange, onAbout }: TopBarProps & { readonly onAbout: () => void }) {
   if (data.user == null) {
     return data.signIn != null ? (
       <a
-        className="inline-flex h-8 items-center rounded-md px-3 text-kumo-default no-underline hover:bg-kumo-tint"
+        className="inline-flex h-8 flex-none items-center rounded-md px-3 text-kumo-default no-underline hover:bg-kumo-tint"
         href={data.signIn}
       >
         Sign in
@@ -306,50 +141,55 @@ function Profile({ data, onSignOut, onCodeModeChange, onAbout }: TopBarProps & {
 }
 
 export function TopBar(props: TopBarProps): ReactNode {
-  const { data, actions, onNavigate, onCopy, full } = props;
-  const page = data.path.at(-1);
-  if (page == null) throw new Error("the top bar has no page: its path is empty");
-  // The home pages have no path in the menu: they are the list of the projects.
-  const path = page.kind === "projects" ? [] : data.path;
-  const content: MenuContent = { path, actions: actions ?? [], data, onNavigate };
-  const [portal, setPortal] = useState<HTMLDivElement | null | undefined>(null);
+  const { data, onNavigate, onCopy, full } = props;
+  const { up, draft } = data;
   const [aboutOpen, setAboutOpen] = useState(false);
-  // Below 600 px the player has no side margin. From 600 px it has 24 px. From 1100 px the
-  // player starts 12 px from the left, and the bar has the same space at the two sides.
-  const inner = full
-    ? "flex h-12 w-full items-center gap-3 px-0 medium:px-aula-6 wide:px-aula-3"
-    : "mx-auto flex h-12 w-full max-w-[1360px] items-center gap-3 px-10 upto640:px-4";
+  // From 1100 px the player starts 12 px from the left, and the bar has the same space at the two sides.
+  const [inner, mark] =
+    full === true
+      ? ["px-4 medium:px-aula-6 wide:px-aula-3", "-ml-1.5 wide:ml-0"]
+      : ["mx-auto max-w-[1360px] px-10 upto640:px-4", "-ml-1.5"];
   return (
     <>
       <header
-        className={`aula-top-bar w-full border-b border-kumo-line bg-kumo-base font-app text-[14px] leading-5 font-medium text-kumo-default ${FOCUS}`}
+        className={`aula-top-bar w-full border-b border-kumo-line bg-kumo-base font-app text-[14px] leading-5 text-kumo-default ${FOCUS}`}
       >
-        <div className={inner}>
-          <nav className={`${full ? "" : "-ml-2 "}flex min-w-0 flex-1 items-center gap-2`} aria-label="Page">
-            <a
-              className={`${ICON_BUTTON} mr-1`}
-              href={data.home}
-              aria-label="Home"
-              onClick={(event) => follow(event, data.home, onNavigate)}
-            >
-              {/* The ink of the mark is below the centre of its box: move it up to the centre of the row. */}
-              <Icon name="aula" className="size-5 -translate-y-0.5" />
-            </a>
-            <span role="img" aria-label={KIND_LABEL[page.kind]} className="inline-flex flex-none text-kumo-default">
-              <Icon name={page.kind} className="size-4" />
-            </span>
-            <span className="min-w-0 truncate text-[14px] leading-5 font-semibold text-kumo-strong" aria-current="true">
-              {page.name}
-            </span>
-            <OptionsMenu {...content} />
-            <OptionsSheet {...content} portal={portal} />
+        <div className={`flex h-12 w-full items-center gap-2 ${inner}`}>
+          <a
+            className={`${mark} inline-flex size-8 flex-none items-center justify-center rounded-md text-kumo-default hover:bg-kumo-tint`}
+            href={data.home}
+            aria-label="Home"
+            onClick={(event) => follow(event, data.home, onNavigate)}
+          >
+            {/* The ink of the mark is below the centre of its box: move it up to the centre of the row. */}
+            <Icon name="aula" className="size-5 -translate-y-0.5" />
+          </a>
+          <nav aria-label="Up" className="flex min-w-0 flex-1">
+            {up != null && <Up up={up} onNavigate={onNavigate} />}
           </nav>
-          <div className="ml-auto flex flex-none items-center">
-            <Profile {...props} onAbout={() => setAboutOpen(true)} />
-          </div>
+          {draft != null && draft.state !== "open" && (
+            <a
+              className="flex-none pr-2 text-kumo-link hover:underline"
+              href={draft.href}
+              onClick={(event) => follow(event, draft.href, onNavigate)}
+            >
+              {DRAFT_STATE[draft.state].ofDraft}
+            </a>
+          )}
+          {draft?.state === "open" && (
+            <div className="flex flex-none items-center gap-3 pr-1 upto640:hidden">
+              <OpenDraft draft={draft} onNavigate={onNavigate} />
+            </div>
+          )}
+          <Profile {...props} onAbout={() => setAboutOpen(true)} />
         </div>
+        {/* A phone has no space for the state and the button beside the name: they have their own line. */}
+        {draft?.state === "open" && (
+          <div className="hidden h-12 items-center justify-between gap-3 border-t border-kumo-hairline px-4 upto640:flex">
+            <OpenDraft draft={draft} onNavigate={onNavigate} />
+          </div>
+        )}
       </header>
-      <div ref={setPortal} className={SHEET_PORTAL} />
       <AboutDialog about={data.about} open={aboutOpen} onOpenChange={setAboutOpen} onCopy={onCopy} />
     </>
   );
