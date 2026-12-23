@@ -18,8 +18,8 @@ Code mode is off by default, and it usually stays off. A person turns it on in t
 
 | Part | Regular mode | Code mode adds |
 | --- | --- | --- |
-| Tabs of the home page | Projects, Activity | Builds, Deployments |
-| Tabs of a project | Videos, Drafts, History | Code, Builds, Deployments |
+| Tabs of the home page | Projects, Activity | Builds |
+| Tabs of a project | Videos, Drafts, History | Code, Builds |
 | Project, draft, video, chapter | The name, the title or the heading | The address of the project, the branch, the video id, the chapter id |
 | Version | The number, the title, who published it, when, and the name of its draft | The commit hashes |
 | Changes of a draft or a version | The videos and chapters that changed, with their words | The code diff and the base commit |

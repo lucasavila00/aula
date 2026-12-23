@@ -79,9 +79,7 @@ pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
         TREE: page_handler(code::folder),
         BLOB: page_handler(code::file),
         PROJECT_BUILDS: page_handler(builds::project_builds),
-        PROJECT_DEPLOYMENTS: page_handler(builds::project_deployments),
         BUILDS: page_handler(builds::builds),
-        DEPLOYMENTS: page_handler(builds::deployments),
         ACTIVITY: page_handler(activity::activity),
         BUILD: page_handler(builds::build),
         VIDEO: page_handler(video::video),
@@ -204,8 +202,8 @@ pub async fn page(
 
 /// Whether `path` is in the web app: a page, an action or a picture, also one that does not exist.
 fn in_web_app(path: &str) -> bool {
-    const PREFIXES: [&str; 7] =
-        ["/projects/", "/activity", "/builds", "/deployments", "/r/", "/actions/", "/stills/"];
+    const PREFIXES: [&str; 6] =
+        ["/projects/", "/activity", "/builds", "/r/", "/actions/", "/stills/"];
     path == "/" || path == "/projects" || PREFIXES.iter().any(|prefix| path.starts_with(prefix))
 }
 
