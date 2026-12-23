@@ -6,8 +6,10 @@ exports[`install in a closed folder 1`] = `
     "status": 1,
     "stderr": "a warning of <bin>/npm
 a warning of <bin>/npm
-error[install-failed]: cannot write tsconfig.json: EACCES: permission denied, open '<folder>/tsconfig.json'
+error[install-failed]: cannot write package.json: EACCES: permission denied, open '<folder>/package.json'
 fix: ask the person to allow writes to <folder>
+error[install-failed]: cannot write .gitignore: EACCES: permission denied, open '<folder>/.gitignore'
+error[install-failed]: cannot write tsconfig.json: EACCES: permission denied, open '<folder>/tsconfig.json'
 error[install-failed]: cannot link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: EACCES: permission denied, mkdir '<folder>/.claude'
 fix: read the skill at node_modules/@beff/aula-method/skills/aula-video/SKILL.md, or ask the person to allow writes to .claude/skills and run npx -y @beff/aula-cli@latest install again
 error[install-failed]: cannot link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video: EACCES: permission denied, mkdir '<folder>/.agents'
@@ -26,8 +28,10 @@ done: run npm install -D typescript @types/node
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run npm install -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
@@ -59,8 +63,10 @@ fix: read the skill at node_modules/@beff/aula-method/skills/aula-video-research
 ",
     "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
 <bin>/npm install -D typescript @types/node in <folder>
+done: write package.json
 done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 done: run npm install -D typescript @types/node
+done: write .gitignore
 done: write tsconfig.json
 done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
@@ -69,8 +75,10 @@ done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run npm install -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
@@ -84,12 +92,18 @@ would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
     ".claude/skills": "a folder",
     ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
     ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".gitignore": "node_modules/
+",
     "node_modules": "a folder",
     "node_modules/@beff": "a folder",
     "node_modules/@beff/aula-method": "a folder",
     "node_modules/@beff/aula-method/skills": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "package.json": "{
+  "type": "module"
+}
+",
     "tsconfig.json": "{
   "compilerOptions": {
     "module": "nodenext",
@@ -125,23 +139,33 @@ fix: @beff/aula-method is not installed: fix the errors above and run npx -y @be
 ",
     "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
 <bin>/npm install -D typescript @types/node in <folder>
+done: write package.json
+done: write .gitignore
 done: write tsconfig.json
 ",
   },
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run npm install -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
   },
   "files": {
+    ".gitignore": "node_modules/
+",
     "node_modules": "a folder",
     "node_modules/@beff": "a folder",
     "node_modules/@beff/aula-method": "a folder",
     "node_modules/@beff/aula-method/skills": "",
+    "package.json": "{
+  "type": "module"
+}
+",
     "tsconfig.json": "{
   "compilerOptions": {
     "module": "nodenext",
@@ -168,8 +192,10 @@ a warning of <bin>/pnpm
 ",
     "stdout": "<bin>/pnpm add --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>/videos
 <bin>/pnpm add -D typescript @types/node in <folder>/videos
+done: write package.json
 done: run pnpm add --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 done: run pnpm add -D typescript @types/node
+done: write .gitignore
 done: write tsconfig.json
 done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
@@ -180,8 +206,10 @@ done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run pnpm add --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run pnpm add --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run pnpm add -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
@@ -197,12 +225,18 @@ would link each skill of node_modules/@beff/aula-method/skills into .claude/skil
     "videos/.claude/skills": "a folder",
     "videos/.claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
     "videos/.claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    "videos/.gitignore": "node_modules/
+",
     "videos/node_modules": "a folder",
     "videos/node_modules/@beff": "a folder",
     "videos/node_modules/@beff/aula-method": "a folder",
     "videos/node_modules/@beff/aula-method/skills": "a folder",
     "videos/node_modules/@beff/aula-method/skills/aula-video": "a folder",
     "videos/node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "videos/package.json": "{
+  "type": "module"
+}
+",
     "videos/tsconfig.json": "{
   "compilerOptions": {
     "module": "nodenext",
@@ -223,27 +257,56 @@ would link each skill of node_modules/@beff/aula-method/skills into .claude/skil
 exports[`install in a folder that is not there 1`] = `
 {
   "done": {
-    "status": 1,
-    "stderr": "error[install-failed]: cannot run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>: npm is not on the PATH
-fix: fix it and run npx -y @beff/aula-cli@latest install again
-error[install-failed]: cannot run npm install -D typescript @types/node: npm is not on the PATH
-error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: ENOENT: no such file or directory, scandir '<folder>/none/node_modules/@beff/aula-method/skills'
-fix: @beff/aula-method is not installed: fix the errors above and run npx -y @beff/aula-cli@latest install again
+    "status": 0,
+    "stderr": "a warning of <bin>/npm
+a warning of <bin>/npm
 ",
-    "stdout": "done: write tsconfig.json
+    "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>/none
+<bin>/npm install -D typescript @types/node in <folder>/none
+done: write package.json
+done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+done: run npm install -D typescript @types/node
+done: write .gitignore
+done: write tsconfig.json
+done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
+done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
+done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
 ",
   },
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run npm install -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
   },
   "files": {
     "none": "a folder",
+    "none/.agents": "a folder",
+    "none/.agents/skills": "a folder",
+    "none/.agents/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    "none/.agents/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    "none/.claude": "a folder",
+    "none/.claude/skills": "a folder",
+    "none/.claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
+    "none/.claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    "none/.gitignore": "node_modules/
+",
+    "none/node_modules": "a folder",
+    "none/node_modules/@beff": "a folder",
+    "none/node_modules/@beff/aula-method": "a folder",
+    "none/node_modules/@beff/aula-method/skills": "a folder",
+    "none/node_modules/@beff/aula-method/skills/aula-video": "a folder",
+    "none/node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "none/package.json": "{
+  "type": "module"
+}
+",
     "none/tsconfig.json": "{
   "compilerOptions": {
     "module": "nodenext",
@@ -270,8 +333,10 @@ a warning of <bin>/bun
 ",
     "stdout": "<bin>/bun add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
 <bin>/bun add -D typescript @types/node in <folder>
+done: write package.json
 done: run bun add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 done: run bun add -D typescript @types/node
+done: write .gitignore
 done: write tsconfig.json
 done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
@@ -282,8 +347,10 @@ done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run bun add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run bun add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run bun add -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
@@ -297,6 +364,8 @@ would link each skill of node_modules/@beff/aula-method/skills into .claude/skil
     ".claude/skills": "a folder",
     ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
     ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".gitignore": "node_modules/
+",
     "bun.lock": "",
     "node_modules": "a folder",
     "node_modules/@beff": "a folder",
@@ -304,6 +373,10 @@ would link each skill of node_modules/@beff/aula-method/skills into .claude/skil
     "node_modules/@beff/aula-method/skills": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "package.json": "{
+  "type": "module"
+}
+",
     "tsconfig.json": "{
   "compilerOptions": {
     "module": "nodenext",
@@ -330,8 +403,10 @@ a warning of <bin>/bun
 ",
     "stdout": "<bin>/bun add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
 <bin>/bun add -D typescript @types/node in <folder>
+done: write package.json
 done: run bun add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 done: run bun add -D typescript @types/node
+done: write .gitignore
 done: write tsconfig.json
 done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
@@ -342,8 +417,10 @@ done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run bun add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run bun add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run bun add -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
@@ -357,6 +434,8 @@ would link each skill of node_modules/@beff/aula-method/skills into .claude/skil
     ".claude/skills": "a folder",
     ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
     ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".gitignore": "node_modules/
+",
     "bun.lockb": "",
     "node_modules": "a folder",
     "node_modules/@beff": "a folder",
@@ -364,6 +443,10 @@ would link each skill of node_modules/@beff/aula-method/skills into .claude/skil
     "node_modules/@beff/aula-method/skills": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "package.json": "{
+  "type": "module"
+}
+",
     "tsconfig.json": "{
   "compilerOptions": {
     "module": "nodenext",
@@ -390,8 +473,10 @@ a warning of <bin>/npm
 ",
     "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
 <bin>/npm install -D typescript @types/node in <folder>
+done: write package.json
 done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 done: run npm install -D typescript @types/node
+done: write .gitignore
 done: write tsconfig.json
 done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
@@ -402,8 +487,10 @@ done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run npm install -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
@@ -417,6 +504,8 @@ would link each skill of node_modules/@beff/aula-method/skills into .claude/skil
     ".claude/skills": "a folder",
     ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
     ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".gitignore": "node_modules/
+",
     "node_modules": "a folder",
     "node_modules/@beff": "a folder",
     "node_modules/@beff/aula-method": "a folder",
@@ -424,6 +513,10 @@ would link each skill of node_modules/@beff/aula-method/skills into .claude/skil
     "node_modules/@beff/aula-method/skills/aula-video": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
     "package-lock.json": "",
+    "package.json": "{
+  "type": "module"
+}
+",
     "tsconfig.json": "{
   "compilerOptions": {
     "module": "nodenext",
@@ -450,8 +543,10 @@ a warning of <bin>/pnpm
 ",
     "stdout": "<bin>/pnpm add --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
 <bin>/pnpm add -D typescript @types/node in <folder>
+done: write package.json
 done: run pnpm add --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 done: run pnpm add -D typescript @types/node
+done: write .gitignore
 done: write tsconfig.json
 done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
@@ -462,8 +557,10 @@ done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run pnpm add --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run pnpm add --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run pnpm add -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
@@ -477,12 +574,18 @@ would link each skill of node_modules/@beff/aula-method/skills into .claude/skil
     ".claude/skills": "a folder",
     ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
     ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".gitignore": "node_modules/
+",
     "node_modules": "a folder",
     "node_modules/@beff": "a folder",
     "node_modules/@beff/aula-method": "a folder",
     "node_modules/@beff/aula-method/skills": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "package.json": "{
+  "type": "module"
+}
+",
     "pnpm-lock.yaml": "",
     "tsconfig.json": "{
   "compilerOptions": {
@@ -510,8 +613,10 @@ a warning of <bin>/yarn
 ",
     "stdout": "<bin>/yarn add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
 <bin>/yarn add -D typescript @types/node in <folder>
+done: write package.json
 done: run yarn add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 done: run yarn add -D typescript @types/node
+done: write .gitignore
 done: write tsconfig.json
 done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
@@ -522,8 +627,10 @@ done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run yarn add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run yarn add --exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run yarn add -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
@@ -537,12 +644,18 @@ would link each skill of node_modules/@beff/aula-method/skills into .claude/skil
     ".claude/skills": "a folder",
     ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
     ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".gitignore": "node_modules/
+",
     "node_modules": "a folder",
     "node_modules/@beff": "a folder",
     "node_modules/@beff/aula-method": "a folder",
     "node_modules/@beff/aula-method/skills": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "package.json": "{
+  "type": "module"
+}
+",
     "tsconfig.json": "{
   "compilerOptions": {
     "module": "nodenext",
@@ -570,8 +683,10 @@ a warning of <bin>/npm
 ",
     "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
 <bin>/npm install -D typescript @types/node in <folder>
+done: write package.json
 done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 done: run npm install -D typescript @types/node
+done: write .gitignore
 done: write tsconfig.json
 done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
@@ -582,8 +697,10 @@ done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run npm install -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
@@ -597,12 +714,18 @@ would link each skill of node_modules/@beff/aula-method/skills into .claude/skil
     ".claude/skills": "a folder",
     ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
     ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".gitignore": "node_modules/
+",
     "node_modules": "a folder",
     "node_modules/@beff": "a folder",
     "node_modules/@beff/aula-method": "a folder",
     "node_modules/@beff/aula-method/skills": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "package.json": "{
+  "type": "module"
+}
+",
     "tsconfig.json": "{
   "compilerOptions": {
     "module": "nodenext",
@@ -630,19 +753,29 @@ error[install-failed]: cannot run npm install -D typescript @types/node: it stop
 error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: ENOENT: no such file or directory, scandir '<folder>/node_modules/@beff/aula-method/skills'
 fix: @beff/aula-method is not installed: fix the errors above and run npx -y @beff/aula-cli@latest install again
 ",
-    "stdout": "done: write tsconfig.json
+    "stdout": "done: write package.json
+done: write .gitignore
+done: write tsconfig.json
 ",
   },
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run npm install -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
   },
   "files": {
+    ".gitignore": "node_modules/
+",
+    "package.json": "{
+  "type": "module"
+}
+",
     "tsconfig.json": "{
   "compilerOptions": {
     "module": "nodenext",
@@ -670,19 +803,29 @@ error[install-failed]: cannot run npm install -D typescript @types/node: cannot 
 error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: ENOENT: no such file or directory, scandir '<folder>/node_modules/@beff/aula-method/skills'
 fix: @beff/aula-method is not installed: fix the errors above and run npx -y @beff/aula-cli@latest install again
 ",
-    "stdout": "done: write tsconfig.json
+    "stdout": "done: write package.json
+done: write .gitignore
+done: write tsconfig.json
 ",
   },
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run npm install -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
   },
   "files": {
+    ".gitignore": "node_modules/
+",
+    "package.json": "{
+  "type": "module"
+}
+",
     "tsconfig.json": "{
   "compilerOptions": {
     "module": "nodenext",
@@ -712,6 +855,8 @@ error[install-failed]: cannot run npm install -D typescript @types/node: it stop
 ",
     "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
 <bin>/npm install -D typescript @types/node in <folder>
+done: write package.json
+done: write .gitignore
 done: write tsconfig.json
 done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
@@ -722,8 +867,10 @@ done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run npm install -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
@@ -740,12 +887,18 @@ would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
     ".claude/skills": "a folder",
     ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
     ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".gitignore": "node_modules/
+",
     "node_modules": "a folder",
     "node_modules/@beff": "a folder",
     "node_modules/@beff/aula-method": "a folder",
     "node_modules/@beff/aula-method/skills": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "package.json": "{
+  "type": "module"
+}
+",
     "tsconfig.json": "{
   "compilerOptions": {
     "module": "nodenext",
@@ -772,8 +925,10 @@ a warning of <bin>/npm
 ",
     "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
 <bin>/npm install -D typescript @types/node in <folder>
+done: write package.json
 done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 done: run npm install -D typescript @types/node
+done: write .gitignore
 done: write tsconfig.json
 done: link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
@@ -784,8 +939,10 @@ done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run npm install -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
@@ -799,6 +956,8 @@ would link each skill of node_modules/@beff/aula-method/skills into .claude/skil
     ".claude/skills": "a folder",
     ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
     ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".gitignore": "node_modules/
+",
     "aula.json": "{",
     "node_modules": "a folder",
     "node_modules/@beff": "a folder",
@@ -808,6 +967,10 @@ would link each skill of node_modules/@beff/aula-method/skills into .claude/skil
     "node_modules/@beff/aula-method/skills/aula-video": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
     "node_modules/@beff/aula/package.json": "{"version":"0.1.0"}",
+    "package.json": "{
+  "type": "module"
+}
+",
     "tsconfig.json": "{
   "compilerOptions": {
     "module": "nodenext",
@@ -864,12 +1027,16 @@ would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
     ".claude/skills": "a folder",
     ".claude/skills/aula-video": "link to ../../node_modules/@beff/aula-method/skills/aula-video",
     ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".gitignore": "out/
+",
     "node_modules": "a folder",
     "node_modules/@beff": "a folder",
     "node_modules/@beff/aula-method": "a folder",
     "node_modules/@beff/aula-method/skills": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "package.json": "{}
+",
     "tsconfig.json": "{}
 ",
   },
@@ -915,12 +1082,16 @@ would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
     ".claude": "a folder",
     ".claude/skills": "a folder",
     ".claude/skills/aula-video": "link to ../../somewhere",
+    ".gitignore": "out/
+",
     "node_modules": "a folder",
     "node_modules/@beff": "a folder",
     "node_modules/@beff/aula-method": "a folder",
     "node_modules/@beff/aula-method/skills": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "package.json": "{}
+",
     "tsconfig.json": "{}
 ",
   },
@@ -944,16 +1115,20 @@ fix: read the skill at node_modules/@beff/aula-method/skills/aula-video-research
 ",
     "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
 <bin>/npm install -D typescript @types/node in <folder>
+done: write package.json
 done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 done: run npm install -D typescript @types/node
+done: write .gitignore
 done: write tsconfig.json
 ",
   },
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run npm install -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
@@ -965,12 +1140,18 @@ would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
     ".agents": "a folder",
     ".agents/skills": "",
     ".claude": "",
+    ".gitignore": "node_modules/
+",
     "node_modules": "a folder",
     "node_modules/@beff": "a folder",
     "node_modules/@beff/aula-method": "a folder",
     "node_modules/@beff/aula-method/skills": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "package.json": "{
+  "type": "module"
+}
+",
     "tsconfig.json": "{
   "compilerOptions": {
     "module": "nodenext",
@@ -1001,8 +1182,10 @@ fix: read the skill at node_modules/@beff/aula-method/skills/aula-video-research
 ",
     "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
 <bin>/npm install -D typescript @types/node in <folder>
+done: write package.json
 done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 done: run npm install -D typescript @types/node
+done: write .gitignore
 done: write tsconfig.json
 done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
@@ -1011,8 +1194,10 @@ done: link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run npm install -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link .claude/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
@@ -1027,12 +1212,18 @@ would link .agents/skills/aula-video-research to node_modules/@beff/aula-method/
     ".agents/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
     ".claude": "a folder",
     ".claude/skills": "a folder",
+    ".gitignore": "node_modules/
+",
     "node_modules": "a folder",
     "node_modules/@beff": "a folder",
     "node_modules/@beff/aula-method": "a folder",
     "node_modules/@beff/aula-method/skills": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "package.json": "{
+  "type": "module"
+}
+",
     "tsconfig.json": "{
   "compilerOptions": {
     "module": "nodenext",
@@ -1060,19 +1251,29 @@ error[install-failed]: cannot run npm install -D typescript @types/node: npm is 
 error[install-failed]: cannot read the skills in node_modules/@beff/aula-method/skills: ENOENT: no such file or directory, scandir '<folder>/node_modules/@beff/aula-method/skills'
 fix: @beff/aula-method is not installed: fix the errors above and run npx -y @beff/aula-cli@latest install again
 ",
-    "stdout": "done: write tsconfig.json
+    "stdout": "done: write package.json
+done: write .gitignore
+done: write tsconfig.json
 ",
   },
   "dry": {
     "status": 0,
     "stderr": "",
-    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run npm install -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link each skill of node_modules/@beff/aula-method/skills into .claude/skills and .agents/skills, after the steps above
 ",
   },
   "files": {
+    ".gitignore": "node_modules/
+",
+    "package.json": "{
+  "type": "module"
+}
+",
     "tsconfig.json": "{
   "compilerOptions": {
     "module": "nodenext",
@@ -1103,8 +1304,10 @@ fix: remove or rename .agents/skills/aula-video-research, then run npx -y @beff/
 ",
     "stdout": "<bin>/npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version> in <folder>
 <bin>/npm install -D typescript @types/node in <folder>
+done: write package.json
 done: run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 done: run npm install -D typescript @types/node
+done: write .gitignore
 done: write tsconfig.json
 done: link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 done: link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
@@ -1117,8 +1320,10 @@ fix: remove or rename .claude/skills/aula-video, then run npx -y @beff/aula-cli@
 error[install-failed]: cannot link .agents/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research: .agents/skills/aula-video-research is a file, not a link
 fix: remove or rename .agents/skills/aula-video-research, then run npx -y @beff/aula-cli@latest install again
 ",
-    "stdout": "would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
+    "stdout": "would write package.json
+would run npm install --save-exact @beff/aula@<version> @beff/aula-cli@<version> @beff/aula-method@<version>
 would run npm install -D typescript @types/node
+would write .gitignore
 would write tsconfig.json
 would link .agents/skills/aula-video to node_modules/@beff/aula-method/skills/aula-video
 would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/skills/aula-video-research
@@ -1134,12 +1339,18 @@ would link .claude/skills/aula-video-research to node_modules/@beff/aula-method/
     ".claude/skills": "a folder",
     ".claude/skills/aula-video": "a folder",
     ".claude/skills/aula-video-research": "link to ../../node_modules/@beff/aula-method/skills/aula-video-research",
+    ".gitignore": "node_modules/
+",
     "node_modules": "a folder",
     "node_modules/@beff": "a folder",
     "node_modules/@beff/aula-method": "a folder",
     "node_modules/@beff/aula-method/skills": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video": "a folder",
     "node_modules/@beff/aula-method/skills/aula-video-research": "a folder",
+    "package.json": "{
+  "type": "module"
+}
+",
     "tsconfig.json": "{
   "compilerOptions": {
     "module": "nodenext",

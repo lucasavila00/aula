@@ -1,6 +1,6 @@
-//! The plan of `aula install` (#1758): the lockfile of the package manager, the `tsconfig.json` of
-//! a new folder, and the links of the skills of `@beff/aula-method`. It reads through `Files` and
-//! writes nothing.
+//! The plan of `aula install` (#1758): the lockfile of the package manager, the `package.json`,
+//! the `.gitignore` and the `tsconfig.json` of a new folder, and the links of the skills of
+//! `@beff/aula-method`. It reads through `Files` and writes nothing.
 //!
 //! It is a separate crate because the plan is logic, not I/O: the aula program (`crates/aula-cli`)
 //! has the child process of the package manager and the changes of the files.
@@ -24,6 +24,13 @@ const SKILL_FOLDERS: [&str; 2] = [".claude/skills", ".agents/skills"];
 
 /// The folder of the skills, from the folder of the install.
 const SKILLS: &str = "node_modules/@beff/aula-method/skills";
+
+/// The `package.json` of a new folder. The package manager adds the dependencies. Without the type,
+/// TypeScript reads each `.ts` file as CommonJS, and a lazy `import()` has the wrong type.
+const PACKAGE_JSON: &str = "{\n  \"type\": \"module\"\n}\n";
+
+/// The `.gitignore` of a new folder.
+const GITIGNORE: &str = "node_modules/\n";
 
 /// The `tsconfig.json` of a new folder, as `JSON.stringify(TSCONFIG, null, 2)` and a newline.
 const TSCONFIG: &str = concat!(
@@ -153,8 +160,8 @@ pub enum InstallStep {
 }
 
 /// The steps that install the three aula packages at `version` in `folder`, and write
-/// `tsconfig.json` when there is none. It writes nothing. With `dry_run`, each step has its
-/// lines.
+/// `package.json`, `.gitignore` and `tsconfig.json`, each when there is none. It writes nothing.
+/// With `dry_run`, each step has its lines.
 pub fn install_packages(
     files: &dyn Files,
     folder: &str,
@@ -168,7 +175,18 @@ pub fn install_packages(
         _ => "--exact",
     };
     let again = format!("fix it and run {INSTALL_COMMAND} again");
+    let new_file = |name: &str, text: &str| {
+        let file = join(&[folder, name]);
+        (!exists(files, &file)).then(|| {
+            applied(
+                vec![shown(Effect::Write(file, text.to_string()), folder)],
+                format!("ask the person to allow writes to {folder}"),
+            )
+        })
+    };
     let mut steps = Vec::new();
+    // Before the package manager, which makes a `package.json` with no type.
+    steps.extend(new_file("package.json", PACKAGE_JSON));
     for args in [
         vec![
             verb.to_string(),
@@ -188,14 +206,8 @@ pub fn install_packages(
             Effect::Run(Run { command: manager.to_string(), args, cwd: folder.to_string() });
         steps.push(applied(vec![shown(effect, folder)], again.clone()));
     }
-    let tsconfig = join(&[folder, "tsconfig.json"]);
-    if !exists(files, &tsconfig) {
-        let effect = Effect::Write(tsconfig, TSCONFIG.to_string());
-        steps.push(applied(
-            vec![shown(effect, folder)],
-            format!("ask the person to allow writes to {folder}"),
-        ));
-    }
+    steps.extend(new_file(".gitignore", GITIGNORE));
+    steps.extend(new_file("tsconfig.json", TSCONFIG));
     dry_run_steps(steps, dry_run)
 }
 

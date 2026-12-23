@@ -8,7 +8,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { AULA } from "../program.ts";
-import { temporary } from "./run.ts";
+import { ROOT, temporary, writeFiles } from "./run.ts";
 
 const { version }: { version: string } = JSON.parse(
   await fs.readFile(new URL("../../package.json", import.meta.url), "utf8"),
@@ -30,10 +30,10 @@ async function writeSkills(folder: string): Promise<void> {
   for (const skill of SKILL_NAMES) await fs.mkdir(path.join(folder, SKILLS, skill), { recursive: true });
 }
 
-/** A tsconfig.json of the person, and an old link at the path of a skill. */
+/** The files of the person that install writes in a new folder, and an old link at the path of a skill. */
 async function withOldLink(folder: string): Promise<void> {
   await writeSkills(folder);
-  await fs.writeFile(path.join(folder, "tsconfig.json"), "{}\n");
+  await writeFiles(folder, { "package.json": "{}\n", ".gitignore": "out/\n", "tsconfig.json": "{}\n" });
   await fs.mkdir(path.join(folder, ".claude/skills"), { recursive: true });
   await fs.symlink("../../somewhere", path.join(folder, ".claude/skills/aula-video"));
 }
@@ -120,7 +120,7 @@ const CASES: readonly Case[] = [
   },
   { name: "no package manager", make: nothing, none: true, code: 1 },
   { name: "a package manager that does not run", make: nothing, mode: 0o644, code: 1 },
-  { name: "a folder that is not there", make: nothing, args: ["--repository", "none"], code: 1 },
+  { name: "a folder that is not there", make: nothing, args: ["--repository", "none"], code: 0 },
   { name: "a file in place of the skills", make: file(SKILLS, ""), code: 1 },
   {
     name: "files in place of the folders of the links",
@@ -203,6 +203,52 @@ test.each(CASES)("install in $name", { tags: ["program"], timeout: 30_000 }, asy
   const done = run();
   expect(done.status).toBe(one.code);
   expect({ dry, done, files: await treeOf(folder) }).toMatchSnapshot();
+});
+
+/** A video with a lazy thumbnail and a lazy chapter, as in the reference of `@beff/aula-method`. */
+const VIDEO = {
+  "a-circle/index.ts": `import { AulaVideo, say } from "@beff/aula";
+export default AulaVideo({
+  id: "a-circle",
+  title: say\`A circle\`,
+  music: false,
+  thumbnail: () => import("./thumbnail.ts"),
+  chapters: [() => import("./the-circle.ts")],
+});
+`,
+  "a-circle/thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";
+export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.picture.accent }));
+`,
+  "a-circle/the-circle.ts": `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
+export default AulaChapter({
+  id: "the-circle",
+  heading: say\`The circle\`,
+  metaphor: "a circle",
+  camera: "off",
+  timeline: () => [
+    paragraph(),
+    say\`A circle appears.\`,
+    show\`a circle\`\`25%\`((s) => {
+      s.play(m.FadeIn(m.Circle()));
+    }),
+  ],
+});
+`,
+};
+
+test("a video in a new folder has no type error", { tags: ["program"], timeout: 60_000 }, async () => {
+  await using made = await installIn({ make: nothing });
+  const { folder, env } = made;
+  expect(spawnSync(AULA, ["install"], { cwd: folder, env }).status).toBe(0);
+  await writeFiles(folder, VIDEO);
+  // The packages of this checkout, in place of those of npm.
+  await fs.mkdir(path.join(folder, "node_modules/@types"));
+  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(folder, "node_modules/@beff/aula"));
+  await fs.symlink(path.join(ROOT, "node_modules/@types/node"), path.join(folder, "node_modules/@types/node"));
+  // The sources of @beff/aula import the types of MathJax, which have errors. The npm package does not.
+  const tsc = [path.join(ROOT, "node_modules/typescript/bin/tsc"), "--noEmit", "--skipLibCheck"];
+  const { status, stdout } = spawnSync(process.execPath, tsc, { cwd: folder, encoding: "utf8" });
+  expect({ status, stdout }).toEqual({ status: 0, stdout: "" });
 });
 
 test.each(["SIGINT", "SIGTERM"] as const)(

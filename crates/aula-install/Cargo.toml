@@ -1,6 +1,6 @@
 [package]
 name = "aula-install"
-description = "The plan of `aula install`: the package manager of the lockfiles, the `tsconfig.json` of a new folder and the links of the skills."
+description = "The plan of `aula install`: the package manager of the lockfiles, the files of a new folder and the links of the skills."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
