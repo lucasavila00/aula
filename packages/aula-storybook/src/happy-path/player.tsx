@@ -3,7 +3,8 @@
 // viewer does: it moves the seek bar and clicks the buttons of the player. The player has no code
 // for the stories.
 
-import { SETTINGS, siteStore } from "../../../aula-player/src/settings.ts";
+import { MODE_FRAME } from "aula-engine/contract";
+
 import { playerFile } from "./data.ts";
 import type { Mode } from "./overview.tsx";
 
@@ -117,7 +118,6 @@ export function PlayerAt({ moment, mode }: { readonly moment: Moment; readonly m
   // A plain ref callback (#1554): it opens the page of the player in the new frame.
   const open = (frame: HTMLIFrameElement | null | undefined): void => {
     if (frame == null) return;
-    siteStore(localStorage, SITE).setItem(SETTINGS.mode.key, JSON.stringify(SETTINGS.mode.keep(mode)));
     const { folder, show }: MomentPage = MOMENTS[moment];
     const start = async (): Promise<void> => {
       const page = frame.contentDocument;
@@ -127,5 +127,14 @@ export function PlayerAt({ moment, mode }: { readonly moment: Moment; readonly m
     // The URL names `index.html`: the server of `pnpm storybook` does not find it for a folder.
     frame.src = new URL(`${folder}index.html`, SITE).href;
   };
-  return <iframe key={`${moment} ${mode}`} ref={open} title="The player" className="block h-dvh w-full border-0" />;
+  // The name of the frame gives the player the mode of the page, as in aula-cloud.
+  return (
+    <iframe
+      key={`${moment} ${mode}`}
+      ref={open}
+      name={MODE_FRAME + mode}
+      title="The player"
+      className="block h-dvh w-full border-0"
+    />
+  );
 }

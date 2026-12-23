@@ -146,7 +146,8 @@ function Profile({
             <DropdownMenu.Separator />
             {/* A menu item that holds Kumo's Switch. The switch has no handler and no tab stop: a
                 click on it goes up to the item, and the item (click, Space or Enter) changes the
-                mode once. On, the switch has aula's accent, not Kumo's blue. */}
+                mode once. On, the switch has aula's accent under its white
+                thumb, not Kumo's blue. */}
             <DropdownMenu.Item
               aria-label="Code mode"
               closeOnClick={false}
@@ -159,7 +160,7 @@ function Profile({
                 checked={data.codeMode}
                 tabIndex={-1}
                 aria-label="Code mode"
-                className="aria-checked:bg-kumo-brand aria-checked:ring-kumo-brand"
+                className="aria-checked:bg-accent-fill aria-checked:ring-accent-fill"
               />
             </DropdownMenu.Item>
             <DropdownMenu.Separator />

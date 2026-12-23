@@ -18,7 +18,7 @@ import type {
   VideoProps,
   Watched,
 } from "../../aula-cloud-client/src/generated/contract.ts";
-import { MODE_SCRIPT } from "aula-cloud-client/appearance";
+import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
 import { playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 import { PAGES_SITE } from "../sites.ts";
@@ -351,7 +351,8 @@ test("the player in its frame has the mode of the web app: from the first paint,
     await expect(root).toHaveAttribute("data-mode", mode);
     await expect(player.locator("html")).toHaveAttribute("data-mode", mode);
   };
-  const ready = () => expect(player.getByRole("button", { name: "Settings" })).toBeVisible();
+  // This host has no audio of the video: the player starts, and shows that.
+  const ready = () => expect(player.getByRole("alert")).toBeVisible();
   const frame = () => page.frames().find((one) => one.url().startsWith(media.url)) ?? page.mainFrame();
 
   await page.emulateMedia({ colorScheme: "dark" });
@@ -359,12 +360,6 @@ test("the player in its frame has the mode of the web app: from the first paint,
   await ready();
   await both("dark");
   expect(await modes(frame())).toEqual(["dark"]);
-
-  // The player has no setting of its own for the mode here.
-  await player.getByRole("button", { name: "Settings" }).click();
-  await player.getByRole("menuitem", { name: "Advanced" }).click();
-  await expect(player.getByRole("menuitem", { name: /^Music/ })).toBeVisible();
-  await expect(player.getByRole("menuitem", { name: /^Appearance/ })).toBeHidden();
 
   await page.getByRole("button", { name: videoTypical.bar.user ?? "" }).click();
   await page.getByRole("menuitemradio", { name: "Light" }).click();
@@ -386,10 +381,10 @@ test("the player in its frame has the mode of the web app: from the first paint,
   await frame().evaluate(() => {
     window.postMessage({ contract: 1, type: "aula-mode", mode: "dark" }, "*");
   });
+  expect(await modes(frame())).toEqual(["light", "dark", "light"]);
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.emulateMedia({ colorScheme: "light" });
-  await both("light");
-  expect(await modes(frame())).toEqual(["light", "dark", "light", "dark", "light"]);
+  await both("dark");
+  expect(await modes(frame())).toEqual(["light", "dark", "light", "dark"]);
 });
 
 test("the web app ignores the message of a player from another window and from another origin", async ({ page }) => {

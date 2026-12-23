@@ -12,6 +12,7 @@ import { PAGE_DATA_ID } from "aula-engine";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
 
 import { markup } from "../../src/markup.ts";
+import { browserMode } from "../../src/page-mode.ts";
 import { getSideMemoized } from "../../src/page-views.ts";
 import { mountPages } from "../../src/pages/mount.tsx";
 import type { Player } from "../../src/player.ts";

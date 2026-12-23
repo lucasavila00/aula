@@ -20,6 +20,10 @@
 @source "../../aula-storybook/src";
 @source "../../aula-storybook/.storybook";
 
+/* The `dark:` classes of Kumo's components: the mode is `data-mode` of the root, not the one of the
+ * computer. */
+@custom-variant dark (&:where([data-mode="dark"], [data-mode="dark"] *));
+
 /* The tokens of every app, defined once. The values of the player win when two apps differ.
  * `inline`: a class uses the token itself, which the UI changes at run time. `static`: every
  * token is emitted, also the one that only an arbitrary value or the page script reads. */
@@ -157,8 +161,12 @@
   --color-kumo-elevated: var(--aula-page-elevated);
   --color-kumo-tint: var(--aula-page-hover);
   --color-kumo-line: var(--aula-page-line);
+  /* The menus, the secondary buttons and the boxes of an empty list. */
+  --color-kumo-control: var(--aula-page-bg);
   --text-color-kumo-default: var(--aula-page-fg); /* 16.8:1 on the base, 15.1:1 on the tint */
   --text-color-kumo-subtle: var(--aula-page-fg-2); /* 6.05:1 on the base, 5.42:1 on the tint */
+  /* Kumo's light one (`oklch(59.7% 0.144 57.5)`) is 3.66:1 on the tint of a badge. */
+  --text-color-kumo-warning: var(--aula-warning);
   /* The red of the danger button (#2218): aula's error red, near Kumo's hue. White text on it
    * 6.54:1; on the top of the danger button's gradient (15% white) 4.68:1, and on its hover top
    * (`KUMO_BODY`: 10% black) 8.04:1. Kumo's red (`oklch(0.637 0.237 25)`) was 3.82:1, and 3.05:1

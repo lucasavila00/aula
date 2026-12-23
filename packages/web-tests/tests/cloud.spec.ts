@@ -1436,6 +1436,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const full = page.frameLocator("iframe");
     const player = full.locator("main");
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    // The web app has the setting of the mode, for its pages and for the player in them.
+    await press(full.getByRole("button", { name: "Settings" }), full);
+    await expect(full.getByRole("menuitem", { name: /^Captions/ })).toBeVisible();
+    await expect(full.getByRole("menuitem", { name: /^Appearance/ })).toHaveCount(0);
+    await press(full.getByRole("button", { name: "Settings" }), full);
     const openVoices = async (frame: FrameLocator) => {
       await press(frame.getByRole("button", { name: "Settings" }), frame);
       await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
