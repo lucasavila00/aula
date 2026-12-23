@@ -56,3 +56,7 @@ O paralelepípedo e o otorrinolaringologista são palavras longas.
 Vamos ver o que muda quando o cache está cheio: primeiro a leitura falha, depois o banco responde e, no fim, o valor fica guardado para a próxima vez.
 Uma pessoa pede um vídeo a um agente, em palavras simples. O agente faz o vídeo com o aula, e a pessoa assiste no navegador.
 Cada etapa passa por uma revisão antes da próxima. Um problema volta para a etapa em que ele nasceu, e o agente corrige ali.
+O time de segurança revisou o código.
+O game loop atualiza o estado.
+Isso significa que, na prática, funciona.
+Abra exemplo.co agora.

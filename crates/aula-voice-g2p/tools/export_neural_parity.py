@@ -20,9 +20,9 @@ from aula_voice.g2p.read import cut  # noqa: E402
 from aula_voice.g2p.romance import sentences as romance  # noqa: E402
 
 clean, names = {
-    "en": (english.clean, ("technical_en.tsv", "hard_en.tsv")),
-    "pt": (romance.clean, ("technical_pt-BR.tsv", "hard_pt-BR.tsv", "numbers_pt-BR.tsv")),
-    "es": (romance.clean, ("technical_es-419.tsv", "hard_es-419.tsv", "numbers_es-419.tsv")),
+    "en": (english.clean, ("technical_en.tsv", "hard_en.tsv", "corrections_en.tsv", "letters_en.tsv")),
+    "pt": (romance.clean, ("technical_pt-BR.tsv", "hard_pt-BR.tsv", "corrections_pt-BR.tsv", "letters_pt-BR.tsv", "numbers_pt-BR.tsv")),
+    "es": (romance.clean, ("technical_es-419.tsv", "hard_es-419.tsv", "corrections_es-419.tsv", "letters_es-419.tsv", "numbers_es-419.tsv")),
 }[language]
 
 out = Path(__file__).parent.parent / "tests" / "data"

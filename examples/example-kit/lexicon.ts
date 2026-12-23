@@ -13,5 +13,5 @@ export const lexicon: Lexicon = {
   MathTex: { say: "math tek" },
   addUpdater: { say: "add updater" },
   FINMA: { say: "fin-ma", phonemes: { aula: "fˈɪnmə" } },
-  esbuild: { say: "E S build", phonemes: { aula: "ˌiːˌɛs bˈɪld" } },
+  esbuild: { say: "E S build" },
 };

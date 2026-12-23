@@ -159,9 +159,9 @@ test("a Portuguese cue has the words that its G2P guesses, and no word of the En
 
 test("a Spanish cue has the words that its G2P guesses, and no word of the English list", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect(lines("¿Vrelkin usa GB a las 3:00? El login pide un código de seis dígitos.", "es")).toEqual([
+  expect(lines("¿Vrelkin usa GB a las 3:00? El laser corta el metal.", "es")).toEqual([
     "unknown Vrelkin: bɾˈelkin",
-    "unsure pide: pˈide",
+    "unsure laser: laseɾ",
   ]);
   expect(lines("El café y el pan están en la mesa.", "es")).toEqual([]);
 });

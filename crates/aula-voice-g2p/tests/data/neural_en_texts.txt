@@ -119,3 +119,7 @@ Each chapter has its own narration from sample zero. So its clock starts at fram
 A move starts on the first word of its say and gets the frames of its share. Each play in it gets whole frames in proportion to its Manim run time.
 The longest animation of a play fills the part. A shorter one keeps its length in proportion and holds its end state. Finish runs for all of them on the last frame.
 After the move, the engine holds the picture and draws still frames until the next say. A move with no animation runs as a hold.
+Option A is faster.
+The samples are sampled again.
+The file is located inside the storage folder.
+See figure No. 5 below. He said no. 5 people left.

@@ -25,7 +25,7 @@ use aula_kernels::transformer::{
 use aula_kernels::{Arena, decode_f16_le, decode_f32_le, pack, safetensors};
 use fancy_regex::Regex;
 
-use crate::spoken::{FINAL, Language, inline_form};
+use crate::spoken::{FINAL, Language, inline_form, is_number_sign};
 
 /// The output "nothing"; the input "a character that the model does not know".
 const BLANK: usize = 0;
@@ -105,13 +105,17 @@ fn titles(text: &str) -> String {
 }
 
 /// The sentences of `clean` text. A mark with a small letter after it does not end a sentence
-/// ("e.g. the").
+/// ("e.g. the"), and the "No." of a number does not.
 fn sentences(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let (mut start, mut before) = (0, ' ');
     for (i, c) in text.char_indices() {
         let next = text[i + c.len_utf8()..].chars().find(|&n| n != OPEN);
-        if c == ' ' && FINAL.contains(before) && next.is_some_and(|n| !n.is_lowercase()) {
+        if c == ' '
+            && FINAL.contains(before)
+            && next.is_some_and(|n| !n.is_lowercase())
+            && !is_number_sign(&text[start..i], &text[i + 1..])
+        {
             out.push(&text[start..i]);
             start = i + 1;
         }

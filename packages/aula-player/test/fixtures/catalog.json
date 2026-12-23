@@ -3,19 +3,28 @@
     {
       "language": "en",
       "tag": "en",
-      "locales": ["en-GB", "en-US"],
+      "locales": [
+        "en-GB",
+        "en-US"
+      ],
       "defaultVoice": "aula/george"
     },
     {
       "language": "pt-br",
       "tag": "pt-BR",
-      "locales": ["pt-BR"],
+      "locales": [
+        "pt-BR"
+      ],
       "defaultVoice": "aula/dora-pt"
     },
     {
       "language": "es",
       "tag": "es",
-      "locales": ["es-419", "es-MX", "es-ES"],
+      "locales": [
+        "es-419",
+        "es-MX",
+        "es-ES"
+      ],
       "defaultVoice": "aula/dora-es"
     }
   ],
@@ -2317,9 +2326,9 @@
       "files": [
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-models/g2p/",
-          "name": "g2p_en-7d743bb7.safetensors",
-          "bytes": 5753808,
-          "sha256": "7d743bb7ed6c75e7ea44af55ea8e1e87f2f856958c40a3da58dc311b90dd6945"
+          "name": "g2p_en-1940c001.safetensors",
+          "bytes": 5754243,
+          "sha256": "1940c001cf269ae23975c0119678052ae1b4756df56234fa339fc6fc23a005f1"
         },
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-models/spacy/pt_core_news_sm-3.8.0/",
@@ -2340,9 +2349,9 @@
       "files": [
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-models/g2p/",
-          "name": "g2p_pt-d007d61a.safetensors",
-          "bytes": 5963732,
-          "sha256": "d007d61a5788656364f419ede20cd89afb7245f7ba8deefdac41e7d4dfbca8b2"
+          "name": "g2p_pt-2fe56f65.safetensors",
+          "bytes": 5963648,
+          "sha256": "2fe56f65ca5aa9f6182c5598453eaa1ac9a0584eaabad3d6515c733de42d1c01"
         },
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-models/spacy/pt_core_news_sm-3.8.0/",
@@ -2363,9 +2372,9 @@
       "files": [
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-models/g2p/",
-          "name": "g2p_es-6bbae2ec.safetensors",
-          "bytes": 6375078,
-          "sha256": "6bbae2ec8f55fae534dc79254f758029ca83f44af4da29308d2d8c82f75d7d74"
+          "name": "g2p_es-ce375b1c.safetensors",
+          "bytes": 6375384,
+          "sha256": "ce375b1c424ab8ee14dae705b1edf5eca72fc2c0613f574f072f87466cd1376b"
         },
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-models/spacy/pt_core_news_sm-3.8.0/",

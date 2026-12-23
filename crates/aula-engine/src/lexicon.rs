@@ -200,7 +200,7 @@ const WORDS: &[(&str, &str)] = &[
     ("yaml", "jˈæməl"),
     ("yml", "jˈæməl"),
     // The abbreviations that the spoken step puts alone: the ending of a file name (`dot js`), and a
-    // letter or a unit before or after a number (`v 1.2`, `60 fps`).
+    // unit after a number (`60 fps`).
     ("css", "sˌiːˌɛsˈɛs"),
     ("fps", "ˌɛfpˌiːˈɛs"),
     ("js", "ʤˌeɪˈɛs"),
@@ -216,7 +216,6 @@ const WORDS: &[(&str, &str)] = &[
     ("tsx", "tˌiːˌɛsˈɛks"),
     ("txt", "tˌiːˌɛkstˈiː"),
     ("uk", "jˌuːkˈeɪ"),
-    ("v", "vˈiː"),
 ];
 
 /// The words that match only in this case: in another case they are other words (`nan`, `os`).
