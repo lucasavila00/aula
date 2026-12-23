@@ -18,7 +18,7 @@ use crate::answer::Failure;
 /// What a sealed text is for. Each use has its own key: a text of one use does not open as another.
 #[derive(Clone, Copy)]
 pub enum Use {
-    /// The refresh token of the issuer, in the row of its grant.
+    /// The refresh token of the issuer, in the row of its sign-in.
     Refresh,
     /// The registration of an MCP client: its id.
     Client,

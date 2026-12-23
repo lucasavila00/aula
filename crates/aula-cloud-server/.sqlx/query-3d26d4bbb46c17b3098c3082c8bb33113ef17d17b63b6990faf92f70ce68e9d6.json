@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT \"grant\" FROM oauth_tokens WHERE id = ? AND expires_at > ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "grant",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "oauth_tokens",
+            "name": "grant"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3d26d4bbb46c17b3098c3082c8bb33113ef17d17b63b6990faf92f70ce68e9d6"
+}

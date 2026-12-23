@@ -62,7 +62,7 @@ The data of [the build and play contract](../contracts/build-play.md) is not in 
 
 ## What the server keeps in memory
 
-Each request reads SQLite, the files and git again. The server keeps only the discovery and the keys of the issuer.
+Each request reads SQLite, the files and git again. The server keeps the discovery and the keys of the issuer.
 
 | When | What the server does |
 | --- | --- |
@@ -73,7 +73,7 @@ Each request reads SQLite, the files and git again. The server keeps only the di
 
 At `/callback`, the server sends the code to the token endpoint of the issuer: only the issuer can say if a code is right.
 
-A page must not need the issuer. The session is a row of SQLite, and its cookie is a random id. The row ends when the access token of the issuer ends: the person then signs in again.
+A page asks the issuer at most one time each hour: [ADR 28](28-cloud-own-oauth-for-mcp.md#a-sign-in-and-its-keys) has the rule. The sign-in is a row of SQLite, and its cookie is a random value. In memory, the server has only the last sign-in of each lock for which the issuer was down, for 5 seconds.
 
 ## The CDN files
 

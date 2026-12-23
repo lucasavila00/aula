@@ -29,12 +29,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::answer::Failure;
-use crate::oauth::Person;
 use crate::pages::changes::{base_of, commit_of, plural};
 use crate::pages::drafts::draft_href;
 use crate::pages::view::{Project, is_behind, reading};
 use crate::records::{Build, clean_name, current, name_of};
 use crate::server::Server;
+use crate::sign_in::Person;
 use crate::stored::{BuildResult, End};
 use crate::{builds, card};
 
@@ -236,7 +236,9 @@ impl ServerHandler for Tools {
                 Err(reason) => Ok(Err(reason)),
             },
             "watch" => match read::<WatchInput>(input) {
-                Ok(input) => keep(card::watch(&self.server, &input.link).await, "watch", &mut data),
+                Ok(input) => {
+                    keep(card::watch(&self.server, person, &input.link).await, "watch", &mut data)
+                }
                 Err(reason) => Ok(Err(reason)),
             },
             other => {
@@ -504,7 +506,7 @@ impl Tools {
         if let Some(name) = name {
             server.name_repository(id.as_str(), &name).await?;
         }
-        let token = server.git_token(&id, &person.user).await?;
+        let token = server.git_token(&id, person.sign_in).await?;
         let app = &server.settings.app.url;
         let url = format!("{app}/git/{id}.git");
         let header = format!("http.{app}/git/.extraHeader");

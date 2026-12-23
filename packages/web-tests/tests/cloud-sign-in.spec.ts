@@ -31,6 +31,9 @@ import {
 /** A page that needs a session. Its project does not exist: a person with a session gets 404. */
 const PAGE = "/projects/finance?a=1&file=a%3Bb";
 
+/** Makes the last yes of the issuer one hour older for each sign-in: the server asks it again. */
+const OLD_YES = "UPDATE sign_ins SET confirmed_at = confirmed_at - 3600";
+
 const get = (path: string, headers: Record<string, string>) => fetch(`${APP}${path}`, { redirect: "manual", headers });
 
 const signOut = (origin: string, headers: Record<string, string>) =>
@@ -83,11 +86,11 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
     const visit = await get(PAGE, { "X-Inertia": "true" });
     expect([visit.status, visit.headers.get("x-inertia-location")]).toEqual([409, next]);
 
-    // A callback that this browser did not ask for: it can only be of an MCP client.
+    // A callback that this browser did not ask for.
     const foreign = await get("/callback?code=a&state=b", { Cookie: "aula-login=c.d./" });
     expect([foreign.status, await foreign.text()]).toEqual([
       400,
-      "This authorization was not started in this browser; start again: start the sign-in again in the MCP client\n",
+      "The sign-in took more than 10 minutes, or it started in another browser. Start it again.\n",
     ]);
 
     await page.goto(`${APP}${PAGE}`);
@@ -106,7 +109,8 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
     await expect(page.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
   }
 
-  // A stop and a start of the server keep the session: it is in the volume `data`.
+  // A stop and a start of the server keep the sign-in: it is in the volume `data`. The server asks Keycloak again.
+  await installed.state.run(OLD_YES);
   await using _stopped = await installed.start();
   const cookie = { Cookie: `aula-session=${session}` };
   expect((await get(PAGE, cookie)).status).toBe(404);
@@ -192,8 +196,12 @@ async function plainIssuer(
       return;
     }
     const { client, refresh, status } = await next(new URLSearchParams(await textOf(request)));
+    if (status != null && status !== 200) {
+      send(status, { error: "invalid_grant" });
+      return;
+    }
     const access = { access_token: accessToken(issuer, client), token_type: "Bearer", expires_in: 900 };
-    send(status ?? 200, refresh == null ? access : { ...access, refresh_token: refresh });
+    send(200, refresh == null ? access : { ...access, refresh_token: refresh });
   };
   const server = createServer((request, response) => void answered(request, response));
   return await listening(server);
@@ -202,7 +210,7 @@ async function plainIssuer(
 test("a person signs in at an issuer with no sign-out page", async () => {
   let client = CLIENT_ID;
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-sign-in-"));
-  await using issuer = await plainIssuer(() => ({ client }));
+  await using issuer = await plainIssuer(() => ({ client, refresh: "a refresh token" }));
   const installed = await installImage(temp.path, issuer.url, LOW_LIMITS, null);
   await using _stopped = await installed.start();
 
@@ -395,7 +403,8 @@ test("an MCP client can refresh its sign-in after the server restarts", async ()
     return { refresh, tokens };
   };
   const { refresh, tokens } = await signIn();
-  // The issuer is down when the server reads its discovery: the grant stays, and the log has the cause. The
+  await installed.state.run(OLD_YES);
+  // The issuer is down when the server reads its discovery: the sign-in stays, and the log has the cause. The
   // server reads again after some seconds.
   down = 503;
   await using running = await installed.start();
@@ -590,15 +599,17 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   const won = uses.find((use) => use.tokens != null)?.tokens;
   await expect.poll(() => listStatus(won?.access)).toBe(401);
 
-  // An issuer that is down keeps the grant.
+  // An issuer that is down keeps the sign-in. The server asks again after some seconds.
   const signed = await exchange(await newCode(), verifier);
   const again = { grant_type: "refresh_token", client_id: client, refresh_token: signed.tokens?.refresh ?? "" };
+  await installed.state.run(OLD_YES);
   status = 503;
   expect(await appToken(again)).toMatchObject({ status: 503, error: "temporarily_unavailable" });
   status = 200;
-  // A refresh of another client, or for another resource, gets nothing, and the grant stays.
+  // A refresh of another client, or for another resource, gets nothing, and the sign-in stays.
   const { client_id: _own, ...stolen } = again;
-  expect(await tokenRefusal(stolen, "", proved)).toEqual([400, "invalid_grant"]);
+  const refusedStolen = () => tokenRefusal(stolen, "", proved);
+  await expect.poll(refusedStolen, { timeout: 15_000 }).toEqual([400, "invalid_grant"]);
   const elsewhere = "&resource=https%3A%2F%2Felsewhere.example%2Fmcp";
   expect(await tokenRefusal(again, elsewhere, {})).toEqual([400, "invalid_target"]);
   const last = await appToken(again);
@@ -615,9 +626,10 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   expect(ended.status).toBe(200);
   expect(await listStatus(last.tokens?.access)).toBe(401);
 
-  // The person lost the access at the issuer: the next refresh ends the grant, also when the access comes back.
+  // The person lost the access at the issuer: the next refresh ends the sign-in, also when the access comes back.
   const lost = await exchange(await newCode(), verifier);
   const lostGrant = { ...again, refresh_token: lost.tokens?.refresh ?? "" };
+  await installed.state.run(OLD_YES);
   status = 400;
   expect(await appToken(lostGrant)).toMatchObject({ status: 400, error: "invalid_grant" });
   expect(await listStatus(lost.tokens?.access)).toBe(401);
@@ -684,18 +696,22 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
     expect(await refresh(one.refresh)).toMatchObject(ended);
     expect(await listStatus(three.tokens?.access)).toBe(401);
 
-    // Two requests at the same time use the token of the issuer one after the other.
+    // Two requests at the same time use the token of the issuer one time.
     const both = await newTokens();
+    await state.run(OLD_YES);
+    const before = count;
     const answers = await Promise.all([refresh(both.refresh), refresh(both.refresh)]);
     expect(answers.map(({ status }) => status)).toEqual([200, 200]);
     const works = await Promise.all(answers.map(({ tokens }) => listStatus(tokens?.access)));
     expect(works.toSorted((a, b) => a - b)).toEqual([200, 401]);
+    expect(count).toBe(before + 1);
 
     // A client that goes away while the issuer answers: the server keeps the new token of the issuer.
     const { client, newTokens: ownTokens, refresh: ownRefresh } = await mcpClient("s");
     const gone = await ownTokens();
     const neighbour = await mcpClient("s");
     const near = await neighbour.newTokens();
+    await state.run(OLD_YES);
     const asked = Promise.withResolvers<void>();
     const answer = Promise.withResolvers<void>();
     hold = async () => {
@@ -710,26 +726,27 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
     });
     await asked.promise;
     hold = null;
-    // The refresh of another grant does not wait. The ids of the two grants follow each other: they have two locks.
+    // The refresh of another sign-in does not wait. The ids of the two sign-ins follow each other: they have two locks.
     expect((await neighbour.refresh(near.refresh)).status).toBe(200);
     left.abort();
     await expect(request).rejects.toThrow("aborted");
     // The server sees the end of the connection before the issuer answers.
     await setTimeout(200);
+    const asks = count;
     answer.resolve();
     const back = await ownRefresh(gone.refresh);
     expect(back.status).toBe(200);
+    expect(count).toBe(asks);
 
     // The database and its log have no token of the issuer as text.
     for (const file of readdirSync(join(temp.path, "data")).filter((name) => name.startsWith("aula-cloud.sqlite"))) {
       expect((await readFile(join(temp.path, "data", file))).includes("issuer-refresh-"), file).toBe(false);
     }
-    // The encrypted token of one sign-in does not work in the row of another one.
+    // The encrypted token of one person does not work in the row of another one.
     const stranger = await mcpClient("s");
     const moved = await stranger.newTokens();
-    await state.run(
-      "UPDATE oauth_grants SET upstream = (SELECT upstream FROM oauth_grants ORDER BY id LIMIT 1) WHERE id = (SELECT MAX(id) FROM oauth_grants)",
-    );
+    await state.run(OLD_YES);
+    await state.run("UPDATE sign_ins SET subject = 'bob' WHERE id = (SELECT MAX(id) FROM sign_ins)");
     expect(await stranger.refresh(moved.refresh)).toMatchObject(ended);
     kept = { client, refresh: (await ownTokens()).refresh };
   }

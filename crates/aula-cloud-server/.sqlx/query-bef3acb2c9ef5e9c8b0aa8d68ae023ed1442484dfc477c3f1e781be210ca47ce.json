@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "DELETE FROM oauth_grants WHERE id = ?",
+  "query": "DELETE FROM sign_ins WHERE id = ?",
   "describe": {
     "columns": [],
     "parameters": {
@@ -8,5 +8,5 @@
     },
     "nullable": []
   },
-  "hash": "59b8f6ee4a204ac1c14f807c07104c5e2cf84fa4897f026b3b990ec356773250"
+  "hash": "bef3acb2c9ef5e9c8b0aa8d68ae023ed1442484dfc477c3f1e781be210ca47ce"
 }

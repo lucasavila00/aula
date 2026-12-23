@@ -193,6 +193,9 @@ async function servedNames(root: string, init: RequestInit): Promise<void> {
   );
 }
 
+/** Makes the last yes of Keycloak one hour older for each sign-in: the server asks it again. */
+const OLD_YES = "UPDATE sign_ins SET confirmed_at = confirmed_at - 3600";
+
 /** A token of `claims`, signed as the app signs one (crates/aula-cloud-server/src/grants.rs). */
 function signedToken(claims: object): string {
   const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
@@ -563,6 +566,24 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   let site = "";
   let cue = "";
 
+  await step("a refresh fails once the session at Keycloak ended, and the client must sign in again", async () => {
+    // A client in its own context, before the sign-ins of the other steps: this ends each one of alice.
+    // The app's sign-in asks for offline_access, whose offline tokens survive a browser sign-out: revoke
+    // alice's consent and offline tokens for the app's client at Keycloak, which makes the refresh fail.
+    const other = await browser.newContext();
+    await using _closeOther = { [Symbol.asyncDispose]: () => other.close() };
+    const signed = await signIn(other);
+    await endIssuerSession();
+    await local.run(OLD_YES);
+    const grant = { grant_type: "refresh_token", refresh_token: signed.refresh, client_id: signed.client };
+    const refused = await appToken(grant);
+    expect(refused.status).toBe(400);
+    expect(refused.error).toBe("invalid_grant");
+    // The refusal deleted the sign-in: its tokens are gone too.
+    expect((await appToken(grant)).error).toBe("invalid_grant");
+    expect((await mcp(signed.access, "tools/call", { name: "list", arguments: {} })).status).toBe(401);
+  });
+
   await step(
     "an MCP client registers, signs in, calls a tool, refreshes its token and calls a tool again",
     async () => {
@@ -582,23 +603,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       bearer = refreshed.tokens.access;
     },
   );
-
-  await step("a refresh fails once the session at Keycloak ended, and the client must sign in again", async () => {
-    // A second client, in its own context. The app's sign-in asks for offline_access, whose
-    // offline tokens survive a browser sign-out: revoke alice's consent and offline tokens for
-    // the app's client at Keycloak, which makes the refresh fail.
-    const other = await browser.newContext();
-    await using _closeOther = { [Symbol.asyncDispose]: () => other.close() };
-    const signed = await signIn(other);
-    await endIssuerSession();
-    const grant = { grant_type: "refresh_token", refresh_token: signed.refresh, client_id: signed.client };
-    const refused = await appToken(grant);
-    expect(refused.status).toBe(400);
-    expect(refused.error).toBe("invalid_grant");
-    // The refusal deleted the grant: its tokens are gone too.
-    expect((await appToken(grant)).error).toBe("invalid_grant");
-    expect((await mcp(signed.access, "tools/call", { name: "list", arguments: {} })).status).toBe(401);
-  });
 
   await step("the MCP server says how to use the app: its instructions and the tool descriptions", async () => {
     const started = await rpc(bearer, "initialize", {
@@ -1324,12 +1328,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(known.status).toBe(304);
     expect(known.headers.get("cache-control")).toBe("no-cache");
     expect((await fetch(videoPage, { headers: { "If-None-Match": etag } })).status).toBe(403);
+    // One hour later, the page that is open plays, and the web app and the client are signed in.
+    await local.run(OLD_YES);
     const opened = page.frames().find((one) => one.url() === videoPage);
     if (opened == null) throw new Error("the page has no frame of the video");
     await opened.evaluate(() => {
       window.location.reload();
     });
     await plays(page);
+    await pageDataOf(link, session);
+    expect((await tool(bearer, "list", {})).refused).toBe(false);
   });
 
   await step(
@@ -1520,23 +1528,22 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const [payload = "", signature = ""] = token.split(".");
       const changed = `${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
       const now = Math.floor(Date.now() / 1000);
-      const expired = signedToken({ kind: "media-card", site, exp: now - 60 });
-      const otherSite = signedToken({ kind: "media-card", site: "nosuchlinkxx", exp: now + 3600 });
-      const grantKind = signedToken({ kind: "media-session", site, exp: now + 3600 });
-      for (const bad of [changed, expired, otherSite, grantKind]) {
+      const claims: unknown = JSON.parse(Buffer.from(payload, "base64url").toString());
+      const good = { kind: "media-card", site, sign_in: Reflect.get(Object(claims), "sign_in"), exp: now + 3600 };
+      const expired = signedToken({ ...good, exp: now - 60 });
+      const otherSite = signedToken({ ...good, site: "nosuchlinkxx" });
+      const grantKind = signedToken({ ...good, kind: "media-session" });
+      const otherSignIn = signedToken({ ...good, sign_in: 1_000_000 });
+      for (const bad of [changed, expired, otherSite, grantKind, otherSignIn]) {
         const answer = await fetch(`${MEDIA}/card/${bad}/s/${site}/two-columns/${manifestName}`, {
           headers: { Origin: "null" },
         });
         expect(answer.status).toBe(403);
       }
       // A token that the tests sign for this site works: the 403s above come from their claims.
-      expect(
-        (
-          await fetch(
-            `${MEDIA}/card/${signedToken({ kind: "media-card", site, exp: now + 3600 })}/s/${site}/two-columns/${manifestName}`,
-          )
-        ).status,
-      ).toBe(200);
+      expect((await fetch(`${MEDIA}/card/${signedToken(good)}/s/${site}/two-columns/${manifestName}`)).status).toBe(
+        200,
+      );
       // /s/<id>/ still needs the grant or the cookie, but its player at /s/<id>/aula-npm/ is public.
       expect((await fetch(`${MEDIA}/s/${site}/two-columns/${manifestName}`)).status).toBe(403);
       const sitePlayer = await fetch(`${MEDIA}/s/${site}/aula-npm/${npmPath}`);

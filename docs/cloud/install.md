@@ -69,10 +69,20 @@ The issuer is only the sign-in. The web app and the MCP clients sign in with one
 | Flow | The authorization code, with PKCE (`S256`) |
 | Redirect URI | `<app>/callback` |
 | Scopes | `openid` and `offline_access` |
-| Refresh tokens | On: an MCP client stays signed in for 30 days. |
+| Refresh tokens | On, for the scope `offline_access`. With no refresh token, nobody can sign in. |
 | Access token | A JWT that is for the app: its `aud` is `<app>` or the id of the client, or its `client_id` is the id of the client. |
 
-A session of the web app ends when the access token of the issuer ends.
+aula-cloud asks the issuer one time each hour if a person still has access, with the refresh token. A person stays signed in while this token works. If you remove a person at the issuer, the person loses the access in one hour at most.
+
+These settings of the refresh token say when a person signs in again:
+
+| Setting | Value | In Keycloak | In Okta |
+| --- | --- | --- | --- |
+| The time with no use after which it ends | More than one hour | **Offline Session Idle** of the realm: 30 days, if you do not change it | The rule of the access policy: 7 days, if you do not change it |
+| Its longest life | No limit, or the time after which each person must sign in again | **Offline Session Max Limited** of the realm: off is no limit | The rule of the access policy: no limit, if you do not change it |
+| A new refresh token at each use | Off is better. When it is on and the server stops before it writes the new token, the person signs in again | **Revoke Refresh Token** of the realm: off | **Refresh Token** of the app: do not select **Rotate token after every use** |
+
+After 90 days with no use of aula-cloud, a person signs in again, also when the refresh token still works.
 
 In Keycloak, make one client in the realm of `issuer`:
 
@@ -83,6 +93,8 @@ In Keycloak, make one client in the realm of `issuer`:
 | Redirect URI | `<app>/callback` |
 | Post logout redirect URI | `<app>/` |
 | Mapper | A mapper of the type _Audience_ with `<app>` as its _Included Custom Audience_, added to the access token |
+
+Each person must have the role `offline_access` of the realm: with no such role, Keycloak gives no refresh token.
 
 ## The settings
 
@@ -105,7 +117,7 @@ The server reads the file one time, when it starts. Each setting is necessary.
 
 Each limit is a whole number of 1 or more.
 
-The secret is not in the file. The server reads it from the environment variable `OIDC_CLIENT_SECRET`, and does not start without it. After a change of the secret, each person signs in again in their MCP clients.
+The secret is not in the file. The server reads it from the environment variable `OIDC_CLIENT_SECRET`, and does not start without it. After a change of the secret, each person signs in again, in the web app and in their MCP clients.
 
 ## The two origins and the proxy
 

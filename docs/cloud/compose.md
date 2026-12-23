@@ -80,7 +80,6 @@ The agent pushes a new draft. Its page shows what changed.
 | --- | --- |
 | `port is already allocated` | Stop the program that uses the port 8787 or 8080. |
 | The app does not start | Read `docker compose logs phonon-native-en`: the app waits for the speech server. |
-| The web app asks you to sign in again | Sign in again: a session is 30 minutes. |
 | A build fails | Give the error to the agent. |
 
 ## Remove it

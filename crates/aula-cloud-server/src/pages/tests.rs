@@ -71,14 +71,18 @@ impl Install {
         change(&mut settings);
         let server = Server::open(settings, web_app).await.unwrap();
         let id = format!("{:x}", Sha256::digest("ana"));
-        sqlx::query(r#"INSERT INTO sessions (id, "user", email, expires_at) VALUES (?, ?, ?, ?)"#)
-            .bind(id)
-            .bind(ANA)
-            .bind(ANA)
-            .bind(i64::MAX)
-            .execute(&server.database)
-            .await
-            .unwrap();
+        // The issuer said yes at a later time than the test: nobody asks it.
+        sqlx::query(
+            r#"INSERT INTO sign_ins (subject, "user", email, name, upstream, confirmed_at, cookie)
+                 VALUES ('ana', ?, ?, 'Ana', '', ?, ?)"#,
+        )
+        .bind(ANA)
+        .bind(ANA)
+        .bind(9_000_000_000_i64)
+        .bind(id)
+        .execute(&server.database)
+        .await
+        .unwrap();
         Self { server, folder }
     }
 

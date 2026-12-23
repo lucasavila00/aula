@@ -23,21 +23,43 @@ use super::*;
 use crate::pages::tests::Install;
 use crate::server::router;
 
-const CALLBACK: &str = "http://127.0.0.1:4321/callback";
-const VERIFIER: &str = "0123456789012345678901234567890123456789abc";
+pub const CALLBACK: &str = "http://127.0.0.1:4321/callback";
+pub const VERIFIER: &str = "0123456789012345678901234567890123456789abc";
+
+/// What `/callback` says when the browser has no sign-in.
+const LATE: &str =
+    "The sign-in took more than 10 minutes, or it started in another browser. Start it again.\n";
 
 /// An issuer. Its code is `<any text>.<the code challenge of the sign-in>`, and works one time.
-struct Provider {
+pub struct Provider {
     url: String,
-    key: Mutex<(String, EcdsaKeyPair)>,
+    pub key: Mutex<(String, EcdsaKeyPair)>,
     /// The requests for the discovery.
     reads: Mutex<usize>,
-    down: Mutex<bool>,
+    pub down: Mutex<bool>,
     codes: Mutex<HashSet<String>>,
+    /// The refresh tokens that it gave. Each one works one time.
+    live: Mutex<HashSet<String>>,
+    /// The requests with a refresh token.
+    pub refreshes: Mutex<usize>,
+    pub says: Mutex<Says>,
 }
 
-fn new_key(id: &str) -> (String, EcdsaKeyPair) {
+pub fn new_key(id: &str) -> (String, EcdsaKeyPair) {
     (id.to_owned(), EcdsaKeyPair::generate(&ECDSA_P256_SHA256_FIXED_SIGNING).unwrap())
+}
+
+/// The answer of an issuer to a refresh token.
+#[derive(Clone, Copy, Default)]
+pub enum Says {
+    #[default]
+    Yes,
+    /// An access token of another client.
+    Other,
+    /// This status and this body.
+    This(u16, &'static str),
+    /// The connection ends before the end of the body.
+    Nothing,
 }
 
 fn encoded(bytes: impl AsRef<[u8]>) -> String {
@@ -49,7 +71,7 @@ fn challenge(verifier: &str) -> String {
 }
 
 impl Provider {
-    async fn start() -> Arc<Self> {
+    pub async fn start() -> Arc<Self> {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let provider = Arc::new(Self {
             url: format!("http://{}", listener.local_addr().unwrap()),
@@ -57,6 +79,9 @@ impl Provider {
             reads: Mutex::default(),
             down: Mutex::default(),
             codes: Mutex::default(),
+            live: Mutex::default(),
+            refreshes: Mutex::default(),
+            says: Mutex::default(),
         });
         let app = Router::new()
             .route("/.well-known/openid-configuration", get(Self::discovery))
@@ -99,44 +124,73 @@ impl Provider {
 
     async fn token(State(issuer): State<Arc<Self>>, form: String) -> Response {
         let field = |name| parameter(Some(&form), name).unwrap();
-        let code = field("code");
-        let bound = code.split_once('.').unwrap().1 == challenge(&field("code_verifier"));
-        if !bound || !issuer.codes.lock().unwrap().insert(code) {
-            return StatusCode::BAD_REQUEST.into_response();
+        let mut client = "aula";
+        if field("grant_type") == "refresh_token" {
+            *issuer.refreshes.lock().unwrap() += 1;
+            sleep(Duration::from_millis(100)).await;
+            let says = *issuer.says.lock().unwrap();
+            match says {
+                Says::Yes => {}
+                Says::Other => client = "another",
+                Says::This(status, body) => {
+                    return (StatusCode::from_u16(status).unwrap(), body).into_response();
+                }
+                Says::Nothing => {
+                    let lost = std::io::Error::other("lost");
+                    let lost = futures_util::stream::once(async { Err::<Vec<u8>, _>(lost) });
+                    return Body::from_stream(lost).into_response();
+                }
+            }
+            if !issuer.live.lock().unwrap().remove(&field("refresh_token")) {
+                let refused = r#"{"error":"invalid_grant"}"#;
+                return (StatusCode::BAD_REQUEST, refused).into_response();
+            }
+        } else {
+            let code = field("code");
+            let bound = code.split_once('.').unwrap().1 == challenge(&field("code_verifier"));
+            if !bound || !issuer.codes.lock().unwrap().insert(code) {
+                return StatusCode::BAD_REQUEST.into_response();
+            }
         }
+        let refresh = random().unwrap();
+        issuer.live.lock().unwrap().insert(refresh.clone());
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
         let claims = json!({
-            "iss": issuer.url, "sub": "ana", "aud": ["aula"], "iat": now, "exp": now + 900,
+            "iss": issuer.url, "sub": "ana", "aud": [client], "iat": now, "exp": now + 900,
         });
         let key = issuer.key.lock().unwrap();
         let header = json!({ "alg": "ES256", "kid": key.0 });
         let text = format!("{}.{}", encoded(header.to_string()), encoded(claims.to_string()));
         let signature = key.1.sign(&SystemRandom::new(), text.as_bytes()).unwrap();
         let access = format!("{text}.{}", encoded(signature));
-        Json(json!({ "access_token": access, "refresh_token": "a refresh token" })).into_response()
+        Json(json!({ "access_token": access, "refresh_token": refresh })).into_response()
     }
 
     fn reads(&self) -> usize {
         *self.reads.lock().unwrap()
     }
+
+    pub fn refreshes(&self) -> usize {
+        *self.refreshes.lock().unwrap()
+    }
 }
 
 /// An answer, for a test.
-struct Got {
-    status: StatusCode,
-    location: Option<Url>,
+pub struct Got {
+    pub status: StatusCode,
+    pub location: Option<Url>,
     /// The cookies that it sets, as a browser sends them back.
-    cookies: String,
-    body: String,
+    pub cookies: String,
+    pub body: String,
 }
 
 impl Got {
-    fn parameter(&self, name: &str) -> Option<String> {
+    pub fn parameter(&self, name: &str) -> Option<String> {
         parameter(self.location.as_ref()?.query(), name)
     }
 }
 
-async fn send(server: &Arc<Server>, request: Request<Body>) -> Got {
+pub async fn send(server: &Arc<Server>, request: Request<Body>) -> Got {
     let answer = router(server).unwrap().oneshot(request).await.unwrap();
     let (parts, body) = answer.into_parts();
     let set = parts.headers.get_all(header::SET_COOKIE).iter().map(|one| one.to_str().unwrap());
@@ -159,12 +213,12 @@ async fn send(server: &Arc<Server>, request: Request<Body>) -> Got {
     }
 }
 
-async fn open(server: &Arc<Server>, path: &str, cookies: &str) -> Got {
+pub async fn open(server: &Arc<Server>, path: &str, cookies: &str) -> Got {
     let request = Request::get(path).header(header::HOST, "app.test");
     send(server, request.header(header::COOKIE, cookies).body(Body::empty()).unwrap()).await
 }
 
-async fn give(server: &Arc<Server>, path: &str, cookies: &str, body: String) -> Got {
+pub async fn give(server: &Arc<Server>, path: &str, cookies: &str, body: String) -> Got {
     let request = Request::post(path)
         .header(header::HOST, "app.test")
         .header(header::COOKIE, cookies)
@@ -172,12 +226,12 @@ async fn give(server: &Arc<Server>, path: &str, cookies: &str, body: String) -> 
     send(server, request.body(Body::from(body)).unwrap()).await
 }
 
-fn form(fields: &[(&str, &str)]) -> String {
+pub fn form(fields: &[(&str, &str)]) -> String {
     form_urlencoded::Serializer::new(String::new()).extend_pairs(fields).finish()
 }
 
 /// Registers a public client: its id.
-async fn register(server: &Arc<Server>) -> String {
+pub async fn register(server: &Arc<Server>) -> String {
     let metadata = json!({
         "client_name": "A client", "redirect_uris": [CALLBACK], "token_endpoint_auth_method": "none",
     });
@@ -200,26 +254,26 @@ fn authorize_url(client: &str, state: &str) -> String {
 }
 
 /// Opens the consent page of `client`: its handle and its cookie.
-async fn consent_page(server: &Arc<Server>, client: &str) -> (String, String) {
+pub async fn consent_page(server: &Arc<Server>, client: &str) -> (String, String) {
     let page = open(server, &authorize_url(client, "s"), "").await;
     assert_eq!(page.status, StatusCode::OK);
     let handle = page.body.split(r#""handle":""#).nth(1).unwrap().split('"').next().unwrap();
     (handle.to_owned(), page.cookies)
 }
 
-async fn answer(server: &Arc<Server>, handle: &str, cookies: &str, decision: &str) -> Got {
+pub async fn answer(server: &Arc<Server>, handle: &str, cookies: &str, decision: &str) -> Got {
     let body = form(&[("handle", handle), ("decision", decision)]);
     give(server, "/authorize", cookies, body).await
 }
 
 /// `/callback` of the sign-in that `allowed` started, after the person signed in at the issuer.
-fn callback_url(allowed: &Got, code: &str) -> String {
+pub fn callback_url(allowed: &Got, code: &str) -> String {
     let (state, challenge) =
         (allowed.parameter("state").unwrap(), allowed.parameter("code_challenge").unwrap());
     format!("/callback?{}", form(&[("state", &state), ("code", &format!("{code}.{challenge}"))]))
 }
 
-async fn install(issuer: &Provider) -> Install {
+pub async fn install(issuer: &Provider) -> Install {
     Install::with(|settings| settings.issuer.clone_from(&issuer.url)).await
 }
 
@@ -229,7 +283,7 @@ fn database(server: &Server) -> [Vec<u8>; 2] {
         .map(|name| fs::read(server.settings.data.join(name)).unwrap())
 }
 
-async fn count(server: &Server, table: &'static str) -> i64 {
+pub async fn count(server: &Server, table: &'static str) -> i64 {
     let query = sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}"));
     sqlx::query_scalar(query).fetch_one(&server.database).await.unwrap()
 }
@@ -260,7 +314,7 @@ async fn a_request_with_no_sign_in_writes_nothing_and_the_issuer_is_read_one_tim
             let allowed = answer(&server, &handle, &cookies, "allow").await;
             assert_eq!(allowed.status, StatusCode::FOUND);
             let failed = open(&server, "/callback?error=access_denied&state=a", &cookies).await;
-            assert_eq!(failed.status, StatusCode::BAD_REQUEST);
+            assert_eq!((failed.status, &*failed.body), (StatusCode::BAD_REQUEST, LATE));
         })
     });
     for visit in visits.collect::<Vec<_>>() {

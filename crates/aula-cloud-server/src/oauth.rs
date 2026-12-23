@@ -3,10 +3,10 @@
 //! 1. A client registers (`/register`) and opens `/authorize`: the person allows it on the consent
 //!    page, and signs in at the issuer.
 //! 2. `/callback` gives the client a code of the app, and the client takes its tokens at `/token`.
-//!    The grant keeps the refresh token of the issuer.
-//! 3. Each refresh of a token of the app first refreshes at the issuer. When the issuer refuses, the app
-//!    refuses too and deletes the grant: the client signs in again. An old refresh token of the app that
-//!    comes back deletes the grant too.
+//!    The sign-in (`sign_in.rs`) keeps the refresh token of the issuer, and the grant is what the person
+//!    allowed to the client.
+//! 3. Each token of the app is a key of that sign-in. An old refresh token of the app that comes back ends the
+//!    sign-in: two clients have its tokens.
 //!
 //! The first row of a client in the database comes after the sign-in of a person. Before that, the server
 //! seals what it must know again (`sealed`), and the client and the browser keep it.
@@ -16,7 +16,6 @@
 
 mod authorize;
 mod client;
-mod sealed;
 mod token;
 
 use std::sync::Arc;
@@ -30,12 +29,15 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{Value, json};
 
+#[cfg(test)]
+pub use self::authorize::tests as sign_ins;
 pub use self::authorize::{authorize, callback};
-use crate::answer::Failure;
+use crate::answer::{Failure, text};
 use crate::limits::limited;
 use crate::mcp;
 use crate::server::Server;
 use crate::session::{id_of, now};
+use crate::sign_in::Renewed;
 
 /// The most bytes of a request of a client.
 pub const MOST_BYTES: usize = 1024 * 1024;
@@ -61,14 +63,6 @@ pub fn router(server: &Arc<Server>) -> Router {
         .layer(DefaultBodyLimit::max(MOST_BYTES))
         .layer(middleware::from_fn(cors));
     open.with_state(server.clone())
-}
-
-/// The person who allowed the client of a request of `/mcp`.
-#[derive(Clone)]
-pub struct Person {
-    /// The email, or the subject of the issuer when it gives no email.
-    pub user: String,
-    pub name: String,
 }
 
 async fn authorization_server(State(server): State<Arc<Server>>) -> Json<Value> {
@@ -110,7 +104,7 @@ async fn only_post() -> OAuthError {
     }
 }
 
-/// Lets in only a request with an access token of the app, and gives its `Person` to the tools.
+/// Lets in only a request with an access token of a sign-in, and gives its `Person` to the tools.
 async fn signed_in(
     State(server): State<Arc<Server>>,
     mut request: Request,
@@ -125,23 +119,30 @@ async fn signed_in(
         return Ok((StatusCode::UNAUTHORIZED, NOT_KEPT, challenge).into_response());
     };
     let (id, now) = (id_of(token), now()?);
-    let person = sqlx::query_as!(
-        Person,
-        r#"SELECT oauth_grants."user", oauth_grants.name FROM oauth_tokens
-             JOIN oauth_grants ON oauth_grants.id = oauth_tokens."grant"
-             WHERE oauth_tokens.id = ? AND oauth_tokens.expires_at > ?"#,
+    let sign_in = sqlx::query_scalar!(
+        r#"SELECT "grant" FROM oauth_tokens WHERE id = ? AND expires_at > ?"#,
         id,
         now,
     )
     .fetch_optional(&server.database)
     .await?;
-    let Some(person) = person else {
-        return Err(OAuthError::Refused {
-            status: StatusCode::UNAUTHORIZED,
-            code: "invalid_token",
-            description: "Invalid access token".to_owned(),
-            challenge: Some(format!(r#"{challenge}, error="invalid_token""#)),
-        });
+    let renewed = match sign_in {
+        Some(sign_in) => server.renew(sign_in).await?,
+        None => Renewed::Ended,
+    };
+    let person = match renewed {
+        Renewed::Signed(person) => person,
+        Renewed::Unavailable => {
+            return Ok(text(StatusCode::SERVICE_UNAVAILABLE, server.try_again()));
+        }
+        Renewed::Ended => {
+            return Err(OAuthError::Refused {
+                status: StatusCode::UNAUTHORIZED,
+                code: "invalid_token",
+                description: "Invalid access token".to_owned(),
+                challenge: Some(format!(r#"{challenge}, error="invalid_token""#)),
+            });
+        }
     };
     request.extensions_mut().insert(person);
     Ok(next.run(request).await)
