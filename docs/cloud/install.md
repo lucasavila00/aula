@@ -10,7 +10,7 @@ This page is for the person who runs the server of aula-cloud. An install is one
 | Two host names | One for the app and one for the media, for example `videos.example.com` and `media.example.com`. |
 | A proxy | It has the TLS certificates of the two host names, and sends their requests to the server. |
 | An OIDC issuer | The sign-in of your company, for example Keycloak. |
-| A speech server | It speaks the cloud voices of Phonon. We do not publish it: refer to [The speech server](#the-speech-server). |
+| A speech server | It speaks the cloud voices of Phonon: the image of [`phonon-native-en`](#the-speech-server). Its CPU must have AVX2. |
 
 The server must reach these addresses:
 
@@ -26,13 +26,12 @@ The server must reach these addresses:
 ## Install it
 
 1. Make a client for the app at your issuer. [The OIDC issuer](#the-oidc-issuer) has its settings.
-2. Start a [speech server](#the-speech-server).
+2. Make the network with `docker network create aula-cloud`, and start the [speech server](#the-speech-server) in it.
 3. Copy [`aula-cloud.jsonc`](../../crates/aula-cloud-server/example/aula-cloud.jsonc), and change [the settings](#the-settings).
 4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`.
 5. Start the server. Use the version of [a release](https://github.com/lucasavila00/aula/releases), without its `v`:
 
    ```bash
-   docker network create aula-cloud
    docker run --detach --name aula-cloud --restart unless-stopped \
      --network aula-cloud --publish 127.0.0.1:8787:8787 --env OIDC_CLIENT_SECRET \
      --volume ./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro \
@@ -132,9 +131,16 @@ server {
 
 ## The speech server
 
-The speech server is another program: [`phonon-native-en`](../../crates/phonon-native-en/README.md). **We do not publish it, as a file or as an image.** Build it from the source of the release. Its page has the command, the arguments and the CPU that it needs.
+The speech server is another Docker image, [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en). Start it in the network of aula-cloud:
 
-- Set `speech` to its URL, for example `http://phonon-native-en:8080`. The container of aula-cloud must reach this URL: `localhost` is the container itself.
+```bash
+docker run --detach --name phonon-native-en --restart unless-stopped \
+  --network aula-cloud --volume phonon-voices:/voices \
+  ghcr.io/lucasavila00/phonon-native-en
+```
+
+- When it starts for the first time, it downloads its voices (71 MB) into the volume. The volume needs no backup.
+- Set `speech` to its URL: `http://phonon-native-en:8080`. The container of aula-cloud must reach this URL: `localhost` is the container itself.
 - It has no authentication. Keep it in a private network.
 
 The server of aula-cloud starts without a speech server. Then this is what works:

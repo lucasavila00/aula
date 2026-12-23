@@ -10,5 +10,5 @@ export const PROGRAM_TARGET = `${CPU[process.arch] ?? process.arch}-${process.pl
 /** The arguments of cargo for the target. */
 export const TARGET_ARGS: readonly string[] = ["--target", PROGRAM_TARGET];
 
-/** The target of the servers of aula-cloud: its image and phonon-native-en are for Linux x64 only. */
+/** The target of the server of aula-cloud: its image is for Linux x64 only. */
 export const SERVER_TARGET = "x86_64-unknown-linux-musl";

@@ -116,7 +116,7 @@ A pushed tag makes the whole release ([ADR 49](docs/adr/49-a-tag-makes-a-release
    git push git@github.com:lucasavila00/aula.git v<version>
    ```
 
-4. Watch the run of `publish.yml`. The release is done when the GitHub release is public.
+4. Watch the run of `publish.yml`. The release is done when its last job, `released`, is green.
 
 - Do not run `npm publish`, and do not make a release on the GitHub website or with `gh release create`.
 - Do not move a tag, and do not use one again. When a release fails, read [the release steps](.changeset/README.md#release), then fix it with a new version.

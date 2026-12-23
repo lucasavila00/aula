@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT client FROM oauth_grants WHERE id IN\n             (SELECT \"grant\" FROM oauth_refresh_tokens WHERE id = ?1\n              UNION SELECT \"grant\" FROM oauth_tokens WHERE id = ?1)",
+  "describe": {
+    "columns": [
+      {
+        "name": "client",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "oauth_grants",
+            "name": "client"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f2b59d16b3ea1eca5442fa7bb9d5bed403609a01c32bd1551b486a2193f2d814"
+}

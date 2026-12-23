@@ -1,15 +1,15 @@
-// `pnpm test`: the Rust tests, the tests of the build host and the aula program, those of the build runner and
-// of the speech server, then Vitest, with one summary. Vitest runs its three projects in one run: "node", "dom" and "narration" (vitest.config.ts). The
+// `pnpm test`: the Rust tests, the tests of the build host and the aula program, those of the build runner,
+// then Vitest, with one summary. Vitest runs its three projects in one run: "node", "dom" and "narration" (vitest.config.ts). The
 // tests get the model and music files as a
 // user's install does: the product's download puts a missing file in the asset cache (#1530).
 // Agents run this same command. Every suite runs, also after a failure.
-// `pnpm test <suite> [args]` runs one suite (rust, build-host, cloud-build, phonon-native-en or vitest), with the args added to its command:
+// `pnpm test <suite> [args]` runs one suite (rust, build-host, cloud-build or vitest), with the args added to its command:
 // CI runs each suite in its own job. `pnpm test vitest --project narration` runs only the
 // narration tests.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { SERVER_TARGET, TARGET_ARGS } from "./program-target.ts";
+import { TARGET_ARGS } from "./program-target.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 // The suite `rust` runs every crate's parallel suite and aula-bench's serial
@@ -33,10 +33,7 @@ const all: {
     args: [
       "test",
       "--workspace",
-      ...["aula-build", "aula-cli", "aula-cloud-build", "aula-cloud-server", "phonon-native-en"].flatMap((crate) => [
-        "--exclude",
-        crate,
-      ]),
+      ...["aula-build", "aula-cli", "aula-cloud-build", "aula-cloud-server"].flatMap((crate) => ["--exclude", crate]),
       "--locked",
     ],
     cwd: root,
@@ -48,23 +45,6 @@ const all: {
     before: "build:bare",
     command: "cargo",
     args: ["test", "-p", "aula-build", "-p", "aula-cli", "--locked", ...TARGET_ARGS],
-    cwd: root,
-  },
-  // The speech server has its own flags of the compiler.
-  {
-    id: "phonon-native-en",
-    name: "Speech server",
-    command: "cargo",
-    args: [
-      "test",
-      "-p",
-      "phonon-native-en",
-      "--locked",
-      "--config",
-      "crates/phonon-native-en/x86-64-v3.toml",
-      "--target",
-      SERVER_TARGET,
-    ],
     cwd: root,
   },
   {

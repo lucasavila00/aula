@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # `bash packages/dev-scripts/release-check.sh <tag>`: checks that the checkout can be the release <tag>. It
-# needs the history of `origin/main`. publish.yml runs it first: when it fails, nothing is published.
+# needs the history of `origin/main`, and a GitHub token in GH_TOKEN. publish.yml runs it first: when it fails, nothing is published.
 set -euo pipefail
 
 if [ $# -ne 1 ]; then
@@ -21,7 +21,5 @@ for package in aula aula-cli aula-method; do
   version=$(node -p "require('./packages/$package/package.json').version")
   [ "$tag" = "v$version" ] || no "the version of @beff/$package is $version, so its tag is v$version"
 done
-# A tag that the website made with a release.
-releases=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
-if grep -Fx -- "$tag" <<< "$releases" > /dev/null; then no "GitHub has a release of this tag already"; fi
+node packages/dev-scripts/release-versions-check.ts before "$tag" || no "the version is not new, or a check failed"
 echo "$commit can be the release $tag"

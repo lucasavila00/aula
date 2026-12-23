@@ -5,7 +5,8 @@
 // the sign-in of an MCP client at the OAuth server of the app, and the calls of the MCP server and of git.
 //
 // The image is the one of crates/aula-cloud-server (`pnpm build:cloud-image`), with a settings file and two
-// volumes. The speech server of the voices is crates/phonon-native-en.
+// volumes. The speech server of the voices is the image of
+// https://github.com/lucasavila00/phonon-native-en.
 //
 // The ports are fixed: the realm puts the app's URL in the audience of its tokens, and
 // the server serves the app at http://localhost:8787. So the cloud project of
@@ -27,12 +28,14 @@ import { fileURLToPath } from "node:url";
 import { type BrowserContext, expect, test as base } from "@playwright/test";
 
 import { AULA } from "../aula-cli/test/program.ts";
-import { SERVER_TARGET } from "../dev-scripts/program-target.ts";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const REALMS = fileURLToPath(new URL("keycloak", import.meta.url));
 const KEYCLOAK_IMAGE =
   "quay.io/keycloak/keycloak:26.8.2@sha256:8671e6d0c04be1cbad611282a4f01180c548af08a2b028686b00245e90c24406";
+/** The speech server of the voices. */
+const PHONON_IMAGE =
+  "ghcr.io/lucasavila00/phonon-native-en@sha256:8cb58e4611eaa694e49bc5c177a36e945982617a37d8e33c703c6e3c65ef3091";
 const KEYCLOAK = "http://127.0.0.1:8080";
 export const ISSUER = `${KEYCLOAK}/realms/aula`;
 /** The app and the media origin of the install: one server, two host names. */
@@ -253,15 +256,24 @@ export async function installImage(
   };
 }
 
-/** The speech server of the voices: phonon-native-en, behind a server that records each
+/** The speech server of the voices: the image phonon-native-en, behind a server that records each
  * sentence and does not speak `UNSPOKEN`. Its files are in the asset cache. */
 async function speechServer(): Promise<{
   url: string;
   calls: SpeechCall[];
   [Symbol.asyncDispose]: () => Promise<void>;
 }> {
-  const program = join(ROOT, "target", SERVER_TARGET, "release/phonon-native-en");
-  const phonon = await started(program, ["127.0.0.1:0", ASSETS], {}, "listening on ", () => undefined);
+  await mkdir(ASSETS, { recursive: true });
+  // The network and the user of this machine, as `installImage`.
+  const user = `${String(process.getuid?.())}:${String(process.getgid?.())}`;
+  const options = ["--rm", "--network", "host", "--user", user, "-v", `${ASSETS}:/voices`];
+  const phonon = await started(
+    "docker",
+    ["run", ...options, PHONON_IMAGE, "127.0.0.1:0", "/voices"],
+    {},
+    "listening on ",
+    () => undefined,
+  );
   const origin = /listening on (\S+)/.exec(phonon.output)?.[1] ?? "";
   const calls: SpeechCall[] = [];
   const speak = async (request: IncomingMessage, response: ServerResponse) => {

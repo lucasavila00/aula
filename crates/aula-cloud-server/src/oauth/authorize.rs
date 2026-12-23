@@ -3,6 +3,7 @@
 //! A sign-in has a handle, which only the pages and the links of the sign-in have, and a cookie of the
 //! browser that started it. Each step needs the two, works one time, and gives new ones to the next.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use aula_cloud_contract::AuthorizeProps;
@@ -11,7 +12,7 @@ use axum::body::to_bytes;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::response::Response;
-use url::Url;
+use url::{Url, form_urlencoded};
 
 use super::MOST_BYTES;
 use super::client::{Client, is_loopback};
@@ -148,6 +149,10 @@ const CONSENT: [(HeaderName, HeaderValue); 3] = [
 /// The sign-in that the query of `/authorize` asks for.
 async fn asked(server: &Server, query: Option<&str>) -> Result<(Client, Asked), Stopped> {
     let value = |name| parameter(query, name).filter(|value| !value.is_empty());
+    let again = repeated(query);
+    if matches!(again.as_deref(), Some("client_id" | "redirect_uri")) {
+        return Err(Stopped::Person("client_id and redirect_uri must not be repeated"));
+    }
     let id = value("client_id").ok_or(Stopped::Person("client_id is required"))?;
     let client = server.client(&id).await?.ok_or(Stopped::Person("Invalid client_id"))?;
     let redirect_uri = value("redirect_uri").and_then(|uri| client.redirect(&uri));
@@ -160,13 +165,15 @@ async fn asked(server: &Server, query: Option<&str>) -> Result<(Client, Asked), 
         state: value("state").unwrap_or_default(),
         code_challenge: value("code_challenge"),
     };
-    let wrong = if !server.asks_for_mcp(query.unwrap_or_default().as_bytes()) {
+    let wrong = if let Some(name) = again {
+        Some(("invalid_request", format!("The parameter {name} must not be repeated")))
+    } else if !server.asks_for_mcp(query.unwrap_or_default().as_bytes()) {
         let reason = "The resource parameter must name exactly one configured protected resource";
         Some(("invalid_target", reason.to_owned()))
     } else {
         match value("response_type").as_deref() {
             None => Some(("invalid_request", "response_type is required".to_owned())),
-            Some("code") => wrong_pkce(&client, asked.code_challenge.as_deref(), method.as_deref())
+            Some("code") => wrong_pkce(asked.code_challenge.as_deref(), method.as_deref())
                 .map(|reason| ("invalid_request", reason.to_owned())),
             Some(other) => {
                 let reason =
@@ -181,22 +188,21 @@ async fn asked(server: &Server, query: Option<&str>) -> Result<(Client, Asked), 
     }
 }
 
-/// Why the code challenge of a request (RFC 7636) is refused.
-fn wrong_pkce(
-    client: &Client,
-    challenge: Option<&str>,
-    method: Option<&str>,
-) -> Option<&'static str> {
+/// The first parameter of a query that comes again. Only `resource` can (RFC 8707).
+fn repeated(query: Option<&str>) -> Option<String> {
+    let mut names = HashSet::new();
+    form_urlencoded::parse(query?.as_bytes())
+        .map(|(name, _)| name.into_owned())
+        .find(|name| name != "resource" && !names.insert(name.clone()))
+}
+
+/// Why the code challenge of a request (RFC 7636) is refused. A client with a secret needs one too
+/// (OAuth 2.1): the server gives no ID token, so there is no `nonce` in its place.
+fn wrong_pkce(challenge: Option<&str>, method: Option<&str>) -> Option<&'static str> {
     match (challenge, method) {
+        (None, _) => Some("code_challenge is required: use PKCE with S256."),
         (Some(_), Some("S256")) => None,
         (Some(_), _) => Some("The plain PKCE method is not allowed. Use S256 instead."),
-        (None, Some(_)) => {
-            Some("PKCE code_challenge is required when code_challenge_method is provided.")
-        }
-        (None, None) if client.secret.is_none() => {
-            Some("Public clients must use PKCE with the authorization code flow.")
-        }
-        (None, None) => None,
     }
 }
 

@@ -1,6 +1,6 @@
 //! The cloud voices (`docs/contracts/cloud-narrators.md`): the English voices of aula. The cloud voice
 //! `cloud-<id>` is the local voice `<id>`. The program `aula narrate` speaks `cloud-aula/<name>` itself, and
-//! asks the server of the settings (`crates/phonon-native-en`) to speak `cloud-phonon/<name>`.
+//! asks the server of the settings (<https://github.com/lucasavila00/phonon-native-en>) to speak `cloud-phonon/<name>`.
 
 use std::collections::BTreeMap;
 use std::future::IntoFuture as _;

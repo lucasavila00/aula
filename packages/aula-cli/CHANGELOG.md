@@ -1,5 +1,65 @@
 # @beff/aula-cli
 
+## 0.49.0
+
+### Minor Changes
+
+- 88a5a59: The metadata file of `aula build --json-metadata` has the warnings of `aula check`, each with its video, its chapter, its fix and the name of its rule. aula-cloud gives them to the agent in `list`, and shows them on the page of the build. In a repository with `"warningsAreErrors": true`, the file now has each warning as an error.
+- 6371be0: The captions break their lines with a list of small words for each language, in English, Portuguese and Spanish. A Portuguese or Spanish video no longer downloads a tagger of 6.4 MB, and `aula build --copy-cdn` no longer copies one. Some lines break at another word than before.
+
+  The type `NarrationCatalog` has no `taggers`, and the type `LanguageFiles` is removed.
+
+- 2ec0c56: `cloud-aula/george` is a cloud voice: the voice `aula/george`, which aula-cloud narrates in the build. `aula narrate` speaks it itself, and asks no speech server.
+- f4895d0: The command `aula dev` is removed. To show a video on a computer, the agent builds the site and serves it with a static file server:
+
+  ```sh
+  npx aula build ../dist
+  python3 -m http.server --directory ../dist
+  ```
+
+  The agent gives the person the link. After an edit, the agent runs `aula build` again and tells the person to reload the page.
+
+- f4895d0: aula is now a native program for Linux (x64 and arm64) and for macOS 15 or later on Apple silicon. On Windows, it runs in WSL. Apart from the changes in this list, the commands, their arguments, their output and their exit codes stay the same.
+
+  The package `@beff/aula-cli` does not have the program and does not download it. Its `aula` command runs `aula-<version>` from `PATH`, for example `aula-0.49.0`. When the program of its version is not there, the command prints the address of the release and what to do:
+
+  1. Download the file for your system (`aula-<version>-linux-x64.tar.gz`, `aula-<version>-linux-arm64.tar.gz` or `aula-<version>-macos-arm64.tar.gz`) and `SHA256SUMS` from the GitHub release of the version.
+  2. Check the SHA-256, unpack the file and put the program on `PATH` as `aula-<version>`.
+  3. Run the command again.
+
+  The file also has the licenses of all that is in the program, in the folder `aula-<version>-licenses`.
+
+  Do this one time for each aula version, also in the CI of a repository. Projects with different versions of aula work on one computer.
+
+  The code of a video and of a kit does not run on Node: an import of a Node module is an error that names it.
+
+- 4c25587: The URL of a video has no time: the player does not read or write `?t=<seconds>`. When a page loads again for a new version of the site, its video starts from its start.
+- 98dd827: A server can run the `aula` program for the repositories of other people. With the environment variable `AULA_SERVER`, the code of a repository reaches only the folders and the addresses that the server gives, it starts no other program, and it has a limit of memory and time. Contract 1 of building and playing a site has the variable. Without it, the program works as before.
+- d24eb29: The theme has rules for the files of the repository. `aula check` runs them one time for the repository.
+
+  - `file-names` is new in the theme of the method. It warns when the name of a file or a folder is not in `kebab-case`. The option `names` gives the style of each glob pattern: `kebab-case`, `camelCase`, `PascalCase`, `snake_case` or `any`.
+  - `repository-layout` and `repository-import` are now rules of the method. The theme can turn them off or make them errors. A theme without the rules of the method does not get their warnings.
+  - A kit can write its own rule with the new hook `repository`. The hook gets the files, the modules, the videos and the imports of the repository (`RepositoryFacts`). `@beff/aula` exports the type of each part: `RepositoryFile`, `FileKind`, `RepositoryModule`, `RepositoryVideo` and `RepositoryImport`. `matchesGlob(pattern, path)` of `@beff/aula` compares a path with a glob pattern.
+
+  ```ts
+  export default m.mergeTheme(method, {
+    rules: {
+      "file-names": [
+        "error",
+        { names: { "**/": "kebab-case", "**": "snake_case" } },
+      ],
+      "repository-import": "off",
+    },
+  });
+  ```
+
+### Patch Changes
+
+- 09dec67: A click on a video opens that video, also while the page loads again for a new version of the site. Before, the page of the playlist could come back and the click was lost.
+- c7b379d: The player no longer freezes the tab in Firefox when the sound starts, for example at the first click on the page. The cause is a defect of Firefox before version 164. In these versions, the picture can be ahead of the sound by the delay of the sound output.
+- 1861f01: The voice `aula/george` has a new model (aula-voice v0.0.2-george). Its /s/, /t/ and /f/ sound less metallic: above 4 kHz, the unvoiced sounds are real noise. Word times change by a few hundredths of a second. aula downloads the new weight file (20.3 MB) one time.
+- d83ebba: aula says when it is out of date in each repository that has aula in its `node_modules`, also when another `aula` runs the command, for example with `npx`.
+
 ## 0.48.0
 
 ### Minor Changes
