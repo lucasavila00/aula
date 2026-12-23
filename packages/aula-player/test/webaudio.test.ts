@@ -202,6 +202,31 @@ const CHROME = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like 
 const firefox = (version: number): string =>
   `Mozilla/5.0 (X11; Linux x86_64; rv:${String(version)}.0) Gecko/20100101 Firefox/${String(version)}.0`;
 
+/** The heard time in the browser `userAgent`, and what the page asked it for. */
+const heardIn = (userAgent: string): { heard: number; asked: string[] } => {
+  const asked: string[] = [];
+  const { context } = fakeContext(10, 24_000, true);
+  Object.defineProperty(context, "outputLatency", {
+    get: () => {
+      asked.push("outputLatency");
+      return 0.04;
+    },
+  });
+  Object.assign(context, {
+    getOutputTimestamp: () => {
+      asked.push("getOutputTimestamp");
+      return { contextTime: 0, performanceTime: 0 };
+    },
+  });
+  const audio = webAudio(
+    () => context,
+    () => 0,
+    fakeWorklet().worklet,
+    userAgent,
+  );
+  return { heard: audio.heard(), asked };
+};
+
 describe("webAudio", () => {
   test("the messages to the worklet wait for its module, then go to its node in order, with their buffers", async () => {
     await using _run = await videoRun(await pageEngine());
@@ -308,29 +333,6 @@ describe("webAudio", () => {
 
   test("Firefox before 164 can stop for ever when a page asks for the output latency: the page does not ask it", async () => {
     await using _run = await videoRun(await pageEngine());
-    const heardIn = (userAgent: string): { heard: number; asked: string[] } => {
-      const asked: string[] = [];
-      const { context } = fakeContext(10, 24_000, true);
-      Object.defineProperty(context, "outputLatency", {
-        get: () => {
-          asked.push("outputLatency");
-          return 0.04;
-        },
-      });
-      Object.assign(context, {
-        getOutputTimestamp: () => {
-          asked.push("getOutputTimestamp");
-          return { contextTime: 0, performanceTime: 0 };
-        },
-      });
-      const audio = webAudio(
-        () => context,
-        () => 0,
-        fakeWorklet().worklet,
-        userAgent,
-      );
-      return { heard: audio.heard(), asked };
-    };
     expect(heardIn(firefox(163))).toEqual({ heard: 10 - 0.01, asked: [] });
     expect(heardIn(firefox(164))).toEqual({ heard: 10 - 0.04 - 0.01, asked: ["getOutputTimestamp", "outputLatency"] });
   });
