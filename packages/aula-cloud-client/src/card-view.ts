@@ -123,7 +123,7 @@ function playerBox(link: string, actions: CardActions): HTMLElement {
   return box;
 }
 
-/** The article of one card, with its player, its link and its warning of an older aula. */
+/** The article of one card, with its player and its link. */
 export function cardView(card: Card, actions: CardActions): HTMLElement {
   const root = element("article", CARD_BOX, "");
   root.append(
@@ -138,15 +138,6 @@ export function cardView(card: Card, actions: CardActions): HTMLElement {
       lineOf(card),
     ),
   );
-  if (card.kind === "commit" && card.behind != null && card.behind !== "") {
-    root.append(
-      element(
-        "p",
-        "behind mx-0 mt-0 mb-[10px] wrap-anywhere text-[color:var(--color-text-warning,#8a5a00)]",
-        card.behind,
-      ),
-    );
-  }
   const link = element(
     "a",
     "link wrap-anywhere underline-offset-2 text-[color:var(--color-text-link,LinkText)]",

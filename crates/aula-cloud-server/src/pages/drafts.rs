@@ -14,8 +14,8 @@ use aula_inertia::{Reply, Request, redirect};
 use super::WebApp;
 use super::changes::base_of;
 use super::view::{
-    Project, View, behind, drafts_href, iso_time, links_of, missing, project_href, reading,
-    relative_time, squashed_of,
+    Project, View, drafts_href, iso_time, links_of, missing, project_href, reading, relative_time,
+    squashed_of,
 };
 use crate::projects::Address;
 use crate::records::{Build, current, name_of, newest};
@@ -113,7 +113,8 @@ pub async fn draft_page(
         Some(_) => None,
         None => server.newest_passed(id, branch).await?,
     };
-    let current_videos = match passed.or(older.as_ref()) {
+    let shown = passed.or(older.as_ref());
+    let current_videos = match shown {
         Some(build) => server.tab_videos(address, build)?,
         None => None,
     };
@@ -133,7 +134,6 @@ pub async fn draft_page(
     let author = reading(|| project.commit(head))?.map(|commit| commit.author);
     let squashed = reading(|| project.squashed(head, &versions))?;
     let version = versions.iter().find(|version| version.draft == branch);
-    let site = passed.map(|build| server.site(build)).transpose()?.flatten();
     Ok(BranchProps {
         bar: view.bar_in_project(&project, drafts_href(address)),
         address: address.to_string(),
@@ -154,7 +154,7 @@ pub async fn draft_page(
         changes,
         base,
         refused,
-        behind: behind(server, site.as_ref()),
+        info: server.info(shown)?,
         branch: branch.to_owned(),
     })
 }
@@ -275,7 +275,6 @@ pub async fn commit(
     };
     let base = base_of(&project, &versions, &id)?;
     let changes = server.changes(&project, &base, id.as_str(), None, |_| None).await?;
-    let site = passed.map(|build| server.site(build)).transpose()?.flatten();
     Ok(CommitProps {
         bar: view.bar_in_project(&project, project_href(&project.address)),
         name,
@@ -287,7 +286,7 @@ pub async fn commit(
         },
         changes,
         base,
-        behind: behind(server, site.as_ref()),
+        info: server.info(passed)?,
         retryable: retryable(&builds),
         address: project.address.to_string(),
     })

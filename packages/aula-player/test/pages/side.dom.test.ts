@@ -65,7 +65,7 @@ const links = (selector: string): (string | null | undefined)[][] =>
 const resolvedLinks = (rows: (string | null | undefined)[][], at: string): (string | null | undefined)[][] =>
   rows.map((row) => {
     const url = row[1] == null ? null : new URL(row[1], at);
-    return [row[0], url == null ? null : `${url.pathname}${url.hash}`, row[2]];
+    return [row[0], url == null ? null : url.href.slice(url.origin.length), row[2]];
   });
 
 /** The parts of the side column that a person reads from the top, in their order. */
@@ -166,7 +166,7 @@ test("the side column order (#1393): the link up to the playlist, the title, the
   expect(sideOrder()).toEqual(parts);
 });
 
-test("opened at the root with no `<base>`, a move to the article in the app keeps each link of the switch resolving to its page (the Markdown one to the Markdown of the article)", async () => {
+test("opened at the root with no `<base>`, a move to the article in the app keeps each link of the switch resolving to its page", async () => {
   open = await openPage("", { intro: LOADED }, undefined, [], "en");
   const { router } = open;
   shown(() => {
@@ -195,7 +195,6 @@ test("opened at the root with no `<base>`, a move to the article in the app keep
   expect(resolvedLinks(links(".title-block .views a"), at)).toEqual([
     ["Video", "/site/intro/", null],
     ["Article", "/site/intro/article/", "page"],
-    ["Markdown", "/site/intro/article/#markdown", null],
   ]);
 });
 
@@ -228,9 +227,9 @@ test("the app puts the URL of a player in the history one time, and hears each m
   router.history.forward();
   await moved;
   expect(heard).toEqual([
-    { video: "rates", view: "video", hash: "" },
-    { video: "intro", view: "article", hash: "" },
-    { video: "rates", view: "video", hash: "" },
+    { video: "rates", view: "video" },
+    { video: "intro", view: "article" },
+    { video: "rates", view: "video" },
   ]);
 });
 

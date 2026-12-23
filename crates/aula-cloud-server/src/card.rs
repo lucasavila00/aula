@@ -212,16 +212,15 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
     let mut drafts: Vec<_> = branches.iter().map(|branch| name_of(&names, branch)).collect();
     // Two drafts can have one name.
     drafts.retain(|name| known.insert(name.clone()));
-    let behind = behind(server, site);
     let mut states: Vec<_> =
         version.map(|number| format!("version {number}")).into_iter().collect();
     states.extend(branches.iter().map(|branch| format!("draft {branch}")));
     let state = if states.is_empty() { "not published".to_owned() } else { states.join(", ") };
     let base = commit_of(&base).unwrap_or("none");
-    let warning = behind.as_ref().map(|behind| format!("\n{behind}")).unwrap_or_default();
+    let warning = behind(server, site).map(|behind| format!("\n{behind}")).unwrap_or_default();
     let line = format!("{title} ({name} · {state} · base {base}): {link}{warning}");
     let title = title.clone();
-    Ok((line, Card::Commit { link, title, address, project_name: name, drafts, version, behind }))
+    Ok((line, Card::Commit { link, title, address, project_name: name, drafts, version }))
 }
 
 /// The drafts whose head is `commit`, by name.

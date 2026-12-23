@@ -36,7 +36,7 @@ test("the player of a video opens cold from its folder and from its index.html",
   }
 });
 
-test("the article of a video opens cold from its folder and from its index.html, at its section; it waits for the engine, then shows there (#1283)", async ({
+test("the article of a video opens cold from its folder and from its index.html; it waits for the engine, then shows (#1283)", async ({
   page,
   baseURL,
 }) => {
@@ -53,16 +53,10 @@ test("the article of a video opens cold from its folder and from its index.html,
   page.on("request", (request) => {
     if (new URL(request.url()).pathname.endsWith("article.json")) asked.push(request.url());
   });
-  const forms: [string, string][] = [
-    ["start-here/article/", ""],
-    ["start-here/article/index.html", ""],
-    ["start-here/article/#c1p1", "#c1p1"],
-    ["start-here/article/index.html#c1p1", "#c1p1"],
-  ];
-  for (const [path, hash] of forms) {
+  for (const path of ["start-here/article/", "start-here/article/index.html"]) {
     held.length = 0;
     await page.goto(path);
-    await expect(page).toHaveURL((url) => url.pathname === `${root}start-here/article/` && url.hash === hash);
+    await expect(page).toHaveURL((url) => url.pathname === `${root}start-here/article/`);
     await expect(page.locator("#splash")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
     await expect(page.locator("main")).not.toHaveAttribute("data-build", "done");
@@ -70,7 +64,7 @@ test("the article of a video opens cold from its folder and from its index.html,
   // The engine was asked for, and still waits. Only the routes of the last load are released:
   // the ones of the loads before it went away with their navigation.
   await expect.poll(() => held.length).toBeGreaterThan(0);
-  // Let it load: the article shows, at the section of the cold link. This is a whole cold start
+  // Let it load: the article shows. This is a whole cold start
   // (the engine downloads and compiles, the build runs, beside the 32 MB voice download), so it
   // has the cold start's time, as the player above.
   release = true;
@@ -79,14 +73,7 @@ test("the article of a video opens cold from its folder and from its index.html,
   await expect(page.locator("#splash")).toBeHidden();
   await expect(page).toHaveTitle("Start Here · Article");
   await expect(views(page).getByRole("tab", { name: "Article" })).toHaveAttribute("aria-current", "page");
-  // The MD segment, opened cold on the article (its page has a `<base>` at the site root):
-  // its href resolved against the URL of the page is the Markdown of the article.
-  const markdown = views(page).getByRole("tab", { name: "Markdown" });
-  await expect(markdown).toHaveAttribute("href", /#markdown$/);
-  const markdownUrl = new URL((await markdown.getAttribute("href")) ?? "", page.url());
-  expect(`${markdownUrl.pathname}${markdownUrl.hash}`).toBe(`${root}start-here/article/#markdown`);
   await expect(page.locator("main > .player")).toBeHidden();
-  await expect(page.locator("#c1p1")).toBeInViewport();
   expect(asked).toEqual([]);
 });
 
@@ -151,18 +138,12 @@ test("a move between the videos and the views keeps the page: no load, the same 
   await expect(page).toHaveTitle("Start Here · Article");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Start Here");
   await expect(views(page).getByRole("tab", { name: "Article" })).toHaveAttribute("aria-current", "page");
-  // After the move in the app, the MD href resolved against the article's URL is still the
-  // Markdown of the article.
-  const markdown = views(page).getByRole("tab", { name: "Markdown" });
-  await expect(markdown).toHaveAttribute("href", /#markdown$/);
-  const markdownUrl = new URL((await markdown.getAttribute("href")) ?? "", page.url());
-  expect(`${markdownUrl.pathname}${markdownUrl.hash}`).toBe(`${root}start-here/article/#markdown`);
   await page.goBack();
   await expect(page).toHaveURL((url) => url.pathname === `${root}start-here/`);
   await expect(page.locator(".video-title")).toHaveText("Start Here", { timeout: 60_000 });
   await page.goForward();
   await views(page).getByRole("tab", { name: "Video" }).click();
-  await expect(page).toHaveURL((url) => url.pathname === `${root}start-here/` && url.hash === "");
+  await expect(page).toHaveURL((url) => url.pathname === `${root}start-here/`);
   expect(documents).toEqual([]);
   expect(files).toEqual([]);
   expect(closed).toEqual([]);

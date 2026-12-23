@@ -6,8 +6,9 @@ use std::ops::Deref;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildRow, BuildState, Check, DraftState, ProjectHead, ProjectPath, Squashed, TabChapter,
-    TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarUp, Video, VideoLink,
+    BuildRow, BuildState, Check, DraftState, Info, InfoVoices, ProjectHead, ProjectPath, Squashed,
+    TabChapter, TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarUp, Video,
+    VideoLink,
 };
 use aula_contract::BuildVideo;
 use aula_git_server::{CommitId, Refs, Repository, Version};
@@ -83,7 +84,6 @@ pub fn version_of(version: &Version) -> aula_cloud_contract::Version {
         source: version.source.to_string(),
         base: version.base.as_ref().map(ToString::to_string),
         published_by: version.published_by.clone(),
-        aula: version.aula.clone(),
         squashed: version.squashed.iter().map(squashed_of).collect(),
         date: iso_time(version.time),
         commit: version.commit.to_string(),
@@ -103,7 +103,7 @@ pub fn is_behind(server: &Server, site: &Site) -> bool {
     parts(&site.aula).zip(parts(&server.web_app.version)).is_some_and(|(made, app)| made < app)
 }
 
-/// The warning of a site that is behind.
+/// The warning to the agent for a site that is behind.
 pub fn behind(server: &Server, site: Option<&Site>) -> Option<String> {
     let site = site.filter(|site| is_behind(server, site))?;
     let (made, app) = (&site.aula, &server.web_app.version);
@@ -288,6 +288,24 @@ impl Server {
     pub fn site(&self, build: &Build) -> io::Result<Option<Site>> {
         let Some(site) = &build.site else { return Ok(None) };
         reading(|| self.files.site(site))
+    }
+
+    /// What the Info dialog says about the videos of a build that passed.
+    pub fn info(&self, build: Option<&Build>) -> io::Result<Option<Info>> {
+        let Some(build) = build.filter(|build| build.state == BuildState::Passed) else {
+            return Ok(None);
+        };
+        let Some(site) = self.site(build)? else { return Ok(None) };
+        let mut voices: Vec<InfoVoices> = Vec::new();
+        for BuildVideo { title, narrator, pre_narrators, .. } in site.videos {
+            let others: Vec<_> = pre_narrators.into_iter().filter(|id| *id != narrator).collect();
+            let same = voices.iter_mut().find(|of| of.narrator == narrator && of.others == others);
+            match same {
+                Some(of) => of.videos.push(title),
+                None => voices.push(InfoVoices { videos: vec![title], narrator, others }),
+            }
+        }
+        Ok(Some(Info { aula: site.aula, voices }))
     }
 
     fn passed(&self, build: &Build) -> io::Result<Option<Passed>> {

@@ -70,10 +70,11 @@ async function renderAt(path: string, data: ViewData, view: () => ReactNode) {
   return { [Symbol.dispose]: () => react.unmount() };
 }
 
-test("the side column renders with only side, ui, strings, cloud and playback", async () => {
+test("the side column renders with only side, slides, ui, strings, cloud and playback", async () => {
   const { shell } = loadedPage();
   const only: Pick<Shell, SideColumnShell> = {
     side: shell.side,
+    slides: shell.slides,
     ui: shell.ui,
     strings: shell.strings,
     cloud: shell.cloud,
@@ -83,12 +84,13 @@ test("the side column renders with only side, ui, strings, cloud and playback", 
   expect(document.querySelector(".side .video-title")?.textContent).toBe("Intro");
 });
 
-test("the article renders with only side, stills and splash", async () => {
+test("the article renders with only side, stills, splash and ui", async () => {
   const { shell, settled } = loadedPage();
   const only: Pick<Shell, ArticleShell> = {
     side: shell.side,
     stills: shell.stills,
     splash: shell.splash,
+    ui: shell.ui,
   };
   using _ = await renderAt("/intro/article/", { view: "article" }, () => createElement(Article, { shell: only }));
   expect(document.querySelector("article h1")?.textContent).toBe("Intro");

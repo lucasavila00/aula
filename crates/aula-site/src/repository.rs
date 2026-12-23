@@ -25,7 +25,7 @@ pub struct RepositoryInput {
     pub theme: Option<String>,
     /// The `theme` field, as written.
     pub theme_written: String,
-    /// The `theme` field when it is a package specifier (#1444).
+    /// The `theme` field when it is a package specifier.
     pub theme_specifier: Option<String>,
     /// True when the entry module exists.
     pub entry_exists: bool,

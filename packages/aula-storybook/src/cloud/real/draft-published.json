@@ -91,7 +91,6 @@
     ]
   },
   "changes": {
-    "aula": null,
     "many": false,
     "videos": [
       {
@@ -233,7 +232,10 @@
     ]
   },
   "refused": null,
-  "behind": null,
+  "info": {
+    "aula": "0.43.0",
+    "voices": [{ "videos": ["What is aula-cloud?"], "narrator": "aula/george", "others": [] }]
+  },
   "base": {
     "kind": "first"
   }

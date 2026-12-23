@@ -21,7 +21,7 @@ Code mode is off by default, and it usually stays off. A person turns it on in t
 | Tabs of the home page | None | Projects, Builds, Deployments |
 | Tabs of a project | Videos, Drafts, History | Code, Builds, Deployments |
 | Project, draft, video, chapter | The name, the title or the heading | The address of the project, the branch, the video id, the chapter id |
-| Version | The number, the title, who published it, when, and the name of its draft | The commit hashes and the aula version |
+| Version | The number, the title, who published it, when, and the name of its draft | The commit hashes |
 | Changes of a draft or a version | The videos and chapters that changed, with their words | The code diff and the base commit |
 | Commits | Nothing: no list, no count, no hash, and no link to a commit page | The commits of a draft or a version, and the page of each commit |
 | State of a build | Whether it runs, passed or failed | The build number and the commit that it built |
@@ -49,6 +49,7 @@ The video card of the MCP tools is for the person in the chat. It always follows
 | --- | --- |
 | The dialog that creates a project | The address of the project, which ends with its id, because the person can change it there. |
 | **About** in the profile menu | The version and the commit of the install. They identify the app, not a project. |
+| **Info** in the "…" menu of a draft, a version, a commit or a build | The version of aula that made the videos, the version of the app, and the ids of the voices. It is the same in both modes. No page and no video card shows them. |
 
 ## Why
 

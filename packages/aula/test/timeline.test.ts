@@ -298,7 +298,7 @@ test("aula check: a written part that is not one word, or a phoneme not in the t
   ]);
   expect(
     await errors(() => [paragraph({}, {}), say`It is ${pronounce("GB", { phonemes: { aula: "gigabytes/" } })}.`]),
-  ).toEqual([["error", `pronounce: the reading of "GB" has symbols that the voices do not read: "gy/"`]]);
+  ).toEqual([["error", `pronounce: the reading of "GB" has symbols that the voices do not read: "gaye/"`]]);
 });
 
 test("a lead below 0 or not a number is an error at its paragraph", async () => {

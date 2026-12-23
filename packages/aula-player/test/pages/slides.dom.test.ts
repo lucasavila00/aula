@@ -24,11 +24,11 @@ const COURSE = seriesListing("Course", [
   video("rates", "Rates", ["video"]),
 ]);
 
-/** The page at `path` with intro chosen and loaded, as the build gives it. `held` chapters'
- * slides answer only at `releaseSlides` (the slow chapter of #1324, held deterministically:
+/** The slides of intro, chosen and loaded as the build gives it, at the slide `id` (a click on its
+ * dot). `held` chapters' slides answer only at `releaseSlides` (the slow chapter of #1324, held deterministically:
  * no sleep decides when its build ends). */
-async function loaded(path: string, held: number[], text: LoadedText): Promise<TestPage> {
-  const page = await openPage(path, { intro: text }, undefined, held, "en");
+async function loaded(id: string, held: number[], text: LoadedText): Promise<TestPage> {
+  const page = await openPage("intro/slides/", { intro: text }, undefined, held, "en");
   shown(() => {
     page.page.videos(COURSE);
     page.page.pick("intro");
@@ -38,6 +38,12 @@ async function loaded(path: string, held: number[], text: LoadedText): Promise<T
     );
     page.page.article(text.paragraphs, "");
   });
+  await settled("c0");
+  if (id !== "c0") {
+    shown(() => {
+      section().querySelector<HTMLButtonElement>(`.slide-dot[data-slide="${id}"]`)?.click();
+    });
+  }
   return page;
 }
 
@@ -97,8 +103,8 @@ const section = (): HTMLElement => {
   return found;
 };
 
-test("after a click on Next, a progress dot, Previous and a Chapters-list link, Right and Left step with no other click (#1355)", async () => {
-  open = await loaded("intro/slides/#c0", [], LOADED);
+test("after a click on Next, a progress dot, Previous and a row of the Chapters list, Right and Left step with no other click (#1355)", async () => {
+  open = await loaded("c0", [], LOADED);
   await settled("c0");
   // Click Next (›): the focus lands on the button, and Right and Left step from there.
   const next = section().querySelector<HTMLButtonElement>(".next-slide");
@@ -138,24 +144,22 @@ test("after a click on Next, a progress dot, Previous and a Chapters-list link, 
   await settled("c2p1");
   expect(pressOn(previous, "ArrowLeft")).toBe(false);
   await settled("c2");
-  // Click a link of the Chapters list: Right and Left step from the link.
-  const chapterLink = [...document.querySelectorAll<HTMLAnchorElement>(".slide-chapters .chapters a")].find(
-    (one) => one.getAttribute("href") === "/site/intro/slides/#c1",
-  );
-  if (chapterLink == null) throw new Error("the c1 chapter link is not there");
+  // Click a row of the Chapters list: Right and Left step from the row.
+  const chapterRow = [...document.querySelectorAll<HTMLButtonElement>(".slide-chapters .chapters button")][1];
+  if (chapterRow == null) throw new Error("the row of chapter 1 is not there");
   shown(() => {
-    chapterLink.click();
+    chapterRow.click();
   });
   await settled("c1");
-  focusAfterClick(chapterLink);
-  expect(pressOn(chapterLink, "ArrowRight")).toBe(false);
+  focusAfterClick(chapterRow);
+  expect(pressOn(chapterRow, "ArrowRight")).toBe(false);
   await settled("c1p1");
-  expect(pressOn(chapterLink, "ArrowLeft")).toBe(false);
+  expect(pressOn(chapterRow, "ArrowLeft")).toBe(false);
   await settled("c1");
 });
 
 test("with the focus on the tab bar of the side column, Right and Left step the slides (#1355)", async () => {
-  open = await loaded("intro/slides/#c1p1", [], LOADED);
+  open = await loaded("c1p1", [], LOADED);
   await settled("c1p1");
   // The slides view shows the Chapters list in the side column, not the Chapters/Transcript tab
   // bar (Tabs renders only for the video view, side.tsx), so a tab button is put in the side
@@ -183,7 +187,7 @@ test("with the focus on the tab bar of the side column, Right and Left step the 
 });
 
 test("in a text field, Left and Right are the caret's and do not change the slide (#1355)", async () => {
-  open = await loaded("intro/slides/#c1p1", [], LOADED);
+  open = await loaded("c1p1", [], LOADED);
   await settled("c1p1");
   // The slides page has no text field (the player is hidden here, and its inputs are range
   // sliders), so fields are put in the side column to exercise the guard. happy-dom does not
@@ -243,7 +247,7 @@ test("in a text field, Left and Right are the caret's and do not change the slid
 });
 
 test("on the last slide of a video that is not the last (#1348): Next is disabled, and no click or key opens the next video", async () => {
-  open = await loaded("intro/slides/#c2p1", [], LOADED);
+  open = await loaded("c2p1", [], LOADED);
   const { router } = open;
   await settled("c2p1");
   // intro is the first of COURSE; rates is the next video. On its last slide the › control
@@ -261,31 +265,28 @@ test("on the last slide of a video that is not the last (#1348): Next is disable
   });
   expect(section().getAttribute("data-settled")).toBe("c2p1");
   expect(section().getAttribute("data-slide")).toBe("c2p1");
-  expect(router.history.location.pathname).toBe("/site/intro/slides/");
-  expect(router.history.location.hash).toBe("#c2p1");
+  expect(router.history.location.href).toBe("/site/intro/slides/");
   // Right, with the focus out of any control, does nothing either.
   pressKey("ArrowRight");
   expect(section().getAttribute("data-settled")).toBe("c2p1");
   expect(section().getAttribute("data-slide")).toBe("c2p1");
-  expect(router.history.location.pathname).toBe("/site/intro/slides/");
-  expect(router.history.location.hash).toBe("#c2p1");
+  expect(router.history.location.href).toBe("/site/intro/slides/");
 });
 
-test("a chapter slide is its card frame with the chrome, and the Chapters list links to the chapter slides", async () => {
-  open = await loaded("intro/slides/#c2", [], LOADED);
+test("a chapter slide is its card frame with the chrome, and its row in the Chapters list is the current one", async () => {
+  open = await loaded("c2", [], LOADED);
   await settled("c2");
   const shownNow = open.slid.shown.at(-1);
   expect(shownNow?.chrome).toBe(true);
   expect(shownNow?.textKey).toBeNull();
-  const rows = [...document.querySelectorAll(".slide-chapters .chapters a")].map((a) => [
-    a.textContent,
-    a.getAttribute("href"),
-    a.getAttribute("aria-current"),
+  const rows = [...document.querySelectorAll(".slide-chapters .chapters button")].map((row) => [
+    row.textContent,
+    row.getAttribute("aria-current"),
   ]);
   expect(rows).toEqual([
-    ["0Intro", "/site/intro/slides/#c0", null],
-    ["1A dot appears", "/site/intro/slides/#c1", null],
-    ["2Two dots", "/site/intro/slides/#c2", "page"],
+    ["0Intro", null],
+    ["1A dot appears", null],
+    ["2Two dots", "true"],
   ]);
 });
 
@@ -304,7 +305,7 @@ const clickNext = (): void => {
 };
 
 test("the target moves at the click (#1324): two Next clicks from the last slide of a chapter land exactly two slides ahead, however slow the chapter", async () => {
-  open = await loaded("intro/slides/#c1p2", [2], LOADED);
+  open = await loaded("c1p2", [2], LOADED);
   await settled("c1p2");
   clickNext();
   expect(section().getAttribute("data-slide")).toBe("c2");
@@ -320,7 +321,7 @@ test("the target moves at the click (#1324): two Next clicks from the last slide
 });
 
 test("the keys step from the target, not the painted slide (#1324)", async () => {
-  open = await loaded("intro/slides/#c1p2", [2], LOADED);
+  open = await loaded("c1p2", [2], LOADED);
   await settled("c1p2");
   pressKey("ArrowRight");
   expect(section().getAttribute("data-slide")).toBe("c2");
@@ -332,7 +333,7 @@ test("the keys step from the target, not the painted slide (#1324)", async () =>
 });
 
 test("a slow chapter shows the player's loading ring text after its delay, until the slide paints (#1324)", async () => {
-  open = await loaded("intro/slides/#c1p2", [2], LOADED);
+  open = await loaded("c1p2", [2], LOADED);
   await settled("c1p2");
   const frame = section().querySelector(".slides-frame");
   expect(frame?.getAttribute("aria-busy")).toBeNull();
@@ -360,7 +361,7 @@ test("a step from chapter 2 to chapter 3 after chapter 2 settled shows no indica
     titles: ["Intro", "One", "Two", "Three"],
     paragraphs: [[], ["One."], ["Two."], ["Three."]],
   };
-  open = await loaded("intro/slides/#c2", [], four);
+  open = await loaded("c2", [], four);
   await settled("c2");
   // Settling chapter 2 asked for chapter 3 (and chapter 1) ahead of time.
   expect(open.slid.asked).toContain("intro/3");

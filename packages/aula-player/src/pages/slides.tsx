@@ -1,5 +1,5 @@
-// The slides of a video, a route of the app: one slide for the title card (`#c0`), one for each
-// chapter (`#c<n>`, its card frame, with the chrome) and one for each paragraph (`#c<n>p<m>`, the
+// The slides of a video, a route of the app: one slide for the title card (`c0`), one for each
+// chapter (`c<n>`, its card frame, with the chrome) and one for each paragraph (`c<n>p<m>`, the
 // last frame that shows only its picture, the still of the engine's `paragraphs`, with its text
 // in a solid bottom band in the same frame). The page paints one slide at a time, live,
 // on its canvas with the render task's sampler and painter (render/render-task.ts): no
@@ -10,8 +10,8 @@
 // the clock on one smooth curve (#1350: 90 % of the way at 0.6 s, a long tail, settled at
 // 8 s, `slideMoveShare` of aula-video), and lands settled on the target; across chapters it cuts,
 // as the video cuts to a card. The browser only holds the canvas and the navigation: it
-// sends the target slide to the engine, and the fragment follows the slide by replace (no
-// history entry), so Back leaves the slides. The player hides and pauses here, and `main`
+// sends the target slide to the engine. The open slide is the state of the page, and the URL does not
+// change with it (ADR 48), so Back leaves the slides. The player hides and pauses here, and `main`
 // has `data-view="slides"`. The controls are the carousel's own — Previous/Next and the
 // progress dots, grouped by chapter, on one row under the frame, the Left/Right/Home/End
 // keys and swipe — never the player's.

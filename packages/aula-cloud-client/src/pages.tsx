@@ -83,8 +83,8 @@ import type {
 } from "./capabilities.ts";
 import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
 import { changesHeading, versionName, VideoChapterChanges, VideoChanges } from "./changes.tsx";
+import { InfoMenu } from "./info-menu.tsx";
 import { pageLink, visitHref } from "./links.ts";
-import { MoreMenu } from "./more-menu.tsx";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
 import { PageHeader } from "aula-ui/page-header";
 import { PLAYER_FRAME } from "./player-messages.ts";
@@ -474,7 +474,9 @@ function Warnings({
   const page = start / size + 1;
   return (
     <section aria-label="Warnings" className="flex flex-col gap-2">
-      <Text variant="heading">Warnings ({String(total)})</Text>
+      <Text variant="heading" as="h2">
+        Warnings ({String(total)})
+      </Text>
       {items.length === 0 ? (
         <p className="text-kumo-subtle">No warnings to show.</p>
       ) : (
@@ -936,14 +938,16 @@ function HeadBanner({
   );
 }
 
-/** The actions of a draft. **Publish** is the main one. The other ones are in a menu; when Rename is
- * the only one, it is a button. */
+/** The actions of a draft. **Publish** is the main one. The other ones are in a menu, with Info. */
 function DraftActions({
   capabilities,
-  draft: { address, branch, commit, name, state, check, base },
+  draft: { bar, address, branch, commit, name, state, check, base, info },
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly draft: Pick<BranchProps, "address" | "branch" | "commit" | "name" | "state" | "check" | "base">;
+  readonly draft: Pick<
+    BranchProps,
+    "bar" | "address" | "branch" | "commit" | "name" | "state" | "check" | "base" | "info"
+  >;
 }) {
   const publish = useAction(capabilities, "/actions/draft/publish");
   const close = useAction(capabilities, "/actions/draft/close");
@@ -967,9 +971,9 @@ function DraftActions({
           Publish
         </Button>
       )}
-      {state === "open" ? (
-        <MoreMenu name={name}>
-          <DropdownMenu.Item onClick={() => setRenaming(true)}>Rename</DropdownMenu.Item>
+      <InfoMenu name={name} info={info} app={bar.about.version}>
+        <DropdownMenu.Item onClick={() => setRenaming(true)}>Rename</DropdownMenu.Item>
+        {state === "open" && (
           <DropdownMenu.Item
             variant="danger"
             disabled={close.pending}
@@ -977,12 +981,8 @@ function DraftActions({
           >
             Close
           </DropdownMenu.Item>
-        </MoreMenu>
-      ) : (
-        <Button variant="secondary" size="lg" onClick={() => setRenaming(true)}>
-          Rename
-        </Button>
-      )}
+        )}
+      </InfoMenu>
       <RenameDialog
         name={name}
         pending={rename.pending}
@@ -1016,7 +1016,7 @@ export function Branch({
   changes,
   base,
   refused,
-  behind,
+  info,
 }: BranchProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const [view, setView] = useState<PageView>("changes");
   const when = (
@@ -1060,11 +1060,13 @@ export function Branch({
           />
         }
       >
-        <DraftActions capabilities={capabilities} draft={{ address, branch, commit, name, state, check, base }} />
+        <DraftActions
+          capabilities={capabilities}
+          draft={{ bar, address, branch, commit, name, state, check, base, info }}
+        />
       </PageHeader>
       <div className={REVIEW}>
         {refused != null && <Banner variant="error" description={refused} />}
-        {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
         {check.state === "building" && <ReloadWhileBuilding />}
         {bar.codeMode && (check.state === "failed" || check.state === "refused" || check.state === "stopped") && (
           <Part label="Errors" title="Errors">
@@ -1381,11 +1383,13 @@ export function Commit({
   commit,
   changes,
   base,
-  behind,
+  info,
   retryable,
 }: CommitProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  // The body of a commit of main is the trailers of its version: ids, for code mode.
-  const body = bar.codeMode || branch !== "main" ? commitBody(commit.message) : "";
+  // The body of a commit of main is the trailers of its version: ids, for code mode. Its line `Aula:` is
+  // in Info.
+  const text = commitBody(commit.message);
+  const body = branch !== "main" ? text : bar.codeMode ? text.replace(/^Aula: .*\n?/m, "") : "";
   const latest = newestBuild(commit.builds);
   const retry = useAction(capabilities, "/actions/build/retry");
   return (
@@ -1395,11 +1399,12 @@ export function Commit({
           {commitSubject(commit.message)}
         </Text>
         {bar.codeMode && <CheckBadge check={commit.check} />}
-        <span className="ml-auto">
+        <span className="ml-auto flex items-center gap-2">
           <OpenVideo
             capabilities={capabilities}
             {...openVideoOf(commit.check, commit.videos[0]?.link, commit.builds)}
           />
+          {info != null && <InfoMenu name={commitSubject(commit.message)} info={info} app={bar.about.version} />}
         </span>
       </div>
       {commit.check.state === "building" && <ReloadWhileBuilding />}
@@ -1435,7 +1440,6 @@ export function Commit({
           </>
         )}
       </div>
-      {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
       {bar.codeMode &&
         (commit.check.state === "failed" || commit.check.state === "refused" || commit.check.state === "stopped") && (
           <CheckText>{commit.check.errors}</CheckText>
@@ -1687,6 +1691,7 @@ export function Build({
   build,
   warnings,
   name,
+  info,
   retryable,
 }: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const retry = useAction(capabilities, "/actions/build/retry");
@@ -1700,16 +1705,18 @@ export function Build({
         </Text>
         <BuildStateBadge build={build} />
         {bar.codeMode && <CodeId>{`${build.commit.slice(0, 7)} #${String(build.n)}`}</CodeId>}
-        <Button
-          variant="secondary"
-          className="ml-auto"
-          onClick={() => void retry.submit(retryOf(build, "build"))}
-          loading={retry.pending}
-          disabled={!retryable}
-          title={retryable ? undefined : RETRY_LATER}
-        >
-          Retry
-        </Button>
+        <span className="ml-auto flex items-center gap-2">
+          <Button
+            variant="secondary"
+            onClick={() => void retry.submit(retryOf(build, "build"))}
+            loading={retry.pending}
+            disabled={!retryable}
+            title={retryable ? undefined : RETRY_LATER}
+          >
+            Retry
+          </Button>
+          {info != null && <InfoMenu name={`the build of ${name}`} info={info} app={bar.about.version} />}
+        </span>
       </div>
       {(bar.codeMode || shownStep != null) && (
         <dl className={FACTS}>
@@ -1780,12 +1787,6 @@ export function Build({
                 <Link capabilities={capabilities} {...pageLink(video.link)} className={LINK}>
                   {video.title}
                 </Link>
-                {build.picks?.[video.video] != null && (
-                  <span className="ml-3 text-kumo-subtle">
-                    Initial narrator {build.picks[video.video]?.narrator} · Pre-narrators{" "}
-                    {build.picks[video.video]?.preNarrators.join(", ")}
-                  </span>
-                )}
               </li>
             ))}
           </ul>
@@ -1871,7 +1872,7 @@ export function History({
 /** The page of one version: who published it, when, and from which draft, then the same tabs as
  * the page of a draft (Changes from the version before it, the default, and its Videos). A version
  * is read-only: it has no Publish and no Close. Code mode adds the ids, the commits that it
- * squashed, its aula, its commits, and the code diff against the version before it. */
+ * squashed, and the code diff against the version before it. */
 export function Version({
   capabilities,
   bar,
@@ -1881,6 +1882,7 @@ export function Version({
   current,
   changes,
   base,
+  info,
 }: VersionProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const [view, setView] = useState<PageView>("changes");
   return (
@@ -1921,7 +1923,9 @@ export function Version({
             ]}
           />
         }
-      />
+      >
+        {info != null && <InfoMenu name={`version ${String(version.number)}`} info={info} app={bar.about.version} />}
+      </PageHeader>
       <div className={REVIEW}>
         <div className="flex flex-col gap-4">
           <PageTabs capabilities={capabilities} label="Version views" current={view} tabs={VIEW_TABS} onTab={setView} />
@@ -1953,8 +1957,6 @@ export function Version({
         )}
         {bar.codeMode && (
           <dl className={FACTS}>
-            <dt className="text-kumo-subtle">aula</dt>
-            <dd>{version.aula}</dd>
             <dt className="text-kumo-subtle">Commit</dt>
             <dd className="font-mono">{version.commit}</dd>
             <dt className="text-kumo-subtle">Source</dt>
@@ -2062,11 +2064,6 @@ export function VideoDiff({
           <p>
             {base.kind === "version" ? videoChangesLine(video) : plural(video.chapters.length, "chapter", "chapters")}
           </p>
-          {changes.many && changes.aula != null && (
-            <p className="text-kumo-subtle">
-              Built with aula {changes.aula.to}, was {changes.aula.from}.
-            </p>
-          )}
         </div>
         <div className={`rounded-lg px-4 pt-3 pb-1 ${SURFACE}`}>
           <VideoChapterChanges capabilities={capabilities} video={video} codeMode={bar.codeMode} many={changes.many} />
