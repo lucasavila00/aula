@@ -50,6 +50,6 @@ export async function chapterReadings(
     const text = reads.get(chapter)?.value;
     const cue =
       line == null || text == null ? undefined : planned(capabilities, () => engine.paragraphCue(text, name, line));
-    return engine.chapterReadings(project.language, title, script[chapter] ?? [], text ?? undefined, cue);
+    return engine.chapterReadings(project.language, title, script[chapter] ?? [], text, cue);
   });
 }

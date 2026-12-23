@@ -245,7 +245,6 @@ export async function runCommand(
     return (await diffSnapshots(capabilities, options.base, options.head)) ? 0 : 1;
   }
   if (command === "tokens") {
-    // With a chapter, it reads the `say`s of the video.
     // With --video, the texts are read with the lexicon of that video, in its language: a test of a
     // reading. With no --video, --language gives the language, with no lexicon.
     const given = args.values.get("--language");
@@ -254,38 +253,31 @@ export async function runCommand(
     const videoId = videoArg == null ? undefined : String(videoArg);
     const chapters = args.positional.length > 0;
     const chosen = planned(capabilities, () => engine.engine.tokensLanguage(language, videoId, chapters));
-    if (chapters) return await runOfVideo(capabilities, cwd, command, args);
-    if (videoId == null) {
+    if (!chapters && videoId == null) {
       const read = tokensFor(capabilities, chosen ?? fault("aula tokens needs --language"), {});
       return (await tokens(capabilities, read, lines())) ? 0 : 1;
     }
-    // The lexicon and the language of the video only: no chapter loads.
-    const repository = repositoryOf(cwd, args);
-    const found = await withRepository(
-      capabilities,
-      cwd,
-      repository,
-      { rules: true, folderLabel: relative(cwd, repository) || ".", command, only: videoId, one: true },
-      async (built): Promise<Either<Diagnostic[], LazyVideo>> => ({
-        _tag: "Right",
-        right: selectVideo(built),
-      }),
-    );
-    if (found._tag === "Left") throw new Problems(found.left);
-    const video = found.right;
-    const read = tokensFor(capabilities, video.language, video.theme.narration.lexicon);
-    return (await tokens(capabilities, read, lines())) ? 0 : 1;
+    // With a chapter, it is a command of one video, below.
+    if (!chapters) {
+      // The lexicon and the language of the video only: no chapter loads.
+      const repository = repositoryOf(cwd, args);
+      const found = await withRepository(
+        capabilities,
+        cwd,
+        repository,
+        { rules: true, folderLabel: relative(cwd, repository) || ".", command, only: videoId, one: true },
+        async (built): Promise<Either<Diagnostic[], LazyVideo>> => ({
+          _tag: "Right",
+          right: selectVideo(built),
+        }),
+      );
+      if (found._tag === "Left") throw new Problems(found.left);
+      const video = found.right;
+      const read = tokensFor(capabilities, video.language, video.theme.narration.lexicon);
+      return (await tokens(capabilities, read, lines())) ? 0 : 1;
+    }
   }
-  return await runOfVideo(capabilities, cwd, command, args);
-}
-
-/** Runs the command `command` of one video: the video of the repository, or `--video <id>` of its series. */
-async function runOfVideo(
-  capabilities: Capabilities<CommandCapability>,
-  cwd: string,
-  command: CommandName,
-  args: Args,
-): Promise<number> {
+  // The commands of one video: the video of the repository, or `--video <id>` of its series.
   const repository = repositoryOf(cwd, args);
   const videoArg = args.values.get("--video");
   const found = await withRepository(
