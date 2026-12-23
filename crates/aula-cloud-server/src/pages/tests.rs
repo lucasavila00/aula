@@ -431,13 +431,16 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["info"], info);
     let (_, props) = install.page("/builds").await;
     assert_eq!(props["builds"].as_array().unwrap().len(), 3);
+    let published = json!(["main", "ana/bonds", 1]);
+    let row = &props["builds"][1];
+    assert_eq!(json!([row["branch"], row["draft"], row["version"]]), published);
     let (_, props) = install.page("/projects/finance/builds").await;
-    assert_eq!(props["builds"][1]["version"], 1);
-    for path in ["/deployments", "/projects/finance/deployments"] {
-        let (_, props) = install.page(path).await;
-        assert_eq!(props["deployments"].as_array().unwrap().len(), 1);
-        assert_eq!(props["deployments"][0]["draft"], "ana/bonds");
-    }
+    let row = &props["builds"][1];
+    assert_eq!(json!([row["branch"], row["draft"], row["version"]]), published);
+    assert_eq!(
+        (&props["builds"][0]["draft"], &props["builds"][2]["draft"]),
+        (&json!(null), &json!(null))
+    );
     let (_, props) = install.page(&format!("/projects/finance/builds/{second}/1")).await;
     assert_eq!(props["info"], info);
     assert_eq!(props["build"]["steps"], json!([{ "step": "aula check", "ms": 12.5 }]));
@@ -1053,7 +1056,7 @@ async fn the_number_of_open_drafts() {
     let (_, home) = install.page("/").await;
     assert_eq!(home["projects"][0]["openDrafts"], 1);
     assert_eq!(home["connector"], "http://app.test/mcp");
-    for tab in ["", "/drafts", "/history", "/tree", "/builds", "/deployments"] {
+    for tab in ["", "/drafts", "/history", "/tree", "/builds"] {
         let (_, props) = install.page(&format!("/projects/finance{tab}")).await;
         assert_eq!(props["project"]["openDrafts"], 1, "{tab}");
     }
@@ -1202,7 +1205,7 @@ async fn the_addresses_of_a_project() {
     };
     let mut paths: Vec<_> = ["", "/drafts", "/history", "/history/1", "/tree", "/tree/main/videos"]
         .into_iter()
-        .chain(["/blob/main/videos/index.ts", "/builds", "/deployments", "/drafts/ana/bonds"])
+        .chain(["/blob/main/videos/index.ts", "/builds", "/drafts/ana/bonds"])
         .chain(["/changes/bonds/ana/bonds", "/commits/ana/bonds", "/history/1/changes/bonds"])
         .map(|rest| ("/projects/", rest.to_owned()))
         .collect();
@@ -1228,7 +1231,7 @@ async fn the_addresses_of_a_project() {
         link("/r/finance%2Fbonds/?t=1").await,
         (SEE, Some("/r/money-course/bonds/?t=1".to_owned()))
     );
-    for path in ["/", "/builds", "/deployments"] {
+    for path in ["/", "/builds"] {
         let body = String::from_utf8(install.get(path).await.1).unwrap();
         assert!(body.contains("money-course") && !body.contains(finance.as_str()), "{path}");
     }

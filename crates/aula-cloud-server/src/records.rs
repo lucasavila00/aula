@@ -141,19 +141,14 @@ impl Server {
         builds!("WHERE id = ?", id).fetch_optional(&self.database).await
     }
 
-    /// The 50 newest builds of the projects that are not archived: of one project and of one
-    /// branch, when these are given.
-    pub async fn builds(
-        &self,
-        project: Option<&ProjectId>,
-        branch: Option<&str>,
-    ) -> Result<Vec<Build>> {
+    /// The 50 newest builds of the projects that are not archived: of one project, when
+    /// it is given.
+    pub async fn builds(&self, project: Option<&ProjectId>) -> Result<Vec<Build>> {
         builds!(
-            "WHERE (?1 IS NULL OR project = ?1) AND (?2 IS NULL OR branch = ?2)
+            "WHERE (?1 IS NULL OR project = ?1)
              AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)
              ORDER BY created_at DESC, id DESC LIMIT 50",
             project,
-            branch,
         )
         .fetch_all(&self.database)
         .await
