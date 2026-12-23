@@ -15,6 +15,9 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read # the image on ghcr.io
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -148,3 +151,20 @@ jobs:
           done
       - name: Publish the release
         run: gh release edit "$GITHUB_REF_NAME" --draft=false
+
+  # What people get from npm, GitHub and ghcr.io is this release. It only reads.
+  released:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read # the image on ghcr.io
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+      - run: node packages/dev-scripts/release-versions-check.ts after "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
