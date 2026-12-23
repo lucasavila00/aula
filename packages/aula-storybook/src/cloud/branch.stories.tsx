@@ -22,6 +22,7 @@ import {
   branchOlderAula,
   branchPublishRefused,
   branchStopped,
+  branchWarnings,
   designBuilding,
   designCodeMode,
   designCodeModeFailed,

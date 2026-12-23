@@ -1251,7 +1251,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("the preview link of a commit stays on the app and plays in its frame", async () => {
     const single = await frameUrlOf(`${APP}/r/onboarding/@${firstWeek}/`, session);
-    expect(new URL(single).pathname).toMatch(/^\/s\/[^/]+\/$/);
+    expect(new URL(single).pathname).toMatch(/^\/s\/[^/]+\/two-columns-short\/$/);
     const link = preview("maria/two-columns", "two-columns");
     const target = await fetch(link, {
       redirect: "manual",
