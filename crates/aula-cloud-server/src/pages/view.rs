@@ -1,18 +1,17 @@
 //! What more than one page reads: the top bar, a project, the check of a commit, and the videos of a
 //! build.
 
-use std::collections::{HashMap, HashSet};
 use std::io;
 use std::ops::Deref;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildRow, BuildState, Check, DraftState, Info, InfoVoices, ProjectHead, RepositoryPath,
-    Squashed, TabChapter, TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarUp,
-    Video, VideoLink,
+    BuildRow, BuildState, Check, DraftState, Info, InfoVoices, ProjectHead, ProjectPath, Squashed,
+    TabChapter, TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarUp, Video,
+    VideoLink,
 };
 use aula_contract::BuildVideo;
-use aula_git_server::{CommitId, Refs, Repository, RepositoryId, Version};
+use aula_git_server::{CommitId, Refs, Repository, Version};
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 use chrono::{DateTime, SecondsFormat, Utc};
@@ -21,20 +20,17 @@ use super::drafts::state_of;
 use super::projects::{head_of, published};
 use super::{COMPONENT, WebApp};
 use crate::answer::Failure;
-use crate::records::{Build, current, name_of};
+use crate::projects::{Address, ProjectId, ProjectRow};
+use crate::records::{Build, current};
 use crate::server::Server;
 use crate::sign_in::Person;
 use crate::stored::{BuildResult, End, Site, seconds, times};
 
-/// What a request reads first: who asks, and the projects.
+/// What a request reads first: who asks.
 pub struct View {
     pub server: Arc<Server>,
     person: Option<Person>,
     code_mode: bool,
-    archived: HashSet<String>,
-    names: HashMap<String, String>,
-    /// The projects that are not archived.
-    pub projects: Vec<RepositoryId>,
 }
 
 /// Reads the disk or runs git. The other requests go on.
@@ -47,14 +43,19 @@ pub fn missing(message: impl Into<String>) -> Reply {
     failure(StatusCode::NOT_FOUND, message)
 }
 
+/// The path of the pages of a project, at its main address.
+pub fn path_of(address: &Address) -> ProjectPath {
+    ProjectPath { address: address.to_string() }
+}
+
 /// The link of a project.
-pub fn project_href(repository: &str) -> String {
-    aula_cloud_contract::REPOSITORY.href(&RepositoryPath { repository: repository.to_owned() }, &())
+pub fn project_href(address: &Address) -> String {
+    aula_cloud_contract::PROJECT.href(&path_of(address), &())
 }
 
 /// The link of the drafts of a project.
-pub fn drafts_href(repository: &str) -> String {
-    aula_cloud_contract::DRAFTS.href(&RepositoryPath { repository: repository.to_owned() }, &())
+pub fn drafts_href(address: &Address) -> String {
+    aula_cloud_contract::DRAFTS.href(&path_of(address), &())
 }
 
 /// A time of git as the web app reads it: `2026-12-18T14:05:00.000Z`.
@@ -113,9 +114,11 @@ pub fn behind(server: &Server, site: Option<&Site>) -> Option<String> {
     ))
 }
 
-/// A project that a page shows: its git repository.
+/// A project that a page shows, with its git repository.
 pub struct Project {
-    pub id: String,
+    pub id: ProjectId,
+    /// The main address.
+    pub address: Address,
     pub name: String,
     pub refs: Refs,
     git: Repository,
@@ -160,16 +163,7 @@ impl View {
             Some(person) => server.code_mode(&person.user).await?,
             None => false,
         };
-        let archived = server.archived().await?;
-        let names = server.repository_names().await?;
-        let mut projects = reading(|| server.repositories.ids())?;
-        projects.retain(|id| !archived.contains(id.as_str()));
-        Ok(Self { server, person, code_mode, archived, names, projects })
-    }
-
-    /// The name of a project: what people read.
-    pub fn name_of(&self, repository: &str) -> String {
-        name_of(&self.names, repository)
+        Ok(Self { server, person, code_mode })
     }
 
     /// The key of the data of the person who asks. The guard lets only a person through.
@@ -182,21 +176,11 @@ impl View {
         self.person.as_ref().map_or(0, |person| person.sign_in)
     }
 
-    pub fn is_archived(&self, repository: &str) -> bool {
-        self.archived.contains(repository)
-    }
-
-    /// The project `id`, or the answer when there is none.
-    pub fn project(&self, id: &str) -> Result<Project, Reply> {
-        const RULE: &str =
-            "An ID has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
-        let repository = RepositoryId::parse(id).ok_or_else(|| missing(RULE))?;
-        let found = if self.is_archived(id) {
-            None
-        } else {
-            self.server.project(&repository, self.name_of(id))?
-        };
-        found.ok_or_else(|| missing(format!("there is no project {id}")))
+    /// The project that `address` opens, or the answer when there is none.
+    pub async fn project(&self, address: &str) -> Result<Project, Reply> {
+        let row = self.server.project_at(address).await?.filter(|row| !row.archived);
+        let found = row.map(|row| self.server.open_project(row)).transpose()?.flatten();
+        found.ok_or_else(|| missing(format!("there is no project {address}")))
     }
 
     /// The top bar of a page below `up`.
@@ -232,8 +216,8 @@ impl View {
     }
 
     /// The top bar of a page below a project. `href` is the tab of the project that has the page.
-    pub fn bar_in_project(&self, repository: &str, href: String) -> TopBarData {
-        self.bar(Some(TopBarUp { project: Some(self.name_of(repository)), href }))
+    pub fn bar_in_project(&self, project: &Project, href: String) -> TopBarData {
+        self.bar(Some(TopBarUp { project: Some(project.name.clone()), href }))
     }
 
     /// The URL of the MCP server of the app.
@@ -243,18 +227,24 @@ impl View {
 
     /// The head of a tab of a project.
     pub async fn head_of(&self, project: &Project) -> Result<ProjectHead, Reply> {
-        Ok(head_of(project, &published(&self.server, project).await?))
+        Ok(head_of(&self.server, project, &published(&self.server, project).await?))
     }
 
-    /// The row of a build in a list. `versions` are those of its project.
-    pub fn row_of(&self, build: &Build, versions: &[Version]) -> BuildRow {
+    /// The rows of the builds of a project. `versions` are those of the project.
+    pub fn rows_of(project: &Project, builds: &[Build], versions: &[Version]) -> Vec<BuildRow> {
+        let row = |build| Self::row_of(&project.address, &project.name, build, versions);
+        builds.iter().map(row).collect()
+    }
+
+    /// The row of a build in a list. `address`, `name` and `versions` are those of its project.
+    pub fn row_of(address: &Address, name: &str, build: &Build, versions: &[Version]) -> BuildRow {
         let version = versions
             .iter()
             .find(|version| build.branch == "main" && version.commit.as_str() == build.commit);
         BuildRow {
-            id: build.id.clone(),
-            project: build.repository.clone(),
-            project_name: self.name_of(&build.repository),
+            id: build.name(address),
+            address: address.to_string(),
+            project_name: name.to_owned(),
             branch: build.branch.clone(),
             commit: build.commit.clone(),
             n: build.n,
@@ -289,11 +279,12 @@ struct Passed {
 
 /// The reads of git and of the stored files of the builds.
 impl Server {
-    /// The project of a repository. It can be archived.
-    pub fn project(&self, id: &RepositoryId, name: String) -> io::Result<Option<Project>> {
+    /// A project with its git repository. It can be archived.
+    pub fn open_project(&self, project: ProjectRow) -> io::Result<Option<Project>> {
+        let ProjectRow { id, address, name, .. } = project;
         reading(|| {
-            let Some(git) = self.repositories.read(id)? else { return Ok(None) };
-            Ok(Some(Project { id: id.as_str().to_owned(), name, refs: git.refs()?, git }))
+            let Some(git) = self.repositories.read(id.repository())? else { return Ok(None) };
+            Ok(Some(Project { id, address, name, refs: git.refs()?, git }))
         })
     }
 
@@ -334,7 +325,8 @@ impl Server {
             return Ok(None);
         };
         let site = self.site(build)?;
-        let site = site.ok_or_else(|| io::Error::other(format!("{} has no site", build.id)))?;
+        let site =
+            site.ok_or_else(|| io::Error::other(format!("{} has no site", build.id.key())))?;
         Ok(Some(Passed { videos, site }))
     }
 
@@ -359,16 +351,26 @@ impl Server {
         })
     }
 
-    /// The link of a video: of a commit, or of `main` when `commit` is `None`.
-    pub fn video_link(&self, repository: &str, commit: Option<&str>, video: &str) -> String {
+    /// The link of the videos of a commit, or of `main` when `commit` is `None`.
+    pub fn site_link(&self, address: &Address, commit: Option<&str>) -> String {
         let app = &self.settings.app.url;
         let commit = commit.map(|commit| format!("@{commit}/")).unwrap_or_default();
-        format!("{app}/r/{repository}/{commit}{video}/")
+        format!("{app}/r/{address}/{commit}")
     }
 
-    /// The videos of a build, with the links of its commit, or of `main` when `commit` is `None`. Only
-    /// a build that passed has videos.
-    pub fn videos(&self, build: Option<&Build>, commit: Option<&str>) -> io::Result<Vec<Video>> {
+    /// The link of a video: of a commit, or of `main` when `commit` is `None`.
+    pub fn video_link(&self, address: &Address, commit: Option<&str>, video: &str) -> String {
+        format!("{}{video}/", self.site_link(address, commit))
+    }
+
+    /// The videos of a build of the project at `address`, with the links of its commit, or of `main` when
+    /// `commit` is `None`. Only a build that passed has videos.
+    pub fn videos(
+        &self,
+        address: &Address,
+        build: Option<&Build>,
+        commit: Option<&str>,
+    ) -> io::Result<Vec<Video>> {
         let Some(build) = build else { return Ok(Vec::new()) };
         let Some(Passed { videos, site }) = self.passed(build)? else { return Ok(Vec::new()) };
         let videos = videos.into_iter().map(|id| {
@@ -377,23 +379,23 @@ impl Server {
                 title: known.title.clone(),
                 description: known.description.clone(),
                 chapters: known.chapters,
-                link: self.video_link(&build.repository, commit, &id),
-                still: still_url(&build.repository, known),
+                link: self.video_link(address, commit, &id),
+                still: still_url(address, known),
                 video: id,
             })
         });
         videos.collect()
     }
 
-    /// The videos of a build that passed, for the tab Videos.
-    pub fn tab_videos(&self, build: &Build) -> io::Result<Option<TabVideos>> {
+    /// The videos of a build of the project at `address` that passed, for the tab Videos.
+    pub fn tab_videos(&self, address: &Address, build: &Build) -> io::Result<Option<TabVideos>> {
         let result = self.result(build)?.map(|result| result.end);
         let Some(End::Passed { snapshot, .. }) = result else { return Ok(None) };
         let site = self.site(build)?;
         let videos = snapshot.videos.into_iter().map(|video| {
             let known = site.as_ref().and_then(|site| site.video(&video.id));
             let known = known.ok_or_else(|| no_video(build, &video.id))?;
-            let link = self.video_link(&build.repository, Some(&build.commit), &video.id);
+            let link = self.video_link(address, Some(&build.commit), &video.id);
             let (seconds, starts) = (seconds(&video), times(&video));
             let chapters = video.chapters.into_iter().zip(starts).map(|(chapter, start)| {
                 let link = link.clone();
@@ -402,7 +404,7 @@ impl Server {
             Ok(TabVideo {
                 chapters: chapters.collect(),
                 seconds,
-                still: still_url(&build.repository, known),
+                still: still_url(address, known),
                 id: video.id,
                 title: video.title,
                 link,
@@ -418,13 +420,13 @@ impl Server {
 }
 
 fn no_video(build: &Build, video: &str) -> io::Error {
-    io::Error::other(format!("the site of the build {} has no video {video}", build.id))
+    io::Error::other(format!("the site of the build {} has no video {video}", build.id.key()))
 }
 
-fn still_url(repository: &str, video: &BuildVideo) -> String {
+fn still_url(address: &Address, video: &BuildVideo) -> String {
     let name = video.thumbnail.as_deref().unwrap_or_default();
     let name = percent_encoding::utf8_percent_encode(name, COMPONENT);
-    format!("/stills/{repository}/{name}")
+    format!("/stills/{address}/{name}")
 }
 
 /// The links of `videos`.

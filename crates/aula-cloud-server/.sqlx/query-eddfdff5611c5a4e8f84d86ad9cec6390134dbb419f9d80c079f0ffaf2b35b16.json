@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE project_addresses SET main = 0 WHERE project = ? AND main = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "eddfdff5611c5a4e8f84d86ad9cec6390134dbb419f9d80c079f0ffaf2b35b16"
+}

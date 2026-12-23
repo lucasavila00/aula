@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 
 use aula_inertia::{
-    Action, App, Fault, Inertia, Page, Props, Reply, Request, away, failure, page_at, redirect,
+    Action, App, Fault, Inertia, Page, Props, Reply, Request, away, failure, page_again, page_at,
+    redirect,
 };
 use axum::Router;
 use axum::extract::State;
@@ -19,8 +20,6 @@ const ORIGIN: &str = "https://app.example";
 #[derive(Serialize)]
 struct HomeProps {
     title: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    errors: Option<HomeErrors>,
 }
 
 #[derive(Serialize)]
@@ -159,7 +158,7 @@ impl App for Server {
 }
 
 async fn home(_: Server, _: Request, (): (), (): ()) -> Result<HomeProps, Reply> {
-    Ok(HomeProps { title: "Home", errors: None })
+    Ok(HomeProps { title: "Home" })
 }
 
 async fn branch(_: Server, _: Request, path: Branch, (): ()) -> Result<Branch, Reply> {
@@ -192,12 +191,7 @@ async fn publish(_: Server, request: Request, body: PublishDraft) -> Result<Repl
         }
         Some("reply=failure") => return Err(failure(StatusCode::UNPROCESSABLE_ENTITY, "no")),
         Some("reply=page") => page_at(&BRANCH, &path, &(), &path),
-        Some("reply=errors") => page_at(
-            &HOME,
-            &(),
-            &(),
-            &HomeProps { title: "Home", errors: Some(HomeErrors { id: "taken" }) },
-        ),
+        Some("reply=errors") => page_again("/", &HomeErrors { id: "taken" }),
         _ => redirect(COMMITS.href(&path, &CommitsSearch { offset: Some(30.0), view: None })),
     })
 }

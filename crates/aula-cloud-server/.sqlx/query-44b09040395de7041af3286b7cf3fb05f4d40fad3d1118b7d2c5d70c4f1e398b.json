@@ -1,0 +1,57 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT projects.id AS \"id: ProjectId\", main.address AS \"address: Address\", projects.name,\n                 FALSE AS \"archived: bool\"\n               FROM projects JOIN project_addresses main ON main.project = projects.id AND main.main = 1\n               WHERE projects.archived_at IS NULL ORDER BY main.address COLLATE NOCASE, main.address",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: ProjectId",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "address: Address",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_addresses",
+            "name": "address"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "archived: bool",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "44b09040395de7041af3286b7cf3fb05f4d40fad3d1118b7d2c5d70c4f1e398b"
+}

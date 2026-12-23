@@ -13,7 +13,7 @@ use std::time::Duration;
 use aula_cloud_build::State;
 use aula_cloud_contract::{Page, Warning};
 use aula_contract::Finding;
-use aula_git_server::{CommitId, RepositoryId};
+use aula_git_server::CommitId;
 use serde_json::json;
 use tokio::sync::{OwnedSemaphorePermit, watch};
 use tokio::time::timeout;
@@ -22,7 +22,8 @@ use crate::answer::Failure;
 use crate::making::make;
 use crate::pages::view::reading;
 use crate::paging::page;
-use crate::records::{Build, current};
+use crate::projects::{ProjectId, ProjectRow};
+use crate::records::{Build, BuildId, current, newest};
 use crate::server::Server;
 use crate::steps::Steps;
 use crate::stored::{BuildResult, End};
@@ -34,7 +35,7 @@ const RUNNING: Duration = Duration::from_secs(60 * 60);
 
 /// A push that moved a draft.
 pub struct Pushed {
-    pub repository: RepositoryId,
+    pub project: ProjectId,
     /// The draft, with no `refs/heads/`.
     pub branch: String,
     pub commit: CommitId,
@@ -44,7 +45,7 @@ pub struct Pushed {
 
 /// A build to run.
 pub struct Order {
-    pub repository: RepositoryId,
+    pub project: ProjectId,
     pub branch: String,
     pub commit: CommitId,
     /// 1 for the first build of the commit, then one more for each retry.
@@ -52,29 +53,41 @@ pub struct Order {
 }
 
 impl Order {
-    /// The id of the build: `<repository>@<commit>/<n>`.
-    pub fn id(&self) -> String {
-        format!("{}@{}/{}", self.repository, self.commit, self.n)
+    /// The id of the build.
+    pub fn id(&self) -> BuildId {
+        BuildId::of(&self.project, self.commit.as_str(), self.n)
     }
 }
 
 /// Starts the first build of the commit of a push. It does not wait for the build. A second call for
 /// the same commit does nothing.
 pub async fn accept(server: &Arc<Server>, pushed: Pushed) -> Result<(), Failure> {
-    let Pushed { repository, branch, commit, person } = pushed;
-    start(server, Order { repository, branch, commit, n: 1 }, person).await?;
+    let Pushed { project, branch, commit, person } = pushed;
+    start(server, Order { project, branch, commit, n: 1 }, person).await?;
     Ok(())
 }
 
-/// The build `id` that an agent names, or why there is none for it.
-pub async fn known(server: &Server, id: &str) -> Result<Result<Build, String>, Failure> {
-    let Some(build) = server.build(id).await? else {
-        return Ok(Err(format!("there is no build {id}")));
-    };
-    if server.archived().await?.contains(&build.repository) {
-        return Ok(Err(format!("the repository {} is archived", build.repository)));
+/// The build `<address>@<commit>/<n>` that an agent names, with its project, or why there is none for it.
+pub async fn known(
+    server: &Server,
+    name: &str,
+) -> Result<Result<(ProjectRow, Build), String>, Failure> {
+    let none = || Ok(Err(format!("there is no build {name}")));
+    let Some((address, commit, n)) = parts(name) else { return none() };
+    let Some(project) = server.project_at(address).await? else { return none() };
+    let build = server.build(&BuildId::of(&project.id, commit, n)).await?;
+    let Some(build) = build else { return none() };
+    if project.archived {
+        return Ok(Err(format!("the project {address} is archived")));
     }
-    Ok(Ok(build))
+    Ok(Ok((project, build)))
+}
+
+/// The address, the commit and the number of the name of a build.
+fn parts(name: &str) -> Option<(&str, &str, i64)> {
+    let (address, rest) = name.split_once('@')?;
+    let (commit, n) = rest.split_once('/')?;
+    Some((address, commit, n.parse().ok()?))
 }
 
 /// The page at `cursor` of the warnings that have this video and this rule: `None` keeps each one.
@@ -100,74 +113,66 @@ fn warning(Finding { video, chapter, message, fix, rule }: Finding) -> Warning {
     Warning { video, chapter, message, fix: fix.filter(|fix| !fix.is_empty()), rule }
 }
 
-/// Starts the next build of the commit of the build `id`, when its newest build is ended: the id of
+/// Starts the next build of the commit `commit` of a project, when its newest build is ended: the id of
 /// the new build, or why there is none. `person` retries, and the build counts for their hour.
 pub async fn retry(
     server: &Arc<Server>,
-    id: &str,
+    project: &ProjectRow,
+    commit: &str,
     person: String,
-) -> Result<Result<String, String>, Failure> {
-    let Build { repository, commit, .. } = match known(server, id).await? {
-        Ok(build) => build,
-        Err(reason) => return Ok(Err(reason)),
+) -> Result<Result<BuildId, String>, Failure> {
+    let address = &project.address;
+    if project.archived {
+        return Ok(Err(format!("the project {address} is archived")));
+    }
+    let builds = server.builds_of(&project.id, commit).await?;
+    let Some(newest) = newest(&builds) else {
+        return Ok(Err(format!("{address}@{commit} has no build")));
     };
-    let newest = sqlx::query!(
-        r#"SELECT branch, n, state FROM builds WHERE repository = ? AND "commit" = ?
-           ORDER BY n DESC LIMIT 1"#,
-        repository,
-        commit,
-    )
-    .fetch_one(&server.database)
-    .await?;
-    if ["accepted", "queued", "running"].contains(&&*newest.state) {
+    if newest.is_active() {
         return Ok(Err(format!(
-            "{repository}@{commit} has a build that is not ended (build {} is {}): retry it when it ends",
-            newest.n, newest.state
+            "{address}@{commit} has a build that is not ended (build {} is {}): retry it when it ends",
+            newest.n,
+            serde_json::to_value(newest.state)?.as_str().unwrap_or_default(),
         )));
     }
     let order = Order {
-        repository: RepositoryId::parse(&repository).ok_or("a build has a wrong repository")?,
-        commit: CommitId::parse(&commit).ok_or("a build has a wrong commit")?,
-        branch: newest.branch,
+        project: project.id.clone(),
+        commit: CommitId::parse(commit).ok_or("a build has a wrong commit")?,
+        branch: newest.branch.clone(),
         n: newest.n + 1,
     };
     let next = order.id();
     if start(server, order, person).await? {
         return Ok(Ok(next));
     }
-    Ok(Err(format!(
-        "{repository}@{commit} has a newer build: call list, and retry its newest build"
-    )))
+    Ok(Err(format!("{address}@{commit} has a newer build: call list, and retry its newest build")))
 }
 
 /// Gives the commit of `main` that published `source` the build of `source`: the two have the same tree.
 /// Nothing when it has a build.
 pub async fn copy_to_main(
     server: &Server,
-    repository: &RepositoryId,
+    project: &ProjectId,
     source: &CommitId,
     main: &CommitId,
 ) -> Result<(), Failure> {
-    let builds = server.builds_of(repository.as_str(), source.as_str()).await?;
+    let builds = server.builds_of(project, source.as_str()).await?;
     let build = current(&builds).ok_or_else(|| format!("{source} has no build that passed"))?;
     let result = server.result(build)?;
-    let result = result.ok_or_else(|| format!("the build {} has no result", build.id))?;
-    let id = Order {
-        repository: repository.clone(),
-        branch: "main".to_owned(),
-        commit: main.clone(),
-        n: 1,
-    }
-    .id();
+    let result = result.ok_or_else(|| format!("the build {} has no result", build.id.key()))?;
+    let id =
+        Order { project: project.clone(), branch: "main".to_owned(), commit: main.clone(), n: 1 }
+            .id();
     reading(|| server.files.keep_result(&id, BuildResult { steps: Vec::new(), ..result }))?;
-    let (repository, main) = (repository.as_str(), main.as_str());
+    let main = main.as_str();
     sqlx::query!(
-        r#"INSERT INTO builds (id, repository, branch, "commit", n, state, site, warnings, created_at, queued_at, ended_at)
+        r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, warnings, created_at, queued_at, ended_at)
            SELECT ?1, ?2, 'main', ?3, 1, 'passed', ?4, ?5, now.at, now.at, now.at
            FROM (SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now') AS at) AS now
            WHERE TRUE ON CONFLICT DO NOTHING"#,
         id,
-        repository,
+        project,
         main,
         build.site,
         build.warnings,
@@ -178,12 +183,12 @@ pub async fn copy_to_main(
 }
 
 /// The build `id` when it is ended.
-pub async fn ended(server: &Server, id: &str) -> Result<Build, Failure> {
+pub async fn ended(server: &Server, id: &BuildId) -> Result<Build, Failure> {
     loop {
         let mut change = pin!(server.ended.notified());
         change.as_mut().enable();
         let build = server.build(id).await?;
-        let build = build.ok_or_else(|| format!("there is no build {id}"))?;
+        let build = build.ok_or_else(|| format!("there is no build {}", id.key()))?;
         if !build.is_active() {
             return Ok(build);
         }
@@ -195,17 +200,17 @@ pub async fn ended(server: &Server, id: &str) -> Result<Build, Failure> {
 /// one is ended. Gives whether it did.
 async fn start(server: &Arc<Server>, order: Order, person: String) -> Result<bool, Failure> {
     let id = order.id();
-    let (repository, commit) = (order.repository.as_str(), order.commit.as_str());
+    let commit = order.commit.as_str();
     let inserted = sqlx::query!(
-        r#"INSERT INTO builds (id, repository, branch, "commit", n, state, pushed_by, created_at)
+        r#"INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, created_at)
            SELECT ?1, ?2, ?3, ?4, ?5, 'accepted', ?6, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
            WHERE ?5 = 1 + (SELECT COALESCE(MAX(n), 0) FROM builds
-               WHERE repository = ?2 AND "commit" = ?4)
-             AND NOT EXISTS (SELECT 1 FROM builds WHERE repository = ?2 AND "commit" = ?4
+               WHERE project = ?2 AND "commit" = ?4)
+             AND NOT EXISTS (SELECT 1 FROM builds WHERE project = ?2 AND "commit" = ?4
                AND state IN ('accepted', 'queued', 'running'))
            ON CONFLICT DO NOTHING"#,
         id,
-        repository,
+        order.project,
         order.branch,
         commit,
         order.n,
@@ -224,7 +229,7 @@ async fn start(server: &Arc<Server>, order: Order, person: String) -> Result<boo
 /// are gone (a lost volume `builds`). Call it before the server takes a push.
 pub async fn stop_unfinished(server: &Server) -> Result<(), Failure> {
     let ids = sqlx::query_scalar!(
-        "SELECT id FROM builds WHERE state IN ('accepted', 'queued', 'running')"
+        r#"SELECT id AS "id: BuildId" FROM builds WHERE state IN ('accepted', 'queued', 'running')"#
     )
     .fetch_all(&server.database)
     .await?;
@@ -233,7 +238,7 @@ pub async fn stop_unfinished(server: &Server) -> Result<(), Failure> {
         end(server, &id, stopped(why), Vec::new(), Steps::default()).await?;
     }
     let passed = sqlx::query!(
-        r#"SELECT id, site AS "site!" FROM builds WHERE state = 'passed' AND site IS NOT NULL"#
+        r#"SELECT id AS "id: BuildId", site AS "site!" FROM builds WHERE state = 'passed' AND site IS NOT NULL"#
     )
     .fetch_all(&server.database)
     .await?;
@@ -264,7 +269,7 @@ async fn run(server: Arc<Server>, order: Order, person: String) {
         Err(error) => (stopped(format!("the build stopped:\n{error}")), None),
     };
     if let Err(error) = end(&server, &id, ended, warnings, steps).await {
-        eprintln!("aula-cloud error: the build {id} has no end: {error}");
+        eprintln!("aula-cloud error: the build {} has no end: {error}", id.key());
     }
 }
 
@@ -336,7 +341,7 @@ async fn work(
                 id,
             );
             if let Err(error) = update.execute(&server.database).await {
-                eprintln!("aula-cloud error: the step {step} of {id}: {error}");
+                eprintln!("aula-cloud error: the step {step} of {}: {error}", id.key());
             }
         }
     };
@@ -358,7 +363,7 @@ async fn work(
 /// Ends the build `id`: the result file, then the row. A result that is already there is the end.
 async fn end(
     server: &Server,
-    id: &str,
+    id: &BuildId,
     end: End,
     warnings: Vec<Finding>,
     steps: Steps,
@@ -389,7 +394,7 @@ async fn end(
     server.ended.notify_waiters();
     let log = json!({
         "message": "aula-cloud build ended",
-        "build": id,
+        "build": id.key(),
         "result": state,
         "error": result.end.errors(),
         "steps": result.steps,

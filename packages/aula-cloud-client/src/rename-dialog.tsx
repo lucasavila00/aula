@@ -1,4 +1,4 @@
-// The dialog that renames a project or a draft.
+// The dialog that renames a draft.
 import { Input, LayerDialog } from "@cloudflare/kumo";
 import { type FormEvent, useId } from "react";
 
@@ -9,7 +9,7 @@ function nameOf(event: FormEvent<HTMLFormElement>): string {
   return typeof name === "string" ? name.trim() : "";
 }
 
-/** The dialog that renames a project or a draft. Only the name changes: the id and the links stay. */
+/** The dialog that renames a draft. Only the name changes: the branch and the links stay. */
 export function RenameDialog({
   name,
   pending,

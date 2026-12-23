@@ -6,9 +6,10 @@ An aula-cloud install stores its data in two volumes: `data` and `builds`. [ADR 
 
 | Term | Meaning | Example |
 | --- | --- | --- |
-| `<repository>` | The id of a repository (`docs/contracts/git.md`). | `finance` |
+| `<project>` | The id of a project. A UUID. It never changes. No URL and no text for a person or an agent has it. | `6f1c2a0e-…` |
+| `<address>` | An address of a project ([Addresses](public-urls.md#addresses)). | `finance` |
 | `<commit>` | A commit id: 40 lowercase hexadecimal characters. | `3f2a…` |
-| `<build id>` | The id of a build: `<repository>@<commit>/<n>`. `<n>` is 1 for the first build of that commit, 2 for a retry, and so on. | `finance@3f2a…/1` |
+| `<build id>` | The id of a build: `<project>@<commit>/<n>`. `<n>` is 1 for the first build of that commit, 2 for a retry, and so on. People and agents see `<main address>@<commit>/<n>`. | `6f1c2a0e-…@3f2a…/1` |
 | `<site id>` | The id of the site that a build made: the SHA-256 of `<build id>`, in lowercase base32 (52 characters). | `k3j…` |
 | `<aula version>` | The version of the aula CLI that made a site. It is the id of the player of the site. | `0.46.0` |
 | `<path>` | The path of a player file in `aula-npm/`. | `assets/index-3f9a1c2b.js` |
@@ -23,7 +24,7 @@ An aula-cloud install stores its data in two volumes: `data` and `builds`. [ADR 
 | Volume | Path | What it keeps | Can it be emptied? |
 | --- | --- | --- | --- |
 | `data` | `aula-cloud.sqlite` | The database. | No. |
-| `data` | `repositories/<repository>.git` | One git repository for each repository, with the [refs and published commits](git.md). | No. |
+| `data` | `repositories/<project>.git` | The git repository of each project, with the [refs and published commits](git.md). | No. |
 | `builds` | `files/<key>` | [The files](#the-files): the results of the builds, the sites, the players, the copies of CDN files, and the narration cues. | A new build makes them again. Until then, no video plays. |
 | `builds` | `programs/aula-<aula version>` | The aula program of each version that a repository pins. | Yes. A build gets it again. |
 | `builds` | `tmp/` | The files that are being written, and the work folder of each build. | When the server is stopped. |
@@ -32,6 +33,29 @@ An aula-cloud install stores its data in two volumes: `data` and `builds`. [ADR 
 
 The database is SQLite. The migration files in `crates/aula-cloud-server/migrations/` make its tables.
 
+### `projects`
+
+One row for each project. The list of the projects comes from this table.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `id` | `TEXT`, primary key | No | `<project>` |
+| `name` | `TEXT` | No | The name that people read. |
+| `archived_by` | `TEXT` | Yes | The email of the person who archived the project, or the subject from the identity provider. It is null when the project is not archived. |
+| `archived_at` | `TEXT` | Yes | The time of the archive, ISO 8601. It is null when the project is not archived. |
+
+### `project_addresses`
+
+One row for each address of a project. A row is never deleted.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `address` | `TEXT`, primary key | No | `<address>`. The primary key gives an address to one project only. |
+| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
+| `main` | `INTEGER` | No | `1`: the main address of the project. `0`: another address. |
+
+The unique index `project_addresses_main` has `project` where `main` is 1: a project has one main address.
+
 ### `builds`
 
 One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39-cloud-build-states.md)).
@@ -39,7 +63,7 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `id` | `TEXT`, primary key | No | `<build id>` |
-| `repository` | `TEXT` | No | `<repository>` |
+| `project` | `TEXT` | No | `<project>` |
 | `branch` | `TEXT` | No | The branch of the commit: `main` or a draft. |
 | `"commit"` | `TEXT` | No | `<commit>` |
 | `n` | `INTEGER` | No | `<n>` of the build id. |
@@ -53,33 +77,14 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | `queued_at` | `TEXT` | Yes | The time when the run of the build took it, ISO 8601. |
 | `ended_at` | `TEXT` | Yes | The time when the build ended, ISO 8601. |
 
-The number `n` is unique for each repository and commit.
+The number `n` is unique for each project and commit.
 
 | Index | Columns | Unique |
 | --- | --- | --- |
-| `builds_commit_n` | `repository`, `"commit"`, `n` | Yes |
-| `builds_repository_created_at` | `repository`, `created_at` | No |
+| `builds_commit_n` | `project`, `"commit"`, `n` | Yes |
+| `builds_project_created_at` | `project`, `created_at` | No |
 | `builds_pushed_by_queued_at` | `pushed_by`, `queued_at` | No |
 | `builds_site` | `site` | No |
-
-### `archived_repositories`
-
-One row for each archived repository.
-
-| Column | Type | Null | Meaning |
-| --- | --- | --- | --- |
-| `repository` | `TEXT`, primary key | No | `<repository>` |
-| `archived_by` | `TEXT` | No | The email of the person who archived it, or the subject from the identity provider. |
-| `archived_at` | `TEXT` | No | The time, ISO 8601. |
-
-### `repository_names`
-
-The name of a repository that people read. A repository with no row has its id as its name. An archived repository keeps its row.
-
-| Column | Type | Null | Meaning |
-| --- | --- | --- | --- |
-| `repository` | `TEXT`, primary key | No | `<repository>` |
-| `name` | `TEXT` | No | The name of the repository. |
 
 ### `drafts`
 
@@ -87,11 +92,11 @@ The name of a draft that people read. A draft with no row has its branch as its 
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `repository` | `TEXT` | No | `<repository>` |
+| `project` | `TEXT` | No | `<project>` |
 | `branch` | `TEXT` | No | `<draft>` |
 | `name` | `TEXT` | No | The name of the draft. |
 
-The primary key is (`repository`, `branch`).
+The primary key is (`project`, `branch`).
 
 ### `preferences`
 
@@ -151,7 +156,7 @@ aula-cloud writes each key one time. It never changes or deletes a key.
 | Key | What it is | Format |
 | --- | --- | --- |
 | `builds/<build id>.json` | The end of a build, with the snapshot of a build that passed. The diffs read the snapshot. | JSON, `BuildResult` |
-| `stills/<repository>/<thumbnail>` | The thumbnail of a video. Builds of one repository that make the same picture share the file. | PNG |
+| `stills/<project>/<thumbnail>` | The thumbnail of a video. Builds of one project that make the same picture share the file. | PNG |
 | `sites/<site id>.tar` | The user content of a site: each file of `dist/` but `aula-npm/` and `aula-cdn/`. | tar |
 | `sites/<site id>.json` | The index of that tar. | JSON, `SiteRecord` |
 | `npm/<aula version>/<path>` | One file of the player of an aula version, from npm. | The bytes |

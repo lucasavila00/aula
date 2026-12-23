@@ -121,7 +121,7 @@ impl Keys {
         let client = register(server).await;
         let (access, refresh) = chat(server, &client).await;
         let mcp = newest(server).await;
-        let finance = aula_git_server::RepositoryId::parse("finance").unwrap();
+        let finance = server.project_at("finance").await.unwrap().unwrap().id;
         Self {
             ids: [web, mcp],
             session,
@@ -225,11 +225,11 @@ async fn row(server: &Server, id: i64) -> Option<i64> {
     row.fetch_optional(&server.database).await.unwrap()
 }
 
-/// An install with the repository `finance`.
+/// An install with the project `finance`.
 async fn start(issuer: &Provider) -> crate::pages::tests::Install {
     let install = install(issuer).await;
-    let finance = aula_git_server::RepositoryId::parse("finance").unwrap();
-    install.server.repositories.create(&finance).unwrap();
+    let finance = crate::projects::Address::parse("finance").unwrap();
+    assert!(install.server.create_project(&finance, "finance").await.unwrap());
     install
 }
 

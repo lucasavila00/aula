@@ -80,18 +80,24 @@ const DOWN: &str = "the sign-in is down: try again";
 struct People(Arc<Pushes>);
 
 impl Host for People {
-    async fn access(&self, repository: &RepositoryId, token: &str) -> Access {
+    /// The address `money` opens the repository `finance` too.
+    async fn access(&self, address: &str, token: Option<&str>) -> Access {
+        let repository = match address {
+            "money" => finance(),
+            "finance" | "old" => RepositoryId::parse(address).unwrap(),
+            _ => return Access::Missing,
+        };
         *self.0.asked.lock().unwrap() += 1;
         self.0.asks.notify_all();
         let (email, permission) = match token {
-            _ if repository.as_str() == "old" => return Access::Archived,
-            "ana" => (ANA, Permission::Write),
-            "bob" => (BOB, Permission::Write),
-            "reader" => (ANA, Permission::Read),
-            "unknown" => return Access::Unknown(DOWN.to_owned()),
+            _ if address == "old" => return Access::Archived,
+            Some("ana") => (ANA, Permission::Write),
+            Some("bob") => (BOB, Permission::Write),
+            Some("reader") => (ANA, Permission::Read),
+            Some("unknown") => return Access::Unknown(DOWN.to_owned()),
             _ => return Access::Expired,
         };
-        Access::Granted { email: email.to_owned(), permission }
+        Access::Granted { repository, email: email.to_owned(), permission }
     }
 
     async fn pushed(&self, push: Push) {
@@ -312,10 +318,13 @@ fn clone_fetch_and_push() {
         assert_eq!(bob.git(&["rev-parse", "origin/ana/columns"]), third);
         bob.git(&["update-ref", "refs/remotes/origin/ana/columns", &second]);
     }
+    // Another address of the repository.
+    bob.git(&["remote", "set-url", "origin", &format!("{}/git/money.git", site.app)]);
     // The commits of another person that the repository has are not new.
     bob.git(&["fetch", "-q", "origin"]);
     let onward = bob.draft("bob/columns", &["origin/ana/columns"]);
     assert_eq!(site.at("refs/heads/bob/columns"), Some(onward));
+    assert_eq!(site.pushes.all.lock().unwrap().last().unwrap().repository, finance());
     // A fetch of many commits has a gzip body.
     for number in 0..40 {
         let commit = bob.commit("many.txt", &format!("many {number}"));
@@ -525,7 +534,7 @@ fn tokens() {
     let key = site.header();
     let fix = format!("then run: git config {key} \"Authorization: Bearer <the new token>\"");
     let expired = format!(
-        "fatal: remote error: the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the repository \"finance\", {fix}"
+        "fatal: remote error: the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the address \"finance\", {fix}"
     );
     let fetch_fails = |message: &str| {
         let (ok, output) = ana.try_git(&["fetch", "origin"]);
@@ -561,7 +570,7 @@ fn tokens() {
     ana.git(&["config", &key, &bearer("ana")]);
     ana.git(&["config", "--add", &key, &bearer("bob")]);
     let two = format!(
-        "fatal: remote error: this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the repository \"finance\", {fix} (it replaces the old one), and do not also pass -c"
+        "fatal: remote error: this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the address \"finance\", {fix} (it replaces the old one), and do not also pass -c"
     );
     site.refused(&ana, &["base"], &two);
     fetch_fails(&two);
@@ -884,7 +893,7 @@ fn publish_refusals() {
 
     let missing = RepositoryId::parse("safety").unwrap();
     let error = site.repositories.close(&missing, "one", &id(&first)).unwrap_err();
-    assert_eq!(error.to_string(), "there is no repository safety");
+    assert_eq!(error.to_string(), "the repository of this project is missing");
 }
 
 fn publish_after_a_merge_by_hand() {
@@ -1048,7 +1057,6 @@ fn the_pages_read_a_repository() {
         if packed {
             Checkout(site.bare()).git(&["gc", "-q"]);
         }
-        assert_eq!(site.repositories.ids().unwrap(), [finance()]);
         assert_eq!(state("ana/columns"), DraftState::Published);
         assert_eq!(state("ana/fourth"), DraftState::Closed);
         let repository = read();

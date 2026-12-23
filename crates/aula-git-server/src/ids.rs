@@ -3,17 +3,22 @@
 
 use std::fmt;
 
-/// The id of a repository: 1 to 63 letters, digits, `-` and `_`. The first is a letter or a digit.
+/// The id of a repository, the name of its folder: 1 to 63 letters, digits, `-` and `_`. The first is a
+/// letter or a digit.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct RepositoryId(String);
+
+/// Whether `text` can be the id or the address of a repository.
+pub fn is_name(text: &str) -> bool {
+    text.len() <= 63
+        && text.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
 
 impl RepositoryId {
     /// The id, or `None` when `text` is not a valid one.
     pub fn parse(text: &str) -> Option<Self> {
-        let valid = text.len() <= 63
-            && text.starts_with(|c: char| c.is_ascii_alphanumeric())
-            && text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
-        valid.then(|| Self(text.to_owned()))
+        is_name(text).then(|| Self(text.to_owned()))
     }
 
     /// The id as text.

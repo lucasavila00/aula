@@ -20,7 +20,7 @@ Code mode is off by default, and it usually stays off. A person turns it on in t
 | --- | --- | --- |
 | Tabs of the home page | None | Projects, Builds, Deployments |
 | Tabs of a project | Videos, Drafts, History | Code, Builds, Deployments |
-| Project, draft, video, chapter | The name, the title or the heading | The id: the repository, the branch, the video id, the chapter id |
+| Project, draft, video, chapter | The name, the title or the heading | The address of the project, the branch, the video id, the chapter id |
 | Version | The number, the title, who published it, when, and the name of its draft | The commit hashes |
 | Changes of a draft or a version | The videos and chapters that changed, with their words | The code diff and the base commit |
 | Commits | Nothing: no list, no count, no hash, and no link to a commit page | The commits of a draft or a version, and the page of each commit |
@@ -33,7 +33,7 @@ Code mode is off by default, and it usually stays off. A person turns it on in t
 - **An error is never hidden.** A person in the regular mode must be able to see that a build failed, and why.
 - **A regular page never needs code mode.** A person can create, review, rename, publish and archive without it.
 - **Code mode is not a permission.** It hides controls and text. A person who opens the URL of a code page sees that page ([ADR 25](25-cloud-visibility.md)).
-- **A URL can contain an id.** The rule is for what the page shows, not for its address.
+- **A URL can contain an id of a video or a commit.** The rule is for what the page shows, not for its URL. The id of a project is in no URL and on no page: its address is.
 
 ## The agent
 

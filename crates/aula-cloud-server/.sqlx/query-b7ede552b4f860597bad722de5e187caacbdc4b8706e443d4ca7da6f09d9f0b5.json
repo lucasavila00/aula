@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT sign_in FROM git_tokens WHERE id = ? AND repository = ? AND expires_at > ?",
+  "query": "SELECT sign_in FROM git_tokens WHERE id = ? AND project = ? AND expires_at > ?",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "2a74f0f0a25fce5d0e8667cb323bd84e744ab50c35eb4c8e9ff3e878b6f1aadc"
+  "hash": "b7ede552b4f860597bad722de5e187caacbdc4b8706e443d4ca7da6f09d9f0b5"
 }

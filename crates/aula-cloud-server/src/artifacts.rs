@@ -2,9 +2,9 @@
 //! `@cloudflare/artifacts`, which sets the paths and the format of the answers. One path has another
 //! name here: `commits` for `log`, which ad blockers refuse.
 //!
-//! | Path after `/api/artifacts/namespaces/default/repos/<repository>` | Answer |
+//! | Path after `/api/artifacts/namespaces/default/repos/<address>` | Answer |
 //! | --- | --- |
-//! | (nothing) | The repository |
+//! | (nothing) | The repository, with its main address |
 //! | `/commits?ref&limit&offset` | The commits of a ref, newest first |
 //! | `/_sdk/refs` | The branches |
 //! | `/_sdk/paths?ref` or `?tree` | The path of each file of a ref or of a folder |
@@ -16,7 +16,7 @@
 use std::io;
 use std::sync::Arc;
 
-use aula_git_server::{Commit, CommitId, Entry, EntryType, Repository, RepositoryId, Signature};
+use aula_git_server::{Commit, CommitId, Entry, EntryType, Repository, Signature};
 use axum::extract::State;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri, header};
 use axum::response::{IntoResponse as _, Response};
@@ -26,6 +26,7 @@ use url::form_urlencoded;
 
 use crate::answer::{Failure, text};
 use crate::pages::view::reading;
+use crate::projects::Address;
 use crate::server::Server;
 use crate::sign_in::Renewed;
 
@@ -67,9 +68,10 @@ pub async fn answer(
 ) -> Result<Response, Failure> {
     let path = uri.path().strip_prefix(REPOSITORIES).unwrap_or_default();
     let mut parts = path.split('/').map(|part| percent_decode_str(part).decode_utf8_lossy());
-    let id = parts.next().unwrap_or_default();
+    let address = parts.next().unwrap_or_default();
     let route: Vec<_> = parts.collect();
-    if route == ["log"] || server.archived().await?.contains(&*id) {
+    let project = server.project_at(&address).await?;
+    if route == ["log"] || project.as_ref().is_some_and(|project| project.archived) {
         return Ok(text(StatusCode::NOT_FOUND, "not found"));
     }
     let refused = |status, message| Err(Refused::Request { status, code: 0, message });
@@ -82,11 +84,11 @@ pub async fn answer(
         refused(StatusCode::FORBIDDEN, "this server only reads".to_owned())
     } else {
         reading(|| {
-            let id = RepositoryId::parse(&id)
-                .ok_or_else(|| bad("Unsupported or invalid Artifacts route"))?;
-            let repository = server.repositories.read(&id)?.ok_or_else(|| missing("Repo"))?;
+            let project = project.ok_or_else(|| missing("Repo"))?;
+            let repository = server.repositories.read(project.id.repository())?;
+            let repository = repository.ok_or_else(|| missing("Repo"))?;
             let route: Vec<_> = route.iter().map(|part| &**part).collect();
-            read(&server, &id, &repository, &route, uri.query().unwrap_or_default())
+            read(&server, &project.address, &repository, &route, uri.query().unwrap_or_default())
         })
     };
     let (status, kind, body) = match data {
@@ -116,7 +118,7 @@ fn envelope(success: bool, result: &Value, errors: &Value) -> Vec<u8> {
 
 fn read(
     server: &Server,
-    id: &RepositoryId,
+    address: &Address,
     repository: &Repository,
     route: &[&str],
     query: &str,
@@ -128,13 +130,13 @@ fn read(
     let at = || value("ref").unwrap_or_else(|| "main".to_owned());
     Ok(match route {
         [] => Data::Json(json!({
-            "id": id.as_str(),
-            "name": id.as_str(),
+            "id": address.as_str(),
+            "name": address.as_str(),
             "description": null,
             "default_branch": "main",
             "source": null,
             "read_only": false,
-            "remote": format!("{}/git/{id}.git", server.settings.app.url),
+            "remote": format!("{}/git/{address}.git", server.settings.app.url),
         })),
         ["commits"] => {
             const LIMIT: &str = "limit must be a whole number from 1 to 1000";

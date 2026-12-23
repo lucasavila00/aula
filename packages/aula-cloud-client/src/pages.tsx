@@ -54,9 +54,9 @@ import type {
   TabVideos,
   BuildProps,
   BuildRow,
-  RepositoryBuildsProps,
-  RepositoryDeploymentsProps,
-  RepositoryProps,
+  ProjectBuildsProps,
+  ProjectDeploymentsProps,
+  ProjectProps,
   Squashed,
   TopBarData,
   VersionProps,
@@ -182,8 +182,8 @@ function errorOf(builds: readonly BuildRow[]): OpenVideoProps {
       newest == null
         ? null
         : cloudApp.href({
-            to: "/projects/{repository}/builds/{commit}/{n}",
-            params: { repository: newest.project, commit: newest.commit, n: newest.n },
+            to: "/projects/{address}/builds/{commit}/{n}",
+            params: { address: newest.address, commit: newest.commit, n: newest.n },
           }),
   };
 }
@@ -309,7 +309,7 @@ function HomeTabs({
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
-  readonly current: "repositories" | "builds" | "deployments";
+  readonly current: "projects" | "builds" | "deployments";
 }) {
   if (!codeMode) return null;
   return (
@@ -318,7 +318,7 @@ function HomeTabs({
       label="Home tabs"
       current={current}
       tabs={[
-        { id: "repositories", link: { to: "/" }, label: "Projects" },
+        { id: "projects", link: { to: "/" }, label: "Projects" },
         { id: "builds", link: { to: "/builds" }, label: "Builds" },
         { id: "deployments", link: { to: "/deployments" }, label: "Deployments" },
       ]}
@@ -326,7 +326,7 @@ function HomeTabs({
   );
 }
 
-type RepositoryTab = "videos" | "code" | "branches" | "builds" | "deployments" | "history";
+type ProjectTab = "videos" | "code" | "branches" | "builds" | "deployments" | "history";
 
 /** A page of the app: the top bar, then the page on its grey background. */
 function Shell({
@@ -358,31 +358,31 @@ function Shell({
 function ProjectShell({
   capabilities,
   bar,
-  project: { id: repository, name, counts, openDrafts },
+  project: { app, address, name, counts, openDrafts },
   tab,
   children,
 }: {
   readonly capabilities: Capabilities<CloudShellCapability>;
   readonly bar: TopBarData;
   readonly project: ProjectHeadData;
-  readonly tab: RepositoryTab;
+  readonly tab: ProjectTab;
   readonly children: ReactNode;
 }) {
-  const params = { repository };
-  const tabs: TabItem<RepositoryTab>[] = [
-    { id: "videos", link: { to: "/projects/{repository}", params }, label: "Videos" },
+  const params = { address };
+  const tabs: TabItem<ProjectTab>[] = [
+    { id: "videos", link: { to: "/projects/{address}", params }, label: "Videos" },
     {
       id: "branches",
-      link: { to: "/projects/{repository}/drafts", params },
+      link: { to: "/projects/{address}/drafts", params },
       label: "Drafts",
       counter: { count: openDrafts, name: `Drafts, ${String(openDrafts)} open` },
     },
-    { id: "history", link: { to: "/projects/{repository}/history", params }, label: "History" },
+    { id: "history", link: { to: "/projects/{address}/history", params }, label: "History" },
   ];
-  const codeTabs: TabItem<RepositoryTab>[] = [
-    { id: "code", link: { to: "/projects/{repository}/tree", params }, label: "Code" },
-    { id: "builds", link: { to: "/projects/{repository}/builds", params }, label: "Builds" },
-    { id: "deployments", link: { to: "/projects/{repository}/deployments", params }, label: "Deployments" },
+  const codeTabs: TabItem<ProjectTab>[] = [
+    { id: "code", link: { to: "/projects/{address}/tree", params }, label: "Code" },
+    { id: "builds", link: { to: "/projects/{address}/builds", params }, label: "Builds" },
+    { id: "deployments", link: { to: "/projects/{address}/deployments", params }, label: "Deployments" },
   ];
   // The tab of this page stays when a person turns code mode off on it.
   tabs.push(...codeTabs.filter(({ id }) => bar.codeMode || id === tab));
@@ -391,9 +391,9 @@ function ProjectShell({
       <PageHeader
         type="Project"
         title={name}
-        below={<ProjectCounts codeMode={bar.codeMode} repository={repository} counts={counts} />}
+        below={<ProjectCounts codeMode={bar.codeMode} address={address} counts={counts} />}
       >
-        <ProjectMenu capabilities={capabilities} repository={repository} name={name} />
+        <ProjectMenu capabilities={capabilities} app={app} address={address} name={name} />
       </PageHeader>
       <PageTabs capabilities={capabilities} label="Project tabs" current={tab} tabs={tabs} />
       {children}
@@ -486,7 +486,7 @@ function Warnings({
               key={start + at}
               className="border-b border-kumo-hairline px-4 py-2 font-mono text-xs wrap-anywhere whitespace-pre-wrap last:border-b-0"
             >
-              {video ?? "the repository"}
+              {video ?? "the address"}
               {chapter != null && `, chapter ${String(chapter)}`}: {message}
               {rule != null && ` (${rule})`}
               {fix != null && `\n  fix: ${fix}`}
@@ -503,7 +503,7 @@ function Warnings({
             void capabilities.inertia.post(
               "/actions/build/warnings",
               {
-                repository: build.project,
+                address: build.address,
                 commit: build.commit,
                 n: build.n,
                 cursor: next > page ? nextCursor : previousCursor,
@@ -547,7 +547,7 @@ export function Videos({
   bar,
   app,
   connector,
-  repositories,
+  projects,
 }: VideosProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const [creating, setCreating] = useState(false);
   const [connecting, setConnecting] = useState(false);
@@ -556,10 +556,10 @@ export function Videos({
       New project
     </Button>
   );
-  const tabs = <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="repositories" />;
+  const tabs = <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="projects" />;
   return (
     <Shell capabilities={capabilities} bar={bar}>
-      {repositories.length === 0 ? (
+      {projects.length === 0 ? (
         <>
           <PageHeader title="Projects" />
           {tabs}
@@ -583,9 +583,9 @@ export function Videos({
           </PageHeader>
           {tabs}
           <ul className="flex flex-col gap-6 upto640:gap-4">
-            {repositories.map((project) => (
-              <li key={project.repository} aria-label={`Project ${project.name}`}>
-                <ProjectPanel capabilities={capabilities} codeMode={bar.codeMode} {...project} />
+            {projects.map((project) => (
+              <li key={project.address} aria-label={`Project ${project.name}`}>
+                <ProjectPanel capabilities={capabilities} app={app} codeMode={bar.codeMode} {...project} />
               </li>
             ))}
           </ul>
@@ -603,15 +603,15 @@ export function Videos({
 }
 
 /** The Videos tab of a project: its playlists, or the steps to a first video. */
-export function Repository({
+export function Project({
   capabilities,
   bar,
   project,
   connector,
   kind,
   series,
-}: RepositoryProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const { id: repository, name } = project;
+}: ProjectProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const { address, name } = project;
   return (
     <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="videos">
       {series.length === 0 ? (
@@ -623,7 +623,7 @@ export function Repository({
           <PlaylistRows
             capabilities={capabilities}
             codeMode={bar.codeMode}
-            repository={repository}
+            address={address}
             name={name}
             kind={kind}
             series={series}
@@ -643,7 +643,7 @@ export function Branches({
   project,
   branches,
 }: BranchesProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const repository = project.id;
+  const { address } = project;
   return (
     <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="branches">
       {branches.length === 0 ? (
@@ -661,8 +661,8 @@ export function Branches({
             <Table.Body>
               {branches.map((draft) => {
                 const link = {
-                  to: "/projects/{repository}/drafts/{...branch}",
-                  params: { repository, branch: draft.branch },
+                  to: "/projects/{address}/drafts/{...branch}",
+                  params: { address, branch: draft.branch },
                 } as const;
                 return (
                   <Table.Row
@@ -714,8 +714,8 @@ export function Branches({
 }
 
 /** Compare the exact trees of the reviewed pair. */
-function BranchDiff({ repository, base, head }: { repository: string; base: string; head: string }) {
-  const compare = useCompareCommits({ repo: repository, base, head });
+function BranchDiff({ address, base, head }: { address: string; base: string; head: string }) {
+  const compare = useCompareCommits({ repo: address, base, head });
   if (compare.data == null) {
     return compare.error == null ? <Loader /> : <Banner variant="error" description={compare.error.message} />;
   }
@@ -736,10 +736,12 @@ const RETRY_LATER = "A build of this commit is not finished yet.";
 
 /** The body of a Retry of a build by hand: a new build of the same commit, then the page of the
  * new build or of the commit. */
-const retryOf = (
-  { project: repository, commit, n }: Pick<BuildRow, "project" | "commit" | "n">,
-  redirect: "build" | "commit",
-) => ({ repository, commit, n, redirect });
+const retryOf = ({ address, commit, n }: Pick<BuildRow, "address" | "commit" | "n">, redirect: "build" | "commit") => ({
+  address,
+  commit,
+  n,
+  redirect,
+});
 
 /** The newest build of a list: the one with the greatest number. */
 const newestBuild = (builds: readonly BuildRow[]): BuildRow | null | undefined =>
@@ -779,14 +781,14 @@ function Part({
  * page. */
 function CommitsRow({
   capabilities,
-  repository,
+  address,
   branch,
   title,
   commits,
   startOpen,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
-  repository: string;
+  address: string;
   branch: string;
   title: string;
   commits: readonly Squashed[];
@@ -803,8 +805,8 @@ function CommitsRow({
           </Collapsible.Trigger>
           <Link
             capabilities={capabilities}
-            to="/projects/{repository}/commits/{...branch}"
-            params={{ repository, branch }}
+            to="/projects/{address}/commits/{...branch}"
+            params={{ address, branch }}
             className="ml-auto text-kumo-link hover:underline"
           >
             All commits
@@ -824,8 +826,8 @@ function CommitsRow({
                   </span>
                   <Link
                     capabilities={capabilities}
-                    to="/projects/{repository}/commit/{commit}"
-                    params={{ repository, commit: one.commit }}
+                    to="/projects/{address}/commit/{commit}"
+                    params={{ address, commit: one.commit }}
                     className="min-w-0 text-kumo-link hover:underline"
                   >
                     {one.subject || "(no message)"}
@@ -921,8 +923,8 @@ function HeadBanner({
           ) : (
             <Link
               capabilities={capabilities}
-              to="/projects/{repository}/builds/{commit}/{n}"
-              params={{ repository: newest.project, commit: newest.commit, n: newest.n }}
+              to="/projects/{address}/builds/{commit}/{n}"
+              params={{ address: newest.address, commit: newest.commit, n: newest.n }}
               className={`font-medium underline underline-offset-2 ${color}`}
             >
               {title}
@@ -939,12 +941,12 @@ function HeadBanner({
 /** The actions of a draft. **Publish** is the main one. The other ones are in a menu, with Info. */
 function DraftActions({
   capabilities,
-  draft: { bar, repository, branch, commit, name, state, check, base, info },
+  draft: { bar, address, branch, commit, name, state, check, base, info },
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly draft: Pick<
     BranchProps,
-    "bar" | "repository" | "branch" | "commit" | "name" | "state" | "check" | "base" | "info"
+    "bar" | "address" | "branch" | "commit" | "name" | "state" | "check" | "base" | "info"
   >;
 }) {
   const publish = useAction(capabilities, "/actions/draft/publish");
@@ -961,7 +963,7 @@ function DraftActions({
           loading={publish.pending}
           onClick={() =>
             void publish.submit(
-              { repository, branch, commit, base: base.kind === "version" ? base.commit : "none" },
+              { address, branch, commit, base: base.kind === "version" ? base.commit : "none" },
               { preserveScroll: true },
             )
           }
@@ -975,7 +977,7 @@ function DraftActions({
           <DropdownMenu.Item
             variant="danger"
             disabled={close.pending}
-            onClick={() => void close.submit({ repository, branch, commit })}
+            onClick={() => void close.submit({ address, branch, commit })}
           >
             Close
           </DropdownMenu.Item>
@@ -986,7 +988,7 @@ function DraftActions({
         pending={rename.pending}
         open={renaming}
         onOpenChange={setRenaming}
-        onRename={(next) => rename.submit({ repository, branch, name: next }, { preserveScroll: true })}
+        onRename={(next) => rename.submit({ address, branch, name: next }, { preserveScroll: true })}
       />
     </div>
   );
@@ -999,7 +1001,7 @@ function DraftActions({
 export function Branch({
   capabilities,
   bar,
-  repository,
+  address,
   name,
   branch,
   commit,
@@ -1034,8 +1036,8 @@ export function Branch({
                   Published as{" "}
                   <Link
                     capabilities={capabilities}
-                    to="/projects/{repository}/history/{version}"
-                    params={{ repository, version }}
+                    to="/projects/{address}/history/{version}"
+                    params={{ address, version }}
                     className={LINK}
                   >
                     version {String(version)}
@@ -1060,7 +1062,7 @@ export function Branch({
       >
         <DraftActions
           capabilities={capabilities}
-          draft={{ bar, repository, branch, commit, name, state, check, base, info }}
+          draft={{ bar, address, branch, commit, name, state, check, base, info }}
         />
       </PageHeader>
       <div className={REVIEW}>
@@ -1098,7 +1100,7 @@ export function Branch({
                   </Text>
                   {base.kind === "version" ? (
                     <ArtifactsScope capabilities={capabilities}>
-                      <BranchDiff repository={repository} base={base.commit} head={commit} />
+                      <BranchDiff address={address} base={base.commit} head={commit} />
                     </ArtifactsScope>
                   ) : (
                     <Empty title="No base commit" description="The draft has no earlier version." />
@@ -1111,7 +1113,7 @@ export function Branch({
         {bar.codeMode && (
           <CommitsRow
             capabilities={capabilities}
-            repository={repository}
+            address={address}
             branch={branch}
             title={commits.length === 0 ? "Commits" : `${plural(commits.length, "commit", "commits")} to publish`}
             commits={commits}
@@ -1174,27 +1176,27 @@ function ArtifactsScope({
  * URL of the page. The tab and the open commit are its state. */
 function CodeBrowser({
   capabilities,
-  repository,
+  address,
   location,
 }: {
   capabilities: Capabilities<CloudInertiaCapability | HttpCapability>;
-  repository: string;
+  address: string;
   location: CodeLocation;
 }) {
   return (
     <ArtifactsScope capabilities={capabilities}>
-      <CodeBlock capabilities={capabilities} repository={repository} location={location} />
+      <CodeBlock capabilities={capabilities} address={address} location={location} />
     </ArtifactsScope>
   );
 }
 
 function CodeBlock({
   capabilities,
-  repository,
+  address,
   location,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
-  repository: string;
+  address: string;
   location: CodeLocation;
 }) {
   const loaders = useArtifactsLoaders();
@@ -1212,17 +1214,17 @@ function CodeBlock({
       // Another tab of the same ref keeps the page: its folder or its file shows again on the tab Files.
       const tabOnly = commits || (view.tab === "commits" && next.path == null && next.file == null);
       if (tabOnly && next.ref === location.ref) return;
-      navigate(capabilities, pageLink(codeUrl(repository, next)), { preserveState: true, replace: details.replace });
+      navigate(capabilities, pageLink(codeUrl(address, next)), { preserveState: true, replace: details.replace });
     },
     getHref: (next) => {
-      if (next == null) return cloudApp.href({ to: "/projects/{repository}", params: { repository } });
+      if (next == null) return cloudApp.href({ to: "/projects/{address}", params: { address } });
       if (next.view !== "create" && next.commit != null) {
         return cloudApp.href({
-          to: "/projects/{repository}/commit/{commit}",
-          params: { repository, commit: next.commit },
+          to: "/projects/{address}/commit/{commit}",
+          params: { address, commit: next.commit },
         });
       }
-      return codeUrl(repository, next);
+      return codeUrl(address, next);
     },
   };
   // The block has no prop for the layout of one repository: the provider takes the props and
@@ -1247,7 +1249,7 @@ export function Code({
       {location == null ? (
         <Empty title="Nothing is published yet" description="The code shows when you publish a draft." />
       ) : (
-        <CodeBrowser capabilities={capabilities} repository={project.id} location={location} />
+        <CodeBrowser capabilities={capabilities} address={project.address} location={location} />
       )}
     </ProjectShell>
   );
@@ -1268,8 +1270,8 @@ const commitBody = (message: string): string => {
 export function Commits({
   capabilities,
   bar,
-  repository,
-  repositoryName,
+  address,
+  projectName,
   name,
   branch,
   commits,
@@ -1282,14 +1284,14 @@ export function Commits({
       <div className="flex flex-col gap-1">
         <Text variant="heading" size="lg" as="h1">
           {published ? (
-            `Published versions of ${repositoryName}`
+            `Published versions of ${projectName}`
           ) : (
             <>
               History of{" "}
               <Link
                 capabilities={capabilities}
-                to="/projects/{repository}/drafts/{...branch}"
-                params={{ repository, branch }}
+                to="/projects/{address}/drafts/{...branch}"
+                params={{ address, branch }}
                 className={LINK}
               >
                 {name}
@@ -1315,8 +1317,8 @@ export function Commits({
             <li key={commit.hash} className="border-b border-kumo-hairline last:border-b-0">
               <Link
                 capabilities={capabilities}
-                to="/projects/{repository}/commit/{commit}"
-                params={{ repository, commit: commit.hash }}
+                to="/projects/{address}/commit/{commit}"
+                params={{ address, commit: commit.hash }}
                 className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-kumo-tint ${FOCUS_INSIDE}`}
               >
                 <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
@@ -1342,10 +1344,7 @@ export function Commits({
           className="self-start"
           loading={more.pending}
           onClick={() =>
-            void more.submit(
-              { repository, branch, shown: commits.length },
-              { preserveScroll: true, preserveState: true },
-            )
+            void more.submit({ address, branch, shown: commits.length }, { preserveScroll: true, preserveState: true })
           }
         >
           Show more
@@ -1356,8 +1355,8 @@ export function Commits({
 }
 
 /** The code diff of one commit against its parent, from the Kumo Artifacts block. */
-function CommitDiff({ repository, hash }: { repository: string; hash: string }) {
-  const diff = useCommitDiff({ repo: repository, hash });
+function CommitDiff({ address, hash }: { address: string; hash: string }) {
+  const diff = useCommitDiff({ repo: address, hash });
   if (diff.data == null) {
     return diff.error == null ? <Loader /> : <Banner variant="error" description={diff.error.message} />;
   }
@@ -1378,7 +1377,7 @@ function CommitDiff({ repository, hash }: { repository: string; hash: string }) 
 export function Commit({
   capabilities,
   bar,
-  repository,
+  address,
   name,
   branch,
   commit,
@@ -1419,8 +1418,8 @@ export function Commit({
           <>
             <Link
               capabilities={capabilities}
-              to="/projects/{repository}/drafts/{...branch}"
-              params={{ repository, branch }}
+              to="/projects/{address}/drafts/{...branch}"
+              params={{ address, branch }}
               className={LINK}
             >
               {name}
@@ -1471,8 +1470,8 @@ export function Commit({
                 <li key={build.id} className="flex flex-wrap items-center gap-2">
                   <Link
                     capabilities={capabilities}
-                    to="/projects/{repository}/builds/{commit}/{n}"
-                    params={{ repository: build.project, commit: build.commit, n: build.n }}
+                    to="/projects/{address}/builds/{commit}/{n}"
+                    params={{ address: build.address, commit: build.commit, n: build.n }}
                     className={LINK}
                   >
                     build {String(build.n)}
@@ -1490,7 +1489,7 @@ export function Commit({
         <section aria-label="Code diff" className="flex flex-col gap-2">
           <Text variant="heading">Code diff against parent</Text>
           <ArtifactsScope capabilities={capabilities}>
-            <CommitDiff repository={repository} hash={commit.hash} />
+            <CommitDiff address={address} hash={commit.hash} />
           </ArtifactsScope>
         </section>
       )}
@@ -1531,8 +1530,8 @@ function BuildsTable({
         <Table.Body>
           {builds.map((build) => {
             const link = {
-              to: "/projects/{repository}/builds/{commit}/{n}",
-              params: { repository: build.project, commit: build.commit, n: build.n },
+              to: "/projects/{address}/builds/{commit}/{n}",
+              params: { address: build.address, commit: build.commit, n: build.n },
             } as const;
             const commit = (
               <Link capabilities={capabilities} {...link} onClick={(event) => event.stopPropagation()}>
@@ -1589,13 +1588,13 @@ export function Builds({
   );
 }
 
-/** The page of the builds of one repository. */
-export function RepositoryBuilds({
+/** The page of the builds of one project. */
+export function ProjectBuilds({
   capabilities,
   bar,
   project,
   builds,
-}: RepositoryBuildsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: ProjectBuildsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="builds">
       <BuildsTable
@@ -1629,13 +1628,13 @@ export function Deployments({
   );
 }
 
-/** The page of the deployments of one repository. */
-export function RepositoryDeployments({
+/** The page of the deployments of one project. */
+export function ProjectDeployments({
   capabilities,
   bar,
   project,
   deployments,
-}: RepositoryDeploymentsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: ProjectDeploymentsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="deployments">
       <BuildsTable
@@ -1662,8 +1661,8 @@ function BuildSubject({
     return (
       <Link
         capabilities={capabilities}
-        to="/projects/{repository}/history/{version}"
-        params={{ repository: build.project, version: build.version }}
+        to="/projects/{address}/history/{version}"
+        params={{ address: build.address, version: build.version }}
         className={LINK}
       >
         version {String(build.version)}
@@ -1674,8 +1673,8 @@ function BuildSubject({
   return (
     <Link
       capabilities={capabilities}
-      to="/projects/{repository}/drafts/{...branch}"
-      params={{ repository: build.project, branch: build.branch }}
+      to="/projects/{address}/drafts/{...branch}"
+      params={{ address: build.address, branch: build.branch }}
       className={LINK}
     >
       {name}
@@ -1727,8 +1726,8 @@ export function Build({
               <dd>
                 <Link
                   capabilities={capabilities}
-                  to="/projects/{repository}"
-                  params={{ repository: build.project }}
+                  to="/projects/{address}"
+                  params={{ address: build.address }}
                   className={LINK}
                 >
                   {build.projectName}
@@ -1841,8 +1840,8 @@ export function History({
             <li key={version.commit} className="border-b border-kumo-hairline last:border-b-0">
               <Link
                 capabilities={capabilities}
-                to="/projects/{repository}/history/{version}"
-                params={{ repository: project.id, version: version.number }}
+                to="/projects/{address}/history/{version}"
+                params={{ address: project.address, version: version.number }}
                 className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-kumo-tint ${FOCUS_INSIDE}`}
               >
                 <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
@@ -1877,7 +1876,7 @@ export function History({
 export function Version({
   capabilities,
   bar,
-  repository,
+  address,
   version,
   draftName,
   current,
@@ -1909,8 +1908,8 @@ export function Version({
                     from the draft{" "}
                     <Link
                       capabilities={capabilities}
-                      to="/projects/{repository}/drafts/{...branch}"
-                      params={{ repository, branch: version.draft }}
+                      to="/projects/{address}/drafts/{...branch}"
+                      params={{ address, branch: version.draft }}
                       className={LINK}
                     >
                       {draftName}
@@ -1939,7 +1938,7 @@ export function Version({
                 <section aria-label="Code diff" className="flex flex-col gap-2">
                   <Text variant="heading">Code diff against {versionName(base)}</Text>
                   <ArtifactsScope capabilities={capabilities}>
-                    <BranchDiff repository={repository} base={base.commit} head={version.source} />
+                    <BranchDiff address={address} base={base.commit} head={version.source} />
                   </ArtifactsScope>
                 </section>
               )}
@@ -1949,7 +1948,7 @@ export function Version({
         {bar.codeMode && (
           <CommitsRow
             capabilities={capabilities}
-            repository={repository}
+            address={address}
             branch={version.draft}
             title={plural(version.squashed.length, "commit", "commits")}
             commits={version.squashed}
@@ -1964,8 +1963,8 @@ export function Version({
             <dd className="font-mono">
               <Link
                 capabilities={capabilities}
-                to="/projects/{repository}/commit/{commit}"
-                params={{ repository, commit: version.source }}
+                to="/projects/{address}/commit/{commit}"
+                params={{ address, commit: version.source }}
                 className={LINK}
               >
                 {version.source}
@@ -2078,16 +2077,16 @@ export function VideoDiff({
 export const pages = {
   Authorize,
   Videos,
-  Repository,
+  Project,
   Code,
   Branches,
   Branch,
   Commits,
   Commit,
   Builds,
-  RepositoryBuilds,
+  ProjectBuilds,
   Deployments,
-  RepositoryDeployments,
+  ProjectDeployments,
   Build,
   History,
   Version,
