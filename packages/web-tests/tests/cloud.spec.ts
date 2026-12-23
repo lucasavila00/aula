@@ -2478,6 +2478,23 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const onboardingSection = section("onboarding");
     await expect(onboardingSection.getByRole("button", { name: /^More about the playlist/ })).toHaveCount(0);
     await onboardingSection.getByRole("button", { name: "More about the video Your First Week" }).click();
+    await expect(page.getByRole("menuitem")).toHaveText([
+      "Rename",
+      "Change something in the video",
+      "Change the narrator",
+      "Download video",
+      "Remove the video",
+    ]);
+    // It downloads nothing: its dialog has a prompt, and what else the person can ask for.
+    await page.getByRole("menuitem", { name: "Download video" }).click();
+    const download = page.getByRole("dialog", { name: "Download video" });
+    await expect(download).toContainText(
+      "In the aula-cloud project “onboarding” (address: onboarding), export the video “Your First Week” as an MP4 file and give me the file.",
+    );
+    await expect(download.getByRole("listitem")).toHaveCount(4);
+    await page.keyboard.press("Escape");
+    await expect(download).toBeHidden();
+    await onboardingSection.getByRole("button", { name: "More about the video Your First Week" }).click();
     await page.getByRole("menuitem", { name: "Remove the video" }).click();
     const removeVideo = page.getByRole("dialog", { name: "Remove a video" });
     await expect(removeVideo).toContainText(

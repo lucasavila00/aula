@@ -1,5 +1,5 @@
 // What a person can ask the agent about a playlist and about a video: the items of their "…" menus, and
-// the prompt of each. The app makes none of these changes itself: they are in the source of the project.
+// the prompt of each. The app does none of this itself: the agent works in a clone of the project.
 
 /** What a prompt names. */
 export interface PromptOf {
@@ -15,8 +15,12 @@ export interface PromptOf {
 export interface Prompt {
   readonly item: string;
   readonly title: string;
+  /** What the agent does, when it is not a change in a draft. */
+  readonly description?: string | null | undefined;
   /** What the person changes in the prompt, when a part of it is an example. */
   readonly example?: string | null | undefined;
+  /** What else the person can ask for. */
+  readonly options?: readonly string[] | null | undefined;
   readonly text: (names: PromptOf) => string;
 }
 
@@ -73,6 +77,20 @@ export const VIDEO_PROMPTS: readonly Prompt[] = [
     example: "Change “George” to the voice that you want. Your agent can list the voices.",
     text: ({ project, it }) =>
       `In the aula-cloud project ${project}, change the narrator of ${it} to “George”. Show me the draft.`,
+  },
+  {
+    item: "Download video",
+    title: "Download video",
+    description: "Your agent makes the file. Copy this and give it to your agent.",
+    // Each option is one of `aula export`: `--captions picture`, `srt` and `off`, and `--resolution`.
+    options: [
+      "Burned-in subtitles: always in the picture, for social media",
+      "Subtitles in a separate .srt file",
+      "No subtitles",
+      "A higher resolution, for example 1080p or 4K",
+    ],
+    text: ({ project, it }) =>
+      `In the aula-cloud project ${project}, export ${it} as an MP4 file and give me the file.`,
   },
   {
     item: "Remove the video",
