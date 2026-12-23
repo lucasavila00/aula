@@ -465,6 +465,7 @@ const build: BuildRow = {
   ended_at: "2026-12-19T14:06:00Z",
   time: "5 min ago",
   version: null,
+  draft: null,
 };
 
 const squashed = [{ commit: HEAD, subject: DRAFT }];

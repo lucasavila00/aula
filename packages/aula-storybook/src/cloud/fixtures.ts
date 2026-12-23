@@ -20,8 +20,6 @@ import type {
   CommitProps,
   CommitRow,
   CommitsProps,
-  DeploymentRow,
-  DeploymentsProps,
   DraftState,
   ErrorProps,
   HistoryProps,
@@ -34,7 +32,6 @@ import type {
   BuildRow,
   PlaylistProps,
   ProjectBuildsProps,
-  ProjectDeploymentsProps,
   ProjectHead,
   ProjectProps,
   PublishedVideo,
@@ -480,7 +477,6 @@ const buildRow = (
   state: BuildRow["state"],
   time: string,
   step?: string | null | undefined,
-  version?: number | null | undefined,
   error?: string | null | undefined,
 ): BuildRow => ({
   id: `${address}@${commit}/${String(n)}`,
@@ -498,7 +494,15 @@ const buildRow = (
   queued_at: state === "accepted" ? null : "2026-12-18T14:05:10Z",
   ended_at: state === "accepted" || state === "queued" || state === "running" ? null : "2026-12-18T14:07:00Z",
   time,
+  version: null,
+  draft: null,
+});
+
+/** The build of a published version: the commit of main, and the draft that it published. */
+const publishedBuild = (address: string, draft: string, commit: string, time: string, version: number): BuildRow => ({
+  ...buildRow(address, "main", commit, 1, "passed", time),
   version,
+  draft,
 });
 
 // The Branch page.
@@ -642,7 +646,6 @@ export const branchStopped: BranchProps = {
       1,
       "stopped",
       "3 min ago",
-      null,
       null,
       "the build did not start: no push event came in 2 minutes. Retry the build.",
     ),
@@ -1034,7 +1037,7 @@ const commitVideos = [
   videoLink("publishing", "Upload and publish a video"),
 ];
 
-const typicalCommitBuild = buildRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "passed", "2 min ago", null, 4);
+const typicalCommitBuild = buildRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "passed", "2 min ago");
 
 export const commitTypicalWriter: CommitProps = {
   info: INFO,
@@ -1080,7 +1083,6 @@ export const commitFailedWriter: CommitProps = {
         "failed",
         "2 min ago",
         "aula check",
-        null,
         "aula check failed in chapter intro:",
       ),
     ],
@@ -1174,16 +1176,7 @@ export const codeLongNames: CodeProps = {
 
 // The builds and build pages.
 const typicalBuilds: BuildRow[] = [
-  buildRow(
-    "demo-videos",
-    "feature/add-docs",
-    "7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2",
-    1,
-    "passed",
-    "2 min ago",
-    null,
-    4,
-  ),
+  publishedBuild("demo-videos", "ana/bonds", DEMO_MAIN, "2 min ago", 3),
   buildRow(
     "demo-videos",
     "feature/retitle",
@@ -1201,23 +1194,24 @@ const typicalBuilds: BuildRow[] = [
     "failed",
     "1 h ago",
     "aula build",
-    null,
     "aula build failed:",
   ),
 ];
 
 const typicalBuildDetail = (state: "passed" | "failed" | "running", project: string): BuildDetail => {
-  const row = buildRow(
-    project,
-    "feature/add-docs",
-    DEMO_FEATURE,
-    1,
-    state,
-    "2 min ago",
-    state === "failed" ? "aula build" : state === "running" ? "npm ci" : null,
-    state === "passed" ? 4 : null,
-    state === "failed" ? "aula build failed:" : null,
-  );
+  const row =
+    state === "passed"
+      ? publishedBuild(project, "feature/add-docs", DEMO_FEATURE, "2 min ago", 4)
+      : buildRow(
+          project,
+          "feature/add-docs",
+          DEMO_FEATURE,
+          1,
+          state,
+          "2 min ago",
+          state === "failed" ? "aula build" : "npm ci",
+          state === "failed" ? "aula build failed:" : null,
+        );
   return {
     ...row,
     endedTime: state === "running" ? null : "2 min ago",
@@ -1269,9 +1263,9 @@ export const buildsLongNames: BuildsProps = {
       "failed",
       "1 h ago",
       "aula check in chapter a-very-long-chapter-name",
-      null,
       "aula check failed in chapter a-very-long-chapter-name:",
     ),
+    publishedBuild(longAddress, longBranchName, LONG_MAIN, "2 h ago", 2),
   ],
 };
 
@@ -1302,55 +1296,12 @@ export const projectBuildsLongNames: ProjectBuildsProps = {
       "failed",
       "1 h ago",
       "aula check in chapter a-very-long-chapter-name",
-      null,
       "aula check failed in chapter a-very-long-chapter-name:",
     ),
+    publishedBuild(longAddress, longBranchName, LONG_MAIN, "2 h ago", 2),
   ],
 };
 
-// The deployments: the builds of main, one for each publish, with the draft of the version.
-const deploymentRow = (
-  address: string,
-  draft: string,
-  commit: string,
-  state: BuildRow["state"],
-  time: string,
-  version: number,
-): DeploymentRow => ({
-  ...buildRow(address, "main", commit, 1, state, time, null, version),
-  draft,
-});
-
-const typicalDeployments: DeploymentRow[] = [
-  deploymentRow("demo-videos", "feature/add-docs", DEMO_MAIN, "passed", "2 min ago", 3),
-  deploymentRow("product-launch", "maya-cut-1215", LONG_MAIN, "passed", "1 h ago", 1),
-];
-
-export const deploymentsEmptyWriter: DeploymentsProps = {
-  ...page(null),
-  deployments: [],
-};
-export const deploymentsTypicalWriter: DeploymentsProps = {
-  ...page(null),
-  deployments: typicalDeployments,
-};
-export const deploymentsLongNames: DeploymentsProps = {
-  ...page(null, { user: LONG_AUTHOR }),
-  deployments: [deploymentRow(longAddress, longBranchName, LONG_MAIN, "passed", "1 h ago", 2)],
-};
-
-export const projectDeploymentsEmptyWriter: ProjectDeploymentsProps = {
-  ...tabOf("demo-videos", TWO_PLAYLISTS),
-  deployments: [],
-};
-export const projectDeploymentsTypicalWriter: ProjectDeploymentsProps = {
-  ...tabOf("demo-videos", TWO_PLAYLISTS),
-  deployments: typicalDeployments.filter(({ address }) => address === "demo-videos"),
-};
-export const projectDeploymentsLongNames: ProjectDeploymentsProps = {
-  ...tabOf(longAddress, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
-  deployments: [deploymentRow(longAddress, longBranchName, LONG_MAIN, "passed", "1 h ago", 2)],
-};
 type WarningsPage = BuildProps["warnings"];
 /** The first page of the warnings of a build with no warnings. */
 const NO_WARNINGS: WarningsPage = {

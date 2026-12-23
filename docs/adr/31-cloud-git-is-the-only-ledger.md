@@ -2,7 +2,7 @@
 
 ## Decision
 
-Git is the only record of what people and agents did in a project: each draft, each push, each publish, each close. The app keeps no other history of git work: no table of deployments, of publishes, of closed drafts or of branch moves.
+Git is the only record of what people and agents did in a project: each draft, each push, each publish, each close. The app keeps no other history of git work: no table of publishes, of closed drafts or of branch moves.
 
 | Activity        | Where git records it                                                        |
 | --------------- | --------------------------------------------------------------------------- |

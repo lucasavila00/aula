@@ -258,6 +258,7 @@ impl View {
             ended_at: build.ended_at.clone(),
             time: relative_time(&build.created_at),
             version: version.map(|version| version.number),
+            draft: version.map(|version| version.draft.clone()),
         }
     }
 }
