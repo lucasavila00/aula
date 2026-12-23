@@ -24,6 +24,7 @@ import {
   error,
   fault,
   parseJson,
+  PROVIDE,
 } from "aula-engine";
 import { printErrors } from "@beff/client";
 
@@ -94,7 +95,7 @@ const PROVIDED: readonly string[] = ["@beff/aula", "@beff/aula-method"];
 
 /** The names by which a `WorkspaceBundle` imports the packages that the player provides. Each host
  * links them to its own module URLs when it writes the files (`linkBundle` of `Site`). */
-export const PROVIDED_IMPORTS: ImportMap = Object.fromEntries(PROVIDED.map((name) => [name, `aula-provide:${name}`]));
+export const PROVIDED_IMPORTS: ImportMap = Object.fromEntries(PROVIDED.map((name) => [name, `${PROVIDE}${name}`]));
 
 /** The canonical prebuilt bundle of a workspace, consumed identically by `aula build` and the other
  * commands: its files, with the canonical `PROVIDED_IMPORTS` externals, which each host links to

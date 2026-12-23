@@ -1214,7 +1214,7 @@ pub fn read_bundle(id: &str, manifest: &str, aula: &str) -> Result<BundleRead, D
 
 /// The scheme of the name by which the code of a bundle imports a package that the player
 /// provides: `aula-provide:@beff/aula`.
-const PROVIDE: &str = "aula-provide:";
+pub const PROVIDE: &str = "aula-provide:";
 
 /// The file of a video bundle, in `code/`, that gives the package `package` of the player, before
 /// its hash: `aula-provide-beff-aula.js` for `@beff/aula`.

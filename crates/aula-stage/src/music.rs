@@ -170,20 +170,27 @@ macro_rules! instruments {
     };
 }
 
+/// The id of the track in F major, 125 BPM.
+pub const MAJOR_125: &str = "major-125";
+/// The id of the track in E minor, 93.75 BPM.
+pub const MINOR_94: &str = "minor-94";
+/// The id of the track in D major, 107.14 BPM.
+pub const MAJOR_107: &str = "major-107";
+
 /// The tracks of the stem library, in the order of the release.
 pub const TRACKS: [Track; 3] = [
     Track {
-        id: "major-125",
+        id: MAJOR_125,
         loop_samples: 737_280,
         instruments: instruments!(-13.39, -8.84, -3.99, -12.0),
     },
     Track {
-        id: "minor-94",
+        id: MINOR_94,
         loop_samples: 983_040,
         instruments: instruments!(-12.89, -9.0, -7.75, -12.0),
     },
     Track {
-        id: "major-107",
+        id: MAJOR_107,
         loop_samples: 860_160,
         instruments: instruments!(-14.0, -9.0, -12.0, -12.0),
     },

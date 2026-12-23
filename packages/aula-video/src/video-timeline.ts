@@ -27,6 +27,7 @@ import {
   type Diagnostic,
   planned,
   type RunStorageCapability,
+  takesFile,
 } from "aula-engine";
 import { checkedChapter, checkTimed, type Clocked, clockPredicted, narrationAt, NO_FINDINGS } from "./check.ts";
 
@@ -120,8 +121,8 @@ async function predictedClock(
   return clockPredicted(capabilities, project.language, narrator, cues, only);
 }
 
-/** The extensions of the files that a chapter shows: its pictures and its clips (not its fonts). */
-const SNAPSHOT_FILE = /\.(?:png|jpe?g|webp|gif|svg|mp4|webm|wav|mp3)$/iu;
+/** True for a file that a chapter shows: a picture or a clip, not a font. */
+const isShown = (path: string): boolean => takesFile("m.Image", path) || takesFile("embed", path);
 
 /** `host` with its `media` wrapped to keep the source of each picture and clip that it reads. */
 function recordingHost(host: Host, files: Map<string, MediaSource>): Host {
@@ -131,7 +132,7 @@ function recordingHost(host: Host, files: Map<string, MediaSource>): Host {
     ...host,
     media: (path) => {
       const source = media(path);
-      if (source != null && SNAPSHOT_FILE.test(path)) files.set(path, source);
+      if (source != null && isShown(path)) files.set(path, source);
       return source;
     },
   };

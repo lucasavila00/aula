@@ -2,20 +2,12 @@
 // lives as long as the page.
 
 import type { Capabilities } from "@beff/diy";
-import { type Either, once, type RunStorageCapability } from "aula-engine";
+import { CLIP_TYPES, type Either, once, type RunStorageCapability } from "aula-engine";
 
-/** The media type of each kind of clip (an `embed` plays a video or a sound), by its extension:
- * the type of the blob that the page plays. */
-const CLIP_TYPES: ReadonlyMap<string, string> = new Map([
-  ["mp4", "video/mp4"],
-  ["webm", "video/webm"],
-  ["wav", "audio/wav"],
-  ["mp3", "audio/mpeg"],
-]);
-
-/** The media type of a clip file, from its extension. */
+/** The media type of a clip file, from its extension: the type of the blob that the page plays. */
 const mime = (path: string): string =>
-  CLIP_TYPES.get(path.slice(path.lastIndexOf(".") + 1).toLowerCase()) ?? "application/octet-stream";
+  Object.entries(CLIP_TYPES).find(([extension]) => path.toLowerCase().endsWith(`.${extension}`))?.[1] ??
+  "application/octet-stream";
 
 /** The blob URL of the clip file at `path`, null when there is no such file, or the Left of `read`,
  * which reads its bytes. */

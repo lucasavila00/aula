@@ -2069,7 +2069,7 @@ mod tests {
     fn indicate_returns_to_start() {
         let mut stage = Stage::default();
         let a = rectangle(1.0, 1.0);
-        play(indicate(&a, 1.2, crate::color::YELLOW), &mut stage, 6);
+        play(indicate(&a, 1.2, crate::color::PURE_YELLOW), &mut stage, 6);
         assert!((a.width() - 1.0).abs() < 1e-6);
     }
 

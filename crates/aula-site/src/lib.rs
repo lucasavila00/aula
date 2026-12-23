@@ -7,7 +7,9 @@
 //! of the voices (`catalog`), the text models (`text_models`) and the music stem library (`stems`):
 //! a site lists them, and each hosted file is pinned there. It reads and checks `aula.json`
 //! (`aula_json`) with that catalog, and writes its diagnostics. It diffs two snapshots
-//! of `aula check --snapshot` (`snapshot`), for `aula diff` and aula-cloud.
+//! of `aula check --snapshot` (`snapshot`), for `aula diff` and aula-cloud. It has the jobs of the
+//! renderer of the `aula` program (`render`). TypeScript has the types of a site and of the jobs from this
+//! crate (`src/bin/typescript.rs`).
 //!
 //! It is a separate crate because every file and every path of a site is made here and only here.
 //! The CLI reads the built page, gives it here with what its repository says (`site_files`), and writes
@@ -39,10 +41,10 @@ mod voices;
 
 pub use code::{BundledContent, BundledFile, NamedFile, named_files};
 pub use files::{
-    BundleManifest, BundleRead, CodeOutput, CopyFile, FileRepository, PageData, PlayerPage,
-    PlayerPageData, SiteCode, SiteContent, SiteFile, SiteFiles, SiteFilesOptions, SiteHost,
-    SiteRoot, SiteSource, SiteSourceSeries, SiteSourceVideo, VIDEO_PAGE_MARK, View, content_type,
-    earlier_files, link_bundle, player_page, read_bundle, site_files,
+    BundleManifest, BundleRead, CodeOutput, CopyFile, FileRepository, PROVIDE, PageData,
+    PlayerPage, PlayerPageData, SiteCode, SiteContent, SiteFile, SiteFiles, SiteFilesOptions,
+    SiteHost, SiteRoot, SiteSource, SiteSourceSeries, SiteSourceVideo, VIDEO_PAGE_MARK, View,
+    content_type, earlier_files, link_bundle, player_page, read_bundle, site_files,
 };
 pub use out::SiteRemoval;
 use serde::Serialize;

@@ -110,7 +110,7 @@ pub fn still(held: &Pixmap, picture: Option<&[u8]>, lines: &[&str]) -> Result<Pi
         for (i, line) in lines.iter().enumerate() {
             let size = sizes[i.min(1)];
             let color =
-                if i == 0 { aula_mobject::color::WHITE } else { aula_mobject::color::YELLOW };
+                if i == 0 { aula_mobject::color::WHITE } else { aula_mobject::color::PURE_YELLOW };
             let mob = aula_mobject::text::text_styled(
                 line,
                 size,

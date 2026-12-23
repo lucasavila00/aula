@@ -209,7 +209,7 @@ pub const WHITE: Color = Color::hex("#FFFFFF");
 /// Manim's `BLACK`.
 pub const BLACK: Color = Color::hex("#000000");
 /// Manim's `PURE_YELLOW` (`#FFFF00`), the default colour of `Indicate`. Manim's `YELLOW` is `#F7D96F`.
-pub const YELLOW: Color = Color::hex("#FFFF00");
+pub const PURE_YELLOW: Color = Color::hex("#FFFF00");
 
 thread_local! {
     static INK: std::cell::Cell<Color> = const { std::cell::Cell::new(WHITE) };
@@ -263,7 +263,7 @@ mod tests {
         );
         // One colour of several is the last one, as Manim's `color_gradient`.
         assert_eq!(gradient(&[BLACK, WHITE], 1).unwrap(), [WHITE]);
-        assert_eq!(gradient(&[YELLOW], 2).unwrap(), [YELLOW, YELLOW]);
+        assert_eq!(gradient(&[PURE_YELLOW], 2).unwrap(), [PURE_YELLOW, PURE_YELLOW]);
         assert!(gradient(&[], 0).unwrap().is_empty());
         assert!(gradient(&[], 2).is_err());
     }

@@ -7,8 +7,8 @@
 // component: packages/aula-engine/src/generated/sampler.wasm. The render worker of the web app
 // loads it (src/sampler.ts). The native `constants` binary of the engine
 // (crates/aula-engine/src/bin/constants.rs) gives generated/constants.ts. The programs
-// of two crates give their Rust types as TypeScript: crates/aula-contract gives generated/contract.ts, and
-// crates/aula-cloud-contract gives packages/aula-cloud-client/src/generated/contract.ts. Beff then makes the
+// of three crates give their Rust types as TypeScript: crates/aula-contract gives generated/contract.ts,
+// crates/aula-site gives generated/site.ts, and crates/aula-cloud-contract gives packages/aula-cloud-client/src/generated/contract.ts. Beff then makes the
 // validators of the types of this package (src/parsers.ts): generated/parsers. Last, the license
 // texts of the Rust crates in the two wasm files: generated/rust-crates-LICENSES.txt
 // (rust-licenses.ts).
@@ -240,6 +240,8 @@ interface GeneratedConstants {
   };
   layers: { chrome: number; picture: number; fill: number; stroke: number; notice: number };
   videoPageMark: string;
+  /** The constants that the file has with these names and values. */
+  named: Record<string, unknown>;
 }
 
 function numberText(value: number): string {
@@ -255,6 +257,11 @@ function objectText(name: string, entries: readonly (readonly [string, number])[
   const fields = entries.map(([key, value]) => `${key}: ${numberText(value)}`).join(", ");
   return `export const ${name} = { ${fields} } as const;`;
 }
+
+/** `value` in TypeScript. Only a list or a table is `as const`: the type of a default argument that is a
+ * number stays `number`. */
+const constantText = (value: unknown): string =>
+  typeof value === "object" ? `${JSON.stringify(value)} as const` : JSON.stringify(value);
 
 /** The TypeScript values of the engine's constants, with no import of the engine. */
 function constantsSource(c: GeneratedConstants): string {
@@ -320,6 +327,7 @@ function constantsSource(c: GeneratedConstants): string {
       ["NOTICE", c.layers.notice],
     ]),
     `export const VIDEO_PAGE_MARK = ${JSON.stringify(c.videoPageMark)};`,
+    ...Object.entries(c.named).map(([name, value]) => `export const ${name} = ${constantText(value)};`),
     "",
   ].join("\n");
 }

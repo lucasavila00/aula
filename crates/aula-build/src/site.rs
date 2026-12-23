@@ -1,5 +1,6 @@
 //! `host.site`: the functions of `aula-site` that only the program uses. JavaScript gives the arguments of a
-//! function and gets its value as JSON. `Site` of packages/aula-project/src/site.ts has the functions, with the types of `aula-site`.
+//! function and gets its value as JSON. `Site` of packages/aula-project/src/site.ts lists the functions, with
+//! the types that `aula-site` gives to TypeScript.
 
 use std::path::Path;
 use std::sync::Arc;

@@ -62,7 +62,7 @@ pub fn tile(tiles: &[(&str, &Pixmap)], cols: u32, rows: u32) -> Result<Vec<u8>, 
         let mob = aula_mobject::text::text_styled(
             name,
             14.0,
-            aula_mobject::color::YELLOW,
+            aula_mobject::color::PURE_YELLOW,
             &aula_mobject::text::TextStyle::of(aula_mobject::text::FaceStyle {
                 font: Some(aula_mobject::text::HOUSE.to_string()),
                 ..Default::default()

@@ -2,6 +2,7 @@
 //! and the constants.
 
 use aula_mobject::color::{BLACK, WHITE};
+use aula_mobject::defaults::{DEFAULT_ARROW_TIP_LENGTH, DEFAULT_FONT_SIZE, MED_SMALL_BUFF};
 use aula_mobject::shapes::ArrowOpts;
 use aula_mobject::{Color, Mob, motion};
 
@@ -38,7 +39,7 @@ pub(crate) fn of(b: &Borrow<'_>) -> Mob {
 
 /// Text in its family.
 pub(crate) fn text(content: String, o: TextSettings) -> Result<Handle, Diagnostic> {
-    let size = num("Text", "fontSize", o.size.unwrap_or(48.0))?;
+    let size = num("Text", "fontSize", o.size.unwrap_or(DEFAULT_FONT_SIZE))?;
     let c = match o.color {
         Some(c) => color("Text", "color", &c)?,
         None => aula_mobject::color::ink(),
@@ -337,12 +338,16 @@ pub(crate) fn arrow_options(l: &str, o: ArrowOptions) -> Result<ArrowOpts, Diagn
 /// JSON object that the build of the TypeScript package writes as `src/generated/constants.ts`
 /// (`cargo run --bin constants`).
 pub fn constants() -> serde_json::Value {
+    use aula_media::FileUse;
+    use aula_mobject::color::PURE_YELLOW;
+    use aula_mobject::defaults;
     use aula_mobject::{
         DL, DOWN, DR, FRAME_HEIGHT, FRAME_WIDTH, LEFT, NOTICE_BAND, ORIGIN, PIXEL_WIDTH, RIGHT, UL,
         UP, UR,
     };
     use aula_scene::binary::{CHROME, FILL, NOTICE, PICTURE as LAYER_PICTURE, STROKE, kind, slot};
     use aula_scene::sample::op;
+    use aula_site::View;
     use serde_json::json;
     json!({
         "origin": point(ORIGIN),
@@ -403,6 +408,26 @@ pub fn constants() -> serde_json::Value {
             "notice": NOTICE,
         },
         "videoPageMark": aula_site::VIDEO_PAGE_MARK,
+        "named": {
+            "DEFAULT_FONT_SIZE": DEFAULT_FONT_SIZE,
+            "DEFAULT_STROKE_WIDTH": defaults::DEFAULT_STROKE_WIDTH,
+            "DEFAULT_DOT_RADIUS": defaults::DEFAULT_DOT_RADIUS,
+            "DEFAULT_ARROW_TIP_LENGTH": DEFAULT_ARROW_TIP_LENGTH,
+            "SMALL_BUFF": defaults::SMALL_BUFF,
+            "MED_SMALL_BUFF": MED_SMALL_BUFF,
+            "MED_LARGE_BUFF": defaults::MED_LARGE_BUFF,
+            "LARGE_BUFF": defaults::LARGE_BUFF,
+            "PURE_YELLOW": hex(PURE_YELLOW),
+            "TRACKS": aula_site::stems::TRACKS.map(|track| track.id),
+            "FILE_USES": FileUse::ALL.map(|used| {
+                json!({ "use": used.name(), "extensions": used.extensions() })
+            }),
+            "CLIP_TYPES": FileUse::Embed.extensions().iter().map(|extension| {
+                ((*extension).to_owned(), json!(aula_site::content_type(&format!("clip.{extension}"))))
+            }).collect::<serde_json::Map<_, _>>(),
+            "VIEWS": View::ALL.map(|view| json!({ "name": view, "path": view.folder() })),
+            "PROVIDE": aula_site::PROVIDE,
+        },
     })
 }
 
@@ -651,7 +676,7 @@ impl GuestMobject for MobjectRes {
         let l = label!("arrange");
         self.m().arrange(
             pt(l, "direction", d)?,
-            num_or(l, "buff", buff, 0.25)?,
+            num_or(l, "buff", buff, MED_SMALL_BUFF)?,
             center.unwrap_or(true),
             pt(l, "alignedEdge", edge.unwrap_or((0.0, 0.0)))?,
         );
@@ -1085,13 +1110,13 @@ pub(crate) fn number_line(o: NumberLineSettings) -> Result<Handle, Diagnostic> {
         stroke_width: opt_num("strokeWidth", o.stroke_width, 2.0)?,
         color: line_color,
         include_tip: o.include_tip.unwrap_or(false),
-        tip_width: opt_num("tipWidth", o.tip_width, 0.35)?,
-        tip_height: opt_num("tipHeight", o.tip_height, 0.35)?,
+        tip_width: opt_num("tipWidth", o.tip_width, DEFAULT_ARROW_TIP_LENGTH)?,
+        tip_height: opt_num("tipHeight", o.tip_height, DEFAULT_ARROW_TIP_LENGTH)?,
         include_numbers: o.include_numbers,
         font_size: opt_num("fontSize", o.font_size, 36.0)?,
         number_face: face_style(l, o.number_face)?,
         label_direction,
-        line_to_number_buff: opt_num("lineToNumberBuff", o.line_to_number_buff, 0.25)?,
+        line_to_number_buff: opt_num("lineToNumberBuff", o.line_to_number_buff, MED_SMALL_BUFF)?,
         num_decimal_places: o.num_decimal_places as usize,
         numbers_to_exclude: nums("numbersToExclude", &numbers_to_exclude)?,
         numbers_to_include: o

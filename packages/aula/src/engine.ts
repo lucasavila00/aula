@@ -66,6 +66,11 @@ import {
   PIXEL_WIDTH as ENGINE_PIXEL_WIDTH,
   WHITE as ENGINE_WHITE,
   BLACK as ENGINE_BLACK,
+  PURE_YELLOW as ENGINE_PURE_YELLOW,
+  SMALL_BUFF as ENGINE_SMALL_BUFF,
+  MED_SMALL_BUFF as ENGINE_MED_SMALL_BUFF,
+  MED_LARGE_BUFF as ENGINE_MED_LARGE_BUFF,
+  LARGE_BUFF as ENGINE_LARGE_BUFF,
 } from "aula-engine";
 import type { Theme } from "./theme.ts";
 import { type ChapterFacts, type Notes, OrderRules, type ParagraphFacts, timedFindings } from "./rules.ts";
@@ -99,6 +104,11 @@ const constants = {
   PIXEL_WIDTH: ENGINE_PIXEL_WIDTH,
   WHITE: ENGINE_WHITE,
   BLACK: ENGINE_BLACK,
+  PURE_YELLOW: ENGINE_PURE_YELLOW,
+  SMALL_BUFF: ENGINE_SMALL_BUFF,
+  MED_SMALL_BUFF: ENGINE_MED_SMALL_BUFF,
+  MED_LARGE_BUFF: ENGINE_MED_LARGE_BUFF,
+  LARGE_BUFF: ENGINE_LARGE_BUFF,
 } as const;
 export const ORIGIN: Point = constants.ORIGIN;
 export const UP: Point = constants.UP;
@@ -123,14 +133,14 @@ export const BLACK: Color = constants.BLACK;
 export const YELLOW: Color = "#F7D96F";
 /** Manim's `PURE_YELLOW`: the default colour of `Indicate`, `Flash`, `Circumscribe` and
  * `SurroundingRectangle`. */
-export const PURE_YELLOW: Color = "#FFFF00";
+export const PURE_YELLOW: Color = constants.PURE_YELLOW;
 export const PI = Math.PI;
 export const TAU = 2 * Math.PI;
 export const DEGREES = Math.PI / 180;
-export const SMALL_BUFF = 0.1;
-export const MED_SMALL_BUFF = 0.25;
-export const MED_LARGE_BUFF = 0.5;
-export const LARGE_BUFF = 1;
+export const SMALL_BUFF: number = constants.SMALL_BUFF;
+export const MED_SMALL_BUFF: number = constants.MED_SMALL_BUFF;
+export const MED_LARGE_BUFF: number = constants.MED_LARGE_BUFF;
+export const LARGE_BUFF: number = constants.LARGE_BUFF;
 export const BOLD = "BOLD";
 export const NORMAL = "NORMAL";
 

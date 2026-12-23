@@ -55,4 +55,3 @@ export type {
   VoiceCapability,
   VoiceLike,
 } from "./video-types.ts";
-export { VIEWS } from "./views.ts";
