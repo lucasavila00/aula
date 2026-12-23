@@ -23,6 +23,8 @@ type SnapshotVideoEntry = {
   readonly id: string;
   readonly title: string;
   readonly head: string;
+  /** The length of its title card. A snapshot of an older aula has none. */
+  readonly titleSeconds?: number | null | undefined;
   readonly chapters: readonly SnapshotChapterEntry[];
 };
 

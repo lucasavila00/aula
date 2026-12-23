@@ -1924,8 +1924,8 @@ interface engine {
   record snapshot-captions { on: bool, size: caption-size, colors: caption-colors }
   /// One checked video of a snapshot: its checked model, its description, its narrator, its
   /// language, its notice, its captions, its music, the bytes of the scene and the narration
-  /// script of the title card, the bytes of the scene of the thumbnail, and for each chapter of
-  /// `checked` its scene, script, clips and files.
+  /// script of the title card with its timeline, the bytes of the scene of the thumbnail, and for
+  /// each chapter of `checked` its scene, script, clips and files.
   record snapshot-video {
     checked: checked-video,
     description: option<string>,
@@ -1936,11 +1936,12 @@ interface engine {
     music: option<snapshot-music>,
     title-card: list<u8>,
     title-script: list<script-cue>,
+    title-timeline: drawn-timeline,
     thumbnail: list<u8>,
     chapters: list<snapshot-chapter>,
   }
   /// `aula check --snapshot`: the JSON text of the snapshot of `videos`, made by aula version
-  /// `aula`: each video with its id, title, head hash and chapters, and each chapter with its id,
+  /// `aula`: each video with its id, title, head hash, seconds of its title card and chapters, and each chapter with its id,
   /// heading, fingerprint and items.
   check-snapshot: func(aula: string, videos: list<snapshot-video>) -> string;
   /// `aula diff`: the JSON text of what changed from the snapshot `base` (when given) to the

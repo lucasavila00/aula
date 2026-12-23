@@ -477,6 +477,7 @@ export async function checkRepository(
               music: made.snapshot.music,
               titleCard: made.snapshot.titleCard,
               titleScript: made.snapshot.titleScript,
+              titleTimeline: made.snapshot.titleTimeline,
               thumbnail: made.thumbnail,
               chapters: made.snapshot.chapters.map((chapter) => ({
                 scene: chapter.scene,

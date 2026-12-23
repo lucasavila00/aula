@@ -1877,7 +1877,7 @@ fn snapshot_chapter_json(c: &ChapterCheck, extra: Option<&SnapshotChapter>) -> J
     ])
 }
 
-/// One video of a snapshot: its id, title, head and chapters.
+/// One video of a snapshot: its id, title, head, the seconds of its title card and its chapters.
 fn snapshot_video_json(v: &SnapshotVideo) -> J {
     let chapters: Vec<J> = v
         .checked
@@ -1890,6 +1890,7 @@ fn snapshot_video_json(v: &SnapshotVideo) -> J {
         ("id", Some(s(&v.checked.name))),
         ("title", Some(s(&v.checked.title))),
         ("head", Some(s(&head_fingerprint(v)))),
+        ("titleSeconds", Some(n(chapter_seconds(&v.title_timeline)))),
         ("chapters", Some(J::Arr(chapters))),
     ])
 }

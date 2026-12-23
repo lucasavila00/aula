@@ -450,7 +450,7 @@ function VideoFrame({ title, src, full }: { title: string; src: string; full?: b
       title={title}
       src={src}
       // The frame is on the media origin: `*`, as the default allowlist is the origin of the link.
-      allow="cross-origin-isolated *; autoplay *; fullscreen *"
+      allow="cross-origin-isolated *; autoplay *; fullscreen *; screen-wake-lock *"
       className={full ? "block h-full w-full border-0" : "w-full rounded-lg border border-kumo-hairline"}
       {...(full ? {} : { style: { height: 480 } })}
     />

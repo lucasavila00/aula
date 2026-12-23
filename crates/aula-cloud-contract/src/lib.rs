@@ -642,8 +642,8 @@ data! {
         pub file: Option<String>,
     }
     /// A video of one passed build, as the Videos tab of a draft or a version shows it: its title, the
-    /// link that plays it, the URL of its thumbnail, its length in seconds (null when a chapter has no
-    /// length), and its chapters.
+    /// link that plays it, the URL of its thumbnail, its length in seconds with its title card (null
+    /// when the length of a part is not known), and its chapters.
     pub struct TabVideo {
         pub id: String,
         pub title: String,
@@ -652,8 +652,8 @@ data! {
         pub seconds: Option<f64>,
         pub chapters: Vec<TabChapter>,
     }
-    /// A chapter of a `TabVideo`: its heading, its start in seconds (null when a chapter before it has no
-    /// length) and the link that plays the video.
+    /// A chapter of a `TabVideo`: its heading, its start in seconds (null when the length of a part
+    /// before it is not known) and the link that plays the video.
     pub struct TabChapter {
         pub id: String,
         pub heading: String,

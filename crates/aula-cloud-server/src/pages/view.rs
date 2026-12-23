@@ -363,17 +363,14 @@ impl Server {
             let known = site.as_ref().and_then(|site| site.video(&video.id));
             let known = known.ok_or_else(|| no_video(build, &video.id))?;
             let link = self.video_link(&build.repository, Some(&build.commit), &video.id);
-            // The end of the chapters so far, while the length of each is known.
-            let mut end = Some(0.0);
-            let chapters = video.chapters.into_iter().map(|chapter| {
-                let start = end;
-                end = start.zip(chapter.seconds).map(|(start, seconds)| start + seconds);
+            let (seconds, starts) = (video.seconds(), video.times());
+            let chapters = video.chapters.into_iter().zip(starts).map(|(chapter, start)| {
                 let link = link.clone();
                 TabChapter { id: chapter.id, heading: chapter.heading, start, link }
             });
             Ok(TabVideo {
                 chapters: chapters.collect(),
-                seconds: end,
+                seconds,
                 still: still_url(&build.repository, &known.thumbnail),
                 id: video.id,
                 title: video.title,

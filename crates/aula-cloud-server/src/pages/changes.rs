@@ -12,7 +12,7 @@ use super::view::{Project, reading};
 use crate::answer::Failure;
 use crate::records::current;
 use crate::server::Server;
-use crate::stored::{End, Snapshot, SnapshotChapter};
+use crate::stored::{End, Snapshot, SnapshotChapter, SnapshotVideo};
 
 /// The output of `aula diff`.
 #[derive(Deserialize)]
@@ -163,16 +163,12 @@ fn video_change(
         }
     });
     let shown = after.or(before);
-    let lengths = shown.map(|video| video.chapters.iter().map(|chapter| chapter.seconds));
     VideoChange {
         chapters: chapters.collect(),
         title: shown.map_or(&video.id, |video| &video.title).clone(),
         state: video.state,
         whole: video.whole,
-        // The length is known when that of each chapter is.
-        seconds: lengths
-            .filter(|lengths| lengths.len() > 0)
-            .and_then(|mut lengths| lengths.try_fold(0.0, |total, one| Some(total + one?))),
+        seconds: shown.and_then(SnapshotVideo::seconds),
         head: HeadChange {
             changed: video.head == Some(ChangeState::Changed),
             sides: BeforeAfter {
