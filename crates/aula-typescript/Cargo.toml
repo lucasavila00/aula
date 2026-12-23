@@ -1,0 +1,16 @@
+[package]
+name = "aula-typescript"
+description = "Writes the Rust types and constants that TypeScript also uses as one TypeScript file."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = "1"
+serde_json.workspace = true
+ts-rs = "12"
+
+[lints]
+workspace = true

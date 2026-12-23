@@ -1,12 +1,12 @@
 // The host data of a page (`aula-host.json`, contract 1: the player API of docs/contracts/build-play.md): what the host of a site of `aula build` gives its built player. The page data
 // names it (`PageData.host`); the player reads it one time when the page opens, checks `contract`
-// first and parses it with the Beff type of aula-cloud-core. It gives the base URL of the CDN
+// first and parses it with the reader of aula-engine/contract. It gives the base URL of the CDN
 // files, the cue folder and the host picks for each video.
 //
 // The lite start data (the `aula-lite` element of the card) is read here too: the lite player
 // learns its site, its video and its page from it.
 
-import { type HostData, type LiteStart, readHostData, readLiteStart } from "aula-cloud-core";
+import { type HostData, type LiteStart, readHostData, readLiteStart } from "aula-engine/contract";
 import { parseJson } from "aula-engine";
 
 /** The host data of a page, with each URL absolute. */

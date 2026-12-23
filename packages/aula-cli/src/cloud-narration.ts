@@ -2,7 +2,8 @@
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import { type BuildCueKey, type NarratorPick, Parsers } from "aula-cloud-core";
+import type { BuildCueKey, NarratorPick } from "aula-engine/contract";
+import { Parsers } from "aula-engine/parsers";
 import { resolveChapters } from "@beff/aula";
 import {
   type AssetsCapability,

@@ -45,7 +45,6 @@
     "@beff/aula": "workspace:*",
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.39",
-    "aula-cloud-core": "workspace:*",
     "aula-engine": "workspace:*",
     "aula-music": "workspace:*",
     "aula-project": "workspace:*",

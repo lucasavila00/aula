@@ -9,7 +9,7 @@ The host runs the CLI that the repository pins and serves the site it builds. Th
 
 Both releases must use the same contract number and support the features the video needs. For example, the host must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
 
-Each reader accepts only its own contract number (`CONTRACT`, currently `1`). The [record types](../../packages/aula-cloud-core/src/parsers.ts) define the data below.
+Each reader accepts only its own contract number (`CONTRACT`, currently `1`). The Rust types of [`crates/aula-contract`](../../crates/aula-contract) define the data below. The TypeScript of aula comes from them.
 
 ## Terms
 
@@ -51,7 +51,7 @@ aula build dist --json-metadata aula-build.json --thumbnails <folder>
 | The check found errors, or a thumbnail cannot be drawn. | `0`       | `result: "failed"`, with the errors. | Ignore any files.                                |
 | A defect of aula, or a wrong argument.                  | Not `0`   | None.                                | Undefined. The last line of the output says why. |
 
-Use the site and thumbnails only after exit code `0` and a valid `built` result. The host checks that `BuildBuilt.aula` matches the installed CLI version. On failure, a folder can contain files from a previous run or files written before a thumbnail failed. The host uses the [snapshot](../../packages/aula-cloud-core/src/snapshot.ts) in a successful result to compare builds and publish a version.
+Use the site and thumbnails only after exit code `0` and a valid `built` result. The host checks that `BuildBuilt.aula` matches the installed CLI version. On failure, a folder can contain files from a previous run or files written before a thumbnail failed. The host uses the snapshot (`Snapshot` of the same crate) in a successful result to compare builds and publish a version.
 
 In the snapshot, the `head` of a video and the `fingerprint` of each of its chapters change when the video changes: what it shows, what it says, its captions, its notice and its music. Two builds with the same version of aula, the same `head` and the same list of fingerprints give the same MP4 for the narrator of the theme.
 
@@ -182,9 +182,9 @@ interface BuildFailed {
   aula: string;
   result: "failed";
   /** The errors of the check or of the thumbnail. One or more. */
-  errors: BuildError[];
+  errors: Finding[];
   /** The warnings of the check. */
-  warnings?: BuildWarning[];
+  warnings?: Finding[];
   /** The time of the check, in milliseconds. */
   times: { check: number };
 }
@@ -196,7 +196,7 @@ interface BuildBuilt {
   aula: string;
   result: "built";
   /** The warnings of the check. They do not stop a build. */
-  warnings?: BuildWarning[];
+  warnings?: Finding[];
   /** The time of each phase, in milliseconds. */
   times: { check: number; site: number };
   /** What the site lists. */
@@ -210,22 +210,18 @@ interface BuildBuilt {
   snapshot: Snapshot;
 }
 
-/** One error of the check. */
-interface BuildError {
-  /** The id of the video. Null: an error of the repository. */
+/** One error or one warning of the check: the same findings as `aula check` prints. */
+interface Finding {
+  /** The id of the video. Null: a finding of the repository. */
   video: string | null;
-  /** The number of the chapter; the title card is 0. Null: an error of the video or of the repository. */
+  /** The number of the chapter; the title card is 0. Null: a finding of the video or of the repository. */
   chapter: number | null;
   /** What is wrong. */
   message: string;
   /** How to fix it. */
   fix: string | null;
-}
-
-/** One warning of the check: the same findings as `aula check` prints. */
-interface BuildWarning extends BuildError {
-  /** The name of the rule. Null: the finding has no rule. */
-  rule: string | null;
+  /** The name of the rule of a warning. An error has none. */
+  rule?: string | null;
 }
 
 /** What the site lists. */

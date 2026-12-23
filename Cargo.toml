@@ -6,6 +6,8 @@
 # aula-texture (the textures of the pictures, which aula-render and aula-sampler share).
 # aula-media (what a picture or a clip file is, from its header).
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).
+# aula-contract (contract 1 between aula and a host of its videos, in Rust and in TypeScript),
+# aula-typescript (writes Rust types and constants as a TypeScript file).
 # aula-highlight (syntax highlighting of m.Code), aula-install (the plan of `aula install`),
 # aula-kernels (the shared float kernels of the narrator and the neural G2P), aula-voice-g2p
 # (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
@@ -33,6 +35,7 @@ aula-build = { path = "crates/aula-build" }
 aula-cdn = { path = "crates/aula-cdn" }
 aula-cloud-build = { path = "crates/aula-cloud-build" }
 aula-cloud-contract = { path = "crates/aula-cloud-contract" }
+aula-contract = { path = "crates/aula-contract" }
 aula-mobject = { path = "crates/aula-mobject" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
 aula-stage = { path = "crates/aula-stage" }
@@ -48,6 +51,7 @@ aula-render = { path = "crates/aula-render" }
 aula-scene = { path = "crates/aula-scene" }
 aula-site = { path = "crates/aula-site" }
 aula-texture = { path = "crates/aula-texture" }
+aula-typescript = { path = "crates/aula-typescript" }
 aula-voice-tts = { path = "crates/aula-voice-tts" }
 # SVG pictures (crates/aula-scene/src/svg.rs): no text, no raster images in the file.
 resvg = { version = "0.50", default-features = false }

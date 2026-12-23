@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
+use aula_contract::MissingCue;
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use tokio::io::AsyncReadExt as _;
@@ -16,7 +17,7 @@ use tokio::process::Command;
 use tokio::time::sleep;
 use url::Url;
 
-use crate::metadata::{MissingCue, Read};
+use crate::metadata::Read;
 use crate::source::text;
 use crate::{Failure, Install, Step};
 

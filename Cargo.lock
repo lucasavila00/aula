@@ -254,6 +254,7 @@ dependencies = [
 name = "aula-cloud-build"
 version = "0.1.0"
 dependencies = [
+ "aula-contract",
  "axum",
  "cap-std",
  "flate2",
@@ -274,7 +275,9 @@ dependencies = [
 name = "aula-cloud-contract"
 version = "0.1.0"
 dependencies = [
+ "aula-contract",
  "aula-inertia",
+ "aula-typescript",
  "serde",
  "ts-rs",
 ]
@@ -286,6 +289,7 @@ dependencies = [
  "aula-cdn",
  "aula-cloud-build",
  "aula-cloud-contract",
+ "aula-contract",
  "aula-git-server",
  "aula-inertia",
  "aula-site",
@@ -316,6 +320,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-contract"
+version = "0.1.0"
+dependencies = [
+ "aula-typescript",
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
 name = "aula-diagnostic"
 version = "0.1.0"
 dependencies = [
@@ -327,6 +341,7 @@ name = "aula-engine"
 version = "0.1.0"
 dependencies = [
  "aula-cdn",
+ "aula-contract",
  "aula-diagnostic",
  "aula-highlight",
  "aula-install",
@@ -453,6 +468,7 @@ name = "aula-site"
 version = "0.1.0"
 dependencies = [
  "aula-cdn",
+ "aula-contract",
  "aula-diagnostic",
  "aula-media",
  "aula-stage",
@@ -481,6 +497,15 @@ dependencies = [
  "image-webp",
  "jpeg-decoder",
  "png",
+]
+
+[[package]]
+name = "aula-typescript"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "ts-rs",
 ]
 
 [[package]]

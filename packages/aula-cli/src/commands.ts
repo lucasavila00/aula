@@ -12,6 +12,7 @@
 // temporary folder that the command removes. A result goes to the path that the command takes.
 
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
+import { Parsers as ContractParsers } from "aula-engine/parsers";
 import path from "node:path";
 
 import { printErrors } from "@beff/client";
@@ -863,7 +864,7 @@ async function readSnapshot(capabilities: Capabilities<FsCapability>, file: stri
   if (json._tag === "Left") {
     throw wrongArgument(`${file}: ${json.left.message}`, "give a snapshot file written by `aula check --snapshot`");
   }
-  const parsed = Parsers.Snapshot.safeParse(json.right);
+  const parsed = ContractParsers.Snapshot.safeParse(json.right);
   if (!parsed.success) {
     throw wrongArgument(
       `${file}: ${printErrors(parsed.errors)}`,

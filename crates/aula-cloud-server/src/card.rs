@@ -2,15 +2,15 @@
 //!
 //! `show` gives a card for each link, and its line of text for the agent. A click on Play in a card calls
 //! `watch`: the URL of the player, and the video with a token of one hour. The view of the cards is
-//! `packages/aula-cloud-client/src/card.ts`. The type of the cards is in `aula-cloud-contract`, and the type
-//! of the answer of `watch` (`Watched`) in `packages/aula-cloud-core/src/parsers.ts`.
+//! `packages/aula-cloud-client/src/card.ts`. The types of the two answers are in
+//! `aula-cloud-contract`.
 
 use std::collections::BTreeSet;
 
-use aula_cloud_build::CONTRACT;
-use aula_cloud_contract::{Card, Shown};
+use aula_cloud_contract::{Card, Shown, Watched};
+use aula_contract::{CONTRACT, LiteStart, PLAYER_FOLDER};
 use aula_git_server::{CommitId, RepositoryId};
-use serde_json::{Value, json};
+use serde_json::Value;
 use url::Url;
 
 use crate::answer::Failure;
@@ -78,27 +78,25 @@ pub async fn watch(server: &Server, link: &str) -> Result<Result<Told, String>, 
     };
     let (id, site) = match linked.state {
         State::Ready { id, site } => (id, site),
-        State::Loading => return Ok(Ok(state("loading"))),
-        State::Error => return Ok(Ok(state("error"))),
+        State::Loading => {
+            let data = serde_json::to_value(Watched::Loading)?;
+            return Ok(Ok(Told { text: "loading".to_owned(), data }));
+        }
+        State::Error => {
+            let data = serde_json::to_value(Watched::Error)?;
+            return Ok(Ok(Told { text: "error".to_owned(), data }));
+        }
     };
     let Some(video) = site.video(&linked.video) else {
         return Err(format!("the site {id} has no video {}", linked.video).into());
     };
     let player = players::lite(&server.files, &site.aula)?;
-    let player = format!("{}/aula-npm/{}/{player}", server.settings.media.url, site.aula);
-    let (site, page) = (card_url(server, &id, "")?, &video.page);
-    Ok(Ok(Told {
-        text: format!("{site}{page}\n{player}"),
-        data: json!({
-            "state": "ready",
-            "player": player,
-            "start": { "contract": CONTRACT, "site": site, "video": video.id, "page": page },
-        }),
-    }))
-}
-
-fn state(state: &str) -> Told {
-    Told { text: state.to_owned(), data: json!({ "state": state }) }
+    let origin = &server.settings.media.url;
+    let player = format!("{origin}/{PLAYER_FOLDER}{}/{player}", site.aula);
+    let (site, page) = (card_url(server, &id, "")?, video.page.clone());
+    let text = format!("{site}{page}\n{player}");
+    let start = LiteStart { contract: CONTRACT, site, video: video.id.clone(), page };
+    Ok(Ok(Told { text, data: serde_json::to_value(Watched::Ready { player, start })? }))
 }
 
 /// Reads a link, or says why it is not one of a video. A link whose build runs or failed is one: its card

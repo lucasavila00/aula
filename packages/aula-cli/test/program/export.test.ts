@@ -4,7 +4,7 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { buffer } from "node:stream/consumers";
 
-import { type BuildBuilt, cueHash } from "aula-cloud-core";
+import { type BuildBuilt, cueHash } from "aula-engine/contract";
 import { expect, test } from "vitest";
 
 import { aula, type Ran, repositoryIn, temporary } from "./run.ts";

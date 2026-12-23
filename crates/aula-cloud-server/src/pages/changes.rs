@@ -5,6 +5,7 @@ use aula_cloud_contract::{
     AulaChange, BeforeAfter, ChangeSpan, ChangeState, Changes, ChapterChange, HeadChange,
     ParagraphChange, VideoChange,
 };
+use aula_contract::{Snapshot, SnapshotChapter};
 use aula_git_server::Version;
 use serde::Deserialize;
 
@@ -12,7 +13,7 @@ use super::view::{Project, reading};
 use crate::answer::Failure;
 use crate::records::current;
 use crate::server::Server;
-use crate::stored::{End, Snapshot, SnapshotChapter, SnapshotVideo};
+use crate::stored::{End, seconds};
 
 /// The output of `aula diff`.
 #[derive(Deserialize)]
@@ -168,7 +169,7 @@ fn video_change(
         title: shown.map_or(&video.id, |video| &video.title).clone(),
         state: video.state,
         whole: video.whole,
-        seconds: shown.and_then(SnapshotVideo::seconds),
+        seconds: shown.and_then(seconds),
         head: HeadChange {
             changed: video.head == Some(ChangeState::Changed),
             sides: BeforeAfter {

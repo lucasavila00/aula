@@ -1,19 +1,18 @@
 //! The contract between the server and the web app of aula-cloud: the path of each page and of each
 //! action, and the types of their data. It is the one source of both sides: `aula-cloud-server` uses the
-//! types, and the program of this crate writes them as TypeScript with
-//! [ts-rs](https://github.com/Aleph-Alpha/ts-rs).
+//! types, and the program of this crate writes them as TypeScript with `aula-typescript`.
 //!
 //! `pnpm install` and `pnpm build:engine` run the program and write
-//! `packages/aula-cloud-core/src/generated/contract.ts`. Git does not keep that file. It has:
+//! `packages/aula-cloud-client/src/generated/contract.ts`. Git does not keep that file. It has:
 //!
 //! | Part | Contents |
 //! | --- | --- |
 //! | The types | One for each type of this crate, with its comment |
 //! | The parsers | One for the props of each component, the path and the query of each page, and the body of each action. Beff makes their code from the types. |
-//! | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-core` is made from it. |
+//! | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-client` is made from it. |
 //!
-//! The crate also has the cards of the videos in a chat (`Shown`), which the tool `show` of the MCP server
-//! answers.
+//! The crate also has the answers of the MCP server to the cards of the videos in a chat: that of the tool
+//! `show` (`Shown`) and that of the tool `watch` (`Watched`).
 //!
 //! # Change a page or an action
 //!
@@ -23,21 +22,12 @@
 //!    handler does not compile.
 //! 3. Run `pnpm install`. `pnpm check:static` then gives an error for each place in the web app that does not
 //!    agree with the change.
-//!
-//! # The types
-//!
-//! | Rust | TypeScript |
-//! | --- | --- |
-//! | A number, also `i64` and `usize` | `number` |
-//! | `Vec<T>` | `ReadonlyArray<T>` |
-//! | `Option<T>` | `T \| null \| undefined`: the server writes `null` |
-//! | `Option<T>` with `#[serde(default, skip_serializing_if = "Option::is_none")]`: the server leaves `None` out | `field?: T \| null \| undefined` |
-//! | `Option<T>` with `#[ts(optional = nullable)]`: the server writes `null`, and the web app can leave the field out in its own data | `field?: T \| null \| undefined` |
 
 #![expect(missing_docs, reason = "the comment of a type says what its fields are")]
 
 use std::collections::BTreeMap;
 
+use aula_contract::{LiteStart, NarratorPick};
 use aula_inertia::{Action, ActionHandler, App, Inertia, Page, PageHandler, Props};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -485,12 +475,6 @@ data! {
         pub videos: Vec<VideoLink>,
         pub steps: Option<Vec<BuildStep>>,
     }
-    /// The narrator of a video, and the voices that its build made before.
-    #[derive(Deserialize)]
-    pub struct NarratorPick {
-        pub narrator: String,
-        pub pre_narrators: Vec<String>,
-    }
     /// The state of a draft: open, or ended by a Publish or a Close. A push of new commits opens it again.
     pub enum DraftState { Open, Published, Closed }
 
@@ -674,6 +658,14 @@ data! {
     /// The `structuredContent` of the tool `show`: a card for each link.
     pub struct Shown {
         pub cards: Vec<Card>,
+    }
+    /// The `structuredContent` of the tool `watch`: the state of the build of a link. `player` is the URL of
+    /// the page of the lite player, and `start` its start data.
+    #[serde(tag = "state")]
+    pub enum Watched {
+        Ready { player: String, start: LiteStart },
+        Loading,
+        Error,
     }
     /// The card of a video: of a commit, or of the published video.
     #[serde(tag = "kind", rename_all_fields = "camelCase")]

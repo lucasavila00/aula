@@ -4,12 +4,12 @@ use std::io::{self, ErrorKind, Read as _};
 use std::path::Path;
 use std::time::Duration;
 
+use aula_contract::AulaProgram;
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
 use semver::Version;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
 use tokio::process::Command;
 
 use crate::steps::within;
@@ -72,7 +72,7 @@ pub fn json<T: DeserializeOwned>(repository: &Path, path: &str) -> Result<T, Str
 #[serde(rename_all = "camelCase")]
 struct Cli {
     version: String,
-    aula_program: Option<Value>,
+    aula_program: Option<AulaProgram>,
 }
 
 /// The parts of aula.json that the server reads.

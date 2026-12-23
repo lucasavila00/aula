@@ -1,0 +1,25 @@
+//! Prints contract 1 as TypeScript. The build of the TypeScript packages
+//! (packages/aula-engine/scripts/engine-build.ts) writes it as `src/generated/contract.ts` of
+//! packages/aula-engine.
+
+use aula_contract::{
+    AulaPlayer, AulaProgram, BuildMetadata, CONTRACT, CUE_FOLDER, HOST_FILE, HostData, LiteStart,
+    MissingCue, PLAYER_FOLDER, PlayerMessage,
+};
+use aula_typescript::File;
+
+fn main() {
+    let mut file = File::default();
+    file.add::<BuildMetadata>();
+    file.add::<MissingCue>();
+    file.add::<HostData>();
+    file.add::<LiteStart>();
+    file.add::<PlayerMessage>();
+    file.add::<AulaProgram>();
+    file.add::<AulaPlayer>();
+    file.constant("CONTRACT", "The number of the contract that this source follows.", &CONTRACT);
+    file.constant("HOST_FILE", "The file of the host data, at the root of a site.", &HOST_FILE);
+    file.constant("PLAYER_FOLDER", "The folder of the player in a site.", &PLAYER_FOLDER);
+    file.constant("CUE_FOLDER", "The folder of the narration cues in a site.", &CUE_FOLDER);
+    print!("{}", file.text("aula-contract", ""));
+}

@@ -117,9 +117,6 @@ importers:
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39
-      aula-cloud-core:
-        specifier: workspace:*
-        version: link:../aula-cloud-core
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -150,6 +147,9 @@ importers:
 
   packages/aula-cloud-client:
     dependencies:
+      '@beff/client':
+        specifier: ^1.0.1
+        version: 1.0.1
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39
@@ -165,9 +165,9 @@ importers:
       '@phosphor-icons/react':
         specifier: 2.1.10
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      aula-cloud-core:
+      aula-engine:
         specifier: workspace:*
-        version: link:../aula-cloud-core
+        version: link:../aula-engine
       aula-inertia:
         specifier: workspace:*
         version: link:../aula-inertia
@@ -187,9 +187,6 @@ importers:
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.3)
-      aula-engine:
-        specifier: workspace:*
-        version: link:../aula-engine
       esbuild-wasm:
         specifier: ^0.28.2
         version: 0.28.2
@@ -197,21 +194,11 @@ importers:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
-  packages/aula-cloud-core:
+  packages/aula-engine:
     dependencies:
       '@beff/client':
         specifier: ^1.0.1
         version: 1.0.1
-      aula-inertia:
-        specifier: workspace:*
-        version: link:../aula-inertia
-    devDependencies:
-      aula-engine:
-        specifier: workspace:*
-        version: link:../aula-engine
-
-  packages/aula-engine:
-    dependencies:
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39
@@ -342,9 +329,6 @@ importers:
       '@types/react-dom':
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.3)
-      aula-cloud-core:
-        specifier: workspace:*
-        version: link:../aula-cloud-core
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -405,9 +389,6 @@ importers:
       '@inertiajs/react':
         specifier: 3.12.0
         version: 3.12.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      aula-cloud-core:
-        specifier: workspace:*
-        version: link:../aula-cloud-core
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -457,9 +438,6 @@ importers:
       '@phosphor-icons/react':
         specifier: 2.1.10
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      aula-cloud-core:
-        specifier: workspace:*
-        version: link:../aula-cloud-core
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -582,9 +560,6 @@ importers:
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39
-      aula-cloud-core:
-        specifier: workspace:*
-        version: link:../aula-cloud-core
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine

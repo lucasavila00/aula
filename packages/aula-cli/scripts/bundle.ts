@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 import * as esbuild from "esbuild-wasm";
 
-import { type AulaPlayer, type AulaProgram, NPM_FOLDER } from "aula-cloud-core";
+import { type AulaPlayer, type AulaProgram, PLAYER_FOLDER } from "aula-engine/contract";
 
 import type { PlayerFiles } from "../src/parsers.ts";
 
@@ -38,7 +38,7 @@ cpSync(join(PACKAGE, "web/site"), SITE, {
 
 /** The files of the player: each path in `aula-npm/`, with its file in the package. */
 function playerFiles(): AulaPlayer["files"] {
-  const player = join(SITE, NPM_FOLDER);
+  const player = join(SITE, PLAYER_FOLDER);
   return Object.fromEntries(
     readdirSync(player, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())

@@ -8,7 +8,9 @@ use std::fs::{self, File};
 use std::io::{self, BufReader, BufWriter, Seek as _, SeekFrom, Write as _};
 use std::path::Path;
 
-use aula_cloud_build::{CONTRACT, Failure, Metadata, Video};
+use aula_cloud_build::Failure;
+use aula_contract::{BuildBuilt, BuildVideo, CONTRACT, PLAYER_FOLDER};
+use aula_site::content_type;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use tar::{Archive, Builder, Header};
@@ -16,11 +18,10 @@ use tempfile::NamedTempFile;
 
 use crate::files::Files;
 use crate::making::failed;
-use crate::media::content_type;
 use crate::stored::Site;
 
 /// The folders of `dist/` that are not in the tar.
-const SHARED: [&str; 2] = ["aula-npm", "aula-cdn"];
+const SHARED: [&str; 2] = [PLAYER_FOLDER, "aula-cdn/"];
 /// The largest site.
 const LARGEST: u64 = 500_000_000;
 
@@ -44,7 +45,7 @@ pub fn id(build: &str) -> String {
 
 /// Keeps the site in `folder`, which has only folders and files. The record is written last: with it,
 /// the store has the whole site. It blocks its thread.
-pub fn store(files: &Files, id: &str, folder: &Path, metadata: Metadata) -> Result<(), Failure> {
+pub fn store(files: &Files, id: &str, folder: &Path, metadata: BuildBuilt) -> Result<(), Failure> {
     let refused = |why: String| failed(format!("the site of aula build is refused: {why}"));
     let work = files.work()?;
     let mut archive = NamedTempFile::new_in(work.path())?;
@@ -87,13 +88,13 @@ pub fn store(files: &Files, id: &str, folder: &Path, metadata: Metadata) -> Resu
         let place = Place { offset: entry.raw_file_position(), size: entry.size(), kind };
         index.insert(path.to_owned(), place);
     }
-    for Video { id, page, .. } in &metadata.videos {
+    for BuildVideo { id, page, .. } in &metadata.videos {
         if !index.contains_key(&format!("{page}index.html")) {
             return Err(refused(format!("it has no page {page}index.html of the video {id}")));
         }
     }
     files.keep(&format!("sites/{id}.tar"), archive.into_temp_path())?;
-    let Metadata { aula, site, videos, .. } = metadata;
+    let BuildBuilt { aula, site, videos, .. } = metadata;
     Ok(files.keep_site(id, &Site { contract: CONTRACT, aula, site, videos, files: index })?)
 }
 

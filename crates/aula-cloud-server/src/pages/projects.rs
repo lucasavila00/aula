@@ -2,11 +2,11 @@
 
 use std::io;
 
-use aula_cloud_build::Root;
 use aula_cloud_contract::{
     ProjectCounts, ProjectErrors, ProjectHead, Published, RepositoryPath, RepositoryProps,
     RepositoryRow, Series, SiteRoot, VideosProps,
 };
+use aula_contract::BuildRoot;
 use aula_git_server::Version;
 use aula_inertia::{Reply, Request};
 
@@ -92,9 +92,9 @@ fn series_of(server: &Server, build: &Build) -> io::Result<Published> {
     });
     Ok(Published {
         kind: match site.root {
-            Root::Video => SiteRoot::Video,
-            Root::Series => SiteRoot::Series,
-            Root::Library => SiteRoot::Library,
+            BuildRoot::Video => SiteRoot::Video,
+            BuildRoot::Series => SiteRoot::Series,
+            BuildRoot::Library => SiteRoot::Library,
         },
         series: series.filter(|series| !series.videos.is_empty()).collect(),
     })

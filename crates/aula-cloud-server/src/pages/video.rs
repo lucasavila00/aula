@@ -6,8 +6,8 @@
 //! | `/r/<repository>/@<commit>/<video>/` | The video of the build of a commit |
 //! | `/r/<repository>/@<commit>/` | The first page of the site of that build |
 
-use aula_cloud_build::Root;
 use aula_cloud_contract::{TopBarData, TopBarDraft, VideoPath, VideoProps};
+use aula_contract::BuildRoot;
 use aula_git_server::CommitId;
 use aula_inertia::{Reply, Request, redirect};
 
@@ -60,7 +60,7 @@ pub async fn video(
         if commit.is_none() {
             return Err(redirect(project_href(repository)));
         }
-        if site.site.root != Root::Video {
+        if site.site.root != BuildRoot::Video {
             return Ok(VideoProps {
                 bar,
                 repository: repository.to_owned(),

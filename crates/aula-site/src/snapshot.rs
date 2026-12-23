@@ -2,37 +2,9 @@
 //! snapshot to a head snapshot, for each video and chapter, with the narration of each chapter as
 //! paragraphs and the changed words. The engine (`diff-snapshots`) and aula-cloud both give it.
 
+use aula_contract::{Snapshot, SnapshotChapter, SnapshotItem, SnapshotVideo};
 use aula_diagnostic::Diagnostic;
 use serde_json::{Value, json};
-
-/// One item of a snapshot, for the diff: its kind, text, second and the timing of a move.
-struct DiffItem {
-    kind: String,
-    text: String,
-    seconds: Option<f64>,
-}
-
-/// One chapter of a snapshot, for the diff.
-struct DiffChapter {
-    id: String,
-    fingerprint: String,
-    picture: String,
-    seconds: Option<f64>,
-    items: Vec<DiffItem>,
-}
-
-/// One video of a snapshot, for the diff.
-struct DiffVideo {
-    id: String,
-    head: String,
-    chapters: Vec<DiffChapter>,
-}
-
-/// A snapshot, for the diff.
-struct DiffSnapshot {
-    aula: String,
-    videos: Vec<DiffVideo>,
-}
 
 /// One paragraph of narration: the `say` items between two `paragraph` items, joined.
 struct Paragraph {
@@ -53,110 +25,15 @@ fn snapshot_error(message: String) -> Diagnostic {
         .hint("give a snapshot file written by `aula check --snapshot`")
 }
 
-/// The string field `key` of the JSON object `object`, or the error of a snapshot without it.
-fn snapshot_str(
-    object: &serde_json::Map<String, serde_json::Value>,
-    key: &str,
-    side: &str,
-) -> Result<String, Diagnostic> {
-    object
-        .get(key)
-        .and_then(serde_json::Value::as_str)
-        .map(str::to_string)
-        .ok_or_else(|| snapshot_error(format!("the {side} snapshot has no string {key}")))
-}
-
-/// The array field `key` of the JSON object `object`, or the error of a snapshot without it.
-fn snapshot_array<'a>(
-    object: &'a serde_json::Map<String, serde_json::Value>,
-    key: &str,
-    side: &str,
-) -> Result<&'a Vec<serde_json::Value>, Diagnostic> {
-    object
-        .get(key)
-        .and_then(serde_json::Value::as_array)
-        .ok_or_else(|| snapshot_error(format!("the {side} snapshot has no array {key}")))
-}
-
-/// One item of the snapshot `side`, for the diff.
-fn parse_diff_item(value: &serde_json::Value, side: &str) -> Result<DiffItem, Diagnostic> {
-    let object = value.as_object().ok_or_else(|| {
-        snapshot_error(format!("the {side} snapshot has an item that is not an object"))
-    })?;
-    let kind = snapshot_str(object, "kind", side)?;
-    let text = snapshot_str(object, "text", side)?;
-    let seconds = match object.get("seconds") {
-        None | Some(serde_json::Value::Null) => None,
-        Some(value) => Some(value.as_f64().ok_or_else(|| {
-            snapshot_error(format!("the {side} snapshot has an item with a bad seconds"))
-        })?),
-    };
-    match object.get("timing") {
-        None | Some(serde_json::Value::Null) | Some(serde_json::Value::String(_)) => {}
-        Some(_) => {
-            return Err(snapshot_error(format!(
-                "the {side} snapshot has an item with a bad timing"
-            )));
-        }
-    }
-    Ok(DiffItem { kind, text, seconds })
-}
-
-/// One chapter of the snapshot `side`, for the diff.
-fn parse_diff_chapter(value: &serde_json::Value, side: &str) -> Result<DiffChapter, Diagnostic> {
-    let object = value.as_object().ok_or_else(|| {
-        snapshot_error(format!("the {side} snapshot has a chapter that is not an object"))
-    })?;
-    let id = snapshot_str(object, "id", side)?;
-    let _heading = snapshot_str(object, "heading", side)?;
-    let fingerprint = snapshot_str(object, "fingerprint", side)?;
-    let picture = snapshot_str(object, "picture", side)?;
-    let seconds = match object.get("seconds") {
-        None | Some(serde_json::Value::Null) => None,
-        Some(value) => Some(value.as_f64().ok_or_else(|| {
-            snapshot_error(format!("the {side} snapshot has a chapter with a bad seconds"))
-        })?),
-    };
-    let items = snapshot_array(object, "items", side)?
-        .iter()
-        .map(|item| parse_diff_item(item, side))
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(DiffChapter { id, fingerprint, picture, seconds, items })
-}
-
-/// One video of the snapshot `side`, for the diff.
-fn parse_diff_video(value: &serde_json::Value, side: &str) -> Result<DiffVideo, Diagnostic> {
-    let object = value.as_object().ok_or_else(|| {
-        snapshot_error(format!("the {side} snapshot has a video that is not an object"))
-    })?;
-    let id = snapshot_str(object, "id", side)?;
-    let _title = snapshot_str(object, "title", side)?;
-    let head = snapshot_str(object, "head", side)?;
-    let chapters = snapshot_array(object, "chapters", side)?
-        .iter()
-        .map(|chapter| parse_diff_chapter(chapter, side))
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(DiffVideo { id, head, chapters })
-}
-
-/// The snapshot `text` of the side `side` ("base" or "head"), for the diff.
-fn parse_diff_snapshot(text: &str, side: &str) -> Result<DiffSnapshot, Diagnostic> {
-    let value: serde_json::Value = serde_json::from_str(text)
-        .map_err(|error| snapshot_error(format!("the {side} snapshot is not JSON: {error}")))?;
-    let object = value
-        .as_object()
-        .ok_or_else(|| snapshot_error(format!("the {side} snapshot is not an object")))?;
-    let aula = snapshot_str(object, "aula", side)?;
-    let videos = snapshot_array(object, "videos", side)?
-        .iter()
-        .map(|video| parse_diff_video(video, side))
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(DiffSnapshot { aula, videos })
+/// The snapshot `text` of the side `side` ("base" or "head").
+fn parse_snapshot(text: &str, side: &str) -> Result<Snapshot, Diagnostic> {
+    serde_json::from_str(text)
+        .map_err(|error| snapshot_error(format!("the {side} snapshot is wrong: {error}")))
 }
 
 /// The paragraphs of narration of `items`: the `say` items between two `paragraph` items are one
 /// paragraph. The `show`, `open` and `embed` items are not in the diff.
-fn paragraphs_of(items: &[DiffItem]) -> Vec<Paragraph> {
+fn paragraphs_of(items: &[SnapshotItem]) -> Vec<Paragraph> {
     let mut paragraphs = Vec::new();
     let mut current: Option<Paragraph> = None;
     let flush = |current: &mut Option<Paragraph>, paragraphs: &mut Vec<Paragraph>| {
@@ -371,7 +248,7 @@ fn changed_paragraphs(before: &[Paragraph], after: &[Paragraph]) -> Value {
 }
 
 /// True when the narration of `before` and `after` differs.
-fn narration_changed(before: &[DiffItem], after: &[DiffItem]) -> bool {
+fn narration_changed(before: &[SnapshotItem], after: &[SnapshotItem]) -> bool {
     let old = paragraphs_of(before);
     let new = paragraphs_of(after);
     old.iter()
@@ -380,7 +257,7 @@ fn narration_changed(before: &[DiffItem], after: &[DiffItem]) -> bool {
 }
 
 /// One chapter that is in the head snapshot only, or in the base snapshot only.
-fn whole_chapter(chapter: &DiffChapter, state: &str) -> Value {
+fn whole_chapter(chapter: &SnapshotChapter, state: &str) -> Value {
     json!({
         "id": chapter.id,
         "state": state,
@@ -390,7 +267,7 @@ fn whole_chapter(chapter: &DiffChapter, state: &str) -> Value {
 }
 
 /// One chapter of the diff of `base` to `head`, when the version of aula is `version_changed`.
-fn chapter_diff(base: &DiffChapter, head: &DiffChapter, version_changed: bool) -> Value {
+fn chapter_diff(base: &SnapshotChapter, head: &SnapshotChapter, version_changed: bool) -> Value {
     let changed = version_changed || base.fingerprint != head.fingerprint;
     if !changed {
         return json!({"id": head.id, "state": "same"});
@@ -413,7 +290,7 @@ fn chapter_diff(base: &DiffChapter, head: &DiffChapter, version_changed: bool) -
 }
 
 /// One video that is in both snapshots: its state, head, whole and chapters.
-fn video_diff(base: &DiffVideo, head: &DiffVideo, version_changed: bool) -> Value {
+fn video_diff(base: &SnapshotVideo, head: &SnapshotVideo, version_changed: bool) -> Value {
     let head_state = if base.head == head.head { "same" } else { "changed" };
     let mut chapters = Vec::new();
     let mut seen = vec![false; base.chapters.len()];
@@ -456,7 +333,7 @@ fn video_diff(base: &DiffVideo, head: &DiffVideo, version_changed: bool) -> Valu
 }
 
 /// One video that is new or removed: its chapters in the same shape as a changed video.
-fn whole_video(video: &DiffVideo, state: &str) -> Value {
+fn whole_video(video: &SnapshotVideo, state: &str) -> Value {
     json!({
         "id": video.id,
         "state": state,
@@ -466,8 +343,8 @@ fn whole_video(video: &DiffVideo, state: &str) -> Value {
 
 /// `aula diff`: the JSON text of the diff of the snapshots `base` (when given) and `head`.
 pub fn diff_snapshots(base: Option<&str>, head: &str) -> Result<String, Diagnostic> {
-    let base = base.map(|text| parse_diff_snapshot(text, "base")).transpose()?;
-    let head = parse_diff_snapshot(head, "head")?;
+    let base = base.map(|text| parse_snapshot(text, "base")).transpose()?;
+    let head = parse_snapshot(head, "head")?;
     let version_changed = base.as_ref().is_some_and(|base| base.aula != head.aula);
     let mut videos = Vec::new();
     let mut seen = vec![false; base.as_ref().map_or(0, |base| base.videos.len())];

@@ -6,8 +6,10 @@
 // It also builds the sampler of the scene (crates/aula-sampler) as a plain core module, with no
 // component: packages/aula-engine/src/generated/sampler.wasm. The render worker of the web app
 // loads it (src/sampler.ts). The native `constants` binary of the engine
-// (crates/aula-engine/src/bin/constants.rs) gives generated/constants.ts. The program of
-// crates/aula-cloud-contract gives packages/aula-cloud-core/src/generated/contract.ts. Last, the license
+// (crates/aula-engine/src/bin/constants.rs) gives generated/constants.ts. The programs
+// of two crates give their Rust types as TypeScript: crates/aula-contract gives generated/contract.ts, and
+// crates/aula-cloud-contract gives packages/aula-cloud-client/src/generated/contract.ts. Beff then makes the
+// validators of the types of this package (src/parsers.ts): generated/parsers. Last, the license
 // texts of the Rust crates in the two wasm files: generated/rust-crates-LICENSES.txt
 // (rust-licenses.ts).
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
@@ -426,17 +428,23 @@ function writeConstants(): void {
   writeFileSync(join(ENGINE, "constants.ts"), constantsSource(constants));
 }
 
-/** Writes the types of the pages and the actions of aula-cloud (crates/aula-cloud-contract). */
-function writeCloudContract(): void {
-  const dir = join(ROOT, COMPONENT_OUTPUTS.contract);
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "contract.ts"), printed("aula-cloud-contract", "aula-cloud-contract"));
+/** Writes the Rust types that TypeScript also uses, and the validators of those of this package. */
+function writeTypes(): void {
+  writeFileSync(join(ENGINE, "contract.ts"), printed("aula-contract", "aula-contract"));
+  const cloud = join(ROOT, COMPONENT_OUTPUTS.cloud);
+  mkdirSync(cloud, { recursive: true });
+  writeFileSync(join(cloud, "contract.ts"), printed("aula-cloud-contract", "aula-cloud-contract"));
+  const beff = spawnSync(join(ROOT, "node_modules/.bin/beff"), ["-p", "beff.json"], {
+    cwd: join(ROOT, "packages/aula-engine"),
+    stdio: "inherit",
+  });
+  if (beff.status !== 0) throw new Error("beff could not make the validators of aula-engine (see the errors above)");
 }
 
 writeSccacheConfig(ROOT, process.env);
 await buildEngine();
 writeConstants();
-writeCloudContract();
+writeTypes();
 buildSampler();
 // The licenses of the Rust crates in the two wasm files (rust-licenses.ts).
 writeRustLicenses(ROOT, join(ENGINE, RUST_LICENSES_FILE), WASM);

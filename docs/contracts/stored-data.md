@@ -180,7 +180,7 @@ type BuildResult = (
   | { state: "failed" | "stopped" | "refused"; errors: string }
 ) & {
   /** `warnings` of the metadata file: empty when the build has none. */
-  warnings: BuildWarning[];
+  warnings: Finding[];
   steps: { step: string; ms: number }[];
 };
 
@@ -214,4 +214,4 @@ interface Player {
 }
 ```
 
-`BuildSite`, `BuildVideo` and `NarratorPick` are in `docs/contracts/build-play.md`. `Snapshot` is in `aula-cloud-core/src/snapshot.ts`.
+`Finding`, `BuildSite`, `BuildVideo`, `NarratorPick` and `Snapshot` are the types of `crates/aula-contract` (`docs/contracts/build-play.md`).

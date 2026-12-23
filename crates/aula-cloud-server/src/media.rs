@@ -4,13 +4,13 @@
 use std::fs::File;
 use std::sync::Arc;
 
-use aula_cloud_build::CONTRACT;
+use aula_contract::{CONTRACT, CUE_FOLDER, HOST_FILE, HostData, HostNarration, PLAYER_FOLDER};
+use aula_site::content_type;
 use axum::body::Body;
 use axum::extract::State;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, Uri, header};
 use axum::response::{IntoResponse as _, Response};
 use percent_encoding::{AsciiSet, CONTROLS, percent_decode_str, utf8_percent_encode};
-use serde_json::json;
 use tokio::io::AsyncReadExt as _;
 use tokio_util::io::ReaderStream;
 
@@ -30,8 +30,6 @@ pub const OPEN: [(HeaderName, HeaderValue); 2] = [
         HeaderValue::from_static("cross-origin"),
     ),
 ];
-const PLAYER: &str = "aula-npm/";
-const CUES: &str = "aula-cue/";
 /// The bytes that an ETag cannot have.
 const QUOTED: &AsciiSet = &CONTROLS.add(b'"');
 
@@ -43,7 +41,9 @@ pub async fn answer(
 ) -> Result<Response, Failure> {
     let missing = || Ok(text(StatusCode::NOT_FOUND, "not found"));
     let path = uri.path().trim_start_matches('/');
-    if let Some((version, file)) = path.strip_prefix(PLAYER).and_then(|rest| rest.split_once('/')) {
+    if let Some((version, file)) =
+        path.strip_prefix(PLAYER_FOLDER).and_then(|rest| rest.split_once('/'))
+    {
         let mut answer = player(&server, &headers, version, file)?;
         put(&mut answer, OPEN);
         return Ok(answer);
@@ -55,7 +55,7 @@ pub async fn answer(
     let Some((id, file)) = path.strip_prefix("s/").and_then(|rest| rest.split_once('/')) else {
         return missing();
     };
-    let mut answer = if let Some(file) = file.strip_prefix(PLAYER) {
+    let mut answer = if let Some(file) = file.strip_prefix(PLAYER_FOLDER) {
         match server.files.site(id)? {
             Some(site) => player(&server, &headers, &site.aula, file)?,
             None => no_site(),
@@ -117,12 +117,12 @@ async fn site(
 ) -> Result<Response, Failure> {
     let Some(site) = server.files.site(id)? else { return Ok(no_site()) };
     let path = percent_decode_str(path).decode_utf8_lossy();
-    if path == "aula-host.json" {
+    if path == HOST_FILE {
         return host_data(server, id).await;
     }
     let same_origin = (OPEN[1].0.clone(), HeaderValue::from_static("same-origin"));
     let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, true));
-    if let Some(hash) = path.strip_prefix(CUES) {
+    if let Some(hash) = path.strip_prefix(CUE_FOLDER) {
         // The build made each cue that its player asks for.
         let Some(mut answer) = whole(&server.files, headers, &cue_key(hash))? else {
             return Ok(text(StatusCode::NOT_FOUND, "aula-cloud has no such cue"));
@@ -151,7 +151,7 @@ async fn site(
     Ok(answer)
 }
 
-/// `aula-host.json`: what the player needs of its host (`HostData` of `docs/contracts/build-play.md`).
+/// `aula-host.json`: what the player needs of its host.
 async fn host_data(server: &Server, id: &str) -> Result<Response, Failure> {
     // A publish shares the site of its draft. The two results are the same.
     let build = sqlx::query_scalar!(
@@ -167,16 +167,13 @@ async fn host_data(server: &Server, id: &str) -> Result<Response, Failure> {
     let Some(End::Passed { narrators, .. }) = result.map(|result| result.end) else {
         return Ok(text(StatusCode::NOT_FOUND, "this site has no passed narration"));
     };
-    let data = json!({
-        "contract": CONTRACT,
-        "app": server.settings.app.url,
-        "cdn": "/aula-cdn/",
-        "narration": {
-            "videos": narrators,
-            "cueFolder": CUES,
-        },
-    });
-    let mut answer = data.to_string().into_response();
+    let data = HostData {
+        contract: CONTRACT,
+        app: server.settings.app.url.clone(),
+        cdn: "/aula-cdn/".to_owned(),
+        narration: HostNarration { videos: narrators, cue_folder: CUE_FOLDER.to_owned() },
+    };
+    let mut answer = serde_json::to_string(&data)?.into_response();
     put(
         &mut answer,
         [
@@ -308,35 +305,6 @@ fn range(asked: Option<&str>, size: u64) -> Range {
         (None, Some(Ok(end))) => (size.saturating_sub(end), size.saturating_sub(1)),
     };
     if first >= size || last < first { Range::None } else { Range::Part { first, last } }
-}
-
-/// The type of a file of a site or of a player, from its extension.
-pub fn content_type(path: &str) -> &'static str {
-    let name = path.rsplit('/').next().unwrap_or(path);
-    let extension = name.rsplit_once('.').filter(|(stem, _)| !stem.is_empty());
-    match extension.map(|(_, extension)| extension.to_ascii_lowercase()).as_deref() {
-        Some("html") => "text/html; charset=utf-8",
-        Some("js") => "text/javascript",
-        Some("css") => "text/css",
-        Some("json" | "map") => "application/json",
-        Some("md") => "text/markdown; charset=utf-8",
-        Some("txt") => "text/plain; charset=utf-8",
-        Some("wasm") => "application/wasm",
-        Some("svg") => "image/svg+xml",
-        Some("png") => "image/png",
-        Some("jpg" | "jpeg") => "image/jpeg",
-        Some("webp") => "image/webp",
-        Some("gif") => "image/gif",
-        Some("mp4") => "video/mp4",
-        Some("webm") => "video/webm",
-        Some("wav") => "audio/wav",
-        Some("mp3") => "audio/mpeg",
-        Some("ttf") => "font/ttf",
-        Some("otf") => "font/otf",
-        Some("woff") => "font/woff",
-        Some("woff2") => "font/woff2",
-        _ => "application/octet-stream",
-    }
 }
 
 #[cfg(test)]
