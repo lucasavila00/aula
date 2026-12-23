@@ -1,9 +1,12 @@
 // The fixture props of the aula-cloud web app's pages and MCP card for Storybook, and the fake
 // `fetch` of the Kumo Artifacts blocks: an in-memory `@cloudflare/artifacts/mock` repository with
 // the file tree, a file and the branch diff. The props and types are those of the server's
-// Inertia pages (`aula-cloud-core`).
+// Inertia pages (`aula-cloud-client`).
 import type { Capabilities } from "@beff/diy";
 import { createMockArtifactsTransport, type MockRepoFixture } from "@cloudflare/artifacts/mock";
+
+import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
+import { ARTIFACTS_API } from "../../../aula-cloud-client/src/artifacts.ts";
 import type {
   BranchProps,
   BranchesProps,
@@ -37,9 +40,8 @@ import type {
   VideoLink,
   VideoProps,
   VideosProps,
-} from "aula-cloud-core";
-import { ARTIFACTS_API, changesLine, cloudApp } from "aula-cloud-core";
-
+} from "../../../aula-cloud-client/src/generated/contract.ts";
+import { changesLine } from "../../../aula-cloud-client/src/page-texts.ts";
 import type { HttpCapability } from "../../../aula-cloud-client/src/capabilities.ts";
 
 /** The real origin of the fixture links; links are placeholders in Storybook. */

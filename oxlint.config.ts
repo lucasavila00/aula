@@ -663,9 +663,10 @@ export default defineConfig({
       },
     },
     // Each move inside the aula-cloud web app is an Inertia visit (#2246): no `<a>` (a `Link` of
-    // @inertiajs/react), no `window.location` and no `window.fetch` (`router`). The top bar of
-    // aula-ui takes `onNavigate` from the app. The entry main.tsx is the one exception: it loads
-    // the page again when a chunk of an old build is gone.
+    // @inertiajs/react), no `window.location` and no `window.fetch` (`router`). Two files
+    // are exceptions. The top bar has plain links: it visits a page with `onNavigate` of the app, and the
+    // sign-in is no page of the app. The entry main.tsx loads the page again when a chunk of an old build
+    // is gone.
     {
       files: ["packages/aula-cloud-client/src/*.tsx"],
       rules: {
@@ -687,6 +688,10 @@ export default defineConfig({
           })),
         ],
       },
+    },
+    {
+      files: ["packages/aula-cloud-client/src/top-bar.tsx"],
+      rules: { "react-js/forbid-elements": "off" },
     },
     {
       files: ["packages/aula-cloud-client/src/main.tsx"],

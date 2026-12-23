@@ -2,11 +2,9 @@
   "name": "aula-ui",
   "version": "0.0.0",
   "private": true,
-  "description": "The shared React UI of aula's web apps: the top bar of aula-cloud, the playlist of videos, the one Icon, and the error screen with its bug report.",
+  "description": "The shared React UI of aula's web apps: the playlist of videos, the one Icon, and the error screen with its bug report.",
   "type": "module",
   "exports": {
-    ".": "./src/top-bar.tsx",
-    "./draft-badge": "./src/draft-badge.tsx",
     "./playlist": "./src/playlist.tsx",
     "./page-header": "./src/page-header.tsx",
     "./surface": "./src/surface.ts",
@@ -24,7 +22,6 @@
   "dependencies": {
     "@cloudflare/kumo": "2.22.0",
     "@phosphor-icons/react": "2.1.10",
-    "aula-cloud-core": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

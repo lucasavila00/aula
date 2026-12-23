@@ -1,8 +1,9 @@
 // The About dialog of the top bar, Kumo's `LayerDialog`: the version of the app, the commit that it
 // was built from with its link, and a button that copies both for a bug report. The top bar opens and closes it.
 import { LayerDialog, Link } from "@cloudflare/kumo";
-import type { TopBarAbout } from "aula-cloud-core";
 import { useState } from "react";
+
+import type { TopBarAbout } from "./generated/contract.ts";
 
 export interface AboutDialogProps {
   readonly about: TopBarAbout;

@@ -12,7 +12,6 @@
     "@beff/diy": "^0.0.39",
     "@cloudflare/artifacts": "0.1.0",
     "@inertiajs/react": "3.12.0",
-    "aula-cloud-core": "workspace:*",
     "aula-engine": "workspace:*"
   },
   "devDependencies": {

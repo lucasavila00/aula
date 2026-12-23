@@ -2,7 +2,7 @@
 // of the video runs in that frame too, so a message can do one thing: ask the server if it has a new
 // version of the web app.
 
-import { readPlayerMessage } from "aula-cloud-core";
+import { readPlayerMessage } from "aula-engine/contract";
 
 import type { AskVersion } from "./new-version.ts";
 

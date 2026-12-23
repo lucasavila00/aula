@@ -10,7 +10,7 @@
 // draft-passed is the same draft before Publish (its 8 real commits), draft-building and
 // draft-failed are that draft with its build running or failed, and version-later is a version 2
 // that rewrites one line. `packages/dev-scripts/cloud-fixtures.ts` saves the pages again.
-import type { BranchProps, VersionProps } from "aula-cloud-core";
+import type { BranchProps, VersionProps } from "../../../aula-cloud-client/src/generated/contract.ts";
 
 import draftBuilding from "./real/draft-building.json" with { type: "json" };
 import draftFailed from "./real/draft-failed.json" with { type: "json" };

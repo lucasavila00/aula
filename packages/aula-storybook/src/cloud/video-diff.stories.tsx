@@ -1,8 +1,8 @@
 // The page of the changes of one video. The Changes stories of Branch and Version show the project
 // diff; this page shows the chapters of one video.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import type { BranchProps, VideoDiffProps } from "aula-cloud-core";
 
+import type { BranchProps, VideoDiffProps } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { VideoDiff } from "../../../aula-cloud-client/src/pages.tsx";
 
 import { branchChanges, branchFirstVersion, versionTypicalWriter } from "./fixtures.ts";

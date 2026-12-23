@@ -7,12 +7,12 @@
 // who is signed in, the Code mode switch, About (about-dialog.tsx) and, when the host has it, sign out.
 
 import { DropdownMenu, LinkButton, Switch } from "@cloudflare/kumo";
-import type { TopBarData, TopBarDraft, TopBarUp } from "aula-cloud-core";
 import { type MouseEvent, type ReactNode, useState } from "react";
 
+import type { TopBarData, TopBarDraft, TopBarUp } from "./generated/contract.ts";
 import { AboutDialog } from "./about-dialog.tsx";
 import { DRAFT_STATE, DraftBadge } from "./draft-badge.tsx";
-import { Icon } from "./icon.tsx";
+import { Icon } from "aula-ui/icon";
 
 /** What the bar shows, and what it does on a link, a sign-out, a code mode change or a copy. */
 export interface TopBarProps {

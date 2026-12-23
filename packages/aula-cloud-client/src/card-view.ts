@@ -3,8 +3,9 @@
 // aula, the player box (Play, then Loading… while its build runs, Error when it failed, or the
 // player in a nested frame, 16:9) and its link Open in the app. The view has the actions that a
 // host gives it; it does no JSON-RPC itself.
-import type { Card } from "aula-cloud-core";
 import { iconHtml } from "aula-ui/icon";
+
+import type { Card } from "./generated/contract.ts";
 
 /** The state of a cloud video in the player box of a card: the build still runs, or it failed. */
 type CardVideoState = "loading" | "error";

@@ -1,8 +1,9 @@
 // The state of a draft in one badge: on the page of the draft, in the list of the drafts, and on the
 // bar of its videos.
 import { Badge } from "@cloudflare/kumo";
-import type { DraftState } from "aula-cloud-core";
 import type { ReactNode } from "react";
+
+import type { DraftState } from "./generated/contract.ts";
 
 /** The words of a state, and the same words on a page that is not of the draft. */
 export const DRAFT_STATE: { readonly [State in DraftState]: { readonly alone: string; readonly ofDraft: string } } = {

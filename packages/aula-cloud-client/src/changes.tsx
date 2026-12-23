@@ -4,21 +4,12 @@
 // headings. Code mode adds the ids and the hashes. The server gives the paragraphs; this file only shows them.
 import type { Capabilities } from "@beff/diy";
 import { Badge, Collapsible, Text } from "@cloudflare/kumo";
-import {
-  changesLine,
-  clockOf,
-  type ChapterChange,
-  type Changes,
-  type Check,
-  type ParagraphChange,
-  plural,
-  videoRowLine,
-  type VideoChange,
-} from "aula-cloud-core";
 import { useState, type ReactNode } from "react";
 import { Icon } from "aula-ui/icon";
 import { Link } from "aula-inertia/react";
 
+import type { ChapterChange, Changes, Check, ParagraphChange, VideoChange } from "./generated/contract.ts";
+import { changesLine, clockOf, plural, videoRowLine } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { pageLink } from "./links.ts";
 import { SURFACE } from "aula-ui/surface";
