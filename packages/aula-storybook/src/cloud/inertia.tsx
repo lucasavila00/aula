@@ -2,7 +2,7 @@
 // `App` provides `usePage` with the page, and the page component renders as it does in the app,
 // with a fake bag that visits, posts and copies nothing, and reads the git views from the fixture
 // repositories. The bag stays out of the page props that Inertia keeps in the history state.
-import type { Capabilities } from "@beff/diy";
+import { Capabilities } from "@beff/diy";
 import { App } from "@inertiajs/react";
 import { cloudApp } from "aula-cloud-core";
 import type { ComponentType } from "react";
@@ -11,7 +11,7 @@ import type { CloudAppCapability, CloudShellCapability } from "../../../aula-clo
 import { storyHttp } from "./fixtures.ts";
 
 /** The bag of a story: links have their real `href`; a visit, an action and a copy do nothing. */
-export const storyCapabilities: Capabilities<CloudAppCapability> = {
+export const storyCapabilities = Capabilities.create<CloudAppCapability>({
   inertia: {
     href: (link) => cloudApp.href(link),
     visit: () => {},
@@ -19,7 +19,7 @@ export const storyCapabilities: Capabilities<CloudAppCapability> = {
   },
   http: storyHttp,
   clipboard: { writeText: async () => {} },
-};
+});
 
 /** A page with the props `props`. The bag of the props (the args of a story have it) stays out of
  * the page data; the page gets `storyCapabilities`, with the repositories of `http`. */

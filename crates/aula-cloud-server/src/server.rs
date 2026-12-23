@@ -104,7 +104,8 @@ pub fn router(server: &Arc<Server>) -> io::Result<Router> {
     let media = Router::new().fallback(media::answer).with_state(server.clone());
     // The two origins are one server: the `Host` header tells them apart.
     let host = server.settings.media.host.clone();
-    let origins = Router::new()
+    Ok(Router::new()
+        .route("/app/{*path}", any(web_app::file))
         .route("/aula-cdn/{*key}", any(cdn::file))
         .with_state(server.clone())
         .fallback(async move |request: Request| {
@@ -113,11 +114,7 @@ pub fn router(server: &Arc<Server>) -> io::Result<Router> {
                 if asked.is_some_and(|asked| asked == host.as_str()) { media } else { app };
             origin.oneshot(request).await
         })
-        .layer(middleware::map_response(checked_again));
-    Ok(Router::new()
-        .route("/app/{*path}", any(web_app::file))
-        .fallback_service(origins)
-        .with_state(server.clone()))
+        .layer(middleware::map_response(checked_again)))
 }
 
 /// The headers that isolate the pages of the app, so that the players in their frames are too.

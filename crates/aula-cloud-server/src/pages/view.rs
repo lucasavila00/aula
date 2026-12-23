@@ -177,7 +177,7 @@ impl View {
         } else {
             self.server.project(&repository, self.name_of(id))?
         };
-        found.ok_or_else(|| missing(format!("there is no repository {id}")))
+        found.ok_or_else(|| missing(format!("there is no project {id}")))
     }
 
     /// The top bar of a page below `up`.

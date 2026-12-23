@@ -38,7 +38,7 @@ fn back_to(app: &WebApp, back: &str) -> Result<Reply, Reply> {
 /// The project of an action on a draft, or why the action is refused.
 fn project_of_draft(view: &View, repository: &str, branch: &str) -> Result<Project, Reply> {
     if view.is_archived(repository) {
-        let message = format!("the repository {repository} is archived");
+        let message = format!("the project {repository} is archived");
         return Err(failure(StatusCode::FORBIDDEN, message));
     }
     let project = view.project(repository)?;
