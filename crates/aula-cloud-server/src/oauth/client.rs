@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use url::{Host, Url};
 
-use super::sealed::{self, Use};
 use super::{NOT_KEPT, OAuthError, read};
+use crate::sealed::{self, Use};
 use crate::server::Server;
 use crate::session::{id_of, now, random};
 

@@ -49,13 +49,15 @@ A shared video link opens the app. A link to an archived repository returns `404
 
 The web app embeds these URLs in a frame. A person with access to the site can also open them directly. The app gives the browser access to the selected site on the media origin. Signing in to the app alone does not grant direct access to private media URLs.
 
+The access stops when the person signs out in that browser, or loses the access at the identity provider. A request gets `503` when the provider is down.
+
 | URL                                       | What it gives                                                                                         | Who can open it                     |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | `<media>/s/<site id>/<path>`              | A file of the user content of the site. A path that is empty or ends with `/` gives its `index.html`. | A browser with access to this site. |
 | `<media>/s/<site id>/aula-host.json`      | The host data of the site (`HostData`, `docs/contracts/build-play.md`).                               | A browser with access to this site. |
 | `<media>/s/<site id>/aula-cue/<hash>`     | One finished narration cue.                                                                           | A browser with access to this site. |
 | `<media>/s/<site id>/aula-npm/<path>`     | A file of the player of the site.                                                                     | Anyone.                             |
-| `<media>/card/<token>/s/<site id>/<path>` | The same site files for the card of `watch`. No cookie is sent or needed.                             | Anyone with the token, for 1 hour.  |
+| `<media>/card/<token>/s/<site id>/<path>` | The same site files for the card of `watch`. No cookie is sent or needed.                             | Anyone with the token, for 1 hour, while the MCP client is signed in. |
 
 Player files under `aula-npm/` are public on both site routes. A card token is valid only for the site that it names. Each answer of the card route has `Access-Control-Allow-Origin: *`, because the frame of the card has an opaque origin.
 

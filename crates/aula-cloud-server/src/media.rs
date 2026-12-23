@@ -60,17 +60,22 @@ pub async fn answer(
             Some(site) => player(&server, &headers, &site.aula, file)?,
             None => no_site(),
         }
-    } else if let Some(token) = card {
-        if grants::card(&server, token, id)? {
-            site(&server, &headers, id, file).await?
-        } else {
-            text(StatusCode::FORBIDDEN, "this card link is not valid or has expired")
-        }
     } else {
-        match grants::authorize(&server, &uri, &headers, id).await? {
+        let (access, denied) = match card {
+            Some(token) => {
+                let access = grants::card(&server, token, id).await?;
+                (access, "this card link is not valid or has expired")
+            }
+            None => {
+                let access = grants::authorize(&server, &uri, &headers, id).await?;
+                (access, "sign in to watch this video")
+            }
+        };
+        match access {
             Access::Open => site(&server, &headers, id, file).await?,
             Access::Granted(redirect) => redirect,
-            Access::Denied => text(StatusCode::FORBIDDEN, "sign in to watch this video"),
+            Access::Denied => text(StatusCode::FORBIDDEN, denied),
+            Access::Unavailable => text(StatusCode::SERVICE_UNAVAILABLE, server.try_again()),
         }
     };
     if card.is_some() {

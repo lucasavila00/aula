@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT oauth_grants.id, client, scope, code, upstream, expires_at, accepted_until\n             FROM oauth_refresh_tokens JOIN oauth_grants ON oauth_grants.id = \"grant\"\n             WHERE oauth_refresh_tokens.id = ? AND expires_at > ?",
+  "query": "SELECT id, client, redirect_uri, scope, code_challenge, code_used FROM oauth_grants\n           WHERE code = ? AND (code_used = 1 OR code_ends > ?)",
   "describe": {
     "columns": [
       {
@@ -26,8 +26,19 @@
         }
       },
       {
-        "name": "scope",
+        "name": "redirect_uri",
         "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "oauth_grants",
+            "name": "redirect_uri"
+          }
+        }
+      },
+      {
+        "name": "scope",
+        "ordinal": 3,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -37,46 +48,24 @@
         }
       },
       {
-        "name": "code",
-        "ordinal": 3,
+        "name": "code_challenge",
+        "ordinal": 4,
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "oauth_grants",
-            "name": "code"
+            "name": "code_challenge"
           }
         }
       },
       {
-        "name": "upstream",
-        "ordinal": 4,
-        "type_info": "Blob",
-        "origin": {
-          "Table": {
-            "table": "oauth_grants",
-            "name": "upstream"
-          }
-        }
-      },
-      {
-        "name": "expires_at",
+        "name": "code_used",
         "ordinal": 5,
         "type_info": "Integer",
         "origin": {
           "Table": {
             "table": "oauth_grants",
-            "name": "expires_at"
-          }
-        }
-      },
-      {
-        "name": "accepted_until",
-        "ordinal": 6,
-        "type_info": "Integer",
-        "origin": {
-          "Table": {
-            "table": "oauth_refresh_tokens",
-            "name": "accepted_until"
+            "name": "code_used"
           }
         }
       }
@@ -89,10 +78,9 @@
       false,
       false,
       false,
-      false,
-      false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "bddca77ba84e69e2a408ae60805c48562f77f9d67f01e4c5b66f1330c6ef8013"
+  "hash": "890f76138a185b0b0060dd42cf531c22ed24784e91f794ac8b34ba980a8f0ec2"
 }

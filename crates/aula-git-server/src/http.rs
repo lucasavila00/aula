@@ -53,6 +53,8 @@ pub enum Access {
     Expired,
     /// The repository is archived.
     Archived,
+    /// The host cannot say now who has the token. The text says why.
+    Unknown(String),
 }
 
 /// An accepted push: a draft moved.
@@ -184,6 +186,7 @@ async fn serve<H: Host>(State(server): State<Arc<Server<H>>>, request: Request) 
             ));
         }
         Access::Archived => return refuse(&format!("the repository {repository} is archived")),
+        Access::Unknown(why) => return refuse(&why),
     };
     if service == Service::ReceivePack && permission == Permission::Read {
         return refuse(&format!("this token can only read the repository {repository}"));

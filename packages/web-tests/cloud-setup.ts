@@ -759,10 +759,7 @@ export async function signIn(context: BrowserContext): Promise<{ client: string 
   return { client, ...tokens };
 }
 
-/** A session cookie of the web app for `context`, after its sign-in at the issuer as alice: the
- * issuer access token, which the app keeps in its `aula-session` cookie. The MCP access token is an
- * opaque token of the OAuth server of the app, not an issuer token, so the web app does not accept
- * it as a session. */
+/** The cookie `aula-session` of the web app for `context`, after its sign-in at the issuer as alice. */
 export async function webSession(context: BrowserContext): Promise<string> {
   const page = await context.newPage();
   try {

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE sign_ins SET upstream = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "7d33ba2468f80f29ba90e8848d71faf3a51ce427c2071dc0d7e260c161bbdc9c"
+}

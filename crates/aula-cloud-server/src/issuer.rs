@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_cloud_build::causes;
+use axum::http::StatusCode;
 use openidconnect::core::{
     CoreGenderClaim, CoreJweContentEncryptionAlgorithm, CoreJwsSigningAlgorithm,
 };
@@ -48,15 +49,47 @@ pub struct Tokens {
 }
 
 /// The answer of the issuer to a refresh token.
-pub enum Refreshed {
-    /// The person can still sign in. An issuer can give a new refresh token.
-    Signed {
-        refresh: Option<String>,
-    },
-    Refused,
-    /// The issuer is down: it did not say yes or no. The text is the cause, for the log.
-    Unavailable(String),
+pub struct Refreshed {
+    /// The new refresh token. It takes the place of the old one also when `answer` is not a yes: an issuer can
+    /// give a token that works one time, and then not give the keys that check the access token.
+    pub refresh: Option<String>,
+    pub answer: Answer,
 }
+
+/// What the issuer says of the person of a refresh token. The texts are the causes, for the log.
+#[derive(Debug, PartialEq)]
+pub enum Answer {
+    /// The person can still sign in to the app.
+    Yes,
+    /// The issuer refuses the person.
+    No(String),
+    /// The issuer did not say yes or no: it is down or busy, or another server answered in its place.
+    Down(String),
+    /// The issuer refuses the app, or does not understand it: the settings of the install are wrong.
+    Failed(String),
+}
+
+impl Answer {
+    /// The answer of the token endpoint that has no access token, from its status and its body.
+    fn of(status: u16, body: &Value) -> Self {
+        let error = body["error"].as_str();
+        let cause =
+            format!("the token endpoint gave {status}, {}", error.unwrap_or("not an OAuth answer"));
+        match error {
+            _ if status >= 500 || status == 429 => Self::Down(cause),
+            Some("temporarily_unavailable" | "server_error") => Self::Down(cause),
+            Some(error) if status == 400 && NO.contains(&error) => Self::No(cause),
+            Some(_) => Self::Failed(cause),
+            // For example the page of a proxy.
+            None => Self::Down(cause),
+        }
+    }
+}
+
+/// The errors of a token endpoint that refuse the person. `invalid_grant` is of RFC 6749. With the others, an
+/// issuer asks the person to sign in again (OpenID Connect Core 3.1.2.6).
+const NO: [&str; 4] =
+    ["invalid_grant", "interaction_required", "login_required", "consent_required"];
 
 /// The person of an access token of the issuer that is for the app.
 pub struct Person {
@@ -64,11 +97,9 @@ pub struct Person {
     pub subject: String,
     pub email: Option<String>,
     pub name: Option<String>,
-    /// The end of the token, in seconds since 1970-01-01 UTC.
-    pub expires_at: i64,
 }
 
-/// Why a code of the issuer gives no session. The text is for the person.
+/// Why a code of the issuer gives no sign-in. The text is for the person.
 pub struct Refused(pub String);
 
 /// The discovery and the keys of the issuer are read again after this time.
@@ -77,6 +108,8 @@ const KEPT: Duration = Duration::from_secs(5 * 60);
 const AGAIN: Duration = Duration::from_secs(5);
 /// The most time of a read.
 const READ_TIME: Duration = Duration::from_secs(10);
+/// The most time of the issuer for a refresh.
+const REFRESH_TIME: Duration = Duration::from_secs(20);
 
 /// The discovery and the keys of the issuer, in memory. One request at a time reads them, and the others wait
 /// for its result.
@@ -104,6 +137,12 @@ impl fmt::Display for Unread {
 }
 
 impl std::error::Error for Unread {}
+
+impl From<Unread> for Answer {
+    fn from(Unread { down, causes }: Unread) -> Self {
+        if down { Self::Down(causes) } else { Self::Failed(causes) }
+    }
+}
 
 impl Discovery {
     /// The last read, or a new one when it is too old.
@@ -231,7 +270,7 @@ impl<'a> Issuer<'a> {
                 ("code_verifier", verifier),
             ])
             .await??;
-        let Some(access) = tokens["access_token"].as_str() else {
+        let Some(access) = tokens["access_token"].as_str().filter(|_| status == 200) else {
             let reason = format!("the issuer gave no token for the code ({status})");
             return Ok(Err(Refused(reason)));
         };
@@ -249,38 +288,36 @@ impl<'a> Issuer<'a> {
     }
 
     /// Asks whether the person of a refresh token can still sign in to the app.
-    pub async fn refresh(server: &Server, refresh: &str) -> Result<Refreshed, Failure> {
-        let issuer = match Issuer::discover(server).await {
-            Ok(issuer) => issuer,
-            Err(error) if error.down => return Ok(Refreshed::Unavailable(error.causes)),
-            Err(error) => return Err(error.into()),
-        };
+    pub async fn refresh(server: &Server, refresh: &str) -> Refreshed {
+        let no_token = |answer| Refreshed { refresh: None, answer };
         let fields = [("grant_type", "refresh_token"), ("refresh_token", refresh)];
-        let (status, tokens) = match issuer.ask(&fields).await? {
-            Ok(answer) => answer,
-            Err(error) if is_unanswered(&error) => {
-                return Ok(Refreshed::Unavailable(causes(&error)));
+        let asked = timeout(REFRESH_TIME, async {
+            let issuer = Issuer::discover(server).await?;
+            match issuer.ask(&fields).await {
+                Ok(Ok((status, body))) => Ok((issuer, status, body)),
+                Ok(Err(error)) if is_unanswered(&error) => Err(Answer::Down(causes(&error))),
+                Ok(Err(error)) => Err(Answer::Failed(causes(&error))),
+                Err(failure) => Err(Answer::Failed(failure.to_string())),
             }
-            Err(error) => return Err(error.into()),
+        });
+        let late = |_| Err(Answer::Down("no answer in time".to_owned()));
+        let (issuer, status, body) = match asked.await.unwrap_or_else(late) {
+            Ok(answer) => answer,
+            Err(answer) => return no_token(answer),
         };
-        if status >= 500 {
-            return Ok(Refreshed::Unavailable(format!("the token endpoint gave {status}")));
-        }
-        let person = match tokens["access_token"].as_str() {
-            Some(access) => match issuer.person(access).await {
-                Ok(person) => person,
-                Err(error) if error.down => return Ok(Refreshed::Unavailable(error.causes)),
-                Err(error) => return Err(error.into()),
-            },
-            None => None,
+        let Some(access) = body["access_token"].as_str().filter(|_| status == 200) else {
+            return no_token(Answer::of(status, &body));
         };
-        Ok(person.map_or(Refreshed::Refused, |_| Refreshed::Signed {
-            refresh: tokens["refresh_token"].as_str().map(str::to_owned),
-        }))
+        let answer = match issuer.person(access).await {
+            Ok(Some(_)) => Answer::Yes,
+            Ok(None) => Answer::No("its new access token is not valid for the app".to_owned()),
+            Err(error) => error.into(),
+        };
+        Refreshed { refresh: body["refresh_token"].as_str().map(str::to_owned), answer }
     }
 
-    /// The status and the tokens of the token endpoint: `null` when the status is not 200. The inner
-    /// error is of the request.
+    /// The status and the body of the answer of the token endpoint: `null` when it is not JSON. The inner error
+    /// is of the request.
     async fn ask(
         &self,
         fields: &[(&str, &str)],
@@ -294,14 +331,8 @@ impl<'a> Issuer<'a> {
             Err(error) => return Ok(Err(error)),
         };
         let status = answer.status().as_u16();
-        if status != 200 {
-            return Ok(Ok((status, Value::Null)));
-        }
-        // An answer that is not JSON is a defect of the issuer, not an error of the request.
-        Ok(match answer.bytes().await {
-            Ok(body) => Ok((status, serde_json::from_slice(&body)?)),
-            Err(error) => Err(error),
-        })
+        let body = answer.bytes().await;
+        Ok(body.map(|body| (status, serde_json::from_slice(&body).unwrap_or_default())))
     }
 
     /// The person of `access`. When the issuer signed it with a new key, this reads the keys again.
@@ -357,7 +388,6 @@ impl<'a> Issuer<'a> {
                 .filter(|name| !name.is_empty())
                 .or_else(|| claims.preferred_username().map(|name| name.to_string()))
                 .filter(|name| !name.is_empty()),
-            expires_at: claims.expiration().timestamp(),
         }))
     }
 
@@ -366,12 +396,14 @@ impl<'a> Issuer<'a> {
     }
 }
 
-/// Whether the discovery failed because the issuer is down: it gave a 5xx, or no answer. Another error
+/// Whether the discovery failed because the issuer is down: it gave a 5xx or a 429, or no answer. Another error
 /// is a wrong issuer in the settings, or a defect.
 fn is_down(error: &DiscoveryError<reqwest::Error>) -> bool {
     match error {
         DiscoveryError::Request(error) => is_unanswered(error),
-        DiscoveryError::Response(status, ..) => status.is_server_error(),
+        DiscoveryError::Response(status, ..) => {
+            status.is_server_error() || *status == StatusCode::TOO_MANY_REQUESTS
+        }
         _ => false,
     }
 }

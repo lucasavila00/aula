@@ -20,7 +20,7 @@ aula-cloud keeps the source of each repository in git. People and agents clone i
 | --- | --- |
 | URL | `<app>/git/<repository>.git` |
 | Protocol | git smart HTTP |
-| Token | The MCP tool `remote` gives it. It can read and write. It expires after 1 hour. |
+| Token | The MCP tool `remote` gives it. It can read and write. It expires after 1 hour, and when the MCP client that asked for it is signed out. |
 | Header | `Authorization: Bearer <token>`. Send it only on the `/git/` paths. Send one `Authorization` header in each request. |
 
 ## The refs
@@ -55,6 +55,9 @@ The server reports a refused ref with `ng` and a token error with `ERR`. The tab
 | Not archived | The repository is not archived. A clone and a fetch have this check too. | The repository is archived. | `the repository <repository> is archived` |
 | One token | The request has one `Authorization` header. | The request has two `Authorization` headers. | `this request has two Authorization headers. A clone keeps one token: …` |
 | Token | The token is valid. | The token is expired or wrong. | `the aula-cloud token of this clone expired. Call the tool remote of aula-cloud …` |
+| Sign-in | aula-cloud can ask the identity provider if the person still has access. | The provider is down. Push again later with the same token. | `<issuer> is down: try again` |
+
+A push that started continues to its end, also when the token expires.
 
 ### A push to a published draft
 
@@ -113,7 +116,7 @@ Squashed: <commit> <subject>
 | `Draft:` | The draft that was published. | 1 |
 | `Source:` | The commit of the draft that was built and reviewed. | 1 |
 | `Base:` | The other side of the reviewed diff. The first version has `none`. Each later version has the previous commit of `main`. | 1 |
-| `Published-by:` | The signed-in publisher’s email, or the subject of the session if it has no email. | 1 |
+| `Published-by:` | The signed-in publisher’s email, or the subject from the identity provider if there is no email. | 1 |
 | `Aula:` | The version of aula that built `Source`. | 1 |
 | `Squashed:` | One commit of the draft, and its subject. The subject can be empty. Oldest first. | 1 or more |
 

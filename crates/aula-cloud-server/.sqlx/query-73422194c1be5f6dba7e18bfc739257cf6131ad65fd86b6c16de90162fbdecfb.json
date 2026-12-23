@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT sign_in FROM media_grants WHERE id = ? AND site = ? AND expires_at > ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "sign_in",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "media_grants",
+            "name": "sign_in"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "73422194c1be5f6dba7e18bfc739257cf6131ad65fd86b6c16de90162fbdecfb"
+}

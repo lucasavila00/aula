@@ -20,9 +20,10 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use super::drafts::state_of;
 use super::projects::{head_of, published};
 use super::{COMPONENT, WebApp};
+use crate::answer::Failure;
 use crate::records::{Build, current, name_of};
 use crate::server::Server;
-use crate::session::Person;
+use crate::sign_in::Person;
 use crate::stored::{BuildResult, End, Site, seconds, times};
 
 /// What a request reads first: who asks, and the projects.
@@ -146,9 +147,15 @@ impl Project {
 }
 
 impl View {
-    pub async fn of(app: &WebApp, request: &Request) -> Result<Self, crate::answer::Failure> {
+    /// The view of the person who asks.
+    pub async fn of(app: &WebApp, request: &Request) -> Result<Self, Reply> {
+        let person = app.person(request).await?;
+        Ok(Self::with(app, Some(person)).await?)
+    }
+
+    /// The view of `person`: `None` only for the page of an error.
+    pub async fn with(app: &WebApp, person: Option<Person>) -> Result<Self, Failure> {
         let server = app.server.clone();
-        let person = server.person(&request.headers).await?;
         let code_mode = match &person {
             Some(person) => server.code_mode(&person.user).await?,
             None => false,
@@ -168,6 +175,11 @@ impl View {
     /// The key of the data of the person who asks. The guard lets only a person through.
     pub fn user(&self) -> &str {
         self.person.as_ref().map_or("", |person| &person.user)
+    }
+
+    /// The sign-in of the person who asks: 0 is no sign-in.
+    pub fn sign_in(&self) -> i64 {
+        self.person.as_ref().map_or(0, |person| person.sign_in)
     }
 
     pub fn is_archived(&self, repository: &str) -> bool {

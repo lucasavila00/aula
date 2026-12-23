@@ -42,7 +42,8 @@ pub async fn video(
     let End::Passed { videos, .. } = result.end else { return Err(no_video()) };
     let site = app.server.site(build)?.ok_or_else(no_video)?;
     let frame = async |page: &str| {
-        frame_url(&app.server, build.site.as_deref().unwrap_or_default(), page).await
+        frame_url(&app.server, view.sign_in(), build.site.as_deref().unwrap_or_default(), page)
+            .await
     };
 
     let bar = if commit.is_some() && build.branch != "main" {

@@ -20,6 +20,7 @@ use crate::pages::view::{Project, behind};
 use crate::players;
 use crate::records::{current, name_of, newest};
 use crate::server::Server;
+use crate::sign_in::Person;
 use crate::stored::{End, Site};
 
 /// The most links of one call: a larger result may not reach the view.
@@ -70,8 +71,12 @@ pub async fn show(server: &Server, links: &[String]) -> Result<Result<Told, Stri
     Ok(Ok(Told { text: lines.join("\n"), data: serde_json::to_value(Shown { cards })? }))
 }
 
-/// What plays the video of `link` in its card, or the state of its build.
-pub async fn watch(server: &Server, link: &str) -> Result<Result<Told, String>, Failure> {
+/// What plays the video of `link` in the card of `person`, or the state of its build.
+pub async fn watch(
+    server: &Server,
+    person: &Person,
+    link: &str,
+) -> Result<Result<Told, String>, Failure> {
     let linked = match read(server, link).await? {
         Ok(linked) => linked,
         Err(why) => return Ok(Err(why)),
@@ -93,7 +98,7 @@ pub async fn watch(server: &Server, link: &str) -> Result<Result<Told, String>, 
     let player = players::lite(&server.files, &site.aula)?;
     let origin = &server.settings.media.url;
     let player = format!("{origin}/{PLAYER_FOLDER}{}/{player}", site.aula);
-    let (site, page) = (card_url(server, &id, "")?, video.page.clone());
+    let (site, page) = (card_url(server, person.sign_in, &id, "")?, video.page.clone());
     let text = format!("{site}{page}\n{player}");
     let start = LiteStart { contract: CONTRACT, site, video: video.id.clone(), page };
     Ok(Ok(Told { text, data: serde_json::to_value(Watched::Ready { player, start })? }))
