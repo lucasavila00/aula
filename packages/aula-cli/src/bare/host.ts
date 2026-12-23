@@ -4,7 +4,7 @@
 import type { Diagnostic } from "aula-engine";
 import type { Site } from "aula-project/program";
 
-import type { Clip, Drawing, Ffmpeg } from "../capabilities.ts";
+import type { Drawing, Ffmpeg } from "../capabilities.ts";
 
 /** What is at a path. */
 interface Entry {
@@ -30,17 +30,6 @@ export interface HostFs {
   readonly rename: (from: string, to: string) => void;
   /** The path with no link in it. */
   readonly realpath: (path: string) => string;
-}
-
-/** A `Clip` with plain arrays: a caption has the two lists of its draw commands (`Overlay`). */
-interface HostClip extends Omit<Clip, "frames" | "captions"> {
-  readonly frames: readonly number[];
-  readonly captions: readonly {
-    readonly from: number;
-    readonly to: number;
-    readonly commands: readonly number[];
-    readonly geometry: readonly number[];
-  }[];
 }
 
 /** The answer of a server. */
@@ -81,7 +70,7 @@ export interface Host {
   };
   /** Draws while the code goes on. It reads and writes the files of `fs`. A job that fails rejects with an
    * `Error`: for a file, the one that the call of `fs` throws. */
-  readonly draw: Omit<Drawing, "clip"> & { readonly clip: (job: HostClip) => ReturnType<Drawing["clip"]> };
+  readonly draw: Drawing;
   /** The functions of crates/aula-site that only a command uses. */
   readonly site: Site;
   /** Runs ffmpeg while the code goes on. A host that starts no program rejects. */

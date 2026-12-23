@@ -8,6 +8,7 @@ import type { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
 import { type AssetsCapability, fault, type RunStorageCapability } from "aula-engine";
 import type { HttpCapability } from "aula-engine/capability";
+import { CUE_FOLDER } from "aula-engine/contract";
 import { finishedSpeech, type Narrator } from "aula-voice";
 import type { FsCapability } from "aula-voice/program";
 
@@ -54,7 +55,7 @@ export function exportHost(
       speak: (words, text) =>
         finishedSpeech(capabilities, voice, language, words, text, (hash) =>
           inLane(async () => {
-            const response = await capabilities.http(`${base}/aula-cue/${hash}`);
+            const response = await capabilities.http(`${base}/${CUE_FOLDER}${hash}`);
             const speech = `speech of "${words.join(" ")}" by ${voice}`;
             if (response.status === 404)
               return fault(`the host has no ${speech}`, `make the cue ${hash} with aula narrate, and export again`);

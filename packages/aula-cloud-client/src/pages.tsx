@@ -31,48 +31,42 @@ import {
 } from "@cloudflare/kumo";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
 import { usePage, usePoll } from "@inertiajs/react";
-import {
-  appArtifactsUrl,
-  ARTIFACTS_API,
-  type AuthorizeProps,
-  cloudApp,
-  type CloudDecl,
-  codeUrl,
-  dayTime,
-  plural,
-  shortTime,
-  videoChangesLine,
-  type BranchProps,
-  type BranchesProps,
-  type BuildsProps,
-  type Check,
-  type CodeLocation,
-  type CodeProps,
-  type CommitProps,
-  type CommitsProps,
-  type DeploymentsProps,
-  type ErrorProps,
-  type HistoryProps,
-  type ProjectHead as ProjectHeadData,
-  type TabVideos,
-  type BuildProps,
-  type BuildRow,
-  type RepositoryBuildsProps,
-  type RepositoryDeploymentsProps,
-  type RepositoryProps,
-  type Squashed,
-  type TopBarData,
-  type VersionProps,
-  type VideoDiffProps,
-  type VideoProps,
-  type VideosProps,
-} from "aula-cloud-core";
 import type { Link as LinkOf } from "aula-inertia";
 import { Link, navigate, useAction } from "aula-inertia/react";
 import { Fragment, useState, type MouseEvent, type ReactNode } from "react";
-import { TopBar } from "aula-ui";
-import { DraftBadge } from "aula-ui/draft-badge";
 
+import { cloudApp, type CloudDecl } from "./app.ts";
+import { appArtifactsUrl, ARTIFACTS_API } from "./artifacts.ts";
+import type {
+  AuthorizeProps,
+  BranchProps,
+  BranchesProps,
+  BuildsProps,
+  Check,
+  CodeLocation,
+  CodeProps,
+  CommitProps,
+  CommitsProps,
+  DeploymentsProps,
+  ErrorProps,
+  HistoryProps,
+  ProjectHead as ProjectHeadData,
+  TabVideos,
+  BuildProps,
+  BuildRow,
+  RepositoryBuildsProps,
+  RepositoryDeploymentsProps,
+  RepositoryProps,
+  Squashed,
+  TopBarData,
+  VersionProps,
+  VideoDiffProps,
+  VideoProps,
+  VideosProps,
+} from "./generated/contract.ts";
+import { codeUrl, dayTime, plural, shortTime, videoChangesLine } from "./page-texts.ts";
+import { DraftBadge } from "./draft-badge.tsx";
+import { TopBar } from "./top-bar.tsx";
 import {
   ArtifactsLayout,
   ArtifactsDiffBrowser,

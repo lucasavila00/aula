@@ -8,7 +8,9 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+aula-contract.workspace = true
 aula-inertia.workspace = true
+aula-typescript.workspace = true
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
 ts-rs = "12"

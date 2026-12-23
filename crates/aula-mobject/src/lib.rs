@@ -10,6 +10,7 @@ pub mod boolean;
 pub mod code;
 pub mod color;
 pub mod declare;
+pub mod defaults;
 pub mod effects;
 pub mod fonts;
 pub mod geometry;

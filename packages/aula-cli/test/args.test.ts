@@ -8,7 +8,6 @@ import { describe, expect, test } from "vitest";
 
 import {
   type CommandLine,
-  type CommandName,
   COMMANDS,
   commandHelp,
   commandLine,
@@ -18,6 +17,7 @@ import {
   parseArgs,
   usageLine,
 } from "../src/args.ts";
+import type { CommandName } from "aula-engine";
 import { AULA } from "./program.ts";
 
 const ROOT = new URL("../../../", import.meta.url);
@@ -153,7 +153,7 @@ describe("aula", () => {
         "fixtures",
       );
     }
-    expectFails(["tokens", "fixtures"], "unexpected argument fixtures");
+    expectFails(["install", "fixtures"], "unexpected argument fixtures");
     expect(commandList()).not.toContain("--repository");
   });
 

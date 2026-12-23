@@ -3,7 +3,7 @@
 // so no command parses its own arguments. Each argument error has one form and one hint
 // (`run \`aula <command> --help\``). This module does no I/O: cli.ts prints what it returns.
 
-import { wrongArgument } from "aula-engine";
+import { type CommandName, wrongArgument } from "aula-engine";
 
 /** An argument of a command, in its place on the command line. */
 interface Argument {
@@ -195,16 +195,13 @@ export const COMMANDS = {
       "Compares two snapshots made by `aula check --snapshot`: the base and the head, or only the head when no base is given (then each video is new). It reads only the snapshots: no repository, no aula.json, no source file and no git. It prints one JSON object with the aula versions, each video's state, head and chapters, and the line diff of the timeline of each changed chapter. Chapters whose items are equal have a null timeline. A new aula version changes every chapter and makes every video whole.",
   },
   tokens: {
-    arguments: [],
+    arguments: [CHAPTER_LINE],
     options: ["--video", "--language"],
-    summary: "Kokoro v1.0's token ids of texts: for training data, and to test a reading.",
+    summary: "The phonemes of a chapter or of texts: to test a reading, and for training data.",
     description:
-      'Kokoro v1.0\'s token ids of texts, for training data: it reads JSON lines {"id"?, "text"} on stdin, and writes {"id"?, "batches": [{"phonemes", "ids"}]} on stdout, with the whole text in one batch. With no --video, give --language. With --video, it reads the texts in the language and with the lexicon of the video: the phonemes that the narrator reads, to test a reading.',
+      'With <chapter>, it writes one JSON line {"file", "line", "text", "phonemes"} for each say of the chapter, with its pronounce words and the lexicon of the video: on a series, give --video <id>. With no <chapter>, it gives Kokoro v1.0\'s token ids of texts, for training data: it reads JSON lines {"id"?, "text"} on stdin, and writes {"id"?, "batches": [{"phonemes", "ids"}]} on stdout, with the whole text in one batch. With no --video, give --language. With --video, it reads the texts in the language and with the lexicon of the video: the phonemes that the narrator reads, to test a reading.',
   },
-} as const satisfies Readonly<Record<string, Command>>;
-
-/** The name of a command. */
-export type CommandName = keyof typeof COMMANDS;
+} as const satisfies Readonly<Record<CommandName, Command>>;
 
 const isCommand = (name: string): name is CommandName => Object.hasOwn(COMMANDS, name);
 const NAMES: readonly CommandName[] = Object.keys(COMMANDS).filter(isCommand);

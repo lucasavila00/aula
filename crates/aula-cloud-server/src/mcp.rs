@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use aula_cloud_build::Finding;
 use aula_cloud_contract::{BuildState, BuildStep, BuildWarnings, ChangeState, WarningCount};
+use aula_contract::Finding;
 use aula_git_server::{CommitId, DraftState, RepositoryId, Version};
 use aula_site::catalog;
 use axum::http::request::Parts;

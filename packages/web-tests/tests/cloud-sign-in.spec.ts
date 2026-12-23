@@ -252,6 +252,7 @@ const register = async (metadata: object) => {
 const cookies = (answer: Response) =>
   answer.headers
     .getSetCookie()
+    .filter((one) => !one.includes("Max-Age=0"))
     .map((one) => one.split(";")[0] ?? "")
     .join("; ");
 
@@ -379,7 +380,11 @@ test("the MCP client gets its state back after consent and after cancellation", 
 
 test("an MCP client can refresh its sign-in after the server restarts", async () => {
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-restart-"));
-  await using issuer = await plainIssuer(() => ({ client: CLIENT_ID, refresh: "issuer-refresh" }));
+  let down: number | "no answer" | null | undefined;
+  await using issuer = await plainIssuer(
+    () => ({ client: CLIENT_ID, refresh: "issuer-refresh" }),
+    () => down,
+  );
   const limits = { ...LOW_LIMITS, toolCallsPerPersonPerHour: 2 };
   const installed = await installImage(temp.path, issuer.url, limits, null);
   const signIn = async () => {
@@ -390,24 +395,37 @@ test("an MCP client can refresh its sign-in after the server restarts", async ()
     return { refresh, tokens };
   };
   const { refresh, tokens } = await signIn();
-  await using _stopped = await installed.start();
-  const renewed = await refresh(tokens.refresh);
-  expect(renewed.status).toBe(200);
+  // The issuer is down when the server reads its discovery: the grant stays, and the log has the cause. The
+  // server reads again after some seconds.
+  down = 503;
+  await using running = await installed.start();
+  for (const [failure, cause] of [
+    [503, "Server returned invalid response: HTTP status code 503"],
+    ["no answer", "Request failed: "],
+  ] as const) {
+    down = failure;
+    await expect(async () => {
+      expect(await refresh(tokens.refresh)).toMatchObject({ status: 503, error: "temporarily_unavailable" });
+      expect(running.log()).toContain(`a refresh at ${issuer.url} failed: ${cause}`);
+    }).toPass({ timeout: 15_000 });
+  }
+  down = null;
+  let renewed = await refresh(tokens.refresh);
+  await expect(async () => {
+    if (renewed.status !== 200) renewed = await refresh(tokens.refresh);
+    expect(renewed.status).toBe(200);
+  }).toPass({ timeout: 15_000 });
   expect(await listStatus(renewed.tokens?.access)).toBe(200);
 });
 
 test("the OAuth server refuses a code, a token and a browser that are not the right ones", async () => {
   let status = 200;
   let refresh: string | null | undefined = "the refresh token of the issuer";
-  let down: number | "no answer" | null | undefined;
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-oauth-"));
-  await using issuer = await plainIssuer(
-    () => ({ client: CLIENT_ID, status, refresh }),
-    () => down,
-  );
+  await using issuer = await plainIssuer(() => ({ client: CLIENT_ID, status, refresh }));
   const limits = { ...LOW_LIMITS, toolCallsPerPersonPerHour: 1000 };
   const installed = await installImage(temp.path, issuer.url, limits, null);
-  await using running = await installed.start();
+  await using _stopped = await installed.start();
 
   expect(await register({ redirect_uris: ["http://elsewhere.example/"] })).toMatchObject({
     status: 400,
@@ -489,8 +507,9 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   expect((await page.answer("allow", other.cookie)).status).toBe(400);
   const deny = await page.answer("deny", page.cookie);
   expect(deny.headers.get("cache-control")).toBe("no-store");
+  expect(deny.headers.getSetCookie()).toEqual([expect.stringContaining("Max-Age=0")]);
   expect(Object.fromEntries(goesTo(deny).searchParams)).toEqual({ error: "access_denied", state: "s", iss: APP });
-  expect((await page.answer("allow", page.cookie)).status).toBe(400);
+  expect((await page.answer("allow", cookies(deny))).status).toBe(400);
 
   // A sign-in that one browser started, and another one ends: the link of a stranger signs nobody in.
   const mine = await consent({});
@@ -577,16 +596,6 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   status = 503;
   expect(await appToken(again)).toMatchObject({ status: 503, error: "temporarily_unavailable" });
   status = 200;
-  // The same when it is down before the refresh: at its discovery. The log has the cause.
-  for (const [failure, cause] of [
-    [503, "Server returned invalid response: HTTP status code 503"],
-    ["no answer", "Request failed: "],
-  ] as const) {
-    down = failure;
-    expect(await appToken(again)).toMatchObject({ status: 503, error: "temporarily_unavailable" });
-    await expect.poll(running.log).toContain(`a refresh at ${issuer.url} failed: ${cause}`);
-  }
-  down = null;
   // A refresh of another client, or for another resource, gets nothing, and the grant stays.
   const { client_id: _own, ...stolen } = again;
   expect(await tokenRefusal(stolen, "", proved)).toEqual([400, "invalid_grant"]);
@@ -725,10 +734,10 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
     kept = { client, refresh: (await ownTokens()).refresh };
   }
 
-  // Another client secret: the clients sign in again.
+  // Another client secret: the clients register and sign in again.
   await using server = await installed.start("another secret");
   const grant = { grant_type: "refresh_token", client_id: kept.client, refresh_token: kept.refresh };
-  expect(await appToken(grant)).toMatchObject(ended);
+  expect(await appToken(grant)).toMatchObject({ status: 401, error: "invalid_client" });
   const { newTokens, refresh } = await mcpClient("s");
   expect((await refresh((await newTokens()).refresh)).status).toBe(200);
   expect(server.log()).not.toContain("aula-cloud error");

@@ -79,13 +79,10 @@ mod steps;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use aula_contract::{BuildBuilt, MissingCue};
 use reqwest::Client;
 use url::Url;
 
-pub use metadata::{
-    CONTRACT, Cdn, CueKey, CueOfVideo, Finding, Metadata, MissingCue, Root, Series, SiteList,
-    Times, Video,
-};
 pub use program::{causes, client, download};
 pub use steps::{Failure, Report, State, Step, StepTime};
 
@@ -139,7 +136,7 @@ pub struct Site {
     /// The folder of the site: only folders and files, with no link.
     pub folder: PathBuf,
     /// The metadata file. The thumbnail of each video is a file.
-    pub metadata: Metadata,
+    pub metadata: BuildBuilt,
     program: PathBuf,
     work: PathBuf,
 }
@@ -151,7 +148,7 @@ impl Site {
     ///
     /// The metadata has a cue of a video that is not there.
     pub fn cues(&self) -> Result<Vec<MissingCue>, Failure> {
-        self.metadata.cues()
+        metadata::cues(&self.metadata)
     }
 }
 

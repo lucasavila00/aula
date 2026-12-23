@@ -821,7 +821,7 @@ pub fn point_cloud_dot_points(epsilon: f64, radius: f64) -> Vec<P> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::color::YELLOW;
+    use crate::color::PURE_YELLOW;
     use crate::shapes::rectangle;
 
     fn play(mut a: Anim, stage: &mut Stage, frames: usize) {
@@ -844,7 +844,7 @@ mod tests {
     #[test]
     fn flash_lines_start_at_the_radius() {
         let mut stage = Stage::default();
-        let mut a = flash([1.0, 0.0], 0.2, 4, 0.1, 3.0, YELLOW, 1.0);
+        let mut a = flash([1.0, 0.0], 0.2, 4, 0.1, 3.0, PURE_YELLOW, 1.0);
         a.0.begin(&mut stage);
         let lines = stage.mobjects()[0].children();
         assert_eq!(lines.len(), 4);
@@ -882,7 +882,7 @@ mod tests {
                     fade_out,
                     time_width: 0.3,
                     buff: 0.1,
-                    color: YELLOW,
+                    color: PURE_YELLOW,
                     stroke_width: 4.0,
                 };
                 let a = circumscribe(&r, o);
@@ -903,7 +903,7 @@ mod tests {
             fade_out: false,
             time_width: 0.3,
             buff: 0.5,
-            color: YELLOW,
+            color: PURE_YELLOW,
             stroke_width: 4.0,
         };
         let mut a = circumscribe(&r, o);

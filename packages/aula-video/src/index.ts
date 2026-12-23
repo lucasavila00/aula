@@ -7,4 +7,5 @@ export type { Checked } from "./check.ts";
 export { exportAudio } from "./export.ts";
 export { bundleFrames, getSourceMapsMemoized, plainFrames, type SourceMaps } from "./frames.ts";
 export { checkModel, checkModelSnapshot, videoTimeline } from "./video-timeline.ts";
+export { chapterReadings } from "./readings.ts";
 export type { SnapshotChapterData, SnapshotCheck, SnapshotVideoData, VideoTimeline } from "./video-timeline.ts";

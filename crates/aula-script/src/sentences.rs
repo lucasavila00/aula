@@ -4,14 +4,19 @@
 //! A sentence ends at a word that ends with `.`, `!`, `?` or `…` (closing marks after it are
 //! allowed). An abbreviation ("e.g.", "U.S.", "x.") ends a sentence only when the next word starts
 //! with a capital letter or a digit. So "e.g. the" is not a cut, and "It ends. aula starts." is.
+//! A number is not an abbreviation: "9.5%. npm" is a cut.
 //! The split uses only the text of the cue, so it is the same for each voice.
 
-/// The marks that can close a sentence after its final mark.
-const CLOSING: &[char] = &['"', '”', '’', '\'', ')', ']', '»'];
+use aula_voice_g2p::spoken::{CLOSING, FINAL};
+
+/// `word` with no closing marks at its end.
+fn unclosed(word: &str) -> &str {
+    word.trim_end_matches(|c| CLOSING.contains(c))
+}
 
 /// True when written word `word` ends with a final mark.
 fn has_final_mark(word: &str) -> bool {
-    word.trim_end_matches(CLOSING).ends_with(['.', '!', '?', '…'])
+    unclosed(word).ends_with(|c| FINAL.contains(c))
 }
 
 /// True when `text` ends a sentence: its last word ends with `.`, `!`, `?` or `…`, with closing
@@ -27,11 +32,21 @@ fn starts_sentence(word: &str) -> bool {
     word.chars().find(|c| c.is_alphanumeric()).is_some_and(|c| c.is_uppercase() || c.is_numeric())
 }
 
-/// True when written word `word` is an abbreviation: before its final mark, it has a dot, or it
-/// is one letter.
-fn is_abbreviation(word: &str) -> bool {
-    let core = word.trim_end_matches(CLOSING).trim_end_matches(['.', '!', '?', '…']);
-    core.contains('.') || core.chars().filter(|c| c.is_alphanumeric()).count() == 1
+/// True when written word `word` can be an abbreviation: before its final mark, it has a dot, or it
+/// is one letter. A number, with its sign and its unit ("-3.", "$5.", "9.5%."), is not one. These
+/// stay: a time ("9a.m."), a factorial ("5!"), and the number of a list ("1. open"), which is the
+/// `first` word of its sentence.
+fn is_abbreviation(word: &str, first: bool) -> bool {
+    let word = unclosed(word);
+    let core = word.trim_end_matches(|c| FINAL.contains(c));
+    if !core.contains('.') && core.chars().filter(|c| c.is_alphanumeric()).count() != 1 {
+        return false;
+    }
+    let number = core.chars().find(|c| c.is_alphanumeric()).is_some_and(char::is_numeric)
+        && !core.split('.').skip(1).any(|part| part.starts_with(char::is_alphabetic));
+    let digits = core.chars().all(|c| c.is_ascii_digit() || c == '.');
+    let factorial = digits && !core.contains('.') && word[core.len()..].starts_with('!');
+    !number || factorial || (digits && first)
 }
 
 /// The first word of each sentence of a cue with the written words `words`: 0, then the word
@@ -44,7 +59,9 @@ pub fn sentence_starts(words: &[&str]) -> Vec<usize> {
     out.push(0);
     for i in 1..words.len() {
         let before = words[i - 1];
-        if has_final_mark(before) && (!is_abbreviation(before) || starts_sentence(words[i])) {
+        let first = out.last() == Some(&(i - 1));
+        if has_final_mark(before) && (!is_abbreviation(before, first) || starts_sentence(words[i]))
+        {
             out.push(i);
         }
     }
@@ -94,6 +111,21 @@ mod tests {
         // A sentence that starts with a small letter.
         assert_eq!(split("It ends. aula starts."), [0, 2]);
         assert_eq!(split(""), Vec::<usize>::new());
+    }
+
+    #[test]
+    fn a_number_ends_a_sentence_and_an_abbreviation_does_not() {
+        for end in [
+            "9.5%.", "9%.", "(9.5%).", "9.5%!\"", "-3.", "$5.", "$5!", "1.", "9.5.", "9?",
+            "1.0.0.", "½.",
+        ] {
+            assert_eq!(split(&format!("It is {end} npm holds")), [0, 3], "{end}");
+        }
+        for word in ["e.g.", "U.S.", "x.", "9:00a.m.", "5!", "n!"] {
+            assert_eq!(split(&format!("It is {word} the one")), [0], "{word}");
+        }
+        // The number of a list.
+        assert_eq!(split("1. open the file. 2. Close it."), [0, 4, 5]);
     }
 
     #[test]

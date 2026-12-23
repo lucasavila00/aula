@@ -78,7 +78,11 @@ finance/
 - It prints each chapter, each `paragraph`, `say`, `show`, `open` and `embed` with its line and its second, and each finding under its item.
 - Search the output for the first line of a `check` finding (`warning[<code>]: …`) to find its item.
 - The line of a move is the name of its still: item `131` is `stills/L0131.png` in `preview`. An `embed` is `E0131.png`.
-- It prints the pace of each chapter and of the video. A video of one chapter does not print the pace of the video.
+- It prints the pace of each chapter and of the video: the words and the time of the narration, with no title card. A video of one chapter does not print the pace of the video.
+- The line of a chapter gives its length and its start in the video: `What interest is (34.2 s, starts at 1 min 15 s)`.
+- `Length: 4 min 52 s (title card 5 s)` is the length of the video, with the title card. You do not need an `export` for it. It is on the predicted clock ([Arguments](#arguments)): with the real voice, the file can be about 1 % shorter or longer. Keep that margin below a maximum length.
+- With a chapter as target, only that chapter is timed: it has no start, and there is no `Length`.
+- `--json` gives the same values in seconds: `start` of each chapter, and `length` with `seconds` and `titleCard`. A value that is not known is `null`.
 - With an error, nothing is timed: each second is `-`.
 
 ## preview
@@ -122,7 +126,19 @@ A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the sa
 
 ## tokens
 
-It reads JSON lines `{"id"?, "text"}` on stdin and writes the phonemes and token ids on stdout. With `--video <id>`, it uses the language and the lexicon of that video: use it to [test a reading](./narration.md#test-a-reading).
+Use it to [test a reading](./narration.md#test-a-reading).
+
+With `<chapter>` or `<chapter>:<line>`, it writes one JSON line for each `say`: `{"file", "line", "text", "phonemes"}`. The heading is the first line of a chapter, and chapter `0` has the title.
+
+```sh
+npx aula tokens --video <id> 2
+```
+
+- The phonemes are those that the `aula` voices speak, with the video lexicon and each `pronounce`.
+- A voice reads one sentence at a time. When a sentence continues in the next `say`, the line of the first `say` has the full sentence, and the next `say` has no line for it.
+- An error in the text of the chapter, in the title or in the lexicon stops the command. The moves do not run.
+
+With no chapter, it reads JSON lines `{"id"?, "text"}` on stdin and writes the phonemes and token ids on stdout. With `--video <id>`, it uses the language and the lexicon of that video.
 
 ```sh
 echo '{"id": "a", "text": "It costs $5."}' | npx aula tokens --video <id>

@@ -57,12 +57,6 @@ export interface KeptMode {
   mode: "light" | "dark";
 }
 
-/** What the page reads of the manifest of a video bundle (`aula-bundle-<hash>.json`): the file of
- * each path that a scene imports, from the folder of the bundle. */
-export interface BundleMedia {
-  media: Record<string, string>;
-}
-
 export const Parsers = parse.buildParsers<{
   NarratorSetting: NarratorSetting;
   KeptCaptions: KeptCaptions;
@@ -73,5 +67,4 @@ export const Parsers = parse.buildParsers<{
   KeptMix: KeptMix;
   KeptMode: KeptMode;
   SiteList: SiteList;
-  BundleMedia: BundleMedia;
 }>();

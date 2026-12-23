@@ -7,17 +7,17 @@ import { promisify } from "node:util";
 
 import { expect, type Page, test } from "@playwright/test";
 
+import type { HostData } from "aula-engine/contract";
+
 import type {
   BranchProps,
   Card,
   CodeProps,
   CommitsProps,
-  HostData,
   VersionProps,
   VideoProps,
   Watched,
-} from "aula-cloud-core";
-
+} from "../../aula-cloud-client/src/generated/contract.ts";
 import { playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 import { PAGES_SITE } from "../sites.ts";

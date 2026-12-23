@@ -5,9 +5,9 @@
 // loads the page in full. A missing chunk and a message of the player make such a visit (ADR 43).
 import { Capabilities } from "@beff/diy";
 import { createInertiaApp, router } from "@inertiajs/react";
-import { cloudApp } from "aula-cloud-core";
 import { inertia, resolve } from "aula-inertia/react";
 
+import { cloudApp } from "./app.ts";
 import type { CloudAppCapability } from "./capabilities.ts";
 import { missingChunks } from "./missing-chunks.ts";
 import { versionCheck } from "./new-version.ts";

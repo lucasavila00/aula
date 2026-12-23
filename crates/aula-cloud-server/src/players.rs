@@ -5,12 +5,12 @@
 //! `docs/contracts/build-play.md`). The record `npm/<aula version>.json` is written last: with it, the
 //! store has the whole player.
 
-use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{self, BufReader, Read as _};
 use std::path::Path;
 
 use aula_cloud_build::{Failure, REGISTRY, download};
+use aula_contract::{AulaPlayer, AulaPlayerFile};
 use flate2::read::MultiGzDecoder;
 use serde::Deserialize;
 use serde_json::json;
@@ -32,27 +32,12 @@ const LARGEST: u64 = 200_000_000;
 #[serde(rename_all = "camelCase")]
 struct Package {
     dist: Dist,
-    aula_player: Player,
+    aula_player: AulaPlayer,
 }
 
 #[derive(Deserialize)]
 struct Dist {
     tarball: String,
-}
-
-#[derive(Deserialize)]
-struct Player {
-    /// The path of the page of the lite player.
-    lite: String,
-    /// Each file by its path in the player.
-    files: BTreeMap<String, Place>,
-}
-
-#[derive(Deserialize)]
-struct Place {
-    /// The path of the file in the package.
-    file: String,
-    sha256: String,
 }
 
 fn record(version: &str) -> String {
@@ -101,7 +86,7 @@ pub async fn store(server: &Server, version: &str) -> Result<(), Failure> {
 }
 
 /// Keeps each file of `player` that `archive` has, then the record.
-fn unpack(files: &Files, archive: &Path, version: &str, player: Player) -> Result<(), Failure> {
+fn unpack(files: &Files, archive: &Path, version: &str, player: AulaPlayer) -> Result<(), Failure> {
     let mut wanted = player.files;
     let plain = MultiGzDecoder::new(BufReader::new(File::open(archive)?)).take(LARGEST);
     for entry in Archive::new(plain).entries()? {
@@ -116,7 +101,7 @@ fn unpack(files: &Files, archive: &Path, version: &str, player: Player) -> Resul
         let mut bytes = Vec::new();
         entry.read_to_end(&mut bytes)?;
         let hash = format!("{:x}", Sha256::digest(&bytes));
-        for (place, Place { file, sha256 }) in places {
+        for (place, AulaPlayerFile { file, sha256 }) in places {
             if hash != sha256 {
                 return Err(failed(format!(
                     "{file} of {PACKAGE}@{version} does not have its SHA-256"
@@ -125,7 +110,7 @@ fn unpack(files: &Files, archive: &Path, version: &str, player: Player) -> Resul
             files.write(&key(version, &place), &bytes)?;
         }
     }
-    if let Some(Place { file, .. }) = wanted.values().next() {
+    if let Some(AulaPlayerFile { file, .. }) = wanted.values().next() {
         return Err(failed(format!("the archive of {PACKAGE}@{version} has no {file}")));
     }
     files.write(&record(version), json!({ "lite": player.lite }).to_string().as_bytes())?;

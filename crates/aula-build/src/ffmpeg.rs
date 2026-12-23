@@ -8,20 +8,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 
+use aula_site::render::Ran;
 use nix::sys::signal::Signal;
-use serde::Serialize;
 
 use crate::host::Failure;
-
-/// How ffmpeg ended (`Ran` of packages/aula-cli/src/capabilities.ts).
-#[derive(Debug, Serialize)]
-pub struct Ran {
-    /// `None` after a signal.
-    code: Option<i32>,
-    signal: Option<&'static str>,
-    stdout: String,
-    stderr: String,
-}
 
 /// Writes the input of ffmpeg.
 type Feed<'a> = &'a mut dyn FnMut(&mut ChildStdin) -> Result<(), Failure>;

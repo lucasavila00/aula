@@ -4,7 +4,7 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { buffer } from "node:stream/consumers";
 
-import { type BuildBuilt, cueHash } from "aula-cloud-core";
+import { type BuildBuilt, cueHash } from "aula-engine/contract";
 import { expect, test } from "vitest";
 
 import { aula, type Ran, repositoryIn, temporary } from "./run.ts";
@@ -100,6 +100,10 @@ test(
       stderr: "",
       files: ["a.mp4"],
     });
+    // `aula timeline` gives the length of the file. It times the cues on the predicted clock, and the
+    // voice can differ from it by a few frames: the title card and each pause are longer than that.
+    const { length }: { length: { seconds: number } } = JSON.parse((await made.run(["timeline", "--json"])).stdout);
+    expect(Math.abs(length.seconds - Number(VIDEO.video.nb_frames) / 30)).toBeLessThan(0.2);
     const video = await made.video(done);
     expect(streamsOf(video)).toMatchObject({ ...VIDEO, subtitle: { codec_name: "mov_text" } });
     expect(loudest(video)).toBeGreaterThan(-12);

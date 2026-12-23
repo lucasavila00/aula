@@ -10,7 +10,7 @@ target/
 .cargo/sccache.toml
 node_modules/
 .pnpm-store/
-# The engine and renderer components (jco output), the types of aula-cloud-contract and the Beff validators,
+# The engine and renderer components (jco output), the types that Rust crates write and the Beff validators,
 # made by `pnpm install`.
 generated/
 # The compiled npm packages (`pnpm --filter <package> build`).

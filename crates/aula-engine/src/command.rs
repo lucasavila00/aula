@@ -6,19 +6,18 @@ use aula_diagnostic as d;
 
 use crate::bindings::aula::engine::types::{Diagnostic, NarrationLanguage};
 use crate::bindings::exports::aula::engine::engine::{
-    CommandPlan, HostName, HostPackage, PackageParts,
+    CommandName, CommandPlan, HostName, HostPackage, PackageParts,
 };
 
-/// The commands that narrate (or time the narration): their first tasks are cues, so the CLI
-/// starts the voice of the language of their repository before it loads the repository.
-const NARRATES: [&str; 5] = ["check", "build", "preview", "export", "timeline"];
-
-/// The plan of `command` (`plan-command`).
-pub(crate) fn plan_command(command: &str) -> CommandPlan {
+/// The plan of `command` (`plan-command`). A command that narrates, or times the narration, has cues as
+/// its first tasks, so the CLI starts the voice of the language of its repository before it loads the
+/// repository.
+pub(crate) fn plan_command(command: CommandName) -> CommandPlan {
+    use CommandName::{Build, Check, Export, Install, Preview, Timeline};
     CommandPlan {
-        narrates: NARRATES.contains(&command),
-        checks_version: command != "install",
-        checks_videos: command == "build",
+        narrates: matches!(command, Check | Build | Preview | Export | Timeline),
+        checks_version: command != Install,
+        checks_videos: command == Build,
     }
 }
 
@@ -28,11 +27,12 @@ fn tags() -> String {
 }
 
 /// The language of `aula tokens` from `--language <tag>` and `--video <id>`
-/// (`tokens-language`): the tag must be one of the catalog's, `--language` takes no `--video`,
-/// and without `--video` a language is needed.
+/// (`tokens-language`): the tag must be one of the catalog's, `--language` takes no `--video` and no
+/// chapter, and a language is needed without `--video` and with no chapter (`chapters` false).
 pub(crate) fn tokens_language(
     language: Option<String>,
     video: Option<String>,
+    chapters: bool,
 ) -> Result<Option<NarrationLanguage>, Diagnostic> {
     let hint = "run `aula tokens --help`";
     if let Some(tag) = language {
@@ -44,16 +44,17 @@ pub(crate) fn tokens_language(
                 "wrong-argument",
             ));
         };
-        if video.is_some() {
+        if video.is_some() || chapters {
+            let other = if video.is_some() { "--video" } else { "<chapter>" };
             return Err(crate::convert::err_code(
-                format!("aula tokens --language {tag} takes no --video"),
+                format!("aula tokens --language {tag} takes no {other}"),
                 Some(hint),
                 "wrong-argument",
             ));
         }
         return Ok(Some(language.into()));
     }
-    if video.is_none() {
+    if video.is_none() && !chapters {
         return Err(crate::convert::err_code(
             format!("aula tokens needs --language <language> ({}) or --video <id>", tags()),
             Some(hint),
@@ -172,37 +173,41 @@ mod tests {
 
     #[test]
     fn command_plan_has_the_narrating_version_and_site_rules() {
-        for command in ["check", "build", "preview", "export", "timeline"] {
-            assert!(plan_command(command).narrates, "{command}");
+        use CommandName::{Build, Check, Export, Install, Preview, Timeline, Tokens};
+        for command in [Check, Build, Preview, Export, Timeline] {
+            assert!(plan_command(command).narrates, "{command:?}");
         }
-        for command in ["install", "tokens"] {
-            assert!(!plan_command(command).narrates, "{command}");
+        for command in [Install, Tokens] {
+            assert!(!plan_command(command).narrates, "{command:?}");
         }
-        assert!(!plan_command("install").checks_version);
-        for command in ["check", "build", "tokens", "preview", "export", "timeline"] {
-            assert!(plan_command(command).checks_version, "{command}");
+        assert!(!plan_command(Install).checks_version);
+        for command in [Check, Build, Tokens, Preview, Export, Timeline] {
+            assert!(plan_command(command).checks_version, "{command:?}");
         }
-        assert!(plan_command("build").checks_videos);
-        for command in ["check", "tokens", "install"] {
-            assert!(!plan_command(command).checks_videos, "{command}");
+        assert!(plan_command(Build).checks_videos);
+        for command in [Check, Tokens, Install] {
+            assert!(!plan_command(command).checks_videos, "{command:?}");
         }
     }
 
     #[test]
     fn tokens_language_checks_the_tag_the_video_and_the_requirement() {
         assert_eq!(
-            tokens_language(Some("pt-BR".into()), None).unwrap(),
+            tokens_language(Some("pt-BR".into()), None, false).unwrap(),
             Some(NarrationLanguage::PtBr)
         );
-        assert_eq!(tokens_language(None, Some("talk".into())).unwrap(), None);
-        let wrong = tokens_language(Some("fr".into()), None).unwrap_err();
+        assert_eq!(tokens_language(None, Some("talk".into()), false).unwrap(), None);
+        assert_eq!(tokens_language(None, None, true).unwrap(), None);
+        let chapter = tokens_language(Some("en".into()), None, true).unwrap_err();
+        assert_eq!(chapter.message, "aula tokens --language en takes no <chapter>");
+        let wrong = tokens_language(Some("fr".into()), None, false).unwrap_err();
         assert_eq!(wrong.code.as_deref(), Some("wrong-argument"));
         assert_eq!(wrong.message, "--language fr must be one of en, pt-BR, es");
         assert_eq!(wrong.hint.as_deref(), Some("run `aula tokens --help`"));
-        let both = tokens_language(Some("en".into()), Some("talk".into())).unwrap_err();
+        let both = tokens_language(Some("en".into()), Some("talk".into()), false).unwrap_err();
         assert_eq!(both.message, "aula tokens --language en takes no --video");
         assert_eq!(both.hint.as_deref(), Some("run `aula tokens --help`"));
-        let absent = tokens_language(None, None).unwrap_err();
+        let absent = tokens_language(None, None, false).unwrap_err();
         assert_eq!(
             absent.message,
             "aula tokens needs --language <language> (en, pt-BR, es) or --video <id>"

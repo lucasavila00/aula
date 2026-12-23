@@ -6,11 +6,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use aula_install::StepResult;
+use aula_site::render::{Clip, Pictures, Ran};
 use nix::errno::Errno;
 use serde::de::DeserializeOwned;
 use sha2::{Digest, Sha256};
 
-use crate::ffmpeg::{Ran, cannot_run};
+use crate::ffmpeg::cannot_run;
 use crate::files::{Files, Kind};
 use crate::jobs::{self, Done};
 use crate::modules::import_module;
@@ -370,7 +371,7 @@ pub fn from_json<T: DeserializeOwned>(
 
 /// `draw.pictures(job)`: a promise of the path of the contact sheet.
 fn pictures(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some(job) = json::<draw::Pictures>(scope, &args, "draw.pictures") else { return };
+    let Some(job) = json::<Pictures>(scope, &args, "draw.pictures") else { return };
     let files = Arc::clone(&State::of(scope).files);
     jobs::start(scope, given, move |stop| draw::pictures(&*files, &job, stop).map(Done::Text));
 }
@@ -391,7 +392,7 @@ fn ended(ran: Option<Ran>) -> Result<Done, Failure> {
 
 /// `draw.clip(job)`: a promise of how ffmpeg ended, or null.
 fn clip(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Some(job) = json::<draw::Clip>(scope, &args, "draw.clip") else { return };
+    let Some(job) = json::<Clip>(scope, &args, "draw.clip") else { return };
     let State { host, files, .. } = State::of(scope);
     let (command, files) = (host.ffmpeg(), Arc::clone(files));
     jobs::start(scope, given, move |stop| {

@@ -352,6 +352,14 @@ export function checkLexicon(
   return [...shapes, ...runLexicon(project).problems(location)];
 }
 
+/** The place of the project title: the line of its `say`, or of the `AulaVideo` call. */
+export function titlePlace(project: Pick<ResolvedVideo, "titleCall" | "call">, options: ReadOptions): Location {
+  const host = options.host ?? stackHost(currentRun().capabilities);
+  const at = definedAt(project, host);
+  const frame = host.frames(project.titleCall).find((f) => f.file === at.file) ?? at;
+  return { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
+}
+
 /** The problems of the project title (``AulaVideo({ id: "video", title: say`…` })``),
  * at the line of its `say`: the problems that a `say` item with the same text gives (the written
  * part is not one word, the voices do not read a phoneme, the reading has no
@@ -360,12 +368,8 @@ export function checkTitle(
   project: Pick<ResolvedVideo, "titleParts" | "titleCall" | "call" | "language" | "theme">,
   options: ReadOptions,
 ): Diagnostic[] {
-  const host = options.host ?? stackHost(currentRun().capabilities);
-  const at = definedAt(project, host);
-  const frame = host.frames(project.titleCall).find((f) => f.file === at.file) ?? at;
-  const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
   const lexicon = lexiconEntries(project.theme.narration.lexicon);
-  return engine().checkTitle(project.language, location, [...project.titleParts], lexicon);
+  return engine().checkTitle(project.language, titlePlace(project, options), [...project.titleParts], lexicon);
 }
 
 /** Check the resolved narrator settings once per video, without loading a voice. */

@@ -11,14 +11,15 @@ corepack enable
 pnpm install
 ```
 
-- `pnpm install` builds the WebAssembly component of the engine, the Beff validators and the colour palette (`generated/`). TypeScript imports the component through bindings generated from its WIT file: the WIT file is the whole interface.
+- `pnpm install` builds the WebAssembly component of the engine, the TypeScript of the Rust types, the Beff validators and the colour palette (`generated/`). TypeScript imports the component through bindings generated from its WIT file: the WIT file is the whole interface.
 - When sccache is installed, `pnpm install` writes `.cargo/sccache.toml`, which Git ignores. Each `cargo` command then uses the compile cache that all worktrees share (`~/.cache/aula/sccache`). After you install or remove sccache, run `pnpm install` again.
 - After a change to a crate or a WIT file, run `pnpm build:engine`. Chapter and kit edits need no build.
 
 ## Code
 
 - A repository is a folder with an `aula.json`. No file lists the videos, and `package.json` has no aula configuration. A video imports only its own files and packages. Do not add a second shape.
-- The JS packages have layers: shells (the CLI and the app) do only I/O, core packages bind the engine (the logic is in Rust, [ADR 21](docs/adr/21-every-boundary-is-chosen.md)), userspace builds on the core, and tooling can import all. Imports go down only. `LAYERS` and `MAY_IMPORT` of `packages/dev-scripts/test/boundary.test.ts` give the layer of each package and check the imports. A new package needs a line in `LAYERS`. Put new logic in the engine (Rust).
+- The JS packages have layers: shells (the CLI and the app) do only I/O, core packages bind the engine (the logic is in Rust, [ADR 21](docs/adr/21-every-boundary-is-chosen.md)), userspace builds on the core, and tooling can import all. Imports go down only. `LAYERS` and `MAY_IMPORT` of `packages/dev-scripts/test/boundary.test.ts` give the layer of each package and check the imports. A new package needs a line in `LAYERS`. aula-cloud builds on aula: only the packages of aula-cloud and the tooling import a package of aula-cloud. Put new logic in the engine (Rust).
+- Write a type or a constant that Rust and TypeScript both use one time, in Rust. `pnpm install` writes the TypeScript ([`crates/aula-typescript`](crates/aula-typescript)).
 - Import a package only by an entry of its `exports`. Only `@beff/aula`, `@beff/aula-method` and `@beff/aula-cli` are public; split code by role, not by what npm publishes.
 - Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. The generic presentation of every video (the chapter card, the docked heading, the theme) belongs in `m`, the TypeScript standard library of `@beff/aula` (`m.card`, `m.theme`). The engine gives it only small hooks. `kit` is only an example of one: add to it only what the videos and fixtures need.
 - Fix defects in the engine first. When a review finds a defect, ask if the engine could prevent it with a better API, a safer default or an automatic check.

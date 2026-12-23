@@ -12,6 +12,7 @@
 // temporary folder that the command removes. A result goes to the path that the command takes.
 
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
+import { Parsers as ContractParsers } from "aula-engine/parsers";
 import path from "node:path";
 
 import { printErrors } from "@beff/client";
@@ -50,6 +51,7 @@ import { loadMusicBed, musicStems, pickBed, seriesChecks } from "aula-music";
 import { type NarratedChapter, projectNarrator, type NarratorCapability } from "aula-voice";
 import {
   checkTimed,
+  chapterReadings,
   checkedChapter,
   clockPredicted,
   checkModel,
@@ -805,12 +807,18 @@ export async function exportVideo(
               );
         if (hash != null && (await host?.readChapter(hash, chapter.video)) === true) return;
         const encoded = await capabilities.draw.clip({
-          captions: chapter.captions,
+          // The job goes to the renderer as JSON, which has no typed array.
+          captions: chapter.captions.map(({ from, to, over }) => ({
+            from,
+            to,
+            commands: [...over.commands],
+            geometry: [...over.geometry],
+          })),
           scene,
           out: chapter.video,
           width: format.width,
           height: format.height,
-          frames: chapter.frames,
+          frames: [...chapter.frames],
           ffmpeg: quiet(chapter.ffmpeg),
         });
         succeeded(encoded);
@@ -863,7 +871,7 @@ async function readSnapshot(capabilities: Capabilities<FsCapability>, file: stri
   if (json._tag === "Left") {
     throw wrongArgument(`${file}: ${json.left.message}`, "give a snapshot file written by `aula check --snapshot`");
   }
-  const parsed = Parsers.Snapshot.safeParse(json.right);
+  const parsed = ContractParsers.Snapshot.safeParse(json.right);
   if (!parsed.success) {
     throw wrongArgument(
       `${file}: ${printErrors(parsed.errors)}`,
@@ -886,6 +894,19 @@ export async function diffSnapshots(
   const engine = await getEngineMemoized(capabilities);
   const text = planned(capabilities, () => engine.engine.diffSnapshots(baseText, headText));
   capabilities.log.write(text);
+  return true;
+}
+
+/** `aula tokens <chapter>`: for each `say` of the chapters `given` (`<chapter>` or `<chapter>:<line>`),
+ * one JSON line with its file, its line, its text and the phonemes of its speech. */
+export async function chapterTokens(
+  capabilities: Capabilities<AssetsCapability | LogCapability | RunStorageCapability>,
+  project: ResolvedVideo,
+  given: readonly string[],
+  files: Host,
+): Promise<boolean> {
+  for (const { place, text, phonemes } of await chapterReadings(capabilities, project, files, given))
+    capabilities.log.out(JSON.stringify({ file: place.file, line: place.line, text, phonemes }));
   return true;
 }
 

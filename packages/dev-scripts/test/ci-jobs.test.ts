@@ -83,7 +83,6 @@ test.each<[string, string[], CiJobs]>([
       web: "cloud",
     },
   ],
-  ["the core of aula-cloud", ["packages/aula-cloud-core/src/x.ts"], { ...ALL_JOBS, rust: false }],
   [
     "a Storybook story",
     ["packages/aula-storybook/src/cloud/videos.stories.tsx"],

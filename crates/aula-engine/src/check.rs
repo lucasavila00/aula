@@ -15,8 +15,9 @@ use crate::bindings::exports::aula::engine::engine::{
     ChapterCheck, ChapterFindings, ChapterSource, CheckEnd, CheckLines, CheckOptions,
     CheckedChapter, CheckedItem, CheckedVideo, CueKind, DrawnTimeline, GuestCheckRun, ItemKind,
     NoteKind, OrderChecked, Pace, PaceStretch, ScriptCue, SnapshotChapter, SnapshotVideo,
-    TimelineEntry, UnclearKind, UnclearWord, WordNote,
+    TimelineEntry, UnclearKind, UnclearWord, VideoLength, WordNote,
 };
+use aula_contract as contract;
 use aula_diagnostic as d;
 use aula_scene::{SceneView, binary};
 
@@ -226,6 +227,22 @@ fn chapter_seconds(drawn: &DrawnTimeline) -> f64 {
     aula_stage::timeline::video(&[timed], aula_stage::chapter::FPS).end.seconds
 }
 
+/// The timeline of the whole video on the clock of the player and of `aula export`: the title card,
+/// then `chapters`. None for a check of some chapters, or when one of them is not timed.
+fn whole_video(
+    chapters: &[CheckedChapter],
+    o: &CheckOptions,
+) -> Option<aula_stage::timeline::Video> {
+    if o.scope.is_some() {
+        return None;
+    }
+    let timed = std::iter::once(o.title_timeline.as_ref())
+        .chain(chapters.iter().map(|c| c.timeline.as_ref()))
+        .map(|t| t.map(|t| crate::convert::timed(ChapterSource::Drawn(t.clone()))))
+        .collect::<Option<Vec<_>>>()?;
+    Some(aula_stage::timeline::video(&timed, aula_stage::chapter::FPS))
+}
+
 /// True when chapter `index` of the script is in `scope`.
 fn in_scope(scope: Option<&[u32]>, index: usize) -> bool {
     scope.is_none_or(|s| s.contains(&(index as u32)))
@@ -408,6 +425,7 @@ pub(crate) fn video_check(
     let mut own = o.findings.clone();
     own.extend(joined(&o.title_card));
     let (mut errors, mut warnings) = count(&own);
+    let whole = whole_video(&chapters, &o);
     let mut video = CheckedVideo {
         name: o.name.clone(),
         title: o.title.clone(),
@@ -420,10 +438,13 @@ pub(crate) fn video_check(
         notes: vec![],
         chapters: vec![],
         video: None,
+        length: whole
+            .as_ref()
+            .map(|v| VideoLength { seconds: v.end.seconds, title_card: v.chapters[0].end.seconds }),
     };
     // Each chapter of the targets once, with the timeline items its findings and notes go to.
     let mut built: Vec<(ChapterCheck, Vec<TimelineEntry>, Option<Location>)> = vec![];
-    for c in &chapters {
+    for (i, c) in chapters.iter().enumerate() {
         let items = c.text.clone().map_or(vec![], |text| {
             let drawn = c.timeline.as_ref();
             crate::text::timeline(
@@ -439,6 +460,7 @@ pub(crate) fn video_check(
             file: text.and_then(|t| t.place.as_ref()).map_or(String::new(), |p| p.file.clone()),
             metaphor: text.map_or(String::new(), |t| t.metaphor.clone()),
             camera: c.camera.clone(),
+            start: whole.as_ref().map(|v| v.chapters[i + 1].start.seconds),
             seconds: c.timeline.as_ref().map(chapter_seconds),
             findings: vec![],
             notes: vec![],
@@ -967,15 +989,17 @@ fn item_lines(item: &CheckedItem) -> Vec<String> {
     }
 }
 
-/// The view of one chapter: `## name`, its metaphor, its camera mode, the chapter line, the
+/// The view of one chapter: `## name`, its metaphor, its camera mode, the chapter line (its
+/// heading, its length, its start in the video when it is known, and its file), the
 /// findings and notes of the chapter, and each item with its findings and notes under it. A
 /// chapter that did not load has only its `##` line and its findings.
 fn chapter_text(c: &ChapterCheck, seen_fixes: &mut std::collections::HashSet<String>) -> String {
     let mut lines = vec![format!("## {}", c.name)];
     let loaded = !c.file.is_empty() || !c.items.is_empty();
     if loaded {
+        let start = c.start.map_or(String::new(), |s| format!(", starts at {}", duration_text(s)));
         let length = c.seconds.map_or(String::new(), |s| {
-            format!(" ({} s)", fixed((s * 10.0 + 0.5).floor() / 10.0, 1))
+            format!(" ({} s{start})", fixed((s * 10.0 + 0.5).floor() / 10.0, 1))
         });
         lines.push(format!("Metaphor: {}", c.metaphor));
         lines.push(format!("Camera: {}", c.camera));
@@ -1002,6 +1026,13 @@ fn stretch_text(stretch: Option<&PaceStretch>) -> String {
     })
 }
 
+/// The line of the length of the video: whole seconds from a minute, as `duration_text`.
+fn length_text(length: &VideoLength) -> String {
+    let digits = if length.seconds < 60.0 { 1 } else { 0 };
+    let title_card = fixed(length.title_card, digits);
+    format!("Length: {} (title card {title_card} s)\n", duration_text(length.seconds))
+}
+
 /// The pace report of a chapter or of the video.
 fn pace_text(pace: Option<&Pace>) -> String {
     let Some(p) = pace else {
@@ -1014,7 +1045,7 @@ fn pace_text(pace: Option<&Pace>) -> String {
         p.mean_shot.map_or("none".into(), |m| format!("{} s ({} shots)", fixed(m, 1), p.shots));
     let lines = [
         format!(
-            "Pace: {} words a minute ({} words in {})",
+            "Pace: {} words a minute ({} words in {} of narration)",
             fixed(p.words_a_minute, 0),
             p.words,
             duration_text(p.seconds)
@@ -1031,7 +1062,7 @@ fn pace_text(pace: Option<&Pace>) -> String {
 
 /// `aula timeline`: the storyboard header with the findings and notes of the video, then each
 /// chapter with its items, the findings under them, and its pace; then the pace of the video
-/// when the video has more than one timed chapter, and the count line. With no timing or with
+/// when the video has more than one timed chapter, the length of the video, and the count line. With no timing or with
 /// only one paragraph, there is no pace.
 pub(crate) fn timeline_text(v: &CheckedVideo) -> String {
     let body = v.storyboard.trim();
@@ -1060,6 +1091,9 @@ pub(crate) fn timeline_text(v: &CheckedVideo) -> String {
         out.push_str(&pace_text(v.video.as_ref()));
     }
     out.push('\n');
+    if let Some(length) = &v.length {
+        out.push_str(&length_text(length));
+    }
     out.push_str(&count_line(&v.name, v.errors, v.warnings, v.open_moves, notes(v).len() as u32));
     out.push('\n');
     out
@@ -1094,6 +1128,7 @@ fn findings_model(name: &str, findings: Vec<Diagnostic>) -> CheckedVideo {
         notes: vec![],
         chapters: vec![],
         video: None,
+        length: None,
     }
 }
 
@@ -1514,6 +1549,7 @@ fn chapter_json(c: &ChapterCheck) -> J {
         ("file", Some(s(&c.file))),
         ("metaphor", Some(s(&c.metaphor))),
         ("camera", Some(s(&c.camera))),
+        ("start", Some(c.start.map_or(J::Null, n))),
         ("seconds", Some(c.seconds.map_or(J::Null, n))),
         ("findings", Some(diagnostics_json(&c.findings))),
         ("notes", Some(notes_json(&c.notes))),
@@ -1550,6 +1586,12 @@ pub(crate) fn timeline_json(v: &CheckedVideo) -> String {
         ("notes", Some(notes_json(&v.notes))),
         ("chapters", Some(J::Arr(v.chapters.iter().map(chapter_json).collect()))),
         ("video", Some(pace_json(v.video.as_ref()))),
+        (
+            "length",
+            Some(v.length.as_ref().map_or(J::Null, |l| {
+                obj(vec![("seconds", Some(n(l.seconds))), ("titleCard", Some(n(l.title_card)))])
+            })),
+        ),
     ])
     .text()
 }
@@ -1790,9 +1832,8 @@ fn head_fingerprint(v: &SnapshotVideo) -> String {
     digest_hex(&hash.finalize())
 }
 
-/// One item of a snapshot: its kind, second, text and, for a move, its timing. No source line, no
-/// finding and no note.
-fn snapshot_item_json(item: &CheckedItem) -> J {
+/// One item of a snapshot. It has no source line, no finding and no note.
+fn snapshot_item(item: &CheckedItem) -> contract::SnapshotItem {
     let kind = match item.kind {
         ItemKind::Paragraph => "paragraph",
         ItemKind::Say => "say",
@@ -1800,56 +1841,49 @@ fn snapshot_item_json(item: &CheckedItem) -> J {
         ItemKind::Open => "open",
         ItemKind::Embed => "embed",
     };
-    obj(vec![
-        ("kind", Some(s(kind))),
-        ("seconds", Some(item.seconds.map_or(J::Null, n))),
-        ("text", Some(s(&item.text))),
-        ("timing", item.timing.as_deref().filter(|timing| !timing.is_empty()).map(s)),
-    ])
+    contract::SnapshotItem {
+        kind: kind.to_string(),
+        seconds: item.seconds,
+        text: item.text.clone(),
+        timing: item.timing.clone().filter(|timing| !timing.is_empty()),
+    }
 }
 
-/// One chapter of a snapshot: its id (`name` of the checked chapter), heading, fingerprint,
-/// picture hash, seconds and items.
-fn snapshot_chapter_json(c: &ChapterCheck, extra: Option<&SnapshotChapter>) -> J {
+/// One chapter of a snapshot. Its id is the `name` of the checked chapter.
+fn snapshot_chapter(
+    c: &ChapterCheck,
+    extra: Option<&SnapshotChapter>,
+) -> contract::SnapshotChapter {
     let none = SnapshotChapter { scene: vec![], script: vec![], clips: vec![], files: vec![] };
     let extra = extra.unwrap_or(&none);
-    let fingerprint = chapter_fingerprint(extra);
-    let picture = chapter_picture(&extra.scene, &extra.files);
-    obj(vec![
-        ("id", Some(s(&c.name))),
-        ("heading", Some(s(&c.heading))),
-        ("fingerprint", Some(s(&fingerprint))),
-        ("picture", Some(s(&picture))),
-        ("seconds", Some(c.seconds.map_or(J::Null, n))),
-        ("items", Some(J::Arr(c.items.iter().map(snapshot_item_json).collect()))),
-    ])
+    contract::SnapshotChapter {
+        id: c.name.clone(),
+        heading: c.heading.clone(),
+        fingerprint: chapter_fingerprint(extra),
+        picture: chapter_picture(&extra.scene, &extra.files),
+        seconds: c.seconds,
+        items: c.items.iter().map(snapshot_item).collect(),
+    }
 }
 
-/// One video of a snapshot: its id, title, head, the seconds of its title card and its chapters.
-fn snapshot_video_json(v: &SnapshotVideo) -> J {
-    let chapters: Vec<J> = v
-        .checked
-        .chapters
-        .iter()
-        .enumerate()
-        .map(|(i, c)| snapshot_chapter_json(c, v.chapters.get(i)))
-        .collect();
-    obj(vec![
-        ("id", Some(s(&v.checked.name))),
-        ("title", Some(s(&v.checked.title))),
-        ("head", Some(s(&head_fingerprint(v)))),
-        ("titleSeconds", Some(n(chapter_seconds(&v.title_timeline)))),
-        ("chapters", Some(J::Arr(chapters))),
-    ])
+/// One video of a snapshot.
+fn snapshot_video(v: &SnapshotVideo) -> contract::SnapshotVideo {
+    let chapters = v.checked.chapters.iter().enumerate();
+    contract::SnapshotVideo {
+        id: v.checked.name.clone(),
+        title: v.checked.title.clone(),
+        head: head_fingerprint(v),
+        title_seconds: Some(chapter_seconds(&v.title_timeline)),
+        chapters: chapters.map(|(i, c)| snapshot_chapter(c, v.chapters.get(i))).collect(),
+    }
 }
 
 /// `aula check --snapshot`: the JSON of `videos`, made by aula version `aula`.
 pub(crate) fn snapshot(aula: &str, videos: &[SnapshotVideo]) -> String {
-    obj(vec![
-        ("aula", Some(s(aula))),
-        ("videos", Some(J::Arr(videos.iter().map(snapshot_video_json).collect()))),
-    ])
-    .text()
+    let videos = videos.iter().map(snapshot_video).collect();
+    let snapshot = contract::Snapshot { aula: aula.to_string(), videos };
+    let text = serde_json::to_string_pretty(&snapshot).expect("a snapshot is JSON");
+    format!("{text}\n")
 }
 
 #[cfg(test)]

@@ -3,11 +3,12 @@
 import type { Capabilities } from "@beff/diy";
 import { DropdownMenu } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
-import { countLine, plural, type ProjectCounts as Counts, type RepositoryRow } from "aula-cloud-core";
 import { Link, useAction } from "aula-inertia/react";
 import { Playlist, type PlaylistStrings } from "aula-ui/playlist";
 import { useState } from "react";
 
+import type { ProjectCounts as Counts, RepositoryRow } from "./generated/contract.ts";
+import { countLine, plural } from "./page-texts.ts";
 import type { CloudInertiaCapability, CloudShellCapability } from "./capabilities.ts";
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import { visitHref } from "./links.ts";

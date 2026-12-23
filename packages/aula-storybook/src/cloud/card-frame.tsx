@@ -1,7 +1,7 @@
 // One MCP card state in Storybook: the card view of aula-cloud-client's card.ts, with the classes
 // of the one Tailwind build of the repository (#2156).
-import type { Card } from "aula-cloud-core";
 
+import type { Card } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { CARD_CLASS, cardView } from "../../../aula-cloud-client/src/card-view.ts";
 
 /** The style variables that a chat gives the card (`applyContext` of card.ts), from the page tokens:

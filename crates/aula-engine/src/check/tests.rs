@@ -113,6 +113,7 @@ fn model() -> CheckedVideo {
             file: "a.ts".into(),
             metaphor: "a square".into(),
             camera: "off".into(),
+            start: Some(4.9),
             seconds: Some(75.25),
             findings: vec![],
             notes: vec![],
@@ -121,6 +122,7 @@ fn model() -> CheckedVideo {
             line: None,
         }],
         video: Some(pace()),
+        length: Some(VideoLength { seconds: 80.15, title_card: 4.9 }),
     }
 }
 
@@ -137,7 +139,7 @@ A square doubles.
 ## 01-a
 Metaphor: a square
 Camera: off
-Double the side (75.3 s)  a.ts
+Double the side (75.3 s, starts at 4.9 s)  a.ts
     4    0.0s paragraph
         sources: a, b
               note[unknown]: \"GB\": the G2P does not know it, and guesses /ɡˈɪb/
@@ -147,7 +149,7 @@ Double the side (75.3 s)  a.ts
               8:5 error[show-x]: a move fails
     9    4.5s   embed the demo (clips/demo.mp4, 1.5 s)
 
-Pace: 120 words a minute (150 words in 1 min 15 s)
+Pace: 120 words a minute (150 words in 1 min 15 s of narration)
   Longest paragraph: 60 words, 24.1 s  a.ts:4
   Silence: 17% (12.3 s)
   Longest silence: 2.5 s at 10.0 s
@@ -155,6 +157,7 @@ Pace: 120 words a minute (150 words in 1 min 15 s)
   Mean shot length: 7.5 s (4 shots)
   Waits: 1 (0.4 s)
 
+Length: 1 min 20 s (title card 5 s)
 v: 1 errors, 1 warnings, 0 open moves, 2 notes
 "
     );
@@ -289,6 +292,7 @@ fn options(open_moves_are_errors: bool) -> CheckOptions {
         voice: String::new(),
         findings: vec![finding(Severity::Warning, "font", "font", None)],
         title_card: passes(&[], None, &[]),
+        title_timeline: Some(title_timeline()),
         targets: vec![crate::bindings::exports::aula::engine::engine::CheckTarget {
             chapter: 0,
             line: None,
@@ -313,6 +317,21 @@ fn a_check_counts_the_findings_and_the_open_moves() {
     assert!(findings(&video).iter().all(|d| d.code.as_deref() != Some("show-open-move")));
     let checked = order_check(video.findings.clone(), passes(&[], None, &[]), vec![chapter()]);
     assert_eq!((checked.errors, checked.warnings, checked.open_moves), (2, 3, 2));
+}
+
+#[test]
+fn the_length_of_a_video_needs_the_time_of_each_chapter() {
+    let timed = || CheckedChapter {
+        timeline: Some(DrawnTimeline { samples: 24_000, ..title_timeline() }),
+        ..chapter_with_moves(vec![])
+    };
+    let of = |chapters, scope| {
+        let v = video_check(chapters, CheckOptions { scope, ..options(false) }).unwrap();
+        (v.chapters[0].start, v.length.map(|l| (l.seconds, l.title_card)))
+    };
+    assert_eq!(of(vec![timed(), timed()], None), (Some(2.5), Some((4.5, 2.5))));
+    assert_eq!(of(vec![timed(), chapter_with_moves(vec![])], None), (None, None));
+    assert_eq!(of(vec![timed()], Some(vec![1])), (None, None));
 }
 
 #[test]

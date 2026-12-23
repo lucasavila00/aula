@@ -2,7 +2,7 @@
 
 The type-safe declaration of Inertia pages and actions, and the DIY React helpers of a web app. The server
 half of the protocol is [`crates/aula-inertia`](../../crates/aula-inertia/README.md). It is a private core package. It binds no engine. It knows nothing
-of aula-cloud. The web app of aula-cloud uses it (`cloudApp` of `aula-cloud-core`).
+of aula-cloud. The web app of aula-cloud uses it (`cloudApp` of `aula-cloud-client`).
 
 One declaration is the source of each link, each action and each check. A type
 comes from a Beff parser. There is no code generation.

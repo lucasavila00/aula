@@ -14,6 +14,7 @@ import * as esbuild from "esbuild-wasm/esm/browser.js";
 import {
   type Assets,
   type AssetsCapability,
+  type CommandName,
   type EngineFilesCapability,
   fault,
   importTex,
@@ -28,7 +29,7 @@ import type { SiteCapability } from "aula-project/program";
 import { type NarratorCapability, type Narrators, type PhononCapability } from "aula-voice";
 import { assetCache, type FsCapability, hostedBytes, hostedFiles } from "aula-voice/program";
 
-import { commandLine, type Args, type CommandName } from "../args.ts";
+import { commandLine, type Args } from "../args.ts";
 import { keptNarrators } from "../aula-voice.ts";
 import type {
   DrawCapability,
@@ -121,23 +122,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     runStorage,
     fs,
     engineFiles: engineFiles(host.fs, randomName),
-    draw: {
-      pictures: host.draw.pictures,
-      firstFrame: host.draw.firstFrame,
-      renderer: host.draw.renderer,
-      // The job goes to the host as JSON, which has no typed array.
-      clip: (job) =>
-        host.draw.clip({
-          ...job,
-          frames: [...job.frames],
-          captions: job.captions.map(({ from, to, over }) => ({
-            from,
-            to,
-            commands: [...over.commands],
-            geometry: [...over.geometry],
-          })),
-        }),
-    },
+    draw: host.draw,
     log: output.log,
     assets: {
       ...own,

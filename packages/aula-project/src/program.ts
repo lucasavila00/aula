@@ -21,7 +21,7 @@ import type { SiteCapability } from "./site.ts";
 export type { FsCapability };
 
 export type { DeclaredRepository };
-export type { Site, SiteBuilt, SiteCapability, SiteContent, SiteFiles, SiteSource, SiteSourceVideo } from "./site.ts";
+export type { Site, SiteCapability } from "./site.ts";
 export { type FetchLatest, refreshLatest } from "./update.ts";
 
 /** Imports a module by its URL (`import()` of the caller). */

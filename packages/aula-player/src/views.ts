@@ -1,9 +1,8 @@
 // The labels and titles of the views of a video (#1260, #1459): the one list of the views
-// (`VIEWS` of aula-project), the label of a view in the language of the site, its page title and
+// (`VIEWS` of the engine), the label of a view in the language of the site, its page title and
 // the labels of its chapters.
 
-import type { Video, ViewName } from "aula-engine";
-import { VIEWS } from "aula-project";
+import { type Video, type ViewName, VIEWS } from "aula-engine";
 
 /** The view `name`. */
 export function viewOf(name: ViewName): (typeof VIEWS)[number] {

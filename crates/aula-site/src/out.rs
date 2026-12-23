@@ -3,13 +3,14 @@
 
 use aula_diagnostic::Diagnostic;
 use serde::Serialize;
+use ts_rs::TS;
 
 use crate::code::hashed_name;
 use crate::files::earlier_files;
 
 /// The files to remove from a folder before a site is written, and their parent folders, deepest
 /// first: a folder is removed only when it is empty.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct SiteRemoval {
     /// The path of each file to remove, from the folder.
     pub files: Vec<String>,

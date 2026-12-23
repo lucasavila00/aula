@@ -125,19 +125,18 @@ The sessions of the web app.
 
 ### The tokens
 
-These tables have only the SHA-256 of each secret, code and token of aula-cloud. The exception is `oauth_requests.verifier`: the PKCE verifier of a sign-in at the identity provider, as it is. The comments of the migration files give the meaning of each column.
+These tables have only the SHA-256 of each secret, code and token of aula-cloud. A row is written only after a person signed in. The comments of the migration files give the meaning of each column.
 
 | Table | One row for each | When it ends |
 | --- | --- | --- |
-| `oauth_clients` | MCP client that registered | `expires_at` |
-| `oauth_requests` | Sign-in of an MCP client that is not complete | `expires_at` |
+| `oauth_consents` | Consent that gave a complete sign-in of an MCP client | 20 minutes |
 | `oauth_grants` | Person who allowed an MCP client. It has the refresh token of the issuer, encrypted with a key of the client secret. | 10 minutes after the sign-in. When the client uses its code: 30 days after that. |
 | `oauth_refresh_tokens` | Refresh token of an MCP client, also the old ones | With its grant |
 | `oauth_tokens` | Access token of an MCP client | 1 hour |
 | `git_tokens` | Write token of the MCP tool `remote` | 1 hour |
 | `media_grants` | Grant of the media origin, which works one time | 60 seconds |
 
-If you delete these rows, each person signs in again, and each MCP client registers again.
+If you delete these rows, each person signs in again, in the web app and in their MCP clients.
 
 ## The files
 
@@ -180,7 +179,7 @@ type BuildResult = (
   | { state: "failed" | "stopped" | "refused"; errors: string }
 ) & {
   /** `warnings` of the metadata file: empty when the build has none. */
-  warnings: BuildWarning[];
+  warnings: Finding[];
   steps: { step: string; ms: number }[];
 };
 
@@ -214,4 +213,4 @@ interface Player {
 }
 ```
 
-`BuildSite`, `BuildVideo` and `NarratorPick` are in `docs/contracts/build-play.md`. `Snapshot` is in `aula-cloud-core/src/snapshot.ts`.
+`Finding`, `BuildSite`, `BuildVideo`, `NarratorPick` and `Snapshot` are the types of `crates/aula-contract` (`docs/contracts/build-play.md`).

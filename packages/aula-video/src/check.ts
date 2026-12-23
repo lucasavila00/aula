@@ -202,7 +202,7 @@ export const NO_FINDINGS: ChapterFindings = { read: [], rules: [], timing: [], u
 
 /** The narration script takes a text for each chapter: a chapter that did not load or is not
  * checked counts as empty, so each chapter keeps its index. */
-const EMPTY: ChapterText = {
+export const EMPTY: ChapterText = {
   heading: "",
   headingSpoken: "",
   headingPlain: [],

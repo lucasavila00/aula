@@ -13,9 +13,10 @@
 // again, one time for each click on Play. The card itself loads no script of the media origin and puts none of its HTML in its own
 // document.
 
-import { Parsers, readPlayerMessage, type Shown } from "aula-cloud-core";
+import { readPlayerMessage } from "aula-engine/contract";
 import { settled } from "aula-engine/errors";
 
+import { watchedParser, type Shown } from "./generated/contract.ts";
 import { CARD_REFUSED, CARD_RESULT, cardView, element, type CardActions } from "./card-view.ts";
 
 /** What a tool call answers: its text, and whether it refused. */
@@ -71,7 +72,7 @@ async function playerFrame(
   if (answer.error != null) return { refused: answer.error.message ?? "the host refused the call of watch" };
   const result: ToolResult<unknown> = Object(answer.result);
   if (result.isError === true) return { refused: text(result) };
-  const watched = Parsers.Watched.safeParse(result.structuredContent);
+  const watched = watchedParser.safeParse(result.structuredContent);
   if (!watched.success)
     return { refused: "This card cannot read the answer of aula-cloud. Open the video in the app." };
   if (watched.data.state !== "ready") return { state: watched.data.state };

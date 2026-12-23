@@ -1,8 +1,9 @@
 //! The stems of aula's music library: the tracks, their instruments and the pinned files of the
-//! takes. The values of each track (its loop length, the gain and entry of each instrument) are
+//! takes. The values of each track (its id, its loop length, the gain and entry of each instrument) are
 //! in `aula-stage`'s `music` module; the mix is the engine's. TypeScript has no copy.
 
 use aula_cdn::{Pin, hosted};
+use aula_stage::music::{MAJOR_107, MAJOR_125, MINOR_94};
 
 /// One instrument of a track: its name (`pulse`, `piano`, `pad` or `bass`) and the pinned files
 /// of its takes.
@@ -27,7 +28,7 @@ pub struct Track {
 /// The tracks of the library, in the order of the release.
 pub const TRACKS: [Track; 3] = [
     Track {
-        id: "major-125",
+        id: MAJOR_125,
         instruments: &[
             Instrument {
                 name: "pulse",
@@ -68,7 +69,7 @@ pub const TRACKS: [Track; 3] = [
         ],
     },
     Track {
-        id: "minor-94",
+        id: MINOR_94,
         instruments: &[
             Instrument {
                 name: "pulse",
@@ -109,7 +110,7 @@ pub const TRACKS: [Track; 3] = [
         ],
     },
     Track {
-        id: "major-107",
+        id: MAJOR_107,
         instruments: &[
             Instrument {
                 name: "pulse",

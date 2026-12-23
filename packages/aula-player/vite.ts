@@ -17,6 +17,7 @@ import { buildTag } from "./src/build-tag.ts";
 import { versionScript, voiceScript } from "./early.ts";
 import { byLanguage, SPLASH_STYLE, splashMarkup, splashScript } from "./src/splash/markup.ts";
 import { faviconHref, getEngine, PAGE_DATA_ID, PAGE_STYLE } from "aula-engine";
+import { PLAYER_FOLDER } from "aula-engine/contract";
 import { nameFiles, reactCompiler } from "aula-engine/web";
 import { KUMO_BODY } from "aula-ui/kumo";
 import { videoRun } from "@beff/aula";
@@ -261,8 +262,8 @@ function npmFolder(): Plugin {
         slots,
       );
       const provided = `assets/${names.get(basename(list.fileName)) ?? this.error("the list has no name")}`;
-      const keep = new Set(["index.html", ISOLATION, "aula-npm"]);
-      const npm = join(output.dir, "aula-npm");
+      const keep = new Set(["index.html", ISOLATION, basename(PLAYER_FOLDER)]);
+      const npm = join(output.dir, PLAYER_FOLDER);
       await fs.mkdir(npm, { recursive: true });
       for (const name of await fs.readdir(output.dir)) {
         if (keep.has(name) || name.startsWith(".")) continue;
@@ -277,7 +278,10 @@ function npmFolder(): Plugin {
         const file = join(output.dir, name);
         const text = await fs.readFile(file, "utf8");
         if (!text.includes(ISOLATION)) this.error(`${name} does not name ${ISOLATION}`);
-        await fs.writeFile(file, text.replaceAll(ISOLATION, isolation).replaceAll("./assets/", "./aula-npm/assets/"));
+        await fs.writeFile(
+          file,
+          text.replaceAll(ISOLATION, isolation).replaceAll("./assets/", `./${PLAYER_FOLDER}assets/`),
+        );
       }
     },
   };

@@ -5,7 +5,7 @@
 // crates are aula's (MIT, LICENSE). Each crate's license files come from its source in the cargo
 // registry. A few crates publish no license file: packages/aula-engine/licenses/<crate>-<version>/
 // holds the files of their repository (i_overlay: github.com/iShape-Rust/iOverlay, i_key_sort:
-// github.com/iShape-Rust/iKeySort; objc2-core-foundation and objc2-io-kit, which only macOS has:
+// github.com/iShape-Rust/iKeySort; ts-rs: github.com/Aleph-Alpha/ts-rs; objc2-core-foundation and objc2-io-kit, which only macOS has:
 // github.com/madsmtm/objc2; v8: github.com/denoland/rusty_v8, with the license of each part of
 // V8 that its library has, at the commits of its submodules), for that one version, so a new version stops the build until
 // someone checks its license again. Any other crate with no license file stops the build.

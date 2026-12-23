@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 use std::io::{self, BufReader};
 
-use aula_cloud_build::{Finding, SiteList, Video};
-use aula_cloud_contract::{BuildStep, NarratorPick};
+use aula_cloud_contract::BuildStep;
+use aula_contract::{BuildSite, BuildVideo, Finding, NarratorPick, Snapshot, SnapshotVideo};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -53,61 +53,23 @@ impl End {
     }
 }
 
-/// What each chapter of a build says and shows. The diff of two of them is what a version changes.
-#[derive(Deserialize, Serialize)]
-pub struct Snapshot {
-    pub aula: String,
-    pub videos: Vec<SnapshotVideo>,
+/// The start of each chapter of `video` and then the end of the video, in seconds, as in the player: the
+/// title card is first. A time is `None` when the length of a part before it is not known.
+pub fn times(video: &SnapshotVideo) -> Vec<Option<f64>> {
+    let lengths = video.chapters.iter().map(|chapter| chapter.seconds);
+    let mut at = Some(0.0);
+    std::iter::once(video.title_seconds)
+        .chain(lengths)
+        .map(|length| {
+            at = at.zip(length).map(|(at, length)| at + length);
+            at
+        })
+        .collect()
 }
 
-#[derive(Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SnapshotVideo {
-    pub id: String,
-    pub title: String,
-    pub head: String,
-    /// The length of the title card. A snapshot of an older aula has none.
-    title_seconds: Option<f64>,
-    pub chapters: Vec<SnapshotChapter>,
-}
-
-impl SnapshotVideo {
-    /// The start of each chapter and then the end of the video, in seconds, as in the player: the
-    /// title card is first. A time is `None` when the length of a part before it is not known.
-    pub fn times(&self) -> Vec<Option<f64>> {
-        let lengths = self.chapters.iter().map(|chapter| chapter.seconds);
-        let mut at = Some(0.0);
-        std::iter::once(self.title_seconds)
-            .chain(lengths)
-            .map(|length| {
-                at = at.zip(length).map(|(at, length)| at + length);
-                at
-            })
-            .collect()
-    }
-
-    /// The length of the video in seconds.
-    pub fn seconds(&self) -> Option<f64> {
-        self.times().pop().flatten()
-    }
-}
-
-#[derive(Deserialize, Serialize)]
-pub struct SnapshotChapter {
-    pub id: String,
-    pub heading: String,
-    pub fingerprint: String,
-    picture: String,
-    pub seconds: Option<f64>,
-    items: Vec<SnapshotItem>,
-}
-
-#[derive(Deserialize, Serialize)]
-struct SnapshotItem {
-    kind: String,
-    seconds: Option<f64>,
-    text: String,
-    timing: Option<String>,
+/// The length of `video` in seconds.
+pub fn seconds(video: &SnapshotVideo) -> Option<f64> {
+    times(video).pop().flatten()
 }
 
 /// The record of a site.
@@ -116,16 +78,16 @@ pub struct Site {
     pub contract: u64,
     /// The version of aula that made it, and so of its player.
     pub aula: String,
-    pub site: SiteList,
+    pub site: BuildSite,
     /// `thumbnail` is the name of the picture in `stills/<repository>/`.
-    pub videos: Vec<Video>,
+    pub videos: Vec<BuildVideo>,
     /// Each file by its path in the site.
     pub files: BTreeMap<String, Place>,
 }
 
 impl Site {
     /// The video `id`.
-    pub fn video(&self, id: &str) -> Option<&Video> {
+    pub fn video(&self, id: &str) -> Option<&BuildVideo> {
         self.videos.iter().find(|video| video.id == id)
     }
 }

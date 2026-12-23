@@ -1,8 +1,7 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, expect, test } from "vitest";
 
-import type { PagePath, SitePaths } from "aula-engine";
-import { VIEWS } from "aula-project";
+import { type PagePath, type SitePaths, VIEWS } from "aula-engine";
 import { seriesListing, video } from "../fixtures/listing.ts";
 import { type LoadedText, openPage, pageShell, shown as showSync, type TestPage } from "../fixtures/page.ts";
 import { placeOf, type ScrollPlatform, siteRouter } from "../../src/pages/router.tsx";

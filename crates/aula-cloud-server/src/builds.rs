@@ -10,8 +10,9 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use aula_cloud_build::{Finding, State};
+use aula_cloud_build::State;
 use aula_cloud_contract::{Page, Warning};
+use aula_contract::Finding;
 use aula_git_server::{CommitId, RepositoryId};
 use serde_json::json;
 use tokio::sync::{OwnedSemaphorePermit, watch};

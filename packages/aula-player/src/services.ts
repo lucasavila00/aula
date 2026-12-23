@@ -17,7 +17,7 @@ import type { FilesModule, PageCapabilities, PageIo } from "./capabilities.ts";
 import { RELOAD_MARK } from "./isolation/register.ts";
 import { getPageNarratorMemoized } from "./narrator/page-narrator.ts";
 import { pageData, readSite } from "./page-data.ts";
-import type { PageData } from "aula-project";
+import type { PageData } from "aula-engine/site";
 import type { PlayerEventHandler } from "./player-events.ts";
 import { fetchPlayerFile } from "./player-file.ts";
 import { compileWasm } from "./pool/phonon-wasm.ts";

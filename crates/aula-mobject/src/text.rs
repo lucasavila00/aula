@@ -523,7 +523,7 @@ mod tests {
         assert_eq!(t2c_ranges("[:1]", "abc"), vec![(0, 1)]);
         assert_eq!(t2c_ranges("[-2:]", "日本へ"), vec![(3, 9)]);
         assert_eq!(t2c_ranges("[2:1]", "abc"), vec![]);
-        let yellow = crate::color::YELLOW;
+        let yellow = crate::color::PURE_YELLOW;
         let style = TextStyle { t2c: vec![("b".into(), yellow)], ..TextStyle::default() };
         let t = styled("a b\nb", &style);
         let fills: Vec<bool> = t.children().iter().map(|g| g.fill_color() == yellow).collect();

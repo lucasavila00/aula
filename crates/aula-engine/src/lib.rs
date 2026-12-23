@@ -1319,7 +1319,7 @@ impl Guest for Component {
         let l = "Dot";
         Ok(mobject::wrap(aula_mobject::shapes::dot(
             pt(l, "point", p)?,
-            num_or(l, "radius", r, 0.08)?,
+            num_or(l, "radius", r, aula_mobject::defaults::DEFAULT_DOT_RADIUS)?,
             color(l, "color", &c)?,
         )))
     }
@@ -1478,8 +1478,8 @@ impl Guest for Component {
         let l = "SurroundingRectangle";
         Ok(mobject::wrap(aula_mobject::shapes::surrounding_rectangle(
             &mobject::of(&m),
-            color_or(l, "color", c, aula_mobject::color::YELLOW)?,
-            num_or(l, "buff", buff, aula_mobject::shapes::SMALL_BUFF)?,
+            color_or(l, "color", c, aula_mobject::color::PURE_YELLOW)?,
+            num_or(l, "buff", buff, aula_mobject::defaults::SMALL_BUFF)?,
         )))
     }
     fn arc_between_points(
@@ -2165,8 +2165,8 @@ impl Guest for Component {
             &mobject::of(&brackets),
             height,
             stretch.unwrap_or(true),
-            bracket_v_buff.unwrap_or(0.25),
-            bracket_h_buff.unwrap_or(0.25),
+            bracket_v_buff.unwrap_or(aula_mobject::defaults::MED_SMALL_BUFF),
+            bracket_h_buff.unwrap_or(aula_mobject::defaults::MED_SMALL_BUFF),
         );
         mobject::wrap(root)
     }
@@ -2412,7 +2412,7 @@ impl Guest for Component {
         let k = num(l, "scaleFactor", scale_factor.unwrap_or(1.2))?;
         let c = match c {
             Some(c) => color(l, "color", &c)?,
-            None => aula_mobject::color::YELLOW,
+            None => aula_mobject::color::PURE_YELLOW,
         };
         Ok(AnimationRes::handle(aula_mobject::anim::indicate(&mobject::of(&m), k, c)))
     }
@@ -2430,12 +2430,16 @@ impl Guest for Component {
             fade_in: o.fade_in.unwrap_or(false),
             fade_out: o.fade_out.unwrap_or(false),
             time_width: num(l, "timeWidth", o.time_width.unwrap_or(0.3))?,
-            buff: num(l, "buff", o.buff.unwrap_or(0.1))?,
+            buff: num(l, "buff", o.buff.unwrap_or(aula_mobject::defaults::SMALL_BUFF))?,
             color: match o.color {
                 Some(c) => color(l, "color", &c)?,
-                None => aula_mobject::color::YELLOW,
+                None => aula_mobject::color::PURE_YELLOW,
             },
-            stroke_width: num(l, "strokeWidth", o.stroke_width.unwrap_or(4.0))?,
+            stroke_width: num(
+                l,
+                "strokeWidth",
+                o.stroke_width.unwrap_or(aula_mobject::defaults::DEFAULT_STROKE_WIDTH),
+            )?,
         };
         Ok(AnimationRes::handle(aula_mobject::effects::circumscribe(&mobject::of(&m), o)))
     }
@@ -2443,7 +2447,7 @@ impl Guest for Component {
         let l = "Flash";
         let c = match o.color {
             Some(c) => color(l, "color", &c)?,
-            None => aula_mobject::color::YELLOW,
+            None => aula_mobject::color::PURE_YELLOW,
         };
         Ok(AnimationRes::handle(aula_mobject::effects::flash(
             pt(l, "point", p)?,
@@ -2993,6 +2997,21 @@ impl Guest for Component {
             crate::lexicon::FrontEnd::of(language.into()),
         )
     }
+    fn chapter_readings(
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
+        title: bindings::aula::engine::types::Location,
+        cues: Vec<bindings::exports::aula::engine::engine::ScriptCue>,
+        text: Option<bindings::aula::engine::types::ChapterText>,
+        cue: Option<u32>,
+    ) -> Result<Vec<bindings::exports::aula::engine::engine::SayReading>, Diagnostic> {
+        text::chapter_readings(
+            crate::convert::place(&title),
+            cues,
+            text,
+            cue.map(|i| i as usize),
+            crate::lexicon::FrontEnd::of(language.into()),
+        )
+    }
     fn unclear_words(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         words: Vec<String>,
@@ -3009,11 +3028,11 @@ impl Guest for Component {
         text::unclear_words_from(&words, &guesses, Some(&alone_phonemes), front_end)
     }
     fn update_notice(
-        command: String,
+        command: bindings::exports::aula::engine::engine::CommandName,
         file: String,
         installed: String,
     ) -> Result<Option<String>, Diagnostic> {
-        update::notice(&command, &file, &installed)
+        update::notice(command, &file, &installed)
     }
     fn update_due(file: String, now: f64) -> bool {
         update::due(&file, now)
@@ -3021,14 +3040,15 @@ impl Guest for Component {
     fn keep_latest(file: String, now: f64, latest: String) -> Result<(), Diagnostic> {
         update::keep_latest(&file, now, &latest)
     }
-    fn plan_command(command: String) -> CommandPlan {
-        command::plan_command(&command)
+    fn plan_command(command: bindings::exports::aula::engine::engine::CommandName) -> CommandPlan {
+        command::plan_command(command)
     }
     fn tokens_language(
         language: Option<String>,
         video: Option<String>,
+        chapters: bool,
     ) -> Result<Option<bindings::aula::engine::types::NarrationLanguage>, Diagnostic> {
-        command::tokens_language(language, video)
+        command::tokens_language(language, video, chapters)
     }
     fn one_version(
         cli: String,

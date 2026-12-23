@@ -11,7 +11,7 @@ pub mod drafts;
 mod history;
 mod projects;
 #[cfg(test)]
-mod tests;
+pub mod tests;
 mod video;
 pub mod view;
 

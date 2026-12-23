@@ -6,12 +6,10 @@ use aula_diagnostic as d;
 use serde_json::Value;
 
 use crate::bindings::aula::engine::types::Diagnostic;
+use crate::bindings::exports::aula::engine::engine::CommandName;
 
 /// The age of the cache file at which a run asks the registry again: 24 hours, in milliseconds.
 const CHECK_EVERY: f64 = 24.0 * 60.0 * 60.0 * 1000.0;
-
-/// The commands that print the out-of-date notice (#1651).
-const NOTICES: [&str; 5] = ["check", "timeline", "preview", "export", "build"];
 
 /// The error of a cache file with no stable code.
 fn failure(message: String) -> Diagnostic {
@@ -72,11 +70,13 @@ fn newer(a: &str, b: &str) -> bool {
 /// The notice of `file` for `command` and the running CLI `installed`, when the command prints
 /// a notice and the file's latest version is higher.
 pub(crate) fn notice(
-    command: &str,
+    command: CommandName,
     file: &str,
     installed: &str,
 ) -> Result<Option<String>, Diagnostic> {
-    if !NOTICES.contains(&command) {
+    // The commands that print the out-of-date notice (#1651).
+    use CommandName::{Build, Check, Export, Preview, Timeline};
+    if !matches!(command, Check | Timeline | Preview | Export | Build) {
         return Ok(None);
     }
     let Some(check) = kept(file)? else {

@@ -3,10 +3,10 @@
 // field. After the creation, the page of the project opens, with the focus on its title.
 import type { Capabilities } from "@beff/diy";
 import { Input, LayerDialog } from "@cloudflare/kumo";
-import { cloudApp } from "aula-cloud-core";
 import { useAction } from "aula-inertia/react";
 import { type FormEvent, useId, useRef, useState } from "react";
 
+import { cloudApp } from "./app.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 
 /** The id while a person types it: lowercase letters and digits with no accent, joined by `-`. */

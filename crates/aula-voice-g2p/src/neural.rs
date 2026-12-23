@@ -25,7 +25,7 @@ use aula_kernels::transformer::{
 use aula_kernels::{Arena, decode_f16_le, decode_f32_le, pack, safetensors};
 use fancy_regex::Regex;
 
-use crate::spoken::{Language, inline_form};
+use crate::spoken::{FINAL, Language, inline_form};
 
 /// The output "nothing"; the input "a character that the model does not know".
 const BLANK: usize = 0;
@@ -111,7 +111,7 @@ fn sentences(text: &str) -> Vec<&str> {
     let (mut start, mut before) = (0, ' ');
     for (i, c) in text.char_indices() {
         let next = text[i + c.len_utf8()..].chars().find(|&n| n != OPEN);
-        if c == ' ' && ".!?…".contains(before) && next.is_some_and(|n| !n.is_lowercase()) {
+        if c == ' ' && FINAL.contains(before) && next.is_some_and(|n| !n.is_lowercase()) {
             out.push(&text[start..i]);
             start = i + 1;
         }

@@ -19,6 +19,7 @@ use tower::ServiceExt as _;
 
 use crate::answer::{Failure, ISOLATION, text};
 use crate::files::Files;
+use crate::issuer::Discovery;
 use crate::settings::Settings;
 use crate::web_app::{self, WebApp};
 use crate::{artifacts, builds, cdn, database, git, media, oauth, pages, session};
@@ -32,6 +33,8 @@ pub struct Server {
     pub repositories: Repositories,
     /// The network.
     pub http: reqwest::Client,
+    /// What the issuer says of itself.
+    pub discovery: Discovery,
     pub web_app: WebApp,
     /// What is the same for each build.
     pub install: Install,
@@ -41,6 +44,10 @@ pub struct Server {
     pub ended: Notify,
     /// The locks of the refreshes: a grant has the one at its id modulo the length.
     pub refreshes: [Mutex<()>; 64],
+    /// The locks of the CDN files that the server gets: a file has the one at the hash of its key.
+    pub mirrors: [Mutex<()>; 64],
+    /// The slots of the CDN files that it gets and does not keep.
+    pub passed: Semaphore,
 }
 
 /// The most memory of a run of the aula program.
@@ -78,14 +85,22 @@ impl Server {
             files,
             repositories,
             http,
+            discovery: Discovery::default(),
             web_app,
             install,
             slots,
             ended: Notify::new(),
             refreshes: std::array::from_fn(|_| Mutex::new(())),
+            mirrors: std::array::from_fn(|_| Mutex::new(())),
+            passed: Semaphore::new(cdn::PASSED),
         };
         builds::stop_unfinished(&server).await?;
         Ok(Arc::new(server))
+    }
+
+    /// Whether a build runs now.
+    pub fn builds_now(&self) -> bool {
+        self.slots.available_permits() < self.settings.limits.builds_at_once.get() as usize
     }
 }
 

@@ -1836,6 +1836,7 @@ interface engine {
   record check-target { chapter: u32, line: option<u32>, cue: option<u32> }
   /// What a check is of. `findings` are those of the video (its fonts, lexicon, title and lazy
   /// parts), and `title-card` what the passes of the title card gave: both are the video's.
+  /// `title-timeline` is the timeline of the title card, none when it is not timed.
   /// `script` is the narration script (the title card first) and `scope` its chapters
   /// (all when none); `unclear` the unclear words of each cue that the clock found (none: the
   /// engine finds them). `warnings-are-errors` makes each warning an error, the counts too. `open-moves-are-errors`
@@ -1848,6 +1849,7 @@ interface engine {
     voice: string,
     findings: list<diagnostic>,
     title-card: chapter-findings,
+    title-timeline: option<drawn-timeline>,
     targets: list<check-target>,
     script: list<list<script-cue>>,
     scope: option<list<u32>>,
@@ -1873,6 +1875,7 @@ interface engine {
     unclear: list<word-note>,
   }
   /// One chapter of the model of a check, with the findings and the notes that no item owns.
+  /// `start` is its start in the video in seconds, none when the check does not time each chapter.
   /// `line` is there for a `<chapter>:<line>` target, which has only the items of its paragraph.
   record chapter-check {
     name: string,
@@ -1880,6 +1883,7 @@ interface engine {
     file: string,
     metaphor: string,
     camera: string,
+    start: option<f64>,
     seconds: option<f64>,
     findings: list<diagnostic>,
     notes: list<word-note>,
@@ -1887,8 +1891,10 @@ interface engine {
     pace: option<pace>,
     line: option<u32>,
   }
-  /// The model of a check: the findings and the notes of the video, each chapter, the pace of
-  /// the video and the counts.
+  /// The length of a video in seconds, with its title card, and the length of the title card.
+  record video-length { seconds: f64, title-card: f64 }
+  /// The model of a check: the findings and the notes of the video, each chapter, the pace and
+  /// the length of the video (none when the check does not time each chapter) and the counts.
   record checked-video {
     name: string,
     title: string,
@@ -1901,6 +1907,7 @@ interface engine {
     notes: list<word-note>,
     chapters: list<chapter-check>,
     video: option<pace>,
+    length: option<video-length>,
   }
   /// The model of a check: each finding on its item, on its chapter or on the video, the notes
   /// of the words, the seconds and the pace of each timed chapter, and the counts.
@@ -2080,6 +2087,14 @@ interface engine {
   /// `lexicon`: the problems that a `say` item with the same parts gives in `language`, the
   /// language of the narration.
   check-title: func(language: narration-language, place: location, parts: list<say-part>, lexicon: list<lexicon-entry>) -> list<diagnostic>;
+  /// What the voices of `aula` read for a `say` (of a paragraph, a heading or the title): its place,
+  /// its text as written, and the phonemes of its speech.
+  record say-reading { place: location, text: string, phonemes: string }
+  /// `aula tokens <chapter>`: the reading of each `say` of `cues`, the cues of one chapter of
+  /// `narration-script`, or only of its cue `cue`. `text` is the text of the chapter: none for the
+  /// title card, whose title is at `title`. A `say` that starts no sentence is a part of the reading
+  /// of the `say` where its sentence starts.
+  chapter-readings: func(language: narration-language, title: location, cues: list<script-cue>, text: option<chapter-text>, cue: option<u32>) -> result<list<say-reading>, diagnostic>;
   /// The words of one narration text whose reading is not clear, in the order of the text:
   /// each use. `words` is the words of a script cue (`script-cue.words`). A word that
   /// `pronounce` or the project lexicon decides is never in the list. `aula check` gives a note
@@ -2093,11 +2108,14 @@ interface engine {
     guesses: list<unclear-word>,
     alone-phonemes: list<string>,
   ) -> result<list<unclear-word>, diagnostic>;
+  /// A command of the CLI: `COMMANDS` of packages/aula-cli/src/args.ts has the arguments of each.
+  enum command-name { install, check, timeline, preview, %export, narrate, build, diff, tokens }
+
   // the update check of the CLI (#1755)
   /// The line that says that aula is out of date: when the command `command` prints a notice,
   /// the cache file `file` has a latest version higher than `installed`, the version of the
   /// running CLI. Else nothing. An error when the file is not JSON (with its path).
-  update-notice: func(command: string, file: string, installed: string) -> result<option<string>, diagnostic>;
+  update-notice: func(command: command-name, file: string, installed: string) -> result<option<string>, diagnostic>;
   /// True when the cache file `file` is missing, has the shape of another aula, or was checked
   /// more than 24 hours before `now` (milliseconds since 1970).
   update-due: func(file: string, now: f64) -> bool;
@@ -2118,12 +2136,13 @@ interface engine {
     checks-videos: bool,
   }
   /// The plan of `command`.
-  plan-command: func(command: string) -> command-plan;
+  plan-command: func(command: command-name) -> command-plan;
   /// The language of `aula tokens` from `--language <tag>` (`language`, as given) and
   /// `--video <id>` (`video`, as given): the tag must be one of the catalog's, `--language`
-  /// takes no `--video`, and without `--video` a language is needed. A Left is a
-  /// `wrong-argument` diagnostic with the same text and the hint for `aula tokens`.
-  tokens-language: func(language: option<string>, video: option<string>) -> result<option<narration-language>, diagnostic>;
+  /// takes no `--video` and no chapter, and without `--video` and with no chapter (`chapters`
+  /// false) a language is needed. A Left is a `wrong-argument` diagnostic with the same text and
+  /// the hint for `aula tokens`.
+  tokens-language: func(language: option<string>, video: option<string>, chapters: bool) -> result<option<narration-language>, diagnostic>;
   /// The `version-mismatch` diagnostic when `@beff/aula` (`aula`) or `@beff/aula-method`
   /// (`method`) has another version than the running CLI `cli`; none when each installed
   /// package has the CLI's version (a package that is not installed is not compared).
@@ -2462,7 +2481,7 @@ interface site {
   /// of aula-cloud (`aula build --json-metadata`), with the URL of its host data from the site root
   /// (`aula-host.json`).
   variant site-host { static-host, cloud(string) }
-  /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
+  /// The data of a page (`PageData` of crates/aula-site): the URL of its site list and of its weight
   /// file (from the site root, or absolute), the pin of the weight file (the file of the
   /// language's default voice), its language, the live voices, and the program that serves
   /// the site.
