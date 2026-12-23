@@ -35,7 +35,3 @@ export function shownAt(listing: Listing, id: string | null | undefined): Shown 
   }
   return null;
 }
-
-/** The count of the chapters of `videos`, the title cards not included. */
-export const chapterCount = (videos: readonly Pick<Video, "chapters">[]): number =>
-  videos.reduce((sum, video) => sum + video.chapters, 0);

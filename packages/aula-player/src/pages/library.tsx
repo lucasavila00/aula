@@ -13,25 +13,16 @@
 // videos than fit: then an arrow on its edge moves it. A phone has no arrow: the row moves
 // with the finger.
 
-import { LinkButton } from "@cloudflare/kumo";
 import { useMatches, useNavigate, useRouter } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
-import { type ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import type { Listing, Series, Video } from "aula-engine";
-import { PageHeader } from "aula-ui/page-header";
-import {
-  onPlainClick,
-  PlayLink,
-  Playlist,
-  Thumbnail,
-  type PlaylistSeries,
-  type PlaylistStrings,
-  type PlaylistVideo,
-} from "aula-ui/playlist";
+import { Playlist, Thumbnail, type PlaylistSeries, type PlaylistStrings } from "aula-ui/playlist";
+import { ListHead, PlaylistPage, type PlaylistPageVideo } from "aula-ui/playlist-page";
 import { SURFACE } from "aula-ui/surface";
 
-import { chapterCount, listedVideos, type Shown, shownAt } from "../library.ts";
+import { listedVideos, type Shown, shownAt } from "../library.ts";
 import { fill, plural, type UiStrings } from "../ui-catalog/index.ts";
 
 import { PAGE_PART } from "../focus.ts";
@@ -59,6 +50,15 @@ function playlistStrings(strings: UiStrings): PlaylistStrings {
   };
 }
 
+/** A video of the list as the shared playlist takes it, with its link. */
+const playlistVideo = (video: Video, href: (video: string) => string): PlaylistPageVideo => ({
+  id: video.id,
+  title: video.title,
+  description: video.description,
+  chapters: video.chapters,
+  href: href(video.id),
+});
+
 /** The series of the list as the shared playlist takes them, with the link of each series and
  * video. */
 function playlistSeries(series: readonly Series[], href: (video: string) => string): PlaylistSeries[] {
@@ -66,12 +66,7 @@ function playlistSeries(series: readonly Series[], href: (video: string) => stri
     id: one.id,
     title: one.title,
     href: href(one.id),
-    videos: one.videos.map((video): PlaylistVideo => ({
-      id: video.id,
-      title: video.title,
-      chapters: video.chapters,
-      href: href(video.id),
-    })),
+    videos: one.videos.map((video) => playlistVideo(video, href)),
   }));
 }
 
@@ -171,66 +166,6 @@ function useSettles(shell: Pick<Shell, "splash">): (element: HTMLElement | null 
 /** The column of a page of the list. */
 const COLUMN = `mx-auto box-border flex w-full max-w-[1360px] flex-col gap-6 pr-side-right-10 pl-side-left-10 pt-8 pb-16 wide:col-span-2 upto640:gap-4 upto640:px-4 upto640:pt-5 ${PAGE_PART}`;
 
-/** The head of a page of the list: its title, its description, its counts, and the button `play`. */
-function Head({
-  title,
-  description,
-  counts,
-  stacked,
-  play,
-}: {
-  title: string;
-  description: string | null | undefined;
-  counts: readonly string[];
-  /** On a phone, the button is below the title. */
-  stacked?: boolean | null | undefined;
-  play: ReactNode;
-}) {
-  return (
-    <PageHeader
-      title={title}
-      stacked={stacked}
-      below={
-        <>
-          {description == null ? null : <p className="m-0 max-w-[66ch] text-pretty">{description}</p>}
-          <p className="counts m-0 text-kumo-subtle">{counts.join(" · ")}</p>
-        </>
-      }
-    >
-      {play}
-    </PageHeader>
-  );
-}
-
-/** The primary button of a page of the list: it plays `video`. None on a page with no video. */
-function Play({
-  shell,
-  video,
-  href,
-  children,
-}: {
-  shell: Pick<Shell, "playback">;
-  video: Video | null | undefined;
-  href: (video: string) => string;
-  children: ReactNode;
-}) {
-  if (video == null) return null;
-  return (
-    <LinkButton
-      variant="primary"
-      size="lg"
-      className="play-first"
-      data-id={video.id}
-      href={href(video.id)}
-      onClick={onPlainClick(() => {
-        shell.playback.choose(video.id);
-      })}
-    >
-      {children}
-    </LinkButton>
-  );
-}
-
 /** The page of all videos of a library. */
 function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listing: Listing }) {
   const settles = useSettles(shell);
@@ -241,7 +176,7 @@ function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listin
   const { library } = shell.strings;
   return (
     <div ref={settles} className={`landing ${COLUMN}`}>
-      <Head
+      <ListHead
         title={listing.title}
         description={listing.description}
         stacked
@@ -249,11 +184,11 @@ function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listin
           counted(shell.strings, library.playlistsCount, listing.series.length),
           counted(shell.strings, library.videosCount, videos.length),
         ]}
-        play={
-          <Play shell={shell} video={videos[0]} href={href}>
-            {library.playFirst}
-          </Play>
-        }
+        video={videos[0] == null ? null : playlistVideo(videos[0], href)}
+        play={library.playFirst}
+        onPlay={(video) => {
+          shell.playback.choose(video.id);
+        }}
       />
       <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
         <Playlist
@@ -274,51 +209,9 @@ function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listin
   );
 }
 
-/** The row of a video in the page of its playlist: its thumbnail, its number and its title, the text of
- * its first paragraph and its count of chapters. */
-function PlaylistItem({
-  shell,
-  video,
-  at,
-  href,
-}: {
-  shell: Pick<Shell, "strings" | "playback" | "stills">;
-  video: Video;
-  at: number;
-  href: string;
-}) {
-  return (
-    <li className="border-t border-kumo-interact first:border-t-0">
-      <PlayLink
-        video={video.id}
-        href={href}
-        onActivate={() => {
-          shell.playback.choose(video.id);
-        }}
-        className="item flex w-full items-start gap-4 p-6 text-inherit no-underline hover:bg-kumo-tint focus-visible:-outline-offset-2 upto640:gap-3 upto640:p-4"
-      >
-        <PaintedThumbnail shell={shell} video={video.id} className="w-[208px] flex-none rounded-lg upto640:w-[120px]" />
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="title text-[17px] leading-6 font-semibold wrap-anywhere upto640:text-[14px] upto640:leading-5">
-            {`${String(at + 1)}. ${video.title}`}
-          </span>
-          {video.description == null ? null : (
-            <span className="description line-clamp-3 max-w-[66ch] text-pretty text-kumo-subtle upto640:hidden">
-              {video.description}
-            </span>
-          )}
-          <span className="text-kumo-subtle">
-            {counted(shell.strings, shell.strings.library.chaptersCount, video.chapters)}
-          </span>
-        </span>
-      </PlayLink>
-    </li>
-  );
-}
-
 /** The page of a playlist: the link up to all videos (none when the root is the playlist), its title,
  * its counts, its description and "Play", then the numbered list of its videos. */
-function PlaylistPage({
+function SeriesPage({
   shell,
   listing,
   series,
@@ -330,28 +223,21 @@ function PlaylistPage({
   const settles = useSettles(shell);
   const router = useRouter();
   const href = (video: string): string => router.buildLocation({ to: "/$video/", params: { video } }).href;
-  const { library } = shell.strings;
   return (
     <div ref={settles} className={`playlist-page ${COLUMN}`}>
-      {listing.root === "library" ? <UpLink to="/">{library.allVideos}</UpLink> : null}
-      <Head
+      <PlaylistPage
+        up={listing.root === "library" ? <UpLink to="/">{shell.strings.library.allVideos}</UpLink> : null}
         title={series.title}
         description={series.description}
-        counts={[
-          counted(shell.strings, library.videosCount, series.videos.length),
-          counted(shell.strings, library.chaptersCount, chapterCount(series.videos)),
-        ]}
-        play={
-          <Play shell={shell} video={series.videos[0]} href={href}>
-            {library.play}
-          </Play>
-        }
+        videos={series.videos.map((video) => playlistVideo(video, href))}
+        strings={{ ...playlistStrings(shell.strings), play: shell.strings.library.play }}
+        onPlay={(video) => {
+          shell.playback.choose(video.id);
+        }}
+        renderThumbnail={(video, className) => (
+          <PaintedThumbnail shell={shell} video={video.id} className={className} />
+        )}
       />
-      <ol className={`videos m-0 list-none overflow-hidden rounded-xl p-0 ${SURFACE}`}>
-        {series.videos.map((video, at) => (
-          <PlaylistItem key={video.id} shell={shell} video={video} at={at} href={href(video.id)} />
-        ))}
-      </ol>
     </div>
   );
 }
@@ -372,6 +258,6 @@ export function ListPage({
   return shown.kind === "landing" ? (
     <Landing shell={shell} listing={listing} />
   ) : (
-    <PlaylistPage key={shown.series.id} shell={shell} listing={listing} series={shown.series} />
+    <SeriesPage key={shown.series.id} shell={shell} listing={listing} series={shown.series} />
   );
 }
