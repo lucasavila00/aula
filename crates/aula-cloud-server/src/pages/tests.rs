@@ -608,7 +608,9 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     assert!(text(&list(&[]).await).contains("the draft is published"));
 
     // A server that stops after git moved main: the next start gives main its build and closes the comment.
-    install.sql("DELETE FROM builds WHERE branch = 'main'").await;
+    install
+        .sql("DELETE FROM builds WHERE rowid = (SELECT MAX(rowid) FROM builds WHERE branch = 'main')")
+        .await;
     install.sql("UPDATE comments SET closed_at = NULL, closed_in = NULL").await;
     install.server.take_lost_pushes().await.unwrap();
     let closed: Vec<(String, Option<String>)> =
