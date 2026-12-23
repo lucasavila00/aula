@@ -28,7 +28,7 @@ pub const CALLBACK: &str = "http://127.0.0.1:4321/callback";
 pub const VERIFIER: &str = "0123456789012345678901234567890123456789abc";
 
 /// What `/callback` says when the browser has no sign-in.
-const LATE: &str =
+pub const LATE: &str =
     "The sign-in took more than 10 minutes, or it started in another browser. Start it again.\n";
 
 /// An issuer. Its code is `<any text>.<the code challenge of the sign-in>`, and works one time.
@@ -39,6 +39,8 @@ pub struct Provider {
     reads: Mutex<usize>,
     pub down: Mutex<bool>,
     codes: Mutex<HashSet<String>>,
+    /// The requests with a code.
+    pub asked: Mutex<usize>,
     /// The refresh tokens that it gave. Each one works one time.
     live: Mutex<HashSet<String>>,
     /// The requests with a refresh token.
@@ -80,6 +82,7 @@ impl Provider {
             reads: Mutex::default(),
             down: Mutex::default(),
             codes: Mutex::default(),
+            asked: Mutex::default(),
             live: Mutex::default(),
             refreshes: Mutex::default(),
             says: Mutex::default(),
@@ -147,6 +150,10 @@ impl Provider {
                 return (StatusCode::BAD_REQUEST, refused).into_response();
             }
         } else {
+            *issuer.asked.lock().unwrap() += 1;
+            if let Says::This(status, body) = *issuer.says.lock().unwrap() {
+                return (StatusCode::from_u16(status).unwrap(), body).into_response();
+            }
             let code = field("code");
             let bound = code.split_once('.').unwrap().1 == challenge(&field("code_verifier"));
             if !bound || !issuer.codes.lock().unwrap().insert(code) {
@@ -504,7 +511,7 @@ async fn a_new_key_and_an_issuer_that_is_down() {
     *issuer.down.lock().unwrap() = true;
     for _ in 0..3 {
         let failed = open(server, "/login", "").await;
-        assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(failed.status, StatusCode::SERVICE_UNAVAILABLE);
     }
     assert_eq!(issuer.reads(), 1);
     *issuer.down.lock().unwrap() = false;

@@ -2,7 +2,6 @@
 //! server keeps the discovery and the keys of the issuer in memory (`Discovery`): a sign-in that a person
 //! starts sends no request to the issuer.
 
-use std::fmt;
 use std::str::FromStr as _;
 use std::sync::Arc;
 use std::time::Duration;
@@ -23,7 +22,7 @@ use tokio::sync::{Mutex, OwnedMutexGuard};
 use tokio::time::{Instant, sleep_until, timeout};
 use url::Url;
 
-use crate::answer::Failure;
+use crate::answer::{Down, Failure};
 use crate::server::Server;
 use crate::settings::Settings;
 
@@ -122,21 +121,29 @@ struct Read {
     result: Result<Arc<ProviderMetadataWithLogout>, Unread>,
 }
 
-/// Why a read failed.
-#[derive(Clone, Debug)]
-pub struct Unread {
+/// Why the issuer gave no answer that the server can use.
+#[derive(Clone)]
+struct Unread {
     /// The issuer is down. Another error is a wrong issuer in the settings, or a defect.
     down: bool,
     causes: String,
 }
 
-impl fmt::Display for Unread {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.causes)
+impl Unread {
+    fn of(error: &reqwest::Error) -> Self {
+        Self { down: is_unanswered(error), causes: causes(error) }
+    }
+
+    /// The error of a request that cannot go on: a person can try again only when the issuer is down.
+    fn failure(self, server: &Server) -> Failure {
+        let Self { down, causes } = self;
+        if down {
+            Down { again: server.try_again().to_string(), causes }.into()
+        } else {
+            causes.into()
+        }
     }
 }
-
-impl std::error::Error for Unread {}
 
 impl From<Unread> for Answer {
     fn from(Unread { down, causes }: Unread) -> Self {
@@ -222,7 +229,11 @@ struct UnknownKey;
 
 impl<'a> Issuer<'a> {
     /// The issuer of `server`, from its discovery and its keys.
-    pub async fn discover(server: &'a Server) -> Result<Self, Unread> {
+    pub async fn discover(server: &'a Server) -> Result<Self, Failure> {
+        Self::read(server).await.map_err(|unread| unread.failure(server))
+    }
+
+    async fn read(server: &'a Server) -> Result<Self, Unread> {
         let metadata = server.discovery.get(server).await?;
         Ok(Self { server, settings: &server.settings, metadata })
     }
@@ -269,12 +280,17 @@ impl<'a> Issuer<'a> {
                 ("redirect_uri", &self.redirect()),
                 ("code_verifier", verifier),
             ])
-            .await??;
+            .await?
+            .map_err(|error| Unread::of(&error).failure(self.server))?;
         let Some(access) = tokens["access_token"].as_str().filter(|_| status == 200) else {
+            if let Answer::Down(causes) = Answer::of(status, &tokens) {
+                return Err(Unread { down: true, causes }.failure(self.server));
+            }
             let reason = format!("the issuer gave no token for the code ({status})");
             return Ok(Err(Refused(reason)));
         };
-        let person = self.person(access).await?.ok_or_else(|| {
+        let person = self.person(access).await.map_err(|unread| unread.failure(self.server))?;
+        let person = person.ok_or_else(|| {
             Refused(format!(
                 "the token of {} is not for {}: give the client {} this audience",
                 settings.issuer, settings.app.url, settings.client_id
@@ -292,11 +308,10 @@ impl<'a> Issuer<'a> {
         let no_token = |answer| Refreshed { refresh: None, answer };
         let fields = [("grant_type", "refresh_token"), ("refresh_token", refresh)];
         let asked = timeout(REFRESH_TIME, async {
-            let issuer = Issuer::discover(server).await?;
+            let issuer = Issuer::read(server).await?;
             match issuer.ask(&fields).await {
                 Ok(Ok((status, body))) => Ok((issuer, status, body)),
-                Ok(Err(error)) if is_unanswered(&error) => Err(Answer::Down(causes(&error))),
-                Ok(Err(error)) => Err(Answer::Failed(causes(&error))),
+                Ok(Err(error)) => Err(Unread::of(&error).into()),
                 Err(failure) => Err(Answer::Failed(failure.to_string())),
             }
         });

@@ -12,6 +12,7 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;
 use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use url::form_urlencoded;
 
@@ -19,6 +20,7 @@ use crate::answer::{Failure, found, text};
 use crate::issuer::{Issuer, Refused};
 use crate::oauth;
 use crate::pages::WebApp;
+use crate::sealed::{self, Use};
 use crate::server::Server;
 use crate::sign_in::Renewed;
 
@@ -30,6 +32,16 @@ const SESSION_SECONDS: i64 = 400 * 24 * 3600;
 const LOGIN: &str = "aula-login";
 const LOGIN_SECONDS: i64 = 600;
 
+/// The value of the cookie `aula-login`, sealed for the `state` of the sign-in.
+#[derive(Deserialize, Serialize)]
+struct Login {
+    /// The PKCE verifier.
+    verifier: String,
+    /// Where the browser goes after the sign-in.
+    next: String,
+    expires_at: i64,
+}
+
 /// `/login?next=<path>`: sends the browser to the issuer.
 pub async fn login(
     State(server): State<Arc<Server>>,
@@ -39,28 +51,27 @@ pub async fn login(
     let verifier = random()?;
     let issuer = Issuer::discover(&server).await?;
     let mut answer = found(issuer.sign_in(&state, &verifier).as_str())?;
-    // state and verifier are base64url: they have no ".".
     let next = back_to(parameter(query.as_deref(), "next").as_deref());
-    let pending = format!("{state}.{verifier}.{next}");
-    set_cookie(&server, answer.headers_mut(), LOGIN, &pending, "/callback", LOGIN_SECONDS)?;
+    let login = Login { verifier, next, expires_at: now()? + LOGIN_SECONDS };
+    let login = sealed::seal_value(&server.settings.client_secret, Use::Login, &state, &login)?;
+    set_cookie(&server, answer.headers_mut(), LOGIN, &login, "/callback", LOGIN_SECONDS)?;
     Ok(answer)
 }
 
-/// `/callback?code=…&state=…`: takes the tokens of the code, and starts the sign-in. A state that is not
-/// the one of the web app is of the sign-in of an MCP client.
+/// `/callback?code=…&state=…`: takes the tokens of the code, and starts the sign-in. When the cookie
+/// `aula-login` is not of this state, or is late, the state can be of the sign-in of an MCP client.
 pub async fn callback(
     State(server): State<Arc<Server>>,
     RawQuery(query): RawQuery,
     headers: HeaderMap,
 ) -> Result<Response, Failure> {
     let query = query.as_deref();
-    let pending = cookie(&headers, LOGIN).unwrap_or_default();
-    let mut parts = pending.splitn(3, '.');
-    let (state, verifier, next) = (parts.next(), parts.next(), parts.next());
-    let ours = state.is_some_and(|state| {
-        !state.is_empty() && parameter(query, "state").as_deref() == Some(state)
-    });
-    let Some(verifier) = verifier.filter(|_| ours) else {
+    let state = parameter(query, "state").unwrap_or_default();
+    let secret = &server.settings.client_secret;
+    let login: Option<Login> = cookie(&headers, LOGIN)
+        .and_then(|login| sealed::open_value(secret, Use::Login, &state, login));
+    let opened = now()?;
+    let Some(login) = login.filter(|login| login.expires_at > opened) else {
         return oauth::callback(&server, &headers, query).await;
     };
     if let Some(error) = parameter(query, "error") {
@@ -71,7 +82,7 @@ pub async fn callback(
     let Some(code) = parameter(query, "code") else {
         return Ok(text(StatusCode::BAD_REQUEST, "the issuer gave no code"));
     };
-    let started = match server.start(&code, verifier).await? {
+    let started = match server.start(&code, &login.verifier).await? {
         Ok(started) => started,
         Err(Refused(reason)) => return Ok(text(StatusCode::FORBIDDEN, reason)),
     };
@@ -83,7 +94,7 @@ pub async fn callback(
     }
     started.write(&mut change, Some(&id_of(&session))).await?;
     change.commit().await?;
-    let mut answer = found(&back_to(next))?;
+    let mut answer = found(&login.next)?;
     set_cookie(&server, answer.headers_mut(), SESSION, &session, "/", SESSION_SECONDS)?;
     set_cookie(&server, answer.headers_mut(), LOGIN, "", "/callback", 0)?;
     Ok(answer)
@@ -177,7 +188,7 @@ fn set_cookie(
 }
 
 /// The path of the app where the browser goes after a sign-in: `next` when it is one, else `/`. The
-/// query is written again, so that it cannot end the value of the cookie.
+/// query is written again, so that it is right in a header.
 fn back_to(next: Option<&str>) -> String {
     let next = next.unwrap_or("/");
     let (path, query) = next.split_once('?').unwrap_or((next, ""));

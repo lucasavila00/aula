@@ -69,9 +69,9 @@ Each request reads SQLite, the files and git again. The server keeps the discove
 | A sign-in starts, and the last read is less than 5 minutes old | Uses it: no request to the issuer. |
 | The last read is older | Reads again. One request reads, and the others wait for its result. |
 | The issuer signed a token with a key that the server does not have | Reads again, at least 5 seconds after the last read. |
-| The read fails | Gives the error to each sign-in of the next 5 seconds. |
+| The read fails | Gives the error to each sign-in of the next 5 seconds: 503 when the issuer is down, 500 when a setting is wrong. |
 
-At `/callback`, the server sends the code to the token endpoint of the issuer: only the issuer can say if a code is right.
+At `/callback`, the server sends the code to the token endpoint of the issuer: only the issuer can say if a code is right. It asks only for a sign-in that it started, and that is not late.
 
 A page asks the issuer at most one time each hour: [ADR 28](28-cloud-own-oauth-for-mcp.md#a-sign-in-and-its-keys) has the rule. The sign-in is a row of SQLite, and its cookie is a random value. In memory, the server has only the last sign-in of each lock for which the issuer was down, for 5 seconds.
 

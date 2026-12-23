@@ -24,7 +24,23 @@ pub const ISOLATION: [(HeaderName, HeaderValue); 3] = [
     ),
 ];
 
-/// An error that no route handles. A request gets 500, and the log of the server gets the error.
+/// The issuer is down. The person reads `again`, and the log gets the causes.
+#[derive(Debug)]
+pub struct Down {
+    pub again: String,
+    pub causes: String,
+}
+
+impl fmt::Display for Down {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.again, self.causes)
+    }
+}
+
+impl Error for Down {}
+
+/// An error that no route handles. A request gets 503 for `Down` and 500 for each other one, and the log of the
+/// server gets the error.
 #[derive(Debug)]
 pub struct Failure(pub Box<dyn Error + Send + Sync>);
 
@@ -36,7 +52,13 @@ impl<E: Into<Box<dyn Error + Send + Sync>>> From<E> for Failure {
 
 impl From<Failure> for Reply {
     fn from(failure: Failure) -> Self {
-        io::Error::other(failure.0).into()
+        match failure.0.downcast_ref::<Down>() {
+            Some(down) => {
+                eprintln!("aula-cloud error: {down}");
+                aula_inertia::failure(StatusCode::SERVICE_UNAVAILABLE, &*down.again)
+            }
+            None => io::Error::other(failure.0).into(),
+        }
     }
 }
 
@@ -50,6 +72,9 @@ impl fmt::Display for Failure {
 impl IntoResponse for Failure {
     fn into_response(self) -> Response {
         eprintln!("aula-cloud error: {self}");
+        if let Some(down) = self.0.downcast_ref::<Down>() {
+            return text(StatusCode::SERVICE_UNAVAILABLE, &down.again);
+        }
         text(StatusCode::INTERNAL_SERVER_ERROR, "aula-cloud failed: its log has the error")
     }
 }
