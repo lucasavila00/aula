@@ -290,7 +290,7 @@ const mcpClient = async (clientState: string) => {
   };
   const authorize = (query: Record<string, string>, more: string) => get(authorizeUrl(query, more), {});
   /** Opens the consent page: its cookie, and what sends an answer to it. */
-  const consent = async (query: Record<string, string> = {}) => {
+  const consent = async (query: Record<string, string>) => {
     const page = await authorize(query, "");
     expect(page.status).toBe(200);
     expect(page.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
@@ -306,14 +306,14 @@ const mcpClient = async (clientState: string) => {
     return { answer, cookie: cookies(page) };
   };
   /** The answer of /callback to a person who allowed the client and signed in. */
-  const signedIn = async (query: Record<string, string> = {}) => {
+  const signedIn = async (query: Record<string, string>) => {
     const page = await consent(query);
     const allowed = await page.answer("allow", page.cookie);
     const state = goesTo(allowed).searchParams.get("state") ?? "";
     return await get(`/callback?code=c&state=${state}`, { Cookie: cookies(allowed) });
   };
   /** A code of the app for a person who signed in. */
-  const newCode = async () => goesTo(await signedIn()).searchParams.get("code") ?? "";
+  const newCode = async () => goesTo(await signedIn({})).searchParams.get("code") ?? "";
   const exchange = (code: string, codeVerifier: string) =>
     appToken({
       grant_type: "authorization_code",
@@ -352,9 +352,9 @@ test("the MCP client gets its state back after consent and after cancellation", 
   await using _stopped = await installed.start();
   const state = "project=first+draft&return=/work%20in%20progress#scene";
   const { callback, consent, signedIn, exchange, verifier } = await mcpClient(state);
-  const page = await consent();
+  const page = await consent({});
   const cancelled = goesTo(await page.answer("deny", page.cookie));
-  const allowed = goesTo(await signedIn());
+  const allowed = goesTo(await signedIn({}));
   for (const redirect of [cancelled, allowed]) {
     expect(redirect.origin + redirect.pathname).toBe(callback);
     expect(redirect.searchParams.getAll("state")).toEqual([state]);
@@ -466,9 +466,9 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   }
 
   // The answer to the consent page is of the browser that opened it, one time.
-  const page = await consent();
+  const page = await consent({});
   expect((await page.answer("allow", "")).status).toBe(400);
-  const other = await consent();
+  const other = await consent({});
   expect((await page.answer("allow", other.cookie)).status).toBe(400);
   const deny = await page.answer("deny", page.cookie);
   expect(deny.headers.get("cache-control")).toBe("no-store");
@@ -476,7 +476,7 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   expect((await page.answer("allow", page.cookie)).status).toBe(400);
 
   // A sign-in that one browser started, and another one ends: the link of a stranger signs nobody in.
-  const mine = await consent();
+  const mine = await consent({});
   const theirs = goesTo(await mine.answer("allow", mine.cookie)).searchParams.get("state") ?? "";
   for (const cookie of ["", cookies(await other.answer("allow", other.cookie))]) {
     const moved = await get(`/callback?code=c&state=${theirs}`, { Cookie: cookie });
@@ -484,7 +484,7 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   }
 
   // The issuer refuses the person: the client gets the error, and the browser forgets the sign-in.
-  const next = await consent();
+  const next = await consent({});
   const allowed = await next.answer("allow", next.cookie);
   const state = goesTo(allowed).searchParams.get("state") ?? "";
   const failed = await get(`/callback?error=access_denied&state=${state}`, { Cookie: cookies(allowed) });
@@ -589,7 +589,7 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   expect(await appToken(lostGrant)).toMatchObject({ status: 400, error: "invalid_grant" });
 
   refresh = null;
-  const none = await signedIn();
+  const none = await signedIn({});
   expect(none.status).toBe(403);
   expect(await none.text()).toContain(`${issuer.url} gave no refresh token (its answer had access_token, `);
 });
