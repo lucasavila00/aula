@@ -102,6 +102,13 @@ export const ChangesWholeAndRemoved: Story = { args: branchChangesWholeAndRemove
 export const Warnings: Story = { args: branchWarnings };
 /** The comments that the draft fixes, and the warning of a comment whose sentence it removes. */
 export const Comments: Story = { args: branchComments };
+/** The prompt about a comment whose sentence the draft removes. */
+export const AskAgentOpen: Story = {
+  args: branchComments,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Ask agent" }));
+  },
+};
 export const NoChange: Story = { args: branchNoChange };
 export const DesignMain: Story = { args: designMain, play: showVideos };
 export const DesignSeveral: Story = { args: designSeveral, play: showVideos };

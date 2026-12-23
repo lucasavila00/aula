@@ -134,6 +134,7 @@ One row for each comment on a video. A row is never deleted.
 | `created_by` | `TEXT` | No | The email of the person, or the subject from the identity provider. |
 | `created_at` | `TEXT` | No | The time of the comment, ISO 8601. |
 | `closed_by` | `TEXT` | Yes | The person who closed it. It is null when a publish closed it. |
+| `closed_text` | `TEXT` | Yes | Why the person closed it: their answer to the comment. It is null when a publish closed it, because the draft is then the answer. |
 | `closed_in` | `TEXT` | Yes | The commit of `main` of the version that closed it. It is null when a person closed it. |
 | `closed_at` | `TEXT` | Yes | The time of the close, ISO 8601. It is null while the comment is open. |
 
@@ -147,7 +148,7 @@ The database does not have the place where a comment shows. aula-cloud finds it 
 
 ### `fixes`
 
-One row for each comment in the list of a draft. The publish of the draft closes the open comments of its list, in the transaction that writes the build of `main`. Two drafts can have the same comment.
+One row for each comment in the list of a draft. Only the MCP tool `fixes` changes the list. The publish of the draft closes the open comments of its list, in the transaction that writes the build of `main`. Two drafts can have the same comment.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |

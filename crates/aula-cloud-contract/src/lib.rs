@@ -142,7 +142,6 @@ actions! {
     RENAME_DRAFT: "/actions/draft/rename" (RenameDraft),
     PUBLISH_DRAFT: "/actions/draft/publish" (PublishDraft),
     CLOSE_DRAFT: "/actions/draft/close" (CloseDraft),
-    FIX_COMMENT: "/actions/draft/fix" (FixComment),
     WRITE_COMMENT: "/actions/comment/write" (WriteComment),
     CLOSE_COMMENT: "/actions/comment/close" (CloseComment),
     SHOW_COMMITS: "/actions/commits/show" (ShowCommits),
@@ -206,17 +205,6 @@ pub struct CloseDraft {
     pub commit: String,
 }
 
-/// Puts a comment in the list of the comments that a draft fixes, or takes it out of the list.
-#[derive(Deserialize, TS)]
-pub struct FixComment {
-    pub address: String,
-    pub branch: String,
-    /// The id of the comment.
-    pub comment: String,
-    /// Whether the draft fixes the comment.
-    pub fixes: bool,
-}
-
 /// Writes a comment on a sentence of a published video.
 #[derive(Deserialize, TS)]
 pub struct WriteComment {
@@ -233,12 +221,14 @@ pub struct WriteComment {
     pub back: String,
 }
 
-/// Closes a comment.
+/// Closes a comment, with the answer of the person.
 #[derive(Deserialize, TS)]
 pub struct CloseComment {
     pub address: String,
     /// The id of the comment.
     pub comment: String,
+    /// Why the person closes it.
+    pub text: String,
     /// The page to show again.
     pub back: String,
 }

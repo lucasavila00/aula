@@ -70,22 +70,28 @@ test("the lite player reads its site, its video and its page from the aula-lite 
   );
 });
 
-test("the lite player offers only this video's prepared voices and the full player adds live voices once", () => {
+test("a video with one pre-narrator offers only that voice; with two, the live voices of the page come after them, each one time", () => {
   const george = "aula/george";
   const host = {
     ...HOST,
     narration: {
       ...HOST.narration,
-      videos: { ...HOST.narration.videos, intro: { narrator: george, preNarrators: [george, george] } },
+      videos: {
+        intro: { narrator: george, preNarrators: [george, george] },
+        "two-columns": { narrator: "phonon/zoey", preNarrators: ["phonon/zoey", george] },
+      },
     },
   };
-  expect(offeredNarrators(host, "intro", [])).toEqual({ initial: george, prepared: [george], voices: [george] });
-  expect(offeredNarrators(host, "intro", [george, "phonon/maeve"])).toEqual({
-    initial: george,
-    prepared: [george],
-    voices: [george, "phonon/maeve"],
+  const live = [george, "phonon/maeve"];
+  expect(offeredNarrators(host, "intro", live)).toEqual({ initial: george, prepared: [george], voices: [george] });
+  const prepared = ["phonon/zoey", george];
+  expect(offeredNarrators(host, "two-columns", live)).toEqual({
+    initial: "phonon/zoey",
+    prepared,
+    voices: [...prepared, "phonon/maeve"],
   });
-  expect(offeredNarrators(host, "two-columns", []).voices).toEqual(["phonon/zoey"]);
+  // The player lite has no live voice.
+  expect(offeredNarrators(host, "two-columns", []).voices).toEqual(prepared);
 });
 
 test("a video with no initial narrator fails without a substitute", () => {

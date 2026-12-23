@@ -15,10 +15,10 @@ A voice id is `<family>/<speaker>`: the family of its model and the speaker. A v
 | `phonon/<speaker>` (12 voices, e.g. `phonon/debora`) | [Phonon 40M pt](https://huggingface.co/gradium/phonon-40m-pt) | pt-BR | CC BY-NC 4.0 |
 | `phonon/<speaker>` (25 voices, e.g. `phonon/rebeca`) | [Phonon 40M es](https://huggingface.co/gradium/phonon-40m-es) | es | CC BY-NC 4.0 |
 
-- `theme.narration.narrator` is the initial narrator. It defaults to the voice of the language. A viewer can select another voice. `aula export --voice <id>` overrides the initial narrator.
+- `theme.narration.narrator` is the initial narrator. It defaults to the voice of the language. A viewer can select another voice, but not in aula-cloud when the video has one pre-narrator. `aula export --voice <id>` overrides the initial narrator.
 - `theme.narration.preNarrators` lists the voices for which a host makes cues before playback. It defaults to the initial narrator alone. A list without that narrator gives `narrator-not-pre-narrated`.
 - Each field comes from the video, then its series, then the theme of `aula.json`. A host can override both for a built site.
-- If `aula.json` sets `cloud`, name only voices that aula-cloud prepares: `aula/george` and the English `phonon/<speaker>` voices. Another voice in `preNarrators` gives `voice-not-prepared`. With no `theme.narration`, the video starts with the voice of the language. A viewer can also select a live voice of the page: the browser speaks it.
+- If `aula.json` sets `cloud`, name only voices that aula-cloud prepares: `aula/george` and the English `phonon/<speaker>` voices. Another voice in `preNarrators` gives `voice-not-prepared`. With no `theme.narration`, the video starts with the voice of the language. If the video has two or more pre-narrators, a viewer can also select a live voice of the page: the browser speaks it.
 - A voice id never changes its weights: a new model is a new voice. A release can retire a voice: new videos cannot select it (`voice-unknown`), and a kept player setting with that id is ignored. Old files stay on aula's host.
 - `check`, `timeline` and `preview` take no `--voice`. They make no audio. They use the predicted clock ([Arguments](./cli.md#arguments)).
 - A voice of another language than the repository is the error `voice-language`. `aula check` finds it in both fields; `aula export --voice` finds it for the voice of the run.

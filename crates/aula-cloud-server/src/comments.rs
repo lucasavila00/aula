@@ -1,7 +1,8 @@
 //! The comments on the videos. A comment has the sentence that the narrator said, not a time: each page
 //! finds the sentence in the version that it shows. `docs/contracts/stored-data.md` has the rules.
 //!
-//! A comment closes in two ways: a person closes it, or the publish of a draft that has it in its list.
+//! A comment closes in two ways: a person closes it and writes why, or the publish of a draft that has it in
+//! its list.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -232,11 +233,12 @@ impl Server {
         Ok(true)
     }
 
-    /// Closes a comment of a project. A comment that is closed does not change.
+    /// Closes a comment of a project. `text` is why `person` closes it. A comment that is closed does not change.
     pub async fn close_comment(
         &self,
         project: &Project,
         id: &str,
+        text: &str,
         person: &str,
     ) -> Result<(), Failure> {
         let comment = sqlx::query!(
@@ -252,42 +254,23 @@ impl Server {
         let title = video.map_or_else(|| comment.video.clone(), |video| video.title);
         let mut change = self.database.begin().await?;
         let closed = sqlx::query!(
-            "UPDATE comments SET closed_by = ?, closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+            "UPDATE comments SET closed_by = ?, closed_text = ?, closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
              WHERE id = ? AND project = ? AND closed_at IS NULL",
             person,
+            text,
             id,
             project.id,
         )
         .execute(&mut *change)
         .await?;
         if closed.rows_affected() > 0 {
-            let closed = Action::CommentClosed(on_video(project, &comment.video, title, id));
+            let closed = Action::CommentClosed {
+                on: on_video(project, &comment.video, title, id),
+                closed_text: text.to_owned(),
+            };
             record(&mut change, person, &closed).await?;
         }
         change.commit().await?;
-        Ok(())
-    }
-
-    /// Puts the comment `id` of the project in the list of the draft `branch`, or takes it out.
-    pub async fn fix_comment(
-        &self,
-        project: &ProjectId,
-        branch: &str,
-        id: &str,
-        fixes: bool,
-    ) -> Result<()> {
-        if fixes {
-            add_fix(&mut *self.database.acquire().await?, project, branch, id).await?;
-            return Ok(());
-        }
-        sqlx::query!(
-            "DELETE FROM fixes WHERE project = ? AND branch = ? AND comment = ?",
-            project,
-            branch,
-            id,
-        )
-        .execute(&self.database)
-        .await?;
         Ok(())
     }
 
