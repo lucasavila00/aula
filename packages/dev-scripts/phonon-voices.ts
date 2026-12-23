@@ -8,8 +8,8 @@
 // has the narration languages (their tags, the locales of their voices and the default voice of
 // each), the files of the Phonon models, and each voice: the speaker-named aula voices
 // (`aula/george`, `aula/dora-pt`, `aula/dora-es`), then the Phonon voices,
-// `phonon/<name in lower case, with no accent>`, with their provider, their locale, their name,
-// their gender, their description, the license of their model and their files. It names each file
+// `phonon/<name in lower case, with no accent>`, with their family, their locale, their name,
+// their gender, their description, the license of their model, their files and how an install of aula-cloud prepares them. It names each file
 // by its SHA-256 (`hosted("…")`); the manifest has the rest. The engine gives it through WIT
 // (`catalog` of the `site` interface); TypeScript has no copy.
 // Do not edit the Rust file. To add a file: add its row to the manifest, upload it
@@ -130,7 +130,7 @@ const AULA_VOICES = [
     locale: "en-GB",
     name: "George",
     gender: "male",
-    description: "Fast, and loaded by default. aula's own voice.",
+    description: "aula's own voice.",
     license: "Apache-2.0",
     prefix: "aula-voice/models/aula-voice-george/",
   },
@@ -140,7 +140,7 @@ const AULA_VOICES = [
     locale: "pt-BR",
     name: "Dora",
     gender: "female",
-    description: "Fast, and loaded by default. aula's own voice.",
+    description: "aula's own voice.",
     license: "Apache-2.0",
     prefix: "aula-voice/models/aula-voice-pt-br/",
   },
@@ -150,7 +150,7 @@ const AULA_VOICES = [
     locale: "es-419",
     name: "Dora",
     gender: "female",
-    description: "Fast, and loaded by default. aula's own voice.",
+    description: "aula's own voice.",
     license: "Apache-2.0",
     prefix: "aula-voice/models/aula-voice-es-419/",
   },
@@ -206,23 +206,25 @@ const model = (name: string, repo: string, doc: string): string =>
 /** A row of `VOICES`, as Rust. */
 const voice = (fields: {
   id: string;
-  provider: string;
+  family: string;
   locale: string;
   name: string;
   gender: string;
   description: string;
   license: string;
   files: string;
+  prepare: string;
 }): string =>
   `    Voice {
         id: ${JSON.stringify(fields.id)},
-        provider: Provider::${fields.provider},
+        family: Family::${fields.family},
         locale: ${JSON.stringify(fields.locale)},
         name: ${JSON.stringify(fields.name)},
         gender: Gender::${fields.gender === "female" ? "Female" : "Male"},
         description: ${JSON.stringify(fields.description)},
         license: ${JSON.stringify(fields.license)},
         files: ${fields.files},
+        prepare: ${fields.prepare},
     },`;
 
 const out = `${ROOT}/crates/aula-site/src/voices.rs`;
@@ -237,7 +239,7 @@ writeFileSync(
 use aula_cdn::{Pin, hosted};
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::{Gender, Language, Provider, Voice};
+use crate::catalog::{Family, Gender, Language, Prepare, Voice};
 
 /// A narration language: the required \`language\` of a repository's \`aula.json\`. \`En\` narrates in
 /// English (its voices are British and American English), \`PtBr\` in Brazilian Portuguese and
@@ -268,7 +270,7 @@ ${model("PHONON_40M_PT", "phonon-40m-pt", "Phonon 40M, Portuguese (CC BY-NC 4.0:
 
 ${model("PHONON_40M_ES", "phonon-40m-es", "Phonon 40M, Spanish (CC BY-NC 4.0: no commercial use).")}
 
-/// The voices, by id \`<provider>/<voice>\`: the aula voices (aula's own voice of each
+/// The voices, by id \`<family>/<speaker>\`: the aula voices (aula's own voice of each
 /// language, named after the speaker it learns from: \`aula/george\`, \`aula/dora-pt\` and
 /// \`aula/dora-es\`; each has its language's aula-voice weight file), then the English voices of Phonon, its Brazilian
 /// Portuguese voices and its Spanish voices. The license of each is the license of its model: a
@@ -279,13 +281,14 @@ ${[
   ...AULA_VOICES.map((v) =>
     voice({
       id: v.id,
-      provider: "Aula",
+      family: "Aula",
       locale: v.locale,
       name: v.name,
       gender: v.gender,
       description: v.description,
       license: v.license,
       files: `&[${pinned(aulaVoice(v.prefix))}]`,
+      prepare: "Some(Prepare::Engine)",
     }),
   ),
   ...catalogueVoices.map((v) => {
@@ -293,13 +296,15 @@ ${[
     const file = row(v.filename.replace(/^voices\//, ""), "phonon-voices");
     return voice({
       id: id(v),
-      provider: "Phonon",
+      family: "Phonon",
       locale: localeOf(v).language,
       name: v.name,
       gender: v.gender,
       description: v.description,
       license: localeOf(v).license,
       files: `&[${weights}, ${tokenizer}, ${config}, ${pinned(file)}]`,
+      // The speech server of an install has Phonon 31M only.
+      prepare: modelOf(v) === "PHONON_31M_EN" ? "Some(Prepare::Server)" : "None",
     });
   }),
 ].join("\n")}

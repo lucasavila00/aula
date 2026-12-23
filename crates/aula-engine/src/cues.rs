@@ -40,7 +40,7 @@ pub(crate) fn build(core: &[Vec<u8>]) -> String {
         hash.update(bytes);
     }
     for voice in aula_site::catalog::voices() {
-        if voice.provider != aula_site::catalog::Provider::Aula {
+        if voice.family != aula_site::catalog::Family::Aula {
             continue;
         }
         for file in voice.all_files() {

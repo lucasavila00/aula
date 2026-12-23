@@ -5,9 +5,9 @@ use crate::Component;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
-    BedDucks, BedMix, BundleRead, BundledContent, BundledFile, DownloadFailure, Gender, Guest,
-    HostedFile, LanguageFiles, LanguageInfo, MusicInstrument, MusicTrack, NamedFile,
-    NarrationCatalog, PagePath, Paths, PinnedFile, PlayerPageData, PlayerPageOptions, Provider,
+    BedDucks, BedMix, BundleRead, BundledContent, BundledFile, DownloadFailure, Family, Gender,
+    Guest, HostedFile, LanguageFiles, LanguageInfo, MusicInstrument, MusicTrack, NamedFile,
+    NarrationCatalog, PagePath, Paths, PinnedFile, PlayerPageData, PlayerPageOptions, Prepare,
     SeriesPaths, SiteHost, SiteOptions, SiteVideo, VideoPaths, Voice, VoicePins,
 };
 use aula_site::catalog;
@@ -28,9 +28,9 @@ fn wit_pinned(file: aula_site::PinnedFile) -> PinnedFile {
 fn voice(voice: &catalog::Voice) -> Voice {
     Voice {
         id: voice.id.to_string(),
-        provider: match voice.provider {
-            catalog::Provider::Aula => Provider::Aula,
-            catalog::Provider::Phonon => Provider::Phonon,
+        family: match voice.family {
+            catalog::Family::Aula => Family::Aula,
+            catalog::Family::Phonon => Family::Phonon,
         },
         locale: voice.locale.to_string(),
         name: voice.name.to_string(),
@@ -42,6 +42,10 @@ fn voice(voice: &catalog::Voice) -> Voice {
         license: voice.license.to_string(),
         files: voice.all_files().into_iter().map(wit_pinned).collect(),
         notice: voice.notice().map(str::to_string),
+        prepare: voice.prepare.map(|prepare| match prepare {
+            catalog::Prepare::Engine => Prepare::Engine,
+            catalog::Prepare::Server => Prepare::Server,
+        }),
     }
 }
 

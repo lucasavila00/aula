@@ -21,6 +21,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, site, "planRepository", plan_repository);
     method(scope, site, "repositoryThemeError", repository_theme_error);
     method(scope, site, "runVoice", run_voice);
+    method(scope, site, "unprepared", unprepared);
     method(scope, site, "linkBundle", link_bundle);
     method(scope, site, "siteFiles", site_files);
     method(scope, site, "siteOut", site_out);
@@ -112,6 +113,15 @@ fn run_voice(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let voice = catalog::run_voice(chosen.as_deref(), &recommended, language, hosted)
         .map(|(id, notice)| SpokenVoice { id, notice });
     answer(scope, given, &Either::from(voice));
+}
+
+/// `unprepared(video, preNarrators, language)`: the error of the first pre-narrator that aula-cloud does
+/// not prepare, or null.
+fn unprepared(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+    type Input = (String, Vec<String>, catalog::NarrationLanguage);
+    let input = arguments::<Input>(scope, &args, 3, "site.unprepared");
+    let Some((video, voices, language)) = input else { return };
+    answer(scope, given, &catalog::unprepared(&video, &voices, language.tag()));
 }
 
 /// `linkBundle(code, player)`: the linked code.

@@ -506,14 +506,15 @@ fn video_head(title: &str, description: Option<&str>) -> String {
     head
 }
 
-/// The voices of a site, the default voice of `language` first, then each voice of `bundled`
-/// (every voice with no `bundled`).
+/// The voices of a site, the default voice of `language` first, then each live voice of `bundled`
+/// (every live voice with no `bundled`).
 fn site_voices(options: &SiteFilesOptions, language: NarrationLanguage) -> Vec<&'static Voice> {
     let default = catalog::default_voice(language);
     let first = catalog::voice(default).into_iter();
     first
         .chain(catalog::voices().iter().filter(move |voice| {
             voice.id != default
+                && voice.live()
                 && options
                     .bundled
                     .as_ref()
@@ -525,7 +526,8 @@ fn site_voices(options: &SiteFilesOptions, language: NarrationLanguage) -> Vec<&
 /// The hosted files of a site with `videos`, sorted by SHA-256, each one time: the weight file of
 /// the default voice of the language of the repository, the files of each voice of the site in the
 /// language of each video, the files of the text model of the language of each video, and the stems
-/// of each video. A voice that a video starts with and that the site does not bundle is an error.
+/// of each video. On a static host, a voice that a video starts with and that the site does not
+/// bundle is an error. A cloud host prepares it.
 fn hosted_files(
     videos: &[PageVideo],
     options: &SiteFilesOptions,
@@ -533,7 +535,7 @@ fn hosted_files(
 ) -> Result<(Vec<PinnedFile>, PinnedFile), Diagnostic> {
     let in_site = site_voices(options, language);
     for video in videos {
-        if video.narrator.starts_with("cloud-")
+        if matches!(options.host, SiteHost::Cloud(_))
             || in_site.iter().any(|one| one.id == video.narrator)
         {
             continue;
@@ -1414,12 +1416,12 @@ fn push_catalog(out: &mut String) {
         }
         out.push_str("{\"id\":");
         push_string(out, voice.id);
-        out.push_str(",\"provider\":");
+        out.push_str(",\"family\":");
         push_string(
             out,
-            match voice.provider {
-                catalog::Provider::Aula => "aula",
-                catalog::Provider::Phonon => "phonon",
+            match voice.family {
+                catalog::Family::Aula => "aula",
+                catalog::Family::Phonon => "phonon",
             },
         );
         out.push_str(",\"locale\":");
@@ -1441,6 +1443,12 @@ fn push_catalog(out: &mut String) {
         out.push_str(",\"notice\":");
         match voice.notice() {
             Some(notice) => push_string(out, notice),
+            None => out.push_str("null"),
+        }
+        out.push_str(",\"prepare\":");
+        match voice.prepare {
+            Some(catalog::Prepare::Engine) => push_string(out, "engine"),
+            Some(catalog::Prepare::Server) => push_string(out, "server"),
             None => out.push_str("null"),
         }
         out.push_str(",\"files\":[");
@@ -1763,12 +1771,11 @@ mod tests {
     }
 
     #[test]
-    fn a_site_has_every_voice_but_the_voices_of_aula_cloud() {
+    fn a_site_has_each_live_voice() {
         let every = SiteFilesOptions { bundled: None, ..options() };
         let ids: Vec<&str> =
             site_voices(&every, NarrationLanguage::En).iter().map(|voice| voice.id).collect();
-        assert_eq!(ids.len(), catalog::voices().len());
-        assert!(!ids.contains(&"cloud-aura2/pandora"));
+        assert_eq!(ids.len(), catalog::voices().iter().filter(|voice| voice.live()).count());
         assert_eq!(ids.first(), Some(&"aula/george"));
     }
 

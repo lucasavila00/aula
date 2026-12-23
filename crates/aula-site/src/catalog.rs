@@ -28,13 +28,23 @@ pub const FPS: u32 = aula_stage::chapter::FPS as u32;
 /// the Phonon models set it: 200 tokens, 9 tokens for the longest word.
 pub const SENTENCE_WORDS: usize = 22;
 
-/// The provider of a voice: the narrator code that runs it, and the first part of its id.
+/// The family of a voice: the group of models that makes its sound, and the first part of its id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Provider {
+pub enum Family {
     /// aula-voice, which the engine runs: it reads phonemes.
     Aula,
-    /// A voice of Phonon (Gradium), on the runtime `phonon-tts`: it reads text.
+    /// Phonon (Gradium): it reads text.
     Phonon,
+}
+
+/// How an install of aula-cloud makes the finished cues of a voice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Prepare {
+    /// `aula narrate` speaks it with the engine. It needs no speech server.
+    Engine,
+    /// The speech server of the install speaks each sentence, and `aula narrate` gives it the word
+    /// times.
+    Server,
 }
 
 /// The gender of a voice, for the dialog of the voices.
@@ -77,16 +87,14 @@ pub struct Language {
     pub default_voice: &'static str,
 }
 
-/// A voice: its id (`<provider>/<voice>`), its provider, the locale of its speech (BCP 47), its
-/// name, its gender, a description of one line, the license of its model (a `CC-BY-NC-4.0` voice
-/// is non-commercial), and its files.
+/// A voice (`docs/contracts/voices.md`).
 #[derive(Clone, Copy, Debug)]
 pub struct Voice {
-    /// `<provider>/<voice>`.
+    /// `<family>/<speaker>`. It never changes, and it says nothing of who speaks the voice.
     pub id: &'static str,
-    /// The provider.
-    pub provider: Provider,
-    /// The locale of its speech.
+    /// The family.
+    pub family: Family,
+    /// The locale of its speech (BCP 47).
     pub locale: &'static str,
     /// Its name.
     pub name: &'static str,
@@ -94,11 +102,15 @@ pub struct Voice {
     pub gender: Gender,
     /// One line for the dialog of the voices.
     pub description: &'static str,
-    /// The license of its model.
+    /// The license of its model: a `CC-BY-NC-4.0` voice is non-commercial.
     pub license: &'static str,
-    /// The files of an aula voice (its weight file) or a Phonon voice (the weights, the tokenizer
-    /// and the config of its model, then its own file).
+    /// The files with which the engine speaks it, in a browser and in `aula export`: the weight
+    /// file of an aula voice, or the weights, the tokenizer and the config of the model of a Phonon
+    /// voice, then its own file. Empty: the engine does not speak it, and only a host that prepared
+    /// it plays it.
     pub files: &'static [Pin],
+    /// How an install prepares it. None: no install prepares it.
+    pub prepare: Option<Prepare>,
 }
 
 impl NarrationLanguage {
@@ -118,19 +130,29 @@ pub fn languages() -> &'static [Language] {
     &LANGUAGES
 }
 
-/// The voices, in the order of the dialog of the voices: the aula voices, the voices of
-/// aula-cloud, then the Phonon voices.
+/// The voices, in the order of the dialog of the voices: the aula voices, then the Phonon voices.
 pub fn voices() -> &'static [Voice] {
     &VOICES
 }
 
-/// The voices that speak the language `tag` on the computer of the viewer: all but those of aula-cloud.
-/// None for an unknown tag.
-pub fn local_voices(tag: &str) -> impl Iterator<Item = &'static Voice> {
+/// The voices that an install whose language has the tag `tag` prepares. None for an unknown tag.
+pub fn prepared_voices(tag: &str) -> impl Iterator<Item = &'static Voice> {
     let language = languages().iter().find(|row| row.tag == tag);
     voices().iter().filter(move |voice| {
-        language.is_some_and(|row| voice.speaks(row.language)) && !voice.id.starts_with("cloud-")
+        voice.prepare.is_some() && language.is_some_and(|row| voice.speaks(row.language))
     })
+}
+
+/// `voice-not-prepared`: the first voice of `pre_narrators` of the video `video` that an install of
+/// `tag` does not prepare.
+pub fn unprepared(video: &str, pre_narrators: &[String], tag: &str) -> Option<Diagnostic> {
+    let id = pre_narrators.iter().find(|id| prepared_voices(tag).all(|voice| voice.id != **id))?;
+    let message =
+        format!("the video {video} pre-narrates {id}, but aula-cloud does not prepare it");
+    Some(Diagnostic::error(message).code("voice-not-prepared").hint(format!(
+        "name only these voices in theme.narration.narrator and preNarrators: {}",
+        ids(prepared_voices(tag))
+    )))
 }
 
 /// The default voice of `language`, from its row in the registry.
@@ -144,6 +166,11 @@ pub fn voice(id: &str) -> Option<&'static Voice> {
 }
 
 impl Voice {
+    /// True when the engine speaks it on this computer.
+    pub fn live(&self) -> bool {
+        !self.files.is_empty()
+    }
+
     /// True when the voice speaks `language`: the language whose locales have its locale.
     pub fn speaks(&self, language: NarrationLanguage) -> bool {
         language.info().locales.contains(&self.locale)
@@ -207,13 +234,15 @@ fn wrong_language(voice: &Voice, language: NarrationLanguage) -> Diagnostic {
 }
 
 /// The voices that a run in `language` can give, the default voice of the language first: each
-/// voice that speaks it, but the voices of aula-cloud.
+/// live voice that speaks it.
 fn run_voices(language: NarrationLanguage) -> impl Iterator<Item = &'static Voice> {
     let default = default_voice(language);
     let first = VOICES.iter().find(move |voice| voice.id == default);
-    first
-        .into_iter()
-        .chain(VOICES.iter().filter(move |voice| voice.id != default && voice.speaks(language)))
+    first.into_iter().chain(
+        VOICES
+            .iter()
+            .filter(move |voice| voice.id != default && voice.live() && voice.speaks(language)),
+    )
 }
 
 /// The files of the voice `id` speaking `language` and of the default voice in that language,
@@ -241,9 +270,7 @@ pub fn voice_files(id: &str, language: NarrationLanguage) -> Result<VoiceFiles, 
 }
 
 /// The voice of a run in `language`: `given` (`--voice`), else `recommended` (the narrator of the
-/// theme), and its notice. `voice-unknown` when it is not a voice, `voice-cloud` for a voice of
-/// aula-cloud unless a host gives the finished cues of the run (`hosted`), `voice-language` when it
-/// does not speak `language`.
+/// theme), and its notice. `voice-unknown` when it is not a voice, or an error of `check_run`.
 pub fn run_voice(
     given: Option<&str>,
     recommended: &str,
@@ -251,23 +278,30 @@ pub fn run_voice(
     hosted: bool,
 ) -> Result<(String, Option<&'static str>), Diagnostic> {
     let id = given.unwrap_or(recommended);
-    if id.starts_with("cloud-") {
-        if hosted {
-            return Ok((id.to_string(), None));
-        }
-        return Err(Diagnostic::error(format!("only aula-cloud speaks {id}"))
-            .code("voice-cloud")
-            .hint(format!(
-                "give --voice with a voice of {}: {}",
-                language.tag(),
-                ids(run_voices(language))
-            )));
-    }
     let voice = voice(id).ok_or_else(|| unknown(id, given.is_some()))?;
+    check_run(voice, language, hosted)?;
+    Ok((voice.id.to_string(), voice.notice()))
+}
+
+/// `voice-language` when `voice` does not speak `language`, `voice-not-live` when the engine does
+/// not speak it and no host gives the finished cues of the run (`hosted`).
+fn check_run(voice: &Voice, language: NarrationLanguage, hosted: bool) -> Result<(), Diagnostic> {
     if !voice.speaks(language) {
         return Err(wrong_language(voice, language));
     }
-    Ok((voice.id.to_string(), voice.notice()))
+    if !hosted && !voice.live() {
+        return Err(Diagnostic::error(format!(
+            "this computer cannot speak {}: only a host prepares it",
+            voice.id
+        ))
+        .code("voice-not-live")
+        .hint(format!(
+            "give --voice with a voice of {}: {}",
+            language.tag(),
+            ids(run_voices(language))
+        )));
+    }
+    Ok(())
 }
 
 /// The notice of a video that `voice` speaks: the notice of the voice when its licence needs one,
@@ -325,15 +359,15 @@ mod tests {
     }
 
     #[test]
-    fn each_voice_has_one_id_and_its_provider_starts_it() {
+    fn each_voice_has_one_id_and_its_family_starts_it() {
         let mut seen = std::collections::HashSet::new();
         for voice in voices() {
             assert!(seen.insert(voice.id), "{} twice", voice.id);
-            let provider = match voice.provider {
-                Provider::Aula => "aula/",
-                Provider::Phonon => "phonon/",
+            let family = match voice.family {
+                Family::Aula => "aula/",
+                Family::Phonon => "phonon/",
             };
-            assert!(voice.id.starts_with(provider));
+            assert!(voice.id.starts_with(family));
         }
         assert_eq!(voices()[0].id, "aula/george");
         assert!(voice("aula/legacy").is_none());
@@ -345,7 +379,7 @@ mod tests {
             let default = default_voice(language.language);
             let spoken = voice(default).expect("the default voice is in the registry");
             assert!(spoken.speaks(language.language), "{default} must speak {}", language.tag);
-            assert_eq!(spoken.provider, Provider::Aula);
+            assert_eq!(spoken.family, Family::Aula);
             let ids: Vec<&str> = run_voices(language.language).map(|voice| voice.id).collect();
             assert_eq!(ids.first(), Some(&default));
             assert!(ids[1].starts_with("phonon/"));
@@ -384,7 +418,7 @@ mod tests {
         assert!(hugh.files_in(NarrationLanguage::PtBr).is_empty());
         let spanish = voices()
             .iter()
-            .filter(|voice| voice.provider == Provider::Phonon && voice.locale.starts_with("es-"))
+            .filter(|voice| voice.family == Family::Phonon && voice.locale.starts_with("es-"))
             .count();
         assert_eq!(spanish, 25);
         let files = voice_files("phonon/hugh", NarrationLanguage::En).unwrap();
@@ -414,14 +448,40 @@ mod tests {
             run_voice(Some("aula/george"), "aula/dora-pt", NarrationLanguage::PtBr, false)
                 .unwrap_err();
         assert_eq!(aula_wrong.code.as_deref(), Some("voice-language"));
-        let cloud =
-            run_voice(Some("cloud-gemini/kore"), "aula/george", NarrationLanguage::PtBr, false)
-                .unwrap_err();
-        assert_eq!(cloud.code.as_deref(), Some("voice-cloud"));
-        assert_eq!(cloud.message, "only aula-cloud speaks cloud-gemini/kore");
-        let hosted = run_voice(None, "cloud-gemini/kore", NarrationLanguage::PtBr, true).unwrap();
-        assert_eq!(hosted, ("cloud-gemini/kore".to_string(), None));
         assert!(run_voice(Some("nope"), "aula/george", NarrationLanguage::En, true).is_err());
+    }
+
+    #[test]
+    fn only_a_host_plays_a_voice_with_no_files() {
+        let served = Voice { files: &[], ..*voice("phonon/hugh").unwrap() };
+        let error = check_run(&served, NarrationLanguage::En, false).unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("voice-not-live"));
+        assert_eq!(
+            error.message,
+            "this computer cannot speak phonon/hugh: only a host prepares it"
+        );
+        assert!(check_run(&served, NarrationLanguage::En, true).is_ok());
+        let wrong = check_run(&served, NarrationLanguage::Es, true).unwrap_err();
+        assert_eq!(wrong.code.as_deref(), Some("voice-language"));
+    }
+
+    #[test]
+    fn a_pre_narrator_that_an_install_does_not_prepare_is_an_error() {
+        let of = |tag: &str| ids(prepared_voices(tag));
+        assert!(of("en").starts_with("aula/george, phonon/zoey, "));
+        assert_eq!((of("pt-BR"), of("es")), ("aula/dora-pt".into(), "aula/dora-es".into()));
+        let default = |tag| if tag == "en" { "aula/george" } else { "aula/dora-pt" };
+        let second = |id: &str, tag| unprepared("one", &[default(tag).into(), id.into()], tag);
+        assert_eq!(second("phonon/zoey", "en"), None);
+        for (id, tag) in [("phonon/debora", "pt-BR"), ("nope", "en")] {
+            let error = second(id, tag).unwrap();
+            assert_eq!(error.code.as_deref(), Some("voice-not-prepared"));
+            assert_eq!(
+                error.message,
+                format!("the video one pre-narrates {id}, but aula-cloud does not prepare it")
+            );
+            assert!(error.hint.unwrap().ends_with(&format!(" preNarrators: {}", of(tag))));
+        }
     }
 
     #[test]
