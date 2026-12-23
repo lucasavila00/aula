@@ -13,6 +13,8 @@ use sqlx::error::BoxDynError;
 use sqlx::sqlite::{SqliteTypeInfo, SqliteValueRef};
 use sqlx::{Decode, Result, Sqlite, Type};
 
+use crate::activity::{Action, Draft, record};
+use crate::answer::Failure;
 use crate::projects::{Address, ProjectId};
 use crate::server::Server;
 
@@ -186,7 +188,16 @@ impl Server {
     }
 
     /// Changes the name of a draft. `name` is one line (`clean_name`).
-    pub async fn rename_draft(&self, project: &ProjectId, branch: &str, name: &str) -> Result<()> {
+    pub async fn rename_draft(
+        &self,
+        project: &ProjectId,
+        branch: &str,
+        name: &str,
+        person: &str,
+    ) -> Result<(), Failure> {
+        // It reads before it writes: no other write can come between the two.
+        let mut change = self.database.begin_with("BEGIN IMMEDIATE").await?;
+        let was = Draft::of(&mut *change, project, branch).await?;
         sqlx::query!(
             "INSERT INTO drafts (project, branch, name) VALUES (?, ?, ?)
                    ON CONFLICT (project, branch) DO UPDATE SET name = excluded.name",
@@ -194,8 +205,19 @@ impl Server {
             branch,
             name,
         )
-        .execute(&self.database)
+        .execute(&mut *change)
         .await?;
+        if was.draft_name != name {
+            let action = Action::DraftRenamed {
+                project: was.project,
+                project_name: was.project_name,
+                branch: was.branch,
+                was: was.draft_name,
+                became: name.to_owned(),
+            };
+            record(&mut change, person, &action).await?;
+        }
+        change.commit().await?;
         Ok(())
     }
 

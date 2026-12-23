@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT projects.name, main.address FROM projects\n               JOIN project_addresses main ON main.project = projects.id AND main.main = 1\n             WHERE projects.id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "name",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "address",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_addresses",
+            "name": "address"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "414bad1f2aee3750701e210676d17b255ea5a53859ffbc609964dc5377437e82"
+}

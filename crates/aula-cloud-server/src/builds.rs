@@ -18,6 +18,7 @@ use serde_json::json;
 use tokio::sync::{OwnedSemaphorePermit, watch};
 use tokio::time::timeout;
 
+use crate::activity::{Action, Draft, record};
 use crate::answer::Failure;
 use crate::making::make;
 use crate::pages::view::reading;
@@ -41,6 +42,8 @@ pub struct Pushed {
     pub commit: CommitId,
     /// The email of the person who pushed.
     pub person: String,
+    /// Whether it is the first push of the draft.
+    pub first: bool,
 }
 
 /// A build to run.
@@ -62,8 +65,10 @@ impl Order {
 /// Starts the first build of the commit of a push. It does not wait for the build. A second call for
 /// the same commit does nothing.
 pub async fn accept(server: &Arc<Server>, pushed: Pushed) -> Result<(), Failure> {
-    let Pushed { project, branch, commit, person } = pushed;
-    start(server, Order { project, branch, commit, n: 1 }, person).await?;
+    let Pushed { project, branch, commit, person, first } = pushed;
+    let draft = Draft::of(&server.database, &project, &branch).await?;
+    let action = if first { Action::DraftCreated(draft) } else { Action::DraftPushed(draft) };
+    start(server, Order { project, branch, commit, n: 1 }, person, &action).await?;
     Ok(())
 }
 
@@ -143,19 +148,22 @@ pub async fn retry(
         n: newest.n + 1,
     };
     let next = order.id();
-    if start(server, order, person).await? {
+    let draft = Draft::of(&server.database, &order.project, &order.branch).await?;
+    if start(server, order, person, &Action::BuildRetried(draft)).await? {
         return Ok(Ok(next));
     }
     Ok(Err(format!("{address}@{commit} has a newer build: call list, and retry its newest build")))
 }
 
 /// Gives the commit of `main` that published `source` the build of `source`: the two have the same tree.
-/// Nothing when it has a build.
+/// Nothing when it has a build. `person` published the draft `draft`.
 pub async fn copy_to_main(
     server: &Server,
     project: &ProjectId,
     source: &CommitId,
     main: &CommitId,
+    draft: &str,
+    person: &str,
 ) -> Result<(), Failure> {
     let builds = server.builds_of(project, source.as_str()).await?;
     let build = current(&builds).ok_or_else(|| format!("{source} has no build that passed"))?;
@@ -166,7 +174,9 @@ pub async fn copy_to_main(
             .id();
     reading(|| server.files.keep_result(&id, BuildResult { steps: Vec::new(), ..result }))?;
     let main = main.as_str();
-    sqlx::query!(
+    let published = Action::DraftPublished(Draft::of(&server.database, project, draft).await?);
+    let mut change = server.database.begin().await?;
+    let inserted = sqlx::query!(
         r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, warnings, created_at, queued_at, ended_at)
            SELECT ?1, ?2, 'main', ?3, 1, 'passed', ?4, ?5, now.at, now.at, now.at
            FROM (SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now') AS at) AS now
@@ -177,8 +187,12 @@ pub async fn copy_to_main(
         build.site,
         build.warnings,
     )
-    .execute(&server.database)
+    .execute(&mut *change)
     .await?;
+    if inserted.rows_affected() > 0 {
+        record(&mut change, person, &published).await?;
+    }
+    change.commit().await?;
     Ok(())
 }
 
@@ -197,10 +211,16 @@ pub async fn ended(server: &Server, id: &BuildId) -> Result<Build, Failure> {
 }
 
 /// Inserts the build `accepted` and runs it, when it is the next build of its commit and each other
-/// one is ended. Gives whether it did.
-async fn start(server: &Arc<Server>, order: Order, person: String) -> Result<bool, Failure> {
+/// one is ended. Gives whether it did. `action` is what `person` did to start it.
+async fn start(
+    server: &Arc<Server>,
+    order: Order,
+    person: String,
+    action: &Action,
+) -> Result<bool, Failure> {
     let id = order.id();
     let commit = order.commit.as_str();
+    let mut change = server.database.begin().await?;
     let inserted = sqlx::query!(
         r#"INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, created_at)
            SELECT ?1, ?2, ?3, ?4, ?5, 'accepted', ?6, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
@@ -216,11 +236,13 @@ async fn start(server: &Arc<Server>, order: Order, person: String) -> Result<boo
         order.n,
         person,
     )
-    .execute(&server.database)
+    .execute(&mut *change)
     .await?;
     if inserted.rows_affected() == 0 {
         return Ok(false);
     }
+    record(&mut change, &person, action).await?;
+    change.commit().await?;
     tokio::spawn(run(server.clone(), order, person));
     Ok(true)
 }

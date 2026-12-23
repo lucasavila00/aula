@@ -229,7 +229,7 @@ async fn row(server: &Server, id: i64) -> Option<i64> {
 async fn start(issuer: &Provider) -> crate::pages::tests::Install {
     let install = install(issuer).await;
     let finance = crate::projects::Address::parse("finance").unwrap();
-    assert!(install.server.create_project(&finance, "finance").await.unwrap());
+    assert!(install.server.create_project(&finance, "finance", "ana").await.unwrap());
     install
 }
 

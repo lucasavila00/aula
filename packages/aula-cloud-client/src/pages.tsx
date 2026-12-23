@@ -38,6 +38,7 @@ import { Fragment, useState, type MouseEvent, type ReactNode } from "react";
 import { cloudApp, type CloudDecl } from "./app.ts";
 import { appArtifactsUrl, ARTIFACTS_API } from "./artifacts.ts";
 import type {
+  ActivityProps,
   AuthorizeProps,
   BranchProps,
   BranchesProps,
@@ -301,7 +302,9 @@ function PageTabs<Id extends string>({
   );
 }
 
-/** The tabs of the home pages, with code mode on: Projects, Builds and Deployments. */
+type HomeTab = "projects" | "activity" | "builds" | "deployments";
+
+/** The tabs of the home pages: Projects and Activity, then Builds and Deployments with code mode on. */
 function HomeTabs({
   capabilities,
   codeMode,
@@ -309,21 +312,19 @@ function HomeTabs({
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
-  readonly current: "projects" | "builds" | "deployments";
+  readonly current: HomeTab;
 }) {
-  if (!codeMode) return null;
-  return (
-    <PageTabs
-      capabilities={capabilities}
-      label="Home tabs"
-      current={current}
-      tabs={[
-        { id: "projects", link: { to: "/" }, label: "Projects" },
-        { id: "builds", link: { to: "/builds" }, label: "Builds" },
-        { id: "deployments", link: { to: "/deployments" }, label: "Deployments" },
-      ]}
-    />
-  );
+  const tabs: TabItem<HomeTab>[] = [
+    { id: "projects", link: { to: "/" }, label: "Projects" },
+    { id: "activity", link: { to: "/activity" }, label: "Activity" },
+  ];
+  const codeTabs: TabItem<HomeTab>[] = [
+    { id: "builds", link: { to: "/builds" }, label: "Builds" },
+    { id: "deployments", link: { to: "/deployments" }, label: "Deployments" },
+  ];
+  // The tab of this page stays when a person turns code mode off on it.
+  tabs.push(...codeTabs.filter(({ id }) => codeMode || id === current));
+  return <PageTabs capabilities={capabilities} label="Home tabs" current={current} tabs={tabs} />;
 }
 
 type ProjectTab = "videos" | "code" | "branches" | "builds" | "deployments" | "history";
@@ -460,6 +461,34 @@ function CheckText({ children }: { children: string }) {
   return <pre className={`max-h-96 overflow-auto rounded-lg p-4 text-xs ${SURFACE}`}>{children}</pre>;
 }
 
+/** The controls of a list in pages: which items it shows, and the buttons to the other pages. A list of one
+ * page has none. */
+function PageControls({
+  page: { items, total, start, size, previousCursor, nextCursor },
+  onCursor,
+}: {
+  readonly page: Omit<BuildProps["warnings"], "items"> & { readonly items: readonly unknown[] };
+  readonly onCursor: (cursor: string | null | undefined) => void;
+}) {
+  if (total <= size) return null;
+  const page = start / size + 1;
+  return (
+    <Pagination
+      page={page}
+      perPage={size}
+      totalCount={total}
+      setPage={(next) => onCursor(next > page ? nextCursor : previousCursor)}
+    >
+      <Pagination.Info className="grow">
+        {() => (
+          <span aria-live="polite">{`${String(start + 1)}–${String(start + items.length)} of ${String(total)}`}</span>
+        )}
+      </Pagination.Info>
+      <Pagination.Controls controls="simple" className="grow-0" />
+    </Pagination>
+  );
+}
+
 /** The warnings of a build: the page of the list that the server gives. */
 function Warnings({
   capabilities,
@@ -470,8 +499,7 @@ function Warnings({
   build: BuildRow;
   warnings: BuildProps["warnings"];
 }) {
-  const { items, total, start, size, previousCursor, nextCursor } = warnings;
-  const page = start / size + 1;
+  const { items, total, start } = warnings;
   return (
     <section aria-label="Warnings" className="flex flex-col gap-2">
       <Text variant="heading" as="h2">
@@ -494,32 +522,16 @@ function Warnings({
           ))}
         </ul>
       )}
-      {total > size && (
-        <Pagination
-          page={page}
-          perPage={size}
-          totalCount={total}
-          setPage={(next) =>
-            void capabilities.inertia.post(
-              "/actions/build/warnings",
-              {
-                address: build.address,
-                commit: build.commit,
-                n: build.n,
-                cursor: next > page ? nextCursor : previousCursor,
-              },
-              { only: ["warnings"], preserveScroll: true, preserveState: true },
-            )
-          }
-        >
-          <Pagination.Info className="grow">
-            {() => (
-              <span aria-live="polite">{`${String(start + 1)}–${String(start + items.length)} of ${String(total)}`}</span>
-            )}
-          </Pagination.Info>
-          <Pagination.Controls controls="simple" className="grow-0" />
-        </Pagination>
-      )}
+      <PageControls
+        page={warnings}
+        onCursor={(cursor) =>
+          void capabilities.inertia.post(
+            "/actions/build/warnings",
+            { address: build.address, commit: build.commit, n: build.n, cursor },
+            { only: ["warnings"], preserveScroll: true, preserveState: true },
+          )
+        }
+      />
     </section>
   );
 }
@@ -1568,6 +1580,48 @@ function BuildsTable({
   );
 }
 
+/** The page of the activity: what each person or agent did in the projects, newest first. */
+export function Activity({
+  capabilities,
+  bar,
+  activity,
+}: ActivityProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const { items, start } = activity;
+  return (
+    <Shell capabilities={capabilities} bar={bar}>
+      <PageHeader title="Activity" />
+      <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="activity" />
+      {items.length === 0 ? (
+        <Empty title="No activity yet" description="Each action in a project shows here." />
+      ) : (
+        <ul aria-label="Activity" className={`flex flex-col rounded-lg ${SURFACE}`}>
+          {items.map(({ person, text, time }, at) => (
+            <li
+              key={start + at}
+              className="flex items-baseline justify-between gap-4 border-b border-kumo-hairline px-4 py-3 last:border-b-0"
+            >
+              <span className="min-w-0 wrap-anywhere">
+                <strong className="font-semibold text-kumo-strong">{person}</strong> {text}
+              </span>
+              <span className="whitespace-nowrap text-kumo-subtle">{time}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <PageControls
+        page={activity}
+        onCursor={(cursor) =>
+          void capabilities.inertia.post(
+            "/actions/activity/show",
+            { cursor },
+            { only: ["activity"], preserveScroll: true, preserveState: true },
+          )
+        }
+      />
+    </Shell>
+  );
+}
+
 /** The global page of the builds: every build, newest first. */
 export function Builds({
   capabilities,
@@ -2087,6 +2141,7 @@ export const pages = {
   ProjectBuilds,
   Deployments,
   ProjectDeployments,
+  Activity,
   Build,
   History,
   Version,
