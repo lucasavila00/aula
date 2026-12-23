@@ -9,7 +9,7 @@ import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { BranchProps, Message, Thread, ThreadChange } from "./generated/contract.ts";
 import { dayTime, shortTime } from "./page-texts.ts";
 import { ReasonDialog, type Sent } from "./reason-dialog.tsx";
-import { CodeId } from "./videos.tsx";
+import { CodeId, LINK } from "./videos.tsx";
 
 type DraftOf = Pick<BranchProps, "address" | "branch">;
 
@@ -47,9 +47,9 @@ function WithCommit({
         capabilities={capabilities}
         to="/projects/{address}/commit/{commit}"
         params={{ address, commit }}
-        className="text-accent"
+        className={`font-mono text-[12px] ${LINK}`}
       >
-        <CodeId>{commit.slice(0, 7)}</CodeId>
+        {commit.slice(0, 7)}
       </Link>
     </>
   );

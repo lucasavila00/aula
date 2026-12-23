@@ -98,7 +98,7 @@ import { RenameDialog } from "./rename-dialog.tsx";
 import { Threads } from "./threads.tsx";
 import { SURFACE } from "aula-ui/surface";
 import { UpLink } from "aula-ui/up-link";
-import { Chevron, CodeId, VideoList } from "./videos.tsx";
+import { Chevron, CodeId, LINK, VideoList } from "./videos.tsx";
 
 /** The namespace of the git views, as the server names it. */
 const NAMESPACE = "default";
@@ -108,8 +108,6 @@ const PAGE = "font-app text-[14px] leading-5 text-kumo-default";
 /** The focus ring of every control of a page: 2 px, 2 px out, in the brand colour. */
 const FOCUS =
   "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-kumo-brand";
-/** The look of a link in the text of a page. */
-const LINK = "text-kumo-link hover:underline";
 /** A list of names and values, with a long id that breaks at the edge of the screen. */
 const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5 wrap-anywhere";
 /** The focus ring of a link in a box that cuts what is out of it (the row of tabs, a list with round
@@ -276,6 +274,8 @@ function PageTabs<Id extends string>({
           if (tab != null) onTab?.(tab.id);
         }}
         listClassName="h-10 gap-1 border-kumo-line pb-0"
+        // Above the tab: the background of a tab under the mouse must not hide the line.
+        indicatorClassName="z-3 pointer-events-none"
         tabs={tabs.map(({ id, label: text, link, counter }) => ({
           value: id,
           label:
