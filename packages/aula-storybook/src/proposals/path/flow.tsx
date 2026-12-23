@@ -1,12 +1,15 @@
-// The mock to click through: each link of a page opens the page of its address, and Publish makes
-// the first version of the bicycle project. A link to a page that the mock does not have does nothing.
+// The mock to click through: each link of a page opens the page of its address, and Publish
+// and Close change the draft of the bicycle project. A link to a page that the mock does not have does nothing.
 import { Capabilities } from "@beff/diy";
+import type { DraftState } from "aula-cloud-core";
 import { useState } from "react";
 
-import type { CloudInertiaCapability, CloudShellCapability } from "../../../../aula-cloud-client/src/capabilities.ts";
+import type { CloudAppCapability, CloudShellCapability } from "../../../../aula-cloud-client/src/capabilities.ts";
 import { PageStory, storyCapabilities } from "../../cloud/inertia.tsx";
+import { http } from "../../happy-path/data.ts";
 import {
   bicycle,
+  diffsOf,
   draftHref,
   draftsHref,
   explainers,
@@ -16,12 +19,12 @@ import {
   projectHref,
   versionHref,
 } from "./data.ts";
-import { DraftPage, HomePage, ProjectPage, VersionPage, VideoPage } from "./pages.tsx";
+import { CodeDraftPage, DiffPage, DraftPage, HomePage, ProjectPage, VersionPage, VideoPage } from "./pages.tsx";
 
-type Bag = { readonly capabilities: Capabilities<CloudInertiaCapability> };
+type Bag = { readonly capabilities: Capabilities<CloudAppCapability> };
 
 /** The page at `href`, or null when the mock does not have it. */
-function pageAt({ capabilities }: Bag, href: string, projects: readonly MockProject[]) {
+function pageAt({ capabilities }: Bag, href: string, projects: readonly MockProject[], codeMode: boolean) {
   if (href === "/") return <HomePage capabilities={capabilities} projects={projects.map(({ row }) => row)} />;
   for (const project of projects) {
     const { repository } = project.row;
@@ -30,9 +33,12 @@ function pageAt({ capabilities }: Bag, href: string, projects: readonly MockProj
     if (href === draftsHref(repository)) return <ProjectPage {...at} tab="drafts" />;
     if (href === historyHref(repository)) return <ProjectPage {...at} tab="history" />;
     const draft = project.drafts.find(({ branch }) => href === draftHref(repository, branch));
+    if (draft != null && codeMode) return <CodeDraftPage key={href} {...at} draft={draft} />;
     if (draft != null) return <DraftPage key={href} {...at} draft={draft} />;
     const version = project.versions.find((one) => href === versionHref(repository, one.version.number));
     if (version != null) return <VersionPage key={href} {...at} version={version} />;
+    const diff = diffsOf(project).find((one) => one.href === href);
+    if (diff != null) return <DiffPage {...at} diff={diff} />;
     const video = project.videos.find((one) => one.href === href);
     if (video != null) return <VideoPage {...at} video={video} />;
   }
@@ -42,34 +48,38 @@ function pageAt({ capabilities }: Bag, href: string, projects: readonly MockProj
 interface FlowProps {
   /** The address of the first page. */
   readonly start: string;
-  /** Whether the bicycle project has its first version. */
-  readonly published: boolean;
+  /** The state of the draft of the bicycle project. */
+  readonly draft: DraftState;
+  readonly codeMode?: boolean | null | undefined;
   /** The bag that `PageStory` gives to a page. The mock makes its own: its links work. */
   readonly capabilities?: Capabilities<CloudShellCapability> | null | undefined;
 }
 
-function Pages({ start, published: startPublished }: FlowProps) {
+function Pages({ start, draft: startDraft, codeMode }: FlowProps) {
   const [href, setHref] = useState(start);
-  const [published, setPublished] = useState(startPublished);
-  const projects = [published ? bicycle.published : bicycle.draft, explainers, longNames];
+  const [draft, setDraft] = useState(startDraft);
+  const projects = [bicycle[draft], explainers, longNames];
   const { inertia } = storyCapabilities;
-  const capabilities = Capabilities.create<CloudInertiaCapability>({
+  const capabilities = Capabilities.create<CloudAppCapability>({
+    http,
+    clipboard: storyCapabilities.clipboard,
     inertia: {
       href: (link) => inertia.href(link),
       visit: (link) => {
         const next = inertia.href(link);
-        if (pageAt({ capabilities: storyCapabilities }, next, projects) == null) return;
+        if (pageAt({ capabilities: storyCapabilities }, next, projects, false) == null) return;
         setHref(next);
         window.scrollTo(0, 0);
       },
       post: async (path) => {
-        if (path === "/actions/draft/publish") setPublished(true);
+        if (path === "/actions/draft/publish") setDraft("published");
+        if (path === "/actions/draft/close") setDraft("closed");
       },
     },
   });
-  return pageAt({ capabilities }, href, projects);
+  return pageAt({ capabilities }, href, projects, codeMode === true);
 }
 
-export function Flow({ start, published }: FlowProps) {
-  return <PageStory<FlowProps> component={Pages} name="Mock" props={{ start, published }} />;
+export function Flow({ start, draft, codeMode }: FlowProps) {
+  return <PageStory<FlowProps> component={Pages} name="Mock" props={{ start, draft, codeMode }} />;
 }

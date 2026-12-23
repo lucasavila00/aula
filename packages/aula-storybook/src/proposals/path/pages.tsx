@@ -3,26 +3,30 @@
 // content is that of the app: its own components, with the same props.
 import type { Capabilities } from "@beff/diy";
 import { Button, DropdownMenu, Table, Text } from "@cloudflare/kumo";
-import { type Changes, dayTime, plural, type RepositoryRow } from "aula-cloud-core";
+import { type Changes, dayTime, plural, type RepositoryRow, videoChangesLine } from "aula-cloud-core";
 import { Link } from "aula-inertia/react";
 import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
 import { SURFACE } from "aula-ui/surface";
 import { type ReactNode, useState } from "react";
 
-import type { CloudInertiaCapability } from "../../../../aula-cloud-client/src/capabilities.ts";
-import { VideoChanges } from "../../../../aula-cloud-client/src/changes.tsx";
+import type { CloudAppCapability, CloudInertiaCapability } from "../../../../aula-cloud-client/src/capabilities.ts";
+import { VideoChanges, VideoChapterChanges } from "../../../../aula-cloud-client/src/changes.tsx";
 import { pageLink, visitHref } from "../../../../aula-cloud-client/src/links.ts";
+import { Branch } from "../../../../aula-cloud-client/src/pages.tsx";
 import { PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "../../../../aula-cloud-client/src/project.tsx";
 import { VideoList } from "../../../../aula-cloud-client/src/videos.tsx";
+import { codeMode } from "../../happy-path/data.ts";
 import {
   draftHref,
   draftsHref,
   historyHref,
+  type MockDiff,
   type MockDraft,
   type MockProject,
   type MockVersion,
   type MockVideo,
+  type PlayerPicture,
   projectHref,
   versionHref,
 } from "./data.ts";
@@ -143,11 +147,10 @@ export function ProjectPage({
                 {...pageLink(versionHref(repository, version.number))}
                 className="flex flex-col gap-1 px-4 py-3 hover:bg-kumo-tint"
               >
-                <span className="font-medium text-kumo-strong">
-                  Version {version.number} · {version.title}
-                </span>
+                <span className="font-medium text-kumo-strong">Version {version.number}</span>
                 <span className="text-kumo-subtle">
-                  {version.publishedBy} published it · {dayTime(version.date)}
+                  {version.publishedBy} published it · {dayTime(version.date)} · from the draft{" "}
+                  <span className="text-kumo-default">{version.title}</span>
                 </span>
                 <span>{version.number === 1 ? "The first version." : version.summary}</span>
               </Link>
@@ -214,71 +217,92 @@ function Review({
   );
 }
 
-/** The page of a draft: Publish is its one large button, and its menu has Rename and Close. */
+/** The actions of a draft: Publish is the one large button, and the menu has Rename and Close. */
+function DraftActions({
+  capabilities,
+  draft: { repository, branch, commit, name, state },
+}: Bag & { readonly draft: MockDraft }) {
+  return (
+    <div className="flex items-center gap-2">
+      {state !== "published" && (
+        <Button
+          variant="primary"
+          size="lg"
+          onClick={() =>
+            void capabilities.inertia.post("/actions/draft/publish", { repository, branch, commit, base: "none" })
+          }
+        >
+          Publish
+        </Button>
+      )}
+      {/* A menu is for two actions or more: a draft that is not open has only Rename. */}
+      {state === "open" ? (
+        <DropdownMenu>
+          <DropdownMenu.Trigger
+            render={
+              <Button
+                variant="ghost"
+                shape="square"
+                icon={<Icon name="dots" className="size-5" />}
+                aria-label={`More about ${name}`}
+              />
+            }
+          />
+          <DropdownMenu.Content align="end" sideOffset={6}>
+            <DropdownMenu.Item>Rename</DropdownMenu.Item>
+            <DropdownMenu.Item
+              variant="danger"
+              onClick={() => void capabilities.inertia.post("/actions/draft/close", { repository, branch, commit })}
+            >
+              Close
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu>
+      ) : (
+        <Button variant="secondary" size="lg">
+          Rename
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** The page of a draft. A published draft has the link of its version in its badge. */
 export function DraftPage({
   capabilities,
   project,
   draft,
 }: Bag & { readonly project: MockProject; readonly draft: MockDraft }) {
-  const { repository, branch, commit, name, state, version } = draft;
+  const { repository, name, state, version } = draft;
   return (
     <Page capabilities={capabilities} up={{ type: "Project", name: project.row.name, href: draftsHref(repository) }}>
       <LevelHead
         type={
           <>
-            Draft <DraftBadge state={state} />
+            Draft{" "}
+            <DraftBadge state={state}>
+              {version == null ? null : (
+                <>
+                  Published as{" "}
+                  <Link capabilities={capabilities} {...pageLink(versionHref(repository, version))} className={LINK}>
+                    version {version}
+                  </Link>
+                </>
+              )}
+            </DraftBadge>
           </>
         }
         title={name}
-        stacked={state !== "published"}
+        stacked
         below={
           <p className={FACTS}>
             <span>{draft.author}</span>
             <span aria-hidden="true">·</span>
             <span>{dayTime(draft.time)}</span>
-            {version != null && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>
-                  published as{" "}
-                  <Link capabilities={capabilities} {...pageLink(versionHref(repository, version))} className={LINK}>
-                    version {version}
-                  </Link>
-                </span>
-              </>
-            )}
           </p>
         }
       >
-        <div className="flex items-center gap-2">
-          {state !== "published" && (
-            <Button
-              variant="primary"
-              size="lg"
-              onClick={() =>
-                void capabilities.inertia.post("/actions/draft/publish", { repository, branch, commit, base: "none" })
-              }
-            >
-              Publish
-            </Button>
-          )}
-          <DropdownMenu>
-            <DropdownMenu.Trigger
-              render={
-                <Button
-                  variant="ghost"
-                  shape="square"
-                  icon={<Icon name="dots" className="size-5" />}
-                  aria-label={`More about ${name}`}
-                />
-              }
-            />
-            <DropdownMenu.Content align="end" sideOffset={6}>
-              <DropdownMenu.Item>Rename</DropdownMenu.Item>
-              {state === "open" && <DropdownMenu.Item variant="danger">Close</DropdownMenu.Item>}
-            </DropdownMenu.Content>
-          </DropdownMenu>
-        </div>
+        <DraftActions capabilities={capabilities} draft={draft} />
       </LevelHead>
       <Review
         capabilities={capabilities}
@@ -327,28 +351,154 @@ export function VersionPage({
   );
 }
 
-/** The page of a video. The level above a video of a draft is its draft, with its state; above a
- * published video it is the project. The player is a still picture of today. */
+/** The page of the changes of one video, of a draft or of a version: its head has the link to it. */
+export function DiffPage({
+  capabilities,
+  project,
+  diff: { video, from, draft, version },
+}: Bag & { readonly project: MockProject; readonly diff: MockDiff }) {
+  const { repository, name } = project.row;
+  const { link } = video;
+  return (
+    <Page
+      capabilities={capabilities}
+      up={{ type: "Project", name, href: draft == null ? historyHref(repository) : draftsHref(repository) }}
+    >
+      <LevelHead
+        type="Changes of a video"
+        title={video.title}
+        stacked
+        below={
+          <p className={FACTS}>
+            {draft != null && (
+              <span>
+                from the draft{" "}
+                <Link capabilities={capabilities} {...pageLink(draftHref(repository, draft.branch))} className={LINK}>
+                  {draft.name}
+                </Link>
+              </span>
+            )}
+            {version != null && (
+              <span>
+                in{" "}
+                <Link
+                  capabilities={capabilities}
+                  {...pageLink(versionHref(repository, version.version.number))}
+                  className={LINK}
+                >
+                  version {version.version.number}
+                </Link>
+              </span>
+            )}
+          </p>
+        }
+      >
+        {link != null && (
+          <Button variant="secondary" size="lg" onClick={() => visitHref(capabilities, link)}>
+            Watch
+          </Button>
+        )}
+      </LevelHead>
+      <section aria-label="Changes" className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <Text variant="heading">{from == null ? "The first version" : `Changes from ${from}`}</Text>
+          <p className="m-0">
+            {from == null ? plural(video.chapters.length, "chapter", "chapters") : videoChangesLine(video)}
+          </p>
+        </div>
+        <div className={`rounded-lg px-4 pt-3 pb-1 ${SURFACE}`}>
+          <VideoChapterChanges capabilities={capabilities} video={video} codeMode={false} many={false} />
+        </div>
+      </section>
+    </Page>
+  );
+}
+
+/** The page of a draft with code mode on: the same bar and the same head, with the ids. The rest is
+ * the page of the app, without its own bar and its own head. */
+export function CodeDraftPage({
+  capabilities,
+  project,
+  draft,
+}: {
+  readonly capabilities: Capabilities<CloudAppCapability>;
+  readonly project: MockProject;
+  readonly draft: MockDraft;
+}) {
+  const { repository, branch, commit, name, state } = draft;
+  const bar = {
+    ...codeMode.bar,
+    path: [{ kind: "project" as const, name: project.row.name, href: projectHref(repository) }],
+  };
+  return (
+    <Page capabilities={capabilities} up={{ type: "Project", name: project.row.name, href: draftsHref(repository) }}>
+      <LevelHead
+        type={
+          <>
+            Draft <DraftBadge state={state} />
+          </>
+        }
+        title={name}
+        stacked
+        below={
+          <p className={FACTS}>
+            <span className="font-mono text-[13px]">{branch}</span>
+            <span aria-hidden="true">·</span>
+            <span>{draft.author}</span>
+            <span aria-hidden="true">·</span>
+            <span>{dayTime(draft.time)}</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono text-[13px]">{commit.slice(0, 7)}</span>
+          </p>
+        }
+      >
+        <DraftActions capabilities={capabilities} draft={draft} />
+      </LevelHead>
+      <div className="[&_.aula-top-bar]:hidden [&_main]:p-0 [&_main>div>div:first-child]:hidden">
+        <Branch capabilities={capabilities} {...draft} bar={bar} />
+      </div>
+    </Page>
+  );
+}
+
+/** The page of a video. The level above it is the project. On a video of a draft the bar also says
+ * so, and has the way to the draft. The player is a still picture. */
 export function VideoPage({
   capabilities,
   project,
-  video: { title, picture, draft },
+  video: { title, picture, dark, draft },
 }: Bag & { readonly project: MockProject; readonly video: MockVideo }) {
   const { repository, name } = project.row;
-  const up: UpLevel =
-    draft == null
-      ? { type: "Project", name, href: projectHref(repository) }
-      : { type: "Draft", name: draft.name, href: draftHref(repository, draft.branch), state: draft.state };
   return (
     <div className="flex h-dvh flex-col bg-page-canvas">
-      <LevelBar capabilities={capabilities} up={up} full />
+      <LevelBar
+        capabilities={capabilities}
+        up={{ type: "Project", name, href: draft == null ? projectHref(repository) : draftsHref(repository) }}
+        draft={draft == null ? null : { href: draftHref(repository, draft.branch), state: draft.state }}
+        full
+      />
       <main className="min-h-0 flex-1 overflow-hidden">
-        <picture>
-          <source media="(max-width: 640px)" srcSet={picture.phone} />
-          <source media="(min-width: 1360px)" srcSet={picture.wide} />
-          <img src={picture.desktop} alt={`The player of ${title}`} className="block w-full" />
-        </picture>
+        <Still title={title} picture={picture} className="in-data-[mode=dark]:hidden" />
+        <Still title={title} picture={dark} className="hidden in-data-[mode=dark]:block" />
       </main>
     </div>
+  );
+}
+
+function Still({
+  title,
+  picture,
+  className,
+}: {
+  readonly title: string;
+  readonly picture: PlayerPicture;
+  readonly className: string;
+}) {
+  return (
+    <picture className={className}>
+      <source media="(max-width: 640px)" srcSet={picture.phone} />
+      <source media="(min-width: 1360px)" srcSet={picture.wide} />
+      <img src={picture.desktop} alt={`The player of ${title}`} className="block w-full" />
+    </picture>
   );
 }

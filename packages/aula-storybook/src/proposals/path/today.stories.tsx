@@ -5,7 +5,16 @@ import type { TopBarData } from "aula-cloud-core";
 import { Branch, Branches, History, Repository, Version, Video } from "../../../../aula-cloud-client/src/pages.tsx";
 import { PageStory, storyCapabilities } from "../../cloud/inertia.tsx";
 import * as happy from "../../happy-path/data.ts";
-import { bicycle, draftHref, explainers, longNames, type MockProject, type MockVideo, projectHref } from "./data.ts";
+import {
+  bankToday,
+  bicycle,
+  draftHref,
+  explainers,
+  longNames,
+  type MockProject,
+  type MockVideo,
+  projectHref,
+} from "./data.ts";
 
 const meta = {
   title: "Proposals/aula-cloud way up/Today",
@@ -98,7 +107,7 @@ const versionOf = (project: MockProject) => (
 const videoOf = (project: MockProject, at: number) => {
   const video = project.videos[at];
   if (video == null) throw new Error("the project has no such video");
-  const { phone, desktop, wide } = video.picture;
+  const { phone, desktop, wide } = project === explainers ? bankToday : video.picture;
   const picture = `<body style="margin:0"><picture><source media="(max-width: 640px)" srcset="${phone}"><source media="(min-width: 1360px)" srcset="${wide}"><img style="display:block;width:100%" src="${desktop}"></picture>`;
   return (
     <PageStory
@@ -120,9 +129,9 @@ const videoOf = (project: MockProject, at: number) => {
 export const Project: Story = { render: () => projectOf(bicycle.published) };
 export const ProjectDrafts: Story = { render: () => draftsOf(bicycle.published) };
 export const ProjectHistory: Story = { render: () => historyOf(bicycle.published) };
-export const Draft: Story = { render: () => draftOf(bicycle.draft) };
+export const Draft: Story = { render: () => draftOf(bicycle.open) };
 export const VersionPage: Story = { name: "Version", render: () => versionOf(bicycle.published) };
-export const VideoOfADraft: Story = { render: () => videoOf(bicycle.draft, 0) };
+export const VideoOfADraft: Story = { render: () => videoOf(bicycle.open, 0) };
 export const PublishedVideo: Story = { render: () => videoOf(bicycle.published, 1) };
 export const ManyProject: Story = { render: () => projectOf(explainers) };
 export const ManyDraft: Story = { render: () => draftOf(explainers) };

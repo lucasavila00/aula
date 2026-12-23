@@ -11,6 +11,7 @@ import {
   type Changes,
   changesLine,
   cloudApp,
+  type DraftState,
   type RepositoryRow,
   type TabVideo,
   type TabVideos,
@@ -25,7 +26,7 @@ const PICTURES = import.meta.glob<string>("./pictures/*.webp", { eager: true, im
 const pictureOf = (name: string): string => PICTURES[`./pictures/${name}.webp`] ?? "";
 
 /** A still picture of the player of today for each width: the page of a video shows it. */
-interface PlayerPicture {
+export interface PlayerPicture {
   readonly phone: string;
   readonly desktop: string;
   readonly wide: string;
@@ -36,11 +37,22 @@ const playerPicture = (name: string): PlayerPicture => ({
   wide: pictureOf(`${name}-1440`),
 });
 
+/** A page of the changes of one video, of a draft or of a version. */
+export interface MockDiff {
+  readonly href: string;
+  readonly video: VideoChange;
+  /** The version that the changes are from, or null for a first version. */
+  readonly from: string | null | undefined;
+  readonly draft?: MockDraft | null | undefined;
+  readonly version?: MockVersion | null | undefined;
+}
+
 /** A page of a video: its link, its title, and its draft when it is a video of a draft. */
 export interface MockVideo {
   readonly href: string;
   readonly title: string;
   readonly picture: PlayerPicture;
+  readonly dark: PlayerPicture;
   readonly draft?: MockDraft | null | undefined;
 }
 export type MockDraft = Omit<BranchProps, "bar">;
@@ -57,6 +69,13 @@ export interface MockProject {
   readonly videos: readonly MockVideo[];
 }
 
+const draftDiffHref = (repository: string, video: string, branch: string): string =>
+  cloudApp.href({ to: "/projects/{repository}/changes/{video}/{...branch}", params: { repository, video, branch } });
+const versionDiffHref = (repository: string, video: string, version: number): string =>
+  cloudApp.href({
+    to: "/projects/{repository}/history/{version}/changes/{video}",
+    params: { repository, video, version },
+  });
 export const projectHref = (repository: string): string =>
   cloudApp.href({ to: "/projects/{repository}", params: { repository } });
 export const draftsHref = (repository: string): string =>
@@ -74,12 +93,7 @@ const PUBLISHED = "2026-12-19T15:10:00Z";
 const HASH = { before: null, after: "8c41d07e6a" };
 
 /** The changes of a first version: each video is new. `words` has the narration of each chapter. */
-const allNew = (
-  repository: string,
-  branch: string,
-  videos: readonly TabVideo[],
-  words: readonly string[],
-): Changes => ({
+const allNew = (hrefOf: (video: string) => string, videos: readonly TabVideo[], words: readonly string[]): Changes => ({
   base: null,
   aula: null,
   many: false,
@@ -91,7 +105,7 @@ const allNew = (
     seconds,
     head: { changed: false, ...HASH },
     link,
-    href: `/projects/${repository}/changes/${id}/${branch}`,
+    href: hrefOf(id),
     chapters: chapters.map((chapter, at) => ({
       id: chapter.id,
       heading: chapter.heading,
@@ -116,7 +130,7 @@ function firstVersion({
   video,
   words,
   picture,
-  published,
+  state,
 }: {
   readonly repository: string;
   readonly name: string;
@@ -126,9 +140,11 @@ function firstVersion({
   /** The video, with no link. */
   readonly video: Omit<TabVideo, "link">;
   readonly words: readonly string[];
-  readonly picture: PlayerPicture;
-  readonly published: boolean;
+  readonly picture: string;
+  readonly state: DraftState;
 }): MockProject {
+  const published = state === "published";
+  const player = { title: video.title, picture: playerPicture(picture), dark: playerPicture(`${picture}-dark`) };
   const inDraft = `/r/${repository}/@${commit}/${video.id}/`;
   const onMain = `/r/${repository}/${video.id}/`;
   const withLink = (link: string): TabVideo => ({
@@ -144,7 +160,7 @@ function firstVersion({
     commit,
     author: ANA,
     time: TIME,
-    state: published ? "published" : "open",
+    state,
     version: published ? 1 : null,
     check: { state: "passed" },
     builds: [],
@@ -152,11 +168,11 @@ function firstVersion({
     commits: [{ commit, subject: draftName }],
     videos: [],
     current: current(inDraft),
-    changes: allNew(repository, branch, [withLink(inDraft)], words),
+    changes: allNew((id) => draftDiffHref(repository, id, branch), [withLink(inDraft)], words),
     changesFrom: "nothing",
     refused: null,
   };
-  const changes = allNew(repository, branch, [withLink(onMain)], words);
+  const changes = allNew((id) => versionDiffHref(repository, id, 1), [withLink(onMain)], words);
   const version: MockVersion = {
     repository,
     version: {
@@ -204,12 +220,12 @@ function firstVersion({
     versionRows: published ? [{ ...version.version, summary: changesLine(changes) }] : [],
     drafts: [draft],
     versions: published ? [version] : [],
-    videos: [{ href: inDraft, title, picture, draft }, ...(published ? [{ href: onMain, title, picture }] : [])],
+    videos: [{ ...player, href: inDraft, draft }, ...(published ? [{ ...player, href: onMain }] : [])],
   };
 }
 
 const BICYCLE = "How a bicycle stays up";
-const bicycleOf = (published: boolean): MockProject =>
+const bicycleOf = (state: DraftState): MockProject =>
   firstVersion({
     repository: "bicycle",
     name: BICYCLE,
@@ -234,22 +250,46 @@ const bicycleOf = (published: boolean): MockProject =>
       "The wheels move back below the weight, and the bicycle stands up again.",
       "At a higher speed, a small turn is sufficient.",
     ],
-    picture: playerPicture("bicycle"),
-    published,
+    picture: "bicycle",
+    state,
   });
-/** The project in which all has one name: before and after its first Publish. */
-export const bicycle = { draft: bicycleOf(false), published: bicycleOf(true) } as const;
+/** The project in which all has one name: by the state of its draft. */
+export const bicycle: { readonly [State in DraftState]: MockProject } = {
+  open: bicycleOf("open"),
+  published: bicycleOf("published"),
+  closed: bicycleOf("closed"),
+};
 
 const explainerDraft: MockDraft = happy.draft;
 const BANK = "/r/explainer-videos/bank-funding-and-solvency/";
-const bank = { title: "Bank Funding and Solvency", picture: playerPicture("bank") };
+const bank = {
+  title: "Bank Funding and Solvency",
+  picture: playerPicture("bank"),
+  dark: playerPicture("bank-dark"),
+};
+/** The player of today: its way up to the playlist has a "‹" too. */
+export const bankToday: PlayerPicture = playerPicture("bank-today");
+/** The version of the happy path. Its changes link to their pages of the version, not of the draft. */
+const explainerVersion: MockVersion = {
+  ...happy.version,
+  changes:
+    happy.version.changes == null
+      ? null
+      : {
+          ...happy.version.changes,
+          videos: happy.version.changes.videos.map((video) => ({
+            ...video,
+            href: versionDiffHref("explainer-videos", video.id, 3),
+          })),
+        },
+};
 /** The project with several videos and drafts. */
 export const explainers: MockProject = {
   row: { ...happy.project, name: happy.PROJECT_NAME },
   draftRows: happy.drafts.branches,
   versionRows: happy.history.versions,
   drafts: [explainerDraft],
-  versions: [happy.version],
+  versions: [explainerVersion],
   videos: [
     {
       ...bank,
@@ -286,6 +326,26 @@ export const longNames: MockProject = firstVersion({
     "Your bank says yes, but no money moves. The shop only has a promise.",
     "At night the banks add all the promises, and one sum moves.",
   ],
-  picture: playerPicture("card"),
-  published: false,
+  picture: "card",
+  state: "open",
 });
+
+/** The pages of the changes of one video that a project has. */
+export const diffsOf = ({ drafts, versions }: MockProject): readonly MockDiff[] => [
+  ...drafts.flatMap((draft) =>
+    (draft.changes?.videos ?? []).map((video) => ({
+      href: video.href ?? "",
+      video,
+      from: draft.changesFrom === "nothing" ? null : draft.changesFrom,
+      draft,
+    })),
+  ),
+  ...versions.flatMap((version) =>
+    (version.changes?.videos ?? []).map((video) => ({
+      href: video.href ?? "",
+      video,
+      from: version.version.number === 1 ? null : `version ${String(version.version.number - 1)}`,
+      version,
+    })),
+  ),
+];
