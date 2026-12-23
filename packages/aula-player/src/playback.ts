@@ -120,8 +120,7 @@ export interface Facts {
   clock: boolean;
   chapters: readonly TimelineChapter[];
   duration: number;
-  /** True when the last chapter of the video is drawn, and the video can end there: not while the
-   * asked start is after the end of a timeline that the build still makes (player.ts). */
+  /** True when the last chapter of the video is drawn: the video can end there. */
   last: boolean;
   /** True when the build has errors. */
   failed: boolean;

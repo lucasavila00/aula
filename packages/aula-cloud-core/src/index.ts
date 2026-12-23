@@ -41,7 +41,6 @@ export {
   changesLine,
   clockOf,
   codeUrl,
-  COMMITS_PER_PAGE,
   countLine,
   dayTime,
   plural,

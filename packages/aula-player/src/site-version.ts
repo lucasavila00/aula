@@ -8,11 +8,10 @@
 import { parseJson, settled } from "aula-engine/errors";
 
 import { RELOAD_MARK } from "./isolation/register.ts";
-import type { Moment } from "./player-events.ts";
 import { siteKey } from "./site-key.ts";
 
 /** What the version check uses of the page: the page passes `window`. */
-export type VersionPage = Pick<Window, "document" | "fetch" | "history" | "location" | "sessionStorage">;
+export type VersionPage = Pick<Window, "document" | "fetch" | "location" | "sessionStorage">;
 
 /** The site of the open page. */
 export interface OpenSite {
@@ -24,8 +23,8 @@ export interface OpenSite {
 
 /** The key of the version that the page loaded again for. */
 const LOADED_FOR = "aula-loaded-for";
-/** The key of a page that loaded again while the video was paused. */
-const PAUSED = "aula-paused";
+/** The key of a page that loaded again while its video played. */
+const PLAYS = "aula-plays";
 /** The time that the server has to answer. */
 const ANSWER_MS = 5000;
 
@@ -56,41 +55,32 @@ async function serverVersion(page: VersionPage, id: string, url: string): Promis
 /** The URL of a page with no fragment: the address that a load asks for. */
 const addressOf = (url: string): string | null | undefined => url.split("#")[0];
 
-/** Loads the page again at its URL, which keeps `moment` (`?t=<seconds>`). */
-function loadAgain(page: VersionPage, site: OpenSite, moment: Moment | null | undefined): void {
-  const { document, sessionStorage } = page;
-  if (moment != null) {
-    const next = new URL(document.URL);
-    next.searchParams.set("t", moment.seconds.toFixed(1));
-    page.history.replaceState(page.history.state, "", next);
-  }
-  const paused = siteKey(site.root, PAUSED);
-  if (moment == null || moment.plays) sessionStorage.removeItem(paused);
-  else sessionStorage.setItem(paused, "1");
+/** Loads the page again at its URL. With `plays`, its video plays after the load. */
+function loadAgain({ document, location, sessionStorage }: VersionPage, site: OpenSite, plays: boolean): void {
+  const key = siteKey(site.root, PLAYS);
+  if (plays) sessionStorage.setItem(key, "1");
+  else sessionStorage.removeItem(key);
   document.documentElement.setAttribute(RELOAD_MARK, document.URL);
-  page.location.reload();
+  location.reload();
 }
 
 /** Asks the server for the page at the URL of `page`, and loads it in full when the server has
  * another version of the site than the open page. True when the page loads again.
  *
  * It loads one time for each version of the server: when the page still has the old version after
- * that, it stays as it is. The URL keeps `moment` (`?t=<seconds>`); with no moment it stays.
+ * that, it stays as it is. The video starts from its start, and it plays when
+ * `plays` says that it played.
  *
  * The page works until the answer of its load comes. When the person opens another page in that time,
  * the load is for the page before it, so the page loads again at the new URL. */
-export async function loadNewVersion(
-  page: VersionPage,
-  site: OpenSite,
-  moment: () => Moment | null | undefined,
-): Promise<boolean> {
+export async function loadNewVersion(page: VersionPage, site: OpenSite, plays: () => boolean): Promise<boolean> {
   const { document, sessionStorage } = page;
   const url = document.URL;
   /** True when the page loads again already: at the URL that it has now. */
   const loads = (): boolean => {
     const asked = document.documentElement.getAttribute(RELOAD_MARK);
     if (asked == null) return false;
-    if (addressOf(asked) !== addressOf(document.URL)) loadAgain(page, site, moment());
+    if (addressOf(asked) !== addressOf(document.URL)) loadAgain(page, site, plays());
     return true;
   };
   if (loads()) return true;
@@ -98,7 +88,7 @@ export async function loadNewVersion(
   const open = versionIn(document, site.pageDataId);
   if (loads()) return true;
   // The person opened another page during the question: its answer counts.
-  if (addressOf(document.URL) !== addressOf(url)) return loadNewVersion(page, site, moment);
+  if (addressOf(document.URL) !== addressOf(url)) return loadNewVersion(page, site, plays);
   if (server == null || open == null) return false;
   const loadedFor = siteKey(site.root, LOADED_FOR);
   if (server === open) {
@@ -107,20 +97,15 @@ export async function loadNewVersion(
   }
   if (sessionStorage.getItem(loadedFor) === server) return false;
   sessionStorage.setItem(loadedFor, server);
-  loadAgain(page, site, moment());
+  loadAgain(page, site, plays());
   return true;
 }
 
-/** The moment where the page starts: the time of its URL (`?t=<seconds>`), which plays, but not when
- * `loadNewVersion` loaded a paused video again. Null with no time. Call it one time. */
-export function startMoment(
-  page: Pick<Window, "document" | "sessionStorage">,
-  root: string,
-): Moment | null | undefined {
-  const key = siteKey(root, PAUSED);
-  const paused = page.sessionStorage.getItem(key) != null;
-  page.sessionStorage.removeItem(key);
-  const asked = new URL(page.document.URL).searchParams.get("t");
-  if (asked == null || !/^[0-9]+(?:\.[0-9]+)?$/.test(asked)) return null;
-  return { seconds: Number(asked), plays: !paused };
+/** Whether the first video of the page plays: `loadNewVersion` loaded the page again while its video
+ * played. Call it one time. */
+export function startsPlaying({ sessionStorage }: Pick<Window, "sessionStorage">, root: string): boolean {
+  const key = siteKey(root, PLAYS);
+  const plays = sessionStorage.getItem(key) != null;
+  sessionStorage.removeItem(key);
+  return plays;
 }

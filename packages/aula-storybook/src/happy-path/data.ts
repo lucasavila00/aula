@@ -341,21 +341,18 @@ const videosOf = (commit: string, time: string, linkOf: (id: string) => string):
       chapters: chapters.map(([heading, seconds]) => {
         const from = start;
         start += seconds;
-        return { id: idOf(heading), heading, start: from, link: videoAt(linkOf(id), from) };
+        return { id: idOf(heading), heading, start: from, link: linkOf(id) };
       }),
       seconds: start,
     };
   }),
 });
 
-/** A video link that starts at `seconds`. */
-const videoAt = (link: string, seconds: number): string => `${link}?t=${String(Math.floor(seconds))}`;
-
 /** What the draft changes, with the links of `linkOf`. */
 const changesWith = (linkOf: (id: string) => string): Changes => {
   const chapterOf = (id: string, heading: string, seconds: number): ChapterChange => {
     const changed = heading === CHANGED_CHAPTER;
-    const link = videoAt(linkOf(VIDEO), seconds);
+    const link = linkOf(VIDEO);
     return {
       id,
       heading,
@@ -461,9 +458,7 @@ export const draft: BranchProps = {
   changes: changesWith(draftLink),
   changesFrom: "version 2",
   refused: null,
-  view: "changes",
 };
-export const draftVideos: BranchProps = { ...draft, view: "videos" };
 export const published: BranchProps = { ...draft, state: "published", version: 3 };
 export const codeMode: BranchProps = { ...draft, bar: { ...draft.bar, codeMode: true } };
 
@@ -494,7 +489,6 @@ export const drafts: BranchesProps = {
 export const video = (frame: string): VideoProps => ({
   ...page([...projectPath, { kind: "video", name: VIDEO_TITLE, href: videoLink(VIDEO) }]),
   repository: REPOSITORY,
-  video: VIDEO,
   title: VIDEO_TITLE,
   frame,
 });
@@ -521,7 +515,6 @@ export const version: VersionProps = {
   check: { state: "passed" },
   current: videosOf(VERSION_3, PUBLISHED, videoLink),
   changes,
-  view: "changes",
 };
 
 export const history: HistoryProps = {

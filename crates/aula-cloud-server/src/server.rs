@@ -14,7 +14,7 @@ use axum::response::Response;
 use axum::routing::any;
 use reqwest::redirect::Policy;
 use sqlx::SqlitePool;
-use tokio::sync::{Notify, Semaphore};
+use tokio::sync::{Mutex, Notify, Semaphore};
 use tower::ServiceExt as _;
 
 use crate::answer::{Failure, ISOLATION};
@@ -39,6 +39,8 @@ pub struct Server {
     pub slots: Arc<Semaphore>,
     /// Tells who waits that a build ended.
     pub ended: Notify,
+    /// The locks of the refreshes: a grant has the one at its id modulo the length.
+    pub refreshes: [Mutex<()>; 64],
 }
 
 /// The most memory of a run of the aula program.
@@ -47,7 +49,8 @@ const MEMORY: u64 = 4 << 30;
 const TIME: Duration = Duration::from_secs(15 * 60);
 
 impl Server {
-    /// The server of `settings`, and its folders. The builds that ran when it stopped are ended.
+    /// The server of `settings`, and its folders. The builds that ran when it stopped, and those
+    /// whose files are gone, are stopped.
     pub async fn open(settings: Settings, web_app: WebApp) -> Result<Arc<Self>, Failure> {
         fs::create_dir_all(&settings.data)?;
         let database = database::open(&settings.data).await?;
@@ -79,8 +82,9 @@ impl Server {
             install,
             slots,
             ended: Notify::new(),
+            refreshes: std::array::from_fn(|_| Mutex::new(())),
         };
-        builds::stop_interrupted(&server).await?;
+        builds::stop_unfinished(&server).await?;
         Ok(Arc::new(server))
     }
 }

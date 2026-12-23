@@ -41,7 +41,7 @@ export function voiceScript(isolationWorker: string, isolationError: Record<stri
  * not on the server any more. It is inline, because the entry script can be one of those files. */
 export function versionScript(): string {
   return headScript(`import { loadNewVersion } from "./src/site-version.ts";
-void loadNewVersion(window, { root: document.baseURI, pageDataId: ${JSON.stringify(PAGE_DATA_ID)} }, () => null);
+void loadNewVersion(window, { root: document.baseURI, pageDataId: ${JSON.stringify(PAGE_DATA_ID)} }, () => false);
 `);
 }
 

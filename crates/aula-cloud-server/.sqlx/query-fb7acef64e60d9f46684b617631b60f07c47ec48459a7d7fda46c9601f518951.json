@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, client, scope, upstream, expires_at FROM oauth_grants\n           WHERE (refresh = ?1 OR previous_refresh = ?1) AND expires_at > ?2",
+  "query": "SELECT id, client, redirect_uri, scope, code_challenge, code_used FROM oauth_grants\n           WHERE code = ? AND expires_at > ?",
   "describe": {
     "columns": [
       {
@@ -26,8 +26,19 @@
         }
       },
       {
-        "name": "scope",
+        "name": "redirect_uri",
         "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "oauth_grants",
+            "name": "redirect_uri"
+          }
+        }
+      },
+      {
+        "name": "scope",
+        "ordinal": 3,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -37,24 +48,24 @@
         }
       },
       {
-        "name": "upstream",
-        "ordinal": 3,
+        "name": "code_challenge",
+        "ordinal": 4,
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "oauth_grants",
-            "name": "upstream"
+            "name": "code_challenge"
           }
         }
       },
       {
-        "name": "expires_at",
-        "ordinal": 4,
+        "name": "code_used",
+        "ordinal": 5,
         "type_info": "Integer",
         "origin": {
           "Table": {
             "table": "oauth_grants",
-            "name": "expires_at"
+            "name": "code_used"
           }
         }
       }
@@ -67,8 +78,9 @@
       false,
       false,
       false,
+      true,
       false
     ]
   },
-  "hash": "9f7b63210e7cc263707b260c1b7c3eed6dd896df6a77852f2418cede17162c5e"
+  "hash": "fb7acef64e60d9f46684b617631b60f07c47ec48459a7d7fda46c9601f518951"
 }

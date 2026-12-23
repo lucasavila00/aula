@@ -36,7 +36,7 @@ import type { Place, Router } from "./route.ts";
 import { getPoolMemoized, getVoiceLoadsMemoized } from "./pool/page-pool.ts";
 import { prepareVoice } from "./narrator/page-narrator.ts";
 import { createPlayer } from "./player.ts";
-import { type Moment, playerEvents } from "./player-events.ts";
+import { playerEvents } from "./player-events.ts";
 import { getSplashMemoized } from "./splash/splash.ts";
 import { getSideMemoized } from "./page-views.ts";
 import { getSlidesMemoized } from "./slides.ts";
@@ -60,9 +60,9 @@ type PageCapabilities = Capabilities<PageIo>;
 /** The app of a page: the props of its React part, and its start on the URL. */
 export interface App {
   shell: Shell;
-  /** Opens the video and the view of the URL of `router`, and follows its changes. The first video
-   * starts at `startAt`. */
-  start(router: Router, startAt?: Moment | null | undefined): void;
+  /** Opens the video and the view of the URL of `router`, and follows its changes. With
+   * `plays`, the first video plays. */
+  start(router: Router, plays: boolean): void;
 }
 
 /** The list of a page with no files. */
@@ -84,10 +84,9 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   const commit = typeof commitEnv === "string" ? commitEnv : "";
   splash.start();
   /** The list of videos and the chosen video: `send` changes it. `start` gives it the place of
-   * the URL. */
+   * the URL, and says if the first video plays (`firstPlays`). */
   let state: Workspace = startWorkspace(null, "video");
-  let startAt: Moment | null | undefined = null;
-  let startedAt = false;
+  let firstPlays = false;
   const current = () => (state.kind === "open" ? capabilities.files.files() : null);
   // The UI (src/ui/) does the effects of the voice setting through the app: the downloads of a
   // pick, the player's wait for the new voice, and the build with the new setting.
@@ -181,11 +180,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
           built.voices(voiceChoice(page.ui.state), player.place());
         } else if (capabilities.page.player === "full") void capabilities.assets.hosted(site.weights);
         page.pick(effect.name);
-        if (startAt == null || startedAt) player.choose(effect.name, effect.play);
-        else {
-          startedAt = true;
-          player.choose(effect.name, effect.play || startAt.plays, startAt.seconds);
-        }
+        player.choose(effect.name, effect.play || firstPlays);
+        firstPlays = false;
         return;
       case "play":
         player.play();
@@ -240,16 +236,9 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   /** The video of the URL: null on a page of the list. */
   const openVideo = (): string | null | undefined =>
     state.kind === "open" && state.chosen.kind === "chosen" && pageView(state) !== "list" ? state.chosen.name : null;
-  /** Where the video of the URL is: null when it is at its start and does not play. */
-  const videoMoment = (): Moment | null | undefined => {
-    if (openVideo() == null) return null;
-    if (startAt != null && !startedAt) return startAt;
-    const now = { seconds: player.position(), plays: player.plays() };
-    return now.plays || now.seconds > 0 ? now : null;
-  };
   const events = playerEvents(
     capabilities.page.events,
-    () => ({ video: openVideo(), moment: videoMoment }),
+    () => openVideo() != null && (firstPlays || player.plays()),
     (crash) => {
       send({ type: "crashed", crash });
     },
@@ -335,9 +324,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   });
   return {
     shell,
-    start: (router, at) => {
-      startAt = at == null ? null : at;
-      startedAt = false;
+    start: (router, plays) => {
+      firstPlays = plays;
       /** The URL is at `place`: the workspace and the slides follow it. */
       const placed = (place: Place): void => {
         send({ type: "url changed", name: place.video, view: place.view });

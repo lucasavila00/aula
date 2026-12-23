@@ -20,7 +20,6 @@ import {
   codeMode,
   draft,
   drafts,
-  draftVideos,
   history,
   home,
   http,
@@ -98,7 +97,10 @@ export const DraftChanges = {
 } satisfies Story;
 export const DraftVideos = {
   name: "Draft: Videos",
-  render: () => <PageStory component={Branch} name="Branch" props={{ ...draftVideos, ...bag }} />,
+  render: () => <PageStory component={Branch} name="Branch" props={{ ...draft, ...bag }} />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("tab", { name: "Videos" }));
+  },
 } satisfies Story;
 export const DraftPublished = {
   name: "Draft published",

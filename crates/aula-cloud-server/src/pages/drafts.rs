@@ -5,8 +5,7 @@ use std::collections::HashMap;
 
 use aula_cloud_contract::{
     BranchPath, BranchProps, BranchRow, BranchVideo, BranchVideoPath, BranchesProps, CommitDetail,
-    CommitPath, CommitProps, CommitRow, CommitsProps, CommitsQuery, DiffFrom, PageView,
-    RepositoryPath, VideoDiffProps, ViewQuery,
+    CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, RepositoryPath, VideoDiffProps,
 };
 use aula_git_server::{CommitId, DraftState, Version};
 use aula_inertia::{Reply, Request, redirect};
@@ -18,11 +17,12 @@ use super::view::{
 };
 use crate::records::{Build, current, name_of, newest};
 
-const COMMITS_PER_PAGE: usize = 30;
+/// The commits of the page of a history, and those that **Show more** adds.
+const COMMITS: usize = 30;
 
 pub fn draft_href(repository: &str, branch: &str) -> String {
     let path = BranchPath { repository: repository.to_owned(), branch: branch.to_owned() };
-    aula_cloud_contract::DRAFT.href(&path, &ViewQuery::default())
+    aula_cloud_contract::DRAFT.href(&path, &())
 }
 
 fn video_href(repository: &str, branch: &str, video: &str) -> String {
@@ -89,17 +89,16 @@ pub async fn draft(
     app: WebApp,
     request: Request,
     path: BranchPath,
-    query: ViewQuery,
+    (): (),
 ) -> Result<BranchProps, Reply> {
     let view = View::of(&app, &request).await?;
-    draft_page(&view, &path, query.view.unwrap_or_default(), None).await
+    draft_page(&view, &path, None).await
 }
 
 /// The page of a draft. `refused` says why its action was refused.
 pub async fn draft_page(
     view: &View,
     path: &BranchPath,
-    shown: PageView,
     refused: Option<String>,
 ) -> Result<BranchProps, Reply> {
     let server = &view.server;
@@ -163,7 +162,6 @@ pub async fn draft_page(
         changes,
         refused,
         behind: behind(server, site.as_ref()),
-        view: shown,
         branch: branch.to_owned(),
     })
 }
@@ -208,30 +206,38 @@ pub async fn commits(
     app: WebApp,
     request: Request,
     path: BranchPath,
-    query: CommitsQuery,
+    (): (),
 ) -> Result<CommitsProps, Reply> {
-    let view = View::of(&app, &request).await?;
+    commits_page(&View::of(&app, &request).await?, &path, 0).await
+}
+
+/// The first commits of the history of a branch: `shown`, and the next ones.
+pub async fn commits_page(
+    view: &View,
+    path: &BranchPath,
+    shown: usize,
+) -> Result<CommitsProps, Reply> {
+    let server = &view.server;
     let project = view.project(&path.repository)?;
     if project.refs.branch(&path.branch).is_none() {
         return Err(missing("no draft at this link"));
     }
-    let offset = query.offset.and_then(whole).unwrap_or_default();
-    let mut log = reading(|| project.log(&path.branch, offset, COMMITS_PER_PAGE + 1))?;
-    let has_more = log.len() > COMMITS_PER_PAGE;
-    log.truncate(COMMITS_PER_PAGE);
+    let count = shown.saturating_add(COMMITS);
+    let mut log = reading(|| project.log(&path.branch, 0, count.saturating_add(1)))?;
+    let has_more = log.len() > count;
+    log.truncate(count);
     let mut commits = Vec::new();
     for commit in log {
-        let builds = app.server.builds_of(&project.id, commit.id.as_str()).await?;
-        commits.push(row_of(&commit, app.server.check(&builds)?));
+        let builds = server.builds_of(&project.id, commit.id.as_str()).await?;
+        commits.push(row_of(&commit, server.check(&builds)?));
     }
     Ok(CommitsProps {
         bar: view.bar_of_project(&project.id),
-        name: app.server.branch_name(&project.id, &path.branch).await?,
+        name: server.branch_name(&project.id, &path.branch).await?,
         repository: project.id,
         repository_name: project.name,
-        branch: path.branch,
+        branch: path.branch.clone(),
         commits,
-        offset,
         has_more,
     })
 }

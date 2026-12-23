@@ -16,6 +16,7 @@
     "aula-voice": "workspace:*"
   },
   "devDependencies": {
+    "@modelcontextprotocol/conformance": "0.2.0",
     "esbuild-wasm": "^0.28.2"
   }
 }

@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use aula_cloud_contract::{
-    BuildDetail, BuildPath, BuildProps, BuildRow, BuildsProps, BuildsQuery, DeploymentRow,
-    DeploymentsProps, RepositoryBuildsProps, RepositoryDeploymentsProps, RepositoryPath,
+    BuildDetail, BuildPath, BuildProps, BuildRow, BuildsProps, DeploymentRow, DeploymentsProps,
+    RepositoryBuildsProps, RepositoryDeploymentsProps, RepositoryPath,
 };
 use aula_git_server::{CommitId, RepositoryId, Version};
 use aula_inertia::{Reply, Request};
@@ -20,10 +20,8 @@ async fn list(
     view: &View,
     repository: Option<&str>,
     branch: Option<&str>,
-    query: &BuildsQuery,
 ) -> Result<(Vec<Build>, HashMap<String, Vec<Version>>), Reply> {
-    let before = query.before.as_deref().filter(|before| !before.is_empty());
-    let mut builds = view.server.builds(repository, branch, before).await?;
+    let mut builds = view.server.builds(repository, branch).await?;
     builds.retain(|build| !view.is_archived(&build.repository));
     let mut versions = HashMap::new();
     for build in builds.iter().filter(|build| build.branch == "main") {
@@ -35,12 +33,8 @@ async fn list(
     Ok((builds, versions))
 }
 
-async fn build_rows(
-    view: &View,
-    repository: Option<&str>,
-    query: &BuildsQuery,
-) -> Result<Vec<BuildRow>, Reply> {
-    let (builds, versions) = list(view, repository, None, query).await?;
+async fn build_rows(view: &View, repository: Option<&str>) -> Result<Vec<BuildRow>, Reply> {
+    let (builds, versions) = list(view, repository, None).await?;
     let rows = builds.iter().map(|build| {
         let versions = versions.get(&build.repository).map_or(&[][..], Vec::as_slice);
         view.row_of(build, versions)
@@ -51,9 +45,8 @@ async fn build_rows(
 async fn deployment_rows(
     view: &View,
     repository: Option<&str>,
-    query: &BuildsQuery,
 ) -> Result<Vec<DeploymentRow>, Reply> {
-    let (builds, versions) = list(view, repository, Some("main"), query).await?;
+    let (builds, versions) = list(view, repository, Some("main")).await?;
     let rows = builds.iter().map(|build| {
         let versions = versions.get(&build.repository).map_or(&[][..], Vec::as_slice);
         let version = versions.iter().find(|version| version.commit.as_str() == build.commit);
@@ -63,14 +56,9 @@ async fn deployment_rows(
     Ok(rows.collect())
 }
 
-pub async fn builds(
-    app: WebApp,
-    request: Request,
-    (): (),
-    query: BuildsQuery,
-) -> Result<BuildsProps, Reply> {
+pub async fn builds(app: WebApp, request: Request, (): (), (): ()) -> Result<BuildsProps, Reply> {
     let view = View::of(&app, &request).await?;
-    let builds = build_rows(&view, None, &query).await?;
+    let builds = build_rows(&view, None).await?;
     Ok(BuildsProps { bar: view.bar_of_home(), repository: None, builds })
 }
 
@@ -78,10 +66,10 @@ pub async fn deployments(
     app: WebApp,
     request: Request,
     (): (),
-    query: BuildsQuery,
+    (): (),
 ) -> Result<DeploymentsProps, Reply> {
     let view = View::of(&app, &request).await?;
-    let deployments = deployment_rows(&view, None, &query).await?;
+    let deployments = deployment_rows(&view, None).await?;
     Ok(DeploymentsProps { bar: view.bar_of_home(), repository: None, deployments })
 }
 
@@ -89,13 +77,13 @@ pub async fn repository_builds(
     app: WebApp,
     request: Request,
     path: RepositoryPath,
-    query: BuildsQuery,
+    (): (),
 ) -> Result<RepositoryBuildsProps, Reply> {
     let view = View::of(&app, &request).await?;
     let project = view.project(&path.repository)?;
     Ok(RepositoryBuildsProps {
         bar: view.bar_of_project(&project.id),
-        builds: build_rows(&view, Some(&project.id), &query).await?,
+        builds: build_rows(&view, Some(&project.id)).await?,
         repository: project.id,
         repository_name: project.name,
     })
@@ -105,13 +93,13 @@ pub async fn repository_deployments(
     app: WebApp,
     request: Request,
     path: RepositoryPath,
-    query: BuildsQuery,
+    (): (),
 ) -> Result<RepositoryDeploymentsProps, Reply> {
     let view = View::of(&app, &request).await?;
     let project = view.project(&path.repository)?;
     Ok(RepositoryDeploymentsProps {
         bar: view.bar_of_project(&project.id),
-        deployments: deployment_rows(&view, Some(&project.id), &query).await?,
+        deployments: deployment_rows(&view, Some(&project.id)).await?,
         repository: project.id,
         repository_name: project.name,
     })
