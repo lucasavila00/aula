@@ -43,10 +43,11 @@ async function installed(programs: Readonly<Record<string, string>>) {
 }
 
 const isCommit = `[ "$*" = --commit ] && echo ${COMMIT} && exit 0`;
-const text = `aula is a native program. Download it from
+const system = `${process.platform === "darwin" ? "macos" : process.platform}-${process.arch}`;
+const text = `aula is a native program. Download it for your system from
 https://github.com/lucasavila00/aula/releases/tag/v1.2.3
 check its SHA-256, put it on PATH as \`aula-1.2.3\`, then run your command again.
-The file is aula-1.2.3-linux-x64.tar.gz. Its SHA-256 is in SHA256SUMS.
+The file for this system is aula-1.2.3-${system}.tar.gz. Its SHA-256 is in SHA256SUMS.
 `;
 
 test("the program gets the arguments, the environment and stdin, and gives the output and the exit code", async () => {

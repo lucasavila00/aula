@@ -12,7 +12,7 @@ import { faviconLink } from "aula-engine/mark";
 import { PAGE_STYLE } from "aula-engine/page-tokens";
 import { KUMO_BODY } from "aula-ui/kumo";
 
-import { PROGRAM_TARGET, TARGET_ARGS } from "./program-target.ts";
+import { SERVER_TARGET } from "./program-target.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const context = path.join(root, "target/cloud-image");
@@ -54,11 +54,11 @@ ${faviconLink(readFileSync(fileURLToPath(import.meta.resolve("aula-engine/mark.s
 }
 
 run("pnpm", ["--filter", "aula-cloud-client", "build"]);
-run("cargo", ["build", "--release", "--locked", "-p", "aula-cloud-server", ...TARGET_ARGS]);
+run("cargo", ["build", "--release", "--locked", "-p", "aula-cloud-server", "--target", SERVER_TARGET]);
 rmSync(context, { recursive: true, force: true });
 mkdirSync(context, { recursive: true });
 copyFileSync(
-  path.join(root, "target", PROGRAM_TARGET, "release/aula-cloud-server"),
+  path.join(root, "target", SERVER_TARGET, "release/aula-cloud-server"),
   path.join(context, "aula-cloud-server"),
 );
 cpSync(path.join(root, "packages/aula-cloud-client/dist/app"), path.join(context, "app"), {

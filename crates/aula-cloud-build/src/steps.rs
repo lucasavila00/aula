@@ -7,6 +7,8 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+use crate::Finding;
+
 /// A step of a build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Step {
@@ -58,6 +60,8 @@ pub struct StepTime {
 pub struct Report<T> {
     /// The steps that ran, in order. When the result is a failure, the last one failed.
     pub steps: Vec<StepTime>,
+    /// The warnings of the check. A build that failed after its check has them too.
+    pub warnings: Vec<Finding>,
     /// What it made, or why it made nothing.
     pub result: Result<T, Failure>,
 }
@@ -119,11 +123,13 @@ pub(crate) struct Steps<F> {
     now: Option<(Step, Instant)>,
     times: Vec<StepTime>,
     phases: Option<Vec<StepTime>>,
+    /// The warnings of the check.
+    pub warnings: Vec<Finding>,
 }
 
 impl<F: FnMut(Step)> Steps<F> {
     pub fn new(started: F) -> Self {
-        Self { started, now: None, times: Vec::new(), phases: None }
+        Self { started, now: None, times: Vec::new(), phases: None, warnings: Vec::new() }
     }
 
     /// Ends the step that runs, and starts `step`.
@@ -140,7 +146,7 @@ impl<F: FnMut(Step)> Steps<F> {
 
     pub fn end<T>(mut self, result: Result<T, Failure>) -> Report<T> {
         self.close();
-        Report { steps: self.times, result }
+        Report { steps: self.times, warnings: self.warnings, result }
     }
 
     fn close(&mut self) {

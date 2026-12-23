@@ -22,6 +22,7 @@ export type {
   AulaProgram,
   BuildBuilt,
   BuildError,
+  BuildWarning,
   BuildFailed,
   BuildCdn,
   BuildMetadata,

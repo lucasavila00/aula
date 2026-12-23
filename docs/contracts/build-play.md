@@ -76,10 +76,10 @@ interface AulaProgram {
 
 The program is in the release `v<version>` of aula on GitHub: `https://github.com/lucasavila00/aula/releases/download/v<version>/<file>`. `<version>` must be exactly `x.y.z`, with an optional prerelease.
 
-| File                              | What it is                                                                                                                              |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `aula-<version>-linux-x64.tar.gz` | An archive with the program `aula-<version>`, and the folder `aula-<version>-licenses` with the licenses of all that is in the program. |
-| `SHA256SUMS`                      | One line for the archive: its SHA-256 in lowercase hexadecimal, two spaces and its name.                                                |
+| File | What it is |
+| --- | --- |
+| `aula-<version>-<system>.tar.gz`, where the system is `linux-x64`, `linux-arm64` or `macos-arm64` | An archive with the program `aula-<version>`, and the folder `aula-<version>-licenses` with the licenses of all that is in the program. |
+| `SHA256SUMS` | One line for each archive: its SHA-256 in lowercase hexadecimal, two spaces and its name. |
 
 The host checks the SHA-256 of the archive before it uses the program. A build fails when a file is not there or has another SHA-256.
 
@@ -177,6 +177,8 @@ interface BuildFailed {
   result: "failed";
   /** The errors of the check. One or more. */
   errors: BuildError[];
+  /** The warnings of the check. */
+  warnings?: BuildWarning[];
   /** The time of the check, in milliseconds. */
   times: { check: number };
 }
@@ -187,6 +189,8 @@ interface BuildBuilt {
   /** The version of the aula CLI that wrote the file. */
   aula: string;
   result: "built";
+  /** The warnings of the check. They do not stop a build. */
+  warnings?: BuildWarning[];
   /** The time of each phase, in milliseconds. */
   times: { check: number; site: number };
   /** What the site lists. */
@@ -210,6 +214,12 @@ interface BuildError {
   message: string;
   /** How to fix it. */
   fix: string | null;
+}
+
+/** One warning of the check: the same findings as `aula check` prints. */
+interface BuildWarning extends BuildError {
+  /** The name of the rule. Null: the finding has no rule. */
+  rule: string | null;
 }
 
 /** What the site lists. */
@@ -248,6 +258,8 @@ interface BuildCdn {
   bytes: number;
 }
 ```
+
+A field with `?` is newer than the first release of contract 1. The CLI always writes it. When it is not there, an older aula wrote the file: the host reads `warnings` as no warnings.
 
 ### The site folder
 
