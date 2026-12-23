@@ -1,11 +1,11 @@
 name: aula program
 
-# The aula program of a release, built one time for a run, for each system of `systems`: linux-x64,
-# linux-arm64 and macos-arm64. Each job builds the program on its own system, packs it and
+# The aula program of a release for Linux, built one time for a run, for each system of `systems`: linux-x64
+# and linux-arm64. program-macos.yml has the program for macOS. Each job builds the program on its own system, packs it and
 # starts it (packages/dev-scripts/pack-program.sh), and gives the artifact `program-<system>`. On arm64, one test
 # then exports a video: it uses V8, the engine, the voice and the drawing, so it shows that the program is
 # linked correctly. All the other tests of the program run on Linux x64 (ci.yml). The jobs of a
-# workflow that calls this one get the program with .github/actions/program. publish.yml puts the three
+# workflow that calls this one get the program with .github/actions/program. publish.yml puts the programs
 # in the release.
 on:
   workflow_call:
@@ -21,8 +21,7 @@ permissions:
 jobs:
   program:
     name: ${{ matrix.system }}
-    # The program is for macOS 15 and later (.cargo/config.toml).
-    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm","macos-arm64":"macos-26"}')[matrix.system] }}
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm"}')[matrix.system] }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -34,7 +33,7 @@ jobs:
         with:
           rust: "true"
       - uses: ./.github/actions/v8
-      - run: bash packages/dev-scripts/pack-program.sh "$RUNNER_TEMP/program"
+      - run: bash packages/dev-scripts/pack-program.sh ${{ matrix.system }} "$RUNNER_TEMP/program"
       - if: matrix.system != 'linux-x64'
         uses: ./.github/actions/asset-cache
         with:

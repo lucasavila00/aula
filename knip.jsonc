@@ -42,6 +42,7 @@
         "pack-sizes-check.ts",
         "types-pack-check.ts",
         "program-licenses.ts",
+        "mac-program-check.ts",
         "phonon-voices.ts",
         "cloud-fixtures.ts",
         "build-host/speech.ts",

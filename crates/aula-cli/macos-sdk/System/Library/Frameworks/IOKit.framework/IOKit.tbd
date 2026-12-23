@@ -1,0 +1,16 @@
+# The functions of IOKit that the aula program names. Refer to packages/dev-scripts/build-aula.ts.
+--- !tapi-tbd
+tbd-version:     4
+targets:         [ arm64-macos ]
+install-name:    '/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit'
+exports:
+  - targets:     [ arm64-macos ]
+    symbols:
+      - _IOServiceMatching
+      - _IOIteratorNext
+      - _IOObjectRelease
+      - _IORegistryEntryCreateCFProperty
+      - _IORegistryEntryGetName
+      - _IOServiceGetMatchingServices
+      - _kIOMasterPortDefault
+...

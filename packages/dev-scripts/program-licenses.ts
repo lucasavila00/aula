@@ -1,5 +1,5 @@
-// `node packages/dev-scripts/program-licenses.ts <folder>` (pack-program.sh, after `pnpm build:aula`): writes
-// the licenses of all that is in the aula program into <folder>:
+// `node packages/dev-scripts/program-licenses.ts <target> <folder>` (pack-program.sh, after `pnpm build:aula`):
+// writes the licenses of all that is in the aula program for <target> into <folder>:
 // - the license files of the player that the program has: the npm packages of the page, and eSpeak NG, Skia
 //   PathOps, misaki, spaCy, the fonts, Phonon and the Rust crates of the wasm. The commands use the
 //   same engine and data (packages/aula-player/vite.ts);
@@ -18,11 +18,10 @@ import * as esbuild from "esbuild-wasm";
 
 import { bundleBare } from "../aula-cli/scripts/build-bare.ts";
 import { writeRustLicenses } from "../aula-engine/scripts/rust-licenses.ts";
-import { PROGRAM_TARGET } from "./program-target.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
-const out = process.argv[2];
-if (out == null) throw new Error("usage: program-licenses.ts <folder>");
+const [target, out] = process.argv.slice(2);
+if (target == null || out == null) throw new Error("usage: program-licenses.ts <target> <folder>");
 mkdirSync(out, { recursive: true });
 
 const player = join(root, "crates/aula-cli/dist/dist/web/site/aula-npm");
@@ -42,13 +41,13 @@ writeFileSync(
 
 writeRustLicenses(root, join(out, "rust-program-LICENSES.txt"), {
   roots: ["aula-cli"],
-  target: PROGRAM_TARGET,
+  target,
   intro:
     "The Rust crates compiled into the aula program, each with its license and the license files of its source.\n\n",
 });
 const toolchain = execFileSync("rustc", ["--print", "sysroot"], { cwd: root, encoding: "utf8" }).trim();
 cpSync(join(toolchain, "share/doc/rust/COPYRIGHT-library.html"), join(out, "rust-std-COPYRIGHT.html"));
-if (process.platform === "linux") {
+if (target.endsWith("-musl")) {
   cpSync(join(root, "packages/aula-engine/licenses/musl-1.2.5/COPYRIGHT"), join(out, "musl-COPYRIGHT.txt"));
 }
 cpSync(join(root, "LICENSE"), join(out, "aula-LICENSE.txt"));

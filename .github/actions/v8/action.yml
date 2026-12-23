@@ -1,27 +1,37 @@
 name: Get what the aula program links
 description: >
-  The prebuilt library of V8 for this system, which crates/aula-build links, from the Actions cache or
+  The prebuilt library of V8 for the target, which crates/aula-build links, from the Actions cache or
   from the release of rusty_v8, with its SHA-256 checked. The version is that of the `v8` crate in
-  crates/aula-build/Cargo.toml: change the version and the hashes together. On Linux, also musl.
+  crates/aula-build/Cargo.toml: change the version and the hashes together. Also what links the target: musl, or the linker for macOS.
+
+inputs:
+  target:
+    description: The target of cargo. The default is that of the aula program for this computer, with musl.
+    default: ""
 
 runs:
   using: composite
   steps:
+    - id: target
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: echo "name=${TARGET:-$(uname -m)-unknown-linux-musl}" >> "$GITHUB_OUTPUT"
     - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: ~/.cache/aula/v8
-        key: v8-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/actions/v8/action.yml') }}
+        key: v8-${{ steps.target.outputs.name }}-${{ hashFiles('.github/actions/v8/action.yml') }}
     # The build script of the `v8` crate reads the files from the folder RUSTY_V8_ARCHIVE, and then it
     # never downloads. Clippy and rustdoc (packages/dev-scripts/check-static.ts) use the glibc target:
     # they need its bindings, and no library. CI runs them on x64.
     - shell: bash
       env:
+        TARGET: ${{ steps.target.outputs.name }}
         RELEASE: https://github.com/denoland/rusty_v8/releases/download/v158.1.0
       run: |
         mkdir -p ~/.cache/aula/v8 && cd ~/.cache/aula/v8
-        # The files of this system: on Linux, those of musl and of glibc.
-        system=$(rustc --print host-tuple | sed 's/-gnu$/-/')
-        grep -F "_$system" > SHA256SUMS <<'SUMS'
+        # For Linux, the files of musl and of glibc.
+        grep -F "_${TARGET%musl}" > SHA256SUMS <<'SUMS'
         80d8a1159d7e95d917fc43207cf15e1887f1d383e53310092d95bd7c7b3d04c2  librusty_v8_release_x86_64-unknown-linux-musl.a.gz
         b983a214c4ae807bb3cf733ac77f252c2c21f00ec32fd145036dc429db21021f  src_binding_release_x86_64-unknown-linux-musl.rs
         b983a214c4ae807bb3cf733ac77f252c2c21f00ec32fd145036dc429db21021f  src_binding_release_x86_64-unknown-linux-gnu.rs
@@ -35,12 +45,16 @@ runs:
           shasum -a 256 --check SHA256SUMS
         fi
         echo "RUSTY_V8_ARCHIVE=$HOME/.cache/aula/v8" >> "$GITHUB_ENV"
-    - if: runner.os == 'Linux'
+    - if: endsWith(steps.target.outputs.name, '-musl')
       uses: ./.github/actions/musl
+    - if: endsWith(steps.target.outputs.name, '-darwin')
+      uses: ./.github/actions/macos-linker
     # The build script writes the library next to the folder of its crate (`build_dir` of its
     # build.rs), and rust-cache does not keep that folder: it keeps only the folders of the crates
     # (`cleanProfileTarget` of its cleanup.ts). Cargo then sees that the script ran, and does not run
     # it again. When a change of Cargo.lock makes cargo compile `v8` again, the library is not there.
     # So cargo always builds this one crate here. It takes about 10 seconds.
     - shell: bash
-      run: cargo clean --package v8 --locked --target "$(rustc --print host-tuple | sed 's/-gnu$/-musl/')"
+      env:
+        TARGET: ${{ steps.target.outputs.name }}
+      run: cargo clean --package v8 --locked --target "$TARGET"

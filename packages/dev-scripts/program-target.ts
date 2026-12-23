@@ -1,4 +1,4 @@
-// The targets of cargo. Each cargo command that builds or tests crates/aula-build and crates/aula-cli names
+// The targets of cargo for this computer. Each cargo command that builds or tests crates/aula-build and crates/aula-cli names
 // the target of the aula program. On Linux the program is static, with the C library musl in it, so one file
 // runs on every distribution. The library of V8 is another one for glibc: one target for the build and the
 // tests needs only one of them. The static checks link nothing: they use the target of the machine.
