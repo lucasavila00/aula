@@ -191,11 +191,13 @@ test(
     expect(hash(hugh.samples)).not.toBe(hash(maeve.samples));
     expect(runtimes).toBe(1);
     const model = filesOf(PHONON_TEST_VOICE).slice(0, 3);
+    // The word times of a Phonon voice are the clock of aula/george, which reads the phonemes of the G2P.
+    const g2p = catalog.textModels.find((row) => row.language === "en")?.files[0];
     const voiceFiles = [filesOf(PHONON_TEST_VOICE)[3], filesOf(PHONON_SECOND_VOICE)[3]];
     expect(filesOf(PHONON_SECOND_VOICE).slice(0, 3)).toEqual(model);
     expect(Object.fromEntries(reads)).toEqual(
       Object.fromEntries(
-        [filesOf("aula/george")[0], ...model, ...voiceFiles].map((pinned) => [pinned?.sha256 ?? "", 1]),
+        [g2p, filesOf("aula/george")[0], ...model, ...voiceFiles].map((pinned) => [pinned?.sha256 ?? "", 1]),
       ),
     );
   },

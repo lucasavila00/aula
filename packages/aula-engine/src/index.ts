@@ -235,6 +235,7 @@ export { catalogLanguage, catalogVoice, getCatalogMemoized } from "./voices.ts";
 export type { NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
 export type {
   Gender,
+  LanguageFiles,
   LanguageInfo,
   NarrationCatalog,
   Provider,

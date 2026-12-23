@@ -134,8 +134,8 @@ export function estimateNarration(
 }
 
 /** The phonemes of English text as the English voices of aula read it: the video lexicon
- * `lexicon` (`theme.narration.lexicon`), aula's pronunciation lexicon, then the neural G2P of
- * aula-voice (crates/aula-voice-g2p). The same on every run, in the commands and in the browser. Test a reading of the project
+ * `lexicon` (`theme.narration.lexicon`), aula's pronunciation lexicon, then the neural G2P
+ * (crates/aula-voice-g2p). The same on every run, in the commands and in the browser. Test a reading of the project
  * lexicon with it before the narration. An entry with a problem (`checkLexicon`) is left out.
  * Throws for a sentence that is too long for the G2P. */
 export function phonemize(capabilities: Capabilities<RunStorageCapability>, text: string, lexicon: Lexicon): string {
