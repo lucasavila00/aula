@@ -2026,22 +2026,22 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await writeFile(join(work, "review.txt"), "a newer version\n");
       gitOk(work, "add", "review.txt", CHAPTER);
       gitOk(work, "commit", "-m", "a newer version");
-      const short = (commit: string) => gitOk(work, "rev-parse", "--short", commit);
+      const abbreviated = (commit: string) => gitOk(work, "rev-parse", "--short", commit);
       const commands = [
         "git fetch origin",
-        `git switch -c maria/two-columns-2 ${short("HEAD")}`,
-        `git rebase --onto origin/main ${short(base)}`,
+        `git switch -c maria/two-columns-2 ${abbreviated("HEAD")}`,
+        `git rebase --onto origin/main ${abbreviated(base)}`,
         "git push origin maria/two-columns-2",
       ].join("\n");
-      const builds = () => local.rows("SELECT id FROM builds ORDER BY id");
-      const buildsBefore = await builds();
+      const buildIds = "SELECT id FROM builds ORDER BY id";
+      const buildsBefore = await local.rows(buildIds);
       const refused = git(work, "push", "origin", "maria/two-columns");
       expect(refused.status).not.toBe(0);
       expect(refused.output).toContain(
         `(the draft maria/two-columns is published as version 1, so it takes no more commits. Put your new commits in a new draft:\n${commands}\n)`,
       );
       expect(refOf(work, "refs/heads/maria/two-columns")).toBe(base);
-      expect(await builds()).toEqual(buildsBefore);
+      expect(await local.rows(buildIds)).toEqual(buildsBefore);
       expect(await listed("finance", "maria/two-columns")).toBe("");
       gitShellOk(work, `set -e\n${commands}`);
       const newer = gitOk(work, "rev-parse", "HEAD");
