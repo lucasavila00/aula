@@ -1,15 +1,16 @@
 # Test aula-cloud on one computer
 
-This page is for the person who wants to try aula-cloud with Claude Code before a real install. One command starts the server, a sign-in and a speech server, with [`compose.yaml`](../../compose.yaml).
+This page is for the person who wants to try aula-cloud with Claude Code before a real install. [`compose.yaml`](../../compose.yaml) starts the server, a sign-in and a speech server. A script then adds a sample video.
 
-It is only for tests: the password and the secret are public, and only your computer can open the app. [Install aula-cloud with Docker](install.md) is the page for a real install.
+It is only for tests: the password and the secret are public, and only your computer can open the app. For a real install, refer to [Install aula-cloud with Docker](install.md).
 
 ## What you need
 
-- Linux x64 with Docker and Docker Compose. The CPU must have AVX2.
+- Linux x64 with Docker Compose. The CPU must have AVX2.
 - The ports 8787 and 8080, free.
+- Git and Node 26.
 - A clone of this repository.
-- [Claude Code](https://code.claude.com/docs), on the same computer.
+- [Claude Code](https://code.claude.com/docs), to make your own video.
 
 ## 1. Start it
 
@@ -19,48 +20,37 @@ In the folder of the clone:
 docker compose up
 ```
 
-The first start downloads the images and the voices (71 MB). The app is ready when the log says `aula-cloud is ready at http://localhost:8787`.
+The first start downloads the images and the voices. The app is ready when the log says `aula-cloud is ready at http://localhost:8787`.
 
-| Address | What it is |
-| --- | --- |
-| `http://localhost:8787` | The web app |
-| `http://localhost:8787/mcp` | The MCP server |
-| `http://127.0.0.1:8080` | Keycloak, the sign-in |
+## 2. Watch the sample video
 
-To test the server of your checkout, and not the released image:
+In another terminal, in the same folder:
 
 ```bash
-pnpm install
-pnpm build:cloud-image
-AULA_CLOUD_IMAGE=aula-cloud docker compose up
+node packages/dev-scripts/cloud-sample.ts
 ```
 
-## 2. Sign in to the web app
+The script waits for the app, adds a short video with a voice of Phonon, and prints two links: the video, and its draft. If you run it again, it prints the same links.
 
-Open `http://localhost:8787` and sign in:
+Open the link of the video, and sign in:
 
 | User | Password |
 | --- | --- |
 | `alice` | `alice` |
 
-The list of projects is empty.
+All the projects are at `http://localhost:8787`.
 
 ## 3. Connect Claude Code
-
-In another terminal:
 
 ```bash
 claude mcp add --transport http --scope user aula-cloud-local http://localhost:8787/mcp
 ```
 
-`--scope user` makes the server available in each folder. The name `aula-cloud-local` keeps it apart from a real aula-cloud that you use.
-
 Then sign in:
 
 1. Start `claude`, and type `/mcp`.
 2. Select `aula-cloud-local`, then **Authenticate**.
-3. The browser opens. Click **Allow**, and sign in as `alice` if the page asks for it.
-4. `/mcp` now shows the server as connected.
+3. In the browser, click **Allow**. If the page asks for it, sign in as `alice`.
 
 ## 4. Make a video
 
@@ -72,43 +62,32 @@ Then make a video of one minute about how a bicycle stays up.
 Publish it with the MCP server aula-cloud-local.
 ```
 
-The agent makes the video, pushes it, and waits for the build. Then it gives you the link. The video is also in the web app.
-
-`aula.json` must name this install, or the build stops at the step `site`:
-
-```json
-"cloud": "http://localhost:8787"
-```
-
-The version of aula in the video must be a version on npm: a build installs it from there.
+The agent makes the video, pushes it as a draft, and gives you the link of the draft. Watch it, and click **Publish** on the page of the draft.
 
 ## 5. Ask for a change
 
-Watch the video, and ask in the same conversation:
+In the same conversation:
 
 ```text
-Make the first chapter shorter, and publish it as a draft.
+Make the first chapter shorter.
 ```
 
-The web app shows the draft next to the version that is there.
+The agent pushes a new draft. Its page shows what changed.
 
 ## When something is wrong
 
 | What you see | What to do |
 | --- | --- |
 | `port is already allocated` | Stop the program that uses the port 8787 or 8080. |
-| The web app asks you to sign in again | The session of the test sign-in is 30 minutes. Sign in again. |
-| The build fails at the step `narration` | The speech server is not ready. Read `docker compose logs phonon-native-en`, then retry the build. |
-| The build fails at another step | Give the error to the agent. `docker compose logs aula-cloud` has the log of the server. |
-| `/mcp` shows an error after you removed the data | Select the server in `/mcp`, clear its authentication, and authenticate again. |
+| The app does not start | Read `docker compose logs phonon-native-en`: the app waits for the speech server. |
+| The web app asks you to sign in again | Sign in again: a session is 30 minutes. |
+| A build fails | Give the error to the agent. |
 
-## Stop it
+## Remove it
 
-```bash
-docker compose stop
-```
+To stop it and keep the videos, use `docker compose stop`. To start it again, use `docker compose up`.
 
-`docker compose up` starts it again with the same videos. To remove the containers **and all the videos and voices**:
+To remove the containers **and all the videos**:
 
 ```bash
 docker compose down --volumes
