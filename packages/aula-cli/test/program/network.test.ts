@@ -106,7 +106,7 @@ async function online() {
       JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", cloud }),
     );
   await setCloud(server.url);
-  await fs.writeFile(path.join(cwd, "theme.ts"), 'export default { narration: { narrator: "phonon/maeve" } };\n');
+  await fs.writeFile(path.join(cwd, "theme.ts"), 'export default { narration: { narrator: "aula/george" } };\n');
   /** The arguments of `aula narrate` for the first cue of the site in each of `voices`. */
   const narrate = async (...voices: string[]): Promise<string[]> => {
     const list = at("missing.json");

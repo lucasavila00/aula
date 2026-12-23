@@ -98,6 +98,7 @@ export type {
   NarrationCatalog,
   NarrationLanguage,
   Family,
+  Prepare,
   Voice,
   VoicePins,
 } from "aula-engine";

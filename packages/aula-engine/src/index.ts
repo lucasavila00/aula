@@ -239,6 +239,7 @@ export type {
   LanguageInfo,
   NarrationCatalog,
   Family,
+  Prepare,
   Voice,
   VoicePins,
 } from "./generated/interfaces/aula-engine-site.js";

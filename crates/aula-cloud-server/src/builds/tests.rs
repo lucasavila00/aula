@@ -237,9 +237,9 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
         ]
     );
     let speech = install.fakes.shared.requests.lock().unwrap().iter().any(|request| {
-        request.starts_with(&format!("POST /speech?voice={} ", VOICE[6..].replace('/', "%2F")))
+        request.starts_with(&format!("POST /speech?voice={} ", VOICE.replace('/', "%2F")))
     });
-    assert!(speech, "the speech server gets the voice with no `cloud-`");
+    assert!(speech, "the speech server gets the id of the voice");
     let site = result["site"].as_str().unwrap();
 
     // A site with no grant and no cookie, or with those of another site, is refused.
@@ -354,8 +354,9 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let id = format!("finance@{commit}/1");
     let active = retry(&install.server, &id, ANA.to_owned()).await.unwrap().unwrap_err();
     assert!(active.contains("has a build that is not ended"), "{active}");
-    let (state, error) = install.ended(&id).await;
-    assert_eq!(state, "Failed");
+    assert_eq!(install.ended(&id).await.0, "Failed");
+    let result = install.server.files.result(&id).unwrap().unwrap();
+    let error = result.end.errors().unwrap();
     let expected = "the video one pre-narrates phonon/debora, but aula-cloud does not prepare it\n  fix: name only these voices";
     assert!(error.contains(expected), "{error}");
     assert!(retry(&install.server, "finance@0/1", ANA.to_owned()).await.unwrap().is_err());
