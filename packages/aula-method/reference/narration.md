@@ -52,7 +52,7 @@ A pause is longer only when the narration waits for a move.
 
 The narration speaks the title, then the heading and the paragraphs of each chapter. A paragraph is its `say` texts joined with one space. aula keeps no narration on disk.
 
-A sentence has at most 22 spoken words, for every voice (`sentence-too-long`).
+A sentence has at most 22 spoken words and at most 250 phonemes, for every voice (`sentence-too-long`). A sentence of long words can have too many phonemes with fewer than 22 words. Write it as two sentences: aula never cuts a sentence.
 
 Write math as words in `say`, and draw the formula with `m.MathTex`. A `say` with LaTeX is an error.
 

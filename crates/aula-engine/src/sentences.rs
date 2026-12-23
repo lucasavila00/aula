@@ -1,7 +1,7 @@
 //! The length of a sentence for every voice (#934, ADR 03): it speaks one sentence for each call
 //! (`aula_script::sentences`). aula never cuts inside a sentence: a sentence of more than
 //! [`SENTENCE_WORDS`] words is the error `sentence-too-long`, so `aula check` finds it with no
-//! voice.
+//! voice. So is a sentence with too many phonemes for one call of aula-voice (`crate::text`).
 
 /// The most words of one sentence (owned by `aula-site`'s catalog, which the site list carries).
 pub(crate) const SENTENCE_WORDS: usize = aula_site::catalog::SENTENCE_WORDS;

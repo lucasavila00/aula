@@ -884,7 +884,7 @@ export async function diffSnapshots(
 }
 
 /** `aula tokens`: for each JSON line of `lines` (`{"id"?, "text"}`), one JSON line with the id and
- * the token ids of each model run of the text (`{"id"?, "batches": [{"phonemes", "ids"}]}`), as
+ * the phonemes and token ids of the text in one batch (`{"id"?, "batches": [{"phonemes", "ids"}]}`), as
  * the narration makes them. Blank lines are skipped. A line that is not valid stops the command. */
 export async function tokens(
   capabilities: Capabilities<LogCapability>,

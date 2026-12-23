@@ -25,6 +25,7 @@ import { type Theme, theme as defaultTheme } from "./theme.ts";
 import {
   runUserCode,
   badReadings,
+  lexiconEntries,
   catalogLanguage,
   assetName,
   type AssetPlace,
@@ -351,19 +352,20 @@ export function checkLexicon(
   return [...shapes, ...runLexicon(project).problems(location)];
 }
 
-/** The problems of the `pronounce` words of the project title (``AulaVideo({ id: "video", title: say`…` })``),
+/** The problems of the project title (``AulaVideo({ id: "video", title: say`…` })``),
  * at the line of its `say`: the problems that a `say` item with the same text gives (the written
  * part is not one word, the voices do not read a phoneme, the reading has no
- * phonemes). `aula check` gives them once for the project. A plain string has none. */
+ * phonemes, a sentence is too long). `aula check` gives them once for the project. A plain string has none. */
 export function checkTitle(
-  project: Pick<ResolvedVideo, "titleParts" | "titleCall" | "call" | "language">,
+  project: Pick<ResolvedVideo, "titleParts" | "titleCall" | "call" | "language" | "theme">,
   options: ReadOptions,
 ): Diagnostic[] {
   const host = options.host ?? stackHost(currentRun().capabilities);
   const at = definedAt(project, host);
   const frame = host.frames(project.titleCall).find((f) => f.file === at.file) ?? at;
   const location = { file: host.name(frame.file) ?? frame.file, line: frame.line, col: frame.col };
-  return engine().checkTitle(project.language, location, [...project.titleParts]);
+  const lexicon = lexiconEntries(project.theme.narration.lexicon);
+  return engine().checkTitle(project.language, location, [...project.titleParts], lexicon);
 }
 
 /** Check the resolved narrator settings once per video, without loading a voice. */

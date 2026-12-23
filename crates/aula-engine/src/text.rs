@@ -17,7 +17,9 @@ fn texts(t: Vec<ChapterText>) -> Vec<aula_stage::ChapterText> {
 }
 
 use crate::lexicon::FrontEnd;
+use crate::speech::{self, Readings};
 use aula_voice_g2p::neural::{Doubt, NeuralG2p, Reading, clean};
+use aula_voice_tts::tokens::MAX_CALL_PHONEMES;
 
 impl FrontEnd {
     /// The phonemes of `text` as this front end reads it: its lexicon rules, then its neural
@@ -132,6 +134,63 @@ fn has_spoken_sound(spoken: &str, front_end: FrontEnd) -> bool {
     phonemes.chars().any(aula_voice_tts::tokens::is_sound)
 }
 
+/// The error of a sentence that is too long for a voice: `words` starts with the words of the
+/// sentence as written, `length` is what it has and `limit` the most it can have.
+fn sentence_too_long(words: &[&str], length: &str, limit: &str) -> aula_diagnostic::Diagnostic {
+    let quote = words[..words.len().min(8)].join(" ");
+    let more = if words.len() > 8 { "…" } else { "" };
+    aula_diagnostic::Diagnostic::error(format!(
+        "this sentence is too long to narrate: \"{quote}{more}\" has {length}; a sentence has at most {limit}"
+    ))
+    .code("sentence-too-long")
+    .hint("write it as two sentences: a voice speaks each sentence in one piece")
+}
+
+/// The error of the sentence `words` (as written) with `count` phonemes: more than one call of the
+/// model takes ([`MAX_CALL_PHONEMES`]).
+pub(crate) fn too_many_phonemes(words: &[&str], count: usize) -> aula_diagnostic::Diagnostic {
+    let limit = format!("{MAX_CALL_PHONEMES} phonemes");
+    sentence_too_long(words, &format!("{count} phonemes"), &limit)
+}
+
+/// The error of each sentence of `line` with too many phonemes ([`too_many_phonemes`]). `place` is
+/// where the sentence that starts at a word is. A sentence with too many words (`plain`, as in
+/// [`sentence_limits`]) has its error already.
+fn phoneme_limits<'a>(
+    line: &narration::Line,
+    plain: &[String],
+    place: impl Fn(usize) -> Option<&'a aula_stage::Place>,
+    front_end: FrontEnd,
+) -> Vec<Diagnostic> {
+    let words = aula_stage::words(&line.text);
+    let long = front_end.too_long(&words, plain);
+    let mut reader = Readings::new(Vec::new(), front_end);
+    let mut out = Vec::new();
+    for (k, &start) in line.sentences.iter().enumerate() {
+        if long.iter().any(|l| l.start == start) {
+            continue;
+        }
+        let end = line.sentences.get(k + 1).copied().unwrap_or(words.len());
+        match speech::too_many_phonemes(&mut reader, &line.words[start..end]) {
+            Ok(None) => {}
+            Ok(Some(count)) => out.push(diagnostic(
+                &too_many_phonemes(&words[start..end], count).at_opt(place(start).cloned()),
+            )),
+            Err(e) => out.push(e),
+        }
+    }
+    out
+}
+
+/// The cues of `title` and of `t` as the narrator speaks them. Their pauses are not used.
+fn spoken_lines(
+    title: &aula_stage::SayTexts,
+    t: &[aula_stage::ChapterText],
+) -> Vec<Vec<narration::Line>> {
+    let pauses = narration::Pauses { paragraphs: 0.0, sentences: 0.0 };
+    narration::script(&title.text, &title.spoken, t, pauses)
+}
+
 /// The error of each sentence of a narration text that is longer than
 /// [`crate::sentences::SENTENCE_WORDS`] (#934): a voice that reads text speaks one sentence in each
 /// call, and aula never cuts inside a sentence. `written` is the text as written and `plain` the
@@ -147,8 +206,6 @@ fn sentence_limits<'a>(
     let long = front_end.too_long(&words, plain);
     long.into_iter()
         .map(|crate::sentences::LongSentence { start, count, multi }| {
-            let quote: Vec<&str> = words[start..].iter().take(8).copied().collect();
-            let more = if words.len() - start > 8 { "…" } else { "" };
             let multi: Vec<String> = multi
                 .iter()
                 .map(|&(i, n)| {
@@ -158,18 +215,20 @@ fn sentence_limits<'a>(
                 .collect();
             let multi =
                 if multi.is_empty() { String::new() } else { format!(" ({})", multi.join(", ")) };
-            let mut d = aula_diagnostic::Diagnostic::error(format!(
-                "this sentence is too long to narrate: \"{}{more}\" has {count} spoken words{multi}; a sentence has at most {limit} spoken words",
-                quote.join(" ")
-            ))
-            .code("sentence-too-long")
-            .hint("split the sentence into shorter ones: a voice speaks each sentence in one piece");
-            if let Some(place) = place(start) {
-                d = d.at(place.clone());
-            }
-            d
+            sentence_too_long(
+                &words[start..],
+                &format!("{count} spoken words{multi}"),
+                &format!("{limit} spoken words"),
+            )
+            .at_opt(place(start).cloned())
         })
         .collect()
+}
+
+/// The place of the `say` of word `word` of paragraph `p`.
+fn say_of(p: &aula_stage::ParagraphText, word: usize) -> Option<&aula_stage::Place> {
+    let index = (1..=p.says.len()).find(|&k| p.first_word(k) > word).map_or(0, |k| k - 1);
+    p.says.get(index).map(|s| &s.place).or(p.place.as_ref())
 }
 
 /// The sentence limits of each text of chapter text `t`: its heading and its paragraphs.
@@ -179,27 +238,25 @@ pub(crate) fn text_limits(
 ) -> Vec<aula_diagnostic::Diagnostic> {
     let mut out = sentence_limits(&t.heading, &t.heading_plain, |_| t.place.as_ref(), front_end);
     for p in &t.paragraphs {
-        let say_of = |word: usize| {
-            let index = (1..=p.says.len()).find(|&k| p.first_word(k) > word).map_or(0, |k| k - 1);
-            p.says.get(index).map(|s| &s.place).or(p.place.as_ref())
-        };
-        out.extend(sentence_limits(&p.text(), &p.plain_words(), say_of, front_end));
+        out.extend(sentence_limits(&p.text(), &p.plain_words(), |w| say_of(p, w), front_end));
     }
     out
 }
 
-/// The problems of the title, at `place`: an empty title, a title with no spoken words, and the
-/// problems of its `pronounce` words.
+/// The problems of the title, at `place`: an empty title, a title with no spoken words, a sentence
+/// that is too long, and the problems of its `pronounce` words. The title is read with the project
+/// lexicon `lexicon`, as the narrator reads it.
 pub(crate) fn check_title(
     place: aula_stage::Place,
     parts: Vec<SayPart>,
+    lexicon: Vec<LexiconEntry>,
     front_end: FrontEnd,
 ) -> Vec<Diagnostic> {
+    let project = crate::lexicon::project(lexicon, front_end).0;
     let mut out = Vec::new();
     let mut all = Vec::new();
     for part in parts {
-        match crate::lexicon::say_parts(vec![part], &crate::lexicon::Project::default(), front_end)
-        {
+        match crate::lexicon::say_parts(vec![part], &project, front_end) {
             Ok(p) => all.extend(p),
             Err(d) => {
                 let code = d.code.unwrap_or_else(|| "pronounce-error".to_string());
@@ -209,8 +266,8 @@ pub(crate) fn check_title(
             }
         }
     }
-    let texts = aula_stage::say_texts(&all);
-    for (code, message, hint) in texts.problems {
+    let mut texts = aula_stage::say_texts(&all);
+    for (code, message, hint) in std::mem::take(&mut texts.problems) {
         out.push(
             aula_diagnostic::Diagnostic::error(message).code(code).at(place.clone()).hint(hint),
         );
@@ -238,6 +295,12 @@ pub(crate) fn check_title(
             .at(place.clone())
             .hint("give the title words that the narrator can say"),
         );
+    } else if out.is_empty() {
+        return spoken_lines(&texts, &[])
+            .iter()
+            .flatten()
+            .flat_map(|line| phoneme_limits(line, &texts.plain, |_| Some(&place), front_end))
+            .collect();
     }
     out.iter().map(diagnostic).collect()
 }
@@ -353,7 +416,20 @@ pub(crate) fn check(t: ChapterText, front_end: FrontEnd) -> Vec<Diagnostic> {
             out.push(d);
         }
     }
-    out.iter().map(diagnostic).collect()
+    let mut out: Vec<Diagnostic> = out.iter().map(diagnostic).collect();
+    // The cues of the chapter: its heading, then its paragraphs.
+    let [_, lines] = &spoken_lines(&aula_stage::SayTexts::default(), std::slice::from_ref(&t))[..]
+    else {
+        return out;
+    };
+    let mut lines = lines.iter();
+    if let Some(heading) = lines.next() {
+        out.extend(phoneme_limits(heading, &t.heading_plain, |_| t.place.as_ref(), front_end));
+    }
+    for (p, line) in t.paragraphs.iter().zip(lines) {
+        out.extend(phoneme_limits(line, &p.plain_words(), |w| say_of(p, w), front_end));
+    }
+    out
 }
 
 pub(crate) fn timeline(
