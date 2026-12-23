@@ -49,11 +49,14 @@ async function repositoryWithChapter(theme: string, chapter: string): Promise<st
   return folder;
 }
 
-test("aula timeline prints the items of each chapter, the pace and the length", { timeout: 60_000, tags: "program" }, () => {
-  const timeline = run(FIXTURES, ["timeline", "--video", "two-columns"]);
-  expect(timeline).toEqual({
-    status: 0,
-    stdout: `# Two Columns
+test(
+  "aula timeline prints the items of each chapter, the pace and the length",
+  { timeout: 60_000, tags: "program" },
+  () => {
+    const timeline = run(FIXTURES, ["timeline", "--video", "two-columns"]);
+    expect(timeline).toEqual({
+      status: 0,
+      stdout: `# Two Columns
 
 A tiny example project for tests: one balance sheet, a few seconds of video. Colours: assets teal, liabilities blue, equity gold.
 
@@ -82,14 +85,15 @@ Pace: 117 words a minute (23 words in 11.8 s of narration)
 Length: 14.6 s (title card 2.8 s)
 two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes
 `,
-    stderr: "",
-  });
-  // With a chapter as target, the other parts of the video are not timed: no start and no length.
-  const chapter = run(FIXTURES, ["timeline", "--video", "two-columns", "1"]);
-  expect(chapter.stdout).toBe(
-    timeline.stdout.replace(", starts at 2.8 s", "").replace("Length: 14.6 s (title card 2.8 s)\n", ""),
-  );
-});
+      stderr: "",
+    });
+    // With a chapter as target, the other parts of the video are not timed: no start and no length.
+    const chapter = run(FIXTURES, ["timeline", "--video", "two-columns", "1"]);
+    expect(chapter.stdout).toBe(
+      timeline.stdout.replace(", starts at 2.8 s", "").replace("Length: 14.6 s (title card 2.8 s)\n", ""),
+    );
+  },
+);
 
 const CHAPTER = `import { AulaChapter, paragraph, say } from "@beff/aula";
 
