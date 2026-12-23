@@ -5,7 +5,7 @@
 // (`imports`) gives each of them the URL of its module, so every bundle shares one engine. A kit
 // is a package like any other: the bundle has it.
 //
-// A workspace is the entry module that the `aula.json` of a folder names, and the modules that
+// The bundle of a repository has the entry module that its `aula.json` names, and the modules that
 // it imports: a video (`AulaVideo`) or a series (`AulaSeries`). No folder is scanned.
 
 import type { Capabilities } from "@beff/diy";
@@ -91,23 +91,23 @@ export type ImportMap = Readonly<Record<string, string>>;
 /** The packages that the player provides: external in every bundle. */
 const PROVIDED: readonly string[] = ["@beff/aula", "@beff/aula-method"];
 
-/** The names by which a `WorkspaceBundle` imports the packages that the player provides. Each host
+/** The names by which a `RepositoryBundle` imports the packages that the player provides. Each host
  * links them to its own module URLs when it writes the files (`linkBundle` of `Site`). */
 export const PROVIDED_IMPORTS: ImportMap = Object.fromEntries(PROVIDED.map((name) => [name, `${PROVIDE}${name}`]));
 
-/** The canonical prebuilt bundle of a workspace, consumed identically by `aula build` and the other
+/** The canonical prebuilt bundle of a repository, consumed identically by `aula build` and the other
  * commands: its files, with the canonical `PROVIDED_IMPORTS` externals, which each host links to
  * its own URLs (`linkBundle` of `Site`) when it writes them. */
-export interface WorkspaceBundle extends Omit<Bundle, "inputs" | "broken"> {
-  /** The workspace folder or zip name. */
+export interface RepositoryBundle extends Omit<Bundle, "inputs" | "broken"> {
+  /** The repository folder or zip name. */
   name: string;
 }
 
-/** The output of `bundleWorkspace`: the canonical `WorkspaceBundle` and the workspace-relative
- * input file paths esbuild read: the modules and the imported files of the scenes
+/** The output of `bundleRepository`: the canonical `RepositoryBundle` and the paths, from the
+ * root of the tree, of the input files that esbuild read: the modules and the imported files of the scenes
  * (the site carries the files). */
-export interface BundledWorkspace {
-  bundle: WorkspaceBundle;
+export interface BundledRepository {
+  bundle: RepositoryBundle;
   inputs: string[];
   /** The errors of the modules of lazy parts that do not build. */
   broken: readonly Diagnostic[];
@@ -685,15 +685,15 @@ export const ENTRY_HINT =
   "write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaSeries({ id, title, videos })` or `export default AulaLibrary({ id, title, series })`";
 
 /** Bundles the module `entry` (a path from the root of `tree`) of `tree`, with the modules that
- * it imports, into one canonical `WorkspaceBundle` with the bundler of the run. Used by
+ * it imports, into one canonical `RepositoryBundle` with the bundler of the run. Used by
  * `aula build` and (for `.zip` files) the browser. Throws when the tree has no
  * `entry` module. */
-export async function bundleWorkspace(
+export async function bundleRepository(
   capabilities: Capabilities<EsbuildCapability | RunStorageCapability>,
   tree: Tree,
   name: string,
   entry: string,
-): Promise<Either<Diagnostic[], BundledWorkspace>> {
+): Promise<Either<Diagnostic[], BundledRepository>> {
   if ((await tree.read(entry)) == null) throw new Error(`no ${entry} in ${name}`);
   const bundled = await bundle(capabilities, tree, entry, PROVIDED_IMPORTS);
   if (bundled._tag === "Left") return bundled;

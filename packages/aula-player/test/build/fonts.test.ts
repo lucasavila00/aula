@@ -22,15 +22,15 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import {
-  bundleWorkspace,
+  bundleRepository,
   declaredEntryTree,
   type EsbuildCapability,
   loadBuiltVideos,
   REPOSITORY_ENTRY,
   type Tree,
-  type WorkspaceBundle,
-  type WorkspaceFiles,
-  workspaceHost,
+  type RepositoryBundle,
+  type RepositoryFiles,
+  bundledRepositoryHost,
 } from "aula-project";
 import { timeChapter, type Timing } from "aula-voice";
 import { plainFrames, texts } from "aula-video";
@@ -61,7 +61,7 @@ const NAME = "video-fonts";
 /** Vitest finds the provided packages (vitest.config.ts). */
 const link = (code: string): string => code;
 
-/** The path on disk of `file`, a path from the workspace root (the example folder). A path in
+/** The path on disk of `file`, a path from the repository root (the example folder). A path in
  * `node_modules/` is looked for in each folder up from the example, as Node does. */
 function diskPath(file: string): string {
   if (!file.startsWith("node_modules/")) return path.join(FIXTURE, file);
@@ -80,7 +80,7 @@ const mediaOf = (file: string) => {
   return isFile(full) ? { size: statSync(full).size, read: () => new Uint8Array(readFileSync(full)) } : undefined;
 };
 
-/** The files of the example on the disk, by paths from the workspace root, with the theme of
+/** The files of the example on the disk, by paths from the repository root, with the theme of
  * its repository (`fixtures/theme.ts`) as `theme.ts`, as the repository's `aula.json` declares it. */
 const files: Tree = {
   read: async (file) => {
@@ -114,7 +114,7 @@ const MANIFEST = "aula-bundle-0a1b2c3d.json";
  * root (its manifest names the entry file of the prebuilt bundle and each input as a media file,
  * as `aula build` writes it), and the bytes of a media file from the disk. `asked` gets the path of
  * each media file read. */
-const pageFiles = (bundle: WorkspaceBundle, inputs: readonly string[], asked: string[]): WorkspaceFiles => ({
+const pageFiles = (bundle: RepositoryBundle, inputs: readonly string[], asked: string[]): RepositoryFiles => ({
   videos: () => Promise.resolve({ aula: "0.34.0", videos: [{ id: NAME, bundle: "", manifest: MANIFEST }] }),
   file: async (_video, file) => {
     if (file === MANIFEST) {
@@ -177,7 +177,7 @@ test(
       esbuild: () => import("esbuild-wasm"),
       fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
     });
-    const bundled = await bundleWorkspace(programCapabilities, tree, NAME, REPOSITORY_ENTRY);
+    const bundled = await bundleRepository(programCapabilities, tree, NAME, REPOSITORY_ENTRY);
     if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
     const bundle = bundled.right.bundle;
 
@@ -185,7 +185,7 @@ test(
       Capabilities.create<BuildWorkerIo>({
         ...tested,
         clock: stillClock,
-        workspace: pageFiles(bundle, bundled.right.inputs, asked),
+        repository: pageFiles(bundle, bundled.right.inputs, asked),
         stage: () => undefined,
         // The files of the bundle, written as the commands write them.
         modules: await writtenBundle(
@@ -235,7 +235,7 @@ test(
       link,
       (url) => import(/* @vite-ignore */ url),
     );
-    const disk = workspaceHost(await plainFrames(capabilities), mediaOf);
+    const disk = bundledRepositoryHost(await plainFrames(capabilities), mediaOf);
     const loaded = await loadBuiltVideos(capabilities, bundle, disk, exportModules, true);
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
     const video = loaded.right.videos[0];

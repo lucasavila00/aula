@@ -10,7 +10,7 @@ import {
   type Bundle,
   bundle,
   bundleGraph,
-  bundleWorkspace,
+  bundleRepository,
   lazyOutputs,
   loadedInputs,
   PROVIDED_IMPORTS,
@@ -247,7 +247,7 @@ describe("a package that is a link (#1072)", () => {
       real: (folder) => Promise.resolve(folder === "node_modules/kit" ? "kit" : null),
     };
     expect(await resolvePackage(t, "kit", "index.ts")).toBe("kit/index.ts");
-    const out = await bundleWorkspace(bundling, t, "repository", "index.ts");
+    const out = await bundleRepository(bundling, t, "repository", "index.ts");
     if (out._tag !== "Right") throw new Error("the bundle failed");
     expect(out.right.inputs.toSorted()).toEqual(["index.ts", "kit/index.ts"]);
   });
@@ -256,7 +256,7 @@ describe("a package that is a link (#1072)", () => {
     await using _run = await videoRun(await pageEngine());
     const t: Tree = { ...tree(linked, {}), real: () => Promise.resolve(null) };
     expect(await resolvePackage(t, "kit", "index.ts")).toBe("node_modules/kit/index.ts");
-    const out = await bundleWorkspace(bundling, t, "repository", "index.ts");
+    const out = await bundleRepository(bundling, t, "repository", "index.ts");
     if (out._tag !== "Right") throw new Error("the bundle failed");
     expect(out.right.inputs.toSorted()).toEqual(["index.ts", "node_modules/kit/index.ts"]);
   });
@@ -326,15 +326,15 @@ describe("the import of a file (#1127)", () => {
   });
 });
 
-describe("bundleWorkspace", () => {
+describe("bundleRepository", () => {
   test("a tree with no entry module is an error that names it", async () => {
     await using _run = await videoRun(await pageEngine());
     await expect(
-      bundleWorkspace(bundling, tree({ "a/video.ts": "" }, { "": ["a"] }), "repo", "video.ts"),
+      bundleRepository(bundling, tree({ "a/video.ts": "" }, { "": ["a"] }), "repo", "video.ts"),
     ).rejects.toThrow("no video.ts in repo");
   });
 
-  test("produces a canonical WorkspaceBundle with placeholder externals", async () => {
+  test("produces a canonical RepositoryBundle with placeholder externals", async () => {
     await using _run = await videoRun(await pageEngine());
     const t = tree(
       {
@@ -348,7 +348,7 @@ describe("bundleWorkspace", () => {
       },
       {},
     );
-    const out = await bundleWorkspace(bundling, t, "course", "index.ts");
+    const out = await bundleRepository(bundling, t, "course", "index.ts");
     expect(out._tag).toBe("Right");
     if (out._tag !== "Right") return;
     expect(out.right.bundle.name).toBe("course");

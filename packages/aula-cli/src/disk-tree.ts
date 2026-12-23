@@ -1,7 +1,7 @@
-// The workspace tree (`diskTree`) of `aula build` and `aula check`.
+// The files of the disk as a `Tree` (`diskTree`), for the bundle of a repository.
 //
-// `diskTree` reads workspace files relative to `folder` (so source maps stay
-// workspace-relative and never leak local disk paths); its `diskPath` is that of
+// `diskTree` names the files by their paths from `folder` (so source maps have those paths
+// and never leak local disk paths); its `diskPath` is that of
 // aula-project/program, the one `aula export` uses, so a package in `node_modules` is the
 // copy the host really loaded in every command. A package that is a link to a folder in
 // `folder` has the real path of that folder (`real`, #1072).
@@ -15,13 +15,13 @@ import type { Tree } from "aula-project";
 import { diskPath } from "aula-project/program";
 import type { FsCapability } from "aula-voice/program";
 
-/** A `Tree` backed by `folder` on disk, plus `diskPath` to map workspace-relative paths (the
+/** A `Tree` backed by `folder` on disk, plus `diskPath` to map the paths from `folder` (the
  * `diskPath` of aula-project/program) to their absolute paths. */
 export interface DiskTree extends Tree {
   diskPath(virtualPath: string): string;
 }
 
-/** Reads workspace files relative to `folder`. `real` gives the real path of a linked package
+/** Reads the files in `folder` by their paths from it. `real` gives the real path of a linked package
  * folder that is in `folder` (#1072). */
 export function diskTree(capabilities: Capabilities<FsCapability | RunStorageCapability>, folder: string): DiskTree {
   const repository = path.resolve(folder);

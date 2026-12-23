@@ -27,7 +27,7 @@ import type { FsCapability } from "aula-voice/program";
 import { texts } from "aula-video";
 
 import type { RepositoryModulesCapability } from "./capabilities.ts";
-import { withRepository } from "./workspace-load.ts";
+import { withRepository } from "./repository-load.ts";
 
 /** The cues that a build makes at the same time. */
 const AT_ONCE = 4;
@@ -79,7 +79,7 @@ export async function listCues(
       const build = await getCueBuildMemoized(capabilities);
       const cues: Listed["cues"] = [];
       const picks = new Map<string, NarratorPick>();
-      for (const video of built.workspace.videos) {
+      for (const video of built.loaded.videos) {
         const project = await resolveChapters(video, null);
         const { narrator, preNarrators } = project.theme.narration;
         picks.set(project.id, { narrator, preNarrators: preNarrators ?? [narrator] });

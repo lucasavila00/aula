@@ -77,7 +77,7 @@ import { Parsers } from "./parsers.ts";
 
 import { tempFolder } from "./temp.ts";
 import { cliVersion } from "./package.ts";
-import { repositoryRuleFindings, repositoryPartFindingsOf, withRepository } from "./workspace-load.ts";
+import { repositoryRuleFindings, repositoryPartFindingsOf, withRepository } from "./repository-load.ts";
 
 /** The capabilities of the commands that draw frames. */
 type Draw = AssetsCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability;
@@ -305,7 +305,7 @@ export async function checkRepository(
     },
     async (built): Promise<Either<Diagnostic[], boolean>> => {
       const engine = await getEngineMemoized(capabilities);
-      const listed = built.workspace.videos;
+      const listed = built.loaded.videos;
       // The videos of the check (`run-videos` of the run that loaded the repository): with
       // `--video <id>` only that one, as the commands of one video pick theirs.
       const videos = built.ids.map((id) => listed.find((video) => video.id === id) ?? fault(`no listed video ${id}`));

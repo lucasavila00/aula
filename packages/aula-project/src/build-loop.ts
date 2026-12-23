@@ -22,7 +22,7 @@
 // - `settling`: no step is left, and speeches are in progress. A seek to a window with a step
 //   starts the steps again (#805).
 // - `idle`: the build is done.
-// - `failed`: the code of the workspace has errors. The build waits for a new setting.
+// - `failed`: the code of the repository has errors. The build waits for a new setting.
 // - `halted`: the viewer chose another video, or the app stopped. It is final.
 //
 // `loading`, `working` and `settling` keep the errors of the pass before: the page shows them
@@ -65,7 +65,7 @@ export type LoopEvent =
   | { type: "stepped"; facts: Facts }
   /** The wait for the speeches ended: a speech ended, or a seek came. */
   | { type: "spoken"; facts: Facts }
-  /** The load or a drawing failed with the diagnostics of the workspace's code. */
+  /** The load or a drawing failed with the diagnostics of the repository's code. */
   | { type: "failed"; errors: Diagnostic[] }
   /** An error that is not a diagnostic stopped the build (it goes up to the app). */
   | { type: "crashed" };

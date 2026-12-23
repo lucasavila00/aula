@@ -75,7 +75,7 @@ function buildBag(
   return Capabilities.create<BuildWorkerIo>({
     ...tested,
     clock: stillClock,
-    workspace: {
+    repository: {
       videos: () => {
         asked.questions.push("videos");
         return Promise.resolve({

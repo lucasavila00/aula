@@ -19,10 +19,15 @@ import {
   type TexCapability,
 } from "aula-engine";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
-import { bundleWorkspace, SOURCE_PREFIX, type Tree, type WorkspaceBundle } from "../src/bundle.ts";
+import { bundleRepository, SOURCE_PREFIX, type Tree, type RepositoryBundle } from "../src/bundle.ts";
 import type { EsbuildCapability } from "../src/bundler.ts";
 import { writtenBundle } from "../src/program.ts";
-import { declaredEntryTree, loadBuiltVideos, REPOSITORY_ENTRY, workspaceHost } from "../src/workspace.ts";
+import {
+  declaredEntryTree,
+  loadBuiltVideos,
+  REPOSITORY_ENTRY,
+  bundledRepositoryHost,
+} from "../src/loaded-repository.ts";
 import type { FsCapability } from "aula-voice/program";
 
 const ROOT = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
@@ -94,7 +99,7 @@ export async function loadFixtures(
     language,
     warningsAreErrors: false,
   };
-  const bundled = await bundleWorkspace(
+  const bundled = await bundleRepository(
     capabilities,
     declaredEntryTree(tree, modules),
     path.basename(repository),
@@ -102,7 +107,7 @@ export async function loadFixtures(
   );
   if (bundled._tag === "Left") throw new Problems(bundled.left);
   await using scratch = await fs.mkdtempDisposable(path.join(path.dirname(repository), "aula-bundled-"));
-  const parts: WorkspaceBundle = bundled.right.bundle;
+  const parts: RepositoryBundle = bundled.right.bundle;
   const maps = getSourceMapsMemoized(capabilities);
   const load = await writtenBundle(
     capabilities,
@@ -123,7 +128,7 @@ export async function loadFixtures(
       ? { size: stat.size, read: () => new Uint8Array(capabilities.fs.readFileSync(full)) }
       : undefined;
   };
-  const host = workspaceHost(await bundleFrames(capabilities, maps.original), media);
+  const host = bundledRepositoryHost(await bundleFrames(capabilities, maps.original), media);
   await using _run = await videoRun(capabilities);
   const loaded = await loadBuiltVideos(capabilities, parts, host, load, true);
   if (loaded._tag === "Left") throw new Problems(loaded.left);

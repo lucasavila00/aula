@@ -134,7 +134,7 @@ const moved = (second: number): Part => ({
   ],
 });
 
-/** An error diagnostic of the workspace's code. */
+/** An error diagnostic of the repository's code. */
 const failure = (message: string): Diagnostic => ({ severity: "error", message, stack: [], related: [] });
 
 /** A fake build, a fake audio clock and a view that records what it shows. */

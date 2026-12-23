@@ -23,7 +23,13 @@ import {
 } from "@beff/aula";
 import { host } from "../src/program.ts";
 
-import { declaredModulesOf, loadBuiltVideos, loadProject, localProject, workspaceHost } from "../src/workspace.ts";
+import {
+  declaredModulesOf,
+  loadBuiltVideos,
+  loadProject,
+  localProject,
+  bundledRepositoryHost,
+} from "../src/loaded-repository.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
@@ -47,14 +53,14 @@ const record = {
 const rooted = (value: unknown) => ({ default: value, __aulaJson: record, __aulaTheme: {} });
 
 describe("loadBuiltVideos", () => {
-  test("loads the entry file of a prebuilt WorkspaceBundle without invoking any bundler", async () => {
+  test("loads the entry file of a prebuilt RepositoryBundle without invoking any bundler", async () => {
     await using _run = await videoRun(await pageEngine());
     const bundle = { entry: "course-abc.js" };
     const seen: string[] = [];
     const loaded = await loadBuiltVideos(
       engineCapabilities,
       bundle,
-      workspaceHost(() => []),
+      bundledRepositoryHost(() => []),
       (file) => {
         seen.push(file);
         return Promise.resolve({
@@ -148,7 +154,7 @@ describe("declaredModulesOf", () => {
       loadBuiltVideos(
         engineCapabilities,
         bundle,
-        workspaceHost(() => []),
+        bundledRepositoryHost(() => []),
         () =>
           Promise.resolve({
             url: "blob:bundle",
@@ -244,7 +250,7 @@ describe("loadProject", () => {
     const loaded = await loadProject(
       tested,
       video,
-      workspaceHost(() => []),
+      bundledRepositoryHost(() => []),
     );
     if (loaded._tag !== "Right") throw new Error("the video loads");
     const texts = loaded.right.texts();

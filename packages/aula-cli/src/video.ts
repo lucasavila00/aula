@@ -1,5 +1,5 @@
 // The repository host of the commands: the commands of a repository
-// loaded from its bundle take their host from `withRepository` (workspace-load.ts); this host
+// loaded from its bundle take their host from `withRepository` (repository-load.ts); this host
 // names files from the fault handler and of a project made in code. One host resolves a file
 // that exists from the folder of `aula.json` and reads a file by its name from the working
 // directory (or from the tree of the bundle).

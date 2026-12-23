@@ -1,6 +1,6 @@
 // The page's side of the build (build-task.ts, on its worker of the pool): the build of the videos
 // as the player sees it (`BuildLike`), and the answers to the build's questions about the
-// workspace's files, on the port that the build task got.
+// repository's files, on the port that the build task got.
 //
 // The worker posts the state of the build after each change, with only the chapters that changed,
 // and in them only a new scene and a new audio: the page keeps the rest, so a chapter that did
@@ -59,7 +59,7 @@ export interface BuildClient {
   stop(): void;
 }
 
-/** The build at the other end of `worker`, over the workspace's files that `files` gives
+/** The build at the other end of `worker`, over the repository's files that `files` gives
  * (null: none). `onStage` gets each step of a project load (the engine, the project). */
 export function buildClient(
   worker: BuildPort,

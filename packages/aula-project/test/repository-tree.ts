@@ -3,9 +3,9 @@
 import { Capabilities } from "@beff/diy";
 import { memoryStorage, type RunStorageCapability } from "aula-engine";
 
-import { type Bundle, bundleWorkspace, type Tree } from "../src/bundle.ts";
+import { type Bundle, bundleRepository, type Tree } from "../src/bundle.ts";
 import type { EsbuildCapability } from "../src/bundler.ts";
-import { declaredEntryTree, REPOSITORY_ENTRY } from "../src/workspace.ts";
+import { declaredEntryTree, REPOSITORY_ENTRY } from "../src/loaded-repository.ts";
 
 /** What a test bundles with. */
 export const bundling = Capabilities.create<EsbuildCapability | RunStorageCapability>({
@@ -33,7 +33,7 @@ const tree = (files: Record<string, string>): Tree =>
 
 /** The bundle of a repository with `files`, or the errors of the bundler. */
 const bundledRepository = (files: Record<string, string>) =>
-  bundleWorkspace(bundling, tree(files), "repository", REPOSITORY_ENTRY);
+  bundleRepository(bundling, tree(files), "repository", REPOSITORY_ENTRY);
 
 /** The bundle of a repository with `files`; an error of the bundler throws. */
 export async function bundled(files: Record<string, string>): Promise<Omit<Bundle, "inputs" | "broken">> {

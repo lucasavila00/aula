@@ -36,7 +36,7 @@ import type { EsbuildCapability } from "../src/bundler.ts";
 import { loadFixture } from "./bundled-repository.ts";
 import type { BuildState, VoiceCapability } from "../src/video-types.ts";
 import { videoBuild } from "../src/videos.ts";
-import { localProject } from "../src/workspace.ts";
+import { localProject } from "../src/loaded-repository.ts";
 import { listedOf } from "./listed.ts";
 import { pageEngine } from "aula-engine/test";
 

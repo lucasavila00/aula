@@ -1,6 +1,6 @@
 // The code of a worker of the player's pool (pool-worker.ts imports it). The entry chunk
 // `pool-worker-main` of the app's build (vite.ts), so the build task shares the modules
-// of `@beff/aula` with the entry chunk `aula`, which the workspace's bundles import.
+// of `@beff/aula` with the entry chunk `aula`, which the repository's bundles import.
 //
 // It runs the task modules of the player (`TaskModules`): the cues of the narration (cue-task.ts of
 // aula-voice), the build (build-task.ts) and the frames
@@ -18,7 +18,7 @@ import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
 import { videoRun } from "@beff/aula";
 import { fault, importTex, memoryStorage, once, parseJson, type RunStorageCapability } from "aula-engine";
-import { PROVIDED_IMPORTS, type LoadFile, type VoiceLike, type WorkspaceFiles } from "aula-project";
+import { PROVIDED_IMPORTS, type LoadFile, type VoiceLike, type RepositoryFiles } from "aula-project";
 import { type CloudCues, type CloudCuesCapability, playerNarrator, type PhononCapability } from "aula-voice";
 
 import type { BuildStart, BuildTaskIo } from "../build/build-task.ts";
@@ -103,7 +103,7 @@ const ask = (question: FilesQuestion): Promise<FilesAnswer> => {
 };
 
 /** The page's files: the page answers each question. */
-const files: WorkspaceFiles = {
+const files: RepositoryFiles = {
   videos: async () => {
     const answer = await ask({ kind: "videos" });
     if (answer.kind !== "videos") throw new Error(`the page answered ${answer.kind} to a question of the site list`);
@@ -209,7 +209,7 @@ const capabilities: Capabilities<BuildTaskIo | CloudCuesCapability | NarratorCap
         return getBuildVoiceMemoized(capabilities, openBuild).workers(family);
       },
     },
-    workspace: files,
+    repository: files,
     modules,
     stage: (stage) => {
       const send = (build: BuildStart): void => {
