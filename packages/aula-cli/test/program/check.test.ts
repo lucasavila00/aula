@@ -152,7 +152,7 @@ test(
       "local-kit/side.ts
         1:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
       name.ts
-        12:25 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula/dist/manim")'. Did you mean 'Square'?
+        12:25 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
       no-file.ts
         1:22 error[import-missing]: no file "./gone.ts" (looked for gone.ts)
              fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"

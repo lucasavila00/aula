@@ -111,7 +111,10 @@ export async function typeErrors(
       const { line, character } = source.getLineAndCharacterOfPosition(start);
       // `typeof import("…")` has the path of a module: from the project, or the name of the package of aula.
       const text = ts.flattenDiagnosticMessageText(messageText, "\n");
-      const message = text.replaceAll(packages, "").replaceAll(`${real}/`, "");
+      const message = text
+        .replaceAll(packages, "")
+        .replaceAll(/import\("(@beff\/[^/"]+)\/[^"]+"\)/g, 'import("$1")')
+        .replaceAll(`${real}/`, "");
       const one = error(message, {
         code: `TS${code}`,
         location: { file, line: line + 1, col: character + 1 },
