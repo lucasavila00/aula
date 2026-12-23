@@ -752,6 +752,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await first.goto(`${APP}/`);
     await expect(first.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
     await expect(first.getByText("A project keeps related videos together in playlists.")).toBeVisible();
+    await expect(first.getByText(`${APP}/mcp`, { exact: true })).toBeVisible();
     await first.getByRole("button", { name: "New project", exact: true }).click();
     const dialog = first.getByRole("dialog", { name: "New project" });
     const name = dialog.getByRole("textbox", { name: "Name", exact: true });
@@ -1562,6 +1563,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "the build of the draft failed",
     );
 
+    // A project with a draft and nothing published keeps the steps to its first video.
+    await page.goto(`${APP}/projects/onboarding`);
+    await expect(page.getByRole("main")).toContainText("Nothing is published yet.");
+    await expect(page.getByRole("heading", { level: 2, name: "1. Connect Claude", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "2. Ask for a video", exact: true })).toBeVisible();
+
     // The first version of onboarding: a commit with no parent, the tree of the draft, and a
     // message of the title and the trailers.
     expect(
@@ -1797,6 +1804,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       published("two-columns"),
     );
     await expect(page.getByRole("main")).toContainText("1 playlist · 2 videos");
+    await expect(page.getByRole("heading", { name: "1. Connect Claude", exact: true })).toHaveCount(0);
     expect(loads).toBe(loaded);
     // The reads of the git views need a session: a request with no session gets 401.
     expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(401);
@@ -1807,7 +1815,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(tabs.getByRole("tab", { name: "Code", exact: true })).toHaveCount(0);
     await expect(tabs.getByRole("tab", { name: "Builds", exact: true })).toHaveCount(0);
     await expect(tabs.getByRole("tab", { name: "Deployments", exact: true })).toHaveCount(0);
-    await expect(tabs.getByRole("tab", { name: "Drafts", exact: true })).toBeVisible();
+    await expect(tabs.getByRole("tab", { name: /^Drafts, \d+ open$/ })).toBeVisible();
     await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
     await expect(page.getByText("check passed")).toHaveCount(0);
@@ -1892,6 +1900,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("table")).not.toContainText("maria/two-columns");
     await expect(page.getByRole("heading", { name: /Drafts of/ })).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Draft states" })).toHaveCount(0);
+    // The tab and the home page have the number of the drafts that are not published.
+    const open = await page.getByRole("row").filter({ hasText: "Not published" }).count();
+    await expect(page.getByRole("tab", { name: `Drafts, ${String(open)} open`, exact: true })).toBeVisible();
+    await page.goto(`${APP}/`);
+    await expect(
+      section("finance").getByRole("link", { name: `${String(open)} open drafts`, exact: true }),
+    ).toBeVisible();
+    await page.goBack();
     const bobRow = page.getByRole("row").filter({ hasText: "bob/columns" });
     await expect(bobRow).toContainText("bob/columns");
     await expect(bobRow).toContainText("Not published");
@@ -2309,16 +2325,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP });
     for (const [stepTitle, button, text] of [
       ["1. Connect Claude", "Copy the address", `${APP}/mcp`],
+      ["1. Connect Claude", "Copy the command", `claude mcp add --transport http --scope user aula-cloud ${APP}/mcp`],
       [
         "2. Ask for a video",
-        "Copy the sentence",
+        "Copy the prompt",
         "Make a video about strong passwords in the project “Safety training”.",
       ],
     ] as const) {
       const item = page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2, name: stepTitle }) });
       await expect(item.getByText(text, { exact: true })).toBeVisible();
       await item.getByRole("button", { name: button }).click();
-      await expect(item.getByRole("button", { name: "Copied" })).toBeVisible();
+      await expect(item.getByRole("button", { name: "Copied" }).first()).toBeVisible();
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
     }
     expect((await tool(bearer, "list", {})).text).toContain("Safety training (safety): no version yet");
@@ -2340,6 +2357,47 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(section("finance")).toContainText("2 videos");
     await expect(section("onboarding")).toContainText("1 video");
     await expect(section("Safety training")).toContainText("Nothing is published yet");
+    await expect(section("Safety training").getByRole("link", { name: "0 open drafts", exact: true })).toBeVisible();
+
+    // The home page also says how to connect an agent.
+    await page.getByRole("button", { name: "Connect your agent" }).click();
+    const connect = page.getByRole("dialog", { name: "Connect your agent" });
+    await expect(connect.getByText(`${APP}/mcp`, { exact: true })).toBeVisible();
+    await expect(connect.getByText("List my projects in aula-cloud.", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(connect).toBeHidden();
+
+    // The menu of a playlist, with the keyboard: its prompt has the names, and the focus comes back.
+    const ofPlaylist = finance.getByRole("button", { name: "More about the playlist Finance" });
+    await ofPlaylist.press("Enter");
+    await expect(page.getByRole("menuitem")).toHaveText([
+      "Rename",
+      "Change the order of the videos",
+      "Add a video",
+      "Remove the playlist",
+    ]);
+    await page.getByRole("menuitem", { name: "Rename" }).press("Enter");
+    const renamePlaylist = page.getByRole("dialog", { name: "Rename a playlist" });
+    await renamePlaylist.getByRole("button", { name: "Copy the prompt" }).click();
+    await expect(renamePlaylist.getByRole("button", { name: "Copied" })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      "In the aula-cloud project “finance”, rename the playlist “Finance” to “New name”. Show me the draft.",
+    );
+    await page.keyboard.press("Escape");
+    await expect(renamePlaylist).toBeHidden();
+    await expect(ofPlaylist).toBeFocused();
+    // The menu of a video does not open the video. A project of one video has no playlist.
+    const onboardingSection = section("onboarding");
+    await expect(onboardingSection.getByRole("button", { name: /^More about the playlist/ })).toHaveCount(0);
+    await onboardingSection.getByRole("button", { name: "More about the video Your First Week" }).click();
+    await page.getByRole("menuitem", { name: "Remove the video" }).click();
+    const removeVideo = page.getByRole("dialog", { name: "Remove a video" });
+    await expect(removeVideo).toContainText(
+      "In the aula-cloud project “onboarding”, remove the video “Your First Week”. Show me the draft.",
+    );
+    expect(page.url()).toBe(`${APP}/`);
+    await page.keyboard.press("Escape");
+    await expect(removeVideo).toBeHidden();
     const thumb = finance.getByRole("link", { name: videoCard("Two Columns") }).locator("img");
     await expect(thumb).toBeVisible();
     expect(await thumb.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
@@ -2409,7 +2467,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const broken = Object.fromEntries(props.filter(([name]) => name !== "branches"));
       await route.fulfill({ response: answer, json: { ...Object(data), props: broken } });
     });
-    await page.getByRole("tab", { name: "Drafts", exact: true }).click();
+    await page.getByRole("tab", { name: /^Drafts, \d+ open$/ }).click();
     const crash = page.getByRole("alert");
     await expect(crash).toContainText("The app stopped because of an error.");
     await expect(crash.locator(".message")).toContainText("the page Branches got props that are not of its type");
@@ -2425,7 +2483,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(archived.status).toBe(303);
     const loaded = loads;
     const answer = page.waitForResponse((response) => response.url() === `${APP}/projects/safety/drafts`);
-    await page.getByRole("tab", { name: "Drafts", exact: true }).click();
+    await page.getByRole("tab", { name: /^Drafts, \d+ open$/ }).click();
     expect((await answer).status()).toBe(404);
     await page.waitForURL(`${APP}/projects/safety/drafts`);
     const bar = page.locator(".aula-top-bar");

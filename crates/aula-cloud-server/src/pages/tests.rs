@@ -286,6 +286,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["bar"]["up"], json!({ "project": null, "href": "/" }));
     let head = json!({
         "id": "finance", "name": "Finance course", "counts": { "playlists": 1, "videos": 1 },
+        "openDrafts": 1,
     });
     assert_eq!(props["project"], head);
 
@@ -404,6 +405,36 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(install.page("/projects/finance").await.0, "Error");
     assert_eq!(install.send("/r/finance/bonds/", &[]).await.status(), StatusCode::NOT_FOUND);
     assert_eq!(install.get(&raw).await.0, StatusCode::NOT_FOUND);
+}
+
+/// Only an open draft counts, the same on the home page and on each tab of the project.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_number_of_open_drafts() {
+    let install = Install::new().await;
+    let finance = RepositoryId::parse("finance").unwrap();
+    install.server.repositories.create(&finance).unwrap();
+    install.clone_of_finance();
+    let publish = Publish {
+        draft: "ana/published",
+        commit: &CommitId::parse(&install.commit("ana/published", "published")).unwrap(),
+        base: None,
+        title: "Published",
+        published_by: ANA,
+        aula: "1.9.0",
+    };
+    install.server.repositories.publish(&finance, &publish).unwrap();
+    let commit = install.commit("ana/closed", "closed");
+    let close = json!({ "repository": "finance", "branch": "ana/closed", "commit": commit });
+    assert_eq!(install.act("draft/close", close).await.0, StatusCode::SEE_OTHER);
+    install.commit("ana/open", "open");
+
+    let (_, home) = install.page("/").await;
+    assert_eq!(home["repositories"][0]["openDrafts"], 1);
+    assert_eq!(home["connector"], "http://app.test/mcp");
+    for tab in ["", "/drafts", "/history", "/tree", "/builds", "/deployments"] {
+        let (_, props) = install.page(&format!("/projects/finance{tab}")).await;
+        assert_eq!(props["project"]["openDrafts"], 1, "{tab}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

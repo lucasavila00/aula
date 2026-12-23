@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use aula_cloud_contract::{
     BuildDetail, BuildPath, BuildProps, BuildRow, BuildsProps, DeploymentRow, DeploymentsProps,
-    RepositoryBuildsProps, RepositoryDeploymentsProps, RepositoryPath,
+    ProjectHead, RepositoryBuildsProps, RepositoryDeploymentsProps, RepositoryPath,
 };
 use aula_git_server::{CommitId, RepositoryId, Version};
 use aula_inertia::{Reply, Request};
@@ -15,13 +15,12 @@ use super::view::{View, links_of, missing, project_href, relative_time};
 use crate::records::{Build, newest};
 use crate::stored::{BuildResult, End, text_of};
 
-/// The builds of a list, with the versions of each project that has a build of `main` in it.
-async fn list(
-    view: &View,
-    repository: Option<&str>,
-    branch: Option<&str>,
-) -> Result<(Vec<Build>, HashMap<String, Vec<Version>>), Reply> {
-    let builds = view.server.builds(repository, branch).await?;
+/// The versions of each project that has a row in a list.
+type Versions = HashMap<String, Vec<Version>>;
+
+/// The builds of all the projects, with the versions of each project that has a build of `main` in it.
+async fn list(view: &View, branch: Option<&str>) -> Result<(Vec<Build>, Versions), Reply> {
+    let builds = view.server.builds(None, branch).await?;
     let mut versions = HashMap::new();
     for build in builds.iter().filter(|build| build.branch == "main") {
         if !versions.contains_key(&build.repository) {
@@ -32,32 +31,41 @@ async fn list(
     Ok((builds, versions))
 }
 
-async fn build_rows(view: &View, repository: Option<&str>) -> Result<Vec<BuildRow>, Reply> {
-    let (builds, versions) = list(view, repository, None).await?;
-    let rows = builds.iter().map(|build| {
-        let versions = versions.get(&build.repository).map_or(&[][..], Vec::as_slice);
-        view.row_of(build, versions)
-    });
-    Ok(rows.collect())
+/// The head of a tab of the project `id`, its builds, and its versions.
+async fn tab(
+    view: &View,
+    id: &str,
+    branch: Option<&str>,
+) -> Result<(ProjectHead, Vec<Build>, Versions), Reply> {
+    let project = view.project(id)?;
+    let versions = project.versions()?;
+    let head = view.head_of(&project, &versions).await?;
+    let builds = view.server.builds(Some(&project.id), branch).await?;
+    Ok((head, builds, HashMap::from([(project.id, versions)])))
 }
 
-async fn deployment_rows(
-    view: &View,
-    repository: Option<&str>,
-) -> Result<Vec<DeploymentRow>, Reply> {
-    let (builds, versions) = list(view, repository, Some("main")).await?;
+fn versions_of<'a>(versions: &'a Versions, build: &Build) -> &'a [Version] {
+    versions.get(&build.repository).map_or(&[], Vec::as_slice)
+}
+
+fn build_rows(view: &View, builds: &[Build], versions: &Versions) -> Vec<BuildRow> {
+    builds.iter().map(|build| view.row_of(build, versions_of(versions, build))).collect()
+}
+
+fn deployment_rows(view: &View, builds: &[Build], versions: &Versions) -> Vec<DeploymentRow> {
     let rows = builds.iter().map(|build| {
-        let versions = versions.get(&build.repository).map_or(&[][..], Vec::as_slice);
+        let versions = versions_of(versions, build);
         let version = versions.iter().find(|version| version.commit.as_str() == build.commit);
         let draft = version.map_or(&build.branch, |version| &version.draft).clone();
         DeploymentRow { build: view.row_of(build, versions), draft }
     });
-    Ok(rows.collect())
+    rows.collect()
 }
 
 pub async fn builds(app: WebApp, request: Request, (): (), (): ()) -> Result<BuildsProps, Reply> {
     let view = View::of(&app, &request).await?;
-    let builds = build_rows(&view, None).await?;
+    let (builds, versions) = list(&view, None).await?;
+    let builds = build_rows(&view, &builds, &versions);
     Ok(BuildsProps { bar: view.bar_of_home(), repository: None, builds })
 }
 
@@ -68,7 +76,8 @@ pub async fn deployments(
     (): (),
 ) -> Result<DeploymentsProps, Reply> {
     let view = View::of(&app, &request).await?;
-    let deployments = deployment_rows(&view, None).await?;
+    let (builds, versions) = list(&view, Some("main")).await?;
+    let deployments = deployment_rows(&view, &builds, &versions);
     Ok(DeploymentsProps { bar: view.bar_of_home(), repository: None, deployments })
 }
 
@@ -79,12 +88,9 @@ pub async fn repository_builds(
     (): (),
 ) -> Result<RepositoryBuildsProps, Reply> {
     let view = View::of(&app, &request).await?;
-    let project = view.project(&path.repository)?;
-    Ok(RepositoryBuildsProps {
-        bar: view.bar_of_project(),
-        project: view.head_of(&project).await?,
-        builds: build_rows(&view, Some(&project.id)).await?,
-    })
+    let (project, builds, versions) = tab(&view, &path.repository, None).await?;
+    let builds = build_rows(&view, &builds, &versions);
+    Ok(RepositoryBuildsProps { bar: view.bar_of_project(), project, builds })
 }
 
 pub async fn repository_deployments(
@@ -94,12 +100,9 @@ pub async fn repository_deployments(
     (): (),
 ) -> Result<RepositoryDeploymentsProps, Reply> {
     let view = View::of(&app, &request).await?;
-    let project = view.project(&path.repository)?;
-    Ok(RepositoryDeploymentsProps {
-        bar: view.bar_of_project(),
-        project: view.head_of(&project).await?,
-        deployments: deployment_rows(&view, Some(&project.id)).await?,
-    })
+    let (project, builds, versions) = tab(&view, &path.repository, Some("main")).await?;
+    let deployments = deployment_rows(&view, &builds, &versions);
+    Ok(RepositoryDeploymentsProps { bar: view.bar_of_project(), project, deployments })
 }
 
 /// One build: its state, its errors, the time of its steps and its videos.

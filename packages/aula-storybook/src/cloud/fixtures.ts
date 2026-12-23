@@ -327,7 +327,7 @@ const tabOf = (
   options?: PageOptions | null | undefined,
 ): PageBase & { readonly project: ProjectHead } => ({
   ...page(PROJECTS, options),
-  project: { id: repository, name: projectName(repository), counts },
+  project: { id: repository, name: projectName(repository), counts, openDrafts: 2 },
 });
 /** The counts of a project of two playlists, and of one with no published video. */
 const TWO_PLAYLISTS = { playlists: 2, videos: 3 };
@@ -341,6 +341,7 @@ const typicalRepositories: VideosProps["repositories"] = [
   {
     repository: "demo-videos",
     name: projectName("demo-videos"),
+    openDrafts: 2,
     kind: "library",
     series: [
       { title: "Getting started", videos: typicalVideos.slice(0, 2) },
@@ -350,33 +351,38 @@ const typicalRepositories: VideosProps["repositories"] = [
   {
     repository: "product-launch",
     name: projectName("product-launch"),
+    openDrafts: 2,
     kind: "series",
     series: [{ title: "Launch", videos: typicalVideos.slice(2) }],
   },
-  { repository: "safety", name: projectName("safety"), kind: "series", series: [] },
+  { repository: "safety", name: projectName("safety"), openDrafts: 0, kind: "series", series: [] },
 ];
 
 export const videosEmptyWriter: VideosProps = {
   ...page(null),
   app: APP,
+  ...INSTALL,
   repositories: [],
   errors: {},
 };
 export const videosOneWriter: VideosProps = {
   ...page(null),
   app: APP,
+  ...INSTALL,
   repositories: typicalRepositories.slice(0, 1),
   errors: {},
 };
 export const videosTypicalWriter: VideosProps = {
   ...page(null),
   app: APP,
+  ...INSTALL,
   repositories: typicalRepositories,
   errors: {},
 };
 export const videosCodeModeOff: VideosProps = {
   ...page(null, { codeMode: false }),
   app: APP,
+  ...INSTALL,
   repositories: typicalRepositories,
   errors: {},
 };
