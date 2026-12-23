@@ -30,12 +30,13 @@ export function speakCue(
 ): Either<NoSpokenKind, Speech> {
   const spoken = model.speakCue(cueText(words, pace), language, []);
   if (spoken.tag === "err") return { _tag: "Left", left: spoken.val };
-  const { samples, clock } = spoken.val;
+  const { samples, seconds, clock } = spoken.val;
   return {
     _tag: "Right",
     right: {
       samples,
       sampleRate,
+      seconds,
       words: clock.words,
       sentences: clock.sentences,
       sounds: clock.sounds,

@@ -204,6 +204,7 @@ impl Guest for Component {
             voices: catalog::voices().iter().map(voice).collect(),
             sample_rate: catalog::SAMPLE_RATE,
             fps: catalog::FPS,
+            frame_seconds: catalog::frame_seconds(),
             sentence_words: catalog::SENTENCE_WORDS as u32,
             text_models: aula_site::text_models::text_models()
                 .into_iter()

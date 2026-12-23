@@ -284,22 +284,22 @@ async fn of_refresh(
         server.end_grant(grant.id).await?;
         return Err(refused("The client secret of the app changed: sign in again"));
     };
-    let unavailable = |why: String| OAuthError::Refused {
-        status: StatusCode::SERVICE_UNAVAILABLE,
-        code: "temporarily_unavailable",
-        description: format!("{} gave {why}: try again", settings.issuer),
-        challenge: None,
-    };
-    let asked = async {
-        let issuer = Issuer::discover(settings, &server.http).await?;
-        issuer.refresh(&upstream).await
+    let unavailable = |cause: &str| {
+        eprintln!("aula-cloud error: a refresh at {} failed: {cause}", settings.issuer);
+        OAuthError::Refused {
+            status: StatusCode::SERVICE_UNAVAILABLE,
+            code: "temporarily_unavailable",
+            description: format!("{} is down: try again", settings.issuer),
+            challenge: None,
+        }
     };
     // The next refresh of the grant waits for this one.
+    let asked = Issuer::refresh(settings, &server.http, &upstream);
     let asked = timeout(ISSUER_TIME, asked).await;
-    let asked = asked.map_err(|_| unavailable("no answer in time".to_owned()))??;
+    let asked = asked.map_err(|_| unavailable("no answer in time"))??;
     let upstream = match asked {
         Refreshed::Signed { refresh } => refresh.unwrap_or(upstream),
-        Refreshed::Unavailable(status) => return Err(unavailable(status.to_string())),
+        Refreshed::Unavailable(cause) => return Err(unavailable(&cause)),
         Refreshed::Refused => {
             server.end_grant(grant.id).await?;
             let reason = format!("{} refused the sign-in: sign in again", settings.issuer);

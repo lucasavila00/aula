@@ -1,4 +1,5 @@
-// The licenses of the npm packages that an esbuild bundle inlines, from the inputs of its metafile.
+// The licenses of the npm packages that a bundle inlines, from its inputs: the metafile of esbuild has
+// them, and the module ids of the chunks of Vite.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -11,7 +12,7 @@ export interface InlinedPackage {
 /** Packages of the author of aula that publish no license: the file gives only their names. */
 const OWN = ["@beff/diy"];
 
-/** The packages of `inputs` (paths from the folder `base`), sorted by name. Any other package with no
+/** The packages of `inputs` (paths from the folder `base`; it is `/` for absolute paths), sorted by name. Any other package with no
  * license file and no license field stops the build. */
 export function inlinedPackages(base: string, inputs: readonly string[]): InlinedPackage[] {
   const folders = new Map<string, string>();

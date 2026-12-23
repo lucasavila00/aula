@@ -45,11 +45,13 @@ The server reports a refused ref with `ng` and a token error with `ERR`. The tab
 | Check | A push passes when | A push is refused when | Example message |
 | --- | --- | --- | --- |
 | One draft | It changes one ref. | It changes two or more refs. | `push one draft at a time: git push origin <draft>` |
-| Not main | The ref is not `refs/heads/main`. | The ref is `refs/heads/main`. | `main is protected: push a draft, and a person publishes it in the web app` |
+| Not main | The ref is not `refs/heads/main`, and not below `refs/heads/main/`. | The ref is `refs/heads/main` or, for example, `refs/heads/main/fix`. | `main is protected: push a draft, and a person publishes it in the web app` |
 | A branch | The ref starts with `refs/heads/`. | The ref is a tag or another kind of ref. | `push a draft: a ref of refs/heads/` |
 | No delete | The push gives the draft a new commit. | The push deletes the draft. | `a draft is never deleted: close it in the app` |
 | Forward only | The new commit has the old head of the draft in its history. | The new commit does not have the old head. This is a force push, or a new draft with a name that is already used. | `the draft <draft> has commits that this push does not have: merge them (git pull --no-rebase) and push again, or push to a new name, for example <draft>-2` |
+| Free name | No draft is a folder of the name, and the name is not a folder of a draft. | For example, the push is of `maria/two-columns`, and the draft `maria` exists. | `git cannot have the draft <draft> and the draft <other>: push to a new name, for example <name>` |
 | Committer | The committer email of each new commit is the email of the token. The author is not checked. | A new commit has another committer email. | `commit <commit> has the committer <other>, but this token is for <email>. Run: git config user.email <email>, then amend the commit and push again.` |
+| Not archived | The repository is not archived. A clone and a fetch have this check too. | The repository is archived. | `the repository <repository> is archived` |
 | One token | The request has one `Authorization` header. | The request has two `Authorization` headers. | `this request has two Authorization headers. A clone keeps one token: …` |
 | Token | The token is valid. | The token is expired or wrong. | `the aula-cloud token of this clone expired. Call the tool remote of aula-cloud …` |
 

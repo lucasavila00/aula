@@ -88,7 +88,7 @@ const messages = (html: string): string => {
     count += 1;
     const id = `say-${String(count)}`;
     const words = text.replace(/\S*[-/]\S*/g, (word) => `<span class="whitespace-nowrap">${word}</span>`);
-    return `<div class="flex flex-col gap-3 rounded-[20px] rounded-br-[6px] bg-[#0b57d0] px-5 pt-4 pb-3 text-white"><p id="${id}" class="m-0 wrap-anywhere text-pretty ${SAY_TEXT[prompt == null ? "text" : "prompt"]}">${words}</p><button type="button" hidden data-copy="${id}" aria-describedby="${id}" class="-mr-2 inline-flex min-h-10 min-w-24 cursor-pointer items-center justify-center self-end rounded-lg border border-white/50 bg-transparent px-4 text-[15px] leading-5 font-semibold text-white hover:bg-white/15 focus-visible:outline-white!">Copy</button></div>`;
+    return `<div class="flex flex-col gap-3 rounded-[20px] rounded-br-[6px] bg-accent-fill px-5 pt-4 pb-3 text-white"><p id="${id}" class="m-0 wrap-anywhere text-pretty ${SAY_TEXT[prompt == null ? "text" : "prompt"]}">${words}</p><button type="button" hidden data-copy="${id}" aria-describedby="${id}" class="-mr-2 inline-flex min-h-10 min-w-24 cursor-pointer items-center justify-center self-end rounded-lg border border-white/50 bg-transparent px-4 text-[15px] leading-5 font-semibold text-white hover:bg-white/15 focus-visible:outline-white!">Copy</button></div>`;
   });
 };
 

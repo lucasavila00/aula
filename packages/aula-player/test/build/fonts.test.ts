@@ -150,6 +150,7 @@ function fakeNarrator(port: MessagePort): void {
       id,
       samples: new Float32Array(timing.samples),
       sampleRate: RATE,
+      seconds: timing.samples / RATE,
       sentences: undefined,
       words: timing.words,
     };

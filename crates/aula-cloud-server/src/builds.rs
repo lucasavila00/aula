@@ -129,14 +129,15 @@ pub async fn copy_to_main(
     reading(|| server.files.keep_result(&id, BuildResult { steps: Vec::new(), ..result }))?;
     let (repository, main) = (repository.as_str(), main.as_str());
     sqlx::query!(
-        r#"INSERT INTO builds (id, repository, branch, "commit", n, state, site, created_at, queued_at, ended_at)
-           SELECT ?1, ?2, 'main', ?3, 1, 'passed', ?4, now.at, now.at, now.at
+        r#"INSERT INTO builds (id, repository, branch, "commit", n, state, site, warnings, created_at, queued_at, ended_at)
+           SELECT ?1, ?2, 'main', ?3, 1, 'passed', ?4, ?5, now.at, now.at, now.at
            FROM (SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now') AS at) AS now
            WHERE TRUE ON CONFLICT DO NOTHING"#,
         id,
         repository,
         main,
         build.site,
+        build.warnings,
     )
     .execute(&server.database)
     .await?;

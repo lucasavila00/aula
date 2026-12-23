@@ -906,6 +906,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // source and no git repository, as after `aula install`: only the commands of remote push it.
     const remote = await remoteGit(bearer, "onboarding");
     await cp(onboardingSource, onboarding, { recursive: true });
+    // Its build passes with a warning, which the published version keeps.
+    await writeFile(join(onboarding, "theme.ts"), warningTheme(1));
     const commands = /^git init [^]*^git push .*$/m.exec(remote.text)?.[0] ?? "";
     expect(commands).not.toBe("");
     const filled = commands.replaceAll("<branch>", "first-week").replace("<the name of the draft>", "your first week");
@@ -1593,7 +1595,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     )[0];
     expect(sourceBuild?.["id"]).toBe(`onboarding@${firstWeek}/1`);
     const copied = await local.rows(
-      `SELECT id, state, site, branch FROM builds WHERE repository = 'onboarding' AND "commit" = '${onboardingMain.commit}'`,
+      `SELECT id, state, site, branch, warnings FROM builds WHERE repository = 'onboarding' AND "commit" = '${onboardingMain.commit}'`,
     );
     expect(copied).toEqual([
       {
@@ -1601,6 +1603,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         state: "passed",
         site: sourceBuild?.["site"],
         branch: "main",
+        warnings: 1,
       },
     ]);
     expect(await local.hasFile(`builds/onboarding@${onboardingMain.commit}/1.json`)).toBe(true);
@@ -1774,7 +1777,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The browser does not keep the 404 of an unknown file, and it is not a page.
     const unknown = await fetch(`${APP}/app/app-00000000.js`);
     expect(unknown.status).toBe(404);
-    expect(unknown.headers.get("cache-control")).toBeNull();
+    expect(unknown.headers.get("cache-control")).toBe("no-cache");
     expect(await unknown.text()).toBe("");
     const home = page.locator(".aula-top-bar").getByRole("link", { name: "Home", exact: true });
     await expect(home.locator("svg")).toHaveAttribute("viewBox", "0 0 32 32");
@@ -2430,14 +2433,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bar.getByRole("link", { name: "Projects", exact: true })).toHaveAttribute("href", "/");
     await expect(bar.getByRole("button", { name: "alice@example.com" })).toBeVisible();
     await expect(page.getByRole("main").getByRole("heading", { name: "Error 404" })).toBeVisible();
-    await expect(page.getByRole("main")).toContainText("there is no repository safety");
+    await expect(page.getByRole("main")).toContainText("there is no project safety");
     await expect(page.locator("dialog#inertia-error-dialog")).toHaveCount(0);
     expect(loads).toBe(loaded);
     // A request that is not an Inertia visit keeps the plain text answer.
     const plain = await fetch(`${APP}/projects/safety`, { headers: { Cookie: `aula-session=${session}` } });
     expect(plain.status).toBe(404);
     expect(plain.headers.get("content-type")).toBe("text/plain; charset=utf-8");
-    expect(await plain.text()).toBe("there is no repository safety");
+    expect(await plain.text()).toBe("there is no project safety");
 
     // An archived project has no rename, and a restored one keeps its name.
     const rename = { repository: "safety", name: "Closed", back: "/" };
@@ -2775,12 +2778,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       headers: { Cookie: `aula-session=${session}` },
     });
     expect(archivedPage.status).toBe(404);
+    expect(await archivedPage.text()).toBe("there is no project onboarding");
     for (const link of [
       `${APP}/r/onboarding/two-columns-short/`,
       `${APP}/r/onboarding/@${firstWeek}/two-columns-short/`,
     ]) {
       const answer = await fetch(link, { redirect: "manual" });
       expect(answer.status, link).toBe(404);
+      expect(await answer.text(), link).toBe("the project onboarding is archived");
     }
     const shown = await tool(bearer, "show", { links: [`${APP}/r/onboarding/two-columns-short/`] });
     expect(shown.refused).toBe(true);
@@ -2795,9 +2800,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       base: "none",
     });
     expect(refusedPublish.status).toBe(403);
-    expect(await refusedPublish.text()).toContain("the repository onboarding is archived");
+    expect(await refusedPublish.text()).toContain("the project onboarding is archived");
 
-    // A push is refused with the same message, and a new repository of the name is refused too.
+    // A push is refused, and a new repository of the name is refused too.
     gitOk(onboarding, "switch", "first-week");
     await writeFile(join(onboarding, "archived.txt"), "after archive\n");
     gitOk(onboarding, "add", ".");

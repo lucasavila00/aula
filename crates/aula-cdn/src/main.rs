@@ -19,13 +19,19 @@ struct Row {
     bytes: usize,
     kind: String,
     source: String,
-    role: String,
 }
 
 impl Row {
     /// The name of the file: the last part of its key.
     fn name(&self) -> &str {
         self.key.rsplit_once('/').map_or(self.key.as_str(), |(_, name)| name)
+    }
+
+    /// True when the host serves the file as immutable: its key has the hash of the file, or the
+    /// SHA-256 of the file as a folder. A `LICENSE` in such a folder can have another `Cache-Control`.
+    fn immutable(&self) -> bool {
+        let folder = self.key.contains(&self.sha256) && self.name() != "LICENSE";
+        folder || cache_control(&self.key, false) == IMMUTABLE
     }
 
     /// What is wrong with `bytes` as the bytes of the row, or `None`.
@@ -56,7 +62,7 @@ fn rows() -> Vec<Row> {
         .filter(|line| !line.is_empty())
         .map(|line| {
             let columns: Vec<&str> = line.split('\t').collect();
-            let [key, sha256, bytes, kind, _license, source, role] = columns[..] else {
+            let [key, sha256, bytes, kind, _license, source, _role] = columns[..] else {
                 panic!("hosted.tsv: a row has 7 columns");
             };
             Row {
@@ -65,7 +71,6 @@ fn rows() -> Vec<Row> {
                 bytes: bytes.parse().expect("a size"),
                 kind: kind.to_owned(),
                 source: source.to_owned(),
-                role: role.to_owned(),
             }
         })
         .collect()
@@ -196,7 +201,7 @@ fn public(rows: &[Row]) -> Vec<String> {
                 row.kind
             ));
         }
-        if row.role == "engine" && header("cache-control") != IMMUTABLE {
+        if row.immutable() && header("cache-control") != IMMUTABLE {
             failures.push(format!(
                 "{url}: the Cache-Control {}, not {IMMUTABLE}",
                 header("cache-control")

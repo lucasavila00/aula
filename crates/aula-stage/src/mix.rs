@@ -42,6 +42,8 @@
 
 use std::cell::RefCell;
 
+use crate::chapter::FPS;
+use crate::clock::Clock;
 use crate::music::{Bed, Chapter, RATE, decibels};
 use crate::resample::Resampler;
 use crate::stretch::{Progress, Stretch};
@@ -211,7 +213,7 @@ impl ChapterMix {
     /// resample of the whole mix, as the export makes it.
     pub fn mix(&self, sounds: &[Sound], speed: f64) -> Result<Vec<f32>, String> {
         self.start(sounds, speed)?;
-        self.step(usize::MAX)?;
+        self.step(f64::INFINITY)?;
         self.finish()
     }
 
@@ -314,12 +316,13 @@ impl ChapterMix {
     }
 
     /// Resamples, then stretches the sounds, then resamples the music of the speed, up to about
-    /// `samples` output samples of the started mix, and gives how many it made (at most
-    /// `samples`): fewer than `samples` when the mix is done. An error when no mix was started.
-    pub fn step(&self, samples: usize) -> Result<usize, String> {
+    /// `seconds` of the output of the started mix (one sample or more), and gives true when the mix
+    /// is done. An error when no mix was started.
+    pub fn step(&self, seconds: f64) -> Result<bool, String> {
         let mut job = self.job.borrow_mut();
         let Some(job) = job.as_mut() else { return Err("no mix was started".to_string()) };
-        let mut left = samples;
+        let clock = Clock { rate: f64::from(self.rate), fps: FPS };
+        let mut left = (clock.samples(seconds) as usize).max(1);
         if let Some(r) = &self.resampler {
             left = self.resample(r, job, left);
         }
@@ -332,7 +335,7 @@ impl ChapterMix {
         if left > 0 && !job.under && job.stretch.done(&job.progress, job.out.len()) {
             left = self.resample_music(left);
         }
-        Ok(samples - left)
+        Ok(left > 0)
     }
 
     /// Resamples up to `left` output samples of the music of the speed, and gives the samples
@@ -595,12 +598,12 @@ mod tests {
             for rate in [24_000u32, 48_000, 44_100] {
                 let whole = ChapterMix::new(&bed, &timeline, rate).unwrap();
                 let steps = ChapterMix::new(&bed, &timeline, rate).unwrap();
-                assert!(steps.step(1).is_err());
+                assert!(steps.step(0.01).is_err());
                 for sounds in [&first[..], &both[..]] {
                     let want = whole.mix(sounds, speed).unwrap();
                     steps.start(sounds, speed).unwrap();
                     let mut count = 0;
-                    while steps.step(333).unwrap() == 333 {
+                    while !steps.step(0.01).unwrap() {
                         count += 1;
                     }
                     assert!((rate == 24_000 && speed == 1.0) || count > 0, "{rate} {speed}");

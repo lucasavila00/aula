@@ -37,6 +37,8 @@ use std::f64::consts::PI;
 
 use aula_mobject::{FRAME_HEIGHT, FRAME_WIDTH};
 
+use crate::clock::Clock;
+
 /// How the camera of a mode moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
@@ -200,15 +202,16 @@ pub fn keys(mode: &CameraMode, end: i64, fps: f64) -> Vec<Key> {
     if mode.shape == Shape::Still || end < 1 {
         return vec![];
     }
-    // The time from one extreme to the next: half a period.
-    let half = mode.period * fps / 2.0;
-    let frame = |t: f64| t.round() as i64;
+    // `Clock::frames` reads only the frame rate.
+    let clock = Clock { rate: fps, fps };
+    // The seconds from one extreme to the next: half a period.
+    let half = mode.period / 2.0;
     let mut keys = vec![];
     match mode.shape {
         Shape::Still => {}
         Shape::Pulse => {
             for k in 0.. {
-                let at = frame(k as f64 * half);
+                let at = clock.frames(k as f64 * half);
                 let view = if k % 2 == 0 { View::default() } else { mode.at(1.0) };
                 keys.push(Key { frame: at, view, ease: EASE });
                 if at >= end {
@@ -219,10 +222,10 @@ pub fn keys(mode: &CameraMode, end: i64, fps: f64) -> Vec<Key> {
         Shape::Sway => {
             // From rest to the first side on a half cosine, then a key at each quarter: the
             // side, rest, the other side, rest.
-            let start = frame(mode.start() * fps);
+            let start = clock.frames(mode.start());
             keys.push(Key { frame: 0, view: View::default(), ease: EASE });
             for k in 0.. {
-                let at = start + frame(k as f64 * half / 2.0);
+                let at = start + clock.frames(k as f64 * half / 2.0);
                 let (amount, ease) = match k % 4 {
                     0 => (1.0, EASE_IN),
                     1 => (0.0, EASE_OUT),

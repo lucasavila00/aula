@@ -244,13 +244,17 @@ function getVoiceFileMemoized(
   cloud: string | null | undefined,
   pinned: PinnedFile,
 ): Promise<Either<VoiceDownload, void>> {
-  return once(capabilities, `voiceFile:${pinned.sha256}`, async (): Promise<Either<VoiceDownload, void>> => {
-    const [file] = await placed(capabilities, [pinned], cloud);
-    const hosted = file ?? fault(`no place of ${pinned.name}`);
-    if (capabilities.fs.existsSync(cachedAsset(cache, hosted))) return { _tag: "Right", right: undefined };
-    const got = await hostedFile(capabilities, cache, hosted);
-    return got._tag === "Right" ? { _tag: "Right", right: undefined } : got;
-  });
+  return once(
+    capabilities,
+    `voiceFile:${JSON.stringify([cache, cloud, pinned.sha256])}`,
+    async (): Promise<Either<VoiceDownload, void>> => {
+      const [file] = await placed(capabilities, [pinned], cloud);
+      const hosted = file ?? fault(`no place of ${pinned.name}`);
+      if (capabilities.fs.existsSync(cachedAsset(cache, hosted))) return { _tag: "Right", right: undefined };
+      const got = await hostedFile(capabilities, cache, hosted);
+      return got._tag === "Right" ? { _tag: "Right", right: undefined } : got;
+    },
+  );
 }
 
 /** The check of the files of `voice` speaking `language` and of aula-voice in the asset cache
@@ -277,8 +281,9 @@ export async function checkVoiceFiles(
  * of the cues is read and written by the engine, with the `fs` of the bag when it has one. */
 type CueCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
 
-/** The `runStorage` key of the cue with the key `key`. */
-const cueKey = (key: CueKey): string => `cue:${JSON.stringify({ ...key, sentences: Array.from(key.sentences) })}`;
+/** The `runStorage` key of the cue with the key `key`, kept in the folder `cues`. */
+const cueKey = (cues: string, key: CueKey): string =>
+  `cue:${JSON.stringify([cues, { ...key, sentences: Array.from(key.sentences) }])}`;
 
 /** The result of timing the cue with the key `key` (`Narrator.tryTime` or `Narrator.predict`),
  * kept in `runStorage` and in the folder `cues` (`<cache>/cues`): the engine reads the file of the
@@ -292,7 +297,7 @@ function getCueTimeMemoized(
   key: CueKey,
   make: () => Promise<SpeechTiming>,
 ): Promise<SpeechTiming> {
-  return once(capabilities, cueKey(key), async () => {
+  return once(capabilities, cueKey(cues, key), async () => {
     const build = await getCueBuildMemoized(capabilities);
     const { tts } = await getEngineMemoized(capabilities);
     const kept = tts.keptCue(cues, build, key);
@@ -324,7 +329,7 @@ export async function keptTryTime(
   const defaultVoice = site.defaultVoice(language);
   if (voice === defaultVoice) return result;
   const referenceKey = cueKeyOf(defaultVoice, language, words, text);
-  void once(capabilities, cueKey(referenceKey), () =>
+  void once(capabilities, cueKey(cues, referenceKey), () =>
     result.then((timed) => {
       if (timed.tag === "no-speech") return timed;
       const reference = timed.val.reference;

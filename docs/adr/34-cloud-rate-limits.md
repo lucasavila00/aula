@@ -6,7 +6,7 @@ Pushes and retries can start expensive builds. A per-person allowance limits rep
 
 ## Decision
 
-Each install sets its limits in the required field `limits` of `aula-cloud.jsonc`. There is no default: the server does not start when a field is missing, zero or not a whole number, and the error names the field.
+Each install sets its limits in the required field `limits` of `aula-cloud.jsonc`. There is no default: the server does not start when a field is missing, zero or not a whole number, and the error names the missing field, or the line and the column of the wrong value.
 
 | Field | Limits |
 | --- | --- |

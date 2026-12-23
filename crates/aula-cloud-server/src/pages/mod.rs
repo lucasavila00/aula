@@ -135,7 +135,7 @@ pub async fn page(
     if let Some(repository) = linked(path)
         && app.server.archived().await?.contains(&repository)
     {
-        let gone = format!("the repository {repository} is archived");
+        let gone = format!("the project {repository} is archived");
         let reply = failure(StatusCode::NOT_FOUND, gone);
         return Ok(PAGES.reply(&app, &request, reply).await?);
     }

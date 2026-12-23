@@ -2191,6 +2191,9 @@ interface tts {
   record cue-text { words: list<string>, sentences: list<u32>, sentence-pause: f64 }
   /// The samples of the speech of a cue, and its clock.
   record cue-speech { samples: list<f32>, clock: spoken-cue }
+  /// The speech of a cue as the engine gives it: its samples, their length in seconds, and its
+  /// clock.
+  record made-speech { samples: list<f32>, seconds: f64, clock: spoken-cue }
   /// Why a cue has no speech: no phonemes, or phonemes with no sound.
   enum no-speech { no-phonemes, no-spoken }
   /// The notes of `aula check`: the phonemes of the cue, of each word alone, and the words of
@@ -2250,7 +2253,7 @@ interface tts {
   /// The bytes of a finished cue of aula-cloud: its samples (16-bit) and its clock.
   finished-cue: func(speech: cue-speech) -> list<u8>;
   /// The finished cue of `bytes` (`finished-cue`). Other bytes are an error.
-  read-finished-cue: func(bytes: list<u8>) -> result<cue-speech, diagnostic>;
+  read-finished-cue: func(bytes: list<u8>) -> result<made-speech, diagnostic>;
   /// The samples of the speech `wav` of a voice service (a WAV file of 16-bit PCM or 32-bit float),
   /// mono, at the rate of the voices (24,000 a second). Another file is an error.
   speech-wav: func(wav: list<u8>) -> result<list<f32>, diagnostic>;
@@ -2275,7 +2278,7 @@ interface tts {
     /// G2P of the language), cut into calls of at most 250 phonemes, spoken, its words timed from
     /// the frames of their tokens, and paced (the sound of each sentence with its margins, and
     /// the pause between two sentences). Each word starts at a sample.
-    speak-cue: func(cue: cue-text, language: narration-language, lexicon: list<lexicon-entry>) -> result<result<cue-speech, no-speech>, diagnostic>;
+    speak-cue: func(cue: cue-text, language: narration-language, lexicon: list<lexicon-entry>) -> result<result<made-speech, no-speech>, diagnostic>;
     /// The same with the duration predictor only: no sound. The sound of a sentence is from its
     /// first sound token to its last one.
     time-cue: func(cue: cue-text, language: narration-language, lexicon: list<lexicon-entry>) -> result<result<cue-timing, no-speech>, diagnostic>;
@@ -2285,7 +2288,7 @@ interface tts {
   /// (its text from `sentence-texts`). Paced, with the start of each word warped from
   /// `reference`, the speech of aula-voice of the same cue: on the DTW path of the log-mel features
   /// of the two sounds, through the start of each sentence.
-  warped-speech: func(sounds: list<list<f32>>, cue: cue-text, reference: cue-speech) -> result<cue-speech, diagnostic>;
+  warped-speech: func(sounds: list<list<f32>>, cue: cue-text, reference: cue-speech) -> result<made-speech, diagnostic>;
   /// The text of each sentence of a cue, for a voice that reads text: its words that are not
   /// empty, with one space.
   sentence-texts: func(cue: cue-text) -> result<list<string>, diagnostic>;
@@ -2343,11 +2346,11 @@ interface music {
     /// is not above 0.
     mix: func(speeches: list<option<list<f32>>>, speed: f64) -> result<list<f32>, diagnostic>;
     /// The mix of `mix` in steps: `start` takes the speeches and the speed, each `step` resamples
-    /// and stretches up to `samples` output samples and gives how many (fewer when the mix is
-    /// done), and `finish` gives the audio. A started mix that a new `start` replaces is dropped.
+    /// and stretches up to `seconds` of the output and gives true when the mix is done, and
+    /// `finish` gives the audio. A started mix that a new `start` replaces is dropped.
     /// The web app's worker takes its messages between two steps.
     start: func(speeches: list<option<list<f32>>>, speed: f64) -> result<_, diagnostic>;
-    step: func(samples: u32) -> result<u32, diagnostic>;
+    step: func(seconds: f64) -> result<bool, diagnostic>;
     finish: func() -> result<list<f32>, diagnostic>;
   }
 
@@ -2557,13 +2560,14 @@ interface site {
   /// The registry of the narration languages and of the voices (crates/aula-site), the files
   /// of the text models, the music library (the tracks and their files, and the mix), and the numbers that
   /// the TypeScript side shares with the engine: the samples a second of each voice and of the
-  /// mix, the frames a second of a chapter, and the most words of one sentence. The site
-  /// bundle has it for the page.
+  /// mix, the frames a second of a chapter, the seconds of one frame, and the most
+  /// words of one sentence. The site bundle has it for the page.
   record narration-catalog {
     languages: list<language-info>,
     voices: list<voice>,
     sample-rate: u32,
     fps: u32,
+    frame-seconds: f64,
     sentence-words: u32,
     text-models: list<language-files>,
     tracks: list<music-track>,

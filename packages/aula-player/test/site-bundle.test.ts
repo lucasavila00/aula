@@ -68,6 +68,7 @@ const CATALOG: NarrationCatalog = {
   voices: [],
   sampleRate: 24_000,
   fps: 60,
+  frameSeconds: 1 / 60,
   sentenceWords: 22,
   textModels: [],
   tracks: [],

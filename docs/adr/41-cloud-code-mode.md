@@ -25,7 +25,7 @@ Code mode is off by default, and it usually stays off. A person turns it on in t
 | Changes of a draft or a version | The videos and chapters that changed, with their words | The code diff and the base commit |
 | Commits | Nothing: no list, no count, no hash, and no link to a commit page | The commits of a draft or a version, and the page of each commit |
 | State of a build | Whether it runs, passed or failed | The build number and the commit that it built |
-| Page of a build | The state, the failed step, the error text and **Retry** | The build id, the full commit hash, the branch and each step with its time |
+| Page of a build | The state, the failed step, the error text, the warnings, the videos and **Retry** | The build id, the full commit hash, the branch and each step with its time |
 
 ## Rules
 

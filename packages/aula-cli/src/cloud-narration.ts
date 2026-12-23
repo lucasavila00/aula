@@ -74,7 +74,7 @@ export async function listCues(
       const build = await getCueBuildMemoized(capabilities);
       const cues: Listed["cues"] = [];
       const picks = new Map<string, NarratorPick>();
-      for (const video of built.workspace.videos) {
+      for (const video of built.workspace.videos.filter(({ id }) => built.ids.includes(id))) {
         const project = await resolveChapters(video, null);
         const { narrator, preNarrators } = project.theme.narration;
         picks.set(project.id, { narrator, preNarrators: preNarrators ?? [narrator] });

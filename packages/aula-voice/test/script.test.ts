@@ -48,6 +48,7 @@ const speak = (words: readonly string[]): Promise<Speech> =>
   Promise.resolve({
     samples: new Float32Array(words.length).fill(0.5),
     sampleRate: 10,
+    seconds: words.length / 10,
     sentences: undefined,
     words: Uint32Array.from({ length: words.length }, (_, i) => i),
   });
@@ -77,7 +78,13 @@ test("each cue has its speech, word times and pause, from sample 0", async () =>
 });
 
 /** A speech with no audio. */
-const silent: Speech = { samples: new Float32Array(0), sampleRate: 10, sentences: undefined, words: new Uint32Array() };
+const silent: Speech = {
+  samples: new Float32Array(0),
+  sampleRate: 10,
+  seconds: 0,
+  sentences: undefined,
+  words: new Uint32Array(),
+};
 
 test("empty audio is an error", async () => {
   await using _run = await videoRun(await pageEngine());
