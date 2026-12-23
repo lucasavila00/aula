@@ -11,9 +11,9 @@
 //! | The parsers | One for the props of each component, the path and the query of each page, and the body of each action. Beff makes their code from the types. |
 //! | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-client` is made from it. |
 //!
-//! The crate also has four answers of the MCP server: those to the cards of the videos in a chat, of the tools
-//! `show` (`Shown`) and `watch` (`Watched`), and those of the tools `warnings` (`BuildWarnings`) and `comments`
-//! (`ProjectComments`).
+//! The crate also has five answers of the MCP server: those to the cards of the videos in a chat, of the tools
+//! `show` (`Shown`) and `watch` (`Watched`), and those of the tools `warnings` (`BuildWarnings`), `comments`
+//! (`ProjectComments`) and `threads` (`DraftThreads`).
 //!
 //! # Change a page or an action
 //!
@@ -876,13 +876,18 @@ data! {
 
     // The threads of the drafts.
     /// A thread of a draft, with its messages in the order of time. The first one starts it.
+    #[derive(JsonSchema)]
     pub struct Thread {
         /// The id: a UUID. The pages show its first 8 characters.
         pub id: String,
+        /// An open thread stops the publish. An archived one is not open.
         pub open: bool,
+        /// The agent that wrote it took it back.
+        pub archived: bool,
         pub messages: Vec<Message>,
     }
     /// A message of a thread.
+    #[derive(JsonSchema)]
     pub struct Message {
         /// The person, or the person whose agent wrote it.
         pub person: String,
@@ -897,10 +902,17 @@ data! {
         pub did: Option<ThreadChange>,
     }
     /// Where a person did something: on a page (`web`), or through their agent with a tool (`mcp`).
+    #[derive(Copy, JsonSchema)]
     pub enum Platform { Web, Mcp }
     /// What a message does to its thread.
-    #[derive(Deserialize)]
+    #[derive(Deserialize, JsonSchema)]
     pub enum ThreadChange { Close, Open }
+    /// The `structuredContent` of the tool `threads`.
+    #[derive(JsonSchema)]
+    pub struct DraftThreads {
+        /// The open threads of the draft, the oldest first.
+        pub threads: Page<Thread>,
+    }
 
     // The cards of the videos in a chat.
     /// The `structuredContent` of the tool `show`: a card for each link.
@@ -1133,7 +1145,8 @@ data! {
     pub struct ActivityRow {
         /// The email of the person, or the subject from the identity provider.
         pub person: String,
-        /// What the person did, for example "created the project Finance".
+        pub platform: Platform,
+        /// What the person or their agent did, for example "created the project Finance".
         pub text: String,
         /// "just now", "3 min ago", "2 h ago" or "4 d ago".
         pub time: String,

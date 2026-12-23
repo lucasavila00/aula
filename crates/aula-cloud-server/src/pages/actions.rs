@@ -20,7 +20,7 @@ use super::builds::build_page;
 use super::changes::{plural, version_at};
 use super::drafts::{commits_page, draft_href, draft_page, whole};
 use super::view::{Project, View, drafts_href, missing, project_href, reading};
-use crate::activity::{Action, Draft, record};
+use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
 use crate::builds;
 use crate::comments::NewComment;
@@ -96,7 +96,7 @@ pub async fn create(app: WebApp, request: Request, body: CreateProject) -> Resul
     let person = app.person(&request).await?;
     let (name, address) = (clean_name(&body.name), Address::parse(&body.address));
     if let (false, Some(address)) = (name.is_empty(), &address)
-        && app.server.create_project(address, &name, &person.user).await?
+        && app.server.create_project(address, &name, Actor::web(&person.user)).await?
     {
         return Ok(redirect(project_href(address)));
     }
@@ -319,8 +319,8 @@ async fn write_in_thread(
     let view = View::of(app, request).await?;
     let project = project_of_draft(&view, address, &branch).await?;
     let page = draft_href(&project.address, &branch);
-    match app.server.write_message(address, &branch, write, text, view.user()).await? {
-        Ok(()) => Ok(redirect(page)),
+    match app.server.write_message(address, &branch, write, text, Actor::web(view.user())).await? {
+        Ok(_) => Ok(redirect(page)),
         Err(Refused::Text(why)) => Ok(page_again(page, &json!({ "text": why }))),
         Err(Refused::Rule(why)) => {
             refused(&view, &project, branch, format!("Message refused: {why}")).await
@@ -381,7 +381,7 @@ pub async fn retry(app: WebApp, request: Request, body: RetryBuild) -> Result<Re
         return Err(missing("not found"));
     }
     // The page offers Retry only when it is possible: this page is old.
-    let next = builds::retry(server, &project, &commit, view.user().to_owned()).await?;
+    let next = builds::retry(server, &project, &commit, Actor::web(view.user())).await?;
     let next = next.map_err(|_| {
         let message = "this build cannot run again now: load its page again";
         failure(StatusCode::CONFLICT, message)
@@ -410,7 +410,7 @@ pub async fn close(app: WebApp, request: Request, body: CloseDraft) -> Result<Re
         Ok(()) => {
             let database = &app.server.database;
             let closed = Action::DraftClosed(Draft::of(database, &project.id, &branch).await?);
-            record(&mut *database.acquire().await?, view.user(), &closed).await?;
+            record(&mut *database.acquire().await?, Actor::web(view.user()), &closed).await?;
             Ok(redirect(drafts_href(&project.address)))
         }
         Err(Error::Refused(why)) => {

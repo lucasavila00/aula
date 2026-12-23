@@ -1,6 +1,8 @@
-// The dialog with a prompt to copy (prompts.ts): of an item of a "…" menu, and of a comment in a draft.
+// The dialog with a prompt to copy (prompts.ts): of an item of a "…" menu, of a comment in a draft, and of a
+// thread of a draft.
 import type { Capabilities } from "@beff/diy";
-import { LayerDialog } from "@cloudflare/kumo";
+import { Button, LayerDialog } from "@cloudflare/kumo";
+import { useState } from "react";
 
 import type { ClipboardCapability } from "./capabilities.ts";
 import { CopyText } from "./copy-text.tsx";
@@ -45,5 +47,28 @@ export function PromptDialog({
         </LayerDialog.Body>
       </LayerDialog.Content>
     </LayerDialog>
+  );
+}
+
+/** The button **Ask agent**, with the dialog of its prompt. */
+export function AskAgent({
+  capabilities,
+  prompt,
+  variant,
+  size,
+}: {
+  readonly capabilities: Capabilities<ClipboardCapability>;
+  readonly prompt: PromptText;
+  readonly variant: "secondary" | "ghost";
+  readonly size: "sm" | "base";
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant={variant} size={size} onClick={() => setOpen(true)}>
+        Ask agent
+      </Button>
+      <PromptDialog capabilities={capabilities} prompt={prompt} open={open} onOpenChange={setOpen} />
+    </>
   );
 }

@@ -24,6 +24,8 @@ CREATE TABLE activity (
   id INTEGER PRIMARY KEY NOT NULL,
   at TEXT NOT NULL,
   person TEXT NOT NULL,
+  -- 'web': the person did it on a page. 'mcp': their agent did it with a tool, or pushed.
+  platform TEXT NOT NULL CHECK (platform IN ('web', 'mcp')),
   -- The JSON of an `Action` of src/activity.rs.
   action TEXT NOT NULL
 );
@@ -94,7 +96,9 @@ CREATE TABLE draft_threads (
   project TEXT NOT NULL REFERENCES projects (id),
   branch TEXT NOT NULL,
   -- What its last message with `did` says. The same transaction writes the two.
-  open INTEGER NOT NULL CHECK (open IN (0, 1))
+  open INTEGER NOT NULL CHECK (open IN (0, 1)),
+  -- NULL for a thread that is not archived. An archived thread is not open for anything.
+  archived_at TEXT
 );
 CREATE INDEX draft_threads_draft ON draft_threads (project, branch);
 
