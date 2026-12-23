@@ -1562,6 +1562,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "the build of the draft failed",
     );
 
+    // A project with a draft and nothing published keeps the steps to its first video.
+    await page.goto(`${APP}/projects/onboarding`);
+    await expect(page.getByRole("main")).toContainText("Nothing is published yet. Publish a draft to show its videos");
+    await expect(page.getByRole("heading", { level: 2, name: "1. Connect Claude", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "2. Ask for a video", exact: true })).toBeVisible();
+
     // The first version of onboarding: a commit with no parent, the tree of the draft, and a
     // message of the title and the trailers.
     expect(
@@ -1797,6 +1803,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       published("two-columns"),
     );
     await expect(page.getByRole("main")).toContainText("1 playlist · 2 videos");
+    await expect(page.getByRole("heading", { name: "1. Connect Claude", exact: true })).toHaveCount(0);
     expect(loads).toBe(loaded);
     // The reads of the git views need a session: a request with no session gets 401.
     expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(401);

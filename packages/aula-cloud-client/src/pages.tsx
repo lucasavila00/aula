@@ -494,8 +494,8 @@ export function Videos({
   );
 }
 
-/** The Videos tab of a project: its published playlists. A project with no draft and no video shows
- * the steps to its first video. */
+/** The Videos tab of a project: its published playlists, or the steps to its first video when nothing
+ * is published. */
 export function Repository({
   capabilities,
   bar,
@@ -507,8 +507,7 @@ export function Repository({
   const { id: repository, name } = project;
   return (
     <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="videos">
-      {project.counts == null && <FirstVideo capabilities={capabilities} name={name} connector={connector} />}
-      {isPublished(series) && (
+      {isPublished(series) ? (
         <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
           <PlaylistRows
             capabilities={capabilities}
@@ -519,6 +518,8 @@ export function Repository({
             headingLevel={2}
           />
         </div>
+      ) : (
+        <FirstVideo capabilities={capabilities} name={name} connector={connector} />
       )}
     </ProjectShell>
   );
