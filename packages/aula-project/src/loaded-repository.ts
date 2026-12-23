@@ -206,14 +206,16 @@ export const REPOSITORY_ENTRY = "aula-entry.ts";
 /** `tree` with a synthetic entry module (`REPOSITORY_ENTRY`) that re-exports the entry module that
  * `declared` names and also exports its theme module (#1435, #1433), so the bundle carries both
  * and `loadBuiltVideos` applies the theme under the entry's parts. The synthetic entry stands
- * at the root of the tree. */
+ * at the root of the tree. It reads each `default` from the namespace of its module: a module with no
+ * default export gives undefined, which `entryVideos` reports. */
 export function declaredEntryTree(tree: Tree, declared: DeclaredModules): Tree {
   const { entryWritten, themeWritten, ...rest } = declared;
   const text = [
-    `import theme from ${JSON.stringify(`./${declared.themePath}`)};`,
-    `export { default } from ${JSON.stringify(`./${declared.entryPath}`)};`,
+    `import * as theme from ${JSON.stringify(`./${declared.themePath}`)};`,
+    `import * as entry from ${JSON.stringify(`./${declared.entryPath}`)};`,
+    `export default entry.default;`,
     `export const __aulaJson = ${JSON.stringify({ ...rest, entry: entryWritten, theme: themeWritten })};`,
-    `export const __aulaTheme = theme;`,
+    `export const __aulaTheme = theme.default;`,
     "",
   ].join("\n");
   return { ...tree, read: (file: string) => (file === REPOSITORY_ENTRY ? Promise.resolve(text) : tree.read(file)) };
@@ -232,7 +234,16 @@ function themePartOf(
       location: { file: source.module, line: 1, col: 0 },
     });
   if (exported == null) {
-    return { _tag: "Left", left: [diagnostic("the theme must be an object of groups")] };
+    return {
+      _tag: "Left",
+      left: [
+        error(`${source.module} has no default export: ${source.file} declares it as the theme`, {
+          code: "bad-entry",
+          location: { file: source.module, line: 1, col: 0 },
+          hint: "write `export default { ... }` with the fields of the theme, or `export default {}`",
+        }),
+      ],
+    };
   }
   const prefix = `${source.file}: `;
   const problems = Engine.themePartProblems(source.file, exported, "theme").map((problem) =>
@@ -287,7 +298,9 @@ export async function entryVideos(
       _tag: "Left",
       left: [
         error(
-          `the default export of ${at} is not an AulaVideo, an AulaSeries or an AulaLibrary, as ${shownFile} declares it as entry`,
+          exported == null
+            ? `${at} has no default export: ${shownFile} declares it as the entry`
+            : `the default export of ${at} is not an AulaVideo, an AulaSeries or an AulaLibrary, as ${shownFile} declares it as entry`,
           { code: "not-entry", location: { file: at, line: 1, col: 0 }, hint: ENTRY_HINT },
         ),
       ],

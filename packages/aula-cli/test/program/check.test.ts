@@ -310,12 +310,22 @@ test(
       "not-entry/aula.json": aulaJson({}),
       "not-entry/theme.ts": NO_THEME,
       "not-entry/index.ts": 'export default { title: "Not a video" };\n',
+      "no-default-entry/aula.json": aulaJson({}),
+      "no-default-entry/theme.ts": NO_THEME,
+      "no-default-entry/index.ts": "export const video = {};\n",
+      "no-default-theme/aula.json": aulaJson({}),
+      "no-default-theme/theme.ts": "export const theme = {};\n",
+      "no-default-theme/index.ts": videoModule("one", { head: "", fields: "", chapters: "" }),
+      "not-theme/aula.json": aulaJson({}),
+      "not-theme/theme.ts": "export default 3;\n",
+      "not-theme/index.ts": videoModule("one", { head: "", fields: "", chapters: "" }),
     });
     const lines = async (...args: string[]): Promise<string> =>
       `$ aula ${args.join(" ")}\n${said(await wrong.run(args))}`;
     const inFindings = ["--repository", path.relative(wrong.cwd, FINDINGS)];
     const texts: string[] = [];
-    for (const folder of ["none", "no-entry", "no-theme", "language", "extra", "cloud", "not-entry"])
+    const folders = ["none", "no-entry", "no-theme", "language", "extra", "cloud", "not-entry"];
+    for (const folder of [...folders, "no-default-entry", "no-default-theme", "not-theme"])
       texts.push(await lines("check", "--repository", folder));
     for (const args of [
       ["check", "1"],

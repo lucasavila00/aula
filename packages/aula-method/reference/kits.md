@@ -221,7 +221,7 @@ import { method } from "@beff/aula-method";
 export default m.mergeTheme(method, { music: { track: "major-125" } });
 ```
 
-- `theme` is the relative path of a module, and its default export is the theme part. It can be a module of the kit: `"./shared/my-kit/theme.ts"`. A module that is not there is `bad-entry`.
+- `theme` is the relative path of a module, and its default export is the theme part. It can be a module of the kit: `"./shared/my-kit/theme.ts"`. A module that is not there, or that has no default export, is `bad-entry`.
 - `m.theme` has the look, and is fixed: a release does not change its style. `export default {}` uses only the core.
 - `method` has the rules, and can change them in a release.
 

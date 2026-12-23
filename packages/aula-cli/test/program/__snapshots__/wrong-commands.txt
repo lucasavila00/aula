@@ -39,6 +39,23 @@ not-entry/index.ts
     fix: write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaSeries({ id, title, videos })` or `export default AulaLibrary({ id, title, series })`
 exit 1
 
+$ aula check --repository no-default-entry
+no-default-entry/index.ts
+  1 error[not-entry]: no-default-entry/index.ts has no default export: no-default-entry/aula.json declares it as the entry
+    fix: write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaSeries({ id, title, videos })` or `export default AulaLibrary({ id, title, series })`
+exit 1
+
+$ aula check --repository no-default-theme
+no-default-theme/theme.ts
+  1 error[bad-entry]: no-default-theme/theme.ts has no default export: no-default-theme/aula.json declares it as the theme
+    fix: write `export default { ... }` with the fields of the theme, or `export default {}`
+exit 1
+
+$ aula check --repository not-theme
+not-theme/theme.ts
+  1 error[bad-entry]: not-theme/aula.json declares theme "./theme.ts": the theme must be an object of groups
+exit 1
+
 $ aula check 1 --repository <findings>
 error[wrong-argument]: aula check needs one video for its chapters: <findings>/index.ts is a series; give --video <id>
 fix: the ids of the videos: errors, move-errors, unloaded, notes, camera, held-picture, voice-language, bad-font, bad-title, bad-lexicon, clean, open

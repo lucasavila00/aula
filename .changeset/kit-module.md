@@ -6,6 +6,8 @@
 
 `theme` in `aula.json` takes only the relative path of a module, and the default export of that module is the theme. A kit is a folder of modules that a video imports with a relative path, for example `import { kit } from "../shared/my-kit/index.ts"`. A video can also import a module, a picture or a font that is next to the repository.
 
+An entry module or a theme module with no default export gives one error at that module, with its fix.
+
 aula-cloud installs only the packages of npm, so a kit that was a local package worked on a computer and failed after a push. A kit that is a module needs no install.
 
 The tradeoffs:
