@@ -11,7 +11,7 @@
 // chapters of each set of the arc of the instruments (#1381), so the two paths mix the arc the
 // same way.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,7 +58,7 @@ function trackOf(track: string) {
 }
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync },
+  fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });
 
 /** A number from 0 to 1 from `text` and `n`: the same on each call. */

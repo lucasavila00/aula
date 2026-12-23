@@ -102,7 +102,7 @@ const ruleTheme = (findings: number): string => `export default {
       summary: "A test rule.",
       options: {},
       create: () => ({
-        chapter: (_chapter, report) => {
+        chapter: (_chapter: unknown, report: (finding: { message: string; hint: string }) => void) => {
           for (let i = 1; i <= ${String(findings)}; i++)
             report({ message: \`out of the safe area: dot \${String(i)}\`, hint: "move it into the safe area" });
         },

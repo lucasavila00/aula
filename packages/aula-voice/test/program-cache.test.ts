@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -26,7 +26,7 @@ const FILE: PinnedFile = {
 };
 
 /** The files of the tests. */
-const diskFs: Capabilities<FsCapability>["fs"] = { ...fs, existsSync, statSync, readFileSync };
+const diskFs: Capabilities<FsCapability>["fs"] = { ...fs, existsSync, statSync, readFileSync, realpathSync };
 
 /** The bag of a download from `fetch`, on the files `files`. */
 const bagOf = (fetch: Http, files: Capabilities<FsCapability>["fs"]) =>
@@ -98,6 +98,7 @@ test("a stem that cannot be moved in place is an error, and leaves no temporary 
     existsSync,
     statSync,
     readFileSync,
+    realpathSync,
     rename: () => Promise.reject(new Error("the disk is full")),
   });
   await expect(hostedBytes(failing, cache, null, FILE)).rejects.toThrow("the disk is full");
