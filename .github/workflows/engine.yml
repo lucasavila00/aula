@@ -1,0 +1,50 @@
+name: Engine components
+
+# The engine components (`pnpm build:engine`), built once for a run and saved in the cache. This is the only
+# job that builds them: .github/actions/setup of each other job takes them from the cache, and fails when they
+# are not there. Rust gives other wasm bytes on arm64 than on x64, so with two builds, two files of one commit
+# can have different players. A workflow whose jobs use the setup calls this one first. When the cache has the
+# components, nothing is built.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  # The Rust cache has the name of this job (.github/actions/rust).
+  engine:
+    name: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # pnpm's version comes from packageManager in the root package.json.
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+          cache: pnpm
+      # The same key and folders as .github/actions/setup.
+      - id: components-cache
+        run: node packages/aula-engine/scripts/components-cache.ts
+      # Only a lookup: nothing downloads.
+      - id: components
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.components-cache.outputs.paths }}
+          key: ${{ steps.components-cache.outputs.key }}
+          lookup-only: true
+      - if: steps.components.outputs.cache-hit != 'true'
+        uses: ./.github/actions/rust
+      - if: steps.components.outputs.cache-hit != 'true'
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm build:engine
+          node packages/aula-engine/scripts/components-cache.ts --check
+        timeout-minutes: 5
+      - if: steps.components.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.components-cache.outputs.paths }}
+          key: ${{ steps.components-cache.outputs.key }}

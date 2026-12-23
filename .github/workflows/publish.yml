@@ -29,16 +29,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  # The engine components, built once into their cache before the jobs that use them start, as the job `engine`
-  # of ci.yml does. Rust gives other wasm bytes on arm64 than on x64: when each job builds its own, the programs
-  # and the packages have different players. Its name is that of the job of ci.yml: the Rust cache has it.
+  # The engine components, built once: the programs, the packages and the image have the same player.
   engine:
     needs: check
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: ./.github/actions/setup
+    uses: ./.github/workflows/engine.yml
 
   programs:
     needs: engine

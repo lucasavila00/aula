@@ -29,8 +29,8 @@ concurrency:
 # The WebAssembly component comes from a cache, under a key from their inputs
 # (packages/aula-engine/scripts/components.ts). `changes` looks the key up; on a miss, the job
 # `engine` builds the components once and saves them, and `build-host`, `program`, `vitest`, `rust-lint`, `lint` and
-# `web` wait for it and restore them. On a hit, `engine` is skipped. If its save fails, the setup of each job
-# builds the components itself.
+# `web` wait for it and restore them. On a hit, `engine` is skipped. No other job builds them: the setup
+# of a job fails when they are not in the cache.
 # The aula program (`target/aula`) is built once for the run, in the job `program`. `build-host`, `vitest`, `lint`
 # and `web` wait for it and get it with .github/actions/program.
 # The narrator here is aula-voice on aula's engine (aula-voice-tts, WebAssembly), the one narrator of the
@@ -85,36 +85,14 @@ jobs:
           key: ${{ steps.components-cache.outputs.key }}
           lookup-only: true
 
-  # The engine component (`pnpm build:engine`), built once on a miss of their cache
-  # and saved to it, before the jobs that use them start. It runs only when a job that sets up
-  # the checkout runs.
+  # The engine components, built once on a miss of their cache and saved to it, before the jobs that use them
+  # start. It runs only when a job that sets up the checkout runs.
   engine:
     needs: changes
     if: >-
       needs.changes.outputs.components == 'miss' && (needs.changes.outputs.vitest != '' ||
       needs.changes.outputs.lint == 'true' || needs.changes.outputs.web != '')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 6
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: ./.github/actions/rust
-      # pnpm's version comes from packageManager in the root package.json.
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: "26"
-          cache: pnpm
-      - id: components-cache
-        run: node packages/aula-engine/scripts/components-cache.ts
-      - run: |
-          pnpm install --frozen-lockfile --ignore-scripts
-          pnpm build:engine
-          node packages/aula-engine/scripts/components-cache.ts --check
-        timeout-minutes: 5
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ${{ steps.components-cache.outputs.paths }}
-          key: ${{ steps.components-cache.outputs.key }}
+    uses: ./.github/workflows/engine.yml
 
   # `pnpm test rust`: `cargo test --workspace` without aula-build, aula-cli, aula-cloud-build and
   # aula-cloud-server. It needs no Node packages and no engine components, so it sets up only Rust and Node. No debug info: the tests build about 10% faster,

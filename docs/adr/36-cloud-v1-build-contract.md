@@ -5,5 +5,3 @@ The host and the aula version pinned by a repository can update independently. B
 The [build and play contract](../contracts/build-play.md) covers the exchanges between the host, CLI and player. This includes site metadata, [narration](32-cloud-narration-made-once-kept-by-cue.md), host data and the start message for the lite player. Internal storage and [build states](39-cloud-build-states.md) belong to the host.
 
 Each [reader](../../packages/aula-cloud-core/src/contract.ts) checks the contract number before interpreting the record. A mismatch fails with a diagnostic and a fix. Matching the contract lets a host support multiple releases without guessing the format from the package version.
-
-The [cloud tests](../../packages/web-tests/tests/cloud.spec.ts) exercise the first and last released aula of each listed contract against the current server. The [release script](../../packages/dev-scripts/contract-aula.ts) maintains those endpoints.
