@@ -95,6 +95,6 @@ bad-lexicon/thumbnail.ts
        fix: write `export default AulaThumbnail((theme) => ...)` and give one mobject: m.VGroup(a, b) for more
 bad-lexicon: 2 errors, 0 warnings, 0 open moves, 0 notes
 open: 0 errors, 0 warnings, 1 open moves, 0 notes
-findings: 12 videos, 28 errors, 4 warnings, 1 open moves, 6 notes, 1 draft skipped
+findings: 12 videos, 28 errors, 4 warnings, 1 open moves, 6 notes
 next: fix the first error of each file, then run aula check --video errors
 exit 1

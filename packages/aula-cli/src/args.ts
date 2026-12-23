@@ -30,10 +30,6 @@ export const OPTIONS = {
     value: "<id>",
     about: "the video of a series, by the id of AulaVideo({ id })",
   },
-  "--include-drafts": {
-    about:
-      "keep the videos with draft: true (default: skip them; build only hides them, so remove its import from the entry module of aula.json to leave a video out)",
-  },
   "--json": { about: "print the result as one JSON object" },
   "--json-metadata": {
     value: "<file>",
@@ -143,26 +139,26 @@ export const COMMANDS = {
         about: "the number of a chapter (1 is the first, 0 the title card): only the findings of these chapters",
       },
     ],
-    options: ["--video", "--include-drafts", "--json", "--snapshot"],
+    options: ["--video", "--json", "--snapshot"],
     summary: "The gate: every check that draws no frames, on each video.",
     description:
-      "The gate: every check that draws no frames, on each video in order. Each finding prints one time, with its fix once; a note is a finding with the severity note. A series prints its progress on stderr when stderr is a terminal, and its videos print in repository order at the end. A run that is not clean ends with one next: line. With --video <id>, it checks only that video, loaded from its series, so the theme of the series applies, and chapters are allowed with it; with no --video, a series is checked every video, with no chapters. With --snapshot <file>, it writes one JSON file that says what each checked video and chapter shows and says; an error writes no snapshot and a draft video is not in it.",
+      "The gate: every check that draws no frames, on each video in order. Each finding prints one time, with its fix once; a note is a finding with the severity note. A series prints its progress on stderr when stderr is a terminal, and its videos print in repository order at the end. A run that is not clean ends with one next: line. With --video <id>, it checks only that video, loaded from its series, so the theme of the series applies, and chapters are allowed with it; with no --video, a series is checked every video, with no chapters. With --snapshot <file>, it writes one JSON file that says what each checked video and chapter shows and says; an error writes no snapshot.",
   },
   timeline: {
     arguments: [CHAPTER_LINE],
-    options: ["--video", "--include-drafts", "--json"],
+    options: ["--video", "--json"],
     summary: "The video as text, for the agent: each item with its line and second, and the findings of check.",
     description: `The video as text, for the agent: the metaphor and camera mode of each chapter, each paragraph, say, move and embed with its line, second and note, each finding of check under its item, the notes, the pace, and the count line of check. ${ONE_VIDEO}`,
   },
   preview: {
     arguments: [{ name: "<out>", about: "the folder of the pictures" }, CHAPTER_LINE],
-    options: ["--video", "--include-drafts", "--no-guides"],
+    options: ["--video", "--no-guides"],
     summary: "The pictures: PNG stills of each move, motion stills and contact sheets.",
     description: `The pictures: PNG stills of each move, motion stills and contact sheets of each chapter. It prints one line for each chapter folder, the thumbnail, and the count line when a count is not 0 (run timeline to see the findings). ${ONE_VIDEO}`,
   },
   export: {
     arguments: [{ name: "<file.mp4>", about: "the video file to write" }],
-    options: ["--video", "--include-drafts", "--captions", "--resolution", "--fps", "--voice", "--host-url"],
+    options: ["--video", "--captions", "--resolution", "--fps", "--voice", "--host-url"],
     summary: "The video file to send to a person, never a check: narrated in this run.",
     description:
       "The video file to send to a person: narrated in this run, H.264 at 1280x720 and 60 fps by default (--resolution <720|1080|1440|2160> gives the height in pixels, and the width is the height × 16 / 9; --fps <30|60> gives the frame rate) and AAC-LC at 48 kHz, with the captions as a subtitle track in the MP4 by default (--captions draws them in the picture, writes an SRT file or removes them). It prints the report of check, then one line with the file, its duration and its music. It needs ffmpeg. It is only to give a file to a person, never a check: use check, timeline or preview. A person who cannot open an address of this machine (Claude chat, a cloud session) watches this file. It needs one video: on a series, give --video <id>.",
@@ -179,7 +175,7 @@ export const COMMANDS = {
   },
   build: {
     arguments: [{ name: "<out>", about: "the folder of the website" }],
-    options: ["--include-drafts", "--json-metadata", "--thumbnails", "--base", "--copy-cdn"],
+    options: ["--json-metadata", "--thumbnails", "--base", "--copy-cdn"],
     summary: "A website of the videos, as plain files for any static host.",
     description:
       "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`python3 -m http.server --directory <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. The title is the title of the entry module. With --json-metadata <file>, it writes the metadata file of contract 1, with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",
@@ -200,7 +196,7 @@ export const COMMANDS = {
   },
   tokens: {
     arguments: [],
-    options: ["--video", "--include-drafts", "--language"],
+    options: ["--video", "--language"],
     summary: "Kokoro v1.0's token ids of texts: for training data, and to test a reading.",
     description:
       'Kokoro v1.0\'s token ids of texts, for training data: it reads JSON lines {"id"?, "text"} on stdin, and writes {"id"?, "batches": [{"phonemes", "ids"}]} on stdout, one batch for each model run. With no --video, give --language. With --video, it reads the texts in the language and with the lexicon of the video: the phonemes that the narrator reads, to test a reading.',

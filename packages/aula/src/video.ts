@@ -75,9 +75,6 @@ export interface AulaVideoFields {
    * puts the one mobject on `theme.picture.background` in the 16:9 frame of a chapter and draws
    * one frame, in the browser, when its card shows. Required. */
   thumbnail: Lazy<AulaThumbnail>;
-  /** A project that is not complete. `aula check` and `aula build` skip it unless
-   * you pass `--include-drafts`. The default is false. */
-  draft?: boolean | null | undefined;
   /** The music bed under the narration: `false` for no music, or `{ seed: "…" }` for aula's bed.
    * Required: there is no default. The seed picks one take of each instrument of aula's stem
    * library, with a fixed hash; it has no other meaning, so a change of the seed is safe. In one
@@ -139,11 +136,10 @@ const VIDEO_KEYS: readonly (keyof AulaVideoFields)[] = [
   "theme",
   "chapters",
   "thumbnail",
-  "draft",
   "music",
 ];
 
-/** `export default AulaVideo({ id, title, storyboard, theme, draft, music, thumbnail, chapters })`:
+/** `export default AulaVideo({ id, title, storyboard, theme, music, thumbnail, chapters })`:
  * one project. Makes no engine call. */
 export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaVideo {
   const call = new Error("AulaVideo");
@@ -163,7 +159,6 @@ export function AulaVideo<S extends string>(fields: AulaVideoFieldsOf<S>): AulaV
   }
   return {
     storyboard: "",
-    draft: false,
     ...fields,
     _tag: "AulaVideo",
     theme: fields.theme ?? {},

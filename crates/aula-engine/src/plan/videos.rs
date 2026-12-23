@@ -2,122 +2,37 @@
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic};
 use crate::bindings::exports::aula::engine::engine::{
-    ListedVideo, PreviewJob, PreviewRun, PreviewTargetPlan, RunPlan, RunTarget, RunVideo, VideoRun,
+    PreviewJob, PreviewRun, PreviewTargetPlan, RunPlan, RunTarget, VideoRun,
 };
 
 /// The videos of a run (`run-videos`).
-pub(crate) fn run_videos(
-    run: VideoRun,
-    videos: Vec<ListedVideo>,
-) -> Result<Vec<RunVideo>, Diagnostic> {
+pub(crate) fn run_videos(run: VideoRun, videos: Vec<String>) -> Result<Vec<String>, Diagnostic> {
     let command = &run.command;
-    let wrong = |message: String, hint: &str| {
-        crate::convert::err_code(message, Some(hint), "wrong-argument")
-    };
-    let listed: Vec<&str> = videos
-        .iter()
-        .filter(|each| run.include_drafts || !each.draft)
-        .map(|each| each.id.as_str())
-        .collect();
-    let ids = format!(
-        "the ids of the videos: {}",
-        if listed.is_empty() { "none".to_string() } else { listed.join(", ") }
-    );
-    let draft = |id: &str| {
-        wrong(format!("aula {command}: {id} is a draft"), "pass --include-drafts to run a draft")
-    };
-    let picked = |video: &ListedVideo| RunVideo { id: video.id.clone(), skip: false };
-    if let Some(only) = &run.only {
-        let Some(found) = videos.iter().find(|each| &each.id == only) else {
-            return Err(wrong(format!("aula {command}: {} has no video {only}", run.entry), &ids));
-        };
-        if found.draft && !run.include_drafts {
-            return Err(draft(only));
+    let ids = format!("the ids of the videos: {}", videos.join(", "));
+    let wrong =
+        |message: String| Err(crate::convert::err_code(message, Some(&ids), "wrong-argument"));
+    if let Some(only) = run.only {
+        if !videos.contains(&only) {
+            return wrong(format!("aula {command}: {} has no video {only}", run.entry));
         }
-        return Ok(vec![picked(found)]);
+        return Ok(vec![only]);
     }
-    // `check` of some chapters checks the videos that it does not skip: one at most.
-    if run.one && command == "check" && listed.len() > 1 {
-        return Err(wrong(
-            format!(
+    if run.one && run.series {
+        // `check` of some chapters takes a series of one video.
+        if command != "check" {
+            return wrong(format!(
+                "aula {command} needs one video: {} is a series; give --video <id>",
+                run.entry
+            ));
+        }
+        if videos.len() > 1 {
+            return wrong(format!(
                 "aula check needs one video for its chapters: {} is a series; give --video <id>",
                 run.entry
-            ),
-            &ids,
-        ));
-    }
-    if run.one && command != "check" {
-        return match videos.first() {
-            Some(only) if !run.series => {
-                if only.draft && !run.include_drafts {
-                    Err(draft(&only.id))
-                } else {
-                    Ok(vec![picked(only)])
-                }
-            }
-            _ => Err(wrong(
-                format!(
-                    "aula {command} needs one video: {} is a series; give --video <id>",
-                    run.entry
-                ),
-                &ids,
-            )),
-        };
-    }
-    Ok(videos
-        .iter()
-        .map(|video| RunVideo { id: video.id.clone(), skip: video.draft && !run.include_drafts })
-        .collect())
-}
-
-#[cfg(test)]
-mod run_videos_tests {
-    use super::*;
-
-    fn listed() -> Vec<ListedVideo> {
-        vec![
-            ListedVideo { id: "intro".into(), draft: false },
-            ListedVideo { id: "wip".into(), draft: true },
-        ]
-    }
-
-    fn run(command: &str, series: bool, only: Option<&str>, one: bool) -> VideoRun {
-        VideoRun {
-            command: command.into(),
-            entry: "course/main.ts".into(),
-            series,
-            only: only.map(str::to_string),
-            include_drafts: false,
-            one,
+            ));
         }
     }
-
-    fn failed(run: VideoRun, videos: Vec<ListedVideo>) -> (String, String) {
-        let d = run_videos(run, videos).unwrap_err();
-        assert_eq!(d.code.as_deref(), Some("wrong-argument"));
-        (d.message, d.hint.unwrap_or_default())
-    }
-
-    #[test]
-    fn check_of_chapters_needs_one_video() {
-        let two = vec![
-            ListedVideo { id: "a".into(), draft: false },
-            ListedVideo { id: "b".into(), draft: false },
-        ];
-        assert_eq!(
-            failed(run("check", true, None, true), two),
-            (
-                "aula check needs one video for its chapters: course/main.ts is a series; give --video <id>"
-                    .into(),
-                "the ids of the videos: a, b".into()
-            )
-        );
-        // One video that is not a draft: its chapters, and the draft's line.
-        let out = run_videos(run("check", true, None, true), listed()).unwrap();
-        assert_eq!(out.len(), 2);
-        assert!(!out[0].skip);
-        assert!(out[1].skip);
-    }
+    Ok(videos)
 }
 
 /// The target of `preview` that draws the thumbnail of the video: `<out>/thumbnail.png`.

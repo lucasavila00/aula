@@ -45,8 +45,6 @@ aula build dist --json-metadata aula-build.json --thumbnails <folder>
 | `--json-metadata <file>` | The file where the command writes the metadata (`BuildMetadata`).                |
 | `--thumbnails <folder>`  | The folder where the command writes one PNG for each video: `<folder>/<id>.png`. |
 
-The site and the metadata omit draft videos.
-
 | Result                                                  | Exit code | Metadata file                        | `dist/`                                          |
 | ------------------------------------------------------- | --------- | ------------------------------------ | ------------------------------------------------ |
 | The check passed.                                       | `0`       | `result: "built"`                    | The site.                                        |
@@ -203,7 +201,7 @@ interface BuildBuilt {
   times: { check: number; site: number };
   /** What the site lists. */
   site: BuildSite;
-  /** Each video of the site, in the order of the site. Empty when each video is a draft: the host refuses this build. */
+  /** Each video of the site, in the order of the site. The host refuses a build with no video. */
   videos: BuildVideo[];
   /** Each CDN file that a player of this site can load. */
   cdn: BuildCdn[];

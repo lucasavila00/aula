@@ -62,19 +62,17 @@ export async function listCues(
   >,
   cwd: string,
   folder: string,
-  includeDrafts: boolean,
 ): Promise<Listed> {
   const found = await withRepository(
     capabilities,
     cwd,
     folder,
-    includeDrafts,
     { rules: false, folderLabel: path.relative(cwd, folder) || ".", command: "build" },
     async (built): Promise<Either<Diagnostic[], Listed>> => {
       const build = await getCueBuildMemoized(capabilities);
       const cues: Listed["cues"] = [];
       const picks = new Map<string, NarratorPick>();
-      for (const video of built.workspace.videos.filter(({ id }) => built.ids.includes(id))) {
+      for (const video of built.workspace.videos) {
         const project = await resolveChapters(video, null);
         const { narrator, preNarrators } = project.theme.narration;
         picks.set(project.id, { narrator, preNarrators: preNarrators ?? [narrator] });

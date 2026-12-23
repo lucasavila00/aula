@@ -7,7 +7,7 @@
 // The host reads the files of the repository for `exists` and `media`, and names each file of the
 // bundle from the working directory; its stack frames map back to the
 // files of the tree through the source map of the bundle. One resolver turns a repository folder into
-// the list of videos; the engine's `run-videos` filters drafts.
+// the list of videos; the engine's `run-videos` picks those of the run.
 
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -48,7 +48,6 @@ import {
   once,
   type AssetsCapability,
   type RunStorageCapability,
-  type RunVideo,
   type TreeFile,
 } from "aula-engine";
 
@@ -85,12 +84,9 @@ export interface BuiltRepository {
   bundle: WorkspaceBundle;
   inputs: string[];
   workspace: LoadedWorkspace;
-  /** The ids of the listed videos, in order. */
+  /** The ids of the videos of the run that loaded the repository (`run-videos`), in order. */
   ids: readonly string[];
-  /** The `run-videos` result of the run that loaded the repository: each video with the skip
-   * line of a draft. */
-  run: readonly RunVideo[];
-  /** The listed video `id` with its chapters (`loadProject`): a keyed lazy (ADR 17), so a video's
+  /** The video of the run `id` with its chapters (`loadProject`): a keyed lazy (ADR 17), so a video's
    * chapters load once, and only when a step needs them. Left with its diagnostics when it does not
    * load. Throws the errors of its chapter modules. */
   project(id: string): Promise<Either<Diagnostic[], LocalVideo>>;
@@ -199,7 +195,6 @@ export async function withRepository<T>(
   >,
   repository: string,
   folder: string,
-  includeDrafts: boolean,
   options: RepositoryLoadOptions,
   task: (built: BuiltRepository) => Promise<Either<Diagnostic[], T>>,
 ): Promise<Either<Diagnostic[], T>> {
@@ -268,22 +263,21 @@ export async function withRepository<T>(
     await prepared.close();
     return loaded;
   }
-  const run = planned(capabilities, () =>
+  const ids = planned(capabilities, () =>
     engine.engine.runVideos(
       {
         command: options.command ?? "build",
         entry: plan.entryName,
         series: loaded.right.root !== "video",
         ...(options.only == null ? {} : { only: options.only }),
-        includeDrafts,
         one: options.one ?? false,
       },
-      loaded.right.videos.map((video) => ({ id: video.id, draft: video.draft ?? false })),
+      loaded.right.videos.map((video) => video.id),
     ),
   );
-  const listed = run
-    .filter((video) => !video.skip)
-    .map(({ id }) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`));
+  const listed = ids.map(
+    (id) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
+  );
   if (declared.cloud != null) {
     const { voices } = engine.site.catalog();
     const problems = listed.flatMap((video) => {
@@ -309,21 +303,19 @@ export async function withRepository<T>(
     bundle,
     inputs: prepared.inputs,
     workspace: loaded.right,
-    ids: listed.map((video) => video.id),
-    run,
+    ids,
     project,
     host,
   });
 }
 
 /** The one video of a run of an open repository, as the engine's `run-videos` picked it when the
- * repository loaded (`BuiltRepository.run`). Its chapters are not loaded. */
-export function selectVideo(built: Pick<BuiltRepository, "workspace" | "run">): LazyVideo {
-  const picked = built.run.filter((video) => !video.skip);
-  const first = picked[0];
-  if (picked.length !== 1 || first == null) throw new Error("aula: the engine picked no one video");
-  const found = built.workspace.videos.find((video) => video.id === first.id);
-  if (found == null) throw new Error(`aula: no listed video ${first.id}`);
+ * repository loaded (`BuiltRepository.ids`). Its chapters are not loaded. */
+export function selectVideo(built: Pick<BuiltRepository, "workspace" | "ids">): LazyVideo {
+  const first = built.ids[0];
+  if (built.ids.length !== 1 || first == null) throw new Error("aula: the engine picked no one video");
+  const found = built.workspace.videos.find((video) => video.id === first);
+  if (found == null) throw new Error(`aula: no listed video ${first}`);
   return found;
 }
 
@@ -455,16 +447,14 @@ interface ResolvedRepository {
   cloud: string | null | undefined;
 }
 
-/** The videos of the entry module of `repository` after draft filtering, with their chapters: for
+/** The videos of the entry module of `repository`, with their chapters: for
  * `aula build`. Left with the diagnostics of a repository that does not load, and the
- * `chapter-static-import` errors (ADR 16). An empty `projects` means every video was a draft. The
- * bundle keeps the drafts, and the page leaves them out unless `includeDrafts`. */
+ * `chapter-static-import` errors (ADR 16). */
 export async function resolveRepositoryProjects(
   capabilities: Capabilities<
     AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability
   >,
   repository: string,
-  includeDrafts: boolean,
 ): Promise<Either<Diagnostic[], ResolvedRepository>> {
   // The site lists each video with the first paragraph of its first chapter, so it loads the
   // chapters of each listed video. It draws no thumbnail: the page draws them. A chapter that loads
@@ -473,7 +463,6 @@ export async function resolveRepositoryProjects(
     capabilities,
     repository,
     repository,
-    includeDrafts,
     { rules: false, folderLabel: repository },
     async (built): Promise<Either<Diagnostic[], BuiltRepository & { projects: LocalVideo[] }>> => {
       const loaded = await Promise.all(built.ids.map((id) => built.project(id)));

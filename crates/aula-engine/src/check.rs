@@ -14,7 +14,7 @@ use crate::bindings::aula::engine::types::{Diagnostic, Location, Severity};
 use crate::bindings::exports::aula::engine::engine::{
     ChapterCheck, ChapterFindings, ChapterSource, CheckEnd, CheckLines, CheckOptions,
     CheckedChapter, CheckedItem, CheckedVideo, CueKind, DrawnTimeline, GuestCheckRun, ItemKind,
-    NoteKind, OrderChecked, Pace, PaceStretch, RunVideo, ScriptCue, SnapshotChapter, SnapshotVideo,
+    NoteKind, OrderChecked, Pace, PaceStretch, ScriptCue, SnapshotChapter, SnapshotVideo,
     TimelineEntry, UnclearKind, UnclearWord, WordNote,
 };
 use aula_diagnostic as d;
@@ -854,18 +854,17 @@ pub(crate) fn render_diagnostics_text(diagnostics: &[Diagnostic]) -> String {
     if lines.is_empty() { String::new() } else { format!("{}\n", lines.join("\n")) }
 }
 
-/// The report of a check run of `videos` (the checked videos, in order), `skipped` drafts and the
+/// The report of a check run of `videos` (the checked videos, in order) and the
 /// findings of the series checks. In a run of more than one video, a clean video prints no line
 /// and the last line gives the totals. A run that is not clean ends with one `next:` line, unless
 /// it is the report of `aula build`.
 pub(crate) fn check_report(
     label: &str,
     videos: &[CheckedVideo],
-    skipped: u32,
     series: &[Diagnostic],
     site: bool,
 ) -> String {
-    let repository_run = videos.len() + skipped as usize > 1;
+    let repository_run = videos.len() > 1;
     let mut seen_fixes = std::collections::HashSet::new();
     let mut lines: Vec<String> = Vec::new();
     let (mut errors, mut warnings, mut open_moves, mut notes_count) = (0u32, 0u32, 0u32, 0u32);
@@ -900,14 +899,10 @@ pub(crate) fn check_report(
         }
     }
     if repository_run {
-        let mut total = format!(
+        lines.push(format!(
             "{label}: {} videos, {errors} errors, {warnings} warnings, {open_moves} open moves, {notes_count} notes",
             videos.len()
-        );
-        if skipped > 0 {
-            total.push_str(&format!(", {skipped} draft skipped"));
-        }
-        lines.push(total);
+        ));
     }
     let not_clean = errors > 0 || warnings > 0 || open_moves > 0 || notes_count > 0;
     if !site && not_clean {
@@ -1150,20 +1145,18 @@ enum CheckOutcome {
     Pending,
     Checked(Box<CheckedVideo>),
     Failed(Vec<Diagnostic>),
-    Skipped,
 }
 
 /// The result of a `check-run`: the videos of the run, their outcomes and the exit sense.
 struct CheckRun {
     label: String,
-    videos: Vec<RunVideo>,
+    videos: Vec<String>,
     outcomes: Vec<CheckOutcome>,
     json: bool,
     warnings_are_errors: bool,
     site: bool,
     series_name: String,
     series: Vec<Diagnostic>,
-    skipped: u32,
     ok: bool,
 }
 
@@ -1173,7 +1166,7 @@ impl CheckRun {
     }
 
     fn label(&self, index: u32) -> &str {
-        self.videos.get(index as usize).map_or("", |video| video.id.as_str())
+        self.videos.get(index as usize).map_or("", String::as_str)
     }
 
     fn started(&self, index: u32) -> CheckLines {
@@ -1215,14 +1208,6 @@ impl CheckRun {
         Ok(check_lines(vec![], vec![]))
     }
 
-    fn skipped(&mut self, index: u32) -> CheckLines {
-        if let Some(slot) = self.outcomes.get_mut(index as usize) {
-            *slot = CheckOutcome::Skipped;
-        }
-        self.skipped += 1;
-        check_lines(vec![], vec![])
-    }
-
     fn series(&mut self, name: &str, findings: Vec<Diagnostic>) -> CheckLines {
         if findings.is_empty() {
             return check_lines(vec![], vec![]);
@@ -1250,16 +1235,17 @@ impl CheckRun {
 
     fn end(&mut self) -> CheckEnd {
         let mut videos: Vec<CheckedVideo> = Vec::new();
-        let ids: Vec<String> = self.videos.iter().map(|video| video.id.clone()).collect();
         for (index, outcome) in self.outcomes.iter_mut().enumerate() {
             let outcome = std::mem::replace(outcome, CheckOutcome::Pending);
             match outcome {
                 CheckOutcome::Checked(v) => videos.push(*v),
                 CheckOutcome::Failed(findings) => {
-                    videos
-                        .push(findings_model(ids.get(index).map_or("", String::as_str), findings));
+                    videos.push(findings_model(
+                        self.videos.get(index).map_or("", String::as_str),
+                        findings,
+                    ));
                 }
-                CheckOutcome::Skipped | CheckOutcome::Pending => {}
+                CheckOutcome::Pending => {}
             }
         }
         let out = if self.json {
@@ -1270,7 +1256,7 @@ impl CheckRun {
             }
             lines
         } else {
-            let report = check_report(&self.label, &videos, self.skipped, &self.series, self.site);
+            let report = check_report(&self.label, &videos, &self.series, self.site);
             if report.is_empty() {
                 vec![]
             } else {
@@ -1287,7 +1273,7 @@ pub(crate) struct CheckRunRes(std::cell::RefCell<CheckRun>);
 impl GuestCheckRun for CheckRunRes {
     fn new(
         label: String,
-        videos: Vec<RunVideo>,
+        videos: Vec<String>,
         json: bool,
         warnings_are_errors: bool,
         site: bool,
@@ -1302,7 +1288,6 @@ impl GuestCheckRun for CheckRunRes {
             site,
             series_name: label,
             series: vec![],
-            skipped: 0,
             ok: true,
         }))
     }
@@ -1325,10 +1310,6 @@ impl GuestCheckRun for CheckRunRes {
 
     fn failed(&self, index: u32, findings: Vec<Diagnostic>) -> Result<CheckLines, Vec<Diagnostic>> {
         self.0.borrow_mut().failed(index, findings)
-    }
-
-    fn skipped(&self, index: u32) -> CheckLines {
-        self.0.borrow_mut().skipped(index)
     }
 
     fn series(&self, name: String, findings: Vec<Diagnostic>) -> CheckLines {

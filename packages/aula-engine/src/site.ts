@@ -14,6 +14,5 @@ export type Video = SiteListVideo;
 /** One series the site lists: a playlist of videos, in order. */
 export type Series = SiteListSeries;
 
-/** What a site lists: the kind of its root, its title and description, and its series. A series
- * with no listed video (each a draft) is not in it. */
+/** What a site lists: the kind of its root, its title and description, and its series. */
 export type Listing = Pick<SiteList, "root" | "title" | "description" | "series">;

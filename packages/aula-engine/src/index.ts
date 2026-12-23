@@ -84,7 +84,6 @@ export type {
   RepositoryInfo,
   TreeFile,
   Result,
-  RunVideo,
   RoleFont,
   SayPart,
   ScriptCue,

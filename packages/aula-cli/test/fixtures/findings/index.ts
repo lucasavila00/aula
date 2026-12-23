@@ -13,7 +13,6 @@ import badTitle from "./bad-title/index.ts";
 import badLexicon from "./bad-lexicon/index.ts";
 import clean from "./clean/index.ts";
 import open from "./open/index.ts";
-import wip from "./wip/index.ts";
 
 export default AulaSeries({
   id: "findings",
@@ -31,6 +30,5 @@ export default AulaSeries({
     badLexicon,
     clean,
     open,
-    wip,
   ],
 });

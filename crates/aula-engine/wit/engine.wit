@@ -1551,19 +1551,15 @@ interface engine {
   /// starts at sample `start` of a video at `sample-rate` starts.
   sound-start: func(start: u32, sample-rate: f64, sound-rate: u32, speed: f64) -> u32;
 
-  /// A video of a repository, for the plan of a run: its id and whether it is a draft.
-  record listed-video { id: string, draft: bool }
   /// What a command runs on: `command` is its name (`check`, `preview`), `entry` the entry file of
   /// the repository as the messages name it, `series` true when the repository lists a series, `only` the
   /// `--video <id>`, and `one` true when the command needs one video (every command but `check`
   /// of whole videos).
-  record video-run { command: string, entry: string, series: bool, only: option<string>, include-drafts: bool, one: bool }
-  /// A video of a run: its id, and whether it is skipped (a draft).
-  record run-video { id: string, skip: bool }
-  /// The videos of a run, in the order of `videos`. With `only`, that video; with `one` and no
-  /// `only`, the video of a repository that is not a series. A draft is skipped, and a draft
-  /// that the run names is an error. An id that is not there is an error with the ids.
-  run-videos: func(run: video-run, videos: list<listed-video>) -> result<list<run-video>, diagnostic>;
+  record video-run { command: string, entry: string, series: bool, only: option<string>, one: bool }
+  /// The ids of the videos of a run, in the order of `videos`, the ids of the videos of the
+  /// repository. With `only`, that video; with `one` and no `only`, the video of a repository that
+  /// is not a series. An id that is not there is an error with the ids.
+  run-videos: func(run: video-run, videos: list<string>) -> result<list<string>, diagnostic>;
   /// One target of `timeline`: a chapter (0 the title card), the line of a paragraph in it, and
   /// the folder of its pictures (`<chapter>` or `<chapter>-L<line>`).
   record run-target { chapter: u32, name: string, line: option<u32>, folder: string }
@@ -1956,10 +1952,10 @@ interface engine {
   /// The result of a check run: its videos, the lines of each step, its counts and its exit sense.
   resource check-run {
     /// A check of `videos` (the result of `run-videos`) with the repository `label`: their ids,
-    /// in order, and whether each is a draft. With `json`, each result is one JSON object; with
+    /// in order. With `json`, each result is one JSON object; with
     /// `warnings-are-errors`, each warning of the series checks becomes an error. With `site`,
     /// these are the checks of `aula build`: they draw no thumbnail.
-    constructor(label: string, videos: list<run-video>, json: bool, warnings-are-errors: bool, site: bool);
+    constructor(label: string, videos: list<string>, json: bool, warnings-are-errors: bool, site: bool);
     /// True when the run draws the thumbnail of each video: false for `aula build`.
     thumbnails: func() -> bool;
     /// True when the run found no error so far.
@@ -1970,8 +1966,6 @@ interface engine {
     checked: func(index: u32, v: checked-video) -> check-lines;
     /// A video whose check stopped with an error. With one video: the diagnostics go up as an error.
     failed: func(index: u32, findings: list<diagnostic>) -> result<check-lines, list<diagnostic>>;
-    /// A draft video `index` that the run skips.
-    skipped: func(index: u32) -> check-lines;
     /// The findings of the series checks.
     series: func(name: string, findings: list<diagnostic>) -> check-lines;
     /// The whole report of the run, in the order of its videos, and whether the check passed.
@@ -2011,7 +2005,7 @@ interface engine {
   /// repository, by their paths from the folder of `aula.json`.
   record repository-import { %from: string, to: string, place: location }
   /// A video of the repository: its id, its module at its `AulaVideo` call, and each chapter module
-  /// at its `AulaChapter` call. A video that the check skips has no chapters here.
+  /// at its `AulaChapter` call. With `--video <id>`, each other video has no chapters here.
   record repository-video { id: string, module: repository-module, chapters: list<repository-module> }
   /// The repository, as a rule of the theme reads it. Each path is from the folder of `aula.json`.
   record repository-facts {
@@ -2028,7 +2022,7 @@ interface engine {
     /// imports, in the order of their paths. The place is the first `import` statement that imports
     /// it, or its first line. Not a module of a package.
     modules: list<repository-module>,
-    /// Each video, drafts too.
+    /// Each video.
     videos: list<repository-video>,
     /// Each `import` statement between two of `modules`. An `import()` is not here.
     imports: list<repository-import>,

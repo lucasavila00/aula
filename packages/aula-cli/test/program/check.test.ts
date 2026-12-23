@@ -202,7 +202,6 @@ test(
     for (const args of [
       ["check", "1"],
       ["check", "--video", "nobody"],
-      ["check", "--video", "wip"],
       ["export", "out/a.mov", "--video", "notes"],
       ["export", "out/a.mp4", "--video", "notes", "--voice", "nobody"],
       ["tokens"],

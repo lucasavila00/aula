@@ -38,7 +38,7 @@ function voiceOption(values: ReadonlyMap<string, number | string>): string | und
 
 /** The options of `check`: the repository (absolute), the chapter numbers (only when the repository gives one
  * video, or with `--video`), `--json`,
- * `--include-drafts`, `--video <id>` (the one video of a series that it checks) and `--snapshot <file>`.
+ * `--video <id>` (the one video of a series that it checks) and `--snapshot <file>`.
  * `check` has no voice (#1384): it times the cues with aula-voice's durations only. */
 export function checkOptions(
   cwd: string,
@@ -47,7 +47,6 @@ export function checkOptions(
   repository: string;
   only: string[];
   json: boolean;
-  includeDrafts: boolean;
   video: string | undefined | null;
   snapshot: string | undefined | null;
 } {
@@ -57,7 +56,6 @@ export function checkOptions(
     repository: repositoryOf(cwd, args),
     only: args.positional,
     json: args.flags.has("--json"),
-    includeDrafts: args.flags.has("--include-drafts"),
     video: video == null ? undefined : String(video),
     snapshot: snapshot == null ? undefined : path.resolve(cwd, String(snapshot)),
   };
@@ -150,7 +148,7 @@ export async function run(
 }
 
 /** The options of `build`: the repository and the output folder (absolute), the base path (null: the
- * site works at any path), `--include-drafts`, `--copy-cdn`, and the optional cloud options
+ * site works at any path), `--copy-cdn`, and the optional cloud options
  * `--json-metadata` and `--thumbnails`. */
 export function buildOptions(
   cwd: string,
@@ -159,7 +157,6 @@ export function buildOptions(
   folder: string;
   out: string;
   base: string | null | undefined;
-  includeDrafts: boolean;
   copyCdn: boolean;
   jsonMetadata: string | null | undefined;
   thumbnails: string | null | undefined;
@@ -171,7 +168,6 @@ export function buildOptions(
     folder: repositoryOf(cwd, args),
     out: path.resolve(cwd, argumentAt(args, 0)),
     base: typeof base === "string" ? base : null,
-    includeDrafts: args.flags.has("--include-drafts"),
     copyCdn: args.flags.has("--copy-cdn"),
     jsonMetadata: typeof jsonMetadata === "string" ? path.resolve(cwd, jsonMetadata) : null,
     thumbnails: typeof thumbnails === "string" ? path.resolve(cwd, thumbnails) : null,

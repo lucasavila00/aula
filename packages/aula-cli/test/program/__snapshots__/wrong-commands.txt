@@ -49,11 +49,6 @@ error[wrong-argument]: aula check: <findings>/index.ts has no video nobody
 fix: the ids of the videos: errors, move-errors, unloaded, notes, camera, held-picture, voice-language, bad-font, bad-title, bad-lexicon, clean, open
 exit 1
 
-$ aula check --video wip --repository <findings>
-error[wrong-argument]: aula check: wip is a draft
-fix: pass --include-drafts to run a draft
-exit 1
-
 $ aula export out/a.mov --video notes --repository <findings>
 error[wrong-argument]: the video path must end with .mp4
 fix: the path is <repository>/out/a.mov

@@ -31,7 +31,6 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 - A warning does not change the exit code.
 - Exception: with `"warningsAreErrors": true` in `aula.json`, `check`, `export` and `build` report each warning as an error.
 - A note (a word with an unclear reading) is a finding with the severity `note`. It does not change the exit code.
-- A repository where each video is a draft exits with 0.
 
 ## install
 
@@ -111,7 +110,6 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 - It runs `check` first. An error writes no file and exits with 1.
 - The output folder must be outside the repository.
 - To show the site to a person on this computer, serve the folder with a static file server ([Watch](../METHOD.md#watch)).
-- A draft has no row and no page, but its code stays in the files. To keep a video out, remove its import from the entry module ([Draft videos](./site.md#draft-videos)).
 - With `--copy-cdn`, the site holds the aula voice, the music stems that the videos use, and the voices in `bundle.voices` of `aula.json` (a list of ids, or `"all"`), each at `aula-cdn/<key>`. A voice that a theme names must be in `bundle.voices`.
 - It writes one bundle folder for each video: its manifest, its code and its media files.
 - Refer to [A site](./site.md#a-site) for the pages and the files.

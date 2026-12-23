@@ -247,20 +247,14 @@ async function checkProjectLines(
 ): Promise<{ ok: boolean; lines: CheckLines }> {
   const engine = await getEngineMemoized(capabilities);
   const model = await checkModel(capabilities, project, files, only, parts, openMovesAreErrors);
-  using checks = new engine.engine.CheckRun(
-    project.id,
-    [{ id: project.id, skip: false }],
-    json,
-    project.warningsAreErrors,
-    false,
-  );
+  using checks = new engine.engine.CheckRun(project.id, [project.id], json, project.warningsAreErrors, false);
   checks.checked(0, model);
   const end = checks.end();
   return { ok: end.ok, lines: end.lines };
 }
 
 /** `aula check`: checks the videos of the entry module of the repository `folder` (a video, or a series in
- * the order of its `videos`), skips drafts unless `includeDrafts`, prints each result, and is
+ * the order of its `videos`), prints each result, and is
  * false when any fail. Chapters need one video: the repository gives one, or `videoId` (`--video <id>`)
  * picks one of its series, as the engine's `runVideos` picks it for `timeline`, `preview` and `export`; the
  * picked video is the one `resolveVideos` derived from the series module, so the theme parts of the series
@@ -272,7 +266,7 @@ async function checkProjectLines(
  * (`checking N/M <id>`, when stderr is a terminal) follows the start of each video. With `site`
  * (the checks of a plain `aula build`), it draws no thumbnail: the page draws them. With `snapshot`,
  * it writes one JSON snapshot of the checked videos to that file after a running check with no
- * error: a draft is not in it, and no file is written when an error stops the check. With
+ * error: no file is written when an error stops the check. With
  * `thumbnails`, it keeps the thumbnail scene of each checked video in that map. With `findings`, it adds each
  * finding to that list, in the order of the videos, then those of the repository. */
 export async function checkRepository(
@@ -289,7 +283,6 @@ export async function checkRepository(
   folder: string,
   only: readonly string[],
   json: boolean,
-  includeDrafts: boolean,
   videoId?: string | null | undefined,
   site?: boolean | null | undefined,
   snapshot?: string | null | undefined,
@@ -300,7 +293,6 @@ export async function checkRepository(
     capabilities,
     cwd,
     folder,
-    includeDrafts,
     {
       rules: true,
       folderLabel: path.relative(cwd, folder) || ".",
@@ -312,14 +304,8 @@ export async function checkRepository(
       const engine = await getEngineMemoized(capabilities);
       const listed = built.workspace.videos;
       // The videos of the check (`run-videos` of the run that loaded the repository): with
-      // `--video <id>` only that one, as the commands of one video pick theirs; a draft is
-      // skipped with its line unless `includeDrafts`.
-      const loaded = built.run.map(({ id, skip }) => ({
-        label: id,
-        skip,
-        video: listed.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
-      }));
-      const projects = loaded.filter((each) => !each.skip);
+      // `--video <id>` only that one, as the commands of one video pick theirs.
+      const videos = built.ids.map((id) => listed.find((video) => video.id === id) ?? fault(`no listed video ${id}`));
       // The snapshot data of each video that the check makes, by id (when `snapshot` is given).
       const snapshots = new Map<
         string,
@@ -329,7 +315,7 @@ export async function checkRepository(
       const collected: CheckFinding[] = [];
       using checks = new engine.engine.CheckRun(
         path.basename(folder),
-        loaded.map((entry) => ({ id: entry.label, skip: entry.skip })),
+        [...built.ids],
         json,
         built.declared.warningsAreErrors,
         site === true,
@@ -338,7 +324,7 @@ export async function checkRepository(
       // The chapters of a video load one time, when its check starts (a keyed lazy, ADR 17).
       await using lazies = Lazy.scope();
       const chapters = lazies.keyed(async (id: string): Promise<Either<Error, ResolvedVideo>> => {
-        const video = projects.find((each) => each.video.id === id)?.video ?? fault(`no checked video ${id}`);
+        const video = videos.find((each) => each.id === id) ?? fault(`no checked video ${id}`);
         try {
           const targets = targetChapters(capabilities, video, only, false);
           return { _tag: "Right", right: await resolveChapters(video, targets) };
@@ -357,7 +343,7 @@ export async function checkRepository(
           : await repositoryPartFindingsOf(
               capabilities,
               built,
-              projects.map((each) => each.video.id),
+              built.ids,
               checks.thumbnails() || snapshot != null || thumbnails != null,
               snapshot == null && thumbnails == null ? undefined : thumbnailScenes,
             );
@@ -373,31 +359,30 @@ export async function checkRepository(
           return;
         }
         try {
-          const wantSnapshot = snapshot != null && video.draft !== true;
-          const wantThumbnails = thumbnails != null && video.draft !== true;
-          const made = wantSnapshot
-            ? await checkModelSnapshot(
-                capabilities,
-                chapterLoad.right,
-                built.host,
-                only,
-                parts.get(chapterLoad.right.id) ?? [],
-                false,
-              )
-            : {
-                model: await checkModel(
+          const made =
+            snapshot != null
+              ? await checkModelSnapshot(
                   capabilities,
                   chapterLoad.right,
                   built.host,
                   only,
                   parts.get(chapterLoad.right.id) ?? [],
                   false,
-                ),
-                snapshot: null,
-              };
+                )
+              : {
+                  model: await checkModel(
+                    capabilities,
+                    chapterLoad.right,
+                    built.host,
+                    only,
+                    parts.get(chapterLoad.right.id) ?? [],
+                    false,
+                  ),
+                  snapshot: null,
+                };
           collected.push(...findingsOfModel(video.id, made.model));
           showProgress(capabilities, checks.checked(index, made.model));
-          if ((wantSnapshot || wantThumbnails) && (made.snapshot != null || wantThumbnails)) {
+          if (made.snapshot != null || thumbnails != null) {
             let thumbnail = thumbnailScenes.get(video.id);
             if (thumbnail == null) {
               const module = await thumbnailModule(capabilities, chapterLoad.right, built.host);
@@ -409,7 +394,7 @@ export async function checkRepository(
                 }
               }
             }
-            if (thumbnail != null && wantSnapshot && made.snapshot != null) {
+            if (thumbnail != null && made.snapshot != null) {
               snapshots.set(video.id, {
                 checked: made.model,
                 snapshot: made.snapshot,
@@ -425,36 +410,21 @@ export async function checkRepository(
 
       // Every video starts now, in the order of the series.
       await Promise.all(
-        loaded.map(async (entry, index) => {
+        videos.map(async (video, index) => {
           showProgress(capabilities, checks.started(index));
-          if (entry.skip) {
-            showProgress(capabilities, checks.skipped(index));
-            return;
-          }
-          await checkOne(entry.video, index);
+          await checkOne(video, index);
         }),
       );
 
       // The series hooks of the rules: one call with every video of the check (two videos with
       // the same music bed). An error of a rule fails the check.
-      const series = seriesChecks(
-        capabilities,
-        projects.map((each) => each.video),
-        built.host,
-      );
+      const series = seriesChecks(capabilities, videos, built.host);
       // The repository hooks of the rules: one call with the files of the repository.
-      const files =
-        only.length > 0
-          ? []
-          : await repositoryRuleFindings(
-              capabilities,
-              built,
-              projects.map((each) => each.video.id),
-            );
+      const files = only.length > 0 ? [] : await repositoryRuleFindings(capabilities, built, built.ids);
       const seriesFindings = [...series, ...files];
       collected.push(...findingsOf(null, null, seriesFindings));
       const placeOf = ({ video }: CheckFinding): number =>
-        video == null ? loaded.length : loaded.findIndex(({ label }) => label === video);
+        video == null ? built.ids.length : built.ids.indexOf(video);
       const inOrder = collected.toSorted((a, b) => placeOf(a) - placeOf(b));
       const { warningsAreErrors } = built.declared;
       findings?.push(...inOrder.map((one) => (warningsAreErrors ? { ...one, severity: "error" as const } : one)));
@@ -462,32 +432,29 @@ export async function checkRepository(
       const end = checks.end();
       printCheckLines(capabilities, end.lines);
       if (snapshot != null && end.ok) {
-        const videos = loaded
-          .filter((entry) => !entry.skip && entry.video.draft !== true)
-          .map((entry) => {
-            const made =
-              snapshots.get(entry.video.id) ?? fault(`the snapshot of ${entry.video.id} was not made`, "report it");
-            return {
-              checked: made.checked,
-              description: made.snapshot.description,
-              narrator: made.snapshot.narrator,
-              language: made.snapshot.language,
-              notice: made.snapshot.notice,
-              captions: made.snapshot.captions,
-              music: made.snapshot.music,
-              titleCard: made.snapshot.titleCard,
-              titleScript: made.snapshot.titleScript,
-              titleTimeline: made.snapshot.titleTimeline,
-              thumbnail: made.thumbnail,
-              chapters: made.snapshot.chapters.map((chapter) => ({
-                scene: chapter.scene,
-                script: chapter.script,
-                clips: chapter.clips,
-                files: chapter.files,
-              })),
-            };
-          });
-        const text = engine.engine.checkSnapshot(await cliVersion(capabilities), videos);
+        const checked = built.ids.map((id) => {
+          const made = snapshots.get(id) ?? fault(`the snapshot of ${id} was not made`, "report it");
+          return {
+            checked: made.checked,
+            description: made.snapshot.description,
+            narrator: made.snapshot.narrator,
+            language: made.snapshot.language,
+            notice: made.snapshot.notice,
+            captions: made.snapshot.captions,
+            music: made.snapshot.music,
+            titleCard: made.snapshot.titleCard,
+            titleScript: made.snapshot.titleScript,
+            titleTimeline: made.snapshot.titleTimeline,
+            thumbnail: made.thumbnail,
+            chapters: made.snapshot.chapters.map((chapter) => ({
+              scene: chapter.scene,
+              script: chapter.script,
+              clips: chapter.clips,
+              files: chapter.files,
+            })),
+          };
+        });
+        const text = engine.engine.checkSnapshot(await cliVersion(capabilities), checked);
         await capabilities.fs.writeFile(snapshot, text);
       }
       if (thumbnails != null && end.ok) {

@@ -139,8 +139,8 @@ import {
 } from "./video-types.ts";
 import { type LocalVideo, playerTheme } from "./workspace.ts";
 
-/** The build error when the chosen name is not in the list (a draft that was skipped, a
- * rename, a removal, or an empty list). The player shows it and keeps the app running. */
+/** The build error when the chosen name is not in the list (a rename,
+ * a removal, or an empty list). The player shows it and keeps the app running. */
 export const NOT_LISTED_CODE = "not-listed";
 
 /** The message of {@link NOT_LISTED_CODE}. */
@@ -1012,18 +1012,15 @@ export function videoBuild(
     const projects = await getProjects();
     if (!fresh()) return null;
     const loading = projects.project(build.name);
-    // A bad route alone must not crash the app: a draft that the list skipped, a rename, a
-    // removal, or an empty list. The player shows the diagnostic and keeps running.
+    // A bad route alone must not crash the app: a rename, a removal, or an
+    // empty list. The player shows the diagnostic and keeps running.
     if (loading == null) {
       return {
         _tag: "Left",
         left: [
           error(notListedMessage(build.name), {
             code: NOT_LISTED_CODE,
-            hint:
-              projects.ids.length === 0
-                ? "The list has no video. Pass --include-drafts when every video is a draft."
-                : "Choose a video in the list, or pass --include-drafts when the video is a draft.",
+            hint: projects.ids.length === 0 ? "The list has no video." : "Choose a video in the list.",
           }),
         ],
       };
