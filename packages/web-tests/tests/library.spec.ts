@@ -249,17 +249,6 @@ test("the page of a series: a link up to the page of all videos, its thumbnails,
     await expect(items.first().locator(".title")).toHaveText("1. Bank Funding and Solvency");
     await expect(items.first()).toContainText(/\d+ chapters?/);
   });
-  await test.step("the last link opens the page of the next playlist; Back returns", async () => {
-    const next = series.locator(".next-playlist");
-    await expect(next).toHaveText("Next playlist: Short");
-    await next.click();
-    await expect(page).toHaveURL((url) => url.pathname === "/short/");
-    await expect(page.locator(".playlist-page h1")).toHaveText("Short");
-    await expect(page.locator(".playlist-page .next-playlist")).toContainText("Layouts and clips");
-    await page.goBack();
-    await expect(page).toHaveURL((url) => url.pathname === "/basics/");
-    await expect(page.locator(".playlist-page h1")).toHaveText("Basics");
-  });
   await test.step("Play plays the first video of the series at its URL, with a link up to the page", async () => {
     await page.locator(".playlist-page .play-first").click();
     await expect(page).toHaveURL((url) => url.pathname === "/bank-funding-and-solvency/");

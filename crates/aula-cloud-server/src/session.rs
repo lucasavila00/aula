@@ -1,6 +1,5 @@
-//! The sign-in of the web app, and its session. `/login` sends the browser to the issuer, and
-//! `/callback` starts the session. A session ends with the access token of the issuer that
-//! started it.
+//! The sign-in of the web app. `/login` sends the browser to the issuer, and `/callback` starts the sign-in
+//! (`sign_in.rs`). The cookie `aula-session` is its key.
 
 use std::fmt::Write as _;
 use std::sync::Arc;
@@ -21,9 +20,12 @@ use crate::issuer::{Issuer, Refused};
 use crate::oauth;
 use crate::pages::WebApp;
 use crate::server::Server;
+use crate::sign_in::Renewed;
 
-/// The cookie of a session: a random id.
+/// The cookie of a sign-in: a random value.
 const SESSION: &str = "aula-session";
+/// A browser keeps no cookie for more than 400 days.
+const SESSION_SECONDS: i64 = 400 * 24 * 3600;
 /// The cookie of a sign-in that runs, from `/login` to `/callback`.
 const LOGIN: &str = "aula-login";
 const LOGIN_SECONDS: i64 = 600;
@@ -44,7 +46,7 @@ pub async fn login(
     Ok(answer)
 }
 
-/// `/callback?code=…&state=…`: takes the token of the code, and starts the session. A state that is not
+/// `/callback?code=…&state=…`: takes the tokens of the code, and starts the sign-in. A state that is not
 /// the one of the web app is of the sign-in of an MCP client.
 pub async fn callback(
     State(server): State<Arc<Server>>,
@@ -69,45 +71,35 @@ pub async fn callback(
     let Some(code) = parameter(query, "code") else {
         return Ok(text(StatusCode::BAD_REQUEST, "the issuer gave no code"));
     };
-    let issuer = Issuer::discover(&server).await?;
-    let person = match issuer.tokens(&code, verifier).await? {
-        Ok(tokens) => tokens.person,
+    let started = match server.start(&code, verifier).await? {
+        Ok(started) => started,
         Err(Refused(reason)) => return Ok(text(StatusCode::FORBIDDEN, reason)),
     };
-
     let session = random()?;
-    let id = id_of(&session);
-    let user = person.email.as_deref().unwrap_or(&person.subject);
-    let now = now()?;
-    sqlx::query!("DELETE FROM sessions WHERE expires_at <= ?", now)
-        .execute(&server.database)
-        .await?;
-    sqlx::query!(
-        r#"INSERT INTO sessions (id, "user", email, expires_at) VALUES (?, ?, ?, ?)"#,
-        id,
-        user,
-        person.email,
-        person.expires_at,
-    )
-    .execute(&server.database)
-    .await?;
+    let mut change = server.database.begin().await?;
+    // The new sign-in of a browser ends the one before it.
+    if let Some(old) = cookie(&headers, SESSION).map(id_of) {
+        sqlx::query!("DELETE FROM sign_ins WHERE cookie = ?", old).execute(&mut *change).await?;
+    }
+    started.write(&mut change, Some(&id_of(&session))).await?;
+    change.commit().await?;
     let mut answer = found(&back_to(next))?;
-    set_cookie(&server, answer.headers_mut(), SESSION, &session, "/", person.expires_at - now)?;
+    set_cookie(&server, answer.headers_mut(), SESSION, &session, "/", SESSION_SECONDS)?;
     set_cookie(&server, answer.headers_mut(), LOGIN, "", "/callback", 0)?;
     Ok(answer)
 }
 
-/// The action **Sign out** of the web app: ends the session here and at the issuer, which comes
-/// back to the app. With an issuer that has no sign-out, the browser goes to `/signed-out`: the app
-/// would sign it in again at once.
+/// The action **Sign out** of the web app: ends the sign-in of the browser here, then sends the browser to the
+/// issuer to sign out there. It comes back to the app. With an issuer that has no sign-out, the browser goes to
+/// `/signed-out`: the app would sign it in again at once.
 pub async fn sign_out(app: WebApp, request: Request, _: SignOut) -> Result<Reply, Reply> {
     let server = &app.server;
-    let issuer = Issuer::discover(server).await?;
-    let id = id_of(cookie(&request.headers, SESSION).unwrap_or_default());
-    sqlx::query!("DELETE FROM sessions WHERE id = ?", id).execute(&server.database).await?;
+    if let Some(id) = server.session(&request.headers).await? {
+        server.end(id).await?;
+    }
     let mut headers = HeaderMap::new();
     set_cookie(server, &mut headers, SESSION, "", "/", 0)?;
-    let end = issuer.sign_out();
+    let end = Issuer::discover(server).await?.sign_out();
     Ok(away(end.map_or_else(|| "/signed-out".to_owned(), String::from), headers))
 }
 
@@ -118,28 +110,20 @@ pub async fn signed_out(State(server): State<Arc<Server>>) -> Response {
     text(StatusCode::OK, message)
 }
 
-/// The signed-in person of a request.
-pub struct Person {
-    /// The key of the person's data: the email, or the subject of the issuer when it gives no email.
-    pub user: String,
-    pub email: Option<String>,
-}
-
 impl Server {
-    /// The person of the session of the request with `headers`.
-    pub async fn person(&self, headers: &HeaderMap) -> Result<Option<Person>, Failure> {
-        let Some(session) = cookie(headers, SESSION) else { return Ok(None) };
-        let id = id_of(session);
-        let now = now()?;
-        let person = sqlx::query_as!(
-            Person,
-            r#"SELECT "user", email FROM sessions WHERE id = ? AND expires_at > ?"#,
-            id,
-            now,
-        )
-        .fetch_optional(&self.database)
-        .await?;
-        Ok(person)
+    /// The person of the browser of a request.
+    pub async fn person(self: &Arc<Self>, headers: &HeaderMap) -> Result<Renewed, Failure> {
+        match self.session(headers).await? {
+            Some(id) => self.renew(id).await,
+            None => Ok(Renewed::Ended),
+        }
+    }
+
+    /// The sign-in of the browser of a request.
+    async fn session(&self, headers: &HeaderMap) -> Result<Option<i64>, Failure> {
+        let Some(session) = cookie(headers, SESSION).map(id_of) else { return Ok(None) };
+        let id = sqlx::query_scalar!("SELECT id FROM sign_ins WHERE cookie = ?", session);
+        Ok(id.fetch_optional(&self.database).await?)
     }
 }
 

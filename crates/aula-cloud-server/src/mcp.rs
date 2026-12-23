@@ -29,13 +29,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::answer::Failure;
-use crate::oauth::Person;
 use crate::pages::changes::{base_of, commit_of, plural};
 use crate::pages::drafts::draft_href;
 use crate::pages::view::{Project, is_behind};
 use crate::projects::Address;
 use crate::records::{Build, clean_name, current, name_of};
 use crate::server::Server;
+use crate::sign_in::Person;
 use crate::stored::{BuildResult, End};
 use crate::{builds, card};
 
@@ -237,7 +237,9 @@ impl ServerHandler for Tools {
                 Err(reason) => Ok(Err(reason)),
             },
             "watch" => match read::<WatchInput>(input) {
-                Ok(input) => keep(card::watch(&self.server, &input.link).await, "watch", &mut data),
+                Ok(input) => {
+                    keep(card::watch(&self.server, person, &input.link).await, "watch", &mut data)
+                }
                 Err(reason) => Ok(Err(reason)),
             },
             other => {
@@ -510,7 +512,7 @@ impl Tools {
                 "the project {address} exists already: call remote with no name. A person renames it in the web app, with Rename in the menu of the project"
             )));
         }
-        let token = server.git_token(&project.id, &person.user).await?;
+        let token = server.git_token(&project.id, person.sign_in).await?;
         let app = &server.settings.app.url;
         let url = format!("{app}/git/{}.git", project.address);
         let project = server.open_project(project)?;

@@ -1,5 +1,5 @@
-// The player island (#1039, #1281): the player's controls and pictures and the "Next" button at the
-// end of a video. markup.ts holds its markup, with its Tailwind classes. The UI state
+// The player island (#1039, #1281): the player's controls and pictures. markup.ts
+// holds its markup, with its Tailwind classes. The UI state
 // (src/ui/) shows or hides the controls over the picture. React renders the rest of the page
 // (src/pages/): the island keeps what the side column shows (the list of the
 // videos, the chosen one, the errors, the chapters, the transcript and the place in them) in the
@@ -21,7 +21,6 @@ import type { ShownDiagnostic } from "./build/protocol.ts";
 import { NOTICE_BAND_SHARE, type NarrationCatalog, type NarrationLanguage } from "@beff/aula";
 import { type BuildState, type BuiltChapter, readyEnd, type Span, type TimelineChapter } from "aula-project";
 import { fill, plural, type UiStrings } from "./ui-catalog/index.ts";
-import { nextOf } from "./library.ts";
 import type { PlayerPage } from "./capabilities.ts";
 import type { RenderLike } from "./render/client.ts";
 import type { ToRender } from "./render/protocol.ts";
@@ -191,7 +190,6 @@ export class Page implements View {
   readonly voiceSlow: HTMLButtonElement;
   readonly volume: HTMLInputElement;
   readonly fullscreen: HTMLButtonElement;
-  readonly nextButton: HTMLButtonElement;
   /** The settings button (a cog) and its menu (#987): a main panel with a row for each setting and
    * its value. The Narrator row opens the dialog of the voices: the player's setting of the voice
    * (#934). The Captions row opens its submenu in the same menu: it shows or hides the captions,
@@ -264,10 +262,6 @@ export class Page implements View {
   private seconds = -1;
   private camera = -1;
 
-  /** The name of the video chosen last: it stays highlighted when the list changes. */
-  private selected: string | null | undefined = null;
-  /** What the site lists: null while it loads. */
-  private listed: Listing | null | undefined = null;
   /** The clip of the `embed` item that shows now. */
   private clip: ShownClip | null | undefined = null;
   /** The URL of the clip file at a path, null when there is no such file, or the read's Left
@@ -285,8 +279,8 @@ export class Page implements View {
   onSettled: () => void = () => undefined;
   /** Called when the page shows an error of the video or of a clip (`fail`). */
   onFail: () => void = () => undefined;
-  /** Called with the name of the video that the viewer clicks: in the list, or "Next". The app
-   * chooses it (`pick`). */
+  /** Called with the name of the video that the viewer clicks in the list. The app chooses it
+   * (`pick`). */
   onViewerChoice: (name: string) => void = () => undefined;
 
   readonly document: Document;
@@ -400,7 +394,6 @@ export class Page implements View {
     this.voiceSlow = find(this.waits, ".voice-slow", HTMLButtonElement);
     this.volume = find(this.box, ".volume", HTMLInputElement);
     this.fullscreen = find(this.box, ".fullscreen", HTMLButtonElement);
-    this.nextButton = find(this.box, ".next", HTMLButtonElement);
     this.settings = find(this.box, ".settings-button", HTMLButtonElement);
     this.centerPlay = find(this.box, ".center-play", HTMLButtonElement);
     const dom = uiDom(this.main);
@@ -464,11 +457,6 @@ export class Page implements View {
       this.writes.style(this.box, "--aula-player-height", `${String(entry?.contentRect.height ?? 0)}px`);
       this.paintCaption();
     }).observe(this.stage);
-    this.nextButton.addEventListener("click", () => {
-      const name = this.nextButton.dataset["id"];
-      if (name == null) return;
-      this.onViewerChoice(name);
-    });
   }
 
   /** Gives the canvas to `worker`, and keeps its size in pixels the size of the stage. */
@@ -939,7 +927,6 @@ export class Page implements View {
     if (playing !== this.ui.state.controls.playing) this.send({ type: "playing", playing });
     this.paintCurrent(moment.chapter);
     this.paintBlock(moment.caption);
-    this.writes.hidden(this.nextButton, playback !== "ended" || this.nextButton.dataset["id"] == null);
     this.caption(moment.caption);
   }
 
@@ -1020,21 +1007,6 @@ export class Page implements View {
     this.paintTip();
   }
 
-  /** Names the video after the chosen one on the "Next" button; none: the button stays hidden. */
-  private nextVideo(): void {
-    const next =
-      this.listed == null
-        ? null
-        : nextOf(this.listed, this.selected, (position, title) => fill(this.strings.next.label, { position, title }));
-    if (next == null) {
-      this.nextButton.removeAttribute("data-id");
-      this.writes.hidden(this.nextButton, true);
-      return;
-    }
-    this.nextButton.dataset["id"] = next.video.id;
-    this.nextButton.textContent = next.label;
-  }
-
   /** Shows the loading state of the list of videos while it loads. */
   listing(loading: boolean): void {
     if (!loading) return;
@@ -1044,20 +1016,15 @@ export class Page implements View {
   /** What the site lists (null: it failed): the pages of the list show it, and a click on a video there
    * calls `onViewerChoice` with its name (`choose`). */
   videos(listing: Listing | null | undefined): void {
-    this.listed = listing;
     this.publish({ listing: listing ?? { root: "series", title: "", description: null, series: [] } });
-    this.nextVideo();
   }
 
-  /** Shows the video `name` as the chosen one: the controls work,
-   * the title block names it, and "Next" names the video after it. */
+  /** Shows the video `name` as the chosen one: the controls work, and the title block names it. */
   pick(name: string): void {
-    this.selected = name;
     this.publish({ chosen: name });
     this.playButton.disabled = false;
     this.seekBar.disabled = false;
     if (!this.ui.state.chosen) this.send({ type: "chosen" });
-    this.nextVideo();
   }
 
   /** Sets the output volume of the sound and of the clip that shows. */

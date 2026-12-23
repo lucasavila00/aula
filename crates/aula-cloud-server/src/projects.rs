@@ -2,7 +2,7 @@
 //!
 //! | | What it is |
 //! | --- | --- |
-//! | `ProjectId` | The key of a project in the database and in the files. It never changes. It has no `Display`: it goes in no URL and in no text for a person or an agent. |
+//! | `ProjectId` | A UUID: the key of a project in the database and in the files. It never changes. It has no `Display`: it goes in no URL and in no text for a person or an agent. |
 //! | `Address` | The part of a URL that names a project. A project has one or more, and one is the main one: the app writes its links with it. |
 //!
 //! `Server::project_at` gives the project of an address from outside. Nothing else reads an address.
@@ -18,12 +18,18 @@ use crate::answer::Failure;
 use crate::pages::view::reading;
 use crate::server::Server;
 
-/// The id of a project. It is also the id of its git repository.
+/// The id of a project: a UUID. It is also the id of its git repository.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct ProjectId(RepositoryId);
 
 impl ProjectId {
-    /// The project of a repository that `repository` gave.
+    /// A new id.
+    fn new() -> Result<Self, Failure> {
+        let id = RepositoryId::parse(&Uuid::new_v4().to_string());
+        Ok(Self(id.ok_or("a UUID is no id of a repository")?))
+    }
+
+    /// The project of a git repository that `Server::git_access` gave.
     pub const fn of(repository: RepositoryId) -> Self {
         Self(repository)
     }
@@ -53,7 +59,8 @@ impl<'q> Encode<'q, Sqlite> for ProjectId {
 impl<'r> Decode<'r, Sqlite> for ProjectId {
     fn decode(value: SqliteValueRef<'r>) -> Result<Self, BoxDynError> {
         let text = <&str as Decode<Sqlite>>::decode(value)?;
-        Ok(Self(RepositoryId::parse(text).ok_or("the id of a project is wrong")?))
+        let id = Uuid::try_parse(text)?.to_string();
+        Ok(Self(RepositoryId::parse(&id).ok_or("a UUID is no id of a repository")?))
     }
 }
 
@@ -126,8 +133,7 @@ impl Server {
     /// The rows are there only when the repository is: a stop between the two leaves an empty folder that
     /// nothing uses, and the address stays free.
     pub async fn create_project(&self, address: &Address, name: &str) -> Result<bool, Failure> {
-        let id = Uuid::new_v4().to_string();
-        let id = ProjectId(RepositoryId::parse(&id).ok_or("a UUID is no id of a repository")?);
+        let id = ProjectId::new()?;
         let mut change = self.database.begin().await?;
         sqlx::query!("INSERT INTO projects (id, name) VALUES (?, ?)", id, name)
             .execute(&mut *change)

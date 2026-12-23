@@ -326,8 +326,10 @@ name = "aula-contract"
 version = "0.1.0"
 dependencies = [
  "aula-typescript",
+ "ryu-js",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "ts-rs",
 ]
 
@@ -356,7 +358,6 @@ dependencies = [
  "aula-voice-g2p",
  "aula-voice-tts",
  "glob-match",
- "ryu-js",
  "serde_json",
  "sha2 0.10.9",
  "unicode-normalization",

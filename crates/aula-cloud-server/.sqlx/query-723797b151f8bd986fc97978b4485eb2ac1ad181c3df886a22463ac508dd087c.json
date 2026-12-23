@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT subject, \"user\", email, name, upstream, confirmed_at FROM sign_ins WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "subject",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sign_ins",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "name": "user",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sign_ins",
+            "name": "user"
+          }
+        }
+      },
+      {
+        "name": "email",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sign_ins",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sign_ins",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "upstream",
+        "ordinal": 4,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "sign_ins",
+            "name": "upstream"
+          }
+        }
+      },
+      {
+        "name": "confirmed_at",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "sign_ins",
+            "name": "confirmed_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "723797b151f8bd986fc97978b4485eb2ac1ad181c3df886a22463ac508dd087c"
+}

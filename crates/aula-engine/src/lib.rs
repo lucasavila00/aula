@@ -757,8 +757,8 @@ impl Guest for Component {
         let bytes = picture.bytes.into_owned();
         mobject::image(path, mime.into(), width as u32, height as u32, bytes)
     }
-    fn check_file(used: String, path: String, found: bool) -> Option<Diagnostic> {
-        check::check_file(&used, &path, found).err()
+    fn check_file(used: String, path: String, size: Option<u64>) -> Option<Diagnostic> {
+        check::check_file(&used, &path, size).err()
     }
     fn probe_clip(
         path: String,

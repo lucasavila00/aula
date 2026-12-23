@@ -21,6 +21,7 @@ use crate::answer::{Failure, ISOLATION, text};
 use crate::files::Files;
 use crate::issuer::Discovery;
 use crate::settings::Settings;
+use crate::sign_in::Unknown;
 use crate::web_app::{self, WebApp};
 use crate::{artifacts, builds, cdn, database, git, media, oauth, pages, session};
 
@@ -42,8 +43,8 @@ pub struct Server {
     pub slots: Arc<Semaphore>,
     /// Tells who waits that a build ended.
     pub ended: Notify,
-    /// The locks of the refreshes: a grant has the one at its id modulo the length.
-    pub refreshes: [Mutex<()>; 64],
+    /// The turns of `renew`: a sign-in has the one at its id modulo the length.
+    pub refreshes: [Mutex<Option<Unknown>>; 64],
     /// The locks of the CDN files that the server gets: a file has the one at the hash of its key.
     pub mirrors: [Mutex<()>; 64],
     /// The slots of the CDN files that it gets and does not keep.
@@ -90,7 +91,7 @@ impl Server {
             install,
             slots,
             ended: Notify::new(),
-            refreshes: std::array::from_fn(|_| Mutex::new(())),
+            refreshes: std::array::from_fn(|_| Mutex::default()),
             mirrors: std::array::from_fn(|_| Mutex::new(())),
             passed: Semaphore::new(cdn::PASSED),
         };

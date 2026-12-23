@@ -11,8 +11,6 @@ use axum::body::{Body, to_bytes};
 use axum::http::{Request, Response, StatusCode, header};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
-use sqlx::SqlitePool;
-use sqlx::sqlite::SqliteConnectOptions;
 use tempfile::TempDir;
 use tower::ServiceExt as _;
 use url::Url;
@@ -75,14 +73,18 @@ impl Install {
         change(&mut settings);
         let server = Server::open(settings, web_app).await.unwrap();
         let id = format!("{:x}", Sha256::digest("ana"));
-        sqlx::query(r#"INSERT INTO sessions (id, "user", email, expires_at) VALUES (?, ?, ?, ?)"#)
-            .bind(id)
-            .bind(ANA)
-            .bind(ANA)
-            .bind(i64::MAX)
-            .execute(&server.database)
-            .await
-            .unwrap();
+        // The issuer said yes at a later time than the test: nobody asks it.
+        sqlx::query(
+            r#"INSERT INTO sign_ins (subject, "user", email, name, upstream, confirmed_at, cookie)
+                 VALUES ('ana', ?, ?, 'Ana', '', ?, ?)"#,
+        )
+        .bind(ANA)
+        .bind(ANA)
+        .bind(9_000_000_000_i64)
+        .bind(id)
+        .execute(&server.database)
+        .await
+        .unwrap();
         Self { server, folder }
     }
 
@@ -349,6 +351,7 @@ async fn a_project_with_a_version_and_a_draft() {
         "aula": "1.9.0", "voices": [{ "videos": ["Bonds"], "narrator": "nova", "others": ["dora"] }],
     });
     assert_eq!((&props["info"], &props["bar"]["about"]["version"]), (&info, &json!("1.10.0")));
+    assert_eq!(props["changes"]["line"], "1 video: 1 changed.");
     let changed = &props["changes"]["videos"][0];
     assert_eq!((&changed["state"], &changed["link"]), (&json!("changed"), &json!(link)));
     let states = [&changed["chapters"][0]["state"], &changed["chapters"][1]["state"]];
@@ -711,62 +714,6 @@ async fn an_address_has_one_project() {
     assert!(one != two);
     let lost = install.server.project_at(if one { "two" } else { "one" }).await.unwrap().unwrap();
     assert_eq!(lost.address.as_str(), lost.name);
-}
-
-/// A database of the version before the projects had addresses.
-#[tokio::test(flavor = "multi_thread")]
-async fn the_projects_of_the_version_before() {
-    let folder = tempfile::tempdir().unwrap();
-    let database = SqlitePool::connect_with(
-        SqliteConnectOptions::new()
-            .filename(folder.path().join("aula-cloud.sqlite"))
-            .create_if_missing(true),
-    )
-    .await
-    .unwrap();
-    let all = sqlx::migrate!();
-    let before = all.iter().filter(|one| one.version < 7).cloned().collect::<Vec<_>>();
-    sqlx::migrate::Migrator::with_migrations(before).run(&database).await.unwrap();
-    // `pushed` has no name, `tokened` has no push yet, and `Old_1` is archived.
-    let rows = r#"
-        INSERT INTO repository_names VALUES ('finance', 'Finance course'), ('Old_1', 'Old'), ('blank', '');
-        INSERT INTO archived_repositories VALUES ('Old_1', 'ana', '2026-12-04T00:00:00.000Z');
-        INSERT INTO drafts VALUES ('finance', 'ana/bonds', 'Two bonds');
-        INSERT INTO builds (id, repository, branch, "commit", n, state, created_at)
-          VALUES ('finance@c/1', 'finance', 'ana/bonds', 'c', 1, 'passed', '2026-12-01'),
-                 ('pushed@d/1', 'pushed', 'main', 'd', 1, 'failed', '2026-12-02');
-        INSERT INTO git_tokens VALUES ('t', 'tokened', 'ana@example.com', 9000000000);
-    "#;
-    sqlx::raw_sql(rows).execute(&database).await.unwrap();
-    all.run(&database).await.unwrap();
-
-    let projects: Vec<(String, String, Option<String>, String, bool)> = sqlx::query_as(
-        "SELECT id, name, archived_by, address, main FROM projects
-         JOIN project_addresses ON project = id ORDER BY id",
-    )
-    .fetch_all(&database)
-    .await
-    .unwrap();
-    let row = |id: &str, name: &str, by: Option<&str>| {
-        (id.to_owned(), name.to_owned(), by.map(ToOwned::to_owned), id.to_owned(), true)
-    };
-    assert_eq!(
-        projects,
-        [
-            row("Old_1", "Old", Some("ana")),
-            row("blank", "blank", None),
-            row("finance", "Finance course", None),
-            row("pushed", "pushed", None),
-            row("tokened", "tokened", None),
-        ]
-    );
-    let builds: Vec<(String, String)> =
-        sqlx::query_as("SELECT id, project FROM builds ORDER BY id")
-            .fetch_all(&database)
-            .await
-            .unwrap();
-    let build = |id: &str, project: &str| (id.to_owned(), project.to_owned());
-    assert_eq!(builds, [build("finance@c/1", "finance"), build("pushed@d/1", "pushed")]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

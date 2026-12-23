@@ -1,6 +1,6 @@
 // The pages of the list: the page of all videos of a library (its title, its description, a
 // "Play the first video" button, and one row for each playlist) and the page of a playlist (its title,
-// its description, "Play", then the numbered list of its videos and a link to the next playlist). They
+// its description and "Play", then the numbered list of its videos). They
 // are routes of the app, as the article is: the player is hidden there (`main` has `data-view="list"`),
 // and no video builds until the viewer picks one. What a path shows comes from the list of the site
 // (`shownAt` of src/library.ts), because a playlist (a series of the site) and a video share the one
@@ -19,7 +19,6 @@ import { useSelector } from "@tanstack/react-store";
 import { type ReactNode, useRef, useState } from "react";
 
 import type { Listing, Series, Video } from "aula-engine";
-import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
 import {
   onPlainClick,
@@ -32,14 +31,14 @@ import {
 } from "aula-ui/playlist";
 import { SURFACE } from "aula-ui/surface";
 
-import { chapterCount, listedVideos, nextSeries, type Shown, shownAt } from "../library.ts";
+import { chapterCount, listedVideos, type Shown, shownAt } from "../library.ts";
 import { fill, plural, type UiStrings } from "../ui-catalog/index.ts";
 
 import { PAGE_PART } from "../focus.ts";
 import type { Shell } from "../shell.ts";
 import type { ThumbnailAsk, ThumbnailImage } from "../stills.ts";
 import type { ViewData } from "./router.tsx";
-import { RouteButton, UpLink } from "./up-link.tsx";
+import { UpLink } from "./up-link.tsx";
 
 /** A plural string of the list with its count: "3 videos". */
 function counted(strings: UiStrings, forms: UiStrings["library"]["videosCount"], count: number): string {
@@ -318,8 +317,7 @@ function PlaylistItem({
 }
 
 /** The page of a playlist: the link up to all videos (none when the root is the playlist), its title,
- * its counts, its description and "Play", then the numbered list of its videos and a link to the next
- * playlist. */
+ * its counts, its description and "Play", then the numbered list of its videos. */
 function PlaylistPage({
   shell,
   listing,
@@ -332,7 +330,6 @@ function PlaylistPage({
   const settles = useSettles(shell);
   const router = useRouter();
   const href = (video: string): string => router.buildLocation({ to: "/$video/", params: { video } }).href;
-  const following = nextSeries(listing, series);
   const { library } = shell.strings;
   return (
     <div ref={settles} className={`playlist-page ${COLUMN}`}>
@@ -355,18 +352,6 @@ function PlaylistPage({
           <PlaylistItem key={video.id} shell={shell} video={video} at={at} href={href(video.id)} />
         ))}
       </ol>
-      {following == null ? null : (
-        <RouteButton
-          to="/$video/"
-          params={{ video: following.id }}
-          variant="secondary"
-          size="lg"
-          className="next-playlist max-w-full self-end"
-        >
-          <span className="truncate">{fill(library.nextPlaylist, { title: following.title })}</span>
-          <Icon name="caret-right" className="size-4 flex-none" />
-        </RouteButton>
-      )}
     </div>
   );
 }

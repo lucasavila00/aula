@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE sign_ins SET confirmed_at = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "166eac5930785f8edebdcc893985eb698ff25c3a9e2ac8d7e5600f199ce15500"
+}

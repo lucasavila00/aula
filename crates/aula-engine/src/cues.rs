@@ -5,6 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
+use aula_contract::{BuildCueKey, cue_hash};
 use aula_diagnostic as d;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -51,20 +52,18 @@ pub(crate) fn build(core: &[Vec<u8>]) -> String {
     hex(&digest)
 }
 
-/// Contract 1. Sort object properties and print the pause as JSON.stringify does.
+/// The hash of the cue `key` for the build `build` (`cue_hash` of contract 1).
 pub(crate) fn hash(build: &str, key: &CueKey) -> String {
-    let language = aula_site::catalog::NarrationLanguage::from(key.language);
-    let canonical = format!(
-        r#"{{"key":{{"build":{},"language":{},"plain":{},"sentencePause":{},"sentences":{},"words":{}}},"voice":{}}}"#,
-        json!(build),
-        json!(language.info().id),
-        json!(&key.plain),
-        ryu_js::Buffer::new().format(key.sentence_pause),
-        json!(&key.sentences),
-        json!(&key.words),
-        json!(&key.voice)
-    );
-    hex(&Sha256::digest(canonical.as_bytes()))
+    let CueKey { voice, language, words, plain, sentences, sentence_pause } = key;
+    let key = BuildCueKey {
+        build: build.to_owned(),
+        language: (*language).into(),
+        plain: plain.clone(),
+        sentence_pause: *sentence_pause,
+        sentences: sentences.clone(),
+        words: words.clone(),
+    };
+    cue_hash(&key, voice.as_deref())
 }
 
 /// The file of the cue `key` for the build `build` in the folder `cues`: its hash and `.json`.

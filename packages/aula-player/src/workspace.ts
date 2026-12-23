@@ -57,7 +57,7 @@ export type Workspace =
 export type WorkspaceEvent =
   /** What the site lists; and the site's title (null: not known). */
   | { type: "listed"; listing: Listing; site: string | null | undefined }
-  /** The viewer clicked the video `name`: in the list, or "Next". */
+  /** The viewer clicked the video `name` in the list. */
   | { type: "chose"; name: string }
   /** The URL changed: back or forward, or a link. It has the id `name` (a video or a series; null:
    * the root) and the view `view`. */
@@ -173,7 +173,7 @@ export function next(state: Workspace, event: WorkspaceEvent, labelOf: ViewLabel
       };
     }
     case "chose": {
-      // A click on a video opens its player: a card of the list, "Next" and the rows of the player.
+      // A click on a video opens its player: a card or a row of the list.
       const { name } = event;
       const again = state.chosen.kind === "chosen" && state.chosen.name === name;
       const after: Open = { ...state, chosen: { kind: "chosen", name, play: true }, url: name, view: "video" };

@@ -615,9 +615,10 @@ data! {
         Version { number: usize, commit: String },
     }
     /// What a version changes from its base: each video. `many` is true when the section stays closed: more
-    /// than 10 changed chapters, or a new aula.
+    /// than 10 changed chapters, or a new aula. `line` says what the version changes in one line.
     pub struct Changes {
         pub many: bool,
+        pub line: String,
         pub videos: Vec<VideoChange>,
     }
     /// The Info dialog of a page: what made its videos. The version of the app is in `TopBarAbout`.

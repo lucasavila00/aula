@@ -30,7 +30,8 @@ export async function expectPlayingVoice(
   const player = frame ?? page;
   await press(player.locator("main .settings-button"), frame);
   await player.locator("#settings-menu [data-item=info]").click();
-  const dialog = player.locator(".dialogs [role=dialog]");
+  // Not the dialog of the voices: it stays in the page while it closes, after a pick.
+  const dialog = player.locator(".dialogs [role=dialog]:has(.playing-voice)");
   await expect(dialog.locator(".playing-voice")).toHaveText(text, timeout == null ? {} : { timeout });
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();

@@ -99,9 +99,6 @@ test("a clean finish: the video plays to the end, with no build internals shown"
     .locator("main .player, main .video-title, main .error, main .chapters, main .build-tag")
     .all())
     await expect(part).not.toContainText(/Built|Narrating|\d+ chapters?\b|\d+ of \d+/i);
-  // The next video of the list: a button names it, and it does not start alone.
-  await expect(page.locator("main button.next")).toHaveText(/^Next: \d+\. Two Columns \(draft\)$/);
-  await expect(page.locator("main")).toHaveAttribute("data-playback", "ended");
 });
 
 /** The error screen of `other`: it takes the place of the whole page. */

@@ -25,10 +25,10 @@ use url::{Url, form_urlencoded};
 
 use super::MOST_BYTES;
 use super::client::is_loopback;
-use super::sealed::{self, Use};
 use crate::answer::{Failure, found, text};
 use crate::issuer::{Issuer, Refused};
 use crate::pages::{PAGES, WebApp};
+use crate::sealed::{self, Use};
 use crate::server::Server;
 use crate::session::{cookie, id_of, now, parameter, random};
 
@@ -44,6 +44,8 @@ enum Stopped {
     Client(String),
     /// The person gets the text: there is no redirect URI that the app knows.
     Person(&'static str),
+    /// `/callback` with no cookie of a sign-in that runs. It can be of a client or of the web app.
+    Late,
     Failed(Failure),
 }
 
@@ -235,7 +237,9 @@ async fn decide(
     if handle.is_empty() {
         return Err(Stopped::Person("Missing transaction handle"));
     }
-    let (key, browser) = step(headers, handle)?;
+    let (key, browser) = step(headers, handle).ok_or(Stopped::Person(
+        "This authorization was not started in this browser; start again",
+    ))?;
     let secret = &server.settings.client_secret;
     let consent: Option<Consent> = sealed::open_value(secret, Use::Consent, browser, handle);
     let now = now()?;
@@ -269,12 +273,12 @@ async fn signed_in(
 ) -> Result<Response, Stopped> {
     let state = parameter(query, "state").filter(|state| !state.is_empty());
     let state = state.ok_or(Stopped::Person("Missing state parameter"))?;
-    let (key, sign_in) = step(headers, &state)?;
+    let (key, sign_in) = step(headers, &state).ok_or(Stopped::Late)?;
     let settings = &server.settings;
     let secret = &settings.client_secret;
     let sign_in: Option<SignIn> = sealed::open_value(secret, Use::SignIn, &state, sign_in);
-    let started = now()?;
-    let sign_in = sign_in.filter(|sign_in| sign_in.expires_at > started).ok_or(USED)?;
+    let opened = now()?;
+    let sign_in = sign_in.filter(|sign_in| sign_in.expires_at > opened).ok_or(Stopped::Late)?;
     let SignIn { asked, consent, verifier, .. } = sign_in;
     // The issuer can end the tokens of a code that comes again.
     let used = sqlx::query_scalar!("SELECT id FROM oauth_consents WHERE id = ?", consent)
@@ -289,30 +293,15 @@ async fn signed_in(
         let failed = [("error", "access_denied"), ("error_description", &*reason)];
         return Ok(goes(&asked.back(server, &failed), [step_cookie(&key, "", 0)?])?);
     };
-    let issuer = Issuer::discover(server).await?;
-    let tokens = match issuer.tokens(&code, &verifier).await? {
-        Ok(tokens) => tokens,
+    let started = match server.start(&code, &verifier).await? {
+        Ok(started) => started,
         Err(Refused(reason)) => return Ok(text(StatusCode::FORBIDDEN, reason)),
     };
-    let Some(upstream) = tokens.refresh else {
-        let reason = format!(
-            "{} gave no refresh token (its answer had {}): turn on the refresh tokens of the client {}",
-            settings.issuer,
-            tokens.fields.join(", "),
-            settings.client_id
-        );
-        return Ok(text(StatusCode::FORBIDDEN, reason));
-    };
-
-    let person = tokens.person;
-    let user = person.email.as_deref().unwrap_or(&person.subject);
-    let name = person.name.as_deref().unwrap_or(user);
     let (code, now) = (random()?, now()?);
-    let (kept_code, expires_at) = (id_of(&code), now + STEP_SECONDS);
+    let (kept_code, code_ends) = (id_of(&code), now + STEP_SECONDS);
     // The consent page and the sign-in can have been open for one step each.
     let consent_ends = now + 2 * STEP_SECONDS;
     let redirect_uri = asked.redirect_uri.as_str();
-    let upstream = sealed::seal(secret, Use::Refresh, &kept_code, upstream.as_bytes())?;
     let mut change = server.database.begin().await?;
     sqlx::query!("DELETE FROM oauth_consents WHERE expires_at <= ?", now)
         .execute(&mut *change)
@@ -329,27 +318,24 @@ async fn signed_in(
     }
     // A new sign-in of a client ends the one before it.
     sqlx::query!(
-        "DELETE FROM oauth_grants WHERE (client = ? AND subject = ?) OR expires_at <= ?",
+        "DELETE FROM sign_ins
+           WHERE subject = ? AND id IN (SELECT id FROM oauth_grants WHERE client = ?)",
+        started.subject,
         asked.client,
-        person.subject,
-        now,
     )
     .execute(&mut *change)
     .await?;
+    let id = started.write(&mut change, None).await?;
     sqlx::query!(
-        r#"INSERT INTO oauth_grants
-             (client, subject, "user", name, redirect_uri, scope, code_challenge, code, upstream, expires_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"#,
+        "INSERT INTO oauth_grants (id, client, redirect_uri, scope, code_challenge, code, code_ends)
+           VALUES (?, ?, ?, ?, ?, ?, ?)",
+        id,
         asked.client,
-        person.subject,
-        user,
-        name,
         redirect_uri,
         asked.scope,
         asked.code_challenge,
         kept_code,
-        upstream,
-        expires_at,
+        code_ends,
     )
     .execute(&mut *change)
     .await?;
@@ -369,14 +355,12 @@ fn goes<const N: usize>(url: &str, cookies: [HeaderValue; N]) -> Result<Response
 const USED: Stopped =
     Stopped::Person("This authorization expired or was already used; start again");
 
-/// The key of the step with this handle or `state`, and the cookie of the browser that started it.
-fn step<'a>(headers: &'a HeaderMap, handle: &str) -> Result<(String, &'a str), Stopped> {
+/// The key of the step with this handle or `state`, and the cookie of the browser that started it: `None` in
+/// another browser, and after the end of the cookie.
+fn step<'a>(headers: &'a HeaderMap, handle: &str) -> Option<(String, &'a str)> {
     let key = id_of(handle);
-    let browser = cookie(headers, &step_name(&key)).filter(|browser| !browser.is_empty());
-    let browser = browser.ok_or(Stopped::Person(
-        "This authorization was not started in this browser; start again",
-    ))?;
-    Ok((key, browser))
+    let browser = cookie(headers, &step_name(&key)).filter(|browser| !browser.is_empty())?;
+    Some((key, browser))
 }
 
 /// The name of the cookie of a step: a browser can have more than one sign-in at a time.
@@ -397,9 +381,13 @@ fn stop(stopped: Stopped) -> Result<Response, Failure> {
             let again = format!("{reason}: start the sign-in again in the MCP client");
             Ok(text(StatusCode::BAD_REQUEST, again))
         }
+        Stopped::Late => Ok(text(
+            StatusCode::BAD_REQUEST,
+            "The sign-in took more than 10 minutes, or it started in another browser. Start it again.",
+        )),
         Stopped::Failed(failure) => Err(failure),
     }
 }
 
 #[cfg(test)]
-mod tests;
+pub mod tests;

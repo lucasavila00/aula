@@ -6,7 +6,7 @@ An aula-cloud install stores its data in two volumes: `data` and `builds`. [ADR 
 
 | Term | Meaning | Example |
 | --- | --- | --- |
-| `<project>` | The id of a project. It never changes. A new project gets a UUID. Code reads no meaning in it: an id can have another text. No URL and no text for a person or an agent has it. | `6f1c2a0e-…` |
+| `<project>` | The id of a project. A UUID. It never changes. No URL and no text for a person or an agent has it. | `6f1c2a0e-…` |
 | `<address>` | An address of a project ([Addresses](public-urls.md#addresses)). | `finance` |
 | `<commit>` | A commit id: 40 lowercase hexadecimal characters. | `3f2a…` |
 | `<build id>` | The id of a build: `<project>@<commit>/<n>`. `<n>` is 1 for the first build of that commit, 2 for a retry, and so on. People and agents see `<main address>@<commit>/<n>`. | `6f1c2a0e-…@3f2a…/1` |
@@ -117,16 +117,20 @@ The starts of the hourly limits. aula-cloud deletes a row when it is older than 
 
 Index `starts_kind_person_at` on (`kind`, `person`, `at`).
 
-### `sessions`
+### `sign_ins`
 
-The sessions of the web app.
+One row for each browser and each MCP client that is signed in. [ADR 28](../adr/28-cloud-own-oauth-for-mcp.md#a-sign-in-and-its-keys) says when a row ends.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `id` | `TEXT`, primary key | No | The SHA-256 of the cookie, in hexadecimal. |
+| `id` | `INTEGER`, primary key | No | The id of the sign-in. It is never used again. |
+| `subject` | `TEXT` | No | The subject from the identity provider. |
 | `"user"` | `TEXT` | No | The email of the person, or the subject from the identity provider. |
 | `email` | `TEXT` | Yes | The email of the person. |
-| `expires_at` | `INTEGER` | No | The end of the access token of the issuer, in seconds since 1970-01-01 UTC. |
+| `name` | `TEXT` | No | The name of the person. With no name, the value of `"user"`. |
+| `upstream` | `BLOB` | No | The refresh token of the identity provider, encrypted with a key of the client secret. |
+| `confirmed_at` | `INTEGER` | No | The last time that the provider said that the person has access, in seconds since 1970-01-01 UTC. |
+| `cookie` | `TEXT`, unique | Yes | The SHA-256 of the cookie of the browser, in hexadecimal. `NULL` for an MCP client. |
 
 ### The tokens
 
@@ -135,13 +139,15 @@ These tables have only the SHA-256 of each secret, code and token of aula-cloud.
 | Table | One row for each | When it ends |
 | --- | --- | --- |
 | `oauth_consents` | Consent that gave a complete sign-in of an MCP client | 20 minutes |
-| `oauth_grants` | Person who allowed an MCP client. It has the refresh token of the issuer, encrypted with a key of the client secret. | 10 minutes after the sign-in. When the client uses its code: 30 days after that. |
-| `oauth_refresh_tokens` | Refresh token of an MCP client, also the old ones | With its grant |
+| `oauth_grants` | Sign-in of an MCP client: what the person allowed to it | With its sign-in. If the client does not use its code: 10 minutes |
+| `oauth_refresh_tokens` | Refresh token of an MCP client, also the old ones | With its sign-in |
 | `oauth_tokens` | Access token of an MCP client | 1 hour |
 | `git_tokens` | Write token of the MCP tool `remote` | 1 hour |
 | `media_grants` | Grant of the media origin, which works one time | 60 seconds |
 
-If you delete these rows, each person signs in again, in the web app and in their MCP clients.
+Each row, but not a consent, belongs to a row of `sign_ins`, and is deleted with it.
+
+If you delete the rows of `sign_ins`, each person signs in again, in the web app and in their MCP clients.
 
 ## The files
 

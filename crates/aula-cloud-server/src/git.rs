@@ -13,6 +13,7 @@ use crate::pages::view::reading;
 use crate::projects::ProjectId;
 use crate::server::Server;
 use crate::session::{id_of, now, random};
+use crate::sign_in::Renewed;
 
 /// The start of the ref of a draft.
 const BRANCH: &str = "refs/heads/";
@@ -30,9 +31,8 @@ struct Git(Arc<Server>);
 impl Host for Git {
     async fn access(&self, address: &str, token: Option<&str>) -> Access {
         self.0.git_access(address, token).await.unwrap_or_else(|failure| {
-            // Git has no answer for a server that fails: it asks for a new token.
             eprintln!("aula-cloud error: {failure}");
-            Access::Expired
+            Access::Unknown("aula-cloud failed: its log has the error".to_owned())
         })
     }
 
@@ -45,18 +45,18 @@ impl Host for Git {
 }
 
 impl Server {
-    /// A new write token of the repository of a project, for a person.
-    pub async fn git_token(&self, project: &ProjectId, email: &str) -> Result<String, Failure> {
+    /// A new write token of the repository of a project: a key of a sign-in.
+    pub async fn git_token(&self, project: &ProjectId, sign_in: i64) -> Result<String, Failure> {
         let (token, now) = (random()?, now()?);
         let (id, expires_at) = (id_of(&token), now + TOKEN_SECONDS);
         sqlx::query!("DELETE FROM git_tokens WHERE expires_at <= ?", now)
             .execute(&self.database)
             .await?;
         sqlx::query!(
-            "INSERT INTO git_tokens (id, project, email, expires_at) VALUES (?, ?, ?, ?)",
+            "INSERT INTO git_tokens (id, sign_in, project, expires_at) VALUES (?, ?, ?, ?)",
             id,
+            sign_in,
             project,
-            email,
             expires_at,
         )
         .execute(&self.database)
@@ -64,26 +64,35 @@ impl Server {
         Ok(token)
     }
 
-    async fn git_access(&self, address: &str, token: Option<&str>) -> Result<Access, Failure> {
+    async fn git_access(
+        self: &Arc<Self>,
+        address: &str,
+        token: Option<&str>,
+    ) -> Result<Access, Failure> {
         let Some(project) = self.project_at(address).await? else { return Ok(Access::Missing) };
         let Some(token) = token else { return Ok(Access::Expired) };
         if project.archived {
             return Ok(Access::Archived);
         }
         let (id, now) = (id_of(token), now()?);
-        let email = sqlx::query_scalar!(
-            "SELECT email FROM git_tokens WHERE id = ? AND project = ? AND expires_at > ?",
+        let sign_in = sqlx::query_scalar!(
+            "SELECT sign_in FROM git_tokens WHERE id = ? AND project = ? AND expires_at > ?",
             id,
             project.id,
             now,
         )
         .fetch_optional(&self.database)
         .await?;
-        Ok(email.map_or(Access::Expired, |email| Access::Granted {
-            repository: project.id.repository().clone(),
-            email,
-            permission: Permission::Write,
-        }))
+        let Some(sign_in) = sign_in else { return Ok(Access::Expired) };
+        Ok(match self.renew(sign_in).await? {
+            Renewed::Signed(person) => Access::Granted {
+                repository: project.id.repository().clone(),
+                email: person.user,
+                permission: Permission::Write,
+            },
+            Renewed::Ended => Access::Expired,
+            Renewed::Unavailable => Access::Unknown(self.try_again().to_string()),
+        })
     }
 
     /// Git moved a draft: a new one gets its name, and its commit gets a build.

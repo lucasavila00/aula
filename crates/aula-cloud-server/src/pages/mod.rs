@@ -33,11 +33,29 @@ use crate::answer::{Failure, text};
 use crate::projects::Address;
 use crate::server::Server;
 use crate::session;
+use crate::sign_in::{Person, Renewed};
 
 /// The state of the handlers of the pages.
 #[derive(Clone)]
 pub struct WebApp {
     pub server: Arc<Server>,
+}
+
+impl WebApp {
+    /// The person who asks. With no sign-in, the browser signs in and comes back.
+    async fn person(&self, request: &aula_inertia::Request) -> Result<Person, Reply> {
+        match self.server.person(&request.headers).await? {
+            Renewed::Signed(person) => Ok(person),
+            Renewed::Unavailable => {
+                let reason = self.server.try_again().to_string();
+                Err(failure(StatusCode::SERVICE_UNAVAILABLE, reason))
+            }
+            Renewed::Ended => {
+                let next = utf8_percent_encode(&request.path(), COMPONENT).to_string();
+                Err(away(format!("/login?next={next}"), HeaderMap::new()))
+            }
+        }
+    }
 }
 
 /// The pages and the actions, each with its handler.
@@ -94,13 +112,8 @@ impl App for WebApp {
         self.server.web_app.document.replace("<!--page-->", page)
     }
 
-    /// With no session, the browser signs in and comes back.
     async fn guard(&self, request: &aula_inertia::Request) -> Result<(), Reply> {
-        if self.server.person(&request.headers).await?.is_some() {
-            return Ok(());
-        }
-        let next = utf8_percent_encode(&request.path(), COMPONENT).to_string();
-        Err(away(format!("/login?next={next}"), HeaderMap::new()))
+        self.person(request).await.map(|_| ())
     }
 
     async fn error(
@@ -109,7 +122,12 @@ impl App for WebApp {
         status: StatusCode,
         message: String,
     ) -> Result<ErrorProps, Fault> {
-        let view = View::of(self, request).await.map_err(|failure| failure.0)?;
+        // The page of an error is also for a person whom the guard did not let in.
+        let person = match self.server.person(&request.headers).await {
+            Ok(Renewed::Signed(person)) => Some(person),
+            _ => None,
+        };
+        let view = View::with(self, person).await.map_err(|failure| failure.0)?;
         Ok(ErrorProps { bar: view.bar_of_project(), status: status.as_u16(), message })
     }
 }
@@ -138,7 +156,7 @@ pub async fn page(
     if let Some(asked) = Asked::of(path)
         && let Some(project) = app.server.project_at(&asked.address).await?
     {
-        // A link of an archived project is gone for everyone, also with no session.
+        // A link of an archived project is gone for everyone, also with no sign-in.
         if project.archived && asked.start == LINKS {
             let gone = format!("the project {} is archived", asked.address);
             let reply = failure(StatusCode::NOT_FOUND, gone);

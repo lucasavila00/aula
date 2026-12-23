@@ -74,6 +74,8 @@ struct Pushes {
     added: Condvar,
 }
 
+const DOWN: &str = "the sign-in is down: try again";
+
 /// The people of the tests: a token is the name of its person.
 struct People(Arc<Pushes>);
 
@@ -92,6 +94,7 @@ impl Host for People {
             Some("ana") => (ANA, Permission::Write),
             Some("bob") => (BOB, Permission::Write),
             Some("reader") => (ANA, Permission::Read),
+            Some("unknown") => return Access::Unknown(DOWN.to_owned()),
             _ => return Access::Expired,
         };
         Access::Granted { repository, email: email.to_owned(), permission }
@@ -542,6 +545,9 @@ fn tokens() {
         site.refused(&ana, &["base"], &expired);
         fetch_fails(&expired);
     }
+    ana.git(&["config", &key, &bearer("unknown")]);
+    site.refused(&ana, &["base"], &format!("fatal: remote error: {DOWN}"));
+    fetch_fails(&format!("fatal: remote error: {DOWN}"));
     // The two steps of the two services give the same message.
     for (method, path, kind) in [
         ("GET", "info/refs?service=git-upload-pack", "upload-pack-advertisement"),

@@ -1,4 +1,6 @@
-//! What takes a file of a video, and the extensions that each use takes.
+//! What takes a file of a video, and the extensions and the size that each use takes.
+
+use crate::megabytes;
 
 /// What takes a file: `m.Image`, the clip of an `embed`, the `image` of an `embed`, or a font
 /// of a theme.
@@ -42,6 +44,18 @@ impl FileUse {
             FileUse::EmbedImage => &["png", "jpg", "jpeg"],
             FileUse::Font => &["ttf", "otf"],
         }
+    }
+
+    /// The problem of a file of `size` bytes that is over the limit of the use, or none (a problem
+    /// that fits after the path of the file).
+    pub fn too_big(self, size: u64) -> Option<String> {
+        const MB: u64 = 1024 * 1024;
+        let limit = match self {
+            FileUse::Image | FileUse::Font => 10 * MB,
+            FileUse::Embed | FileUse::EmbedImage => 50 * MB,
+        };
+        (size > limit)
+            .then(|| format!("is {} MB, and the limit is {} MB", megabytes(size), megabytes(limit)))
     }
 
     /// The files that the use takes, for a person.

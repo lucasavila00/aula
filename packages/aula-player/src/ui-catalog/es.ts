@@ -200,14 +200,10 @@ export const SPANISH_CATALOG: UiCatalog = {
     allVideos: "Todos los videos",
     playFirst: "Reproducir el primer video",
     play: "Reproducir",
-    nextPlaylist: "Siguiente lista: {title}",
     previousVideos: "Videos anteriores de {series}",
     moreVideos: "Siguientes videos de {series}",
     playlistsCount: { one: "{count} lista", other: "{count} listas" },
     videosCount: { one: "{count} video", other: "{count} videos" },
     chaptersCount: { one: "{count} capítulo", other: "{count} capítulos" },
-  },
-  next: {
-    label: "Siguiente: {position}. {title}",
   },
 };

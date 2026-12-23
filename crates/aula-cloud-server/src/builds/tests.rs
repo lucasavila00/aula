@@ -26,9 +26,13 @@ use crate::projects::{Address, ProjectId, ProjectRow};
 use crate::records::BuildId;
 use crate::server::{Server, router};
 use crate::settings::{Limits, Origin, Settings, Sources};
+use crate::sign_in::Renewed;
 use crate::web_app::WebApp;
 
 const ANA: &str = "ana@acme.com";
+/// The sign-ins of `sign_in`: the one of the browser, and the one of the chat.
+const BROWSER: i64 = 1;
+const CHAT: i64 = 2;
 const VOICE: &str = "phonon/zoey";
 
 struct Install {
@@ -133,10 +137,12 @@ impl Install {
     async fn sign_in(&self) {
         let ana = format!("{:x}", Sha256::digest("ana"));
         let rows = format!(
-            r#"INSERT INTO sessions (id, "user", email, expires_at) VALUES ('{ana}', '{ANA}', '{ANA}', 9000000000);
-               INSERT INTO oauth_grants (id, client, subject, "user", name, redirect_uri, scope, code, upstream, expires_at)
-                 VALUES (1, 'chat', 'ana', '{ANA}', 'Ana', '', '', '', '', 9000000000);
-               INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES ('{ana}', 1, 9000000000);"#
+            r#"INSERT INTO sign_ins (id, subject, "user", email, name, upstream, confirmed_at, cookie)
+                 VALUES ({BROWSER}, 'ana', '{ANA}', '{ANA}', 'Ana', '', 9000000000, '{ana}'),
+                        ({CHAT}, 'ana', '{ANA}', '{ANA}', 'Ana', '', 9000000000, NULL);
+               INSERT INTO oauth_grants (id, client, redirect_uri, scope, code, code_used, code_ends)
+                 VALUES ({CHAT}, 'chat', '', '', '', 1, 0);
+               INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES ('{ana}', {CHAT}, 9000000000);"#
         );
         let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
         rows.execute(&self.server.database).await.unwrap();
@@ -236,6 +242,7 @@ fn web_app() -> WebApp {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     let install = Install::new(10).await;
+    install.sign_in().await;
     let commit = install.push().await;
     install.accept(&commit).await;
     let id = install.build(&commit, 1).await;
@@ -278,12 +285,12 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     let (status, _, body) = install.get(&page, &[]).await;
     assert_eq!((status, &*body), (StatusCode::FORBIDDEN, &b"sign in to watch this video\n"[..]));
     let other = "a".repeat(52);
-    let grant = frame_url(&install.server, &other, "").await.unwrap();
+    let grant = frame_url(&install.server, BROWSER, &other, "").await.unwrap();
     let grant = grant.split_once('?').unwrap().1;
     assert_eq!(install.get(&format!("{page}?{grant}"), &[]).await.0, StatusCode::FORBIDDEN);
 
     // A grant works one time, and gives the cookie of the site.
-    let grant = frame_url(&install.server, site, "").await.unwrap();
+    let grant = frame_url(&install.server, BROWSER, site, "").await.unwrap();
     let (status, headers, _) = install.get(&grant, &[]).await;
     assert_eq!(status, StatusCode::FOUND);
     assert_eq!(headers[header::LOCATION], format!("/s/{site}/").as_str());
@@ -291,7 +298,9 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     assert!(set.contains(&format!("; Path=/s/{site}/; ")) && set.contains("HttpOnly"), "{set}");
     let cookie = [("cookie", set.split_once(';').unwrap().0)];
     assert_eq!(install.get(&grant, &[]).await.0, StatusCode::FORBIDDEN);
-    let old = frame_url(&install.server, site, "").await.unwrap();
+    // The browser loads the frame again: the cookie opens the page.
+    assert_eq!(install.get(&grant, &cookie).await.0, StatusCode::OK);
+    let old = frame_url(&install.server, BROWSER, site, "").await.unwrap();
     sqlx::query("UPDATE media_grants SET expires_at = expires_at - 60")
         .execute(&install.server.database)
         .await
@@ -327,7 +336,7 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     assert_eq!((lite.0, &*lite.2), (StatusCode::OK, &b"<p>the lite player</p>"[..]));
 
     // The card of a chat has no cookie.
-    let card = card_url(&install.server, site, "").unwrap();
+    let card = card_url(&install.server, CHAT, site, "").unwrap();
     let (status, headers, _) = install.get(&card, &[]).await;
     assert_eq!(
         (status, &headers[header::ACCESS_CONTROL_ALLOW_ORIGIN] == "*"),
@@ -470,7 +479,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
         "Publish refused: the build of the draft has not ended: publish the draft when its build passes"
     );
     let link = format!("{app}/r/finance/@{commit}/one/");
-    let loading = crate::card::watch(server, &link).await.unwrap().ok().unwrap();
+    let Renewed::Signed(chat) = server.renew(CHAT).await.unwrap() else { panic!("no sign-in") };
+    let loading = crate::card::watch(server, &chat, &link).await.unwrap().ok().unwrap();
     assert_eq!(loading.data, json!({ "state": "loading" }));
     assert_eq!(install.ended(&id).await.0, "Passed");
 
@@ -591,7 +601,7 @@ async fn a_lost_volume_of_the_builds_needs_only_retry() {
     assert_eq!(install.ended(&install.build(&main, 2).await).await.0, "Passed");
     assert_eq!(page("/r/finance/one/").await.0, StatusCode::OK);
     let build = install.server.build(&install.build(&main, 2).await).await.unwrap().unwrap();
-    let frame = frame_url(&install.server, &build.site.unwrap(), "one/").await.unwrap();
+    let frame = frame_url(&install.server, BROWSER, &build.site.unwrap(), "one/").await.unwrap();
     let (_, headers, _) = install.get(&frame, &[]).await;
     let cookie = headers[header::SET_COOKIE].to_str().unwrap().split_once(';').unwrap().0;
     let player = install.get(frame.split_once('?').unwrap().0, &[("cookie", cookie)]).await;

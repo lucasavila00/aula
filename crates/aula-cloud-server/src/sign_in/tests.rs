@@ -1,0 +1,468 @@
+//! Each key of a sign-in, with each answer of the issuer. The refresh tokens of this issuer work one time.
+
+use axum::body::Body;
+use axum::http::{Request, StatusCode, header};
+use serde_json::{Value, json};
+use tokio::time::sleep;
+use url::Url;
+
+use super::*;
+use crate::grants::{card_url, frame_url};
+use crate::oauth::sign_ins::{
+    CALLBACK, Got, Provider, Says, VERIFIER, answer, callback_url, consent_page, count, form, give,
+    install, new_key, open, register, send,
+};
+
+const SITE: &str = "asite";
+const DAY: i64 = 24 * 3600;
+
+/// The keys of the browser and of the MCP client of a person.
+struct Keys {
+    /// The ids of the two sign-ins.
+    ids: [i64; 2],
+    session: String,
+    media: String,
+    /// The path of a frame, with a grant that nobody used.
+    grant: String,
+    card: String,
+    client: String,
+    access: String,
+    refresh: String,
+    git: String,
+}
+
+/// The keys of the browser, then those of the MCP client.
+const KEYS: [&str; 9] =
+    ["page", "visit", "artifacts", "media", "grant", "mcp", "token", "git", "card"];
+
+/// The path of a URL of the media origin.
+fn path_of(url: &str) -> String {
+    let url = Url::parse(url).unwrap();
+    url[url::Position::BeforePath..].to_owned()
+}
+
+async fn on_media(server: &Arc<Server>, path: &str, cookies: &str) -> Got {
+    let request = Request::get(path).header(header::HOST, "media.test");
+    send(server, request.header(header::COOKIE, cookies).body(Body::empty()).unwrap()).await
+}
+
+/// Signs in to the web app: the cookie. `cookies` are those that the browser has.
+async fn browser(server: &Arc<Server>, cookies: &str) -> String {
+    let login = open(server, "/login", "").await;
+    let cookies = format!("{}; {cookies}", login.cookies);
+    let done = open(server, &callback_url(&login, &random_code()), &cookies).await;
+    assert_eq!(done.status, StatusCode::FOUND, "{}", done.body);
+    done.cookies
+}
+
+fn random_code() -> String {
+    crate::session::random().unwrap()
+}
+
+/// The tokens of the MCP client `client` after its sign-in: the access token and the refresh token.
+async fn chat(server: &Arc<Server>, client: &str) -> (String, String) {
+    let (handle, cookies) = consent_page(server, client).await;
+    let allowed = answer(server, &handle, &cookies, "allow").await;
+    let done = open(server, &callback_url(&allowed, &random_code()), &allowed.cookies).await;
+    assert!(done.location.as_ref().unwrap().as_str().starts_with(CALLBACK));
+    let fields = [
+        ("grant_type", "authorization_code"),
+        ("client_id", client),
+        ("code", &done.parameter("code").unwrap()),
+        ("code_verifier", VERIFIER),
+    ];
+    tokens(&give(server, "/token", "", form(&fields)).await)
+}
+
+fn tokens(got: &Got) -> (String, String) {
+    assert_eq!(got.status, StatusCode::OK, "{}", got.body);
+    let json: Value = serde_json::from_str(&got.body).unwrap();
+    let field = |name: &str| json[name].as_str().unwrap().to_owned();
+    (field("access_token"), field("refresh_token"))
+}
+
+async fn newest(server: &Server) -> i64 {
+    sqlx::query_scalar("SELECT MAX(id) FROM sign_ins").fetch_one(&server.database).await.unwrap()
+}
+
+/// Makes the last yes of each sign-in `seconds` older.
+async fn pass(server: &Server, seconds: i64) {
+    sqlx::query("UPDATE sign_ins SET confirmed_at = confirmed_at - ?")
+        .bind(seconds)
+        .execute(&server.database)
+        .await
+        .unwrap();
+}
+
+/// The server asks again after an answer that is no yes and no no.
+async fn ask_again(server: &Server) {
+    for turn in &server.refreshes {
+        *turn.lock().await = None;
+    }
+}
+
+impl Keys {
+    async fn new(server: &Arc<Server>) -> Self {
+        let session = browser(server, "").await;
+        let web = newest(server).await;
+        let used = path_of(&frame_url(server, web, SITE, "").await.unwrap());
+        let media = on_media(server, &used, "").await.cookies;
+        let grant = path_of(&frame_url(server, web, SITE, "").await.unwrap());
+        let client = register(server).await;
+        let (access, refresh) = chat(server, &client).await;
+        let mcp = newest(server).await;
+        let finance = server.project_at("finance").await.unwrap().unwrap().id;
+        Self {
+            ids: [web, mcp],
+            session,
+            media,
+            grant,
+            card: path_of(&card_url(server, mcp, SITE, "").unwrap()),
+            client,
+            access,
+            refresh,
+            git: server.git_token(&finance, mcp).await.unwrap(),
+        }
+    }
+
+    /// The answer to a request with a key.
+    async fn send(&self, server: &Arc<Server>, key: &str) -> Got {
+        let on_app = |path: &str| Request::get(path).header(header::HOST, "app.test");
+        let request = match key {
+            "page" => on_app("/").header(header::COOKIE, &self.session).body(Body::empty()),
+            "visit" => on_app("/")
+                .header(header::COOKIE, &self.session)
+                .header("x-inertia", "true")
+                .header("x-inertia-version", "1.10.0")
+                .body(Body::empty()),
+            "artifacts" => on_app("/api/artifacts/namespaces/default/repos/finance")
+                .header(header::COOKIE, &self.session)
+                .body(Body::empty()),
+            "media" => {
+                return on_media(server, &format!("/s/{SITE}/"), &self.media).await;
+            }
+            "grant" => return on_media(server, &self.grant, "").await,
+            "card" => return on_media(server, &self.card, "").await,
+            "mcp" => {
+                let body =
+                    json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {} });
+                Request::post("/mcp")
+                    .header(header::HOST, "app.test")
+                    .header(header::AUTHORIZATION, format!("Bearer {}", self.access))
+                    .header(header::ACCEPT, "application/json, text/event-stream")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(body.to_string()))
+            }
+            "token" => {
+                let fields = [
+                    ("grant_type", "refresh_token"),
+                    ("client_id", &*self.client),
+                    ("refresh_token", &self.refresh),
+                ];
+                return give(server, "/token", "", form(&fields)).await;
+            }
+            "git" => on_app("/git/finance.git/info/refs?service=git-upload-pack")
+                .header(header::AUTHORIZATION, format!("Bearer {}", self.git))
+                .body(Body::empty()),
+            other => panic!("no key {other}"),
+        };
+        send(server, request.unwrap()).await
+    }
+
+    /// Checks the answers of a key whose sign-in ended.
+    async fn ended(&self, server: &Arc<Server>, key: &str) {
+        let got = self.send(server, key).await;
+        let (status, body) = match key {
+            "page" => (302, ""),
+            "visit" => (409, ""),
+            "artifacts" => (401, "sign in again"),
+            "media" | "grant" => (403, "sign in to watch this video\n"),
+            "card" => (403, "this card link is not valid or has expired\n"),
+            "mcp" => (401, "invalid_token"),
+            "token" => (400, "invalid_grant"),
+            _ => (200, "ERR the aula-cloud token of this clone expired."),
+        };
+        assert_eq!(got.status, status, "{key}: {}", got.body);
+        assert!(got.body.contains(body), "{key}: {}", got.body);
+        if key == "page" {
+            assert_eq!(got.location.unwrap().query(), Some("next=%2F"));
+        }
+    }
+
+    /// Checks the answers of a key whose sign-in is good.
+    async fn works(&self, server: &Arc<Server>, key: &str) {
+        let got = self.send(server, key).await;
+        let (status, body) = match key {
+            // The access is right: the test has no site.
+            "media" | "card" => (404, "no video at this link"),
+            "grant" => (302, ""),
+            "mcp" => (200, "tools"),
+            "token" => (200, "access_token"),
+            "git" => (200, "# service=git-upload-pack"),
+            _ => (200, "finance"),
+        };
+        assert_eq!(got.status, status, "{key}: {}", got.body);
+        assert!(got.body.contains(body), "{key}: {}", got.body);
+    }
+
+    fn id_of(&self, key: &str) -> i64 {
+        self.ids[usize::from(["mcp", "token", "git", "card"].contains(&key))]
+    }
+}
+
+async fn row(server: &Server, id: i64) -> Option<i64> {
+    let row = sqlx::query_scalar("SELECT confirmed_at FROM sign_ins WHERE id = ?").bind(id);
+    row.fetch_optional(&server.database).await.unwrap()
+}
+
+/// An install with the project `finance`.
+async fn start(issuer: &Provider) -> crate::pages::tests::Install {
+    let install = install(issuer).await;
+    let finance = crate::projects::Address::parse("finance").unwrap();
+    assert!(install.server.create_project(&finance, "finance").await.unwrap());
+    install
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_key_gets_each_answer_of_the_issuer() {
+    let issuer = Provider::start().await;
+    let install = start(&issuer).await;
+    let server = &install.server;
+    let down = format!("{} is down: try again", server.settings.issuer);
+    let log = "aula-cloud failed: its log has the error";
+
+    for key in KEYS {
+        let keys = Keys::new(server).await;
+        let other = Keys::new(server).await;
+        let id = keys.id_of(key);
+        for (says, status, text) in [
+            (Says::This(429, ""), StatusCode::SERVICE_UNAVAILABLE, &*down),
+            (
+                Says::This(401, r#"{"error":"invalid_client"}"#),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                log,
+            ),
+        ] {
+            pass(server, 3600).await;
+            ask_again(server).await;
+            *issuer.says.lock().unwrap() = says;
+            let got = keys.send(server, key).await;
+            let status = if key == "git" { StatusCode::OK } else { status };
+            assert_eq!(got.status, status, "{key}: {}", got.body);
+            assert!(got.body.contains(text), "{key}: {}", got.body);
+            if key == "git" {
+                assert!(got.body.contains(&format!("ERR {text}")), "{}", got.body);
+            }
+            assert!(row(server, id).await.is_some(), "{key}");
+        }
+        // The issuer says yes: the key works, and the next request asks nothing.
+        *issuer.says.lock().unwrap() = Says::Yes;
+        ask_again(server).await;
+        let asked = issuer.refreshes();
+        keys.works(server, key).await;
+        assert_eq!(issuer.refreshes(), asked + 1, "{key}");
+        assert!(row(server, id).await.unwrap() > crate::session::now().unwrap() - 60);
+        let next = if key == "token" { "mcp" } else { key };
+        if key != "grant" {
+            keys.works(server, next).await;
+        }
+        assert_eq!(issuer.refreshes(), asked + 1, "{key}");
+
+        // The issuer refuses the person: no key of the sign-in works again. The other sign-ins stay.
+        let keys = Keys::new(server).await;
+        pass(server, 3600).await;
+        *issuer.says.lock().unwrap() = Says::This(400, r#"{"error":"invalid_grant"}"#);
+        keys.ended(server, key).await;
+        *issuer.says.lock().unwrap() = Says::Yes;
+        assert!(row(server, keys.id_of(key)).await.is_none());
+        for same in KEYS.iter().filter(|same| keys.id_of(same) == keys.id_of(key)) {
+            keys.ended(server, same).await;
+        }
+        for key in KEYS {
+            other.works(server, key).await;
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_a_refusal_of_the_person_ends_a_sign_in() {
+    const DOWN: u16 = 503;
+    const FAILED: u16 = 500;
+    let issuer = Provider::start().await;
+    let install = start(&issuer).await;
+    let server = &install.server;
+    let mut session = browser(server, "").await;
+    for (says, status) in [
+        (Says::Other, 302),
+        (Says::This(400, r#"{"error":"invalid_grant"}"#), 302),
+        (Says::This(400, r#"{"error":"interaction_required"}"#), 302),
+        (Says::This(400, r#"{"error":"login_required"}"#), 302),
+        (Says::This(400, r#"{"error":"consent_required"}"#), 302),
+        (Says::Nothing, DOWN),
+        (Says::This(500, r#"{"error":"invalid_grant"}"#), DOWN),
+        (Says::This(429, r#"{"error":"invalid_grant"}"#), DOWN),
+        (Says::This(400, r#"{"error":"temporarily_unavailable"}"#), DOWN),
+        // Another server than the issuer: a proxy.
+        (Says::This(400, ""), DOWN),
+        (Says::This(403, "<h1>Forbidden</h1>"), DOWN),
+        (Says::This(404, "{}"), DOWN),
+        (Says::This(200, "<h1>Sign in to the network</h1>"), DOWN),
+        (Says::This(403, r#"{"error":"invalid_grant"}"#), FAILED),
+        (Says::This(401, r#"{"error":"invalid_client"}"#), FAILED),
+        (Says::This(400, r#"{"error":"unauthorized_client"}"#), FAILED),
+        (Says::This(400, r#"{"error":"invalid_request"}"#), FAILED),
+    ] {
+        pass(server, 3600).await;
+        ask_again(server).await;
+        *issuer.says.lock().unwrap() = says;
+        let got = open(server, "/", &session).await;
+        assert_eq!(got.status, status, "{}", got.body);
+        *issuer.says.lock().unwrap() = Says::Yes;
+        ask_again(server).await;
+        // The person signs in again only after a refusal.
+        let after = open(server, "/", &session).await.status;
+        if status == 302 {
+            assert_eq!(after, StatusCode::FOUND);
+            session = browser(server, "").await;
+        } else {
+            assert_eq!(after, StatusCode::OK);
+        }
+    }
+
+    // The issuer gave a new refresh token, and then not the key that signed the access token.
+    pass(server, 3600).await;
+    *issuer.key.lock().unwrap() = new_key("next");
+    *issuer.down.lock().unwrap() = true;
+    server.discovery.pass(Duration::from_secs(5)).await;
+    assert_eq!(open(server, "/", &session).await.status, DOWN);
+    *issuer.down.lock().unwrap() = false;
+    server.discovery.pass(Duration::from_secs(5)).await;
+    ask_again(server).await;
+    assert_eq!(open(server, "/", &session).await.status, StatusCode::OK);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_requests_of_a_sign_in_ask_the_issuer_one_time() {
+    let issuer = Provider::start().await;
+    let install = start(&issuer).await;
+    let server = &install.server;
+    let keys = Keys::new(server).await;
+    let five = async || {
+        let send = |key| keys.send(server, key);
+        let all = tokio::join!(
+            send("page"),
+            send("page"),
+            send("visit"),
+            send("media"),
+            send("artifacts")
+        );
+        [all.0, all.1, all.2, all.3, all.4].map(|got| got.status.as_u16())
+    };
+
+    // A refresh token that works one time.
+    pass(server, 3600).await;
+    assert_eq!(five().await, [200, 200, 200, 404, 200]);
+    assert_eq!(issuer.refreshes(), 1);
+
+    // An issuer that is down. The visit has the page of an error.
+    pass(server, 3600).await;
+    *issuer.says.lock().unwrap() = Says::This(503, "");
+    assert_eq!(five().await, [503; 5]);
+    assert_eq!(issuer.refreshes(), 2);
+    let visit: Value = serde_json::from_str(&keys.send(server, "visit").await.body).unwrap();
+    assert_eq!((&visit["component"], &visit["props"]["status"]), (&json!("Error"), &json!(503)));
+    *issuer.says.lock().unwrap() = Says::Yes;
+    keys.works(server, "mcp").await;
+    assert_eq!(keys.send(server, "page").await.status, StatusCode::SERVICE_UNAVAILABLE);
+    let turn = &server.refreshes[usize::try_from(keys.ids[0]).unwrap() % 64];
+    turn.lock().await.as_mut().unwrap().at -= AGAIN;
+    assert_eq!(five().await, [200, 200, 200, 404, 200]);
+
+    // The browser goes away while the issuer answers. The new refresh token is not lost, and another person
+    // signs in at that time: nothing holds the database.
+    pass(server, 3600).await;
+    let asked = issuer.refreshes();
+    let gone = {
+        let (server, session) = (server.clone(), keys.session.clone());
+        tokio::spawn(async move { open(&server, "/", &session).await })
+    };
+    while issuer.refreshes() == asked {
+        sleep(Duration::from_millis(1)).await;
+    }
+    gone.abort();
+    browser(server, "").await;
+    assert_eq!(five().await, [200, 200, 200, 404, 200]);
+    assert_eq!(issuer.refreshes(), asked + 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sign_in_ends_when_the_person_ends_it_or_does_not_use_it() {
+    let issuer = Provider::start().await;
+    let install = start(&issuer).await;
+    let server = &install.server;
+    let keys = Keys::new(server).await;
+
+    pass(server, 89 * DAY).await;
+    for key in KEYS {
+        keys.works(server, key).await;
+    }
+    let keys = Keys::new(server).await;
+    pass(server, 90 * DAY).await;
+    let asked = issuer.refreshes();
+    for key in KEYS {
+        keys.ended(server, key).await;
+    }
+    assert_eq!(issuer.refreshes(), asked);
+    // The next sign-in deletes the rows. No sign-in gets an old id: a signed link has it.
+    let last = newest(server).await;
+    let session = browser(server, "").await;
+    // The person of `install`, and the new sign-in.
+    assert_eq!(count(server, "sign_ins").await, 2);
+    assert_eq!(count(server, "git_tokens").await, 0);
+    server.end(newest(server).await).await.unwrap();
+    assert_eq!(open(server, "/", &session).await.status, StatusCode::FOUND);
+    browser(server, "").await;
+    assert!(newest(server).await > last + 1);
+
+    // A new sign-in of the browser, and of the client, ends the one before it.
+    let keys = Keys::new(server).await;
+    let session = browser(server, &keys.session).await;
+    chat(server, &keys.client).await;
+    for key in KEYS {
+        keys.ended(server, key).await;
+    }
+    assert_eq!(open(server, "/", &session).await.status, StatusCode::OK);
+
+    // Sign out ends the sign-in of the browser. The client stays.
+    let keys = Keys::new(server).await;
+    let request = Request::post("/actions/sign-out")
+        .header(header::HOST, "app.test")
+        .header(header::ORIGIN, "http://app.test")
+        .header(header::COOKIE, &keys.session)
+        .header(header::CONTENT_TYPE, "application/json");
+    let out = send(server, request.body(Body::from("{}")).unwrap()).await;
+    assert_eq!(out.location.unwrap().path(), "/signed-out");
+    for key in ["page", "visit", "artifacts", "media", "grant"] {
+        keys.ended(server, key).await;
+    }
+    keys.works(server, "mcp").await;
+
+    // A client that does not use its code leaves no sign-in.
+    let (handle, cookies) = consent_page(server, &register(server).await).await;
+    let allowed = answer(server, &handle, &cookies, "allow").await;
+    open(server, &callback_url(&allowed, &random_code()), &allowed.cookies).await;
+    let unused = newest(server).await;
+    sqlx::query("UPDATE oauth_grants SET code_ends = 0").execute(&server.database).await.unwrap();
+    browser(server, "").await;
+    assert!(row(server, unused).await.is_none());
+    keys.works(server, "mcp").await;
+
+    // The refresh token of another person does not open in this row.
+    pass(server, 3600).await;
+    sqlx::query("UPDATE sign_ins SET subject = 'bob' WHERE id = ?")
+        .bind(keys.ids[1])
+        .execute(&server.database)
+        .await
+        .unwrap();
+    keys.ended(server, "token").await;
+}

@@ -8,9 +8,6 @@ use std::borrow::Cow;
 
 use crate::bytes::{ascii, be16, be32, byte, le16, le24, starts};
 
-/// The most bytes of one picture file.
-pub const MAX_PICTURE_BYTES: usize = 10 * 1024 * 1024;
-
 /// The most pixels of one picture (its width times its height).
 pub const MAX_PICTURE_PIXELS: u64 = 36_000_000;
 
@@ -36,9 +33,6 @@ type Found<'a> = Result<Picture<'a>, String>;
 /// The picture that the file `bytes` is, or why aula cannot draw it (a problem that fits after
 /// the path of the file).
 pub fn probe_picture(bytes: &[u8]) -> Found<'_> {
-    if bytes.len() > MAX_PICTURE_BYTES {
-        return Err(crate::too_big(bytes.len(), MAX_PICTURE_BYTES));
-    }
     let found = probe_format(bytes)?;
     if found.width < 1 || found.height < 1 {
         return Err("has no size".into());

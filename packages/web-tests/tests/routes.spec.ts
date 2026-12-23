@@ -33,11 +33,9 @@ test("the root of a root series is the page of the series: no link up, its list,
   await expect(page.locator("main > .player")).toBeHidden();
   await expect(series.locator(".up-link")).toHaveCount(0);
   await expect(series.locator(".counts")).toHaveText("2 videos · 2 chapters");
-  // The series is the only one: no next playlist.
   await expect(series.locator("ol.videos .item")).toHaveCount(2);
   await expect(series.locator("ol.videos .item").nth(0)).toHaveAttribute("data-id", "start-here");
   await expect(series.locator("ol.videos .item").nth(1)).toHaveAttribute("data-id", "next-steps");
-  await expect(series.locator(".next-playlist")).toHaveCount(0);
   await series.locator(".play-first").click();
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/`);
   await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });

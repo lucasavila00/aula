@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "DELETE FROM sessions WHERE id = ?",
+  "query": "DELETE FROM sign_ins WHERE cookie = ?",
   "describe": {
     "columns": [],
     "parameters": {
@@ -8,5 +8,5 @@
     },
     "nullable": []
   },
-  "hash": "4c0c29fb3d9f50d5c04e9d5db62e3f64d8df43b42d5991d7c85276873e24167b"
+  "hash": "bba2ee9cecfddee8a7d1dd57c560d055a285ca01e4ab4c61ec9cc70a02e24247"
 }

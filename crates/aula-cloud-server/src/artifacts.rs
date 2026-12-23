@@ -11,7 +11,7 @@
 //! | `/commit/<id>`, `/tree/<id>`, `/blob/<id>` | A commit, a folder, the bytes of a file |
 //! | `/file?ref&path`, `/raw/<ref>/<path>` | The bytes of the file at a path |
 //!
-//! Each request needs a session. Nothing writes here.
+//! Each request needs a sign-in. Nothing writes here.
 
 use std::io;
 use std::sync::Arc;
@@ -28,6 +28,7 @@ use crate::answer::{Failure, text};
 use crate::pages::view::reading;
 use crate::projects::Address;
 use crate::server::Server;
+use crate::sign_in::Renewed;
 
 const REPOSITORIES: &str = "/api/artifacts/namespaces/default/repos/";
 
@@ -73,12 +74,14 @@ pub async fn answer(
     if route == ["log"] || project.as_ref().is_some_and(|project| project.archived) {
         return Ok(text(StatusCode::NOT_FOUND, "not found"));
     }
-    let data = if server.person(&headers).await?.is_none() {
-        let message = "sign in again".to_owned();
-        Err(Refused::Request { status: StatusCode::UNAUTHORIZED, code: 0, message })
+    let refused = |status, message| Err(Refused::Request { status, code: 0, message });
+    let person = server.person(&headers).await?;
+    let data = if matches!(person, Renewed::Ended) {
+        refused(StatusCode::UNAUTHORIZED, "sign in again".to_owned())
+    } else if matches!(person, Renewed::Unavailable) {
+        refused(StatusCode::SERVICE_UNAVAILABLE, server.try_again().to_string())
     } else if method != Method::GET && method != Method::HEAD {
-        let message = "this server only reads".to_owned();
-        Err(Refused::Request { status: StatusCode::FORBIDDEN, code: 0, message })
+        refused(StatusCode::FORBIDDEN, "this server only reads".to_owned())
     } else {
         reading(|| {
             let project = project.ok_or_else(|| missing("Repo"))?;

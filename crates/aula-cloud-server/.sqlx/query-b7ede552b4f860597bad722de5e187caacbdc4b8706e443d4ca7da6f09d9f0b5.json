@@ -1,16 +1,16 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT email FROM git_tokens WHERE id = ? AND project = ? AND expires_at > ?",
+  "query": "SELECT sign_in FROM git_tokens WHERE id = ? AND project = ? AND expires_at > ?",
   "describe": {
     "columns": [
       {
-        "name": "email",
+        "name": "sign_in",
         "ordinal": 0,
-        "type_info": "Text",
+        "type_info": "Integer",
         "origin": {
           "Table": {
             "table": "git_tokens",
-            "name": "email"
+            "name": "sign_in"
           }
         }
       }
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "fa3095dba6ec34955202563a4270ef1278a45e6ab9a5c57255b17d5d8ebee958"
+  "hash": "b7ede552b4f860597bad722de5e187caacbdc4b8706e443d4ca7da6f09d9f0b5"
 }

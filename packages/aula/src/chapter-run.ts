@@ -114,9 +114,6 @@ function assetPlace(
   };
 }
 
-/** The most bytes of one font file. */
-const MAX_FONT_BYTES = 10 * 1024 * 1024;
-
 /** The parts of a project that its fonts come from. */
 /** The fields of a video that its fonts come from. */
 export type FontProject = Pick<ResolvedVideo, "theme" | "call" | "language">;
@@ -143,13 +140,6 @@ function fontFiles(project: FontProject, host: Host): { files: LoadedFont[]; pro
     let bytes: LoadedFont["bytes"];
     if (isUnresolved(found)) {
       bytes = fail(found);
-    } else if (found.size > MAX_FONT_BYTES) {
-      bytes = fail(
-        found.fail(
-          "font-file",
-          `fonts: ${JSON.stringify(found.path)} is larger than ${String(MAX_FONT_BYTES / 1024 / 1024)} MB`,
-        ),
-      );
     } else {
       bytes = { tag: "ok", val: found.read() };
     }
