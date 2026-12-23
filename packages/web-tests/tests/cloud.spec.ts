@@ -932,7 +932,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await edit(COLUMNS, "  theme,\n", '  theme: { ...theme, music: { track: "major-125" } },\n');
       await edit(CHAPTER, "export default AulaChapter(", `${intruder(`finance@${base}/1`)}export default AulaChapter(`);
     });
-    // The other video of the repository has more warnings than list shows.
+    // The other video of the repository has more than two pages of warnings on the page of the build.
     await branch("broken", base, async () => {
       await edit(
         CHAPTER,
@@ -1069,25 +1069,34 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(broken).not.toContain(`${APP}/r/`);
     expect(broken).toContain(`\n    draft page: ${APP}/projects/finance/drafts/broken`);
     expect(broken).toContain(`
-    21 warnings: correct them in the same push as the errors
-      two-columns-short, chapter 1: part 1 is slow (test-pace)
-        fix: say it in fewer words
-      two-columns-short, chapter 1: part 2 is slow (test-pace)
-`);
-    expect(broken).toContain(`part 20 is slow (test-pace)
-        fix: say it in fewer words
-      and 1 more warning: run aula check in the repository to see all of them
-`);
-    // A build that passed with warnings has its links, and then the warnings.
+    21 warnings: call warnings with this build id, and correct them in the same push as the errors
+    draft page: `);
+    // A build that passed with warnings has its links, and then the number of the warnings.
     const warned = await listed("finance", "warned");
     expect(warned).toContain(preview("warned", "two-columns-short"));
     expect(warned).toContain(`)
-    passed with 2 warnings: correct them, and push again
-      two-columns, chapter 1: part 1 is slow (test-pace)
-        fix: say it in fewer words
-      two-columns-short, chapter 1: part 1 is slow (test-pace)
-        fix: say it in fewer words
+    passed with 2 warnings: call warnings with this build id, correct them, and push again
     draft page: `);
+    const warnedBuild = `finance@${commits["warned"] ?? ""}/1`;
+    const slow = { chapter: 1, message: "part 1 is slow", fix: "say it in fewer words", rule: "test-pace" };
+    expect(JSON.parse((await tool(bearer, "warnings", { build: warnedBuild })).text)).toEqual({
+      build: warnedBuild,
+      summary: [
+        { video: "two-columns", rule: "test-pace", count: 1 },
+        { video: "two-columns-short", rule: "test-pace", count: 1 },
+      ],
+      warnings: {
+        items: [
+          { video: "two-columns", ...slow },
+          { video: "two-columns-short", ...slow },
+        ],
+        total: 2,
+        start: 0,
+        size: 50,
+        previousCursor: null,
+        nextCursor: null,
+      },
+    });
     expect(
       (
         await fetch(preview("broken", "two-columns"), {
@@ -1866,7 +1875,38 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await error.click();
     await page.waitForURL(`${APP}/projects/finance/builds/${brokenCommit}/1`);
     expect(loads).toBe(visits);
-    await expect(page.getByRole("region", { name: "Warnings" })).toContainText("part 21 is slow (test-pace)");
+    // The warnings are a list, and the server gives one page of 10 at a time.
+    const warnings = page.getByRole("region", { name: "Warnings" });
+    const previous = warnings.getByRole("button", { name: "Previous page" });
+    const next = warnings.getByRole("button", { name: "Next page" });
+    const expectFirstPage = async () => {
+      await expect(warnings).toContainText("1–10 of 21");
+      await expect(warnings.getByRole("listitem")).toHaveCount(10);
+      await expect(warnings.getByRole("listitem").last()).toContainText("part 10 is slow (test-pace)");
+      await expect(previous).toBeDisabled();
+    };
+    await expect(warnings.getByRole("heading")).toHaveText("Warnings (21)");
+    await expectFirstPage();
+    const entries = await page.evaluate(() => history.length);
+    const answered = page.waitForResponse(`${APP}/actions/build/warnings`);
+    await next.click();
+    // The answer has only the prop that the page asks for.
+    const { props }: { props: object } = await (await answered).json();
+    expect(Object.keys(props)).toEqual(["errors", "warnings"]);
+    await expect(warnings).toContainText("11–20 of 21");
+    await expect(warnings.getByRole("listitem").first()).toContainText("part 11 is slow (test-pace)");
+    await next.click();
+    await expect(warnings).toContainText("21–21 of 21");
+    await expect(warnings.getByRole("listitem")).toHaveText([/part 21 is slow \(test-pace\)/]);
+    await expect(next).toBeDisabled();
+    await previous.click();
+    await expect(warnings).toContainText("11–20 of 21");
+    // The position in the list is not in the URL or in the history: a reload shows the first page.
+    expect(page.url()).toBe(`${APP}/projects/finance/builds/${brokenCommit}/1`);
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(loads).toBe(visits);
+    await page.reload();
+    await expectFirstPage();
     // Outside code mode a build is one item: its draft, its state, its failed step, its errors and
     // Retry, with no step times and no id.
     await expect(page.locator("pre").first()).toContainText("a broken chapter");
@@ -1886,10 +1926,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("link", { name: "The newest build passed with 2 warnings", exact: true }).click();
     await page.waitForURL(`${APP}/projects/finance/builds/${commits["warned"] ?? ""}/1`);
     await expect(page.getByRole("main")).toContainText(/passed\s*2 warnings/);
-    await expect(page.getByRole("region", { name: "Warnings" }).locator("pre")).toHaveText(
-      "two-columns, chapter 1: part 1 is slow (test-pace)\n  fix: say it in fewer words\n" +
-        "two-columns-short, chapter 1: part 1 is slow (test-pace)\n  fix: say it in fewer words",
-    );
+    await expect(warnings.getByRole("listitem")).toHaveText([
+      "two-columns, chapter 1: part 1 is slow (test-pace)\n  fix: say it in fewer words",
+      "two-columns-short, chapter 1: part 1 is slow (test-pace)\n  fix: say it in fewer words",
+    ]);
+    await expect(warnings.getByRole("button")).toHaveCount(0);
     // The commit page of the failed draft has the same Error link.
     await page.goto(`${APP}/projects/finance/commit/${brokenCommit}`);
     const commitError = page.getByRole("link", { name: "Error", exact: true });

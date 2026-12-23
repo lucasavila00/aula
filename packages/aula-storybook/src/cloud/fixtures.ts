@@ -1195,7 +1195,6 @@ const typicalBuildDetail = (state: "passed" | "failed" | "running", project: str
     ...row,
     endedTime: state === "running" ? null : "2 min ago",
     errors: state === "failed" ? failed.errors : null,
-    warnings: "",
     videos: state === "passed" ? [videoLink("intro", "Introducing the video catalog")] : [],
     steps:
       state === "running"
@@ -1333,33 +1332,73 @@ export const repositoryDeploymentsLongNames: RepositoryDeploymentsProps = {
   ...tabOf(longRepository, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   deployments: [deploymentRow(longRepository, longBranchName, LONG_MAIN, "passed", "1 h ago", 2)],
 };
+type WarningsPage = BuildProps["warnings"];
+/** The first page of the warnings of a build with no warnings. */
+const NO_WARNINGS: WarningsPage = {
+  items: [],
+  total: 0,
+  start: 0,
+  size: 10,
+  previousCursor: null,
+  nextCursor: null,
+};
+const TWO_WARNINGS: WarningsPage["items"] = [
+  {
+    video: "intro",
+    chapter: 2,
+    message: "the narration waits 2.1 s for this move",
+    fix: "start the move earlier, or make it shorter",
+    rule: "narration-waits",
+  },
+  {
+    video: "intro",
+    chapter: 5,
+    message: 'the label "Revenue" covers the axis',
+    fix: "move one of them",
+    rule: "layout-overlap",
+  },
+];
+const WARNINGS: WarningsPage = { ...NO_WARNINGS, items: TWO_WARNINGS, total: 2 };
 export const buildTypicalWriter: BuildProps = {
   ...page(inVideos("demo-videos")),
   build: typicalBuildDetail("passed", "demo-videos"),
+  warnings: NO_WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
-const WARNINGS = `intro, chapter 2: the narration waits 2.1 s for this move (narration-waits)
-  fix: start the move earlier, or make it shorter
-intro, chapter 5: the label "Revenue" covers the axis (layout-overlap)
-  fix: move one of them`;
 /** A build that passed with warnings. */
 export const buildWarnings: BuildProps = {
   ...page(inVideos("demo-videos"), { codeMode: false }),
-  build: { ...typicalBuildDetail("passed", "demo-videos"), warningCount: 2, warnings: WARNINGS },
+  build: { ...typicalBuildDetail("passed", "demo-videos"), warningCount: 2 },
+  warnings: WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: true,
+};
+/** The second page of the 378 warnings of a build. */
+export const buildManyWarnings: BuildProps = {
+  ...buildWarnings,
+  build: { ...buildWarnings.build, warningCount: 378 },
+  warnings: {
+    items: Array.from({ length: 5 }, () => TWO_WARNINGS).flat(),
+    total: 378,
+    start: 10,
+    size: 10,
+    previousCursor: "0",
+    nextCursor: "20",
+  },
 };
 /** A build that failed, and has warnings too. */
 export const buildFailedWarnings: BuildProps = {
   ...page(inVideos("demo-videos"), { codeMode: false }),
-  build: { ...typicalBuildDetail("failed", "demo-videos"), warningCount: 2, warnings: WARNINGS },
+  build: { ...typicalBuildDetail("failed", "demo-videos"), warningCount: 2 },
+  warnings: WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
 export const buildFailedBuild: BuildProps = {
   ...page(inVideos("demo-videos")),
   build: typicalBuildDetail("failed", "demo-videos"),
+  warnings: NO_WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
@@ -1369,6 +1408,7 @@ export const buildFailedBuildPlain: BuildProps = {
     codeMode: false,
   }),
   build: typicalBuildDetail("failed", "demo-videos"),
+  warnings: NO_WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
@@ -1381,6 +1421,7 @@ export const buildStopped: BuildProps = {
     error: "the build stopped:",
     errors: "the build stopped:\nthe server stopped in the middle of the narration",
   },
+  warnings: NO_WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
@@ -1392,18 +1433,21 @@ export const buildNotStarted: BuildProps = {
     step: "Not started",
     queued_at: null,
   },
+  warnings: NO_WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: false,
 };
 export const buildQueued: BuildProps = {
   ...page(inVideos("demo-videos")),
   build: { ...typicalBuildDetail("running", "demo-videos"), state: "queued", step: "In the queue" },
+  warnings: NO_WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: false,
 };
 export const buildBuilding: BuildProps = {
   ...page(inVideos("demo-videos")),
   build: typicalBuildDetail("running", "demo-videos"),
+  warnings: NO_WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: false,
 };
@@ -1418,6 +1462,7 @@ export const buildLongNames: BuildProps = {
     step: "aula check in chapter a-very-long-chapter-name",
     errors: `aula check failed in chapter a-very-long-chapter-name:\n${failed.errors}`,
   },
+  warnings: NO_WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: true,
 };

@@ -25,7 +25,7 @@ use crate::stored::{End, Site};
 /// The most links of one call: a larger result may not reach the view.
 pub const MOST: usize = 8;
 
-/// What a tool answers: its text, and its data for the view.
+/// What a tool answers: its text, and its `structuredContent`.
 pub struct Told {
     pub text: String,
     pub data: Value,

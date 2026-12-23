@@ -24,6 +24,7 @@ import {
   LayerCard,
   LinkButton,
   Loader,
+  Pagination,
   Table,
   Tabs,
   Text,
@@ -454,9 +455,71 @@ function BuildStateBadge({ build: { state, warningCount } }: { build: BuildRow }
   );
 }
 
-/** What the check of a build said: its errors or its warnings. */
+/** The errors of a build: the output of the step that failed. A long one scrolls in its box. */
 function CheckText({ children }: { children: string }) {
-  return <pre className={`overflow-x-auto rounded-lg p-4 text-xs ${SURFACE}`}>{children}</pre>;
+  return <pre className={`max-h-96 overflow-auto rounded-lg p-4 text-xs ${SURFACE}`}>{children}</pre>;
+}
+
+/** The warnings of a build: the page of the list that the server gives. */
+function Warnings({
+  capabilities,
+  build,
+  warnings,
+}: {
+  capabilities: Capabilities<CloudInertiaCapability>;
+  build: BuildRow;
+  warnings: BuildProps["warnings"];
+}) {
+  const { items, total, start, size, previousCursor, nextCursor } = warnings;
+  const page = start / size + 1;
+  return (
+    <section aria-label="Warnings" className="flex flex-col gap-2">
+      <Text variant="heading">Warnings ({String(total)})</Text>
+      {items.length === 0 ? (
+        <p className="text-kumo-subtle">No warnings to show.</p>
+      ) : (
+        <ul className={`flex flex-col rounded-lg ${SURFACE}`}>
+          {items.map(({ video, chapter, message, fix, rule }, at) => (
+            <li
+              key={start + at}
+              className="border-b border-kumo-hairline px-4 py-2 font-mono text-xs wrap-anywhere whitespace-pre-wrap last:border-b-0"
+            >
+              {video ?? "the repository"}
+              {chapter != null && `, chapter ${String(chapter)}`}: {message}
+              {rule != null && ` (${rule})`}
+              {fix != null && `\n  fix: ${fix}`}
+            </li>
+          ))}
+        </ul>
+      )}
+      {total > size && (
+        <Pagination
+          page={page}
+          perPage={size}
+          totalCount={total}
+          setPage={(next) =>
+            void capabilities.inertia.post(
+              "/actions/build/warnings",
+              {
+                repository: build.project,
+                commit: build.commit,
+                n: build.n,
+                cursor: next > page ? nextCursor : previousCursor,
+              },
+              { only: ["warnings"], preserveScroll: true, preserveState: true },
+            )
+          }
+        >
+          <Pagination.Info className="grow">
+            {() => (
+              <span aria-live="polite">{`${String(start + 1)}–${String(start + items.length)} of ${String(total)}`}</span>
+            )}
+          </Pagination.Info>
+          <Pagination.Controls controls="simple" className="grow-0" />
+        </Pagination>
+      )}
+    </section>
+  );
 }
 
 /** A video in the player of its aula version, in a frame of the media origin. */
@@ -1623,6 +1686,7 @@ export function Build({
   capabilities,
   bar,
   build,
+  warnings,
   name,
   retryable,
 }: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
@@ -1705,12 +1769,7 @@ export function Build({
         </section>
       )}
       {build.errors != null && <CheckText>{build.errors}</CheckText>}
-      {build.warnings !== "" && (
-        <section aria-label="Warnings" className="flex flex-col gap-2">
-          <Text variant="heading">Warnings</Text>
-          <CheckText>{build.warnings}</CheckText>
-        </section>
-      )}
+      <Warnings capabilities={capabilities} build={build} warnings={warnings} />
       <section aria-label="Videos" className="flex flex-col gap-2">
         <Text variant="heading">Videos</Text>
         {build.videos.length === 0 ? (

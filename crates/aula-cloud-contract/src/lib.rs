@@ -11,8 +11,8 @@
 //! | The parsers | One for the props of each component, the path and the query of each page, and the body of each action. Beff makes their code from the types. |
 //! | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-client` is made from it. |
 //!
-//! The crate also has the answers of the MCP server to the cards of the videos in a chat: that of the tool
-//! `show` (`Shown`) and that of the tool `watch` (`Watched`).
+//! The crate also has three answers of the MCP server: those to the cards of the videos in a chat, of the tools
+//! `show` (`Shown`) and `watch` (`Watched`), and that of the tool `warnings` (`BuildWarnings`).
 //!
 //! # Change a page or an action
 //!
@@ -28,7 +28,8 @@
 use std::collections::BTreeMap;
 
 use aula_contract::{LiteStart, NarratorPick};
-use aula_inertia::{Action, ActionHandler, App, Inertia, Page, PageHandler, Props};
+use aula_inertia::{Action, ActionHandler, App, Inertia, PageHandler, Props};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -61,7 +62,7 @@ macro_rules! components {
 /// The pages: the path of each, the types of its path parameters and of its query, and its props.
 macro_rules! pages {
     ($($name:ident: $path:literal ($params:ty, $query:ty) -> $props:ident,)*) => {
-        $(pub const $name: Page<$params, $query, $props> = Page::new($path);)*
+        $(pub const $name: aula_inertia::Page<$params, $query, $props> = aula_inertia::Page::new($path);)*
 
         /// The handler of each page.
         #[expect(non_snake_case, reason = "a field has the name of its page")]
@@ -140,6 +141,7 @@ actions! {
     PUBLISH_DRAFT: "/actions/draft/publish" (PublishDraft),
     CLOSE_DRAFT: "/actions/draft/close" (CloseDraft),
     SHOW_COMMITS: "/actions/commits/show" (ShowCommits),
+    SHOW_WARNINGS: "/actions/build/warnings" (ShowWarnings),
     RETRY_BUILD: "/actions/build/retry" (RetryBuild),
     SET_CODE_MODE: "/actions/code-mode" (SetCodeMode),
     SIGN_OUT: "/actions/sign-out" (SignOut),
@@ -203,6 +205,16 @@ pub struct ShowCommits {
     pub branch: String,
     /// How many commits the page shows.
     pub shown: f64,
+}
+
+/// Shows another page of the warnings of a build. It changes nothing on the server.
+#[derive(Deserialize, TS)]
+pub struct ShowWarnings {
+    pub repository: String,
+    pub commit: String,
+    pub n: f64,
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
+    pub cursor: Option<String>,
 }
 
 /// Starts a new build of the commit of a build.
@@ -322,6 +334,25 @@ pub struct VideoPath {
 }
 
 data! {
+    // The long lists.
+    // `page` of `aula-cloud-server` makes each one. The web app and the MCP server give this same type.
+    /// One page of a list. A client sends a cursor back as it got it.
+    #[derive(JsonSchema)]
+    pub struct Page<T> {
+        /// The items of this page. A list with no items is `[]`.
+        pub items: Vec<T>,
+        /// The number of all the items of the list.
+        pub total: usize,
+        /// The index of the first item of this page in the list, from 0.
+        pub start: usize,
+        /// The most items of a page.
+        pub size: usize,
+        /// The cursor of the page before this one. `null`: this is the first page.
+        pub previous_cursor: Option<String>,
+        /// The cursor of the next page. `null`: this is the last page.
+        pub next_cursor: Option<String>,
+    }
+
     // The top bar.
     /// What the top bar of a page shows.
     pub struct TopBarData {
@@ -470,11 +501,44 @@ data! {
         pub picks: Option<BTreeMap<String, NarratorPick>>,
         pub ended_time: Option<String>,
         pub errors: Option<String>,
-        /// The warnings of the check, as the text of `errors`: empty when there is none.
-        pub warnings: String,
         pub videos: Vec<VideoLink>,
         /// The steps, in order: none until the build ends.
         pub steps: Vec<BuildStep>,
+    }
+    /// A warning of the check of a build.
+    #[derive(JsonSchema)]
+    pub struct Warning {
+        /// The id of the video. `null`: the warning is of the repository.
+        pub video: Option<String>,
+        /// The number of the chapter; the title card is 0. `null`: the warning is of the video or of
+        /// the repository.
+        pub chapter: Option<u32>,
+        /// What is wrong.
+        pub message: String,
+        /// How to correct it.
+        pub fix: Option<String>,
+        /// The name of the rule.
+        pub rule: Option<String>,
+    }
+    /// The number of the warnings of a build that have this video and this rule.
+    #[derive(JsonSchema)]
+    pub struct WarningCount {
+        /// The id of the video. `null`: the warnings are of the repository.
+        pub video: Option<String>,
+        /// The name of the rule. `null`: the warnings have no rule.
+        pub rule: Option<String>,
+        pub count: usize,
+    }
+    /// The `structuredContent` of the tool `warnings`.
+    #[derive(JsonSchema)]
+    pub struct BuildWarnings {
+        /// The build id.
+        pub build: String,
+        /// The number of the warnings of the build for each video and rule, most first. The filters do
+        /// not change it.
+        pub summary: Vec<WarningCount>,
+        /// The warnings that the filters keep.
+        pub warnings: Page<Warning>,
     }
     /// The state of a draft: open, or ended by a Publish or a Close. A push of new commits opens
     /// a closed draft again. A published draft takes no more commits.
@@ -896,6 +960,8 @@ data! {
     pub struct BuildProps {
         pub bar: TopBarData,
         pub build: BuildDetail,
+        /// A page of the warnings of the check: no items until the build has a result.
+        pub warnings: Page<Warning>,
         /// The name of the draft of the build, or `main`.
         pub name: String,
         /// Whether the newest build of the commit is ended: Retry is enabled then.

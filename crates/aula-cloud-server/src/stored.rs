@@ -53,11 +53,6 @@ impl End {
     }
 }
 
-/// The text of findings, as that of the errors of a build.
-pub fn text_of(findings: &[Finding]) -> String {
-    findings.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n")
-}
-
 /// The start of each chapter of `video` and then the end of the video, in seconds, as in the player: the
 /// title card is first. A time is `None` when the length of a part before it is not known.
 pub fn times(video: &SnapshotVideo) -> Vec<Option<f64>> {

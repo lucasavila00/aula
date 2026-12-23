@@ -6,13 +6,14 @@
 use aula_cloud_contract::{
     AfterRetry, ArchiveProject, BranchPath, BuildPath, BuildState, CloseDraft, CommitPath,
     CreateProject, ProjectErrors, PublishDraft, RenameDraft, RenameProject, RepositoryPath,
-    RetryBuild, SetCodeMode, ShowCommits,
+    RetryBuild, SetCodeMode, ShowCommits, ShowWarnings,
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing, RepositoryId};
 use aula_inertia::{Reply, Request, failure, page_at, redirect};
 use axum::http::StatusCode;
 
 use super::WebApp;
+use super::builds::build_page;
 use super::drafts::{commits_page, draft_href, draft_page, whole};
 use super::projects::videos_page;
 use super::view::{Project, View, missing, project_href, reading};
@@ -199,6 +200,19 @@ pub async fn show_commits(
     let path = BranchPath { repository, branch };
     let page = commits_page(&view, &path, shown).await?;
     Ok(page_at(&aula_cloud_contract::COMMITS, &path, &(), &page))
+}
+
+/// The page of a build, with another page of its warnings.
+pub async fn show_warnings(
+    app: WebApp,
+    request: Request,
+    body: ShowWarnings,
+) -> Result<Reply, Reply> {
+    let view = View::of(&app, &request).await?;
+    let ShowWarnings { repository, commit, n, cursor } = body;
+    let path = BuildPath { repository, commit, n };
+    let page = build_page(&view, &path, cursor.as_deref()).await?;
+    Ok(page_at(&aula_cloud_contract::BUILD, &path, &(), &page))
 }
 
 /// Builds the commit of a build again.
