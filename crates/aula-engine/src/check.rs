@@ -15,7 +15,7 @@ use crate::bindings::exports::aula::engine::engine::{
     ChapterCheck, ChapterFindings, ChapterSource, CheckEnd, CheckLines, CheckOptions,
     CheckedChapter, CheckedItem, CheckedVideo, CueKind, DrawnTimeline, GuestCheckRun, ItemKind,
     NoteKind, OrderChecked, Pace, PaceStretch, ScriptCue, SnapshotChapter, SnapshotVideo,
-    TimelineEntry, UnclearKind, UnclearWord, WordNote,
+    TimelineEntry, UnclearKind, UnclearWord, VideoLength, WordNote,
 };
 use aula_diagnostic as d;
 use aula_scene::{SceneView, binary};
@@ -226,6 +226,22 @@ fn chapter_seconds(drawn: &DrawnTimeline) -> f64 {
     aula_stage::timeline::video(&[timed], aula_stage::chapter::FPS).end.seconds
 }
 
+/// The timeline of the whole video on the clock of the player and of `aula export`: the title card,
+/// then `chapters`. None for a check of some chapters, or when one of them is not timed.
+fn whole_video(
+    chapters: &[CheckedChapter],
+    o: &CheckOptions,
+) -> Option<aula_stage::timeline::Video> {
+    if o.scope.is_some() {
+        return None;
+    }
+    let timed = std::iter::once(o.title_timeline.as_ref())
+        .chain(chapters.iter().map(|c| c.timeline.as_ref()))
+        .map(|t| t.map(|t| crate::convert::timed(ChapterSource::Drawn(t.clone()))))
+        .collect::<Option<Vec<_>>>()?;
+    Some(aula_stage::timeline::video(&timed, aula_stage::chapter::FPS))
+}
+
 /// True when chapter `index` of the script is in `scope`.
 fn in_scope(scope: Option<&[u32]>, index: usize) -> bool {
     scope.is_none_or(|s| s.contains(&(index as u32)))
@@ -408,6 +424,7 @@ pub(crate) fn video_check(
     let mut own = o.findings.clone();
     own.extend(joined(&o.title_card));
     let (mut errors, mut warnings) = count(&own);
+    let whole = whole_video(&chapters, &o);
     let mut video = CheckedVideo {
         name: o.name.clone(),
         title: o.title.clone(),
@@ -420,10 +437,13 @@ pub(crate) fn video_check(
         notes: vec![],
         chapters: vec![],
         video: None,
+        length: whole
+            .as_ref()
+            .map(|v| VideoLength { seconds: v.end.seconds, title_card: v.chapters[0].end.seconds }),
     };
     // Each chapter of the targets once, with the timeline items its findings and notes go to.
     let mut built: Vec<(ChapterCheck, Vec<TimelineEntry>, Option<Location>)> = vec![];
-    for c in &chapters {
+    for (i, c) in chapters.iter().enumerate() {
         let items = c.text.clone().map_or(vec![], |text| {
             let drawn = c.timeline.as_ref();
             crate::text::timeline(
@@ -439,6 +459,7 @@ pub(crate) fn video_check(
             file: text.and_then(|t| t.place.as_ref()).map_or(String::new(), |p| p.file.clone()),
             metaphor: text.map_or(String::new(), |t| t.metaphor.clone()),
             camera: c.camera.clone(),
+            start: whole.as_ref().map(|v| v.chapters[i + 1].start.seconds),
             seconds: c.timeline.as_ref().map(chapter_seconds),
             findings: vec![],
             notes: vec![],
@@ -967,15 +988,17 @@ fn item_lines(item: &CheckedItem) -> Vec<String> {
     }
 }
 
-/// The view of one chapter: `## name`, its metaphor, its camera mode, the chapter line, the
+/// The view of one chapter: `## name`, its metaphor, its camera mode, the chapter line (its
+/// heading, its length, its start in the video when it is known, and its file), the
 /// findings and notes of the chapter, and each item with its findings and notes under it. A
 /// chapter that did not load has only its `##` line and its findings.
 fn chapter_text(c: &ChapterCheck, seen_fixes: &mut std::collections::HashSet<String>) -> String {
     let mut lines = vec![format!("## {}", c.name)];
     let loaded = !c.file.is_empty() || !c.items.is_empty();
     if loaded {
+        let start = c.start.map_or(String::new(), |s| format!(", starts at {}", duration_text(s)));
         let length = c.seconds.map_or(String::new(), |s| {
-            format!(" ({} s)", fixed((s * 10.0 + 0.5).floor() / 10.0, 1))
+            format!(" ({} s{start})", fixed((s * 10.0 + 0.5).floor() / 10.0, 1))
         });
         lines.push(format!("Metaphor: {}", c.metaphor));
         lines.push(format!("Camera: {}", c.camera));
@@ -1002,6 +1025,13 @@ fn stretch_text(stretch: Option<&PaceStretch>) -> String {
     })
 }
 
+/// The line of the length of the video: whole seconds from a minute, as `duration_text`.
+fn length_text(length: &VideoLength) -> String {
+    let digits = if length.seconds < 60.0 { 1 } else { 0 };
+    let title_card = fixed(length.title_card, digits);
+    format!("Length: {} (title card {title_card} s)\n", duration_text(length.seconds))
+}
+
 /// The pace report of a chapter or of the video.
 fn pace_text(pace: Option<&Pace>) -> String {
     let Some(p) = pace else {
@@ -1014,7 +1044,7 @@ fn pace_text(pace: Option<&Pace>) -> String {
         p.mean_shot.map_or("none".into(), |m| format!("{} s ({} shots)", fixed(m, 1), p.shots));
     let lines = [
         format!(
-            "Pace: {} words a minute ({} words in {})",
+            "Pace: {} words a minute ({} words in {} of narration)",
             fixed(p.words_a_minute, 0),
             p.words,
             duration_text(p.seconds)
@@ -1031,7 +1061,7 @@ fn pace_text(pace: Option<&Pace>) -> String {
 
 /// `aula timeline`: the storyboard header with the findings and notes of the video, then each
 /// chapter with its items, the findings under them, and its pace; then the pace of the video
-/// when the video has more than one timed chapter, and the count line. With no timing or with
+/// when the video has more than one timed chapter, the length of the video, and the count line. With no timing or with
 /// only one paragraph, there is no pace.
 pub(crate) fn timeline_text(v: &CheckedVideo) -> String {
     let body = v.storyboard.trim();
@@ -1060,6 +1090,9 @@ pub(crate) fn timeline_text(v: &CheckedVideo) -> String {
         out.push_str(&pace_text(v.video.as_ref()));
     }
     out.push('\n');
+    if let Some(length) = &v.length {
+        out.push_str(&length_text(length));
+    }
     out.push_str(&count_line(&v.name, v.errors, v.warnings, v.open_moves, notes(v).len() as u32));
     out.push('\n');
     out
@@ -1094,6 +1127,7 @@ fn findings_model(name: &str, findings: Vec<Diagnostic>) -> CheckedVideo {
         notes: vec![],
         chapters: vec![],
         video: None,
+        length: None,
     }
 }
 
@@ -1514,6 +1548,7 @@ fn chapter_json(c: &ChapterCheck) -> J {
         ("file", Some(s(&c.file))),
         ("metaphor", Some(s(&c.metaphor))),
         ("camera", Some(s(&c.camera))),
+        ("start", Some(c.start.map_or(J::Null, n))),
         ("seconds", Some(c.seconds.map_or(J::Null, n))),
         ("findings", Some(diagnostics_json(&c.findings))),
         ("notes", Some(notes_json(&c.notes))),
@@ -1550,6 +1585,12 @@ pub(crate) fn timeline_json(v: &CheckedVideo) -> String {
         ("notes", Some(notes_json(&v.notes))),
         ("chapters", Some(J::Arr(v.chapters.iter().map(chapter_json).collect()))),
         ("video", Some(pace_json(v.video.as_ref()))),
+        (
+            "length",
+            Some(v.length.as_ref().map_or(J::Null, |l| {
+                obj(vec![("seconds", Some(n(l.seconds))), ("titleCard", Some(n(l.title_card)))])
+            })),
+        ),
     ])
     .text()
 }

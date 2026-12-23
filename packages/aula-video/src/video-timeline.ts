@@ -137,7 +137,8 @@ function recordingHost(host: Host, files: Map<string, MediaSource>): Host {
   };
 }
 
-/** The runs of chapters `only` (all when null) on one clock, and the unclear words of each cue. */
+/** The runs of chapters `only` on one clock, and the unclear words of each cue. When null, the title
+ * card and every chapter: the length of the video needs them all. */
 function clockRuns(
   capabilities: Capabilities<RunStorageCapability>,
   project: ResolvedVideo,
@@ -152,7 +153,7 @@ function clockRuns(
   const { narrations, unclear, unspoken } = clocked;
   if (unspoken.size > 0) return { runs, unclear: null, unspoken };
   const voice = getEngine(capabilities).site.defaultVoice(project.language);
-  for (const index of timedChapters(project, only)) {
+  for (const index of only == null ? [0, ...timedChapters(project, only)] : timedChapters(project, only)) {
     const media = new Map<string, MediaSource>();
     const run = renderChapter(project, index, {
       host: snapshot ? recordingHost(host, media) : host,
@@ -248,13 +249,19 @@ async function checkTimelineOf(
     return [{ chapter, line, cue: planned(capabilities, () => engine.engine.paragraphCue(text, target.name, line)) }];
   });
   const unclear = timed?.unclear;
+  const titleRun = timed?.runs.get(0);
   const model = engine.engine.videoCheck(chapters, {
     name: project.id,
     title: project.title,
     storyboard: project.storyboard ?? "",
     voice: engine.site.defaultVoice(project.language),
     findings: checked.video,
-    titleCard: { ...(checked.chapters.get(0) ?? NO_FINDINGS), unspoken: unspoken.get(0) ?? [] },
+    titleCard: {
+      ...(checked.chapters.get(0) ?? NO_FINDINGS),
+      timing: titleRun?.diagnostics ?? [],
+      unspoken: unspoken.get(0) ?? [],
+    },
+    ...(titleRun?.timeline == null ? {} : { titleTimeline: titleRun.timeline }),
     targets: checkTargets,
     script: cues,
     ...(only == null ? {} : { scope: Uint32Array.from(only) }),
