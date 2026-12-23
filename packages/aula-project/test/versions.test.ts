@@ -1,6 +1,6 @@
 // The three aula packages have one version (#1651): a temporary repository with written
 // `node_modules/@beff/*/package.json` files.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -17,7 +17,7 @@ import { oneVersion } from "../src/versions.ts";
 const tested = await pageEngine();
 const files = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync },
+  fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });
 
 /** A temporary folder with the packages `versions` (name to version) in `node_modules/`. */

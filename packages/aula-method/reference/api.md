@@ -1,6 +1,6 @@
 # API
 
-A chapter and a kit import one namespace, `m`, from `@beff/aula`. `m.<ManimName>` is the Manim CE name. The hover docs give each name; `tsc` and `oxlint` find a name that `m` does not have. This page gives the rules and the gotchas.
+A chapter and a kit import one namespace, `m`, from `@beff/aula`. `m.<ManimName>` is the Manim CE name. The hover docs give each name; `aula check` finds a name that `m` does not have. This page gives the rules and the gotchas.
 
 ## Calls
 

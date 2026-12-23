@@ -28,7 +28,7 @@ const bundledRepository = (files: Record<string, string>) =>
   bundleWorkspace(esbuild, tree(files), "repository", REPOSITORY_ENTRY);
 
 /** The bundle of a repository with `files`; an error of the bundler throws. */
-export async function bundled(files: Record<string, string>): Promise<Omit<Bundle, "inputs">> {
+export async function bundled(files: Record<string, string>): Promise<Omit<Bundle, "inputs" | "broken">> {
   const built = await bundledRepository(files);
   if (built._tag === "Left") throw new Error(built.left.map((d) => d.message).join("\n"));
   return built.right.bundle;

@@ -120,6 +120,86 @@ export default AulaSeries({ id: "all", title: "All", videos: [${series.map((_, i
   },
 );
 
+test(
+  "a type error of an imported file stops check and build at its line",
+  { tags: ["program"], timeout: 60_000 },
+  async () => {
+    await using typed = await writtenRepository({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      // aula does not read it.
+      "tsconfig.json": '{ "compilerOptions": { "strict": false, "noCheck": true } }',
+      "index.ts": videoModule("one", {
+        head: 'import { size } from "a-kit";\nimport { side } from "local-kit";\nexport const used = [size, side];',
+        fields: "",
+        chapters: ["no-metaphor", "option", "name", "no-file"].map((file) => `() => import("./${file}.ts")`).join(", "),
+      }),
+      "no-metaphor.ts": CHAPTER.replace('  metaphor: "a square",\n', ""),
+      "option.ts": CHAPTER.replace("m.Square()", "m.Square({ sideLenght: 2 })"),
+      "name.ts": CHAPTER.replace("m.Square()", "m.Sqare()"),
+      // The bundler has the error of the import: it shows one time.
+      "no-file.ts": `import { gone } from "./gone.ts";\nexport const text: string = 1;\nexport const used = gone;\n${CHAPTER}`,
+      // No video imports it.
+      "not-imported.ts": "export const text: string = 1;\n",
+      "node_modules/a-kit/package.json": '{ "name": "a-kit", "type": "module", "exports": "./size.ts" }',
+      "node_modules/a-kit/size.ts": 'export const size: number = "a package";\n',
+      "local-kit/package.json": '{ "name": "local-kit", "type": "module", "exports": "./side.ts" }',
+      "local-kit/side.ts": 'export const side: number = "a link to a package of the project";\n',
+    });
+    await fs.symlink("../local-kit", path.join(typed.cwd, "node_modules/local-kit"));
+    const checked = said(await typed.run(["check"]));
+    expect(checked).toMatchInlineSnapshot(`
+      "local-kit/side.ts
+        1:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
+      name.ts
+        12:25 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula/dist/manim")'. Did you mean 'Square'?
+      no-file.ts
+        1:22 error[import-missing]: no file "./gone.ts" (looked for gone.ts)
+             fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
+        2:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
+      no-metaphor.ts
+        2:28 error[TS2345]: Argument of type '{ id: string; heading: SayTimelineItem; camera: "off"; timeline: () => TimelineItem[]; }' is not assignable to parameter of type 'AulaChapterFields'.
+               Property 'metaphor' is missing in type '{ id: string; heading: SayTimelineItem; camera: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
+      option.ts
+        12:34 error[TS2561]: Object literal may only specify known properties, but 'sideLenght' does not exist in type 'Omit<RectangleOptions, "width" | "height"> & { sideLength?: number | null | undefined; }'. Did you mean to write 'sideLength'?
+      exit 1
+      "
+    `);
+    expect(said(await typed.run(["build", typed.out]))).toBe(checked);
+    const metadata = path.join(typed.out, "aula-build.json");
+    const { files } = await typed.run(["build", path.join(typed.out, "site"), "--json-metadata", metadata]);
+    const { result, errors } = JSON.parse(String(files.get("aula-build.json")));
+    expect({ result, error: errors[0] }).toMatchInlineSnapshot(`
+      {
+        "error": {
+          "chapter": null,
+          "fix": null,
+          "message": "local-kit/side.ts:1:14: Type 'string' is not assignable to type 'number'.",
+          "video": null,
+        },
+        "result": "failed",
+      }
+    `);
+  },
+);
+
+test("the types of a JavaScript file are not checked", { tags: ["program"], timeout: 60_000 }, async () => {
+  await using script = await writtenRepository({
+    "aula.json": aulaJson({}),
+    "theme.ts": NO_THEME,
+    "index.ts": videoModule("one", { ...ONE_CHAPTER, chapters: '() => import("./chapter.js")' }),
+    "chapter.js": CHAPTER.replace("m.Square()", "m.Sqare()"),
+  });
+  expect(said(await script.run(["check"]))).toMatchInlineSnapshot(`
+    "chapter.js
+      12:25 error[type-error]: video one, chapter 1: m.Sqare is not a function
+    one: 1 errors, 0 warnings, 0 open moves, 0 notes
+    next: fix the first error of each file, then run aula check --video one
+    exit 1
+    "
+  `);
+});
+
 /** A narration in each language with no ambiguous list: its title, a sentence with a word that the G2P does not
  * know and a word that it is not sure of, the two notes, and a reading for each word. */
 const GUESSED = [

@@ -8,7 +8,8 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { AULA } from "../program.ts";
-import { ROOT, temporary, writeFiles } from "./run.ts";
+import { temporary, writeFiles } from "./run.ts";
+import { aulaJson, NO_THEME } from "./written.ts";
 
 const { version }: { version: string } = JSON.parse(
   await fs.readFile(new URL("../../package.json", import.meta.url), "utf8"),
@@ -240,15 +241,13 @@ test("a video in a new folder has no type error", { tags: ["program"], timeout: 
   await using made = await installIn({ make: nothing });
   const { folder, env } = made;
   expect(spawnSync(AULA, ["install"], { cwd: folder, env }).status).toBe(0);
-  await writeFiles(folder, VIDEO);
-  // The packages of this checkout, in place of those of npm.
-  await fs.mkdir(path.join(folder, "node_modules/@types"));
-  await fs.symlink(path.join(ROOT, "packages/aula"), path.join(folder, "node_modules/@beff/aula"));
-  await fs.symlink(path.join(ROOT, "node_modules/@types/node"), path.join(folder, "node_modules/@types/node"));
-  // The sources of @beff/aula import the types of MathJax, which have errors. The npm package does not.
-  const tsc = [path.join(ROOT, "node_modules/typescript/bin/tsc"), "--noEmit", "--skipLibCheck"];
-  const { status, stdout } = spawnSync(process.execPath, tsc, { cwd: folder, encoding: "utf8" });
-  expect({ status, stdout }).toEqual({ status: 0, stdout: "" });
+  await writeFiles(folder, {
+    ...VIDEO,
+    "aula.json": aulaJson({ entry: "./a-circle/index.ts" }),
+    "theme.ts": NO_THEME,
+  });
+  const { status, stderr } = spawnSync(AULA, ["check"], { cwd: folder, env, encoding: "utf8" });
+  expect({ status, stderr }).toEqual({ status: 0, stderr: "" });
 });
 
 test.each(["SIGINT", "SIGTERM"] as const)(

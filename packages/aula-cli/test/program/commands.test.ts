@@ -202,7 +202,7 @@ test("build writes the site, its metadata and the thumbnails", { tags: ["program
     "theme.ts": `const pace = {
   summary: "A test rule.",
   options: {},
-  create: () => ({ chapter: (_chapter, report) => report({ message: "the chapter is slow", hint: "say less" }) }),
+  create: () => ({ chapter: (_chapter: unknown, report: (finding: { message: string; hint: string }) => void) => report({ message: "the chapter is slow", hint: "say less" }) }),
 };
 export default { rules: { "test-pace": pace } };
 `,
