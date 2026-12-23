@@ -10,7 +10,8 @@
 // (pages/slides.tsx) reads `state`, gives its canvas with the ref callback `canvas`, and calls
 // `go` and `step`; the app gives each keydown of the document to `key` and the place of the URL
 // to `placed` (at its start and after each change). The open slide is only here, never in the URL
-// (ADR 48): the slides open at the title slide.
+// (ADR 48): the slides open at the last open slide of the video, and at the title slide after a load of
+// the page or after the slides of another video.
 //
 // The target slide moves at the click (#1324): one variable holds it, `at` follows it at once —
 // before any await — so the current dot shows the new slide on the click, and the buttons,
@@ -90,7 +91,7 @@ export interface Slides {
   state: Readable<SlidesState>;
   // The members below are functions, not methods: the view passes them on unbound (a ref
   // callback, a click handler).
-  /** The ref callback of the slides `<canvas>`: it paints the title slide there, and keeps
+  /** The ref callback of the slides `<canvas>`: it paints the last open slide there, and keeps
    * the canvas's backing size. Its cleanup stops the navigation of that canvas. */
   canvas: (element: HTMLCanvasElement) => () => void;
   /** Goes to slide `index` (a dot, a chapter of the side column, Home, End). */
@@ -191,6 +192,8 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
   let move = 0;
   /** The indicator delay timer of the current navigation. */
   let waitTimer: number | null | undefined = null;
+  /** The last open slide, of the last video whose slides showed: it stays when the canvas goes. */
+  let last: { video: string; index: number } | null | undefined = null;
   /** The place of the URL that the app last gave to `placed`. */
   let place: Place = { video: null, view: "video" };
 
@@ -331,7 +334,9 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
     const from = shown;
     target = dest;
     const seq = ++move;
-    set({ at: slides.findIndex((slide) => slide.id === dest.id) });
+    const index = slides.findIndex((slide) => slide.id === dest.id);
+    last = { video, index };
+    set({ at: index });
     if (from == null || from.key !== slideChapterKey(video, dest.chapter)) {
       startWaiting(seq, dest.chapter);
     } else {
@@ -340,13 +345,13 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
     void paint(video, slides, dest, from, seq);
   };
 
-  /** Opens the slides at the title slide, when the canvas, the place of the URL and the loaded video
+  /** Opens the slides at the last open slide of the video (the title slide: none), when the canvas, the place of the URL and the loaded video
    * are all there: the canvas can come before or after the place. */
   const open = (): void => {
     const here = loaded(place.video);
-    const first = here?.slides[0];
-    if (canvasNow == null || place.view !== "slides" || target != null || here == null || first == null) return;
-    goTo(here.video, here.slides, first);
+    if (canvasNow == null || place.view !== "slides" || target != null || here == null) return;
+    const dest = here.slides[last?.video === here.video ? last.index : 0];
+    if (dest != null) goTo(here.video, here.slides, dest);
   };
 
   const go = (index: number): void => {

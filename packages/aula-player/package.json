@@ -3,16 +3,16 @@
   "version": "0.42.0",
   "private": true,
   "description": "The web player of aula: the page that plays the video bundles that `aula build` writes, as a template with no video in it. A host fills its index.html with a list of videos and serves the files.",
-  "license": "MIT",
   "keywords": [
-    "manim",
-    "video",
     "animation",
-    "narration",
     "explainer",
+    "manim",
+    "narration",
+    "player",
     "text-to-speech",
-    "player"
+    "video"
   ],
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/lucasavila00/aula.git",

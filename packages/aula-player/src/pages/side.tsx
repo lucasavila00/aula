@@ -17,7 +17,7 @@ import { Banner, Button, TableOfContents, Tabs } from "@cloudflare/kumo";
 import { Link, useMatches, useNavigate } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
-import { Fragment, type ReactElement, type Ref, useRef, useState } from "react";
+import { Fragment, type ReactElement, type Ref, type RefCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { type Video, type ViewName, VIEWS } from "aula-engine";
@@ -160,7 +160,7 @@ function ChapterList({
   label: string;
   rows: readonly ChapterRow[];
   current: number;
-  currentRef?: Ref<HTMLAnchorElement> | null | undefined;
+  currentRef?: RefCallback<HTMLElement> | null | undefined;
 }) {
   return (
     <TableOfContents aria-label={label}>
@@ -197,7 +197,7 @@ function ChapterList({
  * position is the current one. */
 function Chapters({ shell, hidden }: { shell: Pick<Shell, "side" | "strings" | "playback">; hidden: boolean }) {
   const panel = useRef<HTMLDivElement>(null);
-  const row = useRef<HTMLAnchorElement>(null);
+  const row = useRef<HTMLElement>(null);
   const {
     chapters,
     chapter: current,
@@ -220,7 +220,9 @@ function Chapters({ shell, hidden }: { shell: Pick<Shell, "side" | "strings" | "
       <ChapterList
         label={shell.strings.side.chapters}
         current={current}
-        currentRef={row}
+        currentRef={(element) => {
+          row.current = element;
+        }}
         rows={chapters.map((chapter, at) => ({
           title: chapter.title,
           start: clock(chapter.start),
@@ -460,7 +462,7 @@ function ViewChapters({
   const chapters = useSelector(shell.side, (side) => side.chapters);
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
-  const row = useRef<HTMLAnchorElement>(null);
+  const row = useRef<HTMLElement>(null);
   useReveal(panel, row, current < 0 ? null : current);
   const name = shell.strings.side.chapters;
   const article = view === "article";
@@ -497,7 +499,9 @@ function ViewChapters({
         <ChapterList
           label={name}
           current={current}
-          currentRef={row}
+          currentRef={(element) => {
+            row.current = element;
+          }}
           rows={chapters.map((chapter, at) => ({
             title: chapter.title,
             control: (

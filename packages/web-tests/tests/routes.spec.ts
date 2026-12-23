@@ -117,6 +117,18 @@ test("the open slide, the Markdown view and the chapter of the article are not i
   await settled(page, "c0");
   await expect(row).not.toHaveAttribute("aria-current", /./);
   await expect(page).toHaveURL(atPath("start-here/slides/"));
+  // The open slide stays while the page is open: with the tab Slides, and with Back.
+  await row.click();
+  await settled(page, "c1");
+  await views(page).getByRole("tab", { name: "Video" }).click();
+  await expect(page).toHaveURL(atPath("start-here/"));
+  await views(page).getByRole("tab", { name: "Slides" }).click();
+  await settled(page, "c1");
+  await views(page).getByRole("tab", { name: "Video" }).click();
+  await expect(page).toHaveURL(atPath("start-here/"));
+  await page.goBack();
+  await settled(page, "c1");
+  await expect(page).toHaveURL(atPath("start-here/slides/"));
   await page.goBack();
   await expect(page).toHaveURL(atPath("start-here/"));
 });

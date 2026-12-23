@@ -108,7 +108,7 @@ const settledOn = async (show: ReturnType<typeof fakeShow>, id: string): Promise
   });
 };
 
-test("the cleanup of the canvas: a paint in flight paints nothing, the state starts again, the keys do nothing, and the next canvas opens at the title slide", async () => {
+test("the cleanup of the canvas: a paint in flight paints nothing, the state starts again, the keys do nothing, and the next canvas opens at the last open slide", async () => {
   const show = fakeShow([2]);
   const cleanup = show.slides.canvas(show.canvas);
   await settledOn(show, "c0");
@@ -123,11 +123,11 @@ test("the cleanup of the canvas: a paint in flight paints nothing, the state sta
   await show.slides.chapter("intro", 2);
   expect(show.painted).toHaveLength(1);
   expect(show.slides.state.get().settled).toBeNull();
-  // A new canvas of the view opens at the title slide.
+  // A new canvas of the view opens at the last open slide.
   const again = document.createElement("canvas");
   document.body.append(again);
   const cleanupAgain = show.slides.canvas(again);
-  await settledOn(show, "c0");
+  await settledOn(show, "c2");
   expect(show.painted).toHaveLength(2);
   cleanupAgain();
 });
