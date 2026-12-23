@@ -65,10 +65,10 @@ The player box has the colour of `theme.picture.background` of the video that pl
 - A video is at `<site>/<video>/`, where `<video>` is its id. aula never changes or redirects an id: keep ids stable.
 - Each video also has views, if its theme leaves them on:
 
-| View    | URL                | Theme switch   |
-| ------- | ------------------ | -------------- |
-| Article | `<video>/article/` | `page.article` |
-| Slides  | `<video>/slides/`  | `page.slides`  |
+| View     | URL                | Theme switch   |
+| -------- | ------------------ | -------------- |
+| Article  | `<video>/article/` | `page.article` |
+| Slides   | `<video>/slides/`  | `page.slides`  |
 
 - The article has a **Markdown** button, which shows its text as Markdown. `llms.txt` at the root lists the articles.
 - A URL opens a page, never a slide, a chapter or the Markdown view.
