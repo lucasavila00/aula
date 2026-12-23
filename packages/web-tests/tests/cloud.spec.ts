@@ -1393,18 +1393,24 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(full.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
     // A live voice that the browser kept from another video does not speak this one.
-    const opened = page.frames().find((one) => one.url() === videoPage);
-    if (opened == null) throw new Error("the page has no frame of the video");
-    await opened.evaluate(
-      (key) => {
-        localStorage.setItem(key, '{"_tag":"picked","narrator":"phonon/maeve"}');
-      },
-      `${new URL("../", videoPage).pathname}aula.narrator`,
-    );
+    const opened = (): Frame => {
+      const player = page.frames().find((one) => one.url() === videoPage);
+      if (player == null) throw new Error("the page has no frame of the video");
+      return player;
+    };
+    const maeve = '{"_tag":"picked","narrator":"phonon/maeve"}';
+    await opened().evaluate((value) => {
+      localStorage.setItem("aula.narrator", value);
+    }, maeve);
     await page.reload();
     await expect(full.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
     await expectNoNarratorRow(full);
+    // The voice stays kept for the videos that have it. The next steps have no kept setting.
+    expect(await opened().evaluate(() => localStorage.getItem("aula.narrator"))).toBe(maeve);
+    await opened().evaluate(() => {
+      localStorage.removeItem("aula.narrator");
+    });
     // The draft page shows the length of the player, with the title card.
     const length = / \/ (\d+:\d\d)$/.exec(await full.locator("main .time").innerText())?.[1] ?? "";
     expect(length).not.toBe("");
