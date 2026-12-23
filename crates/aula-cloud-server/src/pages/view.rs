@@ -138,10 +138,9 @@ impl Project {
         self.refs.branches().filter(|(branch, _)| *branch != "main")
     }
 
-    /// The number of the drafts that are open. `versions` are those of the project.
-    pub fn open_drafts(&self, versions: &[Version]) -> usize {
-        let open =
-            |branch, head| matches!(state_of(self, versions, branch, head), DraftState::Open);
+    /// The number of the drafts that are open.
+    pub fn open_drafts(&self) -> usize {
+        let open = |branch, head| matches!(state_of(self, branch, head), DraftState::Open);
         self.drafts().filter(|(branch, head)| open(branch, head)).count()
     }
 }
@@ -230,13 +229,9 @@ impl View {
         format!("{}/mcp", self.server.settings.app.url)
     }
 
-    /// The head of a tab of a project. `versions` are those of the project.
-    pub async fn head_of(
-        &self,
-        project: &Project,
-        versions: &[Version],
-    ) -> Result<ProjectHead, Reply> {
-        Ok(head_of(project, &published(&self.server, project).await?, versions))
+    /// The head of a tab of a project.
+    pub async fn head_of(&self, project: &Project) -> Result<ProjectHead, Reply> {
+        Ok(head_of(project, &published(&self.server, project).await?))
     }
 
     /// The row of a build in a list. `versions` are those of its project.

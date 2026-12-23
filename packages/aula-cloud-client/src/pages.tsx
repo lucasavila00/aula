@@ -972,7 +972,7 @@ export function Branch({
           <>
             Draft{" "}
             <DraftBadge state={state}>
-              {state !== "published" || version == null ? null : (
+              {version == null ? null : (
                 <>
                   Published as{" "}
                   <Link

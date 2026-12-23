@@ -9,6 +9,7 @@ use std::{env, fs};
 
 use crate::git::{BRANCH, Git, MAIN};
 use crate::ids::CommitId;
+use crate::read::Refs;
 
 /// The name of the hook: git starts the program with it.
 pub(crate) const HOOK: &str = "pre-receive";
@@ -128,6 +129,10 @@ fn verdict(input: &str, email: &str) -> io::Result<Verdict> {
             short(new.as_str())
         )));
     }
+    let refs = Refs(git.refs()?);
+    if let Some((version, head)) = refs.published(draft) {
+        return Ok(Verdict::Refused(finished(&git, &refs, draft, version, head, new)?));
+    }
     // Each commit that no ref has yet, and the email of its committer.
     let commits = git.run(
         &["rev-list", "--no-commit-header", "--format=%H %ce", new.as_str(), "--not", "--all"],
@@ -143,11 +148,8 @@ fn verdict(input: &str, email: &str) -> io::Result<Verdict> {
             short(commit)
         )));
     }
-    let refs = git.refs()?;
     // Git cannot have the branches `a` and `a/b`. It says so only after it keeps the objects.
-    let below =
-        |one: &str, other: &str| one.strip_prefix(other).is_some_and(|rest| rest.starts_with('/'));
-    if let Some(other) = refs.keys().find(|name| below(name, reference) || below(reference, name)) {
+    if let Some(other) = refs.0.keys().find(|name| nested(name, reference)) {
         return Ok(Verdict::Refused(format!(
             "git cannot have the draft {draft} and the draft {}: push to a new name, for example {}",
             other.trim_start_matches(BRANCH),
@@ -155,7 +157,7 @@ fn verdict(input: &str, email: &str) -> io::Result<Verdict> {
         )));
     }
     // The head that the draft has now, not the one that the client saw.
-    if let Some(head) = refs.get(reference)
+    if let Some(head) = refs.0.get(reference)
         && !git.is_ancestor(head, new)?
     {
         return Ok(Verdict::Refused(format!(
@@ -163,4 +165,57 @@ fn verdict(input: &str, email: &str) -> io::Result<Verdict> {
         )));
     }
     Ok(Verdict::Accepted(moved))
+}
+
+/// Whether one of the two refs is a folder of the other one.
+fn nested(one: &str, other: &str) -> bool {
+    let below =
+        |one: &str, other: &str| one.strip_prefix(other).is_some_and(|rest| rest.starts_with('/'));
+    below(one, other) || below(other, one)
+}
+
+/// Why a push of `new` to a published draft is refused: the draft is `version`, from its commit
+/// `head`. It has the commands that put the new commits in a new draft.
+fn finished(
+    git: &Git<'_>,
+    refs: &Refs,
+    draft: &str,
+    version: usize,
+    head: &CommitId,
+    new: &CommitId,
+) -> io::Result<String> {
+    let short = |commit: &CommitId| {
+        git.run(&["rev-parse", "--short", commit.as_str()], "").map(|id| id.trim().to_owned())
+    };
+    // A draft that ended keeps its branch, so its name is not free.
+    let is_free = |name: &String| {
+        let reference = format!("{BRANCH}{name}");
+        !refs.0.keys().any(|taken| *taken == reference || nested(taken, &reference))
+    };
+    let next = (2_u32..).map(|number| format!("{draft}-{number}")).find(is_free);
+    let next = quoted(&next.ok_or_else(|| io::Error::other("no name of a draft is free"))?);
+    let range = format!("{head}..{new}");
+    let merges = git.run(&["rev-list", "--merges", "--max-count=1", &range], "")?;
+    let start = format!("git switch -c {next} {}\n", short(new)?);
+    // Main has the commits up to `head` as one commit, so the rebase takes only those after it. It
+    // cannot do this when the push has a merge or does not have `head`. The new draft then keeps the
+    // commits as they are.
+    let commands = if merges.is_empty() && git.is_ancestor(head, new)? {
+        format!("git fetch origin\n{start}git rebase --onto origin/main {}\n", short(head)?)
+    } else {
+        start
+    };
+    // Git writes a `)` after the message: the last line end keeps it off the last command.
+    Ok(format!(
+        "the draft {draft} is published as version {version}, so it takes no more commits. Put your new commits in a new draft:\n{commands}git push origin {next}\n"
+    ))
+}
+
+/// `name` as one word of the shell. The name of a branch can have a character such as `$` or `'`.
+fn quoted(name: &str) -> String {
+    let plain = |b: u8| b.is_ascii_alphanumeric() || b"/._-".contains(&b);
+    if name.bytes().all(plain) {
+        return name.to_owned();
+    }
+    format!("'{}'", name.replace('\'', r"'\''"))
 }

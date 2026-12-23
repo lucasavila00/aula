@@ -454,8 +454,8 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(copied.site, built.site);
     assert!(server.files.result(&copied.id).unwrap().unwrap().steps.is_empty());
     let (_, page) = install.act("draft/publish", draft).await;
-    let why = page["props"]["refused"].as_str().unwrap();
-    assert!(why.starts_with("Publish refused: main moved"), "{why}");
+    let why = "Publish refused: the draft is published as version 1";
+    assert_eq!(page["props"]["refused"], why);
 
     // A crash after git moved main: the next start gives main its build.
     let lost = sqlx::query("DELETE FROM builds WHERE branch = 'main'");
