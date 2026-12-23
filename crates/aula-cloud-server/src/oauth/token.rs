@@ -156,7 +156,6 @@ async fn of_code(
     form: &Form,
 ) -> Result<serde_json::Value, OAuthError> {
     let refused = |reason| Err(OAuthError::new("invalid_grant", reason));
-    let wrong = |reason| Err(OAuthError::new("invalid_request", reason));
     let code = form.get("code");
     let code =
         code.ok_or_else(|| OAuthError::new("invalid_request", "Authorization code is required"))?;
@@ -179,24 +178,16 @@ async fn of_code(
         server.end_grant(grant.id).await?;
         return refused(CODE_USED);
     }
-    let redirect_uri = form.get("redirect_uri").and_then(|uri| Url::parse(uri).ok());
-    match (&grant.code_challenge, form.get("code_verifier")) {
-        (Some(_), None) => return wrong("code_verifier is required for PKCE"),
-        (None, Some(_)) => {
-            return wrong("code_verifier provided for a flow that did not use PKCE");
-        }
-        (Some(challenge), Some(verifier))
-            if *challenge != BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(verifier)) =>
-        {
-            return refused("Invalid PKCE code_verifier");
-        }
-        (None, None) if redirect_uri.is_none() => {
-            return wrong("redirect_uri is required when not using PKCE");
-        }
-        _ => {}
+    let verifier = form.get("code_verifier");
+    let verifier =
+        verifier.ok_or_else(|| OAuthError::new("invalid_request", "code_verifier is required"))?;
+    let challenge = BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(verifier));
+    if !is_verifier(verifier) || grant.code_challenge != Some(challenge) {
+        return refused("Invalid PKCE code_verifier");
     }
-    if form.contains_key("redirect_uri")
-        && redirect_uri.is_none_or(|uri| uri.as_str() != grant.redirect_uri)
+    // A client of OAuth 2.1 does not send it: PKCE is in its place.
+    if let Some(uri) = form.get("redirect_uri")
+        && Url::parse(uri).ok().is_none_or(|uri| uri.as_str() != grant.redirect_uri)
     {
         return refused("redirect_uri does not match the authorization request");
     }
@@ -236,6 +227,12 @@ async fn of_code(
     .await?;
     change.commit().await?;
     Ok(answer(server, &access, &refresh, ACCESS_SECONDS, &scope))
+}
+
+/// Whether a code verifier has the form of RFC 7636. A shorter one can be guessed from its challenge.
+fn is_verifier(text: &str) -> bool {
+    (43..=128).contains(&text.len())
+        && text.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"-._~".contains(&byte))
 }
 
 /// New tokens for a refresh token, when the issuer still signs the person in.
@@ -361,25 +358,29 @@ async fn of_refresh(
     Ok(answer(server, &access, &refresh, access_ends - now, &scope))
 }
 
-/// Ends a refresh token with its grant, or an access token alone, when it is of this client.
+/// Ends a refresh token with its grant, or an access token alone. A token of another client is refused
+/// (RFC 7009). One that the server does not know has ended already.
 async fn end(server: &Server, client: &Client, token: &str) -> Result<(), OAuthError> {
     let token = id_of(token);
+    let owner = sqlx::query_scalar!(
+        r#"SELECT client FROM oauth_grants WHERE id IN
+             (SELECT "grant" FROM oauth_refresh_tokens WHERE id = ?1
+              UNION SELECT "grant" FROM oauth_tokens WHERE id = ?1)"#,
+        token,
+    )
+    .fetch_optional(&server.database)
+    .await?;
+    if owner.is_some_and(|owner| owner != client.id) {
+        return Err(OAuthError::new("invalid_grant", "Client ID mismatch"));
+    }
     sqlx::query!(
         r#"DELETE FROM oauth_grants
-             WHERE id IN (SELECT "grant" FROM oauth_refresh_tokens WHERE id = ?) AND client = ?"#,
+             WHERE id IN (SELECT "grant" FROM oauth_refresh_tokens WHERE id = ?)"#,
         token,
-        client.id,
     )
     .execute(&server.database)
     .await?;
-    sqlx::query!(
-        r#"DELETE FROM oauth_tokens
-             WHERE id = ? AND "grant" IN (SELECT id FROM oauth_grants WHERE client = ?)"#,
-        token,
-        client.id,
-    )
-    .execute(&server.database)
-    .await?;
+    sqlx::query!("DELETE FROM oauth_tokens WHERE id = ?", token).execute(&server.database).await?;
     Ok(())
 }
 

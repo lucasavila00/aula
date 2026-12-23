@@ -7,6 +7,7 @@ aula-cloud is the OAuth authorization server of the MCP clients (Claude Code, cl
 | Part | Who does it |
 | --- | --- |
 | Client registration | aula-cloud: dynamic client registration at `/register`. |
+| Client proof | PKCE with `S256`, for each client, also one with a secret. |
 | Consent | aula-cloud: the person allows each client before the sign-in. |
 | Sign-in | The issuer, with the one client of the app and its secret. Its redirect URI is `<app>/callback`. |
 | Tokens for `/mcp` | aula-cloud: an access token of 1 hour and a refresh token. A grant lasts 30 days from the sign-in. |

@@ -290,8 +290,8 @@ const mcpClient = async (clientState: string) => {
   };
   const authorize = (query: Record<string, string>, more: string) => get(authorizeUrl(query, more), {});
   /** Opens the consent page: its cookie, and what sends an answer to it. */
-  const consent = async () => {
-    const page = await authorize({}, "");
+  const consent = async (query: Record<string, string> = {}) => {
+    const page = await authorize(query, "");
     expect(page.status).toBe(200);
     expect(page.headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
     const html = (await page.text()).replaceAll("&quot;", '"');
@@ -306,8 +306,8 @@ const mcpClient = async (clientState: string) => {
     return { answer, cookie: cookies(page) };
   };
   /** The answer of /callback to a person who allowed the client and signed in. */
-  const signedIn = async () => {
-    const page = await consent();
+  const signedIn = async (query: Record<string, string> = {}) => {
+    const page = await consent(query);
     const allowed = await page.answer("allow", page.cookie);
     const state = goesTo(allowed).searchParams.get("state") ?? "";
     return await get(`/callback?code=c&state=${state}`, { Cookie: cookies(allowed) });
@@ -419,9 +419,16 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   const plain = await authorize({ code_challenge_method: "plain" }, "");
   expect(plain.headers.get("location")).toContain(`${callback}?error=invalid_request`);
   expect((await authorize({ client_id: "unknown" }, "")).status).toBe(400);
-  // A client with no secret must use PKCE.
-  const open = await authorize({ code_challenge: "", code_challenge_method: "" }, "");
-  expect(goesTo(open).searchParams.get("error")).toBe("invalid_request");
+  // A parameter comes one time. When it is the client or the redirect URI, the browser goes nowhere.
+  for (const name of ["response_type", "state", "scope", "code_challenge"]) {
+    const repeated = goesTo(await authorize({ scope: "a" }, `&${name}=code`));
+    expect(repeated.origin + repeated.pathname).toBe(callback);
+    expect(repeated.searchParams.get("error"), name).toBe("invalid_request");
+  }
+  for (const [name, value] of Object.entries({ client_id: client, redirect_uri: callback })) {
+    const repeated = await authorize({}, `&${name}=${encodeURIComponent(value)}`);
+    expect([repeated.status, repeated.headers.get("location")], name).toEqual([400, null]);
+  }
   const implicit = await authorize({ response_type: "token" }, "");
   expect(goesTo(implicit).searchParams.get("error")).toBe("unsupported_response_type");
   // Each resource must be the app.
@@ -452,6 +459,11 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   }
   const known = await authorize({ client_id: webClient, redirect_uri: "https://client.example/callback" }, "");
   expect(known.status).toBe(200);
+  // Each client must use PKCE, also one with a secret.
+  for (const query of [{}, { client_id: webClient, redirect_uri: "https://client.example/callback" }]) {
+    const open = await authorize({ ...query, code_challenge: "", code_challenge_method: "" }, "");
+    expect(goesTo(open).searchParams.get("error")).toBe("invalid_request");
+  }
 
   // The answer to the consent page is of the browser that opened it, one time.
   const page = await consent();
@@ -506,7 +518,8 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   ] as const) {
     expect(await tokenRefusal(form, more, headers), JSON.stringify([form, more, headers])).toEqual(refused);
   }
-  expect(await exchange(code, "another verifier")).toMatchObject({ status: 400, error: "invalid_grant" });
+  const wrongVerifier = randomBytes(32).toString("base64url");
+  expect(await exchange(code, wrongVerifier)).toMatchObject({ status: 400, error: "invalid_grant" });
   const { tokens } = await exchange(code, verifier);
   expect(await listStatus(tokens?.access)).toBe(200);
   // Only a page of the app can call the tools, not a page of another site or of the media origin.
@@ -526,6 +539,13 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   }
   expect(await exchange(code, verifier)).toMatchObject({ status: 400, error: "invalid_grant" });
   expect(await listStatus(tokens?.access)).toBe(401);
+
+  // A verifier that is too short, too long or has another character is refused, also when it is the right one.
+  for (const weak of ["a".repeat(42), "a".repeat(129), `${"a".repeat(43)}+`]) {
+    const challenge = createHash("sha256").update(weak).digest("base64url");
+    const given = goesTo(await signedIn({ code_challenge: challenge })).searchParams.get("code") ?? "";
+    expect(await exchange(given, weak), weak).toMatchObject({ status: 400, error: "invalid_grant" });
+  }
 
   // Two uses at the same time: the two cannot have tokens, and those of the first one end.
   const twice = await newCode();
@@ -548,12 +568,9 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   const last = await appToken(again);
   expect(await listStatus(last.tokens?.access)).toBe(200);
   // Another client cannot end the sign-in. The client ends it.
-  const byAnother = await fetch(`${APP}/token`, {
-    method: "POST",
-    headers: proved,
-    body: new URLSearchParams({ token: last.tokens?.refresh ?? "" }),
-  });
-  expect(byAnother.status).toBe(200);
+  for (const token of [last.tokens?.refresh, last.tokens?.access]) {
+    expect(await tokenRefusal({ token: token ?? "" }, "", proved)).toEqual([400, "invalid_grant"]);
+  }
   expect(await listStatus(last.tokens?.access)).toBe(200);
   const ended = await fetch(`${APP}/token`, {
     method: "POST",
