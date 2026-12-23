@@ -71,8 +71,9 @@ CREATE TABLE comments (
   text TEXT NOT NULL,
   created_by TEXT NOT NULL,
   created_at TEXT NOT NULL,
-  -- The person who closed it, or the commit of main of the version that closed it.
+  -- The person who closed it and why, or the commit of main of the version that closed it.
   closed_by TEXT,
+  closed_text TEXT,
   closed_in TEXT,
   closed_at TEXT
 );

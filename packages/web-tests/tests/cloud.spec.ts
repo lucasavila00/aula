@@ -2385,7 +2385,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     if (desktop != null) await page.setViewportSize(desktop);
   });
 
-  await step("a comment on a sentence shows below the video until a person closes it", async () => {
+  await step("a comment on a sentence shows below the video until a person closes it with an answer", async () => {
     const answer = await actionAs(session, "/actions/comment/write", "POST", {
       address: "finance",
       video: "two-columns",
@@ -2402,6 +2402,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(comments).toContainText(/#[0-9a-f]{8} alice@example\.com: Say what a loan is\./);
     const frame = await page.locator("iframe").getAttribute("src");
     await comments.getByRole("button", { name: "Close", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Close this comment" });
+    const why = dialog.getByRole("textbox", { name: "Why do you close it?" });
+    const close = dialog.getByRole("button", { name: "Close comment" });
+    await why.fill(" ");
+    await close.click();
+    await expect(dialog).toContainText("Write why you close the comment.");
+    await why.fill("The next chapter says it.");
+    await close.click();
+    await expect(dialog).toHaveCount(0);
     await expect(comments).toHaveText("No open comments.");
     // The video does not load again.
     expect(await page.locator("iframe").getAttribute("src")).toBe(frame);

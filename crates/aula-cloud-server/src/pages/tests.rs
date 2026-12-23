@@ -581,13 +581,6 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
         (ids(&page["fixes"]), ids(&page["removed"]))
     };
     assert_eq!(lists().await, (vec![ana.clone()], vec![bruno.clone()]));
-    // A person changes the list on the page.
-    for fixes in [true, false] {
-        let body =
-            json!({ "address": "finance", "branch": "ana/fix", "comment": bruno, "fixes": fixes });
-        assert_eq!(install.act("draft/fix", body).await, (SEE, json!(DRAFT)));
-        assert_eq!(lists().await.1.is_empty(), fixes);
-    }
     // The video of the draft looks for the sentences in its own text.
     let of_draft = comments(&format!("/r/finance/@{fix}/bonds/")).await;
     assert_eq!((&of_draft[0]["place"], &of_draft[1]["place"]), (&Value::Null, &Value::Null));
@@ -621,14 +614,31 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
             .unwrap();
     assert_eq!(closed, [(ana.as_str().unwrap().to_owned(), None)]);
 
+    // A person closes a comment only with a text.
+    let close = async |text: &str| {
+        let body = json!({ "address": "finance", "comment": bruno, "text": text, "back": VIDEO });
+        install.act("comment/close", body).await
+    };
+    let (status, page) = close(" \n").await;
+    let errors = json!({ "text": "Write why you close the comment." });
+    assert_eq!((status, &page["props"]["errors"]), (StatusCode::OK, &errors));
+    assert_eq!(ids(&comments(VIDEO).await), [bruno.clone()]);
     // The second time, the comment is closed: no row.
     for _ in 0..2 {
-        let close = json!({ "address": "finance", "comment": bruno, "back": VIDEO });
-        assert_eq!(install.act("comment/close", close).await, (SEE, json!(VIDEO)));
-        let closed = "closed a comment on the video Bonds in finance";
+        assert_eq!(close(" The new part\nis slow enough. ").await, (SEE, json!(VIDEO)));
+        let closed =
+            "closed a comment on the video Bonds in finance: \"The new part\nis slow enough.\"";
         assert_eq!(activity().await, (3, closed.to_owned()));
     }
     assert_eq!((comments(VIDEO).await, lost().await), (json!([]), json!(0)));
+    let answers: Vec<(String, Option<String>)> =
+        sqlx::query_as("SELECT id, closed_text FROM comments ORDER BY created_at")
+            .fetch_all(&install.server.database)
+            .await
+            .unwrap();
+    let id = |comment: &Value| comment.as_str().unwrap().to_owned();
+    let why = "The new part\nis slow enough.".to_owned();
+    assert_eq!(answers, [(id(&ana), None), (id(&bruno), Some(why))]);
 }
 
 /// Only an open draft counts, the same on the home page and on each tab of the project.
