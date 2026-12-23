@@ -91,5 +91,7 @@
   "changes": null,
   "refused": null,
   "behind": null,
-  "changesFrom": null
+  "base": {
+    "kind": "first"
+  }
 }

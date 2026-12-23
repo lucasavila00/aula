@@ -131,11 +131,6 @@ impl Project {
     pub fn versions(&self) -> io::Result<Vec<Version>> {
         reading(|| self.git.versions(&self.refs))
     }
-
-    /// Whether the project has a draft, open or not.
-    pub fn has_draft(&self) -> bool {
-        self.refs.branches().any(|(branch, _)| branch != "main")
-    }
 }
 
 impl View {

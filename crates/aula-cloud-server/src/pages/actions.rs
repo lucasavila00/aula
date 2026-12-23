@@ -155,7 +155,7 @@ async fn refused_publish(
     branch: String,
     why: &str,
 ) -> Result<Reply, Reply> {
-    refused(view, BranchPath { repository, branch }, format!("publish refused: {why}")).await
+    refused(view, BranchPath { repository, branch }, format!("Publish refused: {why}")).await
 }
 
 /// The version of aula of the build of a draft, or why the draft cannot be published.
@@ -239,12 +239,15 @@ pub async fn close(app: WebApp, request: Request, body: CloseDraft) -> Result<Re
         Ok(()) => {
             Ok(redirect(aula_cloud_contract::DRAFTS.href(&RepositoryPath { repository }, &())))
         }
-        Err(Error::Refused(why)) => refused(&view, BranchPath { repository, branch }, why).await,
+        Err(Error::Refused(why)) => {
+            let why = format!("Close refused: {why}");
+            refused(&view, BranchPath { repository, branch }, why).await
+        }
         Err(Error::Failed(error)) => Err(error.into()),
     }
 }
 
-/// The page of a draft, with why its action is refused.
+/// The page of a draft, with which action is refused and why.
 async fn refused(view: &View, path: BranchPath, why: String) -> Result<Reply, Reply> {
     let page = draft_page(view, &path, Some(why)).await?;
     Ok(page_at(&aula_cloud_contract::DRAFT, &path, &(), &page))

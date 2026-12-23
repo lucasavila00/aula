@@ -91,7 +91,6 @@
     ]
   },
   "changes": {
-    "base": null,
     "aula": null,
     "many": false,
     "videos": [
@@ -235,5 +234,7 @@
   },
   "refused": null,
   "behind": null,
-  "changesFrom": null
+  "base": {
+    "kind": "first"
+  }
 }

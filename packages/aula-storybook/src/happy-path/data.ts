@@ -279,7 +279,7 @@ export const home: VideosProps = { ...homePage, app: APP, repositories, errors: 
 export const noProject: VideosProps = { ...home, repositories: [] };
 /** The project just after its creation: no draft and no video. */
 export const newProject: RepositoryProps = {
-  ...tabOf(null),
+  ...tabOf({ playlists: 0, videos: 0 }),
   connector,
   kind: "series",
   series: [],
@@ -410,7 +410,6 @@ const changesWith = (linkOf: (id: string) => string): Changes => {
     };
   };
   return {
-    base: BASE,
     aula: null,
     many: false,
     videos: videosOf(HEAD, TIME, linkOf).videos.map(({ id, title, link, seconds, chapters }) => ({
@@ -448,6 +447,9 @@ const build: BuildRow = {
 
 const squashed = [{ commit: HEAD, subject: DRAFT }];
 
+/** The base of the draft and of version 3. */
+const VERSION_2: BranchProps["base"] = { kind: "version", number: 2, commit: BASE };
+
 /** The draft page, ready to publish: it opens on Changes. */
 export const draft: BranchProps = {
   ...inProject(draftsHref),
@@ -465,7 +467,7 @@ export const draft: BranchProps = {
   videos: [],
   current: videosOf(HEAD, TIME, draftLink),
   changes: changesWith(draftLink),
-  changesFrom: "version 2",
+  base: VERSION_2,
   refused: null,
 };
 export const published: BranchProps = { ...draft, state: "published", version: 3 };
@@ -519,9 +521,9 @@ export const version: VersionProps = {
   ...inProject(historyHref),
   version: version3,
   draftName: DRAFT,
-  check: { state: "passed" },
   current: videosOf(VERSION_3, PUBLISHED, videoLink),
   changes,
+  base: VERSION_2,
 };
 
 export const history: HistoryProps = {

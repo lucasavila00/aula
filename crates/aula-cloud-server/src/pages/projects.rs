@@ -59,7 +59,7 @@ pub fn head_of(project: &Project, published: &Published) -> ProjectHead {
     ProjectHead {
         id: project.id.clone(),
         name: project.name.clone(),
-        counts: (videos > 0 || project.has_draft()).then_some(ProjectCounts { playlists, videos }),
+        counts: ProjectCounts { playlists, videos },
     }
 }
 

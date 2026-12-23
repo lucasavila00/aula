@@ -21,8 +21,7 @@ async fn list(
     repository: Option<&str>,
     branch: Option<&str>,
 ) -> Result<(Vec<Build>, HashMap<String, Vec<Version>>), Reply> {
-    let mut builds = view.server.builds(repository, branch).await?;
-    builds.retain(|build| !view.is_archived(&build.repository));
+    let builds = view.server.builds(repository, branch).await?;
     let mut versions = HashMap::new();
     for build in builds.iter().filter(|build| build.branch == "main") {
         if !versions.contains_key(&build.repository) {
@@ -131,7 +130,7 @@ pub async fn build(
             errors: errors.map(ToOwned::to_owned),
             warnings: result.as_ref().map(|result| text_of(&result.warnings)).unwrap_or_default(),
             videos: links_of(app.server.videos(Some(&build), Some(commit))?),
-            steps: result.as_ref().map(|result| result.steps.clone()),
+            steps: result.as_ref().map(|result| result.steps.clone()).unwrap_or_default(),
             picks: match result {
                 Some(BuildResult { end: End::Passed { narrators, .. }, .. }) => Some(narrators),
                 _ => None,

@@ -115,7 +115,8 @@ impl Server {
         builds!("WHERE id = ?", id).fetch_optional(&self.database).await
     }
 
-    /// The 50 newest builds: of one repository and of one branch, when these are given.
+    /// The 50 newest builds of the repositories that are not archived: of one repository and of one
+    /// branch, when these are given.
     pub async fn builds(
         &self,
         repository: Option<&str>,
@@ -123,6 +124,7 @@ impl Server {
     ) -> Result<Vec<Build>> {
         builds!(
             "WHERE (?1 IS NULL OR repository = ?1) AND (?2 IS NULL OR branch = ?2)
+             AND repository NOT IN (SELECT repository FROM archived_repositories)
              ORDER BY created_at DESC, id DESC LIMIT 50",
             repository,
             branch,

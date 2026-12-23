@@ -65,11 +65,7 @@
     "date": "2026-12-20T02:29:24.000Z",
     "commit": "96909c2857523fefae9184faf631f3e925d805e1"
   },
-  "check": {
-    "state": "passed"
-  },
   "changes": {
-    "base": null,
     "aula": null,
     "many": false,
     "videos": [
@@ -239,5 +235,8 @@
       }
     ]
   },
-  "draftName": "aula 0.43.0"
+  "draftName": "aula 0.43.0",
+  "base": {
+    "kind": "first"
+  }
 }
