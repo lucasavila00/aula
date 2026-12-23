@@ -6,13 +6,14 @@
 
 use aula_cdn::{Pin, hosted};
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::catalog::{Family, Gender, Language, Prepare, Voice};
 
 /// A narration language: the required `language` of a repository's `aula.json`. `En` narrates in
 /// English (its voices are British and American English), `PtBr` in Brazilian Portuguese and
 /// `Es` in Spanish.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "kebab-case")]
 pub enum NarrationLanguage {
     /// `en`.

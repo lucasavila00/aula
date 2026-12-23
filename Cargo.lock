@@ -472,11 +472,13 @@ dependencies = [
  "aula-diagnostic",
  "aula-media",
  "aula-stage",
+ "aula-typescript",
  "aula-voice-tts",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "similar",
+ "ts-rs",
 ]
 
 [[package]]

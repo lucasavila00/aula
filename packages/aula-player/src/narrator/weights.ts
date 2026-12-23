@@ -6,7 +6,7 @@
 import type { Capabilities } from "@beff/diy";
 import { fault, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
-import type { PageData } from "aula-project";
+import type { PageData } from "aula-engine/site";
 import { FileError } from "aula-ui/crash";
 
 import { keepAsset } from "../asset-cache.ts";

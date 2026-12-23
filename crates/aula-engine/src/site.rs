@@ -134,7 +134,7 @@ impl Guest for Component {
             video: options.video,
             base: options.base,
             head: options.head,
-            data: aula_site::PageData {
+            data: aula_site::PlayerPageData {
                 list,
                 weights_url,
                 weights: pinned(weights),

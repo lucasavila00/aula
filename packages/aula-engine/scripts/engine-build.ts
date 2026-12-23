@@ -431,6 +431,7 @@ function writeConstants(): void {
 /** Writes the Rust types that TypeScript also uses, and the validators of those of this package. */
 function writeTypes(): void {
   writeFileSync(join(ENGINE, "contract.ts"), printed("aula-contract", "aula-contract"));
+  writeFileSync(join(ENGINE, "site.ts"), printed("aula-site", "typescript"));
   const cloud = join(ROOT, COMPONENT_OUTPUTS.cloud);
   mkdirSync(cloud, { recursive: true });
   writeFileSync(join(cloud, "contract.ts"), printed("aula-cloud-contract", "aula-cloud-contract"));

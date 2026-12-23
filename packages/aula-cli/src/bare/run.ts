@@ -121,23 +121,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     runStorage,
     fs,
     engineFiles: engineFiles(host.fs, randomName),
-    draw: {
-      pictures: host.draw.pictures,
-      firstFrame: host.draw.firstFrame,
-      renderer: host.draw.renderer,
-      // The job goes to the host as JSON, which has no typed array.
-      clip: (job) =>
-        host.draw.clip({
-          ...job,
-          frames: [...job.frames],
-          captions: job.captions.map(({ from, to, over }) => ({
-            from,
-            to,
-            commands: [...over.commands],
-            geometry: [...over.geometry],
-          })),
-        }),
-    },
+    draw: host.draw,
     log: output.log,
     assets: {
       ...own,

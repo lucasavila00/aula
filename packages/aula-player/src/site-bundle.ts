@@ -23,6 +23,7 @@ import { printErrors } from "@beff/client";
 import { Lazy, parseJson, settled } from "aula-engine";
 import type { PinnedFile, SiteList } from "aula-engine";
 import type { ListedBundle } from "aula-project";
+import { Parsers as SiteParsers } from "aula-engine/parsers";
 import { FileError } from "aula-ui/crash";
 
 import type { FilesLike } from "./capabilities.ts";
@@ -83,7 +84,7 @@ export function siteFiles(
     const { manifest } = await bundleOf(video);
     const json = parseJson(new TextDecoder().decode(await read(video, manifest)));
     if (json._tag === "Left") throw json.left;
-    const parsed = Parsers.BundleMedia.safeParse(json.right);
+    const parsed = SiteParsers.BundleManifest.safeParse(json.right);
     if (!parsed.success) throw new Error(`the manifest of the video ${video}: ${printErrors(parsed.errors)}`);
     const file = parsed.data.media[path];
     if (file == null) throw new Error(`the bundle of the video ${video} has no file ${path}`);

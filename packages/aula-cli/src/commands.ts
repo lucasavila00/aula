@@ -806,12 +806,18 @@ export async function exportVideo(
               );
         if (hash != null && (await host?.readChapter(hash, chapter.video)) === true) return;
         const encoded = await capabilities.draw.clip({
-          captions: chapter.captions,
+          // The job goes to the renderer as JSON, which has no typed array.
+          captions: chapter.captions.map(({ from, to, over }) => ({
+            from,
+            to,
+            commands: [...over.commands],
+            geometry: [...over.geometry],
+          })),
           scene,
           out: chapter.video,
           width: format.width,
           height: format.height,
-          frames: chapter.frames,
+          frames: [...chapter.frames],
           ffmpeg: quiet(chapter.ffmpeg),
         });
         succeeded(encoded);

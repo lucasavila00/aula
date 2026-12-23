@@ -2,12 +2,13 @@
 
 use aula_diagnostic::Diagnostic;
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::aula_json::{ModuleKind, missing_module};
 use crate::paths::{relative, resolve};
 
 /// What the repository of a folder declares.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RepositoryInput {
     /// The display path of `aula.json` from the working directory.
@@ -33,7 +34,7 @@ pub struct RepositoryInput {
 }
 
 /// The plan of a repository from its `aula.json`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RepositoryPlan {
     /// The folder of the tree of the bundle: `repository` when `folder` is inside it, else `folder`.
@@ -46,6 +47,7 @@ pub struct RepositoryPlan {
     pub entry_name: String,
     /// The `bad-entry` diagnostic of the first module that does not exist, in the order entry, then
     /// theme; a theme package specifier is not checked.
+    #[ts(type = "Diagnostic | null")]
     pub missing: Option<Diagnostic>,
 }
 

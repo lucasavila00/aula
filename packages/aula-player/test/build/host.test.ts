@@ -11,6 +11,7 @@ import { type NarratorWorkers, portNarrator } from "../../src/narrator/port.ts";
 import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
 import type { SlideChapterBytes } from "../../src/render/protocol.ts";
 import type { FromBuild, LoadStage } from "../../src/build/protocol.ts";
+import { manifestText } from "../fixtures/manifest.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The output frames of the scene `scene`, read by the sampler. */
@@ -47,13 +48,7 @@ const ROOT_EXPORTS = {
 };
 
 /** The manifest of the bundle of the video `demo`: its entry file, which the fake modules give. */
-const MANIFEST = JSON.stringify({
-  format: 2,
-  aula: "0.34.0",
-  id: "demo",
-  entry: "code/site-abc.js",
-  media: {},
-});
+const MANIFEST = manifestText({ entry: "code/site-abc.js" });
 
 /** What the build of a test asked of the page: the kind of each question about its files, and each
  * stage of a load. */

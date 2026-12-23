@@ -1,0 +1,23 @@
+// The manifest of a video bundle, as `aula build` writes it.
+
+import type { BundleManifest } from "aula-engine/site";
+
+/** The text of the manifest of the video `demo` of aula 0.34.0, with `fields`. */
+export const manifestText = (fields: Partial<BundleManifest>): string =>
+  JSON.stringify({
+    format: 2,
+    aula: "0.34.0",
+    id: "demo",
+    title: "Demo",
+    description: null,
+    language: "en",
+    narrator: "aula/george",
+    preNarrators: ["aula/george"],
+    music: null,
+    views: ["video"],
+    chapters: 1,
+    entry: "code/index.js",
+    media: {},
+    files: [],
+    ...fields,
+  } satisfies BundleManifest);

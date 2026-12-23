@@ -27,7 +27,7 @@ import {
 } from "aula-engine";
 import { printErrors } from "@beff/client";
 
-import type { SiteCode } from "./site.ts";
+import type { SiteCode } from "aula-engine/site";
 
 import { type PackageExports, type PackageJson, Parsers } from "./parsers.ts";
 import { BROWSER_TARGETS } from "./browsers.ts";
@@ -468,10 +468,11 @@ export function siteCode(
   const lazyImports = Object.entries(metafile.inputs).flatMap(([input, { imports }]) => {
     const module = treePath(input);
     const dynamic = imports.filter((one) => one.kind === "dynamic-import").flatMap((one) => treePath(one.path) ?? []);
-    return module == null || dynamic.length === 0 ? [] : [[module, dynamic] as const];
+    return module == null || dynamic.length === 0 ? [] : [[module, dynamic] satisfies [string, string[]]];
   });
   const packages = Object.keys(PROVIDED_IMPORTS).map(
-    (name) => [name, (provided[name] ?? fault(`the player provides no ${name}`)).exports] as const,
+    (name) =>
+      [name, (provided[name] ?? fault(`the player provides no ${name}`)).exports] satisfies [string, readonly string[]],
   );
   return {
     entry,

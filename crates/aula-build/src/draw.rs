@@ -5,46 +5,11 @@ use std::path::Path;
 use std::process::Command;
 
 use aula_render::{Player, embed_still, png, sheet};
-use serde::Deserialize;
+use aula_site::render::{Caption, Clip, Embed, Pictures, Ran, Sheet, Tile};
 
 use crate::Files;
-use crate::ffmpeg::{Ran, Stop};
+use crate::ffmpeg::Stop;
 use crate::host::{Failure, read};
-
-/// The pictures of one contact sheet (`Pictures` of packages/aula-cli/src/capabilities.ts).
-#[derive(Debug, Deserialize)]
-pub struct Pictures {
-    /// The path of the scene file.
-    scene: String,
-    /// The folder of the pictures of the chapter.
-    out: String,
-    page: Sheet,
-    /// Draw the guides of the safe area on each picture.
-    guides: bool,
-}
-
-#[derive(Debug, Deserialize)]
-struct Sheet {
-    folder: String,
-    file: String,
-    cols: u32,
-    rows: u32,
-    tiles: Vec<Tile>,
-}
-
-#[derive(Debug, Deserialize)]
-struct Tile {
-    name: String,
-    frame: u32,
-    embed: Option<Embed>,
-}
-
-/// What a tile shows of a clip: its picture file, or a card with lines of text.
-#[derive(Debug, Deserialize)]
-struct Embed {
-    picture: Option<String>,
-    lines: Vec<String>,
-}
 
 /// Writes each picture of `job` as `<out>/<folder>/<name>.png`, and the sheet that tiles them: the path
 /// of the sheet. An error of the drawing writes no file.
@@ -91,31 +56,6 @@ fn make_folder(files: &dyn Files, folder: &Path) -> Result<(), Failure> {
     files
         .make_folder(folder)
         .map_err(|error| Failure::of_file(&error, &format!("mkdir '{}'", folder.display())))
-}
-
-/// The video of one chapter (`HostClip` of packages/aula-cli/src/bare/host.ts).
-#[derive(Debug, Deserialize)]
-pub struct Clip {
-    /// The path of the scene file.
-    scene: String,
-    /// The path of the video.
-    out: String,
-    /// The frame of the scene for each frame of the video.
-    frames: Vec<u32>,
-    width: u16,
-    height: u16,
-    captions: Vec<Caption>,
-    /// The arguments of ffmpeg.
-    ffmpeg: Vec<String>,
-}
-
-/// The caption of the frames `from..to` of the video, as draw commands.
-#[derive(Debug, Deserialize)]
-struct Caption {
-    from: usize,
-    to: usize,
-    commands: Vec<u32>,
-    geometry: Vec<u32>,
 }
 
 /// Draws the frames of `job`, each with its caption over it, and `ffmpeg` encodes them to the video: how

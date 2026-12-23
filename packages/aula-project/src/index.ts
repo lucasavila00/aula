@@ -14,7 +14,6 @@ export type { Bundle, BundledWorkspace, Bundler, BundleOutput, ImportMap, Tree, 
 export { partFindings, repositoryFacts } from "./parts.ts";
 export { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 export { Parsers } from "./parsers.ts";
-export type { PageData } from "./parsers.ts";
 export { PoolFailure, browserSize, createPool, phononWorkers, serveTasks, transferables } from "./pool.ts";
 export type { ParentMessage, Pool, RunOptions, TaskRef, WorkerMessage } from "./pool.ts";
 export { readyEnd, readyParts } from "./ready.ts";

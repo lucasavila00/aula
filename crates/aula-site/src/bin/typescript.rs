@@ -1,0 +1,33 @@
+//! Prints the types of a site as TypeScript. The build of the TypeScript packages
+//! (packages/aula-engine/scripts/engine-build.ts) writes it as `src/generated/site.ts` of
+//! packages/aula-engine.
+
+use aula_site::aula_json::AulaJsonFields;
+use aula_site::catalog::RunVoice;
+use aula_site::render::{Clip, Pictures, Ran};
+use aula_site::repository::{RepositoryInput, RepositoryPlan};
+use aula_site::{
+    BundleManifest, PageData, SiteFiles, SiteFilesOptions, SiteRemoval, SiteSource, SiteSourceVideo,
+};
+use aula_typescript::File;
+
+fn main() {
+    let mut file = File::default();
+    file.add::<BundleManifest>();
+    file.add::<PageData>();
+    file.add::<AulaJsonFields>();
+    file.add::<RepositoryInput>();
+    file.add::<RepositoryPlan>();
+    file.add::<RunVoice>();
+    file.add::<SiteSourceVideo>();
+    file.add::<SiteSource>();
+    file.add::<SiteFilesOptions>();
+    file.add::<SiteFiles>();
+    file.add::<SiteRemoval>();
+    file.add::<Pictures>();
+    file.add::<Clip>();
+    file.add::<Ran>();
+    // The diagnostic has its TypeScript type from the WIT file of the engine.
+    let diagnostic = "\nimport type { Diagnostic } from \"./interfaces/aula-engine-types.js\";\n";
+    print!("{}", file.text("aula-site", diagnostic));
+}

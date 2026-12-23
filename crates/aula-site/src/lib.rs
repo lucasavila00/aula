@@ -30,6 +30,7 @@ mod code;
 mod files;
 pub mod out;
 pub mod paths;
+pub mod render;
 pub mod repository;
 pub mod snapshot;
 pub mod stems;
@@ -38,13 +39,14 @@ mod voices;
 
 pub use code::{BundledContent, BundledFile, NamedFile, named_files};
 pub use files::{
-    BundleRead, CodeOutput, CopyFile, FileRepository, PageData, PlayerPage, SiteCode, SiteContent,
-    SiteFile, SiteFiles, SiteFilesOptions, SiteHost, SiteRoot, SiteSource, SiteSourceSeries,
-    SiteSourceVideo, VIDEO_PAGE_MARK, content_type, earlier_files, link_bundle, player_page,
-    read_bundle, site_files,
+    BundleManifest, BundleRead, CodeOutput, CopyFile, FileRepository, PageData, PlayerPage,
+    PlayerPageData, SiteCode, SiteContent, SiteFile, SiteFiles, SiteFilesOptions, SiteHost,
+    SiteRoot, SiteSource, SiteSourceSeries, SiteSourceVideo, VIDEO_PAGE_MARK, View, content_type,
+    earlier_files, link_bundle, player_page, read_bundle, site_files,
 };
 pub use out::SiteRemoval;
 use serde::Serialize;
+use ts_rs::TS;
 
 /// The folder of the copies of the CDN files in a site (`aula build --copy-cdn`). A copy is at
 /// `aula-cdn/<key>`.
@@ -53,7 +55,7 @@ pub const SITE_CDN: &str = "aula-cdn/";
 /// A file that aula loads from a host, as it is pinned: its host (the base URL of its CDN folder
 /// on the host, which ends with `/`), its name on the host (with the hash of its content), its size
 /// and its SHA-256.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct PinnedFile {
     /// The base URL of its CDN folder on the host.
     pub host: String,
@@ -69,7 +71,7 @@ pub struct PinnedFile {
 /// cache), `url` is `<origin>/aula-cdn/<key>` (ADR 38), and `key` is its key on aula's host
 /// (`<prefix><name>`, where the name has the hash of the content). A site copies the file to `aula-cdn/<key>` and aula-cloud serves
 /// it at `aula-cdn/<key>`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct HostedFile {
     /// `<sha256>/<name>`.
     pub path: String,

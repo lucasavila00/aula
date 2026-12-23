@@ -49,14 +49,8 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import { firstParagraph, type LoadedWorkspace, siteCode, type WorkspaceBundle, type LocalVideo } from "aula-project";
-import type {
-  SiteBuilt,
-  SiteCapability,
-  SiteContent,
-  SiteFiles,
-  SiteSource,
-  SiteSourceVideo,
-} from "aula-project/program";
+import type { SiteBuilt, SiteContent, SiteFiles, SiteSource, SiteSourceVideo } from "aula-engine/site";
+import type { SiteCapability } from "aula-project/program";
 import type { NarratorCapability } from "aula-voice";
 
 import type {

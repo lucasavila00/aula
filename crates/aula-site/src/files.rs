@@ -11,6 +11,8 @@ use aula_diagnostic::Diagnostic;
 use aula_media::is_asset_file;
 use aula_stage::markdown;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use ts_rs::TS;
 
 use crate::catalog::pinned_file;
 use crate::catalog::{self, NarrationLanguage, Voice};
@@ -20,7 +22,7 @@ use crate::{HostedFile, PinnedFile, SiteOptions, SitePaths, SiteVideo, hosted_fi
 
 /// Where a copied file comes from: a file of the built page, or a file of the repository (an imported
 /// file of a scene).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum FileRepository {
     /// A file of the built page, as `page_files` names it.
@@ -30,7 +32,7 @@ pub enum FileRepository {
 }
 
 /// A file of a site that is a copy of a file of the page or of the repository.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct CopyFile {
     /// The page or the repository.
     pub source: FileRepository,
@@ -39,7 +41,7 @@ pub struct CopyFile {
 }
 
 /// Where the bytes of a file of a site come from.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "tag", content = "val", rename_all = "lowercase")]
 pub enum SiteContent {
     /// This text: a page, the site list, the manifest of a video bundle or `llms.txt`.
@@ -54,7 +56,7 @@ pub enum SiteContent {
 }
 
 /// A file of a site: its path from the site root, its media type and its content.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteFile {
     /// The path from the site root, the ids as written.
@@ -66,7 +68,7 @@ pub struct SiteFile {
 }
 
 /// What the entry module of a repository exports.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum SiteRoot {
     /// A library: the landing page lists its series.
@@ -75,17 +77,6 @@ pub enum SiteRoot {
     Series,
     /// One video: its player is the root page.
     Video,
-}
-
-impl SiteRoot {
-    /// `"library"`, `"series"` or `"video"`, as the site list names it.
-    fn name(self) -> &'static str {
-        match self {
-            SiteRoot::Library => "library",
-            SiteRoot::Series => "series",
-            SiteRoot::Video => "video",
-        }
-    }
 }
 
 /// A video in the listing of a site.
@@ -99,8 +90,8 @@ struct SiteListedVideo {
     pub description: Option<String>,
     /// Its chapter count, without the title card.
     pub chapters: u32,
-    /// Its views, in the order of `VIEWS`.
-    pub views: Vec<String>,
+    /// Its views, in the order of `View::ALL`.
+    pub views: Vec<View>,
     /// The notice of its theme, when it has one.
     pub notice: Option<String>,
 }
@@ -162,7 +153,7 @@ struct PageVideo {
 
 /// A video of a repository, as the shell reads it, for `site_files`: its id, title, series, first
 /// paragraph, chapters and what its theme asks the site to show and load.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteSourceVideo {
     /// The id of the video.
@@ -194,7 +185,7 @@ pub struct SiteSourceVideo {
 }
 
 /// A series of a site's repository, for `site_files`.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteSourceSeries {
     /// Its id.
@@ -208,7 +199,7 @@ pub struct SiteSourceSeries {
 }
 
 /// What a site's repository is, for `site_files`.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteSource {
     /// What the repository exports.
@@ -226,7 +217,7 @@ pub struct SiteSource {
 }
 
 /// A file of the code of the repository's bundle.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
 pub struct CodeOutput {
     /// Its path in the bundle.
     pub path: String,
@@ -245,7 +236,7 @@ pub struct CodeOutput {
 
 /// The code of the repository's bundle: its entry file, each of its files, and the modules that each
 /// module of the repository imports with `import()`.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
 pub struct SiteCode {
     /// The entry file.
     pub entry: String,
@@ -263,7 +254,7 @@ pub struct SiteCode {
 
 /// The program that serves a site. The player reads it in the data of its page, and does for each
 /// host what the host needs (ADR 43).
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
 #[serde(tag = "tag", content = "val", rename_all = "lowercase")]
 pub enum SiteHost {
     /// A static host: `aula build`. Its pages have the version of the site, and a script that
@@ -276,7 +267,7 @@ pub enum SiteHost {
 }
 
 /// What a site is made with besides its videos and its page.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteFilesOptions {
     /// The version of aula that makes the site: each video bundle names it.
@@ -298,7 +289,7 @@ pub struct SiteFilesOptions {
 
 /// The files of a site, how many of them are copies (its media files and its hosted files), and
 /// what the site is.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct SiteFiles {
     /// Every file of the site, in order.
     pub files: Vec<SiteFile>,
@@ -313,7 +304,7 @@ pub struct SiteFiles {
 /// A video of a site, as the metadata file of `aula build --json-metadata` gives it: its id, title, first
 /// paragraph, chapter count, and the path of the page of its player from the site root (it ends
 /// with `/`).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct BuiltVideo {
     /// Its id.
     pub id: String,
@@ -329,7 +320,7 @@ pub struct BuiltVideo {
 
 /// What a site is: what its root is, each series with the ids of its videos, each video in the
 /// order of the site, and each hosted file that a player of the site can load.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct SiteBuilt {
     /// What the site root is.
     pub root: SiteRoot,
@@ -414,25 +405,9 @@ pub fn escape_html(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
-/// `text` as a JSON string, as `JSON.stringify` writes it.
-fn json_string(text: &str) -> String {
-    let mut out = String::with_capacity(text.len() + 2);
-    out.push('"');
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            '\u{8}' => out.push_str("\\b"),
-            '\u{c}' => out.push_str("\\f"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
+/// `value` as JSON, as `JSON.stringify` writes it.
+fn json(value: &(impl Serialize + ?Sized)) -> String {
+    serde_json::to_string(value).unwrap_or_default()
 }
 
 /// An error of the built page: it is not the template of this version of aula.
@@ -566,11 +541,59 @@ fn hosted_files(
     Ok((files, weights))
 }
 
-/// The data of a page (`PageData` of aula-project): the URL of its site list, its weight file
-/// (the URL where the page loads it, and its pin), its language, and the voices of the dialog of
-/// the voices.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// The program that serves a site, in the data of its page: the player does for each one what it needs
+/// (ADR 43).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum PageHost {
+    /// A static host (`aula build`).
+    Static {
+        /// A hash of the names of the files of the player and of the videos: the open page compares it
+        /// with the server.
+        version: String,
+    },
+    /// A host that follows the contract of aula-cloud (`aula build --json-metadata`).
+    Cloud {
+        /// The URL of its host data from the site root (`aula-host.json`), which the player reads when
+        /// the page opens.
+        data: String,
+    },
+}
+
+/// The weight file of aula-voice in the language of a page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct PageWeights {
+    /// Its URL, from the site root or absolute: the early script of the page downloads it.
+    pub url: String,
+    /// The base URL of its CDN folder on its host.
+    pub host: String,
+    /// Its name on the host.
+    pub name: String,
+    /// Its size in bytes.
+    pub bytes: u32,
+    /// Its SHA-256, in hex.
+    pub sha256: String,
+}
+
+/// The data of a page, in the data element of its HTML: the page reads it before its site list.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct PageData {
+    /// The URL of the site list, from the site root or absolute.
+    pub list: String,
+    /// The weight file of aula-voice in the language of the page.
+    pub weights: PageWeights,
+    /// The language of the repository.
+    pub language: NarrationLanguage,
+    /// The voices of the dialog of the voices: the voices of the site that speak its language. With
+    /// `aula build --copy-cdn`, only the voices that it bundles.
+    pub voices: Vec<String>,
+    /// The program that serves the site.
+    pub host: PageHost,
+}
+
+/// What the data of a page is made from (`page_data`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlayerPageData {
     /// The URL of the site list, from the site root or absolute.
     pub list: String,
     /// The URL of the weight file, from the site root or absolute.
@@ -603,30 +626,20 @@ fn without_static_script(template: &str) -> Result<String, Diagnostic> {
         .ok_or_else(|| page_error(format!("the site page has no `{STATIC_SCRIPT}`")))
 }
 
-/// The JSON of `data`, for the data element of a page of the template `template`.
-fn page_data(data: &PageData, template: &str) -> String {
-    let file = &data.weights;
-    let mut out = format!(
-        "{{\"list\":{},\"weights\":{{\"url\":{},\"host\":{},\"name\":{},\"bytes\":{},\"sha256\":{}}},\"language\":{}",
-        json_string(&data.list),
-        json_string(&data.weights_url),
-        json_string(&file.host),
-        json_string(&file.name),
-        file.bytes,
-        json_string(&file.sha256),
-        json_string(data.language.info().id)
-    );
-    let list: Vec<String> = data.voices.iter().map(|voice| json_string(voice)).collect();
-    out.push_str(&format!(",\"voices\":[{}]", list.join(",")));
-    let host = match &data.host {
-        SiteHost::Static => {
-            let version = site_version(template, &data.list);
-            format!("{{\"kind\":\"static\",\"version\":{}}}", json_string(&version))
-        }
-        SiteHost::Cloud(url) => format!("{{\"kind\":\"cloud\",\"data\":{}}}", json_string(url)),
+/// The JSON of the `PageData` of `data`, for a page of the template `template`.
+fn page_data(data: &PlayerPageData, template: &str) -> String {
+    let PinnedFile { host, name, bytes, sha256 } = data.weights.clone();
+    let page = PageData {
+        list: data.list.clone(),
+        weights: PageWeights { url: data.weights_url.clone(), host, name, bytes, sha256 },
+        language: data.language,
+        voices: data.voices.clone(),
+        host: match &data.host {
+            SiteHost::Static => PageHost::Static { version: site_version(template, &data.list) },
+            SiteHost::Cloud(url) => PageHost::Cloud { data: url.clone() },
+        },
     };
-    out.push_str(&format!(",\"host\":{host}}}"));
-    out
+    json(&page)
 }
 
 /// A page of a player: its title, whether it plays a video, its base (none: no `<base href>`),
@@ -642,7 +655,7 @@ pub struct PlayerPage {
     /// The tags of the head after the title.
     pub head: String,
     /// The data of the page.
-    pub data: PageData,
+    pub data: PlayerPageData,
 }
 
 /// The HTML of `page`: the template `template` (the `index.html` of a player, with its slots
@@ -669,24 +682,40 @@ fn file(path: impl Into<String>, content: SiteContent) -> SiteFile {
     SiteFile { content_type: content_type(&path).to_owned(), path, content }
 }
 
-/// A view of a video that its theme shows, with its name in the listing and the path of its page
-/// below the folder of the video.
-struct SiteView {
-    name: &'static str,
-    path: &'static str,
+/// A view of a video: a page of the site that shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum View {
+    /// The player.
+    Video,
+    /// The article (`theme.page.article`).
+    Article,
+    /// The slides (`theme.page.slides`).
+    Slides,
 }
 
-/// The views that the theme of `video` shows, in the order of `VIEWS`: the player, the article
-/// and the slides.
-fn views_of(video: &SiteSourceVideo) -> Vec<SiteView> {
-    let mut views = vec![SiteView { name: "video", path: "" }];
-    if video.article {
-        views.push(SiteView { name: "article", path: "article/" });
+impl View {
+    /// Each view, in the order of the switch of the page.
+    pub const ALL: [View; 3] = [View::Video, View::Article, View::Slides];
+
+    /// The folder of its page below the folder of the video: empty for the player.
+    pub fn folder(self) -> &'static str {
+        match self {
+            View::Video => "",
+            View::Article => "article/",
+            View::Slides => "slides/",
+        }
     }
-    if video.slides {
-        views.push(SiteView { name: "slides", path: "slides/" });
-    }
-    views
+}
+
+/// The views that the theme of `video` shows, in the order of `View::ALL`.
+fn views_of(video: &SiteSourceVideo) -> Vec<View> {
+    let shown = |view: &View| match view {
+        View::Video => true,
+        View::Article => video.article,
+        View::Slides => video.slides,
+    };
+    View::ALL.into_iter().filter(shown).collect()
 }
 
 /// The stems of the bed of the track `track` for `seed`: the take of each instrument, in the
@@ -728,7 +757,7 @@ fn site_listing(source: &SiteSource, projects: &[SiteSourceVideo]) -> SiteListin
                     title: project.title.clone(),
                     description: project.description.clone(),
                     chapters: project.chapters.len() as u32,
-                    views: views_of(project).iter().map(|view| view.name.to_owned()).collect(),
+                    views: views_of(project),
                     notice: project.notice.clone(),
                 })
                 .collect(),
@@ -745,7 +774,6 @@ fn site_listing(source: &SiteSource, projects: &[SiteSourceVideo]) -> SiteListin
 
 /// The video of a site made from the raw `project` of its repository.
 fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
-    let views = views_of(project);
     let stems = match &project.music {
         None => Vec::new(),
         Some((track, seed)) => picked_stems(track, seed)?,
@@ -753,7 +781,7 @@ fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
     Ok(PageVideo {
         video: SiteVideo {
             id: project.id.clone(),
-            views: views.iter().map(|view| view.path.to_owned()).collect(),
+            views: views_of(project).into_iter().map(|view| view.folder().to_owned()).collect(),
             manifest: String::new(),
         },
         title: project.title.clone(),
@@ -900,7 +928,7 @@ pub fn site_files(
         .chain(pages.iter().map(|page| page.path.to_owned()))
         .collect();
     let list = site_list_json(&listing, &paths, &every);
-    let data = PageData {
+    let data = PlayerPageData {
         list: list_name(&list),
         weights_url: url.to_owned(),
         weights,
@@ -1020,7 +1048,7 @@ fn video_bundle(
     let folder = format!("{id}/");
     let outputs = video_code(code, video);
     let mut files: Vec<SiteFile> = Vec::new();
-    let mut in_bundle: Vec<ManifestFile> = Vec::new();
+    let mut in_bundle: Vec<BundleFile> = Vec::new();
     let texts = named.provided.iter().chain(outputs.iter().flat_map(|at| {
         let (file, map) = &named.files[*at];
         [file, map]
@@ -1028,7 +1056,11 @@ fn video_bundle(
     for one in texts {
         let path = format!("{CODE}{}", one.path);
         files.push(file(format!("{folder}{path}"), SiteContent::Code(one.path.clone())));
-        in_bundle.push(ManifestFile { path, sha256: one.sha256.clone(), bytes: one.text.len() });
+        in_bundle.push(BundleFile {
+            path,
+            sha256: one.sha256.clone(),
+            bytes: one.text.len() as u64,
+        });
     }
     let mut imported: Vec<&str> = outputs
         .iter()
@@ -1038,7 +1070,7 @@ fn video_bundle(
         .collect();
     imported.sort_unstable();
     imported.dedup();
-    let mut media: Vec<(&str, String)> = Vec::new();
+    let mut media = BTreeMap::new();
     for one in imported {
         let (_, bytes) = code
             .media
@@ -1054,8 +1086,8 @@ fn video_bundle(
                 file: one.to_owned(),
             }),
         ));
-        media.push((one, path.clone()));
-        in_bundle.push(ManifestFile { path, sha256, bytes: bytes.len() });
+        media.insert(one.to_owned(), path.clone());
+        in_bundle.push(BundleFile { path, sha256, bytes: bytes.len() as u64 });
     }
     let entry = code
         .files
@@ -1063,82 +1095,81 @@ fn video_bundle(
         .position(|one| one.path == code.entry)
         .map(|at| format!("{CODE}{}", named.files[at].0.path))
         .ok_or_else(|| site_page(format!("the bundle has no entry file {}", code.entry)))?;
-    let mut text = manifest_head(video, listed, &entry, options);
-    push_manifest_files(&mut text, &media, &in_bundle);
+    let text = json(&BundleManifest {
+        format: BUNDLE_FORMAT,
+        aula: options.aula.clone(),
+        id: id.clone(),
+        title: video.title.clone(),
+        description: listed.description.clone(),
+        language: video.language,
+        narrator: video.narrator.clone(),
+        pre_narrators: video.pre_narrators.clone(),
+        music: video.music.clone().map(|(track, seed)| BundleMusic { track, seed }),
+        views: listed.views.clone(),
+        chapters: listed.chapters,
+        entry,
+        media,
+        files: in_bundle,
+    });
     let manifest = hashed_name(MANIFEST, text.as_bytes());
     files.insert(0, file(format!("{folder}{manifest}"), SiteContent::Text(text)));
     Ok(VideoBundle { manifest, files })
 }
 
-/// A file of a video bundle in its manifest: its path from the folder of the bundle, its SHA-256
-/// and its size.
-struct ManifestFile {
-    path: String,
-    sha256: String,
-    bytes: usize,
+/// A file of a video bundle, in its manifest.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct BundleFile {
+    /// Its path from the folder of the bundle.
+    pub path: String,
+    /// Its SHA-256, in hex.
+    pub sha256: String,
+    /// Its size in bytes.
+    pub bytes: u64,
 }
 
-/// The JSON of the manifest of the bundle of `video` up to its `media`: the format, the version
-/// of aula, what a page shows of the video, and its entry file.
-fn manifest_head(
-    video: &PageVideo,
-    listed: &SiteListedVideo,
-    entry: &str,
-    options: &SiteFilesOptions,
-) -> String {
-    let mut out = format!("{{\"format\":{BUNDLE_FORMAT},\"aula\":");
-    push_string(&mut out, &options.aula);
-    out.push_str(",\"id\":");
-    push_string(&mut out, &video.video.id);
-    out.push_str(",\"title\":");
-    push_string(&mut out, &video.title);
-    out.push_str(",\"description\":");
-    push_option_string(&mut out, listed.description.as_deref());
-    out.push_str(",\"language\":");
-    push_string(&mut out, video.language.info().id);
-    out.push_str(",\"narrator\":");
-    push_string(&mut out, &video.narrator);
-    out.push_str(",\"preNarrators\":");
-    push_strings(&mut out, &video.pre_narrators);
-    out.push_str(",\"music\":");
-    match &video.music {
-        Some((track, seed)) => {
-            out.push_str("{\"track\":");
-            push_string(&mut out, track);
-            out.push_str(",\"seed\":");
-            push_string(&mut out, seed);
-            out.push('}');
-        }
-        None => out.push_str("null"),
-    }
-    out.push_str(",\"views\":");
-    push_strings(&mut out, &listed.views);
-    out.push_str(&format!(",\"chapters\":{},\"entry\":", listed.chapters));
-    push_string(&mut out, entry);
-    out
+/// The music of a video, in the manifest of its bundle.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct BundleMusic {
+    /// The id of the track of its bed.
+    pub track: String,
+    /// The seed that picks the takes of the track.
+    pub seed: String,
 }
 
-/// The end of a manifest: `media`, the file of each path that a scene imports, and `files`.
-fn push_manifest_files(out: &mut String, media: &[(&str, String)], files: &[ManifestFile]) {
-    out.push_str(",\"media\":{");
-    for (index, (imported, path)) in media.iter().enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        push_string(out, imported);
-        out.push(':');
-        push_string(out, path);
-    }
-    out.push_str("},\"files\":[");
-    for (index, ManifestFile { path, sha256, bytes }) in files.iter().enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        out.push_str("{\"path\":");
-        push_string(out, path);
-        out.push_str(&format!(",\"sha256\":\"{sha256}\",\"bytes\":{bytes}}}"));
-    }
-    out.push_str("]}");
+/// The manifest of the bundle of a video (`aula-bundle-<hash>.json`, in the folder of the video). Each
+/// path is from the folder of the bundle.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BundleManifest {
+    /// The format of the bundle (`BUNDLE_FORMAT`): the player refuses another.
+    pub format: u32,
+    /// The version of aula that made the bundle: the player refuses another.
+    pub aula: String,
+    /// The id of the video.
+    pub id: String,
+    /// Its title.
+    pub title: String,
+    /// The first paragraph of its text.
+    pub description: Option<String>,
+    /// The language of its narration.
+    pub language: NarrationLanguage,
+    /// The initial narrator.
+    pub narrator: String,
+    /// The voices that a host prepares before playback.
+    pub pre_narrators: Vec<String>,
+    /// Its music, when it has music.
+    pub music: Option<BundleMusic>,
+    /// Its views.
+    pub views: Vec<View>,
+    /// How many chapters it has.
+    pub chapters: u32,
+    /// The entry file.
+    pub entry: String,
+    /// The file of each path that a scene imports, by that path from the repository.
+    #[ts(type = "Readonly<Record<string, string>>")]
+    pub media: BTreeMap<String, String>,
+    /// Each other file of the folder.
+    pub files: Vec<BundleFile>,
 }
 
 /// What the player reads of the manifest of a video bundle, with each path from the folder of the
@@ -1173,17 +1204,12 @@ pub fn read_bundle(id: &str, manifest: &str, aula: &str) -> Result<BundleRead, D
             "aula {made} made the bundle of the video {id}, and this player is aula {aula}"
         )));
     }
-    let path = |value: &serde_json::Value| {
-        value.as_str().filter(|path| in_site(path)).map(str::to_owned).ok_or_else(not_manifest)
-    };
-    let media = json
-        .get("media")
-        .and_then(serde_json::Value::as_object)
-        .ok_or_else(not_manifest)?
-        .iter()
-        .map(|(imported, file)| Ok((imported.clone(), path(file)?)))
-        .collect::<Result<_, Diagnostic>>()?;
-    Ok(BundleRead { entry: path(json.get("entry").unwrap_or_default())?, media })
+    let BundleManifest { entry, media, .. } =
+        serde_json::from_value(json).map_err(|_| not_manifest())?;
+    if !std::iter::once(&entry).chain(media.values()).all(|path| in_site(path)) {
+        return Err(not_manifest());
+    }
+    Ok(BundleRead { entry, media: media.into_iter().collect() })
 }
 
 /// The scheme of the name by which the code of a bundle imports a package that the player
@@ -1201,7 +1227,7 @@ pub fn provided_file(package: &str) -> String {
 /// exports each name of `exports`. A worker resolves no bare name and reads no import map, so
 /// the code imports this file of its own bundle, and the bundle has the same bytes in every place.
 pub fn provided_module(package: &str, exports: &[String]) -> String {
-    let key = json_string(&format!("{PROVIDE}{package}"));
+    let key = json(&format!("{PROVIDE}{package}"));
     let mut names: Vec<&str> = exports.iter().map(String::as_str).collect();
     names.sort_unstable();
     names.dedup();
@@ -1211,9 +1237,7 @@ pub fn provided_module(package: &str, exports: &[String]) -> String {
         "// The package {package}, from the page that plays this bundle.\n\
          const provided = globalThis[Symbol.for({key})];\n\
          if (provided == null) throw new Error({});\n",
-        json_string(&format!(
-            "the page provides no {package}: the player of aula loads this bundle"
-        ))
+        json(&format!("the page provides no {package}: the player of aula loads this bundle"))
     );
     if !names.is_empty() {
         out.push_str(&format!("export const {{ {} }} = provided;\n", names.join(", ")));
@@ -1231,7 +1255,7 @@ pub fn provided_module(package: &str, exports: &[String]) -> String {
 pub fn link_bundle(code: &str, player: &[(String, String)]) -> String {
     let mut out = code.to_owned();
     for (package, target) in player {
-        out = out.replace(&json_string(&format!("{PROVIDE}{package}")), &json_string(target));
+        out = out.replace(&json(&format!("{PROVIDE}{package}")), &json(target));
     }
     out
 }
@@ -1240,7 +1264,7 @@ pub fn link_bundle(code: &str, player: &[(String, String)]) -> String {
 /// `paths`), under the title of each series in a library, else in one list.
 fn llms_sections(listing: &SiteListing, paths: &SitePaths) -> Vec<markdown::LlmsSection> {
     let article = |video: &SiteListedVideo| {
-        let at = video.views.iter().position(|view| view == "article")?;
+        let at = video.views.iter().position(|view| *view == View::Article)?;
         let pages = &paths.videos.iter().find(|one| one.id == video.id)?.views;
         pages.get(at).map(|page| page.href.clone())
     };
@@ -1276,50 +1300,19 @@ fn llms_sections(listing: &SiteListing, paths: &SitePaths) -> Vec<markdown::Llms
     }
 }
 
-/// `text` as a JSON string.
-fn push_string(out: &mut String, text: &str) {
-    out.push_str(&serde_json::to_string(text).unwrap_or_default());
-}
-
-/// `value` as JSON: its JSON string, or `null`.
-fn push_option_string(out: &mut String, value: Option<&str>) {
-    match value {
-        Some(text) => push_string(out, text),
-        None => out.push_str("null"),
-    }
-}
-
-/// `items` as a JSON array of strings.
-fn push_strings(out: &mut String, items: &[String]) {
-    out.push('[');
-    for (index, item) in items.iter().enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        push_string(out, item);
-    }
-    out.push(']');
-}
-
-/// A pinned file as JSON.
-fn push_pinned(out: &mut String, file: &PinnedFile) {
-    out.push_str("{\"host\":");
-    push_string(out, &file.host);
-    out.push_str(",\"name\":");
-    push_string(out, &file.name);
-    out.push_str(&format!(",\"bytes\":{},\"sha256\":", file.bytes));
-    push_string(out, &file.sha256);
-    out.push('}');
+/// Adds `value` as JSON.
+fn push_json(out: &mut String, value: &(impl Serialize + ?Sized)) {
+    out.push_str(&json(value));
 }
 
 /// A page path as JSON.
 fn push_page_path(out: &mut String, page: &crate::PagePath) {
     out.push_str("{\"href\":");
-    push_string(out, &page.href);
+    push_json(out, &page.href);
     out.push_str(",\"file\":");
-    push_string(out, &page.file);
+    push_json(out, &page.file);
     out.push_str(",\"root\":");
-    push_string(out, &page.root);
+    push_json(out, &page.root);
     out.push('}');
 }
 
@@ -1331,7 +1324,7 @@ fn push_paths(out: &mut String, paths: &SitePaths) {
             out.push(',');
         }
         out.push_str("{\"id\":");
-        push_string(out, &series.id);
+        push_json(out, &series.id);
         out.push_str(",\"page\":");
         push_page_path(out, &series.page);
         out.push('}');
@@ -1342,7 +1335,7 @@ fn push_paths(out: &mut String, paths: &SitePaths) {
             out.push(',');
         }
         out.push_str("{\"id\":");
-        push_string(out, &video.id);
+        push_json(out, &video.id);
         out.push_str(",\"views\":[");
         for (at, view) in video.views.iter().enumerate() {
             if at > 0 {
@@ -1351,9 +1344,9 @@ fn push_paths(out: &mut String, paths: &SitePaths) {
             push_page_path(out, view);
         }
         out.push_str("],\"bundle\":");
-        push_string(out, &video.bundle);
+        push_json(out, &video.bundle);
         out.push_str(",\"manifest\":");
-        push_string(out, &video.manifest);
+        push_json(out, &video.manifest);
         out.push('}');
     }
     out.push_str("],\"hosted\":[");
@@ -1362,13 +1355,13 @@ fn push_paths(out: &mut String, paths: &SitePaths) {
             out.push(',');
         }
         out.push_str("{\"path\":");
-        push_string(out, &file.path);
+        push_json(out, &file.path);
         out.push_str(",\"url\":");
-        push_string(out, &file.url);
+        push_json(out, &file.url);
         out.push_str(",\"key\":");
-        push_string(out, &file.key);
+        push_json(out, &file.key);
         out.push_str(&format!(",\"bytes\":{},\"sha256\":", file.bytes));
-        push_string(out, &file.sha256);
+        push_json(out, &file.sha256);
         out.push('}');
     }
     out.push_str("]}");
@@ -1382,15 +1375,15 @@ fn push_catalog(out: &mut String) {
             out.push(',');
         }
         out.push_str("{\"language\":");
-        push_string(out, language.id);
+        push_json(out, language.id);
         out.push_str(",\"tag\":");
-        push_string(out, language.tag);
+        push_json(out, language.tag);
         out.push_str(",\"locales\":");
         let locales: Vec<String> =
             language.locales.iter().map(|locale| (*locale).to_owned()).collect();
-        push_strings(out, &locales);
+        push_json(out, &locales);
         out.push_str(",\"defaultVoice\":");
-        push_string(out, language.default_voice);
+        push_json(out, language.default_voice);
         out.push('}');
     }
     out.push_str("],\"voices\":[");
@@ -1399,9 +1392,9 @@ fn push_catalog(out: &mut String) {
             out.push(',');
         }
         out.push_str("{\"id\":");
-        push_string(out, voice.id);
+        push_json(out, voice.id);
         out.push_str(",\"family\":");
-        push_string(
+        push_json(
             out,
             match voice.family {
                 catalog::Family::Aula => "aula",
@@ -1409,11 +1402,11 @@ fn push_catalog(out: &mut String) {
             },
         );
         out.push_str(",\"locale\":");
-        push_string(out, voice.locale);
+        push_json(out, voice.locale);
         out.push_str(",\"name\":");
-        push_string(out, voice.name);
+        push_json(out, voice.name);
         out.push_str(",\"gender\":");
-        push_string(
+        push_json(
             out,
             match voice.gender {
                 catalog::Gender::Female => "female",
@@ -1421,18 +1414,18 @@ fn push_catalog(out: &mut String) {
             },
         );
         out.push_str(",\"description\":");
-        push_string(out, voice.description);
+        push_json(out, voice.description);
         out.push_str(",\"license\":");
-        push_string(out, voice.license);
+        push_json(out, voice.license);
         out.push_str(",\"notice\":");
         match voice.notice() {
-            Some(notice) => push_string(out, notice),
+            Some(notice) => push_json(out, notice),
             None => out.push_str("null"),
         }
         out.push_str(",\"prepare\":");
         match voice.prepare {
-            Some(catalog::Prepare::Engine) => push_string(out, "engine"),
-            Some(catalog::Prepare::Server) => push_string(out, "server"),
+            Some(catalog::Prepare::Engine) => push_json(out, "engine"),
+            Some(catalog::Prepare::Server) => push_json(out, "server"),
             None => out.push_str("null"),
         }
         out.push_str(",\"files\":[");
@@ -1440,7 +1433,7 @@ fn push_catalog(out: &mut String) {
             if at > 0 {
                 out.push(',');
             }
-            push_pinned(out, file);
+            push_json(out, file);
         }
         out.push_str("]}");
     }
@@ -1457,13 +1450,13 @@ fn push_catalog(out: &mut String) {
             out.push(',');
         }
         out.push_str("{\"language\":");
-        push_string(out, language.info().id);
+        push_json(out, language.info().id);
         out.push_str(",\"files\":[");
         for (at, file) in files.iter().enumerate() {
             if at > 0 {
                 out.push(',');
             }
-            push_pinned(out, file);
+            push_json(out, file);
         }
         out.push_str("]}");
     }
@@ -1473,20 +1466,20 @@ fn push_catalog(out: &mut String) {
             out.push(',');
         }
         out.push_str("{\"id\":");
-        push_string(out, track.id);
+        push_json(out, track.id);
         out.push_str(",\"instruments\":[");
         for (at, instrument) in track.instruments.iter().enumerate() {
             if at > 0 {
                 out.push(',');
             }
             out.push_str("{\"name\":");
-            push_string(out, instrument.name);
+            push_json(out, instrument.name);
             out.push_str(",\"takes\":[");
             for (take, file) in instrument.takes.iter().enumerate() {
                 if take > 0 {
                     out.push(',');
                 }
-                push_pinned(out, &pinned_file(file));
+                push_json(out, &pinned_file(file));
             }
             out.push_str("]}");
         }
@@ -1513,12 +1506,12 @@ fn push_catalog(out: &mut String) {
 fn site_list_json(listing: &SiteListing, paths: &SitePaths, files: &[String]) -> String {
     let mut out = String::new();
     out.push_str("{\"root\":");
-    push_string(&mut out, listing.root.name());
+    push_json(&mut out, &listing.root);
     out.push_str(",\"title\":");
-    push_string(&mut out, &listing.title);
+    push_json(&mut out, &listing.title);
     if listing.description_present {
         out.push_str(",\"description\":");
-        push_option_string(&mut out, listing.description.as_deref());
+        push_json(&mut out, &listing.description);
     }
     out.push_str(",\"series\":[");
     for (index, series) in listing.series.iter().enumerate() {
@@ -1526,12 +1519,12 @@ fn site_list_json(listing: &SiteListing, paths: &SitePaths, files: &[String]) ->
             out.push(',');
         }
         out.push_str("{\"id\":");
-        push_string(&mut out, &series.id);
+        push_json(&mut out, &series.id);
         out.push_str(",\"title\":");
-        push_string(&mut out, &series.title);
+        push_json(&mut out, &series.title);
         if series.description_present {
             out.push_str(",\"description\":");
-            push_option_string(&mut out, series.description.as_deref());
+            push_json(&mut out, &series.description);
         }
         out.push_str(",\"videos\":[");
         for (at, video) in series.videos.iter().enumerate() {
@@ -1539,13 +1532,13 @@ fn site_list_json(listing: &SiteListing, paths: &SitePaths, files: &[String]) ->
                 out.push(',');
             }
             out.push_str("{\"id\":");
-            push_string(&mut out, &video.id);
+            push_json(&mut out, &video.id);
             out.push_str(",\"title\":");
-            push_string(&mut out, &video.title);
+            push_json(&mut out, &video.title);
             out.push_str(",\"description\":");
-            push_option_string(&mut out, video.description.as_deref());
+            push_json(&mut out, &video.description);
             out.push_str(&format!(",\"chapters\":{},\"views\":", video.chapters));
-            push_strings(&mut out, &video.views);
+            push_json(&mut out, &video.views);
             out.push('}');
         }
         out.push_str("]}");
@@ -1555,7 +1548,7 @@ fn site_list_json(listing: &SiteListing, paths: &SitePaths, files: &[String]) ->
     out.push_str(",\"catalog\":");
     push_catalog(&mut out);
     out.push_str(",\"files\":");
-    push_strings(&mut out, files);
+    push_json(&mut out, files);
     out.push('}');
     out
 }
@@ -2012,7 +2005,7 @@ mod tests {
             video: false,
             base: Some("/players/0.34.0/".into()),
             head: String::new(),
-            data: PageData {
+            data: PlayerPageData {
                 list: "/v/k3j9/site.json".into(),
                 weights_url: "https://host.example/w".into(),
                 weights: pinned("w", "ab"),
@@ -2035,7 +2028,7 @@ mod tests {
             video: false,
             base: None,
             head: String::new(),
-            data: PageData {
+            data: PlayerPageData {
                 list: "site-1.json".into(),
                 weights_url: "w".into(),
                 weights: pinned("w", "ab"),
@@ -2059,7 +2052,7 @@ mod tests {
             video: false,
             base: None,
             head: String::new(),
-            data: PageData {
+            data: PlayerPageData {
                 list: list.into(),
                 weights_url: "w".into(),
                 weights: pinned("w", "ab"),
