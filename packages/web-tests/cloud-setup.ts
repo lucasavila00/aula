@@ -26,7 +26,7 @@ import { fileURLToPath } from "node:url";
 import { type BrowserContext, expect, test as base } from "@playwright/test";
 
 import { AULA } from "../aula-cli/test/program.ts";
-import { PROGRAM_TARGET } from "../dev-scripts/program-target.ts";
+import { SERVER_TARGET } from "../dev-scripts/program-target.ts";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const REALMS = fileURLToPath(new URL("keycloak", import.meta.url));
@@ -258,7 +258,7 @@ async function speechServer(): Promise<{
   calls: SpeechCall[];
   [Symbol.asyncDispose]: () => Promise<void>;
 }> {
-  const program = join(ROOT, "target", PROGRAM_TARGET, "release/phonon-native-en");
+  const program = join(ROOT, "target", SERVER_TARGET, "release/phonon-native-en");
   const phonon = await started(program, ["127.0.0.1:0", ASSETS], {}, "listening on ", () => undefined);
   const origin = /listening on (\S+)/.exec(phonon.output)?.[1] ?? "";
   const calls: SpeechCall[] = [];

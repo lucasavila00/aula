@@ -6,7 +6,7 @@ The `aula` command of [aula](https://github.com/lucasavila00/aula): it runs chap
 
 ## The program
 
-aula is a native program for Linux x64. On Windows it runs in WSL. This package does not have the program: its `aula` command runs `aula-<version>` from `PATH`, where `<version>` is the version of the package. The program and its SHA-256 are in the [GitHub release](https://github.com/lucasavila00/aula/releases) of the version. When the program is not there, the command prints its address and what to do.
+aula is a native program for Linux (x64 and arm64) and for macOS 15 or later on Apple silicon. On Windows it runs in WSL. This package does not have the program: its `aula` command runs `aula-<version>` from `PATH`, where `<version>` is the version of the package. The program and its SHA-256 are in the [GitHub release](https://github.com/lucasavila00/aula/releases) of the version. When the program is not there, the command prints its address and what to do.
 
 The package also has the web player of the version (`dist/web/`), for a host such as aula-cloud.
 
