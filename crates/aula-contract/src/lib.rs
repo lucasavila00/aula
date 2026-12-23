@@ -26,7 +26,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Number;
+use serde_json::json;
+use sha2::{Digest as _, Sha256};
 use ts_rs::TS;
 
 /// The number of the contract that this source follows.
@@ -213,19 +214,39 @@ pub struct BuildCue {
 }
 
 /// What a cue says, for each voice.
-// The hash of a cue is that of its JSON, with the names in this order.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct BuildCueKey {
-    build: String,
+    /// The SHA-256 of the engine and of the pins of its weights.
+    pub build: String,
     /// The language of the text.
     pub language: CueLanguage,
-    plain: Vec<String>,
-    #[ts(type = "number")]
-    sentence_pause: Number,
-    #[ts(type = "Array<number>")]
-    sentences: Vec<Number>,
-    words: Vec<String>,
+    /// The plain text of each word.
+    pub plain: Vec<String>,
+    /// The seconds between two sentences.
+    pub sentence_pause: f64,
+    /// The first word of each sentence.
+    pub sentences: Vec<u32>,
+    /// The words, with their readings.
+    pub words: Vec<String>,
+}
+
+/// The hash of the cue `key` in the voice `voice`. No voice: the kept time of the predicted clock.
+///
+/// It is the SHA-256, in lowercase hex, of the text that `JSON.stringify` of JavaScript writes for
+/// `{ key, voice }`, with the names of each object in order.
+pub fn cue_hash(key: &BuildCueKey, voice: Option<&str>) -> String {
+    let canonical = format!(
+        r#"{{"key":{{"build":{},"language":{},"plain":{},"sentencePause":{},"sentences":{},"words":{}}},"voice":{}}}"#,
+        json!(key.build),
+        json!(key.language),
+        json!(key.plain),
+        ryu_js::Buffer::new().format(key.sentence_pause),
+        json!(key.sentences),
+        json!(key.words),
+        json!(voice)
+    );
+    format!("{:x}", Sha256::digest(canonical))
 }
 
 /// The language of a cue.
@@ -402,3 +423,6 @@ pub struct AulaPlayerFile {
     /// The SHA-256 of its bytes.
     pub sha256: String,
 }
+
+#[cfg(test)]
+mod tests;

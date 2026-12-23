@@ -12,6 +12,7 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 
 import type { Assets, AssetsCapability } from "../src/files.ts";
+import type { BuildCueKey } from "../src/contract.ts";
 import type { PinnedFile } from "../src/generated/interfaces/aula-engine-site.js";
 import { getEngineMemoized, textEngine } from "../src/load.ts";
 import { memoryStorage, type RunStorageCapability } from "../src/run-storage.ts";
@@ -57,6 +58,20 @@ const bag: PageBag = Capabilities.create<AssetsCapability | RunStorageCapability
   },
   tex: importTex,
 });
+
+/** The hash of the cue `key` in the voice `voice`, from the engine. */
+export async function cueHash(voice: string, key: BuildCueKey): Promise<string> {
+  const { build, language, plain, sentencePause, sentences, words } = key;
+  const { tts } = await getEngineMemoized(bag);
+  return tts.cueHash(build, {
+    voice,
+    language,
+    words: [...words],
+    plain: [...plain],
+    sentences: Uint32Array.from(sentences),
+    sentencePause,
+  });
+}
 
 /** The bag of a page, with the G2P of each language in its engine: each call of a process or a Vitest worker
  * gives the same bag. */

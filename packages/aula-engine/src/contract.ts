@@ -5,14 +5,7 @@
 
 import { printErrors } from "@beff/client";
 
-import {
-  type BuildCueKey,
-  CONTRACT,
-  HOST_FILE,
-  type HostData,
-  type LiteStart,
-  type PlayerMessage,
-} from "./generated/contract.ts";
+import { CONTRACT, HOST_FILE, type HostData, type LiteStart, type PlayerMessage } from "./generated/contract.ts";
 import { Parsers } from "./parsers.ts";
 
 export * from "./generated/contract.ts";
@@ -71,14 +64,4 @@ export function readPlayerMessage(value: unknown): PlayerMessage | null | undefi
   if (contractOf(value) !== CONTRACT) return null;
   const message = Parsers.PlayerMessage.safeParse(value);
   return message.success ? message.data : null;
-}
-
-/** Canonical JSON in lexicographic property order, with the same hash as the engine. */
-export async function cueHash(
-  voice: string,
-  { build, language, plain, sentencePause, sentences, words }: BuildCueKey,
-): Promise<string> {
-  const json = JSON.stringify({ key: { build, language, plain, sentencePause, sentences, words }, voice });
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(json));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }

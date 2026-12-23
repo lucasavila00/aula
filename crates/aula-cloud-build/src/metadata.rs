@@ -7,21 +7,12 @@ use std::mem;
 use std::path::Path;
 
 use aula_contract::{
-    BuildBuilt, BuildCue, BuildCueKey, BuildFailed, BuildMetadata, BuildVideo, CONTRACT, Finding,
-    MissingCue,
+    BuildBuilt, BuildCue, BuildFailed, BuildMetadata, BuildVideo, CONTRACT, Finding, MissingCue,
+    cue_hash,
 };
-use serde::Serialize;
 use serde_json::Value;
-use sha2::{Digest as _, Sha256};
 
 use crate::{Failure, Step, StepTime};
-
-/// A cue in one voice: what the hash is made of.
-#[derive(Serialize)]
-struct Cue<'a> {
-    key: &'a BuildCueKey,
-    voice: &'a str,
-}
 
 /// The metadata file, as the program wrote it.
 pub struct Read(BuildMetadata);
@@ -122,8 +113,7 @@ pub fn cues(metadata: &BuildBuilt) -> Result<Vec<MissingCue>, Failure> {
             return Err(Failure::failed(format!("invalid cue of {video}")));
         };
         for voice in *voices {
-            let json = serde_json::to_vec(&Cue { key, voice }).map_err(Failure::stopped)?;
-            let hash = format!("{:x}", Sha256::digest(json));
+            let hash = cue_hash(key, Some(voice));
             if hashes.insert(hash.clone()) {
                 cues.push(MissingCue { hash, key: key.clone(), voice: voice.clone() });
             }

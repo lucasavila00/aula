@@ -6,7 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import { buffer } from "node:stream/consumers";
 
-import { type BuildBuilt, cueHash } from "aula-engine/contract";
+import type { BuildBuilt } from "aula-engine/contract";
+import { cueHash } from "aula-engine/test";
 import { assetCache } from "aula-voice/program";
 import { expect, test } from "vitest";
 
