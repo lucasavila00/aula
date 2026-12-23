@@ -5,7 +5,8 @@
 // (a test) has none: its hosted files come from aula's host.
 
 import type { Capabilities } from "@beff/diy";
-import { type AssetsCapability, once, type RunStorageCapability, settled } from "aula-engine";
+import { once, type RunStorageCapability, settled } from "aula-engine";
+import type { SiteCapability } from "aula-project/program";
 import type { FsCapability } from "aula-voice/program";
 
 const KEY = "cloud";
@@ -14,7 +15,7 @@ const KEY = "cloud";
  * `runStorage`. A folder with no aula.json, or with one that does not load, has none: the load of
  * the root gives that error. */
 export function startCloud(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<FsCapability | RunStorageCapability | SiteCapability>,
   cwd: string,
   folder: string,
 ): Promise<string | null | undefined> {

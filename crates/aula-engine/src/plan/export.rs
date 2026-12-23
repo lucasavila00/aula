@@ -48,7 +48,7 @@ fn check_out(out: &str) -> Result<(), Diagnostic> {
 
 /// The absolute path of `out` in `cwd` (as `path.resolve`, for `/` paths).
 fn resolve(cwd: &str, out: &str) -> String {
-    crate::paths::resolve(cwd, out)
+    aula_site::paths::resolve(cwd, out)
 }
 
 /// The scene files of `chapters` in `work` (`export-scenes`).

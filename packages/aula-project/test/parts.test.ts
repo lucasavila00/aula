@@ -36,12 +36,12 @@ async function findingsOf(files: Record<string, string>): Promise<Diagnostic[]> 
   const bundle = await bundled(files);
   await using runStorage = memoryStorage();
   const maps = getSourceMapsMemoized(Capabilities.create<RunStorageCapability>({ runStorage }));
-  const aula = import.meta.resolve("@beff/aula");
   const modules = await writtenBundle(
     DISK,
     folder.path,
     bundle.files,
-    { "@beff/aula": aula, "@beff/aula-method": aula },
+    // Vitest finds the provided packages (vitest.config.ts).
+    (code) => code,
     (url) => import(/* @vite-ignore */ url),
     // The frames of the files map to the files of the tree, as in `aula build`.
     (at, map) => {

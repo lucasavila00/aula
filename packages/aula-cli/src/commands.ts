@@ -64,7 +64,7 @@ import {
   videoTimeline,
 } from "aula-video";
 import { thumbnailModule, thumbnailScene } from "aula-project";
-import { diskPath } from "aula-project/program";
+import { diskPath, type SiteCapability } from "aula-project/program";
 import type { FsCapability } from "aula-voice/program";
 import type { DrawCapability, EnvCapability, FfmpegCapability, RepositoryModulesCapability } from "./capabilities.ts";
 
@@ -283,6 +283,7 @@ export async function checkRepository(
     | RunStorageCapability
     | LogCapability
     | RepositoryModulesCapability
+    | SiteCapability
   >,
   cwd: string,
   folder: string,
@@ -722,13 +723,13 @@ async function previewThumbnail(
  * clean picture and an SRT file next to `file`
  * (its name with `.srt` in place of `.mp4`); `"off"` none. It keeps no narration. The voice is
  * `--voice` (`givenVoice`) when given, else the initial narrator, checked by
- * `run-voice`. Its notice, and the notice of the video, are `run-notice`: the log prints the
+ * `runVoice` of `Site`. Its notice, and the notice of the video, are `run-notice`: the log prints the
  * notice of the voice when its licence needs one. The engine's `exportPlan` gives the files and
  * the ffmpeg arguments; the file has the notice in its `comment` and `copyright` tags. With
  * `hostUrl` (`--host-url`), the speech of each cue is the finished cue of the host, and the host
  * keeps the video of each chapter by its hash: a chapter that it has is not drawn. */
 export async function exportVideo(
-  capabilities: Capabilities<Draw | DrawCapability | FfmpegCapability | HttpCapability>,
+  capabilities: Capabilities<Draw | DrawCapability | FfmpegCapability | HttpCapability | SiteCapability>,
   repository: string,
   project: ResolvedVideo,
   out: string,
@@ -740,11 +741,15 @@ export async function exportVideo(
 ): Promise<boolean> {
   const engine = await getEngineMemoized(capabilities);
   const file = planned(capabilities, () => engine.engine.exportPath(repository, out));
-  const chosen = planned(capabilities, () =>
-    engine.site.runVoice(givenVoice, project.theme.narration.narrator, project.language, hostUrl != null),
+  const chosen = capabilities.site.runVoice(
+    givenVoice,
+    project.theme.narration.narrator,
+    project.language,
+    hostUrl != null,
   );
-  const voice = chosen.id;
-  if (chosen.notice != null) capabilities.log.out(chosen.notice);
+  if (chosen._tag === "Left") throw new Problems([chosen.left]);
+  const voice = chosen.right.id;
+  if (chosen.right.notice != null) capabilities.log.out(chosen.right.notice);
   const names = chapterNames(project);
   // The checks of `aula check` first: an error means no output (ADR 10). Warnings print, and do
   // not stop it.

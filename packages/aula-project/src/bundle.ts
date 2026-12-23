@@ -13,7 +13,6 @@ import type { BuildOptions, BuildResult, Metafile, Plugin } from "esbuild-wasm";
 import {
   assetModule,
   type BundleGraph,
-  type SiteCode,
   type ImportProblem,
   isAssetFile,
   isModuleFile,
@@ -27,6 +26,8 @@ import {
   parseJson,
 } from "aula-engine";
 import { printErrors } from "@beff/client";
+
+import type { SiteCode } from "./site.ts";
 
 import { type PackageExports, type PackageJson, Parsers } from "./parsers.ts";
 import { BROWSER_TARGETS } from "./browsers.ts";
@@ -89,12 +90,12 @@ export type ImportMap = Readonly<Record<string, string>>;
 const PROVIDED: readonly string[] = ["@beff/aula", "@beff/aula-method"];
 
 /** The names by which a `WorkspaceBundle` imports the packages that the player provides. Each host
- * links them to its own module URLs when it writes the files (`link-bundle` of the engine). */
+ * links them to its own module URLs when it writes the files (`linkBundle` of `Site`). */
 export const PROVIDED_IMPORTS: ImportMap = Object.fromEntries(PROVIDED.map((name) => [name, `aula-provide:${name}`]));
 
 /** The canonical prebuilt bundle of a workspace, consumed identically by `aula build` and the other
  * commands: its files, with the canonical `PROVIDED_IMPORTS` externals, which each host links to
- * its own URLs (`link-bundle` of the engine) when it writes them. */
+ * its own URLs (`linkBundle` of `Site`) when it writes them. */
 export interface WorkspaceBundle extends Omit<Bundle, "inputs"> {
   /** The workspace folder or zip name. */
   name: string;
@@ -427,17 +428,15 @@ export function lazyOutputs(metafile: Metafile, entry: string): Map<string, stri
   );
 }
 
-/** The code of `bundle` for the engine (`site-files`): each output file with its text, its source
+/** The code of `bundle` for `siteFiles` of `Site`: each output file with its text, its source
  * map, the module whose `import()` it is the entry of, the files that it imports with an `import`
  * statement and the modules of the tree in it; and the modules that each module of the
  * tree imports with `import()`; and each package that the player provides with the names that
- * it exports (`provided`, by package: the list of the player's build); and the bytes of each
- * file that a scene imports (`media`). The engine finds the files of the bundle of each video, gives
+ * it exports (`provided`, by package: the list of the player's build). `siteFiles` finds the files of the bundle of each video, gives
  * each its name, and writes a module of its own for each provided package. */
 export function siteCode(
   { metafile, entry, files: outputs }: Pick<Bundle, "metafile" | "entry" | "files">,
   provided: Readonly<Record<string, PlayerModule>>,
-  media: ReadonlyMap<string, Uint8Array>,
 ): SiteCode {
   const textOf = new Map(outputs.map((file) => [file.path, file]));
   const lazy = lazyOutputs(metafile, entry);
@@ -450,7 +449,7 @@ export function siteCode(
     return [
       {
         path,
-        ...(module == null ? {} : { module }),
+        module,
         imports: output.imports
           .filter((one) => one.kind === "import-statement" && one.external !== true)
           .map((one) => own(`/${one.path}`)),
@@ -463,18 +462,16 @@ export function siteCode(
   const lazyImports = Object.entries(metafile.inputs).flatMap(([input, { imports }]) => {
     const module = treePath(input);
     const dynamic = imports.filter((one) => one.kind === "dynamic-import").flatMap((one) => treePath(one.path) ?? []);
-    return module == null || dynamic.length === 0 ? [] : [{ module, imports: dynamic }];
+    return module == null || dynamic.length === 0 ? [] : [[module, dynamic] as const];
   });
-  const packages = Object.keys(PROVIDED_IMPORTS).map((name) => ({
-    name,
-    exports: (provided[name] ?? fault(`the player provides no ${name}`)).exports,
-  }));
+  const packages = Object.keys(PROVIDED_IMPORTS).map(
+    (name) => [name, (provided[name] ?? fault(`the player provides no ${name}`)).exports] as const,
+  );
   return {
     entry,
     files,
     lazy: lazyImports,
     provided: packages,
-    media: [...media].map(([path, bytes]) => ({ path, bytes })),
   };
 }
 

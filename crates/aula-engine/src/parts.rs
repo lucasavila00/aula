@@ -12,7 +12,7 @@ use crate::bindings::exports::aula::engine::engine::{
     BundleGraph, BundleVideo, RepositoryFacts, RepositoryFile, RepositoryImport, RepositoryInfo,
     RepositoryModule, RepositoryVideo, TreeFile,
 };
-use crate::paths::{relative, resolve};
+use aula_site::paths::{relative, resolve};
 
 /// The error `chapter-static-import` of each of `videos` (see `static-chapters` in the WIT).
 pub(crate) fn static_chapters(graph: &BundleGraph, videos: &[BundleVideo]) -> Vec<Vec<Diagnostic>> {
@@ -178,8 +178,8 @@ pub(crate) fn part_findings(
     let named = |d: Diagnostic, base: &str| -> Diagnostic {
         let mut x = crate::convert::from_wit(d);
         if let Some(at) = &x.location {
-            let full = crate::paths::resolve(base, &at.file);
-            let file = crate::paths::relative(folder, &full);
+            let full = aula_site::paths::resolve(base, &at.file);
+            let file = aula_site::paths::relative(folder, &full);
             x.location = Some(d::Location::new(file, at.line, at.col));
         }
         crate::convert::diagnostic(&x)

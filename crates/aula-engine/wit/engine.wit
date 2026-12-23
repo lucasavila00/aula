@@ -113,8 +113,6 @@ interface files {
   read: func(path: string) -> result<option<list<u8>>, string>;
   /// Writes `bytes` to `path` atomically: a temporary sibling folder, then a rename into place.
   write-atomic: func(path: string, bytes: list<u8>) -> result<_, string>;
-  /// The names of the entries of `folder`, or none when there is no such folder.
-  %list: func(folder: string) -> result<option<list<string>>, string>;
 }
 
 interface engine {
@@ -2440,46 +2438,6 @@ interface site {
   enum view-name { video, article, slides }
   /// What a site's entry module exports: a library, a series or one video.
   enum site-root { library, series, video }
-  /// A series of a site's repository, for `site-files`.
-  record site-source-series {
-    id: string,
-    title: string,
-    description: option<string>,
-    /// True when the JSON has a `description` key (a null, not an absent field).
-    description-present: bool,
-  }
-  /// What a site's repository is, for `site-files`.
-  record site-source {
-    root: site-root,
-    title: string,
-    description: option<string>,
-    /// True when the JSON has a `description` key (a null, not an absent field).
-    description-present: bool,
-    language: narration-language,
-    series: list<site-source-series>,
-  }
-  /// The music of a page's video: the track of its bed and the seed that picks its takes.
-  record page-music { track: string, seed: string }
-  /// A video of a repository, as the shell reads it, for `site-files`: its id, title, series, first
-  /// paragraph, chapters and what its theme asks the site to show and load.
-  record site-source-video {
-    id: string,
-    title: string,
-    series: string,
-    description: option<string>,
-    /// The module of each of its chapters, from the repository.
-    chapters: list<string>,
-    /// True when its theme shows its article page.
-    article: bool,
-    /// True when its theme shows its slides page.
-    slides: bool,
-    notice: option<string>,
-    language: narration-language,
-    narrator: string,
-    pre-narrators: list<string>,
-    music: option<page-music>,
-    file: string,
-  }
   /// A video in the site list: its id, its title, its description, its chapter count and its
   /// views.
   record site-list-video {
@@ -2508,77 +2466,10 @@ interface site {
     catalog: narration-catalog,
     files: list<string>,
   }
-  /// A file of the code of the repository's bundle: its path in the bundle, the module of the repository whose
-  /// `import()` it is the entry of (none: the entry file or a chunk of shared code), the files of
-  /// the bundle that it imports with an `import` statement, the modules of the repository in it, its text
-  /// and its source map.
-  record code-output { path: string, module: option<string>, imports: list<string>, inputs: list<string>, code: string, map: string }
-  /// A file that a scene imports: its path from the repository, and its bytes.
-  record media-file { path: string, bytes: list<u8> }
-  /// A module of the repository and the modules that it imports with `import()`.
-  record lazy-imports { module: string, imports: list<string> }
-  /// A package that the player provides, and the names that it exports.
-  record provided-package { name: string, exports: list<string> }
-  /// The code of the repository's bundle: its entry file, each of its files, the `import()` of each
-  /// module, the packages that the player provides, and each file that a scene imports. The bundle of a video has the entry file,
-  /// the lazy parts of the video, the files that they import, and a module of its own for each
-  /// provided package.
-  record site-code { entry: string, files: list<code-output>, lazy: list<lazy-imports>, provided: list<provided-package>, media: list<media-file> }
   /// The program that serves a site: a static host (`aula build`), a host that follows the contract
   /// of aula-cloud (`aula build --json-metadata`), with the URL of its host data from the site root
   /// (`aula-host.json`).
   variant site-host { static-host, cloud(string) }
-  /// What a site is made with besides its videos and its page: its base path (none: each page
-  /// has its own), the code of its repository, the voices of
-  /// `bundle.voices` of `aula.json` (none: every voice of the catalog; the default voice of the
-  /// language is in every site, and its file is the page's weight file), and whether the
-  /// page loads the hosted files from the site's copies. The stems are in the
-  /// catalog (`catalog`). `aula` is the version of aula that makes the site: each video bundle
-  /// names it. `cloud` is the aula-cloud install of the root (`cloud` of `aula.json`): the page loads
-  /// the hosted files that are not in the site from it, and the copies come from it. `host`
-  /// is the program that serves the site.
-  record site-files-options {
-    base: option<string>,
-    code: site-code,
-    bundled: option<bundled-voices>,
-    local-assets: bool,
-    cloud: option<string>,
-    host: site-host,
-    aula: string,
-  }
-  /// Where a copied file comes from: the built page, or the repository (an imported file of a scene).
-  enum file-repository { page, repository }
-  /// A copy of a file of the page or of the repository, at `file` there.
-  record copy-file { source: file-repository, file: string }
-  /// Where the bytes of a file of a site come from: a page or a made text, a copy, a copy of a
-  /// hosted file (read from its host through the asset cache), or the text of `code` of the result
-  /// at this path: the bundles of many videos can have it.
-  variant site-content { text(string), copy(copy-file), hosted(hosted-file), code(string) }
-  /// A file of a site: its path from the site root (the ids as written), its media type and its
-  /// content.
-  record site-file { path: string, content-type: string, content: site-content }
-  /// The text of a file of the code of the bundles: its path in the folder `code/`, and its text.
-  record code-text { path: string, text: string }
-
-  /// The files of the site of the raw `videos` of its repository and `source`, with the built page `page` (its `index.html`, a template with the slots
-  /// `{{aula:lang}}`, `{{aula:title}}` and `{{aula:data}}`), whose files are `page-files`. Each
-  /// page is a `player-page`. The name of each file but a page, `llms.txt` and a copy of the page's or
-  /// of a host has the start of the SHA-256 of its bytes: `<name>-<hash>.<ext>`. The site list and `llms.txt` are text of this call. With no videos,
-  /// the site has no files. An error when the page is not the template of
-  /// this version, when `--base` does not start and end with `/`, when a video needs a voice
-  /// that the site does not bundle, or when `narrator` is not a voice of the language of the site.
-  /// `built` is what the site is: `aula build` writes it in its metadata file.
-  record site-files-result { files: list<site-file>, code: list<code-text>, copied: u32, built: site-built }
-  /// A video of a built site: its id, title, first paragraph, chapter count, and the path of the
-  /// page of its player from the site root (it ends with `/`).
-  record built-video { id: string, title: string, description: option<string>, chapters: u32, page: string }
-  /// A series of a built site: its title and the ids of its videos, in order.
-  record built-series { title: string, videos: list<string> }
-  /// What a site is: what its root is, each series that has a video, each video in the order of
-  /// the site, and each hosted file that a player of the site can load (the voices of the site in
-  /// the language of each video, and the stems).
-  record site-built { root: site-root, series: list<built-series>, videos: list<built-video>, hosted: list<hosted-file> }
-  site-files: func(videos: list<site-source-video>, source: site-source, page: string, page-files: list<string>, options: site-files-options) -> result<site-files-result, diagnostic>;
   /// The data of a page (`PageData` of aula-project): the URL of its site list and of its weight
   /// file (from the site root, or absolute), the pin of the weight file (the file of the
   /// language's default voice), its language, the live voices, and the program that serves
@@ -2612,23 +2503,6 @@ interface site {
   /// manifest, when its `format` is not one that this engine reads, or when another version of
   /// aula made it.
   read-bundle: func(id: string, manifest: string, aula: string) -> result<bundle-read, diagnostic>;
-  /// `code`, a file of the code of a bundle, with each package that the player provides linked
-  /// to its module: `player` gives the name of each package (`@beff/aula`) and the URL of its
-  /// module. The bundler writes the import of such a package as `aula-provide:<name>`. The lines
-  /// stay where they are, for the source map.
-  link-bundle: func(code: string, player: list<tuple<string, string>>) -> string;
-  /// The files that an earlier `aula build` wrote in the folder `out` and their parent folders,
-  /// deepest first. The folders to remove are those that hold removed files; a folder is removed
-  /// only when it is empty. The folder is read through the `files` import. An error when a site
-  /// bundle is not one of this version or names a file out of the folder.
-  earlier-files: func(out: string) -> result<site-removal, diagnostic>;
-  /// The files to remove before a site is written, and their parent folders, deepest first.
-  record site-removal { files: list<string>, folders: list<string> }
-  /// An error when the output folder and the repository folder hold each other (`site-out` of the
-  /// engine). `aula build` checks its two folders with it.
-  site-out: func(repository: string, out: string) -> result<_, diagnostic>;
-  /// The line that prints after `aula build` wrote the site: `<out>: N videos, N files, N kB`.
-  site-line: func(out: string, videos: u32, copied: u32, bytes: u64) -> string;
   /// The message and hint of a failed download of `url`: `cannot download <file> from <url>:
   /// <reason>`, where `<file>` is the last part of the URL path.
   record download-failure { message: string, hint: string }
@@ -2654,80 +2528,6 @@ interface site {
   /// them. An error (`site-page`) when a path has no hash of a bundler. The Vite builds of the web apps call it.
   named-files: func(files: list<bundled-file>) -> result<list<named-file>, diagnostic>;
 
-  /// The voices that `bundle.voices` of `aula.json` bundles (#1560): every voice, or the ids it
-  /// names.
-  variant bundled-voices { all, ids(list<string>) }
-  /// The fields of an `aula.json`, as its text gives them. `language` is the tag of the file as
-  /// a narration language of the catalog; `theme-is-package` is true when `theme` is a package
-  /// specifier (#1444), not a relative path; `bundle-voices` is the field `bundle.voices`, none
-  /// when the file has no `bundle`; `warnings-are-errors` is false when the file has no value;
-  /// `cloud` is the URL of the aula-cloud install that the hosted files come from, with no `/` at
-  /// its end (none when the file has no value).
-  record aula-json-fields {
-    entry: string,
-    theme: string,
-    theme-is-package: bool,
-    language: narration-language,
-    bundle-voices: option<bundled-voices>,
-    warnings-are-errors: bool,
-    cloud: option<string>,
-  }
-
-  /// The `aula.json` `shown` from its text (`text` is none when the file cannot be read): its
-  /// fields, or the `bad-aula-json` diagnostic of the first problem in this order: the text is
-  /// JSON, it has the six fields with their types, `language` is a tag of the catalog, each id
-  /// of `bundle.voices` is a voice of the catalog, and `cloud` is an http or https URL.
-  aula-json: func(shown: string, text: option<string>) -> result<aula-json-fields, diagnostic>;
-
-  /// What the repository of a folder declares, as `withRepository` reads its `aula.json`.
-  record repository-input {
-    /// The display path of `aula.json` from the working directory.
-    shown: string,
-    /// The working directory: display paths are from it.
-    repository: string,
-    /// The folder of `aula.json`.
-    folder: string,
-    /// The entry module, absolute.
-    entry: string,
-    /// The `entry` field, as written.
-    entry-written: string,
-    /// The theme module, absolute; none for a package specifier.
-    theme: option<string>,
-    /// The `theme` field, as written.
-    theme-written: string,
-    /// The `theme` field when it is a package specifier (#1444).
-    theme-specifier: option<string>,
-    /// True when the entry module exists.
-    entry-exists: bool,
-    /// True when the theme module exists; not read when `theme` is none.
-    theme-exists: bool,
-  }
-  /// The plan of a repository from its `aula.json`: the tree root of its bundle, the paths
-  /// of its entry and theme modules from it, the display path of its entry, and the first
-  /// module that does not exist.
-  record repository-plan {
-    /// The folder of the tree of the bundle: `repository` when `folder` is inside it, else
-    /// `folder`.
-    tree-root: string,
-    /// The path of the entry module from `tree-root`, with `/`.
-    entry-path: string,
-    /// The path of the theme module from `tree-root` with `/`, or its package specifier as
-    /// written.
-    theme-path: string,
-    /// The display path of the entry module from `repository`.
-    entry-name: string,
-    /// The `bad-entry` diagnostic of the first module that does not exist, in the order entry,
-    /// then theme; a theme package specifier is not checked.
-    missing: option<diagnostic>,
-  }
-  /// The plan of the repository described by `input`.
-  plan-repository: func(input: repository-input) -> repository-plan;
-  /// The `bad-entry` diagnostic of a repository whose bundle failed because its `theme`
-  /// package specifier (`theme-specifier`) could not be found: one of `errors` names it as
-  /// missing, or has its place at line 1 of the synthetic repository entry (`aula-entry.ts`).
-  /// None when the theme is not a package specifier or no error is about it.
-  repository-theme-error: func(errors: list<diagnostic>, shown: string, theme-written: string, theme-specifier: option<string>) -> option<diagnostic>;
-
   /// The provider of a voice: the narrator code that runs it, and the first part of its id.
   enum provider { aula, phonon }
   /// The gender of a voice, for the dialog of the voices.
@@ -2752,8 +2552,6 @@ interface site {
     files: list<pinned-file>,
     notice: option<string>,
   }
-  /// The voice of a run: its id, and its notice when its licence needs one.
-  record spoken-voice { id: string, notice: option<string> }
   /// The registry of the narration languages and of the voices (crates/aula-site), the music
   /// library (the tracks and their files, and the mix), and the numbers that
   /// the TypeScript side shares with the engine: the samples a second of each voice and of the
@@ -2781,10 +2579,6 @@ interface site {
   /// language, each file one time, and its key for a kept speech. `voice-unknown` when `voice`
   /// is not a voice, `voice-language` when it does not speak `language`.
   voice-files: func(voice: string, language: narration-language) -> result<voice-pins, diagnostic>;
-  /// The voice of a run: `--voice` (`given`), or the voice of the theme (`recommended`).
-  /// `voice-unknown` or `voice-language` on a wrong value. A voice of aula-cloud is `voice-cloud`,
-  /// unless a host gives the finished cues of the run (`hosted`).
-  run-voice: func(given: option<string>, recommended: string, language: narration-language, hosted: bool) -> result<spoken-voice, diagnostic>;
   /// The notice of a video that `voice` speaks: the notice of the voice when its licence needs
   /// one, then the notice of the video (`video`), or the one that exists, or none.
   run-notice: func(voice: string, video: option<string>) -> option<string>;

@@ -24,6 +24,7 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { SiteCapability } from "aula-project/program";
 import { type NarratorCapability, type Narrators, type PhononCapability } from "aula-voice";
 import { assetCache, type FsCapability, hostedBytes, hostedFiles } from "aula-voice/program";
 
@@ -71,6 +72,7 @@ type HostCapability =
   | PhononCapability
   | RepositoryModulesCapability
   | RunStorageCapability
+  | SiteCapability
   | TexCapability;
 
 /** The text of a module that gives the exports `names` of the provided package `name`. The entry
@@ -149,6 +151,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
       return runtime;
     },
     ffmpeg: host.ffmpeg,
+    site: host.site,
     tex: importTex,
     repositoryModules: {
       folder: temp,

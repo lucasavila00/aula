@@ -82,7 +82,6 @@ export type {
   Glyph,
   MusicInstrument,
   MusicTrack,
-  PageMusic,
   RunStorage,
   RunStorageCapability,
   LazyScope,

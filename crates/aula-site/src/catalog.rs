@@ -3,7 +3,7 @@
 //! which language, the files of a voice in a language and the key of a kept speech, the voice of a
 //! run with its errors (`voice-unknown`, `voice-language`), and the notice of a run: the notice of
 //! the voice when its licence needs one, then the notice of the video (`run-notice`). The engine
-//! gives them through WIT (`catalog`, `voice-files`, `run-voice` and `run-notice` of the `site`
+//! gives them through WIT (`catalog`, `voice-files` and `run-notice` of the `site`
 //! interface); TypeScript has no copy.
 
 use aula_diagnostic::Diagnostic;

@@ -39,6 +39,7 @@
 //! | `fs` | The files that the caller gives |
 //! | `install(folder, version, dryRun)` | Installs aula in a folder, for `aula install`: the caller does it, or refuses |
 //! | `draw` | Draws the frames of a scene to PNG files and videos, in native code |
+//! | `site` | The functions of `aula-site` that only a command uses: `aula.json`, the plan of a repository and the files of a site |
 //! | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 //! | `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
 //! | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
@@ -148,6 +149,7 @@ mod outside;
 mod platform;
 mod proxy;
 mod run;
+mod site;
 mod web;
 
 use std::collections::BTreeMap;
