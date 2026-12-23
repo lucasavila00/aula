@@ -21,26 +21,33 @@ import {
 } from "./data.ts";
 import { CodeDraftPage, DiffPage, DraftPage, HomePage, ProjectPage, VersionPage, VideoPage } from "./pages.tsx";
 
-type Bag = { readonly capabilities: Capabilities<CloudAppCapability> };
-
 /** The page at `href`, or null when the mock does not have it. */
-function pageAt({ capabilities }: Bag, href: string, projects: readonly MockProject[], codeMode: boolean) {
+function pageAt(
+  { capabilities }: { readonly capabilities: Capabilities<CloudAppCapability> },
+  href: string,
+  projects: readonly MockProject[],
+  codeMode: boolean,
+) {
   if (href === "/") return <HomePage capabilities={capabilities} projects={projects.map(({ row }) => row)} />;
   for (const project of projects) {
     const { repository } = project.row;
-    const at = { capabilities, project };
-    if (href === projectHref(repository)) return <ProjectPage {...at} tab="videos" />;
-    if (href === draftsHref(repository)) return <ProjectPage {...at} tab="drafts" />;
-    if (href === historyHref(repository)) return <ProjectPage {...at} tab="history" />;
+    if (href === projectHref(repository))
+      return <ProjectPage capabilities={capabilities} project={project} tab="videos" />;
+    if (href === draftsHref(repository))
+      return <ProjectPage capabilities={capabilities} project={project} tab="drafts" />;
+    if (href === historyHref(repository))
+      return <ProjectPage capabilities={capabilities} project={project} tab="history" />;
     const draft = project.drafts.find(({ branch }) => href === draftHref(repository, branch));
-    if (draft != null && codeMode) return <CodeDraftPage key={href} {...at} draft={draft} />;
-    if (draft != null) return <DraftPage key={href} {...at} draft={draft} />;
+    if (draft != null && codeMode)
+      return <CodeDraftPage key={href} capabilities={capabilities} project={project} draft={draft} />;
+    if (draft != null) return <DraftPage key={href} capabilities={capabilities} project={project} draft={draft} />;
     const version = project.versions.find((one) => href === versionHref(repository, one.version.number));
-    if (version != null) return <VersionPage key={href} {...at} version={version} />;
+    if (version != null)
+      return <VersionPage key={href} capabilities={capabilities} project={project} version={version} />;
     const diff = diffsOf(project).find((one) => one.href === href);
-    if (diff != null) return <DiffPage {...at} diff={diff} />;
+    if (diff != null) return <DiffPage capabilities={capabilities} project={project} diff={diff} />;
     const video = project.videos.find((one) => one.href === href);
-    if (video != null) return <VideoPage {...at} video={video} />;
+    if (video != null) return <VideoPage capabilities={capabilities} project={project} video={video} />;
   }
   return null;
 }

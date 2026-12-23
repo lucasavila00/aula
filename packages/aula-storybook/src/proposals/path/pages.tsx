@@ -34,8 +34,6 @@ import { DraftBadge } from "./draft-badge.tsx";
 import { LevelBar, type UpLevel } from "./level-bar.tsx";
 import { LevelHead, LevelTabs } from "./level-head.tsx";
 
-type Bag = { readonly capabilities: Capabilities<CloudInertiaCapability> };
-
 const LINK = "text-kumo-link hover:underline";
 const FACTS = "m-0 flex flex-wrap items-center gap-x-2 text-kumo-subtle";
 
@@ -44,7 +42,11 @@ function Page({
   capabilities,
   up,
   children,
-}: Bag & { readonly up?: UpLevel | null | undefined; readonly children: ReactNode }) {
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly up?: UpLevel | null | undefined;
+  readonly children: ReactNode;
+}) {
   return (
     <div className="min-h-dvh bg-page-canvas font-app text-[14px] leading-5 text-kumo-default">
       <LevelBar capabilities={capabilities} up={up} />
@@ -55,7 +57,13 @@ function Page({
   );
 }
 
-export function HomePage({ capabilities, projects }: Bag & { readonly projects: readonly RepositoryRow[] }) {
+export function HomePage({
+  capabilities,
+  projects,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly projects: readonly RepositoryRow[];
+}) {
   return (
     <Page capabilities={capabilities}>
       <PageHeader title="Projects">
@@ -77,7 +85,11 @@ export function ProjectPage({
   capabilities,
   project,
   tab,
-}: Bag & { readonly project: MockProject; readonly tab: ProjectTab }) {
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly project: MockProject;
+  readonly tab: ProjectTab;
+}) {
   const { row, draftRows, versionRows } = project;
   const { repository, name, series } = row;
   return (
@@ -170,7 +182,8 @@ function Review({
   from,
   changes,
   current,
-}: Bag & {
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly label: string;
   /** The version that the changes are from, or null for a first version. */
   readonly from: string | null | undefined;
@@ -221,7 +234,10 @@ function Review({
 function DraftActions({
   capabilities,
   draft: { repository, branch, commit, name, state },
-}: Bag & { readonly draft: MockDraft }) {
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly draft: MockDraft;
+}) {
   return (
     <div className="flex items-center gap-2">
       {state !== "published" && (
@@ -272,7 +288,11 @@ export function DraftPage({
   capabilities,
   project,
   draft,
-}: Bag & { readonly project: MockProject; readonly draft: MockDraft }) {
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly project: MockProject;
+  readonly draft: MockDraft;
+}) {
   const { repository, name, state, version } = draft;
   return (
     <Page capabilities={capabilities} up={{ type: "Project", name: project.row.name, href: draftsHref(repository) }}>
@@ -320,7 +340,11 @@ export function VersionPage({
   capabilities,
   project,
   version: { repository, version, draftName, changes, current },
-}: Bag & { readonly project: MockProject; readonly version: MockVersion }) {
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly project: MockProject;
+  readonly version: MockVersion;
+}) {
   return (
     <Page capabilities={capabilities} up={{ type: "Project", name: project.row.name, href: historyHref(repository) }}>
       <LevelHead
@@ -356,7 +380,11 @@ export function DiffPage({
   capabilities,
   project,
   diff: { video, from, draft, version },
-}: Bag & { readonly project: MockProject; readonly diff: MockDiff }) {
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly project: MockProject;
+  readonly diff: MockDiff;
+}) {
   const { repository, name } = project.row;
   const { link } = video;
   return (
@@ -467,7 +495,11 @@ export function VideoPage({
   capabilities,
   project,
   video: { title, picture, dark, draft },
-}: Bag & { readonly project: MockProject; readonly video: MockVideo }) {
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly project: MockProject;
+  readonly video: MockVideo;
+}) {
   const { repository, name } = project.row;
   return (
     <div className="flex h-dvh flex-col bg-page-canvas">
