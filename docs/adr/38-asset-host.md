@@ -35,16 +35,17 @@ The host grows with each new file. Correct a mistake by publishing a new key. Ke
 | `type` | The `Content-Type` of the object. |
 | `license` | The license of the file (SPDX). |
 | `source` | Where the same bytes come from: a URL, or a file of this repository (`repo:<path>`). |
-| `role` | `engine`: a registry of `crates/aula-site` names the file. `notice`: nothing loads it (a license file, a notice, `voices.jsonl`). |
+| `role` | `engine`: a registry of `crates/aula-site` names the file. `notice`: no registry names it (most license files and notices, `voices.jsonl`, a file that only older releases load). |
 
 The manifest is append-only: a row is added, and no row is removed. Only two columns change: the `role`, to `notice`, when no registry names the file any more; and the `source`, to a URL at a commit, when this repository no longer has the file. An object of the bucket whose key has another shape keeps its row for the bucket checks, and no registry names it.
 
 ### The licenses
 
-Each license text and each notice is one time below the prefix of the files that it is for, with its own hash. The `license` column of a file gives its texts:
+Each license text and each notice is one time below the prefix of the files that it is for, with its own hash. The exception is the license text of the English G2P. The `license` column of a file gives its texts:
 
 | Files | `license` | License text | Notice |
 | --- | --- | --- | --- |
+| `aula-models/g2p/` | `CC-BY-SA-4.0` | `LICENSE-<hash>` of `aula-models/spacy/pt_core_news_sm-3.8.0/` | `NOTICE-<hash>` |
 | `aula-models/phonon/` | `Apache-2.0` | `LICENSE-<hash>` | `NOTICE-<hash>` |
 | `aula-models/phonon/` | `CC-BY-NC-4.0` | `LICENSE-CC-BY-NC-4.0-<hash>` | `NOTICE-CC-BY-NC-4.0-<hash>` |
 | `aula-models/spacy/<model>-3.8.0/` | The license of the model | `LICENSE-<hash>`, and `LICENSES_SOURCES-<hash>` for its training data | `NOTICE-<hash>` |

@@ -54,7 +54,7 @@ An MCP client can register with the URL alone. The company manages one confident
 
 ## Consequences
 
-- The database has the clients, the grants and the tokens. It has only the SHA-256 of each secret, code and token of aula-cloud.
+- The database has the clients, the grants and the tokens. It has only the SHA-256 of each secret, code and token of aula-cloud. The one exception is the PKCE verifier of a sign-in that is not complete: the server sends it to the issuer.
 - The refresh token of the issuer is encrypted (AES-256-GCM), with a key that comes from the client secret (HKDF). The database and its backups do not have the secret. After a change of the secret, each MCP client signs in again.
 - The client of the app at the issuer is confidential (`OIDC_CLIENT_SECRET`), and has the refresh tokens on.
 - The consent page is a page of the web app. It shows the name that the client registered and the host that gets the tokens.

@@ -8,7 +8,7 @@ People share the links of aula-cloud, and pages embed them. Each URL in this doc
 | ---------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | `<app>`          | The origin of the web app: the setting `app` of the install.                                               | `https://videos.example.com`                  |
 | `<media>`        | The origin of the sites: the setting `media` of the install. The code of a video runs only on this origin. | `https://media.example.com`                   |
-| `<repository>`   | The name of a repository (`docs/contracts/git.md`).                                                        | `finance`                                     |
+| `<repository>`   | The id of a repository (`docs/contracts/git.md`).                                                          | `finance`                                     |
 | `<commit>`       | A commit id: 40 lowercase hexadecimal characters.                                                          | `3f2a…`                                       |
 | `<video>`        | The id of a video (`BuildVideo.id`, `docs/contracts/build-play.md`).                                       | `first-week`                                  |
 | `<site id>`      | The id of the site of a build (`docs/contracts/stored-data.md`).                                           | `k3j…`                                        |
@@ -57,7 +57,7 @@ The web app embeds these URLs in a frame. A person with access to the site can a
 | `<media>/s/<site id>/aula-npm/<path>`     | A file of the player of the site.                                                                     | Anyone.                             |
 | `<media>/card/<token>/s/<site id>/<path>` | The same site files for the card of `watch`. No cookie is sent or needed.                             | Anyone with the token, for 1 hour.  |
 
-Player files under `aula-npm/` are public on both site routes. A card token is valid only for the site that it names.
+Player files under `aula-npm/` are public on both site routes. A card token is valid only for the site that it names. Each answer of the card route has `Access-Control-Allow-Origin: *`, because the frame of the card has an opaque origin.
 
 ## Files for anyone
 
