@@ -318,14 +318,27 @@ pub struct BuiltVideo {
     pub page: String,
 }
 
+/// A series of a site, as the metadata file of `aula build --json-metadata` gives it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct BuiltSeries {
+    /// Its id.
+    pub id: String,
+    /// Its title.
+    pub title: String,
+    /// What it is about.
+    pub description: Option<String>,
+    /// The ids of its videos, in order.
+    pub videos: Vec<String>,
+}
+
 /// What a site is: what its root is, each series with the ids of its videos, each video in the
 /// order of the site, and each hosted file that a player of the site can load.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct SiteBuilt {
     /// What the site root is.
     pub root: SiteRoot,
-    /// Each series that has a video, with the ids of its videos, in order.
-    pub series: Vec<(String, Vec<String>)>,
+    /// Each series, in order.
+    pub series: Vec<BuiltSeries>,
     /// Each video.
     pub videos: Vec<BuiltVideo>,
     /// Each hosted file that a player of the site can load: the voices of the site in the
@@ -557,6 +570,8 @@ pub enum PageHost {
         /// The URL of its host data from the site root (`aula-host.json`), which the player reads when
         /// the page opens.
         data: String,
+        /// The id of the one video that the page plays.
+        video: String,
     },
 }
 
@@ -626,30 +641,43 @@ fn without_static_script(template: &str) -> Result<String, Diagnostic> {
         .ok_or_else(|| page_error(format!("the site page has no `{STATIC_SCRIPT}`")))
 }
 
-/// The JSON of the `PageData` of `data`, for a page of the template `template`.
-fn page_data(data: &PlayerPageData, template: &str) -> String {
+/// The JSON of the `PageData` of `page`, for a page of the template `template`. An error for a page of
+/// the list on a host that follows the contract of aula-cloud: its pages each play one video.
+fn page_data(page: &PlayerPage, template: &str) -> Result<String, Diagnostic> {
+    let data = &page.data;
     let PinnedFile { host, name, bytes, sha256 } = data.weights.clone();
+    let host_data = match (&data.host, &page.video) {
+        (SiteHost::Static, _) => PageHost::Static { version: site_version(template, &data.list) },
+        (SiteHost::Cloud(url), Some(video)) => {
+            PageHost::Cloud { data: url.clone(), video: video.clone() }
+        }
+        (SiteHost::Cloud(_), None) => {
+            return Err(Diagnostic::error(format!(
+                "the page {} plays no video: each page of aula-cloud plays one",
+                page.title
+            ))
+            .code("site-page"));
+        }
+    };
     let page = PageData {
         list: data.list.clone(),
         weights: PageWeights { url: data.weights_url.clone(), host, name, bytes, sha256 },
         language: data.language,
         voices: data.voices.clone(),
-        host: match &data.host {
-            SiteHost::Static => PageHost::Static { version: site_version(template, &data.list) },
-            SiteHost::Cloud(url) => PageHost::Cloud { data: url.clone() },
-        },
+        host: host_data,
     };
-    json(&page)
+    Ok(json(&page))
 }
 
-/// A page of a player: its title, whether it plays a video, its base (none: no `<base href>`),
+/// A page of a player: its title, the video that it plays, its base (none: no `<base href>`),
 /// the tags of its head after the title and its data.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayerPage {
     /// The title of the page.
     pub title: String,
-    /// True when the page plays a video: its root element has `VIDEO_PAGE_MARK`.
-    pub video: bool,
+    /// The id of the video that the page plays: its root element has `VIDEO_PAGE_MARK`. None: a page of
+    /// the list.
+    pub video: Option<String>,
     /// The `<base href>` of the page: the site root.
     pub base: Option<String>,
     /// The tags of the head after the title.
@@ -662,7 +690,7 @@ pub struct PlayerPage {
 /// `{{aula:<name>}}`) with every slot filled. `aula build` and a host of players write each page
 /// with it. An error when the template is not one of this version.
 pub fn player_page(template: &str, page: &PlayerPage) -> Result<String, Diagnostic> {
-    let data = page_data(&page.data, template);
+    let data = page_data(page, template)?;
     let template = match page.data.host {
         SiteHost::Static => Template::new(template, &data)?,
         SiteHost::Cloud(_) => Template::new(&without_static_script(template)?, &data)?,
@@ -670,7 +698,7 @@ pub fn player_page(template: &str, page: &PlayerPage) -> Result<String, Diagnost
     Ok(template.page(
         page.data.language.tag(),
         &page.title,
-        page.video,
+        page.video.is_some(),
         page.base.as_deref(),
         &page.head,
     ))
@@ -796,19 +824,19 @@ fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
     })
 }
 
-/// A page of a site before the site list has its name: its path, its title, whether it plays a
-/// video, its base and the tags of its head after the title.
+/// A page of a site before the site list has its name: its path, its title, the video that it
+/// plays, its base and the tags of its head after the title.
 struct HtmlPage<'a> {
     path: &'a str,
     title: &'a str,
-    video: bool,
+    video: Option<&'a str>,
     base: Option<&'a str>,
     head: String,
 }
 
 /// The files of the site of `projects`, with the built page `page` (its `index.html`) whose files
-/// are `page_files` (paths from its folder): each file of the page, the root page, the site list,
-/// the page of each series and of each view of each video, the bundle of each video (its
+/// are `page_files` (paths from its folder): each file of the page, the site list, the page of each view
+/// of each video, on a static host the root page and the page of each series, the bundle of each video (its
 /// manifest, its code and its media files), `llms.txt` and, with
 /// `local_assets`, the copies of the hosted files. `source` is what the repository gives the site. An error when the page is not a template of this version, when
 /// `--base` does not start and end with `/`, when a video needs a voice that the site does not
@@ -892,31 +920,36 @@ pub fn site_files(
             ));
         }
     }
-    // The pages: the root, each series and each view of each video. They name the site list, so
-    // they come after it.
+    // The pages: the root, each series and each view of each video. A host that follows the contract of
+    // aula-cloud has its own lists: its site has only the pages of the videos. They name the site list,
+    // so they come after it.
     let base = options.base.as_deref();
-    let mut pages = vec![HtmlPage {
-        path: "index.html",
-        title: &listing.title,
-        video: listing.root == SiteRoot::Video,
-        base,
-        head: String::new(),
-    }];
-    for (series, series_paths) in page_series.iter().zip(&paths.series) {
+    let mut pages = Vec::new();
+    if options.host == SiteHost::Static {
+        let root_video = videos.first().filter(|_| listing.root == SiteRoot::Video);
         pages.push(HtmlPage {
-            path: &series_paths.page.file,
-            title: &series.title,
-            video: false,
-            base: Some(base.unwrap_or(&series_paths.page.root)),
+            path: "index.html",
+            title: &listing.title,
+            video: root_video.map(|video| video.video.id.as_str()),
+            base,
             head: String::new(),
         });
+        for (series, series_paths) in page_series.iter().zip(&paths.series) {
+            pages.push(HtmlPage {
+                path: &series_paths.page.file,
+                title: &series.title,
+                video: None,
+                base: Some(base.unwrap_or(&series_paths.page.root)),
+                head: String::new(),
+            });
+        }
     }
     for (video, video_paths) in videos.iter().zip(&paths.videos) {
         for view_page in &video_paths.views {
             pages.push(HtmlPage {
                 path: &view_page.file,
                 title: &video.title,
-                video: true,
+                video: Some(&video.video.id),
                 base: Some(base.unwrap_or(&view_page.root)),
                 head: video_head(&video.title, video.description.as_deref()),
             });
@@ -942,7 +975,7 @@ pub fn site_files(
             page,
             &PlayerPage {
                 title: one.title.to_owned(),
-                video: one.video,
+                video: one.video.map(str::to_owned),
                 base: one.base.map(str::to_owned),
                 head: one.head,
                 data: data.clone(),
@@ -962,8 +995,11 @@ pub fn site_files(
         series: listing
             .series
             .iter()
-            .map(|series| {
-                (series.title.clone(), series.videos.iter().map(|video| video.id.clone()).collect())
+            .map(|series| BuiltSeries {
+                id: series.id.clone(),
+                title: series.title.clone(),
+                description: series.description.clone(),
+                videos: series.videos.iter().map(|video| video.id.clone()).collect(),
             })
             .collect(),
         videos: videos
@@ -1793,21 +1829,41 @@ mod tests {
             host: SiteHost::Cloud("aula-host.json".into()),
             ..options()
         };
-        let site = site_files(&videos, &source(), PAGE, &page_files(), &options).unwrap();
-        assert!(
-            text(&site.files, "index.html")
-                .contains("\"host\":{\"kind\":\"cloud\",\"data\":\"aula-host.json\"}}")
+        let library = SiteSource { root: SiteRoot::Library, ..source() };
+        let site = site_files(&videos, &library, PAGE, &page_files(), &options).unwrap();
+        // Each page is of one video, and its data names it: no root page and no page of a series.
+        let pages: Vec<&str> = site
+            .files
+            .iter()
+            .map(|file| file.path.as_str())
+            .filter(|path| path.ends_with(".html"))
+            .collect();
+        assert_eq!(
+            pages,
+            ["start-here/index.html", "start-here/article/index.html", "next/index.html"]
         );
+        for page in pages {
+            let id = page.split('/').next().unwrap();
+            let host = format!(
+                "\"host\":{{\"kind\":\"cloud\",\"data\":\"aula-host.json\",\"video\":\"{id}\"}}}}"
+            );
+            assert!(text(&site.files, page).contains(&host), "{page}");
+        }
         // The site list gives the key of each hosted file: the player finds it on the host by it.
         let list = text(&site.files, list_of(&site.files));
         for file in &site.built.hosted {
             assert!(list.contains(&format!("\"key\":\"{}\"", file.key)), "{list}");
         }
         let built = site.built;
-        assert_eq!(built.root, SiteRoot::Series);
+        assert_eq!(built.root, SiteRoot::Library);
         assert_eq!(
             built.series,
-            vec![("Course".to_owned(), vec!["start-here".to_owned(), "next".to_owned()])]
+            vec![BuiltSeries {
+                id: "course".into(),
+                title: "Course".into(),
+                description: None,
+                videos: vec!["start-here".into(), "next".into()],
+            }]
         );
         let pages: Vec<(&str, &str, u32)> = built
             .videos
@@ -2002,7 +2058,7 @@ mod tests {
     fn a_player_page_fills_every_slot() {
         let page = PlayerPage {
             title: "Finance".into(),
-            video: false,
+            video: None,
             base: Some("/players/0.34.0/".into()),
             head: String::new(),
             data: PlayerPageData {
@@ -2025,7 +2081,7 @@ mod tests {
         let script = "<script data-aula-host=\"static\">check()</script>";
         let page = |host: SiteHost| PlayerPage {
             title: "A".into(),
-            video: false,
+            video: Some("a".into()),
             base: None,
             head: String::new(),
             data: PlayerPageData {
@@ -2041,6 +2097,9 @@ mod tests {
         let host = SiteHost::Cloud("aula-host.json".into());
         let html = player_page(PAGE, &page(host.clone())).unwrap();
         assert!(!html.contains("check()") && !html.contains("version"), "{html}");
+        let list = PlayerPage { video: None, ..page(host.clone()) };
+        let error = player_page(PAGE, &list).unwrap_err();
+        assert_eq!(error.code.as_deref(), Some("site-page"));
         let old = PAGE.replace(script, "");
         assert_eq!(player_page(&old, &page(host)).unwrap_err().code.as_deref(), Some("site-page"));
     }
@@ -2049,7 +2108,7 @@ mod tests {
     fn the_version_of_a_page_is_of_its_player_and_its_list() {
         let page = |list: &str, title: &str| PlayerPage {
             title: title.into(),
-            video: false,
+            video: None,
             base: None,
             head: String::new(),
             data: PlayerPageData {

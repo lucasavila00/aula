@@ -9,6 +9,7 @@ pub mod changes;
 mod code;
 pub mod drafts;
 mod history;
+mod playlist;
 mod projects;
 #[cfg(test)]
 pub mod tests;
@@ -65,6 +66,8 @@ pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
         DRAFT_VIDEO: page_handler(drafts::video),
         COMMITS: page_handler(drafts::commits),
         COMMIT: page_handler(drafts::commit),
+        PLAYLIST: page_handler(playlist::playlist),
+        COMMIT_PLAYLIST: page_handler(playlist::commit_playlist),
         HISTORY: page_handler(history::history),
         VERSION: page_handler(history::version),
         VERSION_VIDEO: page_handler(history::video),

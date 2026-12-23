@@ -1,4 +1,4 @@
-//! The aula program of a version, from its GitHub release (contract 1, "The program").
+//! The aula program of a version, from its GitHub release (contract 2, "The program").
 
 use std::error::Error;
 use std::fs::{File, Permissions};

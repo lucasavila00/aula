@@ -16,6 +16,7 @@ use sqlx::{Decode, Result, Sqlite, Type};
 use crate::server::Server;
 
 /// A row of `builds`.
+#[derive(Clone)]
 pub struct Build {
     /// `<repository>@<commit>/<n>`.
     pub id: String,

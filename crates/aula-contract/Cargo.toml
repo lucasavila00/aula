@@ -1,6 +1,6 @@
 [package]
 name = "aula-contract"
-description = "Contract 1 between aula and a host of its videos: the records that `aula build` writes and that a player reads, in Rust and in TypeScript."
+description = "Contract 2 between aula and a host of its videos: the records that `aula build` writes and that a player reads, in Rust and in TypeScript."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -25,6 +25,6 @@ The web app and the MCP card of aula-cloud. It is private: `pnpm build:cloud-ima
 | `scripts/build.ts`                                                 | Builds the web app with Vite into `dist/app/`, and the card view into `dist/card.html`.                                                                                                                                                                                                                                                                   |
 
 - `pnpm build` writes `dist/app/`, `dist/card.html` and `dist/licenses/`. `dist/app/app-<hash>.css` and the `<style>` of `dist/card.html` are the one Tailwind stylesheet of the repository (`generated/app.css` of `aula-ui`), byte for byte.
-- It imports `aula-ui`, `aula-inertia`, and contract 1 from `aula-engine/contract`.
+- It imports `aula-ui`, `aula-inertia`, and contract 2 from `aula-engine/contract`.
 - Its pages and card are in `packages/aula-storybook`: `pnpm storybook` shows each page and state without a server or a release.
 - Its tests are the group `cloud` of [`web-tests`](../web-tests/README.md), on the Docker image of the server.

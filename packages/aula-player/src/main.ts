@@ -44,6 +44,8 @@ const files = siteFiles(
   typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,
   Promise.resolve(host),
+  // A page on aula-cloud plays its one video: the web app around it has the lists.
+  data.host.kind === "cloud" ? data.host.video : null,
 );
 
 /** The handler of the events of the player, for the host of the site (ADR 43). */

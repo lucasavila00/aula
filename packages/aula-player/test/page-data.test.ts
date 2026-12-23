@@ -86,7 +86,7 @@ test("the page data names the program that serves the site", () => {
   const built = { list: "site-ab.json", weights: WEIGHTS, language: "en", voices: [] };
   const hosts = [
     { kind: "static", version: "ab" },
-    { kind: "cloud", data: "aula-host.json" },
+    { kind: "cloud", data: "aula-host.json", video: "intro" },
   ];
   for (const host of hosts) expect(pageData(page(at, JSON.stringify({ ...built, host }))).host).toEqual(host);
   expect(() => pageData(page(at, JSON.stringify({ ...built, host: { kind: "static" } })))).toThrow("(host.version)");

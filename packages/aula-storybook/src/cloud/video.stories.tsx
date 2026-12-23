@@ -1,6 +1,6 @@
-// The Video page of the aula-cloud web app: a video link stays on the app, with the top bar and
-// the video in a frame of the media origin. The bar of a video of a draft has the state of the draft
-// and the way to it. Look at the page at 1920 px and at 375 px: the ends of the top bar line up with
+// The Video page of the aula-cloud web app: a video link stays on the app, with the top bar, the bar of
+// its playlist and the video in a frame of the media origin. The bar of a video of a draft has the state of the draft
+// and the way to it. Look at the page at 1920 px and at 375 px: the ends of the two bars line up with
 // the player.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
@@ -9,6 +9,7 @@ import { markup } from "../../../aula-player/src/markup.ts";
 import { uiStrings } from "../../../aula-player/src/ui-catalog/index.ts";
 
 import {
+  videoAlone,
   videoLongNames,
   videoOfClosedDraft,
   videoOfOpenDraft,
@@ -53,7 +54,9 @@ export const Typical: Story = { args: videoTypical };
 export const OfOpenDraft: Story = { args: videoOfOpenDraft, play: paintPlayer };
 export const OfPublishedDraft: Story = { args: videoOfPublishedDraft, play: paintPlayer };
 export const OfClosedDraft: Story = { args: videoOfClosedDraft, play: paintPlayer };
-export const LongNames: Story = { args: videoLongNames };
+export const LongNames: Story = { args: videoLongNames, play: paintPlayer };
+/** A project of one video has no playlist, so there is no bar. */
+export const OneVideo: Story = { args: videoAlone, play: paintPlayer };
 
 export const Wide: Story = {
   args: videoTypical,

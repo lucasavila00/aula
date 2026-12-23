@@ -10,6 +10,7 @@ use aula_contract::BuildRoot;
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
+use super::playlist::{playlist_href, playlists, videos_of};
 use super::view::{Project, View};
 use crate::records::{Build, current};
 use crate::server::Server;
@@ -81,13 +82,11 @@ fn series_of(server: &Server, build: &Build) -> io::Result<Published> {
     let videos = server.videos(Some(build), None)?;
     let site = server.site(build)?;
     let site = site.ok_or_else(|| io::Error::other(format!("{} has no site", build.id)))?.site;
-    let series = site.series.into_iter().map(|series| Series {
-        title: series.title,
-        videos: series
-            .videos
-            .iter()
-            .filter_map(|id| videos.iter().find(|video| video.video == *id).cloned())
-            .collect(),
+    let has_pages = !playlists(&site).is_empty();
+    let series = site.series.iter().map(|series| Series {
+        title: series.title.clone(),
+        link: has_pages.then(|| playlist_href(&build.repository, None, &series.id)),
+        videos: videos_of(series, &videos),
     });
     Ok(Published {
         kind: match site.root {

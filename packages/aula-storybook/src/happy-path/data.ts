@@ -13,6 +13,7 @@ import type {
   HistoryProps,
   Info,
   BuildRow,
+  PlaylistProps,
   ProjectHead,
   RepositoryProps,
   TabVideos,
@@ -48,11 +49,12 @@ type StoryVideo = {
   /** The heading and the seconds of each chapter. */
   readonly chapters: readonly (readonly [heading: string, seconds: number])[];
 };
-type StorySeries = { readonly title: string; readonly videos: readonly StoryVideo[] };
+type StorySeries = { readonly id: string; readonly title: string; readonly videos: readonly StoryVideo[] };
 
 /** The playlists of the project that the happy path follows. */
-const EXPLAINERS: readonly StorySeries[] = [
+const EXPLAINERS: readonly [StorySeries, ...StorySeries[]] = [
   {
+    id: "how-banks-work",
     title: "How banks work",
     videos: [
       {
@@ -115,6 +117,7 @@ const EXPLAINERS: readonly StorySeries[] = [
     ],
   },
   {
+    id: "reading-the-numbers",
     title: "Reading the numbers",
     videos: [
       { id: "equity-in-one-line", title: "Equity in One Line", chapters: [["Equity as a formula", 46.2]] },
@@ -139,6 +142,7 @@ const EXPLAINERS: readonly StorySeries[] = [
     ],
   },
   {
+    id: "markets",
     title: "Markets",
     videos: [
       {
@@ -156,6 +160,7 @@ const VIDEOS = EXPLAINERS.flatMap(({ videos }) => videos);
 
 const ONBOARDING: readonly StorySeries[] = [
   {
+    id: "your-first-week",
     title: "Your first week",
     videos: [
       {
@@ -200,6 +205,10 @@ const still = (id: string): string => playerFile(`thumbnails/${id}.png`);
 const videoLinkOf = (repository: string, id: string): string => `/r/${repository}/${id}/`;
 const videoLink = (id: string): string => videoLinkOf(REPOSITORY, id);
 const draftLink = (id: string): string => `/r/${REPOSITORY}/@${HEAD}/${id}/`;
+
+/** The page of a playlist of a project. */
+const playlistHref = (repository: string, playlist: string): string =>
+  cloudApp.href({ to: "/projects/{repository}/playlists/{playlist}", params: { repository, playlist } });
 
 const params = { repository: REPOSITORY };
 const projectHref = cloudApp.href({ to: "/projects/{repository}", params });
@@ -250,8 +259,9 @@ const projectTab = tabOf(
 type Row = VideosProps["repositories"][number];
 
 const seriesOf = (repository: string, series: readonly StorySeries[]): Row["series"] =>
-  series.map(({ title, videos }) => ({
+  series.map(({ id: playlist, title, videos }) => ({
     title,
+    link: playlistHref(repository, playlist),
     videos: videos.map(({ id, title: videoTitle, chapters }) => ({
       video: id,
       title: videoTitle,
@@ -513,12 +523,28 @@ export const drafts: BranchesProps = {
   ],
 };
 
+const [playlistOf] = EXPLAINERS;
+
 /** The page of the video, with `frame` as the page of its player. */
 export const video = (frame: string): VideoProps => ({
   ...inProject(projectHref),
   title: VIDEO_TITLE,
   frame,
+  playlist: {
+    title: playlistOf.title,
+    href: playlistHref(REPOSITORY, playlistOf.id),
+    position: 1,
+    count: playlistOf.videos.length,
+  },
 });
+
+/** The page of the playlist of the video. */
+export const playlist: PlaylistProps = {
+  ...inProject(projectHref),
+  title: playlistOf.title,
+  description: "What a bank does with your money, in six short videos.",
+  videos: row.series[0]?.videos ?? [],
+};
 
 const version3: Version = {
   number: 3,

@@ -198,6 +198,24 @@ test("opened at the root with no `<base>`, a move to the article in the app keep
   ]);
 });
 
+test("a root video, the page of a video on aula-cloud, has no way out of its folder in each of its views", async () => {
+  const views: Video["views"] = ["video", "article", "slides"];
+  const only: Listing = { ...seriesListing("Intro", [video("intro", "Intro", views)]), root: "video" };
+  for (const path of ["intro/", "intro/article/", "intro/slides/"]) {
+    open?.root.unmount();
+    open = await openPage(path, { intro: LOADED }, undefined, [], "en");
+    shown(() => {
+      open?.page.videos(only);
+      open?.page.pick("intro");
+      open?.page.article(LOADED.paragraphs, MARKDOWN);
+    });
+    expect(document.querySelector(".side .video-title")?.textContent).toBe("Intro");
+    expect(document.querySelectorAll(".up-link")).toHaveLength(0);
+    const hrefs = [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(["/site/intro/", "/site/intro/article/", "/site/intro/slides/"]);
+  }
+});
+
 test("the app puts the URL of a player in the history one time, and hears each move: a link, back and forward", async () => {
   open = await article();
   const { router } = open;

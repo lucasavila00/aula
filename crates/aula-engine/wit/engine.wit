@@ -1682,7 +1682,7 @@ interface engine {
   export-path: func(cwd: string, out: string) -> result<string, diagnostic>;
   /// The plan of `aula export` of `video`. An error when `options.out` does not end with `.mp4`.
   export-plan: func(video: timed-video, options: export-options) -> result<export-steps, diagnostic>;
-  /// The hash of the chapter video `chapter` that is drawn from the bytes `scene` (contract 1): the
+  /// The hash of the chapter video `chapter` that is drawn from the bytes `scene` (contract 2): the
   /// SHA-256 of all that makes its file. That is the scene, the frames, the captions in the picture,
   /// the arguments of ffmpeg without the path of the file, the bytes of the module of the renderer
   /// (`renderer`) and the text of `ffmpeg -version` (`ffmpeg`).
@@ -2254,7 +2254,7 @@ interface tts {
   kept-cue: func(cues: string, build: string, key: cue-key) -> result<option<kept-timing>, diagnostic>;
   /// Writes the kept cue time of `key` in the folder `cues`, for the build `build`, atomically.
   keep-cue: func(cues: string, build: string, key: cue-key, timing: kept-timing) -> result<_, diagnostic>;
-  /// The SHA-256 of canonical JSON {key, voice} (contract 1). The key includes the build.
+  /// The SHA-256 of canonical JSON {key, voice} (contract 2). The key includes the build.
   cue-hash: func(build: string, key: cue-key) -> string;
   /// The bytes of a finished cue of aula-cloud: its samples (16-bit) and its clock.
   finished-cue: func(speech: cue-speech) -> list<u8>;
@@ -2488,11 +2488,11 @@ interface site {
     voices: list<string>,
     host: site-host,
   }
-  /// A page of a player: its title, whether it plays a video, its `<base href>` (the site root;
+  /// A page of a player: its title, the id of the video that it plays (none: a page of the list), its `<base href>` (the site root;
   /// none: no base), the tags of its head after the title and its data.
   record player-page-options {
     title: string,
-    video: bool,
+    video: option<string>,
     base: option<string>,
     head: string,
     data: player-page-data,

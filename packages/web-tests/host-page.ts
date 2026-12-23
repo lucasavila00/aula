@@ -36,7 +36,7 @@ export async function hostPage(player: string, paths: HostPaths): Promise<{ list
   const voices: string[] = Reflect.get(Object(data), "voices");
   const html = await playerPage(player, {
     title: "Finance",
-    video: true,
+    video: "two-columns",
     base: paths.base,
     head: "",
     data: {

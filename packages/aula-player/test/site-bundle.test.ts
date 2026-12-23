@@ -105,7 +105,7 @@ const withVideo = (video: Record<string, unknown>): Record<string, unknown> => (
 
 /** A site that serves the list `list` and a file of the bundle of each video, by URL: the files
  * and the URLs asked. */
-function site(list: SiteList | string, host: Promise<PageHost | null | undefined>) {
+function site(list: SiteList | string, host: Promise<PageHost | null | undefined>, only?: string | null | undefined) {
   const text = new TextEncoder();
   const served: Record<string, string> = {
     [LIST_URL]: typeof list === "string" ? list : JSON.stringify(list),
@@ -124,6 +124,7 @@ function site(list: SiteList | string, host: Promise<PageHost | null | undefined
     AULA,
     ROOT,
     host,
+    only,
   );
   return { files, asked };
 }
@@ -176,6 +177,22 @@ test("the listing is the site's root, title, description and series, with no cod
   const { files, asked } = site(SITE, Promise.resolve(null));
   expect(await files.listing()).toEqual(LISTING);
   expect(asked).toEqual([LIST_URL]);
+});
+
+test("a page of one video has the site of that video: its root is the video, and it has no other", async () => {
+  const { files, asked } = site(SITE, Promise.resolve(null), "a");
+  expect(await files.listing()).toEqual({
+    root: "video",
+    title: "A",
+    description: "The text of a.",
+    series: [{ ...LISTING.series[0], videos: [VIDEOS[0]] }],
+  });
+  expect(await files.videos()).toEqual({ aula: AULA, videos: [BUNDLES.videos[0]] });
+  const other = await files.file("b c", "media/my photo.png");
+  expect(other._tag === "Left" ? String(other.left) : other).toBe("Error: the site has no video b c");
+  expect(asked).toEqual([LIST_URL]);
+  const missing = site(SITE, Promise.resolve(null), "z");
+  await expect(missing.files.listing()).rejects.toThrow("the site has no video z");
 });
 
 test("a hosted file's URL is found by its SHA-256 in the paths of the list, absolute from the site root", async () => {
@@ -235,7 +252,7 @@ test("an old list with videos and no series did not load, for the videos, the li
 
 test("a list that is not JSON, or not the shape of a site list, did not load", async () => {
   for (const body of ["not json", '{"name":"x"}', "[]"]) {
-    const files = siteFiles(() => Promise.resolve(bytes(body)), LIST_URL, AULA, ROOT, Promise.resolve(null));
+    const files = siteFiles(() => Promise.resolve(bytes(body)), LIST_URL, AULA, ROOT, Promise.resolve(null), null);
     await expect(files.listing()).rejects.toBeInstanceOf(FileError);
   }
 });
@@ -274,7 +291,7 @@ test("a malformed list did not load, naming the parser's failure path", async ()
     [shaped({ ...LISTING, files: [3] }), "(files[0]) expected string, received: 3"],
   ] as const;
   for (const [body, place] of bodies) {
-    const files = siteFiles(() => Promise.resolve(bytes(body)), LIST_URL, AULA, ROOT, Promise.resolve(null));
+    const files = siteFiles(() => Promise.resolve(bytes(body)), LIST_URL, AULA, ROOT, Promise.resolve(null), null);
     await expect(files.listing()).rejects.toMatchObject({
       cause: new Error(`the site list does not match this page (${place})`),
     });

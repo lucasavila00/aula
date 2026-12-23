@@ -7,6 +7,7 @@ import { screen, userEvent, within } from "storybook/test";
 import {
   Branch,
   Branches,
+  Playlist as PlaylistPage,
   History as HistoryPage,
   Repository,
   Version as VersionPage,
@@ -25,6 +26,7 @@ import {
   http,
   newProject,
   noProject,
+  playlist,
   project,
   PROJECT_NAME,
   published,
@@ -57,6 +59,7 @@ export const Overview: Story = {
         DraftVideos,
         DraftPublished,
         Project,
+        Playlist,
         Video,
         History,
         Version,
@@ -109,6 +112,10 @@ export const DraftPublished = {
 export const Project = {
   name: "Project",
   render: () => <PageStory component={Repository} name="Repository" props={{ ...project, ...bag }} />,
+} satisfies Story;
+export const Playlist = {
+  name: "Playlist",
+  render: () => <PageStory component={PlaylistPage} name="Playlist" props={{ ...playlist, ...bag }} />,
 } satisfies Story;
 /** The frame of the video is the story Playing of the player. */
 export const Video = {

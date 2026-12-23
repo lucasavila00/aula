@@ -1,4 +1,4 @@
-// The host data and the lite start data of contract 1 (src/host-data.ts): the player reads the cues
+// The host data and the lite start data of contract 2 (src/host-data.ts): the player reads the cues
 // and the CDN files from `aula-host.json`, another contract or another type is refused with one
 // line, and the lite player reads the `aula-lite` element, with no `<meta>` and no `<base>`.
 
@@ -9,7 +9,7 @@ import { liteStart, offeredNarrators, pageHost } from "../src/host-data.ts";
 const ROOT = new URL("https://media.example/s/abc/");
 
 const HOST = {
-  contract: 1,
+  contract: 2,
   app: "https://videos.example",
   cdn: "/aula-cdn/",
   narration: {
@@ -42,14 +42,14 @@ test("the host data gives the CDN files and the cues, each URL absolute from aul
 
 test("a host of another contract, or data that is not of the type, is refused with one line", async () => {
   await expect(
-    pageHost(serving(JSON.stringify({ ...HOST, contract: 2 })).download, "aula-host.json", ROOT),
+    pageHost(serving(JSON.stringify({ ...HOST, contract: 3 })).download, "aula-host.json", ROOT),
   ).rejects.toThrow(
-    "aula-cloud follows contract 2: the player of this video follows contract 1: build the video again",
+    "aula-cloud follows contract 3: the player of this video follows contract 2: build the video again",
   );
-  const bad = pageHost(serving(JSON.stringify({ contract: 1, cdn: "/aula-cdn/" })).download, "aula-host.json", ROOT);
-  await expect(bad).rejects.toThrow(/^the host data \(aula-host\.json\) is not of contract 1: [^\n]+$/);
+  const bad = pageHost(serving(JSON.stringify({ contract: 2, cdn: "/aula-cdn/" })).download, "aula-host.json", ROOT);
+  await expect(bad).rejects.toThrow(/^the host data \(aula-host\.json\) is not of contract 2: [^\n]+$/);
   await expect(pageHost(serving("not json").download, "aula-host.json", ROOT)).rejects.toThrow(
-    /^the host data \(aula-host\.json\) is not of contract 1: /,
+    /^the host data \(aula-host\.json\) is not of contract 2: /,
   );
 });
 
@@ -59,14 +59,14 @@ const litePage = (text: string | null | undefined) => ({
 });
 
 test("the lite player reads its site, its video and its page from the aula-lite element", () => {
-  const start = { contract: 1, site: "https://media.example/card/t/s/abc/", video: "first-week", page: "first-week/" };
+  const start = { contract: 2, site: "https://media.example/card/t/s/abc/", video: "first-week", page: "first-week/" };
   expect(liteStart(litePage(JSON.stringify(start)))).toEqual(start);
   expect(() => liteStart(litePage(null))).toThrow("the lite page has no element #aula-lite");
-  expect(() => liteStart(litePage(JSON.stringify({ ...start, contract: 2 })))).toThrow(
-    "aula-cloud follows contract 2: the player of this video follows contract 1: build the video again",
+  expect(() => liteStart(litePage(JSON.stringify({ ...start, contract: 3 })))).toThrow(
+    "aula-cloud follows contract 3: the player of this video follows contract 2: build the video again",
   );
-  expect(() => liteStart(litePage(JSON.stringify({ contract: 1, site: "x" })))).toThrow(
-    /^the lite start data \(aula-lite\) is not of contract 1: /,
+  expect(() => liteStart(litePage(JSON.stringify({ contract: 2, site: "x" })))).toThrow(
+    /^the lite start data \(aula-lite\) is not of contract 2: /,
   );
 });
 

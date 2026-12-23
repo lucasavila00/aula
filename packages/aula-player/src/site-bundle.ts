@@ -45,10 +45,27 @@ function decode(url: string, bytes: Uint8Array): SiteList {
   return decoded.data;
 }
 
+/** `site` with the one video `only`: its root is the video. */
+function siteOf(site: SiteList, only: string): SiteList {
+  for (const series of site.series) {
+    const video = series.videos.find(({ id }) => id === only);
+    if (video == null) continue;
+    return {
+      ...site,
+      root: "video",
+      title: video.title,
+      description: video.description,
+      series: [{ ...series, videos: [video] }],
+      paths: { ...site.paths, videos: site.paths.videos.filter(({ id }) => id === only) },
+    };
+  }
+  throw new Error(`the site has no video ${only}`);
+}
+
 /** The files of the site at `siteRoot`. `download` gets the bytes at a URL from the site root (an
  * HTTP error throws); `list` is the URL of the site list from the site root (`PageData.list`);
- * `aula` is the version of aula of this page; `host` is the host data of the page (null: none). A
- * hosted file's URL in the list is from the site root, or absolute. Each file is downloaded at most
+ * `aula` is the version of aula of this page; `host` is the host data of the page (null: none);
+ * `only` is the one video of the page (null: each video of the list). A hosted file's URL in the list is from the site root, or absolute. Each file is downloaded at most
  * one time; `await using` closes the downloads. */
 export function siteFiles(
   download: (url: string) => Promise<Uint8Array>,
@@ -56,10 +73,12 @@ export function siteFiles(
   aula: string,
   siteRoot: URL,
   host: Promise<PageHost | null | undefined>,
+  only: string | null | undefined,
 ): FilesLike & AsyncDisposable {
   const lazies = Lazy.scope();
   const getSite = lazies.async(async () => {
-    const json = decode(new URL(list, siteRoot).href, await download(list));
+    const site = decode(new URL(list, siteRoot).href, await download(list));
+    const json = only == null ? site : siteOf(site, only);
     const data = await host;
     const hosted = new Map(
       json.paths.hosted.map((file) => [

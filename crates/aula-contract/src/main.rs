@@ -1,4 +1,4 @@
-//! Prints contract 1 as TypeScript. The build of the TypeScript packages
+//! Prints contract 2 as TypeScript. The build of the TypeScript packages
 //! (packages/aula-engine/scripts/engine-build.ts) writes it as `src/generated/contract.ts` of
 //! packages/aula-engine.
 
