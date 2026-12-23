@@ -1,9 +1,10 @@
-// `node packages/dev-scripts/cloud-sample.ts`: puts a sample video in the aula-cloud of compose.yaml, and
-// prints its links. Run it after `docker compose up`, in a clone of this repository. It needs Node 26 and git,
+// `node packages/dev-scripts/cloud-sample.ts`: puts two sample videos in the aula-cloud of compose.yaml,
+// and prints their links. Run it after `docker compose up`, in a clone of this repository. It needs Node 26 and git,
 // and no `pnpm install`.
 //
-// The sample is fixtures/first-video with a voice of Phonon, in the repository `aula-sample`, as a draft. A
-// second run makes no second sample: it prints the links of the one that is there.
+// The sample is fixtures/first-video two times, with a voice of Phonon and with the voice of aula, in one draft
+// of the repository `aula-sample`. A second run makes no second sample: it prints the links of the one that is
+// there.
 //
 // It uses only what each person who signs in has: the OAuth sign-in, the MCP server and git. It signs in as
 // alice, the public test user of compose.yaml. It never prints the write token of git, and no file has it.
@@ -19,7 +20,12 @@ import { fileURLToPath } from "node:url";
 
 const APP = "http://localhost:8787";
 const REPOSITORY = "aula-sample";
-const VOICE = "cloud-phonon/hugh";
+const BRANCH = "sample";
+/** The videos of the sample. The id is also the folder. */
+const VIDEOS = [
+  { id: "first-video-hugh", title: "First video: Hugh of Phonon", voice: "cloud-phonon/hugh" },
+  { id: "first-video-george", title: "First video: George of aula", voice: "cloud-aula/george" },
+];
 const ALICE = { username: "alice", password: "alice", email: "alice@example.com" };
 /** The page that would get the code of the sign-in. Nothing listens there: the script reads the redirect. */
 const REDIRECT = "http://127.0.0.1/callback";
@@ -140,11 +146,26 @@ async function tool(access: string, name: string, args: object): Promise<string>
   return text;
 }
 
-/** What the tool `list` says of the sample: its lines, or null when there is no sample. */
+/** What the tool `list` says of the repository of the sample: its lines, or nothing when it is not there. */
 async function sampleOf(access: string): Promise<string | null | undefined> {
   const list = await tool(access, "list", {});
   return new RegExp(`^.* \\(${REPOSITORY}\\): .*(?:\n .*)*`, "m").exec(list)?.[0];
 }
+
+const rankOf = (commit: string): number =>
+  commit.startsWith("  main @") ? 0 : commit.includes(` (${BRANCH}) @`) ? 1 : 2;
+
+/** The part of `sample` for the commit that has the sample: a person can add drafts to it, and publish them. It
+ * is the first commit with a link of each video, in the order `main`, the draft of this script, another draft. */
+function commitOf(sample: string): string {
+  const commits = sample.split(/\n(?= {2}\S.*@[0-9a-f]{40}: )/).slice(1);
+  const sorted = commits.toSorted((a, b) => rankOf(a) - rankOf(b));
+  return sorted.find((commit) => VIDEOS.every(({ id }) => linkOf(commit, id) != null)) ?? sorted[0] ?? sample;
+}
+
+/** The link of the video `id` in a part of `list`. */
+const linkOf = (commit: string, id: string): string | null | undefined =>
+  new RegExp(`http\\S+/${id}/(?= )`).exec(commit)?.[0];
 
 const jsonFile = (value: object): string => `${JSON.stringify(value, null, 2)}\n`;
 
@@ -154,21 +175,33 @@ function writeSample(folder: string): void {
     readFileSync(path.join(ROOT, "packages/aula/package.json"), "utf8"),
   );
   const write = (file: string, text: string) => writeFileSync(path.join(folder, file), text);
-  cpSync(path.join(ROOT, "fixtures/first-video"), path.join(folder, "first-video"), { recursive: true });
   // The fixture has the look of the example kit, which is not on npm. The sample has the look of aula.
-  const video = readFileSync(path.join(folder, "first-video/index.ts"), "utf8");
-  write("first-video/index.ts", video.replace('import { theme } from "example-kit";\n', "").replace("  theme,\n", ""));
+  const fixture = path.join(ROOT, "fixtures/first-video");
+  const video = readFileSync(path.join(fixture, "index.ts"), "utf8").replace(
+    'import { theme } from "example-kit";\n',
+    "",
+  );
+  for (const { id, title, voice } of VIDEOS) {
+    cpSync(fixture, path.join(folder, id), { recursive: true });
+    write(
+      `${id}/index.ts`,
+      video
+        .replace('id: "first-video"', `id: "${id}"`)
+        .replace("say`First Video`", `say\`${title}\``)
+        .replace("  theme,\n", `  theme: { narration: { narrator: "${voice}", preNarrators: ["${voice}"] } },\n`),
+    );
+  }
   write(
-    "theme.ts",
-    `import { m } from "@beff/aula";
-import { method } from "@beff/aula-method";
+    "index.ts",
+    `import { AulaSeries } from "@beff/aula";
+import george from "./first-video-george/index.ts";
+import hugh from "./first-video-hugh/index.ts";
 
-export default m.mergeTheme(method, {
-  narration: { narrator: "${VOICE}", preNarrators: ["${VOICE}"] },
-});
+export default AulaSeries({ id: "sample", title: "Sample", videos: [hugh, george] });
 `,
   );
-  write("aula.json", jsonFile({ entry: "./first-video/index.ts", theme: "./theme.ts", language: "en", cloud: APP }));
+  write("theme.ts", 'export { method as default } from "@beff/aula-method";\n');
+  write("aula.json", jsonFile({ entry: "./index.ts", theme: "./theme.ts", language: "en", cloud: APP }));
   const dependencies = { "@beff/aula": version, "@beff/aula-cli": version, "@beff/aula-method": version };
   write("package.json", jsonFile({ private: true, type: "module", dependencies }));
   write(".gitignore", "node_modules/\n");
@@ -198,10 +231,10 @@ function pushSample(remote: string): void {
     GIT_CONFIG_VALUE_2: ALICE.email,
   };
   const git = (...args: string[]) => execFileSync("git", args, { cwd: temp.path, env, stdio: "inherit" });
-  git("init", "--quiet", "--initial-branch", "sample");
+  git("init", "--quiet", "--initial-branch", BRANCH);
   git("add", ".");
-  git("commit", "--quiet", "--message", "Sample video");
-  git("push", "--quiet", `${APP}/git/${REPOSITORY}.git`, "sample");
+  git("commit", "--quiet", "--message", "Sample videos");
+  git("push", "--quiet", `${APP}/git/${REPOSITORY}.git`, BRANCH);
 }
 
 await appIsReady();
@@ -213,16 +246,20 @@ if (sample == null || !sample.includes("\n")) {
   pushSample(await tool(access, "remote", { repository: REPOSITORY, ...(sample == null ? { name: "Sample" } : {}) }));
   sample = await sampleOf(access);
 }
-while (sample != null && /@[0-9a-f]{40}: (?:building|not built)/.test(sample)) {
-  console.log(/building: .*/.exec(sample)?.[0] ?? "building");
+let commit = commitOf(sample ?? "");
+while (/@[0-9a-f]{40}: (?:building|not built)/.test(commit)) {
+  console.log(/building: .*/.exec(commit)?.[0] ?? "building");
   await setTimeout(5000);
-  sample = await sampleOf(access);
+  commit = commitOf((await sampleOf(access)) ?? "");
 }
-const video = /@[0-9a-f]{40}: (http\S+)/.exec(sample ?? "")?.[1];
-const draft = /draft page: (\S+)/.exec(sample ?? "")?.[1];
-if (video == null) {
-  console.error(`The sample has no video to watch:\n${sample ?? "the repository is gone"}`);
+const links = VIDEOS.flatMap(({ id, voice }) => {
+  const link = linkOf(commit, id);
+  return link == null ? [] : [`${voice}: ${link}`];
+});
+if (links.length < VIDEOS.length) {
+  console.error(`The sample does not have its videos:\n${commit}`);
   process.exit(1);
 }
-console.log(`\nSign in as ${ALICE.username}, with the password ${ALICE.password}.\nThe video: ${video}`);
+console.log(`\nSign in as ${ALICE.username}, with the password ${ALICE.password}.\n${links.join("\n")}`);
+const draft = /draft page: (\S+)/.exec(commit)?.[1];
 if (draft != null) console.log(`The draft: ${draft}`);

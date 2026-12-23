@@ -1,7 +1,7 @@
 # aula-cloud with its sign-in and its speech server, on one computer:
 #
 #   docker compose up
-#   node packages/dev-scripts/cloud-sample.ts   (in another terminal: adds a sample video, and prints its link)
+#   node packages/dev-scripts/cloud-sample.ts   (in another terminal: adds two sample videos, and prints their links)
 #   claude mcp add --transport http aula-cloud http://localhost:8787/mcp
 #
 # docs/cloud/compose.md has the steps. Sign in at http://localhost:8787 with the name alice and the password alice.

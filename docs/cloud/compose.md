@@ -1,6 +1,6 @@
 # Test aula-cloud on one computer
 
-This page is for the person who wants to try aula-cloud with Claude Code before a real install. [`compose.yaml`](../../compose.yaml) starts the server, a sign-in and a speech server. A script then adds a sample video.
+This page is for the person who wants to try aula-cloud with Claude Code before a real install. [`compose.yaml`](../../compose.yaml) starts the server, a sign-in and a speech server. A script then adds two sample videos.
 
 It is only for tests: the password and the secret are public, and only your computer can open the app. For a real install, refer to [Install aula-cloud with Docker](install.md).
 
@@ -22,7 +22,7 @@ docker compose up
 
 The first start downloads the images and the voices. The app is ready when the log says `aula-cloud is ready at http://localhost:8787`.
 
-## 2. Watch the sample video
+## 2. Watch the sample videos
 
 In another terminal, in the same folder:
 
@@ -30,9 +30,9 @@ In another terminal, in the same folder:
 node packages/dev-scripts/cloud-sample.ts
 ```
 
-The script waits for the app, adds a short video with a voice of Phonon, and prints two links: the video, and its draft. If you run it again, it prints the same links.
+The script waits for the app, adds one short video in two voices, and prints the link of each video and of their draft. The voices are Hugh of Phonon and George of aula. If you run it again, it prints the same links.
 
-Open the link of the video, and sign in:
+Open the link of a video, and sign in:
 
 | User | Password |
 | --- | --- |
