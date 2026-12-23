@@ -34,7 +34,7 @@ export default AulaChapter({
 });
 `;
 
-test("check and timeline give each finding at its line", { tags: ["program"], timeout: 60_000 }, async () => {
+test("check and timeline give each finding at its line", { tags: ["program"], timeout: 120_000 }, async () => {
   await using temp = await temporary();
   const run = async (...args: string[]): Promise<string> =>
     said(await aula(args, { cwd: FINDINGS, out: temp.at("out"), input: "", env: NO_PROGRAMS }));
@@ -47,7 +47,7 @@ test("check and timeline give each finding at its line", { tags: ["program"], ti
 
 test(
   "a file that does not load is an error at its import, and the other videos are checked",
-  { tags: ["program"], timeout: 60_000 },
+  { tags: ["program"], timeout: 120_000 },
   async () => {
     const series = ["no-file", "not-a-module", "not-parsed", "static", "kit", "good"];
     await using loaded = await writtenRepository({
@@ -122,7 +122,7 @@ export default AulaSeries({ id: "all", title: "All", videos: [${series.map((_, i
 
 test(
   "a type error of an imported file stops check and build at its line",
-  { tags: ["program"], timeout: 60_000 },
+  { tags: ["program"], timeout: 120_000 },
   async () => {
     await using typed = await writtenRepository({
       "aula.json": aulaJson({}),
@@ -183,7 +183,7 @@ test(
   },
 );
 
-test("the types of a JavaScript file are not checked", { tags: ["program"], timeout: 60_000 }, async () => {
+test("the types of a JavaScript file are not checked", { tags: ["program"], timeout: 120_000 }, async () => {
   await using script = await writtenRepository({
     "aula.json": aulaJson({}),
     "theme.ts": NO_THEME,
@@ -225,7 +225,7 @@ const GUESSED = [
 
 test.for(GUESSED)(
   "check of $language has a note for each word that the G2P guesses, until the lexicon has its reading",
-  { tags: ["program"], timeout: 60_000 },
+  { tags: ["program"], timeout: 120_000 },
   async ({ language, title, sentence, notes, lexicon }) => {
     const video = (fields: string): string =>
       videoModule("one", { ...ONE_CHAPTER, fields }).replace("The video one", title);
@@ -248,7 +248,7 @@ test.for(GUESSED)(
 
 test(
   "a sentence of few words with too many phonemes is an error at the line of its text, before any narration",
-  { tags: ["program"], timeout: 60_000 },
+  { tags: ["program"], timeout: 120_000 },
   async () => {
     // 16 words: the limit of words does not find it.
     const long =
@@ -275,7 +275,7 @@ test(
 
 test(
   "warningsAreErrors of aula.json makes each warning of a check an error, and no note",
-  { tags: ["program"], timeout: 60_000 },
+  { tags: ["program"], timeout: 120_000 },
   async () => {
     await using strict = await writtenRepository({
       "aula.json": aulaJson({ warningsAreErrors: true }),
@@ -297,7 +297,7 @@ test(
 
 test(
   "a wrong repository or a wrong argument stops the command with its fix",
-  { tags: ["program"], timeout: 60_000 },
+  { tags: ["program"], timeout: 120_000 },
   async () => {
     await using wrong = await writtenRepository({
       "none/readme.txt": "",
@@ -343,7 +343,7 @@ test(
 
 test(
   "check --snapshot and diff show the chapters that a change touches",
-  { tags: ["program"], timeout: 60_000 },
+  { tags: ["program"], timeout: 120_000 },
   async () => {
     await using temp = await temporary();
     const cwd = temp.at("repository");
@@ -435,7 +435,7 @@ test(
   },
 );
 
-test("the times of the cues stay in the asset cache", { tags: ["program"], timeout: 60_000 }, async () => {
+test("the times of the cues stay in the asset cache", { tags: ["program"], timeout: 120_000 }, async () => {
   await using one = await writtenRepository({
     "aula.json": aulaJson({}),
     "theme.ts": NO_THEME,

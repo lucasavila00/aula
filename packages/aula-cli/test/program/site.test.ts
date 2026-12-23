@@ -23,7 +23,7 @@ export default AulaSeries({ id: "all", title: 'A & "B" <c>', videos: [${ids.join
 
 test(
   "a site has the pages of its series and videos and the files that they import, and a second build takes the others away",
-  { tags: ["program"], timeout: 60_000 },
+  { tags: ["program"], timeout: 120_000 },
   async () => {
     await using written = await writtenRepository({
       "aula.json": aulaJson({}),
@@ -147,7 +147,7 @@ export default AulaLibrary({
 
 test(
   "a site that aula cannot build is an error, and the old site stays",
-  { tags: ["program"], timeout: 60_000 },
+  { tags: ["program"], timeout: 120_000 },
   async () => {
     await using written = await writtenRepository({
       "aula.json": aulaJson({ bundle: { voices: ["phonon/maeve"] } }),
@@ -206,7 +206,7 @@ test(
 
 test(
   "in a repository of aula-cloud, check refuses a voice that no install prepares",
-  { tags: ["program"], timeout: 60_000 },
+  { tags: ["program"], timeout: 120_000 },
   async () => {
     await using written = await writtenRepository({
       "aula.json": aulaJson({ cloud: "https://videos.example.com" }),

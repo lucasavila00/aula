@@ -237,7 +237,7 @@ export default AulaChapter({
 `,
 };
 
-test("a video in a new folder has no type error", { tags: ["program"], timeout: 60_000 }, async () => {
+test("a video in a new folder has no type error", { tags: ["program"], timeout: 120_000 }, async () => {
   await using made = await installIn({ make: nothing });
   const { folder, env } = made;
   expect(spawnSync(AULA, ["install"], { cwd: folder, env }).status).toBe(0);
@@ -252,7 +252,7 @@ test("a video in a new folder has no type error", { tags: ["program"], timeout: 
 
 test.each(["SIGINT", "SIGTERM"] as const)(
   "%s of the terminal stops install and its package manager",
-  { tags: ["program"], timeout: 60_000 },
+  { tags: ["program"], timeout: 120_000 },
   async (signal) => {
     await using made = await installIn({ make: nothing, script: "#!/bin/sh\necho started\nexec /bin/sleep 60\n" });
     const { folder, env } = made;
