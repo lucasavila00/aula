@@ -497,6 +497,7 @@ export const draft: BranchProps = {
   changes: changesWith(draftLink),
   base: VERSION_2,
   fixes: [],
+  threads: [],
   removed: [],
   refused: null,
 };

@@ -13,6 +13,9 @@ import type { CloudInertiaCapability } from "./capabilities.ts";
 import { pageLink } from "./links.ts";
 import { SURFACE } from "aula-ui/surface";
 
+/** The look of a link in a text. */
+export const LINK = "text-kumo-link hover:underline";
+
 /** An id of code mode: a video id, a chapter id or a commit hash. */
 export function CodeId({ children }: { readonly children: string }) {
   return <code className="font-mono text-[12px] wrap-anywhere text-kumo-subtle">{children}</code>;

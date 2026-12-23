@@ -25,6 +25,7 @@ import type {
   DraftState,
   ErrorProps,
   HistoryProps,
+  Message,
   Info,
   TabVideos,
   TopBarData,
@@ -576,6 +577,7 @@ export const branchEmptyWriter: BranchProps = {
   changes: null,
   base: VERSION_3,
   fixes: [],
+  threads: [],
   removed: [],
   refused: null,
 };
@@ -594,6 +596,7 @@ const branchTypicalWriter: BranchProps = {
   changes: null,
   base: VERSION_3,
   fixes: [],
+  threads: [],
   removed: [],
   refused: null,
 };
@@ -623,6 +626,7 @@ export const branchLongNames: BranchProps = {
   changes: null,
   base: VERSION_3,
   fixes: [],
+  threads: [],
   removed: [],
   refused: null,
 };
@@ -675,6 +679,7 @@ export const branchPublishRefused: BranchProps = {
   changes: null,
   base: VERSION_3,
   fixes: [],
+  threads: [],
   removed: [],
   refused: "Publish refused: main moved: merge main into the draft, then review the new diff",
 };
@@ -1651,6 +1656,49 @@ const tooFast = comment(
 );
 /** A draft that fixes a comment, and that removes the sentence of another one. */
 export const branchComments: BranchProps = { ...branchChanges, fixes: [wrongSum], removed: [tooFast] };
+
+// The threads of a draft.
+const splitChapter = "5d0e7aa1c94b3f6e8d2a70b5c1f4e9d3a6b8c702";
+const message = (person: string, time: string, text: string, more?: Partial<Message> | null | undefined): Message => ({
+  person,
+  platform: "web",
+  time: `2026-12-21T${time}:00.000Z`,
+  text,
+  commit: splitChapter,
+  did: null,
+  ...more,
+});
+/** A draft with an open thread, a thread that an agent closed, and a thread that a person closed. */
+export const branchThreads: BranchProps = {
+  ...branchChanges,
+  threads: [
+    {
+      id: "3f2a91c4-77a1-4c55-9f52-0d5f3c1b2a90",
+      open: true,
+      messages: [
+        message(AUTHOR, "10:02", "The second chapter is too fast.", { did: "open" }),
+        message(OTHER_AUTHOR, "10:15", "I split the chapter into two.", { platform: "mcp", did: "close" }),
+        message(AUTHOR, "10:40", "Still too fast at 0:40.", { did: "open" }),
+      ],
+    },
+    {
+      id: "9c41d07e-77a1-4c55-9f52-0d5f3c1b2a90",
+      open: false,
+      messages: [
+        message(AUTHOR, "10:03", "The title has a typing error: intrest.", { did: "open" }),
+        message(OTHER_AUTHOR, "10:16", "I corrected the title.", { platform: "mcp", did: "close" }),
+      ],
+    },
+    {
+      id: "b7720c15-77a1-4c55-9f52-0d5f3c1b2a90",
+      open: false,
+      messages: [
+        message(AUTHOR, "10:04", "Is the music too loud in chapter 1?", { did: "open" }),
+        message(AUTHOR, "10:30", "No. It is fine with headphones.", { did: "close" }),
+      ],
+    },
+  ],
+};
 /** A video with two comments: the first one lost its sentence. */
 export const videoComments: VideoProps = {
   ...videoTypical,
@@ -1820,6 +1868,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   changes: scriptChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },
   fixes: [],
+  threads: [],
   removed: [],
   refused: null,
 });

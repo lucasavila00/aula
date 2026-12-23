@@ -53,6 +53,9 @@ makes no build: the new commit of `main` has the files of the draft, so it takes
 
 `src/comments.rs` has the comments on the videos, and the list of the comments that a draft fixes.
 
+`src/threads.rs` has the threads of a draft: what a person writes about it before the publish. An open
+thread stops the publish. A message and a publish take the same lock, so a thread is never lost.
+
 `src/mcp.rs` has the tools of the agent, and `src/card.rs` the cards that the tool `show` puts in a
 chat. `src/limits.rs` counts the calls of the tools.
 
