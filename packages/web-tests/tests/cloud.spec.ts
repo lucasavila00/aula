@@ -2787,7 +2787,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(threads).toContainText("Is the title right?");
     await expect(page.getByRole("textbox", { name: "New thread" })).toHaveValue("");
     await expect(publish).toBeDisabled();
-    await expect(page.getByRole("tab", { name: "Threads 1", exact: true })).toBeVisible();
+    await expect(page.getByRole("tab", { name: /^Threads\s*1$/ })).toBeVisible();
     // The text next to Publish opens the tab.
     await page.getByRole("tab", { name: "Changes", exact: true }).click();
     await page.getByRole("button", { name: "1 open thread", exact: true }).click();
