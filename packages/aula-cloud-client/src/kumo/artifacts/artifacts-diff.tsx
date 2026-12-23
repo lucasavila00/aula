@@ -1525,7 +1525,7 @@ const TONES = {
 
 const MARK = {
   add: "rounded-xs bg-kumo-success/20 text-kumo-success",
-  del: "rounded-xs bg-kumo-danger/20 text-kumo-danger",
+  del: "rounded-xs bg-kumo-danger/10 text-kumo-danger",
 } as const;
 
 const FOCUS_RING =

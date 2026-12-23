@@ -50,6 +50,7 @@ impl Install {
             version: "1.10.0".to_owned(),
             commit: "f".repeat(40),
             document: "<html><!--page--></html>".to_owned(),
+            message: "<!--message-->\n".to_owned(),
             card: String::new(),
         };
         let one = NonZeroU32::MIN;

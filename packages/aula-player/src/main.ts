@@ -12,6 +12,7 @@ import { mountPages } from "./pages/mount.tsx";
 import { pageHost } from "./host-data.ts";
 import { pageData } from "./page-data.ts";
 import { frameHost } from "./frame-host.ts";
+import { browserMode, frameMode } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 import { siteFiles } from "./site-bundle.ts";
 import { siteRoot } from "./route.ts";
@@ -34,6 +35,8 @@ const data = pageData(document);
 /** The host data of a site on aula-cloud, read one time now (src/host-data.ts). */
 const host =
   data.host.kind === "cloud" ? pageHost(async (url) => (await download(url)).text(), data.host.data, root) : null;
+/** The mode of the web app, on aula-cloud: it listens from now. */
+const modeOf = frameMode(window);
 
 const files = siteFiles(
   async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),
@@ -79,6 +82,7 @@ const app = await createApp(platform, {
   },
   isolated: crossOriginIsolated,
   events: await handlerOf(),
+  mode: host == null ? browserMode(window) : modeOf((await host).app),
 });
 const router = siteRouter(app.shell, root, createBrowserHistory(), window);
 app.start(appRouter(router), startsPlaying(window, root.href));

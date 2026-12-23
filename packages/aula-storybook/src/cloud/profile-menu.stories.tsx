@@ -1,9 +1,10 @@
 // The profile menu of the top bar (Kumo's DropdownMenu), in both states of code mode: who is
-// signed in, the Code mode switch, About and Sign out. About opens its dialog, with the commit
+// signed in, the Appearance, the Code mode switch, About and Sign out. About opens its dialog, with the commit
 // of the build.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
 
+import { storyCapabilities } from "./inertia.tsx";
 import { TopBar, type TopBarProps } from "../../../aula-cloud-client/src/top-bar.tsx";
 
 /** A made-up commit. */
@@ -29,6 +30,7 @@ const meta = {
   component: TopBar,
   parameters: { layout: "fullscreen" },
   args: {
+    capabilities: storyCapabilities,
     data,
     onSignOut: () => undefined,
     onCodeModeChange: () => undefined,

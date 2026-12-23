@@ -6,9 +6,10 @@ use std::io::{self, BufReader};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use aula_site::escape_html;
 use axum::extract::{Path as Route, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
-use axum::response::{IntoResponse as _, Response};
+use axum::response::{Html, IntoResponse as _, Response};
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 
@@ -28,6 +29,8 @@ pub struct WebApp {
     pub commit: String,
     /// The HTML document of a page, with `<!--page-->` at the place of its data.
     pub document: String,
+    /// The HTML document of a page that has only a message, with `<!--message-->` at its place.
+    pub message: String,
     /// The HTML of the cards of the tool `show`.
     pub card: String,
 }
@@ -38,6 +41,12 @@ impl WebApp {
         let about = std::fs::File::open(folder.join("app.json"))?;
         let web_app: Self = serde_json::from_reader(BufReader::new(about))?;
         Ok(Self { folder: folder.join("app"), ..web_app })
+    }
+
+    /// The page of a message to a person, for an answer that is not a page of the web app.
+    pub fn say(&self, status: StatusCode, message: &str) -> Response {
+        let page = self.message.replace("<!--message-->", &escape_html(message));
+        (status, Html(page)).into_response()
     }
 }
 

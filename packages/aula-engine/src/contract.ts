@@ -5,7 +5,14 @@
 
 import { printErrors } from "@beff/client";
 
-import { CONTRACT, HOST_FILE, type HostData, type LiteStart, type PlayerMessage } from "./generated/contract.ts";
+import {
+  CONTRACT,
+  HOST_FILE,
+  type HostData,
+  type LiteStart,
+  type PageMessage,
+  type PlayerMessage,
+} from "./generated/contract.ts";
 import { Parsers } from "./parsers.ts";
 
 export * from "./generated/contract.ts";
@@ -63,5 +70,12 @@ export function readLiteStart(value: unknown): Read<LiteStart> {
 export function readPlayerMessage(value: unknown): PlayerMessage | null | undefined {
   if (contractOf(value) !== CONTRACT) return null;
   const message = Parsers.PlayerMessage.safeParse(value);
+  return message.success ? message.data : null;
+}
+
+/** The message `value` of the page that shows a player in a frame, when it is one of this contract, else null. */
+export function readPageMessage(value: unknown): PageMessage | null | undefined {
+  if (contractOf(value) !== CONTRACT) return null;
+  const message = Parsers.PageMessage.safeParse(value);
   return message.success ? message.data : null;
 }

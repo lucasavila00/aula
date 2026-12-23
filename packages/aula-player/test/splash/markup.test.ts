@@ -56,17 +56,23 @@ test("the splash has no colour of its own: it uses the page tokens (#1270)", () 
 });
 
 /** The mode that the splash script sets on a page with the origin's `localStorage` `store` (none when
- * the page keeps no settings), in a browser whose own mode is light. */
-const splashMode = (store: SettingStore, kept: boolean): string | null | undefined => {
+ * the page keeps no settings), in a browser whose own mode is light. `name` is
+ * the name of its window. */
+const splashMode = (
+  store: SettingStore,
+  kept: boolean,
+  name?: string | null | undefined,
+): string | null | undefined => {
   let mode: string | null | undefined;
   runInNewContext(splashScript(kept), {
+    window: { name: name ?? "" },
     localStorage: store,
     matchMedia: () => ({ matches: false }),
     addEventListener: () => undefined,
     document: {
       documentElement: {
-        setAttribute: (name: string, value: string) => {
-          if (name === "data-mode") mode = value;
+        setAttribute: (attribute: string, value: string) => {
+          if (attribute === "data-mode") mode = value;
         },
       },
     },
@@ -91,6 +97,8 @@ test("the splash script reads the mode under the key that the app keeps it under
   expect(splashMode(origin, true)).toBe("light");
   keepChoice(origin, "mode", viewer("dark"));
   expect(splashMode(origin, true)).toBe("dark");
+  // In the frame of aula-cloud, the mode of the web app wins over the kept one.
+  expect(splashMode(origin, true, "aula-mode-light")).toBe("light");
 });
 
 test("the splash script of the player lite sets the browser's mode: the card has no `localStorage`", () => {

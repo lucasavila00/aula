@@ -8,7 +8,7 @@ import { useState } from "react";
 
 import type { ProjectCounts as Counts, ProjectRow } from "./generated/contract.ts";
 import { countLine, plural } from "./page-texts.ts";
-import type { CloudInertiaCapability, CloudShellCapability } from "./capabilities.ts";
+import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { LostComments } from "./comments.tsx";
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import { visitHref } from "./links.ts";
@@ -121,7 +121,7 @@ export function PlaylistRows({
   series,
   headingLevel,
 }: Omit<ProjectRow, "openDrafts"> & {
-  readonly capabilities: Capabilities<CloudShellCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   /** The heading of the name of a playlist: one level below the name of the project. */
   readonly headingLevel: 2 | 3;
@@ -183,7 +183,7 @@ export function ProjectPanel({
   openDrafts,
   ...project
 }: ProjectRow & {
-  readonly capabilities: Capabilities<CloudShellCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   /** The origin of the app. */
   readonly app: string;
   readonly codeMode: boolean;
