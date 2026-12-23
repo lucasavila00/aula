@@ -34,11 +34,11 @@ The core has no style rule. The rules are in `theme.rules`: a record from the ru
 - A rule reports with `report`. It never throws: a throw is the error `rule-threw`.
 - The rule id, the key of `rules`, is the code of its findings.
 
-| Value for an id | Meaning |
-| --- | --- |
-| A `Rule` | Defines the rule, with its options and its default severity. A later rule replaces the rule and its settings. |
-| `"off"`, `"warn"`, `"error"` | Sets the severity of the rule that a part before it defines. |
-| `[severity, options]` | Sets the severity and lays its options over the options before them and the defaults of the rule. |
+| Value for an id              | Meaning                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| A `Rule`                     | Defines the rule, with its options and its default severity. A later rule replaces the rule and its settings. |
+| `"off"`, `"warn"`, `"error"` | Sets the severity of the rule that a part before it defines.                                                  |
+| `[severity, options]`        | Sets the severity and lays its options over the options before them and the defaults of the rule.             |
 
 The rules run in the order in which their ids first appear. An unknown rule id (with the nearest id), a wrong severity, an option that the rule does not have, or an option of the wrong type is an error.
 
@@ -62,37 +62,39 @@ export default m.mergeTheme(method, {
 The rules of the method, their default severity, their options and their values for each language where they differ from the default:
 
 <!-- rules:start -->
-| Rule | Default severity | Options | en / pt-BR / es-419 | What it finds |
-| --- | --- | --- | --- | --- |
-| `shared-object-play` | `warn` | — | — | Two animations of one play change the same object. |
-| `layout-brief` | `warn` | `seenOpacity = 0.2` | — | A text leaves in the move that shows it. |
-| `layout-tiny` | `warn` | `minFontSize = 28`, `seenOpacity = 0.2` | — | A text is smaller than the minimum font size. |
-| `layout-glyph` | `error` | `seenOpacity = 0.2` | — | A character that no font of the video has. |
-| `layout-frame` | `warn` | `seenOpacity = 0.2` | — | Content is outside the safe area, or chrome is outside the frame. |
-| `notice-overlap` | `warn` | `seenOpacity = 0.2` | — | Content is in the reserved notice band or nearer to it than the camera margin. |
-| `caption-overlap` | `warn` | `seenOpacity = 0.2` | — | A text is in the bottom quarter of the frame, under the captions and the controls of a player. |
-| `picture-too-large` | `warn` | `maxSide = 8192` | — | A picture shows more pixels for a side in the 720p export than the limit. |
-| `layout-arrow` | `warn` | `margin = 0.02`, `seenOpacity = 0.2` | — | An arrow shaft crosses a text. |
-| `layout-overlap` | `warn` | `gap = 0.06`, `seenOpacity = 0.2` | — | Two texts are nearer than the gap. |
-| `layout-shape` | `warn` | `seenOpacity = 0.2` | — | A text crosses the edge of a shape. |
-| `layout-contrast` | `warn` | `minContrast = 4.5`, `seenOpacity = 0.2` | — | A text has a contrast below the minimum on its backdrop. |
-| `embed-no-sentence` | `warn` | — | — | An embed is under a say that does not end a sentence. |
-| `paragraph-no-move` | `warn` | — | — | A paragraph has no move and no embed. |
-| `held-picture-says` | `warn` | `maxBareSays = 1` | — | More than the maximum spoken lines in a row have no new picture. |
-| `method-no-mechanism` | `warn` | — | — | A paragraph of the method has an empty mechanism. |
-| `method-missing-source` | `warn` | — | — | A source of a paragraph of the method is a path that is not a file. |
-| `no-metaphor` | `warn` | — | — | A chapter names no recurring picture. |
-| `sparse-pictures` | `warn` | `maxSaysPerPicture = 2` | — | A chapter has more spoken lines per picture change than the maximum. |
-| `slow-move` | `warn` | `factor = 3` | — | A move that runs its factor times its length in Manim or more. |
-| `narration-waits` | `warn` | `seconds = 1` | — | The narration waits the given seconds or more for a move. |
-| `long-paragraph` | `warn` | `maxWords = 45` | `pt-BR`: `maxWords = 40`; `es-419`: `maxWords = 40` | A paragraph that the narrator counted speaks more than the maximum words with no pause. |
-| `held-picture-speech` | `warn` | `seconds = 14` | — | One picture holds over two or more spoken lines for more than the given seconds of speech. |
-| `fast-chapter` | `warn` | `maxWordsAMinute = 185` | `pt-BR`: `maxWordsAMinute = 165`; `es-419`: `maxWordsAMinute = 165` | A chapter speaks more words a minute than the maximum over its length on the narrator's clock. |
-| `music-same-seed` | `warn` | — | — | Two videos of the series have the same music seed. |
-| `music-same-bed` | `warn` | — | — | Two videos of the series with different seeds get the same music bed. |
-| `file-names` | `warn` | `names = {"**/":"kebab-case","**":"kebab-case","**/*.{ttf,otf}":"any","**/{README,CHANGELOG,LICENSE,NOTICE,AGENTS,CLAUDE,SKILL,GUIDE,OFL}*":"any"}` | — | The name of a file or a folder does not have the style of its pattern. |
-| `repository-layout` | `warn` | — | — | A module of a series or a library is not in the folder of its video or in `shared/`. |
-| `repository-import` | `warn` | — | — | A module of a video imports another video, or `shared/` or the theme imports a module that is not shared. |
+
+| Rule                    | Default severity | Options                                                                                                                                             | en / pt-BR / es-419                                                 | What it finds                                                                                             |
+| ----------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `shared-object-play`    | `warn`           | —                                                                                                                                                   | —                                                                   | Two animations of one play change the same object.                                                        |
+| `layout-brief`          | `warn`           | `seenOpacity = 0.2`                                                                                                                                 | —                                                                   | A text leaves in the move that shows it.                                                                  |
+| `layout-tiny`           | `warn`           | `minFontSize = 28`, `seenOpacity = 0.2`                                                                                                             | —                                                                   | A text is smaller than the minimum font size.                                                             |
+| `layout-glyph`          | `error`          | `seenOpacity = 0.2`                                                                                                                                 | —                                                                   | A character that no font of the video has.                                                                |
+| `layout-frame`          | `warn`           | `seenOpacity = 0.2`                                                                                                                                 | —                                                                   | Content is outside the safe area, or chrome is outside the frame.                                         |
+| `notice-overlap`        | `warn`           | `seenOpacity = 0.2`                                                                                                                                 | —                                                                   | Content is in the reserved notice band or nearer to it than the camera margin.                            |
+| `caption-overlap`       | `warn`           | `seenOpacity = 0.2`                                                                                                                                 | —                                                                   | A text is in the bottom quarter of the frame, under the captions and the controls of a player.            |
+| `picture-too-large`     | `warn`           | `maxSide = 8192`                                                                                                                                    | —                                                                   | A picture shows more pixels for a side in the 720p export than the limit.                                 |
+| `layout-arrow`          | `warn`           | `margin = 0.02`, `seenOpacity = 0.2`                                                                                                                | —                                                                   | An arrow shaft crosses a text.                                                                            |
+| `layout-overlap`        | `warn`           | `gap = 0.06`, `seenOpacity = 0.2`                                                                                                                   | —                                                                   | Two texts are nearer than the gap.                                                                        |
+| `layout-shape`          | `warn`           | `seenOpacity = 0.2`                                                                                                                                 | —                                                                   | A text crosses the edge of a shape.                                                                       |
+| `layout-contrast`       | `warn`           | `minContrast = 4.5`, `seenOpacity = 0.2`                                                                                                            | —                                                                   | A text has a contrast below the minimum on its backdrop.                                                  |
+| `embed-no-sentence`     | `warn`           | —                                                                                                                                                   | —                                                                   | An embed is under a say that does not end a sentence.                                                     |
+| `paragraph-no-move`     | `warn`           | —                                                                                                                                                   | —                                                                   | A paragraph has no move and no embed.                                                                     |
+| `held-picture-says`     | `warn`           | `maxBareSays = 1`                                                                                                                                   | —                                                                   | More than the maximum spoken lines in a row have no new picture.                                          |
+| `method-no-mechanism`   | `warn`           | —                                                                                                                                                   | —                                                                   | A paragraph of the method has an empty mechanism.                                                         |
+| `method-missing-source` | `warn`           | —                                                                                                                                                   | —                                                                   | A source of a paragraph of the method is a path that is not a file.                                       |
+| `no-metaphor`           | `warn`           | —                                                                                                                                                   | —                                                                   | A chapter names no recurring picture.                                                                     |
+| `sparse-pictures`       | `warn`           | `maxSaysPerPicture = 2`                                                                                                                             | —                                                                   | A chapter has more spoken lines per picture change than the maximum.                                      |
+| `slow-move`             | `warn`           | `factor = 3`                                                                                                                                        | —                                                                   | A move that runs its factor times its length in Manim or more.                                            |
+| `narration-waits`       | `warn`           | `seconds = 1`                                                                                                                                       | —                                                                   | The narration waits the given seconds or more for a move.                                                 |
+| `long-paragraph`        | `warn`           | `maxWords = 45`                                                                                                                                     | `pt-BR`: `maxWords = 40`; `es-419`: `maxWords = 40`                 | A paragraph that the narrator counted speaks more than the maximum words with no pause.                   |
+| `held-picture-speech`   | `warn`           | `seconds = 14`                                                                                                                                      | —                                                                   | One picture holds over two or more spoken lines for more than the given seconds of speech.                |
+| `fast-chapter`          | `warn`           | `maxWordsAMinute = 185`                                                                                                                             | `pt-BR`: `maxWordsAMinute = 165`; `es-419`: `maxWordsAMinute = 165` | A chapter speaks more words a minute than the maximum over its length on the narrator's clock.            |
+| `music-same-seed`       | `warn`           | —                                                                                                                                                   | —                                                                   | Two videos of the series have the same music seed.                                                        |
+| `music-same-bed`        | `warn`           | —                                                                                                                                                   | —                                                                   | Two videos of the series with different seeds get the same music bed.                                     |
+| `file-names`            | `warn`           | `names = {"**/":"kebab-case","**":"kebab-case","**/*.{ttf,otf}":"any","**/{README,CHANGELOG,LICENSE,NOTICE,AGENTS,CLAUDE,SKILL,GUIDE,OFL}*":"any"}` | —                                                                   | The name of a file or a folder does not have the style of its pattern.                                    |
+| `repository-layout`     | `warn`           | —                                                                                                                                                   | —                                                                   | A module of a series or a library is not in the folder of its video or in `shared/`.                      |
+| `repository-import`     | `warn`           | —                                                                                                                                                   | —                                                                   | A module of a video imports another video, or `shared/` or the theme imports a module that is not shared. |
+
 <!-- rules:end -->
 
 ### Rules of the repository
@@ -172,14 +174,14 @@ export const noJpeg: Rule<NoOptions> = {
 };
 ```
 
-| Field of `RepositoryFacts` | Meaning |
-| --- | --- |
-| `singleVideo` | True when the entry is one video, and not a series or a library. |
-| `entry`, `theme` | The path of the entry module and of the theme module. `theme` is absent when the theme is a package. |
-| `files` | Each file and folder: `{ path, kind, place }`. `kind` is `"file"` or `"folder"`. |
-| `modules` | Each module that the entry, the theme or a video loads: `{ path, place }`. A picture or a font that a module imports is here too. `place` is the first `import` statement of the module. |
-| `videos` | Each video: `{ id, module, chapters }`. `module` and each chapter are `{ path, place }`, with the place of the `AulaVideo` or `AulaChapter` call. A video that the check skips has no chapters here. |
-| `imports` | Each `import` statement between two modules of the repository: `{ from, to, place }`. An `import()` is not here. |
+| Field of `RepositoryFacts` | Meaning                                                                                                                                                                                              |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `singleVideo`              | True when the entry is one video, and not a series or a library.                                                                                                                                     |
+| `entry`, `theme`           | The path of the entry module and of the theme module. `theme` is absent when the theme is a package.                                                                                                 |
+| `files`                    | Each file and folder: `{ path, kind, place }`. `kind` is `"file"` or `"folder"`.                                                                                                                     |
+| `modules`                  | Each module that the entry, the theme or a video loads: `{ path, place }`. A picture or a font that a module imports is here too. `place` is the first `import` statement of the module.             |
+| `videos`                   | Each video: `{ id, module, chapters }`. `module` and each chapter are `{ path, place }`, with the place of the `AulaVideo` or `AulaChapter` call. A video that the check skips has no chapters here. |
+| `imports`                  | Each `import` statement between two modules of the repository: `{ from, to, place }`. An `import()` is not here.                                                                                     |
 
 Each path starts at the folder of `aula.json`. A module of a package is in none of these fields.
 

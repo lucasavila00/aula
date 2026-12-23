@@ -6,29 +6,29 @@
 
 An install is one Docker image, one settings file, one secret and two volumes, one for each kind of backup.
 
-| Part | What it is |
-| --- | --- |
-| Process | One. It serves the app and the media origin on one port, and tells them apart by the `Host` header. |
-| Database | SQLite, in the volume `data`. Refer to [The migrations](#the-migrations). |
-| Files | A folder of the volume `builds`. A file is written under a temporary name, then moved to its key. |
-| Git | The program `/usr/bin/git` of the image, on repositories in the volume `data`. |
-| OAuth server of the MCP clients | Our own code ([ADR 28](28-cloud-own-oauth-for-mcp.md)). The core of `oxide-auth` has had no release since June 2024, and the newer crates have almost no users. |
-| Image | Alpine with `git`, `tini`, the static server and the built web app. The base image has a fixed digest; `git` and `tini` have a fixed minor version and take its security fixes. The server does not run as root. |
+| Part                            | What it is                                                                                                                                                                                                       |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Process                         | One. It serves the app and the media origin on one port, and tells them apart by the `Host` header.                                                                                                              |
+| Database                        | SQLite, in the volume `data`. Refer to [The migrations](#the-migrations).                                                                                                                                        |
+| Files                           | A folder of the volume `builds`. A file is written under a temporary name, then moved to its key.                                                                                                                |
+| Git                             | The program `/usr/bin/git` of the image, on repositories in the volume `data`.                                                                                                                                   |
+| OAuth server of the MCP clients | Our own code ([ADR 28](28-cloud-own-oauth-for-mcp.md)). The core of `oxide-auth` has had no release since June 2024, and the newer crates have almost no users.                                                  |
+| Image                           | Alpine with `git`, `tini`, the static server and the built web app. The base image has a fixed digest; `git` and `tini` have a fixed minor version and take its security fixes. The server does not run as root. |
 
-| Volume | What it has | Backup |
-| --- | --- | --- |
-| `data` | What nobody can make again: the database and the git repositories | One snapshot of the volume |
-| `builds` | What a build can make again: the stored files and the aula programs | None |
+| Volume   | What it has                                                         | Backup                     |
+| -------- | ------------------------------------------------------------------- | -------------------------- |
+| `data`   | What nobody can make again: the database and the git repositories   | One snapshot of the volume |
+| `builds` | What a build can make again: the stored files and the aula programs | None                       |
 
 ## A file never changes
 
 The first write of a key wins. A retry, a publish and an archive leave each stored file intact, so each link keeps its bytes.
 
-| What names the file | Examples |
-| --- | --- |
-| Its bytes | The copies of the [CDN files](38-asset-host.md), and the thumbnails |
-| What made it | The player of a version of aula, and the audio of a [cue in a voice](32-cloud-narration-made-once-kept-by-cue.md) |
-| The build | The result and the site of a build |
+| What names the file | Examples                                                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Its bytes           | The copies of the [CDN files](38-asset-host.md), and the thumbnails                                               |
+| What made it        | The player of a version of aula, and the audio of a [cue in a voice](32-cloud-narration-made-once-kept-by-cue.md) |
+| The build           | The result and the site of a build                                                                                |
 
 [The contract of the stored data](../contracts/stored-data.md) has the keys. The server can change which result it serves without a change of a file. [The access checks](25-cloud-visibility.md) do not use the key.
 
@@ -48,7 +48,7 @@ A stop of the server ends its builds. The next start writes `stopped` for each b
 
 ## The speech is another server
 
-The setting `speech` has the URL of [`crates/phonon-native-en`](../../crates/phonon-native-en), which speaks the cloud voices. It is not in the image, because it can need another computer. Its voices are English, so aula-cloud supports only English for now ([#2589](https://github.com/lucasavila00/aula/issues/2589)): the server does not start when its setting `language` is not `en`. An install has one language, and the build of a repository in another language fails before its packages are installed.
+The setting `speech` has the URL of [`crates/phonon-native-en`](../../crates/phonon-native-en), which speaks the cloud voices of Phonon. It is not in the image, because it can need another computer. Its voices are English, so aula-cloud supports only English for now ([#2589](https://github.com/lucasavila00/aula/issues/2589)): the server does not start when its setting `language` is not `en`. An install has one language, and the build of a repository in another language fails before its packages are installed.
 
 ## The types of the pages
 

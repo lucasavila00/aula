@@ -1,6 +1,6 @@
-//! The cloud voices (`docs/contracts/cloud-narrators.md`): the English voices of Phonon. The cloud voice
-//! `cloud-phonon/<name>` is the voice `phonon/<name>` of aula, which the server of the settings
-//! (`crates/phonon-native-en`) speaks.
+//! The cloud voices (`docs/contracts/cloud-narrators.md`): the English voices of aula. The cloud voice
+//! `cloud-<id>` is the local voice `<id>`. The program `aula narrate` speaks `cloud-aula/<name>` itself, and
+//! asks the server of the settings (`crates/phonon-native-en`) to speak `cloud-phonon/<name>`.
 
 use std::collections::BTreeMap;
 use std::future::IntoFuture as _;
@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use aula_cloud_build::{Failure, Metadata, MissingCue, Site};
 use aula_cloud_contract::NarratorPick;
-use aula_site::catalog::{self, NarrationLanguage, Provider};
+use aula_site::catalog::{self, NarrationLanguage};
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::{RawQuery, State};
@@ -26,7 +26,7 @@ use crate::server::Server;
 use crate::session::parameter;
 use crate::settings::Settings;
 
-/// The start of the id of each cloud voice. The rest is the id of the voice at its provider.
+/// The start of the id of each cloud voice. The rest is the id of the local voice.
 const CLOUD: &str = "cloud-";
 
 /// A voice, as people read it.
@@ -37,13 +37,17 @@ pub struct VoiceName {
     pub description: String,
 }
 
+impl VoiceName {
+    /// Who speaks the voice: `aula` or `phonon`.
+    pub fn provider(&self) -> &str {
+        let local = self.id.strip_prefix(CLOUD).unwrap_or(&self.id);
+        local.split_once('/').map_or(local, |(provider, _)| provider)
+    }
+}
+
 /// The cloud voices that the install offers.
 pub fn voices() -> Vec<VoiceName> {
-    let english = NarrationLanguage::En;
-    let voices = catalog::voices()
-        .iter()
-        .filter(|voice| voice.provider == Provider::Phonon && voice.speaks(english));
-    voices
+    catalog::local_voices(NarrationLanguage::En.tag())
         .map(|voice| VoiceName {
             id: format!("{CLOUD}{}", voice.id),
             name: voice.name.to_owned(),

@@ -287,7 +287,7 @@ impl Tools {
             name: &voice.name,
             description: &voice.description,
             languages,
-            provider: "phonon",
+            provider: voice.provider(),
         });
         Ok(Ok(serde_json::to_string(&local.chain(cloud).collect::<Vec<_>>())?))
     }

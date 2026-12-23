@@ -35,14 +35,14 @@ export default AulaChapter({
 
 ## The calls
 
-| Item | Rule |
-| --- | --- |
-| `paragraph(notes?, { lead }?)` | One narration cue, one visual idea, one `show` or more. |
-| ``say`text` `` | The next words. The only `${…}` is `pronounce(...)` ([Narration](./narration.md#a-reading-that-depends-on-the-context)). |
-| ``` show`note``25%`((s) => { … }) ``` | A move under the `say` above it. A `say` has a maximum of one `show`. |
-| ``` show`note``25%` ``` | An open move: no animation yet. It runs as a hold. |
-| ``` show`note``25%`(() => {}) ``` | A hold. |
-| ``` embed`note`(file) ``` | A clip between two `say` items. Refer to [Clips between says](#clips-between-says). |
+| Item                                | Rule                                                                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `paragraph(notes?, { lead }?)`      | One narration cue, one visual idea, one `show` or more.                                                                  |
+| ``say`text` ``                      | The next words. The only `${…}` is `pronounce(...)` ([Narration](./narration.md#a-reading-that-depends-on-the-context)). |
+| ```show`note``25%`((s) => { … })``` | A move under the `say` above it. A `say` has a maximum of one `show`.                                                    |
+| ``` show`note``25%` ```             | An open move: no animation yet. It runs as a hold.                                                                       |
+| ```show`note``25%`(() => {})```     | A hold.                                                                                                                  |
+| ``embed`note`(file)``               | A clip between two `say` items. Refer to [Clips between says](#clips-between-says).                                      |
 
 - Write each item tag on one line, with no `${…}` except `pronounce`. Then `grep -n 'say`'` prints the script.
 - Write the texts (`say` and notes) first, then the move functions.
@@ -69,12 +69,12 @@ embed`a bell rings over a picture of the bell`(bell, { image: bellPicture }),
 
 Each chapter must give `camera`: there is no default. The camera moves the content (not the chrome) slowly, on the time since the chapter start. A move cannot read or change it.
 
-| Mode | Motion | Use it for |
-| --- | --- | --- |
-| `"push-in"` | Scale 1 → 1.04 → 1 in 48 s. | One picture in the centre, with room at the edges. The usual choice. |
-| `"drift"` | ±0.11 units side to side in 64 s. | A wide picture, low or high in the frame, or one that reads left to right. |
-| `"breathe"` | Scale 1 → 1.02 → 1 in 32 s. | A picture that fills more of the frame. |
-| `"off"` | None. | Code, a table, or a chapter with its own continuous motion. |
+| Mode        | Motion                            | Use it for                                                                 |
+| ----------- | --------------------------------- | -------------------------------------------------------------------------- |
+| `"push-in"` | Scale 1 → 1.04 → 1 in 48 s.       | One picture in the centre, with room at the edges. The usual choice.       |
+| `"drift"`   | ±0.11 units side to side in 64 s. | A wide picture, low or high in the frame, or one that reads left to right. |
+| `"breathe"` | Scale 1 → 1.02 → 1 in 32 s.       | A picture that fills more of the frame.                                    |
+| `"off"`     | None.                             | Code, a table, or a chapter with its own continuous motion.                |
 
 Mix the modes across chapters.
 
