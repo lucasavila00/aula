@@ -490,6 +490,11 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let loading = crate::card::watch(server, &chat, &link).await.unwrap().ok().unwrap();
     assert_eq!(loading.data, json!({ "state": "loading" }));
     assert_eq!(install.ended(&id).await.0, "Passed");
+    // The card of an open draft opens the page of the draft.
+    let open = crate::card::show(server, std::slice::from_ref(&link)).await.unwrap().ok().unwrap();
+    let open = &open.data["cards"][0];
+    assert_eq!(open["draft"], json!({ "name": "draft", "state": "open" }));
+    assert_eq!(open["page"], format!("{app}{DRAFT}"));
 
     // Publish starts no build: the commit of main has the site of the draft.
     assert_eq!(install.act("draft/publish", draft.clone()).await, (SEE, json!(DRAFT)));
@@ -542,7 +547,9 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let (_, shown) = install.tool("show", links).await;
     let cards = &shown["structuredContent"]["cards"];
     assert_eq!((&cards[0]["kind"], &cards[1]["kind"]), (&json!("commit"), &json!("main")));
-    assert_eq!((&cards[0]["drafts"], &cards[0]["version"]), (&json!(["One"]), &json!(1)));
+    let published = json!({ "name": "One", "state": "published" });
+    assert_eq!((&cards[0]["draft"], &cards[0]["version"]), (&published, &json!(1)));
+    assert_eq!((&cards[0]["page"], &cards[1]["page"]), (&cards[0]["link"], &cards[1]["link"]));
     let text = shown["content"][0]["text"].as_str().unwrap();
     assert!(text.contains(" (finance · version 1, draft draft · base none): "), "{text}");
     assert!(text.contains(" (finance, published): "), "{text}");

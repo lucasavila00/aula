@@ -919,23 +919,33 @@ data! {
         Loading,
         Error,
     }
+    /// The draft of a card.
+    pub struct CardDraft {
+        /// The name that people read.
+        pub name: String,
+        pub state: DraftState,
+    }
     /// The card of a video: of a commit, or of the published video.
     #[serde(tag = "kind", rename_all_fields = "camelCase")]
     pub enum Card {
         Commit {
             link: String,
+            /// The link that the button opens: the page of the draft for an open draft, else `link`.
+            page: String,
             title: String,
             /// The main address of the project.
             address: String,
             /// The name of the project: what people read.
             project_name: String,
-            /// The names of the drafts at the commit, each one time: two drafts can have one name.
-            drafts: Vec<String>,
+            /// The draft at the commit, or null. Of more than one: the first open one, else the first.
+            draft: Option<CardDraft>,
             /// The number of the version that the commit is, or null.
             version: Option<usize>,
         },
         Main {
             link: String,
+            /// The link that the button opens: `link`.
+            page: String,
             title: String,
             /// The main address of the project.
             address: String,

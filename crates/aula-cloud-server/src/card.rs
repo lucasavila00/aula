@@ -5,9 +5,7 @@
 //! `packages/aula-cloud-client/src/card.ts`. The types of the two answers are in
 //! `aula-cloud-contract`.
 
-use std::collections::BTreeSet;
-
-use aula_cloud_contract::{Base, Card, Shown, Watched};
+use aula_cloud_contract::{Base, Card, CardDraft, DraftState, Shown, Watched};
 use aula_contract::{CONTRACT, LiteStart, PLAYER_FOLDER};
 use aula_git_server::CommitId;
 use serde_json::Value;
@@ -16,6 +14,7 @@ use url::Url;
 use crate::answer::Failure;
 use crate::grants::card_url;
 use crate::pages::changes::{base_of, commit_of, version_at};
+use crate::pages::drafts::{draft_href, state_of};
 use crate::pages::view::{Project, behind};
 use crate::players;
 use crate::projects::ProjectRow;
@@ -193,7 +192,10 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
     let Some(commit) = commit else {
         let line = format!("{title} ({name}, published): {link}");
         let title = title.clone();
-        return Ok((line, Card::Main { link, title, address, project_name: name }));
+        return Ok((
+            line,
+            Card::Main { page: link.clone(), link, title, address, project_name: name },
+        ));
     };
     let names = server.draft_names(&row.id).await?;
     let project = server.open_project(row)?;
@@ -209,10 +211,18 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
         }
         None => (Base::First, None),
     };
-    let mut known = BTreeSet::new();
-    let mut drafts: Vec<_> = branches.iter().map(|branch| name_of(&names, branch)).collect();
-    // Two drafts can have one name.
-    drafts.retain(|name| known.insert(name.clone()));
+    let mut page = link.clone();
+    let mut draft = None;
+    if let Some(project) = &project {
+        let state = |branch: &str| state_of(project, branch, &commit);
+        let open = branches.iter().find(|branch| matches!(state(branch), DraftState::Open));
+        if let Some(branch) = open {
+            page = format!("{}{}", server.settings.app.url, draft_href(&project.address, branch));
+        }
+        draft = open
+            .or(branches.first())
+            .map(|branch| CardDraft { name: name_of(&names, branch), state: state(branch) });
+    }
     let mut states: Vec<_> =
         version.map(|number| format!("version {number}")).into_iter().collect();
     states.extend(branches.iter().map(|branch| format!("draft {branch}")));
@@ -221,7 +231,7 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
     let warning = behind(server, site).map(|behind| format!("\n{behind}")).unwrap_or_default();
     let line = format!("{title} ({name} · {state} · base {base}): {link}{warning}");
     let title = title.clone();
-    Ok((line, Card::Commit { link, title, address, project_name: name, drafts, version }))
+    Ok((line, Card::Commit { link, page, title, address, project_name: name, draft, version }))
 }
 
 /// The drafts whose head is `commit`, by name.
