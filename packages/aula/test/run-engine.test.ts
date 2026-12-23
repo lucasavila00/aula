@@ -15,11 +15,14 @@ import { pageEngine } from "aula-engine/test";
 test("the authoring API works only in an open aula run", async () => {
   const outside = "the authoring API (m.*) ran outside an aula run";
   expect(() => m.Circle()).toThrow(outside);
+  expect(() => m.theme.narration.narrator).toThrow(outside);
   {
     await using _run = await videoRun(await pageEngine());
     expect(m.Circle().width).toBeCloseTo(2);
+    expect(m.theme.narration.narrator).toBe("aula/george");
   }
   expect(() => m.Circle()).toThrow(outside);
+  expect(() => m.theme.narration.narrator).toThrow(outside);
 });
 
 test("a run inside a run of the same engine keeps the engine until the outer run closes", async () => {

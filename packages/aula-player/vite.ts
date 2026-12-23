@@ -339,7 +339,7 @@ function thirdPartyNotices(): Plugin {
 
 /** A build of the app from the package in `root` (its index.html and entry file) into
  * `outDir`. The engine and the framework package are entry chunks of their own,
- * `aula` and `aula-method`, so the workspace's bundles import the
+ * `aula` and `aula-method`, so the repository's bundles import the
  * very modules that the build task runs (aula-project). The worker of the pool is an entry
  * chunk too, `pool-worker`, not a Vite worker bundle: so it shares those modules with
  * the bundles, and the projects' code calls the engine that the worker loaded. The page's entry

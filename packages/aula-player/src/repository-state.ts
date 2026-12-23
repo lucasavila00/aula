@@ -1,4 +1,4 @@
-// The state of the page's workspace (#806): the list of the videos of the module's files, the
+// The state of the page's repository (#806): the list of the videos of the module's files, the
 // chosen video, and the video of the page's URL. One state, and one pure function that changes it.
 //
 // The app (app.ts) sends each event here: a list that comes from
@@ -49,12 +49,12 @@ export interface Open {
   site: string | null | undefined;
 }
 
-export type Workspace =
+export type RepositoryState =
   | Open
   /** An error stopped the app: no event changes the state. */
   | { kind: "crashed" };
 
-export type WorkspaceEvent =
+export type RepositoryEvent =
   /** What the site lists; and the site's title (null: not known). */
   | { type: "listed"; listing: Listing; site: string | null | undefined }
   /** The viewer clicked the video `name` in the list. */
@@ -66,7 +66,7 @@ export type WorkspaceEvent =
   | { type: "crashed"; crash: Crash };
 
 /** What app.ts does after an event. */
-export type WorkspaceEffect =
+export type RepositoryEffect =
   /** The page shows the list that came. */
   | { kind: "show"; listing: Listing }
   /** The page highlights the video `name`, and the player watches it: it plays or stays paused. */
@@ -85,8 +85,8 @@ export type WorkspaceEffect =
 
 /** The new state and the effects of an event. */
 interface Step {
-  state: Workspace;
-  effects: readonly WorkspaceEffect[];
+  state: RepositoryState;
+  effects: readonly RepositoryEffect[];
 }
 
 /** What the page shows: a view of a video, or a page of the list (the landing page or the page
@@ -120,7 +120,7 @@ export function pageView(state: Open): PageView {
 /** The title of the page in `state` (`viewTitle`, as `aula build` writes it in the page): the
  * title of the view of the video of the URL, of the series of the URL, or the site's title. Null
  * while the site's title or the list is not known: the page keeps its title. */
-export function title(state: Workspace, labelOf: ViewLabel): string | null | undefined {
+export function title(state: RepositoryState, labelOf: ViewLabel): string | null | undefined {
   if (state.kind !== "open" || state.site == null || state.list.kind !== "listed") return null;
   const shown = shownAt(state.list.listing, state.url);
   if (shown?.kind === "series") return shown.series.title;
@@ -138,24 +138,24 @@ const choice = (listing: Listing, url: string | null | undefined): Chosen => {
 };
 
 /** The effect that sets the title of `state`, when it is known. */
-const retitle = (state: Workspace, labelOf: ViewLabel): WorkspaceEffect[] => {
+const retitle = (state: RepositoryState, labelOf: ViewLabel): RepositoryEffect[] => {
   const text = title(state, labelOf);
   return text == null ? [] : [{ kind: "title", text }];
 };
 
 /** The effect that makes the player watch the chosen video of `state`, when one is chosen. */
-const watch = (chosen: Chosen): WorkspaceEffect[] =>
+const watch = (chosen: Chosen): RepositoryEffect[] =>
   chosen.kind === "chosen" ? [{ kind: "choose", name: chosen.name, play: chosen.play }] : [];
 
 /** The effect that shows what the URL of `after` shows, when it is not what `before` showed. */
-const reshow = (before: Open, after: Open): WorkspaceEffect[] => {
+const reshow = (before: Open, after: Open): RepositoryEffect[] => {
   const view = pageView(after);
   return view === pageView(before) ? [] : [{ kind: "view", view }];
 };
 
 /** The state after `event`, and its effects. An event that does not apply to the state gives the
  * same state and no effect. */
-export function next(state: Workspace, event: WorkspaceEvent, labelOf: ViewLabel): Step {
+export function next(state: RepositoryState, event: RepositoryEvent, labelOf: ViewLabel): Step {
   if (state.kind === "crashed") {
     return { state, effects: event.type === "crashed" ? [{ kind: "later", crash: event.crash }] : [] };
   }
@@ -177,7 +177,7 @@ export function next(state: Workspace, event: WorkspaceEvent, labelOf: ViewLabel
       const { name } = event;
       const again = state.chosen.kind === "chosen" && state.chosen.name === name;
       const after: Open = { ...state, chosen: { kind: "chosen", name, play: true }, url: name, view: "video" };
-      const play: WorkspaceEffect[] = again ? [{ kind: "play" }] : watch(after.chosen);
+      const play: RepositoryEffect[] = again ? [{ kind: "play" }] : watch(after.chosen);
       return { state: after, effects: [...reshow(state, after), ...retitle(after, labelOf), ...play] };
     }
     default: {

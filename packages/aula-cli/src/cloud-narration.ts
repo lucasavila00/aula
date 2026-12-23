@@ -21,12 +21,13 @@ import {
 } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
 import { getCueBuildMemoized, cueKeyOf, type NarratorCapability, type Speech, warpedSpeech } from "aula-voice";
+import type { EsbuildCapability } from "aula-project";
 import type { SiteCapability } from "aula-project/program";
 import type { FsCapability } from "aula-voice/program";
 import { texts } from "aula-video";
 
 import type { RepositoryModulesCapability } from "./capabilities.ts";
-import { withRepository } from "./workspace-load.ts";
+import { withRepository } from "./repository-load.ts";
 
 /** The cues that a build makes at the same time. */
 const AT_ONCE = 4;
@@ -59,7 +60,12 @@ async function answer(
 
 export async function listCues(
   capabilities: Capabilities<
-    AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability
+    | AssetsCapability
+    | EsbuildCapability
+    | FsCapability
+    | RepositoryModulesCapability
+    | RunStorageCapability
+    | SiteCapability
   >,
   cwd: string,
   folder: string,
@@ -73,7 +79,7 @@ export async function listCues(
       const build = await getCueBuildMemoized(capabilities);
       const cues: Listed["cues"] = [];
       const picks = new Map<string, NarratorPick>();
-      for (const video of built.workspace.videos) {
+      for (const video of built.loaded.videos) {
         const project = await resolveChapters(video, null);
         const { narrator, preNarrators } = project.theme.narration;
         picks.set(project.id, { narrator, preNarrators: preNarrators ?? [narrator] });

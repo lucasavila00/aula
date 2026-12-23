@@ -4,9 +4,10 @@
 // (`aula build`), and the web app runs the bundle. `@beff/aula` and `@beff/aula-method` stay external: the import map
 // (`imports`) gives each of them the URL of its module, so every bundle shares one engine.
 //
-// A workspace is the entry module that the `aula.json` of a folder names, and the modules that
+// The bundle of a repository has the entry module that its `aula.json` names, and the modules that
 // it imports: a video (`AulaVideo`) or a series (`AulaSeries`). No folder is scanned.
 
+import type { Capabilities } from "@beff/diy";
 import type { BuildOptions, BuildResult, Metafile, Plugin } from "esbuild-wasm";
 
 import {
@@ -24,6 +25,7 @@ import {
   fault,
   parseJson,
   PROVIDE,
+  type RunStorageCapability,
 } from "aula-engine";
 import { printErrors } from "@beff/client";
 
@@ -31,17 +33,13 @@ import type { SiteCode } from "aula-engine/site";
 
 import { type PackageExports, type PackageJson, Parsers } from "./parsers.ts";
 import { BROWSER_TARGETS } from "./browsers.ts";
+import { type EsbuildCapability, getBundlerMemoized } from "./bundler.ts";
 
 /** The files that a bundle reads, by paths from a folder (`/`-separated, no leading `/`). A file out of
  * the folder has a path that starts with `../`. */
 export interface Tree {
   /** The text of `path`, or null when there is no such file. */
   read(path: string): Promise<string | null | undefined>;
-}
-
-/** Host-provided bundler capability (esbuild-wasm). */
-export interface Bundler {
-  build(options: BuildOptions & { write: false }): Promise<BuildResult<BuildOptions & { write: false }>>;
 }
 
 /** One output file of a bundle: its path from the folder of the bundle, its code (its
@@ -87,23 +85,23 @@ export type ImportMap = Readonly<Record<string, string>>;
 /** The packages that the player provides: external in every bundle. */
 const PROVIDED: readonly string[] = ["@beff/aula", "@beff/aula-method"];
 
-/** The names by which a `WorkspaceBundle` imports the packages that the player provides. Each host
+/** The names by which a `RepositoryBundle` imports the packages that the player provides. Each host
  * links them to its own module URLs when it writes the files (`linkBundle` of `Site`). */
 export const PROVIDED_IMPORTS: ImportMap = Object.fromEntries(PROVIDED.map((name) => [name, `${PROVIDE}${name}`]));
 
-/** The canonical prebuilt bundle of a workspace, consumed identically by `aula build` and the other
+/** The canonical prebuilt bundle of a repository, consumed identically by `aula build` and the other
  * commands: its files, with the canonical `PROVIDED_IMPORTS` externals, which each host links to
  * its own URLs (`linkBundle` of `Site`) when it writes them. */
-export interface WorkspaceBundle extends Omit<Bundle, "inputs" | "broken"> {
-  /** The workspace folder or zip name. */
+export interface RepositoryBundle extends Omit<Bundle, "inputs" | "broken"> {
+  /** The repository folder or zip name. */
   name: string;
 }
 
-/** The output of `bundleWorkspace`: the canonical `WorkspaceBundle` and the workspace-relative
- * input file paths esbuild read: the modules and the imported files of the scenes
+/** The output of `bundleRepository`: the canonical `RepositoryBundle` and the paths, from the
+ * root of the tree, of the input files that esbuild read: the modules and the imported files of the scenes
  * (the site carries the files). */
-export interface BundledWorkspace {
-  bundle: WorkspaceBundle;
+export interface BundledRepository {
+  bundle: RepositoryBundle;
   inputs: string[];
   /** The errors of the modules of lazy parts that do not build. */
   broken: readonly Diagnostic[];
@@ -310,7 +308,7 @@ type Built = BuildResult<BuildOptions & { write: false }>;
 /** Builds the module `entry` of `tree`, split at each `import()`, with each module of `broken` a
  * module that throws its diagnostic; a Left has esbuild's messages as diagnostics. */
 async function esbuildOnce(
-  bundler: Bundler,
+  capabilities: Capabilities<EsbuildCapability | RunStorageCapability>,
   tree: Tree,
   entry: string,
   imports: ImportMap,
@@ -318,7 +316,7 @@ async function esbuildOnce(
   sources: Map<string, string>,
 ): Promise<Either<Diagnostic[], Built>> {
   try {
-    const result = await bundler.build({
+    const result = await getBundlerMemoized(capabilities).build({
       entryPoints: [entry],
       bundle: true,
       write: false,
@@ -350,19 +348,19 @@ async function esbuildOnce(
  * (ADR 16) with an error is then an error of that part only. An error in a module that loads with
  * the entry, or with no module, stays a Left. */
 export async function bundle(
-  bundler: Bundler,
+  capabilities: Capabilities<EsbuildCapability | RunStorageCapability>,
   tree: Tree,
   entry: string,
   imports: ImportMap,
 ): Promise<Either<Diagnostic[], Bundle>> {
   const firstSources = new Map<string, string>();
-  const first = await esbuildOnce(bundler, tree, entry, imports, new Map(), firstSources);
+  const first = await esbuildOnce(capabilities, tree, entry, imports, new Map(), firstSources);
   if (first._tag === "Right")
     return { _tag: "Right", right: { ...written(first.right, entry, firstSources), broken: [] } };
   const broken = brokenModules(first.left);
   if (broken == null) return first;
   const againSources = new Map<string, string>();
-  const again = await esbuildOnce(bundler, tree, entry, imports, broken, againSources);
+  const again = await esbuildOnce(capabilities, tree, entry, imports, broken, againSources);
   if (again._tag === "Left") return again;
   const done = written(again.right, entry, againSources);
   const withEntry = loadedInputs(done.metafile, done.entry);
@@ -632,17 +630,17 @@ export const ENTRY_HINT =
   "write `export default AulaVideo({ id, title, music, chapters })`, `export default AulaSeries({ id, title, videos })` or `export default AulaLibrary({ id, title, series })`";
 
 /** Bundles the module `entry` (a path from the root of `tree`) of `tree`, with the modules that
- * it imports, into one canonical `WorkspaceBundle` using the host-provided `bundler`. Used by
+ * it imports, into one canonical `RepositoryBundle` with the bundler of the run. Used by
  * `aula build` and (for `.zip` files) the browser. Throws when the tree has no
  * `entry` module. */
-export async function bundleWorkspace(
-  bundler: Bundler,
+export async function bundleRepository(
+  capabilities: Capabilities<EsbuildCapability | RunStorageCapability>,
   tree: Tree,
   name: string,
   entry: string,
-): Promise<Either<Diagnostic[], BundledWorkspace>> {
+): Promise<Either<Diagnostic[], BundledRepository>> {
   if ((await tree.read(entry)) == null) throw new Error(`no ${entry} in ${name}`);
-  const bundled = await bundle(bundler, tree, entry, PROVIDED_IMPORTS);
+  const bundled = await bundle(capabilities, tree, entry, PROVIDED_IMPORTS);
   if (bundled._tag === "Left") return bundled;
   const { inputs, broken, ...split } = bundled.right;
   return { _tag: "Right", right: { bundle: { name, ...split }, inputs, broken } };

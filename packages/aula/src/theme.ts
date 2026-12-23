@@ -197,7 +197,7 @@ export type ThemePart = {
 };
 
 /** The default theme: the mode of the viewer, light text on a dark frame with an amber accent,
- * the house font, the default card, the default voice of the catalog, and the captions on, white on dark.
+ * the house font, the default card, the default voice of English, and the captions on, white on dark.
  * Its music track is `"major-107"`. */
 export const theme: Theme = {
   mode: "viewer",
@@ -224,7 +224,7 @@ export const theme: Theme = {
   },
   narration: {
     get narrator() {
-      return runDefaultVoice() ?? "";
+      return runDefaultVoice("en");
     },
     paragraphPauseSeconds: 2.0,
     sentencePauseSeconds: 1.0,

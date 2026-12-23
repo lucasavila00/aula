@@ -549,10 +549,9 @@ function checkRules(theme: Theme, call: Error): void {
 /** `video`, in the series `series`, under the theme parts `parts` from the repository down, for
  * `inputs`. */
 function resolved(video: AulaVideo, series: string, parts: readonly ThemePart[], inputs: VideoInputs): LazyVideo {
-  const languageDefault = runDefaultVoice(inputs.language);
   const theme = mergeTheme(
     defaultTheme,
-    languageDefault == null ? {} : { narration: { narrator: languageDefault } },
+    { narration: { narrator: runDefaultVoice(inputs.language) } },
     inputs.repositoryTheme,
     ...parts,
     video.theme,

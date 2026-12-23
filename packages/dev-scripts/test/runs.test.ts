@@ -29,6 +29,7 @@ import {
 
 import type { FsCapability } from "aula-voice/program";
 
+import type { EsbuildCapability } from "aula-project";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { drawChapters, lazy, resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
@@ -158,8 +159,9 @@ test("two engine clients one after the other run chapters with objects of their 
   await using firstStorage = memoryStorage();
   await using secondStorage = memoryStorage();
   const bag = (runStorage: typeof firstStorage) =>
-    Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+    Capabilities.create<AssetsCapability | EsbuildCapability | FsCapability | RunStorageCapability | TexCapability>({
       ...tested,
+      esbuild: () => import("esbuild-wasm"),
       fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
       runStorage,
     });

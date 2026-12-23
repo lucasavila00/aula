@@ -38,6 +38,7 @@ import { loadMusicBed, pickBed, musicStems } from "aula-music";
 import { type FsCapability } from "aula-voice/program";
 import { sharedStorage, voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
+import type { EsbuildCapability } from "aula-project";
 import { loadFixture } from "../../aula-project/test/bundled-repository.ts";
 import { loudness } from "./loudness.ts";
 import { pageEngine } from "aula-engine/test";
@@ -49,8 +50,11 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 /** The seed of the bed. */
 const SEED = "warm-field";
 
-const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+const capabilities = Capabilities.create<
+  AssetsCapability | EsbuildCapability | FsCapability | RunStorageCapability | TexCapability
+>({
   ...tested,
+  esbuild: () => import("esbuild-wasm"),
   fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });
 

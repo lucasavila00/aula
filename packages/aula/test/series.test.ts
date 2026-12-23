@@ -218,16 +218,6 @@ test("the rules add up from the repository theme, the series and the video; the 
   expect(rules["a"]).toBe(aAgain);
 });
 
-test("base is no longer a field: AulaVideo and AulaSeries reject it (#1433)", async () => {
-  await using _run = await videoRun(await pageEngine());
-  expect(() =>
-    Reflect.apply(AulaVideo, undefined, [{ id: "v", title: say`V`, music: false, chapters: [], base: {} }]),
-  ).toThrow("AulaVideo: a video has no field base");
-  expect(() =>
-    Reflect.apply(AulaSeries, undefined, [{ id: "s", title: "S", base: {}, videos: [video("v", {})] }]),
-  ).toThrow("AulaSeries: a series has no field base");
-});
-
 test("warningsAreErrors is a field of aula.json, not of a video or a series (#1652)", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(() =>

@@ -2241,7 +2241,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       headers: { Cookie: `aula-session=${session}` },
     });
     expect(financeDeployments.status).toBe(200);
-    expect(await financeDeployments.text()).toContain('"project":"finance"');
+    expect(await financeDeployments.text()).toContain('"address":"finance"');
   });
 
   await step(

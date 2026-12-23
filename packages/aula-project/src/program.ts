@@ -10,7 +10,7 @@ import type { Capabilities } from "@beff/diy";
 
 import { type Host, getEngine, once, type RunStorageCapability, stackFrames } from "aula-engine";
 import type { BundleOutput } from "./bundle.ts";
-import type { LoadFile } from "./workspace.ts";
+import type { LoadFile } from "./loaded-repository.ts";
 import type { FsCapability } from "aula-voice/program";
 
 import { declaredRepository, type DeclaredRepository } from "./repository.ts";
@@ -27,7 +27,7 @@ export { type FetchLatest, refreshLatest } from "./update.ts";
 /** Imports a module by its URL (`import()` of the caller). */
 export type LoadModule = (url: string) => Promise<unknown>;
 
-/** Writes `files` (the files of a `WorkspaceBundle`) into `folder`, each linked to the provided
+/** Writes `files` (the files of a `RepositoryBundle`) into `folder`, each linked to the provided
  * packages with `link`, and gives the function that imports them by their paths in the bundle, with
  * `load`. A file names no source map: a test runner maps the frames of a file through the map
  * that it names, and the frames of a bundle stay plain, as in the app. `written` gets the path and

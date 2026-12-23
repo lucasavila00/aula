@@ -35,8 +35,8 @@ export interface Host {
   /** The frames of an error: of a call that the core keeps, or of a thrown error. The first
    * frame is the function that made the error. */
   frames(error: Error): StackFrame[];
-  /** The name of a frame's file in diagnostics (a path from the workspace root), or undefined
-   * for a frame that is not a workspace file. */
+  /** The name of a frame's file in diagnostics (a path from the repository root), or undefined
+   * for a frame that is not a repository file. */
   name(file: string): string | undefined | null;
   /** True when `path`, from the repository (the folder of `aula.json` in the CLI), is a
    * file. The rules of the theme get it (`ChapterFacts.exists`). The CLI reads the file
@@ -187,7 +187,7 @@ function thrownOf(capabilities: Capabilities<RunStorageCapability>, value: unkno
 }
 
 /** The diagnostic of a thrown value and its causes (`thrown-diagnostic` of the engine): the first
- * frame in the chapter file `chapterFile` (as the stack names it) is the location, the workspace
+ * frame in the chapter file `chapterFile` (as the stack names it) is the location, the repository
  * frames before it are the stack. When a callback threw inside the engine call, that error is the
  * one reported, with its own stack. */
 export function diagnosticOf(

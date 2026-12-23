@@ -28,7 +28,7 @@ import type { WaitReason } from "./playback.ts";
 import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
 import type { SideState, Shell } from "./shell.ts";
-import type { PageView } from "./workspace.ts";
+import type { PageView } from "./repository-state.ts";
 
 import { Writes } from "./writes.ts";
 import { browserEdge, type Outside } from "./ui/edge.ts";
@@ -572,7 +572,7 @@ export class Page implements View {
     if (shown != null) this.onSettled();
   }
 
-  /** Gives the page the URLs of the clip files of the workspace. */
+  /** Gives the page the URLs of the clip files of the repository. */
   clipUrls(url: (path: string) => Promise<Either<unknown, string | null | undefined>>): void {
     this.clipUrl = url;
   }

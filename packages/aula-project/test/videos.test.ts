@@ -17,7 +17,7 @@ import { describe, expect, test } from "vitest";
 import type { BuildState, Place, VoiceCapability } from "../src/video-types.ts";
 import { readyEnd, readyParts } from "../src/ready.ts";
 import { KEEP_SECONDS, type LoadStems, videoBuild, windowChapters, type WindowSpan } from "../src/videos.ts";
-import type { LocalVideo } from "../src/workspace.ts";
+import type { LocalVideo } from "../src/loaded-repository.ts";
 import { listedOf } from "./listed.ts";
 import { m, videoRun } from "@beff/aula";
 import { pageEngine } from "aula-engine/test";
@@ -234,7 +234,7 @@ function setup(options: {
   /** The requests to the narrator in work: now, the most at one time, and the count at the start
    * of each request (itself included). */
   const work = { now: 0, most: 0, at: [] as number[] };
-  /** The count of the loads of the workspace's projects. */
+  /** The count of the loads of the repository's projects. */
   const loads = { count: 0 };
   /** The calls of the narrator, with their voice. */
   const voices: string[] = [];
@@ -446,7 +446,7 @@ describe("the app's build", () => {
     // The key of a cue has its voice: no speech of aula-voice stands for the new voice.
     expect(voices.filter((call) => call === "speak phonon/maeve")).toHaveLength(START.length);
     expect(voices.filter((call) => call.endsWith(" aula/george"))).toEqual([]);
-    // The projects of the workspace stay: the build resolves the entry no more for a new voice.
+    // The projects of the repository stay: the build resolves the entry no more for a new voice.
     expect(loads.count).toBe(1);
   });
 

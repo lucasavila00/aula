@@ -20,6 +20,7 @@ import {
   type TexCapability,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { EsbuildCapability } from "aula-project";
 import {
   type FetchLatest,
   getDeclaredRepositoryMemoized,
@@ -48,7 +49,7 @@ import type { RunLog } from "./run-log.ts";
 import { buildOptions, checkOptions, diffOptions, repositoryOf, run } from "./run.ts";
 import { tokensFor } from "./tokens.ts";
 import { host } from "./video.ts";
-import { selectVideo, withRepository } from "./workspace-load.ts";
+import { selectVideo, withRepository } from "./repository-load.ts";
 
 /** What the commands of `runCommand` use. */
 type CommandCapability =
@@ -62,6 +63,7 @@ type CommandCapability =
   | HttpCapability
   | LogCapability
   | NarratorCapability
+  | EsbuildCapability
   | RepositoryModulesCapability
   | RunStorageCapability
   | SiteCapability;

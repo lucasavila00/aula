@@ -1,6 +1,5 @@
 //! The `aula.json` of a repository, checked in Rust from its text: its six fields, the language tag
-//! in the catalog, and the voice ids of `bundle.voices` (#1756). The messages and hints are the
-//! ones of the Beff parser that TypeScript used before, and of the old TypeScript checks.
+//! in the catalog, and the voice ids of `bundle.voices` (#1756).
 
 use aula_diagnostic::{Diagnostic, Location};
 use serde::Serialize;

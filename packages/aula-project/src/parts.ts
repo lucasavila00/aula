@@ -16,7 +16,7 @@ import {
 } from "aula-engine";
 
 import { type Bundle, bundleGraph } from "./bundle.ts";
-import { REPOSITORY_ENTRY, type LocalVideo } from "./workspace.ts";
+import { REPOSITORY_ENTRY, type LocalVideo } from "./loaded-repository.ts";
 
 /** The error `chapter-static-import` of each of `projects` in `bundle`, by its id: at each chapter
  * whose module loads with the entry file, or with the file of a lazy part that is not a chapter

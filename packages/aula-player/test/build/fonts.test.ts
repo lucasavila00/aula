@@ -11,7 +11,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
 import { renderChapter, resolveChapters, videoRun } from "@beff/aula";
@@ -24,14 +23,15 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import {
-  bundleWorkspace,
+  bundleRepository,
   declaredEntryTree,
+  type EsbuildCapability,
   loadBuiltVideos,
   REPOSITORY_ENTRY,
   type Tree,
-  type WorkspaceBundle,
-  type WorkspaceFiles,
-  workspaceHost,
+  type RepositoryBundle,
+  type RepositoryFiles,
+  bundledRepositoryHost,
 } from "aula-project";
 import { timeChapter, type Timing } from "aula-voice";
 import { plainFrames, texts } from "aula-video";
@@ -73,7 +73,7 @@ const mediaOf = (file: string) => {
   return isFile(full) ? { size: statSync(full).size, read: () => new Uint8Array(readFileSync(full)) } : undefined;
 };
 
-/** The files of the example on the disk, by paths from the workspace root, with the theme of
+/** The files of the example on the disk, by paths from the repository root, with the theme of
  * its repository (`fixtures/theme.ts`) as `theme.ts`, as the repository's `aula.json` declares it. */
 const files: Tree = {
   read: async (file) => {
@@ -101,7 +101,7 @@ const MANIFEST = "aula-bundle-0a1b2c3d.json";
  * root (its manifest names the entry file of the prebuilt bundle and each imported file,
  * as `aula build` writes it), and the bytes of a media file from the disk. `asked` gets the path of
  * each media file read. */
-const pageFiles = (bundle: WorkspaceBundle, inputs: readonly string[], asked: string[]): WorkspaceFiles => ({
+const pageFiles = (bundle: RepositoryBundle, inputs: readonly string[], asked: string[]): RepositoryFiles => ({
   videos: () => Promise.resolve({ aula: "0.34.0", videos: [{ id: NAME, bundle: "", manifest: MANIFEST }] }),
   file: async (_video, file) => {
     if (file === MANIFEST) {
@@ -157,23 +157,26 @@ test(
     let building = true;
     const channel = new MessageChannel();
     fakeNarrator(channel.port2);
-    const bundled = await bundleWorkspace(esbuild, tree, NAME, REPOSITORY_ENTRY);
-    if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
-    const bundle = bundled.right.bundle;
-    const fsCapabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+    const programCapabilities = Capabilities.create<
+      AssetsCapability | EsbuildCapability | FsCapability | RunStorageCapability | TexCapability
+    >({
       ...tested,
+      esbuild: () => import("esbuild-wasm"),
       fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
     });
+    const bundled = await bundleRepository(programCapabilities, tree, NAME, REPOSITORY_ENTRY);
+    if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
+    const bundle = bundled.right.bundle;
 
     const send = buildHost(
       Capabilities.create<BuildWorkerIo>({
         ...tested,
         clock: stillClock,
-        workspace: pageFiles(bundle, bundled.right.inputs, asked),
+        repository: pageFiles(bundle, bundled.right.inputs, asked),
         stage: () => undefined,
         // The files of the bundle, written as the commands write them.
         modules: await writtenBundle(
-          fsCapabilities,
+          programCapabilities,
           path.join(scratch, "bundle"),
           bundle.files,
           link,
@@ -211,7 +214,7 @@ test(
     ]);
 
     // aula export: the same project from the disk, on the same clock of each cue.
-    const capabilities = fsCapabilities;
+    const capabilities = programCapabilities;
     const exportModules = await writtenBundle(
       capabilities,
       path.join(scratch, "export"),
@@ -219,7 +222,7 @@ test(
       link,
       (url) => import(/* @vite-ignore */ url),
     );
-    const disk = workspaceHost(await plainFrames(capabilities), mediaOf);
+    const disk = bundledRepositoryHost(await plainFrames(capabilities), mediaOf);
     const loaded = await loadBuiltVideos(capabilities, bundle, disk, exportModules, true);
     if (loaded._tag === "Left") throw new Error(loaded.left.map((d) => d.message).join("\n"));
     const video = loaded.right.videos[0];
