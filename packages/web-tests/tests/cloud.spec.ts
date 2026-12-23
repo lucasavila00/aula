@@ -2484,6 +2484,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const comments = page.getByRole("region", { name: "Comments", exact: true });
     await expect(comments).toContainText("No open comment");
     const frame = await page.locator("iframe").getAttribute("src");
+    const size = await page.locator("iframe").boundingBox();
     const player = page.frameLocator("iframe");
     const controls = player.locator("main");
     await expect(controls).toHaveAttribute("data-build", "done", { timeout: 120_000 });
@@ -2527,6 +2528,27 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(comments).toContainText("No open comment");
     // The video does not load again.
     expect(await page.locator("iframe").getAttribute("src")).toBe(frame);
+
+    // More comments than the window can show: the player keeps its size, and the page scrolls to the last one.
+    await local.run(`INSERT INTO comments (id, project, video, chapter, number, sentence, "commit", text, created_by, created_at)
+       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 20)
+       SELECT 'many-' || i, project, video, chapter, number, sentence, "commit", 'Comment ' || i, created_by, created_at
+       FROM comments, k WHERE text = 'Say what equity is.'`);
+    await page.reload();
+    const rows = comments.getByRole("listitem");
+    await expect(rows).toHaveCount(20);
+    expect(await page.locator("iframe").boundingBox()).toEqual(size);
+    await expect(rows.last()).not.toBeInViewport();
+    expect(await comments.getByRole("list").evaluate((list) => list.scrollHeight === list.clientHeight)).toBe(true);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(rows.last()).toBeInViewport();
+    // The time of a comment moves the page to its top.
+    await rows
+      .last()
+      .getByRole("button", { name: /^Go to / })
+      .click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await local.run("DELETE FROM comments WHERE id LIKE 'many-%'");
   });
 
   await step("the home page creates a project, and lists the published videos of each repository", async () => {
