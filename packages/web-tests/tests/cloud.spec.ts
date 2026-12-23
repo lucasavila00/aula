@@ -2367,7 +2367,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.keyboard.press("Escape");
     await expect(connect).toBeHidden();
 
-    // The menu of a playlist, with the keyboard: its prompt has the names, and the focus comes back.
+    // The menu of a playlist, with the keyboard: its prompt has the names, and the id of the
+    // project in code mode. The focus comes back.
     const ofPlaylist = finance.getByRole("button", { name: "More about the playlist Finance" });
     await ofPlaylist.press("Enter");
     await expect(page.getByRole("menuitem")).toHaveText([
@@ -2381,7 +2382,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await renamePlaylist.getByRole("button", { name: "Copy the prompt" }).click();
     await expect(renamePlaylist.getByRole("button", { name: "Copied" })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      "In the aula-cloud project “finance”, rename the playlist “Finance” to “New name”. Show me the draft.",
+      "In the aula-cloud project “finance” (id: finance), rename the playlist “Finance” to “New name”. Show me the draft.",
     );
     await page.keyboard.press("Escape");
     await expect(renamePlaylist).toBeHidden();
@@ -2393,7 +2394,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("menuitem", { name: "Remove the video" }).click();
     const removeVideo = page.getByRole("dialog", { name: "Remove a video" });
     await expect(removeVideo).toContainText(
-      "In the aula-cloud project “onboarding”, remove the video “Your First Week”. Show me the draft.",
+      "In the aula-cloud project “onboarding” (id: onboarding), remove the video “Your First Week”. Show me the draft.",
     );
     expect(page.url()).toBe(`${APP}/`);
     await page.keyboard.press("Escape");
