@@ -560,7 +560,7 @@ pub enum PageHost {
     },
 }
 
-/// The weight file of aula-voice in the language of a page.
+/// The weight file of the voices of aula in the language of a page.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct PageWeights {
     /// Its URL, from the site root or absolute: the early script of the page downloads it.
@@ -580,7 +580,7 @@ pub struct PageWeights {
 pub struct PageData {
     /// The URL of the site list, from the site root or absolute.
     pub list: String,
-    /// The weight file of aula-voice in the language of the page.
+    /// The weight file of the voices of aula in the language of the page.
     pub weights: PageWeights,
     /// The language of the repository.
     pub language: NarrationLanguage,

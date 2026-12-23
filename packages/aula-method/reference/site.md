@@ -70,13 +70,13 @@ A series that wants one look for its site gives `page` in the repository theme.
 - A video is at `<site>/<video>/`, where `<video>` is its id. aula never changes or redirects an id: keep ids stable.
 - Each video also has views, if its theme leaves them on:
 
-| View     | URL                                                     | Theme switch   |
-| -------- | ------------------------------------------------------- | -------------- |
-| Article  | `<video>/article/`                                      | `page.article` |
-| Slides   | `<video>/slides/`                                       | `page.slides`  |
-| Markdown | `<video>/article/#markdown`, and `llms.txt` at the root | `page.article` |
+| View     | URL                | Theme switch   |
+| -------- | ------------------ | -------------- |
+| Article  | `<video>/article/` | `page.article` |
+| Slides   | `<video>/slides/`  | `page.slides`  |
 
-- Anchors are `#c<n>` (chapter) and `#c<n>p<m>` (paragraph).
+- The article has a **Markdown** button, which shows its text as Markdown. `llms.txt` at the root lists the articles.
+- A URL opens a page, never a slide, a chapter or the Markdown view.
 - A path that is not a file gets the host's 404. There is no fallback page.
 - `--base <path>` sets the `<base>` of the page. URLs are relative, so no base is needed on most hosts.
 - A plain `aula build` draws no picture. The site draws its thumbnails in the browser.

@@ -90,7 +90,7 @@
   "current": null,
   "changes": null,
   "refused": null,
-  "behind": null,
+  "info": null,
   "base": {
     "kind": "first"
   }

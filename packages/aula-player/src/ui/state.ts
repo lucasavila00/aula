@@ -159,6 +159,9 @@ export interface UiState {
   /** The selected tab: its panel is the one that shows. It is not kept: a page starts on
    * Chapters. */
   tab: ListPanel;
+  /** What the viewer opened in the article of `video`: its Markdown, or its text at the chapter
+   * `chapter` (-1: its top). It is not kept: the article of a video starts with its text at its top. */
+  article: { video: string; markdown: boolean; chapter: number } | null | undefined;
   /** The browser has the full screen API: the full screen button shows, and F works. */
   canFullscreen: boolean;
   /** A video is chosen: the center buttons and the shortcut keys work. */
@@ -439,6 +442,8 @@ export type UiEvent =
   | { type: "shortcut"; key: Shortcut; at: number }
   /** The viewer selected a tab, with a click or a key. */
   | { type: "tab click"; tab: ListPanel }
+  /** The viewer opened the text or the Markdown of an article, or went to a chapter of it. */
+  | { type: "article click"; article: NonNullable<UiState["article"]> }
   /** Full screen started, but the screen did not turn to landscape. */
   | { type: "lock failed" };
 
@@ -537,6 +542,7 @@ export function start(
       focused: false,
     },
     tab: "chapters",
+    article: null,
     canFullscreen: false,
     chosen: false,
   };
@@ -965,6 +971,8 @@ function controlsEvent(state: UiState, event: Extract<UiEvent, { type: ControlsE
       return shortcut(state, event.key, event.at);
     case "tab click":
       return same({ ...state, tab: event.tab });
+    case "article click":
+      return same({ ...state, article: event.article });
     case "lock failed":
       return toast(state, uiStrings(state.language).toast.turnDevice, TURN_MS);
     default:
@@ -989,6 +997,7 @@ type ControlsEventType =
   | "jump click"
   | "shortcut"
   | "tab click"
+  | "article click"
   | "lock failed";
 
 /** The voice `id` of the catalog of `state`. The app reads the catalog with the list of the videos,
@@ -1214,6 +1223,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "jump click":
     case "shortcut":
     case "tab click":
+    case "article click":
     case "lock failed":
       return controlsEvent(state, event);
     default:

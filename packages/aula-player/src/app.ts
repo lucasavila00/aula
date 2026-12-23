@@ -316,6 +316,11 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     if (count === 0) splash.end();
     page.videos(listing);
   }
+  /** The URL is at `place`: the workspace and the slides follow it. */
+  const placed = (place: Place): void => {
+    send({ type: "url changed", name: place.video, view: place.view });
+    getSlidesMemoized(capabilities).placed(place);
+  };
   const shell = page.shell({
     // Only a site on aula-cloud has host data.
     cloud: site.narration.mode === "withPrebuilt",
@@ -331,11 +336,6 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     shell,
     start: (router, plays) => {
       firstPlays = plays;
-      /** The URL is at `place`: the workspace and the slides follow it. */
-      const placed = (place: Place): void => {
-        send({ type: "url changed", name: place.video, view: place.view });
-        getSlidesMemoized(capabilities).placed(place);
-      };
       let shown = router.current();
       placed(shown);
       router.changed(() => {
@@ -349,10 +349,6 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
         send({ type: "chose", name });
         router.push(name);
       };
-      // The fragment of the URL follows the slide show.
-      getSlidesMemoized(capabilities).moved((video, id) => {
-        router.slide(video, id);
-      });
       if (!site.isolationFailed) {
         page.listing(true);
         void list();

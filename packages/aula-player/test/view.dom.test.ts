@@ -817,15 +817,15 @@ test("the title block names the chosen video, with no number, and no list of the
   expect(query(".video-title").textContent).toBe("Only");
 });
 
-/** The links of the view switch of the title block: the name of each, its URL and its mark. */
+/** The tabs of the view switch of the title block: the name of each, its URL and its mark. */
 const views = (): { name: string; href: string | null | undefined; current: string | null | undefined }[] =>
-  [...document.querySelectorAll(".title-block .views a")].map((a) => ({
+  [...document.querySelectorAll(".title-block .views [role=tab]")].map((a) => ({
     name: a.textContent,
     href: a.getAttribute("href"),
     current: a.getAttribute("aria-current"),
   }));
 
-test("the view switch: under the title, above the tabs, a link for each view of the chosen video; none for a video with one view", () => {
+test("the view switch: under the title, above the tabs, a link for each view of the chosen video, and a button for the Markdown; none for a video with one view", () => {
   shown(() => {
     const listing = seriesListing("Course", [
       video("intro", "Intro", ["video", "article"]),
@@ -838,25 +838,25 @@ test("the view switch: under the title, above the tabs, a link for each view of 
   });
   const order = [...document.querySelectorAll('.side [role="tablist"]')];
   expect(order.map((one) => one.getAttribute("aria-label"))).toEqual(["Views", "Lists"]);
-  // Each href resolved against the URL of this page (the player of intro): the Markdown link
-  // points at the Markdown of the article (`#markdown`), whatever the route of the page.
+  // Each href resolved against the URL of this page (the player of intro). The
+  // Markdown has no page of its own, so its tab is a button with no URL.
   const at = "https://host.example/site/intro/";
   expect(
     views().map((view) => {
       const url = view.href == null ? null : new URL(view.href, at);
-      return { ...view, href: url == null ? null : `${url.pathname}${url.hash}` };
+      return { ...view, href: url == null ? null : url.href.slice(url.origin.length) };
     }),
   ).toEqual([
     { name: "Video", href: "/site/intro/", current: "page" },
     { name: "Article", href: "/site/intro/article/", current: null },
-    { name: "Markdown", href: "/site/intro/article/#markdown", current: null },
+    { name: "Markdown", href: null, current: null },
   ]);
-  // A video whose theme turns the article off has no switch, and so no Markdown link.
+  // A video whose theme turns the article off has no switch, and so no Markdown button.
   shown(() => {
     page.pick("rates");
   });
   expect(views()).toEqual([]);
-  // Back on a video with its article, the Markdown link is in the nav again.
+  // Back on a video with its article, the Markdown button is in the switch again.
   shown(() => {
     page.pick("intro");
   });

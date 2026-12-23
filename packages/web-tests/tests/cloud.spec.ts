@@ -1860,8 +1860,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const publish = page.getByRole("button", { name: "Publish", exact: true });
     await expectWhiteText(publish, "--aula-accent-fill");
     await page.getByRole("button", { name: "More about bob/columns" }).click();
-    await expect(page.getByRole("menuitem")).toHaveText(["Rename", "Close"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Rename", "Close", "Info"]);
+    // Info has the version of aula and the voices. The page does not show them.
+    await page.getByRole("menuitem", { name: "Info" }).click();
+    const info = page.getByRole("dialog", { name: "Info" });
+    await expect(info).toContainText(`Made with aula ${VERSION}`);
+    await expect(info).toContainText(`This app is on aula ${VERSION}`);
+    await expect(info).toContainText(VOICE.id);
     await page.keyboard.press("Escape");
+    await expect(info).toBeHidden();
+    await expect(page.getByRole("main")).not.toContainText(VERSION);
+    await expect(page.getByRole("main")).not.toContainText(VOICE.id);
     await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
     // A failed draft has no error details outside code mode: its banner links to the page of its
     // newest build, with the failed step and its error text, and Publish is disabled.
@@ -2728,9 +2737,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByText("Published as version 3")).toBeVisible({ timeout: 240_000 });
       expect(page.url()).toBe(`${APP}/projects/finance/drafts/bob/columns`);
       await expect(page.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
-      // Rename is the only other action of a published draft: it is a button, with no menu.
-      await expect(page.getByRole("button", { name: /^More about/ })).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Rename", exact: true })).toBeVisible();
+      // A published draft has no Close.
+      await page.getByRole("button", { name: "More about Bob's title" }).click();
+      await expect(page.getByRole("menuitem")).toHaveText(["Rename", "Info"]);
+      await page.keyboard.press("Escape");
       await page.goto(`${APP}/projects/finance/history/3`);
       await expect(page.getByRole("heading", { level: 1, name: "Version 3", exact: true })).toBeVisible();
       // The changes of one video say their version, and one click opens the project.

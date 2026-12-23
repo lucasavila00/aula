@@ -2,12 +2,13 @@
 //! the links.
 
 use aula_cloud_contract::{
-    AulaChange, Base, BeforeAfter, ChangeSpan, ChangeState, Changes, ChapterChange, HeadChange,
+    Base, BeforeAfter, ChangeSpan, ChangeState, Changes, ChapterChange, HeadChange,
     ParagraphChange, VideoChange,
 };
 use aula_contract::{Snapshot, SnapshotChapter};
 use aula_git_server::{CommitId, Version};
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 
 use super::view::{Project, reading};
 use crate::answer::Failure;
@@ -18,7 +19,8 @@ use crate::stored::{End, seconds};
 /// The output of `aula diff`.
 #[derive(Deserialize)]
 struct Diff {
-    aula: Option<AulaChange>,
+    /// The versions of aula, when they differ.
+    aula: Option<IgnoredAny>,
     videos: Vec<DiffVideo>,
 }
 
@@ -92,7 +94,7 @@ impl Server {
         let changed = videos.iter().flat_map(|video| &video.chapters);
         let changed = changed.filter(|chapter| chapter.state != ChangeState::Same).count();
         let many = aula.is_some() || changed > 10;
-        Ok(Some(Changes { many, line: changes_line(many, &videos), aula, videos }))
+        Ok(Some(Changes { many, line: changes_line(many, &videos), videos }))
     }
 
     /// The snapshot of the current build of a commit.

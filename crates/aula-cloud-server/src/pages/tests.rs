@@ -132,11 +132,11 @@ impl Install {
         let video = json!({
             "id": "bonds", "title": "Bonds", "description": null, "chapters": count,
             "page": "bonds/", "thumbnail": "bonds-0123456789abcdef.png",
-            "narrator": "nova", "preNarrators": [],
+            "narrator": "nova", "preNarrators": ["nova", "dora"],
         });
         let result = json!({
             "state": "passed", "site": site, "videos": ["bonds"],
-            "narrators": { "bonds": { "narrator": "nova", "preNarrators": [] } },
+            "narrators": { "bonds": { "narrator": "nova", "preNarrators": ["nova", "dora"] } },
             "snapshot": { "aula": "1.9.0", "videos": [
                 { "id": "bonds", "title": "Bonds", "head": "h", "titleSeconds": 2.5, "chapters": chapters },
             ] },
@@ -324,7 +324,10 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["changes"]["videos"][0]["seconds"], 11.5);
     let link = format!("http://app.test/r/finance/@{second}/bonds/");
     assert_eq!(props["current"]["videos"][0]["chapters"][1]["link"], link);
-    assert!(props["behind"].as_str().unwrap().starts_with("Made with aula 1.9.0."));
+    let info = json!({
+        "aula": "1.9.0", "voices": [{ "videos": ["Bonds"], "narrator": "nova", "others": ["dora"] }],
+    });
+    assert_eq!((&props["info"], &props["bar"]["about"]["version"]), (&info, &json!("1.10.0")));
     assert_eq!(props["changes"]["line"], "1 video: 1 changed.");
     let changed = &props["changes"]["videos"][0];
     assert_eq!((&changed["state"], &changed["link"]), (&json!("changed"), &json!(link)));
@@ -341,7 +344,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["versions"][0]["draftName"], "Two bonds");
     let (_, props) = install.page("/projects/finance/history/1").await;
     assert_eq!(props["version"]["publishedBy"], ANA);
-    assert_eq!(props["draftName"], "Two bonds");
+    assert_eq!((&props["draftName"], &props["info"]), (&json!("Two bonds"), &info));
     let (_, props) = install.page("/projects/finance/history/1/changes/bonds").await;
     let first_version = json!({ "kind": "first" });
     assert_eq!((&props["base"], &props["video"]["state"]), (&first_version, &json!("new")));
@@ -353,6 +356,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!((&props["commits"][1]["hash"], &props["hasMore"]), (&json!(first), &json!(false)));
     let (_, props) = install.page(&format!("/projects/finance/commit/{second}")).await;
     assert_eq!((&props["name"], &props["retryable"]), (&json!("More bonds"), &json!(true)));
+    assert_eq!(props["info"], info);
     let (_, props) = install.page("/builds").await;
     assert_eq!(props["builds"].as_array().unwrap().len(), 3);
     let (_, props) = install.page("/projects/finance/builds").await;
@@ -363,7 +367,7 @@ async fn a_project_with_a_version_and_a_draft() {
         assert_eq!(props["deployments"][0]["draft"], "ana/bonds");
     }
     let (_, props) = install.page(&format!("/projects/finance/builds/{second}/1")).await;
-    assert_eq!(props["build"]["picks"]["bonds"]["narrator"], "nova");
+    assert_eq!(props["info"], info);
     assert_eq!(props["build"]["steps"], json!([{ "step": "aula check", "ms": 12.5 }]));
 
     // The video links.

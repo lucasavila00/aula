@@ -3,28 +3,19 @@
     {
       "language": "en",
       "tag": "en",
-      "locales": [
-        "en-GB",
-        "en-US"
-      ],
+      "locales": ["en-GB", "en-US"],
       "defaultVoice": "aula/george"
     },
     {
       "language": "pt-br",
       "tag": "pt-BR",
-      "locales": [
-        "pt-BR"
-      ],
+      "locales": ["pt-BR"],
       "defaultVoice": "aula/dora-pt"
     },
     {
       "language": "es",
       "tag": "es",
-      "locales": [
-        "es-419",
-        "es-MX",
-        "es-ES"
-      ],
+      "locales": ["es-419", "es-MX", "es-ES"],
       "defaultVoice": "aula/dora-es"
     }
   ],
