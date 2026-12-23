@@ -3,7 +3,7 @@
   "version": "0.8.2",
   "private": true,
   "description": "The TypeScript side of aula's engine component: engineClient, the run of a chapter on the engine (stack frames, the host, diagnostics), the sampler, the assets, the errors, the text rules, the lexicon and the voice ids.",
-  "license": "MIT AND GPL-3.0-or-later",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/lucasavila00/aula.git",

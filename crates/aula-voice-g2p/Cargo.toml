@@ -1,6 +1,6 @@
 [package]
 name = "aula-voice-g2p"
-description = "Text to the phonemes of the narrator: the neural G2P of aula-voice for English and Portuguese, and misaki's eSpeak NG front end for Spanish, in Rust."
+description = "Text to the phonemes of the narrator: the neural G2P of aula-voice for each language, in Rust."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

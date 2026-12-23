@@ -550,7 +550,7 @@ mod tests {
 
     #[test]
     fn the_cases_of_the_issue_are_said_as_words() {
-        // The English column of the table of #1541, with misaki's split of the number words.
+        // The number words of a number are written apart.
         for (text, words) in [
             ("1,024", "one thousand twenty four"),
             ("1,000,000", "one million"),

@@ -1,14 +1,8 @@
 aula-voice-g2p has code and data from these projects:
 
 - aula-voice (https://github.com/lucasavila00/aula-voice), by Lucas Ávila, CC BY-SA 4.0: the neural
-  G2P models of English and Portuguese, g2p_<language>-<hash>.safetensors. The asset host serves the
+  G2P models of English, Portuguese and Spanish, g2p_<language>-<hash>.safetensors. The asset host serves the
   files, with their license text; no package has them. src/neural.rs runs them.
-- misaki 0.9.4 (https://github.com/hexgrad/misaki), Apache-2.0: src/espeak.rs is a port of its
-  EspeakG2P. Its license text, from the misaki 0.9.4 wheel on PyPI: LICENSE-misaki.
 - num2words 0.5.14 (https://github.com/savoirfaireinternational/num2words), LGPL-2.1:
   src/numbers.rs gives the same English number words; it is written from the observed
   output, not translated from its code.
-- eSpeak NG 1.52.0 (https://github.com/espeak-ng/espeak-ng), GPL-3.0-or-later, with its data:
-  espeak/espeak.wasm is built from it by espeak/build.sh. See espeak/COPYING. Corresponding
-  Source: the build files in crates/aula-voice-g2p/espeak/ of https://github.com/lucasavila00/aula,
-  and eSpeak NG tag 1.52.0 (commit 4870adfa25b1a32b4361592f1be8a40337c58d6c), which build.sh fetches.

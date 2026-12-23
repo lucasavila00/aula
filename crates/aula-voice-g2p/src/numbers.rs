@@ -1,5 +1,5 @@
-//! English number words. The output is the same as num2words 0.5.14 (`lang="en"`) gives, as
-//! misaki calls it: `num2words(int(s))`, `num2words(int(s), to="ordinal")`,
+//! English number words. The output is the same as num2words 0.5.14 (`lang="en"`) gives for
+//! `num2words(int(s))`, `num2words(int(s), to="ordinal")`,
 //! `num2words(int(s), to="year")` and `num2words(float(s))`. `None` where num2words raises (a
 //! value of 10^306 or more, or a float that Python cannot convert).
 //!

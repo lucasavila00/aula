@@ -85,7 +85,7 @@ test("the player lite, the licenses and the service worker have the hash of thei
     "aula-npm/third-party-licenses.md",
     "isolation.js",
   ]);
-  expect(names).toContain("aula-npm/third-party-licenses/espeak-ng-COPYING.txt");
+  expect(names).toContain("aula-npm/third-party-licenses/skia-pathops-NOTICE.txt");
   // The page registers the worker by its name, and the CLI reads the name of the player lite.
   const worker = manifest["src/isolation/isolation-worker.ts"]?.file;
   expect(named).toContain(worker);

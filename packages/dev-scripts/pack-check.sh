@@ -9,8 +9,8 @@
 # - the `aula` command of @beff/aula-cli runs the program of this commit;
 # - @beff/aula has only its types and its texts, and @beff/aula-method has no JavaScript: the code is in
 #   the program;
-# - the license files and fields: the player of @beff/aula-cli has the texts of eSpeak NG
-#   (GPL-3.0-or-later), Skia PathOps, misaki and the Rust crates of its wasm, and its
+# - the license files and fields: the player of @beff/aula-cli has the texts of
+#   Skia PathOps and the Rust crates of its wasm, and its
 #   third-party licenses; each tarball has LICENSE, and each manifest has keywords;
 # - the CLI from its tarball runs `aula check`, `aula timeline` and `aula build` on an example with its kit,
 #   in an empty folder without the workspace; the player of the built site is the player of the package; and `aula --help` in a new folder;
@@ -70,16 +70,13 @@ node packages/dev-scripts/pack-sizes-check.ts "$out/aula.tgz" "$out/aula-cli.tgz
 # What a repository imports from @beff/aula and @beff/aula-method is in the program: the packages give the types.
 if tar -tzf "$out/aula.tgz" | grep -vxE 'package/(package\.json|README\.md|CHANGELOG\.md|LICENSE|dist/.*\.d\.ts)'; then exit 1; fi
 if tar -tzf "$out/aula-method.tgz" | grep -E '\.(js|map|wasm)$'; then exit 1; fi
-# @beff/aula-cli ships the engine in the player, so it has the license files of the engine: eSpeak NG (with the license field "MIT AND
-# GPL-3.0-or-later"), Skia PathOps, and misaki (Apache-2.0), whose code the engine
-# ports for pt-BR and es. The name of each file has the hash of the file.
+# @beff/aula-cli ships the engine in the player, so it has the license files of the engine: Skia PathOps and its Rust crates. The name of each file has the hash of the file.
 license() { tar -xOzf "$out/$1.tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).license'; }
 player=package/dist/web/site/aula-npm
-for file in espeak-ng-COPYING skia-pathops-NOTICE misaki-LICENSE rust-crates-LICENSES; do
+for file in skia-pathops-NOTICE rust-crates-LICENSES; do
   tar -tzf "$out/aula-cli.tgz" | grep -Ex "$player/third-party-licenses/$file-[0-9a-f]{8}\.txt" > /dev/null
 done
-[ "$(license aula-cli)" = "MIT AND GPL-3.0-or-later" ]
-for package in aula aula-method; do [ "$(license "$package")" = "MIT" ]; done
+for package in $packages; do [ "$(license "$package")" = "MIT" ]; done
 tar -tzf "$out/aula-cli.tgz" | grep -Ex "$player/third-party-licenses-[0-9a-f]{8}\.md" > /dev/null
 # The names of the player's files.
 tar -tzf "$out/aula-cli.tgz" | grep -x 'package/dist/web/site/.player.json' > /dev/null

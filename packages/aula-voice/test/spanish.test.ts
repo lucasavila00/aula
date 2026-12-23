@@ -1,54 +1,38 @@
-// Spanish tokens, through the engine: eSpeak NG `es-419` and misaki 0.9.4 `EspeakG2P`.
-// `spanish-probes.json` is the output of Python phonemizer-fork 3.3.2 (the backend misaki
-// 0.9.4 uses) with Kokoro's token table on the pinned espeakng_loader data; misaki itself is
-// not installed in the aula-voice env.
-import { readFileSync } from "node:fs";
-
+// Latin American Spanish tokens, through the engine: the spoken step, then the neural G2P of aula-voice.
 import { expect, test } from "vitest";
 
 import { videoRun } from "@beff/aula";
 import { textTokens } from "../src/program.ts";
-import { pageEngine } from "aula-engine/test";
+import { engineCapabilities, engineTokens, pythonTokens, reader } from "./python-texts.ts";
 
-/** The engine of the tests, as a capability. */
-const engineCapabilities = await pageEngine();
-
-interface Fixture {
-  probes: { text: string; batches: { phonemes: string; ids: number[] }[] }[];
-}
-
-const fixture: Fixture = JSON.parse(readFileSync(new URL("spanish-probes.json", import.meta.url), "utf8"));
-/** The phonemes of `text` that the narrator reads with the video lexicon `lexicon`. */
-const reader =
-  (lexicon: Parameters<typeof textTokens>[1], language: Parameters<typeof textTokens>[2]) =>
-  async (text: string): Promise<string> =>
-    (await textTokens(engineCapabilities, lexicon, language)(text)).map((batch) => batch.phonemes).join(" ");
-const batchesOf = textTokens(engineCapabilities, {}, "es");
-/** The token batches of `text`, with the ids as a plain list. */
-const tokenBatches = async (text: string): Promise<{ phonemes: string; ids: number[] }[]> =>
-  (await batchesOf(text)).map(({ phonemes, ids }) => ({ phonemes, ids: [...ids] }));
 const phonemize = reader({}, "es");
 
-// A probe with digits is not here: the spoken step writes the digits as words before eSpeak NG
-// (#1541), so Python's reading of the digits is not the narrator's.
-test("the eight probes give the tokens of Kokoro's es-419 front end", async () => {
+test("the engine gives the voice the tokens of the Python model", { timeout: 120_000 }, async () => {
   await using _run = await videoRun(engineCapabilities);
-  expect(fixture.probes).toHaveLength(8);
-  for (const { text, batches } of fixture.probes) {
-    expect(await tokenBatches(text)).toEqual(batches);
+  const python = pythonTokens("es");
+  expect(python.length).toBe(122);
+  expect(
+    await engineTokens(
+      "es",
+      python.map(({ text }) => text),
+    ),
+  ).toEqual(python);
+});
+
+test("the opening marks of the G2P do not get to the voice, which has no token for them", async () => {
+  await using _run = await videoRun(engineCapabilities);
+  for (const text of ["¿Quién llama? ¡Nadie!", "Dime, ¿cuándo llegas?", "¿¡Cómo!?"]) {
+    const batches = await textTokens(engineCapabilities, {}, "es")(text);
+    for (const { phonemes, ids } of batches) {
+      expect(phonemes).not.toMatch(/[¿¡]/);
+      expect(ids).toHaveLength(Array.from(phonemes).length);
+    }
   }
 });
 
-test("cielo, zapato and lluvia have no Castilian sounds: /s/ for c and z, /ʝ/ for ll", async () => {
+test("the Spanish rules of the lexicon are said as words, then read by the G2P", async () => {
   await using _run = await videoRun(engineCapabilities);
-  expect(await tokenBatches("cielo")).toEqual([{ phonemes: "sjˈelo", ids: [61, 52, 156, 47, 54, 57] }]);
-  expect(await tokenBatches("zapato")).toEqual([{ phonemes: "sapˈato", ids: [61, 43, 58, 156, 43, 62, 57] }]);
-  expect(await tokenBatches("lluvia")).toEqual([{ phonemes: "ʝˈuβja", ids: [103, 156, 63, 75, 52, 43] }]);
-});
-
-test("the Spanish rules of the lexicon are said as words, then read by eSpeak NG", async () => {
-  await using _run = await videoRun(engineCapabilities);
-  // Each form phonemizes exactly as its words do: the spoken step runs before eSpeak NG
+  // Each form phonemizes exactly as its words do: the spoken step runs before the G2P
   // (crates/aula-voice-g2p/src/spoken/es.rs, tested there as text).
   const pairs: [string, string][] = [
     ["en 50 ms", "en 50 milisegundos"],
@@ -75,10 +59,9 @@ test("the Spanish rules of the lexicon are said as words, then read by eSpeak NG
   }
 });
 
-test("the spoken step writes the numbers as words before eSpeak NG: 3,5 and 1.024 are not read digit by digit", async () => {
+test("the spoken step writes the numbers as words before the G2P: 3,5 and 1.024 are not read digit by digit", async () => {
   await using _run = await videoRun(engineCapabilities);
-  // crates/aula-voice-g2p/src/spoken/es.rs (#1541): no digit gets to eSpeak NG, so misaki's
-  // backend has no mark between digits to cut at.
+  // crates/aula-voice-g2p/src/spoken/es.rs: no digit gets to the G2P.
   expect(await phonemize("3,5")).toBe(await phonemize("tres coma cinco"));
   expect(await phonemize("1.024")).toBe(await phonemize("mil veinticuatro"));
   expect(await phonemize("2024")).toBe(await phonemize("dos mil veinticuatro"));
@@ -86,7 +69,8 @@ test("the spoken step writes the numbers as words before eSpeak NG: 3,5 and 1.02
 
 test("a word of the project lexicon is read with its Spanish say", async () => {
   await using _run = await videoRun(engineCapabilities);
-  const withLexicon = reader({ Docker: { say: "dóquer" } }, "es");
-  expect(await withLexicon("el Docker corre")).toContain("dˈokeɾ");
-  expect(await withLexicon("el Docker corre")).not.toBe(await phonemize("el Docker corre"));
+  const withLexicon = reader({ nginx: { say: "énchin equis" } }, "es");
+  expect(await withLexicon("el nginx corre")).toBe("el ˈenʧin ˈekis kˈore");
+  expect(await withLexicon("¿nginx corre?")).toBe("ˈenʧin ˈekis kˈore?");
+  expect(await withLexicon("el nginx corre")).not.toBe(await phonemize("el nginx corre"));
 });

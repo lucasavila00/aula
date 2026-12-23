@@ -76,7 +76,7 @@ The weights, the tokenizer and the config of Phonon 31M (English, Apache-2.0) an
 
 #### The G2P models (`aula-models/g2p/`)
 
-The model file `g2p_<language>-<hash>.safetensors` of English (`en`) and Portuguese (`pt`): about 6 MB each, fp16, CC BY-SA 4.0. Each is an asset of its G2P release of [aula-voice](https://github.com/lucasavila00/aula-voice) with the same bytes. Its `NOTICE` is `crates/aula-voice-g2p/NOTICE-g2p_<language>`. Its license text is that of the pt-BR tagger, which is the same file.
+The model file `g2p_<language>-<hash>.safetensors` of English (`en`), Portuguese (`pt`) and Spanish (`es`): about 6 MB each, fp16, CC BY-SA 4.0. Each is an asset of its G2P release of [aula-voice](https://github.com/lucasavila00/aula-voice) with the same bytes. Its `NOTICE` is `crates/aula-voice-g2p/NOTICE-g2p_<language>`. Its license text is that of the pt-BR tagger, which is the same file.
 
 #### The taggers (`aula-models/spacy/<model>-3.8.0/`)
 
@@ -90,7 +90,7 @@ The weight file `aula-voice-<hash>.avw` (AVW2, about 20.3 MB) of each aula voice
 | --- | --- | --- | --- |
 | `aula/george` | en | `aula-voice-george` | `v0.0.4-george` |
 | `aula/dora-pt` | pt-BR | `aula-voice-pt-br` | `v0.0.2-pt-br` |
-| `aula/dora-es` | es | `aula-voice-es-419` | `v0.0.2-es-419` |
+| `aula/dora-es` | es | `aula-voice-es-419` | `v0.0.3-es-419` |
 
 To make it again: give `model.safetensors` and `config.json` of the release to `weight-file` of the engine (the float32 AVW2 file), then in aula-voice run `uv run --frozen python -m aula_voice.avw2 IN OUT` (`src/aula_voice/avw2.py`).
 

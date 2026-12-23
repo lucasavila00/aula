@@ -12,11 +12,10 @@ const ENGINE_WIT = "../../crates/aula-engine/wit/engine.wit";
 const RENDER_WIT = "inside-the-rust-engine/render.wit";
 const WASM = "../../crates/aula-engine/src/lib.rs";
 const AGENTS = "../../AGENTS.md";
-const COMPOSE = "../../crates/aula-compose/src/main.rs";
 const ENGINE_BUILD = "../../packages/aula-engine/scripts/engine-build.ts";
 
-/** The imports of the world of crates/aula-engine/wit/engine.wit. */
-const ENGINE_IMPORTS = ["import host;", "import aula:espeak/espeak;"].join("\n");
+/** The import of the world of crates/aula-engine/wit/engine.wit. */
+const ENGINE_IMPORTS = "import host;";
 /** The exports of the same world. */
 const ENGINE_EXPORTS = ["export engine;", "export tts;", "export music;"].join("\n");
 /** The world of render.wit. */
@@ -93,14 +92,11 @@ export default AulaChapter({
         .setStroke(GREY, { width: 4 }),
       arrow([host.getCenter()[0] - 0.2, under - 0.35], [host.getCenter()[0] - 0.2, host.bottom()], GREY),
     );
-    // The engine world is seven lines: its imports, then its exports, each a panel of its own.
+    // The engine world is six lines: its import, then its exports, each a panel of its own.
     const importsPanel = code(ENGINE_IMPORTS);
     importsPanel.moveTo([1.8, 2.35]);
     const exportsPanel = code(ENGINE_EXPORTS);
     exportsPanel.moveTo([1.8, 2.35]);
-    // eSpeak NG: a small violet box that the build plugs into the engine box, where it stays.
-    const espeakName = label("eSpeak NG", INK);
-    const espeak = m.VGroup(frameBox(espeakName.width + 0.3, 0.56, ENGINE, 0.35), espeakName).moveTo([-0.05, y(-0.6)]);
     const renderPanel = code(RENDER_WORLD);
     renderPanel.moveTo([4.0, 2.35]);
 
@@ -167,11 +163,11 @@ export default AulaChapter({
         );
       }),
 
-      paragraph`the engine world imports the host and eSpeak NG, and exports the engine, tts and music.`({
-        sources: [ENGINE_WIT, RENDER_WIT, COMPOSE, ENGINE_BUILD],
+      paragraph`the engine world imports the host, and exports the engine, tts and music.`({
+        sources: [ENGINE_WIT, RENDER_WIT, ENGINE_BUILD],
       }),
-      say`The engine's world imports two interfaces, the host and eSpeak N G.`,
-      show`a code panel with the two import lines of the engine world appears above the boxes; a grey host box at the left sends a call arrow into the engine's door, and a return arrow comes back to the host``25%`(
+      say`The engine's world imports one interface, the host.`,
+      show`a code panel with the import line of the engine world appears above the boxes; a grey host box at the left sends a call arrow into the engine's door, and a return arrow comes back to the host``25%`(
         (s) => {
           s.play(m.FadeIn(importsPanel));
           s.play(m.FadeIn(host), m.FadeIn(hostName));
@@ -184,22 +180,16 @@ export default AulaChapter({
         s.play(m.FadeOut(importsPanel), m.FadeIn(exportsPanel));
       }),
 
-      paragraph`the build plugs eSpeak NG into the engine, so the host interface has the only calls out.`({
-        sources: [ENGINE_WIT, RENDER_WIT, COMPOSE, ENGINE_BUILD],
+      paragraph`the host interface has the only calls out.`({
+        sources: [ENGINE_WIT, RENDER_WIT, ENGINE_BUILD],
       }),
-      say`The build plugs the eSpeak N G component into the engine.`,
-      show`a small violet box, eSpeak NG, rises from below the frame into the engine box, and stays in its lower right corner``25%`(
-        (s) => {
-          s.play(m.FadeIn(espeak, { shift: m.mul(m.UP, 1.6) }));
-        },
-      ),
-      say`So the only calls out are the host interface's JavaScript callbacks and its panic report.`,
+      say`The only calls out are the host interface's JavaScript callbacks and its panic report.`,
       show`a third arrow, a call that starts at the engine, runs from the engine to the host box``25%`((s) => {
         s.play(m.Create(callback), m.FadeIn(callbackName));
       }),
 
       paragraph`the renderer's world imports nothing: it cannot call anything outside itself.`({
-        sources: [ENGINE_WIT, RENDER_WIT, COMPOSE, ENGINE_BUILD],
+        sources: [ENGINE_WIT, RENDER_WIT, ENGINE_BUILD],
       }),
       say`The renderer's world imports nothing, so the renderer can make no call out.`,
       show`the code panel changes to the three lines of the renderer world; the host sends a call arrow into the renderer's door and a return arrow comes back, but no call starts from the renderer``50%`(
@@ -228,15 +218,12 @@ export default AulaChapter({
         back(s, diag);
       }),
       say`A Rust panic is an engine bug. A hook reports it to the host, and then the instance stops.`,
-      show`the engine box turns red and a red call arrow carries a report out through the door, up and over to the host box, on the path of the callback, then the engine box and the eSpeak NG box in it go dark``25%`(
+      show`the engine box turns red and a red call arrow carries a report out through the door, up and over to the host box, on the path of the callback, then the engine box goes dark``25%`(
         (s) => {
           s.play(engine.animate.setStroke(RED, { width: 3 }).setFill(RED, { opacity: 0.3 }));
           s.play(m.Create(report), m.FadeIn(reportName));
           s.wait();
-          s.play(
-            engine.animate.setStroke(GREY, { width: 3, opacity: 0.4 }).setFill("#000000", { opacity: 0.6 }),
-            espeak.submobjects[0].animate.setOpacity(0.3),
-          );
+          s.play(engine.animate.setStroke(GREY, { width: 3, opacity: 0.4 }).setFill("#000000", { opacity: 0.6 }));
         },
       ),
     ];

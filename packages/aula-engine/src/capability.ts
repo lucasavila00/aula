@@ -39,18 +39,12 @@ export type Http = (
 ) => Promise<Response>;
 export type HttpCapability = Capability<"http", Http>;
 
-/** The core wasm files of the engine component, by the name that jco gives them: the engine with
- * eSpeak NG plugged in (scripts/engine-build.ts). Each URL is written out, so that a bundler
- * finds the file. */
+/** The core wasm files of the engine component, by the name that jco gives them (scripts/engine-build.ts).
+ * Each URL is written out, so that a bundler finds the file. */
 export const CORE: Readonly<Record<string, URL>> = {
   "aula.core.wasm": new URL("./generated/aula.core.wasm", import.meta.url),
   "aula.core2.wasm": new URL("./generated/aula.core2.wasm", import.meta.url),
   "aula.core3.wasm": new URL("./generated/aula.core3.wasm", import.meta.url),
-  "aula.core4.wasm": new URL("./generated/aula.core4.wasm", import.meta.url),
-  "aula.core5.wasm": new URL("./generated/aula.core5.wasm", import.meta.url),
-  "aula.core6.wasm": new URL("./generated/aula.core6.wasm", import.meta.url),
-  "aula.core7.wasm": new URL("./generated/aula.core7.wasm", import.meta.url),
-  "aula.core8.wasm": new URL("./generated/aula.core8.wasm", import.meta.url),
 };
 
 /** The core module of the sampler. A bundler finds the file by this URL. */

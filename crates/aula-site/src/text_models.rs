@@ -1,6 +1,6 @@
 //! The files of the model that reads the text of a language, and its license files, each on aula's
 //! host (`aula-cdn`). No package has them, and the engine loads them on its first text of the
-//! language. English and Portuguese have one: the neural G2P of aula-voice (CC BY-SA 4.0).
+//! language. Each language has one: the neural G2P of aula-voice (CC BY-SA 4.0).
 
 use crate::PinnedFile;
 use crate::catalog::{NarrationLanguage, Pin};
@@ -20,18 +20,25 @@ const PT: &[Pin] = &[
     hosted("db834ef8527e59c3d5e92f6c7214832af372738f9f2e00946ed64b1910e26750"),
 ];
 
+/// Spanish: the model, its license and its notice.
+const ES: &[Pin] = &[
+    hosted("6bbae2ec8f55fae534dc79254f758029ca83f44af4da29308d2d8c82f75d7d74"),
+    hosted("3b2890eacd851373001c4a14623458e3adaf1b1967939aa9c38a318e28d61c00"),
+    hosted("fad8cc8349ae8029723d93136acc55f1d24472e2f013fc8d2ccdc365c6350a1e"),
+];
+
 /// The files of the text model of `language`: those that the engine reads, then the license files.
 pub fn text_model(language: NarrationLanguage) -> Vec<PinnedFile> {
     let pins = match language {
         NarrationLanguage::En => EN,
         NarrationLanguage::PtBr => PT,
-        NarrationLanguage::Es => &[],
+        NarrationLanguage::Es => ES,
     };
     pins.iter().map(crate::catalog::pinned_file).collect()
 }
 
 /// The files of each text model.
 pub fn text_models() -> Vec<(NarrationLanguage, Vec<PinnedFile>)> {
-    let languages = [NarrationLanguage::En, NarrationLanguage::PtBr];
+    let languages = [NarrationLanguage::En, NarrationLanguage::PtBr, NarrationLanguage::Es];
     languages.map(|language| (language, text_model(language))).into()
 }

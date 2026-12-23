@@ -250,10 +250,8 @@ impl Notes {
 /// The notes of the words of `script` (the cues of each chapter, the title card first) in
 /// `scope`: one note for each word, at its first use, in the order of the script. A word with a
 /// capital first letter (the start of a sentence) and the same word in lower case are one word,
-/// and the note has the form in lower case. A language with no data for the word notes
-/// gets one `missing-data` note in their place.
+/// and the note has the form in lower case.
 fn word_notes(
-    language: crate::bindings::aula::engine::types::NarrationLanguage,
     script: &[Vec<ScriptCue>],
     scope: Option<&[u32]>,
     unclear: &[Vec<Vec<UnclearWord>>],
@@ -294,36 +292,7 @@ fn word_notes(
             }
         }
     }
-    let mut out = missing_data(language, script, scope);
-    out.extend(notes.0.into_iter().map(|(_, n)| n));
-    out
-}
-
-/// The one `missing-data` note of a language with no data for the word notes: no ambiguous list,
-/// and no dictionary for a word to miss. Its `uses` is the cues in the scope, its `place` the
-/// first cue.
-fn missing_data(
-    language: crate::bindings::aula::engine::types::NarrationLanguage,
-    script: &[Vec<ScriptCue>],
-    scope: Option<&[u32]>,
-) -> Vec<WordNote> {
-    if crate::lexicon::FrontEnd::of(language.into()).has_word_data() {
-        return vec![];
-    }
-    let cues: Vec<&ScriptCue> = script
-        .iter()
-        .enumerate()
-        .filter(|(index, _)| in_scope(scope, *index))
-        .flat_map(|(_, cues)| cues)
-        .collect();
-    let Some(first) = cues.first() else { return vec![] };
-    vec![WordNote {
-        word: aula_site::catalog::NarrationLanguage::from(language).tag().to_string(),
-        kind: NoteKind::MissingData,
-        reading: "no ambiguous list and no dictionary to miss".into(),
-        uses: cues.len() as u32,
-        place: first.place.clone(),
-    }]
+    notes.0.into_iter().map(|(_, n)| n).collect()
 }
 
 /// The written word of a spoken word: the word of the inline form (`[word](/phonemes/)`),
@@ -394,13 +363,12 @@ fn reader_notes(script: &[Vec<ScriptCue>], scope: Option<&[u32]>) -> Vec<WordNot
 
 /// The notes of the words of `script` (the word notes and the reader notes) in `scope`.
 pub(crate) fn check_notes(
-    language: crate::bindings::aula::engine::types::NarrationLanguage,
     script: Vec<Vec<ScriptCue>>,
     scope: Option<Vec<u32>>,
     unclear: Vec<Vec<Vec<UnclearWord>>>,
 ) -> Vec<WordNote> {
     let scope = scope.as_deref();
-    let mut notes = word_notes(language, &script, scope, &unclear);
+    let mut notes = word_notes(&script, scope, &unclear);
     notes.extend(reader_notes(&script, scope));
     notes
 }
@@ -436,7 +404,7 @@ pub(crate) fn video_check(
             })
             .collect::<Result<Vec<_>, _>>()?,
     };
-    let notes = check_notes(o.language, o.script.clone(), o.scope.clone(), unclear.clone());
+    let notes = check_notes(o.script.clone(), o.scope.clone(), unclear.clone());
     let mut own = o.findings.clone();
     own.extend(joined(&o.title_card));
     let (mut errors, mut warnings) = count(&own);
@@ -664,7 +632,6 @@ fn note_kind_name(kind: NoteKind) -> &'static str {
         NoteKind::Unknown => "unknown",
         NoteKind::Unsure => "unsure",
         NoteKind::Reader => "reader",
-        NoteKind::MissingData => "missing-data",
     }
 }
 
@@ -679,10 +646,6 @@ fn note_message(note: &WordNote) -> String {
             "text" => "it has no say, so a voice that reads text says it as written".to_string(),
             _ => "it has no phonemes, so a voice that reads phonemes says its say".to_string(),
         },
-        NoteKind::MissingData => format!(
-            "aula has {r} for {}, so a word whose reading the context decides gets no note here",
-            note.word
-        ),
         NoteKind::Unknown => format!("the G2P does not know it, and guesses /{r}/"),
         NoteKind::Unsure => format!("the G2P is not sure of it, and says /{r}/"),
     };
