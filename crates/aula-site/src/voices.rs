@@ -109,7 +109,7 @@ pub(crate) const VOICES: [Voice; 65] = [
         gender: Gender::Female,
         description: "aula's own voice.",
         license: "Apache-2.0",
-        files: &[hosted("d35a3945f5582f35358e5a36d60582517e4a4f2ec10e5800cdcf9aba6430d8f0")],
+        files: &[hosted("389f62a085039d8e2fb097d63382f5796fc12bb64b9ee0838642b3705e9170f8")],
         prepare: Some(Prepare::Engine),
     },
     Voice {
