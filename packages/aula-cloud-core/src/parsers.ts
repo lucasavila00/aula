@@ -37,6 +37,11 @@ export interface BuildError {
   readonly fix: string | null | undefined;
 }
 
+/** One warning of the check: the fields of an error, and the name of its rule. */
+export interface BuildWarning extends BuildError {
+  readonly rule: string | null | undefined;
+}
+
 /** What the site lists: what its root is, and each series with the ids of its videos. */
 export interface BuildSite {
   readonly root: "video" | "series" | "library";
@@ -84,6 +89,8 @@ export interface BuildFailed {
   readonly aula: string;
   readonly result: "failed";
   readonly errors: readonly BuildError[];
+  /** Absent: the aula that wrote the file is older than this field. */
+  readonly warnings?: readonly BuildWarning[] | null | undefined;
   readonly times: { readonly check: number };
 }
 
@@ -92,6 +99,8 @@ export interface BuildBuilt {
   readonly contract: number;
   readonly aula: string;
   readonly result: "built";
+  /** Absent: the aula that wrote the file is older than this field. */
+  readonly warnings?: readonly BuildWarning[] | null | undefined;
   readonly times: {
     readonly check: number;
     readonly site: number;

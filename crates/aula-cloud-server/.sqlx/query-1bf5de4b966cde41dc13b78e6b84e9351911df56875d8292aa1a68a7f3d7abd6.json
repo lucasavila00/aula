@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, repository, branch, \"commit\", n, state AS \"state: StateColumn\", step, site,\n                 error, created_at, queued_at, ended_at FROM builds WHERE repository = ? AND branch = ? AND state = 'passed'\n             ORDER BY created_at DESC, n DESC LIMIT 1",
+  "query": "SELECT id, repository, branch, \"commit\", n, state AS \"state: StateColumn\", step, site,\n                 error, warnings, created_at, queued_at, ended_at FROM builds WHERE repository = ? AND branch = ? AND state = 'passed'\n             ORDER BY created_at DESC, n DESC LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -103,8 +103,19 @@
         }
       },
       {
-        "name": "created_at",
+        "name": "warnings",
         "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "warnings"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 10,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -115,7 +126,7 @@
       },
       {
         "name": "queued_at",
-        "ordinal": 10,
+        "ordinal": 11,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -126,7 +137,7 @@
       },
       {
         "name": "ended_at",
-        "ordinal": 11,
+        "ordinal": 12,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -150,9 +161,10 @@
       true,
       true,
       false,
+      false,
       true,
       true
     ]
   },
-  "hash": "94da438def819099b385c490175d19bc2fd4d547d6679541b7e7222e769bc776"
+  "hash": "1bf5de4b966cde41dc13b78e6b84e9351911df56875d8292aa1a68a7f3d7abd6"
 }

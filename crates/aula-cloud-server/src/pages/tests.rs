@@ -135,6 +135,7 @@ impl Install {
             "snapshot": { "aula": "1.9.0", "videos": [
                 { "id": "bonds", "title": "Bonds", "head": "h", "chapters": chapters },
             ] },
+            "warnings": [],
             "steps": [{ "step": "aula check", "ms": 12.5 }],
         });
         let record = json!({

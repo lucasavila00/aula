@@ -177,6 +177,8 @@ interface BuildFailed {
   result: "failed";
   /** The errors of the check. One or more. */
   errors: BuildError[];
+  /** The warnings of the check. */
+  warnings?: BuildWarning[];
   /** The time of the check, in milliseconds. */
   times: { check: number };
 }
@@ -187,6 +189,8 @@ interface BuildBuilt {
   /** The version of the aula CLI that wrote the file. */
   aula: string;
   result: "built";
+  /** The warnings of the check. They do not stop a build. */
+  warnings?: BuildWarning[];
   /** The time of each phase, in milliseconds. */
   times: { check: number; site: number };
   /** What the site lists. */
@@ -210,6 +214,12 @@ interface BuildError {
   message: string;
   /** How to fix it. */
   fix: string | null;
+}
+
+/** One warning of the check: the same findings as `aula check` prints. */
+interface BuildWarning extends BuildError {
+  /** The name of the rule. Null: the finding has no rule. */
+  rule: string | null;
 }
 
 /** What the site lists. */
@@ -248,6 +258,8 @@ interface BuildCdn {
   bytes: number;
 }
 ```
+
+A field with `?` is newer than the first release of contract 1. The CLI always writes it. When it is not there, an older aula wrote the file: the host reads `warnings` as no warnings.
 
 ### The site folder
 

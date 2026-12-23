@@ -428,6 +428,7 @@ const build: BuildRow = {
   step: null,
   site: null,
   error: null,
+  warningCount: 0,
   created_at: TIME,
   queued_at: TIME,
   ended_at: "2026-12-19T14:06:00Z",

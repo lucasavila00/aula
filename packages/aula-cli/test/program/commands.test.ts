@@ -7,7 +7,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { decodePng, diff } from "../png.ts";
-import { aula, NO_PROGRAMS, ROOT, ROUNDING, repositoryIn, temporary } from "./run.ts";
+import { aula, NO_PROGRAMS, ROOT, ROUNDING, repositoryIn, temporary, writeFiles } from "./run.ts";
 
 const { version }: { version: string } = JSON.parse(
   await fs.readFile(new URL("../../package.json", import.meta.url), "utf8"),
@@ -194,6 +194,24 @@ test("build writes the site, its metadata and the thumbnails", { tags: ["program
         fix: "give the next words of the narration, or delete the say",
       },
     ],
+  });
+
+  // With `warningsAreErrors`, a warning is an error of the file too.
+  await writeFiles(good.cwd, {
+    "aula.json": JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", warningsAreErrors: true }),
+    "theme.ts": `const pace = {
+  summary: "A test rule.",
+  options: {},
+  create: () => ({ chapter: (_chapter, report) => report({ message: "the chapter is slow", hint: "say less" }) }),
+};
+export default { rules: { "test-pace": pace } };
+`,
+  });
+  const strict = await good.run(buildArgs(good.out), "");
+  expect(JSON.parse(String(strict.files.get("aula-build.json")))).toMatchObject({
+    result: "failed",
+    errors: [{ video: "two-columns", chapter: 1, message: "the chapter is slow", fix: "say less" }],
+    warnings: [],
   });
 });
 

@@ -83,7 +83,8 @@ use reqwest::Client;
 use url::Url;
 
 pub use metadata::{
-    CONTRACT, Cdn, CueKey, CueOfVideo, Metadata, MissingCue, Root, Series, SiteList, Times, Video,
+    CONTRACT, Cdn, CueKey, CueOfVideo, Finding, Metadata, MissingCue, Root, Series, SiteList,
+    Times, Video,
 };
 pub use program::{causes, client, download};
 pub use steps::{Failure, Report, State, Step, StepTime};
@@ -184,8 +185,9 @@ async fn site(
     steps.start(Step::AulaProgram);
     let program = program::program(install, &version, &work).await?;
     steps.start(Step::AulaBuild);
-    let metadata = run::build(install, &program, &work, &repository).await?;
+    let mut metadata = run::build(install, &program, &work, &repository).await?;
     steps.phases(metadata.times());
+    steps.warnings = metadata.take_warnings();
     let metadata = metadata.built(&version)?;
     let folder = repository.join(run::SITE);
     run::only_files(&folder)?;

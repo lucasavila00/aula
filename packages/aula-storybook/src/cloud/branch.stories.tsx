@@ -22,6 +22,7 @@ import {
   branchOlderAula,
   branchPublishRefused,
   branchStopped,
+  branchWarnings,
   designBuilding,
   designCodeMode,
   designCodeModeFailed,
@@ -82,6 +83,7 @@ export const Changes: Story = { args: branchChanges };
 export const FirstVersion: Story = { args: branchFirstVersion };
 export const ChangesCodeMode: Story = { args: branchChangesCodeMode };
 export const ChangesWholeAndRemoved: Story = { args: branchChangesWholeAndRemoved };
+export const Warnings: Story = { args: branchWarnings };
 export const NoChange: Story = { args: branchNoChange };
 export const DesignMain: Story = { args: designMain, play: showVideos };
 export const DesignSeveral: Story = { args: designSeveral, play: showVideos };
