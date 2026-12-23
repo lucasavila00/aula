@@ -483,7 +483,8 @@ data! {
         /// The warnings of the check, as the text of `errors`: empty when there is none.
         pub warnings: String,
         pub videos: Vec<VideoLink>,
-        pub steps: Option<Vec<BuildStep>>,
+        /// The steps, in order: none until the build ends.
+        pub steps: Vec<BuildStep>,
     }
     /// The narrator of a video, and the voices that its build made before.
     #[derive(Deserialize)]
@@ -534,7 +535,7 @@ data! {
         pub before: Option<String>,
         pub after: Option<String>,
     }
-    /// What a version changes in a video. `link` plays this version (the published one for a removed
+    /// What a version changes in a video. `link` plays this version (the base for a removed
     /// video). `href` is the page of the diff of this video.
     pub struct VideoChange {
         pub id: String,
@@ -553,11 +554,19 @@ data! {
         #[serde(flatten)]
         pub sides: BeforeAfter,
     }
-    /// What a version changes from its base: the base commit (null: no base, each video is new), the aula
-    /// versions when they differ, and each video. `many` is true when the section stays closed: more than 10
-    /// changed chapters, or a new aula.
+    /// What the changes of a commit are from. The code of the base is known before a build passes.
+    #[serde(tag = "kind")]
+    pub enum Base {
+        /// Nothing: the commit is the first version, or the project has no version.
+        First,
+        /// Nothing: the project has a version, and the history of the commit has none.
+        None,
+        /// This version: its number, and its commit of main.
+        Version { number: usize, commit: String },
+    }
+    /// What a version changes from its base: the aula versions when they differ, and each video. `many` is
+    /// true when the section stays closed: more than 10 changed chapters, or a new aula.
     pub struct Changes {
-        pub base: Option<String>,
         pub aula: Option<AulaChange>,
         pub many: bool,
         pub videos: Vec<VideoChange>,
@@ -687,6 +696,8 @@ data! {
             repository_name: String,
             /// The names of the drafts at the commit, each one time: two drafts can have one name.
             drafts: Vec<String>,
+            /// The number of the version that the commit is, or null.
+            version: Option<usize>,
             /// The warning when the build used an older aula than the app.
             #[ts(optional = nullable)]
             behind: Option<String>,
@@ -727,8 +738,8 @@ data! {
         pub id: String,
         /// The name of the repository: what people read.
         pub name: String,
-        /// What is published, or null for a new project: it has no video and no draft.
-        pub counts: Option<ProjectCounts>,
+        /// What is published.
+        pub counts: ProjectCounts,
         /// The number of the drafts that are open.
         pub open_drafts: usize,
     }
@@ -779,10 +790,10 @@ data! {
         pub videos: Vec<BranchVideo>,
         /// The videos of the newest passed build of the draft, or null when no build of the draft passed.
         pub current: Option<TabVideos>,
+        /// Null until the build passes.
         pub changes: Option<Changes>,
-        /// What the changes are from: "version 3", or null for a first version.
-        pub changes_from: Option<String>,
-        /// Why Publish refused, or null.
+        pub base: Base,
+        /// Which action was refused, and why: "Publish refused: …", or null.
         pub refused: Option<String>,
         /// The warning when the build used an older aula than the app.
         #[ts(optional = nullable)]
@@ -811,7 +822,9 @@ data! {
         /// The branch of the newest build of the commit; null when it has no build.
         pub branch: Option<String>,
         pub commit: CommitDetail,
+        /// Null until the build passes.
         pub changes: Option<Changes>,
+        pub base: Base,
         /// The warning when the build used an older aula than the app.
         #[ts(optional = nullable)]
         pub behind: Option<String>,
@@ -831,10 +844,11 @@ data! {
         pub version: Version,
         /// The name of the draft that the version published.
         pub draft_name: String,
-        pub check: Check,
         /// The videos of the version, or null until its build passes.
         pub current: Option<TabVideos>,
+        /// Null until the build passes.
         pub changes: Option<Changes>,
+        pub base: Base,
     }
     /// The page of the diff of one video of a draft or of a version.
     pub struct VideoDiffProps {
@@ -842,10 +856,8 @@ data! {
         pub repository: String,
         pub video: VideoChange,
         pub changes: Changes,
-        pub check: Check,
         pub from: DiffFrom,
-        /// What the changes are from: "version 3", or null for a first version.
-        pub base: Option<String>,
+        pub base: Base,
     }
     /// The draft or the version that a page of a diff belongs to.
     pub struct DiffFrom {
@@ -860,7 +872,8 @@ data! {
     pub struct CodeProps {
         pub bar: TopBarData,
         pub project: ProjectHead,
-        pub location: CodeLocation,
+        /// Null for the published code of a project with nothing published.
+        pub location: Option<CodeLocation>,
     }
     /// The page of all the builds.
     pub struct BuildsProps {

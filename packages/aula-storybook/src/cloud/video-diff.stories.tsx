@@ -10,14 +10,13 @@ import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 /** The props of the page of the video at `at` in the changes of a draft or of a version. */
 const changesOf = (
-  { bar, repository, changes, check }: Pick<BranchProps, "bar" | "repository" | "changes" | "check">,
+  { bar, repository, changes, base }: Pick<BranchProps, "bar" | "repository" | "changes" | "base">,
   at: number,
   from: VideoDiffProps["from"],
-  base: string | null | undefined,
 ): VideoDiffProps => {
   const video = changes?.videos[at];
   if (changes == null || video == null) throw new Error("the fixture has no changes of this video");
-  return { bar, repository, video, changes, check, from, base };
+  return { bar, repository, video, changes, from, base };
 };
 
 const meta = {
@@ -38,13 +37,12 @@ const fromDraft: VideoDiffProps["from"] = {
   href: "/projects/demo-videos/drafts/feature/add-docs",
 };
 
-export const OneVideo: Story = { args: changesOf(branchChanges, 0, fromDraft, "version 3") };
-export const FirstVersion: Story = { args: changesOf(branchFirstVersion, 0, fromDraft, null) };
+export const OneVideo: Story = { args: changesOf(branchChanges, 0, fromDraft) };
+export const FirstVersion: Story = { args: changesOf(branchFirstVersion, 0, fromDraft) };
 export const OfVersion: Story = {
-  args: changesOf(
-    versionTypicalWriter,
-    0,
-    { kind: "version", name: "version 4", href: "/projects/demo-videos/history/4" },
-    "version 3",
-  ),
+  args: changesOf(versionTypicalWriter, 0, {
+    kind: "version",
+    name: "version 4",
+    href: "/projects/demo-videos/history/4",
+  }),
 };

@@ -8,14 +8,14 @@
 use std::collections::BTreeSet;
 
 use aula_cloud_build::CONTRACT;
-use aula_cloud_contract::{Card, Shown};
+use aula_cloud_contract::{Base, Card, Shown};
 use aula_git_server::{CommitId, RepositoryId};
 use serde_json::{Value, json};
 use url::Url;
 
 use crate::answer::Failure;
 use crate::grants::card_url;
-use crate::pages::changes::base_of;
+use crate::pages::changes::{base_of, commit_of, version_at};
 use crate::pages::view::{Project, behind};
 use crate::players;
 use crate::records::{current, name_of, newest};
@@ -193,9 +193,13 @@ async fn card(server: &Server, link: &str, linked: Linked) -> Result<(String, Ca
         Some(project) => branches_at(project, &commit),
         None => Vec::new(),
     };
-    let base = match &project {
-        Some(project) => base_of(project, &project.versions()?, commit.as_str())?,
-        None => None,
+    let (base, version) = match &project {
+        Some(project) => {
+            let versions = project.versions()?;
+            let version = version_at(&versions, &commit).map(|version| version.number);
+            (base_of(project, &versions, &commit)?, version)
+        }
+        None => (Base::First, None),
     };
     let names = server.draft_names(id).await?;
     let mut known = BTreeSet::new();
@@ -203,17 +207,19 @@ async fn card(server: &Server, link: &str, linked: Linked) -> Result<(String, Ca
     // Two drafts can have one name.
     drafts.retain(|name| known.insert(name.clone()));
     let behind = behind(server, site);
-    let state = if branches.is_empty() {
-        "not published".to_owned()
-    } else {
-        branches.iter().map(|branch| format!("draft {branch}")).collect::<Vec<_>>().join(", ")
-    };
-    let base = base.as_deref().unwrap_or("none");
+    let mut states: Vec<_> =
+        version.map(|number| format!("version {number}")).into_iter().collect();
+    states.extend(branches.iter().map(|branch| format!("draft {branch}")));
+    let state = if states.is_empty() { "not published".to_owned() } else { states.join(", ") };
+    let base = commit_of(&base).unwrap_or("none");
     let warning = behind.as_ref().map(|behind| format!("\n{behind}")).unwrap_or_default();
     let line = format!("{title} ({name} · {state} · base {base}): {link}{warning}");
     let (title, repository) = (title.clone(), id.to_owned());
     let link = link.to_owned();
-    Ok((line, Card::Commit { link, title, repository, repository_name: name, drafts, behind }))
+    Ok((
+        line,
+        Card::Commit { link, title, repository, repository_name: name, drafts, version, behind },
+    ))
 }
 
 /// The drafts whose head is `commit`, by name.

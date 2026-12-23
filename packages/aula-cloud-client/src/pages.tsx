@@ -87,7 +87,7 @@ import type {
   HttpCapability,
 } from "./capabilities.ts";
 import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
-import { FIRST_VERSION, VideoChapterChanges, VideoChanges } from "./changes.tsx";
+import { changesHeading, versionName, VideoChapterChanges, VideoChanges } from "./changes.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { MoreMenu } from "./more-menu.tsx";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
@@ -384,13 +384,13 @@ function ProjectShell({
     },
     { id: "history", link: { to: "/projects/{repository}/history", params }, label: "History" },
   ];
-  if (bar.codeMode) {
-    tabs.push(
-      { id: "code", link: { to: "/projects/{repository}/tree", params }, label: "Code" },
-      { id: "builds", link: { to: "/projects/{repository}/builds", params }, label: "Builds" },
-      { id: "deployments", link: { to: "/projects/{repository}/deployments", params }, label: "Deployments" },
-    );
-  }
+  const codeTabs: TabItem<RepositoryTab>[] = [
+    { id: "code", link: { to: "/projects/{repository}/tree", params }, label: "Code" },
+    { id: "builds", link: { to: "/projects/{repository}/builds", params }, label: "Builds" },
+    { id: "deployments", link: { to: "/projects/{repository}/deployments", params }, label: "Deployments" },
+  ];
+  // The tab of this page stays when a person turns code mode off on it.
+  tabs.push(...codeTabs.filter(({ id }) => bar.codeMode || id === tab));
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <PageHeader
@@ -672,8 +672,8 @@ function BranchDiff({ repository, base, head }: { repository: string; base: stri
   );
 }
 
-/** What a page says while a build runs: Retry is disabled then. */
-const NOT_FINISHED = "The build is not finished yet.";
+/** Why Retry is disabled. The build that runs can be a newer one than the build of the page. */
+const RETRY_LATER = "A build of this commit is not finished yet.";
 
 /** The body of a Retry of a build by hand: a new build of the same commit, then the page of the
  * new build or of the commit. */
@@ -881,10 +881,10 @@ function HeadBanner({
  * the only one, it is a button. */
 function DraftActions({
   capabilities,
-  draft: { repository, branch, commit, name, state, check, changes },
+  draft: { repository, branch, commit, name, state, check, base },
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly draft: Pick<BranchProps, "repository" | "branch" | "commit" | "name" | "state" | "check" | "changes">;
+  readonly draft: Pick<BranchProps, "repository" | "branch" | "commit" | "name" | "state" | "check" | "base">;
 }) {
   const publish = useAction(capabilities, "/actions/draft/publish");
   const close = useAction(capabilities, "/actions/draft/close");
@@ -896,10 +896,13 @@ function DraftActions({
         <Button
           variant="primary"
           size="lg"
-          disabled={check.state !== "passed" || changes == null}
+          disabled={check.state !== "passed"}
           loading={publish.pending}
           onClick={() =>
-            void publish.submit({ repository, branch, commit, base: changes?.base ?? "none" }, { preserveScroll: true })
+            void publish.submit(
+              { repository, branch, commit, base: base.kind === "version" ? base.commit : "none" },
+              { preserveScroll: true },
+            )
           }
         >
           Publish
@@ -933,7 +936,7 @@ function DraftActions({
 }
 
 /** The page of a draft, in the order of a review: its name with its actions, why
- * Publish refused, its errors in code mode, its two tabs (Changes from its base, the first one, and
+ * an action was refused, its errors in code mode, its two tabs (Changes from its base, the first one, and
  * the Videos of its newest passed build), and in code mode the commits that Publish squashes.
  * Code mode adds the ids, the commit hash and the code diff against its reviewed base. */
 export function Branch({
@@ -952,7 +955,7 @@ export function Branch({
   commits,
   current,
   changes,
-  changesFrom,
+  base,
   refused,
   behind,
 }: BranchProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
@@ -998,10 +1001,10 @@ export function Branch({
           />
         }
       >
-        <DraftActions capabilities={capabilities} draft={{ repository, branch, commit, name, state, check, changes }} />
+        <DraftActions capabilities={capabilities} draft={{ repository, branch, commit, name, state, check, base }} />
       </PageHeader>
       <div className={REVIEW}>
-        {refused != null && <Banner variant="error" title="Publish refused" description={refused} />}
+        {refused != null && <Banner variant="error" description={refused} />}
         {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
         {check.state === "building" && <ReloadWhileBuilding />}
         {bar.codeMode && (check.state === "failed" || check.state === "refused" || check.state === "stopped") && (
@@ -1028,24 +1031,18 @@ export function Branch({
             />
           ) : (
             <>
-              <VideoChanges
-                capabilities={capabilities}
-                changes={changes}
-                check={check}
-                codeMode={bar.codeMode}
-                base={changesFrom}
-              />
+              <VideoChanges capabilities={capabilities} changes={changes} codeMode={bar.codeMode} base={base} />
               {bar.codeMode && (
                 <section aria-label="Code diff" className="flex flex-col gap-2">
                   <Text variant="heading">
-                    {changesFrom == null ? "Code diff" : `Code diff against ${changesFrom}`}
+                    {base.kind === "version" ? `Code diff against ${versionName(base)}` : "Code diff"}
                   </Text>
-                  {changes?.base == null ? (
-                    <Empty title="No base commit" description="The draft has no earlier version." />
-                  ) : (
+                  {base.kind === "version" ? (
                     <ArtifactsScope capabilities={capabilities}>
-                      <BranchDiff repository={repository} base={changes.base} head={commit} />
+                      <BranchDiff repository={repository} base={base.commit} head={commit} />
                     </ArtifactsScope>
+                  ) : (
+                    <Empty title="No base commit" description="The draft has no earlier version." />
                   )}
                 </section>
               )}
@@ -1178,7 +1175,8 @@ function CodeBlock({
   );
 }
 
-/** The page of the code of a project: its files, a file, its README, and its commits. */
+/** The page of the code of a project: its files, a file, its README, and its commits. A project with
+ * nothing published has no published code. */
 export function Code({
   capabilities,
   bar,
@@ -1187,7 +1185,11 @@ export function Code({
 }: CodeProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="code">
-      <CodeBrowser capabilities={capabilities} repository={project.id} location={location} />
+      {location == null ? (
+        <Empty title="Nothing is published yet" description="The code shows when you publish a draft." />
+      ) : (
+        <CodeBrowser capabilities={capabilities} repository={project.id} location={location} />
+      )}
     </ProjectShell>
   );
 }
@@ -1322,6 +1324,7 @@ export function Commit({
   branch,
   commit,
   changes,
+  base,
   behind,
   retryable,
 }: CommitProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
@@ -1381,14 +1384,8 @@ export function Commit({
         (commit.check.state === "failed" || commit.check.state === "refused" || commit.check.state === "stopped") && (
           <CheckText>{commit.check.errors}</CheckText>
         )}
-      <VideoChanges
-        capabilities={capabilities}
-        changes={changes}
-        check={commit.check}
-        codeMode={bar.codeMode}
-        base={changes?.base == null ? null : "the published version"}
-      />
-      {bar.codeMode && commit.builds.length > 0 && (
+      <VideoChanges capabilities={capabilities} changes={changes} codeMode={bar.codeMode} base={base} />
+      {bar.codeMode && (
         <section aria-label="Builds" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <Text variant="heading">Builds</Text>
@@ -1399,29 +1396,33 @@ export function Commit({
                 onClick={() => void retry.submit(retryOf(latest, "commit"))}
                 loading={retry.pending}
                 disabled={!retryable}
-                title={retryable ? undefined : NOT_FINISHED}
+                title={retryable ? undefined : RETRY_LATER}
               >
                 Retry
               </Button>
             )}
           </div>
-          <ul className="flex flex-col gap-1 wrap-anywhere">
-            {commit.builds.map((build) => (
-              <li key={build.id} className="flex flex-wrap items-center gap-2">
-                <Link
-                  capabilities={capabilities}
-                  to="/projects/{repository}/builds/{commit}/{n}"
-                  params={{ repository: build.project, commit: build.commit, n: build.n }}
-                  className={LINK}
-                >
-                  build {String(build.n)}
-                </Link>
-                <BuildStateBadge build={build} />
-                <Text variant="mono-secondary">{build.id}</Text>
-                {build.error != null && build.error !== "" && <span className="text-kumo-subtle">{build.error}</span>}
-              </li>
-            ))}
-          </ul>
+          {commit.builds.length === 0 ? (
+            <p className="text-kumo-subtle">This commit has no build.</p>
+          ) : (
+            <ul className="flex flex-col gap-1 wrap-anywhere">
+              {commit.builds.map((build) => (
+                <li key={build.id} className="flex flex-wrap items-center gap-2">
+                  <Link
+                    capabilities={capabilities}
+                    to="/projects/{repository}/builds/{commit}/{n}"
+                    params={{ repository: build.project, commit: build.commit, n: build.n }}
+                    className={LINK}
+                  >
+                    build {String(build.n)}
+                  </Link>
+                  <BuildStateBadge build={build} />
+                  <Text variant="mono-secondary">{build.id}</Text>
+                  {build.error != null && build.error !== "" && <span className="text-kumo-subtle">{build.error}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
       {bar.codeMode && (
@@ -1648,7 +1649,7 @@ export function Build({
           onClick={() => void retry.submit(retryOf(build, "build"))}
           loading={retry.pending}
           disabled={!retryable}
-          title={retryable ? undefined : NOT_FINISHED}
+          title={retryable ? undefined : RETRY_LATER}
         >
           Retry
         </Button>
@@ -1692,17 +1693,21 @@ export function Build({
           )}
         </dl>
       )}
-      {bar.codeMode && build.steps != null && build.steps.length > 0 && (
+      {bar.codeMode && (
         <section aria-label="Steps" className="flex flex-col gap-2">
           <Text variant="heading">Steps</Text>
-          <ul className="flex flex-col gap-1">
-            {build.steps.map((step, at) => (
-              <li key={`${step.step}-${String(at)}`} className="flex gap-2">
-                <span>{step.step}</span>
-                <span className="text-kumo-subtle">{String(Math.round(step.ms / 1000))} s</span>
-              </li>
-            ))}
-          </ul>
+          {build.steps.length === 0 ? (
+            <p className="text-kumo-subtle">No steps to show.</p>
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {build.steps.map((step, at) => (
+                <li key={`${step.step}-${String(at)}`} className="flex gap-2">
+                  <span>{step.step}</span>
+                  <span className="text-kumo-subtle">{String(Math.round(step.ms / 1000))} s</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
       {build.errors != null && <CheckText>{build.errors}</CheckText>}
@@ -1712,9 +1717,11 @@ export function Build({
           <CheckText>{build.warnings}</CheckText>
         </section>
       )}
-      {build.videos.length > 0 && (
-        <section aria-label="Videos" className="flex flex-col gap-2">
-          <Text variant="heading">Videos</Text>
+      <section aria-label="Videos" className="flex flex-col gap-2">
+        <Text variant="heading">Videos</Text>
+        {build.videos.length === 0 ? (
+          <p className="text-kumo-subtle">No videos to show.</p>
+        ) : (
           <ul className="flex flex-col gap-1">
             {build.videos.map((video) => (
               <li key={video.video}>
@@ -1730,9 +1737,9 @@ export function Build({
               </li>
             ))}
           </ul>
-        </section>
-      )}
-      {active && <p className="text-kumo-subtle">{NOT_FINISHED}</p>}
+        )}
+      </section>
+      {active && <p className="text-kumo-subtle">The build is not finished yet.</p>}
     </Shell>
   );
 }
@@ -1819,9 +1826,9 @@ export function Version({
   repository,
   version,
   draftName,
-  check,
   current,
   changes,
+  base,
 }: VersionProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const [view, setView] = useState<PageView>("changes");
   return (
@@ -1870,18 +1877,12 @@ export function Version({
             <VideoList capabilities={capabilities} current={current} codeMode={bar.codeMode} build={false} />
           ) : (
             <>
-              <VideoChanges
-                capabilities={capabilities}
-                changes={changes}
-                check={check}
-                codeMode={bar.codeMode}
-                base={version.number === 1 ? null : `version ${String(version.number - 1)}`}
-              />
-              {bar.codeMode && version.base != null && (
+              <VideoChanges capabilities={capabilities} changes={changes} codeMode={bar.codeMode} base={base} />
+              {bar.codeMode && base.kind === "version" && (
                 <section aria-label="Code diff" className="flex flex-col gap-2">
-                  <Text variant="heading">Code diff against version {String(version.number - 1)}</Text>
+                  <Text variant="heading">Code diff against {versionName(base)}</Text>
                   <ArtifactsScope capabilities={capabilities}>
-                    <BranchDiff repository={repository} base={version.base} head={version.source} />
+                    <BranchDiff repository={repository} base={base.commit} head={version.source} />
                   </ArtifactsScope>
                 </section>
               )}
@@ -1978,7 +1979,6 @@ export function VideoDiff({
   bar,
   video,
   changes,
-  check,
   from,
   base,
 }: VideoDiffProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
@@ -2004,29 +2004,22 @@ export function VideoDiff({
           </LinkButton>
         )}
       </PageHeader>
-      {check.state !== "passed" ? (
-        <p className="text-kumo-subtle">The changes show when the build passes.</p>
-      ) : (
-        <section aria-label="Changes" className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <Text variant="heading">{base == null ? FIRST_VERSION : `Changes from ${base}`}</Text>
-            <p>{base == null ? plural(video.chapters.length, "chapter", "chapters") : videoChangesLine(video)}</p>
-            {changes.many && changes.aula != null && (
-              <p className="text-kumo-subtle">
-                Built with aula {changes.aula.to}, was {changes.aula.from}.
-              </p>
-            )}
-          </div>
-          <div className={`rounded-lg px-4 pt-3 pb-1 ${SURFACE}`}>
-            <VideoChapterChanges
-              capabilities={capabilities}
-              video={video}
-              codeMode={bar.codeMode}
-              many={changes.many}
-            />
-          </div>
-        </section>
-      )}
+      <section aria-label="Changes" className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <Text variant="heading">{changesHeading(base)}</Text>
+          <p>
+            {base.kind === "version" ? videoChangesLine(video) : plural(video.chapters.length, "chapter", "chapters")}
+          </p>
+          {changes.many && changes.aula != null && (
+            <p className="text-kumo-subtle">
+              Built with aula {changes.aula.to}, was {changes.aula.from}.
+            </p>
+          )}
+        </div>
+        <div className={`rounded-lg px-4 pt-3 pb-1 ${SURFACE}`}>
+          <VideoChapterChanges capabilities={capabilities} video={video} codeMode={bar.codeMode} many={changes.many} />
+        </div>
+      </section>
     </Shell>
   );
 }

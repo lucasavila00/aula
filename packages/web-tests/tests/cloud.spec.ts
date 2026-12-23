@@ -1565,7 +1565,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // A project with a draft and nothing published keeps the steps to its first video.
     await page.goto(`${APP}/projects/onboarding`);
-    await expect(page.getByRole("main")).toContainText("Nothing is published yet. Publish a draft to show its videos");
+    await expect(page.getByRole("main")).toContainText("Nothing is published yet.");
     await expect(page.getByRole("heading", { level: 2, name: "1. Connect Claude", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "2. Ask for a video", exact: true })).toBeVisible();
 
@@ -1633,7 +1633,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const draft = cards.nth(0);
     await expect(draft.getByRole("heading")).toHaveText("Two Columns");
     // The card shows the name of the draft and no id: no branch, no commit.
-    await expect(draft.locator("p").first()).toHaveText("finance · draft two columns");
+    await expect(draft.locator("p").first()).toHaveText("finance · version 1 · draft two columns");
     await expect(draft).not.toContainText(base.slice(0, 7));
     const open = draft.getByRole("link", { name: "Open in the app", exact: true });
     await expect(open).toHaveAttribute("href", link);

@@ -133,11 +133,6 @@ impl Project {
         reading(|| self.git.versions(&self.refs))
     }
 
-    /// Whether the project has a draft, open or not.
-    pub fn has_draft(&self) -> bool {
-        self.drafts().next().is_some()
-    }
-
     /// Each draft, open or not, and its head.
     pub fn drafts(&self) -> impl Iterator<Item = (&str, &CommitId)> {
         self.refs.branches().filter(|(branch, _)| *branch != "main")

@@ -36,7 +36,7 @@ function branch(props: object): BranchProps {
       "videos",
       "current",
       "changes",
-      "changesFrom",
+      "base",
     ])
   ) {
     throw new Error("a draft page of real/ has an older shape: run cloud-fixtures.ts again");
@@ -51,7 +51,7 @@ function branch(props: object): BranchProps {
 }
 
 function version(props: object): VersionProps {
-  if (!has<VersionProps>(props, ["bar", "version", "draftName", "check", "current", "changes"])) {
+  if (!has<VersionProps>(props, ["bar", "version", "draftName", "current", "changes", "base"])) {
     throw new Error("a version page of real/ has an older shape: run cloud-fixtures.ts again");
   }
   if (

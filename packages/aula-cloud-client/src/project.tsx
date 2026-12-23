@@ -64,7 +64,7 @@ export function ProjectMenu({
 }
 
 /** What the page says under the name of a project: its counts, or that nothing is published. Code
- * mode adds the id. A new project has no counts. */
+ * mode adds the id. */
 export function ProjectCounts({
   codeMode,
   repository,
@@ -72,18 +72,11 @@ export function ProjectCounts({
 }: {
   readonly codeMode: boolean;
   readonly repository: string;
-  readonly counts: Counts | null | undefined;
+  readonly counts: Counts;
 }) {
-  if (counts == null && !codeMode) return null;
   return (
     <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-kumo-subtle">
-      {counts != null && (
-        <span>
-          {counts.videos === 0
-            ? "Nothing is published yet. Publish a draft to show its videos here."
-            : countLine(counts.playlists, counts.videos)}
-        </span>
-      )}
+      <span>{counts.videos === 0 ? "Nothing is published yet." : countLine(counts.playlists, counts.videos)}</span>
       {codeMode && <CodeId>{repository}</CodeId>}
     </p>
   );

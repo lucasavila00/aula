@@ -20,8 +20,7 @@ type Versions = HashMap<String, Vec<Version>>;
 
 /// The builds of all the projects, with the versions of each project that has a build of `main` in it.
 async fn list(view: &View, branch: Option<&str>) -> Result<(Vec<Build>, Versions), Reply> {
-    let mut builds = view.server.builds(None, branch).await?;
-    builds.retain(|build| !view.is_archived(&build.repository));
+    let builds = view.server.builds(None, branch).await?;
     let mut versions = HashMap::new();
     for build in builds.iter().filter(|build| build.branch == "main") {
         if !versions.contains_key(&build.repository) {
@@ -134,7 +133,7 @@ pub async fn build(
             errors: errors.map(ToOwned::to_owned),
             warnings: result.as_ref().map(|result| text_of(&result.warnings)).unwrap_or_default(),
             videos: links_of(app.server.videos(Some(&build), Some(commit))?),
-            steps: result.as_ref().map(|result| result.steps.clone()),
+            steps: result.as_ref().map(|result| result.steps.clone()).unwrap_or_default(),
             picks: match result {
                 Some(BuildResult { end: End::Passed { narrators, .. }, .. }) => Some(narrators),
                 _ => None,

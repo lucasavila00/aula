@@ -437,7 +437,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(DRAFT)));
     assert_eq!(
         page["props"]["refused"],
-        "publish refused: the build of the draft has not ended: publish the draft when its build passes"
+        "Publish refused: the build of the draft has not ended: publish the draft when its build passes"
     );
     let link = format!("{app}/r/finance/@{commit}/one/");
     let loading = crate::card::watch(server, &link).await.unwrap().ok().unwrap();
@@ -455,7 +455,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert!(server.files.result(&copied.id).unwrap().unwrap().steps.is_empty());
     let (_, page) = install.act("draft/publish", draft).await;
     let why = page["props"]["refused"].as_str().unwrap();
-    assert!(why.starts_with("publish refused: main moved"), "{why}");
+    assert!(why.starts_with("Publish refused: main moved"), "{why}");
 
     // A crash after git moved main: the next start gives main its build.
     let lost = sqlx::query("DELETE FROM builds WHERE branch = 'main'");
@@ -496,9 +496,9 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let (_, shown) = install.tool("show", links).await;
     let cards = &shown["structuredContent"]["cards"];
     assert_eq!((&cards[0]["kind"], &cards[1]["kind"]), (&json!("commit"), &json!("main")));
-    assert_eq!(cards[0]["drafts"], json!(["One"]));
+    assert_eq!((&cards[0]["drafts"], &cards[0]["version"]), (&json!(["One"]), &json!(1)));
     let text = shown["content"][0]["text"].as_str().unwrap();
-    assert!(text.contains(" (finance · draft draft · base none): "), "{text}");
+    assert!(text.contains(" (finance · version 1, draft draft · base none): "), "{text}");
     assert!(text.contains(" (finance, published): "), "{text}");
     let (_, watched) = install.tool("watch", json!({ "link": link })).await;
     let part = |path: &str| {

@@ -37,11 +37,7 @@
     "date": "2026-12-21T10:12:40.000Z",
     "commit": "e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72"
   },
-  "check": {
-    "state": "passed"
-  },
   "changes": {
-    "base": "96909c2857523fefae9184faf631f3e925d805e1",
     "aula": null,
     "many": false,
     "videos": [
@@ -164,5 +160,10 @@
       }
     ]
   },
-  "draftName": "Narration: one place for the videos"
+  "draftName": "Narration: one place for the videos",
+  "base": {
+    "kind": "version",
+    "number": 1,
+    "commit": "96909c2857523fefae9184faf631f3e925d805e1"
+  }
 }
