@@ -28,6 +28,35 @@ not start with another `language`. The two origins, `app` and `media`, go to the
 port: the server tells them apart by the `Host` header, so a proxy in front of it must keep that
 header.
 
+## Try it on one computer
+
+`compose.yaml` starts the server, Keycloak and the speech server. You need Linux x64, Docker with Compose
+2.23.1 or later, and a checkout of this repository. It is only for tests: its passwords are public.
+
+```sh
+docker compose up
+```
+
+The stack is ready when the log says `aula-cloud is ready at http://localhost:8787`. Open this URL, and
+sign in with the name `alice` and the password `alice`. To connect Claude Code:
+
+```sh
+claude mcp add --transport http aula-cloud http://localhost:8787/mcp
+```
+
+To use the server of your checkout, build its image and give its name:
+
+```sh
+pnpm build:cloud-image
+AULA_CLOUD_IMAGE=aula-cloud docker compose up
+```
+
+To remove the containers and all the data:
+
+```sh
+docker compose down --volumes
+```
+
 ## The two volumes
 
 `data` has what nobody can make again: back it up. `builds` has what a build can make again: it
