@@ -120,29 +120,9 @@ class RepositoryCache implements AsyncDisposable {
   }
 }
 
-/** The caches of every capability bag of the run: each bag sees one cache, and the run closes
- * all of them when it ends. */
-class RepositoryCaches implements AsyncDisposable {
-  readonly all: RepositoryCache[] = [];
-
-  async [Symbol.asyncDispose](): Promise<void> {
-    for (const cache of this.all.toReversed()) await cache[Symbol.asyncDispose]();
-  }
-}
-
-const cachesByBag = new WeakMap<object, RepositoryCache>();
-
-function repositoryCache(capabilities: Capabilities<RunStorageCapability>): RepositoryCache {
-  // diy-ignore-next-line -- the identity of the bag keeps the cache of each bag apart; once reads runStorage
-  const known = cachesByBag.get(capabilities);
-  if (known != null) return known;
-  const set = once(capabilities, "repository-caches", () => new RepositoryCaches());
-  const made = new RepositoryCache();
-  set.all.push(made);
-  // diy-ignore-next-line -- the identity of the bag keeps the cache of each bag apart; once reads runStorage
-  cachesByBag.set(capabilities, made);
-  return made;
-}
+/** The one cache of the run: the run closes it when it ends. */
+const getRepositoryCacheMemoized = (capabilities: Capabilities<RunStorageCapability>): RepositoryCache =>
+  once(capabilities, "repository-cache", () => new RepositoryCache());
 
 /** Builds and writes the bundle of the repository `folder` for the scratch folder of a prepared repository. */
 async function prepareRepository(
@@ -201,7 +181,7 @@ async function getPreparedRepository(
   modules: DeclaredModules,
 ): Promise<{ key: string; result: Either<Diagnostic[], PreparedRepository> }> {
   const key = `${path.resolve(folder)}|${path.resolve(treeRoot)}|${JSON.stringify(modules)}`;
-  const cache = repositoryCache(capabilities);
+  const cache = getRepositoryCacheMemoized(capabilities);
   const existing = cache.entries.get(key);
   if (existing != null) return { key, result: await existing };
   const promise = prepareRepository(capabilities, folder, tree, modules, key);
@@ -284,7 +264,7 @@ export async function withRepository<T>(
   const bundle = prepared.bundle;
   const loaded = await loadBuiltVideos(capabilities, bundle, host, prepared.load, options.rules);
   if (loaded._tag === "Left") {
-    repositoryCache(capabilities).entries.delete(preparedRepository.key);
+    getRepositoryCacheMemoized(capabilities).entries.delete(preparedRepository.key);
     await prepared.close();
     return loaded;
   }

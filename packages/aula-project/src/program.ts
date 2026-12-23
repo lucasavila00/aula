@@ -81,7 +81,8 @@ const GLUE = gluePaths();
 
 /** The folders of the packages in `node_modules` that a host has named, by
  * `node_modules/<name>`: `diskPath` reads their files. */
-const PACKAGES = new Map<string, string>();
+const getPackageFoldersMemoized = (capabilities: Capabilities<RunStorageCapability>): Map<string, string> =>
+  once(capabilities, "package-folders", () => new Map<string, string>());
 
 /** The absolute path of `file`, a path from `repository` as `host` names it: a file of
  * a package in `node_modules` is `node_modules/<name>/…`, in the folder where the package was
@@ -93,7 +94,7 @@ export function diskPath(
 ): string {
   const parsed = getEngine(capabilities).engine.packagePath(file);
   if (parsed == null) return path.resolve(repository, file);
-  const known = PACKAGES.get(parsed.name);
+  const known = getPackageFoldersMemoized(capabilities).get(parsed.name);
   if (known != null) return path.join(known, parsed.inside);
   for (let dir = path.resolve(repository); ;) {
     const folder = path.join(dir, "node_modules", parsed.name);
@@ -117,7 +118,7 @@ export function host(
   const all = [...GLUE, ...glue];
   const name = (file: string): string | undefined | null => {
     const named = getEngine(capabilities).engine.hostFileName(repository, file, all);
-    if (named.package != null) PACKAGES.set(named.package.name, named.package.folder);
+    if (named.package != null) getPackageFoldersMemoized(capabilities).set(named.package.name, named.package.folder);
     return named.name;
   };
   return {
