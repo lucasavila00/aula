@@ -1,22 +1,29 @@
 //! The OIDC issuer of the install: the steps of a sign-in there, and the check of its tokens. The
-//! server reads the discovery and the keys of the issuer again for each sign-in.
+//! server keeps the discovery and the keys of the issuer in memory (`Discovery`): a sign-in that a person
+//! starts sends no request to the issuer.
 
+use std::fmt;
 use std::str::FromStr as _;
+use std::sync::Arc;
+use std::time::Duration;
 
 use aula_cloud_build::causes;
 use openidconnect::core::{
     CoreGenderClaim, CoreJweContentEncryptionAlgorithm, CoreJwsSigningAlgorithm,
 };
 use openidconnect::{
-    AdditionalClaims, ClientId, DiscoveryError, HttpRequest, HttpResponse, IdToken,
-    IdTokenVerifier, IssuerUrl, Nonce, PkceCodeChallenge, PkceCodeVerifier,
-    ProviderMetadataWithLogout,
+    AdditionalClaims, ClaimsVerificationError, ClientId, DiscoveryError, HttpRequest, HttpResponse,
+    IdToken, IdTokenVerifier, IssuerUrl, Nonce, PkceCodeChallenge, PkceCodeVerifier,
+    ProviderMetadataWithLogout, SignatureVerificationError,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use tokio::sync::{Mutex, OwnedMutexGuard};
+use tokio::time::{Instant, sleep_until, timeout};
 use url::Url;
 
 use crate::answer::Failure;
+use crate::server::Server;
 use crate::settings::Settings;
 
 /// The claim of an access token that names its client (RFC 9068).
@@ -64,23 +71,121 @@ pub struct Person {
 /// Why a code of the issuer gives no session. The text is for the person.
 pub struct Refused(pub String);
 
-/// A sign-in at the issuer.
-pub struct Issuer<'a> {
-    settings: &'a Settings,
-    http: &'a reqwest::Client,
-    metadata: ProviderMetadataWithLogout,
+/// The discovery and the keys of the issuer are read again after this time.
+const KEPT: Duration = Duration::from_secs(5 * 60);
+/// The time between two reads when the first one failed, or did not have the key of a token.
+const AGAIN: Duration = Duration::from_secs(5);
+/// The most time of a read.
+const READ_TIME: Duration = Duration::from_secs(10);
+
+/// The discovery and the keys of the issuer, in memory. One request at a time reads them, and the others wait
+/// for its result.
+#[derive(Default)]
+pub struct Discovery(Arc<Mutex<Option<Read>>>);
+
+/// The last read.
+struct Read {
+    at: Instant,
+    result: Result<Arc<ProviderMetadataWithLogout>, Unread>,
 }
 
+/// Why a read failed.
+#[derive(Clone, Debug)]
+pub struct Unread {
+    /// The issuer is down. Another error is a wrong issuer in the settings, or a defect.
+    down: bool,
+    causes: String,
+}
+
+impl fmt::Display for Unread {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.causes)
+    }
+}
+
+impl std::error::Error for Unread {}
+
+impl Discovery {
+    /// The last read, or a new one when it is too old.
+    async fn get(&self, server: &Server) -> Result<Arc<ProviderMetadataWithLogout>, Unread> {
+        let last = self.0.clone().lock_owned().await;
+        if let Some(read) = &*last
+            && read.at.elapsed() < if read.result.is_ok() { KEPT } else { AGAIN }
+        {
+            return read.result.clone();
+        }
+        Self::read(last, server).await
+    }
+
+    /// A read after `old`, which does not have the key of a token of the issuer.
+    async fn after(
+        &self,
+        old: &Arc<ProviderMetadataWithLogout>,
+        server: &Server,
+    ) -> Result<Arc<ProviderMetadataWithLogout>, Unread> {
+        let is_old = |read: &Read| read.result.as_ref().is_ok_and(|read| Arc::ptr_eq(read, old));
+        let at = self.0.lock().await.as_ref().filter(|read| is_old(read)).map(|read| read.at);
+        if let Some(at) = at {
+            // The others do not wait for this: the lock is free.
+            sleep_until(at + AGAIN).await;
+            let last = self.0.clone().lock_owned().await;
+            if last.as_ref().is_some_and(is_old) {
+                return Self::read(last, server).await;
+            }
+        }
+        self.get(server).await
+    }
+
+    async fn read(
+        mut last: OwnedMutexGuard<Option<Read>>,
+        server: &Server,
+    ) -> Result<Arc<ProviderMetadataWithLogout>, Unread> {
+        let (http, issuer) = (server.http.clone(), server.settings.issuer.clone());
+        // A browser that goes away does not stop the read: the next one has its result.
+        let read = tokio::spawn(async move {
+            let result = timeout(READ_TIME, discovered(http, issuer)).await;
+            let late = || Unread { down: true, causes: "no answer in time".to_owned() };
+            let result = result.unwrap_or_else(|_| Err(late()));
+            *last = Some(Read { at: Instant::now(), result: result.clone() });
+            result
+        });
+        read.await.unwrap_or_else(|error| Err(Unread { down: false, causes: causes(&error) }))
+    }
+
+    /// Makes the last read older.
+    #[cfg(test)]
+    pub async fn pass(&self, time: Duration) {
+        if let Some(read) = &mut *self.0.lock().await {
+            read.at -= time;
+        }
+    }
+}
+
+async fn discovered(
+    http: reqwest::Client,
+    issuer: String,
+) -> Result<Arc<ProviderMetadataWithLogout>, Unread> {
+    let unread = |error| Unread { down: is_down(&error), causes: causes(&error) };
+    let url = IssuerUrl::new(issuer).map_err(|error| unread(DiscoveryError::UrlParse(error)))?;
+    let send = |request| send(http.clone(), request);
+    ProviderMetadataWithLogout::discover_async(url, &send).await.map(Arc::new).map_err(unread)
+}
+
+/// A sign-in at the issuer.
+pub struct Issuer<'a> {
+    server: &'a Server,
+    settings: &'a Settings,
+    metadata: Arc<ProviderMetadataWithLogout>,
+}
+
+/// The issuer signed a token with a key that it did not have at the last read.
+struct UnknownKey;
+
 impl<'a> Issuer<'a> {
-    /// Reads the discovery and the keys of the issuer of `settings`.
-    pub async fn discover(
-        settings: &'a Settings,
-        http: &'a reqwest::Client,
-    ) -> Result<Self, DiscoveryError<reqwest::Error>> {
-        let url = IssuerUrl::new(settings.issuer.clone()).map_err(DiscoveryError::UrlParse)?;
-        let send = |request| send(http.clone(), request);
-        let metadata = ProviderMetadataWithLogout::discover_async(url, &send).await?;
-        Ok(Self { settings, http, metadata })
+    /// The issuer of `server`, from its discovery and its keys.
+    pub async fn discover(server: &'a Server) -> Result<Self, Unread> {
+        let metadata = server.discovery.get(server).await?;
+        Ok(Self { server, settings: &server.settings, metadata })
     }
 
     /// Where the browser signs in. It comes back to `/callback` with `state` and a code, which
@@ -130,7 +235,7 @@ impl<'a> Issuer<'a> {
             let reason = format!("the issuer gave no token for the code ({status})");
             return Ok(Err(Refused(reason)));
         };
-        let person = self.check(access).ok_or_else(|| {
+        let person = self.person(access).await?.ok_or_else(|| {
             Refused(format!(
                 "the token of {} is not for {}: give the client {} this audience",
                 settings.issuer, settings.app.url, settings.client_id
@@ -144,14 +249,10 @@ impl<'a> Issuer<'a> {
     }
 
     /// Asks whether the person of a refresh token can still sign in to the app.
-    pub async fn refresh(
-        settings: &Settings,
-        http: &reqwest::Client,
-        refresh: &str,
-    ) -> Result<Refreshed, Failure> {
-        let issuer = match Issuer::discover(settings, http).await {
+    pub async fn refresh(server: &Server, refresh: &str) -> Result<Refreshed, Failure> {
+        let issuer = match Issuer::discover(server).await {
             Ok(issuer) => issuer,
-            Err(error) if is_down(&error) => return Ok(Refreshed::Unavailable(causes(&error))),
+            Err(error) if error.down => return Ok(Refreshed::Unavailable(error.causes)),
             Err(error) => return Err(error.into()),
         };
         let fields = [("grant_type", "refresh_token"), ("refresh_token", refresh)];
@@ -165,7 +266,14 @@ impl<'a> Issuer<'a> {
         if status >= 500 {
             return Ok(Refreshed::Unavailable(format!("the token endpoint gave {status}")));
         }
-        let person = tokens["access_token"].as_str().and_then(|access| issuer.check(access));
+        let person = match tokens["access_token"].as_str() {
+            Some(access) => match issuer.person(access).await {
+                Ok(person) => person,
+                Err(error) if error.down => return Ok(Refreshed::Unavailable(error.causes)),
+                Err(error) => return Err(error.into()),
+            },
+            None => None,
+        };
         Ok(person.map_or(Refreshed::Refused, |_| Refreshed::Signed {
             refresh: tokens["refresh_token"].as_str().map(str::to_owned),
         }))
@@ -181,7 +289,7 @@ impl<'a> Issuer<'a> {
         let (id, secret) = (&self.settings.client_id, &self.settings.client_secret);
         let client = [("client_id", id.as_str()), ("client_secret", secret.as_str())];
         let form = [fields, &client].concat();
-        let answer = match self.http.post(endpoint.url().clone()).form(&form).send().await {
+        let answer = match self.server.http.post(endpoint.url().clone()).form(&form).send().await {
             Ok(answer) => answer,
             Err(error) => return Ok(Err(error)),
         };
@@ -196,29 +304,50 @@ impl<'a> Issuer<'a> {
         })
     }
 
+    /// The person of `access`. When the issuer signed it with a new key, this reads the keys again.
+    async fn person(&self, access: &str) -> Result<Option<Person>, Unread> {
+        if let Ok(person) = self.check(&self.metadata, access) {
+            return Ok(person);
+        }
+        let metadata = self.server.discovery.after(&self.metadata, self.server).await?;
+        Ok(self.check(&metadata, access).unwrap_or(None))
+    }
+
     /// The person of `access`, or `None` when it is not a valid token of the issuer for the app:
     /// its audience is the app or the client of the app, or its `client_id` is that client.
     /// Some issuers set the audience to the redirect URI, and the client in `client_id`.
-    fn check(&self, access: &str) -> Option<Person> {
-        let token = AccessToken::from_str(access).ok()?;
+    fn check(
+        &self,
+        metadata: &ProviderMetadataWithLogout,
+        access: &str,
+    ) -> Result<Option<Person>, UnknownKey> {
+        let Ok(token) = AccessToken::from_str(access) else { return Ok(None) };
         let verifier = IdTokenVerifier::new_public_client(
             ClientId::new(self.settings.client_id.clone()),
-            self.metadata.issuer().clone(),
-            self.metadata.jwks().clone(),
+            metadata.issuer().clone(),
+            metadata.jwks().clone(),
         )
         .allow_any_alg()
         .allow_all_jose_types()
         // The lines below check the audience.
         .require_audience_match(false);
         // An access token has no nonce.
-        let claims = token.claims(&verifier, |_: Option<&Nonce>| Ok(())).ok()?;
+        let claims = match token.claims(&verifier, |_: Option<&Nonce>| Ok(())) {
+            Ok(claims) => claims,
+            // A new key can have the id of an old one.
+            Err(ClaimsVerificationError::SignatureVerification(
+                SignatureVerificationError::NoMatchingKey
+                | SignatureVerificationError::CryptoError(_),
+            )) => return Err(UnknownKey),
+            Err(_) => return Ok(None),
+        };
         let client = &self.settings.client_id;
         let ours = claims.additional_claims().client_id.as_ref() == Some(client)
             || claims
                 .audiences()
                 .iter()
                 .any(|audience| **audience == *client || **audience == self.settings.app.url);
-        ours.then(|| Person {
+        Ok(ours.then(|| Person {
             subject: claims.subject().to_string(),
             email: claims.email().map(|email| email.to_string()).filter(|email| !email.is_empty()),
             name: claims
@@ -229,7 +358,7 @@ impl<'a> Issuer<'a> {
                 .or_else(|| claims.preferred_username().map(|name| name.to_string()))
                 .filter(|name| !name.is_empty()),
             expires_at: claims.expiration().timestamp(),
-        })
+        }))
     }
 
     fn redirect(&self) -> String {

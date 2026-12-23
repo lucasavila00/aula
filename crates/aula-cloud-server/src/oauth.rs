@@ -8,6 +8,9 @@
 //!    refuses too and deletes the grant: the client signs in again. An old refresh token of the app that
 //!    comes back deletes the grant too.
 //!
+//! The first row of a client in the database comes after the sign-in of a person. Before that, the server
+//! seals what it must know again (`sealed`), and the client and the browser keep it.
+//!
 //! It is our own: the core of `oxide-auth` has had no release since June 2024, and the newer crates have
 //! almost no users.
 
@@ -47,7 +50,12 @@ pub fn router(server: &Arc<Server>) -> Router {
     let open = Router::new()
         .route("/.well-known/oauth-authorization-server", get(authorization_server))
         .route("/.well-known/oauth-protected-resource/mcp", get(protected_resource))
-        .route("/register", post(client::register).fallback(only_post))
+        .route(
+            "/register",
+            post(client::register)
+                .fallback(only_post)
+                .layer(DefaultBodyLimit::max(client::MOST_BYTES)),
+        )
         .route("/token", post(token::token).fallback(only_post))
         .merge(tools)
         .layer(DefaultBodyLimit::max(MOST_BYTES))

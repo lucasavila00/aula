@@ -15,6 +15,8 @@ Each install sets its limits in the required field `limits` of `aula-cloud.jsonc
 | `tokensPerPersonPerHour` | The write tokens that `remote` gives one person in one hour |
 | `toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour |
 
+These limits count by person. A request with no sign-in has no person, so it has no such limit: it writes nothing to the database ([ADR 28](28-cloud-own-oauth-for-mcp.md#before-a-person-signs-in)), and it does not read the issuer again ([ADR 46](46-cloud-server.md#what-the-server-keeps-in-memory)). There is no limit by IP address, because the server does not know the proxy in front of it.
+
 ## Enforcement
 
 The database counts queued starts by person over a rolling hour. A retry counts against the person who requests it. A build over the hourly limit ends as `refused` before it runs. It needs a new request to run again.

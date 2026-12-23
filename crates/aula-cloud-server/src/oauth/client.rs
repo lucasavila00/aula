@@ -1,4 +1,7 @@
 //! The registration of the MCP clients (RFC 7591), and the check of their redirect URIs.
+//!
+//! The id of a client is its registration, sealed: the server keeps nothing. A registration has no end,
+//! because a client cannot see that its id ended before it sends a person to `/authorize`.
 
 use std::sync::Arc;
 
@@ -12,24 +15,31 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use url::{Host, Url};
 
+use super::sealed::{self, Use};
 use super::{NOT_KEPT, OAuthError};
-use crate::answer::Failure;
 use crate::server::Server;
 use crate::session::{id_of, now, random};
 
 /// How a client can prove who it is at `/token`, the preferred one first.
 pub const AUTH_METHODS: [&str; 3] = ["client_secret_basic", "client_secret_post", "none"];
 
-/// A registration lasts 90 days from the last tokens of the client.
-const CLIENT_SECONDS: i64 = 90 * 24 * 3600;
+/// The most bytes of the body of a registration.
+pub const MOST_BYTES: usize = 16 * 1024;
+/// The most bytes of what the id of a client has: each URL of a sign-in has the id, and a proxy can refuse a
+/// long one.
+const MOST_SEALED: usize = 2048;
 
 /// A registered client.
+#[derive(Deserialize, Serialize)]
 pub struct Client {
-    pub id: String,
+    /// The SHA-256 of the id: the client in the database and in a sign-in.
+    #[serde(skip)]
+    pub key: String,
     pub name: Option<String>,
     pub redirect_uris: Vec<String>,
     /// `None` when the registration named none.
     pub auth_method: Option<String>,
+    /// The SHA-256 of the secret. `None` for a public client.
     pub secret: Option<String>,
 }
 
@@ -64,7 +74,7 @@ struct Display {
     contacts: Option<Vec<String>>,
 }
 
-/// `/register`: keeps the client, and gives its id and its secret.
+/// `/register`: gives the client its id and its secret.
 pub async fn register(
     State(server): State<Arc<Server>>,
     body: Result<Bytes, BytesRejection>,
@@ -95,42 +105,33 @@ pub async fn register(
     let auth_method = auth_method(&asked)?;
     let redirect_uris = redirect_uris(asked.redirect_uris)?;
 
-    let client = random()?;
     let secret = if auth_method == "none" { None } else { Some(random()?) };
-    let now = now()?;
-    let expires_at = now + CLIENT_SECONDS;
     let named = asked.token_endpoint_auth_method.is_some()
         || asked.token_endpoint_auth_methods_supported.is_some();
-    let kept_method = named.then_some(auth_method);
-    let kept_secret = secret.as_deref().map(id_of);
-    let kept_uris = serde_json::to_string(&redirect_uris)?;
-    sqlx::query!("DELETE FROM oauth_clients WHERE expires_at <= ?", now)
-        .execute(&server.database)
-        .await?;
-    sqlx::query!(
-        "INSERT INTO oauth_clients (id, name, redirect_uris, auth_method, secret, expires_at)
-           VALUES (?, ?, ?, ?, ?, ?)",
-        client,
-        asked.display.client_name,
-        kept_uris,
-        kept_method,
-        kept_secret,
-        expires_at,
-    )
-    .execute(&server.database)
-    .await?;
+    let client = Client {
+        key: String::new(),
+        name: asked.display.client_name.clone(),
+        redirect_uris,
+        auth_method: named.then(|| auth_method.to_owned()),
+        secret: secret.as_deref().map(id_of),
+    };
+    if serde_json::to_vec(&client)?.len() > MOST_SEALED {
+        return Err(invalid("client_name and redirect_uris are too long"));
+    }
+    let id = sealed::seal_value(&server.settings.client_secret, Use::Client, "", &client)?;
 
     let mut answer = serde_json::to_value(&asked.display)?;
-    answer["client_id"] = json!(client);
-    answer["redirect_uris"] = json!(redirect_uris);
+    answer["client_id"] = json!(id);
+    answer["redirect_uris"] = json!(client.redirect_uris);
     answer["grant_types"] = json!(grant_types);
     answer["response_types"] = json!(["code"]);
     answer["token_endpoint_auth_method"] = json!(auth_method);
-    answer["client_id_issued_at"] = json!(now);
+    answer["client_id_issued_at"] = json!(now()?);
     if let Some(secret) = secret {
         answer["client_secret"] = json!(secret);
-        answer["client_secret_issued_at"] = json!(now);
-        answer["client_secret_expires_at"] = json!(expires_at);
+        answer["client_secret_issued_at"] = answer["client_id_issued_at"].clone();
+        // It has no end.
+        answer["client_secret_expires_at"] = json!(0);
     }
     Ok((StatusCode::CREATED, NOT_KEPT, Json(answer)).into_response())
 }
@@ -241,33 +242,9 @@ impl Client {
 }
 
 impl Server {
-    /// The client with this id.
-    pub async fn client(&self, id: &str) -> Result<Option<Client>, Failure> {
-        let now = now()?;
-        let row = sqlx::query!(
-            "SELECT id, name, redirect_uris, auth_method, secret FROM oauth_clients
-               WHERE id = ? AND expires_at > ?",
-            id,
-            now,
-        )
-        .fetch_optional(&self.database)
-        .await?;
-        let Some(row) = row else { return Ok(None) };
-        Ok(Some(Client {
-            id: row.id,
-            name: row.name,
-            redirect_uris: serde_json::from_str(&row.redirect_uris)?,
-            auth_method: row.auth_method,
-            secret: row.secret,
-        }))
-    }
-
-    /// The client got tokens: its registration lasts 90 days more.
-    pub async fn client_used(&self, client: &Client) -> Result<(), Failure> {
-        let expires_at = now()? + CLIENT_SECONDS;
-        sqlx::query!("UPDATE oauth_clients SET expires_at = ? WHERE id = ?", expires_at, client.id)
-            .execute(&self.database)
-            .await?;
-        Ok(())
+    /// The client with this id, or `None` when this server did not make the id.
+    pub fn client(&self, id: &str) -> Option<Client> {
+        let client = sealed::open_value(&self.settings.client_secret, Use::Client, "", id)?;
+        Some(Client { key: id_of(id), ..client })
     }
 }
