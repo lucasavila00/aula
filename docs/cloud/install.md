@@ -102,7 +102,7 @@ The server reads the file one time, when it starts. Each setting is necessary.
 
 Each limit is a whole number of 1 or more.
 
-The secret is not in the file. The server reads it from the environment variable `OIDC_CLIENT_SECRET`, and does not start without it.
+The secret is not in the file. The server reads it from the environment variable `OIDC_CLIENT_SECRET`, and does not start without it. After a change of the secret, each person signs in again in their MCP clients.
 
 ## The two origins and the proxy
 

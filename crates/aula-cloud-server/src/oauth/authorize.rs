@@ -15,6 +15,7 @@ use url::Url;
 
 use super::MOST_BYTES;
 use super::client::{Client, is_loopback};
+use super::sealed;
 use crate::answer::{Failure, found, text};
 use crate::issuer::{Issuer, Refused};
 use crate::pages::{PAGES, WebApp};
@@ -323,6 +324,7 @@ async fn signed_in(
     let code = random()?;
     let (kept_code, expires_at) = (id_of(&code), now + STEP_SECONDS);
     let redirect_uri = asked.redirect_uri.as_str();
+    let upstream = sealed::seal(&settings.client_secret, &kept_code, &upstream)?;
     // A new sign-in of a client ends the one before it.
     let mut change = server.database.begin().await?;
     sqlx::query!(

@@ -14,6 +14,7 @@ aula-cloud-contract.workspace = true
 aula-git-server.workspace = true
 aula-inertia.workspace = true
 aula-site.workspace = true
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }
 base64 = "0.23"

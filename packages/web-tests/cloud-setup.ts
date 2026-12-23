@@ -136,8 +136,8 @@ interface LocalState {
 /** An install of the server. */
 interface Install {
   readonly state: LocalState;
-  /** Starts the server on the data of the install. */
-  start(): Promise<Running>;
+  /** Starts the server on the data of the install, with another client secret when `secret` is one. */
+  start(secret?: string | null | undefined): Promise<Running>;
   /** Deploys the server again, as version `to` of aula-cloud in place of `from`. It runs. */
   deploy(from: string, to: string): Promise<void>;
 }
@@ -221,7 +221,8 @@ export async function installImage(
   let before = "";
   return {
     state: volumesState(data, builds),
-    start: async () => {
+    start: async (secret) => {
+      env.OIDC_CLIENT_SECRET = secret ?? CLIENT_SECRET;
       running = await container();
       return logged(
         {
