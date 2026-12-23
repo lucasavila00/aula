@@ -16,6 +16,7 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import type { DrawCapability, EnvCapability, FfmpegCapability } from "./capabilities.ts";
+import type { SiteCapability } from "aula-project/program";
 import type { NarratorCapability } from "aula-voice";
 import type { FsCapability } from "aula-voice/program";
 import { argumentAt, type Args } from "./args.ts";
@@ -28,7 +29,7 @@ export function repositoryOf(cwd: string, args: Args): string {
 }
 
 /** The voice of the run (`--voice <voice>`), when the command line gives one. The engine checks
- * it (`run-voice`). With none, the run uses the initial narrator;
+ * it (`runVoice` of `Site`). With none, the run uses the initial narrator;
  * `aula check` checks the theme, not this option. */
 function voiceOption(values: ReadonlyMap<string, number | string>): string | undefined | null {
   const value = values.get("--voice");
@@ -99,6 +100,7 @@ export async function run(
     | RunStorageCapability
     | LogCapability
     | NarratorCapability
+    | SiteCapability
   >,
   cwd: string,
   command: string,

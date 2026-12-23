@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 
 import { videoRun } from "@beff/aula";
 import { pageEngine } from "aula-engine/test";
-import { fileAsset, getEngine, isAsset } from "aula-engine";
+import { fileAsset, isAsset } from "aula-engine";
 
 import {
   type Bundle,
@@ -19,9 +19,6 @@ import {
   type Tree,
 } from "../src/bundle.ts";
 import { bundled, chapter, thumbnail, video } from "./repository-tree.ts";
-
-/** The root bag of the tests. */
-const tested = await pageEngine();
 
 test(
   "the entry file loads no chapter: each chapter and the thumbnail are entry files of their own",
@@ -330,7 +327,7 @@ describe("the import of a file (#1127)", () => {
   });
 });
 
-describe("bundleWorkspace & linkBundle", () => {
+describe("bundleWorkspace", () => {
   test("a tree with no entry module is an error that names it", async () => {
     await using _run = await videoRun(await pageEngine());
     await expect(
@@ -338,7 +335,7 @@ describe("bundleWorkspace & linkBundle", () => {
     ).rejects.toThrow("no video.ts in repo");
   });
 
-  test("produces a canonical WorkspaceBundle with placeholder externals and links to concrete URLs without touching user strings", async () => {
+  test("produces a canonical WorkspaceBundle with placeholder externals", async () => {
     await using _run = await videoRun(await pageEngine());
     const t = tree(
       {
@@ -359,16 +356,7 @@ describe("bundleWorkspace & linkBundle", () => {
     const code = entryCode(out.right.bundle);
     expect(code).toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
     expect(out.right.inputs).toContain("01-demo/index.ts");
-
-    const linked = getEngine(tested).site.linkBundle(code, [
-      ["@beff/aula", "https://pages.test/assets/aula-1234abcd.js"],
-      ["@beff/aula-method", "https://pages.test/assets/aula-method-1234abcd.js"],
-    ]);
-    expect(linked).toContain(`from "https://pages.test/assets/aula-1234abcd.js"`);
-    expect(linked).not.toContain(JSON.stringify(PROVIDED_IMPORTS["@beff/aula"]));
     // User string literal mentioning "@beff/aula" stays untouched.
-    expect(linked).toContain('import { AulaVideo } from "@beff/aula"');
-    // Line count is unchanged, preserving source-map line alignment.
-    expect(linked.split("\n").length).toBe(code.split("\n").length);
+    expect(code).toContain('import { AulaVideo } from "@beff/aula"');
   });
 });

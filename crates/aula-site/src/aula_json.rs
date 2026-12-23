@@ -3,13 +3,15 @@
 //! ones of the Beff parser that TypeScript used before, and of the old TypeScript checks.
 
 use aula_diagnostic::{Diagnostic, Location};
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::catalog::{self, NarrationLanguage};
 
 /// The voices that `bundle.voices` of `aula.json` bundles (#1560): every voice, or the ids it
 /// names.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "tag", content = "val", rename_all = "lowercase")]
 pub enum BundledVoices {
     /// Every voice of the catalog.
     All,
@@ -20,7 +22,8 @@ pub enum BundledVoices {
 /// The fields of an `aula.json`: its entry and theme modules as written, whether `theme` is a
 /// package specifier (#1444), the language of the catalog, `bundle.voices` (none when the file
 /// has no `bundle`) and `warningsAreErrors` (false when the file has no value).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AulaJsonFields {
     /// The `entry` field as written.
     pub entry: String,
@@ -603,4 +606,68 @@ pub fn missing_module(
         .code("bad-entry")
         .at(Location::new(shown, 1, 0))
         .hint(format!("create the {kind} module, or fix the {kind} field of aula.json"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The `aula.json` with the extra text `more` after its language.
+    fn read_with(more: &str) -> Result<AulaJsonFields, Diagnostic> {
+        let text = format!(
+            r#"{{"entry": "./main.ts", "theme": "my-kit/theme", "language": "pt-BR"{more}}}"#
+        );
+        read("aula.json", Some(&text))
+    }
+
+    #[test]
+    fn the_fields_that_a_file_does_not_have_get_their_defaults() {
+        let fields = AulaJsonFields {
+            entry: "./main.ts".into(),
+            theme: "my-kit/theme".into(),
+            theme_is_package: true,
+            language: NarrationLanguage::PtBr,
+            bundle_voices: None,
+            warnings_are_errors: false,
+            cloud: None,
+        };
+        assert_eq!(read_with(""), Ok(fields.clone()));
+        assert_eq!(
+            read_with(r#", "warningsAreErrors": true"#),
+            Ok(AulaJsonFields { warnings_are_errors: true, ..fields })
+        );
+        let error = read_with(r#", "warningsAreErrors": "yes""#).unwrap_err();
+        assert!(error.message.contains("(warningsAreErrors)"), "{}", error.message);
+    }
+
+    #[test]
+    fn bundle_voices_is_all_or_a_list_of_voice_ids() {
+        let voices = |json: &str| {
+            read_with(&format!(r#", "bundle": {json}"#)).map(|fields| fields.bundle_voices)
+        };
+        assert_eq!(voices(r#"{"voices": "all"}"#), Ok(Some(BundledVoices::All)));
+        assert_eq!(
+            voices(r#"{"voices": ["phonon/hugh"]}"#),
+            Ok(Some(BundledVoices::Ids(vec!["phonon/hugh".into()])))
+        );
+        let wrong = voices(r#"{"voices": ["phonon/nope"]}"#).unwrap_err();
+        assert_eq!(wrong.code.as_deref(), Some("bad-aula-json"));
+        let ids: Vec<&str> = catalog::voices().iter().map(|voice| voice.id).collect();
+        assert_eq!(
+            wrong.message,
+            format!(
+                "aula.json: (bundle.voices[0]) expected a voice id, received: \"phonon/nope\"; \
+                 bundle.voices is \"all\" or a list of these voice ids: {}",
+                ids.join(", ")
+            )
+        );
+        let list = voices(r#"["phonon/hugh"]"#).unwrap_err();
+        assert!(
+            list.message.contains(
+                "(bundle) Failed to decode one of (expected nullish value | expected object)"
+            ),
+            "{}",
+            list.message
+        );
+    }
 }

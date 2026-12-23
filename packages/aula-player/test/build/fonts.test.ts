@@ -8,7 +8,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import * as esbuild from "esbuild-wasm";
@@ -57,6 +57,8 @@ const stillClock = {
 const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
 const NAME = "video-fonts";
+/** Vitest finds the provided packages (vitest.config.ts). */
+const link = (code: string): string => code;
 
 /** The path on disk of `file`, a path from the workspace root (the example folder). A path in
  * `node_modules/` is looked for in each folder up from the example, as Node does. */
@@ -174,10 +176,6 @@ test(
     const bundled = await bundleWorkspace(esbuild, tree, NAME, REPOSITORY_ENTRY);
     if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
     const bundle = bundled.right.bundle;
-    const player = {
-      "@beff/aula": import.meta.resolve("@beff/aula"),
-      "@beff/aula-method": pathToFileURL(path.join(ROOT, "packages/aula-method/src/index.ts")).href,
-    };
     const fsCapabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
       ...tested,
       fs: { ...fs, existsSync, statSync, readFileSync },
@@ -189,12 +187,12 @@ test(
         clock: stillClock,
         workspace: pageFiles(bundle, bundled.right.inputs, asked),
         stage: () => undefined,
-        // The files of the bundle, written with the provided packages, as `aula build` writes them.
+        // The files of the bundle, written as the commands write them.
         modules: await writtenBundle(
           fsCapabilities,
           path.join(scratch, "bundle"),
           bundle.files,
-          player,
+          link,
           (url) => import(/* @vite-ignore */ url),
         ),
         voice: portNarrator(channel.port1, { aulaVoice: 4, phonon: 1 }),
@@ -234,7 +232,7 @@ test(
       capabilities,
       path.join(scratch, "export"),
       bundle.files,
-      player,
+      link,
       (url) => import(/* @vite-ignore */ url),
     );
     const disk = workspaceHost(await plainFrames(capabilities), mediaOf);

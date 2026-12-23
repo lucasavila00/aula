@@ -8,49 +8,42 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 
-import {
-  type AssetsCapability,
-  type Host,
-  getEngine,
-  getEngineMemoized,
-  once,
-  type RunStorageCapability,
-  stackFrames,
-} from "aula-engine";
-import type { BundleOutput, ImportMap } from "./bundle.ts";
+import { type Host, getEngine, once, type RunStorageCapability, stackFrames } from "aula-engine";
+import type { BundleOutput } from "./bundle.ts";
 import type { LoadFile } from "./workspace.ts";
 import type { FsCapability } from "aula-voice/program";
 
 import { declaredRepository, type DeclaredRepository } from "./repository.ts";
+import type { SiteCapability } from "./site.ts";
 
 /** The file operations of the tools (aula-voice defines them, so the core packages and
  * the CLI take the same capability). */
 export type { FsCapability };
 
 export type { DeclaredRepository };
+export type { Site, SiteBuilt, SiteCapability, SiteContent, SiteFiles, SiteSource, SiteSourceVideo } from "./site.ts";
 export { type FetchLatest, refreshLatest } from "./update.ts";
 
 /** Imports a module by its URL (`import()` of the caller). */
 export type LoadModule = (url: string) => Promise<unknown>;
 
 /** Writes `files` (the files of a `WorkspaceBundle`) into `folder`, each linked to the provided
- * packages `player`, and gives the function that imports them by their paths in the bundle, with
+ * packages with `link`, and gives the function that imports them by their paths in the bundle, with
  * `load`. A file names no source map: a test runner maps the frames of a file through the map
  * that it names, and the frames of a bundle stay plain, as in the app. `written` gets the path and
  * the source map of each file. */
 export async function writtenBundle(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<FsCapability>,
   folder: string,
   files: readonly BundleOutput[],
-  player: ImportMap,
+  link: (code: string) => string,
   load: LoadModule,
   written?: ((at: string, map: string) => void) | null | undefined,
 ): Promise<LoadFile> {
-  const engine = await getEngineMemoized(capabilities);
   const at = (file: string): string => path.join(folder, ...file.split("/"));
   for (const file of files) {
     await capabilities.fs.mkdir(path.dirname(at(file.path)), { recursive: true });
-    const code = engine.site.linkBundle(file.code, Object.entries(player)).replace(/^\/\/# sourceMappingURL=.*$/m, "");
+    const code = link(file.code).replace(/^\/\/# sourceMappingURL=.*$/m, "");
     await capabilities.fs.writeFile(at(file.path), code);
     written?.(at(file.path), file.map);
   }
@@ -65,7 +58,7 @@ export { declaredRepository };
 /** The repository that the `aula.json` of `folder` declares (`declaredRepository`), read one time in the run
  * and kept in `runStorage`: the start of a command and the load of the repository read the same file. */
 export function getDeclaredRepositoryMemoized(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
+  capabilities: Capabilities<FsCapability | RunStorageCapability | SiteCapability>,
   repository: string,
   folder: string,
 ): Promise<DeclaredRepository | null | undefined> {

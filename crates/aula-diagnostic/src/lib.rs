@@ -6,10 +6,14 @@
 
 use std::fmt;
 
+use serde::{Deserialize, Serialize};
+
+mod related;
 pub mod thrown;
 
 /// Error or warning. Errors stop a render and fail `check`; warnings are advice.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Severity {
     /// The chapter, project or command is wrong.
     Error,
@@ -28,7 +32,7 @@ impl Severity {
 }
 
 /// A place in a file: `packages/aula/…/chapter.js:42:9`. `col` 0 means the whole line.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize)]
 pub struct Location {
     /// The file, relative to the repository.
     pub file: String,
@@ -53,7 +57,7 @@ impl fmt::Display for Location {
 }
 
 /// One frame of a JS stack below the primary location: a kit function.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Frame {
     /// The function name (may be empty).
     pub function: String,
@@ -69,23 +73,28 @@ pub struct Frame {
 /// ```text
 /// 58:9 error: shape.part: no part "lbel"; parts are: label, outline
 /// ```
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Diagnostic {
     /// Error or warning.
     pub severity: Severity,
     /// Stable id for tests and for `aula check --json`. Assert on this, never on [`Self::message`].
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
     /// What is wrong and what is expected, with the allowed values.
     pub message: String,
     /// The primary place: the chapter line for chapter problems.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub location: Option<Location>,
     /// The source line at the location (filled by the host, which reads the file).
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
     /// Kit frames between the chapter line and the failure, innermost first.
     pub stack: Vec<Frame>,
     /// The fix.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub hint: Option<String>,
     /// Other places that matter, with a label each.
+    #[serde(with = "related")]
     pub related: Vec<(String, Location)>,
 }
 

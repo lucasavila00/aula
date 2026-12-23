@@ -1,6 +1,6 @@
 // The voice of a run (#934). The voice is a setting of each run: `--voice` of the CLI, or the
 // player's settings. A project gives only its default (`theme.narration.narrator`), and with none
-// the voice is aula-voice. The engine checks the voice of a run (`run-voice`: `voice-unknown`,
+// the voice is aula-voice. The site crate checks the voice of a run (`runVoice` of `Site`: `voice-unknown`,
 // `voice-language`); a file of the voice that cannot be had is `voice-download`.
 
 import type { ResolvedVideo } from "@beff/aula";
