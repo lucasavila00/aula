@@ -4,11 +4,13 @@
 //! Each call stands alone: there is no session, and `oauth.rs` gives the person of its token.
 
 use std::cmp::Reverse;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use aula_cloud_contract::{BuildState, BuildStep, BuildWarnings, ChangeState, WarningCount};
+use aula_cloud_contract::{
+    BuildState, BuildStep, BuildWarnings, ChangeState, Comment, ProjectComments, WarningCount,
+};
 use aula_contract::Finding;
 use aula_git_server::{CommitId, DraftState, Version};
 use aula_site::catalog;
@@ -29,9 +31,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::answer::Failure;
+use crate::comments::fixed_list;
 use crate::pages::changes::{base_of, commit_of, plural};
 use crate::pages::drafts::draft_href;
 use crate::pages::view::{Project, is_behind};
+use crate::paging::page;
 use crate::projects::Address;
 use crate::records::{Build, clean_name, current, name_of};
 use crate::server::Server;
@@ -102,6 +106,19 @@ struct WarningsInput {
     cursor: Option<String>,
 }
 
+#[derive(Deserialize)]
+struct CommentsInput {
+    address: String,
+    cursor: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct FixesInput {
+    address: String,
+    branch: String,
+    comments: BTreeSet<String>,
+}
+
 impl ServerHandler for Tools {
     fn get_info(&self) -> ServerConfig {
         let settings = &self.server.settings;
@@ -154,6 +171,30 @@ impl ServerHandler for Tools {
                 &["build"],
             )
             .with_output_schema::<BuildWarnings>(),
+            tool(
+                "comments",
+                include_str!("mcp/comments.txt"),
+                json!({
+                    "address": text("The address of the project, as list gives it."),
+                    "cursor": text("The nextCursor of the answer before. With no cursor, the first page."),
+                }),
+                &["address"],
+            )
+            .with_output_schema::<ProjectComments>(),
+            tool(
+                "fixes",
+                include_str!("mcp/fixes.txt"),
+                json!({
+                    "address": text("The address of the project, as list gives it."),
+                    "branch": text("The branch of the draft."),
+                    "comments": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "description": "The ids of all the comments that the draft fixes, as comments gives them. [] empties the list.",
+                    },
+                }),
+                &["address", "branch", "comments"],
+            ),
             tool(
                 "show",
                 include_str!("mcp/show.txt"),
@@ -230,6 +271,14 @@ impl ServerHandler for Tools {
             },
             "warnings" => match read(input) {
                 Ok(input) => keep(self.warnings(input).await, "warnings", &mut data),
+                Err(reason) => Ok(Err(reason)),
+            },
+            "comments" => match read(input) {
+                Ok(input) => keep(self.comments(input).await, "comments", &mut data),
+                Err(reason) => Ok(Err(reason)),
+            },
+            "fixes" => match read(input) {
+                Ok(input) => self.fixes(input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "show" => match read::<ShowInput>(input) {
@@ -342,6 +391,7 @@ impl Tools {
                 }
                 let state = self.commit(&project, &versions, commit, true).await?;
                 lines.push(format!("  {} ({branch}) @{commit}: {state}", name_of(&drafts, branch)));
+                lines.extend(self.comments_of_draft(&project, branch, commit).await?);
                 let page = draft_href(&project.address, branch);
                 lines.push(format!("    draft page: {}{page}", server.settings.app.url));
             }
@@ -487,6 +537,85 @@ impl Tools {
         Ok(Ok(card::Told { text: data.to_string(), data }))
     }
 
+    /// A page of the open comments of a project.
+    async fn comments(&self, input: CommentsInput) -> Answer<card::Told> {
+        let project = match self.project(&input.address).await? {
+            Ok(project) => project,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        let published = match project.refs.main() {
+            Some(main) => self.server.snapshot(&project.id, main.as_str()).await?,
+            None => None,
+        };
+        let all = self.server.open_comments(&project.id, published.as_ref()).await?;
+        let (cursor, total) = (input.cursor.as_deref(), all.len());
+        let comments = page(cursor, COMMENTS_OF_PAGE, total, |range| {
+            all.into_iter().skip(range.start).take(range.len()).collect()
+        });
+        let comments = match comments {
+            Ok(comments) => comments,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        let data = serde_json::to_value(ProjectComments { comments })?;
+        Ok(Ok(card::Told { text: data.to_string(), data }))
+    }
+
+    /// Sets the list of the comments that a draft fixes.
+    async fn fixes(&self, input: FixesInput) -> Answer {
+        let FixesInput { address, branch, comments } = &input;
+        let refused = |reason: &str| Ok(Err(format!("fixes refused: {reason}")));
+        let project = match self.project(address).await? {
+            Ok(project) => project,
+            Err(reason) => return refused(&reason),
+        };
+        if let Some(why) = fixed_list(&project, branch) {
+            return refused(why);
+        }
+        if let Err(id) = self.server.set_fixes(&project.id, branch, comments).await? {
+            return refused(&format!(
+                "the project has no comment {id}: give the ids that comments gives. The list did not change"
+            ));
+        }
+        let head = project.refs.branch(branch).ok_or("the draft has no commit")?;
+        let count = plural(comments.len(), "comment", "comments");
+        let mut lines = vec![format!("The draft {branch} fixes {count}.")];
+        lines.extend(self.comments_of_draft(&project, branch, head).await?);
+        Ok(Ok(lines.join("\n")))
+    }
+
+    /// The project at `address`, or why a tool cannot read it.
+    async fn project(&self, address: &str) -> Answer<Project> {
+        let Some(row) = self.server.project_at(address).await? else {
+            return Ok(Err(format!("there is no project {address}")));
+        };
+        if row.archived {
+            return Ok(Err(format!("the project {address} is archived")));
+        }
+        let project = self.server.open_project(row)?;
+        Ok(project.ok_or_else(|| format!("the project {address} has no repository")))
+    }
+
+    /// The comments that a draft fixes, and the warning of those whose sentence it removes.
+    async fn comments_of_draft(
+        &self,
+        project: &Project,
+        branch: &str,
+        head: &CommitId,
+    ) -> Result<Vec<String>, Failure> {
+        let line = |Comment { id, person, text, .. }: &Comment| format!("{id} {person}: {text:?}");
+        let fixes = self.server.fixes(&project.id, branch).await?;
+        let mut lines: Vec<_> =
+            fixes.iter().map(|comment| format!("    fixes {}", line(comment))).collect();
+        for comment in self.server.removed_comments(project, branch, head).await? {
+            lines.push(format!(
+                "    warning: this draft removes a sentence that has an open comment\n      {}\n      the sentence was: {:?}",
+                line(&comment),
+                comment.sentence,
+            ));
+        }
+        Ok(lines)
+    }
+
     /// The git URL and the clone command of a project, and while it has no commit, the commands that
     /// push a folder that has the source. The first call makes the project.
     async fn remote(&self, person: &Person, input: RemoteInput) -> Answer {
@@ -598,6 +727,9 @@ fn warnings_line(result: Option<&BuildResult>, draft: bool) -> String {
 
 /// The most warnings of an answer of the tool `warnings`.
 const WARNINGS_OF_PAGE: usize = 50;
+
+/// The most comments of an answer of the tool `comments`.
+const COMMENTS_OF_PAGE: usize = 50;
 
 /// How many warnings have each video and rule, most first.
 fn summary_of(warnings: &[Finding]) -> Vec<WarningCount> {

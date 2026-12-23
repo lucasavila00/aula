@@ -1,10 +1,11 @@
 //! The home page, and the page of a project: the published videos.
 
+use std::collections::HashMap;
 use std::io;
 
 use aula_cloud_contract::{
-    ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow, Published, Series, SiteRoot,
-    VideosProps,
+    ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow, Published, PublishedVideo,
+    Series, SiteRoot, VideosProps,
 };
 use aula_contract::BuildRoot;
 use aula_inertia::{Reply, Request};
@@ -12,6 +13,7 @@ use aula_inertia::{Reply, Request};
 use super::WebApp;
 use super::playlist::{playlist_href, playlists, videos_of};
 use super::view::{Project, View};
+use crate::answer::Failure;
 use crate::records::{Build, current};
 use crate::server::Server;
 
@@ -69,12 +71,20 @@ pub async fn published(server: &Server, project: &Project) -> Result<Published, 
         None => Vec::new(),
     };
     Ok(match current(&builds) {
-        Some(build) => series_of(server, project, build)?,
+        Some(build) => series_of(server, project, build).await?,
         None => Published { kind: SiteRoot::Series, series: Vec::new() },
     })
 }
 
-fn series_of(server: &Server, project: &Project, build: &Build) -> io::Result<Published> {
+async fn series_of(
+    server: &Server,
+    project: &Project,
+    build: &Build,
+) -> Result<Published, Failure> {
+    let lost = match server.snapshot(&project.id, &build.commit).await? {
+        Some(snapshot) => server.lost_comments(&project.id, &snapshot).await?,
+        None => HashMap::new(),
+    };
     let videos = server.videos(&project.address, Some(build), None)?;
     let site = server.site(build)?;
     let site =
@@ -83,7 +93,13 @@ fn series_of(server: &Server, project: &Project, build: &Build) -> io::Result<Pu
     let series = site.series.iter().map(|series| Series {
         title: series.title.clone(),
         link: has_pages.then(|| playlist_href(&project.address, None, &series.id)),
-        videos: videos_of(series, &videos),
+        videos: videos_of(series, &videos)
+            .into_iter()
+            .map(|video| PublishedVideo {
+                lost_comments: lost.get(&video.video).copied().unwrap_or_default(),
+                video,
+            })
+            .collect(),
     });
     Ok(Published {
         kind: match site.root {

@@ -89,6 +89,8 @@
   "videos": [],
   "current": null,
   "changes": null,
+  "fixes": [],
+  "removed": [],
   "refused": null,
   "info": null,
   "base": {

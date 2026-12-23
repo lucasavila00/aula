@@ -125,10 +125,6 @@ export interface UiState {
   /** The engine's catalog, from the site list: the names, the groups and the files of the voices.
    * Null before the app reads the site list. */
   catalog: NarrationCatalog | null | undefined;
-  /** The sound is muted. */
-  muted: boolean;
-  /** The value of the volume slider, from 0 to 1. */
-  volume: number;
   /** The dialog of the voices shows. */
   dialog: boolean;
   /** The Info dialog shows: the versions of aula and aula-voice, and the commit (#1203). */
@@ -461,8 +457,8 @@ export type UiEffect =
   | { kind: "tune" }
   /** Move the focus to `target`. */
   | { kind: "focus"; target: FocusTarget }
-  /** Set the output volume. */
-  | { kind: "volume"; level: number }
+  /** The sound plays at the state's volume (`level`). */
+  | { kind: "volume" }
   /** Go into full screen, or out of it. */
   | { kind: "fullscreen" }
   /** The player waits for the first sound of `voice` at its place (`Player.expect`); null: it
@@ -494,7 +490,7 @@ export interface Step {
 }
 
 /** The state before the app reads the kept settings: each setting at the video's value, which is
- * its default, the menu closed, the sound on at full volume, and no voice to pick. */
+ * its default, the menu closed, and no voice to pick. */
 export function start(
   language: NarrationLanguage,
   voices: readonly string[],
@@ -510,6 +506,7 @@ export function start(
       captionColors: VIDEO,
       captionWords: VIDEO,
       speed: VIDEO,
+      volume: VIDEO,
       pauses: VIDEO,
       mix: VIDEO,
       mode: VIDEO,
@@ -520,8 +517,6 @@ export function start(
     hostNarrator,
     page,
     catalog,
-    muted: false,
-    volume: 1,
     dialog: false,
     info: false,
     context: null,
@@ -644,7 +639,10 @@ export function items(state: UiState): readonly ItemId[] {
 }
 
 /** The output level of `state`: 0 when muted. */
-export const level = (state: UiState): number => (state.muted ? 0 : state.volume);
+export const level = (state: UiState): number => {
+  const { level: value, muted } = setting(state, "volume");
+  return muted ? 0 : value;
+};
 
 /** The captions of `state` shown or hidden: the captions button, C, and "Show" of the menu. */
 const toggled = (state: UiState): KeptCaptions => {
@@ -661,22 +659,23 @@ const withChoice = <K extends SettingName>(state: UiState, name: K, choice: Choi
   settings: { ...state.settings, [name]: choice },
 });
 
-/** The settings that a submenu changes. */
-type Changed = "captions" | "captionColors" | "captionWords" | "speed" | "pauses" | "mix" | "mode";
+/** The settings that a submenu changes, and the volume. */
+type Changed = "captions" | "captionColors" | "captionWords" | "speed" | "volume" | "pauses" | "mix" | "mode";
 
-/** The effect of a change of each setting of a submenu, after it is kept: the player plays at a new
- * speed, and the build makes the video again with new pauses or a new mix. */
+/** The effect of a change of each of these settings, after it is kept: the player plays at a new
+ * speed or volume, and the build makes the video again with new pauses or a new mix. */
 const AFTER: Record<Changed, readonly UiEffect[]> = {
   captions: [],
   captionColors: [],
   captionWords: [],
   speed: [{ kind: "speed" }],
+  volume: [{ kind: "volume" }],
   pauses: [{ kind: "tune" }],
   mix: [{ kind: "tune" }],
   mode: [],
 };
 
-/** The setting of a submenu after the viewer changes it (a pick: the viewer's value; the reset: the
+/** The setting after the viewer changes it (a pick: the viewer's value; the reset: the
  * video's value): the new state, and keep it. */
 const change = <K extends Changed>(state: UiState, name: K, choice: Choices[K]): Step => ({
   state: withChoice(state, name, choice),
@@ -696,8 +695,11 @@ function fieldChange(state: UiState, id: FieldId, value: number): Step {
 /** The captions after the viewer sets them to `value`. */
 const captions = (state: UiState, value: KeptCaptions): Step => change(state, "captions", viewer(value));
 
-/** The sound after the viewer changes it: the new state, and its output level. */
-const sound = (state: UiState): Step => ({ state, effects: [{ kind: "volume", level: level(state) }] });
+/** The sound after the viewer mutes it or turns it on: the slider keeps its value. */
+const toggledSound = (state: UiState): Step => {
+  const { level: value, muted } = setting(state, "volume");
+  return change(state, "volume", viewer({ level: value, muted: !muted }));
+};
 
 /** The menu closed. A typed text stays: the field applies it when it loses the focus. */
 const closedMenu = (state: UiState): UiState["menu"] => ({ open: false, typed: state.menu.typed });
@@ -920,7 +922,7 @@ function shortcut(state: UiState, key: Shortcut, at: number): Step {
       case "f":
         return state.canFullscreen ? { state, effects: [{ kind: "fullscreen" }] } : same(state);
       case "m":
-        return sound({ ...state, muted: !state.muted });
+        return toggledSound(state);
       case "c":
         return captions(state, toggled(state));
       default:
@@ -1071,10 +1073,10 @@ function cancel(state: UiState): Step {
   };
 }
 
-/** The kept settings, as they are. A kept voice is never deleted because of a load failure
- * (#1315): its key stays, and the voice it names is the voice of the next build. */
+/** The kept settings, as they are: the sound takes the kept volume. A kept voice is never deleted
+ * because of a load failure (#1315): its key stays, and the voice it names is the voice of the next build. */
 function kept(state: UiState, event: Extract<UiEvent, { type: "kept" }>): Step {
-  return same({ ...state, settings: event.settings });
+  return { state: { ...state, settings: event.settings }, effects: [{ kind: "volume" }] };
 }
 
 /** The download of the files of the pick `id` failed: the app stops, and the error screen shows
@@ -1122,9 +1124,9 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "captions click":
       return captions(state, toggled(state));
     case "mute click":
-      return sound({ ...state, muted: !state.muted });
+      return toggledSound(state);
     case "volume":
-      return sound({ ...state, muted: false, volume: event.value });
+      return change(state, "volume", viewer({ level: event.value, muted: false }));
     case "fullscreen click":
       return { state, effects: [{ kind: "fullscreen" }] };
     case "dialog closed":

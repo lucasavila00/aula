@@ -12,6 +12,7 @@ import { Branch } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
   branchClosed,
+  branchComments,
   branchEmptyWriter,
   branchLongNames,
   branchChanges,
@@ -99,6 +100,8 @@ export const FirstVersion: Story = { args: branchFirstVersion };
 export const ChangesCodeMode: Story = { args: branchChangesCodeMode };
 export const ChangesWholeAndRemoved: Story = { args: branchChangesWholeAndRemoved };
 export const Warnings: Story = { args: branchWarnings };
+/** The comments that the draft fixes, and the warning of a comment whose sentence it removes. */
+export const Comments: Story = { args: branchComments };
 export const NoChange: Story = { args: branchNoChange };
 export const DesignMain: Story = { args: designMain, play: showVideos };
 export const DesignSeveral: Story = { args: designSeveral, play: showVideos };

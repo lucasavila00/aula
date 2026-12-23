@@ -5,7 +5,8 @@
 // each key. Each setting is one of two
 // choices (`Choice`): the video's value, with no key, or the viewer's value, with a key. The video's
 // value comes from the theme of the video (`VideoTheme`); a setting with no field in the theme (the
-// speed, the mark of the spoken word, the mix of the music) has its hard-wired default as the video's value. The app reads each key once, before the
+// speed, the volume, the mark of the spoken word, the mix of the music) has its hard-wired default as
+// the video's value. The app reads each key once, before the
 // first build, and writes it when the viewer changes the setting: a pick keeps a key, and the reset
 // ("Auto: the video's value") removes it. A kept value that is not valid here (bad JSON, a shape
 // that its Beff parser rejects, for example from a newer version, or a voice id that is not a voice
@@ -19,7 +20,7 @@ import { siteKey } from "./site-key.ts";
 import { uiStrings } from "./ui-catalog/index.ts";
 
 import { parseJson, type CaptionColors, type CaptionSize } from "aula-engine";
-import { type KeptCaptions, Parsers } from "./parsers.ts";
+import { type KeptCaptions, type KeptVolume, Parsers } from "./parsers.ts";
 
 /** The browser's storage of the settings: the page's `localStorage`. */
 export type SettingStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -70,6 +71,7 @@ export interface SettingValues {
   /** The captions on the video mark the word that is spoken (#1198). */
   captionWords: boolean;
   speed: Speed;
+  volume: KeptVolume;
   pauses: Pauses;
   mix: MusicMix;
   /** The mode of the page (#1214). Its "video's value" is the browser's (`prefers-color-scheme`):
@@ -79,6 +81,9 @@ export interface SettingValues {
 
 /** The name of a setting. */
 export type SettingName = keyof SettingValues;
+
+/** A setting of the settings menu: the volume has its slider in the control bar. */
+export type MenuSetting = Exclude<SettingName, "volume">;
 
 /** The choice of each setting. */
 export type Choices = { [K in SettingName]: Choice<SettingValues[K]> };
@@ -137,6 +142,7 @@ const times =
  * - `aula.captions.colors`: `{ "colors": "yellow-on-dark" }` (#1159).
  * - `aula.captionWords`: `{ "on": true }` (#1198).
  * - `aula.speed`: `{ "speed": 1.5 }` (#1151).
+ * - `aula.volume`: `{ "level": 0.5, "muted": false }`. A level under 0 or over 1 is not valid here.
  * - `aula.pauses`: `{ "paragraphPauseSeconds": 2, "sentencePauseSeconds": 1 }` (#1115). A pause
  *   under 0 is not valid here.
  * - `aula.mix`: `MusicMix` of `aula-voice`, as the catalog's mix: `{ "underVoiceLu": 28,
@@ -188,6 +194,16 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
         : { success: false };
     },
   },
+  volume: {
+    key: "aula.volume",
+    keep: (volume) => volume,
+    parse: (value) => {
+      const parsed = Parsers.KeptVolume.safeParse(value);
+      return parsed.success && parsed.data.level >= 0 && parsed.data.level <= 1
+        ? { success: true, data: viewer(parsed.data) }
+        : { success: false };
+    },
+  },
   pauses: {
     key: "aula.pauses",
     keep: (pauses) => pauses,
@@ -214,9 +230,10 @@ export const SETTINGS_DEFAULTS = {
   captionColors: "white-on-dark",
   captionWords: false,
   speed: 1,
+  volume: { level: 1, muted: false },
   pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
   mode: "light",
-} satisfies Pick<SettingValues, "captions" | "captionColors" | "captionWords" | "speed" | "pauses" | "mode">;
+} satisfies Pick<SettingValues, "captions" | "captionColors" | "captionWords" | "speed" | "volume" | "pauses" | "mode">;
 
 /** An option of a setting in the menu: the id of its item, the value that it picks, and its text. */
 export interface MenuOption<T> {
@@ -245,7 +262,7 @@ export const SPEED_OPTIONS: readonly (MenuOption<Speed> & { id: `speed:${Speed}`
 interface MenuRow {
   label: string;
   panel: "main" | "advanced";
-  setting?: SettingName | null | undefined;
+  setting?: MenuSetting | null | undefined;
   note?: string | null | undefined;
 }
 
@@ -399,6 +416,7 @@ export const videoValues = (
     captionColors: theme?.captions.colors ?? SETTINGS_DEFAULTS.captionColors,
     captionWords: SETTINGS_DEFAULTS.captionWords,
     speed: SETTINGS_DEFAULTS.speed,
+    volume: SETTINGS_DEFAULTS.volume,
     pauses: theme?.pauses ?? SETTINGS_DEFAULTS.pauses,
     mix: catalog?.mix ?? NO_MIX,
     mode: scheme,
@@ -431,6 +449,7 @@ export const readSettings = (store: SettingStore, voices: readonly string[]): Ch
   captionColors: readSetting(store, SETTINGS.captionColors, voices),
   captionWords: readSetting(store, SETTINGS.captionWords, voices),
   speed: readSetting(store, SETTINGS.speed, voices),
+  volume: readSetting(store, SETTINGS.volume, voices),
   pauses: readSetting(store, SETTINGS.pauses, voices),
   mix: readSetting(store, SETTINGS.mix, voices),
   mode: readSetting(store, SETTINGS.mode, voices),

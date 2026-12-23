@@ -150,8 +150,9 @@ export function render(dom: UiDom, state: UiState, writes: Writes, strings: UiSt
   writes.style(dom.player, "--aula-stage", colors?.stage ?? "");
   const { on } = setting(state, "captions");
   writes.attribute(dom.captions, "aria-pressed", String(on));
-  writes.attribute(dom.mute, "aria-pressed", String(state.muted));
-  writes.value(dom.volume, String(state.volume));
+  const volume = setting(state, "volume");
+  writes.attribute(dom.mute, "aria-pressed", String(volume.muted));
+  writes.value(dom.volume, String(volume.level));
   // The context menu at the point of the click; the player keeps it in its box.
   writes.hidden(dom.context, state.context == null);
   if (state.context != null) {

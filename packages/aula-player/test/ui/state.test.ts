@@ -54,6 +54,7 @@ const twoVoices = (): UiState =>
       captionColors: VIDEO,
       captionWords: VIDEO,
       speed: VIDEO,
+      volume: VIDEO,
       pauses: VIDEO,
       mix: VIDEO,
       mode: VIDEO,
@@ -70,6 +71,7 @@ const kept = (narrator: Choice<string>, speed: Choice<Speed>): UiEvent => ({
     captionColors: VIDEO,
     captionWords: VIDEO,
     speed,
+    volume: VIDEO,
     pauses: VIDEO,
     mix: VIDEO,
     mode: VIDEO,
@@ -114,6 +116,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
       captionColors: VIDEO,
       captionWords: VIDEO,
       speed: VIDEO,
+      volume: VIDEO,
       pauses: VIDEO,
       mix: VIDEO,
       mode: VIDEO,
@@ -129,12 +132,11 @@ test("the start state: the menu closed, each setting at the video's value (the c
       captionColors: "white-on-dark",
       captionWords: false,
       speed: 1,
+      volume: { level: 1, muted: false },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
       mix: CATALOG.mix,
       mode: "light",
     },
-    muted: false,
-    volume: 1,
     dialog: false,
     info: false,
     context: null,
@@ -359,7 +361,7 @@ test("each setting with no kept key is the video's value: the captions of the th
     background: "#0F1318",
   };
   const { state, effects } = after(start("en"), kept(VIDEO, VIDEO), { type: "video", name: "quiet", theme });
-  expect(effects).toEqual([[], []]);
+  expect(effects).toEqual([[{ kind: "volume" }], []]);
   expect(setting(state, "captions")).toEqual({ on: false, size: "large" });
   expect(setting(state, "speed")).toBe(1);
   expect(setting(state, "narrator")).toBe("phonon/maeve");
@@ -405,10 +407,10 @@ test("'Auto: the video's value' of the Captions and the Speed submenus sets the 
   expect(speed.effects).toEqual([{ kind: "keep", setting: "speed" }, { kind: "speed" }]);
 });
 
-test("the kept speed is the speed of the state, with no effect", () => {
+test("the kept speed is the speed of the state, with no effect of its own", () => {
   const read = reduce(start("en"), kept(VIDEO, viewer(1.75)));
   expect(setting(read.state, "speed")).toBe(1.75);
-  expect(read.effects).toEqual([]);
+  expect(read.effects).toEqual([{ kind: "volume" }]);
 });
 
 test("Tab and a click out of the menu close it, with no move of the focus; Escape gives the focus to the settings button", () => {
@@ -421,7 +423,7 @@ test("Tab and a click out of the menu close it, with no move of the focus; Escap
   expect(reduce(start("en"), key("Escape", null))).toEqual({ state: start("en"), effects: [] });
 });
 
-test("the kept settings are the state, with no effect: the app read them from the store", () => {
+test("the kept settings are the state, and the sound takes the kept volume: the app read them from the store", () => {
   const { state, effects } = after(start("en"), {
     type: "kept",
     settings: {
@@ -430,12 +432,14 @@ test("the kept settings are the state, with no effect: the app read them from th
       captionColors: VIDEO,
       captionWords: viewer(true),
       speed: VIDEO,
+      volume: viewer({ level: 0.5, muted: false }),
       pauses: VIDEO,
       mix: VIDEO,
       mode: VIDEO,
     },
   });
-  expect(effects).toEqual([[]]);
+  expect(effects).toEqual([[{ kind: "volume" }]]);
+  expect(setting(state, "volume")).toEqual({ level: 0.5, muted: false });
   expect(setting(state, "captions")).toEqual({ on: false, size: "small" });
   expect(setting(state, "captionWords")).toBe(true);
   // The first build of the page uses this setting: it asks for no other voice.
@@ -606,6 +610,7 @@ test("no banner for the initial voice, or for a project with none", () => {
         captionColors: VIDEO,
         captionWords: VIDEO,
         speed: VIDEO,
+        volume: VIDEO,
         pauses: VIDEO,
         mix: VIDEO,
         mode: VIDEO,
@@ -615,7 +620,7 @@ test("no banner for the initial voice, or for a project with none", () => {
   );
   expect(banner(site.state)).toEqual({ initial: "phonon/maeve", picked: "aula/george" });
   expect(voiceChoice(site.state).picked).toBe("aula/george");
-  expect(site.effects.flat()).toEqual([]);
+  expect(site.effects.flat()).toEqual([{ kind: "volume" }]);
 });
 
 test("a video with no initial voice keeps the initial voice of the build", () => {

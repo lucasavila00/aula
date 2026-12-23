@@ -917,8 +917,9 @@ test("the Info row of the settings menu and Info of the player's context menu op
   expect(dialog()).toBeNull();
 });
 
-test("the mute button and the volume slider set the output level; the mute button shows the state", () => {
-  const fake = fakeEdge(memory());
+test("the mute button and the volume slider set the output level; the mute button shows the state, and the browser keeps them", () => {
+  const store = memory();
+  const fake = fakeEdge(store);
   open(fake, null);
   const mute = document.body.querySelector<HTMLElement>(".mute") ?? document.body;
   const slider = document.body.querySelector<HTMLInputElement>(".volume");
@@ -933,7 +934,15 @@ test("the mute button and the volume slider set the output level; the mute butto
   slider.value = "0.8";
   slider.dispatchEvent(new Event("input", { bubbles: true }));
   expect(mute.getAttribute("aria-pressed")).toBe("false");
-  expect(fake.levels).toEqual([0.5, 0, 0.5, 0, 0.8]);
+  // The first level is the one of the start.
+  expect(fake.levels).toEqual([1, 0.5, 0, 0.5, 0, 0.8]);
+  // The next page has the same sound.
+  mute.click();
+  const next = fakeEdge(store);
+  open(next, null);
+  expect(next.levels).toEqual([0]);
+  expect(document.body.querySelector(".mute")?.getAttribute("aria-pressed")).toBe("true");
+  expect(document.body.querySelector<HTMLInputElement>(".volume")?.value).toBe("0.8");
 });
 
 test("the full screen button puts the player in full screen, and takes it out", () => {

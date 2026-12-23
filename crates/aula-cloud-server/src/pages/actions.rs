@@ -4,9 +4,9 @@
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
 use aula_cloud_contract::{
-    AfterRetry, ArchiveProject, BranchPath, BuildPath, BuildState, CloseDraft, CommitPath,
-    CreateProject, PublishDraft, RenameDraft, RenameProject, RetryBuild, SetCodeMode, ShowActivity,
-    ShowCommits, ShowWarnings,
+    AfterRetry, ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft,
+    CommitPath, CreateProject, FixComment, PublishDraft, RenameDraft, RenameProject, RetryBuild,
+    SetCodeMode, ShowActivity, ShowCommits, ShowWarnings, WriteComment,
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing};
 use aula_inertia::{Reply, Request, failure, page_again, page_at, redirect};
@@ -16,11 +16,13 @@ use serde::Serialize;
 use super::WebApp;
 use super::activity::activity_page;
 use super::builds::build_page;
+use super::changes::version_at;
 use super::drafts::{commits_page, draft_href, draft_page, whole};
 use super::view::{Project, View, drafts_href, missing, project_href, reading};
 use crate::activity::{Action, Draft, record};
 use crate::answer::Failure;
 use crate::builds;
+use crate::comments::{NewComment, fixed_list};
 use crate::projects::{Address, ProjectId};
 use crate::records::{Build, BuildId, clean_name, current, newest};
 use crate::server::Server;
@@ -221,6 +223,57 @@ async fn built(
         _ => "the build of the draft has not ended: publish the draft when its build passes",
     };
     Ok(Err(why.to_owned()))
+}
+
+/// Puts a comment in the list of a draft, or takes it out.
+pub async fn fix_comment(app: WebApp, request: Request, body: FixComment) -> Result<Reply, Reply> {
+    let FixComment { address, branch, comment, fixes } = body;
+    let project = project_of_draft(&View::of(&app, &request).await?, &address, &branch).await?;
+    if let Some(why) = fixed_list(&project, &branch) {
+        return Err(bad(why));
+    }
+    app.server.fix_comment(&project.id, &branch, &comment, fixes).await?;
+    Ok(redirect(draft_href(&project.address, &branch)))
+}
+
+/// Writes a comment on a sentence of a version.
+pub async fn write_comment(
+    app: WebApp,
+    request: Request,
+    body: WriteComment,
+) -> Result<Reply, Reply> {
+    let WriteComment { address, commit, video, chapter, number, text, back } = body;
+    let view = View::of(&app, &request).await?;
+    let project = view.project(&address).await?;
+    let back = page_of(&app, &back)?;
+    let text = text.trim();
+    if text.is_empty() {
+        return Err(bad("a comment needs a text"));
+    }
+    let versions = project.versions()?;
+    let commit = CommitId::parse(&commit).filter(|commit| version_at(&versions, commit).is_some());
+    let commit = commit.ok_or_else(|| bad("a comment is on a published version"))?;
+    let number = whole(number).ok_or_else(|| bad("number is the number of a sentence"))?;
+    let person = view.user();
+    let comment =
+        NewComment { commit: &commit, video: &video, chapter: &chapter, number, text, person };
+    if !app.server.write_comment(&project, comment).await? {
+        return Err(missing("the version has no such sentence"));
+    }
+    Ok(redirect(back))
+}
+
+/// Closes a comment.
+pub async fn close_comment(
+    app: WebApp,
+    request: Request,
+    body: CloseComment,
+) -> Result<Reply, Reply> {
+    let view = View::of(&app, &request).await?;
+    let project = view.project(&body.address).await?;
+    let back = page_of(&app, &body.back)?;
+    app.server.close_comment(&project, &body.comment, view.user()).await?;
+    Ok(redirect(back))
 }
 
 /// The history of a branch, with more commits than the page shows.

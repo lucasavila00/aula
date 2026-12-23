@@ -60,6 +60,8 @@ export interface PlaylistProps {
   /** Paints the thumbnail of `video` in the 16:9 box, with the extra classes `className`. Without
    * it, the box shows the image at `video.still`, when there is one. */
   readonly renderThumbnail?: ((video: PlaylistVideo, className: string) => ReactNode) | null | undefined;
+  /** What a card says under its count of chapters, for example a warning. */
+  readonly renderNote?: ((video: PlaylistVideo) => ReactNode) | null | undefined;
   /** The menu of a series, or of its video `video`: a square button of 36 px. It is beside the title,
    * not in the link. */
   readonly renderMenu?:
@@ -181,12 +183,14 @@ function Card({
   at,
   strings,
   renderThumbnail,
+  note,
   menu,
   onPlay,
 }: {
   readonly video: PlaylistVideo;
   readonly at: number;
   readonly strings: PlaylistStrings;
+  readonly note?: ReactNode | null | undefined;
   readonly menu?: ReactNode | null | undefined;
   readonly renderThumbnail?: PlaylistProps["renderThumbnail"] | null | undefined;
   readonly onPlay?: PlaylistProps["onPlay"] | null | undefined;
@@ -210,6 +214,7 @@ function Card({
         <span className={`flex flex-col gap-aula-1 ${menu == null ? "" : "pr-10"}`}>
           <span className="title line-clamp-2 text-[14px] leading-title font-medium">{title}</span>
           <span className="text-meta text-page-fg-2">{strings.chaptersCount(video.chapters)}</span>
+          {note}
         </span>
       </PlayLink>
       {/* Its top is below the thumbnail: 240 px wide at 16:9. */}
@@ -259,6 +264,7 @@ function Row({
   showTitle,
   headingLevel,
   renderThumbnail,
+  renderNote,
   renderMenu,
   onPlay,
   onSeries,
@@ -268,6 +274,7 @@ function Row({
   readonly showTitle: boolean;
   readonly headingLevel: 2 | 3;
   readonly renderThumbnail?: PlaylistProps["renderThumbnail"] | null | undefined;
+  readonly renderNote?: PlaylistProps["renderNote"] | null | undefined;
   readonly renderMenu?: PlaylistProps["renderMenu"] | null | undefined;
   readonly onPlay?: PlaylistProps["onPlay"] | null | undefined;
   readonly onSeries?: PlaylistProps["onSeries"] | null | undefined;
@@ -370,6 +377,7 @@ function Row({
               at={at}
               strings={strings}
               renderThumbnail={renderThumbnail}
+              note={renderNote?.(video)}
               menu={renderMenu?.(series, video)}
               onPlay={onPlay}
             />
@@ -391,6 +399,7 @@ export function Playlist({
   onPlay,
   onSeries,
   renderThumbnail,
+  renderNote,
   renderMenu,
 }: PlaylistProps) {
   return series.map((one) => (
@@ -401,6 +410,7 @@ export function Playlist({
       showTitle={showSeriesTitles !== false}
       headingLevel={headingLevel === 3 ? 3 : 2}
       renderThumbnail={renderThumbnail}
+      renderNote={renderNote}
       renderMenu={renderMenu}
       onPlay={onPlay}
       onSeries={onSeries}

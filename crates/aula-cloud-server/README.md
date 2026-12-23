@@ -51,6 +51,8 @@ server that speaks the voices of Phonon is another program: `speech` of the sett
 `src/projects.rs` has the projects and their addresses. `src/pages/actions.rs` has the actions of the web app: a project, a draft, Publish and Retry. Publish
 makes no build: the new commit of `main` has the files of the draft, so it takes the build of the draft.
 
+`src/comments.rs` has the comments on the videos, and the list of the comments that a draft fixes.
+
 `src/mcp.rs` has the tools of the agent, and `src/card.rs` the cards that the tool `show` puts in a
 chat. `src/limits.rs` counts the calls of the tools.
 

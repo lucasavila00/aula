@@ -35,7 +35,7 @@ pub async fn video(
     let video = page.strip_suffix('/').ok_or_else(no_video)?;
     let build = shown_build(&view, &project, commit.as_ref()).await?;
     let result = app.server.result(&build)?.ok_or_else(no_video)?;
-    let End::Passed { videos, .. } = result.end else { return Err(no_video()) };
+    let End::Passed { videos, snapshot, .. } = result.end else { return Err(no_video()) };
     let site = app.server.site(&build)?.ok_or_else(no_video)?;
     let known = site.video(video).filter(|_| videos.iter().any(|one| one == video));
     let known = known.ok_or_else(no_video)?;
@@ -55,6 +55,7 @@ pub async fn video(
         title: known.title.clone(),
         frame: frame_url(&app.server, view.sign_in(), id, &known.page).await?,
         playlist,
+        comments: app.server.comments_of_video(&project.id, video, &snapshot).await?,
     })
 }
 

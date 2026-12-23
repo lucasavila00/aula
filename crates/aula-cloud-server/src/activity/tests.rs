@@ -53,6 +53,14 @@ fn a_stored_action_never_changes() {
             r#"{"kind":"buildRetried","project":"p","projectName":"Finance course","branch":"main","draftName":"main"}"#,
             "retried a build of Finance course",
         ),
+        (
+            r#"{"kind":"commentCreated","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","comment":"c"}"#,
+            "commented on the video Bonds in Finance course",
+        ),
+        (
+            r#"{"kind":"commentClosed","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","comment":"c"}"#,
+            "closed a comment on the video Bonds in Finance course",
+        ),
     ];
     for (row, text) in stored {
         let action: Action = serde_json::from_str(row).unwrap();

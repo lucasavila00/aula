@@ -270,6 +270,7 @@ const seriesOf = (address: string, series: readonly StorySeries[]): Row["series"
       chapters: chapters.length,
       link: videoLinkOf(address, id),
       still: still(id),
+      lostComments: 0,
     })),
   }));
 
@@ -495,6 +496,8 @@ export const draft: BranchProps = {
   current: videosOf(HEAD, TIME, draftLink),
   changes: changesWith(draftLink),
   base: VERSION_2,
+  fixes: [],
+  removed: [],
   refused: null,
 };
 export const published: BranchProps = { ...draft, state: "published", version: 3 };
@@ -536,6 +539,7 @@ export const video = (frame: string): VideoProps => ({
     position: 1,
     count: playlistOf.videos.length,
   },
+  comments: [],
 });
 
 /** The page of the playlist of the video. */

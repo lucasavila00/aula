@@ -16,6 +16,7 @@ import type {
   Changes,
   Check,
   CodeProps,
+  Comment,
   CommitProps,
   CommitRow,
   CommitsProps,
@@ -35,15 +36,17 @@ import type {
   ProjectDeploymentsProps,
   ProjectHead,
   ProjectProps,
+  PublishedVideo,
   Version,
   VersionProps,
   VersionRow,
-  Video,
   VideoLink,
   VideoProps,
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import type { HttpCapability } from "../../../aula-cloud-client/src/capabilities.ts";
+
+type Video = Omit<PublishedVideo, "lostComments">;
 
 /** The real origin of the fixture links; links are placeholders in Storybook. */
 const APP = "https://videos.example.test";
@@ -82,10 +85,13 @@ const failed: Check = {
   ].join("\n"),
 };
 
-const typicalVideos: Video[] = [
-  makeVideo("intro", "Introducing the video catalog", 8, "A short tour of the published videos."),
-  makeVideo("publishing", "Publish a video", 12, "From a pushed branch to the published link."),
-  makeVideo("branch-review", "Review a branch before publishing", 6),
+const typicalVideos: PublishedVideo[] = [
+  {
+    ...makeVideo("intro", "Introducing the video catalog", 8, "A short tour of the published videos."),
+    lostComments: 0,
+  },
+  { ...makeVideo("publishing", "Publish a video", 12, "From a pushed branch to the published link."), lostComments: 0 },
+  { ...makeVideo("branch-review", "Review a branch before publishing", 6), lostComments: 0 },
 ];
 
 const longTitle =
@@ -417,7 +423,7 @@ export const projectLongNames: ProjectProps = {
     {
       title: LONG_PLAYLIST,
       link: playlistHref(longAddress, "catalog"),
-      videos: [makeVideo("long-video", longTitle, 24, longTitle)],
+      videos: [{ ...makeVideo("long-video", longTitle, 24, longTitle), lostComments: 0 }],
     },
   ],
 };
@@ -569,6 +575,8 @@ export const branchEmptyWriter: BranchProps = {
   name: "Add the docs page and its screenshots",
   changes: null,
   base: VERSION_3,
+  fixes: [],
+  removed: [],
   refused: null,
 };
 const branchTypicalWriter: BranchProps = {
@@ -585,6 +593,8 @@ const branchTypicalWriter: BranchProps = {
   name: "Add the docs page and its screenshots",
   changes: null,
   base: VERSION_3,
+  fixes: [],
+  removed: [],
   refused: null,
 };
 export const branchLongNames: BranchProps = {
@@ -612,6 +622,8 @@ export const branchLongNames: BranchProps = {
   name: "Add the docs page and its screenshots",
   changes: null,
   base: VERSION_3,
+  fixes: [],
+  removed: [],
   refused: null,
 };
 /** A draft whose build stopped: the cause is the install, and Retry builds it. */
@@ -662,6 +674,8 @@ export const branchPublishRefused: BranchProps = {
   name: "Add the docs page and its screenshots",
   changes: null,
   base: VERSION_3,
+  fixes: [],
+  removed: [],
   refused: "Publish refused: main moved: merge main into the draft, then review the new diff",
 };
 
@@ -1571,6 +1585,7 @@ export const videoTypical: VideoProps = {
   title: "Introducing the video catalog",
   frame: "about:blank",
   playlist: { title: "Getting started", href: playlistHref("demo-videos", "start"), position: 1, count: 2 },
+  comments: [],
 };
 /** The video of a project of one video: it has no playlist. */
 export const videoAlone: VideoProps = { ...videoTypical, playlist: null };
@@ -1598,6 +1613,7 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
     position: 1,
     count: 1,
   },
+  comments: [],
 });
 export const videoOfOpenDraft: VideoProps = videoOfDraft("open");
 export const videoOfPublishedDraft: VideoProps = videoOfDraft("published");
@@ -1608,6 +1624,51 @@ export const videoLongNames: VideoProps = {
   title: longTitle,
   frame: "about:blank",
   playlist: { title: LONG_PLAYLIST, href: playlistHref(longAddress, "catalog"), position: 12, count: 24 },
+  comments: [],
+};
+
+// The comments on a video.
+const comment = (id: string, person: string, text: string, sentence: string): Comment => ({
+  id: `${id}-77a1-4c55-9f52-0d5f3c1b2a90`,
+  video: "intro",
+  chapter: "interest-on-interest",
+  sentence,
+  text,
+  person,
+  time: "2026-12-21T10:02:00.000Z",
+});
+const wrongSum = comment(
+  "3f2a91c4",
+  AUTHOR,
+  "The interest is on 110.",
+  "In the second year, the bank pays interest on 100 again.",
+);
+const tooFast = comment(
+  "b81d07e2",
+  OTHER_AUTHOR,
+  "Too fast. Show year three too.",
+  "Now the same thing happens each year.",
+);
+/** A draft that fixes a comment, and that removes the sentence of another one. */
+export const branchComments: BranchProps = { ...branchChanges, fixes: [wrongSum], removed: [tooFast] };
+/** A video with two comments: the first one lost its sentence. */
+export const videoComments: VideoProps = {
+  ...videoTypical,
+  comments: [
+    { ...tooFast, place: null },
+    { ...wrongSum, place: { chapter: wrongSum.chapter, number: 4, seconds: 82.4 } },
+  ],
+};
+/** A project with a video that has a comment without its sentence. */
+export const projectLostComments: ProjectProps = {
+  ...projectCodeModeOff,
+  series: [
+    {
+      title: "Getting started",
+      link: playlistHref("demo-videos", "start"),
+      videos: typicalVideos.slice(0, 2).map((video, at) => ({ ...video, lostComments: at === 0 ? 1 : 0 })),
+    },
+  ],
 };
 
 // The page of a playlist.
@@ -1758,6 +1819,8 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   current: liquidityVideos(LIQUIDITY_HEAD, count, "2026-12-21T14:04:00Z"),
   changes: scriptChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },
+  fixes: [],
+  removed: [],
   refused: null,
 });
 const liquidityFailed = (codeMode: boolean): BranchProps => ({

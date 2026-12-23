@@ -52,6 +52,8 @@ pub enum Action {
     DraftPublished(Draft),
     DraftClosed(Draft),
     BuildRetried(Draft),
+    CommentCreated(OnVideo),
+    CommentClosed(OnVideo),
 }
 
 /// The draft of an action. Its fields are fields of the variant, with the same rule.
@@ -63,6 +65,17 @@ pub struct Draft {
     /// `main` for a retry of a build of `main`.
     pub branch: String,
     pub draft_name: String,
+}
+
+/// The comment of an action, and its video. Its fields are fields of the variant, with the same rule.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OnVideo {
+    pub project: String,
+    pub project_name: String,
+    pub video: String,
+    pub video_title: String,
+    pub comment: String,
 }
 
 impl Action {
@@ -88,6 +101,12 @@ impl Action {
                 format!("retried a build of {project_name}")
             }
             Self::BuildRetried(draft) => format!("retried a build of {}", draft.text()),
+            Self::CommentCreated(OnVideo { video_title, project_name, .. }) => {
+                format!("commented on the video {video_title} in {project_name}")
+            }
+            Self::CommentClosed(OnVideo { video_title, project_name, .. }) => {
+                format!("closed a comment on the video {video_title} in {project_name}")
+            }
         }
     }
 }
