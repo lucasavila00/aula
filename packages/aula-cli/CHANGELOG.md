@@ -1,5 +1,15 @@
 # @beff/aula-cli
 
+## 0.51.0
+
+### Minor Changes
+
+- d3298e2: A voice has one id, no matter who speaks it: `aula/george` and `phonon/zoey` are the same names in a browser, in `aula export` and on aula-cloud. A video with no `theme.narration` builds on aula-cloud, with the voice of aula. The Narrator dialog of a video on aula-cloud shows each voice one time.
+
+  `aula check` gives `voice-not-prepared` when `aula.json` sets `cloud` and a pre-narrator is not a voice that aula-cloud prepares. In the catalogue, a voice has `family` and `prepare`, and the types are `Family` and `FamilyPhonemes`.
+
+- 3e345c3: aula-cloud: each page has one link to the level above it, beside the mark of aula: `‹ Projects` or `‹ Project <name>`. The "…" menu of the top bar and "Switch project" are gone. On a video of a draft, the bar says that it is a draft that is not published, and **Review and publish** opens the draft. Each page says what its name is: a project, a draft, a version or the changes of a video. Rename and Close of a draft are in the menu beside **Publish**.
+
 ## 0.50.0
 
 ### Minor Changes
