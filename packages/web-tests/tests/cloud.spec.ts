@@ -1604,6 +1604,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     },
   );
 
+  await step("the button of the card of an open draft opens the page of the draft", async () => {
+    await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
+    const { view, log } = await showInHost(chat.page, bearer, [preview("maria/two-columns", "two-columns")]);
+    const card = view.getByRole("article");
+    await expect(card.locator("p")).toHaveText("Draft: two columns · finance");
+    await card.getByRole("link", { name: "Review and publish", exact: true }).click();
+    const draftPage = `${APP}/projects/finance/drafts/maria/two-columns`;
+    await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([draftPage]);
+  });
+
   await step("Publish refuses a failed build, and publishes onboarding: one squash commit, a version", async () => {
     const draft = { address: "finance", branch: "maria/two-columns", commit: base, base: "none" };
     const shortId = await actionAs(session, "/actions/draft/publish", "POST", { ...draft, commit: "c3d4" });
@@ -1689,7 +1699,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(tree(work, first.commit)).toBe(tree(work, base));
   });
 
-  await step("show gives one card for each video: its title, project, draft or published, and its link", async () => {
+  await step("show gives one card for each video: its title, draft or published, project, and its button", async () => {
     const link = preview("maria/two-columns", "two-columns");
     const publishedLink = published("two-columns");
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
@@ -1699,9 +1709,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const draft = cards.nth(0);
     await expect(draft.getByRole("heading")).toHaveText("Two Columns");
     // The card shows the name of the draft and no id: no branch, no commit.
-    await expect(draft.locator("p").first()).toHaveText("finance · version 1 · draft two columns");
+    await expect(draft.locator("p")).toHaveText("Published as version 1: two columns · finance");
     await expect(draft).not.toContainText(base.slice(0, 7));
-    const open = draft.getByRole("link", { name: "Open in the app", exact: true });
+    const open = draft.getByRole("link", { name: "Full player", exact: true });
     await expect(open).toHaveAttribute("href", link);
     await expect(draft.getByRole("button", { name: "Play" })).toBeVisible();
     await open.click();
@@ -1709,8 +1719,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     const publishedCard = cards.nth(1);
     await expect(publishedCard.getByRole("heading")).toHaveText("Two Columns");
-    await expect(publishedCard).toContainText("finance · published");
-    const openPublished = publishedCard.getByRole("link", { name: "Open in the app", exact: true });
+    await expect(publishedCard.locator("p")).toHaveText("Published · finance");
+    const openPublished = publishedCard.getByRole("link", { name: "Full player", exact: true });
     await expect(openPublished).toHaveAttribute("href", publishedLink);
     await expect(publishedCard.getByRole("button", { name: "Play" })).toBeVisible();
     await openPublished.click();
@@ -1748,9 +1758,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(frame.getByRole("alert")).toBeHidden();
       expect(cloud.speechCalls).toHaveLength(callsBeforePlay);
       await expectNoNarratorRow(frame);
-      // The link stays.
-      await card.getByRole("link", { name: "Open in the app", exact: true }).click();
-      await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
+      // The button stays.
+      await card.getByRole("link", { name: "Review and publish", exact: true }).click();
+      const draftPage = `${APP}/projects/finance/drafts/carol/columns`;
+      await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([draftPage]);
       // The host got the call of watch only: the code of the video posted a call of retry to each
       // window above it, and it made no build.
       expect(log.calls.map((call) => Reflect.get(Object(call.params), "name"))).toEqual(["watch"]);
@@ -1794,7 +1805,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await local.run(`UPDATE builds SET state = 'failed', ended_at = '${at}' WHERE id = '${financeId}@${commit}/1'`);
     await expect(card.getByText("Error", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(card.locator("iframe")).toHaveCount(0);
-    await expect(card.getByRole("link", { name: "Open in the app", exact: true })).toBeVisible();
+    await expect(card.getByRole("link", { name: "Full player", exact: true })).toBeVisible();
     await local.run(`DELETE FROM builds WHERE id = '${financeId}@${commit}/1'`);
   });
 

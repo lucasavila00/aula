@@ -419,7 +419,7 @@ The frame runs the code of a video, so it can send any message. The receiver ign
 
 | Message                          | The web app                                        | The card                                                                                                                                                                                                 |
 | -------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `aula-file-missing`              | It asks the host if the web app has a new version. | It calls the tool `watch` again and makes a new frame, one time for each click on Play. The second time, or when `watch` fails, it removes the frame and shows the error and the link "Open in the app". |
+| `aula-file-missing`              | It asks the host if the web app has a new version. | It calls the tool `watch` again and makes a new frame, one time for each click on Play. The second time, or when `watch` fails, it removes the frame and shows the error. The button of the card stays. |
 | Another type or another contract | Nothing.                                           | Nothing.                                                                                                                                                                                                 |
 
 When the web app has a new version, the browser loads its page in full. The video starts from its start. When the version is the same, the page and the frame do not change.

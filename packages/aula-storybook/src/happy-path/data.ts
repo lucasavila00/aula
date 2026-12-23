@@ -605,6 +605,7 @@ export const history: HistoryProps = {
 export const card: Card = {
   kind: "main",
   link: `${APP}${videoLink(VIDEO)}`,
+  page: `${APP}${videoLink(VIDEO)}`,
   title: VIDEO_TITLE,
   address: ADDRESS,
   projectName: PROJECT_NAME,
