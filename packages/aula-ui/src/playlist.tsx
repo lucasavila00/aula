@@ -157,6 +157,23 @@ export function Thumbnail({
   );
 }
 
+/** The thumbnail of a video of a list: the host paints it, or it is the still of the video. */
+export function VideoThumbnail({
+  video,
+  className,
+  renderThumbnail,
+}: {
+  readonly video: PlaylistVideo;
+  readonly className: string;
+  readonly renderThumbnail?: PlaylistProps["renderThumbnail"] | null | undefined;
+}) {
+  return renderThumbnail == null ? (
+    <Thumbnail video={video.id} still={video.still} className={className} />
+  ) : (
+    renderThumbnail(video, className)
+  );
+}
+
 /** The card of a video in a row: its thumbnail, its number in its series (or `title`) and its
  * count of chapters. */
 function Card({
@@ -175,12 +192,6 @@ function Card({
   readonly onPlay?: PlaylistProps["onPlay"] | null | undefined;
 }) {
   const title = `${String(at + 1)}. ${video.title}`;
-  const thumbnail =
-    renderThumbnail == null ? (
-      <Thumbnail video={video.id} still={video.still} className="rounded-lg" />
-    ) : (
-      renderThumbnail(video, "rounded-lg")
-    );
   return (
     <li className="relative flex w-60 flex-none snap-start">
       <PlayLink
@@ -195,7 +206,7 @@ function Card({
               }
         }
       >
-        {thumbnail}
+        <VideoThumbnail video={video} className="rounded-lg" renderThumbnail={renderThumbnail} />
         <span className={`flex flex-col gap-aula-1 ${menu == null ? "" : "pr-10"}`}>
           <span className="title line-clamp-2 text-[14px] leading-title font-medium">{title}</span>
           <span className="text-meta text-page-fg-2">{strings.chaptersCount(video.chapters)}</span>

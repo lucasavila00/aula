@@ -6,6 +6,8 @@
   "type": "module",
   "exports": {
     "./playlist": "./src/playlist.tsx",
+    "./playlist-page": "./src/playlist-page.tsx",
+    "./up-link": "./src/up-link.tsx",
     "./page-header": "./src/page-header.tsx",
     "./surface": "./src/surface.ts",
     "./kumo": "./src/kumo.ts",

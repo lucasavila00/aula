@@ -1,27 +1,7 @@
-// The way up from a page: from a video to the page of its playlist, and from a playlist to the page of
-// all videos. It is a link of the router with the look of Kumo's quiet button.
+// The link up of aula-ui as a link of the router.
 
-import { LinkButton, type LinkButtonProps } from "@cloudflare/kumo";
 import { createLink } from "@tanstack/react-router";
 
-import { Icon } from "aula-ui/icon";
+import { UpLink as PlainUpLink } from "aula-ui/up-link";
 
-/** With a `kind` ("Playlist"), the link has that word before the name, and no "‹". */
-const UpButton = ({ children, kind, ...link }: LinkButtonProps & { readonly kind?: string | null | undefined }) => (
-  <LinkButton
-    {...link}
-    variant="ghost"
-    {...(kind == null ? { icon: <Icon name="caret-left" className="size-4" /> } : {})}
-    className="up-link -ml-2.5 max-w-full self-start px-2.5 text-kumo-subtle"
-  >
-    {kind == null ? (
-      <span className="truncate">{children}</span>
-    ) : (
-      <span className="truncate">
-        {kind} <span className="ml-0.5 font-semibold text-kumo-default">{children}</span>
-      </span>
-    )}
-  </LinkButton>
-);
-
-export const UpLink = createLink(UpButton);
+export const UpLink = createLink(PlainUpLink);
