@@ -50,11 +50,16 @@ test("the root of a root series is the page of the series: no link up, its list,
 test("the article, the slides and the Markdown have the link up to the page of the playlist, and no list of its videos", async ({
   page,
 }) => {
-  for (const path of ["start-here/article/", "start-here/slides/", "start-here/article/#markdown"]) {
+  for (const [path, tab] of [
+    ["start-here/article/", "Article"],
+    ["start-here/slides/", "Slides"],
+    ["start-here/article/", "Markdown"],
+  ] as const) {
     await page.goto(path);
+    await views(page).getByRole("tab", { name: tab }).click();
     const up = page.locator(".side .up-link");
-    await expect(up, path).toHaveText("Series");
-    await expect(page.getByRole("list", { name: "Videos" }), path).toHaveCount(0);
+    await expect(up, tab).toHaveText("Series");
+    await expect(page.getByRole("list", { name: "Videos" }), tab).toHaveCount(0);
     await up.click();
     await expect(page).toHaveURL((url) => url.pathname === BASE_PATH);
     await expect(playlistItems(page)).toHaveCount(2);
@@ -63,29 +68,58 @@ test("the article, the slides and the Markdown have the link up to the page of t
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}next-steps/`);
 });
 
-test("a chapter of the article moves to its section and puts its hash in the URL; back returns to the top; a move to another view has no hash", async ({
-  page,
-}) => {
-  await page.goto("start-here/article/");
-  const chapters = page.getByRole("navigation", { name: "Chapters" });
-  await chapters.getByRole("link", { name: "1. A dot appears" }).click();
-  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/` && url.hash === "#c1");
-  await expect(page.locator("#c1")).toBeInViewport();
-  await expect(chapters.getByRole("link", { name: "1. A dot appears" })).toHaveAttribute("aria-current", "page");
-  await expect(views(page).getByRole("tab", { name: "Article" })).toHaveAttribute("aria-current", "page");
-  await page.goBack();
-  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/article/` && url.hash === "");
-  await chapters.getByRole("link", { name: "1. A dot appears" }).click();
-  await views(page).getByRole("tab", { name: "Video" }).click();
-  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/` && url.hash === "");
-});
-
 /** Waits for the article of a cold load: the article shows nothing until the engine has started
  * and built the video (article.tsx), which takes several seconds (more on a loaded CI runner).
  * The splash ends when the article attaches, so its end is the article's readiness. */
 async function articleReady(page: Page): Promise<void> {
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
 }
+
+/** True for the URL of the page `path` of the site, with no query and no fragment. */
+const atPath =
+  (path: string) =>
+  (url: URL): boolean =>
+    `${url.pathname}${url.search}${url.hash}` === `${BASE_PATH}${path}`;
+
+test("the open slide, the Markdown view and the chapter of the article are not in the URL (ADR 48), and Back goes to the page before", async ({
+  page,
+}) => {
+  await page.goto("start-here/");
+  const chapters = page.getByRole("navigation", { name: "Chapters" });
+  const row = chapters.getByRole("button", { name: "1. A dot appears" });
+  // The Markdown, from the player: it opens the article.
+  await views(page).getByRole("tab", { name: "Markdown" }).click();
+  await expect(page.locator("main article pre.markdown")).toContainText("# Start Here", { timeout: 60_000 });
+  await expect(views(page).getByRole("tab", { name: "Markdown" })).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(atPath("start-here/article/"));
+  // A chapter shows the text again, at the heading of the chapter. Its row is the current one, and
+  // keeps the focus.
+  await row.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#c1")).toBeInViewport();
+  await expect(row).toHaveAttribute("aria-current", "true");
+  await expect(row).toBeFocused();
+  await expect(views(page).getByRole("tab", { name: "Article" })).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(atPath("start-here/article/"));
+  // Article goes to the top of the text.
+  await views(page).getByRole("tab", { name: "Article" }).click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(row).not.toHaveAttribute("aria-current", /./);
+  await page.goBack();
+  await expect(page).toHaveURL(atPath("start-here/"));
+  // The slides: a chapter of the side column opens its slide, and its row follows the slide.
+  await views(page).getByRole("tab", { name: "Slides" }).click();
+  await settled(page, "c0");
+  await row.click();
+  await settled(page, "c1");
+  await expect(row).toHaveAttribute("aria-current", "true");
+  await slides(page).getByRole("button", { name: "Previous slide" }).click();
+  await settled(page, "c0");
+  await expect(row).not.toHaveAttribute("aria-current", /./);
+  await expect(page).toHaveURL(atPath("start-here/slides/"));
+  await page.goBack();
+  await expect(page).toHaveURL(atPath("start-here/"));
+});
 
 /** Opens the article of start-here in a window of `size`, scrolls it by `by` px with the wheel
  * over `over`, and checks that the page moved, then that Back from the player gives the article
@@ -146,11 +180,12 @@ test("on a phone, a wheel over the chapter list of the article scrolls the page,
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 30);
 });
 
-test("a link into the article shows the text of that paragraph first on load, its still below the text, and the text does not move when the still is painted (#1265)", async ({
+test("a paragraph of the article shows its text first, its still below the text, and the text does not move when the still is painted (#1265)", async ({
   page,
 }) => {
-  await page.goto("start-here/article/#c1p1");
+  await page.goto("start-here/article/");
   await articleReady(page);
+  await page.getByRole("button", { name: "1. A dot appears" }).click();
   const wrapper = page.locator("#c1p1");
   await expect(wrapper).toBeInViewport();
   await expect(wrapper).toHaveText(/^A dot appears\./);
@@ -240,14 +275,22 @@ const settled = async (page: Page, id: string): Promise<void> => {
 
 const slides = (page: Page) => page.locator("section.slides");
 
+/** Opens the slides of start-here, then its slide `id` with its dot. The event goes to the dot also
+ * when a phone hides it. */
+const openSlide = async (page: Page, id: string): Promise<void> => {
+  await page.goto("start-here/slides/");
+  await settled(page, "c0");
+  await slides(page).locator(`.slide-dot[data-slide="${id}"]`).dispatchEvent("click");
+  await settled(page, id);
+};
+
 /** The centre line of a box. */
 const centreOf = (box: { y: number; height: number }): number => box.y + box.height / 2;
 
-test("the slides of a video: a cold link to a paragraph lands settled on it, its text the name of the canvas, with progress dots and no player control", async ({
+test("the slides of a video: the slide of a paragraph has its text as the name of the canvas, with progress dots and no player control", async ({
   page,
 }) => {
-  await page.goto("start-here/slides/#c1p1");
-  await settled(page, "c1p1");
+  await openSlide(page, "c1p1");
   await expect(page).toHaveTitle("Start Here · Slides");
   await expect(slides(page)).toHaveAttribute("data-slide", "c1p1");
   const canvas = slides(page).locator("canvas");
@@ -352,7 +395,7 @@ test("the slides of a video: a cold link to a paragraph lands settled on it, its
   expect(bright.above).toBe(0);
 });
 
-test("the slides: Previous, the keys, Home and the progress dots move between slides by replace (Back leaves the slides)", async ({
+test("the slides: Previous, the keys, Home and the progress dots move between slides with the same URL (Back leaves the slides)", async ({
   page,
 }) => {
   await page.goto("start-here/");
@@ -362,12 +405,12 @@ test("the slides: Previous, the keys, Home and the progress dots move between sl
   await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/slides/`);
   await slides(page).getByRole("button", { name: "Next slide" }).click();
   await settled(page, "c1");
-  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/slides/` && url.hash === "#c1");
+  await expect(page).toHaveURL(atPath("start-here/slides/"));
   // Right and Left step with no other click, the focus still being where the click on Next
   // left it (#1355).
   await page.keyboard.press("ArrowRight");
   await settled(page, "c1p1");
-  await expect(page).toHaveURL((url) => url.hash === "#c1p1");
+  await expect(page).toHaveURL(atPath("start-here/slides/"));
   await page.keyboard.press("ArrowLeft");
   await settled(page, "c1");
   // Home and End keep their rule: they walk the slides with the focus out of a control.
@@ -379,7 +422,7 @@ test("the slides: Previous, the keys, Home and the progress dots move between sl
   await settled(page, "c0");
   await page.keyboard.press("End");
   await settled(page, "c1p1");
-  // A click on a dot goes to its slide, by replace like the keys and Next. On this last
+  // A click on a dot goes to its slide, like the keys and Next. On this last
   // slide the round next control stays the Next button, disabled (#1348): the slides never
   // go on to the next video (start-here is not the last video: next-steps follows it), and
   // the slides section has no link to the next video's slides. (The playlist box of the side
@@ -388,28 +431,28 @@ test("the slides: Previous, the keys, Home and the progress dots move between sl
   await expect(slides(page).getByRole("button", { name: "Next slide" })).toBeDisabled();
   await expect(slides(page).locator(".next-video")).toHaveCount(0);
   await expect(slides(page).locator(`a[href$="${BASE_PATH}next-steps/slides/"]`)).toHaveCount(0);
-  // Right here does nothing either: the URL stays on this video's last slide.
+  // Right here does nothing either: the slide stays the last one.
   await page.keyboard.press("ArrowRight");
-  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/slides/` && url.hash === "#c1p1");
+  await expect(slides(page)).toHaveAttribute("data-slide", "c1p1");
+  await expect(page).toHaveURL(atPath("start-here/slides/"));
   await slides(page).getByRole("button", { name: "A dot appears", exact: true }).click();
   await settled(page, "c1");
-  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/slides/` && url.hash === "#c1");
+  await expect(page).toHaveURL(atPath("start-here/slides/"));
   await expect(slides(page).getByRole("button", { name: "Next slide" })).toBeVisible();
   await slides(page).getByRole("button", { name: "A dot appears.", exact: true }).click();
   await settled(page, "c1p1");
-  await expect(page).toHaveURL((url) => url.hash === "#c1p1");
-  // Back leaves the slides: the view link pushed one entry, and every slide move between
-  // them (Next, the keys, the dots) replaced the fragment, adding no entry of their own.
+  await expect(page).toHaveURL(atPath("start-here/slides/"));
+  // Back leaves the slides: the view link pushed one entry, and the slide moves
+  // (Next, the keys, the dots) added no entry.
   await page.goBack();
-  await expect(page).toHaveURL((url) => url.pathname === `${BASE_PATH}start-here/` && url.hash === "");
+  await expect(page).toHaveURL(atPath("start-here/"));
 });
 
 test("the slides on a phone: a swipe moves between slides, the buttons are 44 px, and at 360 px the canvas fits", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("start-here/slides/#c1p1");
-  await settled(page, "c1p1");
+  await openSlide(page, "c1p1");
   for (const control of [".previous-slide", ".next-slide"]) {
     const box = await slides(page).locator(control).boundingBox();
     expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
@@ -451,8 +494,7 @@ test("the slides controls are one row under the frame at the wide, medium and ph
     { width: 390, height: 844 },
   ]) {
     await page.setViewportSize(size);
-    await page.goto("start-here/slides/#c1");
-    await settled(page, "c1");
+    await openSlide(page, "c1");
     const frame = await slides(page).locator(".slides-frame").boundingBox();
     const controls = await slides(page).locator(".slides-controls").boundingBox();
     const previous = await slides(page).getByRole("button", { name: "Previous slide" }).boundingBox();
@@ -505,7 +547,7 @@ test("the slides controls are one row under the frame at the wide, medium and ph
 test("the slides target moves at the click (#1324): the dot changes in the click's own frame, and two clicks land exactly two slides ahead", async ({
   page,
 }) => {
-  await page.goto("start-here/slides/#c0");
+  await page.goto("start-here/slides/");
   await settled(page, "c0");
   // Each click's target is read in the next frame after the click — the frame in which the
   // viewer sees the new dot — whether or not the chapter has painted by then (the paint
@@ -546,7 +588,7 @@ test("the slides target moves at the click (#1324): the dot changes in the click
 test("stepping into a chapter whose bytes are in the render worker shows no loading indicator (#1324)", async ({
   page,
 }) => {
-  await page.goto("start-here/slides/#c0");
+  await page.goto("start-here/slides/");
   await settled(page, "c0");
   // Settling the title slide asked for chapter 1 ahead of time (that ask is checked in
   // slides.dom.test.ts, where the chapter's build is held or fast at the test's word; here
@@ -577,7 +619,7 @@ test("stepping into a chapter whose bytes are in the render worker shows no load
 test("toggling the views away and back while its chapter is still drawing (#1386): no error screen, and the slide paints on the new page", async ({
   page,
 }) => {
-  await page.goto("start-here/slides/#c1p1");
+  await page.goto("start-here/slides/");
   // The slides page shows while its chapter draws (`aria-busy` on the frame, nothing
   // settled yet): in that window, toggle away to the video and back to the slides. The
   // first page unmounts with its paint still in flight; the second mounts fresh, gives its
@@ -690,7 +732,7 @@ test("walking across a chapter boundary moves no chapter bytes over the page's t
         });
     }
   });
-  await page.goto("start-here/slides/#c0");
+  await page.goto("start-here/slides/");
   await settled(page, "c0");
   // The count starts once the build is done: during the cold build the hidden player takes each
   // chapter's scene and sound as they come, so the video plays at once. The walk measures the

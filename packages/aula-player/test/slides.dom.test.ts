@@ -10,8 +10,8 @@ import { getSlidesMemoized } from "../src/slides.ts";
 import { fakePageBag, pageDataJson, unused } from "./fixtures/page-bag.ts";
 
 // The navigation of the slide show (slides.ts) on a fake page: the build answers each
-// chapter (or holds it), the slide task records what it paints, and the URL is a variable that
-// the show replaces. The view of it, in the whole page, is in pages/slides.dom.test.ts.
+// chapter (or holds it), the slide task records what it paints, and the test
+// gives the place of the URL. The view of it, in the whole page, is in pages/slides.dom.test.ts.
 
 /** The document of a show: the page's data, and a splash that has not ended. */
 function showDocument(): Document {
@@ -29,10 +29,9 @@ function showDocument(): Document {
 /** The paragraphs of each chapter of intro: the title card, two, one. */
 const PARAGRAPHS = [[], ["A dot appears.", "It moves."], ["Two dots."]];
 
-/** A slide show on fakes, at the fragment `hash` of the slides of intro, loaded. */
-function fakeShow(hash: string, held: number[]) {
-  const place: Place = { video: "intro", view: "slides", hash };
-  const replaced: string[] = [];
+/** A slide show on fakes, at the slides of intro, loaded. */
+function fakeShow(held: number[]) {
+  const place: Place = { video: "intro", view: "slides" };
   const painted: Extract<ToSlide, { kind: "show" }>[] = [];
   const asked: number[] = [];
   const gates = new Map(held.map((chapter) => [chapter, Promise.withResolvers<void>()]));
@@ -82,19 +81,12 @@ function fakeShow(hash: string, held: number[]) {
   const slides = getSlidesMemoized(capabilities);
   /** The splash ended: a slide settled. */
   const done = { ended: () => document.getElementById("splash")?.getAttribute("data-state") === "done" };
-  // The URL: the show is at `place`, and its moves replace the fragment.
   slides.placed(place);
-  slides.moved((_video, id) => {
-    replaced.push(id);
-    place.hash = id;
-  });
   const canvas = document.createElement("canvas");
   document.body.append(canvas);
   return {
     slides,
     canvas,
-    place,
-    replaced,
     painted,
     asked,
     done,
@@ -116,9 +108,11 @@ const settledOn = async (show: ReturnType<typeof fakeShow>, id: string): Promise
   });
 };
 
-test("the cleanup of the canvas: a paint in flight paints nothing, the state starts again, the keys do nothing, and the next canvas paints the slide of the URL", async () => {
-  const show = fakeShow("c2", [2]);
+test("the cleanup of the canvas: a paint in flight paints nothing, the state starts again, the keys do nothing, and the next canvas opens at the title slide", async () => {
+  const show = fakeShow([2]);
   const cleanup = show.slides.canvas(show.canvas);
+  await settledOn(show, "c0");
+  show.slides.go(4);
   // The chapter is held: the frame waits on it.
   expect(show.slides.state.get()).toMatchObject({ at: 4, waiting: 2 });
   cleanup();
@@ -127,13 +121,13 @@ test("the cleanup of the canvas: a paint in flight paints nothing, the state sta
   show.release(2);
   // The held chapter answers: the paint that waited on it goes on first, and finds its canvas gone.
   await show.slides.chapter("intro", 2);
-  expect(show.painted).toEqual([]);
+  expect(show.painted).toHaveLength(1);
   expect(show.slides.state.get().settled).toBeNull();
-  // A new canvas of the view paints the slide of the URL again.
+  // A new canvas of the view opens at the title slide.
   const again = document.createElement("canvas");
   document.body.append(again);
   const cleanupAgain = show.slides.canvas(again);
-  await settledOn(show, "c2");
-  expect(show.painted).toHaveLength(1);
+  await settledOn(show, "c0");
+  expect(show.painted).toHaveLength(2);
   cleanupAgain();
 });

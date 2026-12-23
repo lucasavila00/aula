@@ -2,22 +2,23 @@
 // the view, and under it on a narrow screen (the article has the panel first). It has the link up to the
 // page of the playlist, the title of the video, its notice when it has one (`BuildState.theme.notice`), the view
 // switch and the errors, then the parts of the video: in the player, the tabs (Chapters, Transcript)
-// and the panel of the selected tab; in another view, the list of the chapters, each a link to its
+// and the panel of the selected tab; in another view, the list of the chapters, each a button to its
 // section or its slide. The other videos of the playlist are on its page (library.tsx), not here. The
 // island (view.ts) keeps what it shows in the store `side` of the page's shell, and the UI state
 // (src/ui/state.ts) has the tab: each component selects the fields that it shows (`useSelector`).
 //
 // The controls are Kumo's (ADR 37): `Tabs` moves the focus between the tabs, and the UI state or the
-// URL has the tab that is open. In the player, the panel is the one box with its own scroll. It
+// path of the URL has the tab that is open. In the player, the panel is the one box with its own scroll. It
 // scrolls itself (never the page) to keep the current chapter or block in view (`useReveal` of
 // dom-effects.ts). The class names without a utility (`side`, `chapters`, `cue`…) name the parts for
 // the tests.
 
 import { Banner, Button, TableOfContents, Tabs } from "@cloudflare/kumo";
-import { Link, useLocation, useMatches } from "@tanstack/react-router";
+import { Link, useMatches, useNavigate } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import { Fragment, type ReactElement, type Ref, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { type Video, type ViewName, VIEWS } from "aula-engine";
 import { Icon } from "aula-ui/icon";
@@ -29,7 +30,8 @@ import type { Shell } from "../shell.ts";
 import type { Transcribed } from "../player.ts";
 import { clock } from "../timeline.ts";
 import { diagnosticText } from "../build/protocol.ts";
-import { type ListPanel, TABS } from "../ui/state.ts";
+import { type ListPanel, TABS, type UiState } from "../ui/state.ts";
+import { slideRefs } from "../slide-text.ts";
 import { PAGE_PART } from "../focus.ts";
 import { useReveal } from "./dom-effects.ts";
 import type { ViewData } from "./router.tsx";
@@ -54,11 +56,25 @@ const routeOf = (view: ViewName) => `/$video/${viewOf(view).path}` as const;
 const VIEW_TAB =
   "min-w-0 justify-center px-1 before:w-1 before:min-w-0 before:content-[''] after:w-1 after:min-w-0 after:content-['']";
 
-/** The view switch of `video` (#1260): a link for each of its views, then the Markdown of its article
- * (#1263: `#markdown` of the article, made in the browser). None for a video with one view. The
- * arrow keys move the focus, and the URL has the open view. */
-function ViewSwitch({ shell, video, view }: { shell: Pick<Shell, "strings">; video: Video; view: ViewName }) {
-  const markdown = useLocation({ select: (location) => location.hash === "markdown" }) && view === "article";
+/** Shows `article` in the open article of `document`, then scrolls the page to it: to the heading of
+ * its chapter, or to the top. React commits the text first (`flushSync`), as the Markdown has no
+ * headings to scroll to. The focus stays on the control. */
+function showInArticle(shell: Pick<Shell, "ui">, document: Document, article: NonNullable<UiState["article"]>): void {
+  flushSync(() => {
+    shell.ui.send({ type: "article click", article });
+  });
+  if (article.chapter < 0) document.documentElement.scrollTo({ top: 0 });
+  else document.getElementById(`c${String(article.chapter)}`)?.scrollIntoView();
+}
+
+/** The view switch of `video` (#1260): a link for each of its views, then a button for the Markdown of
+ * its article (#1263: made in the browser), which has no page of its own. None for a video with one
+ * view. The arrow keys move the focus. The path of the URL has the open view, and the UI state has the
+ * Markdown. */
+function ViewSwitch({ shell, video, view }: { shell: Pick<Shell, "strings" | "ui">; video: Video; view: ViewName }) {
+  const navigate = useNavigate();
+  const asMarkdown = useSelector(shell.ui.state, ({ article }) => article?.video === video.id && article.markdown);
+  const markdown = view === "article" && asMarkdown;
   if (video.views.length < 2) return null;
   const names = shell.strings.views;
   const params = { video: video.id };
@@ -67,12 +83,20 @@ function ViewSwitch({ shell, video, view }: { shell: Pick<Shell, "strings">; vid
     label: names[name],
     className: VIEW_TAB,
     nativeButton: false,
-    // Only one link is the current page: the Markdown is a section of the article.
     render: (
       <Link
         to={routeOf(name)}
         params={params}
-        activeOptions={{ exact: true, includeHash: name === "article" && markdown }}
+        activeOptions={{ exact: true }}
+        onClick={(event) => {
+          // With a modifier key the article opens in a new tab or window, and this page stays as it is.
+          if (name !== "article" || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          const article = { video: video.id, markdown: false, chapter: -1 };
+          if (view === "article") {
+            event.preventDefault();
+            showInArticle(shell, event.currentTarget.ownerDocument, article);
+          } else shell.ui.send({ type: "article click", article });
+        }}
       />
     ),
   }));
@@ -81,13 +105,18 @@ function ViewSwitch({ shell, video, view }: { shell: Pick<Shell, "strings">; vid
       value: "markdown",
       label: names.markdown,
       className: `markdown ${VIEW_TAB}`,
-      nativeButton: false,
+      nativeButton: true,
       render: (
-        <Link
-          to={routeOf("article")}
-          params={params}
-          hash="markdown"
-          activeOptions={{ exact: true, includeHash: true }}
+        <button
+          type="button"
+          onClick={(event) => {
+            const article = { video: video.id, markdown: true, chapter: -1 };
+            if (view === "article") showInArticle(shell, event.currentTarget.ownerDocument, article);
+            else {
+              shell.ui.send({ type: "article click", article });
+              void navigate({ to: routeOf("article"), params });
+            }
+          }}
         />
       ),
     });
@@ -378,23 +407,57 @@ function Lists({ shell }: { shell: Pick<Shell, "side" | "ui" | "strings" | "play
   );
 }
 
+/** The list of the chapters of the article: a click scrolls the page to the heading of the chapter,
+ * which is then the current one. */
+function ArticleChapters({ shell, video }: { shell: Pick<Shell, "side" | "strings" | "ui">; video: string }) {
+  const current = useSelector(shell.ui.state, ({ article }) => (article?.video === video ? article.chapter : -1));
+  return (
+    <ViewChapters
+      shell={shell}
+      view="article"
+      current={current}
+      onChapter={(chapter, document) => {
+        showInArticle(shell, document, { video, markdown: false, chapter });
+      }}
+    />
+  );
+}
+
+/** The list of the chapters of the slides: a click goes to the slide of the chapter. The chapter of the
+ * open slide is the current one. */
+function SlideChapters({ shell }: { shell: Pick<Shell, "side" | "slides" | "strings"> }) {
+  const show = shell.slides();
+  const at = useSelector(show.state, (now) => now.at);
+  const paragraphs = useSelector(shell.side, (side) => side.paragraphs);
+  const slides = slideRefs(paragraphs.map((paragraph) => paragraph.length));
+  return (
+    <ViewChapters
+      shell={shell}
+      view="slides"
+      current={slides[at]?.chapter ?? -1}
+      onChapter={(chapter) => {
+        show.go(slides.findIndex((slide) => slide.chapter === chapter));
+      }}
+    />
+  );
+}
+
 /** The list of the chapters of the article or of the slides (the titles of the timeline: the title
- * card first, #1283), with no times, each a link to its section or to its slide. The section of the
- * URL is the current one, and so is the chapter of a paragraph in it. On a narrow screen the text of the
+ * card first, #1283), with no times, each a button (`onChapter`, with the document of the page). The
+ * chapter `current` is the current one (-1: none). On a narrow screen the text of the
  * article is under the panel, so its list opens with a button; it is then a part of the page. */
 function ViewChapters({
   shell,
-  video,
   view,
+  current,
+  onChapter,
 }: {
   shell: Pick<Shell, "side" | "strings">;
-  video: string;
   view: "article" | "slides";
+  current: number;
+  onChapter: (chapter: number, document: Document) => void;
 }) {
   const chapters = useSelector(shell.side, (side) => side.chapters);
-  const current = useLocation({
-    select: (location) => Number(/^c(\d+)(?:p\d+)?$/.exec(location.hash)?.[1] ?? "-1"),
-  });
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLAnchorElement>(null);
@@ -438,11 +501,11 @@ function ViewChapters({
           rows={chapters.map((chapter, at) => ({
             title: chapter.title,
             control: (
-              <Link
-                to={routeOf(view)}
-                params={{ video }}
-                hash={`c${String(at)}`}
-                activeOptions={{ exact: true, includeHash: true }}
+              <button
+                type="button"
+                onClick={(event) => {
+                  onChapter(at, event.currentTarget.ownerDocument);
+                }}
               />
             ),
           }))}
@@ -500,7 +563,7 @@ function Up({ shell, id }: { shell: Pick<Shell, "side" | "strings" | "cloud">; i
 const COLUMN = "medium:mx-auto medium:w-(--aula-column) short:mx-auto short:w-(--aula-column)";
 
 /** What the side column uses. */
-export type SideColumnShell = "side" | "ui" | "strings" | "cloud" | "playback";
+export type SideColumnShell = "side" | "slides" | "ui" | "strings" | "cloud" | "playback";
 
 /** The side column of the view of the URL. */
 export function Side({ shell }: { shell: Pick<Shell, SideColumnShell> }) {
@@ -542,8 +605,10 @@ export function Side({ shell }: { shell: Pick<Shell, SideColumnShell> }) {
         </header>
         {view === "video" ? (
           <Lists shell={shell} />
+        ) : view === "article" ? (
+          <ArticleChapters key={shown.video} shell={shell} video={shown.video ?? ""} />
         ) : (
-          <ViewChapters key={shown.video} shell={shell} video={shown.video ?? ""} view={view} />
+          <SlideChapters key={shown.video} shell={shell} />
         )}
       </div>
     </aside>

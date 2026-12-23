@@ -234,9 +234,6 @@ export async function openPage(
   };
   placed();
   app.changed(placed);
-  slides.moved((video, id) => {
-    app.slide(video, id);
-  });
   // The keys of the slides, on the document, as the app listens (app.ts). The page of an earlier
   // test in the same worker keeps its listener: its slides have no canvas, so it does nothing.
   document.addEventListener("keydown", (event) => {
