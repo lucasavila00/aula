@@ -620,7 +620,7 @@ test("no banner for the initial voice, or for a project with none", () => {
   );
   expect(banner(site.state)).toEqual({ initial: "phonon/maeve", picked: "aula/george" });
   expect(voiceChoice(site.state).picked).toBe("aula/george");
-  expect(site.effects.flat()).toEqual([]);
+  expect(site.effects.flat()).toEqual([{ kind: "volume" }]);
 });
 
 test("a video with no initial voice keeps the initial voice of the build", () => {

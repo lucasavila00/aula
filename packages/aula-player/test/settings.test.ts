@@ -243,6 +243,7 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
     captionColors: VIDEO,
     captionWords: VIDEO,
     speed: VIDEO,
+    volume: VIDEO,
     pauses: VIDEO,
     mix: VIDEO,
     mode: VIDEO,
@@ -272,6 +273,7 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
     captionColors: viewer("yellow-on-dark"),
     captionWords: viewer(true),
     speed: viewer(1),
+    volume: VIDEO,
     pauses: VIDEO,
     mix: VIDEO,
     mode: viewer("dark"),
@@ -291,7 +293,7 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   expect(store.entries.size).toBe(0);
 });
 
-test("the video's value comes from the theme of the video: its narrator, its captions (with their colours) and its pauses; the speed, the mark of the spoken word and the mix, with no field in the theme, are their defaults; the mode's is the browser's mode", () => {
+test("the video's value comes from the theme of the video: its narrator, its captions (with their colours) and its pauses; the speed, the volume, the mark of the spoken word and the mix, with no field in the theme, are their defaults; the mode's is the browser's mode", () => {
   const pauses = { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 };
   expect(videoValues(null, "light", CATALOG, null)).toEqual({
     narrator: "aula/george",
@@ -299,6 +301,7 @@ test("the video's value comes from the theme of the video: its narrator, its cap
     captionColors: "white-on-dark",
     captionWords: false,
     speed: 1,
+    volume: { level: 1, muted: false },
     pauses,
     mix: MIX,
     mode: "light",
@@ -320,6 +323,7 @@ test("the video's value comes from the theme of the video: its narrator, its cap
     captionColors: "yellow-on-dark",
     captionWords: false,
     speed: 1,
+    volume: { level: 1, muted: false },
     pauses: slow,
     mix: MIX,
     mode: "dark",
