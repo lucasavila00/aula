@@ -53,6 +53,11 @@
 //! Vitest, `packages/aula-cli/test/program/`) start `target/aula`: run `pnpm build:aula` first. No test
 //! uses the internet.
 
+// The override feature also routes malloc calls from V8 to mimalloc.
+#[cfg(target_env = "musl")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 mod install;
 mod release;
 mod server;
