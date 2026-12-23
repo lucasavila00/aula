@@ -60,11 +60,29 @@ The pages and the actions of the server are Rust types in [`crates/aula-cloud-co
 
 The data of [the build and play contract](../contracts/build-play.md) is not in this crate: the player and the CLI also read it.
 
-## No caches
+## What the server keeps in memory
 
-Each request reads SQLite, the files and git. A sign-in reads the discovery and the keys of the issuer again.
+Each request reads SQLite, the files and git again. The server keeps only the discovery and the keys of the issuer.
 
-A request must thus not need the issuer. The session is a row of SQLite, and its cookie is a random id. The row ends when the access token of the issuer ends: the person then signs in again.
+| When | What the server does |
+| --- | --- |
+| A sign-in starts, and the last read is less than 5 minutes old | Uses it: no request to the issuer. |
+| The last read is older | Reads again. One request reads, and the others wait for its result. |
+| The issuer signed a token with a key that the server does not have | Reads again, at least 5 seconds after the last read. |
+| The read fails | Gives the error to each sign-in of the next 5 seconds. |
+
+At `/callback`, the server sends the code to the token endpoint of the issuer: only the issuer can say if a code is right.
+
+A page must not need the issuer. The session is a row of SQLite, and its cookie is a random id. The row ends when the access token of the issuer ends: the person then signs in again.
+
+## The CDN files
+
+The server gives the [CDN files](../contracts/cdn.md) to anyone, and gets each one from aula's CDN.
+
+| Key | What the server does |
+| --- | --- |
+| In the manifest of this version | Gets the file with one request, and keeps it. |
+| Not in the manifest | Only the build of a newer aula needs it. The server gets it only while a build runs, at most 4 at a time, and does not keep it. |
 
 ## What follows
 

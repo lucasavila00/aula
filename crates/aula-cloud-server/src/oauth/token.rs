@@ -19,7 +19,8 @@ use tokio::time::timeout;
 use url::{Url, form_urlencoded};
 
 use super::client::Client;
-use super::{NOT_KEPT, OAuthError, sealed};
+use super::sealed::{self, Use};
+use super::{NOT_KEPT, OAuthError};
 use crate::answer::Failure;
 use crate::issuer::{Issuer, Refreshed};
 use crate::server::Server;
@@ -45,7 +46,7 @@ pub async fn token(
 ) -> Result<Response, OAuthError> {
     let body = body.map_err(|error| OAuthError::unread(&error))?;
     let form = form(&headers, &body)?;
-    let client = client(&server, &headers, &form).await?;
+    let client = client(&server, &headers, &form)?;
     let grant_type = form.get("grant_type").map(String::as_str);
     let Some(grant_type) = grant_type else {
         let token = form.get("token");
@@ -60,13 +61,11 @@ pub async fn token(
     let grant_type = grant_type.to_owned();
     // A client that goes away does not stop this: the issuer can have changed its refresh token already.
     let work = async move {
-        let answer = match &*grant_type {
-            "authorization_code" => of_code(&server, &client, &form).await?,
-            "refresh_token" => of_refresh(&server, &client, &form).await?,
-            _ => return Err(OAuthError::new("unsupported_grant_type", UNSUPPORTED)),
-        };
-        server.client_used(&client).await?;
-        Ok(answer)
+        match &*grant_type {
+            "authorization_code" => of_code(&server, &client, &form).await,
+            "refresh_token" => of_refresh(&server, &client, &form).await,
+            _ => Err(OAuthError::new("unsupported_grant_type", UNSUPPORTED)),
+        }
     };
     let answer = tokio::spawn(work).await??;
     Ok((StatusCode::OK, NOT_KEPT, Json(answer)).into_response())
@@ -96,7 +95,7 @@ fn form(headers: &HeaderMap, body: &[u8]) -> Result<Form, OAuthError> {
 }
 
 /// The client of a request, which proved who it is in the way that it registered.
-async fn client(server: &Server, headers: &HeaderMap, form: &Form) -> Result<Client, OAuthError> {
+fn client(server: &Server, headers: &HeaderMap, form: &Form) -> Result<Client, OAuthError> {
     let basic = basic(headers);
     let refused = |reason: &str| OAuthError::Refused {
         status: StatusCode::UNAUTHORIZED,
@@ -122,7 +121,7 @@ async fn client(server: &Server, headers: &HeaderMap, form: &Form) -> Result<Cli
         (None, None) => (form.get("client_id"), None, "none"),
     };
     let id = id.ok_or_else(|| refused("Client ID is required"))?;
-    let client = server.client(id).await?.ok_or_else(|| refused("Client not found"))?;
+    let client = server.client(id).ok_or_else(|| refused("Client not found"))?;
     // The two are hashes of random secrets: the time of the comparison tells nothing.
     let proved = client.secret == secret.map(|secret| id_of(secret));
     if !proved || !client.auth_method.as_deref().is_none_or(|registered| registered == method) {
@@ -171,7 +170,7 @@ async fn of_code(
     let Some(grant) = grant else {
         return refused("Grant not found or authorization code expired");
     };
-    if grant.client != client.id {
+    if grant.client != client.key {
         return refused("Client ID mismatch");
     }
     if grant.code_used != 0 {
@@ -269,7 +268,7 @@ async fn of_refresh(
     .fetch_optional(&server.database)
     .await?;
     let grant = grant.ok_or_else(|| refused("Invalid refresh token"))?;
-    if grant.client != client.id {
+    if grant.client != client.key {
         return Err(refused("Client ID mismatch"));
     }
     if grant.accepted_until.is_some_and(|until| until <= now) {
@@ -280,9 +279,10 @@ async fn of_refresh(
 
     let settings = &server.settings;
     let secret = &settings.client_secret;
-    let Some(upstream) = sealed::open(secret, &grant.code, &grant.upstream) else {
+    let upstream = sealed::open(secret, Use::Refresh, &grant.code, &grant.upstream);
+    let Some(upstream) = upstream.and_then(|token| String::from_utf8(token).ok()) else {
         server.end_grant(grant.id).await?;
-        return Err(refused("The client secret of the app changed: sign in again"));
+        return Err(refused("The sign-in cannot be read: sign in again"));
     };
     let unavailable = |cause: &str| {
         eprintln!("aula-cloud error: a refresh at {} failed: {cause}", settings.issuer);
@@ -294,7 +294,7 @@ async fn of_refresh(
         }
     };
     // The next refresh of the grant waits for this one.
-    let asked = Issuer::refresh(settings, &server.http, &upstream);
+    let asked = Issuer::refresh(server, &upstream);
     let asked = timeout(ISSUER_TIME, asked).await;
     let asked = asked.map_err(|_| unavailable("no answer in time"))??;
     let upstream = match asked {
@@ -310,7 +310,7 @@ async fn of_refresh(
     let (refresh, access) = (random()?, random()?);
     let (kept_refresh, kept_access) = (id_of(&refresh), id_of(&access));
     let access_ends = grant.expires_at.min(now + ACCESS_SECONDS);
-    let upstream = sealed::seal(secret, &grant.code, &upstream)?;
+    let upstream = sealed::seal(secret, Use::Refresh, &grant.code, upstream.as_bytes())?;
     let mut change = server.database.begin().await?;
     let kept =
         sqlx::query!("UPDATE oauth_grants SET upstream = ? WHERE id = ?", upstream, grant.id)
@@ -370,7 +370,7 @@ async fn end(server: &Server, client: &Client, token: &str) -> Result<(), OAuthE
     )
     .fetch_optional(&server.database)
     .await?;
-    if owner.is_some_and(|owner| owner != client.id) {
+    if owner.is_some_and(|owner| owner != client.key) {
         return Err(OAuthError::new("invalid_grant", "Client ID mismatch"));
     }
     sqlx::query!(

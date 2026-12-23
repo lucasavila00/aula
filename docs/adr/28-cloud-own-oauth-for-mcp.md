@@ -20,6 +20,25 @@ claude mcp add --transport http aula-cloud https://videos.example.com/mcp
 
 The web app keeps its own sign-in at the issuer, with a session cookie. Only the MCP clients use the tokens of aula-cloud.
 
+## Before a person signs in
+
+A request with no sign-in writes nothing to the database. The server seals what it must know again: it encrypts the data with a key that comes from the client secret, and only it can read or change it. The client or the browser keeps the sealed text.
+
+| Step | Where its data is | How long it works |
+| --- | --- | --- |
+| A client registers | In its client id, sealed: the name, the redirect URIs, how it proves who it is, and the SHA-256 of its secret | Until the client secret of the app changes |
+| The consent page | In the form of the page, sealed for a random cookie: what the client asks for | 10 minutes |
+| The sign-in at the issuer | In a cookie, sealed for the `state`: what the client asks for, and the PKCE verifier | 10 minutes |
+| The person signed in | In the database: the consent and the grant | The consent: 20 minutes |
+
+Each step needs a cookie of the browser that started it, and its answer deletes the cookie. A sealed text of one step does not open in another one.
+
+A consent gives one complete sign-in. The row of the consent is written with the grant, and a second sign-in of the same consent is refused.
+
+A registration has no end. A client cannot see that its id ended before it sends a person to `/authorize`, where the browser cannot go back to it.
+
+A registration has at most 16 KiB, and its name and redirect URIs at most 2 KiB. The `state`, the scope and the redirect URI of a sign-in have about 2.5 KiB: a browser keeps no cookie over 4 KiB.
+
 ## The refresh
 
 Each grant keeps the refresh token that the issuer gave at the sign-in. Each refresh of a token of aula-cloud first refreshes at the issuer, and keeps the new refresh token of the issuer.
@@ -54,7 +73,8 @@ An MCP client can register with the URL alone. The company manages one confident
 
 ## Consequences
 
-- The database has the clients, the grants and the tokens. It has only the SHA-256 of each secret, code and token of aula-cloud. The one exception is the PKCE verifier of a sign-in that is not complete: the server sends it to the issuer.
-- The refresh token of the issuer is encrypted (AES-256-GCM), with a key that comes from the client secret (HKDF). The database and its backups do not have the secret. After a change of the secret, each MCP client signs in again.
+- The database has the grants and the tokens. It has only the SHA-256 of each secret, code and token of aula-cloud.
+- The refresh token of the issuer is encrypted (AES-256-GCM-SIV), with a key that comes from the client secret (HKDF). The database and its backups do not have the secret. After a change of the secret, each MCP client registers and signs in again.
+- The server has no list of the registered clients, and cannot end one registration. A client gets nothing with its registration alone: a person must allow it and sign in.
 - The client of the app at the issuer is confidential (`OIDC_CLIENT_SECRET`), and has the refresh tokens on.
 - The consent page is a page of the web app. It shows the name that the client registered and the host that gets the tokens.

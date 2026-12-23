@@ -35,7 +35,7 @@ pub async fn login(
 ) -> Result<Response, Failure> {
     let state = random()?;
     let verifier = random()?;
-    let issuer = Issuer::discover(&server.settings, &server.http).await?;
+    let issuer = Issuer::discover(&server).await?;
     let mut answer = found(issuer.sign_in(&state, &verifier).as_str())?;
     // state and verifier are base64url: they have no ".".
     let next = back_to(parameter(query.as_deref(), "next").as_deref());
@@ -69,7 +69,7 @@ pub async fn callback(
     let Some(code) = parameter(query, "code") else {
         return Ok(text(StatusCode::BAD_REQUEST, "the issuer gave no code"));
     };
-    let issuer = Issuer::discover(&server.settings, &server.http).await?;
+    let issuer = Issuer::discover(&server).await?;
     let person = match issuer.tokens(&code, verifier).await? {
         Ok(tokens) => tokens.person,
         Err(Refused(reason)) => return Ok(text(StatusCode::FORBIDDEN, reason)),
@@ -102,7 +102,7 @@ pub async fn callback(
 /// would sign it in again at once.
 pub async fn sign_out(app: WebApp, request: Request, _: SignOut) -> Result<Reply, Reply> {
     let server = &app.server;
-    let issuer = Issuer::discover(&server.settings, &server.http).await?;
+    let issuer = Issuer::discover(server).await?;
     let id = id_of(cookie(&request.headers, SESSION).unwrap_or_default());
     sqlx::query!("DELETE FROM sessions WHERE id = ?", id).execute(&server.database).await?;
     let mut headers = HeaderMap::new();

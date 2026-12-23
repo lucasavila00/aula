@@ -19,8 +19,8 @@ use crate::server::{Server, router};
 use crate::settings::{Limits, Origin, Settings, Sources};
 use crate::web_app::WebApp;
 
-struct Install {
-    server: Arc<Server>,
+pub struct Install {
+    pub server: Arc<Server>,
     folder: TempDir,
 }
 
@@ -28,6 +28,11 @@ const ANA: &str = "ana@example.com";
 
 impl Install {
     async fn new() -> Self {
+        Self::with(|_| ()).await
+    }
+
+    /// An install whose settings `change` changed.
+    pub async fn with(change: impl FnOnce(&mut Settings)) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let origin = |url: &str| Origin {
             url: url.to_owned(),
@@ -45,7 +50,7 @@ impl Install {
             card: String::new(),
         };
         let one = NonZeroU32::MIN;
-        let settings = Settings {
+        let mut settings = Settings {
             app,
             media: origin("http://media.test"),
             issuer: "http://issuer.test".to_owned(),
@@ -63,6 +68,7 @@ impl Install {
             },
             sources: Sources::default(),
         };
+        change(&mut settings);
         let server = Server::open(settings, web_app).await.unwrap();
         let id = format!("{:x}", Sha256::digest("ana"));
         sqlx::query(r#"INSERT INTO sessions (id, "user", email, expires_at) VALUES (?, ?, ?, ?)"#)
