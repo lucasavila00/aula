@@ -4,8 +4,8 @@ import type { Listing } from "aula-engine";
 import { library, series, video } from "../fixtures/listing.ts";
 import { openPage, shown, type TestPage } from "../fixtures/page.ts";
 
-// The pages of the list (#1642): the landing page of a library, the page of a series, the
-// links up and to the next playlist.
+// The pages of the list (#1642): the landing page of a library, the page of a series, the links
+// up.
 
 let open: TestPage | null | undefined = null;
 afterEach(() => {
@@ -81,7 +81,7 @@ test("the cards and the series links point at their pages under the root of the 
   expect(element(".landing .play-first").getAttribute("href")).toBe("/site/first/");
 });
 
-test("the way up and the way on: a video of a library goes up to the page of its playlist, which goes up to all videos and on to the next playlist; the last playlist has no next", async () => {
+test("the way up: a video of a library goes up to the page of its playlist, which goes up to all videos", async () => {
   open = await listed("short/", LIBRARY);
   shown(() => {
     open?.page.pick("short");
@@ -93,9 +93,4 @@ test("the way up and the way on: a video of a library goes up to the page of its
   expect(texts(".playlist-page h1", null)).toEqual(["Basics"]);
   expect(texts(".playlist-page .item .title", null)).toEqual(["1. First", "2. Short"]);
   expect(element(".playlist-page .up-link").getAttribute("href")).toBe("/site/");
-  expect(element(".playlist-page .next-playlist").getAttribute("href")).toBe("/site/embeds/");
-  open.root.unmount();
-  open = await listed("embeds/", LIBRARY, "list");
-  expect(texts(".playlist-page h1", null)).toEqual(["Embeds"]);
-  expect(document.querySelector(".playlist-page .next-playlist")).toBeNull();
 });

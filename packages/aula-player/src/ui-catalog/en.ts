@@ -203,14 +203,10 @@ export const ENGLISH_CATALOG = {
     allVideos: "All videos",
     playFirst: "Play the first video",
     play: "Play",
-    nextPlaylist: "Next playlist: {title}",
     previousVideos: "Previous videos of {series}",
     moreVideos: "Next videos of {series}",
     playlistsCount: { one: "{count} playlist", other: "{count} playlists" },
     videosCount: { one: "{count} video", other: "{count} videos" },
     chaptersCount: { one: "{count} chapter", other: "{count} chapters" },
-  },
-  next: {
-    label: "Next: {position}. {title}",
   },
 };

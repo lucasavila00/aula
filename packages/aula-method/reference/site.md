@@ -35,7 +35,7 @@ export default AulaLibrary({ id: "course", title: "A Course", series: [basics, e
 - To keep a video out of the site, remove its line from `videos` and its import.
 - The `id` of a video or a series is its URL. The ids of a repository are one namespace: two with one id are an error. Titles can repeat.
 - The number of a video is its place in its series. Do not write a number in a title.
-- The page of a video has a link up to the page of its series. "Next" is the next video of the series, then the first video of the next series.
+- The page of a video has a link up to the page of its series.
 
 ## The settings
 
