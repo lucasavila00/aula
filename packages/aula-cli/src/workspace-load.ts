@@ -25,6 +25,7 @@ import {
   SOURCE_PREFIX,
   type WorkspaceBundle,
   type DeclaredModules,
+  type EsbuildCapability,
   loadBuiltVideos,
   type LoadedWorkspace,
   type LoadFile,
@@ -50,7 +51,7 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 
-import { getBundlerMemoized, diskTree, type DiskTree } from "./bundler.ts";
+import { diskTree, type DiskTree } from "./disk-tree.ts";
 import type { RepositoryModulesCapability } from "./capabilities.ts";
 
 import { tempFolder } from "./temp.ts";
@@ -124,7 +125,9 @@ const getRepositoryCacheMemoized = (capabilities: Capabilities<RunStorageCapabil
 
 /** Builds and writes the bundle of the repository `folder` for the scratch folder of a prepared repository. */
 async function prepareRepository(
-  capabilities: Capabilities<FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability>,
+  capabilities: Capabilities<
+    EsbuildCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability
+  >,
   folder: string,
   tree: DiskTree,
   treeRoot: string,
@@ -132,12 +135,7 @@ async function prepareRepository(
   key: string,
 ): Promise<Either<Diagnostic[], PreparedRepository>> {
   const withEntry = declaredEntryTree(tree, modules);
-  const bundled = await bundleWorkspace(
-    getBundlerMemoized(capabilities),
-    withEntry,
-    path.basename(folder),
-    REPOSITORY_ENTRY,
-  );
+  const bundled = await bundleWorkspace(capabilities, withEntry, path.basename(folder), REPOSITORY_ENTRY);
   if (bundled._tag === "Left") return bundled;
   const { bundle, inputs } = bundled.right;
   const entry = (await withEntry.read(REPOSITORY_ENTRY)) ?? fault("the repository has no entry", "report it");
@@ -181,7 +179,9 @@ async function prepareRepository(
 /** The bundle of the repository of `folder`: one time in the run for its declared modules, with its
  * files written to a scratch folder and mapped back through their source maps. */
 async function getPreparedRepository(
-  capabilities: Capabilities<FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability>,
+  capabilities: Capabilities<
+    EsbuildCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability
+  >,
   folder: string,
   tree: DiskTree,
   treeRoot: string,
@@ -202,7 +202,12 @@ async function getPreparedRepository(
  * not exist, and the errors of the bundle. The bundle is built one time in the run. */
 export async function withRepository<T>(
   capabilities: Capabilities<
-    AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability
+    | AssetsCapability
+    | EsbuildCapability
+    | FsCapability
+    | RepositoryModulesCapability
+    | RunStorageCapability
+    | SiteCapability
   >,
   repository: string,
   folder: string,
@@ -460,7 +465,12 @@ interface ResolvedRepository {
  * `chapter-static-import` errors (ADR 16). */
 export async function resolveRepositoryProjects(
   capabilities: Capabilities<
-    AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability
+    | AssetsCapability
+    | EsbuildCapability
+    | FsCapability
+    | RepositoryModulesCapability
+    | RunStorageCapability
+    | SiteCapability
   >,
   repository: string,
 ): Promise<Either<Diagnostic[], ResolvedRepository>> {

@@ -11,7 +11,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import * as esbuild from "esbuild-wasm";
 import { expect, test } from "vitest";
 
 import { renderChapter, resolveChapters, videoRun } from "@beff/aula";
@@ -25,6 +24,7 @@ import {
 import {
   bundleWorkspace,
   declaredEntryTree,
+  type EsbuildCapability,
   loadBuiltVideos,
   REPOSITORY_ENTRY,
   type Tree,
@@ -170,13 +170,16 @@ test(
     let building = true;
     const channel = new MessageChannel();
     fakeNarrator(channel.port2);
-    const bundled = await bundleWorkspace(esbuild, tree, NAME, REPOSITORY_ENTRY);
-    if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
-    const bundle = bundled.right.bundle;
-    const fsCapabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
+    const programCapabilities = Capabilities.create<
+      AssetsCapability | EsbuildCapability | FsCapability | RunStorageCapability | TexCapability
+    >({
       ...tested,
+      esbuild: () => import("esbuild-wasm"),
       fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
     });
+    const bundled = await bundleWorkspace(programCapabilities, tree, NAME, REPOSITORY_ENTRY);
+    if (bundled._tag === "Left") throw new Error(bundled.left.map((d) => d.message).join("\n"));
+    const bundle = bundled.right.bundle;
 
     const send = buildHost(
       Capabilities.create<BuildWorkerIo>({
@@ -186,7 +189,7 @@ test(
         stage: () => undefined,
         // The files of the bundle, written as the commands write them.
         modules: await writtenBundle(
-          fsCapabilities,
+          programCapabilities,
           path.join(scratch, "bundle"),
           bundle.files,
           link,
@@ -224,7 +227,7 @@ test(
     ]);
 
     // aula export: the same project from the disk, on the same clock of each cue.
-    const capabilities = fsCapabilities;
+    const capabilities = programCapabilities;
     const exportModules = await writtenBundle(
       capabilities,
       path.join(scratch, "export"),

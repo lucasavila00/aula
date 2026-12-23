@@ -48,7 +48,14 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
-import { firstParagraph, type LoadedWorkspace, siteCode, type WorkspaceBundle, type LocalVideo } from "aula-project";
+import {
+  type EsbuildCapability,
+  firstParagraph,
+  type LoadedWorkspace,
+  siteCode,
+  type WorkspaceBundle,
+  type LocalVideo,
+} from "aula-project";
 import type { SiteBuilt, SiteContent, SiteFiles, SiteSource, SiteSourceVideo } from "aula-engine/site";
 import type { SiteCapability } from "aula-project/program";
 import type { NarratorCapability } from "aula-voice";
@@ -61,7 +68,7 @@ import type {
 } from "./capabilities.ts";
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/program";
-import { diskTree } from "./bundler.ts";
+import { diskTree } from "./disk-tree.ts";
 import { type CheckFinding, checkRepository } from "./commands.ts";
 import { listCues } from "./cloud-narration.ts";
 import { cliVersion, PACKAGE } from "./package.ts";
@@ -300,6 +307,7 @@ async function writeSite(
     | FsCapability
     | HostedFilesCapability
     | LogCapability
+    | EsbuildCapability
     | RepositoryModulesCapability
     | SiteCapability
   >,
@@ -375,6 +383,7 @@ type BuildCapabilities = Capabilities<
   | HostedFilesCapability
   | LogCapability
   | NarratorCapability
+  | EsbuildCapability
   | RepositoryModulesCapability
   | RunStorageCapability
   | SiteCapability

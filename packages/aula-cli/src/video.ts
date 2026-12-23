@@ -12,7 +12,7 @@ import type { Host, MediaSource, RunStorageCapability } from "aula-engine";
 import { diskPath, host as diskHost } from "aula-project/program";
 import type { FsCapability } from "aula-voice/program";
 
-import type { DiskTree } from "./bundler.ts";
+import type { DiskTree } from "./disk-tree.ts";
 
 const SELF = new URL(import.meta.url).pathname;
 

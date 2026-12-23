@@ -10,7 +10,8 @@ export {
   resolvePackage,
   siteCode,
 } from "./bundle.ts";
-export type { Bundle, BundledWorkspace, Bundler, BundleOutput, ImportMap, Tree, WorkspaceBundle } from "./bundle.ts";
+export type { Bundle, BundledWorkspace, BundleOutput, ImportMap, Tree, WorkspaceBundle } from "./bundle.ts";
+export type { EsbuildCapability } from "./bundler.ts";
 export { partFindings, repositoryFacts } from "./parts.ts";
 export { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 export { Parsers } from "./parsers.ts";

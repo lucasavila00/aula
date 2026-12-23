@@ -7,8 +7,6 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import * as esbuild from "esbuild-wasm";
-
 import type { Capabilities } from "@beff/diy";
 import { resolveChapters, videoRun, type ResolvedVideo } from "@beff/aula";
 import {
@@ -22,6 +20,7 @@ import {
 } from "aula-engine";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import { bundleWorkspace, SOURCE_PREFIX, type Tree, type WorkspaceBundle } from "../src/bundle.ts";
+import type { EsbuildCapability } from "../src/bundler.ts";
 import { writtenBundle } from "../src/program.ts";
 import { declaredEntryTree, loadBuiltVideos, REPOSITORY_ENTRY, workspaceHost } from "../src/workspace.ts";
 import type { FsCapability } from "aula-voice/program";
@@ -51,7 +50,9 @@ function diskTree(): Tree {
   };
 }
 
-type LoadCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>;
+type LoadCapabilities = Capabilities<
+  AssetsCapability | EsbuildCapability | FsCapability | RunStorageCapability | TexCapability
+>;
 
 /** The project `videoId` (or the first video) of the repository `folder` (`loadFixtures`), and the host
  * of its files. */
@@ -94,7 +95,7 @@ export async function loadFixtures(
     warningsAreErrors: false,
   };
   const bundled = await bundleWorkspace(
-    esbuild,
+    capabilities,
     declaredEntryTree(tree, modules),
     path.basename(repository),
     REPOSITORY_ENTRY,

@@ -21,6 +21,7 @@ import {
 } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
 import { getCueBuildMemoized, cueKeyOf, type NarratorCapability, type Speech, warpedSpeech } from "aula-voice";
+import type { EsbuildCapability } from "aula-project";
 import type { SiteCapability } from "aula-project/program";
 import type { FsCapability } from "aula-voice/program";
 import { texts } from "aula-video";
@@ -59,7 +60,12 @@ async function answer(
 
 export async function listCues(
   capabilities: Capabilities<
-    AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability
+    | AssetsCapability
+    | EsbuildCapability
+    | FsCapability
+    | RepositoryModulesCapability
+    | RunStorageCapability
+    | SiteCapability
   >,
   cwd: string,
   folder: string,

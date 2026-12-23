@@ -65,7 +65,7 @@ import {
   type VideoTimeline,
   videoTimeline,
 } from "aula-video";
-import { thumbnailModule, thumbnailScene } from "aula-project";
+import { type EsbuildCapability, thumbnailModule, thumbnailScene } from "aula-project";
 import { diskPath, type SiteCapability } from "aula-project/program";
 import type { FsCapability } from "aula-voice/program";
 import type { DrawCapability, EnvCapability, FfmpegCapability, RepositoryModulesCapability } from "./capabilities.ts";
@@ -278,6 +278,7 @@ export async function checkRepository(
     | FsCapability
     | RunStorageCapability
     | LogCapability
+    | EsbuildCapability
     | RepositoryModulesCapability
     | SiteCapability
   >,
