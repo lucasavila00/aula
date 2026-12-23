@@ -78,11 +78,3 @@ fn an_unknown_format_is_a_problem_that_names_the_formats() {
     let found = probe_clip(b"just some text, not a media file").unwrap_err();
     assert!(found.starts_with("has an unknown format: aula plays MP4"), "{found}");
 }
-
-#[test]
-fn a_file_above_the_limit_is_a_problem() {
-    assert_eq!(
-        probe_clip(&vec![0; MAX_CLIP_BYTES + 1]),
-        Err("is 50.0 MB, and the limit is 50.0 MB".into())
-    );
-}

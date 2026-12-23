@@ -36,7 +36,7 @@ const example = (name: string): Uint8Array => new Uint8Array(readFileSync(new UR
 
 const text = (value: string): Uint8Array => new TextEncoder().encode(value);
 
-/** The limit of the size of a picture file (`MAX_PICTURE_BYTES` of crates/aula-media). */
+/** The limit of the size of a picture file (`FileUse::too_big` of crates/aula-media). */
 const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
 
 const theme: m.ThemePart = {

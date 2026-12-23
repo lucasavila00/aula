@@ -1239,9 +1239,9 @@ interface engine {
   /// The check of the file `path` (from the repository of the run) for `used`, what takes it:
   /// `m.Image`, `embed` (its clip), `embed image` (the picture of a sound) or `fonts` (a font of a
   /// theme): the error `asset-kind` when its extension is not one that `used` takes, else
-  /// `asset-missing` when it is not there (`found` false), else none. With no place: the host
-  /// puts it at the line of the use.
-  check-file: func(used: string, path: string, found: bool) -> option<diagnostic>;
+  /// `asset-missing` when it is not there (no `size`), else `asset-file` when its `size` in bytes is
+  /// over the limit of `used`, else none. With no place: the host puts it at the line of the use.
+  check-file: func(used: string, path: string, size: option<u64>) -> option<diagnostic>;
   /// The same for the `image` of an `embed` (a PNG or JPEG file).
   probe-clip-image: func(path: string, bytes: list<u8>) -> result<_, diagnostic>;
   /// A time of a chapter or of a video: its audio sample, and its seconds. Rust makes `seconds`.

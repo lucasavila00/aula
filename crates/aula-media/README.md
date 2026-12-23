@@ -3,8 +3,8 @@
 <!-- cargo-rdme start -->
 
 What a file of a video is, from its bytes: a picture of `m.Image` (`probe_picture`) or a
-clip of `embed` (`probe_clip`), and the extensions that each use of a file takes (`FileUse`). Each reads only the header: its format, its size or its
-length, and why aula cannot use it.
+clip of `embed` (`probe_clip`). Each reads only the header: its format, its size in pixels or its
+length, and why aula cannot use it. `FileUse` has the extensions and the most bytes of each use of a file.
 
 It is a separate crate because the CLI and the web app give the same bytes and get the same
 answer: the length is the one in the header, so every command gets the same number. A

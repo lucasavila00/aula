@@ -12,8 +12,8 @@
 // (`unknownFile`), at the line of the import.
 //
 // The host names the file from the repository of the run (`Host.name`) and reads it (`Host.media`).
-// `resolveAsset` has the engine check the kind of the file for its use (`check-file`) and reads
-// it; each of its errors is at the line of the use.
+// `resolveAsset` has the engine check the kind and the size of the file for its use (`check-file`)
+// before the read; each of its errors is at the line of the use.
 
 import type { Capabilities } from "@beff/diy";
 
@@ -128,15 +128,12 @@ interface AssetHost {
   media?: ((path: string) => MediaSource | undefined | null) | null | undefined;
 }
 
-/** A resolved file: its path from the repository of the run, its size and its bytes. */
+/** A resolved file: its path from the repository of the run, and its bytes. */
 export interface ResolvedAsset {
   /** The path from the repository of the run (`node_modules/<name>/…` for a file of a package outside
    * the repository). */
   readonly path: string;
-  readonly size: number;
   read(): Uint8Array;
-  /** An error of this file (its content, or its kind for the use), at the line of the use. */
-  fail(code: string, message: string, hint?: string | null | undefined): Diagnostic;
   /** `d`, an error of this file that the engine found (with no place), at the line of the use. */
   at(d: Diagnostic): Diagnostic;
 }
@@ -190,7 +187,8 @@ export function notAsset(use: string, value: unknown): { message: string; hint: 
 }
 
 /** The file of `value` (an asset) that `use` takes at the call `used`: the resolved file, or the
- * error at the line of the call. The engine checks its kind for the use, and that it is there. */
+ * error at the line of the call. The engine checks its kind for the use, that it is
+ * there, and its size, before the read. */
 export function resolveAsset(
   capabilities: Capabilities<RunStorageCapability>,
   place: AssetPlace,
@@ -223,10 +221,10 @@ export function resolveAsset(
   const path = host.name(value.file) ?? value.file;
   const source = host.media?.(path);
   const at = (d: Diagnostic): Diagnostic => fail(d.code ?? "asset-file", d.message, d.hint);
-  const problem = getEngine(capabilities).engine.checkFile(use, path, source != null);
+  const problem = getEngine(capabilities).engine.checkFile(use, path, source == null ? null : BigInt(source.size));
   if (problem != null) return at(problem);
   if (source == null) return fault(`no file ${path} after its check`);
-  return { path, size: source.size, read: () => source.read(), fail, at };
+  return { path, read: () => source.read(), at };
 }
 
 /** True when a value is a diagnostic, not a resolved file. */
