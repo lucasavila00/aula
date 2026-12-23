@@ -137,7 +137,7 @@ The host writes a JSON array to `missing.json` with one `MissingCue` for each di
 aula narrate missing.json out --narrator-url http://narration
 ```
 
-The CLI checks every requested hash. It makes audio locally for local voice IDs. For an ID that starts with `cloud-`, the CLI sends one sentence as UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. URL-encode the ID, including any slash. The CLI sends each sentence of each cue of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its words of `plain` that are not empty, with one space between them. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
+The CLI checks every requested hash. It makes the audio of a local voice ID itself, and that of `cloud-aula/<name>`, which is the voice `aula/<name>`. For another ID that starts with `cloud-`, the CLI sends one sentence as UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. URL-encode the ID, including any slash. The CLI sends each sentence of each cue of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its words of `plain` that are not empty, with one space between them. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
 
 The CLI writes one finished cue to `out/<hash>` for each request. A failed command or a missing output fails the build. The host must store and serve each cue unchanged. The player from the same aula release decodes it.
 

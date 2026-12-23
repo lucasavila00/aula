@@ -1,4 +1,4 @@
-// The speech of a voice that gives no word times (ADR 03): the Phonon voices, and the cloud voice
+// The speech of a voice that gives no word times (ADR 03): the Phonon voices, local and
 // on aula-cloud. The voice speaks each sentence of the cue (`sound`), aula-voice speaks the same
 // cue (the reference), and the engine (`warpedSpeech`) paces the sounds as for every voice and
 // maps the start of each word of the reference to the speech of the voice. The start of each

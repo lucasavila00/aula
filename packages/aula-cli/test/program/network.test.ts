@@ -119,6 +119,7 @@ async function online() {
   };
   return {
     run,
+    key,
     server,
     setCloud,
     narrate,
@@ -162,10 +163,13 @@ test("build --copy-cdn puts the files of the voices in the site", { tags: ["prog
 test("narrate writes the cues of a list", { tags: ["program"], timeout: 60_000 }, async () => {
   await using made = await online();
   // `narrate` has no repository: its downloads would come from aula's host. The cache has the files.
-  const args = await made.narrate("cloud-aura2/pandora", "aula/george", "phonon/maeve");
+  const args = await made.narrate("cloud-aura2/pandora", "aula/george", "phonon/maeve", "cloud-aula/george");
   const narrated = await made.run(args, made.kept, {});
-  expect([narrated.code, narrated.files.size]).toEqual([0, 3]);
-  // Only the voice of the cloud asks the narration service.
+  expect([narrated.code, narrated.files.size]).toEqual([0, 4]);
+  // The cloud voice of aula is the voice of aula.
+  const george = async (voice: string) => narrated.files.get(`speech/${await cueHash(voice, made.key)}`);
+  expect(await george("cloud-aula/george")).toEqual(await george("aula/george"));
+  // Only a cloud voice of another provider asks the narration service.
   expect(made.server.taken()).toEqual([expect.stringMatching(/^POST \/speech\?voice=\S+ text\/plain/)]);
 });
 
