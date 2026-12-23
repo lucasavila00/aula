@@ -243,6 +243,7 @@ async fn a_project_with_a_version_and_a_draft() {
     install.clone_of_finance();
     install.sql("INSERT INTO repository_names VALUES ('finance', 'Finance course')").await;
     install.sql("INSERT INTO drafts VALUES ('finance', 'ana/bonds', 'Two bonds')").await;
+    install.sql("INSERT INTO drafts VALUES ('finance', 'ana/more-bonds', 'More bonds')").await;
 
     // Before the first publish.
     let first = install.commit("ana/bonds", "first");
@@ -271,9 +272,9 @@ async fn a_project_with_a_version_and_a_draft() {
     let main = main.as_str();
     let chapters = json!([chapter("one", "a")]);
     install.passed("main", main, "2026-12-02T10:00:00.000Z", chapters).await;
-    let second = install.commit("ana/bonds", "second");
+    let second = install.commit("ana/more-bonds", "second");
     let chapters = json!([chapter("one", "a b"), chapter("two", "c")]);
-    install.passed("ana/bonds", &second, "2026-12-03T10:00:00.000Z", chapters).await;
+    install.passed("ana/more-bonds", &second, "2026-12-03T10:00:00.000Z", chapters).await;
 
     // The published videos, and the top bar.
     let (_, props) = install.page("/").await;
@@ -296,12 +297,21 @@ async fn a_project_with_a_version_and_a_draft() {
     });
     assert_eq!(props["project"], head);
 
-    // The draft.
+    // The published draft, and the new draft that starts from its commit.
     let (_, props) = install.page("/projects/finance/drafts").await;
     assert_eq!(props["project"], head);
-    assert_eq!(props["branches"][0]["name"], "Two bonds");
-    assert_eq!(props["branches"][0]["check"], json!({ "state": "passed" }));
-    let (component, props) = install.page("/projects/finance/drafts/ana/bonds").await;
+    let branches = props["branches"].as_array().unwrap();
+    assert_eq!(branches.len(), 2);
+    for (branch, name, state) in
+        [("ana/bonds", "Two bonds", "published"), ("ana/more-bonds", "More bonds", "open")]
+    {
+        let row = branches.iter().find(|row| row["branch"] == branch).unwrap();
+        assert_eq!((&row["name"], &row["state"]), (&json!(name), &json!(state)));
+        assert_eq!(row["check"], json!({ "state": "passed" }));
+    }
+    let (_, props) = install.page("/projects/finance/drafts/ana/bonds").await;
+    assert_eq!((&props["state"], &props["version"]), (&json!("published"), &json!(1)));
+    let (component, props) = install.page("/projects/finance/drafts/ana/more-bonds").await;
     assert_eq!(component, "Branch");
     let base = json!({ "kind": "version", "number": 1, "commit": main });
     assert_eq!((&props["base"], &props["author"]), (&base, &json!("Ana")));
@@ -338,10 +348,10 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!((component.as_str(), &props["status"]), ("Error", &json!(404)));
 
     // The commits and the builds.
-    let (_, props) = install.page("/projects/finance/commits/ana/bonds").await;
+    let (_, props) = install.page("/projects/finance/commits/ana/more-bonds").await;
     assert_eq!((&props["commits"][1]["hash"], &props["hasMore"]), (&json!(first), &json!(false)));
     let (_, props) = install.page(&format!("/projects/finance/commit/{second}")).await;
-    assert_eq!((&props["name"], &props["retryable"]), (&json!("Two bonds"), &json!(true)));
+    assert_eq!((&props["name"], &props["retryable"]), (&json!("More bonds"), &json!(true)));
     let (_, props) = install.page("/builds").await;
     assert_eq!(props["builds"].as_array().unwrap().len(), 3);
     let (_, props) = install.page("/projects/finance/builds").await;
@@ -365,28 +375,28 @@ async fn a_project_with_a_version_and_a_draft() {
     let drafts = json!("/projects/finance/drafts");
     let (_, props) = install.page(&format!("/r/finance/@{second}/")).await;
     assert_eq!(props["title"], "Finance course");
-    let draft = json!({ "state": "open", "href": "/projects/finance/drafts/ana/bonds" });
+    let draft = json!({ "state": "open", "href": "/projects/finance/drafts/ana/more-bonds" });
     assert_eq!((&props["bar"]["up"]["href"], &props["bar"]["draft"]), (&drafts, &draft));
     assert_eq!(install.get("/r/finance/").await.0, StatusCode::SEE_OTHER);
     assert_eq!(install.get("/r/finance/none/").await.0, StatusCode::NOT_FOUND);
 
     // The Code tab.
-    let (_, props) = install.page("/projects/finance/blob/ana/bonds/videos/index.ts").await;
+    let (_, props) = install.page("/projects/finance/blob/ana/more-bonds/videos/index.ts").await;
     let location = json!({
-        "repo": "finance", "ref": "ana/bonds", "path": "videos",
+        "repo": "finance", "ref": "ana/more-bonds", "path": "videos",
         "file": "videos/index.ts",
     });
     assert_eq!(props["location"], location);
     assert_eq!(install.api("/_sdk/refs").await["defaultBranch"], "main");
     assert_eq!(install.api("/_sdk/paths?ref=main").await, json!(["videos/index.ts"]));
-    let log = install.api("/commits?ref=ana/bonds&limit=1").await;
+    let log = install.api("/commits?ref=ana/more-bonds&limit=1").await;
     assert_eq!((&log[0]["hash"], &log[0]["parents"]), (&json!(second), &json!([first])));
     let tree = install.api(&format!("/tree/{}", log[0]["treeHash"].as_str().unwrap())).await;
     assert_eq!((&tree[0]["type"], &tree[0]["mode"]), (&json!("tree"), &json!("40000")));
     assert_eq!(install.api("/commits?limit=0").await["code"], 10100);
     assert_eq!(install.api(&format!("/commit/{}", "0".repeat(40))).await["code"], 10200);
     let api = "/api/artifacts/namespaces/default/repos/finance";
-    let raw = format!("{api}/raw/ana%2Fbonds/videos/index.ts");
+    let raw = format!("{api}/raw/ana%2Fmore-bonds/videos/index.ts");
     let answer = install.send(&raw, &[("cookie", "aula-session=ana")]).await;
     assert_eq!(answer.headers()[header::CONTENT_TYPE], "text/plain;charset=utf-8");
     assert_eq!(answer.headers()[header::CACHE_CONTROL], "private, no-store");
