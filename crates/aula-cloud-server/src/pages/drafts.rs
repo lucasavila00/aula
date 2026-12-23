@@ -8,7 +8,7 @@ use aula_cloud_contract::{
     CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, DiffFromKind, RepositoryPath,
     VideoDiffProps,
 };
-use aula_git_server::{CommitId, DraftState, Version};
+use aula_git_server::{CommitId, DraftState};
 use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
@@ -36,11 +36,10 @@ fn video_href(repository: &str, branch: &str, video: &str) -> String {
 /// The state of a draft.
 pub fn state_of(
     project: &Project,
-    versions: &[Version],
     branch: &str,
     head: &CommitId,
 ) -> aula_cloud_contract::DraftState {
-    match project.refs.state(versions, branch, head) {
+    match project.refs.state(branch, head) {
         DraftState::Open => aula_cloud_contract::DraftState::Open,
         DraftState::Published => aula_cloud_contract::DraftState::Published,
         DraftState::Closed => aula_cloud_contract::DraftState::Closed,
@@ -61,7 +60,6 @@ pub async fn drafts(
 ) -> Result<BranchesProps, Reply> {
     let view = View::of(&app, &request).await?;
     let project = view.project(&path.repository)?;
-    let versions = project.versions()?;
     let names = app.server.draft_names(&project.id).await?;
     let mut branches = Vec::new();
     for (branch, head) in project.drafts() {
@@ -71,7 +69,7 @@ pub async fn drafts(
         branches.push(BranchRow {
             name: name_of(&names, branch),
             branch: branch.to_owned(),
-            state: state_of(&project, &versions, branch, head),
+            state: state_of(&project, branch, head),
             check: app.server.check(&builds)?,
             updated: relative_time(&time),
             time,
@@ -79,7 +77,7 @@ pub async fn drafts(
     }
     // The branches are in the order of their names, and the sort keeps it for the same time.
     branches.sort_by(|a, b| b.time.cmp(&a.time));
-    let head = view.head_of(&project, &versions).await?;
+    let head = view.head_of(&project).await?;
     Ok(BranchesProps { bar: view.bar_of_project(), project: head, branches })
 }
 
@@ -133,9 +131,7 @@ pub async fn draft_page(
     let changes = server.changes(&project, &base, commit, None, href).await?;
     let author = reading(|| project.commit(head))?.map(|commit| commit.author);
     let squashed = reading(|| project.squashed(head, &versions))?;
-    let version = versions
-        .iter()
-        .find(|version| version.draft == branch && version.source.as_str() == commit);
+    let version = versions.iter().find(|version| version.draft == branch);
     let site = passed.map(|build| server.site(build)).transpose()?.flatten();
     Ok(BranchProps {
         bar: view.bar_in_project(repository, drafts_href(repository)),
@@ -144,7 +140,7 @@ pub async fn draft_page(
         commit: commit.to_owned(),
         time: author.as_ref().map(|author| iso_time(author.time)).unwrap_or_default(),
         author: author.map(|author| author.name).unwrap_or_default(),
-        state: state_of(&project, &versions, branch, head),
+        state: state_of(&project, branch, head),
         version: version.map(|version| version.number),
         check: server.check(&builds)?,
         retryable: retryable(&builds),

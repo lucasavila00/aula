@@ -7,7 +7,6 @@ use aula_cloud_contract::{
     ProjectCounts, ProjectErrors, ProjectHead, Published, RepositoryPath, RepositoryProps,
     RepositoryRow, Series, SiteRoot, VideosProps,
 };
-use aula_git_server::Version;
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
@@ -27,7 +26,7 @@ pub async fn videos_page(view: &View, errors: ProjectErrors) -> Result<VideosPro
         let project = view.project(id.as_str())?;
         repositories.push(RepositoryRow {
             published: published(&view.server, &project).await?,
-            open_drafts: project.open_drafts(&project.versions()?),
+            open_drafts: project.open_drafts(),
             repository: project.id,
             name: project.name,
         });
@@ -47,22 +46,22 @@ pub async fn repository(
     let published = published(&app.server, &project).await?;
     Ok(RepositoryProps {
         bar: view.bar_of_project(),
-        project: head_of(&project, &published, &project.versions()?),
+        project: head_of(&project, &published),
         connector: view.connector(),
         kind: published.kind,
         series: published.series,
     })
 }
 
-/// The head of a tab of a project, from what `published` gives and the versions of the project.
-pub fn head_of(project: &Project, published: &Published, versions: &[Version]) -> ProjectHead {
+/// The head of a tab of a project, from what `published` gives.
+pub fn head_of(project: &Project, published: &Published) -> ProjectHead {
     let videos = published.series.iter().map(|series| series.videos.len()).sum();
     let playlists = (published.kind != SiteRoot::Video).then_some(published.series.len());
     ProjectHead {
         id: project.id.clone(),
         name: project.name.clone(),
         counts: ProjectCounts { playlists, videos },
-        open_drafts: project.open_drafts(versions),
+        open_drafts: project.open_drafts(),
     }
 }
 

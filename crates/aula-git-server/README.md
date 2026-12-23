@@ -41,6 +41,11 @@ fn main() -> ExitCode {
 The hook checks the push while git keeps its new objects apart, so a push that it refuses leaves
 nothing. When two pushes of one draft pass the hook at the same time, git moves the ref for one. The
 objects of the other stay with no ref until the garbage collection of git deletes them.
+
+A person can publish a draft after the hook accepts a push to it and before git moves the ref. The
+draft then has the commits of that push, and the version does not. The draft stays published, and
+the refusal of the next push gives the commands that put these commits too in a new draft.
+
 Git's own answer to a refusal is only `pre-receive hook declined`. The hook writes the reason in a
 file of the request, and the server puts it in the answer, next to the name of the ref.
 

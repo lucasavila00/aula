@@ -492,7 +492,8 @@ data! {
         pub narrator: String,
         pub pre_narrators: Vec<String>,
     }
-    /// The state of a draft: open, or ended by a Publish or a Close. A push of new commits opens it again.
+    /// The state of a draft: open, or ended by a Publish or a Close. A push of new commits opens
+    /// a closed draft again. A published draft takes no more commits.
     pub enum DraftState { Open, Published, Closed }
 
     // What a commit changes.
@@ -778,7 +779,7 @@ data! {
         /// The time of the head commit (ISO 8601).
         pub time: String,
         pub state: DraftState,
-        /// The version that published the head, or null.
+        /// The version that the draft is, or null when it is not published.
         pub version: Option<usize>,
         pub check: Check,
         /// The builds of the head commit, newest first.

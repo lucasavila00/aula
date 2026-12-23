@@ -34,7 +34,7 @@ Only the following refs are allowed. Before the first publish, `main` can be abs
 | `refs/archive/<draft>/published-<version>` | The head of the draft when it was published as version `<version>`. | A publish makes it. It never moves. |
 | `refs/archive/<draft>/closed-<unix seconds>` | The head of the draft when it was closed at `<unix seconds>`. | A close makes it. It never moves. |
 
-Publish and Close keep the draft branch and archive its head. A later push to the draft reopens it. No ref is ever deleted. A ref moves only forward: its new commit has its old commit in its history.
+Publish and Close keep the draft branch and archive its head. A published draft is finished: a push to it is refused. A push to a closed draft opens it again. No ref is ever deleted. A ref moves only forward: its new commit has its old commit in its history.
 
 ## A push
 
@@ -48,6 +48,7 @@ The server reports a refused ref with `ng` and a token error with `ERR`. The tab
 | Not main | The ref is not `refs/heads/main`, and not below `refs/heads/main/`. | The ref is `refs/heads/main` or, for example, `refs/heads/main/fix`. | `main is protected: push a draft, and a person publishes it in the web app` |
 | A branch | The ref starts with `refs/heads/`. | The ref is a tag or another kind of ref. | `push a draft: a ref of refs/heads/` |
 | No delete | The push gives the draft a new commit. | The push deletes the draft. | `a draft is never deleted: close it in the app` |
+| Not published | The draft has no ref `refs/archive/<draft>/published-<version>`. | The draft is published. | `the draft <draft> is published as version <version>, so it takes no more commits. Put your new commits in a new draft: …` and the [commands](#a-push-to-a-published-draft) |
 | Forward only | The new commit has the old head of the draft in its history. | The new commit does not have the old head. This is a force push, or a new draft with a name that is already used. | `the draft <draft> has commits that this push does not have: merge them (git pull --no-rebase) and push again, or push to a new name, for example <draft>-2` |
 | Free name | No draft is a folder of the name, and the name is not a folder of a draft. | For example, the push is of `maria/two-columns`, and the draft `maria` exists. | `git cannot have the draft <draft> and the draft <other>: push to a new name, for example <name>` |
 | Committer | The committer email of each new commit is the email of the token. The author is not checked. | A new commit has another committer email. | `commit <commit> has the committer <other>, but this token is for <email>. Run: git config user.email <email>, then amend the commit and push again.` |
@@ -55,9 +56,29 @@ The server reports a refused ref with `ng` and a token error with `ERR`. The tab
 | One token | The request has one `Authorization` header. | The request has two `Authorization` headers. | `this request has two Authorization headers. A clone keeps one token: …` |
 | Token | The token is valid. | The token is expired or wrong. | `the aula-cloud token of this clone expired. Call the tool remote of aula-cloud …` |
 
+### A push to a published draft
+
+The message has the commands that put the new commits in a new draft. They work as they are, in the clone that made the push:
+
+```text
+the draft ana/bonds is published as version 7, so it takes no more commits. Put your new commits in a new draft:
+git fetch origin
+git switch -c ana/bonds-2 9c41d08
+git rebase --onto origin/main 3f2a91c
+git push origin ana/bonds-2
+```
+
+| Part | Value |
+| --- | --- |
+| `ana/bonds-2` | The first free name: `<draft>-2`, then `<draft>-3`, and so on. A name with a special character of the shell has quotes. |
+| `9c41d08` | The commit that the push sent. |
+| `3f2a91c` | The head of the draft that was published. `main` has its commits as one commit, so the rebase takes only the commits after it. |
+
+The message has no `git fetch` and no `git rebase` when the new commits have a merge, or when the push does not have the published head. The new draft then has the commits as they are.
+
 ## A publish
 
-A publish takes the reviewed draft head (`commit`) and the commit of `main` used for the diff (`base`, or `none` before the first publish). The base is the newest version whose commit or source is in the history of the draft. Both heads must still match. If `main` moved, merge it into the draft, push and review the new diff.
+A publish takes the reviewed draft head (`commit`) and the commit of `main` used for the diff (`base`, or `none` before the first publish). The base is the newest version whose commit or source is in the history of the draft. Both heads must still match. If `main` moved, merge it into the draft, push and review the new diff. A draft is published one time.
 
 A publish adds one commit to `main`. Only aula-cloud makes this commit. Nobody pushes it.
 
