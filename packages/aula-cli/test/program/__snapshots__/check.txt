@@ -101,11 +101,6 @@ bad-lexicon/thumbnail.ts
        fix: write `export default AulaThumbnail((theme) => ...)` and give one mobject: m.VGroup(a, b) for more
 bad-lexicon: 2 errors, 0 warnings, 0 open moves, 0 notes
 open: 0 errors, 0 warnings, 1 open moves, 0 notes
-held-picture/index.ts
-  4:23 warning[repository-layout]: the module rules.ts is not in a video folder or shared/
-       fix: move it into shared/ or the folder of a video, or make it the entry or the theme
-  4:23 warning[repository-import]: video held-picture: the module held-picture/index.ts imports rules.ts, outside held-picture/ and shared/
-       fix: import only files of held-picture/, shared/ and packages
-findings: 13 videos, 29 errors, 6 warnings, 1 open moves, 8 notes, 1 draft skipped
+findings: 13 videos, 29 errors, 4 warnings, 1 open moves, 8 notes, 1 draft skipped
 next: fix the first error of each file, then run aula check --video errors
 exit 1

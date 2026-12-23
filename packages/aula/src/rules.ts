@@ -17,6 +17,7 @@ import type {
   Pace,
   PictureFact,
   RegionFact,
+  RepositoryFacts,
   StageFacts,
   TextFact,
   TimedMove,
@@ -97,6 +98,13 @@ export function endsSentence(say: RawParagraphText["says"][number]): boolean {
   return engine().endsSentence(say.text);
 }
 
+/** True when `path` matches the glob pattern `pattern`, for a rule of the files of the repository:
+ * `*` is any text in one name, `**` is any folders, `?` is one character, `[a-z]` is one character
+ * of a set, and `{a,b}` is one of its parts. */
+export function matchesGlob(pattern: string, path: string): boolean {
+  return engine().matchesGlob(pattern, path);
+}
+
 /** A chapter on the narrator's clock: its pace (undefined when the narrator did not count its
  * words: an estimate) and each paragraph's clock. */
 export interface TimedChapter extends ChapterFacts {
@@ -139,6 +147,9 @@ export interface Hooks {
   timedChapter?: ((chapter: TimedChapter, report: Report) => void) | null | undefined;
   /** `aula check`: one call with the videos of the repository. */
   series?: ((videos: readonly VideoFacts[], report: Report) => void) | null | undefined;
+  /** `aula check` of whole videos (no chapter numbers): one call with the files of the repository, its
+   * modules and their imports. Give a finding the `place` of its file, module or import. */
+  repository?: ((repository: RepositoryFacts, report: Report) => void) | null | undefined;
 }
 
 /** The severity of a rule or of its setting: `"off"` removes the rule, `"warn"` reports its
@@ -182,7 +193,7 @@ export interface Rule<Options extends object = object> {
    * one. An option given in the theme wins for every language. */
   readonly languages?: Partial<Record<NarrationLanguage, Partial<Options>>> | null | undefined;
   /** aula calls it one time for each pass of a chapter (the order pass, the clock) and one time for
-   * the series hook. A rule that remembers something between two hooks keeps it in the closure. */
+   * the series hook and for the repository hook. A rule that remembers something between two hooks keeps it in the closure. */
   create(options: Options): Hooks;
 }
 
@@ -386,6 +397,33 @@ export function timedFindings(
   }
   if (chapter != null) {
     run.call("timedChapter", chapter.place, (hooks, report) => hooks.timedChapter?.(chapter, report));
+  }
+  return run.findings.list;
+}
+
+/** The rules of `videos` for a hook that runs one time for all of them: each rule of the theme of any
+ * of them (the first video with a rule of that id gives it). */
+export function rulesOf(
+  videos: readonly { readonly theme: { readonly rules: Readonly<Record<string, Rule>> } }[],
+): Readonly<Record<string, Rule>> {
+  const rules = new Map<string, Rule>();
+  for (const video of videos) {
+    for (const [id, rule] of Object.entries(video.theme.rules)) if (!rules.has(id)) rules.set(id, rule);
+  }
+  return Object.fromEntries(rules);
+}
+
+/** The findings of the `repository` hooks of the rules of `rules`, in the narration `language` of the
+ * repository. It asks for the facts (`read`) only when a rule has the hook. */
+export async function repositoryFindings(
+  rules: Readonly<Record<string, Rule>>,
+  language: NarrationLanguage,
+  read: () => Promise<RepositoryFacts>,
+): Promise<Diagnostic[]> {
+  const run = new Run(rules, undefined, language);
+  if (run.has("repository")) {
+    const facts = await read();
+    run.call("repository", undefined, (hooks, report) => hooks.repository?.(facts, report));
   }
   return run.findings.list;
 }

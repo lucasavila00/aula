@@ -1,4 +1,4 @@
-// A rule that reads the clock. It is not in shared/: `repository-layout` and `repository-import` find that.
+// A rule that reads the clock.
 import type { Rule } from "@beff/aula";
 
 /** A warning at each move with its seconds, and at each paragraph with the words that the

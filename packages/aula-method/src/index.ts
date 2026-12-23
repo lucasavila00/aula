@@ -19,6 +19,13 @@ export {
 } from "./rules/layout.ts";
 export { fastChapter, heldPictureSpeech, longParagraph, narrationWaits, slowMove } from "./rules/clock.ts";
 export { methodMissingSource, methodNoMechanism } from "./rules/method.ts";
+export {
+  fileNames,
+  type FileNamesOptions,
+  type NameStyle,
+  repositoryImport,
+  repositoryLayout,
+} from "./rules/repository.ts";
 export { musicSameBed, musicSameSeed } from "./rules/series.ts";
 export { embedNoSentence, heldPictureSays, noMetaphor, paragraphNoMove, sparsePictures } from "./rules/story.ts";
 export { method } from "./base.ts";
