@@ -4,22 +4,9 @@
 
 import type { Crash } from "aula-ui/crash";
 
-/** Where the player is in the video: the video second, and whether the viewer wants playback. */
-export interface Moment {
-  seconds: number;
-  plays: boolean;
-}
-
-/** What each event has: the id of the video of the page (null on a list), and the moment of the
- * video now (null when it is at its start and does not play). A handler that waits reads the
- * moment after its wait. */
-interface PlayerPlace {
-  video: string | null | undefined;
-  moment: () => Moment | null | undefined;
-}
-
-/** An event of the player: another page is open, or the file at the URL `file` did not load. */
-export type PlayerEvent = PlayerPlace & ({ kind: "page-opened" } | { kind: "file-missing"; file: string });
+/** An event of the player: another page is open, or the file at the URL `file` did not load. `plays`
+ * says if the viewer wants playback now: a handler that waits asks it after its wait. */
+export type PlayerEvent = { plays: () => boolean } & ({ kind: "page-opened" } | { kind: "file-missing"; file: string });
 
 /** The handler of a host. It gives true when it puts another page in place of this one: the player
  * then shows no error. */
@@ -35,12 +22,12 @@ export interface PlayerEvents {
   crashed(crash: Crash): void;
 }
 
-/** The events of the page at `place`, for `handler`. `show` shows an error. An error that comes
+/** The events of a page, for `handler`. `plays` says if its video plays, and `show` shows an error. An error that comes
  * while the handler works waits for its answer: it can come from the page that the host takes
  * away. */
 export function playerEvents(
   handler: PlayerEventHandler | null | undefined,
-  place: () => PlayerPlace,
+  plays: () => boolean,
   show: (crash: Crash) => void,
 ): PlayerEvents {
   let held: Crash[] | null | undefined = null;
@@ -48,7 +35,7 @@ export function playerEvents(
     if (handler == null || held != null) return;
     const crashes: Crash[] = [];
     held = crashes;
-    const replaced = await handler({ ...place(), ...event });
+    const replaced = await handler({ plays, ...event });
     held = null;
     if (!replaced) for (const crash of crashes) show(crash);
   };

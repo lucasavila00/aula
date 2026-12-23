@@ -2,10 +2,10 @@
 
 The host runs the CLI that the repository pins and serves the site it builds. This contract covers the data that the host exchanges with the CLI and the built player.
 
-| Host | aula of the repository | Works |
-| --- | --- | --- |
-| Newer | Older | Yes. A host update does not break the videos that people made before it. |
-| Older | Newer | Yes. A person gets each new aula release (fixes of aula, of `@beff/aula-method`, of the player) without an update of the host. |
+| Host  | aula of the repository | Works                                                                                                                          |
+| ----- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Newer | Older                  | Yes. A host update does not break the videos that people made before it.                                                       |
+| Older | Newer                  | Yes. A person gets each new aula release (fixes of aula, of `@beff/aula-method`, of the player) without an update of the host. |
 
 Both releases must use the same contract number and support the features the video needs. For example, the host must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
 
@@ -13,18 +13,18 @@ Each reader accepts only its own contract number (`CONTRACT`, currently `1`). Th
 
 ## Terms
 
-| Term | Meaning | Example |
-| --- | --- | --- |
-| The host | The program that builds the repository and serves the site. aula-cloud is a host. | |
-| The player | The web app in `aula-npm/` of a built site. It plays the videos. | |
-| `<hash>` | The hash of a narration cue: 64 lowercase hexadecimal characters. The host and the player use the same hash. | `0a7f…` |
-| `<site>` | The URL of the root of a site. It ends with `/`. | `https://media.example.com/s/k3j…/` |
-| `<key>` | The key of a [CDN file](cdn.md). | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
-| `<id>` | The id of a video. | `first-week` |
-| The web app | The pages of aula-cloud. The page of a video shows the full player in a frame. | |
-| The card | The view of aula-cloud in a chat. It shows the lite player in a sandboxed frame. | |
-| The app origin | The origin of the web app: `app` of the host data. | `https://videos.example.com` |
-| The media origin | The origin of `<site>`. | `https://media.example.com` |
+| Term             | Meaning                                                                                                      | Example                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| The host         | The program that builds the repository and serves the site. aula-cloud is a host.                            |                                               |
+| The player       | The web app in `aula-npm/` of a built site. It plays the videos.                                             |                                               |
+| `<hash>`         | The hash of a narration cue: 64 lowercase hexadecimal characters. The host and the player use the same hash. | `0a7f…`                                       |
+| `<site>`         | The URL of the root of a site. It ends with `/`.                                                             | `https://media.example.com/s/k3j…/`           |
+| `<key>`          | The key of a [CDN file](cdn.md).                                                                             | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
+| `<id>`           | The id of a video.                                                                                           | `first-week`                                  |
+| The web app      | The pages of aula-cloud. The page of a video shows the full player in a frame.                               |                                               |
+| The card         | The view of aula-cloud in a chat. It shows the lite player in a sandboxed frame.                             |                                               |
+| The app origin   | The origin of the web app: `app` of the host data.                                                           | `https://videos.example.com`                  |
+| The media origin | The origin of `<site>`.                                                                                      | `https://media.example.com`                   |
 
 ## Build
 
@@ -38,20 +38,20 @@ The host runs this command in the repository.
 aula build dist --json-metadata aula-build.json --thumbnails <folder>
 ```
 
-| Argument | Meaning |
-| --- | --- |
-| The current folder | The repository. It has `aula.json`, `package.json` and `package-lock.json`. |
-| `dist` | The folder where the command writes the site. |
-| `--json-metadata <file>` | The file where the command writes the metadata (`BuildMetadata`). |
-| `--thumbnails <folder>` | The folder where the command writes one PNG for each video: `<folder>/<id>.png`. |
+| Argument                 | Meaning                                                                          |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| The current folder       | The repository. It has `aula.json`, `package.json` and `package-lock.json`.      |
+| `dist`                   | The folder where the command writes the site.                                    |
+| `--json-metadata <file>` | The file where the command writes the metadata (`BuildMetadata`).                |
+| `--thumbnails <folder>`  | The folder where the command writes one PNG for each video: `<folder>/<id>.png`. |
 
 The site and the metadata omit draft videos.
 
-| Result | Exit code | Metadata file | `dist/` |
-| --- | --- | --- | --- |
-| The check passed. | `0` | `result: "built"` | The site. |
-| The check found errors, or a thumbnail cannot be drawn. | `0` | `result: "failed"`, with the errors. | Ignore any files. |
-| A defect of aula, or a wrong argument. | Not `0` | None. | Undefined. The last line of the output says why. |
+| Result                                                  | Exit code | Metadata file                        | `dist/`                                          |
+| ------------------------------------------------------- | --------- | ------------------------------------ | ------------------------------------------------ |
+| The check passed.                                       | `0`       | `result: "built"`                    | The site.                                        |
+| The check found errors, or a thumbnail cannot be drawn. | `0`       | `result: "failed"`, with the errors. | Ignore any files.                                |
+| A defect of aula, or a wrong argument.                  | Not `0`   | None.                                | Undefined. The last line of the output says why. |
 
 Use the site and thumbnails only after exit code `0` and a valid `built` result. The host checks that `BuildBuilt.aula` matches the installed CLI version. On failure, a folder can contain files from a previous run or files written before a thumbnail failed. The host uses the [snapshot](../../packages/aula-cloud-core/src/snapshot.ts) in a successful result to compare builds and publish a version.
 
@@ -61,10 +61,10 @@ In the snapshot, the `head` of a video and the `fingerprint` of each of its chap
 
 The package.json of `@beff/aula-cli` says how the version runs. The host reads it from `node_modules/@beff/aula-cli/package.json` after it installs the dependencies.
 
-| `aulaProgram` | What the version needs |
-| --- | --- |
-| There | The `aula` command of the package runs the native program `aula-<version>`, which must be on `PATH`. |
-| Not there | Nothing more: the package has the whole CLI. |
+| `aulaProgram` | What the version needs                                                                               |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| There         | The `aula` command of the package runs the native program `aula-<version>`, which must be on `PATH`. |
+| Not there     | Nothing more: the package has the whole CLI.                                                         |
 
 ```ts
 /** The field aulaProgram of package.json. */
@@ -76,10 +76,10 @@ interface AulaProgram {
 
 The program is in the release `v<version>` of aula on GitHub: `https://github.com/lucasavila00/aula/releases/download/v<version>/<file>`. `<version>` must be exactly `x.y.z`, with an optional prerelease.
 
-| File | What it is |
-| --- | --- |
+| File                              | What it is                                                                                                                              |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `aula-<version>-linux-x64.tar.gz` | An archive with the program `aula-<version>`, and the folder `aula-<version>-licenses` with the licenses of all that is in the program. |
-| `SHA256SUMS` | One line for the archive: its SHA-256 in lowercase hexadecimal, two spaces and its name. |
+| `SHA256SUMS`                      | One line for the archive: its SHA-256 in lowercase hexadecimal, two spaces and its name.                                                |
 
 The host checks the SHA-256 of the archive before it uses the program. A build fails when a file is not there or has another SHA-256.
 
@@ -100,11 +100,11 @@ interface AulaServer {
 
 The program then permits only this to the code of the repository:
 
-| What | What the program permits |
-| --- | --- |
-| Files | The current folder, the folder of `AULA_CACHE` (the CDN files) and the folder of `TMPDIR`. The host gives the real path of each one. |
-| Requests | The `origins`. |
-| Other programs | None: no ffmpeg and no `aula install`. |
+| What           | What the program permits                                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Files          | The current folder, the folder of `AULA_CACHE` (the CDN files) and the folder of `TMPDIR`. The host gives the real path of each one. |
+| Requests       | The `origins`.                                                                                                                       |
+| Other programs | None: no ffmpeg and no `aula install`.                                                                                               |
 
 A run that goes over a limit ends with an exit code that is not `0`. The host must also give the process a memory limit, and kill it at its deadline: the program does not count all of its own memory.
 
@@ -151,10 +151,10 @@ aula export <file.mp4> --video <id> --host-url http://export
 
 The narrator is the initial narrator of the video. `--voice <id>` gives another one. The host serves two addresses at the base URL of `--host-url`:
 
-| Request | Answer of the host |
-| --- | --- |
-| `GET /aula-cue/<hash>` | `200` and the finished cue of [the narration step](#the-narration-step), or `404`. |
-| `GET /chapter/<chapter hash>` | `200` and the kept file, or `404`. |
+| Request                       | Answer of the host                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `GET /aula-cue/<hash>`        | `200` and the finished cue of [the narration step](#the-narration-step), or `404`.                                 |
+| `GET /chapter/<chapter hash>` | `200` and the kept file, or `404`.                                                                                 |
 | `PUT /chapter/<chapter hash>` | A `2xx` status when the host keeps the file: the body is an MP4 file with the picture of one chapter and no sound. |
 
 Any other answer stops the command with an error, and so does a cue that the host does not have. The command makes no speech.
@@ -253,11 +253,11 @@ interface BuildCdn {
 
 The first folder of a path in `dist/` tells what the file is.
 
-| Path | What it is |
-| --- | --- |
-| `aula-npm/` | The player of this aula version. The host does not use these files: it gets [the player](#the-player-on-npm) from npm. |
-| `aula-cdn/<key>` | A copy of a CDN file. The host command above omits these files. |
-| Every other path | Site content. |
+| Path             | What it is                                                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `aula-npm/`      | The player of this aula version. The host does not use these files: it gets [the player](#the-player-on-npm) from npm. |
+| `aula-cdn/<key>` | A copy of a CDN file. The host command above omits these files.                                                        |
+| Every other path | Site content.                                                                                                          |
 
 ### The player on npm
 
@@ -285,23 +285,21 @@ interface AulaPlayerFile {
 
 ## Play
 
-| Player | Where it runs | Narrators it offers |
-| --- | --- | --- |
-| Full | Every site | The video's pre-narrators and the live voices the page can run. |
-| Lite | The aula-cloud card | Only the video's pre-narrators. |
+| Player | Where it runs       | Narrators it offers                                             |
+| ------ | ------------------- | --------------------------------------------------------------- |
+| Full   | Every site          | The video's pre-narrators and the live voices the page can run. |
+| Lite   | The aula-cloud card | Only the video's pre-narrators.                                 |
 
 The host supplies the names and descriptions of the pre-narrators. Both players fetch their cues from `cueFolder` followed by the hash, even if the full player could run the same voice live. A site without a host has only live voices and uses the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
 
-The host can append `?t=<seconds>` to a full player's video URL. The player starts at that time. The host uses a nonnegative whole number of seconds. See [video links](public-urls.md#video-links).
-
 ### What the host serves
 
-| URL | What it gives |
-| --- | --- |
-| `<site><path>` | Each file of `dist/` but `aula-cdn/`, at its path. A path that is empty or ends with `/` gives its `index.html`. |
-| `<site>aula-host.json` | The host data (`HostData`). |
-| The `narration.cueFolder` of the host data, then `<hash>` | One finished cue. |
-| The `cdn` of the host data, then `<key>` | One CDN file. |
+| URL                                                       | What it gives                                                                                                    |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `<site><path>`                                            | Each file of `dist/` but `aula-cdn/`, at its path. A path that is empty or ends with `/` gives its `index.html`. |
+| `<site>aula-host.json`                                    | The host data (`HostData`).                                                                                      |
+| The `narration.cueFolder` of the host data, then `<hash>` | One finished cue.                                                                                                |
+| The `cdn` of the host data, then `<key>`                  | One CDN file.                                                                                                    |
 
 ### The host data: `aula-host.json`
 
@@ -356,10 +354,6 @@ interface PlayerPageOpened {
   /** The contract that the player follows. */
   contract: 1;
   type: "aula-page-opened";
-  /** The id of the video of the page. Null: the page is a list. */
-  video: string | null;
-  /** The time of the video, in seconds: 0 or more. Null: the video is at its start. */
-  seconds: number | null;
 }
 
 /** A file of the player or of the video did not load. */
@@ -369,10 +363,6 @@ interface PlayerFileMissing {
   type: "aula-file-missing";
   /** The name of the file, with no folder. The URL of a file can have a token, so it is not in the message. */
   file: string;
-  /** The id of the video of the page. Null: the page is a list. */
-  video: string | null;
-  /** The time of the video, in seconds: 0 or more. Null: the video is at its start. */
-  seconds: number | null;
 }
 ```
 
@@ -382,9 +372,7 @@ An example:
 {
   "contract": 1,
   "type": "aula-file-missing",
-  "file": "pool-worker-3f9a1c2b.js",
-  "video": "first-week",
-  "seconds": 42.5
+  "file": "pool-worker-3f9a1c2b.js"
 }
 ```
 
@@ -392,10 +380,10 @@ An example:
 
 The player sends each message with `postMessage` to its parent window. It sends `aula-page-opened` when the page shows, and `aula-file-missing` when the file does not load.
 
-| Player | Its origin | The receiver | The target origin |
-| --- | --- | --- | --- |
-| Full | The media origin | The web app | The app origin, never `*`. |
-| Lite | An opaque origin | The card | `*`. The chat gives the card its origin, and the player cannot know it. The message has no secret. |
+| Player | Its origin       | The receiver | The target origin                                                                                  |
+| ------ | ---------------- | ------------ | -------------------------------------------------------------------------------------------------- |
+| Full   | The media origin | The web app  | The app origin, never `*`.                                                                         |
+| Lite   | An opaque origin | The card     | `*`. The chat gives the card its origin, and the player cannot know it. The message has no secret. |
 
 The player shows its error by itself, and waits for no answer. No page sends a message to the player.
 
@@ -405,18 +393,18 @@ The lite player sends no message when its entry script is the file that is missi
 
 The frame runs the code of a video, so it can send any message. The receiver ignores a message that fails one of these checks:
 
-| Check | The web app | The card |
-| --- | --- | --- |
+| Check          | The web app                            | The card                                                                                                   |
+| -------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `event.source` | The window of the frame of the player. | The window of the frame of the player that it shows now. It never reads such a message as one of the chat. |
-| `event.origin` | The origin of the URL of that frame. | No check: the origin of the frame is opaque. |
-| `event.data` | A `PlayerMessage` of its own contract. | The same. |
+| `event.origin` | The origin of the URL of that frame.   | No check: the origin of the frame is opaque.                                                               |
+| `event.data`   | A `PlayerMessage` of its own contract. | The same.                                                                                                  |
 
 #### What the receiver does
 
-| Message | The web app | The card |
-| --- | --- | --- |
-| `aula-page-opened` | It asks the host if the web app has a new version. | Nothing. |
-| `aula-file-missing` | The same. | It calls the tool `watch` again and makes a new frame, one time for each click on Play. The second time, or when `watch` fails, it removes the frame and shows the error and the link "Open in the app". |
-| Another type or another contract | Nothing. | Nothing. |
+| Message                          | The web app                                        | The card                                                                                                                                                                                                 |
+| -------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aula-page-opened`               | It asks the host if the web app has a new version. | Nothing.                                                                                                                                                                                                 |
+| `aula-file-missing`              | The same.                                          | It calls the tool `watch` again and makes a new frame, one time for each click on Play. The second time, or when `watch` fails, it removes the frame and shows the error and the link "Open in the app". |
+| Another type or another contract | Nothing.                                           | Nothing.                                                                                                                                                                                                 |
 
-When the web app has a new version, the browser loads its page in full. When `video` is the video of the page, the URL gets `?t=` with `seconds`, rounded down to a whole number. When the version is the same, the page and the frame do not change.
+When the web app has a new version, the browser loads its page in full. The video starts from its start. When the version is the same, the page and the frame do not change.

@@ -3,9 +3,8 @@
 
 import type { RouterOptions } from "aula-inertia/react";
 
-/** Asks for a new version. The page loads in full when there is one, else `stays` runs. `seconds`:
- * the page that loads starts its video there. */
-export type AskVersion = (stays: () => void, seconds?: number | null | undefined) => void;
+/** Asks for a new version. The page loads in full when there is one, else `stays` runs. */
+export type AskVersion = (stays: () => void) => void;
 
 /** The question: an Inertia visit to the URL of the page, `url`. The server answers a visit of
  * another version with 409, and Inertia then loads the URL in full. Else the answer changes nothing
@@ -14,7 +13,7 @@ export type AskVersion = (stays: () => void, seconds?: number | null | undefined
  * One question runs at a time. */
 export function versionCheck(visit: (url: string, options: RouterOptions) => void, url: () => string): AskVersion {
   let waiting: (() => void)[] | null | undefined = null;
-  return (stays, seconds) => {
+  return (stays) => {
     if (waiting != null) {
       waiting.push(stays);
       return;
@@ -29,10 +28,7 @@ export function versionCheck(visit: (url: string, options: RouterOptions) => voi
       end();
       return false;
     };
-    const at = new URL(url());
-    // The start of a video in its link is a whole number of seconds.
-    if (seconds != null) at.searchParams.set("t", String(Math.floor(seconds)));
-    visit(at.href, {
+    visit(url(), {
       // It does not stop a visit of the person.
       async: true,
       only: ["errors"],

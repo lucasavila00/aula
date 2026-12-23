@@ -80,7 +80,7 @@ const events = frameHost(window.parent, "*");
 const stopped = (error: unknown, place: string | null | undefined): void => {
   crashed(error, place);
   const { missingFile } = crashOf(error, place);
-  if (missingFile != null) void events({ kind: "file-missing", file: missingFile, video: null, moment: () => null });
+  if (missingFile != null) void events({ kind: "file-missing", file: missingFile, plays: () => false });
 };
 const early = (event: ErrorEvent): void => {
   stopped(event.error, placeText(event.filename, event.lineno, event.colno));
@@ -169,10 +169,13 @@ const app = await createApp(platform, {
 removeEventListener("error", early);
 removeEventListener("unhandledrejection", earlyRejection);
 const place: Place = { video: start.video, view: "video", hash: "" };
-app.start({
-  current: () => place,
-  push: () => undefined,
-  slide: () => undefined,
-  changed: () => undefined,
-});
+app.start(
+  {
+    current: () => place,
+    push: () => undefined,
+    slide: () => undefined,
+    changed: () => undefined,
+  },
+  false,
+);
 mountControls(app.shell, document);

@@ -136,14 +136,10 @@ export type Watched =
   | { readonly state: "loading" }
   | { readonly state: "error" };
 
-/** The person opened another page of the site in the player: a video, a view of it or a list.
- * `video` is the id of its video (null: a list), and `seconds` the time of the video (null: its
- * start). */
+/** The person opened another page of the site in the player: a video, a view of it or a list. */
 interface PlayerPageOpened {
   readonly contract: number;
   readonly type: "aula-page-opened";
-  readonly video: string | null | undefined;
-  readonly seconds: number | null | undefined;
 }
 
 /** A file of the player or of the video did not load. `file` is its name, with no folder: its URL
@@ -152,8 +148,6 @@ interface PlayerFileMissing {
   readonly contract: number;
   readonly type: "aula-file-missing";
   readonly file: string;
-  readonly video: string | null | undefined;
-  readonly seconds: number | null | undefined;
 }
 
 /** A message of a player to the page that shows it in a frame. */

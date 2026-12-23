@@ -1,7 +1,7 @@
-//! The code browser of a project: the web app reads the files and the commits with
+//! The code of a project: the web app reads the files and the commits with
 //! `/api/artifacts/` (`artifacts.rs`). The page only says where it is.
 
-use aula_cloud_contract::{CodeLocation, CodePath, CodeProps, CodeQuery, CodeTab, RepositoryPath};
+use aula_cloud_contract::{CodeLocation, CodePath, CodeProps, RepositoryPath};
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
@@ -11,30 +11,23 @@ pub async fn root(
     app: WebApp,
     request: Request,
     path: RepositoryPath,
-    query: CodeQuery,
+    (): (),
 ) -> Result<CodeProps, Reply> {
     let path = CodePath { repository: path.repository, path: String::new() };
-    folder(app, request, path, query).await
+    folder(app, request, path, ()).await
 }
 
-/// A folder at a ref, or the commits of the ref.
+/// A folder at a ref.
 pub async fn folder(
     app: WebApp,
     request: Request,
     path: CodePath,
-    query: CodeQuery,
+    (): (),
 ) -> Result<CodeProps, Reply> {
     let view = View::of(&app, &request).await?;
     let project = view.project(&path.repository)?;
-    let (at, folder) = split(&project, &path.path);
-    let location = if query.tab == Some(CodeTab::Commits) {
-        let commit = query.commit.filter(|commit| !commit.is_empty());
-        let repo = project.id.clone();
-        CodeLocation { repo, at, tab: CodeTab::Commits, path: None, file: None, commit }
-    } else {
-        let (repo, path) = (project.id.clone(), Some(folder));
-        CodeLocation { repo, at, tab: CodeTab::Files, path, file: None, commit: None }
-    };
+    let (at, path) = split(&project, &path.path);
+    let location = CodeLocation { repo: project.id.clone(), at, path: Some(path), file: None };
     Ok(CodeProps { bar: view.bar_of_project(&project.id), repository: project.id, location })
 }
 
@@ -52,14 +45,8 @@ pub async fn file(
         return Err(missing("no file at this link"));
     }
     let folder = file.rsplit_once('/').map_or("", |(folder, _)| folder).to_owned();
-    let location = CodeLocation {
-        repo: project.id.clone(),
-        at,
-        tab: CodeTab::Files,
-        path: Some(folder),
-        file: Some(file),
-        commit: None,
-    };
+    let location =
+        CodeLocation { repo: project.id.clone(), at, path: Some(folder), file: Some(file) };
     Ok(CodeProps { bar: view.bar_of_project(&project.id), repository: project.id, location })
 }
 

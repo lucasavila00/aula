@@ -16,6 +16,7 @@ use reqwest::redirect::Policy;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use tokio::net::TcpListener;
+use tokio::task::JoinHandle;
 use url::Url;
 
 use super::{Pushed, accept, retry};
@@ -31,6 +32,7 @@ struct Install {
     server: Arc<Server>,
     fakes: support::Server,
     http: reqwest::Client,
+    listens: JoinHandle<std::io::Result<()>>,
 }
 
 impl Install {
@@ -56,8 +58,27 @@ impl Install {
         });
         let path = format!("/registry/@beff/aula-cli/{version}");
         fakes.shared.files.lock().unwrap().insert(path, about.to_string().into_bytes());
+        let (server, listens) = Self::serve(&fakes, hourly, 0).await;
+        server.repositories.create(&finance()).unwrap();
+        fakes.files = {
+            let mut files = support::repository(Some(&server.settings.app.url));
+            for name in ["package.json", "package-lock.json"] {
+                files.insert(name.to_owned(), fakes.files[name].clone());
+            }
+            files
+        };
+        let mut install = Self { server, fakes, http: client(), listens };
+        install.narrator(VOICE);
+        install
+    }
 
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    /// Starts a server on the volumes of the install, at `port` (0: a free one).
+    async fn serve(
+        fakes: &support::Server,
+        hourly: u32,
+        port: u16,
+    ) -> (Arc<Server>, JoinHandle<std::io::Result<()>>) {
+        let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let origin = |host: &str| {
             let host = format!("{host}:{port}");
@@ -89,22 +110,33 @@ impl Install {
         };
         let server = Server::open(settings, web_app()).await.unwrap();
         // The program of this checkout is in no release.
-        let kept = server.install.programs.join(format!("aula-{version}"));
+        let kept = server.install.programs.join(format!("aula-{}", support::version()));
         std::os::unix::fs::symlink(support::aula(), kept).unwrap();
         let app = router(&server).unwrap();
-        tokio::spawn(async move { axum::serve(listener, app).await });
-        server.repositories.create(&finance()).unwrap();
-        fakes.files = {
-            let mut files = support::repository(Some(&server.settings.app.url));
-            for name in ["package.json", "package-lock.json"] {
-                files.insert(name.to_owned(), fakes.files[name].clone());
-            }
-            files
-        };
-        let http = reqwest::Client::builder().redirect(Policy::none()).build().unwrap();
-        let mut install = Self { server, fakes, http };
-        install.narrator(VOICE);
-        install
+        (server, tokio::spawn(async move { axum::serve(listener, app).await }))
+    }
+
+    /// Stops the server, empties the volume `builds`, and starts the server again.
+    async fn lose_builds(&mut self) {
+        self.listens.abort();
+        assert!((&mut self.listens).await.unwrap_err().is_cancelled());
+        fs::remove_dir_all(&self.server.settings.builds).unwrap();
+        let port = self.server.settings.app.root.port().unwrap();
+        (self.server, self.listens) = Self::serve(&self.fakes, 10, port).await;
+        self.http = client();
+    }
+
+    /// The person `ana` signs in, in the browser and in a chat.
+    async fn sign_in(&self) {
+        let ana = format!("{:x}", Sha256::digest("ana"));
+        let rows = format!(
+            r#"INSERT INTO sessions (id, "user", email, expires_at) VALUES ('{ana}', '{ANA}', '{ANA}', 9000000000);
+               INSERT INTO oauth_grants (id, client, subject, "user", name, redirect_uri, scope, code, upstream, expires_at)
+                 VALUES (1, 'chat', 'ana', '{ANA}', 'Ana', '', '', '', '', 9000000000);
+               INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES ('{ana}', 1, 9000000000);"#
+        );
+        let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
+        rows.execute(&self.server.database).await.unwrap();
     }
 
     fn narrator(&mut self, voice: &str) {
@@ -157,6 +189,10 @@ impl Install {
 
 fn finance() -> RepositoryId {
     RepositoryId::parse("finance").unwrap()
+}
+
+fn client() -> reqwest::Client {
+    reqwest::Client::builder().redirect(Policy::none()).build().unwrap()
 }
 
 fn web_app() -> WebApp {
@@ -218,9 +254,9 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
 
     // A grant works one time, and gives the cookie of the site.
     let grant = frame_url(&install.server, site, "").await.unwrap();
-    let (status, headers, _) = install.get(&format!("{grant}&t=4"), &[]).await;
+    let (status, headers, _) = install.get(&grant, &[]).await;
     assert_eq!(status, StatusCode::FOUND);
-    assert_eq!(headers[header::LOCATION], format!("/s/{site}/?t=4").as_str());
+    assert_eq!(headers[header::LOCATION], format!("/s/{site}/").as_str());
     let set = headers[header::SET_COOKIE].to_str().unwrap();
     assert!(set.contains(&format!("; Path=/s/{site}/; ")) && set.contains("HttpOnly"), "{set}");
     let cookie = [("cookie", set.split_once(';').unwrap().0)];
@@ -296,7 +332,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
         .unwrap();
     let result = install.server.settings.builds.join(format!("files/builds/{id}.json"));
     fs::remove_file(result).unwrap();
-    super::stop_interrupted(&install.server).await.unwrap();
+    super::stop_unfinished(&install.server).await.unwrap();
     let (state, error) = install.ended(&id).await;
     assert_eq!(state, "Stopped");
     assert!(error.contains("the server stopped"), "{error}");
@@ -354,14 +390,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     const DRAFT: &str = "/projects/finance/drafts/draft";
     let install = Install::new(10).await;
     let (server, app) = (&install.server, install.server.settings.app.url.clone());
-    let ana = format!("{:x}", Sha256::digest("ana"));
-    let rows = format!(
-        r#"INSERT INTO sessions (id, "user", email, expires_at) VALUES ('{ana}', '{ANA}', '{ANA}', 9000000000);
-           INSERT INTO oauth_grants (id, client, subject, "user", name, redirect_uri, scope, code, upstream, expires_at)
-             VALUES (1, 'chat', 'ana', '{ANA}', 'Ana', '', '', '', '', 9000000000);
-           INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES ('{ana}', 1, 9000000000);"#
-    );
-    sqlx::raw_sql(sqlx::AssertSqlSafe(rows)).execute(&server.database).await.unwrap();
+    install.sign_in().await;
 
     // Before the build passed.
     let commit = install.push().await;
@@ -460,4 +489,46 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
         assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
         assert!(text.as_str().unwrap().starts_with(limit), "{text}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lost_volume_of_the_builds_needs_only_retry() {
+    let mut install = Install::new(10).await;
+    install.sign_in().await;
+    let commit = install.push().await;
+    assert_eq!(install.ended(&format!("finance@{commit}/1")).await.0, "Passed");
+    let draft =
+        json!({ "repository": "finance", "branch": "draft", "commit": commit, "base": "none" });
+    assert_eq!(install.act("draft/publish", draft).await.0, StatusCode::SEE_OTHER);
+    let project = install.server.project(&finance(), String::new()).unwrap().unwrap();
+    let main = project.refs.main().unwrap().as_str().to_owned();
+
+    install.lose_builds().await;
+    let lost = ("Stopped".to_owned(), "the files of this build are gone".to_owned());
+    for commit in [&commit, &main] {
+        assert_eq!(install.ended(&format!("finance@{commit}/1")).await, lost);
+        assert_eq!(install.server.builds_of("finance", commit).await.unwrap().len(), 1);
+    }
+    let app = install.server.settings.app.url.clone();
+    let person = [("cookie", "aula-session=ana")];
+    let page = async |path: &str| install.get(&format!("{app}{path}"), &person).await;
+    for path in ["/", "/projects/finance", "/projects/finance/drafts/draft"] {
+        assert_eq!(page(path).await.0, StatusCode::OK, "{path}");
+    }
+    let (_, _, build) = page(&format!("/projects/finance/builds/{main}/1")).await;
+    let build = String::from_utf8(build).unwrap();
+    assert!(build.contains(&lost.1) && build.contains(r#""retryable":true"#), "{build}");
+    assert_eq!(page("/r/finance/one/").await.0, StatusCode::NOT_FOUND);
+
+    // Retry of the published version: the video plays again.
+    let again = json!({ "repository": "finance", "commit": main, "n": 1, "redirect": "build" });
+    assert_eq!(install.act("build/retry", again).await.0, StatusCode::SEE_OTHER);
+    assert_eq!(install.ended(&format!("finance@{main}/2")).await.0, "Passed");
+    assert_eq!(page("/r/finance/one/").await.0, StatusCode::OK);
+    let build = install.server.build(&format!("finance@{main}/2")).await.unwrap().unwrap();
+    let frame = frame_url(&install.server, &build.site.unwrap(), "one/").await.unwrap();
+    let (_, headers, _) = install.get(&frame, &[]).await;
+    let cookie = headers[header::SET_COOKIE].to_str().unwrap().split_once(';').unwrap().0;
+    let player = install.get(frame.split_once('?').unwrap().0, &[("cookie", cookie)]).await;
+    assert_eq!(player.0, StatusCode::OK);
 }

@@ -179,17 +179,7 @@ docker run --rm --volume aula-cloud-data:/data --volume "$PWD:/backup:ro" \
 
 ### When the volume `builds` is lost
 
-No video plays until its commit is built again. The home page and the page of a project give an error until the published version of each project is built again. For each project:
-
-1. Get the commit of the published version:
-
-   ```bash
-   docker exec aula-cloud git -C /data/repositories/<project>.git rev-parse main
-   ```
-
-2. Open `<app>/projects/<project>/tree/<commit>`, turn on **Code mode** in the profile menu, and click **Retry**.
-
-Do the same for the commit of each draft that you want to watch.
+No video plays until its commit is built again. Turn on **Code mode** in the profile menu, open **Builds**, open the newest build of each version or draft that you want to watch, and click **Retry**.
 
 ## Restore an archived project
 

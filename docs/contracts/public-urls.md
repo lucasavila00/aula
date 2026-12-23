@@ -4,78 +4,74 @@ People share the links of aula-cloud, and pages embed them. Each URL in this doc
 
 ## Terms
 
-| Term | Meaning | Example |
-| --- | --- | --- |
-| `<app>` | The origin of the web app: the setting `app` of the install. | `https://videos.example.com` |
-| `<media>` | The origin of the sites: the setting `media` of the install. The code of a video runs only on this origin. | `https://media.example.com` |
-| `<repository>` | The name of a repository (`docs/contracts/git.md`). | `finance` |
-| `<commit>` | A commit id: 40 lowercase hexadecimal characters. | `3f2a…` |
-| `<video>` | The id of a video (`BuildVideo.id`, `docs/contracts/build-play.md`). | `first-week` |
-| `<seconds>` | A whole number of seconds from the start of a video. | `95` |
-| `<site id>` | The id of the site of a build (`docs/contracts/stored-data.md`). | `k3j…` |
-| `<path>` | A path in a site, from its root. | `first-week/` |
-| `<hash>` | The hash of a narration cue: 64 lowercase hexadecimal characters. | `0a7f…` |
-| `<aula version>` | The version of the aula of a video. | `0.46.0` |
-| `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
-| `<token>` | A signed token that the MCP tool `watch` makes for one site. It is valid for one hour. | |
+| Term             | Meaning                                                                                                    | Example                                       |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `<app>`          | The origin of the web app: the setting `app` of the install.                                               | `https://videos.example.com`                  |
+| `<media>`        | The origin of the sites: the setting `media` of the install. The code of a video runs only on this origin. | `https://media.example.com`                   |
+| `<repository>`   | The name of a repository (`docs/contracts/git.md`).                                                        | `finance`                                     |
+| `<commit>`       | A commit id: 40 lowercase hexadecimal characters.                                                          | `3f2a…`                                       |
+| `<video>`        | The id of a video (`BuildVideo.id`, `docs/contracts/build-play.md`).                                       | `first-week`                                  |
+| `<site id>`      | The id of the site of a build (`docs/contracts/stored-data.md`).                                           | `k3j…`                                        |
+| `<path>`         | A path in a site, from its root.                                                                           | `first-week/`                                 |
+| `<hash>`         | The hash of a narration cue: 64 lowercase hexadecimal characters.                                          | `0a7f…`                                       |
+| `<aula version>` | The version of the aula of a video.                                                                        | `0.46.0`                                      |
+| `<key>`          | The key of a CDN file (`docs/contracts/cdn.md`).                                                           | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
+| `<token>`        | A signed token that the MCP tool `watch` makes for one site. It is valid for one hour.                     |                                               |
 
 ## App pages
 
 Sign in to open these links. All paths below start at `<app>`. In this table, `P` stands for `/projects/<repository>`. Replace each parameter with its URL-encoded value. Keep the slashes between parts of a draft name such as `maria/two-columns`.
 
-| Path | Page |
-| --- | --- |
-| `/`, `P` | Home and project |
-| `P/drafts`, `P/drafts/<branch>` | Drafts and one draft |
-| `P/changes/<video>/<branch>` | Video changes in a draft |
-| `P/commits/<branch>?offset=20`, `P/commit/<commit>` | Branch history after 20 commits and one commit |
-| `P/history`, `P/history/<version>`, `P/history/<version>/changes/<video>` | Published versions, one version and its changes to a video |
-| `P/tree`, `P/tree/<ref>/<path>`, `P/blob/<ref>/<path>` | Source tree, folder and file. Omit the folder path for the root of a ref. |
-| `/builds`, `/deployments`, `P/builds`, `P/deployments` | Lists for all projects or one project. Use `?before=<time>` for earlier entries. |
-| `/projects/<repository>/builds/<commit>/<n>` | One build of a commit |
+| Path                                                                      | Page                                                                      |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `/`, `P`                                                                  | Home and project                                                          |
+| `P/drafts`, `P/drafts/<branch>`                                           | Drafts and one draft                                                      |
+| `P/changes/<video>/<branch>`                                              | Video changes in a draft                                                  |
+| `P/commits/<branch>`, `P/commit/<commit>`                                 | Branch history and one commit                                             |
+| `P/history`, `P/history/<version>`, `P/history/<version>/changes/<video>` | Published versions, one version and its changes to a video                |
+| `P/tree`, `P/tree/<ref>/<path>`, `P/blob/<ref>/<path>`                    | Source tree, folder and file. Omit the folder path for the root of a ref. |
+| `/builds`, `/deployments`, `P/builds`, `P/deployments`                    | Lists for all projects or one project.                                    |
+| `/projects/<repository>/builds/<commit>/<n>`                              | One build of a commit                                                     |
 
-For example, `/projects/finance/drafts/maria/two-columns` opens a draft. The code browser accepts `?tab=files` or `?tab=commits` on a tree URL. Use `/projects/finance/tree/main?tab=commits&commit=<commit>` to select a commit.
+For example, `/projects/finance/drafts/maria/two-columns` opens a draft.
 
 ## Video links
 
 A shared video link opens the app. A link to an archived repository returns `404`.
 
-| URL | What it opens | Who can open it |
-| --- | --- | --- |
-| `<app>/r/<repository>/<video>/` | The video on the current published `main`. | A person who is signed in. |
-| `<app>/r/<repository>/@<commit>/<video>/` | The video from the latest passed build of this commit. | A person who is signed in. |
-| `<app>/r/<repository>/@<commit>/` | The root of that build. A single video opens directly. A series or library opens its list. | A person who is signed in. |
-| A video URL above with `?t=<seconds>` | The video starts at `<seconds>`. | A person who is signed in. |
-
-Append `?t=<seconds>` to start a video at a whole number of seconds from the start. For example, `/r/finance/two-columns/?t=95` starts at 1 minute 35 seconds. A list has no start time.
+| URL                                       | What it opens                                                                              | Who can open it            |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------- |
+| `<app>/r/<repository>/<video>/`           | The video on the current published `main`.                                                 | A person who is signed in. |
+| `<app>/r/<repository>/@<commit>/<video>/` | The video from the latest passed build of this commit.                                     | A person who is signed in. |
+| `<app>/r/<repository>/@<commit>/`         | The root of that build. A single video opens directly. A series or library opens its list. | A person who is signed in. |
 
 ## Sites
 
 The web app embeds these URLs in a frame. A person with access to the site can also open them directly. The app gives the browser access to the selected site on the media origin. Signing in to the app alone does not grant direct access to private media URLs.
 
-| URL | What it gives | Who can open it |
-| --- | --- | --- |
-| `<media>/s/<site id>/<path>` | A file of the user content of the site. A path that is empty or ends with `/` gives its `index.html`. | A browser with access to this site. |
-| `<media>/s/<site id>/aula-host.json` | The host data of the site (`HostData`, `docs/contracts/build-play.md`). | A browser with access to this site. |
-| `<media>/s/<site id>/aula-cue/<hash>` | One finished narration cue. | A browser with access to this site. |
-| `<media>/s/<site id>/aula-npm/<path>` | A file of the player of the site. | Anyone. |
-| `<media>/card/<token>/s/<site id>/<path>` | The same site files for the card of `watch`. No cookie is sent or needed. | Anyone with the token, for 1 hour. |
+| URL                                       | What it gives                                                                                         | Who can open it                     |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `<media>/s/<site id>/<path>`              | A file of the user content of the site. A path that is empty or ends with `/` gives its `index.html`. | A browser with access to this site. |
+| `<media>/s/<site id>/aula-host.json`      | The host data of the site (`HostData`, `docs/contracts/build-play.md`).                               | A browser with access to this site. |
+| `<media>/s/<site id>/aula-cue/<hash>`     | One finished narration cue.                                                                           | A browser with access to this site. |
+| `<media>/s/<site id>/aula-npm/<path>`     | A file of the player of the site.                                                                     | Anyone.                             |
+| `<media>/card/<token>/s/<site id>/<path>` | The same site files for the card of `watch`. No cookie is sent or needed.                             | Anyone with the token, for 1 hour.  |
 
 Player files under `aula-npm/` are public on both site routes. A card token is valid only for the site that it names.
 
 ## Files for anyone
 
-| URL | What it gives | Headers |
-| --- | --- | --- |
-| `<media>/aula-npm/<aula version>/<path>` | A file of the player of this aula version. | `Access-Control-Allow-Origin: *` |
-| `<app>/aula-cdn/<key>` and `<media>/aula-cdn/<key>` | A CDN file (`docs/contracts/cdn.md`). | `Access-Control-Allow-Origin: *` |
+| URL                                                 | What it gives                              | Headers                          |
+| --------------------------------------------------- | ------------------------------------------ | -------------------------------- |
+| `<media>/aula-npm/<aula version>/<path>`            | A file of the player of this aula version. | `Access-Control-Allow-Origin: *` |
+| `<app>/aula-cdn/<key>` and `<media>/aula-cdn/<key>` | A CDN file (`docs/contracts/cdn.md`).      | `Access-Control-Allow-Origin: *` |
 
 ## Endpoints
 
-| URL | What it is |
-| --- | --- |
-| `<app>/git/<repository>.git` | The git remote of a repository (`docs/contracts/git.md`). |
-| `<app>/.well-known/oauth-protected-resource/mcp` | OAuth protected resource metadata for MCP clients. |
-| `<app>/mcp` | The MCP server. Its tools are not a contract: a tool can be removed when a better one comes. |
-| `<app>/.well-known/oauth-authorization-server`, `<app>/authorize`, `<app>/token`, `<app>/register` | The OAuth server of the MCP clients. |
-| `<app>/login`, `<app>/callback`, `<app>/signed-out` | The sign-in of the web app. |
+| URL                                                                                                | What it is                                                                                   |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `<app>/git/<repository>.git`                                                                       | The git remote of a repository (`docs/contracts/git.md`).                                    |
+| `<app>/.well-known/oauth-protected-resource/mcp`                                                   | OAuth protected resource metadata for MCP clients.                                           |
+| `<app>/mcp`                                                                                        | The MCP server. Its tools are not a contract: a tool can be removed when a better one comes. |
+| `<app>/.well-known/oauth-authorization-server`, `<app>/authorize`, `<app>/token`, `<app>/register` | The OAuth server of the MCP clients.                                                         |
+| `<app>/login`, `<app>/callback`, `<app>/signed-out`                                                | The sign-in of the web app.                                                                  |

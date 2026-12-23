@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, repository, branch, \"commit\", n, state AS \"state: StateColumn\", step, site,\n                 error, created_at, queued_at, ended_at FROM builds WHERE (?1 IS NULL OR repository = ?1) AND (?2 IS NULL OR branch = ?2)\n             AND (?3 IS NULL OR created_at < ?3) ORDER BY created_at DESC, id DESC LIMIT 50",
+  "query": "SELECT id, repository, branch, \"commit\", n, state AS \"state: StateColumn\", step, site,\n                 error, created_at, queued_at, ended_at FROM builds WHERE (?1 IS NULL OR repository = ?1) AND (?2 IS NULL OR branch = ?2)\n             ORDER BY created_at DESC, id DESC LIMIT 50",
   "describe": {
     "columns": [
       {
@@ -137,7 +137,7 @@
       }
     ],
     "parameters": {
-      "Right": 3
+      "Right": 2
     },
     "nullable": [
       false,
@@ -154,5 +154,5 @@
       true
     ]
   },
-  "hash": "2e29712ef07afaa33f9211593adb32959ba4853c40530344c77df55a372fc08c"
+  "hash": "088fe9080340ed2525e906035be1b8ab2c463a06e3fecbb3cd82ceb0bd54f2c7"
 }

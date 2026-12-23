@@ -286,14 +286,14 @@ async fn a_project_with_a_version_and_a_draft() {
     let (_, props) = install.page("/projects/finance/drafts").await;
     assert_eq!(props["branches"][0]["name"], "Two bonds");
     assert_eq!(props["branches"][0]["check"], json!({ "state": "passed" }));
-    let (component, props) = install.page("/projects/finance/drafts/ana/bonds?view=videos").await;
-    assert_eq!((component.as_str(), &props["view"]), ("Branch", &json!("videos")));
+    let (component, props) = install.page("/projects/finance/drafts/ana/bonds").await;
+    assert_eq!(component, "Branch");
     assert_eq!((&props["changesFrom"], &props["author"]), (&json!("version 1"), &json!("Ana")));
     assert_eq!(props["commits"], json!([{ "commit": second, "subject": "second" }]));
     assert_eq!(props["videos"][0]["main"], "http://app.test/r/finance/bonds/");
     assert_eq!(props["current"]["videos"][0]["seconds"], 9.0);
     let link = format!("http://app.test/r/finance/@{second}/bonds/");
-    assert_eq!(props["current"]["videos"][0]["chapters"][1]["link"], format!("{link}?t=4"));
+    assert_eq!(props["current"]["videos"][0]["chapters"][1]["link"], link);
     assert!(props["behind"].as_str().unwrap().starts_with("Made with aula 1.9.0."));
     let changed = &props["changes"]["videos"][0];
     assert_eq!((&changed["state"], &changed["link"]), (&json!("changed"), &json!(link)));
@@ -317,14 +317,14 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!((component.as_str(), &props["status"]), ("Error", &json!(404)));
 
     // The commits and the builds.
-    let (_, props) = install.page("/projects/finance/commits/ana/bonds?offset=1").await;
-    assert_eq!((&props["commits"][0]["hash"], &props["hasMore"]), (&json!(first), &json!(false)));
+    let (_, props) = install.page("/projects/finance/commits/ana/bonds").await;
+    assert_eq!((&props["commits"][1]["hash"], &props["hasMore"]), (&json!(first), &json!(false)));
     let (_, props) = install.page(&format!("/projects/finance/commit/{second}")).await;
     assert_eq!((&props["name"], &props["retryable"]), (&json!("Two bonds"), &json!(true)));
     let (_, props) = install.page("/builds").await;
     assert_eq!(props["builds"].as_array().unwrap().len(), 3);
-    let (_, props) = install.page("/projects/finance/builds?before=2026-12-03").await;
-    assert_eq!(props["builds"][0]["version"], 1);
+    let (_, props) = install.page("/projects/finance/builds").await;
+    assert_eq!(props["builds"][1]["version"], 1);
     for path in ["/deployments", "/projects/finance/deployments"] {
         let (_, props) = install.page(path).await;
         assert_eq!(props["deployments"].as_array().unwrap().len(), 1);
@@ -335,20 +335,20 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["build"]["steps"], json!([{ "step": "aula check", "ms": 12.5 }]));
 
     // The video links.
-    let (_, props) = install.page("/r/finance/bonds/?t=5").await;
+    let (_, props) = install.page("/r/finance/bonds/").await;
     assert_eq!(props["title"], "Bonds");
     let frame = props["frame"].as_str().unwrap();
     let start = format!("http://media.test/s/{}/bonds/?grant=", &main[..8]);
-    assert!(frame.starts_with(&start) && frame.ends_with("&t=5"), "{frame}");
+    assert!(frame.starts_with(&start) && !frame.contains('&'), "{frame}");
     let (_, props) = install.page(&format!("/r/finance/@{second}/")).await;
-    assert_eq!((&props["video"], &props["title"]), (&json!(""), &json!("Finance course")));
+    assert_eq!(props["title"], "Finance course");
     assert_eq!(install.get("/r/finance/").await.0, StatusCode::SEE_OTHER);
     assert_eq!(install.get("/r/finance/none/").await.0, StatusCode::NOT_FOUND);
 
     // The Code tab.
     let (_, props) = install.page("/projects/finance/blob/ana/bonds/videos/index.ts").await;
     let location = json!({
-        "repo": "finance", "ref": "ana/bonds", "tab": "files", "path": "videos",
+        "repo": "finance", "ref": "ana/bonds", "path": "videos",
         "file": "videos/index.ts",
     });
     assert_eq!(props["location"], location);
@@ -436,6 +436,19 @@ async fn the_actions_of_a_project() {
     assert_eq!(install.act("draft/rename", none).await.0, StatusCode::NOT_FOUND);
     let main = json!({ "repository": "finance", "branch": "main", "name": "Main" });
     assert_eq!(install.act("draft/rename", main).await.0, StatusCode::BAD_REQUEST);
+
+    // Show more of the history: the page with the next commits, at the same link.
+    for number in 0..40 {
+        install.commit("ana/bonds", &format!("commit {number}"));
+    }
+    let history = "/projects/finance/commits/ana/bonds";
+    let (_, props) = install.page(history).await;
+    assert_eq!((props["commits"].as_array().unwrap().len(), &props["hasMore"]), (30, &json!(true)));
+    let (status, page) = install.act("commits/show", draft(json!({ "shown": 30 }))).await;
+    assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(history)));
+    let commits = page["props"]["commits"].as_array().unwrap();
+    assert_eq!((commits.len(), &page["props"]["hasMore"]), (41, &json!(false)));
+    assert_eq!(commits[..30], props["commits"].as_array().unwrap()[..]);
 
     // Close wants the head that the person saw.
     let second = install.commit("ana/bonds", "second");

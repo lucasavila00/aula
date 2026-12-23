@@ -1189,7 +1189,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("the web app signs in at Keycloak", async () => {
-    const link = `${APP}/projects/finance/tree/${commits["maria/two-columns"] ?? ""}?tab=commits`;
+    const link = `${APP}/projects/finance/tree/${commits["maria/two-columns"] ?? ""}`;
     await page.goto(link);
     await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
     await page.locator("#username").fill("alice");
@@ -1201,10 +1201,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("the preview link of a commit stays on the app and plays in its frame", async () => {
-    const single = await frameUrlOf(`${APP}/r/onboarding/@${firstWeek}/?t=2`, session);
-    expect(new URL(single).searchParams.get("t")).toBe("2");
+    const single = await frameUrlOf(`${APP}/r/onboarding/@${firstWeek}/`, session);
+    expect(new URL(single).pathname).toMatch(/^\/s\/[^/]+\/$/);
     const link = preview("maria/two-columns", "two-columns");
-    expect(new URL(await frameUrlOf(link + "?t=3", session)).searchParams.get("t")).toBe("3");
     const target = await fetch(link, {
       redirect: "manual",
       headers: { Cookie: `aula-session=${session}` },
@@ -1712,11 +1711,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toContainText("Two Columns by Bob");
     await expect(page.getByRole("region", { name: "Commits", exact: true })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Open player", exact: true })).toHaveCount(0);
-    // The Videos tab has its own URL: each video of the newest passed build, with its thumbnail
-    // (a click plays it) and its chapters, each of which plays the video from its start.
+    // The Videos tab: each video of the newest passed build, with its thumbnail
+    // (a click plays it) and its chapters, each of which plays the video.
     const bobLink = preview("bob/columns", "two-columns").slice(APP.length);
     await page.getByRole("tab", { name: "Videos", exact: true }).click();
-    await page.waitForURL(`${APP}/projects/finance/drafts/bob/columns?view=videos`);
+    expect(page.url()).toBe(`${APP}/projects/finance/drafts/bob/columns`);
     const draftVideos = page.getByRole("region", { name: "Videos", exact: true });
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toHaveCount(0);
     const bobVideo = draftVideos.getByRole("listitem").filter({ hasText: "Two Columns by Bob" }).first();
@@ -1725,12 +1724,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bobWatch.locator("img")).toHaveAttribute("src", /^\/stills\/finance\/two-columns-[0-9a-f]{8}\.png$/);
     const bobChapters = bobVideo.getByRole("button", { name: /^\d+ chapters?$/ });
     if ((await bobChapters.getAttribute("aria-expanded")) !== "true") await bobChapters.click();
-    await expect(bobVideo.getByRole("link", { name: /A bank in two columns/ })).toHaveAttribute(
-      "href",
-      `${bobLink}?t=0`,
-    );
-    await page.reload();
-    await expect(page.getByRole("tab", { name: "Videos", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(bobVideo.getByRole("link", { name: /A bank in two columns/ })).toHaveAttribute("href", bobLink);
     await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     const bob = commits["bob/columns"] ?? "";
     // A writer publishes or closes an open draft: no approval step.
@@ -2443,7 +2437,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL((url) => url.pathname.startsWith("/projects/finance/tree"));
     await expect(page.getByRole("main").getByRole("link", { name: "aula.json", exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "Commits", exact: true }).click();
-    await page.waitForURL((url) => url.searchParams.get("tab") === "commits");
     await expect(page.getByRole("main").getByRole("link", { name: "two columns", exact: true }).first()).toBeVisible();
     await page.unroute(tracker);
     expect(blocked).toEqual([]);
@@ -2512,7 +2505,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         "/projects/finance/drafts/bob/columns",
       );
       await page.getByRole("tab", { name: "Videos", exact: true }).click();
-      await page.waitForURL(`${APP}/projects/finance/history/3?view=videos`);
       await expect(
         page
           .getByRole("region", { name: "Videos", exact: true })
@@ -2856,22 +2848,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   );
 
   await step("a member signs in at a video link, and the link plays", async () => {
-    const timed = published("two-columns") + "?t=1";
-    await page.goto(timed);
+    const link = published("two-columns");
+    await page.goto(link);
     await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
     await page.locator("#username").fill("alice");
     await page.locator("#password").fill("alice");
     await page.locator("#kc-login").click();
-    await page.waitForURL(timed);
-    expect(page.url()).toBe(timed);
+    await page.waitForURL(link);
     await expect(page.locator(".aula-top-bar")).toBeVisible();
     const player = page.frameLocator("iframe");
     await expect(player.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    expect(
-      page
-        .frames()
-        .some((frame) => frame.url().startsWith(MEDIA) && new URL(frame.url()).searchParams.get("t") === "1"),
-    ).toBe(true);
     await expect(player.getByRole("alert")).toBeHidden();
   });
 }
