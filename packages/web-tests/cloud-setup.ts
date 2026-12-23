@@ -350,9 +350,8 @@ export async function listening(server: Server): Promise<{ url: string; [Symbol.
   };
 }
 
-/** npm's registry of the cloud tests: it has the packed aula and CLI of this checkout at their version,
- * which npm does not have or has with other bytes, and the kit of the videos. Each other request goes on
- * to npm. */
+/** npm's registry of the cloud tests: it has only the published versions of the packed aula and CLI of this
+ * checkout and of the kit of the videos. A request for another package goes on to npm. */
 export interface FakeNpm {
   readonly url: string;
   /** The paths requested, in order. */
@@ -380,19 +379,14 @@ async function fakeNpm(): Promise<{ npm: FakeNpm; [Symbol.asyncDispose]: () => P
       return;
     }
     const versions = packages.get(path.slice(1));
+    if (versions != null) {
+      const [latest] = Object.keys(versions);
+      response.end(JSON.stringify({ name: path.slice(1), "dist-tags": { latest }, versions }));
+      return;
+    }
     void fetch(`${NPM}${request.url ?? ""}`, { headers: { accept: request.headers.accept ?? "*/*" } }).then(
       async (answer) => {
         const bytes = Buffer.from(await answer.arrayBuffer());
-        if (versions != null) {
-          // The versions of npm too: a repository can have a released aula.
-          const released: unknown = answer.ok
-            ? Reflect.get(Object(JSON.parse(bytes.toString("utf8"))), "versions")
-            : {};
-          const [latest] = Object.keys(versions);
-          const all = { ...Object(released), ...versions };
-          response.end(JSON.stringify({ name: path.slice(1), "dist-tags": { latest }, versions: all }));
-          return;
-        }
         response.writeHead(answer.status, { "Content-Type": answer.headers.get("content-type") ?? "text/plain" });
         response.end(bytes);
       },

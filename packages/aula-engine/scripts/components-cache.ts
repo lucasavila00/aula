@@ -1,4 +1,4 @@
-// CI (.github/actions/setup): writes the folders and the key of the components cache to the step
+// CI (.github/workflows/engine.yml and .github/actions/setup): writes the folders and the key of the components cache to the step
 // outputs (`paths` and `key`), from components.ts. With `--check`, fails if a folder is missing or
 // empty, so a wrong path is a failed job and not a cache that holds nothing.
 import { appendFileSync, globSync, readdirSync, readFileSync, statSync } from "node:fs";

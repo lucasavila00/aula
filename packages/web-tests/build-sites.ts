@@ -7,21 +7,11 @@
 // product's download. So the web tests never download from the internet (#1530). A failed build
 // stops with its error and its exit code.
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import * as fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { Capabilities } from "@beff/diy";
-import { type AssetsCapability, memoryStorage, type PinnedFile, type RunStorageCapability } from "aula-engine";
-import type { HttpCapability } from "aula-engine/capability";
-import { diskFiles } from "aula-engine/test";
-import { assetCache, type FsCapability, hostedBytes } from "aula-voice/program";
-
 import { AULA } from "../aula-cli/test/program.ts";
 import { selectedGroups } from "./groups.ts";
-import { HOSTED_ORIGIN } from "./hosts.ts";
 import { BASE_PATH, BASE_SITE, FIXTURES_SITE, OFFLINE_SITE, PAGES_SITE, SPANISH_SITE } from "./sites.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -68,48 +58,6 @@ const needed = groups == null ? null : new Set([...groups].flatMap((group) => SI
 const builds = BUILDS.filter(([site]) => needed == null || needed.has(site));
 const results = await Promise.all(builds.map(build));
 
-/** The English weight files that older releases of aula pin (the rows of `aula-cdn/hosted.tsv`
- * under the English model folder). The cloud test builds with the first and the last aula of
- * each contract from npm, and its fake aula host serves only the files of the asset cache. */
-function olderEnglishWeights(): PinnedFile[] {
-  const folder = "aula-cdn/aula-voice/models/aula-voice/";
-  return readFileSync(path.join(ROOT, "crates/aula-cdn/hosted.tsv"), "utf8")
-    .split("\n")
-    .map((line) => line.split("\t"))
-    .flatMap(([key = "", sha256 = "", bytes = ""]) =>
-      key.startsWith(folder) && key.endsWith("/aula-voice.avw")
-        ? [
-            {
-              host: `${HOSTED_ORIGIN}/${key.slice(0, key.lastIndexOf("/") + 1)}`,
-              name: "aula-voice.avw",
-              bytes: Number(bytes),
-              sha256,
-            },
-          ]
-        : [],
-    );
-}
-
-if (groups == null || groups.has("cloud")) {
-  const bag = Capabilities.create<AssetsCapability | FsCapability | HttpCapability | RunStorageCapability>({
-    runStorage: memoryStorage(),
-    assets: {
-      ...diskFiles,
-      hosted: (file: PinnedFile) =>
-        Promise.resolve({ _tag: "Left" as const, left: `no hosted file here (${file.name})` }),
-    },
-    fs: { ...fs, existsSync, statSync, readFileSync },
-    http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
-  });
-  const cache = assetCache(process.env, os.homedir());
-  for (const file of olderEnglishWeights()) {
-    const got = await hostedBytes(bag, cache, null, file);
-    if (got._tag === "Left") {
-      console.error(got.left);
-      process.exit(1);
-    }
-  }
-}
 const failed = builds.flatMap(([, repository, args], i) => {
   const reason = results[i];
   return reason == null ? [] : [`${repository}: aula build ${args.join(" ")}: ${reason}`];

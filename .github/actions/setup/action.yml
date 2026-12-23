@@ -1,11 +1,12 @@
 name: Set up the checkout
 description: >
-  Node, pnpm and the dependencies, and the WebAssembly components. The components come
-  from a cache when no Rust input changed; else Rust builds them (`pnpm build:engine`).
+  Node, pnpm and the dependencies, and the WebAssembly components. The components come from the cache.
+  The workflow .github/workflows/engine.yml puts them there: a job that uses this action needs it.
+  It never builds them.
 
 inputs:
   rust:
-    description: "true: the job runs cargo, so set up Rust also when the components come from the cache."
+    description: "true: the job runs cargo, so set up Rust."
     default: "false"
 
 runs:
@@ -24,19 +25,26 @@ runs:
       shell: bash
       run: node packages/aula-engine/scripts/components-cache.ts
     - id: components
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: ${{ steps.components-cache.outputs.paths }}
         key: ${{ steps.components-cache.outputs.key }}
-    - if: inputs.rust == 'true' || steps.components.outputs.cache-hit != 'true'
+    # With a second build, two files of one commit can have different players (engine.yml).
+    - if: steps.components.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        KEY: ${{ steps.components-cache.outputs.key }}
+      run: |
+        echo "::error::The engine components are not in the cache ($KEY). Only the job engine (.github/workflows/engine.yml) builds them: this job must need it. If it does, re-run all the jobs of the run."
+        exit 1
+    - if: inputs.rust == 'true'
       uses: ./.github/actions/rust
-    # The same as `pnpm install`, but the engine build runs only without cached components. The
-    # prepare script of aula-engine is the engine build, so the last line skips it. The prepare
+    # The same as `pnpm install`, but with no engine build. The prepare script of aula-engine is the
+    # engine build, so the filter skips it. The prepare
     # script of @beff/aula writes src/generated/colors-palette.ts. Then the components must be in
     # their folders: a wrong path fails the job.
     - shell: bash
       run: |
         pnpm install --frozen-lockfile --ignore-scripts
-        if [ "${{ steps.components.outputs.cache-hit }}" != "true" ]; then pnpm build:engine; fi
         pnpm -r --filter '!aula-engine' run prepare
         node packages/aula-engine/scripts/components-cache.ts --check

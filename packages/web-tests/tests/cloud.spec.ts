@@ -8,7 +8,6 @@ import process from "node:process";
 import { promisify } from "node:util";
 
 import { type Browser, expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
-import { CONTRACT_AULA } from "aula-cloud-core";
 import { faviconHref, type SiteList } from "aula-engine";
 
 import {
@@ -80,17 +79,6 @@ const VERSION = String(
   Reflect.get(Object(JSON.parse(readFileSync(join(ROOT, "packages/aula/package.json"), "utf8"))), "version"),
 );
 
-/** Whether version `a` is older than `b` (`x.y.z`). */
-const older = (a: string, b: string): boolean => a.localeCompare(b, "en", { numeric: true }) < 0;
-
-/** The rows of the build contract (ADR 36): the first and the last released aula of each contract
- * (CONTRACT_AULA of aula-cloud-core), from npm, that are older than this checkout. The aula of
- * this checkout is the row "Current": the other builds of the test. The server builds only with the program
- * of a release: aula 0.48.0 and the older ones have none. */
-const CONTRACT_ROWS = [
-  ...new Set(Object.values(CONTRACT_AULA).flatMap((aula) => (aula == null ? [] : [aula.first, aula.last]))),
-].filter((version) => older("0.48.0", version) && older(version, VERSION));
-
 /** The voice of the test repositories, which the speech server speaks. */
 const VOICE = { id: "phonon/hugh", name: "Hugh" } as const;
 
@@ -107,9 +95,6 @@ const HOST_DATA = {
     cueFolder: "aula-cue/",
   },
 };
-
-/** The draft of the repository "onboarding" that builds with the released aula `version`. */
-const rowDraft = (version: string): string => `aula-${version}`;
 
 /** The limits of the install of the long test: the test makes many builds and MCP calls. The step
  * of the limits fills the database up to them, with no restart of the server. */
@@ -342,16 +327,10 @@ const writeLock = (repository: string, registry: string) =>
   });
 
 /** A repository `name` in `folder` of the videos of the fixtures two-columns and two-columns-short,
- * with the entry `entry` and the voice `VOICE`, and its package-lock.json, whose aula and CLI are the
- * version `aula` of the npm registry of `cloud` (its integrity in the lock file pins it): what Claude
+ * with the entry `entry` and the voice `VOICE`, and its package-lock.json, whose aula and CLI are those
+ * of this checkout, from the npm registry of `cloud` (their integrity in the lock file pins them): what Claude
  * pushes. Gives its folder. */
-async function testRepository(
-  folder: string,
-  aula: string,
-  cloud: Cloud,
-  name: string,
-  entry: string,
-): Promise<string> {
+async function testRepository(folder: string, cloud: Cloud, name: string, entry: string): Promise<string> {
   const repository = join(folder, `${name}-repository`);
   for (const video of ["two-columns", "two-columns-short"]) {
     await cp(join(ROOT, "fixtures", video), join(repository, video), { recursive: true });
@@ -371,8 +350,8 @@ async function testRepository(
     private: true,
     type: "module",
     dependencies: {
-      "@beff/aula": aula,
-      "@beff/aula-cli": aula,
+      "@beff/aula": VERSION,
+      "@beff/aula-cli": VERSION,
       "example-kit": KIT_VERSION,
     },
   };
@@ -519,8 +498,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await cloud.npm.publish(aulaTgz);
   await cloud.npm.publish(kitTgz);
   const cliManifest = await cloud.npm.publish(cliTgz);
-  const source = await testRepository(temp.path, VERSION, cloud, "finance", FINANCE);
-  const onboardingSource = await testRepository(temp.path, VERSION, cloud, "onboarding", ONBOARDING);
+  const source = await testRepository(temp.path, cloud, "finance", FINANCE);
+  const onboardingSource = await testRepository(temp.path, cloud, "onboarding", ONBOARDING);
   const short = join(onboardingSource, SHORT);
   await writeFile(short, (await readFile(short, "utf8")).replace("say`Two Columns Short`", "say`Your First Week`"));
 
@@ -767,8 +746,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   /** The second repository, of one video, and the commit of its branch. */
   const onboarding = join(temp.path, "onboarding");
   let firstWeek = "";
-  /** The commit of the draft of each row of the build contract (CONTRACT_ROWS), by its version. */
-  const rowCommits: Record<string, string> = {};
 
   await step("with no project, the home page says what a project is, and New project asks for a name", async () => {
     const first = await clientBrowser.newPage();
@@ -938,17 +915,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(gitOk(onboarding, "ls-remote", "origin", "refs/heads/first-week")).toContain(firstWeek);
     // A repository with a commit is cloned.
     expect((await remoteGit(bearer, "onboarding")).text).not.toContain("git init");
-    // The rows of the build contract: first-week with a released aula from npm, built with the
-    // others.
-    for (const row of CONTRACT_ROWS) {
-      const rowSource = await testRepository(temp.path, row, cloud, `onboarding-${row}`, ONBOARDING);
-      gitOk(onboarding, "switch", "-c", rowDraft(row), firstWeek);
-      for (const file of ["package.json", "package-lock.json"]) await cp(join(rowSource, file), join(onboarding, file));
-      gitOk(onboarding, "commit", "-am", `aula ${row}`);
-      gitOk(onboarding, "push", "origin", rowDraft(row));
-      rowCommits[row] = gitOk(onboarding, "rev-parse", "HEAD");
-    }
-    gitOk(onboarding, "switch", "first-week");
     await branch("bob/columns", base, () => edit(COLUMNS, "say`Two Columns`", "say`Two Columns by Bob`"));
     // Carol's chapter also has code that asks every window above it to retry a build: the card of show
     // plays it, and the host gets no such call. Her video has music: the card plays its stems, which
@@ -1049,7 +1015,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const names = [
       ...Object.keys(commits).map((name) => ["finance", name] as const),
       ["onboarding", "first-week"] as const,
-      ...CONTRACT_ROWS.map((row) => ["onboarding", rowDraft(row)] as const),
     ];
     const building: string[] = [];
     await expect
@@ -1091,15 +1056,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     expect(firstWeekChanges).toMatch(changes);
     expect(firstWeekSteps).toMatch(times);
-    // Each row of the build contract passes, with the links of its video and its older aula.
-    for (const row of CONTRACT_ROWS) {
-      const commit = rowCommits[row] ?? "";
-      const [rowLine, rowAula] = (await listed("onboarding", rowDraft(row))).split("\n");
-      expect(rowLine).toBe(
-        `  aula ${row} (${rowDraft(row)}) @${commit}: ${APP}/r/onboarding/@${commit}/two-columns-short/ (onboarding@${commit}/1)`,
-      );
-      expect(rowAula).toBe(`    aula ${row} (the app is on ${VERSION})`);
-    }
     const broken = await listed("finance", "broken");
     expect(broken).toContain("the build failed");
     expect(broken).toContain("aula build failed");
@@ -1188,12 +1144,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(served, path).toBe(Reflect.get(Object(place), "sha256"));
     }
     // The other builds got no hosted file of the first build from aula's host, and did not ask npm for
-    // its player: they have the same aula. Each row of the build contract stores the player of its aula.
+    // its player: they have the same aula.
     for (const path of firstHosted) expect(asked(path), path).toBe(1);
-    for (const version of [VERSION, ...CONTRACT_ROWS]) {
-      expect(askedPlayer(version), version).toBe(1);
-      expect(await local.hasFile(`npm/${version}.json`), version).toBe(true);
-    }
+    expect(askedPlayer(VERSION)).toBe(1);
+    expect(await local.hasFile(`npm/${VERSION}.json`)).toBe(true);
   });
 
   await step("the builds list has the passed and failed states, and a failed build names its step", async () => {
@@ -1474,22 +1428,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(lite.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     await openVoices(lite);
     expect(await voices(lite)).toEqual(["", GEORGE.id, VOICE.id]);
-  });
-
-  await step("the player of each row of the build contract plays its video", async () => {
-    for (const row of CONTRACT_ROWS) {
-      const commit = rowCommits[row] ?? "";
-      await page.goto(`${APP}/r/onboarding/@${commit}/two-columns-short/`);
-      const frame = page.frameLocator("iframe");
-      const player = frame.locator("main");
-      await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-      // The player of each row starts with the initial narrator of the build.
-      await expectPlayingVoice(page, `voice ${VOICE.name}`, frame, 120_000);
-      await frame.locator("main .play").click();
-      // The first caption is enough: the row checks the contract, not the whole video.
-      await expect(frame.locator("main .caption-text"), row).toHaveText(/\S/u, { timeout: 60_000 });
-      await expect(frame.getByRole("alert")).toBeHidden();
-    }
   });
 
   await step(

@@ -29,15 +29,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  programs:
+  # The engine components, built once: the programs, the packages and the image have the same player.
+  engine:
     needs: check
+    uses: ./.github/workflows/engine.yml
+
+  programs:
+    needs: engine
     uses: ./.github/workflows/program.yml
     with:
       systems: '["linux-x64", "linux-arm64"]'
 
   # Linux builds it: a release uses no Mac.
   program-macos:
-    needs: check
+    needs: engine
     uses: ./.github/workflows/program-macos.yml
 
   # Build, pack and check the four npm packages (packages/dev-scripts/pack-check.sh), with the program of
@@ -60,7 +65,7 @@ jobs:
 
   # Build the image of aula-cloud with the steps of the job `cloud` of ci.yml, which tests it.
   image:
-    needs: check
+    needs: engine
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

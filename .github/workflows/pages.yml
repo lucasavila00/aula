@@ -20,7 +20,11 @@ concurrency:
 # milliseconds after upload-pages-artifact finalizes, and so rerunning a failed deploy does not
 # upload a second github-pages artifact.
 jobs:
+  engine:
+    uses: ./.github/workflows/engine.yml
+
   build:
+    needs: engine
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
