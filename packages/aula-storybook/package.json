@@ -18,9 +18,11 @@
   "devDependencies": {
     "@beff/aula": "workspace:*",
     "@beff/aula-method": "workspace:*",
+    "@cloudflare/kumo": "2.22.0",
     "@storybook/react-vite": "^11.0.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "aula-inertia": "workspace:*",
     "aula-ui": "workspace:*",
     "example-kit": "workspace:*",
     "fixture-videos": "workspace:*",
