@@ -98,10 +98,10 @@ The docs: [Timing on spoken words](reference/chapters.md#timing-on-spoken-words)
 - Give each ``` show`note``25%` ``` its function: ``` show`note``25%`((s) => { … }) ```. As Manim's `construct()`, the function runs one time for each drawing.
 - The frame is `m.FRAME_WIDTH` by `m.FRAME_HEIGHT` (about 14.2 by 8 units), with the origin at the center. Keep the content in the safe area, below the docked heading (Pictures 11), and each text and the object of each move above the caption band (Pictures 12). Objects for the whole chapter go before the `return [` of `timeline`. An object that one move makes and a later move uses is a `let` before `return [`.
 - Write the plays as in Manim. The timing after the note gives the length of the move, and a `runTime` or a wait only changes the share of its part. To start a move on a later word, split its `say` at that word into two adjacent `say` items. Change the share when the motion is too fast or too slow on the motion sheets. Do not change the words or the notes. When a note cannot be drawn, the storyboard is wrong: refer to [Checks and findings](#checks-and-findings).
-- `tsc --noEmit` finds a name that `m` or a mobject does not have. `aula check` gives only `… is not a function` for it.
+- Each command that loads the videos checks their types first. A name that `m` or a mobject does not have, an option that does not exist and a missing field are errors `TS<number>` at their line. Do not run `tsc`.
 - After each change, run `aula timeline <chapter>` for the findings, and fix each finding under its item. Then run `aula preview <folder> <chapter>:<line>` (one paragraph) or `<chapter>` (the chapter) for the pictures, and open the still of the line (`stills/L<line>.png`) and the contact sheets `sheet-*.png` of `stills/` and `motion/` with your image tool (in Claude Code: `Read` on the PNG), as [What costs context](#what-costs-context) plans them. The file names are in [preview](reference/cli.md#preview).
 
-**Check**: `tsc --noEmit` has no error in the chapter module, and the count line of `aula timeline <chapter>` has no open move and no findings, other than the narration waits that only new words can fix. Then one [picture review](REVIEW.md#the-picture-review) of each finished chapter, against its notes and the `storyboard` header. The picture review of a chapter checks the recurring objects against the header, so the chapters agree with no review of the whole video.
+**Check**: the count line of `aula timeline <chapter>` has no open move and no findings, other than the narration waits that only new words can fix. Then one [picture review](REVIEW.md#the-picture-review) of each finished chapter, against its notes and the `storyboard` header. The picture review of a chapter checks the recurring objects against the header, so the chapters agree with no review of the whole video.
 
 ### The look
 
@@ -210,7 +210,7 @@ The only cost is what an agent reads into its context: each picture that it open
 
 `aula timeline` prints each finding of the rules of the method under its item, and `aula check` prints the same findings. A clock or storyboard rule is for the script, and a picture rule is for the animation. The agent that makes the asset fixes each warning at each effort level. [Editorial rules](reference/kits.md#editorial-rules) gives each rule of the method and its defaults.
 
-aula-cloud runs the same check on each pushed commit, and its tool `list` gives the warnings of the build. A build that passes can have warnings. Fix each one and push again before you say to the person that the video is ready.
+aula-cloud runs the same check on each pushed commit, and its tool `warnings` gives the warnings of the build. A build that passes can have warnings. Fix each one and push again before you say to the person that the video is ready.
 
 ## Rewrites
 
@@ -282,7 +282,7 @@ A repository has these files:
 | --- | --- |
 | `package.json` | The dependencies: the aula packages and the kit. It has no aula configuration. It has `"type": "module"`. |
 | `.gitignore` | The files that git does not keep: `node_modules/`. |
-| `tsconfig.json` | The TypeScript settings. Relative imports end in `.ts`. |
+| `tsconfig.json` | The TypeScript settings for the editor. aula has the same settings in it and does not read this file. Relative imports end in `.ts`. |
 | The kit | A package that exports `theme` (type `m.ThemePart`: its colours, fonts, card and lexicon), and the parts that two or more videos use. Refer to [Kits](reference/kits.md). |
 | The video module | In the video folder `<slug>/`, with `theme` from the kit. |
 | The series module | In a set of videos (a course): the series, with the theme of the method one time for all its videos, in the repository's `theme.ts` (named by its `aula.json`; each repository with no series gives it itself the same way). The order of its `videos` is the order of the list. The web app numbers the videos: do not write a number in the `title`. Refer to [The order of the videos](reference/site.md#the-order-of-the-videos). |

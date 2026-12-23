@@ -7,7 +7,7 @@
 // between its keys, so these times hold the largest difference. It also prints the size and the
 // keys of each video, before and after.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,7 +39,7 @@ const tested = await pageEngine();
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  fs: { ...fs, existsSync, readFileSync, statSync },
+  fs: { ...fs, existsSync, readFileSync, realpathSync, statSync },
 });
 
 /** The tracks of a shape layer: their names, their error and their count of numbers (0: the

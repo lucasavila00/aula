@@ -8,10 +8,12 @@ import { Link, useAction } from "aula-inertia/react";
 import { Playlist, type PlaylistStrings } from "aula-ui/playlist";
 import { useState } from "react";
 
-import type { CloudInertiaCapability } from "./capabilities.ts";
+import type { CloudInertiaCapability, CloudShellCapability } from "./capabilities.ts";
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import { visitHref } from "./links.ts";
 import { MoreMenu } from "./more-menu.tsx";
+import { PromptMenu } from "./prompt-menu.tsx";
+import { PLAYLIST_PROMPTS, quoted, VIDEO_PROMPTS } from "./prompts.ts";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { SURFACE } from "aula-ui/surface";
 import { CodeId } from "./videos.tsx";
@@ -22,9 +24,6 @@ const STRINGS: PlaylistStrings = {
   videosCount: (count) => plural(count, "video", "videos"),
   chaptersCount: (count) => plural(count, "chapter", "chapters"),
 };
-
-/** Whether the project has a published video. */
-export const isPublished = (series: RepositoryRow["series"]): boolean => series.some((one) => one.videos.length > 0);
 
 /** The menu of a project: Rename, then Archive, each with its dialog. */
 export function ProjectMenu({
@@ -65,7 +64,7 @@ export function ProjectMenu({
 }
 
 /** What the page says under the name of a project: its counts, or that nothing is published. Code
- * mode adds the id. A new project has no counts. */
+ * mode adds the id. */
 export function ProjectCounts({
   codeMode,
   repository,
@@ -73,57 +72,56 @@ export function ProjectCounts({
 }: {
   readonly codeMode: boolean;
   readonly repository: string;
-  readonly counts: Counts | null | undefined;
+  readonly counts: Counts;
 }) {
-  if (counts == null && !codeMode) return null;
   return (
     <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-kumo-subtle">
-      {counts != null && (
-        <span>
-          {counts.videos === 0
-            ? "Nothing is published yet. Publish a draft to show its videos here."
-            : countLine(counts.playlists, counts.videos)}
-        </span>
-      )}
+      <span>{counts.videos === 0 ? "Nothing is published yet." : countLine(counts.playlists, counts.videos)}</span>
       {codeMode && <CodeId>{repository}</CodeId>}
     </p>
   );
 }
 
-/** The link of the drafts of a project. */
+/** The link of the drafts of a project: how many are open. */
 function DraftsLink({
   capabilities,
   repository,
+  openDrafts,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly repository: string;
+  readonly openDrafts: number;
 }) {
   return (
     <Link
       capabilities={capabilities}
       to="/projects/{repository}/drafts"
       params={{ repository }}
-      className="inline-flex h-9 items-center px-2 font-medium text-accent no-underline hover:underline"
+      className="inline-flex h-9 flex-none items-center px-2 font-medium text-accent no-underline hover:underline"
     >
-      Drafts
+      {plural(openDrafts, "open draft", "open drafts")}
     </Link>
   );
 }
 
-/** The playlists of a project, one row for each, with a line between two rows. A project of one
- * video has no playlist: its row has only the video. */
+/** The playlists of a project, one row for each, with a line between two rows. Each playlist and each
+ * video has the menu of its prompts. A project of one video has no playlist: its row has only the
+ * video. */
 export function PlaylistRows({
   capabilities,
+  codeMode,
   repository,
   name,
   kind,
   series,
   headingLevel,
-}: RepositoryRow & {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+}: Omit<RepositoryRow, "openDrafts"> & {
+  readonly capabilities: Capabilities<CloudShellCapability>;
+  readonly codeMode: boolean;
   /** The heading of the name of a playlist: one level below the name of the project. */
   readonly headingLevel: 2 | 3;
 }) {
+  const project = codeMode ? `${quoted(name)} (id: ${repository})` : quoted(name);
   return (
     <Playlist
       series={series.map((one, at) => ({
@@ -141,6 +139,26 @@ export function PlaylistRows({
       showSeriesTitles={kind !== "video"}
       headingLevel={headingLevel}
       onPlay={(video) => visitHref(capabilities, video.href)}
+      renderMenu={(one, video) => {
+        const playlist = `the playlist ${quoted(one.title)}`;
+        const last = quoted(one.videos.at(-1)?.title ?? "");
+        const ofPlaylist = kind === "video" ? "" : ` of ${playlist}`;
+        return video == null ? (
+          <PromptMenu
+            capabilities={capabilities}
+            name={`the playlist ${one.title}`}
+            prompts={PLAYLIST_PROMPTS}
+            names={{ project, it: playlist, last }}
+          />
+        ) : (
+          <PromptMenu
+            capabilities={capabilities}
+            name={`the video ${video.title}`}
+            prompts={VIDEO_PROMPTS}
+            names={{ project, it: `the video ${quoted(video.title)}${ofPlaylist}`, last }}
+          />
+        );
+      }}
     />
   );
 }
@@ -150,9 +168,10 @@ export function PlaylistRows({
 export function ProjectPanel({
   capabilities,
   codeMode,
+  openDrafts,
   ...project
 }: RepositoryRow & {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudShellCapability>;
   readonly codeMode: boolean;
 }) {
   const { repository, name, kind, series } = project;
@@ -176,12 +195,12 @@ export function ProjectPanel({
           </h2>
           <ProjectCounts codeMode={codeMode} repository={repository} counts={counts} />
         </div>
-        <DraftsLink capabilities={capabilities} repository={repository} />
+        <DraftsLink capabilities={capabilities} repository={repository} openDrafts={openDrafts} />
         <ProjectMenu capabilities={capabilities} repository={repository} name={name} />
       </div>
-      {isPublished(series) && (
+      {series.length > 0 && (
         <div className="border-t border-kumo-interact">
-          <PlaylistRows capabilities={capabilities} {...project} headingLevel={3} />
+          <PlaylistRows capabilities={capabilities} codeMode={codeMode} {...project} headingLevel={3} />
         </div>
       )}
     </div>

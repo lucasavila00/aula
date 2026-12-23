@@ -177,7 +177,11 @@ async fn the_code_of_a_video_reaches_only_its_build() {
         ("a file", "import \"../secret.ts\";".to_owned(), "secret.ts"),
         ("a package", "import \"a-package\";".to_owned(), "cannot find the package \"a-package\""),
         ("a process", "import \"node:child_process\";".to_owned(), "node:child_process"),
-        ("a connection", format!("await fetch({elsewhere:?});"), "fetch is not defined"),
+        (
+            "a connection",
+            format!("await Object(globalThis).fetch({elsewhere:?});"),
+            "fetch is not a function",
+        ),
     ] {
         let mut server = Server::start().await;
         server.keep_program();

@@ -12,8 +12,8 @@
 //! | The parsers | One for the props of each component, the path and the query of each page, and the body of each action. Beff makes their code from the types. |
 //! | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-core` is made from it. |
 //!
-//! The crate also has the cards of the videos in a chat (`Shown`), which the tool `show` of the MCP server
-//! answers.
+//! The crate also has the answers of two tools of the MCP server: the cards of the videos in a chat
+//! (`Shown`), of `show`, and `BuildWarnings`, of `warnings`.
 //!
 //! # Change a page or an action
 //!
@@ -38,7 +38,8 @@
 
 use std::collections::BTreeMap;
 
-use aula_inertia::{Action, ActionHandler, App, Inertia, Page, PageHandler, Props};
+use aula_inertia::{Action, ActionHandler, App, Inertia, PageHandler, Props};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -71,7 +72,7 @@ macro_rules! components {
 /// The pages: the path of each, the types of its path parameters and of its query, and its props.
 macro_rules! pages {
     ($($name:ident: $path:literal ($params:ty, $query:ty) -> $props:ident,)*) => {
-        $(pub const $name: Page<$params, $query, $props> = Page::new($path);)*
+        $(pub const $name: aula_inertia::Page<$params, $query, $props> = aula_inertia::Page::new($path);)*
 
         /// The handler of each page.
         #[expect(non_snake_case, reason = "a field has the name of its page")]
@@ -150,6 +151,7 @@ actions! {
     PUBLISH_DRAFT: "/actions/draft/publish" (PublishDraft),
     CLOSE_DRAFT: "/actions/draft/close" (CloseDraft),
     SHOW_COMMITS: "/actions/commits/show" (ShowCommits),
+    SHOW_WARNINGS: "/actions/build/warnings" (ShowWarnings),
     RETRY_BUILD: "/actions/build/retry" (RetryBuild),
     SET_CODE_MODE: "/actions/code-mode" (SetCodeMode),
     SIGN_OUT: "/actions/sign-out" (SignOut),
@@ -213,6 +215,16 @@ pub struct ShowCommits {
     pub branch: String,
     /// How many commits the page shows.
     pub shown: f64,
+}
+
+/// Shows another page of the warnings of a build. It changes nothing on the server.
+#[derive(Deserialize, TS)]
+pub struct ShowWarnings {
+    pub repository: String,
+    pub commit: String,
+    pub n: f64,
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
+    pub cursor: Option<String>,
 }
 
 /// Starts a new build of the commit of a build.
@@ -332,6 +344,25 @@ pub struct VideoPath {
 }
 
 data! {
+    // The long lists.
+    // `page` of `aula-cloud-server` makes each one. The web app and the MCP server give this same type.
+    /// One page of a list. A client sends a cursor back as it got it.
+    #[derive(JsonSchema)]
+    pub struct Page<T> {
+        /// The items of this page. A list with no items is `[]`.
+        pub items: Vec<T>,
+        /// The number of all the items of the list.
+        pub total: usize,
+        /// The index of the first item of this page in the list, from 0.
+        pub start: usize,
+        /// The most items of a page.
+        pub size: usize,
+        /// The cursor of the page before this one. `null`: this is the first page.
+        pub previous_cursor: Option<String>,
+        /// The cursor of the next page. `null`: this is the last page.
+        pub next_cursor: Option<String>,
+    }
+
     // The top bar.
     /// What the top bar of a page shows.
     pub struct TopBarData {
@@ -411,6 +442,8 @@ data! {
         pub repository: String,
         /// The name of the repository: what people read.
         pub name: String,
+        /// The number of the drafts that are open.
+        pub open_drafts: usize,
         #[serde(flatten)]
         pub published: Published,
     }
@@ -478,10 +511,43 @@ data! {
         pub picks: Option<BTreeMap<String, NarratorPick>>,
         pub ended_time: Option<String>,
         pub errors: Option<String>,
-        /// The text of each warning of the check, with its fix on the next line.
-        pub warnings: Vec<String>,
         pub videos: Vec<VideoLink>,
-        pub steps: Option<Vec<BuildStep>>,
+        /// The steps, in order: none until the build ends.
+        pub steps: Vec<BuildStep>,
+    }
+    /// A warning of the check of a build.
+    #[derive(JsonSchema)]
+    pub struct Warning {
+        /// The id of the video. `null`: the warning is of the repository.
+        pub video: Option<String>,
+        /// The number of the chapter. `null`: the warning is of the video or of the repository.
+        pub chapter: Option<u32>,
+        /// What is wrong.
+        pub message: String,
+        /// How to correct it.
+        pub fix: Option<String>,
+        /// The name of the rule.
+        pub rule: Option<String>,
+    }
+    /// The number of the warnings of a build that have this video and this rule.
+    #[derive(JsonSchema)]
+    pub struct WarningCount {
+        /// The id of the video. `null`: the warnings are of the repository.
+        pub video: Option<String>,
+        /// The name of the rule. `null`: the warnings have no rule.
+        pub rule: Option<String>,
+        pub count: usize,
+    }
+    /// The `structuredContent` of the tool `warnings`.
+    #[derive(JsonSchema)]
+    pub struct BuildWarnings {
+        /// The build id.
+        pub build: String,
+        /// The number of the warnings of the build for each video and rule, most first. The filters do
+        /// not change it.
+        pub summary: Vec<WarningCount>,
+        /// The warnings that the filters keep.
+        pub warnings: Page<Warning>,
     }
     /// The narrator of a video, and the voices that its build made before.
     #[derive(Deserialize)]
@@ -532,7 +598,7 @@ data! {
         pub before: Option<String>,
         pub after: Option<String>,
     }
-    /// What a version changes in a video. `link` plays this version (the published one for a removed
+    /// What a version changes in a video. `link` plays this version (the base for a removed
     /// video). `href` is the page of the diff of this video.
     pub struct VideoChange {
         pub id: String,
@@ -551,11 +617,19 @@ data! {
         #[serde(flatten)]
         pub sides: BeforeAfter,
     }
-    /// What a version changes from its base: the base commit (null: no base, each video is new), the aula
-    /// versions when they differ, and each video. `many` is true when the section stays closed: more than 10
-    /// changed chapters, or a new aula.
+    /// What the changes of a commit are from. The code of the base is known before a build passes.
+    #[serde(tag = "kind")]
+    pub enum Base {
+        /// Nothing: the commit is the first version, or the project has no version.
+        First,
+        /// Nothing: the project has a version, and the history of the commit has none.
+        None,
+        /// This version: its number, and its commit of main.
+        Version { number: usize, commit: String },
+    }
+    /// What a version changes from its base: the aula versions when they differ, and each video. `many` is
+    /// true when the section stays closed: more than 10 changed chapters, or a new aula.
     pub struct Changes {
-        pub base: Option<String>,
         pub aula: Option<AulaChange>,
         pub many: bool,
         pub videos: Vec<VideoChange>,
@@ -685,6 +759,8 @@ data! {
             repository_name: String,
             /// The names of the drafts at the commit, each one time: two drafts can have one name.
             drafts: Vec<String>,
+            /// The number of the version that the commit is, or null.
+            version: Option<usize>,
             /// The warning when the build used an older aula than the app.
             #[ts(optional = nullable)]
             behind: Option<String>,
@@ -705,6 +781,8 @@ data! {
         pub bar: TopBarData,
         /// The origin of the app, for the address of a new project.
         pub app: String,
+        /// The URL of the MCP server of the app, which a person gives to the agent.
+        pub connector: String,
         pub repositories: Vec<RepositoryRow>,
         pub errors: ProjectErrors,
     }
@@ -723,8 +801,10 @@ data! {
         pub id: String,
         /// The name of the repository: what people read.
         pub name: String,
-        /// What is published, or null for a new project: it has no video and no draft.
-        pub counts: Option<ProjectCounts>,
+        /// What is published.
+        pub counts: ProjectCounts,
+        /// The number of the drafts that are open.
+        pub open_drafts: usize,
     }
     /// The number of the published playlists and videos of a project. `playlists` is null for a project
     /// of one video.
@@ -773,10 +853,10 @@ data! {
         pub videos: Vec<BranchVideo>,
         /// The videos of the newest passed build of the draft, or null when no build of the draft passed.
         pub current: Option<TabVideos>,
+        /// Null until the build passes.
         pub changes: Option<Changes>,
-        /// What the changes are from: "version 3", or null for a first version.
-        pub changes_from: Option<String>,
-        /// Why Publish refused, or null.
+        pub base: Base,
+        /// Which action was refused, and why: "Publish refused: …", or null.
         pub refused: Option<String>,
         /// The warning when the build used an older aula than the app.
         #[ts(optional = nullable)]
@@ -805,7 +885,9 @@ data! {
         /// The branch of the newest build of the commit; null when it has no build.
         pub branch: Option<String>,
         pub commit: CommitDetail,
+        /// Null until the build passes.
         pub changes: Option<Changes>,
+        pub base: Base,
         /// The warning when the build used an older aula than the app.
         #[ts(optional = nullable)]
         pub behind: Option<String>,
@@ -825,10 +907,11 @@ data! {
         pub version: Version,
         /// The name of the draft that the version published.
         pub draft_name: String,
-        pub check: Check,
         /// The videos of the version, or null until its build passes.
         pub current: Option<TabVideos>,
+        /// Null until the build passes.
         pub changes: Option<Changes>,
+        pub base: Base,
     }
     /// The page of the diff of one video of a draft or of a version.
     pub struct VideoDiffProps {
@@ -836,10 +919,8 @@ data! {
         pub repository: String,
         pub video: VideoChange,
         pub changes: Changes,
-        pub check: Check,
         pub from: DiffFrom,
-        /// What the changes are from: "version 3", or null for a first version.
-        pub base: Option<String>,
+        pub base: Base,
     }
     /// The draft or the version that a page of a diff belongs to.
     pub struct DiffFrom {
@@ -854,7 +935,8 @@ data! {
     pub struct CodeProps {
         pub bar: TopBarData,
         pub project: ProjectHead,
-        pub location: CodeLocation,
+        /// Null for the published code of a project with nothing published.
+        pub location: Option<CodeLocation>,
     }
     /// The page of all the builds.
     pub struct BuildsProps {
@@ -884,6 +966,8 @@ data! {
     pub struct BuildProps {
         pub bar: TopBarData,
         pub build: BuildDetail,
+        /// A page of the warnings of the check: no items until the build has a result.
+        pub warnings: Page<Warning>,
         /// The name of the draft of the build, or `main`.
         pub name: String,
         /// Whether the newest build of the commit is ended: Retry is enabled then.

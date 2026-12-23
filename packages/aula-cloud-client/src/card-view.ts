@@ -32,11 +32,12 @@ export function element<K extends keyof HTMLElementTagNameMap>(
   return made;
 }
 
-/** The line under the title of a card: its project and the name of its draft, or published. */
+/** The line under the title of a card: its project, then its version and its drafts, or published. */
 function lineOf(card: Card): string {
   if (card.kind === "main") return `${card.repositoryName} · published`;
-  const state = card.drafts.length === 0 ? "not published" : card.drafts.map((name) => `draft ${name}`).join(" · ");
-  return `${card.repositoryName} · ${state}`;
+  const states = card.drafts.map((name) => `draft ${name}`);
+  if (card.version != null) states.unshift(`version ${String(card.version)}`);
+  return `${card.repositoryName} · ${states.length === 0 ? "not published" : states.join(" · ")}`;
 }
 
 /** The classes of the root of the card view: the host's style variables, with a fallback for

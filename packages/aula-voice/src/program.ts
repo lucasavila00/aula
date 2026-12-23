@@ -40,7 +40,7 @@ export type { Narrator, Narrators } from "./narrator.ts";
 
 /** The file operations of the tools: a subset of `node:fs/promises`, and `existsSync`, which
  * never throws, with `statSync` and `readFileSync` (the header of a clip, which a check reads
- * in one synchronous call). aula-video and the CLI take the same capability. */
+ * in one synchronous call) and `realpathSync` (the check of the types). aula-video and the CLI take the same capability. */
 type FsLike = Pick<
   typeof fsPromises,
   "readFile" | "writeFile" | "rename" | "rm" | "mkdir" | "mkdtemp" | "readdir" | "stat" | "realpath"
@@ -48,6 +48,7 @@ type FsLike = Pick<
   existsSync: typeof existsSync;
   statSync: typeof statSync;
   readFileSync: typeof readFileSync;
+  realpathSync: (file: string) => string;
 };
 export type FsCapability = Capability<"fs", FsLike>;
 

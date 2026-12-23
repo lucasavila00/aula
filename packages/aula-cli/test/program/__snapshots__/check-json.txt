@@ -300,7 +300,6 @@
         "col": 11
       },
       "stack": [],
-      "hint": "run tsc: it finds wrong names before aula runs",
       "related": []
     }
   ],

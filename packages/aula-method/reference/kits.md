@@ -253,7 +253,7 @@ A kit gives the words of its domain in `narration.lexicon` of its part. Refer to
 
 ## Checks
 
-- `tsc` checks the types of the kit and of the videos.
+- Each command checks the types of the videos and of a kit in the same project ([The types](./cli.md#the-types)). It does not show the type errors of a kit in `node_modules`: such a kit runs `tsc` in its own project.
 - `aula check` finds the errors of a video. To test a rule of the kit, run `aula check --json --repository <fixture>` on a small fixture video. It exits with 1 on an error, and the JSON is still on stdout. Read `code`, never `message`.
 - Look at the pictures of a component in the stills of `aula preview`.
 - Make Mobjects in a function, not at the top level of a module: outside a run, `m.*` is an error.

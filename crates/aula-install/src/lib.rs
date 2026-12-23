@@ -25,28 +25,15 @@ const SKILL_FOLDERS: [&str; 2] = [".claude/skills", ".agents/skills"];
 /// The folder of the skills, from the folder of the install.
 const SKILLS: &str = "node_modules/@beff/aula-method/skills";
 
-/// The `package.json` of a new folder. The package manager adds the dependencies. Without the type,
-/// TypeScript reads each `.ts` file as CommonJS, and a lazy `import()` has the wrong type.
+/// The `package.json` of a new folder. The package manager adds the dependencies.
 const PACKAGE_JSON: &str = "{\n  \"type\": \"module\"\n}\n";
 
 /// The `.gitignore` of a new folder.
 const GITIGNORE: &str = "node_modules/\n";
 
-/// The `tsconfig.json` of a new folder, as `JSON.stringify(TSCONFIG, null, 2)` and a newline.
-const TSCONFIG: &str = concat!(
-    "{\n",
-    "  \"compilerOptions\": {\n",
-    "    \"module\": \"nodenext\",\n",
-    "    \"target\": \"es2024\",\n",
-    "    \"strict\": true,\n",
-    "    \"noEmit\": true,\n",
-    "    \"allowImportingTsExtensions\": true,\n",
-    "    \"types\": [\n",
-    "      \"node\"\n",
-    "    ]\n",
-    "  }\n",
-    "}\n",
-);
+/// The `tsconfig.json` of a new folder, for the editor. It has the options with which aula checks the types of
+/// the videos: `packages/aula-cli/scripts/build-bare.ts` puts the same file in the program.
+const TSCONFIG: &str = include_str!("video-tsconfig.json");
 
 /// The code of an error of an install step.
 const CODE: &str = "install-failed";
@@ -187,25 +174,15 @@ pub fn install_packages(
     let mut steps = Vec::new();
     // Before the package manager, which makes a `package.json` with no type.
     steps.extend(new_file("package.json", PACKAGE_JSON));
-    for args in [
-        vec![
-            verb.to_string(),
-            exact.to_string(),
-            format!("@beff/aula@{version}"),
-            format!("@beff/aula-cli@{version}"),
-            format!("@beff/aula-method@{version}"),
-        ],
-        vec![
-            verb.to_string(),
-            "-D".to_string(),
-            "typescript".to_string(),
-            "@types/node".to_string(),
-        ],
-    ] {
-        let effect =
-            Effect::Run(Run { command: manager.to_string(), args, cwd: folder.to_string() });
-        steps.push(applied(vec![shown(effect, folder)], again.clone()));
-    }
+    let args = vec![
+        verb.to_string(),
+        exact.to_string(),
+        format!("@beff/aula@{version}"),
+        format!("@beff/aula-cli@{version}"),
+        format!("@beff/aula-method@{version}"),
+    ];
+    let effect = Effect::Run(Run { command: manager.to_string(), args, cwd: folder.to_string() });
+    steps.push(applied(vec![shown(effect, folder)], again));
     steps.extend(new_file(".gitignore", GITIGNORE));
     steps.extend(new_file("tsconfig.json", TSCONFIG));
     dry_run_steps(steps, dry_run)

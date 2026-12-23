@@ -6,13 +6,14 @@
 use aula_cloud_contract::{
     AfterRetry, ArchiveProject, BranchPath, BuildPath, BuildState, CloseDraft, CommitPath,
     CreateProject, ProjectErrors, PublishDraft, RenameDraft, RenameProject, RepositoryPath,
-    RetryBuild, SetCodeMode, ShowCommits,
+    RetryBuild, SetCodeMode, ShowCommits, ShowWarnings,
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing, RepositoryId};
 use aula_inertia::{Reply, Request, failure, page_at, redirect};
 use axum::http::StatusCode;
 
 use super::WebApp;
+use super::builds::build_page;
 use super::drafts::{commits_page, draft_href, draft_page, whole};
 use super::projects::videos_page;
 use super::view::{Project, View, missing, project_href, reading};
@@ -155,7 +156,7 @@ async fn refused_publish(
     branch: String,
     why: &str,
 ) -> Result<Reply, Reply> {
-    refused(view, BranchPath { repository, branch }, format!("publish refused: {why}")).await
+    refused(view, BranchPath { repository, branch }, format!("Publish refused: {why}")).await
 }
 
 /// The version of aula of the build of a draft, or why the draft cannot be published.
@@ -201,6 +202,19 @@ pub async fn show_commits(
     Ok(page_at(&aula_cloud_contract::COMMITS, &path, &(), &page))
 }
 
+/// The page of a build, with another page of its warnings.
+pub async fn show_warnings(
+    app: WebApp,
+    request: Request,
+    body: ShowWarnings,
+) -> Result<Reply, Reply> {
+    let view = View::of(&app, &request).await?;
+    let ShowWarnings { repository, commit, n, cursor } = body;
+    let path = BuildPath { repository, commit, n };
+    let page = build_page(&view, &path, cursor.as_deref()).await?;
+    Ok(page_at(&aula_cloud_contract::BUILD, &path, &(), &page))
+}
+
 /// Builds the commit of a build again.
 pub async fn retry(app: WebApp, request: Request, body: RetryBuild) -> Result<Reply, Reply> {
     let RetryBuild { repository, commit, n, redirect: after } = body;
@@ -239,12 +253,15 @@ pub async fn close(app: WebApp, request: Request, body: CloseDraft) -> Result<Re
         Ok(()) => {
             Ok(redirect(aula_cloud_contract::DRAFTS.href(&RepositoryPath { repository }, &())))
         }
-        Err(Error::Refused(why)) => refused(&view, BranchPath { repository, branch }, why).await,
+        Err(Error::Refused(why)) => {
+            let why = format!("Close refused: {why}");
+            refused(&view, BranchPath { repository, branch }, why).await
+        }
         Err(Error::Failed(error)) => Err(error.into()),
     }
 }
 
-/// The page of a draft, with why its action is refused.
+/// The page of a draft, with which action is refused and why.
 async fn refused(view: &View, path: BranchPath, why: String) -> Result<Reply, Reply> {
     let page = draft_page(view, &path, Some(why)).await?;
     Ok(page_at(&aula_cloud_contract::DRAFT, &path, &(), &page))

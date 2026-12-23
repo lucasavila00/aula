@@ -147,7 +147,7 @@ AulaVideo({ title, music: false, chapters }); // no music
 - The seed picks one take of each instrument. Give each video its own seed, such as its folder name. With the method rules, `aula check` warns on the same seed (`music-same-seed`) or the same bed (`music-same-bed`).
 - `theme.music.track` is the track: `"major-107"` (the default), `"major-125"` or `"minor-94"`. Another value is `track-unknown`.
 - A video has no other music settings. The levels, the ducks and the arc are aula's.
-- aula measures the loudness of the narration and puts the music 26 LU under it, for each voice. In a long pause, the music is about 16 LU under it.
+- aula measures the loudness of the narration and puts the music 28 LU under it, for each voice. In a long pause, the music is about 18 LU under it.
 - The instruments enter across the chapters (an arc): pad and bass always, the pulse from 0.25, the piano from 0.5 of the video.
 - The music ducks under speech and rises in pauses of 4 s or more.
 - A bed is 4 stems, about 6 to 8 MB. They download into the asset cache ([The model file](./site.md#the-model-file)).

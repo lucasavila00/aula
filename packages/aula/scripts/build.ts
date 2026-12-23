@@ -64,6 +64,10 @@ for (let pruned = true; pruned;) {
 }
 // The modules of the imported files (`import logo from "./logo.svg"`), which src/index.ts references.
 cpSync(join(PACKAGE, "src/files.d.ts"), join(DIST, "files.d.ts"));
+// The globals of a video.
+cpSync(join(PACKAGE, "src/globals.d.ts"), join(DIST, "globals.d.ts"));
+const index = join(DIST, "index.d.ts");
+writeFileSync(index, `/// <reference path="./globals.d.ts" />\n${readFileSync(index, "utf8")}`);
 
 const pkgRaw: unknown = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));
 if (typeof pkgRaw !== "object" || pkgRaw == null) throw new Error("package.json is not an object");

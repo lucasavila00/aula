@@ -3,7 +3,7 @@
 // error that names the file and its URL, and nothing is kept. Two processes that ask for the same
 // file at once each get a whole file. The fake fetch answers in order: no network.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -44,7 +44,7 @@ const fetchFailed = (code: string): TypeError =>
 const bagOf = (fetch: Http) =>
   Capabilities.create<AssetsCapability | FsCapability | HttpCapability | RunStorageCapability>({
     ...tested,
-    fs: { ...fs, existsSync, statSync, readFileSync },
+    fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
     http: fetch,
   });
 

@@ -8,14 +8,15 @@ use std::path::Path;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildRow, BuildState, Check, ProjectHead, RepositoryPath, Squashed, TabChapter, TabVideo,
-    TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarUp, Video, VideoLink,
+    BuildRow, BuildState, Check, DraftState, ProjectHead, RepositoryPath, Squashed, TabChapter,
+    TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarUp, Video, VideoLink,
 };
-use aula_git_server::{Refs, Repository, RepositoryId, Version};
+use aula_git_server::{CommitId, Refs, Repository, RepositoryId, Version};
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 use chrono::{DateTime, SecondsFormat, Utc};
 
+use super::drafts::state_of;
 use super::projects::{head_of, published};
 use super::{COMPONENT, WebApp};
 use crate::records::{Build, current, name_of};
@@ -132,9 +133,16 @@ impl Project {
         reading(|| self.git.versions(&self.refs))
     }
 
-    /// Whether the project has a draft, open or not.
-    pub fn has_draft(&self) -> bool {
-        self.refs.branches().any(|(branch, _)| branch != "main")
+    /// Each draft, open or not, and its head.
+    pub fn drafts(&self) -> impl Iterator<Item = (&str, &CommitId)> {
+        self.refs.branches().filter(|(branch, _)| *branch != "main")
+    }
+
+    /// The number of the drafts that are open. `versions` are those of the project.
+    pub fn open_drafts(&self, versions: &[Version]) -> usize {
+        let open =
+            |branch, head| matches!(state_of(self, versions, branch, head), DraftState::Open);
+        self.drafts().filter(|(branch, head)| open(branch, head)).count()
     }
 }
 
@@ -217,9 +225,18 @@ impl View {
         self.bar(Some(TopBarUp { project: Some(self.name_of(repository)), href }))
     }
 
-    /// The head of a tab of a project.
-    pub async fn head_of(&self, project: &Project) -> Result<ProjectHead, Reply> {
-        Ok(head_of(project, &published(&self.server, project).await?))
+    /// The URL of the MCP server of the app.
+    pub fn connector(&self) -> String {
+        format!("{}/mcp", self.server.settings.app.url)
+    }
+
+    /// The head of a tab of a project. `versions` are those of the project.
+    pub async fn head_of(
+        &self,
+        project: &Project,
+        versions: &[Version],
+    ) -> Result<ProjectHead, Reply> {
+        Ok(head_of(project, &published(&self.server, project).await?, versions))
     }
 
     /// The row of a build in a list. `versions` are those of its project.

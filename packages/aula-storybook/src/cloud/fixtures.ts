@@ -327,7 +327,7 @@ const tabOf = (
   options?: PageOptions | null | undefined,
 ): PageBase & { readonly project: ProjectHead } => ({
   ...page(PROJECTS, options),
-  project: { id: repository, name: projectName(repository), counts },
+  project: { id: repository, name: projectName(repository), counts, openDrafts: 2 },
 });
 /** The counts of a project of two playlists, and of one with no published video. */
 const TWO_PLAYLISTS = { playlists: 2, videos: 3 };
@@ -341,6 +341,7 @@ const typicalRepositories: VideosProps["repositories"] = [
   {
     repository: "demo-videos",
     name: projectName("demo-videos"),
+    openDrafts: 2,
     kind: "library",
     series: [
       { title: "Getting started", videos: typicalVideos.slice(0, 2) },
@@ -350,33 +351,38 @@ const typicalRepositories: VideosProps["repositories"] = [
   {
     repository: "product-launch",
     name: projectName("product-launch"),
+    openDrafts: 2,
     kind: "series",
     series: [{ title: "Launch", videos: typicalVideos.slice(2) }],
   },
-  { repository: "safety", name: projectName("safety"), kind: "series", series: [] },
+  { repository: "safety", name: projectName("safety"), openDrafts: 0, kind: "series", series: [] },
 ];
 
 export const videosEmptyWriter: VideosProps = {
   ...page(null),
   app: APP,
+  ...INSTALL,
   repositories: [],
   errors: {},
 };
 export const videosOneWriter: VideosProps = {
   ...page(null),
   app: APP,
+  ...INSTALL,
   repositories: typicalRepositories.slice(0, 1),
   errors: {},
 };
 export const videosTypicalWriter: VideosProps = {
   ...page(null),
   app: APP,
+  ...INSTALL,
   repositories: typicalRepositories,
   errors: {},
 };
 export const videosCodeModeOff: VideosProps = {
   ...page(null, { codeMode: false }),
   app: APP,
+  ...INSTALL,
   repositories: typicalRepositories,
   errors: {},
 };
@@ -539,6 +545,8 @@ const draftHead = (repository: string, branch: string, commit: string) => ({
     { commit, subject: "Add the docs page and its screenshots" },
   ],
 });
+/** The base of the drafts of demo-videos. */
+const VERSION_3: BranchProps["base"] = { kind: "version", number: 3, commit: DEMO_MAIN };
 export const branchEmptyWriter: BranchProps = {
   ...page(inDrafts("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
@@ -551,7 +559,7 @@ export const branchEmptyWriter: BranchProps = {
   state: "open",
   name: "Add the docs page and its screenshots",
   changes: null,
-  changesFrom: "version 3",
+  base: VERSION_3,
   refused: null,
 };
 const branchTypicalWriter: BranchProps = {
@@ -566,7 +574,7 @@ const branchTypicalWriter: BranchProps = {
   state: "open",
   name: "Add the docs page and its screenshots",
   changes: null,
-  changesFrom: "version 3",
+  base: VERSION_3,
   refused: null,
 };
 export const branchLongNames: BranchProps = {
@@ -592,7 +600,7 @@ export const branchLongNames: BranchProps = {
   state: "open",
   name: "Add the docs page and its screenshots",
   changes: null,
-  changesFrom: "version 3",
+  base: VERSION_3,
   refused: null,
 };
 /** A draft whose build stopped: the cause is the install, and Retry builds it. */
@@ -640,13 +648,12 @@ export const branchPublishRefused: BranchProps = {
   state: "open",
   name: "Add the docs page and its screenshots",
   changes: null,
-  changesFrom: "version 3",
-  refused: "publish refused: main moved: merge main into the draft, then review the new diff",
+  base: VERSION_3,
+  refused: "Publish refused: main moved: merge main into the draft, then review the new diff",
 };
 
 // The changes of a version: each case of the section.
 const scriptChanges: Changes = {
-  base: DEMO_MAIN,
   aula: null,
   many: false,
   videos: [
@@ -793,7 +800,6 @@ const scriptChanges: Changes = {
   ],
 };
 const firstVersionChanges: Changes = {
-  base: null,
   aula: null,
   many: false,
   videos: scriptChanges.videos
@@ -815,7 +821,6 @@ const firstVersionChanges: Changes = {
     })),
 };
 const otherChanges: Changes = {
-  base: DEMO_MAIN,
   aula: { from: "0.40.0", to: "0.41.0" },
   many: true,
   videos: [
@@ -877,7 +882,6 @@ const otherChanges: Changes = {
   ],
 };
 const noChanges: Changes = {
-  base: DEMO_MAIN,
   aula: null,
   many: false,
   videos: scriptChanges.videos.filter((video) => video.state === "same"),
@@ -891,7 +895,7 @@ export const branchClosed: BranchProps = {
 };
 export const branchFirstVersion: BranchProps = {
   ...branchTypicalWriter,
-  changesFrom: null,
+  base: { kind: "first" },
   changes: firstVersionChanges,
 };
 export const branchChangesCodeMode: BranchProps = {
@@ -1010,6 +1014,7 @@ export const commitTypicalWriter: CommitProps = {
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
   changes: null,
+  base: VERSION_3,
   retryable: true,
   commit: {
     hash: DEMO_FEATURE,
@@ -1027,6 +1032,7 @@ export const commitFailedWriter: CommitProps = {
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
   changes: null,
+  base: VERSION_3,
   retryable: true,
   commit: {
     hash: DEMO_FEATURE,
@@ -1056,6 +1062,7 @@ export const commitBuildingWriter: CommitProps = {
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
   changes: null,
+  base: VERSION_3,
   retryable: false,
   commit: {
     hash: DEMO_FEATURE,
@@ -1079,6 +1086,7 @@ export const commitCodeModeOff: CommitProps = {
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
   changes: null,
+  base: VERSION_3,
   retryable: true,
   commit: {
     hash: DEMO_FEATURE,
@@ -1099,6 +1107,7 @@ export const commitLongNames: CommitProps = {
   name: "Add the docs page and its screenshots",
   branch: longBranchName,
   changes: null,
+  base: VERSION_3,
   retryable: true,
   commit: {
     hash: LONG_FEATURE,
@@ -1114,7 +1123,7 @@ export const commitLongNames: CommitProps = {
 // The Code page.
 export const codeEmptyWriter: CodeProps = {
   ...tabOf("empty-repo", NOTHING_PUBLISHED),
-  location: { repo: "empty-repo", ref: "main" },
+  location: null,
 };
 export const codeTreeWriter: CodeProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
@@ -1184,11 +1193,10 @@ const typicalBuildDetail = (state: "passed" | "failed" | "running", project: str
     ...row,
     endedTime: state === "running" ? null : "2 min ago",
     errors: state === "failed" ? failed.errors : null,
-    warnings: [],
     videos: state === "passed" ? [videoLink("intro", "Introducing the video catalog")] : [],
     steps:
       state === "running"
-        ? null
+        ? []
         : state === "failed"
           ? [
               { step: "wait", ms: 2000 },
@@ -1322,42 +1330,73 @@ export const repositoryDeploymentsLongNames: RepositoryDeploymentsProps = {
   ...tabOf(longRepository, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   deployments: [deploymentRow(longRepository, longBranchName, LONG_MAIN, "passed", "1 h ago", 2)],
 };
+type WarningsPage = BuildProps["warnings"];
+/** The first page of the warnings of a build with no warnings. */
+const NO_WARNINGS: WarningsPage = {
+  items: [],
+  total: 0,
+  start: 0,
+  size: 10,
+  previousCursor: null,
+  nextCursor: null,
+};
+const TWO_WARNINGS: WarningsPage["items"] = [
+  {
+    video: "intro",
+    chapter: 2,
+    message: "the narration waits 2.1 s for this move",
+    fix: "start the move earlier, or make it shorter",
+    rule: "narration-waits",
+  },
+  {
+    video: "intro",
+    chapter: 5,
+    message: 'the label "Revenue" covers the axis',
+    fix: "move one of them",
+    rule: "layout-overlap",
+  },
+];
+const WARNINGS: WarningsPage = { ...NO_WARNINGS, items: TWO_WARNINGS, total: 2 };
 export const buildTypicalWriter: BuildProps = {
   ...page(inVideos("demo-videos")),
   build: typicalBuildDetail("passed", "demo-videos"),
+  warnings: NO_WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
-const WARNINGS = [
-  "intro, chapter 2: the narration waits 2.1 s for this move (narration-waits)\n  fix: start the move earlier, or make it shorter",
-  'intro, chapter 5: the label "Revenue" covers the axis (layout-overlap)\n  fix: move one of them',
-];
 /** A build that passed with warnings. */
 export const buildWarnings: BuildProps = {
   ...page(inVideos("demo-videos"), { codeMode: false }),
-  build: { ...typicalBuildDetail("passed", "demo-videos"), warningCount: 2, warnings: WARNINGS },
+  build: { ...typicalBuildDetail("passed", "demo-videos"), warningCount: 2 },
+  warnings: WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
-/** A build that passed with more warnings than one page of the list has. */
+/** The second page of the 378 warnings of a build. */
 export const buildManyWarnings: BuildProps = {
   ...buildWarnings,
-  build: {
-    ...buildWarnings.build,
-    warningCount: 378,
-    warnings: Array.from({ length: 189 }, () => WARNINGS).flat(),
+  build: { ...buildWarnings.build, warningCount: 378 },
+  warnings: {
+    items: Array.from({ length: 5 }, () => TWO_WARNINGS).flat(),
+    total: 378,
+    start: 10,
+    size: 10,
+    previousCursor: "0",
+    nextCursor: "20",
   },
 };
 /** A build that failed, and has warnings too. */
 export const buildFailedWarnings: BuildProps = {
   ...page(inVideos("demo-videos"), { codeMode: false }),
-  build: { ...typicalBuildDetail("failed", "demo-videos"), warningCount: 2, warnings: WARNINGS },
+  build: { ...typicalBuildDetail("failed", "demo-videos"), warningCount: 2 },
+  warnings: WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
 export const buildFailedBuild: BuildProps = {
   ...page(inVideos("demo-videos")),
   build: typicalBuildDetail("failed", "demo-videos"),
+  warnings: NO_WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
@@ -1367,6 +1406,7 @@ export const buildFailedBuildPlain: BuildProps = {
     codeMode: false,
   }),
   build: typicalBuildDetail("failed", "demo-videos"),
+  warnings: NO_WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
@@ -1379,6 +1419,7 @@ export const buildStopped: BuildProps = {
     error: "the build stopped:",
     errors: "the build stopped:\nthe server stopped in the middle of the narration",
   },
+  warnings: NO_WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
@@ -1390,18 +1431,21 @@ export const buildNotStarted: BuildProps = {
     step: "Not started",
     queued_at: null,
   },
+  warnings: NO_WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: false,
 };
 export const buildQueued: BuildProps = {
   ...page(inVideos("demo-videos")),
   build: { ...typicalBuildDetail("running", "demo-videos"), state: "queued", step: "In the queue" },
+  warnings: NO_WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: false,
 };
 export const buildBuilding: BuildProps = {
   ...page(inVideos("demo-videos")),
   build: typicalBuildDetail("running", "demo-videos"),
+  warnings: NO_WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: false,
 };
@@ -1416,6 +1460,7 @@ export const buildLongNames: BuildProps = {
     step: "aula check in chapter a-very-long-chapter-name",
     errors: `aula check failed in chapter a-very-long-chapter-name:\n${failed.errors}`,
   },
+  warnings: NO_WARNINGS,
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
@@ -1471,21 +1516,21 @@ export const versionTypicalWriter: VersionProps = {
   repository: "demo-videos",
   version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2),
   draftName: "Add the doubling example",
-  check: passed,
   current: draftCurrent(DEMO_MAIN, [
     { id: "compound-interest", title: "Compound interest", chapters: ["The doubling example", "The formula"] },
   ]),
   changes: scriptChanges,
+  base: VERSION_3,
 };
 export const versionWholeAndRemoved: VersionProps = {
   ...versionTypicalWriter,
   version: version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z", 1),
   changes: otherChanges,
+  base: { kind: "version", number: 2, commit: DEMO_MAIN },
 };
 export const versionNoChange: VersionProps = { ...versionTypicalWriter, changes: noChanges };
 export const versionBuilding: VersionProps = {
   ...versionTypicalWriter,
-  check: building,
   current: null,
   changes: null,
 };
@@ -1554,6 +1599,7 @@ export const cardDraft: Card = {
   repository: "demo-videos",
   repositoryName: projectName("demo-videos"),
   drafts: ["Add the docs page and its screenshots"],
+  version: null,
 };
 export const cardOlderAula: Card = {
   ...cardDraft,
@@ -1663,7 +1709,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   videos: [],
   current: liquidityVideos(LIQUIDITY_HEAD, count, "2026-12-21T14:04:00Z"),
   changes: scriptChanges,
-  changesFrom: "version 2",
+  base: { kind: "version", number: 2, commit: DEMO_MAIN },
   refused: null,
 });
 const liquidityFailed = (codeMode: boolean): BranchProps => ({
@@ -1707,7 +1753,7 @@ export const designVersion: VersionProps = {
     commit: DEMO_MAIN,
   },
   draftName: LIQUIDITY,
-  check: passed,
   current: liquidityVideos(DEMO_MAIN, 3, "2026-12-21T15:02:00Z"),
   changes: scriptChanges,
+  base: { kind: "version", number: 2, commit: DEMO_MAIN },
 };

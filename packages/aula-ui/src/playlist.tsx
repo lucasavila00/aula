@@ -60,6 +60,12 @@ export interface PlaylistProps {
   /** Paints the thumbnail of `video` in the 16:9 box, with the extra classes `className`. Without
    * it, the box shows the image at `video.still`, when there is one. */
   readonly renderThumbnail?: ((video: PlaylistVideo, className: string) => ReactNode) | null | undefined;
+  /** The menu of a series, or of its video `video`: a square button of 36 px. It is beside the title,
+   * not in the link. */
+  readonly renderMenu?:
+    | ((series: PlaylistSeries, video: PlaylistVideo | null | undefined) => ReactNode)
+    | null
+    | undefined;
 }
 
 /** The click handler of a link that gives a plain click (the left button with no key held) to
@@ -158,11 +164,13 @@ function Card({
   at,
   strings,
   renderThumbnail,
+  menu,
   onPlay,
 }: {
   readonly video: PlaylistVideo;
   readonly at: number;
   readonly strings: PlaylistStrings;
+  readonly menu?: ReactNode | null | undefined;
   readonly renderThumbnail?: PlaylistProps["renderThumbnail"] | null | undefined;
   readonly onPlay?: PlaylistProps["onPlay"] | null | undefined;
 }) {
@@ -174,7 +182,7 @@ function Card({
       renderThumbnail(video, "rounded-lg")
     );
   return (
-    <li className="flex w-60 flex-none snap-start">
+    <li className="relative flex w-60 flex-none snap-start">
       <PlayLink
         video={video.id}
         href={video.href}
@@ -188,11 +196,13 @@ function Card({
         }
       >
         {thumbnail}
-        <span className="flex flex-col gap-aula-1">
+        <span className={`flex flex-col gap-aula-1 ${menu == null ? "" : "pr-10"}`}>
           <span className="title line-clamp-2 text-[14px] leading-title font-medium">{title}</span>
           <span className="text-meta text-page-fg-2">{strings.chaptersCount(video.chapters)}</span>
         </span>
       </PlayLink>
+      {/* Its top is below the thumbnail: 240 px wide at 16:9. */}
+      {menu != null && <div className="absolute top-[134px] right-0">{menu}</div>}
     </li>
   );
 }
@@ -238,6 +248,7 @@ function Row({
   showTitle,
   headingLevel,
   renderThumbnail,
+  renderMenu,
   onPlay,
   onSeries,
 }: {
@@ -246,6 +257,7 @@ function Row({
   readonly showTitle: boolean;
   readonly headingLevel: 2 | 3;
   readonly renderThumbnail?: PlaylistProps["renderThumbnail"] | null | undefined;
+  readonly renderMenu?: PlaylistProps["renderMenu"] | null | undefined;
   readonly onPlay?: PlaylistProps["onPlay"] | null | undefined;
   readonly onSeries?: PlaylistProps["onSeries"] | null | undefined;
 }) {
@@ -296,6 +308,7 @@ function Row({
       row.removeEventListener("scroll", update);
     };
   };
+  const menu = renderMenu?.(series, null);
   const Heading = headingLevel === 3 ? "h3" : "h2";
   const heading = `series-${series.id}`;
   const href = series.href;
@@ -321,11 +334,17 @@ function Row({
       {...(showTitle ? { "aria-labelledby": heading } : { "aria-label": series.title })}
     >
       {showTitle ? (
-        <div className="flex min-w-0 flex-col gap-1 upto900:flex-row upto900:flex-wrap upto900:items-baseline upto900:gap-x-3 upto900:pr-4">
-          <Heading id={heading} className="m-0 text-[17px] leading-6 font-semibold wrap-anywhere text-kumo-default">
-            {title}
-          </Heading>
-          <p className="m-0 text-kumo-subtle">{strings.videosCount(series.videos.length)}</p>
+        <div
+          className={`flex min-w-0 items-start justify-between gap-2 upto900:pr-4 ${menu == null ? "" : "upto640:pr-2"}`}
+        >
+          <div className="flex min-w-0 flex-col gap-1 upto900:flex-row upto900:flex-wrap upto900:items-baseline upto900:gap-x-3">
+            <Heading id={heading} className="m-0 text-[17px] leading-6 font-semibold wrap-anywhere text-kumo-default">
+              {title}
+            </Heading>
+            <p className="m-0 text-kumo-subtle">{strings.videosCount(series.videos.length)}</p>
+          </div>
+          {/* The middle of the button is on the first line of the title. */}
+          {menu != null && <div className="-my-1.5 flex-none">{menu}</div>}
         </div>
       ) : null}
       <div className="relative min-w-0">
@@ -340,6 +359,7 @@ function Row({
               at={at}
               strings={strings}
               renderThumbnail={renderThumbnail}
+              menu={renderMenu?.(series, video)}
               onPlay={onPlay}
             />
           ))}
@@ -360,6 +380,7 @@ export function Playlist({
   onPlay,
   onSeries,
   renderThumbnail,
+  renderMenu,
 }: PlaylistProps) {
   return series.map((one) => (
     <Row
@@ -369,6 +390,7 @@ export function Playlist({
       showTitle={showSeriesTitles !== false}
       headingLevel={headingLevel === 3 ? 3 : 2}
       renderThumbnail={renderThumbnail}
+      renderMenu={renderMenu}
       onPlay={onPlay}
       onSeries={onSeries}
     />

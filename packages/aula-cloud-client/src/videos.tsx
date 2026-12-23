@@ -158,19 +158,17 @@ export function VideoList({
           </>
         )}
       </p>
-      {current.videos.length > 0 && (
-        <ul className={`flex flex-col overflow-hidden rounded-lg ${SURFACE}`}>
-          {current.videos.map((video) => (
-            <VideoItem
-              key={video.id}
-              capabilities={capabilities}
-              video={video}
-              codeMode={codeMode}
-              startOpen={current.videos.length === 1}
-            />
-          ))}
-        </ul>
-      )}
+      <ul className={`flex flex-col overflow-hidden rounded-lg ${SURFACE}`}>
+        {current.videos.map((video) => (
+          <VideoItem
+            key={video.id}
+            capabilities={capabilities}
+            video={video}
+            codeMode={codeMode}
+            startOpen={current.videos.length === 1}
+          />
+        ))}
+      </ul>
     </section>
   );
 }

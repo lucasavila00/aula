@@ -247,8 +247,11 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(component, "Videos");
     assert_eq!(props["repositories"][0]["series"], json!([]));
     let (_, props) = install.page("/projects/finance/drafts/ana/bonds").await;
-    assert_eq!((&props["state"], &props["changesFrom"]), (&json!("open"), &json!(null)));
+    assert_eq!((&props["state"], &props["base"]), (&json!("open"), &json!({ "kind": "first" })));
     assert_eq!(props["changes"]["videos"][0]["state"], "new");
+    let (_, props) = install.page("/projects/finance/tree").await;
+    assert_eq!(props["project"]["counts"], json!({ "playlists": 0, "videos": 0 }));
+    assert_eq!(props["location"], json!(null));
 
     let publish = Publish {
         draft: "ana/bonds",
@@ -283,6 +286,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["bar"]["up"], json!({ "project": null, "href": "/" }));
     let head = json!({
         "id": "finance", "name": "Finance course", "counts": { "playlists": 1, "videos": 1 },
+        "openDrafts": 1,
     });
     assert_eq!(props["project"], head);
 
@@ -293,7 +297,8 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["branches"][0]["check"], json!({ "state": "passed" }));
     let (component, props) = install.page("/projects/finance/drafts/ana/bonds").await;
     assert_eq!(component, "Branch");
-    assert_eq!((&props["changesFrom"], &props["author"]), (&json!("version 1"), &json!("Ana")));
+    let base = json!({ "kind": "version", "number": 1, "commit": main });
+    assert_eq!((&props["base"], &props["author"]), (&base, &json!("Ana")));
     assert_eq!(props["commits"], json!([{ "commit": second, "subject": "second" }]));
     assert_eq!(props["videos"][0]["main"], "http://app.test/r/finance/bonds/");
     // The title card is in the times, as in the player.
@@ -309,7 +314,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let states = [&changed["chapters"][0]["state"], &changed["chapters"][1]["state"]];
     assert_eq!(states, ["changed", "new"]);
     let (component, props) = install.page(changed["href"].as_str().unwrap()).await;
-    assert_eq!((component.as_str(), &props["base"]), ("VideoDiff", &json!("version 1")));
+    assert_eq!((component.as_str(), &props["base"]), ("VideoDiff", &base));
     let project = json!({ "project": "Finance course", "href": "/projects/finance" });
     assert_eq!((&props["bar"]["up"], &props["bar"]["draft"]), (&project, &json!(null)));
 
@@ -321,7 +326,8 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["version"]["publishedBy"], ANA);
     assert_eq!(props["draftName"], "Two bonds");
     let (_, props) = install.page("/projects/finance/history/1/changes/bonds").await;
-    assert_eq!((&props["base"], &props["video"]["state"]), (&json!(null), &json!("new")));
+    let first_version = json!({ "kind": "first" });
+    assert_eq!((&props["base"], &props["video"]["state"]), (&first_version, &json!("new")));
     let (component, props) = install.page("/projects/finance/history/7").await;
     assert_eq!((component.as_str(), &props["status"]), ("Error", &json!(404)));
 
@@ -401,6 +407,36 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(install.get(&raw).await.0, StatusCode::NOT_FOUND);
 }
 
+/// Only an open draft counts, the same on the home page and on each tab of the project.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_number_of_open_drafts() {
+    let install = Install::new().await;
+    let finance = RepositoryId::parse("finance").unwrap();
+    install.server.repositories.create(&finance).unwrap();
+    install.clone_of_finance();
+    let publish = Publish {
+        draft: "ana/published",
+        commit: &CommitId::parse(&install.commit("ana/published", "published")).unwrap(),
+        base: None,
+        title: "Published",
+        published_by: ANA,
+        aula: "1.9.0",
+    };
+    install.server.repositories.publish(&finance, &publish).unwrap();
+    let commit = install.commit("ana/closed", "closed");
+    let close = json!({ "repository": "finance", "branch": "ana/closed", "commit": commit });
+    assert_eq!(install.act("draft/close", close).await.0, StatusCode::SEE_OTHER);
+    install.commit("ana/open", "open");
+
+    let (_, home) = install.page("/").await;
+    assert_eq!(home["repositories"][0]["openDrafts"], 1);
+    assert_eq!(home["connector"], "http://app.test/mcp");
+    for tab in ["", "/drafts", "/history", "/tree", "/builds", "/deployments"] {
+        let (_, props) = install.page(&format!("/projects/finance{tab}")).await;
+        assert_eq!(props["project"]["openDrafts"], 1, "{tab}");
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_actions_of_a_project() {
     const SEE: StatusCode = StatusCode::SEE_OTHER;
@@ -467,7 +503,7 @@ async fn the_actions_of_a_project() {
     let second = install.commit("ana/bonds", "second");
     let (status, page) = install.act("draft/close", draft(json!({ "commit": first }))).await;
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(link)));
-    assert_eq!(page["props"]["refused"], "the draft moved: load its page again");
+    assert_eq!(page["props"]["refused"], "Close refused: the draft moved: load its page again");
     let short = draft(json!({ "commit": &second[..7] }));
     assert_eq!(install.act("draft/close", short).await.0, StatusCode::BAD_REQUEST);
     let answer = install.act("draft/close", draft(json!({ "commit": second }))).await;

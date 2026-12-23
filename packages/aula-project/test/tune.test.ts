@@ -2,7 +2,7 @@
 // repository, with a fake narrator and fake stems. A new pause gives a narration with that pause,
 // and a new mix gives other music; aula's mix again gives the same samples as before.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,7 +40,7 @@ function trackOf(track: string) {
 }
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync },
+  fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });
 
 /** The fake narrator: 0.3 s of a constant for each word. */

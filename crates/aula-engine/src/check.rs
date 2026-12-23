@@ -706,10 +706,14 @@ fn note_entry(note: &WordNote) -> Entry {
     }
 }
 
-/// A finding line with its prefix, and with the indent of a file block when it has a file.
+/// A finding with its prefix, and with the indent of a file block when it has a file. Each next line of its text
+/// starts at the column of its first line.
 fn finding_line(file: Option<&str>, prefix: &str, text: &str) -> String {
     let body = if prefix.is_empty() { text.to_string() } else { format!("{prefix} {text}") };
-    if file.is_some() { format!("  {body}") } else { body }
+    let base = if file.is_some() { 2 } else { 0 };
+    let column = base + body.chars().count() - text.chars().count();
+    let body = body.replace('\n', &format!("\n{}", " ".repeat(column)));
+    format!("{}{body}", " ".repeat(base))
 }
 
 /// The lines of `entries`: findings of a file under one line with its path, a fix once below the

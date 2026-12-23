@@ -228,15 +228,23 @@ const page = (up: TopBarData["up"]): { readonly bar: TopBarData } => ({
 const homePage = page(null);
 /** A page of the project: the tab of the project that has it. */
 const inProject = (href: string) => ({ ...page({ project: PROJECT_NAME, href }), repository: REPOSITORY });
+/** The open drafts of the project: the one of these stories. A new project has none. */
+const OPEN_DRAFTS = 1;
 /** A tab of the project, and its head. */
-const tabOf = (counts: ProjectHead["counts"]): { readonly bar: TopBarData; readonly project: ProjectHead } => ({
+const tabOf = (
+  counts: ProjectHead["counts"],
+  openDrafts: number,
+): { readonly bar: TopBarData; readonly project: ProjectHead } => ({
   ...page({ project: null, href: "/" }),
-  project: { id: REPOSITORY, name: PROJECT_NAME, counts },
+  project: { id: REPOSITORY, name: PROJECT_NAME, counts, openDrafts },
 });
-const projectTab = tabOf({
-  playlists: EXPLAINERS.length,
-  videos: EXPLAINERS.flatMap(({ videos }) => videos).length,
-});
+const projectTab = tabOf(
+  {
+    playlists: EXPLAINERS.length,
+    videos: EXPLAINERS.flatMap(({ videos }) => videos).length,
+  },
+  OPEN_DRAFTS,
+);
 
 type Row = VideosProps["repositories"][number];
 
@@ -256,6 +264,7 @@ const seriesOf = (repository: string, series: readonly StorySeries[]): Row["seri
 const row: Row = {
   repository: REPOSITORY,
   name: PROJECT_NAME,
+  openDrafts: OPEN_DRAFTS,
   kind: "library",
   series: seriesOf(REPOSITORY, EXPLAINERS),
 };
@@ -264,22 +273,23 @@ const repositories: readonly Row[] = [
   {
     repository: "team-onboarding",
     name: "Team onboarding",
+    openDrafts: 0,
     kind: "library",
     series: seriesOf("team-onboarding", ONBOARDING),
   },
   // Nothing is published: the server knows no playlist.
-  { repository: "product-launch", name: "Product launch", kind: "series", series: [] },
+  { repository: "product-launch", name: "Product launch", openDrafts: 2, kind: "series", series: [] },
 ];
 
 const APP = "https://videos.example.com";
 const connector = `${APP}/mcp`;
 
-export const home: VideosProps = { ...homePage, app: APP, repositories, errors: {} };
+export const home: VideosProps = { ...homePage, app: APP, connector, repositories, errors: {} };
 /** The home page of an install with no project. */
 export const noProject: VideosProps = { ...home, repositories: [] };
 /** The project just after its creation: no draft and no video. */
 export const newProject: RepositoryProps = {
-  ...tabOf(null),
+  ...tabOf({ playlists: 0, videos: 0 }, 0),
   connector,
   kind: "series",
   series: [],
@@ -410,7 +420,6 @@ const changesWith = (linkOf: (id: string) => string): Changes => {
     };
   };
   return {
-    base: BASE,
     aula: null,
     many: false,
     videos: videosOf(HEAD, TIME, linkOf).videos.map(({ id, title, link, seconds, chapters }) => ({
@@ -448,6 +457,9 @@ const build: BuildRow = {
 
 const squashed = [{ commit: HEAD, subject: DRAFT }];
 
+/** The base of the draft and of version 3. */
+const VERSION_2: BranchProps["base"] = { kind: "version", number: 2, commit: BASE };
+
 /** The draft page, ready to publish: it opens on Changes. */
 export const draft: BranchProps = {
   ...inProject(draftsHref),
@@ -465,7 +477,7 @@ export const draft: BranchProps = {
   videos: [],
   current: videosOf(HEAD, TIME, draftLink),
   changes: changesWith(draftLink),
-  changesFrom: "version 2",
+  base: VERSION_2,
   refused: null,
 };
 export const published: BranchProps = { ...draft, state: "published", version: 3 };
@@ -519,9 +531,9 @@ export const version: VersionProps = {
   ...inProject(historyHref),
   version: version3,
   draftName: DRAFT,
-  check: { state: "passed" },
   current: videosOf(VERSION_3, PUBLISHED, videoLink),
   changes,
+  base: VERSION_2,
 };
 
 export const history: HistoryProps = {

@@ -41,7 +41,7 @@ const buildArgs = (out: string): string[] => [
   path.join(out, "thumbnails"),
 ];
 
-test("preview writes the pictures of each chapter", { tags: ["program"], timeout: 60_000 }, async () => {
+test("preview writes the pictures of each chapter", { tags: ["program"], timeout: 120_000 }, async () => {
   await using good = await repository("good");
   const drawn = await good.run(["preview", good.out], "");
   expect({ ...drawn, files: null }).toEqual({
@@ -89,7 +89,7 @@ two-columns: 1 errors, 0 warnings, 0 open moves, 0 notes
 // points over 6 s, then the same lines into 257 lines.
 test(
   "preview draws 301 lines that become a polyline of 600 points",
-  { tags: ["program"], timeout: 60_000 },
+  { tags: ["program"], timeout: 120_000 },
   async () => {
     await using temp = await temporary();
     const out = temp.at("out");
@@ -132,7 +132,7 @@ test("preview draws the stills of m-gallery", { tags: ["program"], timeout: 300_
   expect(changed).toEqual([]);
 });
 
-test("build writes the site, its metadata and the thumbnails", { tags: ["program"], timeout: 60_000 }, async () => {
+test("build writes the site, its metadata and the thumbnails", { tags: ["program"], timeout: 120_000 }, async () => {
   await using good = await repository("good");
   const built = await good.run(buildArgs(good.out), "");
   expect([built.code, built.stderr]).toEqual([0, ""]);
@@ -202,7 +202,7 @@ test("build writes the site, its metadata and the thumbnails", { tags: ["program
     "theme.ts": `const pace = {
   summary: "A test rule.",
   options: {},
-  create: () => ({ chapter: (_chapter, report) => report({ message: "the chapter is slow", hint: "say less" }) }),
+  create: () => ({ chapter: (_chapter: unknown, report: (finding: { message: string; hint: string }) => void) => report({ message: "the chapter is slow", hint: "say less" }) }),
 };
 export default { rules: { "test-pace": pace } };
 `,
@@ -217,7 +217,7 @@ export default { rules: { "test-pace": pace } };
 
 test(
   "a repository with an older aula gets the notice of the latest version",
-  { tags: ["program"], timeout: 60_000 },
+  { tags: ["program"], timeout: 120_000 },
   async () => {
     await using good = await repository("good");
     const write = async (file: string, value: unknown): Promise<void> => {
@@ -233,7 +233,7 @@ test(
   },
 );
 
-test("tokens reads its texts from stdin", { tags: ["program"], timeout: 60_000 }, async () => {
+test("tokens reads its texts from stdin", { tags: ["program"], timeout: 120_000 }, async () => {
   await using good = await repository("good");
   const { code, stdout } = await good.run(["tokens", "--language", "en"], '{"id":"a","text":"It costs $3.50."}\n');
   expect(code).toBe(0);

@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_cloud_build::{Finding, State};
+use aula_cloud_contract::{Page, Warning};
 use aula_git_server::{CommitId, RepositoryId};
 use serde_json::json;
 use tokio::sync::{OwnedSemaphorePermit, watch};
@@ -19,6 +20,7 @@ use tokio::time::timeout;
 use crate::answer::Failure;
 use crate::making::make;
 use crate::pages::view::reading;
+use crate::paging::page;
 use crate::records::{Build, current};
 use crate::server::Server;
 use crate::steps::Steps;
@@ -72,6 +74,29 @@ pub async fn known(server: &Server, id: &str) -> Result<Result<Build, String>, F
         return Ok(Err(format!("the repository {} is archived", build.repository)));
     }
     Ok(Ok(build))
+}
+
+/// The page at `cursor` of the warnings that have this video and this rule: `None` keeps each one.
+pub fn warnings(
+    warnings: &[Finding],
+    video: Option<&str>,
+    rule: Option<&str>,
+    cursor: Option<&str>,
+    size: usize,
+) -> Result<Page<Warning>, String> {
+    let has = |value: &Option<String>, wanted: Option<&str>| {
+        wanted.is_none() || value.as_deref() == wanted
+    };
+    let kept = warnings.iter().filter(|one| has(&one.video, video) && has(&one.rule, rule));
+    page(cursor, size, kept.clone().count(), |range| {
+        let shown = kept.skip(range.start).take(range.len());
+        shown.cloned().map(warning).collect()
+    })
+}
+
+fn warning(Finding { video, chapter, message, fix, rule }: Finding) -> Warning {
+    // A finding with no fix can have an empty text.
+    Warning { video, chapter, message, fix: fix.filter(|fix| !fix.is_empty()), rule }
 }
 
 /// Starts the next build of the commit of the build `id`, when its newest build is ended: the id of

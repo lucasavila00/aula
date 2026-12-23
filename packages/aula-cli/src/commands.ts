@@ -465,7 +465,13 @@ export async function checkRepository(
   );
   if (found._tag === "Left") {
     if (findings != null) {
-      findings.push(...findingsOf(null, null, found.left));
+      // These errors have no video: the place says where each one is.
+      const placed = found.left.map((one) =>
+        one.location == null
+          ? one
+          : { ...one, message: `${one.location.file}:${one.location.line}:${one.location.col}: ${one.message}` },
+      );
+      findings.push(...findingsOf(null, null, placed));
       return false;
     }
     throw new Problems(found.left);

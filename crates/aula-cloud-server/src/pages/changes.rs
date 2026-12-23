@@ -2,10 +2,10 @@
 //! the links.
 
 use aula_cloud_contract::{
-    AulaChange, BeforeAfter, ChangeSpan, ChangeState, Changes, ChapterChange, HeadChange,
+    AulaChange, Base, BeforeAfter, ChangeSpan, ChangeState, Changes, ChapterChange, HeadChange,
     ParagraphChange, VideoChange,
 };
-use aula_git_server::Version;
+use aula_git_server::{CommitId, Version};
 use serde::Deserialize;
 
 use super::view::{Project, reading};
@@ -53,21 +53,21 @@ struct DiffParagraph {
 }
 
 impl Server {
-    /// What the build of `commit` changes from its base. `None` when the build of one of the two did
+    /// What the build of `commit` changes from `base`. `None` when the build of one of the two did
     /// not pass. `version` is the version that `commit` is, on a page of a version: its changes are
     /// those of the commit of the draft that it published. `href` gives the page of the diff of a video.
     pub async fn changes(
         &self,
         project: &Project,
-        versions: &[Version],
+        base: &Base,
         commit: &str,
         version: Option<&Version>,
         href: impl Fn(&str) -> Option<String>,
     ) -> Result<Option<Changes>, Failure> {
         let shown = version.map_or(commit, |version| version.source.as_str());
         let Some(head) = self.snapshot(&project.id, shown).await? else { return Ok(None) };
-        let base = base_of(project, versions, commit)?;
-        let before = match &base {
+        let base = commit_of(base);
+        let before = match base {
             None => None,
             Some(base) => match self.snapshot(&project.id, base).await? {
                 None => return Ok(None),
@@ -82,7 +82,7 @@ impl Server {
         .map_err(|error| std::io::Error::other(error.to_string()))?;
         let Diff { aula, videos } = serde_json::from_str(&diff)?;
         let videos = videos.into_iter().map(|video| {
-            let commit = (video.state != ChangeState::Removed).then_some(commit);
+            let commit = if video.state == ChangeState::Removed { base } else { Some(commit) };
             let link = self.video_link(&project.id, commit, &video.id);
             let href = href(&video.id);
             video_change(video, before.as_ref(), &head, link, href)
@@ -90,7 +90,7 @@ impl Server {
         let videos: Vec<_> = videos.collect();
         let changed = videos.iter().flat_map(|video| &video.chapters);
         let changed = changed.filter(|chapter| chapter.state != ChangeState::Same).count();
-        Ok(Some(Changes { base, many: aula.is_some() || changed > 10, aula, videos }))
+        Ok(Some(Changes { many: aula.is_some() || changed > 10, aula, videos }))
     }
 
     /// The snapshot of the current build of a commit.
@@ -104,22 +104,36 @@ impl Server {
     }
 }
 
-/// The commit that the changes of `commit` are from: the base of its version, or the newest version in
-/// the history of a draft.
+/// What the changes of `commit` are from: the base of its version, or the newest version in the history
+/// of a draft.
 pub fn base_of(
     project: &Project,
     versions: &[Version],
-    commit: &str,
-) -> std::io::Result<Option<String>> {
-    let version = versions
-        .iter()
-        .find(|version| version.commit.as_str() == commit || version.source.as_str() == commit);
-    if let Some(version) = version {
-        return Ok(version.base.as_ref().map(ToString::to_string));
+    commit: &CommitId,
+) -> std::io::Result<Base> {
+    let version = version_at(versions, commit);
+    let base = match version {
+        Some(version) => versions.iter().find(|one| Some(&one.commit) == version.base.as_ref()),
+        None => reading(|| project.base(commit, versions))?,
+    };
+    Ok(match base {
+        Some(base) => Base::Version { number: base.number, commit: base.commit.to_string() },
+        None if version.is_some() || versions.is_empty() => Base::First,
+        None => Base::None,
+    })
+}
+
+/// The version that `commit` is: its commit of `main`, or the commit of the draft that it published.
+pub fn version_at<'a>(versions: &'a [Version], commit: &CommitId) -> Option<&'a Version> {
+    versions.iter().find(|version| version.commit == *commit || version.source == *commit)
+}
+
+/// The commit of a base.
+pub fn commit_of(base: &Base) -> Option<&str> {
+    match base {
+        Base::Version { commit, .. } => Some(commit),
+        Base::First | Base::None => None,
     }
-    let Some(commit) = aula_git_server::CommitId::parse(commit) else { return Ok(None) };
-    let base = reading(|| project.base(&commit, versions))?;
-    Ok(base.map(|version| version.commit.to_string()))
 }
 
 fn video_change(

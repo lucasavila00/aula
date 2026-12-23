@@ -437,7 +437,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(DRAFT)));
     assert_eq!(
         page["props"]["refused"],
-        "publish refused: the build of the draft has not ended: publish the draft when its build passes"
+        "Publish refused: the build of the draft has not ended: publish the draft when its build passes"
     );
     let link = format!("{app}/r/finance/@{commit}/one/");
     let loading = crate::card::watch(server, &link).await.unwrap().ok().unwrap();
@@ -455,7 +455,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert!(server.files.result(&copied.id).unwrap().unwrap().steps.is_empty());
     let (_, page) = install.act("draft/publish", draft).await;
     let why = page["props"]["refused"].as_str().unwrap();
-    assert!(why.starts_with("publish refused: main moved"), "{why}");
+    assert!(why.starts_with("Publish refused: main moved"), "{why}");
 
     // A crash after git moved main: the next start gives main its build.
     let lost = sqlx::query("DELETE FROM builds WHERE branch = 'main'");
@@ -496,9 +496,9 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let (_, shown) = install.tool("show", links).await;
     let cards = &shown["structuredContent"]["cards"];
     assert_eq!((&cards[0]["kind"], &cards[1]["kind"]), (&json!("commit"), &json!("main")));
-    assert_eq!(cards[0]["drafts"], json!(["One"]));
+    assert_eq!((&cards[0]["drafts"], &cards[0]["version"]), (&json!(["One"]), &json!(1)));
     let text = shown["content"][0]["text"].as_str().unwrap();
-    assert!(text.contains(" (finance · draft draft · base none): "), "{text}");
+    assert!(text.contains(" (finance · version 1, draft draft · base none): "), "{text}");
     assert!(text.contains(" (finance, published): "), "{text}");
     let (_, watched) = install.tool("watch", json!({ "link": link })).await;
     let part = |path: &str| {
@@ -594,42 +594,79 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     let call = async |name: &str, arguments: Value| {
         // The test makes more calls than the limit of an hour.
         sqlx::query("DELETE FROM starts").execute(&install.server.database).await.unwrap();
-        let (_, answer) = install.tool(name, arguments).await;
-        let text = answer["content"][0]["text"].as_str().unwrap().to_owned();
-        (answer["isError"] == true, text)
+        install.tool(name, arguments).await.1
     };
-    let (_, list) = call("list", json!({})).await;
+    let text_of = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
+    let list = text_of(&call("list", json!({})).await);
     let count = "\n    passed with 61 warnings: call warnings with this build id, correct them, and push again\n    draft page: ";
     assert!(list.contains(count) && !list.contains("it is small"), "{list}");
 
-    let (_, first) = call("warnings", json!({ "build": id })).await;
-    let summary = format!(
-        "61 warnings ({id})\n  bonds: layout-tiny 55\n  one: slow-move 3, layout-tiny 2\n  the repository: no rule 1\n\
-         page 1 of 2, warnings 1 to 50:\n  bonds, chapter 1: it is small (layout-tiny)\n    fix: make it larger\n"
-    );
-    assert!(first.starts_with(&summary), "{first}");
-    let next = format!("\nnext: call warnings with page 2, build \"{id}\"");
-    assert!(first.ends_with(&next), "{first}");
-    let (_, second) = call("warnings", json!({ "build": id, "page": 2 })).await;
-    let start =
-        format!("61 warnings ({id})\npage 2 of 2, warnings 51 to 61:\n  bonds, chapter 51: ");
-    assert!(second.starts_with(&start), "{second}");
-    assert!(second.ends_with("\n  the repository: it is old"), "{second}");
+    let (_, tools) = install.mcp("tools/list", json!({})).await;
+    let tool = tools["tools"].as_array().unwrap().iter().find(|tool| tool["name"] == "warnings");
+    let schema = &tool.unwrap()["outputSchema"];
+    assert_eq!(schema["required"], json!(["build", "summary", "warnings"]));
+    let page = schema["properties"]["warnings"]["$ref"].as_str().unwrap();
+    let page = schema.pointer(page.strip_prefix('#').unwrap()).unwrap();
+    let fields = json!(["items", "total", "start", "size", "previousCursor", "nextCursor"]);
+    assert_eq!(page["required"], fields);
 
-    let (_, tiny) = call("warnings", json!({ "build": id, "rule": "layout-tiny" })).await;
-    assert!(tiny.starts_with(&format!("57 warnings ({id}, rule \"layout-tiny\")\n")), "{tiny}");
-    assert!(tiny.ends_with(&format!("{next}, rule \"layout-tiny\"")), "{tiny}");
-    let none = json!({ "build": id, "video": "one", "rule": "no-such-rule" });
-    let expected = format!(
-        "none of the warnings of {id} in the video \"one\" have the rule \"no-such-rule\". Each rule that they have: slow-move, layout-tiny"
-    );
-    assert_eq!(call("warnings", none).await, (false, expected));
+    // The first page, as a whole.
+    let first = call("warnings", json!({ "build": id })).await;
+    let of = |video: &str, rule: &str, count: u32| json!({ "video": video, "rule": rule, "count": count });
+    let summary = json!([
+        of("bonds", "layout-tiny", 55),
+        of("one", "slow-move", 3),
+        of("one", "layout-tiny", 2),
+        { "video": null, "rule": null, "count": 1 },
+    ]);
+    let expected = json!({
+        "build": id,
+        "summary": summary,
+        "warnings": {
+            "items": warnings[..50],
+            "total": 61,
+            "start": 0,
+            "size": 50,
+            "previousCursor": null,
+            "nextCursor": "50",
+        },
+    });
+    assert_eq!((&first["structuredContent"], &first["isError"]), (&expected, &json!(false)));
+    assert_eq!(first["content"].as_array().unwrap().len(), 1);
+    assert_eq!(serde_json::from_str::<Value>(&text_of(&first)).unwrap(), expected);
 
-    for page in [0, 3] {
-        let past = call("warnings", json!({ "build": id, "page": page })).await;
-        let why = format!("warnings refused: there is no page {page}: these warnings have 2 pages");
-        assert_eq!(past, (true, why));
+    // Each warning one time, to the end.
+    let mut read = Vec::new();
+    let mut cursor = Value::Null;
+    loop {
+        let answer = call("warnings", json!({ "build": id, "cursor": cursor })).await;
+        let page = &answer["structuredContent"]["warnings"];
+        read.extend(page["items"].as_array().unwrap().clone());
+        cursor = page["nextCursor"].clone();
+        if cursor.is_null() {
+            assert_eq!(page["previousCursor"], "0");
+            break;
+        }
+    }
+    assert_eq!(read, warnings);
+
+    // The filters keep the summary of the build.
+    let tiny = call("warnings", json!({ "build": id, "rule": "layout-tiny" })).await;
+    let tiny = &tiny["structuredContent"];
+    assert_eq!((&tiny["warnings"]["total"], &tiny["summary"]), (&json!(57), &summary));
+    let none =
+        call("warnings", json!({ "build": id, "video": "one", "rule": "no-such-rule" })).await;
+    let empty = json!({
+        "items": [], "total": 0, "start": 0, "size": 50, "previousCursor": null, "nextCursor": null,
+    });
+    assert_eq!((&none["structuredContent"]["warnings"], &none["isError"]), (&empty, &json!(false)));
+
+    for cursor in ["7", "100", "next"] {
+        let wrong = call("warnings", json!({ "build": id, "cursor": cursor })).await;
+        let why = format!("the cursor \"{cursor}\" is not of this list");
+        assert!(wrong["isError"] == true && text_of(&wrong).contains(&why), "{wrong}");
     }
     let unknown = call("warnings", json!({ "build": "finance@0/1" })).await;
-    assert_eq!(unknown, (true, "warnings refused: there is no build finance@0/1".to_owned()));
+    assert_eq!(unknown["isError"], true);
+    assert_eq!(text_of(&unknown), "warnings refused:\nthere is no build finance@0/1");
 }

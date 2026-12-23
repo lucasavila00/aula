@@ -1,7 +1,7 @@
 // A run is one pass of one chapter (#901): when it ends, the engine frees the chapter and the
 // objects of the run. So one process renders many chapters in the memory of one, and an object
 // of a run that ended is an error, not a picture of freed memory.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -160,7 +160,7 @@ test("two engine clients one after the other run chapters with objects of their 
   const bag = (runStorage: typeof firstStorage) =>
     Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
       ...tested,
-      fs: { ...fs, existsSync, statSync, readFileSync },
+      fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
       runStorage,
     });
   const first = bag(firstStorage);

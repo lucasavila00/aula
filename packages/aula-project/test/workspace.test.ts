@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
@@ -211,7 +211,7 @@ describe("localProject", () => {
     const root = fileURLToPath(new URL("../../..", import.meta.url));
     const files = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
       ...tested,
-      fs: { ...fs, existsSync, statSync, readFileSync },
+      fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
     });
     const project = localProject(files, video, host(files, root, []));
     const expected = [

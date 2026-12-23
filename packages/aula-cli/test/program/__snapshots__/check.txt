@@ -54,7 +54,6 @@ unloaded/good.ts
   13:9 warning[fixture-good-ran]: the good chapter ran
 unloaded/broken.ts
   10:11 error[type-error]: video unloaded, chapter 2: m.Nothing is not a function
-        fix: run tsc: it finds wrong names before aula runs
 unloaded: 1 errors, 1 warnings, 0 open moves, 0 notes
 notes/decided.ts
   13:9 error[test-missing-glyph]: no glyph for 日本: ok 日本

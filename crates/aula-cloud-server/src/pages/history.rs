@@ -8,7 +8,7 @@ use aula_git_server::Version;
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
-use super::changes::changes_line;
+use super::changes::{base_of, changes_line};
 use super::view::{View, missing, project_href, version_of};
 use crate::records::{current, name_of};
 
@@ -57,7 +57,8 @@ pub async fn history(
         let summary = if version.number == 1 {
             Some("The first version.".to_owned())
         } else {
-            let changes = app.server.changes(&project, &versions, commit, Some(version), |_| None);
+            let base = base_of(&project, &versions, &version.commit)?;
+            let changes = app.server.changes(&project, &base, commit, Some(version), |_| None);
             changes.await?.as_ref().map(changes_line)
         };
         let draft_name = name_of(&names, &version.draft);
@@ -65,7 +66,7 @@ pub async fn history(
     }
     Ok(HistoryProps {
         bar: view.bar_of_project(),
-        project: view.head_of(&project).await?,
+        project: view.head_of(&project, &versions).await?,
         versions: rows,
     })
 }
@@ -87,14 +88,15 @@ pub async fn version(
         None => None,
     };
     let href = |video: &str| Some(video_href(&project.id, version, video));
-    let changes = app.server.changes(&project, &versions, commit, Some(version), href).await?;
+    let base = base_of(&project, &versions, &version.commit)?;
+    let changes = app.server.changes(&project, &base, commit, Some(version), href).await?;
     Ok(VersionProps {
         bar: view.bar_in_project(&project.id, history_href(&project.id)),
         version: version_of(version),
         draft_name: app.server.branch_name(&project.id, &version.draft).await?,
-        check: app.server.check(&builds)?,
         current: videos,
         changes,
+        base,
         repository: project.id,
     })
 }
@@ -112,23 +114,22 @@ pub async fn video(
     let version = find(&versions, &project.id, path.version)?;
     let commit = version.commit.as_str();
     let href = |video: &str| Some(video_href(&project.id, version, video));
-    let changes = app.server.changes(&project, &versions, commit, Some(version), href).await?;
+    let base = base_of(&project, &versions, &version.commit)?;
+    let changes = app.server.changes(&project, &base, commit, Some(version), href).await?;
     let changes = changes.ok_or_else(|| missing("the changes show when the build passes"))?;
     let video = changes.videos.iter().find(|video| video.id == path.video).cloned();
     let video =
         video.ok_or_else(|| missing(format!("this version has no video {}", path.video)))?;
-    let builds = app.server.builds_of(&project.id, commit).await?;
     Ok(VideoDiffProps {
         bar: view.bar_in_project(&project.id, project_href(&project.id)),
         video,
         changes,
-        check: app.server.check(&builds)?,
         from: DiffFrom {
             kind: DiffFromKind::Version,
             name: format!("version {}", version.number),
             href: version_href(&project.id, version),
         },
-        base: (version.number > 1).then(|| format!("version {}", version.number - 1)),
+        base,
         repository: project.id,
     })
 }

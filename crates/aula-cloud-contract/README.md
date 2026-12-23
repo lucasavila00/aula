@@ -16,8 +16,8 @@ types, and the program of this crate writes them as TypeScript with
 | The parsers | One for the props of each component, the path and the query of each page, and the body of each action. Beff makes their code from the types. |
 | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-core` is made from it. |
 
-The crate also has the cards of the videos in a chat (`Shown`), which the tool `show` of the MCP server
-answers.
+The crate also has the answers of two tools of the MCP server: the cards of the videos in a chat
+(`Shown`), of `show`, and `BuildWarnings`, of `warnings`.
 
 ## Change a page or an action
 

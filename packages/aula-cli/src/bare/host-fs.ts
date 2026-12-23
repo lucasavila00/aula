@@ -72,6 +72,7 @@ export function hostFs(host: HostFs, name: () => string): Fs {
   const calls = {
     existsSync,
     readFileSync,
+    realpathSync: realpath,
     statSync,
     mkdir: later(mkdir),
     mkdtemp: later(mkdtemp),

@@ -36,6 +36,7 @@ import type {
   FfmpegCapability,
   HostedFilesCapability,
   RepositoryModulesCapability,
+  TypeScript,
 } from "../capabilities.ts";
 import { getCloud } from "../cloud.ts";
 import { cliVersion } from "../package.ts";
@@ -162,6 +163,12 @@ export async function run(args: readonly string[], host: Host, provided: Provide
         await esbuild.initialize({ wasmModule, worker: false });
         return esbuild;
       },
+      typescript: async () => {
+        const url = new URL("typescript.js", import.meta.url).href;
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- scripts/build-bare.ts writes the module
+        return ((await host.importModule(url, source)) as { default: TypeScript }).default;
+      },
+      types: fileURLToPath(new URL("types/", import.meta.url)),
     },
     clock: {
       now: () => performance.now(),
