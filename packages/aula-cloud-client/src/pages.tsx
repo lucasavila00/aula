@@ -474,7 +474,9 @@ function Warnings({
   const page = start / size + 1;
   return (
     <section aria-label="Warnings" className="flex flex-col gap-2">
-      <Text variant="heading">Warnings ({String(total)})</Text>
+      <Text variant="heading" as="h2">
+        Warnings ({String(total)})
+      </Text>
       {items.length === 0 ? (
         <p className="text-kumo-subtle">No warnings to show.</p>
       ) : (
