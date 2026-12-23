@@ -219,8 +219,8 @@ export async function hostedBytes(
   return { _tag: "Left", left: message };
 }
 
-/** The token path with no model (`tokenBatches` of the engine): the token ids of each model run of
- * a text in `language`, with Kokoro v1.0's token table and the G2P of the language. With the video
+/** The token path with no model (`tokenBatches` of the engine): the token ids of a text in
+ * `language`, in one batch, with Kokoro v1.0's token table and the G2P of the language. With the video
  * lexicon `lexicon` (`theme.narration.lexicon`), the phonemes are the ones that the narrator reads
  * in that video: `aula tokens --video <id>` tests a reading with it (#1131). Training data that
  * must match the narration at run time takes its tokens from here. */

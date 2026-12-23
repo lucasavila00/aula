@@ -1,7 +1,7 @@
 //! The speech of a cue of aula-voice, in one engine call: the G2P of the language and the project
-//! lexicon give the phonemes of each sentence, the token table cuts them into model calls
-//! (`aula_voice_tts::tokens`), the model gives the audio and the frames of each token, the
-//! frames give each phoneme its samples, the sounds of each word read alone are aligned to them
+//! lexicon give the phonemes of each sentence, the token table gives their ids
+//! (`aula_voice_tts::tokens`), one call of the model for each sentence gives the audio and the
+//! frames of each token (a sentence that is too long for one call is an error), the frames give each phoneme its samples, the sounds of each word read alone are aligned to them
 //! (`aula_voice_tts::align_words`), and the pace of the cue joins the sentences
 //! (`aula_script::pace`). A word starts at a sample: the frames of its first sound times the hop
 //! of the model.
@@ -17,12 +17,12 @@ use std::collections::HashMap;
 use aula_script::narration::Spoken;
 use aula_script::pace::{SentenceSound, pace_cue, pace_speech};
 use aula_script::sentences;
-use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES, MAX_PHONEME_LENGTH};
+use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES};
 use aula_voice_tts::{Phone, align_words};
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{LexiconEntry, UnclearWord};
-use crate::convert::err_code;
+use crate::convert::{diagnostic, err_code};
 use crate::lexicon::{FrontEnd, Project};
 
 /// Samples a second of the speech.
@@ -129,16 +129,37 @@ fn misfit(message: String) -> Diagnostic {
     err_code(message, None, "speech-sentences")
 }
 
-/// One sentence of a cue: its words, its phonemes, and the token ids and the phonemes of each of
-/// its model calls (without the pads).
+/// One sentence of a cue: its words, its phonemes, and the token ids and the phonemes of its model
+/// call (without the pads).
 struct Sentence {
     words: (usize, usize),
     phonemes: String,
-    calls: Vec<(Vec<u32>, Vec<char>)>,
+    ids: Vec<u32>,
+    known: Vec<char>,
 }
 
-/// The sentences of `cue`, each phonemized in its own pass and cut into calls of at most
-/// [`MAX_CALL_PHONEMES`].
+/// The phonemes of the sentence `words` that the model reads.
+fn sentence_phonemes(reader: &mut dyn Reader, words: &[String]) -> Result<String, Diagnostic> {
+    Ok(tokens::keep_vocab(&reader.phonemes(&words.join(" "))?))
+}
+
+/// The number of `phonemes`, the phonemes of a sentence, when they are more than one call of the
+/// model takes ([`MAX_CALL_PHONEMES`]).
+fn over_limit(phonemes: &str) -> Option<usize> {
+    let count = phonemes.chars().count();
+    (count > MAX_CALL_PHONEMES).then_some(count)
+}
+
+/// The number of phonemes of the sentence `words` when it is too long for one call of the model.
+pub(crate) fn too_many_phonemes(
+    reader: &mut dyn Reader,
+    words: &[String],
+) -> Result<Option<usize>, Diagnostic> {
+    Ok(over_limit(&sentence_phonemes(reader, words)?))
+}
+
+/// The sentences of `cue`, each phonemized in its own pass. A sentence that is too long for one
+/// call of the model is an error: `aula check` gives it at the line of its text (`crate::text`).
 fn prepare(
     reader: &mut dyn Reader,
     cue: &Cue,
@@ -148,31 +169,20 @@ fn prepare(
     }
     let mut sentences = Vec::new();
     for (first, end) in sentence_ranges(cue)? {
-        let phonemes = tokens::keep_vocab(&reader.phonemes(&cue.words[first..end].join(" "))?);
-        let calls = tokens::batches(&phonemes, MAX_CALL_PHONEMES)
-            .into_iter()
-            .map(|batch| {
-                let (ids, known) = tokens::tokenize(&batch);
-                if ids.is_empty() {
-                    return Err(err_code(
-                        format!(
-                            "No phonemes of {:?} ({batch:?}) are in the model's token table",
-                            cue.words.join(" ")
-                        ),
-                        None,
-                        "speech-tokens",
-                    ));
-                }
-                Ok((ids, known))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        sentences.push(Sentence { words: (first, end), phonemes, calls });
+        let words = &cue.words[first..end];
+        let phonemes = sentence_phonemes(reader, words)?;
+        if let Some(count) = over_limit(&phonemes) {
+            let written = crate::lexicon::written_words(&words.join(" "));
+            let written = aula_stage::words(&written);
+            return Err(diagnostic(&crate::text::too_many_phonemes(&written, count)));
+        }
+        let (ids, known) = tokens::tokenize(&phonemes);
+        sentences.push(Sentence { words: (first, end), phonemes, ids, known });
     }
-    if sentences.iter().all(|s| s.calls.is_empty()) {
+    if sentences.iter().all(|s| s.ids.is_empty()) {
         return Ok(Err(NoSpeech::Phonemes));
     }
-    let sound =
-        |s: &Sentence| s.calls.iter().any(|(_, known)| known.iter().any(|&c| tokens::is_sound(c)));
+    let sound = |s: &Sentence| s.known.iter().any(|&c| tokens::is_sound(c));
     if !sentences.iter().any(sound) {
         return Ok(Err(NoSpeech::Spoken));
     }
@@ -188,16 +198,20 @@ fn padded(ids: &[u32]) -> Vec<u32> {
     call
 }
 
-/// The samples of each phoneme of one call, from `offset` (the samples of the calls before it in
-/// its sentence): phoneme i is token i + 1 of the call, after the first pad.
-fn phones(known: &[char], durations: &[u32], offset: i64, hop: i64, out: &mut Vec<Phone>) {
+/// The samples of each phoneme of one call: phoneme i is token i + 1 of the call, after the first
+/// pad.
+fn phones(known: &[char], durations: &[u32], hop: i64) -> Vec<Phone> {
     let frames = |i: usize| i64::from(durations.get(i).copied().unwrap_or(0)) * hop;
     let mut edge = frames(0);
-    for (i, &phoneme) in known.iter().enumerate() {
-        let next = edge + frames(i + 1);
-        out.push(Phone { phoneme, start: offset + edge, end: offset + next });
-        edge = next;
-    }
+    known
+        .iter()
+        .enumerate()
+        .map(|(i, &phoneme)| {
+            let start = edge;
+            edge += frames(i + 1);
+            Phone { phoneme, start, end: edge }
+        })
+        .collect()
 }
 
 /// The sample where each of `words` starts in the speech whose phonemes are `phones`: the sounds
@@ -246,13 +260,8 @@ pub(crate) fn speak(
     let mut starts = Vec::with_capacity(sentences.len());
     let mut texts = Vec::with_capacity(sentences.len());
     for s in &sentences {
-        let mut sound: Vec<f32> = Vec::new();
-        let mut timed = Vec::new();
-        for (ids, known) in &s.calls {
-            let (audio, durations) = voice.speak(&padded(ids))?;
-            phones(known, &durations, sound.len() as i64, hop, &mut timed);
-            sound.extend(audio);
-        }
+        let (sound, durations) = voice.speak(&padded(&s.ids))?;
+        let timed = phones(&s.known, &durations, hop);
         let words = &cue.words[s.words.0..s.words.1];
         starts.push(word_starts(reader, words, &timed)?);
         texts.push(words.join(" "));
@@ -278,13 +287,7 @@ pub(crate) fn time(
     let hop = voice.hop();
     let mut spans = Vec::with_capacity(sentences.len());
     for s in &sentences {
-        let mut timed = Vec::new();
-        let mut offset = 0;
-        for (ids, known) in &s.calls {
-            let durations = voice.durations(&padded(ids))?;
-            phones(known, &durations, offset, hop, &mut timed);
-            offset += durations.iter().map(|&d| i64::from(d)).sum::<i64>() * hop;
-        }
+        let timed = phones(&s.known, &voice.durations(&padded(&s.ids))?, hop);
         let words = &cue.words[s.words.0..s.words.1];
         let mut sounds = timed.iter().filter(|p| tokens::is_sound(p.phoneme));
         let (Some(first), Some(last)) =
@@ -348,20 +351,15 @@ pub(crate) fn warped(
     Ok((samples, spoken))
 }
 
-/// `aula tokens`: the phonemes and the token ids of each model call of `text`, in batches of at
-/// most [`MAX_PHONEME_LENGTH`] phonemes.
+/// `aula tokens`: the phonemes and the token ids of `text`, in one batch with no cut. None when it
+/// has no phonemes.
 pub(crate) fn token_batches(
     reader: &mut dyn Reader,
     text: &str,
-) -> Result<Vec<(String, Vec<u32>)>, Diagnostic> {
+) -> Result<Option<(String, Vec<u32>)>, Diagnostic> {
     let phonemes = tokens::keep_vocab(&reader.phonemes(text)?);
-    Ok(tokens::batches(&phonemes, MAX_PHONEME_LENGTH)
-        .into_iter()
-        .map(|batch| {
-            let ids = tokens::tokenize(&batch).0;
-            (batch, ids)
-        })
-        .collect())
+    let ids = tokens::tokenize(&phonemes).0;
+    Ok((!phonemes.is_empty()).then_some((phonemes, ids)))
 }
 
 #[cfg(test)]
@@ -441,14 +439,23 @@ mod tests {
     }
 
     #[test]
-    fn a_long_sentence_is_cut_into_calls_and_its_words_stay_in_order() {
-        let text = vec!["word"; 80].join(" ") + ".";
+    fn a_sentence_that_is_too_long_for_one_call_is_an_error_and_is_not_spoken() {
+        // 50 words of 4 letters, 49 spaces and the period are 250 phonemes.
+        let most = vec!["word"; 50].join(" ") + ".";
         let mut voice = Tones { frames: 1, calls: 0 };
-        let (_, spoken) = speak(&mut voice, &mut Letters, &cue(&text, &[0])).unwrap().unwrap();
-        assert_eq!(voice.calls, 2);
-        let words = spoken.words.unwrap();
-        assert_eq!(words.len(), 80);
-        assert!(words.windows(2).all(|w| w[0] < w[1]));
+        assert!(speak(&mut voice, &mut Letters, &cue(&most, &[0])).unwrap().is_ok());
+        assert_eq!(voice.calls, 1);
+        let more = cue(&format!("a {most}"), &[0]);
+        let spoken = speak(&mut voice, &mut Letters, &more).err().unwrap();
+        let timed = time(&mut voice, &mut Letters, &more).err().unwrap();
+        assert_eq!(voice.calls, 1);
+        for error in [spoken, timed] {
+            assert_eq!(error.code.as_deref(), Some("sentence-too-long"));
+            assert_eq!(
+                error.message,
+                "this sentence is too long to narrate: \"a word word word word word word word…\" has 252 phonemes; a sentence has at most 250 phonemes"
+            );
+        }
     }
 
     #[test]
@@ -480,7 +487,7 @@ mod tests {
     #[test]
     fn token_batches_keep_the_phonemes_of_the_table() {
         let batches = token_batches(&mut Letters, "Ab, gb.").unwrap();
-        assert_eq!(batches, [("ab, b.".to_string(), vec![43, 44, 3, 16, 44, 4])]);
+        assert_eq!(batches, Some(("ab, b.".to_string(), vec![43, 44, 3, 16, 44, 4])));
     }
 
     #[test]

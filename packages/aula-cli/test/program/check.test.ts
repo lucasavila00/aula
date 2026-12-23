@@ -121,6 +121,33 @@ export default AulaSeries({ id: "all", title: "All", videos: [${series.map((_, i
 );
 
 test(
+  "a sentence of few words with too many phonemes is an error at the line of its text, before any narration",
+  { tags: ["program"], timeout: 60_000 },
+  async () => {
+    // 16 words: the limit of words does not find it.
+    const long =
+      "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure responsibilities, notwithstanding comprehensive interdisciplinary documentation requirements concerning administrative authorization.";
+    await using written = await writtenRepository({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      "index.ts": videoModule("one", ONE_CHAPTER).replace("The video one", long),
+      "chapter.ts": CHAPTER.replace("Vello draws a square.", `Vello draws a square. ${long}`),
+    });
+    expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
+      "index.ts
+        7:10 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 277 phonemes; a sentence has at most 250 phonemes
+             fix: write it as two sentences: a voice speaks each sentence in one piece
+      chapter.ts
+        9:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 277 phonemes; a sentence has at most 250 phonemes
+      one: 2 errors, 0 warnings, 0 open moves, 0 notes
+      next: fix the first error of each file, then run aula check --video one
+      exit 1
+      "
+    `);
+  },
+);
+
+test(
   "warningsAreErrors of aula.json makes each warning of a check an error, and no note",
   { tags: ["program"], timeout: 60_000 },
   async () => {

@@ -1722,8 +1722,9 @@ interface engine {
   /// `speech-start-frame`. A speech with another number of starts than the words of its cue is
   /// an error.
   chapter-narration: func(cues: list<script-cue>, spoken: list<spoken-cue>, sample-rate: f64) -> result<narration, diagnostic>;
-  /// The engine errors on the text of a chapter: a heading or a paragraph with no spoken words
-  /// in the G2P of `language`, the language of the narration.
+  /// The engine errors on the text of a chapter in the G2P of `language`, the language of the
+  /// narration: a heading or a paragraph with no spoken words, and a sentence with more phonemes
+  /// than one call of the voice model takes.
   check: func(language: narration-language, text: chapter-text) -> list<diagnostic>;
   /// The kind of an item of the timeline: a paragraph, a `say`, a move with its function, an
   /// open move, or an `embed`.
@@ -2084,10 +2085,10 @@ interface engine {
   /// of the catalog). The engine keeps it for the process. Without this call, the G2P functions of
   /// English fail.
   load-g2p: func(model: list<u8>) -> result<_, diagnostic>;
-  /// The problems of the `pronounce` words of the title, at `place` (the line of its `say`): the
-  /// problems that a `say` item with the same parts gives in `language`, the language of the
-  /// narration.
-  check-title: func(language: narration-language, place: location, parts: list<say-part>) -> list<diagnostic>;
+  /// The problems of the title, at `place` (the line of its `say`), with the project lexicon
+  /// `lexicon`: the problems that a `say` item with the same parts gives in `language`, the
+  /// language of the narration.
+  check-title: func(language: narration-language, place: location, parts: list<say-part>, lexicon: list<lexicon-entry>) -> list<diagnostic>;
   /// The words of one narration text whose reading is not clear, in the order of the text:
   /// each use. `words` is the words of a script cue (`script-cue.words`). A word that
   /// `pronounce` or the project lexicon decides is never in the list. `aula check` gives a note
@@ -2237,7 +2238,7 @@ interface tts {
     timing(kept-clock),
     no-speech(no-speech),
   }
-  /// One model call of `aula tokens`: its phonemes, and their token ids without the pads.
+  /// A text of `aula tokens`: its phonemes, and their token ids without the pads.
   record token-batch { phonemes: string, ids: list<u32> }
 
   /// The SHA-256 of the core wasm bytes followed by the SHA-256 pins of the aula-voice weight
@@ -2292,8 +2293,8 @@ interface tts {
   /// The text of each sentence of a cue, for a voice that reads text: its words that are not
   /// empty, with one space.
   sentence-texts: func(cue: cue-text) -> result<list<string>, diagnostic>;
-  /// `aula tokens`: the phonemes and the token ids of each model call of `text` (the project
-  /// lexicon `lexicon`, then the G2P of the language), with batches of at most 510 phonemes.
+  /// `aula tokens`: the phonemes and the token ids of `text` (the project lexicon `lexicon`, then
+  /// the G2P of the language), in one batch with no cut. No batch when it has no phonemes.
   token-batches: func(text: string, language: narration-language, lexicon: list<lexicon-entry>) -> result<list<token-batch>, diagnostic>;
   /// The engine's weight file from the raw files of a release: `model.safetensors` and
   /// `config.json`. The same bytes on every machine.

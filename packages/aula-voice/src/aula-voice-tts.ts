@@ -1,7 +1,7 @@
 // The model of the aula-voice narrator: its weight file on aula's engine (`tts` of the engine:
 // crates/aula-voice-tts in the engine's WebAssembly component). The browser's worker and the CLI
 // load it here, so both give the same audio and word times. The engine speaks a cue in one call:
-// the G2P of the language, the batches, the model, the word times and the pace. The test of the
+// the G2P of the language, the token ids, the model, the word times and the pace. The test of the
 // same word times (`packages/dev-scripts/test/same-times.test.ts`) checks it.
 
 import type { NarrationLanguage } from "@beff/aula";

@@ -2,7 +2,7 @@
 // UK_George of Ming-3.0-tts, distilled into a small model (about 8.5M parameters, v0.0.4-george,
 // head convnext-src) that gives a duration for each token, with one model for each narration
 // language. The engine speaks a cue in one call (`speakCue` and `timeCue` of `aula-voice-tts.ts`):
-// the G2P of the language, the token batches, the model, the word times from the frames of the
+// the G2P of the language, the token ids, the model, the word times from the frames of the
 // tokens, and the pace. This module has the raw files of each release and the clock of a cue. The
 // weight file of each aula voice is pinned in the registry of the engine (`Voice.files` of the
 // catalog).
