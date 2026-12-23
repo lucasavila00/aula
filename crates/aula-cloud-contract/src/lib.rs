@@ -11,8 +11,9 @@
 //! | The parsers | One for the props of each component, the path and the query of each page, and the body of each action. Beff makes their code from the types. |
 //! | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-client` is made from it. |
 //!
-//! The crate also has three answers of the MCP server: those to the cards of the videos in a chat, of the tools
-//! `show` (`Shown`) and `watch` (`Watched`), and that of the tool `warnings` (`BuildWarnings`).
+//! The crate also has four answers of the MCP server: those to the cards of the videos in a chat, of the tools
+//! `show` (`Shown`) and `watch` (`Watched`), and those of the tools `warnings` (`BuildWarnings`) and `comments`
+//! (`ProjectComments`).
 //!
 //! # Change a page or an action
 //!
@@ -138,6 +139,9 @@ actions! {
     RENAME_DRAFT: "/actions/draft/rename" (RenameDraft),
     PUBLISH_DRAFT: "/actions/draft/publish" (PublishDraft),
     CLOSE_DRAFT: "/actions/draft/close" (CloseDraft),
+    FIX_COMMENT: "/actions/draft/fix" (FixComment),
+    WRITE_COMMENT: "/actions/comment/write" (WriteComment),
+    CLOSE_COMMENT: "/actions/comment/close" (CloseComment),
     SHOW_COMMITS: "/actions/commits/show" (ShowCommits),
     SHOW_WARNINGS: "/actions/build/warnings" (ShowWarnings),
     RETRY_BUILD: "/actions/build/retry" (RetryBuild),
@@ -196,6 +200,43 @@ pub struct CloseDraft {
     pub branch: String,
     /// The head of the draft that the page showed.
     pub commit: String,
+}
+
+/// Puts a comment in the list of the comments that a draft fixes, or takes it out of the list.
+#[derive(Deserialize, TS)]
+pub struct FixComment {
+    pub address: String,
+    pub branch: String,
+    /// The id of the comment.
+    pub comment: String,
+    /// Whether the draft fixes the comment.
+    pub fixes: bool,
+}
+
+/// Writes a comment on a sentence of a published video.
+#[derive(Deserialize, TS)]
+pub struct WriteComment {
+    pub address: String,
+    /// The commit of the version that the person watches.
+    pub commit: String,
+    pub video: String,
+    /// The id of the chapter.
+    pub chapter: String,
+    /// The number of the sentence in the chapter. The first is 1.
+    pub number: f64,
+    pub text: String,
+    /// The page to show again.
+    pub back: String,
+}
+
+/// Closes a comment.
+#[derive(Deserialize, TS)]
+pub struct CloseComment {
+    pub address: String,
+    /// The id of the comment.
+    pub comment: String,
+    /// The page to show again.
+    pub back: String,
 }
 
 /// Shows the newest commits of a branch: those that the page shows, and the next ones. It changes
@@ -422,10 +463,17 @@ data! {
         pub link: String,
         pub still: String,
     }
+    /// A published video.
+    pub struct PublishedVideo {
+        #[serde(flatten)]
+        pub video: Video,
+        /// The number of its open comments whose sentence is not in the video.
+        pub lost_comments: usize,
+    }
     /// A series of a project, and its published videos.
     pub struct Series {
         pub title: String,
-        pub videos: Vec<Video>,
+        pub videos: Vec<PublishedVideo>,
     }
     /// A project on the front page: its main address, its name, its kind, and its published series with their
     /// videos.
@@ -738,6 +786,50 @@ data! {
         pub videos: Vec<TabVideo>,
     }
 
+    // The comments on the videos.
+    /// A comment on a video.
+    #[derive(JsonSchema)]
+    pub struct Comment {
+        /// The id: a UUID. The pages show its first 8 characters.
+        pub id: String,
+        /// The id of the video.
+        pub video: String,
+        /// The id of the chapter that had the sentence when the person wrote the comment.
+        pub chapter: String,
+        /// The sentence that the narrator said when the person wrote the comment.
+        pub sentence: String,
+        /// What the person wrote.
+        pub text: String,
+        /// The person who wrote it.
+        pub person: String,
+        /// The time of the comment (ISO 8601).
+        pub time: String,
+    }
+    /// An open comment, and its place in one version of the video.
+    #[derive(JsonSchema)]
+    pub struct OpenComment {
+        #[serde(flatten)]
+        pub comment: Comment,
+        /// Where the version says the sentence. `null`: the sentence is not in the version.
+        pub place: Option<CommentPlace>,
+    }
+    /// The place of a sentence in a video.
+    #[derive(JsonSchema)]
+    pub struct CommentPlace {
+        /// The id of the chapter.
+        pub chapter: String,
+        /// The number of the sentence in the chapter. The first is 1.
+        pub number: usize,
+        /// Its time in the video. `null`: the time is not known.
+        pub seconds: Option<f64>,
+    }
+    /// The `structuredContent` of the tool `comments`.
+    #[derive(JsonSchema)]
+    pub struct ProjectComments {
+        /// The open comments of the project, the oldest first. `place` is in the published video.
+        pub comments: Page<OpenComment>,
+    }
+
     // The cards of the videos in a chat.
     /// The `structuredContent` of the tool `show`: a card for each link.
     pub struct Shown {
@@ -849,6 +941,11 @@ data! {
         /// Null until the build passes.
         pub changes: Option<Changes>,
         pub base: Base,
+        /// The comments that the draft fixes: its publish closes them.
+        pub fixes: Vec<Comment>,
+        /// The open comments that the draft does not fix, and whose sentence it removes from the published
+        /// video.
+        pub removed: Vec<Comment>,
         /// Which action was refused, and why: "Publish refused: …", or null.
         pub refused: Option<String>,
         /// Null when no build has videos to show.
@@ -988,5 +1085,8 @@ data! {
         pub title: String,
         /// The URL of the frame, with a single-use grant when the install or the visitor needs one.
         pub frame: String,
+        /// The open comments of the video, in the order of the video. Those whose sentence is not in this
+        /// version are first.
+        pub comments: Vec<OpenComment>,
     }
 }

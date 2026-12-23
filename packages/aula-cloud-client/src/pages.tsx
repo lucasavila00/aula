@@ -83,6 +83,7 @@ import type {
 } from "./capabilities.ts";
 import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
 import { changesHeading, versionName, VideoChapterChanges, VideoChanges } from "./changes.tsx";
+import { DraftComments, VideoComments } from "./comments.tsx";
 import { InfoMenu } from "./info-menu.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
@@ -995,7 +996,7 @@ function DraftActions({
 }
 
 /** The page of a draft, in the order of a review: its name with its actions, why
- * an action was refused, its errors in code mode, its two tabs (Changes from its base, the first one, and
+ * an action was refused, its errors in code mode, the comments that it fixes and those whose sentence it removes, its two tabs (Changes from its base, the first one, and
  * the Videos of its newest passed build), and in code mode the commits that Publish squashes.
  * Code mode adds the ids, the commit hash and the code diff against its reviewed base. */
 export function Branch({
@@ -1016,6 +1017,8 @@ export function Branch({
   changes,
   base,
   refused,
+  fixes,
+  removed,
   info,
 }: BranchProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const [view, setView] = useState<PageView>("changes");
@@ -1073,6 +1076,7 @@ export function Branch({
             <pre className="m-0 overflow-x-auto text-xs whitespace-pre-wrap">{check.errors}</pre>
           </Part>
         )}
+        <DraftComments capabilities={capabilities} draft={{ address, branch, state, fixes, removed }} />
         <div className="flex flex-col gap-4">
           <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={VIEW_TABS} onTab={setView} />
           <HeadBanner
@@ -1797,13 +1801,15 @@ export function Build({
   );
 }
 
-/** The page of a video link: the app's top bar, then the video in a frame of the media origin.
+/** The page of a video link: the app's top bar, the video in a frame of the media origin, then its comments.
  * The address bar keeps the app's URL. */
 export function Video({
   capabilities,
   bar,
+  address,
   title,
   frame,
+  comments,
 }: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { url } = usePage();
   return (
@@ -1819,6 +1825,7 @@ export function Video({
       <main className="min-h-0 flex-1">
         <VideoFrame title={title} src={frame} full />
       </main>
+      <VideoComments capabilities={capabilities} address={address} comments={comments} />
     </div>
   );
 }

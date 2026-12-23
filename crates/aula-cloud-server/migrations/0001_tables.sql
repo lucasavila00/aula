@@ -47,6 +47,36 @@ CREATE TABLE drafts (
   PRIMARY KEY (project, branch)
 );
 
+-- The comments on the videos. An open comment has closed_at NULL.
+CREATE TABLE comments (
+  -- A UUID.
+  id TEXT PRIMARY KEY NOT NULL,
+  project TEXT NOT NULL REFERENCES projects (id),
+  video TEXT NOT NULL,
+  -- The sentence that the narrator said, and its place: the chapter, and the number in the chapter, from 1.
+  chapter TEXT NOT NULL,
+  number INTEGER NOT NULL,
+  sentence TEXT NOT NULL,
+  -- The commit that the person watched.
+  "commit" TEXT NOT NULL,
+  text TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  -- The person who closed it, or the commit of main of the version that closed it.
+  closed_by TEXT,
+  closed_in TEXT,
+  closed_at TEXT
+);
+CREATE INDEX comments_open ON comments (project) WHERE closed_at IS NULL;
+
+-- The comments that each draft fixes: its publish closes them.
+CREATE TABLE fixes (
+  project TEXT NOT NULL,
+  branch TEXT NOT NULL,
+  comment TEXT NOT NULL REFERENCES comments (id),
+  PRIMARY KEY (project, branch, comment)
+);
+
 CREATE TABLE preferences (
   "user" TEXT PRIMARY KEY NOT NULL,
   code_mode INTEGER NOT NULL

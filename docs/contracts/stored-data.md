@@ -98,6 +98,46 @@ The name of a draft that people read. A draft with no row has its branch as its 
 
 The primary key is (`project`, `branch`).
 
+### `comments`
+
+One row for each comment on a video. A row is never deleted.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `id` | `TEXT`, primary key | No | A UUID. It never changes. The pages show its first 8 characters: `#3f2a91c4`. |
+| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
+| `video` | `TEXT` | No | `<video>` |
+| `chapter` | `TEXT` | No | The id of the chapter. |
+| `number` | `INTEGER` | No | The number of the sentence in its chapter. The first is 1. |
+| `sentence` | `TEXT` | No | The sentence that the narrator said: one paragraph of the snapshot. |
+| `"commit"` | `TEXT` | No | The `<commit>` that the person watched: a published version. |
+| `text` | `TEXT` | No | What the person wrote. |
+| `created_by` | `TEXT` | No | The email of the person, or the subject from the identity provider. |
+| `created_at` | `TEXT` | No | The time of the comment, ISO 8601. |
+| `closed_by` | `TEXT` | Yes | The person who closed it. It is null when a publish closed it. |
+| `closed_in` | `TEXT` | Yes | The commit of `main` of the version that closed it. It is null when a person closed it. |
+| `closed_at` | `TEXT` | Yes | The time of the close, ISO 8601. It is null while the comment is open. |
+
+Index `comments_open` on `project`, for the rows where `closed_at` is null.
+
+The database does not have the place where a comment shows. aula-cloud finds it each time, in the snapshot of the version that it shows:
+
+1. It looks for a paragraph with the same text in the chapter `chapter`, then in the other chapters of the video.
+2. If more than one paragraph has the text, it takes the one with the closest number. If two are as close, it takes the first.
+3. If no paragraph has the text, the comment stays open. It shows at the start of the video with its old sentence, and the video gets a warning on the page of the project.
+
+### `fixes`
+
+One row for each comment in the list of a draft. The publish of the draft closes the open comments of its list, in the transaction that writes the build of `main`. Two drafts can have the same comment.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `project` | `TEXT` | No | `<project>` |
+| `branch` | `TEXT` | No | `<draft>` |
+| `comment` | `TEXT`, foreign key of `comments` | No | The id of the comment. |
+
+The primary key is (`project`, `branch`, `comment`).
+
 ### `preferences`
 
 | Column | Type | Null | Meaning |

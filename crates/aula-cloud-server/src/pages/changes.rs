@@ -99,7 +99,7 @@ impl Server {
     }
 
     /// The snapshot of the current build of a commit.
-    async fn snapshot(
+    pub async fn snapshot(
         &self,
         project: &ProjectId,
         commit: &str,

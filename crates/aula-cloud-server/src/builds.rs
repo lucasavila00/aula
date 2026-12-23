@@ -19,6 +19,7 @@ use tokio::sync::{OwnedSemaphorePermit, watch};
 use tokio::time::timeout;
 
 use crate::answer::Failure;
+use crate::comments::close_fixed;
 use crate::making::make;
 use crate::pages::view::reading;
 use crate::paging::page;
@@ -149,11 +150,13 @@ pub async fn retry(
     Ok(Err(format!("{address}@{commit} has a newer build: call list, and retry its newest build")))
 }
 
-/// Gives the commit of `main` that published `source` the build of `source`: the two have the same tree.
-/// Nothing when it has a build.
+/// Gives the commit of `main` that published `source` the build of `source`: the two have the same tree. It
+/// also closes the comments that the draft fixes, in the same transaction: a server that stops before it
+/// leaves no build, and the next start does the two.
 pub async fn copy_to_main(
     server: &Server,
     project: &ProjectId,
+    draft: &str,
     source: &CommitId,
     main: &CommitId,
 ) -> Result<(), Failure> {
@@ -166,6 +169,7 @@ pub async fn copy_to_main(
             .id();
     reading(|| server.files.keep_result(&id, BuildResult { steps: Vec::new(), ..result }))?;
     let main = main.as_str();
+    let mut change = server.database.begin().await?;
     sqlx::query!(
         r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, warnings, created_at, queued_at, ended_at)
            SELECT ?1, ?2, 'main', ?3, 1, 'passed', ?4, ?5, now.at, now.at, now.at
@@ -177,8 +181,10 @@ pub async fn copy_to_main(
         build.site,
         build.warnings,
     )
-    .execute(&server.database)
+    .execute(&mut *change)
     .await?;
+    close_fixed(&mut change, project, draft, main).await?;
+    change.commit().await?;
     Ok(())
 }
 

@@ -40,7 +40,7 @@ pub async fn video(
     let no_build = || missing("the video has no build yet");
     let build = current(&builds).ok_or_else(no_build)?;
     let result = app.server.result(build)?.ok_or_else(no_build)?;
-    let End::Passed { videos, .. } = result.end else { return Err(no_video()) };
+    let End::Passed { videos, snapshot, .. } = result.end else { return Err(no_video()) };
     let site = app.server.site(build)?.ok_or_else(no_video)?;
     let frame = async |page: &str| {
         frame_url(&app.server, view.sign_in(), build.site.as_deref().unwrap_or_default(), page)
@@ -68,6 +68,7 @@ pub async fn video(
                 address: address.to_string(),
                 title: project.name.clone(),
                 frame: frame("").await?,
+                comments: Vec::new(),
             });
         }
         site.videos.first()
@@ -80,6 +81,7 @@ pub async fn video(
         address: address.to_string(),
         title: known.title.clone(),
         frame: frame(&known.page).await?,
+        comments: app.server.comments_of_video(&project.id, &known.id, &snapshot).await?,
     })
 }
 

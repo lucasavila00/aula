@@ -122,7 +122,7 @@ impl Server {
                 let builds = self.builds_of(id, version.commit.as_str()).await?;
                 if builds.is_empty() {
                     let (source, main) = (&version.source, &version.commit);
-                    builds::copy_to_main(self, id, source, main).await?;
+                    builds::copy_to_main(self, id, &version.draft, source, main).await?;
                 }
             }
             for (branch, commit) in project.refs.branches().filter(|(branch, _)| *branch != "main")

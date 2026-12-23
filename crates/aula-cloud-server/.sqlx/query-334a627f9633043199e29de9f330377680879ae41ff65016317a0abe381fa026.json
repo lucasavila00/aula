@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO comments\n                 (id, project, video, chapter, number, sentence, \"commit\", text, created_by, created_at)\n               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 9
+    },
+    "nullable": []
+  },
+  "hash": "334a627f9633043199e29de9f330377680879ae41ff65016317a0abe381fa026"
+}

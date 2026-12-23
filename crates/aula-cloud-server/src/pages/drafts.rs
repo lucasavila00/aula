@@ -153,6 +153,8 @@ pub async fn draft_page(
         current: current_videos,
         changes,
         base,
+        fixes: server.fixes(id, branch).await?,
+        removed: server.removed_comments(&project, branch, head).await?,
         refused,
         info: server.info(shown)?,
         branch: branch.to_owned(),

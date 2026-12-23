@@ -92,6 +92,20 @@ impl Install {
         sqlx::raw_sql(text).execute(&self.server.database).await.unwrap();
     }
 
+    /// Signs in the MCP client of Ana, with the token `ana`.
+    async fn agent(&self) {
+        let id = format!("{:x}", Sha256::digest("ana"));
+        let rows = format!(
+            r#"INSERT INTO sign_ins (id, subject, "user", email, name, upstream, confirmed_at)
+                 VALUES (2, 'ana', '{ANA}', '{ANA}', 'Ana', '', 9000000000);
+               INSERT INTO oauth_grants (id, client, redirect_uri, scope, code, code_used, code_ends)
+                 VALUES (2, 'chat', '', '', '', 1, 0);
+               INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES ('{id}', 2, 9000000000);"#
+        );
+        let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
+        rows.execute(&self.server.database).await.unwrap();
+    }
+
     fn work(&self) -> std::path::PathBuf {
         self.folder.path().join("work")
     }
@@ -230,6 +244,25 @@ impl Install {
         (status, serde_json::from_slice(&body).unwrap())
     }
 
+    /// The answer of the tool `name` to the agent of Ana.
+    async fn tool(&self, name: &str, arguments: Value) -> Value {
+        let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": { "name": name, "arguments": arguments } });
+        let request = Request::post("/mcp")
+            .header(header::HOST, "app.test")
+            .header(header::AUTHORIZATION, "Bearer ana")
+            .header(header::ACCEPT, "application/json, text/event-stream")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(call.to_string()))
+            .unwrap();
+        let answer = router(&self.server).unwrap().oneshot(request).await.unwrap();
+        let body = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
+        let text = String::from_utf8(body.into()).unwrap();
+        let lines = text.lines().map(|line| line.strip_prefix("data: ").unwrap_or(line));
+        let mut lines = lines.filter_map(|line| serde_json::from_str::<Value>(line).ok());
+        lines.next_back().unwrap_or_else(|| panic!("{text}"))["result"].take()
+    }
+
     async fn api(&self, path: &str) -> Value {
         let path = format!("/api/artifacts/namespaces/default/repos/finance{path}");
         let (status, body) = self.get(&path).await;
@@ -306,7 +339,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let video = json!({
         "video": "bonds", "title": "Bonds", "description": null, "chapters": 1,
         "link": "http://app.test/r/finance/bonds/",
-        "still": "/stills/finance/bonds-0123456789abcdef.png",
+        "still": "/stills/finance/bonds-0123456789abcdef.png", "lostComments": 0,
     });
     let series = json!([{ "title": "Money", "videos": [video] }]);
     assert_eq!(props["projects"][0]["series"], series);
@@ -453,6 +486,133 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(install.page("/projects/finance").await.0, "Error");
     assert_eq!(install.send("/r/finance/bonds/", &[]).await.status(), StatusCode::NOT_FOUND);
     assert_eq!(install.get(&raw).await.0, StatusCode::NOT_FOUND);
+}
+
+/// A person comments on two sentences. A draft fixes the first comment and removes the sentence of the
+/// second: the publish closes the first, and the second stays with a warning until a person closes it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
+    const SEE: StatusCode = StatusCode::SEE_OTHER;
+    const DRAFT: &str = "/projects/finance/drafts/ana/fix";
+    const VIDEO: &str = "/r/finance/bonds/";
+    const WRONG: &str = "The bank pays interest on 100 again.";
+    const FAST: &str = "Now the same thing happens each year.";
+    const NEW: &str = "The bank pays interest on 110.";
+    let install = Install::with(|settings| {
+        settings.limits.tool_calls_per_person_per_hour = NonZeroU32::MAX;
+    })
+    .await;
+    install.agent().await;
+    install.finance().await;
+    let day = "2026-12-01T10:00:00.000Z";
+    let publish = async |branch: &str, commit: &str, base: &str| {
+        let body =
+            json!({ "address": "finance", "branch": branch, "commit": commit, "base": base });
+        let done = install.act("draft/publish", body).await;
+        assert_eq!(done, (SEE, json!(format!("/projects/finance/drafts/{branch}"))));
+        install.git(&["fetch", "-q", "origin", "main"]);
+        install.git(&["rev-parse", "FETCH_HEAD"])
+    };
+    let first = install.commit("ana/first", "first");
+    let chapters = json!([chapter("one", "Hello."), chapter("two", WRONG), chapter("three", FAST)]);
+    install.passed("ana/first", &first, day, chapters).await;
+    let main = publish("ana/first", &first, "none").await;
+
+    // Two comments on the published video. The server reads the sentence.
+    let write = async |commit: &str, chapter: &str, number: u32, text: &str| {
+        let body = json!({ "address": "finance", "video": "bonds", "commit": commit, "back": VIDEO,
+            "chapter": chapter, "number": number, "text": text });
+        install.act("comment/write", body).await
+    };
+    assert_eq!(write(&main, "two", 1, " The interest is on 110.\n").await, (SEE, json!(VIDEO)));
+    assert_eq!(write(&main, "three", 1, "Too fast.").await, (SEE, json!(VIDEO)));
+    assert_eq!(write(&main, "two", 2, "None").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(write(&main, "two", 1, " ").await.0, StatusCode::BAD_REQUEST);
+    let comments = async |path: &str| install.page(path).await.1["comments"].take();
+    let shown = comments(VIDEO).await;
+    let (ana, bruno) = (shown[0]["id"].clone(), shown[1]["id"].clone());
+    assert_eq!(
+        (&shown[0]["sentence"], &shown[0]["text"], &shown[0]["person"]),
+        (&json!(WRONG), &json!("The interest is on 110."), &json!(ANA))
+    );
+    // The title card is 2.5 s, and the chapter before is 4.5 s.
+    assert_eq!(shown[0]["place"], json!({ "chapter": "two", "number": 1, "seconds": 7.5 }));
+
+    // The draft of the agent: chapter one is gone, one sentence is right, and the other one is new.
+    let fix = install.commit("ana/fix", "fix");
+    let list = async |ids: &[&Value]| {
+        let body = json!({ "address": "finance", "branch": "ana/fix", "comments": ids });
+        install.tool("fixes", body).await
+    };
+    let text = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
+    let chapters = json!([chapter("two", NEW), chapter("three", "Year three shows it.")]);
+    install.passed("ana/fix", &fix, day, chapters).await;
+    assert_eq!(write(&fix, "two", 1, "Draft").await.0, StatusCode::BAD_REQUEST);
+    let open = install.tool("comments", json!({ "address": "finance" })).await;
+    let open = &open["structuredContent"]["comments"];
+    assert_eq!((&open["total"], &open["items"][0]), (&json!(2), &shown[0]));
+    let answer = text(&list(&[&ana]).await);
+    let warning = format!(
+        "\n    warning: this draft removes a sentence that has an open comment\n      {} {ANA}: \"Too fast.\"\n      the sentence was: \"{FAST}\"",
+        bruno.as_str().unwrap()
+    );
+    let fixes = format!("    fixes {} {ANA}: \"The interest is on 110.\"", ana.as_str().unwrap());
+    assert_eq!(answer, format!("The draft ana/fix fixes 1 comment.\n{fixes}{warning}"));
+    let all = text(&install.tool("list", json!({})).await);
+    assert!(all.contains(&format!("{fixes}{warning}\n    draft page: ")), "{all}");
+    // A wrong id does not change the list.
+    let wrong = list(&[&bruno, &json!("3f2a91c4")]).await;
+    assert_eq!(wrong["isError"], true);
+    assert!(text(&wrong).contains("the project has no comment 3f2a91c4"), "{wrong}");
+
+    let ids = |list: &Value| -> Vec<Value> {
+        list.as_array().unwrap().iter().map(|one| one["id"].clone()).collect()
+    };
+    let lists = async || {
+        let (_, page) = install.page(DRAFT).await;
+        (ids(&page["fixes"]), ids(&page["removed"]))
+    };
+    assert_eq!(lists().await, (vec![ana.clone()], vec![bruno.clone()]));
+    // A person changes the list on the page.
+    for fixes in [true, false] {
+        let body =
+            json!({ "address": "finance", "branch": "ana/fix", "comment": bruno, "fixes": fixes });
+        assert_eq!(install.act("draft/fix", body).await, (SEE, json!(DRAFT)));
+        assert_eq!(lists().await.1.is_empty(), fixes);
+    }
+    // The video of the draft looks for the sentences in its own text.
+    let of_draft = comments(&format!("/r/finance/@{fix}/bonds/")).await;
+    assert_eq!((&of_draft[0]["place"], &of_draft[1]["place"]), (&Value::Null, &Value::Null));
+    let lost = async || {
+        let (_, page) = install.page("/projects/finance").await;
+        page["series"][0]["videos"][0]["lostComments"].clone()
+    };
+    assert_eq!(lost().await, 0);
+
+    // The publish closes the comment of the list. Nobody did anything for the other one: it stays.
+    let main = publish("ana/fix", &fix, &main).await;
+    let shown = comments(VIDEO).await;
+    assert_eq!((ids(&shown), &shown[0]["place"]), (vec![bruno.clone()], &Value::Null));
+    assert_eq!(shown[0]["sentence"], FAST);
+    assert_eq!(lost().await, 1);
+    assert_eq!(lists().await, (vec![ana.clone()], vec![]));
+    assert!(text(&list(&[]).await).contains("the draft is published"));
+
+    // A server that stops after git moved main: the next start gives main its build and closes the comment.
+    install.sql("DELETE FROM builds WHERE branch = 'main'").await;
+    install.sql("UPDATE comments SET closed_at = NULL, closed_in = NULL").await;
+    install.server.take_lost_pushes().await.unwrap();
+    let closed: Vec<(String, Option<String>)> =
+        sqlx::query_as("SELECT id, closed_by FROM comments WHERE closed_in = ?")
+            .bind(&main)
+            .fetch_all(&install.server.database)
+            .await
+            .unwrap();
+    assert_eq!(closed, [(ana.as_str().unwrap().to_owned(), None)]);
+
+    let close = json!({ "address": "finance", "comment": bruno, "back": VIDEO });
+    assert_eq!(install.act("comment/close", close).await, (SEE, json!(VIDEO)));
+    assert_eq!((comments(VIDEO).await, lost().await), (json!([]), json!(0)));
 }
 
 /// Only an open draft counts, the same on the home page and on each tab of the project.

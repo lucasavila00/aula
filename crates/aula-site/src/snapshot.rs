@@ -67,6 +67,47 @@ fn paragraphs_of(items: &[SnapshotItem]) -> Vec<Paragraph> {
     paragraphs
 }
 
+/// The place of a paragraph in the narration of a video.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Place {
+    /// The index of its chapter.
+    pub chapter: usize,
+    /// Its number in the chapter. The first is 1.
+    pub number: usize,
+    /// Its time in the chapter. `None`: the time is not known.
+    pub seconds: Option<f64>,
+}
+
+/// The text of the paragraph `number` of the chapter `chapter`.
+#[must_use]
+pub fn paragraph_at(video: &SnapshotVideo, chapter: &str, number: usize) -> Option<String> {
+    let chapter = video.chapters.iter().find(|one| one.id == chapter)?;
+    let paragraph = paragraphs_of(&chapter.items).into_iter().nth(number.checked_sub(1)?)?;
+    Some(paragraph.text)
+}
+
+/// The place in `video` of a paragraph that was the paragraph `number` of the chapter `chapter`: the
+/// paragraph with the same text, in the same chapter first. The closest number wins, then the first one.
+#[must_use]
+pub fn find_paragraph(
+    video: &SnapshotVideo,
+    chapter: &str,
+    number: usize,
+    text: &str,
+) -> Option<Place> {
+    let mut found = Vec::new();
+    for (at, one) in video.chapters.iter().enumerate() {
+        for (index, paragraph) in paragraphs_of(&one.items).into_iter().enumerate() {
+            if paragraph.text == text {
+                found.push(Place { chapter: at, number: index + 1, seconds: paragraph.seconds });
+            }
+        }
+    }
+    found.into_iter().min_by_key(|place| {
+        (video.chapters[place.chapter].id != chapter, place.number.abs_diff(number))
+    })
+}
+
 /// The words of `text`, with the spaces kept as their own tokens.
 fn words_of(text: &str) -> Vec<&str> {
     let mut words = Vec::new();
@@ -793,6 +834,41 @@ mod tests {
         assert_eq!(diff["videos"][0]["state"], "new");
         assert_eq!(diff["videos"][1]["id"], "two");
         assert_eq!(diff["videos"][1]["state"], "new");
+    }
+
+    #[test]
+    fn a_paragraph_is_found_by_its_text() {
+        let chapter = |id: &str, texts: &[&str]| {
+            let texts = texts.iter().flat_map(|text| [paragraph("Plan", 3.0), say(text)]);
+            snap_chapter(id, "fp", "pic", texts.collect())
+        };
+        let video = |chapters| {
+            let text = snap_text("0.38.0", vec![snap_video("v", "h", chapters)]);
+            parse_snapshot(&text, "head").expect("a snapshot").videos.remove(0)
+        };
+        let v = video(vec![
+            chapter("a", &["Same.", "One.", "Two."]),
+            chapter("b", &["Same.", "Other.", "Same.", "Other.", "Same."]),
+        ]);
+        assert_eq!(paragraph_at(&v, "a", 2).as_deref(), Some("One."));
+        for (chapter, number) in [("a", 0), ("a", 4), ("none", 1)] {
+            assert_eq!(paragraph_at(&v, chapter, number), None);
+        }
+        let find = |chapter, number, text| {
+            find_paragraph(&v, chapter, number, text).map(|place| (place.chapter, place.number))
+        };
+        // The number changed.
+        assert_eq!(find("a", 9, "Two."), Some((0, 3)));
+        // The same chapter wins, also when another chapter has a closer number.
+        assert_eq!(find("a", 3, "Same."), Some((0, 1)));
+        // The closest number wins, then the first one.
+        assert_eq!(find("b", 6, "Same."), Some((1, 5)));
+        assert_eq!(find("b", 2, "Same."), Some((1, 1)));
+        // The chapter has another id, or the paragraph moved to another chapter.
+        assert_eq!(find("gone", 4, "Same."), Some((1, 3)));
+        assert_eq!(find("b", 1, "One."), Some((0, 2)));
+        // The words changed.
+        assert_eq!(find("a", 2, "One"), None);
     }
 
     #[test]

@@ -260,6 +260,7 @@ const seriesOf = (address: string, series: readonly StorySeries[]): Row["series"
       chapters: chapters.length,
       link: videoLinkOf(address, id),
       still: still(id),
+      lostComments: 0,
     })),
   }));
 
@@ -485,6 +486,8 @@ export const draft: BranchProps = {
   current: videosOf(HEAD, TIME, draftLink),
   changes: changesWith(draftLink),
   base: VERSION_2,
+  fixes: [],
+  removed: [],
   refused: null,
 };
 export const published: BranchProps = { ...draft, state: "published", version: 3 };
@@ -518,6 +521,7 @@ export const video = (frame: string): VideoProps => ({
   ...inProject(projectHref),
   title: VIDEO_TITLE,
   frame,
+  comments: [],
 });
 
 const version3: Version = {

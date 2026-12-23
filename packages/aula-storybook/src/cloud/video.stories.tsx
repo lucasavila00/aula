@@ -9,6 +9,7 @@ import { markup } from "../../../aula-player/src/markup.ts";
 import { uiStrings } from "../../../aula-player/src/ui-catalog/index.ts";
 
 import {
+  videoComments,
   videoLongNames,
   videoOfClosedDraft,
   videoOfOpenDraft,
@@ -53,6 +54,8 @@ export const Typical: Story = { args: videoTypical };
 export const OfOpenDraft: Story = { args: videoOfOpenDraft, play: paintPlayer };
 export const OfPublishedDraft: Story = { args: videoOfPublishedDraft, play: paintPlayer };
 export const OfClosedDraft: Story = { args: videoOfClosedDraft, play: paintPlayer };
+/** The comments below the video: the first one lost its sentence. */
+export const Comments: Story = { args: videoComments, play: paintPlayer };
 export const LongNames: Story = { args: videoLongNames };
 
 export const Wide: Story = {

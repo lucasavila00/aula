@@ -1,0 +1,307 @@
+//! The comments on the videos. A comment has the sentence that the narrator said, not a time: each page
+//! finds the sentence in the version that it shows. `docs/contracts/stored-data.md` has the rules.
+//!
+//! A comment closes in two ways: a person closes it, or the publish of a draft that has it in its list.
+
+use std::collections::{BTreeSet, HashMap};
+
+use aula_cloud_contract::{Comment, CommentPlace, OpenComment};
+use aula_contract::{Snapshot, SnapshotVideo};
+use aula_git_server::{CommitId, DraftState};
+use aula_site::snapshot::{Place, find_paragraph, paragraph_at};
+use sqlx::{Result, SqliteConnection};
+use uuid::Uuid;
+
+use crate::answer::Failure;
+use crate::pages::view::Project;
+use crate::projects::ProjectId;
+use crate::server::Server;
+use crate::stored::times;
+
+/// A row of `comments`.
+struct Row {
+    id: String,
+    video: String,
+    chapter: String,
+    number: i64,
+    sentence: String,
+    text: String,
+    created_by: String,
+    created_at: String,
+}
+
+impl Row {
+    /// Its video in `snapshot`, and the place of its sentence there.
+    fn find<'a>(&self, snapshot: &'a Snapshot) -> Option<(&'a SnapshotVideo, Place)> {
+        let video = snapshot.videos.iter().find(|video| video.id == self.video)?;
+        let number = usize::try_from(self.number).unwrap_or_default();
+        Some((video, find_paragraph(video, &self.chapter, number, &self.sentence)?))
+    }
+}
+
+impl From<Row> for Comment {
+    fn from(row: Row) -> Self {
+        let Row { id, video, chapter, sentence, text, created_by, created_at, .. } = row;
+        Self { id, video, chapter, sentence, text, person: created_by, time: created_at }
+    }
+}
+
+/// The rows of `comments` of the end of a query.
+macro_rules! comments {
+    ($end:literal, $($value:expr),+ $(,)?) => {
+        sqlx::query_as!(
+            Row,
+            "SELECT id, video, chapter, number, sentence, text, created_by, created_at FROM comments "
+                + $end,
+            $($value),+
+        )
+    };
+}
+
+/// A comment to write.
+pub struct NewComment<'a> {
+    pub commit: &'a CommitId,
+    pub video: &'a str,
+    pub chapter: &'a str,
+    pub number: usize,
+    pub text: &'a str,
+    pub person: &'a str,
+}
+
+/// Why the list of the draft `branch` cannot change.
+pub fn fixed_list(project: &Project, branch: &str) -> Option<&'static str> {
+    let Some(head) = project.refs.branch(branch).filter(|_| branch != "main") else {
+        return Some("the project has no such draft");
+    };
+    let published = project.refs.state(branch, head) == DraftState::Published;
+    published.then_some("the draft is published: its list of comments does not change")
+}
+
+/// Closes the open comments in the list of the draft that the commit `version` of `main` published.
+pub async fn close_fixed(
+    database: &mut SqliteConnection,
+    project: &ProjectId,
+    draft: &str,
+    version: &str,
+) -> Result<()> {
+    sqlx::query!(
+        "UPDATE comments SET closed_in = ?3, closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE closed_at IS NULL
+           AND id IN (SELECT comment FROM fixes WHERE project = ?1 AND branch = ?2)",
+        project,
+        draft,
+        version,
+    )
+    .execute(database)
+    .await?;
+    Ok(())
+}
+
+impl Server {
+    async fn open_rows(&self, project: &ProjectId) -> Result<Vec<Row>> {
+        comments!("WHERE project = ? AND closed_at IS NULL ORDER BY created_at, id", project)
+            .fetch_all(&self.database)
+            .await
+    }
+
+    /// The open comments of a project, the oldest first, with their places in `snapshot`.
+    pub async fn open_comments(
+        &self,
+        project: &ProjectId,
+        snapshot: Option<&Snapshot>,
+    ) -> Result<Vec<OpenComment>> {
+        let place = |row: &Row| {
+            let (video, Place { chapter, number, seconds }) = row.find(snapshot?)?;
+            let start = times(video)[chapter];
+            Some(CommentPlace {
+                chapter: video.chapters[chapter].id.clone(),
+                number,
+                seconds: start.zip(seconds).map(|(start, seconds)| start + seconds),
+            })
+        };
+        let rows = self.open_rows(project).await?.into_iter();
+        Ok(rows.map(|row| OpenComment { place: place(&row), comment: row.into() }).collect())
+    }
+
+    /// The open comments of the video `video`, in the order of the video. Those whose sentence is not in
+    /// `snapshot` are first.
+    pub async fn comments_of_video(
+        &self,
+        project: &ProjectId,
+        video: &str,
+        snapshot: &Snapshot,
+    ) -> Result<Vec<OpenComment>> {
+        let mut comments = self.open_comments(project, Some(snapshot)).await?;
+        comments.retain(|one| one.comment.video == video);
+        let video = snapshot.videos.iter().find(|one| one.id == video);
+        comments.sort_by_key(|one| {
+            let place = one.place.as_ref()?;
+            let chapter = video?.chapters.iter().position(|one| one.id == place.chapter);
+            Some((chapter, place.number))
+        });
+        Ok(comments)
+    }
+
+    /// How many open comments of each video have a sentence that is not in `snapshot`.
+    pub async fn lost_comments(
+        &self,
+        project: &ProjectId,
+        snapshot: &Snapshot,
+    ) -> Result<HashMap<String, usize>> {
+        let mut lost = HashMap::new();
+        for row in self.open_rows(project).await? {
+            if row.find(snapshot).is_none() {
+                *lost.entry(row.video).or_default() += 1;
+            }
+        }
+        Ok(lost)
+    }
+
+    /// The comments that the draft `branch` fixes.
+    pub async fn fixes(&self, project: &ProjectId, branch: &str) -> Result<Vec<Comment>> {
+        let rows = comments!(
+            "WHERE id IN (SELECT comment FROM fixes WHERE project = ? AND branch = ?)
+             ORDER BY created_at, id",
+            project,
+            branch,
+        );
+        let rows = rows.fetch_all(&self.database).await?;
+        Ok(rows.into_iter().map(Comment::from).collect())
+    }
+
+    /// The open comments that the draft `branch` does not fix, and whose sentence is in the published
+    /// version and not in `head`, its newest commit. None when one of the two has no build that passed.
+    pub async fn removed_comments(
+        &self,
+        project: &Project,
+        branch: &str,
+        head: &CommitId,
+    ) -> Result<Vec<Comment>, Failure> {
+        let mut rows = self.open_rows(&project.id).await?;
+        let fixes = self.fixes(&project.id, branch).await?;
+        rows.retain(|row| fixes.iter().all(|fixed| fixed.id != row.id));
+        let Some(main) = project.refs.main().filter(|_| !rows.is_empty()) else {
+            return Ok(Vec::new());
+        };
+        if project.refs.state(branch, head) == DraftState::Published {
+            return Ok(Vec::new());
+        }
+        let published = self.snapshot(&project.id, main.as_str()).await?;
+        let draft = self.snapshot(&project.id, head.as_str()).await?;
+        let Some((published, draft)) = published.zip(draft) else { return Ok(Vec::new()) };
+        rows.retain(|row| row.find(&published).is_some() && row.find(&draft).is_none());
+        Ok(rows.into_iter().map(Comment::from).collect())
+    }
+
+    /// Writes a comment on a sentence of the build of a commit. `false` when the commit has no such sentence.
+    pub async fn write_comment(
+        &self,
+        project: &ProjectId,
+        comment: NewComment<'_>,
+    ) -> Result<bool, Failure> {
+        let NewComment { commit, video, chapter, number, text, person } = comment;
+        let commit = commit.as_str();
+        let snapshot = self.snapshot(project, commit).await?;
+        let sentence = snapshot.and_then(|snapshot| {
+            let video = snapshot.videos.iter().find(|one| one.id == video)?;
+            paragraph_at(video, chapter, number)
+        });
+        let Some(sentence) = sentence else { return Ok(false) };
+        let (id, number) = (Uuid::new_v4().to_string(), i64::try_from(number)?);
+        sqlx::query!(
+            r#"INSERT INTO comments
+                 (id, project, video, chapter, number, sentence, "commit", text, created_by, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"#,
+            id,
+            project,
+            video,
+            chapter,
+            number,
+            sentence,
+            commit,
+            text,
+            person,
+        )
+        .execute(&self.database)
+        .await?;
+        Ok(true)
+    }
+
+    /// Closes a comment of a project. A comment that is closed does not change.
+    pub async fn close_comment(&self, project: &ProjectId, id: &str, person: &str) -> Result<()> {
+        sqlx::query!(
+            "UPDATE comments SET closed_by = ?, closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+             WHERE id = ? AND project = ? AND closed_at IS NULL",
+            person,
+            id,
+            project,
+        )
+        .execute(&self.database)
+        .await?;
+        Ok(())
+    }
+
+    /// Puts the comment `id` of the project in the list of the draft `branch`, or takes it out.
+    pub async fn fix_comment(
+        &self,
+        project: &ProjectId,
+        branch: &str,
+        id: &str,
+        fixes: bool,
+    ) -> Result<()> {
+        if fixes {
+            add_fix(&mut *self.database.acquire().await?, project, branch, id).await?;
+            return Ok(());
+        }
+        sqlx::query!(
+            "DELETE FROM fixes WHERE project = ? AND branch = ? AND comment = ?",
+            project,
+            branch,
+            id,
+        )
+        .execute(&self.database)
+        .await?;
+        Ok(())
+    }
+
+    /// Gives the draft `branch` the list `ids`. The first id that is not a comment of the project stops it:
+    /// the list then does not change.
+    pub async fn set_fixes<'a>(
+        &self,
+        project: &ProjectId,
+        branch: &str,
+        ids: &'a BTreeSet<String>,
+    ) -> Result<Result<(), &'a str>> {
+        let mut change = self.database.begin().await?;
+        sqlx::query!("DELETE FROM fixes WHERE project = ? AND branch = ?", project, branch)
+            .execute(&mut *change)
+            .await?;
+        for id in ids {
+            if !add_fix(&mut change, project, branch, id).await? {
+                return Ok(Err(id));
+            }
+        }
+        change.commit().await?;
+        Ok(Ok(()))
+    }
+}
+
+/// Adds a comment of the project to the list of a draft. `false` when the project has no such comment, or
+/// the list has it.
+async fn add_fix(
+    database: &mut SqliteConnection,
+    project: &ProjectId,
+    branch: &str,
+    id: &str,
+) -> Result<bool> {
+    let added = sqlx::query!(
+        "INSERT INTO fixes (project, branch, comment)
+         SELECT ?1, ?2, id FROM comments WHERE id = ?3 AND project = ?1 ON CONFLICT DO NOTHING",
+        project,
+        branch,
+        id,
+    )
+    .execute(database)
+    .await?;
+    Ok(added.rows_affected() > 0)
+}
