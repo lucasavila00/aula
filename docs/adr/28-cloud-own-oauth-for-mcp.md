@@ -29,7 +29,7 @@ Each grant keeps the refresh token that the issuer gave at the sign-in. Each ref
 | Refuses: the person left the policy, the session was revoked, or its refresh token expired | Refuses the refresh, and deletes the grant and its tokens. The client signs in again. |
 | Is down (5xx) | Refuses this refresh as `temporarily_unavailable`, and keeps the grant. |
 
-The server refreshes one grant at a time: an issuer can give a refresh token that works one time only.
+Two refreshes of the same grant do not run at the same time: an issuer can give a refresh token that works one time only. The server has 64 locks, and the id of the grant selects one: the refreshes of two grants rarely wait for each other. The issuer has 20 seconds to answer; then the refresh is refused as `temporarily_unavailable`, and the grant stays.
 
 Thus a revocation at the issuer cuts a person off within one hour at most: the life of the last access token. aula-cloud can also revoke a grant itself: a refused refresh deletes it, and a client can revoke its tokens.
 

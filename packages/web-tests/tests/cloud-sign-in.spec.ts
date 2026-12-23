@@ -603,6 +603,8 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
     // A client that goes away while the issuer answers: the server keeps the new token of the issuer.
     const { client, newTokens: ownTokens, refresh: ownRefresh } = await mcpClient();
     const gone = await ownTokens();
+    const neighbour = await mcpClient();
+    const near = await neighbour.newTokens();
     const asked = Promise.withResolvers<void>();
     const answer = Promise.withResolvers<void>();
     hold = async () => {
@@ -616,11 +618,13 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
       body: new URLSearchParams({ grant_type: "refresh_token", client_id: client, refresh_token: gone.refresh }),
     });
     await asked.promise;
+    hold = null;
+    // The refresh of another grant does not wait. The ids of the two grants follow each other: they have two locks.
+    expect((await neighbour.refresh(near.refresh)).status).toBe(200);
     left.abort();
     await expect(request).rejects.toThrow("aborted");
     // The server sees the end of the connection before the issuer answers.
     await setTimeout(200);
-    hold = null;
     answer.resolve();
     const back = await ownRefresh(gone.refresh);
     expect(back.status).toBe(200);

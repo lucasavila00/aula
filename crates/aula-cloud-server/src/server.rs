@@ -39,8 +39,8 @@ pub struct Server {
     pub slots: Arc<Semaphore>,
     /// Tells who waits that a build ended.
     pub ended: Notify,
-    /// The refresh of the tokens of an MCP client: one at a time.
-    pub refreshes: Mutex<()>,
+    /// The locks of the refreshes: a grant has the one at its id modulo the length.
+    pub refreshes: [Mutex<()>; 64],
 }
 
 /// The most memory of a run of the aula program.
@@ -81,7 +81,7 @@ impl Server {
             install,
             slots,
             ended: Notify::new(),
-            refreshes: Mutex::new(()),
+            refreshes: std::array::from_fn(|_| Mutex::new(())),
         };
         builds::stop_interrupted(&server).await?;
         Ok(Arc::new(server))

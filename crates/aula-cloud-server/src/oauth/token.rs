@@ -251,9 +251,17 @@ async fn of_refresh(
     let given = form.get("refresh_token");
     let given =
         given.ok_or_else(|| OAuthError::new("invalid_request", "Refresh token is required"))?;
-    // An issuer can give a refresh token that works one time: two requests cannot use the same one.
-    let _turn = server.refreshes.lock().await;
-    let (given, now) = (id_of(given), now()?);
+    let given = id_of(given);
+    let refused = |reason: &str| OAuthError::new("invalid_grant", reason);
+    let id = sqlx::query_scalar!(r#"SELECT "grant" FROM oauth_refresh_tokens WHERE id = ?"#, given)
+        .fetch_optional(&server.database)
+        .await?;
+    let id = id.ok_or_else(|| refused("Invalid refresh token"))?;
+    // An issuer can give a refresh token that works one time: two refreshes of a grant cannot use the
+    // same one. The grant and the token can change before the lock: the read is after it.
+    let locks = &server.refreshes;
+    let _turn = locks[usize::try_from(id)? % locks.len()].lock().await;
+    let now = now()?;
     let grant = sqlx::query!(
         r#"SELECT oauth_grants.id, client, scope, code, upstream, expires_at, accepted_until
              FROM oauth_refresh_tokens JOIN oauth_grants ON oauth_grants.id = "grant"
@@ -263,7 +271,6 @@ async fn of_refresh(
     )
     .fetch_optional(&server.database)
     .await?;
-    let refused = |reason: &str| OAuthError::new("invalid_grant", reason);
     let grant = grant.ok_or_else(|| refused("Invalid refresh token"))?;
     if grant.client != client.id {
         return Err(refused("Client ID mismatch"));
@@ -290,7 +297,7 @@ async fn of_refresh(
         let issuer = Issuer::discover(settings, &server.http).await?;
         issuer.refresh(&upstream).await
     };
-    // The refreshes of the other persons wait for this one.
+    // The next refresh of the grant waits for this one.
     let asked = timeout(ISSUER_TIME, asked).await;
     let asked = asked.map_err(|_| unavailable("no answer in time".to_owned()))??;
     let upstream = match asked {
