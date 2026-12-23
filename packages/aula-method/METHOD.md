@@ -280,10 +280,10 @@ A repository has these files:
 
 | File | Contents |
 | --- | --- |
-| `package.json` | The dependencies: the aula packages and the kit. It has no aula configuration. It has `"type": "module"`. |
+| `package.json` | The dependencies: the aula packages. It has no aula configuration. It has `"type": "module"`. |
 | `.gitignore` | The files that git does not keep: `node_modules/`. |
 | `tsconfig.json` | The TypeScript settings for the editor. aula has the same settings in it and does not read this file. Relative imports end in `.ts`. |
-| The kit | A package that exports `theme` (type `m.ThemePart`: its colours, fonts, card and lexicon), and the parts that two or more videos use. Refer to [Kits](reference/kits.md). |
+| The kit | A module in `shared/` that exports `theme` (type `m.ThemePart`: its colours, fonts, card and lexicon), and the parts that two or more videos use. Refer to [Kits](reference/kits.md). |
 | The video module | In the video folder `<slug>/`, with `theme` from the kit. |
 | The series module | In a set of videos (a course): the series, with the theme of the method one time for all its videos, in the repository's `theme.ts` (named by its `aula.json`; each repository with no series gives it itself the same way). The order of its `videos` is the order of the list. The web app numbers the videos: do not write a number in the `title`. Refer to [The order of the videos](reference/site.md#the-order-of-the-videos). |
 | `<slug>/<chapter>.ts` | One chapter module for each chapter. |

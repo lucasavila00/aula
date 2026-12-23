@@ -1,6 +1,6 @@
 import { AulaSeries, m } from "@beff/aula";
-import { theme } from "example-kit";
-import { theme as logoTheme } from "logo-kit";
+import { theme } from "../../examples/example-kit/index.ts";
+import { theme as logoTheme } from "../shared/logo-kit/card.ts";
 import ownLogo from "./own-logo/index.ts";
 import talk from "./talk/index.ts";
 

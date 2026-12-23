@@ -16,6 +16,7 @@ import { expect, test } from "vitest";
 
 import { renderChapter, resolveChapters, videoRun } from "@beff/aula";
 import {
+  isAssetFile,
   narrationScript,
   type ScriptCue,
   type TexCapability,
@@ -61,16 +62,8 @@ const NAME = "video-fonts";
 /** Vitest finds the provided packages (vitest.config.ts). */
 const link = (code: string): string => code;
 
-/** The path on disk of `file`, a path from the workspace root (the example folder). A path in
- * `node_modules/` is looked for in each folder up from the example, as Node does. */
-function diskPath(file: string): string {
-  if (!file.startsWith("node_modules/")) return path.join(FIXTURE, file);
-  for (let dir = FIXTURE; ; dir = path.dirname(dir)) {
-    const found = path.join(dir, file);
-    const pkg = file.split("/").slice(0, file.startsWith("node_modules/@") ? 3 : 2);
-    if (existsSync(path.join(dir, ...pkg)) || dir === path.dirname(dir)) return found;
-  }
-}
+/** The path on disk of `file`, a path from the example folder. */
+const diskPath = (file: string): string => path.join(FIXTURE, file);
 
 const isFile = (full: string): boolean => existsSync(full) && statSync(full).isFile();
 
@@ -86,12 +79,6 @@ const files: Tree = {
   read: async (file) => {
     const full = file === "theme.ts" ? path.join(ROOT, "fixtures/theme.ts") : diskPath(file);
     return isFile(full) ? fs.readFile(full, "utf8") : null;
-  },
-  list: async (folder) => {
-    const full = diskPath(folder);
-    if (!existsSync(full)) return [];
-    const entries = await fs.readdir(full, { withFileTypes: true });
-    return entries.filter((e) => e.isDirectory()).map((e) => e.name);
   },
 };
 
@@ -111,14 +98,14 @@ const tree = declaredEntryTree(files, {
 const MANIFEST = "aula-bundle-0a1b2c3d.json";
 
 /** The page's files: the site list with the one video of the example, its bundle at the site
- * root (its manifest names the entry file of the prebuilt bundle and each input as a media file,
+ * root (its manifest names the entry file of the prebuilt bundle and each imported file,
  * as `aula build` writes it), and the bytes of a media file from the disk. `asked` gets the path of
  * each media file read. */
 const pageFiles = (bundle: WorkspaceBundle, inputs: readonly string[], asked: string[]): WorkspaceFiles => ({
   videos: () => Promise.resolve({ aula: "0.34.0", videos: [{ id: NAME, bundle: "", manifest: MANIFEST }] }),
   file: async (_video, file) => {
     if (file === MANIFEST) {
-      const media = Object.fromEntries(inputs.map((input) => [input, `media/${input}`]));
+      const media = Object.fromEntries(inputs.filter(isAssetFile).map((input) => [input, `media/${input}`]));
       return new TextEncoder().encode(manifestText({ entry: bundle.entry, media }));
     }
     const at = file.slice("media/".length);

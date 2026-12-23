@@ -175,10 +175,10 @@ function writeSample(folder: string): void {
     readFileSync(path.join(ROOT, "packages/aula/package.json"), "utf8"),
   );
   const write = (file: string, text: string) => writeFileSync(path.join(folder, file), text);
-  // The fixture has the look of the example kit, which is not on npm. The sample has the look of aula.
+  // The fixture has the look of the example kit. The sample has the look of aula.
   const fixture = path.join(ROOT, "fixtures/first-video");
   const video = readFileSync(path.join(fixture, "index.ts"), "utf8").replace(
-    'import { theme } from "example-kit";\n',
+    'import { theme } from "../../examples/example-kit/index.ts";\n',
     "",
   );
   for (const { id, title, voice } of VIDEOS) {

@@ -422,9 +422,6 @@ export interface FakeReleases {
 /** A version of aula that npm does not have, and whose program has other bytes than its release says. */
 export const BAD_PROGRAM = "99.0.1";
 
-/** The version of example-kit on the fake npm registry. */
-export const KIT_VERSION = "1.0.0";
-
 /** The archive of the program of aula `version`. */
 const archiveOf = (version: string): string => `aula-${version}-linux-x64.tar.gz`;
 
@@ -511,25 +508,17 @@ async function packPublished(name: string, folder: string, out: string): Promise
   await packCopy(from, files.map(String), manifest, folder, out);
 }
 
-/** Builds and packs @beff/aula, @beff/aula-cli and example-kit into `folder`. No step changes a package.json of
+/** Builds and packs @beff/aula and @beff/aula-cli into `folder`. No step changes a package.json of
  * the workspace: the other groups run next to the cloud tests. */
-async function packPackages(folder: string): Promise<{ aula: string; cli: string; kit: string }> {
+async function packPackages(folder: string): Promise<{ aula: string; cli: string }> {
   const aula = join(folder, "aula.tgz");
   const cli = join(folder, "aula-cli.tgz");
-  const kit = join(folder, "example-kit.tgz");
   await Promise.all([
     runAsync("pnpm", ["--filter", "@beff/aula", "build"], ROOT),
     runAsync("node", ["packages/aula-cli/scripts/bundle.ts"], ROOT),
   ]);
-  const from = join(ROOT, "examples/example-kit");
-  const files = readdirSync(from).filter((file) => file.endsWith(".ts"));
-  const manifest = { name: "example-kit", version: KIT_VERSION, type: "module", exports: { ".": "./index.ts" } };
-  await Promise.all([
-    packPublished("aula", folder, aula),
-    packPublished("aula-cli", folder, cli),
-    packCopy(from, files, JSON.stringify(manifest), folder, kit),
-  ]);
-  return { aula, cli, kit };
+  await Promise.all([packPublished("aula", folder, aula), packPublished("aula-cli", folder, cli)]);
+  return { aula, cli };
 }
 
 /** The servers of the tests in place of aula's host, npm's registry and GitHub. */
@@ -546,8 +535,8 @@ export interface Cloud extends Fakes {
   install(app: string, limits: InstallLimits): Promise<Install>;
   /** The sentences that the voices spoke so far. */
   readonly speechCalls: readonly SpeechCall[];
-  /** Builds and packs what a repository in git installs: @beff/aula, @beff/aula-cli and example-kit. */
-  packages(): Promise<{ aula: string; cli: string; kit: string }>;
+  /** Builds and packs what a repository in git installs: @beff/aula and @beff/aula-cli. */
+  packages(): Promise<{ aula: string; cli: string }>;
   /** Packs @beff/aula-cli with only its package.json, with `version`. */
   otherCli(manifest: object, version: string): Promise<string>;
 }

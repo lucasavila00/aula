@@ -11,7 +11,7 @@ exit 1
 
 $ aula check --repository no-theme
 no-theme/aula.json
-  1 error[bad-entry]: no-theme/aula.json declares theme "missing-kit/theme", but it does not exist
+  1 error[bad-entry]: no-theme/aula.json declares theme "my-kit", but no-theme/my-kit does not exist
     fix: create the theme module, or fix the theme field of aula.json
 exit 1
 

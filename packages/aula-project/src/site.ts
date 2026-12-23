@@ -23,14 +23,6 @@ export interface Site {
   /** The `aula.json` `shown` from its text: null when the file cannot be read. */
   readonly aulaJson: (shown: string, text: string | null | undefined) => Either<Diagnostic, AulaJsonFields>;
   readonly planRepository: (input: RepositoryInput) => RepositoryPlan;
-  /** The error of a repository whose bundle failed with `errors` because its theme package is not there:
-   * null when no error is about it. */
-  readonly repositoryThemeError: (
-    errors: readonly Diagnostic[],
-    shown: string,
-    themeWritten: string,
-    themeSpecifier: string | null | undefined,
-  ) => Diagnostic | null | undefined;
   /** The voice of a run: `--voice` (`given`), or the voice of the theme (`recommended`), and its notice
    * when its licence needs one. Only a run whose host gives the finished cues (`hosted`) can have a voice
    * that the engine does not speak. */

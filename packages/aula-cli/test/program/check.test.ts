@@ -7,6 +7,7 @@ import path from "node:path";
 import { assetCache } from "aula-voice/program";
 import { expect, test } from "vitest";
 
+import { copiedFixture } from "../copied-fixture.ts";
 import { aula, NO_PROGRAMS, type Ran, ROOT, temporary, writeFiles } from "./run.ts";
 import { aulaJson, NO_THEME, videoModule, writtenRepository } from "./written.ts";
 
@@ -130,7 +131,7 @@ test(
       // aula does not read it.
       "tsconfig.json": '{ "compilerOptions": { "strict": false, "noCheck": true } }',
       "index.ts": videoModule("one", {
-        head: 'import { size } from "a-kit";\nimport { side } from "local-kit";\nexport const used = [size, side];',
+        head: 'import { size } from "a-kit";\nimport { side } from "../local-kit/side.ts";\nexport const used = [size, side];',
         fields: "",
         chapters: ["no-metaphor", "option", "name", "no-file"].map((file) => `() => import("./${file}.ts")`).join(", "),
       }),
@@ -143,13 +144,12 @@ test(
       "not-imported.ts": "export const text: string = 1;\n",
       "node_modules/a-kit/package.json": '{ "name": "a-kit", "type": "module", "exports": "./size.ts" }',
       "node_modules/a-kit/size.ts": 'export const size: number = "a package";\n',
-      "local-kit/package.json": '{ "name": "local-kit", "type": "module", "exports": "./side.ts" }',
-      "local-kit/side.ts": 'export const side: number = "a link to a package of the project";\n',
+      // A module next to the repository.
+      "../local-kit/side.ts": 'export const side: number = "a kit";\n',
     });
-    await fs.symlink("../local-kit", path.join(typed.cwd, "node_modules/local-kit"));
     const checked = said(await typed.run(["check"]));
     expect(checked).toMatchInlineSnapshot(`
-      "local-kit/side.ts
+      "../local-kit/side.ts
         1:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
       name.ts
         12:25 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
@@ -174,7 +174,7 @@ test(
         "error": {
           "chapter": null,
           "fix": null,
-          "message": "local-kit/side.ts:1:14: Type 'string' is not assignable to type 'number'.",
+          "message": "../local-kit/side.ts:1:14: Type 'string' is not assignable to type 'number'.",
           "video": null,
         },
         "result": "failed",
@@ -302,7 +302,7 @@ test(
     await using wrong = await writtenRepository({
       "none/readme.txt": "",
       "no-entry/aula.json": aulaJson({}),
-      "no-theme/aula.json": aulaJson({ theme: "missing-kit/theme" }),
+      "no-theme/aula.json": aulaJson({ theme: "my-kit" }),
       "no-theme/index.ts": videoModule("one", { head: "", fields: "", chapters: "" }),
       "language/aula.json": aulaJson({ language: "fr" }),
       "extra/aula.json": aulaJson({ extra: 1 }),
@@ -350,11 +350,7 @@ test(
   async () => {
     await using temp = await temporary();
     const cwd = temp.at("repository");
-    await fs.cp(path.join(ROOT, "fixtures/image-scene"), cwd, { recursive: true });
-    await fs.cp(path.join(ROOT, "examples/example-kit"), path.join(cwd, "node_modules/example-kit"), {
-      recursive: true,
-      filter: (file) => !file.endsWith("/node_modules"),
-    });
+    await copiedFixture("image-scene", cwd, path.join(cwd, "shared/example-kit"));
     await writeFiles(cwd, { "aula.json": aulaJson({}), "theme.ts": NO_THEME });
     const run = (args: readonly string[]): Promise<Ran> =>
       aula(args, { cwd, out: temp.at("out"), input: "", env: NO_PROGRAMS });
@@ -406,7 +402,7 @@ test(
         },
       ]
     `);
-    await edit("node_modules/example-kit/palette.ts", 'export const BG = "#11151B";', 'export const BG = "#20242A";');
+    await edit("shared/example-kit/palette.ts", 'export const BG = "#11151B";', 'export const BG = "#20242A";');
     expect(await changes("colour")).toMatchInlineSnapshot(`
       [
         {

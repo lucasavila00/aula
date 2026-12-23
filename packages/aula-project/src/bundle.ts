@@ -2,8 +2,7 @@
 // imports through the `tree` (the files of a folder), strips the types, and writes one ES module
 // with its source map and the list of the files it read. The `aula` command runs it on the disk
 // (`aula build`), and the web app runs the bundle. `@beff/aula` and `@beff/aula-method` stay external: the import map
-// (`imports`) gives each of them the URL of its module, so every bundle shares one engine. A kit
-// is a package like any other: the bundle has it.
+// (`imports`) gives each of them the URL of its module, so every bundle shares one engine.
 //
 // A workspace is the entry module that the `aula.json` of a folder names, and the modules that
 // it imports: a video (`AulaVideo`) or a series (`AulaSeries`). No folder is scanned.
@@ -33,16 +32,11 @@ import type { SiteCode } from "aula-engine/site";
 import { type PackageExports, type PackageJson, Parsers } from "./parsers.ts";
 import { BROWSER_TARGETS } from "./browsers.ts";
 
-/** The files of a folder, by paths from it (`/`-separated, no leading `/`). */
+/** The files that a bundle reads, by paths from a folder (`/`-separated, no leading `/`). A file out of
+ * the folder has a path that starts with `../`. */
 export interface Tree {
   /** The text of `path`, or null when there is no such file. */
   read(path: string): Promise<string | null | undefined>;
-  /** The names of the subfolders of `folder` ("" is the root). */
-  list(folder: string): Promise<string[]>;
-  /** The path from the root of the real folder of `folder`, after links (a `file:` or workspace
-   * package in `node_modules` is a link): null when the real folder is outside the root or in a
-   * `node_modules` folder, or when there is no such folder. A tree with no links leaves it out. */
-  real?: ((folder: string) => Promise<string | null | undefined>) | null | undefined;
 }
 
 /** Host-provided bundler capability (esbuild-wasm). */
@@ -123,15 +117,13 @@ function dirname(path: string): string {
   return at < 0 ? "" : path.slice(0, at);
 }
 
-/** `relative` resolved against the folder `from`; null when it leaves the root. */
-function join(from: string, relative: string): string | null | undefined {
+/** `relative` resolved against the folder `from`. */
+function join(from: string, relative: string): string {
   const parts = from === "" ? [] : from.split("/");
   for (const part of relative.split("/")) {
     if (part === "" || part === ".") continue;
-    if (part === "..") {
-      if (!parts.length) return null;
-      parts.pop();
-    } else parts.push(part);
+    if (part === ".." && parts.length > 0 && parts.at(-1) !== "..") parts.pop();
+    else parts.push(part);
   }
   return parts.join("/");
 }
@@ -231,16 +223,15 @@ function treePlugin(
         const url = imports[args.path];
         if (url != null) return { path: url, external: true };
         // esbuild names some entry points with a leading "./".
-        if (args.kind === "entry-point") return { path: join("", args.path) ?? args.path, namespace: "tree" };
+        if (args.kind === "entry-point") return { path: join("", args.path), namespace: "tree" };
         if (!args.path.startsWith("./") && !args.path.startsWith("../")) {
           const file = await resolvePackage(tree, args.path, args.importer);
           if (file != null) return resolved(args.path, file);
           return {
-            errors: [{ text: `cannot find the package "${args.path}" in node_modules or the workspace packages` }],
+            errors: [{ text: `cannot find the package "${args.path}" in node_modules` }],
           };
         }
         const path = join(dirname(args.importer), args.path);
-        if (path == null) return { errors: [{ text: `"${args.path}" is outside the folder you opened` }] };
         for (const candidate of [path, `${path}.ts`]) {
           if ((await tree.read(candidate)) != null) return resolved(args.path, candidate);
         }
@@ -605,16 +596,16 @@ async function packageModule(tree: Tree, folder: string, subpath: string): Promi
 }
 
 /** The module of the bare `specifier` imported by `importer`: in the `node_modules` folders
- * from the importer's folder up to the root, as Node finds it. A package that is a link to a
- * folder in the repository has the real path of that folder (`Tree.real`); any other package keeps
- * `node_modules/<name>/<path>`. */
-async function resolveBare(tree: Tree, specifier: string, importer: string): Promise<string | null | undefined> {
+ * from the importer's folder up to the root, as Node finds it; null when no package has that name. */
+export async function resolvePackage(
+  tree: Tree,
+  specifier: string,
+  importer: string,
+): Promise<string | null | undefined> {
   const { name, subpath } = packageOf(specifier);
   for (let dir = dirname(importer); ; dir = dirname(dir)) {
-    const linked = dir === "" ? `node_modules/${name}` : `${dir}/node_modules/${name}`;
-    // A file has one name: its real path from the tree, when the package is a link to a folder
-    // in the tree (#1072).
-    const found = await packageModule(tree, (await tree.real?.(linked)) ?? linked, subpath);
+    const folder = dir === "" ? `node_modules/${name}` : `${dir}/node_modules/${name}`;
+    const found = await packageModule(tree, folder, subpath);
     if (found != null) return found;
     if (dir === "") return null;
   }
@@ -627,52 +618,6 @@ function manifest(text: string | null | undefined): PackageJson | null | undefin
   if (json._tag === "Left") throw json.left;
   const parsed = Parsers.PackageJson.safeParse(json.right);
   return parsed.success ? parsed.data : null;
-}
-
-/** The folders of the workspace packages: pnpm-workspace.yaml's `packages` or package.json's
- * `workspaces`, each a folder or `<folder>/*`. */
-async function workspaceFolders(tree: Tree): Promise<string[]> {
-  const patterns: string[] = [];
-  const pnpm = await tree.read("pnpm-workspace.yaml");
-  if (pnpm != null) {
-    let inside = false;
-    for (const line of pnpm.split("\n")) {
-      if (/^packages:\s*$/.test(line)) inside = true;
-      else if (/^\S/.test(line)) inside = false;
-      else if (inside) {
-        const item = /^\s*-\s*["']?([^"'#]+?)["']?\s*(#.*)?$/.exec(line)?.[1];
-        if (item != null) patterns.push(item);
-      }
-    }
-  }
-  patterns.push(...(manifest(await tree.read("package.json"))?.workspaces ?? []));
-  const folders: string[] = [];
-  for (const pattern of patterns) {
-    const clean = pattern.replace(/^\.\//, "").replace(/\/$/, "");
-    if (clean.endsWith("/*")) {
-      const parent = clean.slice(0, -2);
-      folders.push(...(await tree.list(parent)).map((name) => `${parent}/${name}`));
-    } else if (!clean.includes("*")) folders.push(clean);
-  }
-  return folders;
-}
-
-/** The module of the bare `specifier` imported by `importer`: under `node_modules`, else among
- * the workspace packages (a folder that a browser opens has no links to them); null when no
- * package has that name. */
-export async function resolvePackage(
-  tree: Tree,
-  specifier: string,
-  importer: string,
-): Promise<string | null | undefined> {
-  const installed = await resolveBare(tree, specifier, importer);
-  if (installed != null) return installed;
-  const { name, subpath } = packageOf(specifier);
-  for (const folder of await workspaceFolders(tree)) {
-    if (manifest(await tree.read(`${folder}/package.json`))?.name !== name) continue;
-    return packageModule(tree, folder, subpath);
-  }
-  return null;
 }
 
 /** The error of a folder with no `aula.json`. */

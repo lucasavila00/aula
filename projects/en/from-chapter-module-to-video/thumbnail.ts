@@ -1,5 +1,5 @@
 import { AulaThumbnail, m } from "@beff/aula";
-import { kit } from "example-kit";
+import { kit } from "../../../examples/example-kit/index.ts";
 
 const { arrow, engineBox, segment, tick, timeLine, timelineColumn } = kit.aula;
 

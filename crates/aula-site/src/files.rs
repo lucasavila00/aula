@@ -1078,7 +1078,8 @@ fn video_bundle(
             .find(|(path, _)| path == one)
             .ok_or_else(|| site_page(format!("the site has no bytes of the file {one}")))?;
         let sha256 = sha256(bytes);
-        let path = format!("{MEDIA}{}", with_hash(one, &sha256));
+        // A path out of the tree of the bundle starts with `../`: a site has no such path.
+        let path = format!("{MEDIA}{}", with_hash(&one.replace("../", "_/"), &sha256));
         files.push(file(
             format!("{folder}{path}"),
             SiteContent::Copy(CopyFile {

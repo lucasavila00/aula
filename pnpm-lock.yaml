@@ -63,11 +63,11 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
-  examples/example-kit:
+  examples:
     dependencies:
       '@beff/aula':
         specifier: workspace:*
-        version: link:../../packages/aula
+        version: link:../packages/aula
 
   fixtures:
     dependencies:
@@ -80,18 +80,6 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../packages/aula-engine
-      example-kit:
-        specifier: workspace:*
-        version: link:../examples/example-kit
-      logo-kit:
-        specifier: workspace:*
-        version: link:kit-logo/logo-kit
-
-  fixtures/kit-logo/logo-kit:
-    dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../../../packages/aula
 
   packages/aula:
     dependencies:
@@ -411,9 +399,6 @@ importers:
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
-      example-kit:
-        specifier: workspace:*
-        version: link:../../examples/example-kit
       fixture-videos:
         specifier: workspace:*
         version: link:../../fixtures
@@ -585,9 +570,6 @@ importers:
       '@beff/aula-method':
         specifier: workspace:*
         version: link:../../packages/aula-method
-      example-kit:
-        specifier: workspace:*
-        version: link:../../examples/example-kit
 
   projects/es:
     dependencies:
@@ -597,9 +579,6 @@ importers:
       '@beff/aula-method':
         specifier: workspace:*
         version: link:../../packages/aula-method
-      example-kit:
-        specifier: workspace:*
-        version: link:../../examples/example-kit
 
   projects/pt-br:
     dependencies:
@@ -609,9 +588,6 @@ importers:
       '@beff/aula-method':
         specifier: workspace:*
         version: link:../../packages/aula-method
-      example-kit:
-        specifier: workspace:*
-        version: link:../../examples/example-kit
 
 packages:
 

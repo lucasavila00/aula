@@ -224,9 +224,8 @@ export async function withRepository<T>(
     entryWritten: declared.entryWritten,
     theme: declared.theme,
     themeWritten: declared.themeWritten,
-    themeSpecifier: declared.themeSpecifier,
     entryExists: capabilities.fs.existsSync(declared.entry),
-    themeExists: declared.theme == null || capabilities.fs.existsSync(declared.theme),
+    themeExists: capabilities.fs.existsSync(declared.theme),
   });
   if (plan.missing != null) return { _tag: "Left", left: [plan.missing] };
   const treeRoot = plan.treeRoot;
@@ -238,7 +237,6 @@ export async function withRepository<T>(
     themeWritten: declared.themeWritten,
     entryPath: plan.entryPath,
     themePath: plan.themePath,
-    themeIsPackage: declared.themeSpecifier != null,
     language: declared.language,
     warningsAreErrors: declared.warningsAreErrors,
   };
@@ -256,15 +254,7 @@ export async function withRepository<T>(
         : { ...d, location: { ...d.location, file: host.name(d.location.file) ?? d.location.file } },
     );
   if (preparedRepository.result._tag === "Left") {
-    const left = preparedRepository.result.left;
-    const themeError = capabilities.site.repositoryThemeError(
-      left,
-      shownFile,
-      declared.themeWritten,
-      declared.themeSpecifier,
-    );
-    if (themeError != null) return { _tag: "Left", left: [themeError] };
-    return { _tag: "Left", left: shown(left) };
+    return { _tag: "Left", left: shown(preparedRepository.result.left) };
   }
   const prepared = preparedRepository.result.right;
   const bundle = prepared.bundle;
@@ -425,7 +415,7 @@ export async function repositoryRuleFindings(
       videos,
       {
         entry: relative(declared.entry),
-        theme: declared.theme == null ? undefined : relative(declared.theme),
+        theme: relative(declared.theme),
         singleVideo: built.workspace.root === "video",
         root: relative(declared.folder),
         treeRoot: path.resolve(treeRoot),

@@ -306,9 +306,8 @@ const MANIFESTS: Readonly<Record<string, unknown>> = {
       "./text": ["./src/text.ts"],
     },
   },
-  "examples/example-kit": { exports: { ".": "./index.ts" } },
   fixtures: { exports: { ".": "./index.ts" } },
-  "fixtures/kit-logo/logo-kit": { exports: { ".": "./card.ts" } },
+  "fixtures/pages/nested": { exports: { ".": "./entry.ts" } },
 };
 
 test("re-exports in the files a package's exports name are not reported, whatever the exports shape", () => {
@@ -316,7 +315,6 @@ test("re-exports in the files a package's exports name are not reported, whateve
     "/repo/packages/aula-engine/src/index.ts",
     "/repo/packages/aula-engine/src/run.ts",
     "/repo/packages/aula-engine/src/text.ts",
-    "/repo/examples/example-kit/index.ts",
   ]) {
     const { messages, visitors } = reExport(file, MANIFESTS);
     visitors.ExportNamedDeclaration?.(exportFrom("./x.ts"));
@@ -332,10 +330,10 @@ test("manim.ts, the module of the m namespace, is always a public entry", () => 
 });
 
 test("the nearest package.json wins: a package nested in another is its own package", () => {
-  const entry = reExport("/repo/fixtures/kit-logo/logo-kit/card.ts", MANIFESTS);
+  const entry = reExport("/repo/fixtures/pages/nested/entry.ts", MANIFESTS);
   entry.visitors.ExportNamedDeclaration?.(exportFrom("./x.ts"));
   expect(entry.messages).toEqual([]);
-  const other = reExport("/repo/fixtures/kit-logo/logo-kit/other.ts", MANIFESTS);
+  const other = reExport("/repo/fixtures/pages/nested/other.ts", MANIFESTS);
   other.visitors.ExportNamedDeclaration?.(exportFrom("./x.ts"));
   expect(other.messages).toHaveLength(1);
 });

@@ -1,5 +1,5 @@
 import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
-import { kit } from "example-kit";
+import { kit } from "../../examples/example-kit/index.ts";
 
 export default AulaChapter({
   id: "equity-as-a-formula",

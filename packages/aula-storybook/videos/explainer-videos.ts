@@ -1,5 +1,5 @@
 import { AulaSeries, AulaThumbnail, m, say } from "@beff/aula";
-import { kit, theme } from "example-kit";
+import { kit, theme } from "../../../examples/example-kit/index.ts";
 
 import bankFunding from "fixture-videos/bank-funding-and-solvency";
 import { box, label, path, storyVideo } from "./story-video.ts";

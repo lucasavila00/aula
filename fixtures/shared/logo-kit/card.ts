@@ -1,12 +1,12 @@
 // A kit that ships its own files: the logo of its cards and a font. An import starts at the folder
-// of the file that has it, so `import LOGO from "./brand/logo.svg"` is the file of this package, in
+// of the file that has it, so `import LOGO from "./brand/logo.svg"` is the file of this kit, in
 // every project that uses the kit. The kit exports its part of a theme (`theme`); a project gives
 // its own logo with `makeCard({ logo })`.
 import { m, type Asset, type FontFile } from "@beff/aula";
 import LOGO from "./brand/logo.svg";
 import mono from "./fonts/NotoSansMono-Regular.ttf";
 
-/** The font of the kit: a file of this package. */
+/** The font of the kit: a file of its folder. */
 const fonts: FontFile[] = [{ family: "Logo Mono", file: mono }];
 
 /** The card of the kit: the logo under the title on the title card, and small in a corner of

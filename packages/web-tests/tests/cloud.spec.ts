@@ -19,7 +19,6 @@ import {
   mcp,
   ROOT,
   findHosted,
-  KIT_VERSION,
   signIn,
   webSession,
   test,
@@ -33,6 +32,7 @@ import {
   tool,
 } from "../cloud-setup.ts";
 import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
+import { copiedFixture } from "../../aula-cli/test/copied-fixture.ts";
 import { AULA } from "../../aula-cli/test/program.ts";
 import { expectPlayingVoice, press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "../hosts.ts";
@@ -336,7 +336,7 @@ const writeLock = (repository: string, registry: string) =>
 async function testRepository(folder: string, cloud: Cloud, name: string, entry: string): Promise<string> {
   const repository = join(folder, `${name}-repository`);
   for (const video of ["two-columns", "two-columns-short"]) {
-    await cp(join(ROOT, "fixtures", video), join(repository, video), { recursive: true });
+    await copiedFixture(video, join(repository, video), join(repository, "shared/example-kit"));
   }
   // aula-cloud builds only a repository that sets cloud.
   await writeFile(
@@ -355,7 +355,6 @@ async function testRepository(folder: string, cloud: Cloud, name: string, entry:
     dependencies: {
       "@beff/aula": VERSION,
       "@beff/aula-cli": VERSION,
-      "example-kit": KIT_VERSION,
     },
   };
   await writeFile(join(repository, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
@@ -497,9 +496,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       body: await readFile(file),
     });
   });
-  const { aula: aulaTgz, cli: cliTgz, kit: kitTgz } = await packages;
+  const { aula: aulaTgz, cli: cliTgz } = await packages;
   await cloud.npm.publish(aulaTgz);
-  await cloud.npm.publish(kitTgz);
   const cliManifest = await cloud.npm.publish(cliTgz);
   const source = await testRepository(temp.path, cloud, "finance", FINANCE);
   const onboardingSource = await testRepository(temp.path, cloud, "onboarding", ONBOARDING);
@@ -1192,7 +1190,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // A repository of two-columns whose aula.json names the app as its cloud, with the packages of the
       // fixtures, and an empty asset cache: the CLI must download the voice weights.
       const root = join(temp.path, "cloud-root");
-      await cp(join(ROOT, "fixtures/two-columns"), join(root, "two-columns"), { recursive: true });
+      await copiedFixture("two-columns", join(root, "two-columns"), join(root, "shared/example-kit"));
       await symlink(join(ROOT, "fixtures/node_modules"), join(root, "node_modules"));
       await writeFile(
         join(root, "package.json"),

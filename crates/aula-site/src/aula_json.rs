@@ -20,8 +20,7 @@ pub enum BundledVoices {
     Ids(Vec<String>),
 }
 
-/// The fields of an `aula.json`: its entry and theme modules as written, whether `theme` is a
-/// package specifier, the language of the catalog, `bundle.voices` (none when the file
+/// The fields of an `aula.json`: its entry and theme modules as written, the language of the catalog, `bundle.voices` (none when the file
 /// has no `bundle`) and `warningsAreErrors` (false when the file has no value).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -30,8 +29,6 @@ pub struct AulaJsonFields {
     pub entry: String,
     /// The `theme` field as written.
     pub theme: String,
-    /// True when `theme` is a package specifier, not a relative path.
-    pub theme_is_package: bool,
     /// The narration language whose tag is the `language` field.
     pub language: NarrationLanguage,
     /// The `bundle.voices` field: none when the file has no `bundle` (or `bundle` is null).
@@ -578,7 +575,6 @@ pub fn read(shown: &str, text: Option<&str>) -> Result<AulaJsonFields, Diagnosti
     Ok(AulaJsonFields {
         entry: entry.to_string(),
         theme: theme.to_string(),
-        theme_is_package: !theme.starts_with("./") && !theme.starts_with("../"),
         language,
         bundle_voices,
         warnings_are_errors: object
@@ -590,20 +586,10 @@ pub fn read(shown: &str, text: Option<&str>) -> Result<AulaJsonFields, Diagnosti
 }
 
 /// The `bad-entry` diagnostic of the module `written` that `aula.json` `shown` names as `kind`:
-/// it does not exist. `module` is the display path of the module, none for a `theme` package
-/// specifier.
-pub fn missing_module(
-    shown: &str,
-    kind: ModuleKind,
-    written: &str,
-    module: Option<&str>,
-) -> Diagnostic {
+/// it does not exist. `module` is the display path of the module.
+pub fn missing_module(shown: &str, kind: ModuleKind, written: &str, module: &str) -> Diagnostic {
     let kind = kind.name();
-    let missing = match module {
-        Some(module) => format!("but {module} does not exist"),
-        None => "but it does not exist".to_string(),
-    };
-    Diagnostic::error(format!("{shown} declares {kind} \"{written}\", {missing}"))
+    Diagnostic::error(format!("{shown} declares {kind} \"{written}\", but {module} does not exist"))
         .code("bad-entry")
         .at(Location::new(shown, 1, 0))
         .hint(format!("create the {kind} module, or fix the {kind} field of aula.json"))
@@ -616,7 +602,7 @@ mod tests {
     /// The `aula.json` with the extra text `more` after its language.
     fn read_with(more: &str) -> Result<AulaJsonFields, Diagnostic> {
         let text = format!(
-            r#"{{"entry": "./main.ts", "theme": "my-kit/theme", "language": "pt-BR"{more}}}"#
+            r#"{{"entry": "./main.ts", "theme": "./theme.ts", "language": "pt-BR"{more}}}"#
         );
         read("aula.json", Some(&text))
     }
@@ -625,8 +611,7 @@ mod tests {
     fn the_fields_that_a_file_does_not_have_get_their_defaults() {
         let fields = AulaJsonFields {
             entry: "./main.ts".into(),
-            theme: "my-kit/theme".into(),
-            theme_is_package: true,
+            theme: "./theme.ts".into(),
             language: NarrationLanguage::PtBr,
             bundle_voices: None,
             warnings_are_errors: false,

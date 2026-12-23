@@ -1,8 +1,6 @@
 // The repository of a folder, as its `aula.json` declares (#1427, #1435, #1433, #1589): only the
 // `aula.json` of that folder counts, with no search of its parents. The folder of `aula.json` is the repository; the file names its entry module and its theme module,
-// paths relative to it. The `theme` field also takes a package specifier (#1444): a value that
-// does not start with `./` or `../` is left as a specifier for the bundler to resolve, never a path
-// of this module. With no `aula.json` in the folder, the caller throws `no-aula-json`. The
+// paths relative to it. With no `aula.json` in the folder, the caller throws `no-aula-json`. The
 // site crate checks the text of the file (`aulaJson` of `Site`).
 
 import path from "node:path";
@@ -27,14 +25,10 @@ export interface DeclaredRepository {
   entry: string;
   /** The `entry` field as written in `aula.json`. */
   entryWritten: string;
-  /** The theme module (absolute): the `theme` field resolved from the folder of the file as a
-   * relative path, or null when it is a package specifier (`themeSpecifier`). */
-  theme: string | null | undefined;
+  /** The theme module (absolute): the `theme` field, resolved from the folder of the file. */
+  theme: string;
   /** The `theme` field as written in `aula.json`. */
   themeWritten: string;
-  /** The `theme` field as a package specifier (#1444), when it does not start with `./` or
-   * `../`; undefined for a relative path. The bundle imports this specifier as written. */
-  themeSpecifier: string | undefined | null;
   /** The language of the narration: the required `language` field of `aula.json` (#1429,
    * #1449, #1418). Every video of the repository has this language. */
   language: NarrationLanguage;
@@ -51,8 +45,7 @@ export interface DeclaredRepository {
 
 /** The repository that the `aula.json` of `folder` (absolute) declares, or null when the folder has
  * none. `repository` is the working directory: the paths of its errors are named from it. Throws
- * `bad-aula-json` for a malformed file. A `theme` package specifier is not resolved here: the
- * bundler resolves it, and a missing one is its error. */
+ * `bad-aula-json` for a malformed file. */
 export async function declaredRepository(
   capabilities: Capabilities<FsCapability | SiteCapability>,
   repository: string,
@@ -65,9 +58,7 @@ export async function declaredRepository(
   const text = await settled(capabilities.fs.readFile(file, "utf8"));
   const parsed = capabilities.site.aulaJson(shown, text._tag === "Right" ? text.right : null);
   if (parsed._tag === "Left") throw new Problems([parsed.left]);
-  const { entry, theme: themeWritten, themeIsPackage, language, bundleVoices, warningsAreErrors, cloud } = parsed.right;
-  const themeSpecifier = themeIsPackage ? themeWritten : undefined;
-  const theme = themeSpecifier == null ? path.resolve(dir, themeWritten) : null;
+  const { entry, theme: themeWritten, language, bundleVoices, warningsAreErrors, cloud } = parsed.right;
   let bundle: { voices: "all" | readonly string[] } | null | undefined;
   if (bundleVoices == null) bundle = undefined;
   else if (bundleVoices.tag === "all") bundle = { voices: "all" };
@@ -77,9 +68,8 @@ export async function declaredRepository(
     file,
     entry: path.resolve(dir, entry),
     entryWritten: entry,
-    theme,
+    theme: path.resolve(dir, themeWritten),
     themeWritten,
-    themeSpecifier,
     language,
     bundle,
     warningsAreErrors,

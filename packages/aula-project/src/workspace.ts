@@ -175,16 +175,13 @@ export interface LoadedWorkspace {
 
 /** The `aula.json` a bundle was built from (#1435, #1433), as the synthetic bundle entry
  * exports it: the file's display path, the `entry` and `theme` fields as written, and the
- * display paths of both modules (from the root of the bundle; a `theme` package specifier
- * (#1444) stands as written). */
+ * display paths of both modules (from the root of the bundle). */
 export interface DeclaredModules {
   file: string;
   entryWritten: string;
   themeWritten: string;
   entryPath: string;
   themePath: string;
-  /** True when the `theme` field is a package specifier (#1444), not a relative path. */
-  themeIsPackage?: boolean | null | undefined;
   /** The `language` field of `aula.json` (#1429, #1449, #1418). */
   language: Engine.NarrationLanguage;
   /** The `warningsAreErrors` field of `aula.json`, false when it has none. */
@@ -210,13 +207,11 @@ export const REPOSITORY_ENTRY = "aula-entry.ts";
 /** `tree` with a synthetic entry module (`REPOSITORY_ENTRY`) that re-exports the entry module that
  * `declared` names and also exports its theme module (#1435, #1433), so the bundle carries both
  * and `loadBuiltVideos` applies the theme under the entry's parts. The synthetic entry stands
- * at the root of the tree, so a `theme` package specifier (#1444) imports as written and the
- * bundler resolves it from the repository folder, as Node does. */
+ * at the root of the tree. */
 export function declaredEntryTree(tree: Tree, declared: DeclaredModules): Tree {
-  const theme = declared.themeIsPackage === true ? declared.themeWritten : `./${declared.themePath}`;
   const { entryWritten, themeWritten, ...rest } = declared;
   const text = [
-    `import theme from ${JSON.stringify(theme)};`,
+    `import theme from ${JSON.stringify(`./${declared.themePath}`)};`,
     `export { default } from ${JSON.stringify(`./${declared.entryPath}`)};`,
     `export const __aulaJson = ${JSON.stringify({ ...rest, entry: entryWritten, theme: themeWritten })};`,
     `export const __aulaTheme = theme;`,
@@ -301,8 +296,7 @@ export async function entryVideos(
     };
   }
   // The theme part and the language of the repository's aula.json (#1433, #1429).
-  const shownTheme =
-    declared.themeIsPackage === true ? declared.themePath : (host.name(declared.themePath) ?? declared.themePath);
+  const shownTheme = host.name(declared.themePath) ?? declared.themePath;
   const part = themePartOf(
     { file: shownFile, written: declared.themeWritten, module: shownTheme },
     propertyOf(loaded.right.exports, "__aulaTheme"),
