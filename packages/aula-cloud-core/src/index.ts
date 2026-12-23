@@ -7,7 +7,6 @@ export type * from "./generated/contract.ts";
 export { appArtifactsUrl, ARTIFACTS_API } from "./artifacts.ts";
 export {
   CONTRACT,
-  CONTRACT_AULA,
   HOST_FILE,
   NPM_FOLDER,
   cueHash,
@@ -15,7 +14,7 @@ export {
   readLiteStart,
   readPlayerMessage,
 } from "./contract.ts";
-export type { ContractAula, Read } from "./contract.ts";
+export type { Read } from "./contract.ts";
 export { Parsers } from "./parsers.ts";
 export type {
   AulaPlayer,

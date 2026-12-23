@@ -13,7 +13,11 @@ permissions:
   contents: read
 
 jobs:
+  engine:
+    uses: ./.github/workflows/engine.yml
+
   bench:
+    needs: engine
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -45,7 +49,7 @@ jobs:
   # The Rust benchmark (crates/aula-bench) at 15 and 60 fps. The tables go to the job summary. Its
   # numbers do not fail the job: compare the summaries of two runs.
   # No run of this job yet to time it: the limit is a guess, with room for a release build.
-  engine:
+  engine-bench:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

@@ -1,25 +1,14 @@
-// Contract 1 between aula-cloud and the aula of a video (ADR 36, docs/contracts/build-play.md): the number that each file and each first message carries, the first released
-// aula of each contract, and the readers of its records. A reader accepts one number: its own
-// `CONTRACT`. It reads `contract` first, then parses the record with its Beff type (parsers.ts). A
-// refusal is one line: what is wrong, then the fix.
-//
-// `pnpm version-packages` updates contract-aula.json (packages/dev-scripts/contract-aula.ts). The
-// cloud test builds with the first and the last.
+// Contract 1 between aula-cloud and the aula of a video (ADR 36, docs/contracts/build-play.md): the number
+// that each file and each first message carries, and the readers of its records. A reader accepts one
+// number: its own `CONTRACT`. It reads `contract` first, then parses the record with its Beff type
+// (parsers.ts). A refusal is one line: what is wrong, then the fix.
 
 import { printErrors } from "@beff/client";
 
-import table from "./contract-aula.json" with { type: "json" };
 import { type BuildCueKey, type HostData, type LiteStart, type PlayerMessage, Parsers } from "./parsers.ts";
 
 /** The contract of this source: the one number that its readers accept, on both sides. */
 export const CONTRACT = 1;
-
-/** The first and the last released aula that write a contract. */
-export type ContractAula = { readonly first: string; readonly last: string };
-
-/** The first and the last released aula of each contract, by its number. A contract that no
- * released aula writes yet has no entry. */
-export const CONTRACT_AULA: Readonly<Partial<Record<string, ContractAula>>> = { ...table };
 
 /** The file of the host data, at the site root. */
 export const HOST_FILE = "aula-host.json";

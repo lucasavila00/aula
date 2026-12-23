@@ -14,8 +14,12 @@ permissions:
   contents: read
 
 jobs:
-  program:
+  engine:
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'golden frames'
+    uses: ./.github/workflows/engine.yml
+
+  program:
+    needs: engine
     uses: ./.github/workflows/program.yml
 
   player:
