@@ -465,30 +465,31 @@ const onZoey = (page: "full" | "lite"): UiState =>
 
 test("the narrator of the host starts the player and is 'Use initial' for every video; a kept voice wins; with none, the video's voice", () => {
   const voices = ["phonon/zoey", "aula/george", "phonon/maeve"];
+  const prepared = ["phonon/zoey", "aula/george"];
   const cloud = (narrator: Choice<string>, hostNarrator: string | null | undefined): UiState =>
     after(
       startOn("en", voices, "full", CATALOG, null),
       kept(narrator, VIDEO),
       ...(hostNarrator == null
         ? []
-        : [{ type: "offer narrators" as const, initial: hostNarrator, prepared: [hostNarrator], voices, narrator }]),
+        : [{ type: "offer narrators" as const, initial: hostNarrator, prepared, voices, narrator }]),
       { type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") },
     ).state;
   const first = cloud(VIDEO, "phonon/zoey");
   expect(first.videoValues.narrator).toBe("phonon/zoey");
-  expect(voiceChoice(first)).toEqual({ picked: "phonon/zoey", preNarrators: ["phonon/zoey"] });
+  expect(voiceChoice(first)).toEqual({ picked: "phonon/zoey", preNarrators: prepared });
   expect(banner(first)).toBeNull();
   // "Use initial" changes at once: the host prepared the voice.
   const used = after(cloud(viewer("aula/george"), "phonon/zoey"), { type: "voice click", picked: null });
   expect(used.effects[0]).toContainEqual({ kind: "expect", voice: "phonon/zoey" });
   expect(used.effects[0]).toContainEqual({
     kind: "use voice",
-    choice: { picked: "phonon/zoey", preNarrators: ["phonon/zoey"] },
+    choice: { picked: "phonon/zoey", preNarrators: prepared },
   });
   expect(used.state.settings.narrator).toEqual(VIDEO);
   // The kept voice of a viewer wins, and the banner offers the narrator of the host.
   const maeve = cloud(viewer("phonon/maeve"), "phonon/zoey");
-  expect(voiceChoice(maeve)).toEqual({ picked: "phonon/maeve", preNarrators: ["phonon/zoey"] });
+  expect(voiceChoice(maeve)).toEqual({ picked: "phonon/maeve", preNarrators: prepared });
   expect(banner(maeve)).toEqual({ initial: "phonon/zoey", picked: "phonon/maeve" });
   // A Phonon voice that the host did not prepare downloads its files first.
   const live = after(first, { type: "voice click", picked: "phonon/maeve" });

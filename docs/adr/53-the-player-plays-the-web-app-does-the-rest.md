@@ -4,17 +4,17 @@
 
 In aula-cloud, the player is in a frame of the web app. The player plays the video. Each feature of aula-cloud is in the web app, around the frame.
 
-| The feature needs                                         | Where it is | Examples                                                                  |
-| --------------------------------------------------------- | ----------- | ------------------------------------------------------------------------- |
-| Only the video                                            | The player  | Play, the seek bar, the captions, the speed, the chapters, the transcript |
-| A person, a project, a draft, another video or the server | The web app | Comments, playlists, publish, the menu of a video, the activity           |
+| The feature needs                                         | Where it is | Examples                                                                                              |
+| --------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------- |
+| Only the video                                            | The player  | Play, the captions, the settings, the narrator, the chapters, the transcript, the article, the slides |
+| A person, a project, a draft, another video or the server | The web app | Comments, playlists, publish, the menu of a video, the activity                                       |
 
 When a feature of aula-cloud needs something from the player, the two send messages:
 
 - **The player sends an event.** It says what happened, with the data that only the player knows. It does not say what to do next.
 - **The web app sends a command.** It is something that the player can already do, for example move to a place in the video.
 
-A button is in the controls of the player only when a person needs it on the video, also in full screen. It does what the player must do, and sends its event. The host data of the page says if the button shows.
+A button is in the controls of the player only when a person needs it on the video, also in full screen. It does what the player must do, and sends its event. Only the full player on a page of aula-cloud shows it: not a static site, and not the card in a chat.
 
 ## Example: a comment on a video
 
@@ -31,9 +31,9 @@ The event has the sentence too, and not only the time, because the time of a sen
 
 ## Why
 
-- **The player ships with the videos.** Each video keeps the player of the aula version that built it. A change in the web app reaches each video at once. A change in the player reaches only the videos that are built again.
+- **The player ships with the videos.** Each build plays with the player of its own aula version. A change in the web app reaches each video at once. A change in the player reaches a video only after its repository updates aula and builds again.
 - **The player has other hosts.** A static site of `aula build` and the card in a chat have no projects, no drafts and no comments.
-- **The frame has no session.** It is on another origin and cannot call the server as the person. The web app can.
+- **The frame cannot act as the person.** It is on another origin and can only read the files of its site. It also runs the code of the video. The web app can call the server, and it checks each event against its own data.
 - **One look.** The dialogs, the lists and the errors of aula-cloud are the components of the web app ([ADR 37](37-one-design-system.md)).
 
 ## Consequences

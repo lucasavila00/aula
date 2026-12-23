@@ -13,8 +13,11 @@ import { CodeId } from "./videos.tsx";
 
 type DraftOf = Pick<BranchProps, "address" | "branch">;
 
-/** The page stays on its tab and at its place. */
-const STAY = { preserveScroll: true, preserveState: true } as const;
+/** The page stays on its tab and at its place. It goes to the top when the banner there says why not. */
+const STAY = {
+  preserveScroll: ({ props }: { readonly props: object }) => !("refused" in props && props.refused != null),
+  preserveState: true,
+} as const;
 
 /** The dialogs of a thread. */
 const CHANGES = {
@@ -124,7 +127,7 @@ function ThreadItem({
   return (
     <li className="flex flex-col gap-3 border-b border-kumo-hairline py-5 first:pt-0">
       <div className="flex flex-wrap items-center gap-2 wrap-anywhere">
-        <CodeId>#{id.slice(0, 8)}</CodeId>
+        <CodeId>{`#${id.slice(0, 8)}`}</CodeId>
         <Badge variant={open ? "warning" : "secondary"}>{open ? "Open" : "Closed"}</Badge>
         {closed != null && (
           <span className="min-w-0 text-kumo-subtle">

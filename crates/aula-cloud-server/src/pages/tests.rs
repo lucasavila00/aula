@@ -641,6 +641,142 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     assert_eq!(answers, [(id(&ana), None), (id(&bruno), Some(why))]);
 }
 
+/// Persons review a draft in two threads, and an open thread stops the publish. Then a thread and the publish
+/// come at the same time: one of the two is refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_open_thread_of_a_draft_stops_the_publish() {
+    const SEE: StatusCode = StatusCode::SEE_OTHER;
+    let install = Install::new().await;
+    install.finance().await;
+    let day = "2026-12-01T10:00:00.000Z";
+    let draft_page = |branch: &str| format!("/projects/finance/drafts/{branch}");
+    let start = async |branch: &str, text: &str| {
+        let body = json!({ "address": "finance", "branch": branch, "text": text });
+        install.act("thread/start", body).await
+    };
+    let write = async |thread: &Value, text: &str, does: Value| {
+        let body = json!({ "address": "finance", "branch": "ana/homework", "thread": thread,
+            "text": text, "does": does });
+        install.act("thread/write", body).await
+    };
+    let publish = async |branch: &str, commit: &str, base: &str| {
+        let body =
+            json!({ "address": "finance", "branch": branch, "commit": commit, "base": base });
+        install.act("draft/publish", body).await
+    };
+    let threads = async || install.page(&draft_page("ana/homework")).await.1["threads"].take();
+    let refused = |answer: &(StatusCode, Value)| answer.1["props"]["refused"].clone();
+    let done = (SEE, json!(draft_page("ana/homework")));
+
+    let head = install.commit("ana/homework", "homework");
+    install.passed("ana/homework", &head, day, json!([chapter("one", "Hello.")])).await;
+    assert_eq!(threads().await, json!([]));
+
+    // Two threads: the publish says so.
+    assert_eq!(start("ana/homework", " Too fast.\nSlower. ").await, done);
+    assert_eq!(start("ana/homework", "Is the music too loud?").await, done);
+    let shown = threads().await;
+    let (fast, music) = (&shown[0]["id"], &shown[1]["id"]);
+    let message = &shown[0]["messages"][0];
+    assert_eq!(
+        (&message["text"], &message["person"], &message["commit"], &message["did"]),
+        (&json!("Too fast.\nSlower."), &json!(ANA), &json!(head), &json!("open"))
+    );
+    assert_eq!((&shown[0]["open"], &message["agent"]), (&json!(true), &json!(false)));
+    let answer = publish("ana/homework", &head, "none").await;
+    let why = "Publish refused: the draft has 2 open threads: close each one, then publish";
+    assert_eq!(refused(&answer), why);
+    assert_eq!(answer.1["props"]["state"], "open");
+
+    // The texts.
+    let long = "é".repeat(10_001);
+    for (text, why) in [
+        (" \n", "a message needs a text"),
+        (long.as_str(), "the text has more than 10,000 characters"),
+    ] {
+        for (status, page) in
+            [start("ana/homework", text).await, write(fast, text, json!("close")).await]
+        {
+            assert_eq!((status, &page["props"]["errors"]["text"]), (StatusCode::OK, &json!(why)));
+        }
+    }
+    let unknown = write(&json!("3f2a91c4"), "Hello", json!(null)).await;
+    let why = "Message refused: the draft has no thread 3f2a91c4: give an id that threads gives";
+    assert_eq!(refused(&unknown), why);
+    assert_eq!(refused(&start("ana/none", "Hello").await), Value::Null);
+
+    // An answer, a close, and what a closed thread refuses.
+    assert_eq!(write(fast, "At 0:40.", json!(null)).await, done);
+    assert_eq!(write(fast, "It is slower now.", json!("close")).await, done);
+    let id = fast.as_str().unwrap();
+    for does in [json!(null), json!("close")] {
+        let why = format!(
+            "Message refused: the thread {id} is closed: a person opens it again on the page of the draft"
+        );
+        assert_eq!(refused(&write(fast, "Again", does).await), why);
+    }
+    // A person opens it again, and closes the two.
+    assert_eq!(write(fast, "Still too fast.", json!("open")).await, done);
+    let why = format!("Message refused: the thread {id} is open");
+    assert_eq!(refused(&write(fast, "Again", json!("open")).await), why);
+    assert_eq!(write(fast, "Now it is fine.", json!("close")).await, done);
+    assert_eq!(write(music, "No.", json!("close")).await, done);
+    let shown = threads().await;
+    let did: Vec<_> =
+        shown[0]["messages"].as_array().unwrap().iter().map(|one| &one["did"]).collect();
+    assert_eq!(
+        did,
+        [&json!("open"), &json!(null), &json!("close"), &json!("open"), &json!("close")]
+    );
+    assert_eq!((&shown[0]["open"], &shown[1]["open"]), (&json!(false), &json!(false)));
+    let (_, props) = install.page("/activity").await;
+    let texts: Vec<_> = props["activity"]["items"].as_array().unwrap()[..6]
+        .iter()
+        .map(|item| item["text"].as_str().unwrap())
+        .collect();
+    let on = |did: &str| format!("{did} on the draft ana/homework in finance");
+    let (started, closed) = (on("started a thread"), on("closed a thread"));
+    let again = on("opened a thread again");
+    assert_eq!(texts, [&closed, &closed, &again, &closed, &started, &started]);
+
+    // No thread is open: the publish works, and the threads stay as they are.
+    assert_eq!(publish("ana/homework", &head, "none").await, done);
+    for answer in [start("ana/homework", "Late").await, write(music, "Late", json!("open")).await] {
+        let why = "Message refused: the draft is published: its threads do not change";
+        assert_eq!(refused(&answer), why);
+    }
+    assert_eq!(threads().await, shown);
+
+    // A closed draft takes no message.
+    let old = install.commit("ana/old", "old");
+    let close = json!({ "address": "finance", "branch": "ana/old", "commit": old });
+    assert_eq!(install.act("draft/close", close).await.0, SEE);
+    let why = "Message refused: the draft is closed: its threads do not change. A push opens the draft again";
+    assert_eq!(refused(&start("ana/old", "Late").await), why);
+
+    // A thread and the publish at the same time.
+    for round in 0..5 {
+        install.git(&["fetch", "-q", "origin", "main"]);
+        let base = install.git(&["rev-parse", "FETCH_HEAD"]);
+        install.git(&["reset", "-q", "--hard", &base]);
+        let branch = format!("ana/race-{round}");
+        let head = install.commit(&branch, &branch);
+        install.passed(&branch, &head, day, json!([chapter("one", "Hello.")])).await;
+        let (published, started) =
+            tokio::join!(publish(&branch, &head, &base), start(&branch, "Wait."));
+        let page = install.page(&draft_page(&branch)).await.1;
+        let count = page["threads"].as_array().unwrap().len();
+        let state = (page["state"].as_str().unwrap(), count);
+        match (published.0 == SEE, started.0 == SEE) {
+            (true, false) => assert_eq!(state, ("published", 0)),
+            (false, true) => {
+                assert_eq!(state, ("open", 1));
+            }
+            both => panic!("round {round}: published and started: {both:?}"),
+        }
+    }
+}
+
 /// Only an open draft counts, the same on the home page and on each tab of the project.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_number_of_open_drafts() {

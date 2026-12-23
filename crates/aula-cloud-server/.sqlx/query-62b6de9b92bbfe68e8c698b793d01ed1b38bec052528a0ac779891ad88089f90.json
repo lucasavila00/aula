@@ -1,0 +1,110 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT thread, open AS \"open: bool\", person, agent AS \"agent: bool\", at, text, \"commit\", did\n               FROM draft_messages JOIN draft_threads ON draft_threads.id = thread\n               WHERE project = ? AND branch = ? ORDER BY draft_messages.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "thread",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_messages",
+            "name": "thread"
+          }
+        }
+      },
+      {
+        "name": "open: bool",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "draft_threads",
+            "name": "open"
+          }
+        }
+      },
+      {
+        "name": "person",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_messages",
+            "name": "person"
+          }
+        }
+      },
+      {
+        "name": "agent: bool",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "draft_messages",
+            "name": "agent"
+          }
+        }
+      },
+      {
+        "name": "at",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_messages",
+            "name": "at"
+          }
+        }
+      },
+      {
+        "name": "text",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_messages",
+            "name": "text"
+          }
+        }
+      },
+      {
+        "name": "commit",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_messages",
+            "name": "commit"
+          }
+        }
+      },
+      {
+        "name": "did",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_messages",
+            "name": "did"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "62b6de9b92bbfe68e8c698b793d01ed1b38bec052528a0ac779891ad88089f90"
+}
