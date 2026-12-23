@@ -95,8 +95,9 @@ test("every id is <family>/<speaker>, with the family of its row", async () => {
 });
 
 test("a theme part with any narrator is written with no run, as a module does at import", () => {
-  expect(m.mergeTheme(m.theme, { narration: { narrator: "phonon/maeve" } }).narration.narrator).toBe("phonon/maeve");
-  expect(m.mergeTheme(m.theme, { narration: { narrator: "nope" } }).narration.narrator).toBe("nope");
+  const kit: m.ThemePart = { narration: { narrator: "phonon/maeve" } };
+  expect(m.mergeTheme(kit, { captions: { on: false } }).narration?.narrator).toBe("phonon/maeve");
+  expect(m.mergeTheme(kit, { narration: { narrator: "nope" } }).narration?.narrator).toBe("nope");
 });
 
 test("a voice that is not in the list stays the recommendation of the video, for aula check to report", async () => {

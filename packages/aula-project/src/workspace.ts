@@ -273,8 +273,7 @@ export async function loadBuiltVideos(
 
 /** The videos of the entry file of an already-built `WorkspaceBundle`: it imports the file through
  * `load` (the host has written its files), and resolves each video for its own repository part, language
- * and warnings-are-errors mode. It loads no chapter. It imports the file outside an aula run, and
- * resolves the videos in an aula run (`videoRun`). */
+ * and warnings-are-errors mode. It loads no chapter. The caller has an aula run open (`videoRun`). */
 export async function entryVideos(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   bundled: Pick<WorkspaceBundle, "entry">,
