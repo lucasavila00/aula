@@ -13,6 +13,8 @@ runs:
         key: macos-linker-${{ hashFiles('.github/actions/macos-linker/action.yml') }}
     - shell: bash
       run: |
+        # In the checkout: rustup adds the target to the toolchain of rust-toolchain.toml.
+        rustup target add aarch64-apple-darwin
         tools=~/.cache/aula/macos-linker
         if [ ! -x "$tools/bin/cargo-zigbuild" ]; then
           mkdir -p "$tools/zig" "$tools/bin" && cd "$RUNNER_TEMP"
@@ -28,4 +30,3 @@ runs:
         fi
         echo "$tools/zig" >> "$GITHUB_PATH"
         echo "$tools/bin" >> "$GITHUB_PATH"
-        rustup target add aarch64-apple-darwin
