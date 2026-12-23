@@ -27,6 +27,7 @@ import type { ToRender } from "./render/protocol.ts";
 import type { WaitReason } from "./playback.ts";
 import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
+import type { PageModeSource } from "./page-mode.ts";
 import type { SideState, Shell } from "./shell.ts";
 import type { PageView } from "./repository-state.ts";
 
@@ -370,6 +371,7 @@ export class Page implements View {
     voices: readonly string[],
     hostNarrator: string | null | undefined,
     page: PlayerPage,
+    mode: PageModeSource,
   ) {
     this.strings = strings;
     this.document = document;
@@ -418,7 +420,7 @@ export class Page implements View {
         focusPlayer(this.box, target);
       },
     });
-    this.ui = createUi(dom, edge, startState(language, voices, page, null, hostNarrator), this.strings);
+    this.ui = createUi(dom, edge, startState(language, voices, page, null, hostNarrator, mode.ofHost), this.strings);
     // A page with no hover is touch until the first pointer says otherwise. A browser that does
     // not allow full screen (an iPhone) has no full screen button.
     this.send({
@@ -426,13 +428,10 @@ export class Page implements View {
       touch: view?.matchMedia("(hover: none)").matches ?? false,
       fullscreen: document.fullscreenEnabled,
     });
-    // The browser's mode: Auto of the Appearance setting (#1214), at the start and at each change.
-    const dark = view?.matchMedia("(prefers-color-scheme: dark)");
-    const scheme = (): void => {
-      this.send({ type: "scheme", mode: dark?.matches === true ? "dark" : "light" });
-    };
-    scheme();
-    dark?.addEventListener("change", scheme);
+    // The mode of the browser (Auto of the Appearance setting, #1214) or of the web app of aula-cloud.
+    mode.watch((shown) => {
+      this.send({ type: "scheme", mode: shown });
+    });
     listen(
       dom,
       (event) => {

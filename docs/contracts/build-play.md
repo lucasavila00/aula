@@ -399,7 +399,7 @@ The player sends each message with `postMessage` to its parent window. It sends 
 | Full   | The media origin | The web app  | The app origin, never `*`.                                                                         |
 | Lite   | An opaque origin | The card     | `*`. The chat gives the card its origin, and the player cannot know it. The message has no secret. |
 
-The player shows its error by itself, and waits for no answer. No page sends a message to the player.
+The player shows its error by itself, and waits for no answer.
 
 The lite player sends no message when its entry script is the file that is missing.
 
@@ -422,3 +422,35 @@ The frame runs the code of a video, so it can send any message. The receiver ign
 | Another type or another contract | Nothing.                                           | Nothing.                                                                                                                                                                                                 |
 
 When the web app has a new version, the browser loads its page in full. The video starts from its start. When the version is the same, the page and the frame do not change.
+
+### The mode of the page
+
+On a page of aula-cloud, the full player has the mode of the web app: light or dark. It has no setting **Appearance** there.
+
+| When | How the web app gives the mode |
+| --- | --- |
+| At the start, before the first paint | The name of the frame: `aula-mode-light` or `aula-mode-dark`. The player reads `window.name`. |
+| At each change, and when the frame loaded | The message `aula-mode` to the window of the frame. The target origin is the origin of the URL of the frame. |
+
+```ts
+/** A message of the page that shows a player in a frame to that player. */
+type PageMessage = PageMode;
+
+/** The page is in this mode: the player shows in it too. */
+interface PageMode {
+  /** The contract that the web app follows. */
+  contract: 1;
+  type: "aula-mode";
+  mode: "light" | "dark";
+}
+```
+
+The full player ignores a message that fails one of these checks:
+
+| Check | The full player |
+| --- | --- |
+| `event.source` | Its parent window. |
+| `event.origin` | The app origin: `app` of the host data. |
+| `event.data` | A `PageMessage` of its own contract. |
+
+A video whose theme forces a mode (`theme.mode`) keeps it. The lite player follows the browser, and listens to no message.

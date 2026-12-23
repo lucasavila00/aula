@@ -12,6 +12,7 @@
     "aula-engine": "workspace:*",
     "aula-music": "workspace:*",
     "aula-project": "workspace:*",
+    "aula-cloud-client": "workspace:*",
     "aula-ui": "workspace:*",
     "aula-video": "workspace:*",
     "aula-voice": "workspace:*",

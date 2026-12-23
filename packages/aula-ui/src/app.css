@@ -145,7 +145,7 @@
   --font-code: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Kumo takes aula's colours (ADR 37): its core tokens are the page tokens, so the cloud app and
-   * the player have one palette. The ratios are of the light page, the one mode of the cloud app. Kumo's own muted text
+   * the player have one palette. The ratios are of the light page. Kumo's own muted text
    * (`oklch(55.6% 0 0)`) is 4.3:1 on its tint, under the 4.5:1 of WCAG AA. Kumo also reads these
    * tokens with `var()`: `KUMO_BODY` of kumo.ts sets them on the body.
    *

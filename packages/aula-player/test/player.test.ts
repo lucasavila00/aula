@@ -401,6 +401,7 @@ function setup() {
       copy: unused,
       reload: unused,
       events: null,
+      mode: { ofHost: false, watch: unused },
       onServer: unused,
       onError: unused,
       blobUrl: unused,

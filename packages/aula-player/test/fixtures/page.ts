@@ -179,6 +179,7 @@ export function pageShell(
     voices ?? pageVoices(language),
     null,
     "full",
+    browserMode(window),
   );
   page.catalog(CATALOG);
   page.wire(fakePlayer, () => undefined);

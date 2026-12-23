@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Frame, type Page, test } from "@playwright/test";
 
 import type { HostData } from "aula-engine/contract";
 
@@ -18,6 +18,7 @@ import type {
   VideoProps,
   Watched,
 } from "../../aula-cloud-client/src/generated/contract.ts";
+import { MODE_SCRIPT } from "aula-cloud-client/appearance";
 import { playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 import { PAGES_SITE } from "../sites.ts";
@@ -157,7 +158,7 @@ async function appServer(app: App, pages: Record<string, Shown>, has: Has) {
     });
     const visit = request.headers["x-inertia-version"];
     if (visit == null) {
-      return html(`<head><script type="module" src="/app/${script}"></script></head>
+      return html(`<head><script>${MODE_SCRIPT}</script><script type="module" src="/app/${script}"></script></head>
 <body><script data-page="app" type="application/json">${page.replaceAll("<", "\\u003c")}</script><div id="app"></div></body>`);
     }
     app.visits.push(url.pathname + url.search);
@@ -319,6 +320,76 @@ test("Show more adds the next commits below the list, and the URL stays", async 
   await expect(page.getByRole("button", { name: "Show more", exact: true })).toHaveCount(0);
   await expect(page).toHaveURL(new URL(history, server.url).href);
   expect(app.visits).toEqual([more]);
+});
+
+/** Each `data-mode` that the document of `target` has had. */
+const modes = (target: Page | Frame): Promise<unknown> => target.evaluate(() => Reflect.get(window, "modes"));
+
+test("the player in its frame has the mode of the web app: from the first paint, at each change, and after a reload", async ({
+  page,
+}) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  let appUrl = "";
+  await using media = await mediaServer(
+    () => appUrl,
+    () => true,
+  );
+  const props = (): VideoProps => ({ ...videoTypical, frame: `${media.url}${VIDEO}/` });
+  await using server = await appServer(app, { [VIDEO_PAGE]: { component: "Video", props } }, () => true);
+  appUrl = server.url;
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { modes: seen });
+    new MutationObserver(() => {
+      const mode = document.documentElement.dataset["mode"];
+      if (mode != null && mode !== seen.at(-1)) seen.push(mode);
+    }).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-mode"] });
+  });
+  const root = page.locator("html");
+  const player = page.frameLocator("iframe");
+  const both = async (mode: string): Promise<void> => {
+    await expect(root).toHaveAttribute("data-mode", mode);
+    await expect(player.locator("html")).toHaveAttribute("data-mode", mode);
+  };
+  const ready = () => expect(player.getByRole("button", { name: "Settings" })).toBeVisible();
+  const frame = () => page.frames().find((one) => one.url().startsWith(media.url)) ?? page.mainFrame();
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto(new URL(VIDEO_PAGE, server.url).href);
+  await ready();
+  await both("dark");
+  expect(await modes(frame())).toEqual(["dark"]);
+
+  // The player has no setting of its own for the mode here.
+  await player.getByRole("button", { name: "Settings" }).click();
+  await player.getByRole("menuitem", { name: "Advanced" }).click();
+  await expect(player.getByRole("menuitem", { name: /^Music/ })).toBeVisible();
+  await expect(player.getByRole("menuitem", { name: /^Appearance/ })).toBeHidden();
+
+  await page.getByRole("button", { name: videoTypical.bar.user ?? "" }).click();
+  await page.getByRole("menuitemradio", { name: "Light" }).click();
+  await both("light");
+  await page.reload();
+  await ready();
+  await both("light");
+  // The computer is dark, and no part was dark for a moment.
+  expect([await modes(page), await modes(frame())]).toEqual([["light"], ["light"]]);
+
+  // Automatic follows the computer.
+  await page.getByRole("button", { name: videoTypical.bar.user ?? "" }).click();
+  await page.getByRole("menuitemradio", { name: "Automatic" }).click();
+  await both("dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await both("light");
+
+  // The code of a video cannot change the mode: a message counts only from the page of the app.
+  await frame().evaluate(() => {
+    window.postMessage({ contract: 1, type: "aula-mode", mode: "dark" }, "*");
+  });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.emulateMedia({ colorScheme: "light" });
+  await both("light");
+  expect(await modes(frame())).toEqual(["light", "dark", "light", "dark", "light"]);
 });
 
 test("the web app ignores the message of a player from another window and from another origin", async ({ page }) => {

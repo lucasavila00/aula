@@ -124,6 +124,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
     language: "en",
     voices: pageVoices("en"),
     hostNarrator: null,
+    hostMode: false,
     page: "full",
     catalog: CATALOG,
     videoValues: {

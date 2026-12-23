@@ -29,11 +29,12 @@ import {
   Tabs,
   Text,
 } from "@cloudflare/kumo";
+import { MODE_FRAME } from "aula-engine/contract";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
 import { usePage, usePoll } from "@inertiajs/react";
 import type { Link as LinkOf } from "aula-inertia";
 import { Link, navigate, useAction } from "aula-inertia/react";
-import { Fragment, useState, type MouseEvent, type ReactNode } from "react";
+import { Fragment, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
 import { appArtifactsUrl, ARTIFACTS_API } from "./artifacts.ts";
@@ -77,6 +78,7 @@ import {
 import { ArtifactsProvider as ArtifactsBlockProvider } from "./kumo/artifacts/artifacts-context.tsx";
 import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
 import type {
+  AppearanceCapability,
   CloudAppCapability,
   CloudInertiaCapability,
   CloudShellCapability,
@@ -89,7 +91,7 @@ import { InfoMenu } from "./info-menu.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
 import { PageHeader } from "aula-ui/page-header";
-import { PLAYER_FRAME } from "./player-messages.ts";
+import { PLAYER_FRAME, sendMode } from "./player-messages.ts";
 import { PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { SURFACE } from "aula-ui/surface";
@@ -344,6 +346,7 @@ function Shell({
   return (
     <div className="min-h-dvh bg-page-canvas">
       <TopBar
+        capabilities={capabilities}
         data={bar}
         onNavigate={(href) => visitHref(capabilities, href)}
         onSignOut={() => signOut(capabilities)}
@@ -537,13 +540,28 @@ function Warnings({
   );
 }
 
-/** A video in the player of its aula version, in a frame of the media origin. */
-function VideoFrame({ title, src, full }: { title: string; src: string; full?: boolean | null | undefined }) {
+/** A video in the player of its aula version, in a frame of the media origin. The name of the frame gives the
+ * player the mode of the page before its first paint. The mode can change before the player listens, so a frame
+ * that loaded gets it again. */
+function VideoFrame({
+  capabilities,
+  title,
+  src,
+  full,
+}: {
+  capabilities: Capabilities<AppearanceCapability>;
+  title: string;
+  src: string;
+  full?: boolean | null | undefined;
+}) {
+  const { subscribe, mode } = capabilities.appearance;
   return (
     <iframe
       {...{ [PLAYER_FRAME]: "" }}
+      name={MODE_FRAME + useSyncExternalStore(subscribe, mode)}
       title={title}
       src={src}
+      onLoad={(event) => sendMode(event.currentTarget, mode())}
       // The frame is on the media origin: `*`, as the default allowlist is the origin of the link.
       allow="cross-origin-isolated *; autoplay *; fullscreen *; screen-wake-lock *"
       className={full ? "block h-full w-full border-0" : "w-full rounded-lg border border-kumo-hairline"}
@@ -1869,6 +1887,7 @@ export function Video({
   return (
     <div className={`flex h-dvh flex-col ${PAGE}`}>
       <TopBar
+        capabilities={capabilities}
         full
         data={bar}
         onNavigate={(href) => visitHref(capabilities, href)}
@@ -1877,7 +1896,7 @@ export function Video({
         onCopy={(text) => capabilities.clipboard.writeText(text)}
       />
       <main className="min-h-0 flex-1">
-        <VideoFrame title={title} src={frame} full />
+        <VideoFrame capabilities={capabilities} title={title} src={frame} full />
       </main>
       <VideoComments capabilities={capabilities} address={address} comments={comments} />
     </div>

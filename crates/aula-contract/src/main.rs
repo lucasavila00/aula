@@ -4,7 +4,7 @@
 
 use aula_contract::{
     AulaPlayer, AulaProgram, BuildMetadata, CONTRACT, CUE_FOLDER, HOST_FILE, HostData, LiteStart,
-    MissingCue, PLAYER_FOLDER, PlayerMessage,
+    MODE_FRAME, MissingCue, PLAYER_FOLDER, PageMessage, PlayerMessage,
 };
 use aula_typescript::File;
 
@@ -15,11 +15,17 @@ fn main() {
     file.add::<HostData>();
     file.add::<LiteStart>();
     file.add::<PlayerMessage>();
+    file.add::<PageMessage>();
     file.add::<AulaProgram>();
     file.add::<AulaPlayer>();
     file.constant("CONTRACT", "The number of the contract that this source follows.", &CONTRACT);
     file.constant("HOST_FILE", "The file of the host data, at the root of a site.", &HOST_FILE);
     file.constant("PLAYER_FOLDER", "The folder of the player in a site.", &PLAYER_FOLDER);
     file.constant("CUE_FOLDER", "The folder of the narration cues in a site.", &CUE_FOLDER);
+    file.constant(
+        "MODE_FRAME",
+        "The start of the name of the frame of a player. The mode of the page comes after it.",
+        &MODE_FRAME,
+    );
     print!("{}", file.text("aula-contract", ""));
 }

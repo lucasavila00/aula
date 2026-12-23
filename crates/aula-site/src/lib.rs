@@ -44,7 +44,7 @@ pub use files::{
     BundleManifest, BundleRead, CodeOutput, CopyFile, FileRepository, PROVIDE, PageData,
     PlayerPage, PlayerPageData, SiteCode, SiteContent, SiteFile, SiteFiles, SiteFilesOptions,
     SiteHost, SiteRoot, SiteSource, SiteSourceSeries, SiteSourceVideo, VIDEO_PAGE_MARK, View,
-    content_type, earlier_files, link_bundle, player_page, read_bundle, site_files,
+    content_type, earlier_files, escape_html, link_bundle, player_page, read_bundle, site_files,
 };
 pub use out::SiteRemoval;
 use serde::Serialize;

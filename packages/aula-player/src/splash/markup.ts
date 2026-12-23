@@ -24,6 +24,8 @@
 // - `#splash[data-failed]`: a script of the page did not load;
 // - `li[data-stage][data-mode]`: a row, and `waiting`, `loading` or `done`.
 
+import { MODE_FRAME } from "aula-engine/contract";
+
 import { RELOAD_MARK } from "../isolation/register.ts";
 import { SETTINGS } from "../settings.ts";
 import { siteKey } from "../site-key.ts";
@@ -114,7 +116,8 @@ ${LANGUAGE_STYLE}
 /** The splash's inline script: `splashScript` turns its source into the script of the page's head,
  * so it names only its parameters and the page it gets. A classic script for the head, run before
  * anything else. It sets the mode of the page (`data-mode` of the root, #1214) before the first
- * paint, so a dark page has no white flash: the viewer's kept mode (`SETTINGS.mode` of
+ * paint, so a dark page has no white flash: on aula-cloud the mode of the web app, which is in the name of the
+ * frame (`MODE_FRAME`, docs/contracts/build-play.md); else the viewer's kept mode (`SETTINGS.mode` of
  * src/settings.ts, under the key of the page's site: `siteKey`, whose source this script carries,
  * as `siteStore` reads it), else the browser's. This read is display-only: it cannot import the
  * app's Beff parsers, and it decides nothing trusted — `SETTINGS.mode` re-reads the same key with
@@ -126,18 +129,19 @@ ${LANGUAGE_STYLE}
  * says nothing: the reload stops its files.
  * It is inline and classic, because the page's own script is the file that can be missing. */
 function splashScriptRun(
-  page: Pick<Window, "localStorage" | "document" | "matchMedia" | "addEventListener">,
+  page: Pick<Window, "name" | "localStorage" | "document" | "matchMedia" | "addEventListener">,
+  modeFrame: string,
   modeKey: string,
   reloadMark: string,
   siteKeyOf: (baseURI: string, key: string) => string,
 ): void {
-  let mode: string | null | undefined;
+  let mode = ["light", "dark"].find((one) => page.name === modeFrame + one);
   try {
     const kept = page.localStorage.getItem(siteKeyOf(page.document.baseURI, modeKey));
     const parsed: unknown = kept == null ? null : JSON.parse(kept);
     if (typeof parsed === "object" && parsed != null && "mode" in parsed) {
       const value = parsed.mode;
-      if (typeof value === "string") mode = value;
+      if (typeof value === "string") mode ??= value;
     }
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
@@ -163,5 +167,5 @@ function splashScriptRun(
 export function splashScript(kept: boolean): string {
   const store = kept ? "localStorage" : "{getItem:function(){return null}}";
   const keyOf = kept ? siteKey.toString() : 'function(){return ""}';
-  return `(${splashScriptRun.toString()})({localStorage:${store},document:document,matchMedia:function(q){return matchMedia(q)},addEventListener:function(t,f,c){addEventListener(t,f,c)}},${JSON.stringify(SETTINGS.mode.key)},${JSON.stringify(RELOAD_MARK)},(${keyOf}));`;
+  return `(${splashScriptRun.toString()})({name:window.name,localStorage:${store},document:document,matchMedia:function(q){return matchMedia(q)},addEventListener:function(t,f,c){addEventListener(t,f,c)}},${JSON.stringify(MODE_FRAME)},${JSON.stringify(SETTINGS.mode.key)},${JSON.stringify(RELOAD_MARK)},(${keyOf}));`;
 }

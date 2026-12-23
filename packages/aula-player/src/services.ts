@@ -18,6 +18,7 @@ import { RELOAD_MARK } from "./isolation/register.ts";
 import { getPageNarratorMemoized } from "./narrator/page-narrator.ts";
 import { pageData, readSite } from "./page-data.ts";
 import type { PageData } from "aula-engine/site";
+import type { PageModeSource } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 import { fetchPlayerFile } from "./player-file.ts";
 import { compileWasm } from "./pool/phonon-wasm.ts";
@@ -109,6 +110,8 @@ interface EntryParts {
   /** The handler of the events of the player (src/player-events.ts) for the host of this page: null
    * when the host has none. */
   events: PlayerEventHandler | null | undefined;
+  /** Where the mode of the page comes from (src/page-mode.ts). */
+  mode: PageModeSource;
 }
 
 /** Makes the app on `platform`, with what the entry gives (`entry`). It reads no URL: `start` of
@@ -211,6 +214,7 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
         platform.location.reload();
       },
       events: entry.events,
+      mode: entry.mode,
       onServer: async (url) => {
         const got = await settled(platform.fetch(url, { cache: "no-store" }));
         return got._tag === "Right" && got.right.ok;

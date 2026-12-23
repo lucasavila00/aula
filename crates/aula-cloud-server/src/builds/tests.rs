@@ -236,6 +236,7 @@ fn web_app() -> WebApp {
         version: support::version(),
         commit: "f".repeat(40),
         document: "<!--page-->".to_owned(),
+        message: "<!--message-->".to_owned(),
         card: "<p>the cards</p>".to_owned(),
     }
 }
