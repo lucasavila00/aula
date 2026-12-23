@@ -1,8 +1,9 @@
 // The DOM of the MCP card view (aula-cloud-client/src/card.ts) and of the Storybook card stories:
 // one card per video, with the player box (Play, then Loading… while its build runs, Error when it
-// failed, or the player in a nested frame, 16:9), its title, its draft (or published) and project,
-// and its button: Review and publish for an open draft, else Full player. The view has the actions
-// that a host gives it; it does no JSON-RPC itself.
+// failed, or the player in a nested frame, 16:9, as wide as the card), and one row below it: its
+// title, its draft (or published), and its button: Review and publish for an open draft, else Full
+// player. The video is the purpose of the card: the row is thin at each width, and nothing else takes
+// space. The view has the actions that a host gives it; it does no JSON-RPC itself.
 import { iconHtml } from "aula-ui/icon";
 
 import type { Card } from "./generated/contract.ts";
@@ -51,10 +52,10 @@ export const buttonOf = (card: Card): string =>
 /** The classes of the root of the card view: the host's style variables, with a fallback for
  * each. It applies only to the card, not to the rest of the page that shows it. */
 export const CARD_CLASS =
-  "aula-card flex flex-col gap-2 bg-transparent [color-scheme:light_dark] [font-family:var(--font-sans,system-ui,sans-serif)] [font-size:var(--font-text-sm-size,14px)] [line-height:var(--font-text-sm-line-height,1.4)] text-[color:var(--color-text-primary,CanvasText)]";
+  "aula-card flex flex-col gap-1 bg-transparent [color-scheme:light_dark] [font-family:var(--font-sans,system-ui,sans-serif)] [font-size:var(--font-text-sm-size,14px)] [line-height:var(--font-text-sm-line-height,1.4)] text-[color:var(--color-text-primary,CanvasText)]";
 /** The classes of the box of one card. */
 const CARD_BOX =
-  "card rounded-[var(--border-radius-lg,10px)] border-solid border-[color:var(--color-border-primary,color-mix(in_srgb,CanvasText_20%,transparent))] [border-width:var(--border-width-regular,1px)] bg-[color:var(--color-background-primary,Canvas)] px-[14px] py-[12px]";
+  "card rounded-[var(--border-radius-lg,10px)] border-solid border-[color:var(--color-border-primary,color-mix(in_srgb,CanvasText_20%,transparent))] [border-width:var(--border-width-regular,1px)] bg-[color:var(--color-background-primary,Canvas)] @container overflow-hidden";
 /** The classes of the text lines of a card. */
 export const CARD_RESULT =
   "result mx-0 mb-0 whitespace-pre-wrap wrap-anywhere text-[color:var(--color-text-secondary,inherit)] empty:hidden";
@@ -71,7 +72,7 @@ const stateText = (state: CardVideoState): string => (state === "loading" ? "Loa
 function playerBox(card: Card, actions: CardActions): HTMLElement {
   const box = element(
     "div",
-    "player flex aspect-video w-full items-center justify-center overflow-hidden rounded-[var(--border-radius-md,8px)] bg-black",
+    "player flex aspect-video w-full items-center justify-center overflow-hidden bg-black",
     "",
   );
   const showState = (state: CardVideoState): void => {
@@ -87,7 +88,13 @@ function playerBox(card: Card, actions: CardActions): HTMLElement {
   play.insertAdjacentHTML("afterbegin", iconHtml("play", "size-4 fill-current"));
   play.type = "button";
   const showError = (message: string): void => {
-    box.replaceWith(element("p", `${CARD_RESULT} ${CARD_REFUSED} mt-0`, message));
+    box.replaceChildren(
+      element(
+        "p",
+        "refused m-0 max-h-full overflow-auto px-4 py-2 text-center whitespace-pre-wrap wrap-anywhere text-white",
+        message,
+      ),
+    );
   };
   play.addEventListener("click", () => {
     play.disabled = true;
@@ -127,41 +134,51 @@ function playerBox(card: Card, actions: CardActions): HTMLElement {
   return box;
 }
 
-/** The part below the player: the title, the line and the button. In a narrow card, the button goes
- * under the text. */
-function footOf(card: Card, actions: CardActions): HTMLElement {
-  const text = element("div", "min-w-0 flex-[1_1_270px]", "");
+/** The row below the player: the title and the draft in one line of text, and the button. The text
+ * is cut with "…", and all of it, with the project, is in the `title` attribute. The title
+ * leaves 9rem for the draft: that shows that it is a draft, and the start of its name. In a narrow
+ * card, the button of an open draft is "Review". */
+function rowOf(card: Card, actions: CardActions): HTMLElement {
+  const what = whatOf(card);
+  const text = element("div", "flex min-w-0 flex-1", "");
+  text.title = `${card.title} · ${what} · ${card.projectName}`;
+  const draft = card.kind === "commit" && card.draft != null;
   text.append(
     element(
       "h2",
-      "title m-0 line-clamp-2 wrap-anywhere [font-size:var(--font-heading-sm-size,16px)] [font-weight:var(--font-weight-semibold,600)]",
+      `title m-0 truncate [font-size:inherit] [font-weight:var(--font-weight-semibold,600)] ${draft ? "max-w-[calc(100%-9rem)] flex-none" : "min-w-0"}`,
       card.title,
     ),
     element(
       "p",
-      "line mx-0 mt-px mb-0 line-clamp-2 wrap-anywhere text-[color:var(--color-text-secondary,color-mix(in_srgb,CanvasText_65%,transparent))]",
-      `${whatOf(card)} · ${card.projectName}`,
+      `line m-0 truncate text-[color:var(--color-text-secondary,color-mix(in_srgb,CanvasText_65%,transparent))] before:whitespace-pre before:content-['_·_'] ${draft ? "min-w-0 flex-1" : "flex-none"}`,
+      what,
     ),
   );
+  const name = buttonOf(card);
   const button = element(
     "a",
-    "button inline-flex flex-none items-center gap-1.5 rounded-[var(--border-radius-md,8px)] border-solid border-[color:var(--color-border-primary,color-mix(in_srgb,CanvasText_20%,transparent))] [border-width:var(--border-width-regular,1px)] px-3 py-1.5 whitespace-nowrap no-underline [font-weight:var(--font-weight-semibold,600)] text-[color:var(--color-text-primary,CanvasText)]",
-    buttonOf(card),
+    "button flex h-full flex-none items-center gap-1 rounded-br-[var(--border-radius-lg,10px)] px-2.5 whitespace-nowrap text-inherit no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current",
+    "",
   );
+  if (name === "Review and publish") {
+    button.append(element("span", "@min-[400px]:hidden", "Review"), element("span", "@max-[400px]:hidden", name));
+  } else button.append(name);
+  button.ariaLabel = name;
   button.insertAdjacentHTML("beforeend", iconHtml("arrow-up-right", "size-3.5"));
   button.href = card.page;
   button.addEventListener("click", (event) => {
     event.preventDefault();
     actions.open(card.page);
   });
-  const foot = element("div", "foot mt-[10px] flex flex-wrap items-center gap-x-3 gap-y-2", "");
-  foot.append(text, button);
-  return foot;
+  const row = element("div", "row flex h-8 items-center pl-2.5", "");
+  row.append(text, button);
+  return row;
 }
 
-/** The article of one card: its player, then its title, its line and its button. */
+/** The article of one card: its player, then its row. */
 export function cardView(card: Card, actions: CardActions): HTMLElement {
   const root = element("article", CARD_BOX, "");
-  root.append(playerBox(card, actions), footOf(card, actions));
+  root.append(playerBox(card, actions), rowOf(card, actions));
   return root;
 }
