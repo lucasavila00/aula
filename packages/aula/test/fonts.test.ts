@@ -65,6 +65,13 @@ const host: Host = {
   name: (file) => (file.startsWith("/") ? path.basename(file) : file),
   exists: () => true,
   media: (file) => {
+    if (file.endsWith("fonts/big.ttf"))
+      return {
+        size: 10.5 * 1024 * 1024,
+        read: () => {
+          throw new Error("the host read a font that is too large");
+        },
+      };
     const found = [...files].find(([name]) => file === name || file.endsWith(`/${name}`));
     return found == null ? undefined : { size: found[1].length, read: () => found[1] };
   },
@@ -308,13 +315,14 @@ describe("aula check of the font files", () => {
     expect(await problems([], { picture: { ...theme.picture, bodyFont: "Monospace" } })).toEqual([]);
   });
 
-  test("a missing file, a file that is not a font, two files for one face and a theme font with no file", async () => {
+  test("a missing file, a file that is not a font, a file that is too large, two files for one face and a theme font with no file", async () => {
     await using _run = await videoRun(await pageEngine());
     expect(
       await problems(
         [
           { family: "Serif", file: fileAsset("fonts/missing.ttf") },
           { family: "Serif", file: fileAsset("fonts/notes.txt") },
+          { family: "Serif", file: fileAsset("fonts/big.ttf") },
           { family: "Serif", file: fileAsset("fonts/serif.ttf") },
           { family: "Serif", weight: 400, file: fileAsset("fonts/serif.ttf") },
         ],
@@ -323,9 +331,10 @@ describe("aula check of the font files", () => {
     ).toEqual([
       'fonts: no file "fonts/missing.ttf"',
       'fonts: "fonts/notes.txt" is not a font: TTF or OTF',
+      'fonts: "fonts/big.ttf" is 10.5 MB, and the limit is 10.0 MB',
       'fonts: "fonts/serif.ttf": "Serif" has two files for the weight 400: keep one',
       'fonts: bodyFont: no font family "Poppins"',
-      'fonts: headingFont: the font family "Serif" has no face of weight 700 (upright: 400; italic: none); a file of it was left out: "fonts/missing.ttf" no file; "fonts/notes.txt" is not a font: TTF or OTF',
+      'fonts: headingFont: the font family "Serif" has no face of weight 700 (upright: 400; italic: none); a file of it was left out: "fonts/missing.ttf" no file; "fonts/notes.txt" is not a font: TTF or OTF; "fonts/big.ttf" is 10.5 MB, and the limit is 10.0 MB',
     ]);
   });
 

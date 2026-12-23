@@ -22,7 +22,6 @@ import type {
   VideoProps,
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { changesLine } from "../../../aula-cloud-client/src/page-texts.ts";
 import { storyHttpOf } from "../cloud/fixtures.ts";
 
 /** The URL of a file of `player-site/`, which the Storybook serves at `player-site/`. It is read
@@ -423,6 +422,7 @@ const changesWith = (linkOf: (id: string) => string): Changes => {
   };
   return {
     many: false,
+    line: "10 videos: 1 changed, 9 unchanged.",
     videos: videosOf(HEAD, TIME, linkOf).videos.map(({ id, title, link, seconds, chapters }) => ({
       id,
       title,
@@ -546,7 +546,7 @@ export const version: VersionProps = {
 export const history: HistoryProps = {
   ...projectTab,
   versions: [
-    { ...version3, draftName: DRAFT, summary: changesLine(changes) },
+    { ...version3, draftName: DRAFT, summary: changes.line },
     {
       ...version3,
       number: 2,

@@ -140,8 +140,7 @@ fn a_file_that_is_cut_short() {
 }
 
 #[test]
-fn a_file_that_is_too_large_or_has_too_many_pixels() {
-    assert_eq!(problem(&vec![0; MAX_PICTURE_BYTES + 1]), "is 10.0 MB, and the limit is 10.0 MB");
+fn a_file_that_has_too_many_pixels() {
     let mut png = example("photo.png");
     png[16..20].copy_from_slice(&be32(8000));
     png[20..24].copy_from_slice(&be32(8000));

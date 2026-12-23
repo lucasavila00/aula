@@ -599,6 +599,17 @@ impl From<crate::bindings::aula::engine::types::NarrationLanguage>
     }
 }
 
+impl From<crate::bindings::aula::engine::types::NarrationLanguage> for aula_contract::CueLanguage {
+    fn from(language: crate::bindings::aula::engine::types::NarrationLanguage) -> Self {
+        use crate::bindings::aula::engine::types::NarrationLanguage as Wit;
+        match language {
+            Wit::En => Self::En,
+            Wit::PtBr => Self::PtBr,
+            Wit::Es => Self::Es,
+        }
+    }
+}
+
 impl From<aula_site::catalog::NarrationLanguage>
     for crate::bindings::aula::engine::types::NarrationLanguage
 {

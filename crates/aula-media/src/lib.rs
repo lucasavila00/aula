@@ -1,6 +1,6 @@
 //! What a file of a video is, from its bytes: a picture of `m.Image` (`probe_picture`) or a
-//! clip of `embed` (`probe_clip`), and the extensions that each use of a file takes (`FileUse`). Each reads only the header: its format, its size or its
-//! length, and why aula cannot use it.
+//! clip of `embed` (`probe_clip`). Each reads only the header: its format, its size in pixels or its
+//! length, and why aula cannot use it. `FileUse` has the extensions and the most bytes of each use of a file.
 //!
 //! It is a separate crate because the CLI and the web app give the same bytes and get the same
 //! answer: the length is the one in the header, so every command gets the same number. A
@@ -21,15 +21,10 @@ pub use uses::{FileUse, extension, is_asset_file};
 pub use wav::{float_wav, speech_samples, stem_samples};
 
 /// `bytes` in MB (1024² bytes), with one decimal, rounded half up.
-pub fn megabytes(bytes: usize) -> String {
+fn megabytes(bytes: u64) -> String {
     let mib = 1024 * 1024;
-    let tenths = (bytes as u128 * 20 + mib as u128) / (2 * mib as u128);
+    let tenths = (u128::from(bytes) * 20 + mib) / (2 * mib);
     format!("{}.{}", tenths / 10, tenths % 10)
-}
-
-/// The problem of a file over `limit` bytes.
-fn too_big(size: usize, limit: usize) -> String {
-    format!("is {} MB, and the limit is {} MB", megabytes(size), megabytes(limit))
 }
 
 #[cfg(test)]

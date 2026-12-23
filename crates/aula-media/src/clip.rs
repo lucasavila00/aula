@@ -3,9 +3,6 @@
 use crate::bytes::{ascii, be32, be64, byte, le16, le32, starts};
 use crate::wav::{Chunk, chunks};
 
-/// The most bytes of one file of an `embed`.
-pub const MAX_CLIP_BYTES: usize = 50 * 1024 * 1024;
-
 /// The formats that an `embed` plays, for the messages.
 const MEDIA_FORMATS: &str = "MP4 (H.264, AAC) or WebM (VP8 or VP9, Opus or Vorbis) video; WAV (PCM) or MP3 sound; PNG or JPEG picture";
 
@@ -39,9 +36,6 @@ type Found = Result<Clip, String>;
 /// What the file `bytes` is, or why aula cannot play it (a problem that fits after the path of
 /// the file).
 pub fn probe_clip(b: &[u8]) -> Found {
-    if b.len() > MAX_CLIP_BYTES {
-        return Err(crate::too_big(b.len(), MAX_CLIP_BYTES));
-    }
     if starts(b, &[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) {
         return Ok(Clip::Image { format: "png" });
     }

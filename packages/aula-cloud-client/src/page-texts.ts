@@ -1,7 +1,7 @@
 // The texts and the links that the pages of the web app write from their data. No I/O and no React.
 
 import { cloudApp } from "./app.ts";
-import type { ChapterChange, Changes, VideoChange } from "./generated/contract.ts";
+import type { ChapterChange, VideoChange } from "./generated/contract.ts";
 
 /** What the code URL reads of a place in the code browser. */
 type LinkLocation = {
@@ -48,32 +48,6 @@ export const dayTime = (time: string): string =>
 
 /** A time of git (ISO 8601, UTC) as `2026-12-18 14:05 UTC`. */
 export const shortTime = (time: string): string => `${time.slice(0, 16).replace("T", " ")} UTC`;
-
-/** What a version changes, in one line: "3 videos: 1 new, 1 changed, 1 unchanged.", or the
- * summary of many changes. */
-export function changesLine(changes: Changes): string {
-  if (changes.videos.length === 0) return "This version changes no video.";
-  if (changes.many) {
-    const chapters = changes.videos.flatMap((video) => video.chapters);
-    const picture = chapters.filter((chapter) => chapter.picture).length;
-    const narration = chapters.filter((chapter) => chapter.narration).length;
-    const videos = plural(changes.videos.length, "video", "videos");
-    const chapterCount = plural(chapters.length, "chapter", "chapters");
-    const head = changes.videos.every(({ state }) => state !== "same")
-      ? `Every video changed: ${videos}, ${chapterCount}.`
-      : `${videos}: ${chapterCount} changed.`;
-    return `${head} The picture changed in ${plural(picture, "chapter", "chapters")}, the narration in ${String(narration)}.`;
-  }
-  const count = (state: VideoChange["state"]): number => changes.videos.filter((video) => video.state === state).length;
-  const parts = [
-    count("new") > 0 ? `${String(count("new"))} new` : null,
-    count("changed") > 0 ? `${String(count("changed"))} changed` : null,
-    count("removed") > 0 ? `${String(count("removed"))} removed` : null,
-    count("same") > 0 ? `${String(count("same"))} unchanged` : null,
-  ].filter((part) => part != null);
-  if (parts.length === 1 && count("same") === changes.videos.length) return "This version changes no video.";
-  return `${plural(changes.videos.length, "video", "videos")}: ${parts.join(", ")}.`;
-}
 
 /** The chapters of one video, in one line: "5 chapters: 3 changed, 1 new, 1 unchanged." */
 export function videoChangesLine(video: VideoChange): string {

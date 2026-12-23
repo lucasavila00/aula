@@ -42,7 +42,6 @@ import type {
   VideoProps,
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { changesLine } from "../../../aula-cloud-client/src/page-texts.ts";
 import type { HttpCapability } from "../../../aula-cloud-client/src/capabilities.ts";
 
 /** The real origin of the fixture links; links are placeholders in Storybook. */
@@ -665,6 +664,7 @@ export const branchPublishRefused: BranchProps = {
 // The changes of a version: each case of the section.
 const scriptChanges: Changes = {
   many: false,
+  line: "3 videos: 1 new, 1 changed, 1 unchanged.",
   videos: [
     {
       id: "first-video",
@@ -810,6 +810,7 @@ const scriptChanges: Changes = {
 };
 const firstVersionChanges: Changes = {
   many: false,
+  line: "2 videos: 2 new.",
   videos: scriptChanges.videos
     .filter((video) => video.state !== "same")
     .map((video) => ({
@@ -830,6 +831,7 @@ const firstVersionChanges: Changes = {
 };
 const otherChanges: Changes = {
   many: true,
+  line: "Every video changed: 2 videos, 2 chapters. The picture changed in 2 chapters, the narration in 1.",
   videos: [
     {
       id: "intro",
@@ -890,6 +892,7 @@ const otherChanges: Changes = {
 };
 const noChanges: Changes = {
   many: false,
+  line: "This version changes no video.",
   videos: scriptChanges.videos.filter((video) => video.state === "same"),
 };
 
@@ -1510,14 +1513,8 @@ const versionRow = (one: Version, summary: string | null | undefined): VersionRo
   summary,
 });
 const typicalVersions: VersionRow[] = [
-  versionRow(
-    version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2),
-    changesLine(scriptChanges),
-  ),
-  versionRow(
-    version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z", 1),
-    changesLine(otherChanges),
-  ),
+  versionRow(version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2), scriptChanges.line),
+  versionRow(version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z", 1), otherChanges.line),
   versionRow(version(2, "Add the inflation video", AUTHOR, "2026-12-12T10:00:00Z", 3), null),
   versionRow(version(1, "The first videos", AUTHOR, "2026-12-10T10:00:00Z", 5), "The first version."),
 ];

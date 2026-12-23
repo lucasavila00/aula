@@ -89,7 +89,7 @@ pub(crate) fn order_check(
 }
 
 /// The check of the file `path` for `used` (see `check-file` in the WIT).
-pub(crate) fn check_file(used: &str, path: &str, found: bool) -> Result<(), Diagnostic> {
+pub(crate) fn check_file(used: &str, path: &str, size: Option<u64>) -> Result<(), Diagnostic> {
     let Some(given) = aula_media::FileUse::named(used) else {
         return Err(crate::convert::err_code(
             format!("no use of a file is named {used}"),
@@ -106,15 +106,20 @@ pub(crate) fn check_file(used: &str, path: &str, found: bool) -> Result<(), Diag
             "asset-kind",
         ));
     }
-    if !found {
+    let Some(size) = size else {
         let hint = "add the file, or correct the path of its import";
         return Err(crate::convert::err_code(
             format!("{used}: no file {path}"),
             Some(hint),
             "asset-missing",
         ));
+    };
+    match given.too_big(size) {
+        Some(problem) => {
+            Err(crate::convert::err_code(format!("{used}: {path} {problem}"), None, "asset-file"))
+        }
+        None => Ok(()),
     }
-    Ok(())
 }
 
 /// The location of a script cue's `place` (`file:line`), when it has one.

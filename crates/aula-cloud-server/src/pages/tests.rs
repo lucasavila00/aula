@@ -332,6 +332,7 @@ async fn a_project_with_a_version_and_a_draft() {
         "aula": "1.9.0", "voices": [{ "videos": ["Bonds"], "narrator": "nova", "others": ["dora"] }],
     });
     assert_eq!((&props["info"], &props["bar"]["about"]["version"]), (&info, &json!("1.10.0")));
+    assert_eq!(props["changes"]["line"], "1 video: 1 changed.");
     let changed = &props["changes"]["videos"][0];
     assert_eq!((&changed["state"], &changed["link"]), (&json!("changed"), &json!(link)));
     let states = [&changed["chapters"][0]["state"], &changed["chapters"][1]["state"]];

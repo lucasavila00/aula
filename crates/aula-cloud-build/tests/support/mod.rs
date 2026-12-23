@@ -102,7 +102,7 @@ export default AulaChapter({
 
 /// A repository of one video.
 pub fn repository(cloud: Option<&str>) -> BTreeMap<String, String> {
-    let theme = r#"export default { narration: { narrator: "phonon/zoey", preNarrators: ["phonon/zoey"] } };"#;
+    let theme = r#"export default { narration: { narrator: "phonon/zoey", preNarrators: ["phonon/zoey"], sentencePauseSeconds: 0.000001 } };"#;
     [
         (
             "aula.json",
