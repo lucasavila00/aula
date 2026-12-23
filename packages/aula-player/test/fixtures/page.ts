@@ -170,6 +170,8 @@ export function pageShell(
     },
     blobUrl: () => Promise.resolve(`still:${String((painted.count += 1))}`),
   });
+  const view = document.defaultView;
+  if (view == null) throw new Error("the document has no window");
   const page = new Page(
     document,
     given ?? outside,
@@ -180,7 +182,7 @@ export function pageShell(
     voices ?? pageVoices(language),
     null,
     "full",
-    browserMode(window),
+    browserMode(view),
   );
   page.catalog(CATALOG);
   page.wire(fakePlayer, () => undefined);

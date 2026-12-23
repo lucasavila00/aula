@@ -34,11 +34,11 @@ export function frameMode(
 ): (app: string) => PageModeSource {
   const first = page.document.documentElement.getAttribute("data-mode") === "dark" ? "dark" : "light";
   let last: Pick<MessageEvent, "data" | "origin"> | null | undefined = null;
-  let came = (): void => undefined;
+  let came: (() => void) | null | undefined = null;
   page.addEventListener("message", (event) => {
     if (event.source !== page.parent) return;
     last = event;
-    came();
+    came?.();
   });
   return (app) => ({
     ofHost: true,

@@ -19,7 +19,6 @@ import { Icon } from "aula-ui/icon";
 
 /** What the bar shows, and what it does on a link, a sign-out, a code mode change or a copy. */
 export interface TopBarProps {
-  readonly capabilities: Capabilities<AppearanceCapability>;
   readonly data: TopBarData;
   /** Follows a link of the bar in the app (an Inertia visit). With no handler, a link loads the page. */
   readonly onNavigate?: ((href: string) => void) | null | undefined;
@@ -86,7 +85,7 @@ function OpenDraft({ draft, onNavigate }: { readonly draft: TopBarDraft } & Pick
 const CHOICES: Readonly<Record<AppearanceChoice, string>> = { automatic: "Automatic", light: "Light", dark: "Dark" };
 
 /** The choices of the mode of the app, in the profile menu. The menu stays open: the person sees the change. */
-function AppearanceItems({ capabilities }: Pick<TopBarProps, "capabilities">) {
+function AppearanceItems({ capabilities }: { readonly capabilities: Capabilities<AppearanceCapability> }) {
   const { subscribe, choice, choose } = capabilities.appearance;
   return (
     <DropdownMenu.Group>
@@ -110,7 +109,10 @@ function Profile({
   onSignOut,
   onCodeModeChange,
   onAbout,
-}: Pick<TopBarProps, "capabilities" | "data" | "onSignOut" | "onCodeModeChange"> & { readonly onAbout: () => void }) {
+}: Pick<TopBarProps, "data" | "onSignOut" | "onCodeModeChange"> & {
+  readonly capabilities: Capabilities<AppearanceCapability>;
+  readonly onAbout: () => void;
+}) {
   if (data.user == null) {
     return data.signIn != null ? (
       <a
@@ -181,7 +183,7 @@ export function TopBar({
   onCodeModeChange,
   onCopy,
   full,
-}: TopBarProps): ReactNode {
+}: TopBarProps & { readonly capabilities: Capabilities<AppearanceCapability> }): ReactNode {
   const { up, draft } = data;
   const [aboutOpen, setAboutOpen] = useState(false);
   // From 1100 px the player starts 12 px from the left, and the bar has the same space at the two sides.

@@ -58,17 +58,21 @@ test("the splash has no colour of its own: it uses the page tokens (#1270)", () 
 /** The mode that the splash script sets on a page with the origin's `localStorage` `store` (none when
  * the page keeps no settings), in a browser whose own mode is light. `name` is
  * the name of its window. */
-const splashMode = (store: SettingStore, kept: boolean, name = ""): string | null | undefined => {
+const splashMode = (
+  store: SettingStore,
+  kept: boolean,
+  name?: string | null | undefined,
+): string | null | undefined => {
   let mode: string | null | undefined;
   runInNewContext(splashScript(kept), {
-    window: { name },
+    window: { name: name ?? "" },
     localStorage: store,
     matchMedia: () => ({ matches: false }),
     addEventListener: () => undefined,
     document: {
       documentElement: {
-        setAttribute: (name: string, value: string) => {
-          if (name === "data-mode") mode = value;
+        setAttribute: (attribute: string, value: string) => {
+          if (attribute === "data-mode") mode = value;
         },
       },
     },

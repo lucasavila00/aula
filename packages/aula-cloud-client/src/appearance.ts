@@ -10,12 +10,12 @@ export type AppearanceChoice = "automatic" | PageMode;
 
 /** The setting, as the components read it (`useSyncExternalStore`) and change it. */
 export interface Appearance {
-  choice(): AppearanceChoice;
+  readonly choice: () => AppearanceChoice;
   /** The mode of the page now. */
-  mode(): PageMode;
-  choose(choice: AppearanceChoice): void;
+  readonly mode: () => PageMode;
+  readonly choose: (choice: AppearanceChoice) => void;
   /** Calls `changed` after each change of the choice or of the mode, until the function that it returns. */
-  subscribe(changed: () => void): () => void;
+  readonly subscribe: (changed: () => void) => () => void;
 }
 
 /** The key in the `localStorage` of the app origin. No key is Automatic. */
