@@ -6,8 +6,8 @@ import type { NarrationLanguage } from "@beff/aula";
 
 import parse from "../generated/parser.js";
 
-/** The part of a package.json that aula reads: how a package names its module and its
- * workspace packages, and its version when the CLI compares it to the project's. The
+/** The part of a package.json that aula reads: how a package names its module,
+ * and its version when the CLI compares it to the project's. The
  * `exports` value is read by `PackageExports` below, at the places that resolve it. */
 export interface PackageJson {
   name?: string | null | undefined;
@@ -15,7 +15,6 @@ export interface PackageJson {
   exports?: unknown | null | undefined;
   module?: string | null | undefined;
   main?: string | null | undefined;
-  workspaces?: string[] | null | undefined;
 }
 
 /** The `exports` field of a package.json: a target, a list of fallbacks, or a map of
@@ -25,7 +24,7 @@ export type PackageExports = string | null | PackageExports[] | { [key: string]:
 
 /** The `aula.json` a bundle was built from, as its synthetic entry exports it
  * (`__aulaJson`, `declaredEntryTree`): the file's display path, the `entry` and `theme` fields as
- * written, the display paths of both modules, whether the theme is a package specifier, the
+ * written, the display paths of both modules, the
  * language and the warnings-are-errors mode. A bundle may also be prebuilt or served, so its
  * record is parsed here, not read by hand. */
 export interface BundledAulaJson {
@@ -34,7 +33,6 @@ export interface BundledAulaJson {
   theme: string;
   entryPath: string;
   themePath: string;
-  themeIsPackage?: boolean | null | undefined;
   language: NarrationLanguage;
   warningsAreErrors: boolean;
 }

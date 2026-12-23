@@ -1,5 +1,5 @@
 import { AulaVideo, say } from "@beff/aula";
-import { makeCard } from "logo-kit";
+import { makeCard } from "../../shared/logo-kit/card.ts";
 import logo from "./brand/logo.svg";
 
 export default AulaVideo({

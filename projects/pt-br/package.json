@@ -1,14 +1,13 @@
 {
   "name": "aula-videos-pt-br",
   "private": true,
-  "description": "The real videos of aula in pt-BR: index.ts lists every video. The Pages build ships them under /pt-br/. The kit is its own package, in ../../examples/example-kit.",
+  "description": "The real videos of aula in pt-BR: index.ts lists every video. The Pages build ships them under /pt-br/.",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
     "@beff/aula": "workspace:*",
-    "@beff/aula-method": "workspace:*",
-    "example-kit": "workspace:*"
+    "@beff/aula-method": "workspace:*"
   }
 }

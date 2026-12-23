@@ -1,6 +1,6 @@
 import { AulaThumbnail } from "@beff/aula";
 
-import { kit } from "example-kit";
+import { kit } from "../../../examples/example-kit/index.ts";
 
 import { NAMES } from "./names.ts";
 

@@ -88,28 +88,28 @@ for package in $packages; do
 done
 
 # The CLI from its tarball, in an empty folder: an example with its kit, and the
-# theme of @beff/aula-method. The kit is a plain
-# folder here: its workspace dependency comes from the install.
+# theme of @beff/aula-method. The kit is next to the repository of the video.
 install=$(mktemp -d)
-cp -r fixtures/first-video examples/example-kit "$install/"
+mkdir "$install/fixtures" "$install/examples"
+cp -r fixtures/first-video "$install/fixtures/"
+cp -r examples/example-kit "$install/examples/"
 (
   cd "$install"
   echo '{ "private": true, "type": "module" }' > package.json
-  echo '{ "entry": "./index.ts", "theme": "./theme.ts", "language": "en" }' > first-video/aula.json
-  printf 'import { method } from "@beff/aula-method";\nexport default method;\n' > first-video/theme.ts
-  (cd example-kit && npm pkg delete dependencies)
-  npm install "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz" ./example-kit
-  cd first-video
+  echo '{ "entry": "./index.ts", "theme": "./theme.ts", "language": "en" }' > fixtures/first-video/aula.json
+  printf 'import { method } from "@beff/aula-method";\nexport default method;\n' > fixtures/first-video/theme.ts
+  npm install "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz"
+  cd fixtures/first-video
   npx aula check
   npx aula timeline
   # aula-cloud serves the player of @beff/aula-cli to the pages that the program builds: the two are the
   # same files.
-  npx aula build ../site
+  npx aula build ../../site
   node -e '
     const { readdirSync, readFileSync } = require("fs");
-    const { files } = JSON.parse(readFileSync("../node_modules/@beff/aula-cli/package.json", "utf8")).aulaPlayer;
-    const built = readdirSync("../site/aula-npm", { recursive: true, withFileTypes: true }).filter((e) => e.isFile());
-    const names = new Set(built.map((e) => `${e.parentPath}/${e.name}`.slice("../site/aula-npm/".length)));
+    const { files } = JSON.parse(readFileSync("../../node_modules/@beff/aula-cli/package.json", "utf8")).aulaPlayer;
+    const built = readdirSync("../../site/aula-npm", { recursive: true, withFileTypes: true }).filter((e) => e.isFile());
+    const names = new Set(built.map((e) => `${e.parentPath}/${e.name}`.slice("../../site/aula-npm/".length)));
     const other = [...names].filter((n) => !(n in files)).concat(Object.keys(files).filter((n) => !names.has(n)));
     if (other.length > 0) throw new Error(`the player of the program is not the player of the package: ${other.join(", ")}`);
   '

@@ -1,5 +1,5 @@
 import { AulaThumbnail, m } from "@beff/aula";
-import { kit } from "example-kit";
+import { kit } from "../../../examples/example-kit/index.ts";
 
 import { PIC, edge, picture, pixelGrid, treeNode } from "./parts.ts";
 

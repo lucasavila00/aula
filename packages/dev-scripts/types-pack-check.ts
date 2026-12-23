@@ -10,7 +10,7 @@
 // - No comment of a declaration of @beff/aula has an issue number or names a private package.
 // - `tsc --noEmit` passes on fixtures/kit-logo (a `AulaSeries` index, a kit that imports
 //   `type FontFile`) and on example-kit, with `@beff/aula` and `@beff/aula-method` from the
-//   tarballs, not the sources (example-kit imports `rules` from `@beff/aula-method`).
+//   tarballs, not the sources (the theme of kit-logo is from `@beff/aula-method`).
 // - `tsc --noEmit` passes on a chapter with the `lib` of es2022, no `@types/node` and no
 //   `skipLibCheck`: the types of @beff/aula bring `Disposable` themselves. In it, `new` of a
 //   Mobject or of a scene is a type error.
@@ -24,7 +24,6 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
@@ -52,8 +51,7 @@ if (process.env.METHOD_TGZ == null) {
   execFileSync("pnpm", ["pack", "--out", methodTgz], { cwd: METHOD, stdio: ["ignore", "ignore", "inherit"] });
 }
 
-// A user project: the packed @beff/aula and @beff/aula-method in node_modules, the example kits
-// next to it.
+// A user project: the packed @beff/aula and @beff/aula-method in node_modules, and the example kits.
 const app = join(temp, "app");
 const modules = join(app, "node_modules");
 mkdirSync(join(modules, "@beff"), { recursive: true });
@@ -66,10 +64,9 @@ mkdirSync(methodFolder, { recursive: true });
 execFileSync("tar", ["-xzf", methodTgz, "-C", methodFolder]);
 cpSync(join(methodFolder, "package"), join(modules, "@beff/aula-method"), { recursive: true });
 const noModules = (from: string): boolean => !from.includes("node_modules");
-cpSync(join(ROOT, "fixtures/kit-logo"), join(app, "kit-logo"), { recursive: true, filter: noModules });
-cpSync(join(ROOT, "examples/example-kit"), join(app, "example-kit"), { recursive: true, filter: noModules });
-symlinkSync(join(app, "kit-logo/logo-kit"), join(modules, "logo-kit"));
-symlinkSync(join(app, "example-kit"), join(modules, "example-kit"));
+cpSync(join(ROOT, "fixtures/kit-logo"), join(app, "fixtures/kit-logo"), { recursive: true, filter: noModules });
+cpSync(join(ROOT, "fixtures/shared"), join(app, "fixtures/shared"), { recursive: true, filter: noModules });
+cpSync(join(ROOT, "examples/example-kit"), join(app, "examples/example-kit"), { recursive: true, filter: noModules });
 
 const problems: string[] = [];
 
@@ -241,7 +238,7 @@ writeFileSync(
         allowImportingTsExtensions: true,
         noEmit: true,
       },
-      include: ["kit-logo/**/*.ts", "example-kit/index.ts"],
+      include: ["fixtures/**/*.ts", "examples/**/*.ts"],
     },
     null,
     2,

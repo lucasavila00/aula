@@ -27,10 +27,7 @@
     "fixtures": {
       "entry": ["**/*.ts"],
     },
-    "fixtures/kit-logo/logo-kit": {
-      "entry": ["**/*.ts"],
-    },
-    "examples/*": {
+    "examples": {
       "entry": ["**/*.ts"],
     },
     "packages/dev-scripts": {

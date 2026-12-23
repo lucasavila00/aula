@@ -1,7 +1,7 @@
 import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
-import { kit } from "example-kit";
+import { kit } from "../../../examples/example-kit/index.ts";
 
 const { agent, aulaBox, browser, finding } = kit.request;
 const { arrow, label, timelineColumn } = kit.aula;

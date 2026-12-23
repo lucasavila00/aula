@@ -44,14 +44,6 @@ function diskTree(): Tree {
   };
   return {
     read: async (file) => (kind(file) === "file" ? fs.readFile(at(file), "utf8") : null),
-    list: async (sub) => {
-      if (kind(sub) !== "folder") return [];
-      const entries = await fs.readdir(at(sub), { withFileTypes: true });
-      return entries
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => entry.name)
-        .toSorted();
-    },
   };
 }
 
@@ -95,7 +87,6 @@ export async function loadFixtures(
     themeWritten: json.theme,
     entryPath: rel(json.entry),
     themePath: rel(json.theme),
-    themeIsPackage: false,
     language,
     warningsAreErrors: false,
   };

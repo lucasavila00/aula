@@ -1,5 +1,5 @@
 import { AulaVideo, m, say } from "@beff/aula";
-import { theme } from "example-kit";
+import { theme } from "../../../examples/example-kit/index.ts";
 
 // Its theme turns the article off (#1261): its player has no view switch, and the site has no
 // article page for it.

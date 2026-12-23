@@ -1,5 +1,5 @@
 import { AulaVideo, say } from "@beff/aula";
-import { theme } from "example-kit";
+import { theme } from "../../examples/example-kit/index.ts";
 
 // Un video de ejemplo en español latinoamericano: la raíz propia de este ejemplo declara
 // `"language": "es"` en su `aula.json`, y narra con la voz aula-voice de es. El idioma de

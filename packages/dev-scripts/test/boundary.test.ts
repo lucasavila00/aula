@@ -4,7 +4,8 @@
 //   `@beff/*` and other workspace dependencies of its package.json and from the import lines of
 //   its sources. A relative import that leaves its package counts as an import of the package
 //   where it lands. Tooling may import any package, and no other package imports tooling;
-// - only tooling reaches into another package by a relative path: the others import its entry;
+// - only tooling reaches into another package by a relative path: the others import its entry. A kit in
+//   examples/ is a module, so each video imports it by its path;
 // - an import of a package names an entry of its `exports` (`.`, `./program`): no other subpath;
 // - `@beff/aula` holds the global of the open run, private to it: no source of another package
 //   reads it. Every other package gets the engine from the bag (`getEngineMemoized` or `getEngine`),
@@ -52,7 +53,7 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/aula-ui": "core",
   "packages/aula-inertia": "core",
   "packages/aula-method": "userspace",
-  "examples/example-kit": "userspace",
+  examples: "userspace",
   "projects/en": "userspace",
   "projects/pt-br": "userspace",
   "projects/es": "userspace",
@@ -121,7 +122,7 @@ test("the check sees the imports of the packages", () => {
   expect(all).toContain("packages/aula-cli -> packages/aula-video");
   expect(all).toContain("packages/aula-player -> packages/aula-project");
   expect(all).toContain("packages/aula-cloud-client -> packages/aula-engine");
-  expect(all).toContain("fixtures -> examples/example-kit");
+  expect(all).toContain("fixtures -> examples");
 });
 
 /** The spec of an import line of `where` (`<file>: <spec>`), or null for a package.json. */
@@ -130,9 +131,10 @@ function specOf(where: string): string | null | undefined {
   return at < 0 ? null : where.slice(at + 2);
 }
 
-test("only tooling reaches into another package by a relative path", () => {
+test("only tooling reaches into another package by a relative path, but for a kit", () => {
   const bad = EDGES.filter(
-    ({ from, to, where }) => LAYERS[from] !== "tooling" && to !== OUTSIDE && (specOf(where)?.startsWith(".") ?? false),
+    ({ from, to, where }) =>
+      LAYERS[from] !== "tooling" && to !== OUTSIDE && to !== "examples" && (specOf(where)?.startsWith(".") ?? false),
   );
   expect(bad.map(({ where }) => where)).toEqual([]);
 });

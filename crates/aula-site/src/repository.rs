@@ -21,15 +21,13 @@ pub struct RepositoryInput {
     pub entry: String,
     /// The `entry` field, as written.
     pub entry_written: String,
-    /// The theme module, absolute; none for a package specifier.
-    pub theme: Option<String>,
+    /// The theme module, absolute.
+    pub theme: String,
     /// The `theme` field, as written.
     pub theme_written: String,
-    /// The `theme` field when it is a package specifier.
-    pub theme_specifier: Option<String>,
     /// True when the entry module exists.
     pub entry_exists: bool,
-    /// True when the theme module exists; not read when `theme` is none.
+    /// True when the theme module exists.
     pub theme_exists: bool,
 }
 
@@ -41,12 +39,12 @@ pub struct RepositoryPlan {
     pub tree_root: String,
     /// The path of the entry module from `tree_root`, with `/`.
     pub entry_path: String,
-    /// The path of the theme module from `tree_root` with `/`, or its package specifier as written.
+    /// The path of the theme module from `tree_root`, with `/`.
     pub theme_path: String,
     /// The display path of the entry module from `repository`.
     pub entry_name: String,
     /// The `bad-entry` diagnostic of the first module that does not exist, in the order entry, then
-    /// theme; a theme package specifier is not checked.
+    /// theme.
     #[ts(type = "Diagnostic | null")]
     pub missing: Option<Diagnostic>,
 }
@@ -62,50 +60,22 @@ pub fn plan(input: &RepositoryInput) -> RepositoryPlan {
     let repository = resolve("/", &input.repository);
     let folder = resolve("/", &input.folder);
     let entry = resolve("/", &input.entry);
-    let theme = input.theme.as_ref().map(|theme| resolve("/", theme));
+    let theme = resolve("/", &input.theme);
     let tree_root =
         if relative(&repository, &folder).starts_with("..") { folder } else { repository.clone() };
     let entry_name = name_from(&repository, &entry);
-    let theme_path = match (&input.theme_specifier, &theme) {
-        (Some(specifier), _) => specifier.clone(),
-        (None, Some(theme)) => relative(&tree_root, theme),
-        (None, None) => input.theme_written.clone(),
+    let missing =
+        |kind, written: &str, name: &str| Some(missing_module(&input.shown, kind, written, name));
+    let missing = if !input.entry_exists {
+        missing(ModuleKind::Entry, &input.entry_written, &entry_name)
+    } else if !input.theme_exists {
+        missing(ModuleKind::Theme, &input.theme_written, &name_from(&repository, &theme))
+    } else {
+        None
     };
-    let missing = |kind, written: &str, name: &str| {
-        Some(missing_module(&input.shown, kind, written, Some(name)))
-    };
-    let missing = match &theme {
-        _ if !input.entry_exists => missing(ModuleKind::Entry, &input.entry_written, &entry_name),
-        Some(theme) if !input.theme_exists => {
-            missing(ModuleKind::Theme, &input.theme_written, &name_from(&repository, theme))
-        }
-        _ => None,
-    };
+    let theme_path = relative(&tree_root, &theme);
     let entry_path = relative(&tree_root, &entry);
     RepositoryPlan { tree_root, entry_path, theme_path, entry_name, missing }
-}
-
-/// The `bad-entry` diagnostic of a repository whose bundle failed because its `theme` package
-/// specifier (`theme_specifier`) could not be found: one of `errors` names it as missing, or has its
-/// place at line 1 of the synthetic repository entry (`aula-entry.ts`). None when the theme is not a
-/// package specifier or no error is about it.
-pub fn theme_error(
-    errors: &[Diagnostic],
-    shown: &str,
-    theme_written: &str,
-    theme_specifier: Option<&str>,
-) -> Option<Diagnostic> {
-    let specifier = theme_specifier?;
-    let missing = format!(
-        "cannot find the package \"{specifier}\" in node_modules or the workspace packages"
-    );
-    let at_repository_entry = |d: &Diagnostic| {
-        d.location.as_ref().is_some_and(|at| at.file == "aula-entry.ts" && at.line == 1)
-    };
-    errors
-        .iter()
-        .any(|d| d.message == missing || at_repository_entry(d))
-        .then(|| missing_module(shown, ModuleKind::Theme, theme_written, None))
 }
 
 #[cfg(test)]
@@ -119,9 +89,8 @@ mod tests {
             folder: "/work/videos/en".into(),
             entry: "/work/videos/en/index.ts".into(),
             entry_written: "./index.ts".into(),
-            theme: Some("/work/videos/en/theme.ts".into()),
+            theme: "/work/videos/en/theme.ts".into(),
             theme_written: "./theme.ts".into(),
-            theme_specifier: None,
             entry_exists,
             theme_exists,
         }
@@ -158,34 +127,5 @@ mod tests {
         assert_eq!(outside.tree_root, "/work/videos/en");
         assert_eq!(outside.entry_path, "index.ts");
         assert_eq!(outside.entry_name, "../work/videos/en/index.ts");
-    }
-
-    #[test]
-    fn the_plan_keeps_a_theme_specifier() {
-        let specifier = plan(&RepositoryInput {
-            theme: None,
-            theme_written: "my-kit/theme".into(),
-            theme_specifier: Some("my-kit/theme".into()),
-            ..input(true, true)
-        });
-        assert_eq!(specifier.theme_path, "my-kit/theme");
-        assert!(specifier.missing.is_none());
-    }
-
-    #[test]
-    fn the_error_of_a_missing_theme_package_names_aula_json() {
-        let error = Diagnostic::error(
-            r#"cannot find the package "missing-kit/theme" in node_modules or the workspace packages"#,
-        );
-        let written = "missing-kit/theme";
-        let found =
-            theme_error(std::slice::from_ref(&error), "aula.json", written, Some(written)).unwrap();
-        assert_eq!(found.code.as_deref(), Some("bad-entry"));
-        assert_eq!(
-            found.message,
-            r#"aula.json declares theme "missing-kit/theme", but it does not exist"#
-        );
-        assert!(theme_error(&[], "aula.json", written, Some(written)).is_none());
-        assert!(theme_error(&[error], "aula.json", "./theme.ts", None).is_none());
     }
 }

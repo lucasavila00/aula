@@ -63,10 +63,7 @@ test("bundleGraph gives each part with what loads with it, and the import statem
 });
 
 /** A checkout in memory. */
-const tree = (files: Record<string, string>, folders: Record<string, string[]>): Tree => ({
-  read: (path) => Promise.resolve(files[path]),
-  list: (folder) => Promise.resolve(folders[folder] ?? []),
-});
+const tree = (files: Record<string, string>): Tree => ({ read: (path) => Promise.resolve(files[path]) });
 
 const files = {
   "videos/index.ts": [
@@ -75,7 +72,7 @@ const files = {
     `export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "t", music: false, title: say\`T\`, chapters: [first] });`,
   ].join("\n"),
   "videos/first.ts": [
-    `import { kit } from "example-kit";`,
+    `import { kit } from "provided-lib";`,
     `import { helper } from "../shared/helper";`,
     `type Unused = { a: number };`,
     `export default function first(x: number): number {`,
@@ -99,12 +96,12 @@ async function bundledTree(t: Tree, entry: string): Promise<Bundle> {
 const entryCode = (out: { entry: string; files: readonly { path: string; code: string }[] }): string =>
   out.files.find((file) => file.path === out.entry)?.code ?? "";
 
-const imports = { "@beff/aula": "https://pages.test/assets/aula.js", "example-kit": "blob:https://pages.test/kit" };
+const imports = { "@beff/aula": "https://pages.test/assets/aula.js", "provided-lib": "blob:https://pages.test/kit" };
 
 describe("bundle", () => {
   test("follows relative imports, strips types and keeps the import map external", async () => {
     await using _run = await videoRun(await pageEngine());
-    const out = await bundledTree(tree(files, {}), "videos/index.ts");
+    const out = await bundledTree(tree(files), "videos/index.ts");
     const code = entryCode(out);
     expect(code).toContain(`from "https://pages.test/assets/aula.js"`);
     expect(code).toContain(`from "blob:https://pages.test/kit"`);
@@ -126,7 +123,7 @@ describe("bundle", () => {
   test("a syntax error names the original place", async () => {
     await using _run = await videoRun(await pageEngine());
     const broken = { ...files, "videos/first.ts": "export default (;\n" };
-    expect(await bundle(bundling, tree(broken, {}), "videos/index.ts", imports)).toMatchObject({
+    expect(await bundle(bundling, tree(broken), "videos/index.ts", imports)).toMatchObject({
       _tag: "Left",
       left: [
         {
@@ -148,16 +145,16 @@ describe("bundle", () => {
       }),
       "node_modules/@scope/lib/esm/runtime.js": "export const x = 42;\n",
     };
-    const out = await bundledTree(tree(other, {}), "videos/index.ts");
+    const out = await bundledTree(tree(other), "videos/index.ts");
     expect(entryCode(out)).toContain("42");
     const missing = { ...files, "videos/first.ts": `import x from "lodash";\nexport default x;\n` };
-    expect(await bundle(bundling, tree(missing, {}), "videos/index.ts", imports)).toMatchObject({
+    expect(await bundle(bundling, tree(missing), "videos/index.ts", imports)).toMatchObject({
       _tag: "Left",
       left: [
         {
           code: "bundle-error",
           location: { file: "videos/first.ts", line: 1, col: 15 },
-          message: 'cannot find the package "lodash" in node_modules or the workspace packages',
+          message: 'cannot find the package "lodash" in node_modules',
         },
       ],
     });
@@ -165,32 +162,15 @@ describe("bundle", () => {
 });
 
 describe("resolvePackage", () => {
-  test("finds a workspace package by name and its export", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const workspace = tree(
-      {
-        "pnpm-workspace.yaml": "packages:\n  - packages/*\n",
-        "packages/kit/package.json": JSON.stringify({ name: "example-kit", exports: { ".": "./index.ts" } }),
-        "packages/other/package.json": JSON.stringify({ name: "other" }),
-      },
-      { packages: ["other", "kit"] },
-    );
-    expect(await resolvePackage(workspace, "example-kit", "fixtures/a/index.ts")).toBe("packages/kit/index.ts");
-    expect(await resolvePackage(workspace, "missing", "fixtures/a/index.ts")).toBeNull();
-  });
-
   test("an exports target that is a list, and a main with no exports or module", async () => {
     await using _run = await videoRun(await pageEngine());
-    const t = tree(
-      {
-        "node_modules/listed/package.json": JSON.stringify({
-          name: "listed",
-          exports: { ".": ["./first.js", "./second.js"], "./theme": { import: ["./theme.mjs"] } },
-        }),
-        "node_modules/plain/package.json": JSON.stringify({ name: "plain", main: "./main.cjs" }),
-      },
-      {},
-    );
+    const t = tree({
+      "node_modules/listed/package.json": JSON.stringify({
+        name: "listed",
+        exports: { ".": ["./first.js", "./second.js"], "./theme": { import: ["./theme.mjs"] } },
+      }),
+      "node_modules/plain/package.json": JSON.stringify({ name: "plain", main: "./main.cjs" }),
+    });
     expect(await resolvePackage(t, "listed", "index.ts")).toBe("node_modules/listed/first.js");
     expect(await resolvePackage(t, "listed/theme", "index.ts")).toBe("node_modules/listed/theme.mjs");
     expect(await resolvePackage(t, "plain", "index.ts")).toBe("node_modules/plain/main.cjs");
@@ -198,13 +178,10 @@ describe("resolvePackage", () => {
 
   test("a package that gives no target is an error naming its package.json, as is a bad exports", async () => {
     await using _run = await videoRun(await pageEngine());
-    const t = tree(
-      {
-        "node_modules/empty/package.json": JSON.stringify({ name: "empty" }),
-        "node_modules/broken/package.json": JSON.stringify({ name: "broken", exports: { ".": 3 } }),
-      },
-      {},
-    );
+    const t = tree({
+      "node_modules/empty/package.json": JSON.stringify({ name: "empty" }),
+      "node_modules/broken/package.json": JSON.stringify({ name: "broken", exports: { ".": 3 } }),
+    });
     await expect(resolvePackage(t, "empty", "index.ts")).rejects.toThrow(
       `node_modules/empty/package.json gives no target for "."`,
     );
@@ -214,64 +191,33 @@ describe("resolvePackage", () => {
   });
 });
 
-describe("packages of a nested video", () => {
-  test("a video in a section finds its packages: node_modules of the repository, and the workspace packages", async () => {
+describe("a module out of the folder of the tree", () => {
+  test("a kit next to the repository, with its picture and a package of its own folder", async () => {
     await using _run = await videoRun(await pageEngine());
-    const t = tree(
-      {
-        "pnpm-workspace.yaml": "packages:\n  - packages/*\n",
-        "packages/kit/package.json": JSON.stringify({ name: "example-kit", exports: { ".": "./index.ts" } }),
-        "node_modules/lib/package.json": JSON.stringify({ name: "lib", module: "lib.js" }),
-      },
-      { packages: ["kit"] },
-    );
-    const importer = "02-basics/01-rows/index.ts";
-    expect(await resolvePackage(t, "example-kit", importer)).toBe("packages/kit/index.ts");
-    expect(await resolvePackage(t, "lib", importer)).toBe("node_modules/lib/lib.js");
-  });
-});
-
-describe("a package that is a link (#1072)", () => {
-  const linked = {
-    "index.ts": `import { logo } from "kit";\nexport default logo;\n`,
-    "kit/package.json": JSON.stringify({ name: "kit", exports: "./index.ts" }),
-    "kit/index.ts": `export const logo = "logo";\n`,
-    "node_modules/kit/package.json": JSON.stringify({ name: "kit", exports: "./index.ts" }),
-    "node_modules/kit/index.ts": `export const logo = "logo";\n`,
-  };
-
-  test("a link to a folder in the repository has the real path of the folder, and the bundle names its package", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const t: Tree = {
-      ...tree(linked, {}),
-      real: (folder) => Promise.resolve(folder === "node_modules/kit" ? "kit" : null),
-    };
-    expect(await resolvePackage(t, "kit", "index.ts")).toBe("kit/index.ts");
-    const out = await bundleRepository(bundling, t, "repository", "index.ts");
-    if (out._tag !== "Right") throw new Error("the bundle failed");
-    expect(out.right.inputs.toSorted()).toEqual(["index.ts", "kit/index.ts"]);
-  });
-
-  test("a package with no real folder in the repository keeps node_modules/<name>/<path>", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const t: Tree = { ...tree(linked, {}), real: () => Promise.resolve(null) };
-    expect(await resolvePackage(t, "kit", "index.ts")).toBe("node_modules/kit/index.ts");
-    const out = await bundleRepository(bundling, t, "repository", "index.ts");
-    if (out._tag !== "Right") throw new Error("the bundle failed");
-    expect(out.right.inputs.toSorted()).toEqual(["index.ts", "node_modules/kit/index.ts"]);
+    const t = tree({
+      "videos/index.ts": `import { kit } from "../../../kits/mine/index.ts";\nexport default kit;\n`,
+      "../../kits/mine/index.ts": `import logo from "./logo.svg";\nimport { x } from "lib";\nexport const kit = [logo, x];\n`,
+      "../../kits/mine/logo.svg": "<svg/>",
+      "../../node_modules/lib/package.json": JSON.stringify({ name: "lib", main: "lib.js" }),
+      "../../node_modules/lib/lib.js": "export const x = 42;\n",
+    });
+    const out = await bundledTree(t, "videos/index.ts");
+    expect(out.inputs.toSorted()).toEqual([
+      "../../kits/mine/index.ts",
+      "../../kits/mine/logo.svg",
+      "../../node_modules/lib/lib.js",
+      "videos/index.ts",
+    ]);
   });
 });
 
 describe("the import of a file (#1127)", () => {
   test("is its asset: the file by its path from the root of the tree, and an input of the bundle", async () => {
     await using _run = await videoRun(await pageEngine());
-    const t = tree(
-      {
-        "video/index.ts": `import logo from "./pictures/logo.svg";\nexport default logo;\n`,
-        "video/pictures/logo.svg": "<svg/>",
-      },
-      {},
-    );
+    const t = tree({
+      "video/index.ts": `import logo from "./pictures/logo.svg";\nexport default logo;\n`,
+      "video/pictures/logo.svg": "<svg/>",
+    });
     const out = await bundledTree(t, "video/index.ts");
     expect(out.inputs.toSorted()).toEqual(["video/index.ts", "video/pictures/logo.svg"]);
     const module: unknown = await import(`data:text/javascript,${encodeURIComponent(entryCode(out))}`);
@@ -282,12 +228,9 @@ describe("the import of a file (#1127)", () => {
 
   test("a file that is not there is an error at the line of its import, with the fix", async () => {
     await using _run = await videoRun(await pageEngine());
-    const t = tree(
-      {
-        "video/index.ts": `export const a = 1;\nimport gone from "./pictures/gone.png";\nexport default gone;\n`,
-      },
-      {},
-    );
+    const t = tree({
+      "video/index.ts": `export const a = 1;\nimport gone from "./pictures/gone.png";\nexport default gone;\n`,
+    });
     const out = await bundle(bundling, t, "video/index.ts", imports);
     expect(out).toMatchObject({
       _tag: "Left",
@@ -304,13 +247,10 @@ describe("the import of a file (#1127)", () => {
 
   test("a file that is neither a module nor a file of a scene is an error at its import", async () => {
     await using _run = await videoRun(await pageEngine());
-    const t = tree(
-      {
-        "video/index.ts": `import notes from "./notes.txt";\nexport default notes;\n`,
-        "video/notes.txt": "notes",
-      },
-      {},
-    );
+    const t = tree({
+      "video/index.ts": `import notes from "./notes.txt";\nexport default notes;\n`,
+      "video/notes.txt": "notes",
+    });
     const out = await bundle(bundling, t, "video/index.ts", imports);
     expect(out).toMatchObject({
       _tag: "Left",
@@ -329,25 +269,22 @@ describe("the import of a file (#1127)", () => {
 describe("bundleRepository", () => {
   test("a tree with no entry module is an error that names it", async () => {
     await using _run = await videoRun(await pageEngine());
-    await expect(
-      bundleRepository(bundling, tree({ "a/video.ts": "" }, { "": ["a"] }), "repo", "video.ts"),
-    ).rejects.toThrow("no video.ts in repo");
+    await expect(bundleRepository(bundling, tree({ "a/video.ts": "" }), "repo", "video.ts")).rejects.toThrow(
+      "no video.ts in repo",
+    );
   });
 
   test("produces a canonical RepositoryBundle with placeholder externals", async () => {
     await using _run = await videoRun(await pageEngine());
-    const t = tree(
-      {
-        "index.ts": `import demo from "./01-demo/index.ts";\nexport default demo;\n`,
-        "01-demo/index.ts": [
-          `import { AulaVideo, m } from "@beff/aula";`,
-          `const note = 'example: import { AulaVideo } from "@beff/aula"';`,
-          `export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "demo", music: false, title: note, chapters: [] });`,
-        ].join("\n"),
-        "01-demo/thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.Circle());\n`,
-      },
-      {},
-    );
+    const t = tree({
+      "index.ts": `import demo from "./01-demo/index.ts";\nexport default demo;\n`,
+      "01-demo/index.ts": [
+        `import { AulaVideo, m } from "@beff/aula";`,
+        `const note = 'example: import { AulaVideo } from "@beff/aula"';`,
+        `export default AulaVideo({ thumbnail: () => import("./thumbnail.ts"), id: "demo", music: false, title: note, chapters: [] });`,
+      ].join("\n"),
+      "01-demo/thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.Circle());\n`,
+    });
     const out = await bundleRepository(bundling, t, "course", "index.ts");
     expect(out._tag).toBe("Right");
     if (out._tag !== "Right") return;

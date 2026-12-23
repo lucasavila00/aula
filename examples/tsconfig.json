@@ -1,5 +1,5 @@
 {
-  "extends": "../../tsconfig.video.json",
+  "extends": "../tsconfig.video.json",
   "include": ["**/*.ts"],
   "exclude": ["node_modules"]
 }

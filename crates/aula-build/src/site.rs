@@ -20,7 +20,6 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     let site = v8::Object::new(scope);
     method(scope, site, "aulaJson", aula_json);
     method(scope, site, "planRepository", plan_repository);
-    method(scope, site, "repositoryThemeError", repository_theme_error);
     method(scope, site, "runVoice", run_voice);
     method(scope, site, "unprepared", unprepared);
     method(scope, site, "linkBundle", link_bundle);
@@ -89,15 +88,6 @@ fn plan_repository(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) 
     let input = arguments::<(repository::RepositoryInput,)>(scope, &args, 1, "site.planRepository");
     let Some((input,)) = input else { return };
     answer(scope, given, &repository::plan(&input));
-}
-
-/// `repositoryThemeError(errors, shown, themeWritten, themeSpecifier)`: the error, or null.
-fn repository_theme_error(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    type Input = (Vec<Diagnostic>, String, String, Option<String>);
-    let input = arguments::<Input>(scope, &args, 4, "site.repositoryThemeError");
-    let Some((errors, shown, written, specifier)) = input else { return };
-    let error = repository::theme_error(&errors, &shown, &written, specifier.as_deref());
-    answer(scope, given, &error);
 }
 
 /// `runVoice(given, recommended, language, hosted)`: the id of the voice and its notice, or why it cannot
