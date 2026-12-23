@@ -4,6 +4,8 @@
 // the player.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
+import { userEvent, within } from "storybook/test";
+
 import { Video } from "../../../aula-cloud-client/src/pages.tsx";
 import { markup } from "../../../aula-player/src/markup.ts";
 import { uiStrings } from "../../../aula-player/src/ui-catalog/index.ts";
@@ -56,6 +58,14 @@ export const OfPublishedDraft: Story = { args: videoOfPublishedDraft, play: pain
 export const OfClosedDraft: Story = { args: videoOfClosedDraft, play: paintPlayer };
 /** The comments below the video: the first one lost its sentence. */
 export const Comments: Story = { args: videoComments, play: paintPlayer };
+/** The dialog that closes a comment with an answer. */
+export const CloseCommentOpen: Story = {
+  args: videoComments,
+  play: async ({ canvasElement }) => {
+    const [button] = within(canvasElement).getAllByRole("button", { name: "Close" });
+    if (button != null) await userEvent.click(button);
+  },
+};
 export const LongNames: Story = { args: videoLongNames };
 
 export const Wide: Story = {
