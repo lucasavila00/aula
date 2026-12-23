@@ -69,7 +69,7 @@ pub async fn drafts(
     let versions = project.versions()?;
     let names = app.server.draft_names(&project.id).await?;
     let mut branches = Vec::new();
-    for (branch, head) in project.refs.branches().filter(|(branch, _)| *branch != "main") {
+    for (branch, head) in project.drafts() {
         let builds = app.server.builds_of(&project.id, head.as_str()).await?;
         let commit = reading(|| project.commit(head))?;
         let time = commit.map(|commit| iso_time(commit.author.time)).unwrap_or_default();
@@ -84,7 +84,7 @@ pub async fn drafts(
     }
     // The branches are in the order of their names, and the sort keeps it for the same time.
     branches.sort_by(|a, b| b.time.cmp(&a.time));
-    let head = view.head_of(&project).await?;
+    let head = view.head_of(&project, &versions).await?;
     Ok(BranchesProps { bar: view.bar_of_project(), project: head, branches })
 }
 
