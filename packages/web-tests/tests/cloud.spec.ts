@@ -639,6 +639,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "npm ci",
       "@beff/aula-cli in the dependencies",
       'The language of this app, en, as the "language" of aula.json',
+      // How to make a video file.
+      "npx aula export <file.mp4>",
+      "npx aula export --help",
       // How long a build takes.
       "call list again after about 15 seconds",
       // The build has no Internet.
