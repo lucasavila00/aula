@@ -1,8 +1,27 @@
 -- docs/contracts/stored-data.md says what each column means.
 
+-- A project has an id that never changes and one or more addresses.
+CREATE TABLE projects (
+  -- A UUID.
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL,
+  -- NULL for a project that is not archived.
+  archived_by TEXT,
+  archived_at TEXT
+);
+
+CREATE TABLE project_addresses (
+  -- The primary key: an address opens one project only.
+  address TEXT PRIMARY KEY NOT NULL,
+  project TEXT NOT NULL REFERENCES projects (id),
+  main INTEGER NOT NULL CHECK (main IN (0, 1))
+);
+-- A project has one main address.
+CREATE UNIQUE INDEX project_addresses_main ON project_addresses (project) WHERE main = 1;
+
 CREATE TABLE builds (
   id TEXT PRIMARY KEY NOT NULL,
-  repository TEXT NOT NULL,
+  project TEXT NOT NULL,
   branch TEXT NOT NULL,
   "commit" TEXT NOT NULL,
   n INTEGER NOT NULL,
@@ -16,27 +35,16 @@ CREATE TABLE builds (
   ended_at TEXT,
   warnings INTEGER NOT NULL DEFAULT 0
 );
-CREATE UNIQUE INDEX builds_commit_n ON builds (repository, "commit", n);
-CREATE INDEX builds_repository_created_at ON builds (repository, created_at);
+CREATE UNIQUE INDEX builds_commit_n ON builds (project, "commit", n);
+CREATE INDEX builds_project_created_at ON builds (project, created_at);
 CREATE INDEX builds_pushed_by_queued_at ON builds (pushed_by, queued_at);
 CREATE INDEX builds_site ON builds (site);
 
-CREATE TABLE archived_repositories (
-  repository TEXT PRIMARY KEY NOT NULL,
-  archived_by TEXT NOT NULL,
-  archived_at TEXT NOT NULL
-);
-
-CREATE TABLE repository_names (
-  repository TEXT PRIMARY KEY NOT NULL,
-  name TEXT NOT NULL
-);
-
 CREATE TABLE drafts (
-  repository TEXT NOT NULL,
+  project TEXT NOT NULL,
   branch TEXT NOT NULL,
   name TEXT NOT NULL,
-  PRIMARY KEY (repository, branch)
+  PRIMARY KEY (project, branch)
 );
 
 -- One row for each action of a person or an agent in a project. A higher id is a newer action.
@@ -127,7 +135,7 @@ CREATE INDEX oauth_tokens_grant ON oauth_tokens ("grant");
 CREATE TABLE git_tokens (
   id TEXT PRIMARY KEY NOT NULL,
   sign_in INTEGER NOT NULL REFERENCES sign_ins (id) ON DELETE CASCADE,
-  repository TEXT NOT NULL,
+  project TEXT NOT NULL,
   expires_at INTEGER NOT NULL
 );
 CREATE INDEX git_tokens_sign_in ON git_tokens (sign_in);
