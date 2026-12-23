@@ -226,7 +226,7 @@ async fn built(
     Ok(Err(why.to_owned()))
 }
 
-/// Writes a comment on a sentence of a version.
+/// Writes a comment on a sentence of a version. The page `back` shows that the text is missing.
 pub async fn write_comment(
     app: WebApp,
     request: Request,
@@ -238,7 +238,7 @@ pub async fn write_comment(
     let back = page_of(&app, &back)?;
     let text = text.trim();
     if text.is_empty() {
-        return Err(bad("a comment needs a text"));
+        return Ok(page_again(back, &json!({ "text": "Write the comment." })));
     }
     let versions = project.versions()?;
     let commit = CommitId::parse(&commit).filter(|commit| version_at(&versions, commit).is_some());

@@ -13,6 +13,7 @@ import { uiStrings } from "../../../aula-player/src/ui-catalog/index.ts";
 import {
   videoAlone,
   videoComments,
+  videoCommentsOfDraft,
   videoLongNames,
   videoOfClosedDraft,
   videoOfOpenDraft,
@@ -59,6 +60,8 @@ export const OfPublishedDraft: Story = { args: videoOfPublishedDraft, play: pain
 export const OfClosedDraft: Story = { args: videoOfClosedDraft, play: paintPlayer };
 /** The comments below the video: the first one lost its sentence. */
 export const Comments: Story = { args: videoComments, play: paintPlayer };
+/** The comments on the video of a draft: the draft fixes the first one. */
+export const CommentsOfDraft: Story = { args: videoCommentsOfDraft, play: paintPlayer };
 /** The dialog that closes a comment with an answer. */
 export const CloseCommentOpen: Story = {
   args: videoComments,

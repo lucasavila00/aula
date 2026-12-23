@@ -845,6 +845,27 @@ data! {
         /// Its time in the video. `null`: the time is not known.
         pub seconds: Option<f64>,
     }
+    /// An open comment on the page of a video.
+    pub struct VideoComment {
+        #[serde(flatten)]
+        pub comment: OpenComment,
+        /// The draft of the page fixes it.
+        pub fixed: bool,
+    }
+    /// A sentence of a video: a paragraph of narration.
+    pub struct VideoSentence {
+        /// The id of its chapter.
+        pub chapter: String,
+        /// The number of its chapter. The first is 1.
+        pub chapter_number: usize,
+        /// The title of its chapter.
+        pub title: String,
+        /// Its number in the chapter. The first is 1.
+        pub number: usize,
+        /// Its time in the video. Null: the time is not known.
+        pub seconds: Option<f64>,
+        pub text: String,
+    }
     /// The `structuredContent` of the tool `comments`.
     #[derive(JsonSchema)]
     pub struct ProjectComments {
@@ -927,6 +948,8 @@ data! {
         pub connector: String,
         pub kind: SiteRoot,
         pub series: Vec<Series>,
+        /// The open comments whose video is not in the published version, the oldest first.
+        pub comments: Vec<Comment>,
     }
     /// The Drafts tab of a project: every draft, newest first.
     pub struct BranchesProps {
@@ -1118,14 +1141,20 @@ data! {
     pub struct VideoProps {
         pub bar: TopBarData,
         pub address: String,
+        /// The commit of the build of the page.
+        pub commit: String,
+        /// The id of the video.
+        pub video: String,
         pub title: String,
         /// The URL of the frame, with a single-use grant when the install or the visitor needs one.
         pub frame: String,
         /// The playlist of the video in the build of the page. Null for a project of one video.
         pub playlist: Option<VideoPlaylist>,
+        /// The sentences of the video, in order.
+        pub sentences: Vec<VideoSentence>,
         /// The open comments of the video, in the order of the video. Those whose sentence is not in this
         /// version are first.
-        pub comments: Vec<OpenComment>,
+        pub comments: Vec<VideoComment>,
     }
     /// The playlist of a video.
     pub struct VideoPlaylist {

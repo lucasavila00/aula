@@ -190,6 +190,8 @@ export class Page implements View {
   readonly voiceSlow: HTMLButtonElement;
   readonly volume: HTMLInputElement;
   readonly fullscreen: HTMLButtonElement;
+  /** The comment button: it shows only on a page of aula-cloud (`onComment`), for a video with a sentence. */
+  readonly comment: HTMLButtonElement;
   /** The settings button (a cog) and its menu (#987): a main panel with a row for each setting and
    * its value. The Narrator row opens the dialog of the voices: the player's setting of the voice
    * (#934). The Captions row opens its submenu in the same menu: it shows or hides the captions,
@@ -279,6 +281,8 @@ export class Page implements View {
   onSettled: () => void = () => undefined;
   /** Called when the page shows an error of the video or of a clip (`fail`). */
   onFail: () => void = () => undefined;
+  /** Called on a click of the comment button. Null: the page has no such button. */
+  onComment: (() => void) | null | undefined = null;
   /** Called with the name of the video that the viewer clicks in the list. The app chooses it
    * (`pick`). */
   onViewerChoice: (name: string) => void = () => undefined;
@@ -392,6 +396,7 @@ export class Page implements View {
     this.voiceCancel = find(this.waits, ".voice-cancel", HTMLButtonElement);
     this.voiceSlow = find(this.waits, ".voice-slow", HTMLButtonElement);
     this.volume = find(this.box, ".volume", HTMLInputElement);
+    this.comment = find(this.box, ".comment", HTMLButtonElement);
     this.fullscreen = find(this.box, ".fullscreen", HTMLButtonElement);
     this.settings = find(this.box, ".settings-button", HTMLButtonElement);
     this.centerPlay = find(this.box, ".center-play", HTMLButtonElement);
@@ -776,6 +781,7 @@ export class Page implements View {
     if (same) return;
     this.shownParagraphs = paragraphs;
     this.publish({ paragraphs, markdown });
+    this.writes.hidden(this.comment, this.onComment == null || paragraphs.every((chapter) => chapter.length === 0));
   }
 
   /** Marks the caption block `at` (the block that the captions show) as the current one, and its
@@ -1048,6 +1054,9 @@ export class Page implements View {
     };
     this.playButton.addEventListener("click", () => {
       player.toggle();
+    });
+    this.comment.addEventListener("click", () => {
+      this.onComment?.();
     });
     // The bar follows the viewer's drag or key, before the player seeks.
     this.seekBar.addEventListener("input", () => {

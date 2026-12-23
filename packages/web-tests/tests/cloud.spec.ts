@@ -2490,22 +2490,41 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bar).toHaveCount(0);
   });
 
-  await step("a comment on a sentence shows below the video until a person closes it with an answer", async () => {
-    const answer = await actionAs(session, "/actions/comment/write", "POST", {
-      address: "finance",
-      video: "two-columns",
-      commit: mainVersion(work).commit,
-      chapter: "a-bank-in-two-columns",
-      number: 1,
-      text: "Say what a loan is.",
-      back: "/r/finance/two-columns/",
-    });
-    expect(answer.status).toBe(303);
-    expect((await tool(bearer, "comments", { address: "finance" })).text).toContain("Say what a loan is.");
+  await step("a person comments on a sentence from the player, goes to it, and closes the comment", async () => {
     await page.goto(published("two-columns"));
     const comments = page.getByRole("region", { name: "Comments", exact: true });
-    await expect(comments).toContainText(/#[0-9a-f]{8} alice@example\.com: Say what a loan is\./);
+    await expect(comments).toContainText("No open comment");
     const frame = await page.locator("iframe").getAttribute("src");
+    const player = page.frameLocator("iframe");
+    const main = player.locator("main");
+    await expect(main).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await main.locator(".play").click();
+    await expect(main).toHaveAttribute("data-playback", "playing");
+    // The video stops, and the dialog has the sentence of its position.
+    await press(player.getByRole("button", { name: "Comment", exact: true }), player);
+    const written = page.getByRole("dialog", { name: "New comment" });
+    await expect(main).toHaveAttribute("data-playback", "paused");
+    await expect(written).toContainText("“A bank owns loans. On the other side, it owes deposits.”");
+    await expect(written.getByRole("button", { name: "The sentence before" })).toBeDisabled();
+    await written.getByRole("button", { name: "The next sentence" }).click();
+    await expect(written).toContainText("“So the gap between them is equity.”");
+    const text = written.getByRole("textbox", { name: "Comment" });
+    await text.fill(" ");
+    await written.getByRole("button", { name: "Save" }).click();
+    await expect(written).toContainText("Write the comment.");
+    await text.fill("Say what equity is.");
+    await written.getByRole("button", { name: "Save" }).click();
+    await expect(written).toHaveCount(0);
+    expect((await tool(bearer, "comments", { address: "finance" })).text).toContain("Say what equity is.");
+    await expect(comments).toContainText("“So the gap between them is equity.”");
+    await expect(comments).toContainText("Say what equity is.");
+    // The time moves the video to the sentence.
+    const time = comments.getByRole("button", { name: /^Go to / });
+    const start = await time.innerText();
+    await expect(main.locator(".time")).not.toContainText(`${start} /`);
+    await time.click();
+    await expect(main.locator(".time")).toContainText(`${start} /`);
+    await expect(main).toHaveAttribute("data-playback", "paused");
     await comments.getByRole("button", { name: "Close", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Close this comment" });
     const why = dialog.getByRole("textbox", { name: "Why do you close it?" });
@@ -2516,7 +2535,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await why.fill("The next chapter says it.");
     await close.click();
     await expect(dialog).toHaveCount(0);
-    await expect(comments).toHaveText("No open comments.");
+    await expect(comments).toContainText("No open comment");
     // The video does not load again.
     expect(await page.locator("iframe").getAttribute("src")).toBe(frame);
   });

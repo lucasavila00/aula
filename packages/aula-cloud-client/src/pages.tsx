@@ -33,7 +33,7 @@ import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommit
 import { usePage, usePoll } from "@inertiajs/react";
 import type { Link as LinkOf } from "aula-inertia";
 import { Link, navigate, useAction } from "aula-inertia/react";
-import { Fragment, useState, type MouseEvent, type ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
 import { appArtifactsUrl, ARTIFACTS_API } from "./artifacts.ts";
@@ -86,13 +86,16 @@ import type {
 } from "./capabilities.ts";
 import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
 import { changesHeading, versionName, VideoChapterChanges, VideoChanges } from "./changes.tsx";
-import { DraftComments, VideoComments } from "./comments.tsx";
+import { DeletedVideoComments, DraftComments, VideoComments } from "./comments.tsx";
 import { InfoMenu } from "./info-menu.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
+import type { Sentence } from "aula-engine/contract";
 import { PageHeader } from "aula-ui/page-header";
 import { PlaylistPage } from "aula-ui/playlist-page";
-import { PLAYER_FRAME } from "./player-messages.ts";
+import { FactsLine } from "./facts-line.tsx";
+import { NewCommentDialog } from "./new-comment-dialog.tsx";
+import { onCommentButton, PLAYER_FRAME } from "./player-messages.ts";
 import { PLAYLIST_STRINGS, PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { SURFACE } from "aula-ui/surface";
@@ -407,20 +410,6 @@ function ProjectShell({
   );
 }
 
-/** The grey line under a title: its facts, with a dot between two of them. */
-function FactsLine({ facts }: { readonly facts: readonly { readonly id: string; readonly fact: ReactNode }[] }) {
-  return (
-    <p className="m-0 flex flex-wrap items-center gap-x-2 text-kumo-subtle">
-      {facts.map(({ id, fact }, at) => (
-        <Fragment key={id}>
-          {at > 0 && <span aria-hidden="true">·</span>}
-          <span className="min-w-0 wrap-anywhere">{fact}</span>
-        </Fragment>
-      ))}
-    </p>
-  );
-}
-
 /** An id in the grey line, in code mode. `title` is the whole of a short hash. */
 function FactId({ children, title }: { readonly children: string; readonly title?: string | null | undefined }) {
   return (
@@ -542,10 +531,22 @@ function Warnings({
 }
 
 /** A video in the player of its aula version, in a frame of the media origin. */
-function VideoFrame({ title, src, full }: { title: string; src: string; full?: boolean | null | undefined }) {
+function VideoFrame({
+  title,
+  src,
+  full,
+  onComment,
+}: {
+  title: string;
+  src: string;
+  full?: boolean | null | undefined;
+  /** Called with the sentence of a press of the comment button of the player. */
+  onComment?: ((at: Sentence) => void) | null | undefined;
+}) {
   return (
     <iframe
       {...{ [PLAYER_FRAME]: "" }}
+      ref={(frame) => (frame == null || onComment == null ? undefined : onCommentButton(frame, onComment))}
       title={title}
       src={src}
       // The frame is on the media origin: `*`, as the default allowlist is the origin of the link.
@@ -627,6 +628,7 @@ export function Project({
   connector,
   kind,
   series,
+  comments,
 }: ProjectProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { address, name } = project;
   return (
@@ -648,6 +650,7 @@ export function Project({
           />
         </div>
       )}
+      <DeletedVideoComments capabilities={capabilities} address={address} comments={comments} />
     </ProjectShell>
   );
 }
@@ -1914,33 +1917,63 @@ function PlaylistBar({
 }
 
 /** The page of a video link: the app's top bar, the bar of the playlist of the video, then the player of
- * the one video in a frame of the media origin, then its comments. Each video gets a new frame. The
- * address bar keeps the app's URL. */
+ * the one video in a frame of the media origin, then its comments. The two bars and the frame fill the
+ * window less 4 rem, so the heading of the comments is in view. Each video gets a new frame. The address
+ * bar keeps the app's URL. */
 export function Video({
   capabilities,
   bar,
-  address,
-  title,
   frame,
   playlist,
   comments,
+  ...video
 }: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { url } = usePage();
+  const { address, title, sentences } = video;
+  const [writing, setWriting] = useState(false);
+  /** The index of the sentence of the new comment. */
+  const [at, setAt] = useState(0);
   return (
-    <div className={`flex h-dvh flex-col ${PAGE}`}>
-      <TopBar
-        full
-        data={bar}
-        onNavigate={(href) => visitHref(capabilities, href)}
-        onSignOut={() => signOut(capabilities)}
-        onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
-        onCopy={(text) => capabilities.clipboard.writeText(text)}
+    <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
+      <div className="flex h-[calc(100dvh-4rem)] flex-col">
+        <TopBar
+          full
+          data={bar}
+          onNavigate={(href) => visitHref(capabilities, href)}
+          onSignOut={() => signOut(capabilities)}
+          onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
+          onCopy={(text) => capabilities.clipboard.writeText(text)}
+        />
+        {playlist != null && <PlaylistBar capabilities={capabilities} playlist={playlist} />}
+        <main className="grid min-h-0 flex-1">
+          <VideoFrame
+            key={frame}
+            title={title}
+            src={frame}
+            full
+            onComment={({ chapter, number }) => {
+              // A comment is on a published video.
+              if (bar.draft != null) return;
+              // The frame can send a false sentence.
+              const index = sentences.findIndex((one) => one.chapterNumber === chapter && one.number === number);
+              if (index < 0) return;
+              setAt(index);
+              setWriting(true);
+            }}
+          />
+        </main>
+      </div>
+      <div className={FOCUS}>
+        <VideoComments capabilities={capabilities} address={address} sentences={sentences} comments={comments} />
+      </div>
+      <NewCommentDialog
+        capabilities={capabilities}
+        video={video}
+        at={at}
+        onAt={setAt}
+        open={writing}
+        onOpenChange={setWriting}
       />
-      {playlist != null && <PlaylistBar capabilities={capabilities} playlist={playlist} />}
-      <main className="grid min-h-0 flex-1">
-        <VideoFrame key={frame} title={title} src={frame} full />
-      </main>
-      <VideoComments capabilities={capabilities} address={address} comments={comments} />
     </div>
   );
 }

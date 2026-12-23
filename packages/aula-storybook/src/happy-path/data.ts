@@ -305,12 +305,14 @@ export const newProject: ProjectProps = {
   connector,
   kind: "series",
   series: [],
+  comments: [],
 };
 export const project: ProjectProps = {
   ...projectTab,
   connector,
   kind: row.kind,
   series: row.series,
+  comments: [],
 };
 
 /** The words that the draft adds to the script. */
@@ -531,6 +533,8 @@ const [playlistOf] = EXPLAINERS;
 /** The page of the video, with `frame` as the page of its player. */
 export const video = (frame: string): VideoProps => ({
   ...inProject(projectHref),
+  commit: BASE,
+  video: "bank-funding-and-solvency",
   title: VIDEO_TITLE,
   frame,
   playlist: {
@@ -539,6 +543,7 @@ export const video = (frame: string): VideoProps => ({
     position: 1,
     count: playlistOf.videos.length,
   },
+  sentences: [],
   comments: [],
 });
 

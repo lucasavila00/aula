@@ -366,11 +366,17 @@ interface LiteStart {
 
 ### The messages of a player in a frame
 
-A player in a frame tells the page that shows it when a file does not load. The page can then get a new version of itself or of the player.
+A player in a frame and the page that shows it send messages with `postMessage`. A page of aula-cloud then can do its part of a feature ([ADR 53](../adr/53-the-player-plays-the-web-app-does-the-rest.md)).
+
+| Message             | From             | To                          | It says                                                                           |
+| ------------------- | ---------------- | --------------------------- | --------------------------------------------------------------------------------- |
+| `aula-file-missing` | Each player      | The page that shows it      | A file did not load. The page can get a new version of itself or of the player.   |
+| `aula-comment`      | The full player  | The web app of aula-cloud   | A person pressed the comment button. The player stopped and left full screen.     |
+| `aula-go`           | The web app      | The full player             | Move to the start of a sentence. The player does not start and does not stop.     |
 
 ```ts
 /** A message of a player to the page that shows it in a frame. */
-type PlayerMessage = PlayerFileMissing;
+type PlayerMessage = PlayerFileMissing | PlayerComment;
 
 /** A file of the player or of the video did not load. */
 interface PlayerFileMissing {
@@ -380,28 +386,55 @@ interface PlayerFileMissing {
   /** The name of the file, with no folder. The URL of a file can have a token, so it is not in the message. */
   file: string;
 }
+
+/** A person pressed the comment button. */
+interface PlayerComment {
+  /** The contract that the player follows. */
+  contract: 2;
+  type: "aula-comment";
+  /** The position in the video in seconds. */
+  second: number;
+  /** The last sentence that starts at or before the position. Before the first sentence of the video, it is the first one. */
+  at: Sentence;
+}
+
+/** A message of the page that shows a player in a frame to the player. */
+interface PageMessage {
+  /** The contract that the page follows. */
+  contract: 2;
+  type: "aula-go";
+  /** The sentence to move to. */
+  at: Sentence;
+}
+
+/** The place of a sentence in a video. A sentence is a paragraph of narration. */
+interface Sentence {
+  /** The number of its chapter. The first is 1: the title card is 0, and it has no sentence. */
+  chapter: number;
+  /** Its number in the chapter. The first is 1. */
+  number: number;
+}
 ```
 
-An example:
+Examples:
 
 ```json
-{
-  "contract": 2,
-  "type": "aula-file-missing",
-  "file": "pool-worker-3f9a1c2b.js"
-}
+{ "contract": 2, "type": "aula-file-missing", "file": "pool-worker-3f9a1c2b.js" }
+{ "contract": 2, "type": "aula-comment", "second": 64.2, "at": { "chapter": 2, "number": 3 } }
+{ "contract": 2, "type": "aula-go", "at": { "chapter": 2, "number": 3 } }
 ```
 
 #### Who sends it
 
-The player sends the message with `postMessage` to its parent window.
+| Sender      | Its origin       | The receiver    | The target origin                                                                                  |
+| ----------- | ---------------- | --------------- | -------------------------------------------------------------------------------------------------- |
+| Full player | The media origin | The web app     | The app origin, never `*`.                                                                         |
+| Lite player | An opaque origin | The card        | `*`. The chat gives the card its origin, and the player cannot know it. The message has no secret. |
+| The web app | The app origin   | The full player | The origin of the URL of the frame, never `*`.                                                     |
 
-| Player | Its origin       | The receiver | The target origin                                                                                  |
-| ------ | ---------------- | ------------ | -------------------------------------------------------------------------------------------------- |
-| Full   | The media origin | The web app  | The app origin, never `*`.                                                                         |
-| Lite   | An opaque origin | The card     | `*`. The chat gives the card its origin, and the player cannot know it. The message has no secret. |
+No sender waits for an answer. For a missing file, the player shows its error by itself.
 
-The player shows its error by itself, and waits for no answer. No page sends a message to the player.
+The full player shows the comment button only when its page has [host data](#the-host-data-aula-hostjson) and the video has a sentence.
 
 The lite player sends no message when its entry script is the file that is missing.
 
@@ -409,17 +442,20 @@ The lite player sends no message when its entry script is the file that is missi
 
 The frame runs the code of a video, so it can send any message. The receiver ignores a message that fails one of these checks:
 
-| Check          | The web app                            | The card                                                                                                   |
-| -------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `event.source` | The window of the frame of the player. | The window of the frame of the player that it shows now. It never reads such a message as one of the chat. |
-| `event.origin` | The origin of the URL of that frame.   | No check: the origin of the frame is opaque.                                                               |
-| `event.data`   | A `PlayerMessage` of its own contract. | The same.                                                                                                  |
+| Check          | The web app                            | The card                                                                                                   | The full player                       |
+| -------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `event.source` | The window of the frame of the player. | The window of the frame of the player that it shows now. It never reads such a message as one of the chat. | Its parent window.                    |
+| `event.origin` | The origin of the URL of that frame.   | No check: the origin of the frame is opaque.                                                               | The `app` of the host data.           |
+| `event.data`   | A `PlayerMessage` of its own contract. | The same.                                                                                                  | A `PageMessage` of its own contract.  |
 
 #### What the receiver does
 
-| Message                          | The web app                                        | The card                                                                                                                                                                                                 |
-| -------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `aula-file-missing`              | It asks the host if the web app has a new version. | It calls the tool `watch` again and makes a new frame, one time for each click on Play. The second time, or when `watch` fails, it removes the frame and shows the error and the link "Open in the app". |
-| Another type or another contract | Nothing.                                           | Nothing.                                                                                                                                                                                                 |
+| Message                          | The web app                                                                                                                      | The card                                                                                                                                                                                                 |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aula-file-missing`              | It asks the host if the web app has a new version.                                                                               | It calls the tool `watch` again and makes a new frame, one time for each click on Play. The second time, or when `watch` fails, it removes the frame and shows the error and the link "Open in the app". |
+| `aula-comment`                   | It opens the dialog of a comment on that sentence. It ignores a sentence that is not in its own list of the sentences of the video. | Nothing.                                                                                                                                                                                                 |
+| Another type or another contract | Nothing.                                                                                                                         | Nothing.                                                                                                                                                                                                 |
+
+For `aula-go`, the full player shows the video at the start of the sentence. If the video does not have the sentence, or the player does not have the video yet, it does not move.
 
 When the web app has a new version, the browser loads its page in full. The video starts from its start. When the version is the same, the page and the frame do not change.

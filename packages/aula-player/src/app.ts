@@ -32,6 +32,7 @@ import { listedVideos } from "./library.ts";
 import { uiStrings, type UiStrings } from "./ui-catalog/index.ts";
 import { markup } from "./markup.ts";
 import type { Shell } from "./shell.ts";
+import type { WebApp } from "./frame-host.ts";
 import { bugReport } from "./report.ts";
 import type { Place, Router } from "./route.ts";
 import { getPoolMemoized, getVoiceLoadsMemoized } from "./pool/page-pool.ts";
@@ -269,6 +270,19 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   if (site.isolationFailed) {
     send({ type: "crashed", crash: { message: strings.app.isolationError, place: null, stack: [] } });
   }
+  const { webApp } = capabilities.page;
+  if (webApp != null) {
+    page.onComment = () => {
+      void comment(webApp);
+    };
+  }
+  /** The comment button: the player pauses and leaves full screen, then the web app gets the place. */
+  const comment = async (app: WebApp): Promise<void> => {
+    const [second, at] = [player.position(), player.sentence()];
+    player.pause();
+    if (capabilities.document.fullscreenElement != null) await capabilities.document.exitFullscreen();
+    if (at != null) app.commented(second, at);
+  };
   page.wire(player, (level) => {
     capabilities.audio.volume(level);
   });
@@ -341,6 +355,11 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
         shown = router.current();
         placed(shown);
         if (shown.video !== before.video || shown.view !== before.view) events.opened();
+      });
+      webApp?.onGo((at) => {
+        player.go(at);
+        // The article and the slides hide the player.
+        if (shown.video != null && shown.view !== "video") router.push(shown.video);
       });
       // A click on a video chooses it and puts the URL of its player in the history.
       page.onViewerChoice = (name) => {

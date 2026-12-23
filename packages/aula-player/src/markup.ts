@@ -10,7 +10,8 @@
 // which is empty when nothing loads, with the "Cancel" of the load of a voice, the "Use aula-voice"
 // of a slow voice and the toast), the
 // center buttons of touch, the control bar (the seek bar with its ready parts, the part that is
-// being made and the label of a place, then a row of buttons with the settings button, the aula
+// being made and the label of a place, then a row of buttons with the comment button
+// (only on a page of aula-cloud: it takes the place of the link to aula at less than 360 px), the settings button, the aula
 // link (aula's mark, #1532) and full screen), the player's own context menu (whose item opens
 // the Info dialog, as the Info row of the settings menu does), and the box of the dialogs.
 
@@ -86,14 +87,17 @@ export function markup(strings: UiStrings): string {
               ${iconHtml("speaker-slash", "hidden size-6 fill-current group-aria-pressed/mute:block")}
             </button>
             <input class="volume m-0 w-[72px] cursor-pointer accent-fg max-medium:hidden" type="range" aria-label="${controls.volume}" min="0" max="1" step="0.05" value="1" />
-            <span class="time ml-aula-3 flex-none text-[13px] text-fg-2 tabular-nums">0:00 / 0:00</span>
-            <button class="captions relative ml-auto ${CONTROL_BUTTON} aria-pressed:after:absolute aria-pressed:after:right-aula-3 aria-pressed:after:bottom-aula-1 aria-pressed:after:left-aula-3 aria-pressed:after:h-0.5 aria-pressed:after:rounded-round aria-pressed:after:bg-focus aria-pressed:after:content-['']" aria-label="${controls.captions}" aria-pressed="true">
+            <span class="time mr-auto ml-aula-3 flex-none text-[13px] text-fg-2 tabular-nums">0:00 / 0:00</span>
+            <button class="comment peer/comment ${CONTROL_BUTTON}" aria-label="${controls.comment}" title="${controls.comment}" hidden>
+              ${iconHtml("comment", "size-6 fill-current")}
+            </button>
+            <button class="captions relative ${CONTROL_BUTTON} aria-pressed:after:absolute aria-pressed:after:right-aula-3 aria-pressed:after:bottom-aula-1 aria-pressed:after:left-aula-3 aria-pressed:after:h-0.5 aria-pressed:after:rounded-round aria-pressed:after:bg-focus aria-pressed:after:content-['']" aria-label="${controls.captions}" aria-pressed="true">
               ${iconHtml("captions", "size-6 fill-current")}
             </button>
             <button class="settings-button ${CONTROL_BUTTON}" aria-label="${controls.settings}" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu">
               ${iconHtml("gear", "size-6 fill-current")}
             </button>
-            <a class="aula-link grid size-control flex-none place-items-center rounded-m text-inherit hover:bg-menu-hover max-compact:group-data-[input=mouse]/player:hidden" href="${AULA_URL}" target="_blank" rel="noopener noreferrer" aria-label="${controls.aulaLink}" title="${controls.aulaLink}">
+            <a class="aula-link grid size-control flex-none place-items-center rounded-m text-inherit hover:bg-menu-hover max-compact:group-data-[input=mouse]/player:hidden max-[359px]:peer-[:not([hidden])]/comment:hidden" href="${AULA_URL}" target="_blank" rel="noopener noreferrer" aria-label="${controls.aulaLink}" title="${controls.aulaLink}">
               ${iconHtml("aula", "aula-mark size-6 fill-current")}
             </a>
             <button class="fullscreen ${CONTROL_BUTTON}" aria-label="${controls.fullscreen}">

@@ -563,7 +563,9 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     assert_eq!(write(&main, "two", 1, " The interest is on 110.\n").await, (SEE, json!(VIDEO)));
     assert_eq!(write(&main, "three", 1, "Too fast.").await, (SEE, json!(VIDEO)));
     assert_eq!(write(&main, "two", 2, "None").await.0, StatusCode::NOT_FOUND);
-    assert_eq!(write(&main, "two", 1, " ").await.0, StatusCode::BAD_REQUEST);
+    let (status, page) = write(&main, "two", 1, " \n").await;
+    let errors = json!({ "text": "Write the comment." });
+    assert_eq!((status, &page["props"]["errors"]), (StatusCode::OK, &errors));
     assert_eq!(activity().await, (2, "commented on the video Bonds in finance".to_owned()));
     let comments = async |path: &str| install.page(path).await.1["comments"].take();
     let shown = comments(VIDEO).await;
@@ -574,6 +576,15 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     );
     // The title card is 2.5 s, and the chapter before is 4.5 s.
     assert_eq!(shown[0]["place"], json!({ "chapter": "two", "number": 1, "seconds": 7.5 }));
+    // The page has the sentences of the video, for the dialog of a new comment.
+    let (_, page) = install.page(VIDEO).await;
+    assert_eq!((&page["commit"], &page["video"]), (&json!(main), &json!("bonds")));
+    let sentence = json!({ "chapter": "two", "chapterNumber": 2, "title": "TWO", "number": 1,
+        "seconds": 7.5, "text": WRONG });
+    assert_eq!(
+        (page["sentences"].as_array().unwrap().len(), &page["sentences"][1]),
+        (3, &sentence)
+    );
 
     // The draft of the agent: chapter one is gone, one sentence is right, and the other one is new.
     let fix = install.commit("ana/fix", "fix");
@@ -587,7 +598,9 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     assert_eq!(write(&fix, "two", 1, "Draft").await.0, StatusCode::BAD_REQUEST);
     let open = install.tool("comments", json!({ "address": "finance" })).await;
     let open = &open["structuredContent"]["comments"];
-    assert_eq!((&open["total"], &open["items"][0]), (&json!(2), &shown[0]));
+    let mut first = shown[0].clone();
+    first.as_object_mut().unwrap().remove("fixed");
+    assert_eq!((&open["total"], &open["items"][0]), (&json!(2), &first));
     let answer = text(&list(&[&ana]).await);
     let warning = format!(
         "\n    warning: this draft removes a sentence that has an open comment\n      {} {ANA}: \"Too fast.\"\n      the sentence was: \"{FAST}\"",
@@ -613,6 +626,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     // The video of the draft looks for the sentences in its own text.
     let of_draft = comments(&format!("/r/finance/@{fix}/bonds/")).await;
     assert_eq!((&of_draft[0]["place"], &of_draft[1]["place"]), (&Value::Null, &Value::Null));
+    assert_eq!((&of_draft[0]["fixed"], &of_draft[1]["fixed"]), (&json!(true), &json!(false)));
     let lost = async || {
         let (_, page) = install.page("/projects/finance").await;
         page["series"][0]["videos"][0]["lostComments"].clone()
@@ -642,6 +656,13 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
             .await
             .unwrap();
     assert_eq!(closed, [(ana.as_str().unwrap().to_owned(), None)]);
+
+    // The page of the project shows the comments of a video that the project does not have any more.
+    let deleted = async || install.page("/projects/finance").await.1["comments"].take();
+    assert_eq!(deleted().await, json!([]));
+    install.sql("UPDATE comments SET video = 'loans' WHERE closed_at IS NULL").await;
+    assert_eq!(ids(&deleted().await), std::slice::from_ref(&bruno));
+    install.sql("UPDATE comments SET video = 'bonds' WHERE closed_at IS NULL").await;
 
     // A person closes a comment only with a text.
     let close = async |text: &str| {

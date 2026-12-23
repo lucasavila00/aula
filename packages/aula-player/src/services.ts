@@ -18,6 +18,7 @@ import { RELOAD_MARK } from "./isolation/register.ts";
 import { getPageNarratorMemoized } from "./narrator/page-narrator.ts";
 import { pageData, readSite } from "./page-data.ts";
 import type { PageData } from "aula-engine/site";
+import type { WebApp } from "./frame-host.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 import { fetchPlayerFile } from "./player-file.ts";
 import { compileWasm } from "./pool/phonon-wasm.ts";
@@ -87,7 +88,16 @@ type ReadWeights = (capabilities: PageCapabilities, file: PageData["weights"]) =
  * between the player full (src/main.ts) and the player lite (src/main-lite.ts). Only the player
  * full reads aula-voice's weight file: its `weights` imports src/narrator/weights.ts on its first
  * call, so the player lite has no copy of that code. */
-export type PageEntry = EntryParts & ({ page: "full"; weights: ReadWeights } | { page: "lite" });
+export type PageEntry = EntryParts &
+  (
+    | {
+        page: "full";
+        weights: ReadWeights;
+        /** The web app of aula-cloud around the page: null on a static site. */
+        webApp: WebApp | null | undefined;
+      }
+    | { page: "lite" }
+  );
 
 /** The parts of `PageEntry` that both pages give. */
 interface EntryParts {
@@ -211,6 +221,7 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
         platform.location.reload();
       },
       events: entry.events,
+      webApp: entry.page === "full" ? entry.webApp : null,
       onServer: async (url) => {
         const got = await settled(platform.fetch(url, { cache: "no-store" }));
         return got._tag === "Right" && got.right.ok;

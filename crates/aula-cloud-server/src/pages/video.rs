@@ -14,6 +14,7 @@ use aula_inertia::{Reply, Request, redirect};
 use super::WebApp;
 use super::playlist::{bar_of, playlist_href, playlists, shown_build};
 use super::view::{View, missing, project_href};
+use crate::comments::sentences_of;
 use crate::grants::frame_url;
 use crate::stored::End;
 
@@ -49,13 +50,19 @@ pub async fn video(
         })
     });
     let id = build.site.as_deref().unwrap_or_default();
+    let spoken = snapshot.videos.iter().find(|one| one.id == video).ok_or_else(no_video)?;
+    let bar = bar_of(&view, &project, &build, commit.as_ref());
+    let draft = bar.draft.as_ref().map(|_| build.branch.as_str());
     Ok(VideoProps {
-        bar: bar_of(&view, &project, &build, commit.as_ref()),
         address: address.to_string(),
+        commit: build.commit.clone(),
+        video: video.to_owned(),
         title: known.title.clone(),
         frame: frame_url(&app.server, view.sign_in(), id, &known.page).await?,
         playlist,
-        comments: app.server.comments_of_video(&project.id, video, &snapshot).await?,
+        sentences: sentences_of(spoken),
+        comments: app.server.comments_of_video(&project.id, video, &snapshot, draft).await?,
+        bar,
     })
 }
 

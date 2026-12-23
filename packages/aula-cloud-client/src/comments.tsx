@@ -1,12 +1,16 @@
-// The comments on the videos: the list below a video, and what a draft does to the comments.
+// The comments on the videos: the list below a video, the comments of the deleted videos, and
+// what a draft does to the comments.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Banner, Button } from "@cloudflare/kumo";
-import { type ReactNode, useState } from "react";
+import { Badge, Banner, Button, Empty, Text } from "@cloudflare/kumo";
+import { SURFACE } from "aula-ui/surface";
+import { type MouseEvent, type ReactNode, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { CloseCommentDialog } from "./close-comment-dialog.tsx";
-import type { BranchProps, Comment, OpenComment, VideoProps } from "./generated/contract.ts";
-import { clockOf, dayTime, plural, shortTime } from "./page-texts.ts";
+import { FactsLine } from "./facts-line.tsx";
+import type { BranchProps, Comment, CommentPlace, VideoComment, VideoProps } from "./generated/contract.ts";
+import { clockOf, day, plural, shortTime } from "./page-texts.ts";
+import { goTo } from "./player-messages.ts";
 import { PromptDialog } from "./prompt-dialog.tsx";
 import { commentPrompt, type PromptText } from "./prompts.ts";
 import { CodeId } from "./videos.tsx";
@@ -112,57 +116,68 @@ export function DraftComments({
   );
 }
 
-/** Where a video says the sentence of a comment, or the old sentence. */
-const placeOf = ({ place, sentence }: OpenComment): string =>
-  place == null
-    ? `The video does not have this sentence any more: “${sentence}”`
-    : [clockOf(place.seconds), `“${sentence}”`].filter((part) => part !== "").join(" · ");
+/** A comment of a list: the person, the day and the id, the sentence, the text, and **Close** at the end of
+ * the line. */
+function ListedComment({
+  comment,
+  first,
+  mark,
+  sentence,
+  onClose,
+}: {
+  readonly comment: Comment;
+  /** The first fact of the line of the person. */
+  readonly first?: ReactNode | null | undefined;
+  readonly mark?: ReactNode | null | undefined;
+  readonly sentence: string;
+  readonly onClose: () => void;
+}) {
+  const facts = [
+    { id: "first", fact: first },
+    { id: "person", fact: <span className="text-kumo-default">{comment.person}</span> },
+    {
+      id: "day",
+      fact: (
+        <time dateTime={comment.time} title={shortTime(comment.time)}>
+          {day(comment.time)}
+        </time>
+      ),
+    },
+    { id: "id", fact: <CodeId>{shortId(comment)}</CodeId> },
+  ];
+  return (
+    <>
+      <div className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <FactsLine facts={facts.filter(({ fact }) => fact != null)} />
+          {mark}
+        </div>
+        <p className="m-0 text-kumo-subtle">{sentence}</p>
+        <p className="m-0 whitespace-pre-wrap">{comment.text}</p>
+      </div>
+      <Button variant="ghost" size="sm" className="-mr-2 flex-none" onClick={onClose}>
+        Close
+      </Button>
+    </>
+  );
+}
 
-/** The open comments of a video, below it. Those that lost their sentence are first. */
-export function VideoComments({
-  capabilities,
-  address,
-  comments,
-}: Pick<VideoProps, "address" | "comments"> & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+const oldSentence = ({ sentence }: Comment): string => `The sentence was: “${sentence}”`;
+
+const LIST = `m-0 flex list-none flex-col rounded-lg p-0 ${SURFACE}`;
+const ITEM = "flex items-start gap-3 border-b border-kumo-hairline px-4 py-3 last:border-b-0";
+
+/** The dialog that closes a comment of a list, and the function that opens it. */
+function useClosing(capabilities: Capabilities<CloudInertiaCapability>, address: string) {
   const [open, setOpen] = useState(false);
   /** The comment of the dialog. It stays while the dialog closes. */
   const [closing, setClosing] = useState<Comment | null | undefined>(null);
-  return (
-    <section
-      aria-label="Comments"
-      className="max-h-[40dvh] flex-none overflow-y-auto border-t border-kumo-hairline bg-kumo-base px-4 py-3"
-    >
-      {comments.length === 0 ? (
-        <p className="m-0 text-kumo-subtle">No open comments.</p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {comments.map((comment) => (
-            <CommentRow
-              key={comment.id}
-              comment={comment}
-              below={
-                <>
-                  {placeOf(comment)} ·{" "}
-                  <time dateTime={comment.time} title={shortTime(comment.time)}>
-                    {dayTime(comment.time)}
-                  </time>
-                </>
-              }
-            >
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setClosing(comment);
-                  setOpen(true);
-                }}
-              >
-                Close
-              </Button>
-            </CommentRow>
-          ))}
-        </ul>
-      )}
+  return {
+    close: (comment: Comment): void => {
+      setClosing(comment);
+      setOpen(true);
+    },
+    dialog: (
       <CloseCommentDialog
         capabilities={capabilities}
         address={address}
@@ -170,6 +185,113 @@ export function VideoComments({
         open={open}
         onOpenChange={setOpen}
       />
+    ),
+  };
+}
+
+/** The mark of a comment on the page of a video. */
+function Mark({ comment: { fixed, place } }: { readonly comment: VideoComment }) {
+  if (fixed) return <Badge variant="success">This draft fixes it</Badge>;
+  return place == null ? <Badge variant="warning">Lost its sentence</Badge> : null;
+}
+
+/** The open comments of a video, below it. Those that lost their sentence are first. A click on a time moves
+ * the video to the sentence, and the page to its top. */
+export function VideoComments({
+  capabilities,
+  address,
+  sentences,
+  comments,
+}: Pick<VideoProps, "address" | "sentences" | "comments"> & {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+}) {
+  const { close, dialog } = useClosing(capabilities, address);
+  const go = ({ currentTarget }: MouseEvent, { chapter, number }: CommentPlace): void => {
+    const at = sentences.find((one) => one.chapter === chapter && one.number === number);
+    const document = currentTarget.ownerDocument;
+    if (at != null) goTo(document, { chapter: at.chapterNumber, number });
+    document.defaultView?.scrollTo({ top: 0 });
+  };
+  return (
+    <section aria-label="Comments" className="px-4 pt-3 pb-16 medium:px-aula-6 wide:px-aula-3">
+      <div className="flex max-w-[880px] flex-col gap-4">
+        <Text variant="heading" as="h2">
+          Comments ({String(comments.length)})
+        </Text>
+        {comments.length === 0 ? (
+          <Empty
+            title="No open comment"
+            description="To write one, press the speech balloon in the controls of the video."
+          />
+        ) : (
+          <ul className={LIST}>
+            {comments.map((comment) => {
+              const { place } = comment;
+              const time = clockOf(place?.seconds);
+              return (
+                <li key={comment.id} className={ITEM}>
+                  <span className="w-11 flex-none">
+                    {place != null && (
+                      <button
+                        type="button"
+                        aria-label={`Go to ${time}`}
+                        className="cursor-pointer border-0 bg-transparent p-0 text-accent tabular-nums hover:underline"
+                        onClick={(event) => go(event, place)}
+                      >
+                        {time}
+                      </button>
+                    )}
+                  </span>
+                  <ListedComment
+                    comment={comment}
+                    mark={<Mark comment={comment} />}
+                    sentence={place == null ? oldSentence(comment) : `“${comment.sentence}”`}
+                    onClose={() => close(comment)}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+      {dialog}
     </section>
+  );
+}
+
+/** The open comments of the videos that the project does not have any more, on the page of the project. */
+export function DeletedVideoComments({
+  capabilities,
+  address,
+  comments,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly address: string;
+  readonly comments: readonly Comment[];
+}) {
+  const { close, dialog } = useClosing(capabilities, address);
+  return (
+    <>
+      {comments.length > 0 && (
+        <section aria-label="Comments on deleted videos" className="flex flex-col gap-4">
+          <Text variant="heading" as="h2">
+            Comments on deleted videos ({String(comments.length)})
+          </Text>
+          <ul className={LIST}>
+            {comments.map((comment) => (
+              <li key={comment.id} className={ITEM}>
+                <ListedComment
+                  comment={comment}
+                  first={<CodeId>{comment.video}</CodeId>}
+                  sentence={oldSentence(comment)}
+                  onClose={() => close(comment)}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {dialog}
+    </>
   );
 }

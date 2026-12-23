@@ -1,7 +1,7 @@
 import { readyEnd, readyParts } from "aula-project";
 import { describe, expect, test } from "vitest";
 
-import { barStep, clock, chapterAt, makingAt } from "../src/timeline.ts";
+import { barStep, clock, chapterAt, makingAt, sentenceAt, sentenceStart } from "../src/timeline.ts";
 
 describe("timeline", () => {
   test("clock", () => {
@@ -16,6 +16,35 @@ describe("timeline", () => {
     expect(chapterAt(chapters, 4)).toBe(1);
     expect(chapterAt(chapters, 99)).toBe(2);
     expect(chapterAt([], 1)).toBe(0);
+  });
+
+  test("the sentence at a second, and the start of a sentence", () => {
+    // The title card, then chapters with a heading and sentences.
+    const chapters = [[0], [3, 4, 6], [9, 10]].map((starts) => ({
+      cues: starts.map((seconds) => ({ start: { seconds } })),
+    }));
+    const [first, second, last] = [
+      { chapter: 1, number: 1 },
+      { chapter: 1, number: 2 },
+      { chapter: 2, number: 1 },
+    ];
+    expect([0, 4, 5.9, 6, 9.5, 10, 99].map((t) => sentenceAt(chapters, t))).toEqual([
+      first,
+      first,
+      first,
+      second,
+      second,
+      last,
+      last,
+    ]);
+    expect(sentenceAt(chapters.slice(0, 1), 1)).toBeNull();
+    expect(sentenceStart(chapters, last)).toBe(10);
+    for (const none of [
+      { chapter: 1, number: 0 },
+      { chapter: 1, number: 3 },
+      { chapter: 9, number: 1 },
+    ])
+      expect(sentenceStart(chapters, none) ?? null).toBeNull();
   });
 
   test("the seek bar shows the played part in whole pixels", () => {

@@ -4,7 +4,7 @@
 
 use aula_contract::{
     AulaPlayer, AulaProgram, BuildMetadata, CONTRACT, CUE_FOLDER, HOST_FILE, HostData, LiteStart,
-    MissingCue, PLAYER_FOLDER, PlayerMessage,
+    MissingCue, PLAYER_FOLDER, PageMessage, PlayerMessage,
 };
 use aula_typescript::File;
 
@@ -15,6 +15,7 @@ fn main() {
     file.add::<HostData>();
     file.add::<LiteStart>();
     file.add::<PlayerMessage>();
+    file.add::<PageMessage>();
     file.add::<AulaProgram>();
     file.add::<AulaPlayer>();
     file.constant("CONTRACT", "The number of the contract that this source follows.", &CONTRACT);

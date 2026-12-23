@@ -11,7 +11,7 @@ import { createBrowserHistory } from "@beff/aula-player";
 import { mountPages } from "./pages/mount.tsx";
 import { pageHost } from "./host-data.ts";
 import { pageData } from "./page-data.ts";
-import { frameHost } from "./frame-host.ts";
+import { frameHost, webApp } from "./frame-host.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 import { siteFiles } from "./site-bundle.ts";
 import { siteRoot } from "./route.ts";
@@ -79,6 +79,7 @@ const app = await createApp(platform, {
   },
   isolated: crossOriginIsolated,
   events: await handlerOf(),
+  webApp: host == null ? null : webApp(window, (await host).app),
 });
 const router = siteRouter(app.shell, root, createBrowserHistory(), window);
 app.start(appRouter(router), startsPlaying(window, root.href));

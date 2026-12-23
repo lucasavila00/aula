@@ -6,10 +6,10 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use aula_cloud_contract::{Comment, CommentPlace, OpenComment};
+use aula_cloud_contract::{Comment, CommentPlace, OpenComment, VideoComment, VideoSentence};
 use aula_contract::{Snapshot, SnapshotVideo};
 use aula_git_server::{CommitId, DraftState};
-use aula_site::snapshot::{Place, find_paragraph, paragraph_at};
+use aula_site::snapshot::{Place, find_paragraph, paragraph_at, paragraphs};
 use sqlx::{Result, SqliteConnection};
 use uuid::Uuid;
 
@@ -79,6 +79,28 @@ pub fn fixed_list(project: &Project, branch: &str) -> Option<&'static str> {
     published.then_some("the draft is published: its list of comments does not change")
 }
 
+/// The time in `video` of `place`.
+fn time_of(video: &SnapshotVideo, place: Place) -> Option<f64> {
+    let start = times(video)[place.chapter];
+    start.zip(place.seconds).map(|(start, seconds)| start + seconds)
+}
+
+/// The sentences of `video`, in order.
+pub fn sentences_of(video: &SnapshotVideo) -> Vec<VideoSentence> {
+    let sentence = |(place, text): (Place, String)| {
+        let chapter = &video.chapters[place.chapter];
+        VideoSentence {
+            chapter: chapter.id.clone(),
+            chapter_number: place.chapter + 1,
+            title: chapter.heading.clone(),
+            number: place.number,
+            seconds: time_of(video, place),
+            text,
+        }
+    };
+    paragraphs(video).map(sentence).collect()
+}
+
 /// Closes the open comments in the list of the draft that the commit `version` of `main` published.
 pub async fn close_fixed(
     database: &mut SqliteConnection,
@@ -113,12 +135,11 @@ impl Server {
         snapshot: Option<&Snapshot>,
     ) -> Result<Vec<OpenComment>> {
         let place = |row: &Row| {
-            let (video, Place { chapter, number, seconds }) = row.find(snapshot?)?;
-            let start = times(video)[chapter];
+            let (video, place) = row.find(snapshot?)?;
             Some(CommentPlace {
-                chapter: video.chapters[chapter].id.clone(),
-                number,
-                seconds: start.zip(seconds).map(|(start, seconds)| start + seconds),
+                chapter: video.chapters[place.chapter].id.clone(),
+                number: place.number,
+                seconds: time_of(video, place),
             })
         };
         let rows = self.open_rows(project).await?.into_iter();
@@ -126,13 +147,14 @@ impl Server {
     }
 
     /// The open comments of the video `video`, in the order of the video. Those whose sentence is not in
-    /// `snapshot` are first.
+    /// `snapshot` are first. `draft` is the draft of the page.
     pub async fn comments_of_video(
         &self,
         project: &ProjectId,
         video: &str,
         snapshot: &Snapshot,
-    ) -> Result<Vec<OpenComment>> {
+        draft: Option<&str>,
+    ) -> Result<Vec<VideoComment>> {
         let mut comments = self.open_comments(project, Some(snapshot)).await?;
         comments.retain(|one| one.comment.video == video);
         let video = snapshot.videos.iter().find(|one| one.id == video);
@@ -141,7 +163,29 @@ impl Server {
             let chapter = video?.chapters.iter().position(|one| one.id == place.chapter);
             Some((chapter, place.number))
         });
-        Ok(comments)
+        let fixes = match draft {
+            Some(branch) => self.fixes(project, branch).await?,
+            None => Vec::new(),
+        };
+        let fixed = |one: &OpenComment| fixes.iter().any(|fix| fix.id == one.comment.id);
+        let comments = comments.into_iter();
+        Ok(comments.map(|comment| VideoComment { fixed: fixed(&comment), comment }).collect())
+    }
+
+    /// The open comments whose video is not in the published version, the oldest first.
+    pub async fn comments_of_deleted_videos(
+        &self,
+        project: &Project,
+    ) -> Result<Vec<Comment>, Failure> {
+        let mut rows = self.open_rows(&project.id).await?;
+        let Some(main) = project.refs.main().filter(|_| !rows.is_empty()) else {
+            return Ok(Vec::new());
+        };
+        let Some(snapshot) = self.snapshot(&project.id, main.as_str()).await? else {
+            return Ok(Vec::new());
+        };
+        rows.retain(|row| snapshot.videos.iter().all(|video| video.id != row.video));
+        Ok(rows.into_iter().map(Comment::from).collect())
     }
 
     /// How many open comments of each video have a sentence that is not in `snapshot`.

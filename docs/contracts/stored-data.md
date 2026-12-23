@@ -144,7 +144,7 @@ The database does not have the place where a comment shows. aula-cloud finds it 
 
 1. It looks for a paragraph with the same text in the chapter `chapter`, then in the other chapters of the video.
 2. If more than one paragraph has the text, it takes the one with the closest number. If two are as close, it takes the first.
-3. If no paragraph has the text, the comment stays open. It shows at the start of the video with its old sentence, and the video gets a warning on the page of the project.
+3. If no paragraph has the text, the comment stays open. It is first in the list below the video, with its old sentence, and the video gets a warning on the page of the project.
 
 ### `fixes`
 

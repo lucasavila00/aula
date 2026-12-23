@@ -1,24 +1,55 @@
-// The messages of the player in the frame of a video page (docs/contracts/build-play.md). The code
-// of the video runs in that frame too, so a message can do one thing: ask the server if it has a new
-// version of the web app.
+// The messages between the web app and the player in the frame of a video page
+// (docs/contracts/build-play.md). The code of the video runs in that frame too, so a message of the frame
+// can be false. It can do two things: ask the server if it has a new version of the web app, and open the
+// dialog of a comment on a sentence that the page knows.
 
-import { readPlayerMessage } from "aula-engine/contract";
+import { CONTRACT, type PageMessage, type PlayerMessage, readPlayerMessage, type Sentence } from "aula-engine/contract";
 
 import type { AskVersion } from "./new-version.ts";
 
 /** The attribute of the frame of the player. */
 export const PLAYER_FRAME = "data-player";
 
-/** Handles the message `event`: only one of the window of the player's frame in `document`, from
- * the origin of the URL of that frame. */
+/** The frame of the player in `document`. */
+const frameOf = (document: Document): HTMLIFrameElement | null | undefined =>
+  document.querySelector<HTMLIFrameElement>(`iframe[${PLAYER_FRAME}]`);
+
+/** The message `event` of the player in `frame`: only one of the window of the frame, from the origin of
+ * the URL of that frame. */
+const messageOf = (
+  frame: HTMLIFrameElement | null | undefined,
+  event: Pick<MessageEvent, "data" | "origin" | "source">,
+): PlayerMessage | null | undefined =>
+  frame == null || event.source !== frame.contentWindow || event.origin !== new URL(frame.src).origin
+    ? null
+    : readPlayerMessage(event.data);
+
+/** Asks for the version of the web app when `event` says that a file of the player did not load. */
 export function playerMessage(
   document: Document,
   event: Pick<MessageEvent, "data" | "origin" | "source">,
   ask: AskVersion,
 ): void {
-  const frame = document.querySelector<HTMLIFrameElement>(`iframe[${PLAYER_FRAME}]`);
-  if (frame == null || event.source !== frame.contentWindow || event.origin !== new URL(frame.src).origin) return;
   // The frame shows the error of a missing file by itself, so the web app does nothing when it has no
   // new version.
-  if (readPlayerMessage(event.data) != null) ask(() => undefined);
+  if (messageOf(frameOf(document), event)?.type === "aula-file-missing") ask(() => undefined);
+}
+
+/** Calls `pressed` with the sentence of each press of the comment button of the player in `frame`, until
+ * the function that it gives is called. */
+export function onCommentButton(frame: HTMLIFrameElement, pressed: (at: Sentence) => void): () => void {
+  const window = frame.ownerDocument.defaultView;
+  const heard = (event: MessageEvent): void => {
+    const message = messageOf(frame, event);
+    if (message?.type === "aula-comment") pressed(message.at);
+  };
+  window?.addEventListener("message", heard);
+  return () => window?.removeEventListener("message", heard);
+}
+
+/** Moves the player of `document` to the sentence `at`. */
+export function goTo(document: Document, at: Sentence): void {
+  const frame = frameOf(document);
+  const message: PageMessage = { contract: CONTRACT, type: "aula-go", at };
+  frame?.contentWindow?.postMessage(message, new URL(frame.src).origin);
 }

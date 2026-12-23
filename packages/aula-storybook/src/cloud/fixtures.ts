@@ -41,7 +41,9 @@ import type {
   VersionProps,
   VersionRow,
   VideoLink,
+  VideoComment,
   VideoProps,
+  VideoSentence,
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import type { HttpCapability } from "../../../aula-cloud-client/src/capabilities.ts";
@@ -403,12 +405,14 @@ export const videosCodeModeOff: VideosProps = {
 export const projectEmptyWriter: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
+  comments: [],
   kind: "video",
   series: [],
 };
 export const projectTypicalWriter: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
   ...INSTALL,
+  comments: [],
   kind: "library",
   series: [
     { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
@@ -418,6 +422,7 @@ export const projectTypicalWriter: ProjectProps = {
 export const projectLongNames: ProjectProps = {
   ...tabOf(longAddress, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   ...INSTALL,
+  comments: [],
   kind: "series",
   series: [
     {
@@ -430,12 +435,14 @@ export const projectLongNames: ProjectProps = {
 export const projectFailedBuild: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
+  comments: [],
   kind: "library",
   series: [],
 };
 export const projectBuilding: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
+  comments: [],
   kind: "video",
   series: [],
 };
@@ -1571,6 +1578,7 @@ export const versionBuilding: VersionProps = {
 export const projectCodeModeOff: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS, { codeMode: false }),
   ...INSTALL,
+  comments: [],
   kind: "library",
   series: [
     { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
@@ -1578,9 +1586,40 @@ export const projectCodeModeOff: ProjectProps = {
   ],
 };
 
+/** The sentences of a video. */
+const spoken = (chapters: readonly (readonly [string, string, readonly (readonly [number, string])[]])[]) =>
+  chapters.flatMap(([chapter, title, sentences], at) =>
+    sentences.map(([seconds, text], index): VideoSentence => ({
+      chapter,
+      chapterNumber: at + 1,
+      title,
+      number: index + 1,
+      seconds,
+      text,
+    })),
+  );
+/** What every video page has here: the commit, the id of the video and its sentences. */
+const VIDEO_DATA = {
+  commit: DEMO_MAIN,
+  video: "intro",
+  sentences: spoken([
+    ["what-interest-is", "What interest is", [[4.5, "The bank pays you for your money."]]],
+    [
+      "interest-on-interest",
+      "Interest on interest",
+      [
+        [50.2, "In the first year, the bank pays interest on 100."],
+        [62.4, "In the second year, the bank pays interest on 100 again."],
+      ],
+    ],
+    ["why-time-matters", "Why time matters", [[247.1, "After ten years, the 100 is 259."]]],
+  ]),
+};
+
 // The Video page: a video link stays on the app, with the video in a frame.
 export const videoTypical: VideoProps = {
   ...page(inVideos("demo-videos"), { codeMode: false }),
+  ...VIDEO_DATA,
   address: "demo-videos",
   title: "Introducing the video catalog",
   frame: "about:blank",
@@ -1601,6 +1640,7 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
       }),
     },
   }),
+  ...VIDEO_DATA,
   address: "demo-videos",
   title: "Review a branch before publishing",
   frame: "about:blank",
@@ -1620,6 +1660,7 @@ export const videoOfPublishedDraft: VideoProps = videoOfDraft("published");
 export const videoOfClosedDraft: VideoProps = videoOfDraft("closed");
 export const videoLongNames: VideoProps = {
   ...page(inDrafts(longAddress), { user: LONG_AUTHOR, draft: videoOfOpenDraft.bar.draft }),
+  ...VIDEO_DATA,
   address: longAddress,
   title: longTitle,
   frame: "about:blank",
@@ -1651,17 +1692,28 @@ const tooFast = comment(
 );
 /** A draft that fixes a comment, and that removes the sentence of another one. */
 export const branchComments: BranchProps = { ...branchChanges, fixes: [wrongSum], removed: [tooFast] };
-/** A video with two comments: the first one lost its sentence. */
-export const videoComments: VideoProps = {
-  ...videoTypical,
-  comments: [
-    { ...tooFast, place: null },
-    { ...wrongSum, place: { chapter: wrongSum.chapter, number: 4, seconds: 82.4 } },
-  ],
+const showNumber = comment(
+  "b7e2054a",
+  AUTHOR,
+  "Show the number 259 on the picture. The narrator says it, and the picture shows only the bars.",
+  "After ten years, the 100 is 259.",
+);
+const VIDEO_COMMENTS: readonly VideoComment[] = [
+  { ...tooFast, place: null, fixed: false },
+  { ...wrongSum, place: { chapter: wrongSum.chapter, number: 2, seconds: 62.4 }, fixed: false },
+  { ...showNumber, place: { chapter: "why-time-matters", number: 1, seconds: 247.1 }, fixed: false },
+];
+/** A video with three comments: the first one lost its sentence. */
+export const videoComments: VideoProps = { ...videoTypical, comments: VIDEO_COMMENTS };
+/** The same comments on the video of a draft, which fixes the first one. */
+export const videoCommentsOfDraft: VideoProps = {
+  ...videoOfOpenDraft,
+  comments: VIDEO_COMMENTS.map((one, at) => ({ ...one, fixed: at === 0 })),
 };
-/** A project with a video that has a comment without its sentence. */
+/** A project with a video that has a comment without its sentence, and with a comment on a deleted video. */
 export const projectLostComments: ProjectProps = {
   ...projectCodeModeOff,
+  comments: [{ ...wrongSum, video: "compound-interest" }],
   series: [
     {
       title: "Getting started",

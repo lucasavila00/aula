@@ -13,6 +13,7 @@
 //! | `HostData` | The host | The player |
 //! | `LiteStart` | The host | The lite player |
 //! | `PlayerMessage` | The player in a frame | The page of the host |
+//! | `PageMessage` | The page of the host | The player in a frame |
 //! | `AulaProgram`, `AulaPlayer` | The npm package `@beff/aula-cli` | The host |
 //!
 //! # Change a record
@@ -391,6 +392,38 @@ pub enum PlayerMessage {
         /// The name of the file, with no folder: its URL can have a token.
         file: String,
     },
+    /// A person pressed the comment button. The player stopped and left full screen.
+    AulaComment {
+        /// `CONTRACT`.
+        contract: u64,
+        /// The position in the video in seconds.
+        second: f64,
+        /// The last sentence that starts at or before the position. Before the first sentence of the
+        /// video, it is the first one.
+        at: Sentence,
+    },
+}
+
+/// A message of the page that shows a player in a frame to the player.
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "kebab-case")]
+pub enum PageMessage {
+    /// Move to the start of a sentence. The player does not start and does not stop.
+    AulaGo {
+        /// `CONTRACT`.
+        contract: u64,
+        /// The sentence.
+        at: Sentence,
+    },
+}
+
+/// The place of a sentence in a video. A sentence is a paragraph of narration.
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct Sentence {
+    /// The number of its chapter. The first is 1: the title card is 0, and it has no sentence.
+    pub chapter: u32,
+    /// Its number in the chapter. The first is 1.
+    pub number: u32,
 }
 
 /// The field `aulaProgram` of the package.json of `@beff/aula-cli`: the package runs the program

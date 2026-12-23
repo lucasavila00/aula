@@ -86,6 +86,16 @@ pub fn paragraph_at(video: &SnapshotVideo, chapter: &str, number: usize) -> Opti
     Some(paragraph.text)
 }
 
+/// Each paragraph of `video`, in order, with its place.
+pub fn paragraphs(video: &SnapshotVideo) -> impl Iterator<Item = (Place, String)> {
+    video.chapters.iter().enumerate().flat_map(|(chapter, one)| {
+        let paragraphs = paragraphs_of(&one.items).into_iter().enumerate();
+        paragraphs.map(move |(index, Paragraph { seconds, text })| {
+            (Place { chapter, number: index + 1, seconds }, text)
+        })
+    })
+}
+
 /// The place in `video` of a paragraph that was the paragraph `number` of the chapter `chapter`: the
 /// paragraph with the same text, in the same chapter first. The closest number wins, then the first one.
 #[must_use]
@@ -95,15 +105,8 @@ pub fn find_paragraph(
     number: usize,
     text: &str,
 ) -> Option<Place> {
-    let mut found = Vec::new();
-    for (at, one) in video.chapters.iter().enumerate() {
-        for (index, paragraph) in paragraphs_of(&one.items).into_iter().enumerate() {
-            if paragraph.text == text {
-                found.push(Place { chapter: at, number: index + 1, seconds: paragraph.seconds });
-            }
-        }
-    }
-    found.into_iter().min_by_key(|place| {
+    let found = paragraphs(video).filter(|(_, one)| one == text).map(|(place, _)| place);
+    found.min_by_key(|place| {
         (video.chapters[place.chapter].id != chapter, place.number.abs_diff(number))
     })
 }
