@@ -75,6 +75,8 @@
 
 use std::sync::Arc;
 
+use crate::chapter::FPS;
+use crate::clock::Clock;
 use crate::loudness::{Biquad, Filter, loudness};
 
 /// Samples per second of the bed: the rate of the stems and of the narration. The coefficients
@@ -445,14 +447,14 @@ impl Bed {
                 chapter.sample_rate
             ));
         }
-        let rate = RATE;
+        let clock = Clock { rate: RATE, fps: FPS };
         let length = chapter.length as usize;
         let first = chapter.index == 0;
         let last = chapter.index >= chapter.count.saturating_sub(1);
-        let tail = if last { 0 } else { samples(TAIL, rate) };
+        let tail = if last { 0 } else { clock.samples(TAIL) as usize };
         let total = length + tail;
         let mix = self.mix;
-        let (speech, card) = fractions(&chapter.spans, total, rate, &mix);
+        let (speech, card) = fractions(&chapter.spans, total, &clock, &mix);
         let mut out = vec![0.0f32; total];
         // The arc: the position of the chapter in the video is `index / (count - 1)`, and a stem
         // plays from its `enter` on. The values of the library (0, 0.25 and 0.5) are exact, so
@@ -476,12 +478,13 @@ impl Bed {
                 *value += (f64::from(stem.samples[n % len]) * gain) as f32;
             }
         }
-        let fade_in = samples(FADE_IN, rate);
+        let fade_in = clock.samples(FADE_IN) as usize;
         // The fade out starts after the last word, and ends at the end of the chapter.
         let words_end = chapter.spans.iter().map(|s| s.end as usize).max().unwrap_or(0);
-        let fade_from = length.saturating_sub(samples(FADE_OUT, rate)).max(words_end.min(length));
+        let fade_from =
+            length.saturating_sub(clock.samples(FADE_OUT) as usize).max(words_end.min(length));
         let fade_out = length - fade_from;
-        let cross = samples(TAIL, rate);
+        let cross = clock.samples(TAIL) as usize;
         // The level: a chapter with no speech has the level of the quietest cue.
         let mut moves =
             chapter.voices.iter().map(|v| (v.at as usize, self.target(v.loudness))).peekable();
@@ -494,7 +497,7 @@ impl Bed {
                 (start, from, target) = (at, level, next);
             }
             if level != target {
-                let moved = MOVE * (n - start) as f64 / rate;
+                let moved = MOVE * (n - start) as f64 / RATE;
                 level = if target > from {
                     (from + moved).min(target)
                 } else {
@@ -541,11 +544,6 @@ fn dip(samples: &[i16]) -> Vec<f32> {
     out
 }
 
-/// `seconds` at `rate`, rounded to a whole sample.
-fn samples(seconds: f64, rate: f64) -> usize {
-    (seconds * rate).round() as usize
-}
-
 /// The curve of the ramps: 3t² − 2t³ for t in 0..=1. It goes from 0 to 1 with a slope of 0 at
 /// both ends, and its steepest slope is 1.5 (at t = 0.5).
 pub fn smooth(t: f64) -> f64 {
@@ -555,13 +553,13 @@ pub fn smooth(t: f64) -> f64 {
 /// The spans, in order, with each pause shorter than `hold` seconds between two spans filled:
 /// one span from the start of the first to the end of the last. A joined span with speech in it
 /// is speech; a card with no speech near it stays a card.
-fn joined(spans: &[Span], rate: f64, hold: f64) -> Vec<(usize, usize, SpanKind)> {
+fn joined(spans: &[Span], clock: &Clock, hold: f64) -> Vec<(usize, usize, SpanKind)> {
     let mut parts: Vec<(usize, usize, SpanKind)> = spans
         .iter()
         .map(|s| (s.start as usize, (s.end as usize).max(s.start as usize), s.kind))
         .collect();
     parts.sort_unstable_by_key(|&(start, end, _)| (start, end));
-    let hold = samples(hold, rate);
+    let hold = clock.samples(hold) as usize;
     let mut out: Vec<(usize, usize, SpanKind)> = Vec::with_capacity(parts.len());
     for (start, end, kind) in parts {
         match out.last_mut() {
@@ -581,13 +579,13 @@ fn joined(spans: &[Span], rate: f64, hold: f64) -> Vec<(usize, usize, SpanKind)>
 /// joined span ([`joined`]) and for the release delay of `mix` after it, 0 far from every span,
 /// and the curve [`smooth`] over its duck lead before a span and over its duck release after the
 /// delay. Where spans are near, the largest value.
-fn fractions(spans: &[Span], total: usize, rate: f64, mix: &Mix) -> (Vec<f64>, Vec<f64>) {
+fn fractions(spans: &[Span], total: usize, clock: &Clock, mix: &Mix) -> (Vec<f64>, Vec<f64>) {
     let mut speech = vec![0.0f64; total];
     let mut card = vec![0.0f64; total];
-    let lead = samples(mix.duck_lead, rate);
-    let delay = samples(mix.release_delay, rate);
-    let release = samples(mix.duck_release, rate);
-    for (start, end, kind) in joined(spans, rate, mix.hold) {
+    let lead = clock.samples(mix.duck_lead) as usize;
+    let delay = clock.samples(mix.release_delay) as usize;
+    let release = clock.samples(mix.duck_release) as usize;
+    for (start, end, kind) in joined(spans, clock, mix.hold) {
         let out = if kind == SpanKind::Speech { &mut speech } else { &mut card };
         let start = start.min(total);
         let end = end.clamp(start, total);

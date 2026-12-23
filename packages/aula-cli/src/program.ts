@@ -294,8 +294,7 @@ export async function runCommand(
     },
     async (built): Promise<Either<Diagnostic[], boolean>> => {
       const picked = selectVideo(built);
-      // Its chapters load one time, here: a lazy of the scope of the run (ADR 17). A command about
-      // some chapters loads only their modules.
+      // Its chapters load one time, here. A command about some chapters loads only their modules.
       // `preview` takes its out folder first.
       const targets = command === "preview" ? args.positional.slice(1) : args.positional;
       const only = command === "export" ? null : targetChapters(capabilities, picked, targets, command === "preview");

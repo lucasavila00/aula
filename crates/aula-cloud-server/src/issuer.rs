@@ -3,12 +3,14 @@
 
 use std::str::FromStr as _;
 
+use aula_cloud_build::causes;
 use openidconnect::core::{
     CoreGenderClaim, CoreJweContentEncryptionAlgorithm, CoreJwsSigningAlgorithm,
 };
 use openidconnect::{
-    AdditionalClaims, ClientId, HttpRequest, HttpResponse, IdToken, IdTokenVerifier, IssuerUrl,
-    Nonce, PkceCodeChallenge, PkceCodeVerifier, ProviderMetadataWithLogout,
+    AdditionalClaims, ClientId, DiscoveryError, HttpRequest, HttpResponse, IdToken,
+    IdTokenVerifier, IssuerUrl, Nonce, PkceCodeChallenge, PkceCodeVerifier,
+    ProviderMetadataWithLogout,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -45,8 +47,8 @@ pub enum Refreshed {
         refresh: Option<String>,
     },
     Refused,
-    /// The issuer has an error, with this status: it did not say no.
-    Unavailable(u16),
+    /// The issuer is down: it did not say yes or no. The text is the cause, for the log.
+    Unavailable(String),
 }
 
 /// The person of an access token of the issuer that is for the app.
@@ -74,8 +76,8 @@ impl<'a> Issuer<'a> {
     pub async fn discover(
         settings: &'a Settings,
         http: &'a reqwest::Client,
-    ) -> Result<Self, Failure> {
-        let url = IssuerUrl::new(settings.issuer.clone())?;
+    ) -> Result<Self, DiscoveryError<reqwest::Error>> {
+        let url = IssuerUrl::new(settings.issuer.clone()).map_err(DiscoveryError::UrlParse)?;
         let send = |request| send(http.clone(), request);
         let metadata = ProviderMetadataWithLogout::discover_async(url, &send).await?;
         Ok(Self { settings, http, metadata })
@@ -123,7 +125,7 @@ impl<'a> Issuer<'a> {
                 ("redirect_uri", &self.redirect()),
                 ("code_verifier", verifier),
             ])
-            .await?;
+            .await??;
         let Some(access) = tokens["access_token"].as_str() else {
             let reason = format!("the issuer gave no token for the code ({status})");
             return Ok(Err(Refused(reason)));
@@ -142,27 +144,56 @@ impl<'a> Issuer<'a> {
     }
 
     /// Asks whether the person of a refresh token can still sign in to the app.
-    pub async fn refresh(&self, refresh: &str) -> Result<Refreshed, Failure> {
+    pub async fn refresh(
+        settings: &Settings,
+        http: &reqwest::Client,
+        refresh: &str,
+    ) -> Result<Refreshed, Failure> {
+        let issuer = match Issuer::discover(settings, http).await {
+            Ok(issuer) => issuer,
+            Err(error) if is_down(&error) => return Ok(Refreshed::Unavailable(causes(&error))),
+            Err(error) => return Err(error.into()),
+        };
         let fields = [("grant_type", "refresh_token"), ("refresh_token", refresh)];
-        let (status, tokens) = self.ask(&fields).await?;
+        let (status, tokens) = match issuer.ask(&fields).await? {
+            Ok(answer) => answer,
+            Err(error) if is_unanswered(&error) => {
+                return Ok(Refreshed::Unavailable(causes(&error)));
+            }
+            Err(error) => return Err(error.into()),
+        };
         if status >= 500 {
-            return Ok(Refreshed::Unavailable(status));
+            return Ok(Refreshed::Unavailable(format!("the token endpoint gave {status}")));
         }
-        let person = tokens["access_token"].as_str().and_then(|access| self.check(access));
+        let person = tokens["access_token"].as_str().and_then(|access| issuer.check(access));
         Ok(person.map_or(Refreshed::Refused, |_| Refreshed::Signed {
             refresh: tokens["refresh_token"].as_str().map(str::to_owned),
         }))
     }
 
-    /// The status and the tokens of the token endpoint: `null` when the status is not 200.
-    async fn ask(&self, fields: &[(&str, &str)]) -> Result<(u16, Value), Failure> {
+    /// The status and the tokens of the token endpoint: `null` when the status is not 200. The inner
+    /// error is of the request.
+    async fn ask(
+        &self,
+        fields: &[(&str, &str)],
+    ) -> Result<Result<(u16, Value), reqwest::Error>, Failure> {
         let endpoint = self.metadata.token_endpoint().ok_or("the issuer has no token_endpoint")?;
         let (id, secret) = (&self.settings.client_id, &self.settings.client_secret);
         let client = [("client_id", id.as_str()), ("client_secret", secret.as_str())];
         let form = [fields, &client].concat();
-        let answer = self.http.post(endpoint.url().clone()).form(&form).send().await?;
+        let answer = match self.http.post(endpoint.url().clone()).form(&form).send().await {
+            Ok(answer) => answer,
+            Err(error) => return Ok(Err(error)),
+        };
         let status = answer.status().as_u16();
-        Ok((status, if status == 200 { answer.json().await? } else { Value::Null }))
+        if status != 200 {
+            return Ok(Ok((status, Value::Null)));
+        }
+        // An answer that is not JSON is a defect of the issuer, not an error of the request.
+        Ok(match answer.bytes().await {
+            Ok(body) => Ok((status, serde_json::from_slice(&body)?)),
+            Err(error) => Err(error),
+        })
     }
 
     /// The person of `access`, or `None` when it is not a valid token of the issuer for the app:
@@ -204,6 +235,21 @@ impl<'a> Issuer<'a> {
     fn redirect(&self) -> String {
         format!("{}/callback", self.settings.app.url)
     }
+}
+
+/// Whether the discovery failed because the issuer is down: it gave a 5xx, or no answer. Another error
+/// is a wrong issuer in the settings, or a defect.
+fn is_down(error: &DiscoveryError<reqwest::Error>) -> bool {
+    match error {
+        DiscoveryError::Request(error) => is_unanswered(error),
+        DiscoveryError::Response(status, ..) => status.is_server_error(),
+        _ => false,
+    }
+}
+
+/// Whether the network gave no full answer to a request. The other error is a request that cannot be sent.
+fn is_unanswered(error: &reqwest::Error) -> bool {
+    !error.is_builder()
 }
 
 /// The network of `openidconnect`.

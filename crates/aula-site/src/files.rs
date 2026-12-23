@@ -1461,9 +1461,10 @@ fn push_catalog(out: &mut String) {
         out.push_str("]}");
     }
     out.push_str(&format!(
-        "],\"sampleRate\":{},\"fps\":{},\"sentenceWords\":{},",
+        "],\"sampleRate\":{},\"fps\":{},\"frameSeconds\":{},\"sentenceWords\":{},",
         catalog::SAMPLE_RATE,
         catalog::FPS,
+        catalog::frame_seconds(),
         catalog::SENTENCE_WORDS
     ));
     out.push_str("\"textModels\":[");

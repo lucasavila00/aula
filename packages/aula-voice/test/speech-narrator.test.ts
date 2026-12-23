@@ -8,6 +8,7 @@ import type { Speech } from "../src/narrator.ts";
 const speech: Speech = {
   samples: new Float32Array(4800).fill(0.25),
   sampleRate: 24_000,
+  seconds: 0.2,
   words: Uint32Array.of(0, 2400),
   sentences: Uint32Array.of(0),
   sounds: Uint32Array.of(0),

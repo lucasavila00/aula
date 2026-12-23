@@ -5,7 +5,7 @@
 # The archive has the program, aula-<version>, and the folder aula-<version>-licenses with the licenses of all
 # that is in the program (program-licenses.ts). Then it unpacks the archive as a person does, checks these
 # licenses, and starts the program. Linux cannot start the program for macOS: it checks the CPU and the
-# signature (mac-program-check.ts), and a Mac of CI starts it.
+# signature (mac-program-check.ts), and macos-test.yml starts it on a Mac.
 # .github/workflows/program.yml and program-macos.yml run it.
 set -euo pipefail
 

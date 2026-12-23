@@ -112,7 +112,7 @@ impl GuestChapterMix for ChapterMixRes {
     fn mix(&self, speeches: Vec<Option<Vec<f32>>>, speed: f64) -> Result<Vec<f32>, Diagnostic> {
         started(self, &speeches, speed)?;
         run(|| {
-            self.0.step(usize::MAX).map_err(fail)?;
+            self.0.step(f64::INFINITY).map_err(fail)?;
             self.0.finish().map_err(fail)
         })
     }
@@ -121,8 +121,8 @@ impl GuestChapterMix for ChapterMixRes {
         started(self, &speeches, speed)
     }
 
-    fn step(&self, samples: u32) -> Result<u32, Diagnostic> {
-        run(|| self.0.step(samples as usize).map(|n| n as u32).map_err(fail))
+    fn step(&self, seconds: f64) -> Result<bool, Diagnostic> {
+        run(|| self.0.step(seconds).map_err(fail))
     }
 
     fn finish(&self) -> Result<Vec<f32>, Diagnostic> {

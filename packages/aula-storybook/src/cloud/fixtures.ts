@@ -23,12 +23,12 @@ import type {
   HistoryProps,
   TabVideos,
   TopBarData,
-  TopBarLevel,
   BuildDetail,
   BuildProps,
   BuildRow,
   RepositoryBuildsProps,
   RepositoryDeploymentsProps,
+  ProjectHead,
   RepositoryProps,
   Version,
   VersionProps,
@@ -280,17 +280,15 @@ type PageBase = { readonly bar: TopBarData };
 type PageOptions = {
   readonly user?: string | null | undefined;
   readonly codeMode?: boolean | null | undefined;
+  readonly draft?: TopBarData["draft"] | null | undefined;
 };
 
-const repositoryUrl = (repository: string): string =>
-  cloudApp.href({ to: "/projects/{repository}", params: { repository } });
-
-/** The props of the top bar of a page: its path, the other projects of the install and the user. */
-const page = (path: readonly TopBarLevel[], options?: PageOptions | null | undefined): PageBase => ({
+/** The props of the top bar of a page below `up`. */
+const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): PageBase => ({
   bar: {
     home: "/",
-    path,
-    projects: ["bank-funding", "first-video"].map((id) => ({ name: projectName(id), href: repositoryUrl(id) })),
+    up,
+    draft: options?.draft,
     user: options?.user ?? AUTHOR,
     email: options?.user ?? AUTHOR,
     codeMode: options?.codeMode ?? true,
@@ -306,19 +304,37 @@ const page = (path: readonly TopBarLevel[], options?: PageOptions | null | undef
   },
 });
 
-const homePath: TopBarLevel[] = [{ kind: "projects", name: "Projects", href: "/" }];
-const errorPath: TopBarLevel[] = [{ kind: "projects", name: "Error", href: "/" }];
-const projectPath = (repository: string): TopBarLevel[] => [
-  { kind: "project", name: projectName(repository), href: repositoryUrl(repository) },
-];
-/** The path of a video. */
-const videoPath = (repository: string, title: string): TopBarLevel[] => [
-  ...projectPath(repository),
-  { kind: "video", name: title, href: "/r/demo-videos/first-video/" },
-];
+/** The level above a tab of a project, and above an error. */
+const PROJECTS: TopBarData["up"] = { project: null, href: "/" };
+/** The levels above a page of a project: the tab of the project that has the page. */
+const inVideos = (repository: string): TopBarData["up"] => ({
+  project: projectName(repository),
+  href: cloudApp.href({ to: "/projects/{repository}", params: { repository } }),
+});
+const inDrafts = (repository: string): TopBarData["up"] => ({
+  project: projectName(repository),
+  href: cloudApp.href({ to: "/projects/{repository}/drafts", params: { repository } }),
+});
+const inHistory = (repository: string): TopBarData["up"] => ({
+  project: projectName(repository),
+  href: cloudApp.href({ to: "/projects/{repository}/history", params: { repository } }),
+});
 
-/** What the page of a project gets of the install: its MCP server. The project has a draft. */
-const INSTALL = { connector: `${APP}/mcp`, hasDraft: true };
+/** A tab of a project, and its head. */
+const tabOf = (
+  repository: string,
+  counts: ProjectHead["counts"],
+  options?: PageOptions | null | undefined,
+): PageBase & { readonly project: ProjectHead } => ({
+  ...page(PROJECTS, options),
+  project: { id: repository, name: projectName(repository), counts },
+});
+/** The counts of a project of two playlists, and of one with no published video. */
+const TWO_PLAYLISTS = { playlists: 2, videos: 3 };
+const NOTHING_PUBLISHED = { playlists: 0, videos: 0 };
+
+/** The URL of the MCP server of the install. */
+const INSTALL = { connector: `${APP}/mcp` };
 
 // The Videos page.
 const typicalRepositories: VideosProps["repositories"] = [
@@ -341,43 +357,39 @@ const typicalRepositories: VideosProps["repositories"] = [
 ];
 
 export const videosEmptyWriter: VideosProps = {
-  ...page(homePath),
+  ...page(null),
   app: APP,
   repositories: [],
   errors: {},
 };
 export const videosOneWriter: VideosProps = {
-  ...page(homePath),
+  ...page(null),
   app: APP,
   repositories: typicalRepositories.slice(0, 1),
   errors: {},
 };
 export const videosTypicalWriter: VideosProps = {
-  ...page(homePath),
+  ...page(null),
   app: APP,
   repositories: typicalRepositories,
   errors: {},
 };
 export const videosCodeModeOff: VideosProps = {
-  ...page(homePath, { codeMode: false }),
+  ...page(null, { codeMode: false }),
   app: APP,
   repositories: typicalRepositories,
   errors: {},
 };
 // The Repository page.
 export const repositoryEmptyWriter: RepositoryProps = {
-  ...page(projectPath("demo-videos")),
+  ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
-  repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
   kind: "video",
   series: [],
 };
 export const repositoryTypicalWriter: RepositoryProps = {
-  ...page(projectPath("demo-videos")),
+  ...tabOf("demo-videos", TWO_PLAYLISTS),
   ...INSTALL,
-  repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
   kind: "library",
   series: [
     { title: "Getting started", videos: typicalVideos.slice(0, 2) },
@@ -385,10 +397,8 @@ export const repositoryTypicalWriter: RepositoryProps = {
   ],
 };
 export const repositoryLongNames: RepositoryProps = {
-  ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
+  ...tabOf(longRepository, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   ...INSTALL,
-  repository: longRepository,
-  repositoryName: projectName(longRepository),
   kind: "series",
   series: [
     {
@@ -398,46 +408,37 @@ export const repositoryLongNames: RepositoryProps = {
   ],
 };
 export const repositoryFailedBuild: RepositoryProps = {
-  ...page(projectPath("demo-videos")),
+  ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
-  repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
   kind: "library",
   series: [],
 };
 export const repositoryBuilding: RepositoryProps = {
-  ...page(projectPath("demo-videos")),
+  ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
-  repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
   kind: "video",
   series: [],
 };
 
 // The Branches page.
 export const branchesEmptyWriter: BranchesProps = {
-  ...page(projectPath("demo-videos")),
-  repository: "demo-videos",
+  ...tabOf("demo-videos", TWO_PLAYLISTS),
   branches: [],
 };
 export const branchesTypicalWriter: BranchesProps = {
-  ...page(projectPath("demo-videos")),
-  repository: "demo-videos",
+  ...tabOf("demo-videos", TWO_PLAYLISTS),
   branches: typicalBranches,
 };
 export const branchesCodeModeOff: BranchesProps = {
-  ...page(projectPath("demo-videos"), { codeMode: false }),
-  repository: "demo-videos",
+  ...tabOf("demo-videos", TWO_PLAYLISTS, { codeMode: false }),
   branches: everyState,
 };
 export const branchesEveryState: BranchesProps = {
-  ...page(projectPath("demo-videos")),
-  repository: "demo-videos",
+  ...tabOf("demo-videos", TWO_PLAYLISTS),
   branches: everyState,
 };
 export const branchesLongNames: BranchesProps = {
-  ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
-  repository: longRepository,
+  ...tabOf(longRepository, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   branches: [
     branchRow(
       "Add the very long branch's documentation change with an equally long commit message that keeps going",
@@ -539,7 +540,7 @@ const draftHead = (repository: string, branch: string, commit: string) => ({
   ],
 });
 export const branchEmptyWriter: BranchProps = {
-  ...page(projectPath("demo-videos")),
+  ...page(inDrafts("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
   branch: "feature/add-docs",
@@ -554,7 +555,7 @@ export const branchEmptyWriter: BranchProps = {
   refused: null,
 };
 const branchTypicalWriter: BranchProps = {
-  ...page(projectPath("demo-videos")),
+  ...page(inDrafts("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
   branch: "feature/add-docs",
@@ -569,7 +570,7 @@ const branchTypicalWriter: BranchProps = {
   refused: null,
 };
 export const branchLongNames: BranchProps = {
-  ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
+  ...page(inDrafts(longRepository), { user: LONG_AUTHOR }),
   ...draftHead(longRepository, longBranchName, LONG_FEATURE),
   repository: longRepository,
   branch: longBranchName,
@@ -628,7 +629,7 @@ export const branchNotBuilt: BranchProps = {
   current: null,
 };
 export const branchPublishRefused: BranchProps = {
-  ...page(projectPath("demo-videos")),
+  ...page(inDrafts("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
   branch: "feature/add-docs",
@@ -883,14 +884,19 @@ const noChanges: Changes = {
 };
 
 export const branchChanges: BranchProps = { ...branchTypicalWriter, changes: scriptChanges };
+export const branchClosed: BranchProps = {
+  ...branchChanges,
+  ...page(inDrafts("demo-videos"), { codeMode: false }),
+  state: "closed",
+};
 export const branchFirstVersion: BranchProps = {
   ...branchTypicalWriter,
-  changesFrom: "nothing",
+  changesFrom: null,
   changes: firstVersionChanges,
 };
 export const branchChangesCodeMode: BranchProps = {
   ...branchTypicalWriter,
-  ...page(projectPath("demo-videos"), { codeMode: true }),
+  ...page(inDrafts("demo-videos"), { codeMode: true }),
   changes: scriptChanges,
 };
 export const branchChangesWholeAndRemoved: BranchProps = {
@@ -942,7 +948,7 @@ const mainCommits: CommitRow[] = [
 ];
 
 export const commitsTypicalWriter: CommitsProps = {
-  ...page(projectPath("demo-videos")),
+  ...page(inVideos("demo-videos")),
   repository: "demo-videos",
   repositoryName: projectName("demo-videos"),
   name: "Add the docs page and its screenshots",
@@ -952,10 +958,10 @@ export const commitsTypicalWriter: CommitsProps = {
 };
 export const commitsCodeModeOff: CommitsProps = {
   ...commitsTypicalWriter,
-  ...page(projectPath("demo-videos"), { codeMode: false }),
+  ...page(inVideos("demo-videos"), { codeMode: false }),
 };
 export const commitsEmptyWriter: CommitsProps = {
-  ...page(projectPath("demo-videos")),
+  ...page(inVideos("demo-videos")),
   repository: "demo-videos",
   repositoryName: projectName("demo-videos"),
   name: "Add the docs page and its screenshots",
@@ -964,7 +970,7 @@ export const commitsEmptyWriter: CommitsProps = {
   hasMore: false,
 };
 export const commitsMoreWriter: CommitsProps = {
-  ...page(projectPath("demo-videos")),
+  ...page(inVideos("demo-videos")),
   repository: "demo-videos",
   repositoryName: projectName("demo-videos"),
   name: "main",
@@ -973,7 +979,7 @@ export const commitsMoreWriter: CommitsProps = {
   hasMore: true,
 };
 export const commitsLongNames: CommitsProps = {
-  ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
+  ...page(inVideos(longRepository), { user: LONG_AUTHOR }),
   repository: longRepository,
   repositoryName: projectName(longRepository),
   name: "Add the docs page and its screenshots",
@@ -999,7 +1005,7 @@ const commitVideos = [
 const typicalCommitBuild = buildRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "passed", "2 min ago", null, 4);
 
 export const commitTypicalWriter: CommitProps = {
-  ...page(projectPath("demo-videos")),
+  ...page(inVideos("demo-videos")),
   repository: "demo-videos",
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
@@ -1016,7 +1022,7 @@ export const commitTypicalWriter: CommitProps = {
   },
 };
 export const commitFailedWriter: CommitProps = {
-  ...page(projectPath("demo-videos")),
+  ...page(inVideos("demo-videos")),
   repository: "demo-videos",
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
@@ -1045,7 +1051,7 @@ export const commitFailedWriter: CommitProps = {
   },
 };
 export const commitBuildingWriter: CommitProps = {
-  ...page(projectPath("demo-videos")),
+  ...page(inVideos("demo-videos")),
   repository: "demo-videos",
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
@@ -1066,7 +1072,7 @@ export const commitOlderAula: CommitProps = {
   behind: BEHIND,
 };
 export const commitCodeModeOff: CommitProps = {
-  ...page(projectPath("demo-videos"), {
+  ...page(inVideos("demo-videos"), {
     codeMode: false,
   }),
   repository: "demo-videos",
@@ -1086,7 +1092,7 @@ export const commitCodeModeOff: CommitProps = {
 };
 export const commitChanges: CommitProps = { ...commitTypicalWriter, changes: scriptChanges };
 export const commitLongNames: CommitProps = {
-  ...page(projectPath(longRepository), {
+  ...page(inVideos(longRepository), {
     user: LONG_AUTHOR,
   }),
   repository: longRepository,
@@ -1107,23 +1113,19 @@ export const commitLongNames: CommitProps = {
 
 // The Code page.
 export const codeEmptyWriter: CodeProps = {
-  ...page(projectPath("empty-repo")),
-  repository: "empty-repo",
+  ...tabOf("empty-repo", NOTHING_PUBLISHED),
   location: { repo: "empty-repo", ref: "main" },
 };
 export const codeTreeWriter: CodeProps = {
-  ...page(projectPath("demo-videos")),
-  repository: "demo-videos",
+  ...tabOf("demo-videos", TWO_PLAYLISTS),
   location: { repo: "demo-videos", ref: "main", path: "src" },
 };
 export const codeFileWriter: CodeProps = {
-  ...page(projectPath("demo-videos")),
-  repository: "demo-videos",
+  ...tabOf("demo-videos", TWO_PLAYLISTS),
   location: { repo: "demo-videos", ref: "main", path: "src", file: "src/pages.tsx" },
 };
 export const codeLongNames: CodeProps = {
-  ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
-  repository: longRepository,
+  ...tabOf(longRepository, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   location: {
     repo: longRepository,
     ref: "main",
@@ -1204,27 +1206,27 @@ const typicalBuildDetail = (state: "passed" | "failed" | "running", project: str
 };
 
 export const buildsEmptyWriter: BuildsProps = {
-  ...page(homePath),
+  ...page(null),
   repository: null,
   builds: [],
 };
 export const buildsTypicalWriter: BuildsProps = {
-  ...page(homePath),
+  ...page(null),
   repository: null,
   builds: typicalBuilds,
 };
 export const buildsFailedBuild: BuildsProps = {
-  ...page(homePath),
+  ...page(null),
   repository: null,
   builds: [typicalBuilds[2] ?? typicalBuilds[0]].filter((row): row is BuildRow => row != null),
 };
 export const buildsBuilding: BuildsProps = {
-  ...page(homePath),
+  ...page(null),
   repository: null,
   builds: [typicalBuilds[1] ?? typicalBuilds[0]].filter((row): row is BuildRow => row != null),
 };
 export const buildsLongNames: BuildsProps = {
-  ...page(homePath, { user: LONG_AUTHOR }),
+  ...page(null, { user: LONG_AUTHOR }),
   repository: longRepository,
   builds: [
     buildRow(
@@ -1242,33 +1244,23 @@ export const buildsLongNames: BuildsProps = {
 };
 
 export const repositoryBuildsEmptyWriter: RepositoryBuildsProps = {
-  ...page(projectPath("demo-videos")),
-  repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
+  ...tabOf("demo-videos", TWO_PLAYLISTS),
   builds: [],
 };
 export const repositoryBuildsTypicalWriter: RepositoryBuildsProps = {
-  ...page(projectPath("demo-videos")),
-  repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
+  ...tabOf("demo-videos", TWO_PLAYLISTS),
   builds: typicalBuilds,
 };
 export const repositoryBuildsFailedBuild: RepositoryBuildsProps = {
-  ...page(projectPath("demo-videos")),
-  repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
+  ...tabOf("demo-videos", TWO_PLAYLISTS),
   builds: typicalBuilds.filter((one) => one.state === "failed"),
 };
 export const repositoryBuildsBuilding: RepositoryBuildsProps = {
-  ...page(projectPath("demo-videos")),
-  repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
+  ...tabOf("demo-videos", TWO_PLAYLISTS),
   builds: typicalBuilds.filter((one) => one.state === "running"),
 };
 export const repositoryBuildsLongNames: RepositoryBuildsProps = {
-  ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
-  repository: longRepository,
-  repositoryName: projectName(longRepository),
+  ...tabOf(longRepository, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   builds: [
     buildRow(
       longRepository,
@@ -1303,41 +1295,35 @@ const typicalDeployments: DeploymentRow[] = [
 ];
 
 export const deploymentsEmptyWriter: DeploymentsProps = {
-  ...page(homePath),
+  ...page(null),
   repository: null,
   deployments: [],
 };
 export const deploymentsTypicalWriter: DeploymentsProps = {
-  ...page(homePath),
+  ...page(null),
   repository: null,
   deployments: typicalDeployments,
 };
 export const deploymentsLongNames: DeploymentsProps = {
-  ...page(homePath, { user: LONG_AUTHOR }),
+  ...page(null, { user: LONG_AUTHOR }),
   repository: null,
   deployments: [deploymentRow(longRepository, longBranchName, LONG_MAIN, "passed", "1 h ago", 2)],
 };
 
 export const repositoryDeploymentsEmptyWriter: RepositoryDeploymentsProps = {
-  ...page(projectPath("demo-videos")),
-  repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
+  ...tabOf("demo-videos", TWO_PLAYLISTS),
   deployments: [],
 };
 export const repositoryDeploymentsTypicalWriter: RepositoryDeploymentsProps = {
-  ...page(projectPath("demo-videos")),
-  repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
+  ...tabOf("demo-videos", TWO_PLAYLISTS),
   deployments: typicalDeployments.filter(({ project }) => project === "demo-videos"),
 };
 export const repositoryDeploymentsLongNames: RepositoryDeploymentsProps = {
-  ...page(projectPath(longRepository), { user: LONG_AUTHOR }),
-  repository: longRepository,
-  repositoryName: projectName(longRepository),
+  ...tabOf(longRepository, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   deployments: [deploymentRow(longRepository, longBranchName, LONG_MAIN, "passed", "1 h ago", 2)],
 };
 export const buildTypicalWriter: BuildProps = {
-  ...page(projectPath("demo-videos")),
+  ...page(inVideos("demo-videos")),
   build: typicalBuildDetail("passed", "demo-videos"),
   name: "Add the docs page and its screenshots",
   retryable: true,
@@ -1348,27 +1334,27 @@ intro, chapter 5: the label "Revenue" covers the axis (layout-overlap)
   fix: move one of them`;
 /** A build that passed with warnings. */
 export const buildWarnings: BuildProps = {
-  ...page(projectPath("demo-videos"), { codeMode: false }),
+  ...page(inVideos("demo-videos"), { codeMode: false }),
   build: { ...typicalBuildDetail("passed", "demo-videos"), warningCount: 2, warnings: WARNINGS },
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
 /** A build that failed, and has warnings too. */
 export const buildFailedWarnings: BuildProps = {
-  ...page(projectPath("demo-videos"), { codeMode: false }),
+  ...page(inVideos("demo-videos"), { codeMode: false }),
   build: { ...typicalBuildDetail("failed", "demo-videos"), warningCount: 2, warnings: WARNINGS },
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
 export const buildFailedBuild: BuildProps = {
-  ...page(projectPath("demo-videos")),
+  ...page(inVideos("demo-videos")),
   build: typicalBuildDetail("failed", "demo-videos"),
   name: "Add the docs page and its screenshots",
   retryable: true,
 };
 /** A failed build outside code mode: one item, with its state, its errors and Retry. */
 export const buildFailedBuildPlain: BuildProps = {
-  ...page(projectPath("demo-videos"), {
+  ...page(inVideos("demo-videos"), {
     codeMode: false,
   }),
   build: typicalBuildDetail("failed", "demo-videos"),
@@ -1376,7 +1362,7 @@ export const buildFailedBuildPlain: BuildProps = {
   retryable: true,
 };
 export const buildStopped: BuildProps = {
-  ...page(projectPath("demo-videos")),
+  ...page(inVideos("demo-videos")),
   build: {
     ...typicalBuildDetail("failed", "demo-videos"),
     state: "stopped",
@@ -1388,7 +1374,7 @@ export const buildStopped: BuildProps = {
   retryable: true,
 };
 export const buildNotStarted: BuildProps = {
-  ...page(projectPath("demo-videos")),
+  ...page(inVideos("demo-videos")),
   build: {
     ...typicalBuildDetail("running", "demo-videos"),
     state: "accepted",
@@ -1399,19 +1385,19 @@ export const buildNotStarted: BuildProps = {
   retryable: false,
 };
 export const buildQueued: BuildProps = {
-  ...page(projectPath("demo-videos")),
+  ...page(inVideos("demo-videos")),
   build: { ...typicalBuildDetail("running", "demo-videos"), state: "queued", step: "In the queue" },
   name: "Add the docs page and its screenshots",
   retryable: false,
 };
 export const buildBuilding: BuildProps = {
-  ...page(projectPath("demo-videos")),
+  ...page(inVideos("demo-videos")),
   build: typicalBuildDetail("running", "demo-videos"),
   name: "Add the docs page and its screenshots",
   retryable: false,
 };
 export const buildLongNames: BuildProps = {
-  ...page(projectPath(longRepository), {
+  ...page(inVideos(longRepository), {
     user: LONG_AUTHOR,
   }),
   build: {
@@ -1441,39 +1427,38 @@ const version = (number: number, title: string, publishedBy: string, date: strin
   date,
   commit: DEMO_MAIN,
 });
+const versionRow = (one: Version, summary: string | null | undefined): VersionRow => ({
+  ...one,
+  draftName: one.title,
+  summary,
+});
 const typicalVersions: VersionRow[] = [
-  {
-    ...version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2),
-    summary: changesLine(scriptChanges),
-  },
-  {
-    ...version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z", 1),
-    summary: changesLine(otherChanges),
-  },
-  { ...version(2, "Add the inflation video", AUTHOR, "2026-12-12T10:00:00Z", 3), summary: null },
-  { ...version(1, "The first videos", AUTHOR, "2026-12-10T10:00:00Z", 5), summary: "3 of 3 videos changed: 9 new." },
+  versionRow(
+    version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2),
+    changesLine(scriptChanges),
+  ),
+  versionRow(
+    version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z", 1),
+    changesLine(otherChanges),
+  ),
+  versionRow(version(2, "Add the inflation video", AUTHOR, "2026-12-12T10:00:00Z", 3), null),
+  versionRow(version(1, "The first videos", AUTHOR, "2026-12-10T10:00:00Z", 5), "The first version."),
 ];
 export const historyEmpty: HistoryProps = {
-  ...page(projectPath("demo-videos")),
-  repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
+  ...tabOf("demo-videos", NOTHING_PUBLISHED),
   versions: [],
 };
 export const historyTypicalWriter: HistoryProps = {
-  ...page(projectPath("demo-videos")),
-  repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
+  ...tabOf("demo-videos", TWO_PLAYLISTS),
   versions: typicalVersions,
 };
 export const historyCodeMode: HistoryProps = {
-  ...page(projectPath("demo-videos"), { codeMode: true }),
-  repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
+  ...tabOf("demo-videos", TWO_PLAYLISTS, { codeMode: true }),
   versions: typicalVersions,
 };
 
 export const versionTypicalWriter: VersionProps = {
-  ...page(projectPath("demo-videos")),
+  ...page(inHistory("demo-videos")),
   repository: "demo-videos",
   version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2),
   draftName: "Add the doubling example",
@@ -1498,10 +1483,8 @@ export const versionBuilding: VersionProps = {
 
 // The profile menu's code mode off: the repository tabs leave out Code.
 export const repositoryCodeModeOff: RepositoryProps = {
-  ...page(projectPath("demo-videos"), { codeMode: false }),
+  ...tabOf("demo-videos", TWO_PLAYLISTS, { codeMode: false }),
   ...INSTALL,
-  repository: "demo-videos",
-  repositoryName: projectName("demo-videos"),
   kind: "library",
   series: [
     { title: "Getting started", videos: typicalVideos.slice(0, 2) },
@@ -1511,36 +1494,32 @@ export const repositoryCodeModeOff: RepositoryProps = {
 
 // The Video page: a video link stays on the app, with the video in a frame.
 export const videoTypical: VideoProps = {
-  ...page(videoPath("demo-videos", "Introducing the video catalog"), { codeMode: false }),
+  ...page(inVideos("demo-videos"), { codeMode: false }),
   repository: "demo-videos",
   title: "Introducing the video catalog",
   frame: "about:blank",
 };
-/** A video of a draft: its draft is between the project and the video in the options menu. */
-export const videoOfDraft: VideoProps = {
-  ...page(
-    [
-      ...projectPath("demo-videos"),
-      {
-        kind: "draft",
-        name: "Add the docs page and its screenshots",
-        href: cloudApp.href({
-          to: "/projects/{repository}/drafts/{...branch}",
-          params: { repository: "demo-videos", branch: "feature/add-docs" },
-        }),
-      },
-      { kind: "video", name: "Review a branch before publishing", href: "/r/demo-videos/first-video/" },
-    ],
-    { codeMode: false },
-  ),
+/** A video of a draft. The bar has the state of the draft and the way to it. */
+const videoOfDraft = (state: DraftState): VideoProps => ({
+  ...page(inDrafts("demo-videos"), {
+    codeMode: false,
+    draft: {
+      state,
+      href: cloudApp.href({
+        to: "/projects/{repository}/drafts/{...branch}",
+        params: { repository: "demo-videos", branch: "feature/add-docs" },
+      }),
+    },
+  }),
   repository: "demo-videos",
   title: "Review a branch before publishing",
   frame: "about:blank",
-};
+});
+export const videoOfOpenDraft: VideoProps = videoOfDraft("open");
+export const videoOfPublishedDraft: VideoProps = videoOfDraft("published");
+export const videoOfClosedDraft: VideoProps = videoOfDraft("closed");
 export const videoLongNames: VideoProps = {
-  ...page(videoPath(longRepository, longTitle), {
-    user: LONG_AUTHOR,
-  }),
+  ...page(inDrafts(longRepository), { user: LONG_AUTHOR, draft: videoOfOpenDraft.bar.draft }),
   repository: longRepository,
   title: longTitle,
   frame: "about:blank",
@@ -1548,12 +1527,12 @@ export const videoLongNames: VideoProps = {
 
 // An error answer of the app: an Inertia visit gets the Error page with its status and message.
 export const errorNotFound: ErrorProps = {
-  ...page(errorPath),
+  ...page(PROJECTS),
   status: 404,
   message: "demo-videos has no version 3",
 };
 export const errorConflict: ErrorProps = {
-  ...page(errorPath),
+  ...page(PROJECTS),
   status: 409,
   message: "this build cannot run again now: load its page again",
 };
@@ -1659,7 +1638,7 @@ const liquidityCommits = [
   ["3f9c2ab", "aula 0.46.0"],
 ].map(([hash, subject]) => ({ commit: `${hash ?? ""}${"0".repeat(33)}`, subject: subject ?? "" }));
 const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
-  ...page(projectPath("finance"), { codeMode, user: "ana@acme.com" }),
+  ...page(inDrafts("finance"), { codeMode, user: "ana@acme.com" }),
   repository: "finance",
   name: LIQUIDITY,
   branch: LIQUIDITY_BRANCH,
@@ -1704,7 +1683,7 @@ export const designBuilding: BranchProps = {
 export const designCodeMode: BranchProps = liquidityDraft(3, true);
 export const designCodeModeFailed: BranchProps = liquidityFailed(true);
 export const designVersion: VersionProps = {
-  ...page(projectPath("finance"), { codeMode: false, user: "ana@acme.com" }),
+  ...page(inHistory("finance"), { codeMode: false, user: "ana@acme.com" }),
   repository: "finance",
   version: {
     number: 3,

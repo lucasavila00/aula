@@ -106,7 +106,7 @@ impl App for WebApp {
         message: String,
     ) -> Result<ErrorProps, Fault> {
         let view = View::of(self, request).await.map_err(|failure| failure.0)?;
-        Ok(ErrorProps { bar: view.bar_of_error(), status: status.as_u16(), message })
+        Ok(ErrorProps { bar: view.bar_of_project(), status: status.as_u16(), message })
     }
 }
 
@@ -135,7 +135,7 @@ pub async fn page(
     if let Some(repository) = linked(path)
         && app.server.archived().await?.contains(&repository)
     {
-        let gone = format!("the repository {repository} is archived");
+        let gone = format!("the project {repository} is archived");
         let reply = failure(StatusCode::NOT_FOUND, gone);
         return Ok(PAGES.reply(&app, &request, reply).await?);
     }

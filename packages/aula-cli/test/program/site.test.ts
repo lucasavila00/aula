@@ -4,6 +4,7 @@
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
+import type { BuildBuilt } from "aula-cloud-core";
 import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
@@ -13,6 +14,16 @@ const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
 /** The hash in the name of a file. */
 const HASHED = /-[0-9a-f]{8}(?=\.)/;
 const NONE = { head: "", fields: "", chapters: "" };
+/** A chapter that says one word. */
+const WORDS = `import { AulaChapter, paragraph, say } from "@beff/aula";
+export default AulaChapter({
+  id: "words",
+  heading: say\`Words\`,
+  metaphor: "a sheet",
+  camera: "off",
+  timeline: () => [paragraph({}, {}), say\`Words.\`],
+});
+`;
 /** A video that imports the logo of the kit. */
 const WITH_LOGO = { ...NONE, head: 'import logo from "a-kit";\nexport const picture = logo;' };
 
@@ -144,6 +155,20 @@ export default AulaLibrary({
     expect(String(one.files.get("one/index.html"))).toContain('<base href="../" />');
     const folders = (await fs.readdir(out, { recursive: true, withFileTypes: true })).filter((f) => f.isDirectory());
     for (const folder of folders) expect(await fs.readdir(path.join(folder.parentPath, folder.name))).not.toEqual([]);
+
+    // The metadata for aula-cloud has the narration of the videos of the site, not of a draft.
+    const chapters = '() => import("./words.ts")';
+    await written.write({
+      "one/index.ts": videoModule("one", { ...NONE, chapters }),
+      "one/words.ts": WORDS,
+      "wip/index.ts": videoModule("wip", { ...NONE, fields: "draft: true,", chapters }),
+      "wip/words.ts": WORDS,
+    });
+    const metadata = written.at("aula-build.json");
+    expect(await build("--json-metadata", metadata)).toMatchObject({ code: 0 });
+    const { videos, cues }: BuildBuilt = JSON.parse(await fs.readFile(metadata, "utf8"));
+    expect(videos.map(({ id }) => id)).toEqual(["one"]);
+    expect([...new Set(cues.map(({ video }) => video))]).toEqual(["one"]);
   },
 );
 

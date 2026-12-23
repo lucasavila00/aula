@@ -11,6 +11,7 @@ import { screen } from "storybook/test";
 import { Branch } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
+  branchClosed,
   branchEmptyWriter,
   branchLongNames,
   branchChanges,
@@ -62,15 +63,16 @@ const openVideo =
 
 export const RealPublished: Story = { args: realDraftPublished, play: showVideos };
 export const DerivedPassed: Story = { args: realDraftPassed, play: showVideos };
-/** The dialog of Rename draft, from the options menu (a sheet below 640 px). */
+/** The dialog of Rename, from the menu of the draft. */
 export const RenameOpen: Story = {
   args: realDraftPassed,
-  play: async ({ canvasElement, userEvent }) => {
-    const buttons = [...canvasElement.querySelectorAll<HTMLButtonElement>("button[aria-label='Options']")];
-    buttons.find((button) => button.checkVisibility())?.click();
-    await userEvent.click(await screen.findByText("Rename draft"));
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: `More about ${realDraftPassed.name}` }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
   },
 };
+/** A closed draft: Rename is its only other action, so it is a button. */
+export const Closed: Story = { args: branchClosed };
 export const DerivedBuilding: Story = { args: realDraftBuilding, play: showVideos };
 export const DerivedFailed: Story = { args: realDraftFailed, play: showVideos };
 export const Empty: Story = { args: branchEmptyWriter, play: showVideos };

@@ -71,7 +71,7 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
       expect((await fetch(`${origin}/app/${script}`, { headers: { "If-None-Match": etag } })).status).toBe(304);
       const missing = await fetch(`${origin}/app/app-00000000.js`);
       expect(missing.status).toBe(404);
-      expect(missing.headers.get("cache-control")).toBeNull();
+      expect(missing.headers.get("cache-control")).toBe("no-cache");
     }
     expect((await get("/app/%2e%2e%2faula-cloud-server", {})).status).toBe(404);
 
@@ -95,7 +95,7 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
     await page.locator("#password").fill("alice");
     await page.locator("#kc-login").click();
     await page.waitForURL(`${APP}${PAGE}`);
-    await expect(page.getByText("there is no repository finance")).toBeVisible();
+    await expect(page.getByText("there is no project finance")).toBeVisible();
     const cookies = await page.context().cookies(APP);
     expect(cookies.map(({ name }) => name)).toEqual(["aula-session"]);
     expect(cookies[0]).toMatchObject({ path: "/", httpOnly: true, sameSite: "Lax", secure: false });
@@ -136,8 +136,12 @@ interface Answer {
 }
 
 /** An issuer that is not like Keycloak: it has no page of its own for the sign-out, and the
- * audience of its access token is the redirect URI. `next` gives the answer of its token endpoint to a form. */
-async function plainIssuer(next: (form: URLSearchParams) => Answer | Promise<Answer>) {
+ * audience of its access token is the redirect URI. `next` gives the answer of its token endpoint to a form.
+ * `down` says how each other request fails: with a status, or with no answer. */
+async function plainIssuer(
+  next: (form: URLSearchParams) => Answer | Promise<Answer>,
+  down?: (() => number | "no answer" | null | undefined) | null | undefined,
+) {
   const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
   const accessToken = (issuer: string, client: string): string => {
     const now = Math.floor(Date.now() / 1000);
@@ -174,6 +178,15 @@ async function plainIssuer(next: (form: URLSearchParams) => Answer | Promise<Ans
       response.end(JSON.stringify(body));
     };
     if (request.url !== "/token") {
+      const failure = down?.();
+      if (failure === "no answer") {
+        request.socket.destroy();
+        return;
+      }
+      if (failure != null) {
+        send(failure, {});
+        return;
+      }
       const answer = answers[request.url ?? ""];
       send(answer == null ? 404 : 200, answer?.(issuer) ?? {});
       return;
@@ -386,11 +399,15 @@ test("an MCP client can refresh its sign-in after the server restarts", async ()
 test("the OAuth server refuses a code, a token and a browser that are not the right ones", async () => {
   let status = 200;
   let refresh: string | null | undefined = "the refresh token of the issuer";
+  let down: number | "no answer" | null | undefined;
   await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-oauth-"));
-  await using issuer = await plainIssuer(() => ({ client: CLIENT_ID, status, refresh }));
+  await using issuer = await plainIssuer(
+    () => ({ client: CLIENT_ID, status, refresh }),
+    () => down,
+  );
   const limits = { ...LOW_LIMITS, toolCallsPerPersonPerHour: 1000 };
   const installed = await installImage(temp.path, issuer.url, limits, null);
-  await using _stopped = await installed.start();
+  await using running = await installed.start();
 
   expect(await register({ redirect_uris: ["http://elsewhere.example/"] })).toMatchObject({
     status: 400,
@@ -560,6 +577,16 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
   status = 503;
   expect(await appToken(again)).toMatchObject({ status: 503, error: "temporarily_unavailable" });
   status = 200;
+  // The same when it is down before the refresh: at its discovery. The log has the cause.
+  for (const [failure, cause] of [
+    [503, "Server returned invalid response: HTTP status code 503"],
+    ["no answer", "Request failed: "],
+  ] as const) {
+    down = failure;
+    expect(await appToken(again)).toMatchObject({ status: 503, error: "temporarily_unavailable" });
+    await expect.poll(running.log).toContain(`a refresh at ${issuer.url} failed: ${cause}`);
+  }
+  down = null;
   // A refresh of another client, or for another resource, gets nothing, and the grant stays.
   const { client_id: _own, ...stolen } = again;
   expect(await tokenRefusal(stolen, "", proved)).toEqual([400, "invalid_grant"]);

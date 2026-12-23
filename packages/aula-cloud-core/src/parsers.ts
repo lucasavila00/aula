@@ -61,8 +61,8 @@ export interface BuildVideo extends NarratorPick {
 }
 
 /** The field `aulaProgram` of the package.json of `@beff/aula-cli`: the package runs the native program
- * `aula-<version>` of the release. `commit` is the commit of its build. A package with no such field has the
- * whole CLI. */
+ * `aula-<version>` of the release. `commit` is the commit of its build. A host cannot
+ * run a version with no such field: it refuses the build. */
 export interface AulaProgram {
   readonly commit: string;
 }
@@ -83,7 +83,7 @@ export interface BuildCdn {
   readonly bytes: number;
 }
 
-/** The metadata file of a build whose check failed: no site. */
+/** The metadata file of a build whose check found errors, or whose thumbnail cannot be drawn. */
 export interface BuildFailed {
   readonly contract: number;
   readonly aula: string;

@@ -10,6 +10,7 @@ import type {
   Changes,
   HistoryProps,
   BuildRow,
+  ProjectHead,
   RepositoryProps,
   TabVideos,
   TopBarData,
@@ -201,13 +202,15 @@ const draftLink = (id: string): string => `/r/${REPOSITORY}/@${HEAD}/${id}/`;
 
 const params = { repository: REPOSITORY };
 const projectHref = cloudApp.href({ to: "/projects/{repository}", params });
+const draftsHref = cloudApp.href({ to: "/projects/{repository}/drafts", params });
+const historyHref = cloudApp.href({ to: "/projects/{repository}/history", params });
 
-/** The bar of a page of the project. */
-const page = (path: TopBarData["path"]): { readonly bar: TopBarData } => ({
+/** The bar of a page below `up`. */
+const page = (up: TopBarData["up"]): { readonly bar: TopBarData } => ({
   bar: {
     home: "/",
-    path,
-    projects: [],
+    up,
+    draft: null,
     user: ANA,
     email: ANA,
     codeMode: false,
@@ -222,9 +225,18 @@ const page = (path: TopBarData["path"]): { readonly bar: TopBarData } => ({
     signIn: null,
   },
 });
-const homePage = page([{ kind: "projects", name: "Projects", href: "/" }]);
-const projectPath: TopBarData["path"] = [{ kind: "project", name: PROJECT_NAME, href: projectHref }];
-const projectPage = { ...page(projectPath), repository: REPOSITORY, repositoryName: PROJECT_NAME };
+const homePage = page(null);
+/** A page of the project: the tab of the project that has it. */
+const inProject = (href: string) => ({ ...page({ project: PROJECT_NAME, href }), repository: REPOSITORY });
+/** A tab of the project, and its head. */
+const tabOf = (counts: ProjectHead["counts"]): { readonly bar: TopBarData; readonly project: ProjectHead } => ({
+  ...page({ project: null, href: "/" }),
+  project: { id: REPOSITORY, name: PROJECT_NAME, counts },
+});
+const projectTab = tabOf({
+  playlists: EXPLAINERS.length,
+  videos: EXPLAINERS.flatMap(({ videos }) => videos).length,
+});
 
 type Row = VideosProps["repositories"][number];
 
@@ -267,16 +279,14 @@ export const home: VideosProps = { ...homePage, app: APP, repositories, errors: 
 export const noProject: VideosProps = { ...home, repositories: [] };
 /** The project just after its creation: no draft and no video. */
 export const newProject: RepositoryProps = {
-  ...projectPage,
+  ...tabOf(null),
   connector,
-  hasDraft: false,
   kind: "series",
   series: [],
 };
 export const project: RepositoryProps = {
-  ...projectPage,
+  ...projectTab,
   connector,
-  hasDraft: true,
   kind: row.kind,
   series: row.series,
 };
@@ -440,8 +450,7 @@ const squashed = [{ commit: HEAD, subject: DRAFT }];
 
 /** The draft page, ready to publish: it opens on Changes. */
 export const draft: BranchProps = {
-  ...page(projectPath),
-  repository: REPOSITORY,
+  ...inProject(draftsHref),
   name: DRAFT,
   branch: BRANCH,
   commit: HEAD,
@@ -463,7 +472,7 @@ export const published: BranchProps = { ...draft, state: "published", version: 3
 export const codeMode: BranchProps = { ...draft, bar: { ...draft.bar, codeMode: true } };
 
 export const drafts: BranchesProps = {
-  ...projectPage,
+  ...projectTab,
   branches: [
     { name: DRAFT, branch: BRANCH, state: "open", check: { state: "passed" }, time: TIME, updated: "5 min ago" },
     {
@@ -487,8 +496,7 @@ export const drafts: BranchesProps = {
 
 /** The page of the video, with `frame` as the page of its player. */
 export const video = (frame: string): VideoProps => ({
-  ...page([...projectPath, { kind: "video", name: VIDEO_TITLE, href: videoLink(VIDEO) }]),
-  repository: REPOSITORY,
+  ...inProject(projectHref),
   title: VIDEO_TITLE,
   frame,
 });
@@ -508,8 +516,7 @@ const version3: Version = {
 const changes = changesWith(videoLink);
 
 export const version: VersionProps = {
-  ...page(projectPath),
-  repository: REPOSITORY,
+  ...inProject(historyHref),
   version: version3,
   draftName: DRAFT,
   check: { state: "passed" },
@@ -518,13 +525,14 @@ export const version: VersionProps = {
 };
 
 export const history: HistoryProps = {
-  ...projectPage,
+  ...projectTab,
   versions: [
-    { ...version3, summary: changesLine(changes) },
+    { ...version3, draftName: DRAFT, summary: changesLine(changes) },
     {
       ...version3,
       number: 2,
       title: "Add the equity video",
+      draftName: "Add the equity video",
       draft: "ben-equity-video-1217",
       publishedBy: BEN,
       date: "2026-12-17T11:00:00Z",
@@ -535,10 +543,11 @@ export const history: HistoryProps = {
       ...version3,
       number: 1,
       title: "The first videos",
+      draftName: "The first videos",
       draft: "ana-first-videos-1212",
       date: "2026-12-12T11:00:00Z",
       commit: "91c3f0d27be64a58f1709ce2d4b86a35e07f1c9d",
-      summary: "9 videos: 9 new.",
+      summary: "The first version.",
     },
   ],
 };

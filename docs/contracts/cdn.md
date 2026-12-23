@@ -41,7 +41,7 @@ interface HostedRow {
   license: string;
   /** Where the file comes from: a URL, or `repo:<path>` for a file of the aula repository. */
   source: string;
-  /** "engine": aula loads the file. "notice": a license or notice text that nothing loads. */
+  /** "engine": a registry of aula names the file. "notice": no registry names it, for example a license text or a file that only older releases load. */
   role: "engine" | "notice";
 }
 ```
@@ -50,11 +50,11 @@ interface HostedRow {
 | --- | --- |
 | `aula-models/g2p/` | The G2P models of English and Portuguese. |
 | `aula-models/phonon/` | The Phonon voice models and voices. |
-| `aula-models/spacy/<model>/` | spaCy taggers of pt-BR and es. aula does not load them. |
+| `aula-models/spacy/<model>/` | spaCy taggers of pt-BR and es. aula does not load them. The license text of the pt-BR tagger is also the license text of the G2P models. |
 | `aula-ost/stems/` | The music stems. |
 | `aula-voice/models/<voice>/` | The weights of the aula voices. |
 
-Below each prefix are also the license text and the notice of its files, one time each. The `license` of a file gives its text: see [the licenses](../adr/38-asset-host.md#the-licenses).
+Below a prefix are also the license texts and the notices of its files. A new text is a new file, and the old one stays. The `license` of a file gives its text: see [the licenses](../adr/38-asset-host.md#the-licenses).
 
 ## The URL of a file
 
@@ -72,12 +72,12 @@ The origin returns the following response for a file.
 | --- | --- |
 | Status | `200` |
 | `Content-Type` | The `type` of the row. |
-| `Cache-Control` | `public, max-age=31536000, immutable`, for each row with the role `engine`. |
+| `Cache-Control` | `public, max-age=31536000, immutable`, for each key with a `<hash>`. |
 | Body | The bytes of the file. Its size is `bytes`, and its SHA-256 is `sha256`. |
 
 | Server | Response headers |
 | --- | --- |
-| Origin | The manifest specifies the file's `Content-Type`. Engine files use `Cache-Control: public, max-age=31536000, immutable`. |
+| Origin | The manifest specifies the file's `Content-Type`. A key with a `<hash>` has `Cache-Control: public, max-age=31536000, immutable`. |
 | Cloud mirror | The mirror permits cross-origin reads. A key with a `<hash>` has the same `Cache-Control` as on the origin. Clients cannot depend on the mirror sending the manifest's MIME type. See [public URLs](public-urls.md). |
 | Site with copied files | The site supplies the bytes. Its web server sets the headers. |
 

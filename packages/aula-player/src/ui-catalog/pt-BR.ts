@@ -193,6 +193,7 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
     markdown: "Markdown",
   },
   library: {
+    playlist: "Playlist",
     allVideos: "Todos os vídeos",
     playFirst: "Reproduzir o primeiro vídeo",
     play: "Reproduzir",

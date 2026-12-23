@@ -5,10 +5,11 @@
 // dist/app/, and Vite's manifest, which gives their names to the image of the server. The git views are Cloudflare's Kumo (`src/kumo/`), which
 // is not compiled. It writes in the version of aula as AULA_CLOUD_VERSION, for the bug
 // report of the error screen (src/main.tsx).
-import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { inlinedPackages } from "aula-engine/npm-licenses";
 import { nameFiles, reactCompiler } from "aula-engine/web";
 import { defineConfig, type Plugin } from "vite";
 
@@ -17,43 +18,18 @@ const aula: unknown = JSON.parse(readFileSync(join(PACKAGE, "../aula/package.jso
 const version: unknown = Reflect.get(Object(aula), "version");
 if (typeof version !== "string") throw new Error("the package.json of @beff/aula has no version");
 
-/** The license file of each package that the app inlines: its file in the package's folder, and
- * its name in dist/licenses/ (packages with the same text share one file). A package with no
- * license file gets a note of its license field; a package with neither stops the build. */
+/** The license of each package that the app inlines (`inlinedPackages`), in a file of dist/licenses/. */
 function licenses(): Plugin {
-  let inlined = new Map<string, string>();
   return {
     name: "aula-cloud-client-licenses",
     apply: "build",
     generateBundle(_, bundle) {
-      inlined = new Map();
-      for (const file of Object.values(bundle)) {
-        if (file.type !== "chunk") continue;
-        for (const input of file.moduleIds) {
-          const match = /^(.*\/node_modules\/)((?:@[^/]+\/)?[^/]+)\//.exec(input);
-          if (match?.[1] != null && match[2] != null) inlined.set(match[2], join(match[1], match[2]));
-        }
-      }
-    },
-    closeBundle() {
-      if (inlined.size === 0) return;
+      const inputs = Object.values(bundle).flatMap((file) => (file.type === "chunk" ? file.moduleIds : []));
       const out = join(PACKAGE, "dist/licenses");
       mkdirSync(out, { recursive: true });
-      for (const [name, folder] of inlined) {
-        const file = readdirSync(folder).find((one) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(one));
-        const target = join(out, `${name.replace(/^@/, "").replace("/", "-")}-LICENSE.txt`);
-        if (file != null) {
-          cpSync(join(folder, file), target);
-          continue;
-        }
-        const manifest: unknown = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
-        const license: unknown = Reflect.get(Object(manifest), "license");
-        if (typeof license !== "string")
-          throw new Error(`the client inlines ${name}, which has no license file or field`);
-        writeFileSync(
-          target,
-          `${name} ${String(Reflect.get(Object(manifest), "version"))}: ${license} (the package has no license file)\n`,
-        );
+      // The id of a module is an absolute path.
+      for (const { name, license } of inlinedPackages("/", inputs)) {
+        writeFileSync(join(out, `${name.replace(/^@/, "").replace("/", "-")}-LICENSE.txt`), license);
       }
     },
   };

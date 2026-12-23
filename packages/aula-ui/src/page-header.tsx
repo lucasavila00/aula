@@ -1,21 +1,24 @@
-// The head of a page of aula-cloud and of a page of the list of the player: the title of the page in
-// large bold text, an optional line below it, and what the page has at the end of the line of the
-// title (one primary button, or the menu of the project).
+// The head of a page of aula-cloud and of a page of the list of the player: an optional small line
+// with the type of the page, its title in large bold text, an optional line below it, and what the
+// page has at the end of the line of the title (its primary button, its menu).
 import type { ReactNode } from "react";
 
 export function PageHeader({
+  type,
   title,
   below,
   stacked,
   children,
 }: {
+  /** "Project" or "Draft", and a badge. */
+  readonly type?: ReactNode | null | undefined;
   readonly title: string;
   readonly below?: ReactNode | null | undefined;
   /** On a phone, the children are below the title: they are too wide for the line of the title. */
   readonly stacked?: boolean | null | undefined;
   readonly children?: ReactNode | null | undefined;
 }) {
-  return (
+  const header = (
     <header className={`flex items-start justify-between gap-4 ${stacked === true ? "upto640:flex-col" : ""}`}>
       <div className="flex min-w-0 flex-col gap-1">
         {/* The focus goes to the title of a new project (new-project-dialog.tsx). */}
@@ -29,5 +32,12 @@ export function PageHeader({
       </div>
       {children != null && <div className="flex h-10 flex-none items-center">{children}</div>}
     </header>
+  );
+  if (type == null) return header;
+  return (
+    <div className="flex flex-col gap-0.5">
+      <div className="flex h-6 items-center gap-2 font-medium text-kumo-subtle">{type}</div>
+      {header}
+    </div>
   );
 }

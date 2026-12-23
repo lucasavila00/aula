@@ -17,9 +17,18 @@ export function fastNarrators(speakMs: number): void {
       ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
         setTimeout(() => {
           const { words, samples } = speech(given);
-          port.postMessage({ kind: "speech", id, samples, sampleRate: 24_000, words, sentences: undefined }, [
-            samples.buffer,
-          ]);
+          port.postMessage(
+            {
+              kind: "speech",
+              id,
+              samples,
+              sampleRate: 24_000,
+              seconds: samples.length / 24_000,
+              words,
+              sentences: undefined,
+            },
+            [samples.buffer],
+          );
         }, speakMs);
       },
     );

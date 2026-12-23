@@ -28,7 +28,8 @@ pub async fn folder(
     let project = view.project(&path.repository)?;
     let (at, path) = split(&project, &path.path);
     let location = CodeLocation { repo: project.id.clone(), at, path: Some(path), file: None };
-    Ok(CodeProps { bar: view.bar_of_project(&project.id), repository: project.id, location })
+    let head = view.head_of(&project).await?;
+    Ok(CodeProps { bar: view.bar_of_project(), project: head, location })
 }
 
 /// A file at a ref.
@@ -47,7 +48,8 @@ pub async fn file(
     let folder = file.rsplit_once('/').map_or("", |(folder, _)| folder).to_owned();
     let location =
         CodeLocation { repo: project.id.clone(), at, path: Some(folder), file: Some(file) };
-    Ok(CodeProps { bar: view.bar_of_project(&project.id), repository: project.id, location })
+    let head = view.head_of(&project).await?;
+    Ok(CodeProps { bar: view.bar_of_project(), project: head, location })
 }
 
 /// The ref and the path of a link. The name of a branch can have a `/`: the longest branch that starts

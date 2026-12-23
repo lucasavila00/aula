@@ -1,6 +1,6 @@
 # ADR 15: The CLI checks the versions of the API and method
 
-The [release group](../../.changeset/config.json) includes the CLI, the authoring API, the method and aula-cloud. A video project uses the first three together. A mismatch can make the CLI run the video against a different API from the one its author used. A separately deployed host follows the [build and play contract](36-cloud-v1-build-contract.md).
+The [release group](../../.changeset/config.json) includes the CLI, the authoring API and the method. A video project uses the three together. A mismatch can make the CLI run the video against a different API from the one its author used. A separately deployed host follows the [build and play contract](36-cloud-v1-build-contract.md).
 
 ## Decision
 

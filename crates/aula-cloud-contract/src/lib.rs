@@ -335,14 +335,12 @@ data! {
     // The top bar.
     /// What the top bar of a page shows.
     pub struct TopBarData {
-        /// The link of the home button and of "All projects": the list of the projects.
+        /// The link of the mark of aula: the list of the projects.
         pub home: &'static str,
-        /// The project of the page, then its video on a page of a video. A video of a draft has its draft
-        /// between them. The bar shows the icon and the name of the last level, and the menu lists all. The home
-        /// pages have one level of the type "projects".
-        pub path: Vec<TopBarLevel>,
-        /// The other projects, for the "Switch project" group of the menu.
-        pub projects: Vec<TopBarProject>,
+        /// The level above the page, or null on the pages of the list of the projects.
+        pub up: Option<TopBarUp>,
+        /// The draft of the page of a video, or null.
+        pub draft: Option<TopBarDraft>,
         /// The signed-in user, or null.
         pub user: Option<String>,
         /// The email of the signed-in user, or null.
@@ -353,17 +351,15 @@ data! {
         /// The link to sign in, when there is no user and the host has a sign-in.
         pub sign_in: Option<String>,
     }
-    /// A level of the path of a page: its type, its name and its link.
-    pub struct TopBarLevel {
-        pub kind: TopBarKind,
-        pub name: String,
+    /// The level above a page: a project, or the list of the projects.
+    pub struct TopBarUp {
+        /// The name of the project; null for the list of the projects.
+        pub project: Option<String>,
         pub href: String,
     }
-    /// The type of a level: the bar shows its icon, and the menu shows its word.
-    pub enum TopBarKind { Projects, Project, Draft, Video }
-    /// A project of the "Switch project" group: its name and its link.
-    pub struct TopBarProject {
-        pub name: String,
+    /// The draft of a video: its state, and the link of its page.
+    pub struct TopBarDraft {
+        pub state: DraftState,
         pub href: String,
     }
     /// The app of the bar, for the About dialog of the profile menu.
@@ -623,6 +619,8 @@ data! {
     pub struct VersionRow {
         #[serde(flatten)]
         pub version: Version,
+        /// The name of the draft that the version published.
+        pub draft_name: String,
         pub summary: Option<String>,
     }
     /// A video of a branch, and the link of the same video on main when main has it.
@@ -719,23 +717,34 @@ data! {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pub id: Option<String>,
     }
+    /// The head of each tab of a project.
+    pub struct ProjectHead {
+        /// The id of the repository.
+        pub id: String,
+        /// The name of the repository: what people read.
+        pub name: String,
+        /// What is published, or null for a new project: it has no video and no draft.
+        pub counts: Option<ProjectCounts>,
+    }
+    /// The number of the published playlists and videos of a project. `playlists` is null for a project
+    /// of one video.
+    pub struct ProjectCounts {
+        pub playlists: Option<usize>,
+        pub videos: usize,
+    }
     /// The page of a repository.
     pub struct RepositoryProps {
         pub bar: TopBarData,
-        pub repository: String,
-        /// The name of the repository: what people read.
-        pub repository_name: String,
+        pub project: ProjectHead,
         /// The URL of the MCP server of the app, which a person gives to the agent.
         pub connector: String,
-        /// Whether the project has a draft, open or not.
-        pub has_draft: bool,
         pub kind: SiteRoot,
         pub series: Vec<Series>,
     }
     /// The Drafts tab of a repository: every draft, newest first.
     pub struct BranchesProps {
         pub bar: TopBarData,
-        pub repository: String,
+        pub project: ProjectHead,
         pub branches: Vec<BranchRow>,
     }
     /// The page of a draft.
@@ -765,8 +774,8 @@ data! {
         /// The videos of the newest passed build of the draft, or null when no build of the draft passed.
         pub current: Option<TabVideos>,
         pub changes: Option<Changes>,
-        /// The heading of Changes: "version 3", or "nothing".
-        pub changes_from: String,
+        /// What the changes are from: "version 3", or null for a first version.
+        pub changes_from: Option<String>,
         /// Why Publish refused, or null.
         pub refused: Option<String>,
         /// The warning when the build used an older aula than the app.
@@ -806,9 +815,7 @@ data! {
     /// The History tab: the versions of main, newest first.
     pub struct HistoryProps {
         pub bar: TopBarData,
-        pub repository: String,
-        /// The name of the repository: what people read.
-        pub repository_name: String,
+        pub project: ProjectHead,
         pub versions: Vec<VersionRow>,
     }
     /// The page of one version, and what it changed from the version before it.
@@ -831,19 +838,22 @@ data! {
         pub changes: Changes,
         pub check: Check,
         pub from: DiffFrom,
-        /// The heading of the Changes section: "version 3", or "nothing".
-        pub base: String,
+        /// What the changes are from: "version 3", or null for a first version.
+        pub base: Option<String>,
     }
     /// The draft or the version that a page of a diff belongs to.
     pub struct DiffFrom {
-        pub label: &'static str,
+        pub kind: DiffFromKind,
+        /// The name of the draft, or "version 3".
         pub name: String,
         pub href: String,
     }
+    /// What a page of a diff belongs to.
+    pub enum DiffFromKind { Draft, Version }
     /// The code browser of a repository.
     pub struct CodeProps {
         pub bar: TopBarData,
-        pub repository: String,
+        pub project: ProjectHead,
         pub location: CodeLocation,
     }
     /// The page of all the builds.
@@ -855,9 +865,7 @@ data! {
     /// The page of the builds of one repository.
     pub struct RepositoryBuildsProps {
         pub bar: TopBarData,
-        pub repository: String,
-        /// The name of the repository: what people read.
-        pub repository_name: String,
+        pub project: ProjectHead,
         pub builds: Vec<BuildRow>,
     }
     /// The page of all the deployments.
@@ -869,9 +877,7 @@ data! {
     /// The page of the deployments of one repository.
     pub struct RepositoryDeploymentsProps {
         pub bar: TopBarData,
-        pub repository: String,
-        /// The name of the repository: what people read.
-        pub repository_name: String,
+        pub project: ProjectHead,
         pub deployments: Vec<DeploymentRow>,
     }
     /// The page of one build.

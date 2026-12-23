@@ -8,15 +8,15 @@ use std::path::Path;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildRow, BuildState, Check, RepositoryPath, Squashed, TabChapter, TabVideo, TabVideos,
-    TopBarAbout, TopBarCommit, TopBarData, TopBarKind, TopBarLevel, TopBarProject, Video,
-    VideoLink,
+    BuildRow, BuildState, Check, ProjectHead, RepositoryPath, Squashed, TabChapter, TabVideo,
+    TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarUp, Video, VideoLink,
 };
 use aula_git_server::{Refs, Repository, RepositoryId, Version};
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 use chrono::{DateTime, SecondsFormat, Utc};
 
+use super::projects::{head_of, published};
 use super::{COMPONENT, WebApp};
 use crate::records::{Build, current, name_of};
 use crate::server::Server;
@@ -47,6 +47,11 @@ pub fn missing(message: impl Into<String>) -> Reply {
 /// The link of a project.
 pub fn project_href(repository: &str) -> String {
     aula_cloud_contract::REPOSITORY.href(&RepositoryPath { repository: repository.to_owned() }, &())
+}
+
+/// The link of the drafts of a project.
+pub fn drafts_href(repository: &str) -> String {
+    aula_cloud_contract::DRAFTS.href(&RepositoryPath { repository: repository.to_owned() }, &())
 }
 
 /// A time of git as the web app reads it: `2026-12-18T14:05:00.000Z`.
@@ -126,6 +131,11 @@ impl Project {
     pub fn versions(&self) -> io::Result<Vec<Version>> {
         reading(|| self.git.versions(&self.refs))
     }
+
+    /// Whether the project has a draft, open or not.
+    pub fn has_draft(&self) -> bool {
+        self.refs.branches().any(|(branch, _)| branch != "main")
+    }
 }
 
 impl View {
@@ -167,21 +177,16 @@ impl View {
         } else {
             self.server.project(&repository, self.name_of(id))?
         };
-        found.ok_or_else(|| missing(format!("there is no repository {id}")))
+        found.ok_or_else(|| missing(format!("there is no project {id}")))
     }
 
-    /// The top bar of a page at `path`: it shows the last level.
-    fn bar(&self, path: Vec<TopBarLevel>) -> TopBarData {
+    /// The top bar of a page below `up`.
+    fn bar(&self, up: Option<TopBarUp>) -> TopBarData {
         let web_app = &self.server.web_app;
-        let project = path.first().map(|level| level.href.clone());
-        let projects = self.projects.iter().map(|id| TopBarProject {
-            name: self.name_of(id.as_str()),
-            href: project_href(id.as_str()),
-        });
         TopBarData {
             home: "/",
-            path,
-            projects: projects.filter(|other| Some(&other.href) != project.as_ref()).collect(),
+            up,
+            draft: None,
             user: self.person.as_ref().map(|person| person.user.clone()),
             email: self.person.as_ref().and_then(|person| person.email.clone()),
             code_mode: self.code_mode,
@@ -199,34 +204,22 @@ impl View {
 
     /// The top bar of a page of all the projects.
     pub fn bar_of_home(&self) -> TopBarData {
-        self.bar(vec![level(TopBarKind::Projects, "Projects".to_owned(), "/".to_owned())])
+        self.bar(None)
     }
 
-    pub fn bar_of_error(&self) -> TopBarData {
-        self.bar(vec![level(TopBarKind::Projects, "Error".to_owned(), "/".to_owned())])
+    /// The top bar of a page below the list of the projects: a tab of a project, or an error.
+    pub fn bar_of_project(&self) -> TopBarData {
+        self.bar(Some(TopBarUp { project: None, href: "/".to_owned() }))
     }
 
-    pub fn bar_of_project(&self, repository: &str) -> TopBarData {
-        self.bar(vec![self.project_level(repository)])
+    /// The top bar of a page below a project. `href` is the tab of the project that has the page.
+    pub fn bar_in_project(&self, repository: &str, href: String) -> TopBarData {
+        self.bar(Some(TopBarUp { project: Some(self.name_of(repository)), href }))
     }
 
-    /// The top bar of a page of a video, of the draft `draft` (its branch and its name) or of `main`.
-    pub fn bar_of_video(
-        &self,
-        repository: &str,
-        draft: Option<(&str, String)>,
-        title: String,
-        href: String,
-    ) -> TopBarData {
-        let draft = draft.map(|(branch, name)| {
-            level(TopBarKind::Draft, name, super::drafts::draft_href(repository, branch))
-        });
-        let video = level(TopBarKind::Video, title, href);
-        self.bar([self.project_level(repository)].into_iter().chain(draft).chain([video]).collect())
-    }
-
-    fn project_level(&self, repository: &str) -> TopBarLevel {
-        level(TopBarKind::Project, self.name_of(repository), project_href(repository))
+    /// The head of a tab of a project.
+    pub async fn head_of(&self, project: &Project) -> Result<ProjectHead, Reply> {
+        Ok(head_of(project, &published(&self.server, project).await?))
     }
 
     /// The row of a build in a list. `versions` are those of its project.
@@ -253,10 +246,6 @@ impl View {
             version: version.map(|version| version.number),
         }
     }
-}
-
-fn level(kind: TopBarKind, name: String, href: String) -> TopBarLevel {
-    TopBarLevel { kind, name, href }
 }
 
 /// What a build that is not ended does.

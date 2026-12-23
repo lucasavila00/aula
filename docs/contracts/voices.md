@@ -36,7 +36,8 @@ Two fields of the row of a voice in the catalogue give the answer.
 | Who | Speaks or offers a voice when |
 | --- | --- |
 | The browser, and `aula export` with no `--host-url` | The voice is live. |
-| The page of a site | The voice is live, and the site has its files (`bundle.voices` of `aula.json`). |
+| The page of a site of `aula build` | The voice is live. |
+| The page of a site made with `--copy-cdn`, or served by aula-cloud | The voice is live, and it is the default voice of the language or `bundle.voices` of `aula.json` names it (`"all"` names each one). |
 | An install of aula-cloud | The voice has a `prepare`, and it speaks the language of the install. |
 | `aula export --host-url` | The voice is in the catalogue: the host gives the audio. |
 
@@ -67,8 +68,8 @@ interface Narration {
 | Where the video plays | What it can name | What happens to another choice |
 | --- | --- | --- |
 | aula-cloud | The voices that the install prepares. | `aula check` gives `voice-not-prepared` when `aula.json` sets `cloud`. The build of the install gives the same error. |
-| Any other host (`aula build`, `aula export`) | Each live voice of the language. | `aula export` gives `voice-not-live`. |
+| Any other host (`aula build`, `aula export`) | Each live voice of the language. With `aula build --copy-cdn`, the narrator must be the default voice or a voice of `bundle.voices`. | `aula export` gives `voice-not-live`. `aula build --copy-cdn` gives `wrong-argument`. |
 
 An id that is not in the catalogue is the error `voice-unknown`. A voice of another language is the error `voice-language`.
 
-The lite player (`card.html`) offers only the pre-narrators. The full player offers the pre-narrators and the live voices of its page.
+The lite player offers only the pre-narrators. The full player offers the pre-narrators and the live voices of its page.

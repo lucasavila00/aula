@@ -41,6 +41,7 @@ export function controlledNarrator(): void {
               id,
               samples,
               sampleRate: 24_000,
+              seconds: samples.length / 24_000,
               words: Uint32Array.from(answer.words),
               sentences: undefined,
             },

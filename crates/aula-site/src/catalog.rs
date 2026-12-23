@@ -24,6 +24,12 @@ pub const SAMPLE_RATE: u32 = aula_voice_tts::SAMPLE_RATE;
 /// The frames a second of a chapter (`aula-stage`).
 pub const FPS: u32 = aula_stage::chapter::FPS as u32;
 
+/// The seconds of one frame of a chapter.
+pub fn frame_seconds() -> f64 {
+    aula_stage::Clock { rate: f64::from(SAMPLE_RATE), fps: aula_stage::chapter::FPS }
+        .frame_seconds(1)
+}
+
 /// The most words of one sentence: the smallest limit of all the voices that aula ships. Today
 /// the Phonon models set it: 200 tokens, 9 tokens for the longest word.
 pub const SENTENCE_WORDS: usize = 22;

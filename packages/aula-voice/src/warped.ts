@@ -25,7 +25,7 @@ export async function warpedSpeech(
   const cue = cueText(text.plain, text);
   const sounds = await Promise.all(tts.sentenceTexts(cue).map((sentence) => sound(sentence)));
   const said = await reference.speak(words, text);
-  const { samples, clock } = tts.warpedSpeech(sounds, cue, {
+  const { samples, seconds, clock } = tts.warpedSpeech(sounds, cue, {
     samples: said.samples,
     clock: {
       samples: said.samples.length,
@@ -37,6 +37,7 @@ export async function warpedSpeech(
   return {
     samples,
     sampleRate,
+    seconds,
     words: clock.words,
     sentences: clock.sentences,
     sounds: clock.sounds,

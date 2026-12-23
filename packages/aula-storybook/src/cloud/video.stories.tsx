@@ -1,14 +1,20 @@
 // The Video page of the aula-cloud web app: a video link stays on the app, with the top bar and
-// the video in a frame of the media origin. The bar shows the name of the video, and its options
-// menu has the project too, and the draft of a video of a draft. Look at the page at 1920 px and at 375 px: the ends of the top bar
-// line up with the player.
+// the video in a frame of the media origin. The bar of a video of a draft has the state of the draft
+// and the way to it. Look at the page at 1920 px and at 375 px: the ends of the top bar line up with
+// the player.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Video } from "../../../aula-cloud-client/src/pages.tsx";
 import { markup } from "../../../aula-player/src/markup.ts";
 import { uiStrings } from "../../../aula-player/src/ui-catalog/index.ts";
 
-import { videoLongNames, videoOfDraft, videoTypical } from "./fixtures.ts";
+import {
+  videoLongNames,
+  videoOfClosedDraft,
+  videoOfOpenDraft,
+  videoOfPublishedDraft,
+  videoTypical,
+} from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 /** Paints the player of the page in the frame, so the bar can be checked against it. */
@@ -43,15 +49,10 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Opens the options menu: the path of the page is in that menu. */
-const openOptions = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-  const buttons = canvasElement.querySelectorAll<HTMLButtonElement>("button[aria-label='Options']");
-  [...buttons].find((button) => button.checkVisibility())?.click();
-};
-
 export const Typical: Story = { args: videoTypical };
-export const MenuOpen: Story = { args: videoTypical, play: openOptions };
-export const DraftMenuOpen: Story = { args: videoOfDraft, play: openOptions };
+export const OfOpenDraft: Story = { args: videoOfOpenDraft, play: paintPlayer };
+export const OfPublishedDraft: Story = { args: videoOfPublishedDraft, play: paintPlayer };
+export const OfClosedDraft: Story = { args: videoOfClosedDraft, play: paintPlayer };
 export const LongNames: Story = { args: videoLongNames };
 
 export const Wide: Story = {
