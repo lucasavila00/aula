@@ -1,6 +1,6 @@
 {
   "name": "@beff/aula-cli",
-  "version": "0.48.0",
+  "version": "0.49.0",
   "type": "module",
   "description": "The aula command: checks narrated videos, writes PNG pictures for review, serves them in the web player, makes websites, and writes MP4 files with aula export.",
   "license": "MIT AND GPL-3.0-or-later",

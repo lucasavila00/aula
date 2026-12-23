@@ -1,5 +1,43 @@
 # @beff/aula
 
+## 0.49.0
+
+### Minor Changes
+
+- 6371be0: The captions break their lines with a list of small words for each language, in English, Portuguese and Spanish. A Portuguese or Spanish video no longer downloads a tagger of 6.4 MB, and `aula build --copy-cdn` no longer copies one. Some lines break at another word than before.
+
+  The type `NarrationCatalog` has no `taggers`, and the type `LanguageFiles` is removed.
+
+- f4895d0: `@beff/aula` has no entry for Node. Removed: `@beff/aula/node`, with `nodeEngine`, `aulaFiles` and the type `AulaFilesPlugin`, and the type `TexSource` of `@beff/aula`. Delete the tests that use them: check a video or a kit with `tsc`, `aula check` and the stills of `aula preview`.
+- d24eb29: The theme has rules for the files of the repository. `aula check` runs them one time for the repository.
+
+  - `file-names` is new in the theme of the method. It warns when the name of a file or a folder is not in `kebab-case`. The option `names` gives the style of each glob pattern: `kebab-case`, `camelCase`, `PascalCase`, `snake_case` or `any`.
+  - `repository-layout` and `repository-import` are now rules of the method. The theme can turn them off or make them errors. A theme without the rules of the method does not get their warnings.
+  - A kit can write its own rule with the new hook `repository`. The hook gets the files, the modules, the videos and the imports of the repository (`RepositoryFacts`). `@beff/aula` exports the type of each part: `RepositoryFile`, `FileKind`, `RepositoryModule`, `RepositoryVideo` and `RepositoryImport`. `matchesGlob(pattern, path)` of `@beff/aula` compares a path with a glob pattern.
+
+  ```ts
+  export default m.mergeTheme(method, {
+    rules: {
+      "file-names": [
+        "error",
+        { names: { "**/": "kebab-case", "**": "snake_case" } },
+      ],
+      "repository-import": "off",
+    },
+  });
+  ```
+
+- f4895d0: `@beff/aula` and `@beff/aula-method` have only types, no JavaScript and no WebAssembly. The code of both is in the `aula` program of the same version, which runs the chapters and the kits. `tsc` and the editor work as before.
+
+  - `@beff/aula` is about 0.6 MB, and was 37 MB. Its license is now MIT: the parts with other licenses are in the program.
+  - `@beff/aula-method` keeps its skills, `METHOD.md`, `RULES.md`, `REVIEW.md` and `reference/`.
+
+  An import of one of them in Node fails: run the code with the `aula` program.
+
+### Patch Changes
+
+- 2d797f5: The error text and the reference about `preNarrators` name `cloud-phonon/zoey`, a cloud voice that aula-cloud offers.
+
 ## 0.48.0
 
 ## 0.47.0
