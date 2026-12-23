@@ -183,6 +183,7 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
       (options) => new AudioContext(options),
       () => platform.performance.now(),
       { url: playerWorklet, node: (context, name, options) => new AudioWorkletNode(context, name, options) },
+      platform.navigator.userAgent,
     ),
     thread: {
       start: (name) => entry.startWorker(entry.worker, name),

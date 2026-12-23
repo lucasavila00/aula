@@ -8,7 +8,7 @@
   "clientId": "aula-cloud",
   // The language of the repositories that the app builds. aula-cloud supports only English for now.
   "language": "en",
-  // The server that speaks the cloud voices, which are English: https://github.com/lucasavila00/phonon-native-en
+  // The server that speaks the cloud voices of Phonon, which are English: https://github.com/lucasavila00/phonon-native-en
   "speech": "http://phonon-native-en:8080",
   "limits": {
     // The builds that one person starts in one hour, retries too.

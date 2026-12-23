@@ -1,6 +1,6 @@
 # ADR 03: Voices and word times
 
-Each language has a default aula voice in the [registry](../../crates/aula-site/src/voices.rs). A local voice has a stable `aula/<voice>` or `phonon/<voice>` id. A change of weights needs a new id. The [asset host](38-asset-host.md) keeps the pinned files available to released players. A host supplies its own `cloud-<provider>/<voice>` ids. See [ADR 22](22-the-narrator-is-a-late-decision.md) for narrator selection.
+Each language has a default aula voice in the [registry](../../crates/aula-site/src/voices.rs). A local voice has a stable `aula/<voice>` or `phonon/<voice>` id. A change of weights needs a new id. The [asset host](38-asset-host.md) keeps the pinned files available to released players. The id of a cloud voice is `cloud-` before the id of the local voice. See [ADR 22](22-the-narrator-is-a-late-decision.md) for narrator selection.
 
 ## Timing
 

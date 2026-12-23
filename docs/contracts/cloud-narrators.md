@@ -7,7 +7,7 @@ A cloud narrator is a voice that only aula-cloud speaks. A video names it by its
 | Term | Meaning | Example |
 | --- | --- | --- |
 | `<voice id>` | The id of a voice. A video names a voice by this id. | `cloud-phonon/zoey` |
-| `<family>` | The first part of the id of a cloud voice. It names the group of AI models that speak the voice. | `phonon` |
+| `<family>` | The first part of the id of a cloud voice. It names the group of AI models that speak the voice. | `aula`, `phonon` |
 | `<speaker>` | The last part of the id of a cloud voice. It names the voice in its family. | `zoey` |
 | `<language>` | The language of an install: the setting `language` of `aula-cloud.jsonc`. | `en` |
 | narrator | The voice that a video plays when it starts: `theme.narration.narrator`. | `cloud-phonon/zoey` |
@@ -24,17 +24,19 @@ The id of a cloud voice is `cloud-<family>/<speaker>`.
 
 ## The voices
 
-aula-cloud offers the English voices of Phonon. Their ids come from the voices of aula: `cloud-` before the id of the local voice.
+aula-cloud offers the English voices of aula and of Phonon. Their ids come from the voices of aula: `cloud-` before the id of the local voice.
 
 | Voice id | Name and description | Who speaks it |
 | --- | --- | --- |
+| `cloud-aula/george` | Those of the local voice `aula/george`. | `aula narrate`, in the build. It needs no speech server. |
 | `cloud-phonon/<speaker>`, for example `cloud-phonon/zoey` | Those of the local voice `phonon/<speaker>`, which speaks English. | [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) |
 
+- The speech of `cloud-aula/george` is that of `aula/george`: the same word times, and the same samples, rounded to 16 bits in the finished cue.
 - The players and the MCP tool `voices` show the name and the description. The install cannot change them.
 - An install offers a voice only when the voice speaks the language of the install.
 - The MCP tool `voices` gives the voices of one install.
 
-The voices of Phonon are in `crates/aula-site/src/voices.rs`, and `crates/aula-cloud-server/src/speech.rs` offers them. The speech server has its own list of its voices: a new English voice of Phonon needs a new image of it first.
+The voices are in `crates/aula-site/src/voices.rs`, and `crates/aula-cloud-server/src/speech.rs` offers them. The speech server has its own list of its voices: a new English voice of Phonon needs a new image of it first.
 
 ## What a video can name
 

@@ -120,7 +120,7 @@ With `--json-metadata <file>`, the command also writes a metadata file. The file
 
 ## narrate
 
-A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the same version of aula that made the site. Each entry gives the voice id, cue key and hash. The command checks all hashes before it writes a finished cue at `<folder>/<hash>`. It needs no repository.
+A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the same version of aula that made the site. Each entry gives the voice id, cue key and hash. The command checks all hashes before it writes a finished cue at `<folder>/<hash>`. It asks the server at `<url>` for the speech of each cloud voice, except those of aula (`cloud-aula/<name>`): it speaks them itself. It needs no repository.
 
 ## tokens
 

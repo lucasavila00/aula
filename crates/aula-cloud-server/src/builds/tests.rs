@@ -313,6 +313,28 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_voice_of_aula_needs_no_speech_server() {
+    const GEORGE: &str = "cloud-aula/george";
+    let mut install = Install::new(10).await;
+    install.sign_in().await;
+    let (_, answer) = install.tool("voices", json!({})).await;
+    let offered: Vec<Value> =
+        serde_json::from_str(answer["content"][0]["text"].as_str().unwrap()).unwrap();
+    let provider = |id: &str| &offered.iter().find(|voice| voice["id"] == id).unwrap()["provider"];
+    assert_eq!((provider(GEORGE), provider(VOICE)), (&json!("aula"), &json!("phonon")));
+
+    install.narrator(GEORGE);
+    let commit = install.push().await;
+    let id = format!("finance@{commit}/1");
+    let (state, error) = install.ended(&id).await;
+    assert_eq!(state, "Passed", "{error}");
+    let requests = install.fakes.shared.requests.lock().unwrap().clone();
+    assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
+    let cues = install.server.settings.builds.join("files/aula-cue");
+    assert_eq!(fs::read_dir(cues).unwrap().count(), 3);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_build_that_does_not_run_or_pass_says_why() {
     let mut install = Install::new(2).await;
     install.narrator("cloud-aura2/pandora");

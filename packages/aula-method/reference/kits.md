@@ -176,10 +176,10 @@ export const noJpeg: Rule<NoOptions> = {
 | --- | --- |
 | `singleVideo` | True when the entry is one video, and not a series or a library. |
 | `entry`, `theme` | The path of the entry module and of the theme module. `theme` is absent when the theme is a package. |
-| `files` | Each file and folder: `{ path, kind, place }`. `kind` is `"file"` or `"folder"`. |
-| `modules` | Each module that the entry, the theme or a video loads: `{ path, place }`. A picture or a font that a module imports is here too. `place` is the first `import` statement of the module. |
-| `videos` | Each video: `{ id, module, chapters }`. `module` and each chapter are `{ path, place }`, with the place of the `AulaVideo` or `AulaChapter` call. A video that the check skips has no chapters here. |
-| `imports` | Each `import` statement between two modules of the repository: `{ from, to, place }`. An `import()` is not here. |
+| `files` | Each file and folder, a `RepositoryFile`: `{ path, kind, place }`. `kind` is a `FileKind`: `"file"` or `"folder"`. |
+| `modules` | Each module that the entry, the theme or a video loads, a `RepositoryModule`: `{ path, place }`. A picture or a font that a module imports is here too. `place` is the first `import` statement of the module. |
+| `videos` | Each video, a `RepositoryVideo`: `{ id, module, chapters }`. `module` and each chapter are `{ path, place }`, with the place of the `AulaVideo` or `AulaChapter` call. A video that the check skips has no chapters here. |
+| `imports` | Each `import` statement between two modules of the repository, a `RepositoryImport`: `{ from, to, place }`. An `import()` is not here. |
 
 Each path starts at the folder of `aula.json`. A module of a package is in none of these fields.
 
