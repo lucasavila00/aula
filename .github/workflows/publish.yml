@@ -33,7 +33,12 @@ jobs:
     needs: check
     uses: ./.github/workflows/program.yml
     with:
-      systems: '["linux-x64", "linux-arm64", "macos-arm64"]'
+      systems: '["linux-x64", "linux-arm64"]'
+
+  # Linux builds it: a release uses no Mac.
+  program-macos:
+    needs: check
+    uses: ./.github/workflows/program-macos.yml
 
   # Build, pack and check the four npm packages (packages/dev-scripts/pack-check.sh), with the program of
   # this release on the PATH. CI runs the same script on each pull request.
@@ -77,7 +82,7 @@ jobs:
   # The one job that can write. It runs no code of the repository. The programs are on GitHub before the
   # packages are on npm: the proxy on npm points to them. The image is on ghcr.io before the release is public.
   release:
-    needs: [programs, packages, image]
+    needs: [programs, program-macos, packages, image]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

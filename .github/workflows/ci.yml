@@ -48,8 +48,8 @@ concurrency:
 #   Vitest;
 # - the engine (the inputs of the components), .github/, .githooks/, packages/dev-scripts/, a
 #   root file that is not *.md, or a path with no rule: all the jobs. Only these run `rust`,
-#   `build-host` and `arm-programs`.
-# On main, all the jobs run, and only there `arm-programs` builds the program for macOS. `checks` is the one result of the run.
+#   `build-host`, `arm-programs` and `program-macos`.
+# On main, all the jobs run, and only there `program-macos` starts its program on a Mac. `checks` is the one result of the run.
 jobs:
   # The jobs that this run runs, from the changed paths of the pull request: `git diff` of the
   # merge commit with its first parent. It needs only Node and Git, and no `pnpm install`.
@@ -150,14 +150,19 @@ jobs:
       needs.changes.outputs.lint == 'true' || needs.changes.outputs.web != '') }}
     uses: ./.github/workflows/program.yml
 
-  # The aula program for arm64: built, packed, and one test of each. A pull request has only Linux: GitHub has few
-  # Macs, and a release needs them. On main, macOS too.
+  # The aula program for Linux arm64: built, packed, and one test of it.
   arm-programs:
     needs: [changes, engine]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
     uses: ./.github/workflows/program.yml
     with:
-      systems: ${{ github.event_name == 'pull_request' && '["linux-arm64"]' || '["linux-arm64", "macos-arm64"]' }}
+      systems: '["linux-arm64"]'
+
+  # The aula program for macOS, which Linux builds. Only on main, a Mac tests it.
+  program-macos:
+    needs: [changes, engine]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
+    uses: ./.github/workflows/program-macos.yml
 
   # `pnpm test build-host`: the tests of crates/aula-build and crates/aula-cli. Its own job: they link
   # V8, and they need the Node packages and the engine components. Then `pnpm test cloud-build`: the tests of
@@ -233,7 +238,7 @@ jobs:
   checks:
     if: always()
     needs:
-      [changes, engine, program, arm-programs, rust, build-host, vitest, rust-lint, lint, web, cloud]
+      [changes, engine, program, arm-programs, program-macos, rust, build-host, vitest, rust-lint, lint, web, cloud]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

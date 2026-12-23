@@ -1,0 +1,31 @@
+name: Set up the linker for macOS
+description: >
+  What builds the aula program for macOS on Linux x64 (packages/dev-scripts/build-aula.ts): the standard library of
+  Rust for macOS, Zig (its C compiler and its linker) and cargo-zigbuild, from the Actions cache or from their
+  releases, with their SHA-256 checked. There is no SDK of Apple.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ~/.cache/aula/macos-linker
+        key: macos-linker-${{ hashFiles('.github/actions/macos-linker/action.yml') }}
+    - shell: bash
+      run: |
+        tools=~/.cache/aula/macos-linker
+        if [ ! -x "$tools/bin/cargo-zigbuild" ]; then
+          mkdir -p "$tools/zig" "$tools/bin" && cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 --output zig.tar.xz https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
+          curl -sSfL --retry 3 --output zigbuild.tar.xz https://github.com/rust-cross/cargo-zigbuild/releases/download/v0.25.1/cargo-zigbuild-x86_64-unknown-linux-musl.tar.xz
+          sha256sum --check <<'SUMS'
+        3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a  zig.tar.xz
+        20a4b392889ff06823585df5df214db0ba10d083763efe2aa52f097f3fbb6715  zigbuild.tar.xz
+        SUMS
+          tar -xJf zig.tar.xz -C "$tools/zig" --strip-components=1
+          # The last file: a stopped install starts again.
+          tar -xJf zigbuild.tar.xz -C "$tools/bin" --strip-components=1
+        fi
+        echo "$tools/zig" >> "$GITHUB_PATH"
+        echo "$tools/bin" >> "$GITHUB_PATH"
+        rustup target add aarch64-apple-darwin
