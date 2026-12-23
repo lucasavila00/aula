@@ -19,6 +19,15 @@ CREATE TABLE project_addresses (
 -- A project has one main address.
 CREATE UNIQUE INDEX project_addresses_main ON project_addresses (project) WHERE main = 1;
 
+-- One row for each action of a person or an agent in a project. A higher id is a newer action.
+CREATE TABLE activity (
+  id INTEGER PRIMARY KEY NOT NULL,
+  at TEXT NOT NULL,
+  person TEXT NOT NULL,
+  -- The JSON of an `Action` of src/activity.rs.
+  action TEXT NOT NULL
+);
+
 CREATE TABLE builds (
   id TEXT PRIMARY KEY NOT NULL,
   project TEXT NOT NULL,
@@ -45,15 +54,6 @@ CREATE TABLE drafts (
   branch TEXT NOT NULL,
   name TEXT NOT NULL,
   PRIMARY KEY (project, branch)
-);
-
--- One row for each action of a person or an agent in a project. A higher id is a newer action.
-CREATE TABLE activity (
-  id INTEGER PRIMARY KEY NOT NULL,
-  at TEXT NOT NULL,
-  person TEXT NOT NULL,
-  -- The JSON of an `Action` of src/activity.rs.
-  action TEXT NOT NULL
 );
 
 CREATE TABLE preferences (
