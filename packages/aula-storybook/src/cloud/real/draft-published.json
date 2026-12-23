@@ -2,27 +2,22 @@
   "errors": {},
   "bar": {
     "home": "/",
-    "path": [
-      {
-        "kind": "project",
-        "name": "test123",
-        "href": "/projects/test123"
-      }
-    ],
-    "projects": [
-      {
-        "name": "bank-funding",
-        "href": "/projects/bank-funding"
-      },
-      {
-        "name": "first-video",
-        "href": "/projects/first-video"
-      }
-    ],
+    "up": {
+      "project": "test123",
+      "href": "/projects/test123/drafts"
+    },
+    "draft": null,
     "user": "lucas@example.com",
     "email": "lucas@example.com",
     "codeMode": false,
-    "about": { "name": "aula-cloud", "version": "0.43.2", "commit": null },
+    "about": {
+      "name": "aula-cloud",
+      "version": "0.43.2",
+      "commit": {
+        "hash": "0123456789abcdef0123456789abcdef01234567",
+        "href": "https://github.com/lucasavila00/aula/commit/0123456789abcdef0123456789abcdef01234567"
+      }
+    },
     "signIn": null
   },
   "repository": "test123",
@@ -30,7 +25,6 @@
   "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
   "author": "lucas@example.com",
   "time": "2026-12-20T02:24:56.000Z",
-  "main": "96909c2857523fefae9184faf631f3e925d805e1",
   "state": "published",
   "version": 1,
   "check": {
@@ -241,5 +235,5 @@
   },
   "refused": null,
   "behind": null,
-  "changesFrom": "nothing"
+  "changesFrom": null
 }

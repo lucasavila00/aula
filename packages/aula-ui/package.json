@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/top-bar.tsx",
+    "./draft-badge": "./src/draft-badge.tsx",
     "./playlist": "./src/playlist.tsx",
     "./page-header": "./src/page-header.tsx",
     "./surface": "./src/surface.ts",

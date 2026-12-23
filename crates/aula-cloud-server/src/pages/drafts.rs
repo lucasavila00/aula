@@ -5,15 +5,16 @@ use std::collections::HashMap;
 
 use aula_cloud_contract::{
     BranchPath, BranchProps, BranchRow, BranchVideo, BranchVideoPath, BranchesProps, CommitDetail,
-    CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, RepositoryPath, VideoDiffProps,
+    CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, DiffFromKind, RepositoryPath,
+    VideoDiffProps,
 };
 use aula_git_server::{CommitId, DraftState, Version};
 use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
 use super::view::{
-    Project, View, behind, iso_time, links_of, missing, project_href, reading, relative_time,
-    squashed_of,
+    Project, View, behind, drafts_href, iso_time, links_of, missing, project_href, reading,
+    relative_time, squashed_of,
 };
 use crate::records::{Build, current, name_of, newest};
 
@@ -31,13 +32,14 @@ fn video_href(repository: &str, branch: &str, video: &str) -> String {
     aula_cloud_contract::DRAFT_VIDEO.href(&path, &())
 }
 
-/// The heading of Changes: "version 3", or "nothing" for a draft with no published base.
-fn changes_from(versions: &[Version], base: Option<&str>) -> String {
+/// What the changes are from: "version 3", or `None` for a draft with no published base.
+fn changes_from(versions: &[Version], base: Option<&str>) -> Option<String> {
     let base = versions.iter().find(|version| Some(version.commit.as_str()) == base);
-    base.map_or_else(|| "nothing".to_owned(), |version| format!("version {}", version.number))
+    base.map(|version| format!("version {}", version.number))
 }
 
-fn state_of(
+/// The state of a draft.
+pub fn state_of(
     project: &Project,
     versions: &[Version],
     branch: &str,
@@ -82,7 +84,8 @@ pub async fn drafts(
     }
     // The branches are in the order of their names, and the sort keeps it for the same time.
     branches.sort_by(|a, b| b.time.cmp(&a.time));
-    Ok(BranchesProps { bar: view.bar_of_project(&project.id), repository: project.id, branches })
+    let head = view.head_of(&project).await?;
+    Ok(BranchesProps { bar: view.bar_of_project(), project: head, branches })
 }
 
 pub async fn draft(
@@ -139,7 +142,7 @@ pub async fn draft_page(
         .find(|version| version.draft == branch && version.source.as_str() == commit);
     let site = passed.map(|build| server.site(build)).transpose()?.flatten();
     Ok(BranchProps {
-        bar: view.bar_of_project(repository),
+        bar: view.bar_in_project(repository, drafts_href(repository)),
         repository: repository.clone(),
         name: server.branch_name(repository, branch).await?,
         commit: commit.to_owned(),
@@ -188,14 +191,12 @@ pub async fn video(
     let video = video.ok_or_else(|| missing(format!("this draft has no video {}", path.video)))?;
     let builds = app.server.builds_of(repository, head.as_str()).await?;
     let name = app.server.branch_name(repository, branch).await?;
-    let href = video_href(repository, branch, &video.id);
-    let draft = Some((branch.as_str(), name.clone()));
     Ok(VideoDiffProps {
-        bar: view.bar_of_video(repository, draft, video.title.clone(), href),
+        bar: view.bar_in_project(repository, project_href(repository)),
         repository: repository.clone(),
         video,
         check: app.server.check(&builds)?,
-        from: DiffFrom { label: "In the draft", name, href: draft_href(repository, branch) },
+        from: DiffFrom { kind: DiffFromKind::Draft, name, href: draft_href(repository, branch) },
         base: changes_from(&versions, changes.base.as_deref()),
         changes,
     })
@@ -232,7 +233,7 @@ pub async fn commits_page(
         commits.push(row_of(&commit, server.check(&builds)?));
     }
     Ok(CommitsProps {
-        bar: view.bar_of_project(&project.id),
+        bar: view.bar_in_project(&project.id, project_href(&project.id)),
         name: server.branch_name(&project.id, &path.branch).await?,
         repository: project.id,
         repository_name: project.name,
@@ -286,7 +287,7 @@ pub async fn commit(
     let changes = server.changes(&project, &versions, id.as_str(), None, |_| None).await?;
     let site = passed.map(|build| server.site(build)).transpose()?.flatten();
     Ok(CommitProps {
-        bar: view.bar_of_project(&project.id),
+        bar: view.bar_in_project(&project.id, project_href(&project.id)),
         name,
         branch,
         commit: CommitDetail {

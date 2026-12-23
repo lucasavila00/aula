@@ -11,7 +11,7 @@ use aula_inertia::{Reply, Request};
 
 use super::WebApp;
 use super::drafts::whole;
-use super::view::{View, links_of, missing, relative_time};
+use super::view::{View, links_of, missing, project_href, relative_time};
 use crate::records::{Build, newest};
 use crate::stored::{BuildResult, End, text_of};
 
@@ -82,10 +82,9 @@ pub async fn repository_builds(
     let view = View::of(&app, &request).await?;
     let project = view.project(&path.repository)?;
     Ok(RepositoryBuildsProps {
-        bar: view.bar_of_project(&project.id),
+        bar: view.bar_of_project(),
+        project: view.head_of(&project).await?,
         builds: build_rows(&view, Some(&project.id)).await?,
-        repository: project.id,
-        repository_name: project.name,
     })
 }
 
@@ -98,10 +97,9 @@ pub async fn repository_deployments(
     let view = View::of(&app, &request).await?;
     let project = view.project(&path.repository)?;
     Ok(RepositoryDeploymentsProps {
-        bar: view.bar_of_project(&project.id),
+        bar: view.bar_of_project(),
+        project: view.head_of(&project).await?,
         deployments: deployment_rows(&view, Some(&project.id)).await?,
-        repository: project.id,
-        repository_name: project.name,
     })
 }
 
@@ -124,7 +122,7 @@ pub async fn build(
     let result = app.server.result(&build)?;
     let errors = result.as_ref().and_then(|result| result.end.errors()).or(build.error.as_deref());
     Ok(BuildProps {
-        bar: view.bar_of_project(repository),
+        bar: view.bar_in_project(repository, project_href(repository)),
         name: app.server.branch_name(repository, &build.branch).await?,
         retryable: newest(&all).is_none_or(|build| !build.is_active()),
         build: BuildDetail {

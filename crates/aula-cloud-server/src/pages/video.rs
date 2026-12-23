@@ -7,12 +7,13 @@
 //! | `/r/<repository>/@<commit>/` | The first page of the site of that build |
 
 use aula_cloud_build::Root;
-use aula_cloud_contract::{VideoPath, VideoProps};
+use aula_cloud_contract::{TopBarData, TopBarDraft, VideoPath, VideoProps};
 use aula_git_server::CommitId;
 use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
-use super::view::{View, missing, project_href};
+use super::drafts::{draft_href, state_of};
+use super::view::{View, drafts_href, missing, project_href};
 use crate::grants::frame_url;
 use crate::records::current;
 use crate::stored::End;
@@ -44,13 +45,24 @@ pub async fn video(
         frame_url(&app.server, build.site.as_deref().unwrap_or_default(), page).await
     };
 
+    let bar = if commit.is_some() && build.branch != "main" {
+        let state = match project.refs.branch(&build.branch) {
+            Some(head) => state_of(&project, &project.versions()?, &build.branch, head),
+            None => return Err(no_video()),
+        };
+        let href = draft_href(repository, &build.branch);
+        let bar = view.bar_in_project(repository, drafts_href(repository));
+        TopBarData { draft: Some(TopBarDraft { state, href }), ..bar }
+    } else {
+        view.bar_in_project(repository, project_href(repository))
+    };
     let known = if video.is_empty() {
         if commit.is_none() {
             return Err(redirect(project_href(repository)));
         }
         if site.site.root != Root::Video {
             return Ok(VideoProps {
-                bar: view.bar_of_project(repository),
+                bar,
                 repository: repository.to_owned(),
                 title: project.name,
                 frame: frame("").await?,
@@ -61,15 +73,8 @@ pub async fn video(
         site.video(video).filter(|_| videos.iter().any(|one| one == video))
     };
     let known = known.ok_or_else(no_video)?;
-    let draft = if commit.is_some() && build.branch != "main" {
-        let name = app.server.branch_name(repository, &build.branch).await?;
-        Some((build.branch.as_str(), name))
-    } else {
-        None
-    };
-    let href = request.url.path().to_owned();
     Ok(VideoProps {
-        bar: view.bar_of_video(repository, draft, known.title.clone(), href),
+        bar,
         repository: repository.to_owned(),
         title: known.title.clone(),
         frame: frame(&known.page).await?,

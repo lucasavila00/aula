@@ -75,6 +75,8 @@ export interface Shell {
   mounts: { main: HTMLElement; player: HTMLElement; dialogs: HTMLElement };
   /** The strings of the page in the language of its repository, resolved from its hosts. */
   strings: UiStrings;
+  /** The page is of a site on aula-cloud. The top bar of aula-cloud is over it, and has the way up. */
+  cloud: boolean;
   /** What the side column shows: the island writes it. */
   side: Readable<SideState>;
   /** The UI state of the controls (src/ui/), which the island writes, and the events of the viewer

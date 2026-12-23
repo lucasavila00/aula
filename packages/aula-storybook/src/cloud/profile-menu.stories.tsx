@@ -11,8 +11,8 @@ const HASH = "0123456789abcdef0123456789abcdef01234567";
 
 const data: TopBarProps["data"] = {
   home: "/",
-  path: [{ kind: "project", name: "demo-videos", href: "/projects/demo-videos" }],
-  projects: [],
+  up: { project: null, href: "/" },
+  draft: null,
   user: "alice@acme.test",
   email: "alice@acme.test",
   codeMode: false,

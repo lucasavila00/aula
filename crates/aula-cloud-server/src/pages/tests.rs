@@ -247,7 +247,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(component, "Videos");
     assert_eq!(props["repositories"][0]["series"], json!([]));
     let (_, props) = install.page("/projects/finance/drafts/ana/bonds").await;
-    assert_eq!((&props["state"], &props["changesFrom"]), (&json!("open"), &json!("nothing")));
+    assert_eq!((&props["state"], &props["changesFrom"]), (&json!("open"), &json!(null)));
     assert_eq!(props["changes"]["videos"][0]["state"], "new");
 
     let publish = Publish {
@@ -269,7 +269,7 @@ async fn a_project_with_a_version_and_a_draft() {
     // The published videos, and the top bar.
     let (_, props) = install.page("/").await;
     assert_eq!(props["bar"]["user"], ANA);
-    assert_eq!(props["bar"]["projects"][0]["name"], "Finance course");
+    assert_eq!(props["bar"]["up"], json!(null));
     let video = json!({
         "video": "bonds", "title": "Bonds", "description": null, "chapters": 1,
         "link": "http://app.test/r/finance/bonds/",
@@ -278,12 +278,17 @@ async fn a_project_with_a_version_and_a_draft() {
     let series = json!([{ "title": "Money", "videos": [video] }]);
     assert_eq!(props["repositories"][0]["series"], series);
     let (_, props) = install.page("/projects/finance").await;
-    assert_eq!((&props["series"], &props["hasDraft"]), (&series, &json!(true)));
+    assert_eq!(props["series"], series);
     assert_eq!(props["connector"], "http://app.test/mcp");
-    assert_eq!(props["bar"]["projects"], json!([]));
+    assert_eq!(props["bar"]["up"], json!({ "project": null, "href": "/" }));
+    let head = json!({
+        "id": "finance", "name": "Finance course", "counts": { "playlists": 1, "videos": 1 },
+    });
+    assert_eq!(props["project"], head);
 
     // The draft.
     let (_, props) = install.page("/projects/finance/drafts").await;
+    assert_eq!(props["project"], head);
     assert_eq!(props["branches"][0]["name"], "Two bonds");
     assert_eq!(props["branches"][0]["check"], json!({ "state": "passed" }));
     let (component, props) = install.page("/projects/finance/drafts/ana/bonds").await;
@@ -305,18 +310,18 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(states, ["changed", "new"]);
     let (component, props) = install.page(changed["href"].as_str().unwrap()).await;
     assert_eq!((component.as_str(), &props["base"]), ("VideoDiff", &json!("version 1")));
-    let path = props["bar"]["path"].as_array().unwrap();
-    let kinds: Vec<_> = path.iter().map(|level| level["kind"].as_str().unwrap()).collect();
-    assert_eq!(kinds, ["project", "draft", "video"]);
+    let project = json!({ "project": "Finance course", "href": "/projects/finance" });
+    assert_eq!((&props["bar"]["up"], &props["bar"]["draft"]), (&project, &json!(null)));
 
     // The versions.
     let (_, props) = install.page("/projects/finance/history").await;
-    assert_eq!(props["versions"][0]["summary"], "1 video: 1 new.");
+    assert_eq!(props["versions"][0]["summary"], "The first version.");
+    assert_eq!(props["versions"][0]["draftName"], "Two bonds");
     let (_, props) = install.page("/projects/finance/history/1").await;
     assert_eq!(props["version"]["publishedBy"], ANA);
     assert_eq!(props["draftName"], "Two bonds");
     let (_, props) = install.page("/projects/finance/history/1/changes/bonds").await;
-    assert_eq!((&props["base"], &props["video"]["state"]), (&json!("nothing"), &json!("new")));
+    assert_eq!((&props["base"], &props["video"]["state"]), (&json!(null), &json!("new")));
     let (component, props) = install.page("/projects/finance/history/7").await;
     assert_eq!((component.as_str(), &props["status"]), ("Error", &json!(404)));
 
@@ -344,8 +349,12 @@ async fn a_project_with_a_version_and_a_draft() {
     let frame = props["frame"].as_str().unwrap();
     let start = format!("http://media.test/s/{}/bonds/?grant=", &main[..8]);
     assert!(frame.starts_with(&start) && !frame.contains('&'), "{frame}");
+    assert_eq!((&props["bar"]["up"], &props["bar"]["draft"]), (&project, &json!(null)));
+    let drafts = json!("/projects/finance/drafts");
     let (_, props) = install.page(&format!("/r/finance/@{second}/")).await;
     assert_eq!(props["title"], "Finance course");
+    let draft = json!({ "state": "open", "href": "/projects/finance/drafts/ana/bonds" });
+    assert_eq!((&props["bar"]["up"]["href"], &props["bar"]["draft"]), (&drafts, &draft));
     assert_eq!(install.get("/r/finance/").await.0, StatusCode::SEE_OTHER);
     assert_eq!(install.get("/r/finance/none/").await.0, StatusCode::NOT_FOUND);
 

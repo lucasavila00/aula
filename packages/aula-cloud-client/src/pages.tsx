@@ -19,15 +19,14 @@ import {
   Banner,
   Button,
   Collapsible,
+  DropdownMenu,
   Empty,
   LayerCard,
   LinkButton,
   Loader,
   Table,
-  Tabs as KumoTabs,
+  Tabs,
   Text,
-  Tooltip,
-  TooltipProvider,
 } from "@cloudflare/kumo";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
 import { usePage, usePoll } from "@inertiajs/react";
@@ -51,9 +50,9 @@ import {
   type CommitProps,
   type CommitsProps,
   type DeploymentsProps,
-  type DraftState,
   type ErrorProps,
   type HistoryProps,
+  type ProjectHead as ProjectHeadData,
   type TabVideos,
   type BuildProps,
   type BuildRow,
@@ -69,9 +68,9 @@ import {
 } from "aula-cloud-core";
 import type { Link as LinkOf } from "aula-inertia";
 import { Link, navigate, useAction } from "aula-inertia/react";
-import { useState, type MouseEvent, type ReactNode } from "react";
-import { TopBar, type TopBarAction } from "aula-ui";
-import { Icon, type IconName } from "aula-ui/icon";
+import { Fragment, useState, type MouseEvent, type ReactNode } from "react";
+import { TopBar } from "aula-ui";
+import { DraftBadge } from "aula-ui/draft-badge";
 
 import {
   ArtifactsLayout,
@@ -87,9 +86,10 @@ import type {
   CloudShellCapability,
   HttpCapability,
 } from "./capabilities.ts";
-import { VideoChapterChanges, VideoChanges, VideoDiffHead } from "./changes.tsx";
+import { FIRST_VERSION, VideoChapterChanges, VideoChanges } from "./changes.tsx";
 import { FirstVideo } from "./first-video.tsx";
 import { pageLink, visitHref } from "./links.ts";
+import { MoreMenu } from "./more-menu.tsx";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
 import { PageHeader } from "aula-ui/page-header";
 import { PLAYER_FRAME } from "./player-messages.ts";
@@ -229,180 +229,173 @@ const changeCodeMode = (capabilities: Capabilities<CloudInertiaCapability>, code
   );
 };
 
-/** The look of a tab of the page: the selected tab has the line of the accent. */
-const TAB =
-  "inline-flex min-h-10 shrink-0 items-center gap-1.5 border-b-2 px-3 pt-2 pb-2.5 text-[14px] leading-5 font-medium";
-
-/** One tab of a page: its id, its link, its name and its icon. A tab cannot leave out its icon. */
-type TabItem = {
-  readonly id: string;
-  readonly link: LinkOf<CloudDecl>;
+/** One tab. With a link it is a page; without one it is a state of the page (ADR 48). */
+type TabItem<Id extends string> = {
+  readonly id: Id;
   readonly label: string;
-  readonly icon: IconName;
+  readonly link?: LinkOf<CloudDecl> | null | undefined;
 };
 
 /** Scrolls a row of tabs that is wider than the screen to its current tab. A ref callback: it runs
  * when the page opens. */
 const showCurrentTab = (row: HTMLElement | null | undefined): void => {
-  const current = row?.querySelector<HTMLElement>("[aria-current=page]");
-  if (row == null || current == null) return;
-  row.scrollTo({ left: current.offsetLeft + current.offsetWidth - row.clientWidth });
+  const current = row?.querySelector<HTMLElement>("[aria-selected=true]");
+  const list = current?.parentElement;
+  if (list == null || current == null) return;
+  list.scrollTo({ left: current.offsetLeft + current.offsetWidth - list.clientWidth });
 };
 
-/** The row of tabs of a page, under the top bar: each is a link of the app (Inertia), the current
- * one marked. Each tab draws its icon before its name. The icon of the selected tab has the colour of
- * its name. One tab alone gives no choice, so it does not show. */
-function Tabs({
+/** The row of tabs of a page, under its head. */
+function PageTabs<Id extends string>({
   capabilities,
   label,
   current,
   tabs,
+  onTab,
 }: {
-  capabilities: Capabilities<CloudInertiaCapability>;
-  label: string;
-  current: string;
-  tabs: readonly TabItem[];
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly label: string;
+  readonly current: Id;
+  readonly tabs: readonly TabItem<Id>[];
+  readonly onTab?: ((id: Id) => void) | null | undefined;
 }) {
-  if (tabs.length < 2) return null;
   return (
-    <div className={`border-b border-kumo-line bg-kumo-base ${PAGE} ${FOCUS}`}>
-      <div className="mx-auto max-w-[1360px] px-10 upto640:px-4">
-        <nav
-          ref={showCurrentTab}
-          aria-label={label}
-          className="relative -mx-3 -mb-px flex items-center gap-1 overflow-x-auto"
-        >
-          {tabs.map(({ id, link, label: text, icon }) => (
-            <Link
-              key={id}
-              capabilities={capabilities}
-              {...link}
-              aria-current={current === id ? "page" : undefined}
-              className={`${TAB} ${FOCUS_INSIDE} ${
-                current === id
-                  ? "border-kumo-brand text-kumo-strong"
-                  : "border-transparent text-kumo-subtle hover:border-kumo-line hover:text-kumo-default"
-              }`}
-            >
-              <Icon name={icon} className="size-4" />
-              {text}
-            </Link>
-          ))}
-        </nav>
-      </div>
+    <div ref={showCurrentTab}>
+      <Tabs
+        variant="underline"
+        aria-label={label}
+        value={current}
+        onValueChange={(value) => {
+          const tab = tabs.find(({ id }) => id === value);
+          if (tab != null) onTab?.(tab.id);
+        }}
+        listClassName="h-10 gap-1 border-kumo-line pb-0"
+        tabs={tabs.map(({ id, label: text, link }) => ({
+          value: id,
+          label: text,
+          className: `px-3 py-0 text-[14px] leading-5 font-medium text-kumo-subtle aria-selected:text-kumo-strong ${FOCUS_INSIDE}`,
+          ...(link == null ? {} : { nativeButton: false, render: <Link capabilities={capabilities} {...link} /> }),
+        }))}
+      />
     </div>
   );
 }
 
-/** The tabs of the home pages: Projects, and Builds and Deployments with code mode on. */
+/** The tabs of the home pages, with code mode on: Projects, Builds and Deployments. */
 function HomeTabs({
   capabilities,
+  codeMode,
   current,
 }: {
-  capabilities: Capabilities<CloudInertiaCapability>;
-  current: "repositories" | "builds" | "deployments";
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly codeMode: boolean;
+  readonly current: "repositories" | "builds" | "deployments";
 }) {
-  const { bar } = usePage<{ bar: TopBarData }>().props;
-  const tabs: TabItem[] = [{ id: "repositories", link: { to: "/" }, label: "Projects", icon: "projects" }];
-  if (bar.codeMode) {
-    tabs.push(
-      { id: "builds", link: { to: "/builds" }, label: "Builds", icon: "build" },
-      { id: "deployments", link: { to: "/deployments" }, label: "Deployments", icon: "deploy" },
-    );
-  }
-  return <Tabs capabilities={capabilities} label="Home tabs" current={current} tabs={tabs} />;
+  if (!codeMode) return null;
+  return (
+    <PageTabs
+      capabilities={capabilities}
+      label="Home tabs"
+      current={current}
+      tabs={[
+        { id: "repositories", link: { to: "/" }, label: "Projects" },
+        { id: "builds", link: { to: "/builds" }, label: "Builds" },
+        { id: "deployments", link: { to: "/deployments" }, label: "Deployments" },
+      ]}
+    />
+  );
 }
 
 type RepositoryTab = "videos" | "code" | "branches" | "builds" | "deployments" | "history";
 
-/** The tabs of a project: Videos, Drafts and History (the versions of main), then Code, Builds and
- * Deployments with code mode on. */
-function RepositoryTabs({
-  capabilities,
-  repository,
-  current,
-}: {
-  capabilities: Capabilities<CloudInertiaCapability>;
-  repository: string;
-  current: RepositoryTab;
-}) {
-  const { bar } = usePage<{ bar: TopBarData }>().props;
-  const params = { repository };
-  const tabs: TabItem[] = [
-    { id: "videos", link: { to: "/projects/{repository}", params }, label: "Videos", icon: "video" },
-    { id: "branches", link: { to: "/projects/{repository}/drafts", params }, label: "Drafts", icon: "draft" },
-    { id: "history", link: { to: "/projects/{repository}/history", params }, label: "History", icon: "version" },
-  ];
-  if (bar.codeMode) {
-    tabs.push(
-      { id: "code", link: { to: "/projects/{repository}/tree", params }, label: "Code", icon: "code" },
-      { id: "builds", link: { to: "/projects/{repository}/builds", params }, label: "Builds", icon: "build" },
-      {
-        id: "deployments",
-        link: { to: "/projects/{repository}/deployments", params },
-        label: "Deployments",
-        icon: "deploy",
-      },
-    );
-  }
-  return <Tabs capabilities={capabilities} label="Project tabs" current={current} tabs={tabs} />;
-}
-
-/** A page of the app: the top bar with the actions of the page, the row of tabs of a home or
- * project page under it, then the page on its grey background. */
+/** A page of the app: the top bar, then the page on its grey background. */
 function Shell({
   capabilities,
   bar,
-  actions,
-  tabs,
   children,
 }: {
-  capabilities: Capabilities<CloudShellCapability>;
-  bar: TopBarData;
-  actions?: readonly TopBarAction[] | null | undefined;
-  tabs?: ReactNode | null | undefined;
-  children: ReactNode;
+  readonly capabilities: Capabilities<CloudShellCapability>;
+  readonly bar: TopBarData;
+  readonly children: ReactNode;
 }) {
   const { url } = usePage();
   return (
     <div className="min-h-dvh bg-page-canvas">
       <TopBar
         data={bar}
-        actions={actions}
         onNavigate={(href) => visitHref(capabilities, href)}
         onSignOut={() => signOut(capabilities)}
         onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
         onCopy={(text) => capabilities.clipboard.writeText(text)}
       />
-      {tabs}
       <main className={`app-page ${PAGE} ${SHELL} ${FOCUS}`}>{children}</main>
     </div>
   );
 }
 
-/** A page of a project (Videos, Drafts, History, Code, Builds): the top bar and the tabs of the
- * project, then the page. */
+/** A tab of a project: the name of the project with its counts and its menu, its tabs (Videos, Drafts
+ * and History, then Code, Builds and Deployments with code mode on), then the content of the tab. */
 function ProjectShell({
   capabilities,
   bar,
-  repository,
+  project: { id: repository, name, counts },
   tab,
   children,
 }: {
-  capabilities: Capabilities<CloudShellCapability>;
-  bar: TopBarData;
-  repository: string;
-  tab: RepositoryTab;
-  children: ReactNode;
+  readonly capabilities: Capabilities<CloudShellCapability>;
+  readonly bar: TopBarData;
+  readonly project: ProjectHeadData;
+  readonly tab: RepositoryTab;
+  readonly children: ReactNode;
 }) {
+  const params = { repository };
+  const tabs: TabItem<RepositoryTab>[] = [
+    { id: "videos", link: { to: "/projects/{repository}", params }, label: "Videos" },
+    { id: "branches", link: { to: "/projects/{repository}/drafts", params }, label: "Drafts" },
+    { id: "history", link: { to: "/projects/{repository}/history", params }, label: "History" },
+  ];
+  if (bar.codeMode) {
+    tabs.push(
+      { id: "code", link: { to: "/projects/{repository}/tree", params }, label: "Code" },
+      { id: "builds", link: { to: "/projects/{repository}/builds", params }, label: "Builds" },
+      { id: "deployments", link: { to: "/projects/{repository}/deployments", params }, label: "Deployments" },
+    );
+  }
   return (
-    <Shell
-      capabilities={capabilities}
-      bar={bar}
-      tabs={<RepositoryTabs capabilities={capabilities} repository={repository} current={tab} />}
-    >
+    <Shell capabilities={capabilities} bar={bar}>
+      <PageHeader
+        type="Project"
+        title={name}
+        below={<ProjectCounts codeMode={bar.codeMode} repository={repository} counts={counts} />}
+      >
+        <ProjectMenu capabilities={capabilities} repository={repository} name={name} />
+      </PageHeader>
+      <PageTabs capabilities={capabilities} label="Project tabs" current={tab} tabs={tabs} />
       {children}
     </Shell>
+  );
+}
+
+/** The grey line under a title: its facts, with a dot between two of them. */
+function FactsLine({ facts }: { readonly facts: readonly { readonly id: string; readonly fact: ReactNode }[] }) {
+  return (
+    <p className="m-0 flex flex-wrap items-center gap-x-2 text-kumo-subtle">
+      {facts.map(({ id, fact }, at) => (
+        <Fragment key={id}>
+          {at > 0 && <span aria-hidden="true">·</span>}
+          <span className="min-w-0 wrap-anywhere">{fact}</span>
+        </Fragment>
+      ))}
+    </p>
+  );
+}
+
+/** An id in the grey line, in code mode. `title` is the whole of a short hash. */
+function FactId({ children, title }: { readonly children: string; readonly title?: string | null | undefined }) {
+  return (
+    <span className="font-mono text-[13px]" {...(title == null ? {} : { title })}>
+      {children}
+    </span>
   );
 }
 
@@ -471,11 +464,13 @@ export function Videos({
       New project
     </Button>
   );
+  const tabs = <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="repositories" />;
   return (
-    <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="repositories" />}>
+    <Shell capabilities={capabilities} bar={bar}>
       {repositories.length === 0 ? (
         <>
           <PageHeader title="Projects" />
+          {tabs}
           <div className="flex flex-col items-start gap-6">
             <p className="m-0 text-[17px] leading-6">A project keeps related videos together in playlists.</p>
             {button}
@@ -484,6 +479,7 @@ export function Videos({
       ) : (
         <>
           <PageHeader title="Projects">{button}</PageHeader>
+          {tabs}
           <ul className="flex flex-col gap-6 upto640:gap-4">
             {repositories.map((project) => (
               <li key={project.repository} aria-label={`Project ${project.name}`}>
@@ -498,83 +494,33 @@ export function Videos({
   );
 }
 
-/** The page of a project: its name with its counts and its menu, then its published playlists. A
- * project with no draft and no video shows the steps to its first video. */
+/** The Videos tab of a project: its published playlists. A project with no draft and no video shows
+ * the steps to its first video. */
 export function Repository({
   capabilities,
   bar,
-  repository,
-  repositoryName,
+  project,
   connector,
-  hasDraft,
   kind,
   series,
 }: RepositoryProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const project = { repository, name: repositoryName, kind, series };
-  const isNew = !isPublished(series) && !hasDraft;
+  const { id: repository, name } = project;
   return (
-    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="videos">
-      <PageHeader
-        title={repositoryName}
-        below={
-          isNew ? bar.codeMode && <CodeId>{repository}</CodeId> : <ProjectCounts codeMode={bar.codeMode} {...project} />
-        }
-      >
-        <ProjectMenu capabilities={capabilities} repository={repository} name={repositoryName} />
-      </PageHeader>
-      {isNew && <FirstVideo capabilities={capabilities} name={repositoryName} connector={connector} />}
+    <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="videos">
+      {project.counts == null && <FirstVideo capabilities={capabilities} name={name} connector={connector} />}
       {isPublished(series) && (
         <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
-          <PlaylistRows capabilities={capabilities} {...project} headingLevel={2} />
+          <PlaylistRows
+            capabilities={capabilities}
+            repository={repository}
+            name={name}
+            kind={kind}
+            series={series}
+            headingLevel={2}
+          />
         </div>
       )}
     </ProjectShell>
-  );
-}
-
-/** The words of the state of a draft. */
-const STATE_LABEL: { readonly [State in DraftState]: string } = {
-  open: "Open",
-  published: "Published",
-  closed: "Closed",
-};
-
-function StateBadge({ state }: { state: DraftState }) {
-  return (
-    <Badge variant={state === "open" ? "success" : state === "published" ? "info" : "secondary"}>
-      {STATE_LABEL[state]}
-    </Badge>
-  );
-}
-
-/** The look and the label of the state dot of a draft. */
-const draftDot = (state: DraftState, check: Check): { readonly label: string; readonly className: string } => {
-  if (state === "published") return { label: "Published", className: "bg-kumo-info" };
-  if (state === "closed") {
-    return { label: "Closed", className: "border-2 border-current bg-transparent text-kumo-subtle" };
-  }
-  if (check.state === "passed") return { label: "Open, ready", className: "bg-kumo-success" };
-  if (check.state === "building" || check.state === "none") {
-    return { label: "Open, building", className: "bg-kumo-warning" };
-  }
-  return { label: "Open, build failed", className: "bg-kumo-danger" };
-};
-
-/** The state of a draft as one dot of 10 px. Its accessible name and its tooltip say the state. */
-function StateDot({ state, check }: { readonly state: DraftState; readonly check: Check }) {
-  const { label, className } = draftDot(state, check);
-  return (
-    <Tooltip
-      content={label}
-      render={
-        <span
-          role="img"
-          aria-label={label}
-          title={label}
-          className={`inline-block size-2.5 shrink-0 rounded-full upto640:mt-1 ${className}`}
-        />
-      }
-    />
   );
 }
 
@@ -583,71 +529,73 @@ function StateDot({ state, check }: { readonly state: DraftState; readonly check
 export function Branches({
   capabilities,
   bar,
-  repository,
+  project,
   branches,
 }: BranchesProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const repository = project.id;
   return (
-    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="branches">
+    <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="branches">
       {branches.length === 0 ? (
         <Empty title="No draft yet" description="An agent pushes its work to a draft." />
       ) : (
-        <TooltipProvider>
-          <div className={`overflow-hidden rounded-lg ${SURFACE}`}>
-            <Table>
-              <Table.Header>
-                <Table.Row>
-                  <Table.Head>Draft</Table.Head>
-                  {bar.codeMode && <Table.Head className="upto640:hidden">Id</Table.Head>}
-                  <Table.Head>Updated</Table.Head>
-                </Table.Row>
-              </Table.Header>
-              <Table.Body>
-                {branches.map((draft) => {
-                  const link = {
-                    to: "/projects/{repository}/drafts/{...branch}",
-                    params: { repository, branch: draft.branch },
-                  } as const;
-                  return (
-                    <Table.Row
-                      key={draft.branch}
-                      className="cursor-pointer hover:bg-kumo-tint"
-                      onClick={() => navigate(capabilities, link)}
-                    >
-                      <Table.Cell>
-                        <span className="flex min-w-0 items-center gap-2 upto640:items-start">
-                          <StateDot state={draft.state} check={draft.check} />
-                          <span className="flex min-w-0 flex-col">
-                            <Link
-                              capabilities={capabilities}
-                              {...link}
-                              className="font-medium text-kumo-strong"
-                              onClick={(event) => event.stopPropagation()}
-                            >
-                              {draft.name}
-                            </Link>
-                            {bar.codeMode && (
-                              <span className="hidden font-mono text-kumo-subtle upto640:inline">{draft.branch}</span>
-                            )}
-                          </span>
+        <div className={`overflow-hidden rounded-lg ${SURFACE}`}>
+          <Table>
+            <Table.Header>
+              <Table.Row>
+                <Table.Head>Draft</Table.Head>
+                {bar.codeMode && <Table.Head className="upto640:hidden">Id</Table.Head>}
+                <Table.Head>Updated</Table.Head>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {branches.map((draft) => {
+                const link = {
+                  to: "/projects/{repository}/drafts/{...branch}",
+                  params: { repository, branch: draft.branch },
+                } as const;
+                return (
+                  <Table.Row
+                    key={draft.branch}
+                    className="cursor-pointer hover:bg-kumo-tint"
+                    onClick={() => navigate(capabilities, link)}
+                  >
+                    <Table.Cell>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <Link
+                            capabilities={capabilities}
+                            {...link}
+                            className="font-medium text-kumo-strong"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            {draft.name}
+                          </Link>
+                          <DraftBadge state={draft.state} />
+                          {draft.state === "open" && draft.check.state !== "passed" && (
+                            <CheckBadge check={draft.check} />
+                          )}
                         </span>
+                        {bar.codeMode && (
+                          <span className="hidden font-mono text-kumo-subtle upto640:inline">{draft.branch}</span>
+                        )}
+                      </span>
+                    </Table.Cell>
+                    {bar.codeMode && (
+                      <Table.Cell className="upto640:hidden">
+                        <span className="font-mono text-kumo-subtle">{draft.branch}</span>
                       </Table.Cell>
-                      {bar.codeMode && (
-                        <Table.Cell className="upto640:hidden">
-                          <span className="font-mono text-kumo-subtle">{draft.branch}</span>
-                        </Table.Cell>
-                      )}
-                      <Table.Cell>
-                        <time className="whitespace-nowrap" dateTime={draft.time} title={shortTime(draft.time)}>
-                          {draft.updated}
-                        </time>
-                      </Table.Cell>
-                    </Table.Row>
-                  );
-                })}
-              </Table.Body>
-            </Table>
-          </div>
-        </TooltipProvider>
+                    )}
+                    <Table.Cell>
+                      <time className="whitespace-nowrap" dateTime={draft.time} title={shortTime(draft.time)}>
+                        {draft.updated}
+                      </time>
+                    </Table.Cell>
+                  </Table.Row>
+                );
+              })}
+            </Table.Body>
+          </Table>
+        </div>
       )}
       {branches.some((branch) => branch.check.state === "building") && <ReloadWhileBuilding />}
     </ProjectShell>
@@ -784,30 +732,14 @@ function CommitsRow({
 /** The column of a draft page and of a version page: 24 px between its parts. */
 const REVIEW = "flex flex-col gap-6 upto640:gap-5";
 
-/** The look of a tab of a draft page and of a version page: 40 px high, the name in grey, and in
- * the strong colour when it is selected. */
-const VIEW_TAB = "px-3 py-0 text-[14px] leading-5 font-medium text-kumo-subtle aria-selected:text-kumo-strong";
-
 /** The tab of a draft page and of a version page: a state of the page in the browser (ADR 48). */
 type PageView = "changes" | "videos";
 
-/** The tabs of a draft page and of a version page: Changes (the first one), then Videos. The page has
- * the data of both. */
-function ViewTabs({ label, view, onView }: { label: string; view: PageView; onView: (view: PageView) => void }) {
-  return (
-    <KumoTabs
-      variant="underline"
-      aria-label={label}
-      value={view}
-      onValueChange={(value) => onView(value === "videos" ? "videos" : "changes")}
-      listClassName="h-10 gap-1 border-kumo-line pb-0"
-      tabs={[
-        { value: "changes", label: "Changes", className: VIEW_TAB },
-        { value: "videos", label: "Videos", className: VIEW_TAB },
-      ]}
-    />
-  );
-}
+/** The tabs of a draft page and of a version page. The page has the data of both. */
+const VIEW_TABS: readonly TabItem<PageView>[] = [
+  { id: "changes", label: "Changes" },
+  { id: "videos", label: "Videos" },
+];
 
 /** The banner of a draft whose head build did not pass, or passed with warnings: what the head build does, as a
  * link to its page, and, on the Videos tab, the build whose videos the list shows. */
@@ -893,11 +825,65 @@ function HeadBanner({
   );
 }
 
-/** The page of a draft, in the order of a review: its name with Close and Publish, why
+/** The actions of a draft. **Publish** is the main one. The other ones are in a menu; when Rename is
+ * the only one, it is a button. */
+function DraftActions({
+  capabilities,
+  draft: { repository, branch, commit, name, state, check, changes },
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly draft: Pick<BranchProps, "repository" | "branch" | "commit" | "name" | "state" | "check" | "changes">;
+}) {
+  const publish = useAction(capabilities, "/actions/draft/publish");
+  const close = useAction(capabilities, "/actions/draft/close");
+  const rename = useAction(capabilities, "/actions/draft/rename");
+  const [renaming, setRenaming] = useState(false);
+  return (
+    <div className="flex items-center gap-2">
+      {state !== "published" && (
+        <Button
+          variant="primary"
+          size="lg"
+          disabled={check.state !== "passed" || changes == null}
+          loading={publish.pending}
+          onClick={() =>
+            void publish.submit({ repository, branch, commit, base: changes?.base ?? "none" }, { preserveScroll: true })
+          }
+        >
+          Publish
+        </Button>
+      )}
+      {state === "open" ? (
+        <MoreMenu name={name}>
+          <DropdownMenu.Item onClick={() => setRenaming(true)}>Rename</DropdownMenu.Item>
+          <DropdownMenu.Item
+            variant="danger"
+            disabled={close.pending}
+            onClick={() => void close.submit({ repository, branch, commit })}
+          >
+            Close
+          </DropdownMenu.Item>
+        </MoreMenu>
+      ) : (
+        <Button variant="secondary" size="lg" onClick={() => setRenaming(true)}>
+          Rename
+        </Button>
+      )}
+      <RenameDialog
+        name={name}
+        pending={rename.pending}
+        open={renaming}
+        onOpenChange={setRenaming}
+        onRename={(next) => rename.submit({ repository, branch, name: next }, { preserveScroll: true })}
+      />
+    </div>
+  );
+}
+
+/** The page of a draft, in the order of a review: its name with its actions, why
  * Publish refused, its errors in code mode, its two tabs (Changes from its base, the first one, and
  * the Videos of its newest passed build), and in code mode the commits that Publish squashes.
- * Rename draft is in the menu of the top bar. Code mode adds the ids, the commit hash and the code
- * diff against its reviewed base. */
+ * Code mode adds the ids, the commit hash and the code diff against its reviewed base. */
 export function Branch({
   capabilities,
   bar,
@@ -919,82 +905,21 @@ export function Branch({
   behind,
 }: BranchProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const [view, setView] = useState<PageView>("changes");
-  const publish = useAction(capabilities, "/actions/draft/publish");
-  const close = useAction(capabilities, "/actions/draft/close");
-  const rename = useAction(capabilities, "/actions/draft/rename");
-  const [renaming, setRenaming] = useState(false);
+  const when = (
+    <time dateTime={time} title={shortTime(time)}>
+      {dayTime(time)}
+    </time>
+  );
   return (
-    <Shell
-      capabilities={capabilities}
-      bar={bar}
-      actions={[{ label: "Rename draft", onSelect: () => setRenaming(true) }]}
-    >
-      <RenameDialog
-        name={name}
-        pending={rename.pending}
-        open={renaming}
-        onOpenChange={setRenaming}
-        onRename={(next) => rename.submit({ repository, branch, name: next }, { preserveScroll: true })}
-      />
-      <div className={REVIEW}>
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <Text variant="heading" size="lg" as="h1">
-              {name}
-            </Text>
-            <StateBadge state={state} />
-            <span className="ml-auto flex items-center gap-2">
-              {state === "open" && (
-                <Button
-                  variant="secondary"
-                  loading={close.pending}
-                  onClick={() => void close.submit({ repository, branch, commit })}
-                >
-                  Close
-                </Button>
-              )}
-              {state !== "published" && (
-                <Button
-                  variant="primary"
-                  disabled={check.state !== "passed" || changes == null}
-                  loading={publish.pending}
-                  onClick={() =>
-                    void publish.submit(
-                      { repository, branch, commit, base: changes?.base ?? "none" },
-                      { preserveScroll: true },
-                    )
-                  }
-                >
-                  Publish
-                </Button>
-              )}
-            </span>
-          </div>
-          <p className={`flex flex-wrap items-center gap-2 ${SMALL}`}>
-            {bar.codeMode && (
-              <>
-                <span className="font-mono text-[13px]">{branch}</span>
-                <span aria-hidden="true">·</span>
-              </>
-            )}
-            <span>{author}</span>
-            <span aria-hidden="true">·</span>
-            <time dateTime={time} title={shortTime(time)}>
-              {dayTime(time)}
-            </time>
-            {bar.codeMode && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono text-[13px]" title={commit}>
-                  {commit.slice(0, 7)}
-                </span>
-              </>
-            )}
-            {state === "published" && version != null && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>
-                  published as{" "}
+    <Shell capabilities={capabilities} bar={bar}>
+      <PageHeader
+        type={
+          <>
+            Draft{" "}
+            <DraftBadge state={state}>
+              {state !== "published" || version == null ? null : (
+                <>
+                  Published as{" "}
                   <Link
                     capabilities={capabilities}
                     to="/projects/{repository}/history/{version}"
@@ -1003,11 +928,27 @@ export function Branch({
                   >
                     version {String(version)}
                   </Link>
-                </span>
-              </>
-            )}
-          </p>
-        </div>
+                </>
+              )}
+            </DraftBadge>
+          </>
+        }
+        title={name}
+        stacked
+        below={
+          <FactsLine
+            facts={[
+              ...(bar.codeMode ? [{ id: "branch", fact: <FactId>{branch}</FactId> }] : []),
+              { id: "author", fact: author },
+              { id: "time", fact: when },
+              ...(bar.codeMode ? [{ id: "commit", fact: <FactId title={commit}>{commit.slice(0, 7)}</FactId> }] : []),
+            ]}
+          />
+        }
+      >
+        <DraftActions capabilities={capabilities} draft={{ repository, branch, commit, name, state, check, changes }} />
+      </PageHeader>
+      <div className={REVIEW}>
         {refused != null && <Banner variant="error" title="Publish refused" description={refused} />}
         {behind != null && behind !== "" && <Banner variant="alert" title="Older aula" description={behind} />}
         {check.state === "building" && <ReloadWhileBuilding />}
@@ -1017,7 +958,7 @@ export function Branch({
           </Part>
         )}
         <div className="flex flex-col gap-4">
-          <ViewTabs label="Draft views" view={view} onView={setView} />
+          <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={VIEW_TABS} onTab={setView} />
           <HeadBanner
             capabilities={capabilities}
             check={check}
@@ -1044,7 +985,9 @@ export function Branch({
               />
               {bar.codeMode && (
                 <section aria-label="Code diff" className="flex flex-col gap-2">
-                  <Text variant="heading">Code diff against {changesFrom}</Text>
+                  <Text variant="heading">
+                    {changesFrom == null ? "Code diff" : `Code diff against ${changesFrom}`}
+                  </Text>
                   {changes?.base == null ? (
                     <Empty title="No base commit" description="The draft has no earlier version." />
                   ) : (
@@ -1187,12 +1130,12 @@ function CodeBlock({
 export function Code({
   capabilities,
   bar,
-  repository,
+  project,
   location,
 }: CodeProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   return (
-    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="code">
-      <CodeBrowser capabilities={capabilities} repository={repository} location={location} />
+    <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="code">
+      <CodeBrowser capabilities={capabilities} repository={project.id} location={location} />
     </ProjectShell>
   );
 }
@@ -1386,7 +1329,13 @@ export function Commit({
         (commit.check.state === "failed" || commit.check.state === "refused" || commit.check.state === "stopped") && (
           <CheckText>{commit.check.errors}</CheckText>
         )}
-      <VideoChanges capabilities={capabilities} changes={changes} check={commit.check} codeMode={bar.codeMode} />
+      <VideoChanges
+        capabilities={capabilities}
+        changes={changes}
+        check={commit.check}
+        codeMode={bar.codeMode}
+        base={changes?.base == null ? null : "the published version"}
+      />
       {bar.codeMode && commit.builds.length > 0 && (
         <section aria-label="Builds" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
@@ -1513,10 +1462,9 @@ export function Builds({
   builds,
 }: BuildsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
-    <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="builds" />}>
-      <Text variant="heading" size="lg">
-        Builds
-      </Text>
+    <Shell capabilities={capabilities} bar={bar}>
+      <PageHeader title="Builds" />
+      <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="builds" />
       <BuildsTable
         capabilities={capabilities}
         builds={builds}
@@ -1531,15 +1479,11 @@ export function Builds({
 export function RepositoryBuilds({
   capabilities,
   bar,
-  repository,
-  repositoryName,
+  project,
   builds,
 }: RepositoryBuildsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
-    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="builds">
-      <Text variant="heading" size="lg">
-        Builds of {repositoryName}
-      </Text>
+    <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="builds">
       <BuildsTable
         capabilities={capabilities}
         builds={builds}
@@ -1558,10 +1502,9 @@ export function Deployments({
   deployments,
 }: DeploymentsProps & { readonly capabilities: Capabilities<CloudShellCapability> }): ReactNode {
   return (
-    <Shell capabilities={capabilities} bar={bar} tabs={<HomeTabs capabilities={capabilities} current="deployments" />}>
-      <Text variant="heading" size="lg">
-        Deployments
-      </Text>
+    <Shell capabilities={capabilities} bar={bar}>
+      <PageHeader title="Deployments" />
+      <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="deployments" />
       <BuildsTable
         capabilities={capabilities}
         builds={deployments}
@@ -1576,15 +1519,11 @@ export function Deployments({
 export function RepositoryDeployments({
   capabilities,
   bar,
-  repository,
-  repositoryName,
+  project,
   deployments,
 }: RepositoryDeploymentsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
-    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="deployments">
-      <Text variant="heading" size="lg">
-        Deployments of {repositoryName}
-      </Text>
+    <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="deployments">
       <BuildsTable
         capabilities={capabilities}
         builds={deployments}
@@ -1772,25 +1711,15 @@ export function Video({
   );
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** A date of a version (ISO 8601, UTC) as `19 Dec 2026`. */
-const versionDate = (date: string): string =>
-  `${String(Number(date.slice(8, 10)))} ${MONTHS[Number(date.slice(5, 7)) - 1] ?? ""} ${date.slice(0, 4)}`;
-
 /** The History tab: the versions of main, newest first. Each opens what it changed. */
 export function History({
   capabilities,
   bar,
-  repository,
-  repositoryName,
+  project,
   versions,
 }: HistoryProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
-    <ProjectShell capabilities={capabilities} bar={bar} repository={repository} tab="history">
-      <Text variant="heading" size="lg" as="h1">
-        History of {repositoryName}
-      </Text>
+    <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="history">
       {versions.length === 0 ? (
         <Empty title="No version yet" description="Publish a draft to make the first version." />
       ) : (
@@ -1800,18 +1729,19 @@ export function History({
               <Link
                 capabilities={capabilities}
                 to="/projects/{repository}/history/{version}"
-                params={{ repository, version: version.number }}
+                params={{ repository: project.id, version: version.number }}
                 className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-kumo-tint ${FOCUS_INSIDE}`}
               >
                 <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
-                  <span className="font-medium text-kumo-strong">
-                    Version {String(version.number)} · {version.title}
-                  </span>
-                  <span className="text-sm text-kumo-subtle">
+                  <span className="font-medium text-kumo-strong">Version {String(version.number)}</span>
+                  <span className="text-kumo-subtle">
                     {version.publishedBy} published it ·{" "}
-                    <time dateTime={version.date}>{versionDate(version.date)}</time>
+                    <time dateTime={version.date} title={shortTime(version.date)}>
+                      {dayTime(version.date)}
+                    </time>{" "}
+                    · from the draft <span className="text-kumo-default">{version.draftName}</span>
                   </span>
-                  {version.summary != null && <span className="text-sm text-kumo-default">{version.summary}</span>}
+                  {version.summary != null && <span>{version.summary}</span>}
                 </span>
                 {bar.codeMode && (
                   <span className="shrink-0 font-mono text-sm text-kumo-subtle" title={version.commit}>
@@ -1844,39 +1774,46 @@ export function Version({
   const [view, setView] = useState<PageView>("changes");
   return (
     <Shell capabilities={capabilities} bar={bar}>
+      <PageHeader
+        title={`Version ${String(version.number)}`}
+        below={
+          <FactsLine
+            facts={[
+              { id: "author", fact: `${version.publishedBy} published it` },
+              {
+                id: "time",
+                fact: (
+                  <time dateTime={version.date} title={shortTime(version.date)}>
+                    {dayTime(version.date)}
+                  </time>
+                ),
+              },
+              {
+                id: "draft",
+                fact: (
+                  <>
+                    from the draft{" "}
+                    <Link
+                      capabilities={capabilities}
+                      to="/projects/{repository}/drafts/{...branch}"
+                      params={{ repository, branch: version.draft }}
+                      className={LINK}
+                    >
+                      {draftName}
+                    </Link>
+                  </>
+                ),
+              },
+              ...(bar.codeMode
+                ? [{ id: "commit", fact: <FactId title={version.commit}>{version.commit.slice(0, 7)}</FactId> }]
+                : []),
+            ]}
+          />
+        }
+      />
       <div className={REVIEW}>
-        <div className="flex flex-col gap-2">
-          <Text variant="heading" size="lg" as="h1">
-            Version {String(version.number)} · {version.title}
-          </Text>
-          <p className={`flex flex-wrap items-center gap-2 ${SMALL}`}>
-            <span>{version.publishedBy} published it</span>
-            <span aria-hidden="true">·</span>
-            <time dateTime={version.date}>{versionDate(version.date)}</time>
-            <span aria-hidden="true">·</span>
-            <span>
-              from the draft{" "}
-              <Link
-                capabilities={capabilities}
-                to="/projects/{repository}/drafts/{...branch}"
-                params={{ repository, branch: version.draft }}
-                className={LINK}
-              >
-                {draftName}
-              </Link>
-            </span>
-            {bar.codeMode && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono text-[13px]" title={version.commit}>
-                  {version.commit.slice(0, 7)}
-                </span>
-              </>
-            )}
-          </p>
-        </div>
         <div className="flex flex-col gap-4">
-          <ViewTabs label="Version views" view={view} onView={setView} />
+          <PageTabs capabilities={capabilities} label="Version views" current={view} tabs={VIEW_TABS} onTab={setView} />
           {view === "videos" ? (
             <VideoList capabilities={capabilities} current={current} codeMode={bar.codeMode} build={false} />
           ) : (
@@ -1886,7 +1823,7 @@ export function Version({
                 changes={changes}
                 check={check}
                 codeMode={bar.codeMode}
-                base={version.number === 1 ? "nothing" : `version ${String(version.number - 1)}`}
+                base={version.number === 1 ? null : `version ${String(version.number - 1)}`}
               />
               {bar.codeMode && version.base != null && (
                 <section aria-label="Code diff" className="flex flex-col gap-2">
@@ -1983,7 +1920,7 @@ function Authorize({ client, redirectHost, local, handle }: AuthorizeProps) {
   );
 }
 
-/** The page of the diff of one video of a draft or of a version. */
+/** The page of the changes of one video of a draft or of a version. */
 export function VideoDiff({
   capabilities,
   bar,
@@ -1993,28 +1930,35 @@ export function VideoDiff({
   from,
   base,
 }: VideoDiffProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const { link } = video;
   return (
     <Shell capabilities={capabilities} bar={bar}>
-      <div className="flex flex-col gap-2">
-        <VideoDiffHead video={video} />
-        <p className={SMALL}>
-          {from.label}{" "}
-          <Link
-            capabilities={capabilities}
-            {...pageLink(from.href)}
-            className="font-medium text-kumo-link hover:underline"
-          >
-            {from.name}
-          </Link>
-        </p>
-      </div>
+      <PageHeader
+        type="Changes of a video"
+        title={video.title}
+        stacked
+        below={
+          <p className="m-0 text-kumo-subtle">
+            {from.kind === "draft" ? "from the draft" : "in"}{" "}
+            <Link capabilities={capabilities} {...pageLink(from.href)} className={LINK}>
+              {from.name}
+            </Link>
+          </p>
+        }
+      >
+        {link != null && (
+          <LinkButton variant="secondary" size="lg" href={link} onClick={(event) => follow(capabilities, event, link)}>
+            Watch
+          </LinkButton>
+        )}
+      </PageHeader>
       {check.state !== "passed" ? (
         <p className="text-kumo-subtle">The changes show when the build passes.</p>
       ) : (
         <section aria-label="Changes" className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
-            <Text variant="heading">Changes from {base}</Text>
-            <p>{videoChangesLine(video)}</p>
+            <Text variant="heading">{base == null ? FIRST_VERSION : `Changes from ${base}`}</Text>
+            <p>{base == null ? plural(video.chapters.length, "chapter", "chapters") : videoChangesLine(video)}</p>
             {changes.many && changes.aula != null && (
               <p className="text-kumo-subtle">
                 Built with aula {changes.aula.to}, was {changes.aula.from}.

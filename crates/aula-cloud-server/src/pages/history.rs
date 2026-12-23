@@ -1,7 +1,7 @@
 //! The versions of a project: the list, the page of a version, and the diff of a video of it.
 
 use aula_cloud_contract::{
-    DiffFrom, HistoryProps, RepositoryPath, VersionPath, VersionProps, VersionRow,
+    DiffFrom, DiffFromKind, HistoryProps, RepositoryPath, VersionPath, VersionProps, VersionRow,
     VersionVideoPath, VideoDiffProps,
 };
 use aula_git_server::Version;
@@ -9,13 +9,17 @@ use aula_inertia::{Reply, Request};
 
 use super::WebApp;
 use super::changes::changes_line;
-use super::view::{View, missing, version_of};
-use crate::records::current;
+use super::view::{View, missing, project_href, version_of};
+use crate::records::{current, name_of};
 
 /// A number of a version, as a link has it.
 #[expect(clippy::cast_precision_loss, reason = "a project has fewer than 2^53 versions")]
 const fn number_of(version: &Version) -> f64 {
     version.number as f64
+}
+
+fn history_href(repository: &str) -> String {
+    aula_cloud_contract::HISTORY.href(&RepositoryPath { repository: repository.to_owned() }, &())
 }
 
 fn version_href(repository: &str, version: &Version) -> String {
@@ -46,18 +50,22 @@ pub async fn history(
     let view = View::of(&app, &request).await?;
     let project = view.project(&path.repository)?;
     let versions = project.versions()?;
+    let names = app.server.draft_names(&project.id).await?;
     let mut rows = Vec::new();
     for version in &versions {
         let commit = version.commit.as_str();
-        let changes =
-            app.server.changes(&project, &versions, commit, Some(version), |_| None).await?;
-        let summary = changes.as_ref().map(changes_line);
-        rows.push(VersionRow { version: version_of(version), summary });
+        let summary = if version.number == 1 {
+            Some("The first version.".to_owned())
+        } else {
+            let changes = app.server.changes(&project, &versions, commit, Some(version), |_| None);
+            changes.await?.as_ref().map(changes_line)
+        };
+        let draft_name = name_of(&names, &version.draft);
+        rows.push(VersionRow { version: version_of(version), draft_name, summary });
     }
     Ok(HistoryProps {
-        bar: view.bar_of_project(&project.id),
-        repository: project.id,
-        repository_name: project.name,
+        bar: view.bar_of_project(),
+        project: view.head_of(&project).await?,
         versions: rows,
     })
 }
@@ -81,7 +89,7 @@ pub async fn version(
     let href = |video: &str| Some(video_href(&project.id, version, video));
     let changes = app.server.changes(&project, &versions, commit, Some(version), href).await?;
     Ok(VersionProps {
-        bar: view.bar_of_project(&project.id),
+        bar: view.bar_in_project(&project.id, history_href(&project.id)),
         version: version_of(version),
         draft_name: app.server.branch_name(&project.id, &version.draft).await?,
         check: app.server.check(&builds)?,
@@ -110,21 +118,17 @@ pub async fn video(
     let video =
         video.ok_or_else(|| missing(format!("this version has no video {}", path.video)))?;
     let builds = app.server.builds_of(&project.id, commit).await?;
-    let href = video_href(&project.id, version, &video.id);
     Ok(VideoDiffProps {
-        bar: view.bar_of_video(&project.id, None, video.title.clone(), href),
+        bar: view.bar_in_project(&project.id, project_href(&project.id)),
         video,
         changes,
         check: app.server.check(&builds)?,
         from: DiffFrom {
-            label: "In version",
-            name: version.number.to_string(),
+            kind: DiffFromKind::Version,
+            name: format!("version {}", version.number),
             href: version_href(&project.id, version),
         },
-        base: match version.number {
-            1 => "nothing".to_owned(),
-            number => format!("version {}", number - 1),
-        },
+        base: (version.number > 1).then(|| format!("version {}", version.number - 1)),
         repository: project.id,
     })
 }

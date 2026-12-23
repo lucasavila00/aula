@@ -478,18 +478,22 @@ function Errors({ shell }: { shell: Pick<Shell, "side"> }) {
   );
 }
 
-/** The link up of the video `id`: to the page of its playlist, or to the root of the site when that
- * is the page of the playlist. The video of a root has none. */
-function Up({ shell, id }: { shell: Pick<Shell, "side">; id: string | null | undefined }) {
+/** The playlist of the video `id`, as a link to its page: to the root of the site when that is the
+ * page of the playlist. The video of a root has none. On aula-cloud the way up is in the top bar, so
+ * the link has the word "Playlist" and no "‹". */
+function Up({ shell, id }: { shell: Pick<Shell, "side" | "strings" | "cloud">; id: string | null | undefined }) {
   const listing = useSelector(shell.side, (side) => side.listing);
   const shown = listing == null ? null : shownAt(listing, id);
   if (listing == null || listing.root === "video" || shown?.kind !== "video") return null;
+  const kind = shell.cloud ? shell.strings.library.playlist : null;
   return listing.root === "library" ? (
-    <UpLink to="/$video/" params={{ video: shown.series.id }}>
+    <UpLink to="/$video/" params={{ video: shown.series.id }} kind={kind}>
       {shown.series.title}
     </UpLink>
   ) : (
-    <UpLink to="/">{shown.series.title}</UpLink>
+    <UpLink to="/" kind={kind}>
+      {shown.series.title}
+    </UpLink>
   );
 }
 
@@ -497,7 +501,7 @@ function Up({ shell, id }: { shell: Pick<Shell, "side">; id: string | null | und
 const COLUMN = "medium:mx-auto medium:w-(--aula-column) short:mx-auto short:w-(--aula-column)";
 
 /** What the side column uses. */
-export type SideColumnShell = "side" | "ui" | "strings" | "playback";
+export type SideColumnShell = "side" | "ui" | "strings" | "cloud" | "playback";
 
 /** The side column of the view of the URL. */
 export function Side({ shell }: { shell: Pick<Shell, SideColumnShell> }) {
