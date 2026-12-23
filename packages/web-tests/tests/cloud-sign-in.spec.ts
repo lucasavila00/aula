@@ -266,7 +266,7 @@ const listStatus = async (access: string | null | undefined) =>
   (await mcp(access, "tools/call", { name: "list", arguments: {} })).status;
 
 /** An MCP client on the computer of the person, and the steps of its sign-ins. */
-const mcpClient = async () => {
+const mcpClient = async (clientState: string) => {
   const registered = await register({
     client_name: "A client",
     redirect_uris: ["http://127.0.0.1/callback"],
@@ -281,7 +281,7 @@ const mcpClient = async () => {
       response_type: "code",
       client_id: client,
       redirect_uri: callback,
-      state: "s",
+      state: clientState,
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
       code_challenge_method: "S256",
       ...query,
@@ -345,6 +345,44 @@ const mcpClient = async () => {
   };
 };
 
+test("the MCP client gets its state back after consent and after cancellation", async () => {
+  await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-state-"));
+  await using issuer = await plainIssuer(() => ({ client: CLIENT_ID, refresh: "issuer-refresh" }));
+  const installed = await installImage(temp.path, issuer.url, LOW_LIMITS, null);
+  await using _stopped = await installed.start();
+  const state = "project=first+draft&return=/work%20in%20progress#scene";
+  const { callback, consent, signedIn, exchange, verifier } = await mcpClient(state);
+  const page = await consent();
+  const cancelled = goesTo(await page.answer("deny", page.cookie));
+  const allowed = goesTo(await signedIn());
+  for (const redirect of [cancelled, allowed]) {
+    expect(redirect.origin + redirect.pathname).toBe(callback);
+    expect(redirect.searchParams.getAll("state")).toEqual([state]);
+  }
+  expect(cancelled.searchParams.get("error")).toBe("access_denied");
+  const signed = await exchange(allowed.searchParams.get("code") ?? "", verifier);
+  expect(await listStatus(signed.tokens?.access)).toBe(200);
+});
+
+test("an MCP client can refresh its sign-in after the server restarts", async () => {
+  await using temp = await mkdtempDisposable(join(tmpdir(), "aula-cloud-restart-"));
+  await using issuer = await plainIssuer(() => ({ client: CLIENT_ID, refresh: "issuer-refresh" }));
+  const limits = { ...LOW_LIMITS, toolCallsPerPersonPerHour: 2 };
+  const installed = await installImage(temp.path, issuer.url, limits, null);
+  const signIn = async () => {
+    await using _stopped = await installed.start();
+    const { newTokens, refresh } = await mcpClient("s");
+    const tokens = await newTokens();
+    expect(await listStatus(tokens.access)).toBe(200);
+    return { refresh, tokens };
+  };
+  const { refresh, tokens } = await signIn();
+  await using _stopped = await installed.start();
+  const renewed = await refresh(tokens.refresh);
+  expect(renewed.status).toBe(200);
+  expect(await listStatus(renewed.tokens?.access)).toBe(200);
+});
+
 test("the OAuth server refuses a code, a token and a browser that are not the right ones", async () => {
   let status = 200;
   let refresh: string | null | undefined = "the refresh token of the issuer";
@@ -374,7 +412,7 @@ test("the OAuth server refuses a code, a token and a browser that are not the ri
     const body = "a".repeat(1024 * 1024 + 1);
     expect(await refusal(path, { method: "POST", body })).toEqual([413, "invalid_request"]);
   }
-  const { client, callback, verifier, authorize, consent, signedIn, newCode, exchange } = await mcpClient();
+  const { client, callback, verifier, authorize, consent, signedIn, newCode, exchange } = await mcpClient("s");
 
   // A redirect URI that the client did not register gets nothing. Another error goes to the client.
   expect((await authorize({ redirect_uri: "https://elsewhere.example/" }, "")).status).toBe(400);
@@ -561,7 +599,7 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
   let kept = { client: "", refresh: "" };
   {
     await using _stopped = await installed.start();
-    const { newTokens, refresh } = await mcpClient();
+    const { newTokens, refresh } = await mcpClient("s");
 
     // A client that lost the answer sends the same token again. The new answer takes the place of the lost one.
     const first = await newTokens();
@@ -601,9 +639,9 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
     expect(works.toSorted((a, b) => a - b)).toEqual([200, 401]);
 
     // A client that goes away while the issuer answers: the server keeps the new token of the issuer.
-    const { client, newTokens: ownTokens, refresh: ownRefresh } = await mcpClient();
+    const { client, newTokens: ownTokens, refresh: ownRefresh } = await mcpClient("s");
     const gone = await ownTokens();
-    const neighbour = await mcpClient();
+    const neighbour = await mcpClient("s");
     const near = await neighbour.newTokens();
     const asked = Promise.withResolvers<void>();
     const answer = Promise.withResolvers<void>();
@@ -634,7 +672,7 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
       expect((await readFile(join(temp.path, "data", file))).includes("issuer-refresh-"), file).toBe(false);
     }
     // The encrypted token of one sign-in does not work in the row of another one.
-    const stranger = await mcpClient();
+    const stranger = await mcpClient("s");
     const moved = await stranger.newTokens();
     await state.run(
       "UPDATE oauth_grants SET upstream = (SELECT upstream FROM oauth_grants ORDER BY id LIMIT 1) WHERE id = (SELECT MAX(id) FROM oauth_grants)",
@@ -647,7 +685,7 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
   await using server = await installed.start("another secret");
   const grant = { grant_type: "refresh_token", client_id: kept.client, refresh_token: kept.refresh };
   expect(await appToken(grant)).toMatchObject(ended);
-  const { newTokens, refresh } = await mcpClient();
+  const { newTokens, refresh } = await mcpClient("s");
   expect((await refresh((await newTokens()).refresh)).status).toBe(200);
   expect(server.log()).not.toContain("aula-cloud error");
 });
@@ -657,7 +695,7 @@ test("a page of another site cannot show the consent page or answer it", async (
   await using issuer = await plainIssuer(() => ({ client: CLIENT_ID, refresh: "a refresh token" }));
   const installed = await installImage(temp.path, issuer.url, LOW_LIMITS, null);
   await using _stopped = await installed.start();
-  const { consentUrl } = await mcpClient();
+  const { consentUrl } = await mcpClient("s");
   let html = `<iframe src="${consentUrl.replaceAll("&", "&amp;")}"></iframe>`;
   const elsewhere = createServer((_request, response) => {
     response.writeHead(200, { "Content-Type": "text/html" });
