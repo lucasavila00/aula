@@ -86,14 +86,14 @@ import type {
   CloudShellCapability,
   HttpCapability,
 } from "./capabilities.ts";
+import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
 import { FIRST_VERSION, VideoChapterChanges, VideoChanges } from "./changes.tsx";
-import { FirstVideo } from "./first-video.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { MoreMenu } from "./more-menu.tsx";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
 import { PageHeader } from "aula-ui/page-header";
 import { PLAYER_FRAME } from "./player-messages.ts";
-import { isPublished, PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
+import { PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { SURFACE } from "aula-ui/surface";
 import { Chevron, CodeId, VideoList } from "./videos.tsx";
@@ -115,6 +115,8 @@ const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[
 const FOCUS_INSIDE = "focus-visible:-outline-offset-2";
 /** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
 const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-6 px-10 pt-8 pb-16 upto640:gap-4 upto640:px-4 upto640:pt-5";
+/** The box of the steps to connect an agent. */
+const STEPS = `max-w-[720px] rounded-xl p-6 upto640:p-4 ${SURFACE}`;
 /** The edge of a card, the fill of a banner and a card, and the shadow of the mockup. */
 const SMALL = "text-kumo-subtle text-[14px] leading-5";
 
@@ -234,6 +236,8 @@ type TabItem<Id extends string> = {
   readonly id: Id;
   readonly label: string;
   readonly link?: LinkOf<CloudDecl> | null | undefined;
+  /** A number after the label of a link. A screen reader reads `name` in the place of the two. */
+  readonly counter?: { readonly count: number; readonly name: string } | null | undefined;
 };
 
 /** Scrolls a row of tabs that is wider than the screen to its current tab. A ref callback: it runs
@@ -270,11 +274,32 @@ function PageTabs<Id extends string>({
           if (tab != null) onTab?.(tab.id);
         }}
         listClassName="h-10 gap-1 border-kumo-line pb-0"
-        tabs={tabs.map(({ id, label: text, link }) => ({
+        tabs={tabs.map(({ id, label: text, link, counter }) => ({
           value: id,
-          label: text,
+          label:
+            counter == null ? (
+              text
+            ) : (
+              <span className="flex items-center gap-2">
+                {text}
+                <span className="min-w-5 rounded-full bg-kumo-line px-1.5 text-center text-[12px] text-kumo-strong tabular-nums">
+                  {counter.count}
+                </span>
+              </span>
+            ),
           className: `px-3 py-0 text-[14px] leading-5 font-medium text-kumo-subtle aria-selected:text-kumo-strong ${FOCUS_INSIDE}`,
-          ...(link == null ? {} : { nativeButton: false, render: <Link capabilities={capabilities} {...link} /> }),
+          ...(link == null
+            ? {}
+            : {
+                nativeButton: false,
+                render: (
+                  <Link
+                    capabilities={capabilities}
+                    {...link}
+                    {...(counter == null ? {} : { "aria-label": counter.name })}
+                  />
+                ),
+              }),
         }))}
       />
     </div>
@@ -338,7 +363,7 @@ function Shell({
 function ProjectShell({
   capabilities,
   bar,
-  project: { id: repository, name, counts },
+  project: { id: repository, name, counts, openDrafts },
   tab,
   children,
 }: {
@@ -351,7 +376,12 @@ function ProjectShell({
   const params = { repository };
   const tabs: TabItem<RepositoryTab>[] = [
     { id: "videos", link: { to: "/projects/{repository}", params }, label: "Videos" },
-    { id: "branches", link: { to: "/projects/{repository}/drafts", params }, label: "Drafts" },
+    {
+      id: "branches",
+      link: { to: "/projects/{repository}/drafts", params },
+      label: "Drafts",
+      counter: { count: openDrafts, name: `Drafts, ${String(openDrafts)} open` },
+    },
     { id: "history", link: { to: "/projects/{repository}/history", params }, label: "History" },
   ];
   if (bar.codeMode) {
@@ -450,15 +480,18 @@ function VideoFrame({ title, src, full }: { title: string; src: string; full?: b
   );
 }
 
-/** The home page: its title with the one button New project, then a panel for each project. With no
- * project, it says what a project is, and the button is below that sentence. */
+/** The home page: its title with the buttons Connect your agent and New project, then a panel for each
+ * project. With no project, it says what a project is, with New project below that sentence, and then
+ * shows the steps to connect. */
 export function Videos({
   capabilities,
   bar,
   app,
+  connector,
   repositories,
 }: VideosProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const [creating, setCreating] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const button = (
     <Button variant="primary" size="lg" onClick={() => setCreating(true)}>
       New project
@@ -475,10 +508,20 @@ export function Videos({
             <p className="m-0 text-[17px] leading-6">A project keeps related videos together in playlists.</p>
             {button}
           </div>
+          <div className={STEPS}>
+            <ConnectSteps capabilities={capabilities} connector={connector} />
+          </div>
         </>
       ) : (
         <>
-          <PageHeader title="Projects">{button}</PageHeader>
+          <PageHeader title="Projects" stacked>
+            <div className="flex gap-2">
+              <Button variant="secondary" size="lg" onClick={() => setConnecting(true)}>
+                Connect your agent
+              </Button>
+              {button}
+            </div>
+          </PageHeader>
           {tabs}
           <ul className="flex flex-col gap-6 upto640:gap-4">
             {repositories.map((project) => (
@@ -487,6 +530,12 @@ export function Videos({
               </li>
             ))}
           </ul>
+          <ConnectDialog
+            capabilities={capabilities}
+            connector={connector}
+            open={connecting}
+            onOpenChange={setConnecting}
+          />
         </>
       )}
       <NewProjectDialog capabilities={capabilities} app={app} open={creating} onOpenChange={setCreating} />
@@ -494,8 +543,7 @@ export function Videos({
   );
 }
 
-/** The Videos tab of a project: its published playlists. A project with no draft and no video shows
- * the steps to its first video. */
+/** The Videos tab of a project: its playlists, or the steps to a first video. */
 export function Repository({
   capabilities,
   bar,
@@ -507,11 +555,15 @@ export function Repository({
   const { id: repository, name } = project;
   return (
     <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="videos">
-      {project.counts == null && <FirstVideo capabilities={capabilities} name={name} connector={connector} />}
-      {isPublished(series) && (
+      {series.length === 0 ? (
+        <div className={STEPS}>
+          <FirstVideo capabilities={capabilities} name={name} connector={connector} />
+        </div>
+      ) : (
         <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
           <PlaylistRows
             capabilities={capabilities}
+            codeMode={bar.codeMode}
             repository={repository}
             name={name}
             kind={kind}
