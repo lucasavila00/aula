@@ -856,7 +856,7 @@ export async function tool(bearer: string, name: string, args: object): Promise<
 export async function remoteGit(
   bearer: string,
   repository: string,
-): Promise<{ url: string; token: string; command: string }> {
+): Promise<{ url: string; token: string; command: string; text: string }> {
   const { text, refused } = await tool(bearer, "remote", { repository });
   expect(refused, text).toBe(false);
   const url = new RegExp(`${APP}/git/${repository}\\.git`).exec(text)?.[0];
@@ -868,7 +868,7 @@ export async function remoteGit(
   expect(url).not.toContain("@");
   expect(url).not.toContain(writeToken);
   expect(command).toContain(`http.${APP}/git/.extraHeader="Authorization: Bearer ${writeToken}"`);
-  return { url, token: writeToken, command };
+  return { url, token: writeToken, command, text };
 }
 
 /** The environment of `git` in `cwd`, with no config of this machine or of a person: the

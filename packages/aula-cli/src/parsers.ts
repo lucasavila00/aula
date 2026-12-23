@@ -40,6 +40,8 @@ interface SnapshotVideoEntry {
   id: string;
   title: string;
   head: string;
+  /** The length of its title card. A snapshot of an older aula has none. */
+  titleSeconds?: number | null | undefined;
   chapters: SnapshotChapterEntry[];
 }
 

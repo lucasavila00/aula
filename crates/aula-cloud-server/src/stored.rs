@@ -69,11 +69,35 @@ pub struct Snapshot {
 }
 
 #[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SnapshotVideo {
     pub id: String,
     pub title: String,
     pub head: String,
+    /// The length of the title card. A snapshot of an older aula has none.
+    title_seconds: Option<f64>,
     pub chapters: Vec<SnapshotChapter>,
+}
+
+impl SnapshotVideo {
+    /// The start of each chapter and then the end of the video, in seconds, as in the player: the
+    /// title card is first. A time is `None` when the length of a part before it is not known.
+    pub fn times(&self) -> Vec<Option<f64>> {
+        let lengths = self.chapters.iter().map(|chapter| chapter.seconds);
+        let mut at = Some(0.0);
+        std::iter::once(self.title_seconds)
+            .chain(lengths)
+            .map(|length| {
+                at = at.zip(length).map(|(at, length)| at + length);
+                at
+            })
+            .collect()
+    }
+
+    /// The length of the video in seconds.
+    pub fn seconds(&self) -> Option<f64> {
+        self.times().pop().flatten()
+    }
 }
 
 #[derive(Deserialize, Serialize)]

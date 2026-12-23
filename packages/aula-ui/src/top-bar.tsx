@@ -315,9 +315,9 @@ export function TopBar(props: TopBarProps): ReactNode {
   const [portal, setPortal] = useState<HTMLDivElement | null | undefined>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   // Below 600 px the player has no side margin. From 600 px it has 24 px. From 1100 px the
-  // player starts 12 px from the left, and the playlist ends at the right edge of the window.
+  // player starts 12 px from the left, and the bar has the same space at the two sides.
   const inner = full
-    ? "flex h-12 w-full items-center gap-3 px-0 medium:px-aula-6 wide:pr-0 wide:pl-aula-3"
+    ? "flex h-12 w-full items-center gap-3 px-0 medium:px-aula-6 wide:px-aula-3"
     : "mx-auto flex h-12 w-full max-w-[1360px] items-center gap-3 px-10 upto640:px-4";
   return (
     <>

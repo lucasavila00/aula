@@ -1,9 +1,10 @@
 # aula-cloud with its sign-in and its speech server, on one computer:
 #
 #   docker compose up
+#   node packages/dev-scripts/cloud-sample.ts   (in another terminal: adds two sample videos, and prints their links)
 #   claude mcp add --transport http aula-cloud http://localhost:8787/mcp
 #
-# Sign in at http://localhost:8787 with the name alice and the password alice.
+# docs/cloud/compose.md has the steps. Sign in at http://localhost:8787 with the name alice and the password alice.
 # To use the server of this checkout: pnpm build:cloud-image, then AULA_CLOUD_IMAGE=aula-cloud docker compose up
 # To remove the containers and all the data: docker compose down --volumes
 #
@@ -24,9 +25,11 @@ services:
     ports: ["127.0.0.1:8787:8787", "127.0.0.1:8080:8080"]
     volumes: ["./packages/web-tests/keycloak:/opt/keycloak/data/import:ro"]
     healthcheck:
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      # Healthy when Keycloak and the speech server (8081) listen, so the app starts after the two. The image
+      # of the speech server has no shell for its own check. Its first start downloads the voices.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 4<>/dev/tcp/127.0.0.1/8081"]
       interval: 2s
-      retries: 60
+      retries: 300
 
   # `pnpm version-packages` writes the version of the image.
   aula-cloud:

@@ -2,7 +2,7 @@ use super::*;
 use crate::bindings::aula::engine::types::{EmbedKind, NarrationLanguage, Note};
 use crate::bindings::exports::aula::engine::engine::ChapterFindings;
 use crate::bindings::exports::aula::engine::engine::{
-    CaptionColors, CaptionSize, ChapterClip, ItemClip, PaceParagraph, SnapshotCaptions,
+    CaptionColors, CaptionSize, ChapterClip, ItemClip, Narration, PaceParagraph, SnapshotCaptions,
     SnapshotChapter, SnapshotMusic, SnapshotVideo,
 };
 
@@ -413,6 +413,7 @@ fn snapshot_video() -> SnapshotVideo {
         music: None,
         title_card: vec![1, 2, 3],
         title_script: vec![cue.clone()],
+        title_timeline: title_timeline(),
         thumbnail: vec![4, 5, 6],
         chapters: vec![SnapshotChapter {
             scene: vec![7, 8, 9],
@@ -429,6 +430,24 @@ fn snapshot_video() -> SnapshotVideo {
             }],
             files: vec![vec![10, 11], vec![12, 13]],
         }],
+    }
+}
+
+/// The timeline of a title card of 2.5 s.
+fn title_timeline() -> DrawnTimeline {
+    DrawnTimeline {
+        sample_rate: 24_000.0,
+        samples: 60_000,
+        frames: 150,
+        width: 1920,
+        height: 1080,
+        narration: Narration { sample_rate: 24_000.0, end_frame: 60_000, cues: vec![] },
+        cues: vec![],
+        clips: vec![],
+        moves: vec![],
+        card_frame: 90,
+        stills: vec![],
+        paragraphs: vec![],
     }
 }
 
@@ -461,6 +480,7 @@ fn a_snapshot_names_the_model_and_hashes_only_what_shows_and_says() {
     let video = &first["videos"][0];
     assert_eq!(video["id"], "v");
     assert_eq!(video["title"], "Squares");
+    assert_eq!(video["titleSeconds"], 2.5);
     assert_eq!(video["chapters"][0]["id"], "01-a");
     assert_eq!(video["chapters"][0]["heading"], "Double the side");
     assert_eq!(video["chapters"][0]["items"][0]["kind"], "say");
