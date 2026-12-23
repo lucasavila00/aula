@@ -440,11 +440,13 @@ const voices = (player: FrameLocator) =>
 
 /** Checks that the settings menu of `player` has no Narrator row: its video has one pre-narrator. */
 const expectNoNarratorRow = async (player: FrameLocator): Promise<void> => {
-  const settings = player.getByRole("button", { name: "Settings" });
-  await press(settings, player);
-  await expect(player.getByRole("menuitem", { name: /^Captions/ })).toBeVisible();
+  await press(player.getByRole("button", { name: "Settings" }), player);
+  const captions = player.getByRole("menuitem", { name: /^Captions/ });
+  await expect(captions).toBeVisible();
   await expect(player.getByRole("menuitem", { name: /^Narrator/ })).toHaveCount(0);
-  await press(settings, player);
+  // In a card, the open menu is over the button: Escape closes it.
+  await captions.press("Escape");
+  await expect(captions).toBeHidden();
 };
 
 const shellQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
@@ -1355,9 +1357,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await local.run(OLD_YES);
     const opened = page.frames().find((one) => one.url() === videoPage);
     if (opened == null) throw new Error("the page has no frame of the video");
+    // The page before the reload plays: wait for the new one, so that the click on Play is on it.
+    const reloaded = page.waitForEvent("framenavigated", (one) => one === opened);
     await opened.evaluate(() => {
       window.location.reload();
     });
+    await reloaded;
     await plays(page);
     await pageDataOf(link, session);
     expect((await tool(bearer, "list", {})).refused).toBe(false);
