@@ -9,7 +9,7 @@ import { Icon } from "aula-ui/icon";
 import { Link } from "aula-inertia/react";
 
 import type { Base, ChapterChange, Changes, ParagraphChange, VideoChange } from "./generated/contract.ts";
-import { changesLine, clockOf, plural, videoRowLine } from "./page-texts.ts";
+import { clockOf, plural, videoRowLine } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { pageLink } from "./links.ts";
 import { SURFACE } from "aula-ui/surface";
@@ -393,7 +393,7 @@ export function VideoChanges({
             changesHeading(base)
           )}
         </Text>
-        <p>{base.kind === "version" ? changesLine(changes) : plural(changes.videos.length, "video", "videos")}</p>
+        <p>{base.kind === "version" ? changes.line : plural(changes.videos.length, "video", "videos")}</p>
         {changes.many && changes.aula != null && (
           <p className="text-kumo-subtle">
             Built with aula {changes.aula.to}, was {changes.aula.from}.

@@ -325,6 +325,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let link = format!("http://app.test/r/finance/@{second}/bonds/");
     assert_eq!(props["current"]["videos"][0]["chapters"][1]["link"], link);
     assert!(props["behind"].as_str().unwrap().starts_with("Made with aula 1.9.0."));
+    assert_eq!(props["changes"]["line"], "1 video: 1 changed.");
     let changed = &props["changes"]["videos"][0];
     assert_eq!((&changed["state"], &changed["link"]), (&json!("changed"), &json!(link)));
     let states = [&changed["chapters"][0]["state"], &changed["chapters"][1]["state"]];

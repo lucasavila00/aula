@@ -8,7 +8,7 @@ use aula_git_server::Version;
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
-use super::changes::{base_of, changes_line};
+use super::changes::base_of;
 use super::view::{View, missing, project_href, version_of};
 use crate::records::{current, name_of};
 
@@ -59,7 +59,7 @@ pub async fn history(
         } else {
             let base = base_of(&project, &versions, &version.commit)?;
             let changes = app.server.changes(&project, &base, commit, Some(version), |_| None);
-            changes.await?.as_ref().map(changes_line)
+            changes.await?.map(|changes| changes.line)
         };
         let draft_name = name_of(&names, &version.draft);
         rows.push(VersionRow { version: version_of(version), draft_name, summary });

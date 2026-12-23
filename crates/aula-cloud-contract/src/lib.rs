@@ -614,10 +614,12 @@ data! {
         Version { number: usize, commit: String },
     }
     /// What a version changes from its base: the aula versions when they differ, and each video. `many` is
-    /// true when the section stays closed: more than 10 changed chapters, or a new aula.
+    /// true when the section stays closed: more than 10 changed chapters, or a new aula. `line` says what the
+    /// version changes in one line.
     pub struct Changes {
         pub aula: Option<AulaChange>,
         pub many: bool,
+        pub line: String,
         pub videos: Vec<VideoChange>,
     }
     /// The aula version of the base and of the version.

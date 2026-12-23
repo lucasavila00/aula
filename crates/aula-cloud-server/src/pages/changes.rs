@@ -91,7 +91,8 @@ impl Server {
         let videos: Vec<_> = videos.collect();
         let changed = videos.iter().flat_map(|video| &video.chapters);
         let changed = changed.filter(|chapter| chapter.state != ChangeState::Same).count();
-        Ok(Some(Changes { many: aula.is_some() || changed > 10, aula, videos }))
+        let many = aula.is_some() || changed > 10;
+        Ok(Some(Changes { many, line: changes_line(many, &videos), aula, videos }))
     }
 
     /// The snapshot of the current build of a commit.
@@ -198,15 +199,14 @@ fn video_change(
 }
 
 /// What a version changes, in one line: "3 videos: 1 new, 1 changed, 1 unchanged."
-pub fn changes_line(changes: &Changes) -> String {
+fn changes_line(many: bool, videos: &[VideoChange]) -> String {
     const NONE: &str = "This version changes no video.";
-    let videos = &changes.videos;
     let same = videos.iter().filter(|video| video.state == ChangeState::Same).count();
-    if same == videos.len() && !changes.many || videos.is_empty() {
+    if same == videos.len() && !many || videos.is_empty() {
         return NONE.to_owned();
     }
     let count = plural(videos.len(), "video", "videos");
-    if changes.many {
+    if many {
         let chapters: Vec<_> = videos.iter().flat_map(|video| &video.chapters).collect();
         let picture = chapters.iter().filter(|chapter| chapter.picture).count();
         let narration = chapters.iter().filter(|chapter| chapter.narration).count();
