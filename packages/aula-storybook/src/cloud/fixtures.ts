@@ -1769,21 +1769,43 @@ export const errorConflict: ErrorProps = {
 };
 
 // The MCP card of the tool show.
+const cardLink = `${APP}/r/demo-videos/@7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2/intro/`;
 export const cardDraft: Card = {
   kind: "commit",
-  link: `${APP}/r/demo-videos/@7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2/intro/`,
+  link: cardLink,
+  page: `${APP}/projects/demo-videos/drafts/ana-docs-page-1220`,
   title: "Getting started",
   address: "demo-videos",
   projectName: projectName("demo-videos"),
-  drafts: ["Add the docs page and its screenshots"],
+  draft: { name: "Add the docs page and its screenshots", state: "open" },
   version: null,
+};
+export const cardPublishedDraft: Card = {
+  ...cardDraft,
+  page: cardLink,
+  draft: { name: "Add the docs page and its screenshots", state: "published" },
+  version: 3,
+};
+export const cardClosedDraft: Card = {
+  ...cardDraft,
+  page: cardLink,
+  draft: { name: "Add the docs page and its screenshots", state: "closed" },
 };
 export const cardPublished: Card = {
   kind: "main",
   link: `${APP}/r/demo-videos/intro/`,
+  page: `${APP}/r/demo-videos/intro/`,
   title: "Getting started",
   address: "demo-videos",
   projectName: projectName("demo-videos"),
+};
+export const cardLong: Card = {
+  ...cardDraft,
+  title: "Getting started with the first video, its chapters and the voice that reads each of them",
+  draft: {
+    name: "Add the docs page with twelve screenshots and the answers to the questions of the readers",
+    state: "open",
+  },
 };
 
 // The draft page and the version page of the design of #2410: the draft "Liquidity: add the bank

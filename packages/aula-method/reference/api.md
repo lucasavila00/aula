@@ -59,6 +59,20 @@ const picture = m.Image(photo, { height: 3 });
 - A raster picture shown larger than its pixels is soft.
 - A picture that shows more pixels on screen (at 1280×720, with the camera zoom) than `picture-too-large` allows is a warning (`picture-too-large`, [Editorial rules](./kits.md#editorial-rules)). Show it smaller.
 
+Prefer one SVG file for an icon ([Pictures 14](../RULES.md#pictures)). In a move:
+
+```ts
+import person from "./pictures/person.svg";
+
+const ana = m.Image(person, { height: 2 });
+s.play(m.FadeIn(ana));
+s.play(ana.animate.shift([3, 0]));
+```
+
+- The colours are in the SVG file: `setColor` does not change them. An icon in two colours is two files.
+- To show an icon, use `m.FadeIn` or `m.GrowFromCenter`.
+- The label of an icon is an `m.Text` next to it.
+
 ## Formulas
 
 `m.MathTex` and `m.Tex` use MathJax. You do not install TeX.

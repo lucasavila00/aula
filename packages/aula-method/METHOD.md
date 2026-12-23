@@ -85,7 +85,7 @@ When the project skill has a text gate, the person approves the text here: give 
 
 The animation is the function of each `show`, and one kit function for each recurring object of the `storyboard` header. The goal: each note becomes the picture that it says, and nothing more.
 
-Make the kit functions of the recurring objects first. Each chapter, and the recap, draws the object with that function, so that it looks the same in each chapter (Storyboards 5). Then the chapters are independent, and they can be animated in parallel. A chapter starts when the text review gives no finding on it. Do not animate a paragraph before its text passes: a finding on it deletes the functions.
+Make the kit functions of the recurring objects first. Each chapter, and the recap, draws the object with that function, so that it looks the same in each chapter (Storyboards 5). The kit function of a recurring icon returns an `m.Image` of its SVG file (Pictures 14). Then the chapters are independent, and they can be animated in parallel. A chapter starts when the text review gives no finding on it. Do not animate a paragraph before its text passes: a finding on it deletes the functions.
 
 **Where to look**: the names and signatures of the API are in the `.d.ts` files of `node_modules/@beff/aula/dist/`: the mobjects, the animations and the scene `s` (`class Scene` of `engine.d.ts`). Search the folder for the name; do not read the files. This command gives the file and the line of the signature of `m.FadeIn`. For `m.Circle` or `s.play`, put `Circle` or `play` in place of `FadeIn`:
 

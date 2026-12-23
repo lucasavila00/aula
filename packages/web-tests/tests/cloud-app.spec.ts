@@ -484,13 +484,13 @@ for (const again of [false, true]) {
     await expect.poll(watches).toBe(2);
     await expect.poll(() => asked).toBe(2);
     if (again) {
-      await expect(card.getByText("A file of the video did not load.")).toBeVisible();
+      await expect(card.getByText("A file of the video did not load. Press Full player.")).toBeVisible();
       await expect(card.locator("iframe")).toHaveCount(0);
     } else {
       await expect(card.locator("iframe")).toHaveCount(1);
       await expect(card.getByText("A file of the video did not load.")).toHaveCount(0);
     }
-    await expect(card.getByRole("link", { name: "Open in the app" })).toBeVisible();
+    await expect(card.getByRole("link", { name: "Full player" })).toBeVisible();
     expect(watches()).toBe(2);
   });
 }
@@ -535,7 +535,7 @@ test("the card: an answer of watch that it cannot read shows an error and the li
     () => true,
   );
   const { card, watches } = await openChat(page, media.url, () => ({ state: "ready", video: "a new shape" }));
-  await expect(card.getByText("This card cannot read the answer of aula-cloud.")).toBeVisible();
-  await expect(card.getByRole("link", { name: "Open in the app" })).toBeVisible();
+  await expect(card.getByText("This card cannot read the answer of aula-cloud. Press Full player.")).toBeVisible();
+  await expect(card.getByRole("link", { name: "Full player" })).toBeVisible();
   expect(watches()).toBe(1);
 });
