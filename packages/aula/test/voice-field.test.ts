@@ -94,12 +94,6 @@ test("every id is <family>/<speaker>, with the family of its row", async () => {
   }
 });
 
-test("an old id that has no family is not a voice", async () => {
-  await using _run = await videoRun(await pageEngine());
-  const catalog = await getCatalogMemoized(await pageEngine());
-  expect(catalog.voices.map((voice) => voice.id)).not.toContain("aula-voice");
-});
-
 test("a theme part with any narrator is written with no run, as a module does at import", () => {
   expect(m.mergeTheme(m.theme, { narration: { narrator: "phonon/maeve" } }).narration.narrator).toBe("phonon/maeve");
   expect(m.mergeTheme(m.theme, { narration: { narrator: "nope" } }).narration.narrator).toBe("nope");

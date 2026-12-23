@@ -123,7 +123,7 @@ export function buildClient(
         take(message);
         return;
       case "files":
-        // A stale site list (#1314) rejects here and goes up as an unhandled rejection, to the
+        // A site list that does not decode rejects here and goes up as an unhandled rejection, to the
         // page's one handler (services.ts), which stops the app with the reload screen: this
         // question then gets no answer, as the work has stopped.
         void answer(message.question).then((reply) => {
