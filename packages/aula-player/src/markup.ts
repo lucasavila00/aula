@@ -97,7 +97,7 @@ export function markup(strings: UiStrings): string {
             <button class="settings-button ${CONTROL_BUTTON}" aria-label="${controls.settings}" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu">
               ${iconHtml("gear", "size-6 fill-current")}
             </button>
-            <a class="aula-link grid size-control flex-none place-items-center rounded-m text-inherit hover:bg-menu-hover max-compact:group-data-[input=mouse]/player:hidden max-[359px]:peer-[:not([hidden])]/comment:hidden" href="${AULA_URL}" target="_blank" rel="noopener noreferrer" aria-label="${controls.aulaLink}" title="${controls.aulaLink}">
+            <a class="aula-link grid size-control flex-none place-items-center rounded-m text-inherit hover:bg-menu-hover max-compact:group-data-[input=mouse]/player:hidden [@media(max-width:359px)]:peer-[:not([hidden])]/comment:hidden" href="${AULA_URL}" target="_blank" rel="noopener noreferrer" aria-label="${controls.aulaLink}" title="${controls.aulaLink}">
               ${iconHtml("aula", "aula-mark size-6 fill-current")}
             </a>
             <button class="fullscreen ${CONTROL_BUTTON}" aria-label="${controls.fullscreen}">

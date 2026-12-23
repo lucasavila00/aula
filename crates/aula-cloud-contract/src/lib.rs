@@ -144,6 +144,8 @@ actions! {
     CLOSE_DRAFT: "/actions/draft/close" (CloseDraft),
     WRITE_COMMENT: "/actions/comment/write" (WriteComment),
     CLOSE_COMMENT: "/actions/comment/close" (CloseComment),
+    START_THREAD: "/actions/thread/start" (StartThread),
+    WRITE_MESSAGE: "/actions/thread/write" (WriteMessage),
     SHOW_COMMITS: "/actions/commits/show" (ShowCommits),
     SHOW_WARNINGS: "/actions/build/warnings" (ShowWarnings),
     SHOW_ACTIVITY: "/actions/activity/show" (ShowActivity),
@@ -231,6 +233,29 @@ pub struct CloseComment {
     pub text: String,
     /// The page to show again.
     pub back: String,
+}
+
+/// Starts a thread of a draft.
+#[derive(Deserialize, TS)]
+pub struct StartThread {
+    pub address: String,
+    pub branch: String,
+    pub text: String,
+    /// The page of a video that starts the thread: the answer and each refusal go there. Null: the page of
+    /// the draft.
+    pub back: Option<String>,
+}
+
+/// Writes a message in a thread of a draft.
+#[derive(Deserialize, TS)]
+pub struct WriteMessage {
+    pub address: String,
+    pub branch: String,
+    /// The id of the thread.
+    pub thread: String,
+    pub text: String,
+    /// What the message does to the thread. Null: it is an answer.
+    pub does: Option<ThreadChange>,
 }
 
 /// Shows the newest commits of a branch: those that the page shows, and the next ones. It changes
@@ -873,6 +898,34 @@ data! {
         pub comments: Page<OpenComment>,
     }
 
+    // The threads of the drafts.
+    /// A thread of a draft, with its messages in the order of time. The first one starts it.
+    pub struct Thread {
+        /// The id: a UUID. The pages show its first 8 characters.
+        pub id: String,
+        pub open: bool,
+        pub messages: Vec<Message>,
+    }
+    /// A message of a thread.
+    pub struct Message {
+        /// The person, or the person whose agent wrote it.
+        pub person: String,
+        pub platform: Platform,
+        /// ISO 8601.
+        pub time: String,
+        pub text: String,
+        /// The head of the draft at that time.
+        pub commit: String,
+        /// What it did to the thread: `open` for the message that started it or opened it again. Null: an
+        /// answer.
+        pub did: Option<ThreadChange>,
+    }
+    /// Where a person did something: on a page (`web`), or through their agent with a tool (`mcp`).
+    pub enum Platform { Web, Mcp }
+    /// What a message does to its thread.
+    #[derive(Deserialize)]
+    pub enum ThreadChange { Close, Open }
+
     // The cards of the videos in a chat.
     /// The `structuredContent` of the tool `show`: a card for each link.
     pub struct Shown {
@@ -991,6 +1044,8 @@ data! {
         /// The open comments that the draft does not fix, and whose sentence it removes from the published
         /// video.
         pub removed: Vec<Comment>,
+        /// All the threads of the draft, the oldest first. An open one stops Publish.
+        pub threads: Vec<Thread>,
         /// Which action was refused, and why: "Publish refused: …", or null.
         pub refused: Option<String>,
         /// Null when no build has videos to show.
@@ -1143,6 +1198,8 @@ data! {
         pub address: String,
         /// The commit of the build of the page.
         pub commit: String,
+        /// The branch of the draft of the page, or null.
+        pub draft: Option<String>,
         /// The id of the video.
         pub video: String,
         pub title: String,

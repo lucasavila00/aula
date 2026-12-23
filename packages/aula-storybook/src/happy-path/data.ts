@@ -499,6 +499,7 @@ export const draft: BranchProps = {
   changes: changesWith(draftLink),
   base: VERSION_2,
   fixes: [],
+  threads: [],
   removed: [],
   refused: null,
 };
@@ -534,6 +535,7 @@ const [playlistOf] = EXPLAINERS;
 export const video = (frame: string): VideoProps => ({
   ...inProject(projectHref),
   commit: BASE,
+  draft: null,
   video: "bank-funding-and-solvency",
   title: VIDEO_TITLE,
   frame,

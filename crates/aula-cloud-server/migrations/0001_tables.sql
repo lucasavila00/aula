@@ -87,6 +87,33 @@ CREATE TABLE fixes (
   PRIMARY KEY (project, branch, comment)
 );
 
+-- The threads of the drafts. An open thread stops the publish of its draft.
+CREATE TABLE draft_threads (
+  -- A UUID.
+  id TEXT PRIMARY KEY NOT NULL,
+  project TEXT NOT NULL REFERENCES projects (id),
+  branch TEXT NOT NULL,
+  -- What its last message with `did` says. The same transaction writes the two.
+  open INTEGER NOT NULL CHECK (open IN (0, 1))
+);
+CREATE INDEX draft_threads_draft ON draft_threads (project, branch);
+
+-- The messages of the threads. A higher id is a newer message. The first one of a thread starts it.
+CREATE TABLE draft_messages (
+  id INTEGER PRIMARY KEY NOT NULL,
+  thread TEXT NOT NULL REFERENCES draft_threads (id),
+  person TEXT NOT NULL,
+  -- 'web': the person wrote it on a page. 'mcp': their agent wrote it with a tool.
+  platform TEXT NOT NULL CHECK (platform IN ('web', 'mcp')),
+  at TEXT NOT NULL,
+  text TEXT NOT NULL CHECK (text <> ''),
+  -- The head of the draft at that time.
+  "commit" TEXT NOT NULL,
+  -- 'open': it started the thread, or opened it again. 'close': it closed the thread. NULL: an answer.
+  did TEXT CHECK (did IN ('open', 'close'))
+);
+CREATE INDEX draft_messages_thread ON draft_messages (thread);
+
 CREATE TABLE preferences (
   "user" TEXT PRIMARY KEY NOT NULL,
   code_mode INTEGER NOT NULL

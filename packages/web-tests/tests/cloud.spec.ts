@@ -2496,14 +2496,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(comments).toContainText("No open comment");
     const frame = await page.locator("iframe").getAttribute("src");
     const player = page.frameLocator("iframe");
-    const main = player.locator("main");
-    await expect(main).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    await main.locator(".play").click();
-    await expect(main).toHaveAttribute("data-playback", "playing");
+    const controls = player.locator("main");
+    await expect(controls).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await controls.locator(".play").click();
+    await expect(controls).toHaveAttribute("data-playback", "playing");
     // The video stops, and the dialog has the sentence of its position.
     await press(player.getByRole("button", { name: "Comment", exact: true }), player);
     const written = page.getByRole("dialog", { name: "New comment" });
-    await expect(main).toHaveAttribute("data-playback", "paused");
+    await expect(controls).toHaveAttribute("data-playback", "paused");
     await expect(written).toContainText("“A bank owns loans. On the other side, it owes deposits.”");
     await expect(written.getByRole("button", { name: "The sentence before" })).toBeDisabled();
     await written.getByRole("button", { name: "The next sentence" }).click();
@@ -2521,10 +2521,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The time moves the video to the sentence.
     const time = comments.getByRole("button", { name: /^Go to / });
     const start = await time.innerText();
-    await expect(main.locator(".time")).not.toContainText(`${start} /`);
+    await expect(controls.locator(".time")).not.toContainText(`${start} /`);
     await time.click();
-    await expect(main.locator(".time")).toContainText(`${start} /`);
-    await expect(main).toHaveAttribute("data-playback", "paused");
+    await expect(controls.locator(".time")).toContainText(`${start} /`);
+    await expect(controls).toHaveAttribute("data-playback", "paused");
     await comments.getByRole("button", { name: "Close", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Close this comment" });
     const why = dialog.getByRole("textbox", { name: "Why do you close it?" });
@@ -2892,6 +2892,56 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The route of the library is not a route of the app.
     const log = await page.request.get(`${APP}/api/artifacts/namespaces/default/repos/finance/log?ref=main`);
     expect(log.status()).toBe(404);
+  });
+
+  await step("an open thread of a draft stops Publish until a person closes it with a text", async () => {
+    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
+    const publish = page.getByRole("button", { name: "Publish", exact: true });
+    await expect(publish).toBeEnabled();
+    await page.getByRole("tab", { name: "Threads", exact: true }).click();
+    await expect(page.getByText("No thread", { exact: true })).toBeVisible();
+    await page.getByRole("textbox", { name: "New thread" }).fill("Is the title right?");
+    await page.getByRole("button", { name: "Start thread" }).click();
+    const threads = page.getByRole("region", { name: "Threads", exact: true });
+    await expect(threads).toContainText("Is the title right?");
+    await expect(page.getByRole("textbox", { name: "New thread" })).toHaveValue("");
+    await expect(publish).toBeDisabled();
+    await expect(page.getByRole("tab", { name: /^Threads\s*1$/ })).toBeVisible();
+    // The text next to Publish opens the tab.
+    await page.getByRole("tab", { name: "Changes", exact: true }).click();
+    await page.getByRole("button", { name: "1 open thread", exact: true }).click();
+    await threads.getByRole("button", { name: "Close", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Close this thread" });
+    await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("Yes, Bob asked for it.");
+    await dialog.getByRole("button", { name: "Close thread" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(threads).toContainText("by alice@example.com");
+    await expect(threads).toContainText("Yes, Bob asked for it.");
+    await expect(threads.getByRole("button", { name: "Open again" })).toBeVisible();
+    await expect(publish).toBeEnabled();
+    // The comment button on the video of the draft starts a thread too, and the page stays on the video.
+    const video = preview("bob/columns", "two-columns");
+    await page.goto(video);
+    const player = page.frameLocator("iframe");
+    await expect(player.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await press(player.getByRole("button", { name: "Comment", exact: true }), player);
+    const started = page.getByRole("dialog", { name: "New thread" });
+    const text = started.getByRole("textbox", { name: "Message" });
+    await expect(text).toBeFocused();
+    await expect(text).toHaveValue(/^Video "Two Columns by Bob", 0:00: "A bank owns loans\..*"\n$/);
+    await page.keyboard.type("Say what a loan is.");
+    await started.getByRole("button", { name: "Save" }).click();
+    await expect(started).toHaveCount(0);
+    await expect(page).toHaveURL(video);
+    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
+    await expect(publish).toBeDisabled();
+    await page.getByRole("button", { name: "1 open thread", exact: true }).click();
+    await expect(threads).toContainText("Say what a loan is.");
+    await threads.getByRole("button", { name: "Close", exact: true }).click();
+    await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("The next chapter says it.");
+    await dialog.getByRole("button", { name: "Close thread" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(publish).toBeEnabled();
   });
 
   await step(

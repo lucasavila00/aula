@@ -155,6 +155,7 @@ pub async fn draft_page(
         base,
         fixes: server.fixes(id, branch).await?,
         removed: server.removed_comments(&project, branch, head).await?,
+        threads: server.threads(id, branch).await?,
         refused,
         info: server.info(shown)?,
         branch: branch.to_owned(),

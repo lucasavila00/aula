@@ -3,16 +3,18 @@
 import type { Capabilities } from "@beff/diy";
 import { Badge, Banner, Button, Empty, Text } from "@cloudflare/kumo";
 import { SURFACE } from "aula-ui/surface";
+import { usePage } from "@inertiajs/react";
+import { useAction } from "aula-inertia/react";
 import { type MouseEvent, type ReactNode, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
-import { CloseCommentDialog } from "./close-comment-dialog.tsx";
 import { FactsLine } from "./facts-line.tsx";
 import type { BranchProps, Comment, CommentPlace, VideoComment, VideoProps } from "./generated/contract.ts";
 import { clockOf, day, plural, shortTime } from "./page-texts.ts";
 import { goTo } from "./player-messages.ts";
 import { PromptDialog } from "./prompt-dialog.tsx";
 import { commentPrompt, type PromptText } from "./prompts.ts";
+import { ONLY_COMMENTS, ReasonDialog } from "./reason-dialog.tsx";
 import { CodeId } from "./videos.tsx";
 
 /** The start of the id of a comment: a person gives it to an agent. */
@@ -169,6 +171,8 @@ const ITEM = "flex items-start gap-3 border-b border-kumo-hairline px-4 py-3 las
 
 /** The dialog that closes a comment of a list, and the function that opens it. */
 function useClosing(capabilities: Capabilities<CloudInertiaCapability>, address: string) {
+  const { url } = usePage();
+  const action = useAction(capabilities, "/actions/comment/close");
   const [open, setOpen] = useState(false);
   /** The comment of the dialog. It stays while the dialog closes. */
   const [closing, setClosing] = useState<Comment | null | undefined>(null);
@@ -178,13 +182,26 @@ function useClosing(capabilities: Capabilities<CloudInertiaCapability>, address:
       setOpen(true);
     },
     dialog: (
-      <CloseCommentDialog
-        capabilities={capabilities}
-        address={address}
-        comment={closing}
+      <ReasonDialog
+        title="Close this comment"
+        label="Why do you close it?"
+        action="Close comment"
+        pending={action.pending}
         open={open}
         onOpenChange={setOpen}
-      />
+        onSend={(text, sent) => {
+          if (closing == null) return;
+          void action.submit({ address, comment: closing.id, text, back: url }, { ...ONLY_COMMENTS, ...sent });
+        }}
+      >
+        {closing != null && (
+          <div className="wrap-anywhere">
+            <span className="font-medium">{closing.person}</span>:{" "}
+            <span className="whitespace-pre-wrap">{closing.text}</span>
+            <p className="m-0 text-kumo-subtle">“{closing.sentence}”</p>
+          </div>
+        )}
+      </ReasonDialog>
     ),
   };
 }

@@ -44,7 +44,7 @@ describe("timeline", () => {
       { chapter: 1, number: 3 },
       { chapter: 9, number: 1 },
     ])
-      expect(sentenceStart(chapters, none) ?? null).toBeNull();
+      expect(sentenceStart(chapters, none) == null).toBe(true);
   });
 
   test("the seek bar shows the played part in whole pixels", () => {

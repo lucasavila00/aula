@@ -67,7 +67,7 @@ import type {
   VideoProps,
   VideosProps,
 } from "./generated/contract.ts";
-import { codeUrl, dayTime, plural, shortTime, videoChangesLine } from "./page-texts.ts";
+import { clockOf, codeUrl, dayTime, plural, shortTime, videoChangesLine } from "./page-texts.ts";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
 import {
@@ -90,17 +90,18 @@ import { DeletedVideoComments, DraftComments, VideoComments } from "./comments.t
 import { InfoMenu } from "./info-menu.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
-import type { Sentence } from "aula-engine/contract";
 import { PageHeader } from "aula-ui/page-header";
 import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
-import { onCommentButton, PLAYER_FRAME } from "./player-messages.ts";
+import { NewThreadDialog } from "./new-thread-dialog.tsx";
+import { onCommentButton, PLAYER_FRAME, type Press } from "./player-messages.ts";
 import { PLAYLIST_STRINGS, PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
+import { Threads } from "./threads.tsx";
 import { SURFACE } from "aula-ui/surface";
 import { UpLink } from "aula-ui/up-link";
-import { Chevron, CodeId, VideoList } from "./videos.tsx";
+import { Chevron, CodeId, LINK, VideoList } from "./videos.tsx";
 
 /** The namespace of the git views, as the server names it. */
 const NAMESPACE = "default";
@@ -110,8 +111,6 @@ const PAGE = "font-app text-[14px] leading-5 text-kumo-default";
 /** The focus ring of every control of a page: 2 px, 2 px out, in the brand colour. */
 const FOCUS =
   "[:where(&)_:focus-visible]:outline-2 [:where(&)_:focus-visible]:outline-solid [:where(&)_:focus-visible]:outline-offset-2 [:where(&)_:focus-visible]:outline-kumo-brand";
-/** The look of a link in the text of a page. */
-const LINK = "text-kumo-link hover:underline";
 /** A list of names and values, with a long id that breaks at the edge of the screen. */
 const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5 wrap-anywhere";
 /** The focus ring of a link in a box that cuts what is out of it (the row of tabs, a list with round
@@ -240,7 +239,7 @@ type TabItem<Id extends string> = {
   readonly id: Id;
   readonly label: string;
   readonly link?: LinkOf<CloudDecl> | null | undefined;
-  /** A number after the label of a link. A screen reader reads `name` in the place of the two. */
+  /** A number after the label. On a link, a screen reader reads `name` in the place of the two. */
   readonly counter?: { readonly count: number; readonly name: string } | null | undefined;
 };
 
@@ -278,6 +277,8 @@ function PageTabs<Id extends string>({
           if (tab != null) onTab?.(tab.id);
         }}
         listClassName="h-10 gap-1 border-kumo-line pb-0"
+        // Above the tab: the background of a tab under the mouse must not hide the line.
+        indicatorClassName="z-3 pointer-events-none"
         tabs={tabs.map(({ id, label: text, link, counter }) => ({
           value: id,
           label:
@@ -540,8 +541,8 @@ function VideoFrame({
   title: string;
   src: string;
   full?: boolean | null | undefined;
-  /** Called with the sentence of a press of the comment button of the player. */
-  onComment?: ((at: Sentence) => void) | null | undefined;
+  /** Called with each press of the comment button of the player. */
+  onComment?: ((press: Press) => void) | null | undefined;
 }) {
   return (
     <iframe
@@ -865,7 +866,7 @@ function CommitsRow({
 /** The column of a draft page and of a version page: 24 px between its parts. */
 const REVIEW = "flex flex-col gap-6 upto640:gap-5";
 
-/** The tab of a draft page and of a version page: a state of the page in the browser (ADR 48). */
+/** A tab of a draft page and of a version page: a state of the page in the browser (ADR 48). */
 type PageView = "changes" | "videos";
 
 /** The tabs of a draft page and of a version page. The page has the data of both. */
@@ -873,6 +874,9 @@ const VIEW_TABS: readonly TabItem<PageView>[] = [
   { id: "changes", label: "Changes" },
   { id: "videos", label: "Videos" },
 ];
+
+/** A tab of a draft page: a version page has no threads. */
+type DraftView = PageView | "threads";
 
 /** The banner of a draft whose head build did not pass, or passed with warnings: what the head build does, as a
  * link to its page, and, on the Videos tab, the build whose videos the list shows. */
@@ -962,24 +966,35 @@ function HeadBanner({
 function DraftActions({
   capabilities,
   draft: { bar, address, branch, commit, name, state, check, base, info },
+  openThreads,
+  onThreads,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly draft: Pick<
     BranchProps,
     "bar" | "address" | "branch" | "commit" | "name" | "state" | "check" | "base" | "info"
   >;
+  /** The number of the open threads: one stops Publish. */
+  readonly openThreads: number;
+  /** Shows the threads. */
+  readonly onThreads: () => void;
 }) {
   const publish = useAction(capabilities, "/actions/draft/publish");
   const close = useAction(capabilities, "/actions/draft/close");
   const rename = useAction(capabilities, "/actions/draft/rename");
   const [renaming, setRenaming] = useState(false);
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+      {state !== "published" && openThreads > 0 && (
+        <Button variant="ghost" className="text-accent" onClick={onThreads}>
+          {plural(openThreads, "open thread", "open threads")}
+        </Button>
+      )}
       {state !== "published" && (
         <Button
           variant="primary"
           size="lg"
-          disabled={check.state !== "passed"}
+          disabled={check.state !== "passed" || openThreads > 0}
           loading={publish.pending}
           onClick={() =>
             void publish.submit(
@@ -1015,8 +1030,8 @@ function DraftActions({
 }
 
 /** The page of a draft, in the order of a review: its name with its actions, why
- * an action was refused, its errors in code mode, the comments that it fixes and those whose sentence it removes, its two tabs (Changes from its base, the first one, and
- * the Videos of its newest passed build), and in code mode the commits that Publish squashes.
+ * an action was refused, its errors in code mode, the comments that it fixes and those whose sentence it removes, its tabs (Changes from its base, the first one,
+ * the Videos of its newest passed build, and its Threads), and in code mode the commits that Publish squashes.
  * Code mode adds the ids, the commit hash and the code diff against its reviewed base. */
 export function Branch({
   capabilities,
@@ -1038,9 +1053,20 @@ export function Branch({
   refused,
   fixes,
   removed,
+  threads,
   info,
 }: BranchProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  const [view, setView] = useState<PageView>("changes");
+  const [view, setView] = useState<DraftView>("changes");
+  const openThreads = threads.filter((thread) => thread.open).length;
+  const tabs: readonly TabItem<DraftView>[] = [
+    ...VIEW_TABS,
+    {
+      id: "threads",
+      label: "Threads",
+      counter:
+        openThreads === 0 ? null : { count: openThreads, name: plural(openThreads, "open thread", "open threads") },
+    },
+  ];
   const when = (
     <time dateTime={time} title={shortTime(time)}>
       {dayTime(time)}
@@ -1085,6 +1111,8 @@ export function Branch({
         <DraftActions
           capabilities={capabilities}
           draft={{ bar, address, branch, commit, name, state, check, base, info }}
+          openThreads={openThreads}
+          onThreads={() => setView("threads")}
         />
       </PageHeader>
       <div className={REVIEW}>
@@ -1097,7 +1125,7 @@ export function Branch({
         )}
         <DraftComments capabilities={capabilities} draft={{ address, branch, state, fixes, removed }} />
         <div className="flex flex-col gap-4">
-          <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={VIEW_TABS} onTab={setView} />
+          <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={tabs} onTab={setView} />
           <HeadBanner
             capabilities={capabilities}
             check={check}
@@ -1106,7 +1134,9 @@ export function Branch({
             videos={view === "videos"}
             codeMode={bar.codeMode}
           />
-          {view === "videos" ? (
+          {view === "threads" ? (
+            <Threads capabilities={capabilities} draft={{ address, branch, state, threads }} />
+          ) : view === "videos" ? (
             <VideoList
               capabilities={capabilities}
               current={current}
@@ -1929,10 +1959,12 @@ export function Video({
   ...video
 }: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { url } = usePage();
-  const { address, title, sentences } = video;
+  const { address, draft, title, sentences } = video;
   const [writing, setWriting] = useState(false);
-  /** The index of the sentence of the new comment. */
+  /** The index of the sentence of the last press, or the one that the person selected in the dialog. */
   const [at, setAt] = useState(0);
+  /** The position of the last press in seconds. */
+  const [second, setSecond] = useState(0);
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
       <div className="flex h-[calc(100dvh-4rem)] flex-col">
@@ -1951,13 +1983,12 @@ export function Video({
             title={title}
             src={frame}
             full
-            onComment={({ chapter, number }) => {
-              // A comment is on a published video.
-              if (bar.draft != null) return;
+            onComment={({ second: position, at: { chapter, number } }) => {
               // The frame can send a false sentence.
               const index = sentences.findIndex((one) => one.chapterNumber === chapter && one.number === number);
               if (index < 0) return;
               setAt(index);
+              setSecond(position);
               setWriting(true);
             }}
           />
@@ -1966,14 +1997,25 @@ export function Video({
       <div className={FOCUS}>
         <VideoComments capabilities={capabilities} address={address} sentences={sentences} comments={comments} />
       </div>
-      <NewCommentDialog
-        capabilities={capabilities}
-        video={video}
-        at={at}
-        onAt={setAt}
-        open={writing}
-        onOpenChange={setWriting}
-      />
+      {draft == null ? (
+        <NewCommentDialog
+          capabilities={capabilities}
+          video={video}
+          at={at}
+          onAt={setAt}
+          open={writing}
+          onOpenChange={setWriting}
+        />
+      ) : (
+        <NewThreadDialog
+          capabilities={capabilities}
+          address={address}
+          branch={draft}
+          place={`Video "${title}", ${clockOf(second)}: "${sentences[at]?.text ?? ""}"`}
+          open={writing}
+          onOpenChange={setWriting}
+        />
+      )}
     </div>
   );
 }
