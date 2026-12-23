@@ -299,10 +299,12 @@ interface AulaPlayerFile {
 
 ## Play
 
-| Player | Where it runs       | Narrators it offers                                             |
-| ------ | ------------------- | --------------------------------------------------------------- |
-| Full   | Every site          | The video's pre-narrators and the live voices the page can run. |
-| Lite   | The aula-cloud card | Only the video's pre-narrators.                                 |
+| Player | Where it runs       | Narrators it offers                                                                                                                       |
+| ------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Full   | Every site          | With a host, the video's one pre-narrator, or its two or more pre-narrators and the live voices of the page. Without a host, live voices. |
+| Lite   | The aula-cloud card | Only the video's pre-narrators.                                                                                                           |
+
+On a site with a host, a video with one pre-narrator always plays with it, and the settings menu has no **Narrator** row.
 
 The player takes the name and the description of each voice from the catalogue of its site. Both players fetch the cues of the pre-narrators from `cueFolder` followed by the hash, even if the full player could run the same voice live. A site without a host has only live voices and uses the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
 
