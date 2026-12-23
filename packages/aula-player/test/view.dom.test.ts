@@ -558,9 +558,9 @@ const flushClip = async (): Promise<void> => {
   for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
 };
 
-/** The result of a clip read of the tests: `bytes`, or none. */
-const readBytes = (bytes: Uint8Array | null | undefined): Promise<Either<unknown, Uint8Array | null | undefined>> =>
-  Promise.resolve({ _tag: "Right", right: bytes });
+/** The URL of a clip file of the tests: `url`, or none. */
+const clipUrl = (url: string | null | undefined): Promise<Either<unknown, string | null | undefined>> =>
+  Promise.resolve({ _tag: "Right", right: url });
 
 /** A video clip of `clips/a.mp4` at offset 0, paused, unless `changes` say otherwise. */
 const aClip = (changes: Partial<Clip>): Clip => ({
@@ -612,7 +612,7 @@ const stubMedia = (media: HTMLMediaElement): { paused: boolean; currentTime: num
 const shownError = (): string | null | undefined => page.side.state.error?.message;
 
 test("a clip whose file is missing shows an error naming its path, never a silent poster", async () => {
-  page.reads(() => readBytes(null));
+  page.clipUrls(() => clipUrl(null));
   shown(() => {
     page.embed(aClip({ path: "clips/missing.mp4" }));
   });
@@ -627,7 +627,7 @@ test("a clip whose file is missing shows an error naming its path, never a silen
 });
 
 test("a clip whose play() keeps rejecting surfaces once with its reason, and embed asks play() no more for it", async () => {
-  page.reads(() => readBytes(new Uint8Array([1, 2, 3])));
+  page.clipUrls(() => clipUrl("blob:clip"));
   shown(() => {
     page.embed(aClip({ playing: true }));
   });
@@ -666,7 +666,7 @@ test("a clip whose play() keeps rejecting surfaces once with its reason, and emb
 });
 
 test("a play() aborted by our own pause or seek shows no error, and the next playing frame asks again", async () => {
-  page.reads(() => readBytes(new Uint8Array([1, 2, 3])));
+  page.clipUrls(() => clipUrl("blob:clip"));
   shown(() => {
     page.embed(aClip({ playing: true }));
   });
@@ -730,7 +730,7 @@ test("a play() aborted by our own pause or seek shows no error, and the next pla
 });
 
 test("a media error event surfaces once, naming the clip, and embed asks play() no more for it", async () => {
-  page.reads(() => readBytes(new Uint8Array([1, 2, 3])));
+  page.clipUrls(() => clipUrl("blob:clip"));
   shown(() => {
     page.embed(aClip({}));
   });

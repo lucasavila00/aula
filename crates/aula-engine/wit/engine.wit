@@ -2081,10 +2081,10 @@ interface engine {
   /// lexicon (crates/aula-engine/src/lexicon.rs), then the neural English G2P of aula-voice
   /// (crates/aula-voice-g2p). An error for a sentence that is too long for it.
   phonemize: func(text: string, lexicon: list<lexicon-entry>) -> result<string, diagnostic>;
-  /// The model file of the English G2P, as the host downloads it from the asset host (`text-models`
-  /// of the catalog). The engine keeps it for the process. Without this call, the G2P functions of
-  /// English fail.
-  load-g2p: func(model: list<u8>) -> result<_, diagnostic>;
+  /// The model file of the neural G2P of `language`, as the host downloads it from the asset host
+  /// (`text-models` of the catalog). The engine keeps it for the process. Without this call, the G2P
+  /// functions of a language with a text model fail.
+  load-g2p: func(language: narration-language, model: list<u8>) -> result<_, diagnostic>;
   /// The problems of the title, at `place` (the line of its `say`), with the project lexicon
   /// `lexicon`: the problems that a `say` item with the same parts gives in `language`, the
   /// language of the narration.
@@ -2465,7 +2465,7 @@ interface site {
     catalog: narration-catalog,
     files: list<string>,
   }
-  /// The hosted files of the text model of a language: its G2P. Only English has one.
+  /// The hosted files of the text model of a language: its G2P. Spanish has none: eSpeak NG reads it.
   record language-files { language: narration-language, files: list<pinned-file> }
   /// The program that serves a site: a static host (`aula build`), a host that follows the contract
   /// of aula-cloud (`aula build --json-metadata`), with the URL of its host data from the site root

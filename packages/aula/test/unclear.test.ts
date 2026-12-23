@@ -146,23 +146,29 @@ test("the title and the headings: the video lexicon decides their words too", as
   expect(await titleWords(lexicon)).toEqual([[], [], []]);
 });
 
-test("a localized cue takes the same path, with its own data (#1462)", async () => {
+test("a Portuguese cue has the words that its G2P guesses, and no word of the English list", async () => {
   await using _run = await videoRun(await pageEngine());
-  // pt-BR and es have no ambiguous list: the list is English. So the English list does not read
-  // their words — no `GB`/`sin`/`3:00` notes — and `unclearWords` finds none.
-  for (const language of ["pt-br", "es"] as const) {
-    expect(lines("Em GB, sin, às 3:00.", language)).toEqual([]);
-    // A caller that supplies the guesses of its language gets the unknown notes of that language.
-    expect(
-      getEngine(tested).engine.unclearWordsFrom(
-        language,
-        getEngine(tested).engine.words("O Docker aqui"),
-        [{ word: "Docker", kind: "unknown", reading: "dˈɔkeɾ" }],
-        ["u", "dˈɔkeɾ", "akˈi"],
-      ),
-    ).toEqual([{ word: "Docker", kind: "unknown", reading: "dˈɔkeɾ" }]);
-  }
-  // English is unchanged after the localized cues.
+  // `GB` and `3:00` are ambiguous in English only. "nginx" is a word of the training that the model is
+  // not sure of.
+  expect(lines("O Vrelkin de GB roda o nginx às 3:00.", "pt-br")).toEqual([
+    "unknown Vrelkin: vɾˈɛwki",
+    "unsure nginx: nʤĩˈɛks".normalize("NFD"),
+  ]);
+  expect(lines("O café e o pão estão na mesa.", "pt-br")).toEqual([]);
+});
+
+test("a Spanish cue has no unclear words of its own: a caller can give them", async () => {
+  await using _run = await videoRun(await pageEngine());
+  expect(lines("En GB, sin, a las 3:00.", "es")).toEqual([]);
+  expect(
+    getEngine(tested).engine.unclearWordsFrom(
+      "es",
+      getEngine(tested).engine.words("El Docker aquí"),
+      [{ word: "Docker", kind: "unknown", reading: "dˈɔkeɾ" }],
+      ["el", "dˈɔkeɾ", "akˈi"],
+    ),
+  ).toEqual([{ word: "Docker", kind: "unknown", reading: "dˈɔkeɾ" }]);
+  // English is unchanged after the Spanish cues.
   expect(lines("The sin of GB at 3:00.", "en")).toEqual([
     "ambiguous sin: sine",
     "ambiguous GB: gigabytes",

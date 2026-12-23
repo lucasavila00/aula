@@ -17,7 +17,7 @@
 // files change; its bitmap only while its box is near the view: a box that comes back paints again.
 
 import type { Capabilities } from "@beff/diy";
-import { Lazy, once, type RunStorageCapability } from "aula-engine";
+import { once, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 
 import { getBuildClientMemoized } from "./build/page-build.ts";
@@ -83,25 +83,41 @@ export function getStillsMemoized(capabilities: StillsCapabilities): Stills {
   return once(capabilities, "stills", () => articleStills(capabilities));
 }
 
-function articleStills(capabilities: StillsCapabilities): Stills {
-  const lazies = Lazy.scope();
-  // A key is `<chapter>/<name>` or `<chapter>/<paragraph>/<name>`: the name is last, so it may
-  // have a `/`.
-  const chapters = lazies.keyed(async (key: string) => {
-    const [chapter = "", ...name] = key.split("/");
-    const found = await getBuildClientMemoized(capabilities).stills(name.join("/"), Number(chapter));
+/** The pictures of chapter `chapter` of the video `name`, drawn and painted one time; null when the
+ * chapter is not drawn. */
+function getStillsChapterMemoized(
+  capabilities: StillsCapabilities,
+  name: string,
+  chapter: number,
+): Promise<StillImage[] | null | undefined> {
+  return once(capabilities, `stills-chapter:${String(chapter)}/${name}`, async () => {
+    const found = await getBuildClientMemoized(capabilities).stills(name, chapter);
     if (found == null) return null;
     const blobs = await paintStills(capabilities, found.scene, found.frames);
     const urls = await Promise.all(blobs.map((blob) => capabilities.page.blobUrl(blob)));
     return urls.map((src, at) => ({ src, alt: found.alts[at] ?? "" }));
   });
-  const paragraphs = lazies.keyed(async (key: string) => {
-    const [chapter = "", paragraph = "", ...name] = key.split("/");
-    return (await chapters(`${chapter}/${name.join("/")}`))?.[Number(paragraph)];
-  });
+}
+
+/** The still of paragraph `paragraph` of a chapter (`getStillsChapterMemoized`): the same request
+ * gives the same promise. */
+function getStillMemoized(
+  capabilities: StillsCapabilities,
+  name: string,
+  chapter: number,
+  paragraph: number,
+): Promise<StillImage | null | undefined> {
+  return once(
+    capabilities,
+    `still:${String(chapter)}/${String(paragraph)}/${name}`,
+    async () => (await getStillsChapterMemoized(capabilities, name, chapter))?.[paragraph],
+  );
+}
+
+function articleStills(capabilities: StillsCapabilities): Stills {
   return {
     thumbnail: thumbnailQueue(capabilities),
-    still: (name, chapter, paragraph) => paragraphs(`${String(chapter)}/${String(paragraph)}/${name}`),
+    still: (name, chapter, paragraph) => getStillMemoized(capabilities, name, chapter, paragraph),
   };
 }
 

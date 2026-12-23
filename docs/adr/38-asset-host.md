@@ -41,7 +41,7 @@ The manifest is append-only: a row is added, and no row is removed. Only two col
 
 ### The licenses
 
-Each license text and each notice is one time below the prefix of the files that it is for, with its own hash. The exception is the license text of the English G2P. The `license` column of a file gives its texts:
+Each license text and each notice is one time below the prefix of the files that it is for, with its own hash. The exception is the license text of the G2P models. The `license` column of a file gives its texts:
 
 | Files | `license` | License text | Notice |
 | --- | --- | --- | --- |
@@ -74,13 +74,13 @@ The [asset tool](../../crates/aula-cdn/README.md) checks both the bucket invento
 
 The weights, the tokenizer and the config of Phonon 31M (English, Apache-2.0) and of Phonon 40M (Portuguese and Spanish, CC BY-NC 4.0), the file of each voice, and `voices.jsonl`, the catalogue of the voices. Each row has a Hugging Face URL that is pinned by commit. The license files and the notices are the Apache-2.0 license of Phonon 31M, `packages/dev-scripts/phonon/LICENSE-CC-BY-NC-4.0`, and the two notices `NOTICE-<hash>` and `NOTICE-CC-BY-NC-4.0-<hash>` of `packages/dev-scripts/phonon/`. A notice gives the name of its license file, so a new license file needs a new notice.
 
-#### The English G2P (`aula-models/g2p/`)
+#### The G2P models (`aula-models/g2p/`)
 
-The model file `g2p_en-<hash>.safetensors` (about 5.8 MB, fp16, CC BY-SA 4.0). It is an asset of the G2P release of [aula-voice](https://github.com/lucasavila00/aula-voice) with the same bytes. Its `NOTICE` is `crates/aula-voice-g2p/NOTICE-g2p_en`. Its license text is that of the pt-BR tagger, which is the same file.
+The model file `g2p_<language>-<hash>.safetensors` of English (`en`) and Portuguese (`pt`): about 6 MB each, fp16, CC BY-SA 4.0. Each is an asset of its G2P release of [aula-voice](https://github.com/lucasavila00/aula-voice) with the same bytes. Its `NOTICE` is `crates/aula-voice-g2p/NOTICE-g2p_<language>`. Its license text is that of the pt-BR tagger, which is the same file.
 
 #### The taggers (`aula-models/spacy/<model>-3.8.0/`)
 
-The weights and the labels of the taggers of spaCy's `pt_core_news_sm` 3.8.0 (CC BY-SA 4.0) and `es_core_news_sm` 3.8.0 (GPL-3.0), with their license files. No registry names them, except the license text of CC BY-SA 4.0, which the English G2P uses. Each row has a URL of this repository that is pinned by commit.
+The weights and the labels of the taggers of spaCy's `pt_core_news_sm` 3.8.0 (CC BY-SA 4.0) and `es_core_news_sm` 3.8.0 (GPL-3.0), with their license files. No registry names them, except the license text of CC BY-SA 4.0, which the G2P models use. Each row has a URL of this repository that is pinned by commit.
 
 #### aula-voice (`aula-voice/models/<family>/`)
 
@@ -89,7 +89,7 @@ The weight file `aula-voice-<hash>.avw` (AVW2, about 20.3 MB) of each aula voice
 | Voice | Language | Family | Release |
 | --- | --- | --- | --- |
 | `aula/george` | en | `aula-voice-george` | `v0.0.4-george` |
-| `aula/dora-pt` | pt-BR | `aula-voice-pt-br` | `v0.0.1-pt-br` |
+| `aula/dora-pt` | pt-BR | `aula-voice-pt-br` | `v0.0.2-pt-br` |
 | `aula/dora-es` | es | `aula-voice-es-419` | `v0.0.2-es-419` |
 
 To make it again: give `model.safetensors` and `config.json` of the release to `weight-file` of the engine (the float32 AVW2 file), then in aula-voice run `uv run --frozen python -m aula_voice.avw2 IN OUT` (`src/aula_voice/avw2.py`).

@@ -14,7 +14,7 @@ import { createStore, type Store } from "@tanstack/store";
 
 import { flushSync } from "react-dom";
 
-import { type CaptionBlock, type Either, Lazy, type Listing } from "aula-engine";
+import { type CaptionBlock, type Either, type Listing } from "aula-engine";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
@@ -65,19 +65,6 @@ export function focusPlayer(player: HTMLElement, target: FocusTarget): void {
 
 /** Seconds that a playing clip can differ from the player's clock before the page seeks it. */
 const DRIFT = 0.25;
-
-/** The media type of each kind of clip (an `embed` plays a video or a sound), by its extension:
- * the type of the blob that the page plays. */
-const CLIP_TYPES: ReadonlyMap<string, string> = new Map([
-  ["mp4", "video/mp4"],
-  ["webm", "video/webm"],
-  ["wav", "audio/wav"],
-  ["mp3", "audio/mpeg"],
-]);
-
-/** The media type of a clip file, from its extension. */
-const mime = (path: string): string =>
-  CLIP_TYPES.get(path.slice(path.lastIndexOf(".") + 1).toLowerCase()) ?? "application/octet-stream";
 
 /** The name of `error` when it carries one: `play()` rejects with a DOMException, whose name says why. */
 const errorName = (error: unknown): string =>
@@ -283,19 +270,9 @@ export class Page implements View {
   private listed: Listing | null | undefined = null;
   /** The clip of the `embed` item that shows now. */
   private clip: ShownClip | null | undefined = null;
-  /** The blob URL of the clip file at a path, null when there is no such file, or the read's Left.
-   * Each file is read once. */
-  private readonly url = Lazy.scope().keyed(
-    async (path: string): Promise<Either<unknown, string | null | undefined>> => {
-      const got = await this.bytes(path);
-      if (got._tag === "Left") return got;
-      const bytes = got.right;
-      const url = bytes ? URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mime(path) })) : null;
-      return { _tag: "Right", right: url };
-    },
-  );
-  /** Reads the bytes of a workspace file for the clips (`reads` sets it). */
-  private bytes: (path: string) => Promise<Either<unknown, Uint8Array | null | undefined>> = () =>
+  /** The URL of the clip file at a path, null when there is no such file, or the read's Left
+   * (`clipUrls` sets it). */
+  private clipUrl: (path: string) => Promise<Either<unknown, string | null | undefined>> = () =>
     Promise.resolve({ _tag: "Right", right: null });
   /** The output volume of the page, from 0 to 1. */
   private level = 1;
@@ -607,9 +584,9 @@ export class Page implements View {
     if (shown != null) this.onSettled();
   }
 
-  /** Gives the page the bytes of the workspace's files (for the clips). */
-  reads(bytes: (path: string) => Promise<Either<unknown, Uint8Array | null | undefined>>): void {
-    this.bytes = bytes;
+  /** Gives the page the URLs of the clip files of the workspace. */
+  clipUrls(url: (path: string) => Promise<Either<unknown, string | null | undefined>>): void {
+    this.clipUrl = url;
   }
 
   /** The notice of the video that the build loaded (`BuildState.theme.notice`, null for none):
@@ -644,7 +621,7 @@ export class Page implements View {
       if (media instanceof HTMLVideoElement) media.playsInline = true;
       const state: ShownClip = { key: clip.key, element, media, path: clip.path, failed: false };
       // A clip the browser cannot load or decode fails here (a missing file never gets a `src`, so
-      // it fails in the `url` handler below instead). Code 1 (`MEDIA_ERR_ABORTED`) is the fetch
+      // it fails in the `clipUrl` handler below instead). Code 1 (`MEDIA_ERR_ABORTED`) is the fetch
       // stopped at our own pause, seek, `src` change or removal — the only author of this element
       // is this page — so it shows nothing; each other code is the clip's defect, shown once.
       media.addEventListener("error", () => {
@@ -663,7 +640,7 @@ export class Page implements View {
       if (clip.kind === "video") pictures.push(media);
       else if (clip.image != null) {
         const picture = this.document.createElement("img");
-        void this.url(clip.image).then((found) => {
+        void this.clipUrl(clip.image).then((found) => {
           if (this.clip !== state) return;
           if (found._tag === "Left") {
             this.failClip(state, errorText(found.left));
@@ -695,7 +672,7 @@ export class Page implements View {
       // The required clip file: no file at that path is the maker's defect, shown naming the path,
       // never a silent poster. A failed read shows its
       // reason the same way.
-      void this.url(clip.path).then((found) => {
+      void this.clipUrl(clip.path).then((found) => {
         if (this.clip !== state) return;
         if (found._tag === "Left") {
           this.failClip(state, errorText(found.left));

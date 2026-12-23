@@ -101,7 +101,7 @@ fn model() -> CheckedVideo {
         open_moves: 0,
         findings: vec![],
         notes: vec![WordNote {
-            word: "pt-BR".into(),
+            word: "es".into(),
             kind: NoteKind::MissingData,
             reading: "no ambiguous list and no dictionary to miss".into(),
             uses: 3,
@@ -131,7 +131,7 @@ fn the_text_of_a_timeline() {
         "# Squares
 
 A square doubles.
-              note[missing-data]: \"pt-BR\": aula has no ambiguous list and no dictionary to miss for pt-BR, so a word whose reading the context decides gets no note here
+              note[missing-data]: \"es\": aula has no ambiguous list and no dictionary to miss for es, so a word whose reading the context decides gets no note here
               fix: give the word its reading with pronounce or in the video lexicon
 
 ## 01-a

@@ -1,0 +1,12 @@
+g2p_pt.safetensors is the neural Brazilian Portuguese G2P model of aula-voice, by Lucas Ávila
+(https://github.com/lucasavila00/aula-voice, docs/g2p.md), licensed under CC BY-SA 4.0 (LICENSE).
+
+The model learned from these sources. They were changed: one set of symbols, only the Brazilian
+pronunciations, and labels made from the word list.
+- Wiktionary (https://en.wiktionary.org), by its editors, as wiktextract parses it
+  (https://kaikki.org): CC BY-SA 4.0 and GFDL. The words with more than one pronunciation in the
+  header of the file are from it too.
+- Tatoeba (https://tatoeba.org), by its contributors: CC BY 2.0 FR.
+- Common Voice 17 (https://commonvoice.mozilla.org), sentences: CC0.
+- Claude (claude-sonnet-5-6, Anthropic) picked between pronunciations of the word list and wrote a part
+  of the sentences.

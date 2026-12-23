@@ -1,7 +1,8 @@
 //! The speech of a cue of aula-voice, in one engine call: the G2P of the language and the project
 //! lexicon give the phonemes of each sentence, the token table gives their ids
-//! (`aula_voice_tts::tokens`), one call of the model for each sentence gives the audio and the
-//! frames of each token (a sentence that is too long for one call is an error), the frames give each phoneme its samples, the sounds of each word read alone are aligned to them
+//! (`aula_voice_tts::tokens`), and one call of the model for each sentence gives the audio and the
+//! frames of each token. A sentence that is too long for one call is an error. The frames give each
+//! phoneme its samples, the sounds of each word read alone are aligned to them
 //! (`aula_voice_tts::align_words`), and the pace of the cue joins the sentences
 //! (`aula_script::pace`). A word starts at a sample: the frames of its first sound times the hop
 //! of the model.

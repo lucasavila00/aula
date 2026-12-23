@@ -134,10 +134,10 @@ A Phonon voice needs a cross-origin isolated page. A static host cannot send the
 
 ## The model file
 
-The weight file of the narrator's aula voice (aula-voice, about 17 MB, Apache-2.0), the English G2P (about 5.8 MB, CC BY-SA 4.0) and the music stems are not in the site or in an npm package.
+The weight file of the narrator's aula voice (aula-voice, about 20 MB, Apache-2.0), the G2P of English or Portuguese (about 6 MB, CC BY-SA 4.0) and the music stems are not in the site or in an npm package.
 
 - `aula check`, `aula export` and `aula build --copy-cdn` download them into the asset cache ([Files](./cli.md#files)). A failed download stops the command.
 - The page of a plain `aula build` downloads them from aula's CDN.
-- `aula build --copy-cdn` copies them into `aula-cdn/<key>`: the default aula voice of the repository's language, the voices in `bundle.voices` of `aula.json` (including their aula voices), the files of the English G2P for a video in English, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the command.
+- `aula build --copy-cdn` copies them into `aula-cdn/<key>`: the default aula voice of the repository's language, the voices in `bundle.voices` of `aula.json` (including their aula voices), the files of the G2P of the language (English and Portuguese), and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the command.
 - The page keeps each file in Cache Storage and checks its SHA-256. A page that is not a secure context (http on a LAN address) has no Cache Storage and does not check the SHA-256.
-- Only a page that plays a video downloads the weight file and the English G2P. A failed download stops the app. There is no fallback voice.
+- Only a page that plays a video downloads the weight file and the G2P of the language. A failed download stops the app. There is no fallback voice.
