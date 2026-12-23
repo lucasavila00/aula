@@ -16,6 +16,7 @@
 
 use aula_site::catalog::NarrationLanguage;
 use aula_voice_g2p::spoken::{self, CLOSING, Language, OPENING, marks};
+use unicode_normalization::UnicodeNormalization;
 
 /// The symbols of the phonemes of English: those that the neural G2P writes. Each is in the token
 /// table of the voices, which has other symbols too (misaki's `A` for eɪ), so a reading with one
@@ -564,10 +565,25 @@ enum Pronunciation {
     Phonemes(String),
 }
 
+/// `phonemes` with the symbols of the token table: a letter and its mark in one character (`ẽ`) become
+/// two (`e` and the tilde). A character stays when the table has no symbol for a part of it (`ç`).
+fn decomposed(phonemes: &str) -> String {
+    let mut out = String::with_capacity(phonemes.len());
+    for c in phonemes.chars() {
+        let parts: String = std::iter::once(c).nfd().collect();
+        if parts.chars().all(aula_voice_tts::tokens::is_phoneme) {
+            out.push_str(&parts);
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// The reading of the voices of `aula` of `reading`: its phonemes, else its `say` (#1132).
 fn aula_reading(phonemes: Option<String>, say: Option<&str>) -> Option<Pronunciation> {
     match phonemes {
-        Some(p) => Some(Pronunciation::Phonemes(p)),
+        Some(p) => Some(Pronunciation::Phonemes(decomposed(&p))),
         None => say.map(|w| Pronunciation::Words(w.to_string())),
     }
 }
@@ -675,10 +691,12 @@ pub(crate) fn say_parts(
             continue;
         };
         let WordReading { say, phonemes } = reading;
-        let unread = front_end.unread_symbols(phonemes.as_deref().unwrap_or_default());
-        let phonemes = aula_reading(phonemes, say.as_deref())
-            .map(|r| reading_phonemes(r, front_end))
-            .transpose()?;
+        let reading = aula_reading(phonemes, say.as_deref());
+        let unread = match &reading {
+            Some(Pronunciation::Phonemes(p)) => front_end.unread_symbols(p),
+            _ => String::new(),
+        };
+        let phonemes = reading.map(|r| reading_phonemes(r, front_end)).transpose()?;
         let said = say.map(|w| w.trim().to_string());
         out.push(aula_stage::SayPart::Pronounce { written: part.text, phonemes, unread, said });
     }
@@ -912,14 +930,18 @@ mod project_tests {
                 entry("Mobject", Some("M object"), Some("ɛm/x")),
                 entry("x", None, Some(" ")),
                 entry("Felix", Some(" "), Some("fˈilɪks")),
+                entry("vin", None, Some("v\u{e3}")),
+                entry("ich", None, Some("ɪç")),
             ],
             super::FrontEnd::British,
         );
         // A say with a problem is left out, and so are phonemes with a problem: "Mobject" keeps
         // its say, and "Felix" its phonemes.
+        // The one character "ã" becomes the two symbols of the model. "ç" is one symbol of the token table,
+        // so it stays, and the English G2P has no such symbol.
         assert_eq!(
-            lexicon.apply("aula GB Mobject x Felix"),
-            "[aula](/ˈaʊlə/) GB Mobject x [Felix](/fˈilɪks/)"
+            lexicon.apply("aula GB Mobject x Felix vin"),
+            "[aula](/ˈaʊlə/) GB Mobject x [Felix](/fˈilɪks/) [vin](/va\u{303}/)"
         );
         assert_eq!(
             lexicon.split("Mobject"),
@@ -934,6 +956,7 @@ mod project_tests {
                 r#"lexicon: the aula phonemes of "Mobject" have symbols that the voices do not read: "/""#,
                 r#"lexicon: the reading of "x" has no phonemes"#,
                 r#"lexicon: the say of "Felix" is empty"#,
+                r#"lexicon: the aula phonemes of "ich" have symbols that the voices do not read: "ç""#,
             ]
         );
     }

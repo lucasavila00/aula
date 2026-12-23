@@ -80,4 +80,9 @@ test("a word of the project lexicon is read with its Portuguese say", async () =
   const withLexicon = reader({ nginx: { say: "engine xis" } }, "pt-br");
   expect(await withLexicon("o nginx roda")).toBe("ʊ ˈẽʤĩ ʃˈis xˈɔdɐ".normalize("NFD"));
   expect(await withLexicon("o nginx roda")).not.toBe(await phonemize("o nginx roda"));
+  // The phonemes of a nasal vowel are the same with the vowel and its tilde in one character or in two.
+  for (const form of ["NFC", "NFD"]) {
+    const given = reader({ nginx: { phonemes: { aula: "ˈẽʤĩ ʃˈis õ ã ũ".normalize(form) } } }, "pt-br");
+    expect(await given("o nginx roda")).toBe("ʊ ˈẽʤĩ ʃˈis õ ã ũ xˈɔdɐ".normalize("NFD"));
+  }
 });

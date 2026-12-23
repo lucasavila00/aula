@@ -665,12 +665,14 @@ mod tests {
                     phonemes: Some("lˈɛd".to_string()),
                 }),
             ),
-            part(" pipes.", None),
+            part(" pipes ", None),
+            // "ã" in one character has the two symbols of the model.
+            part("vin", Some(WordReading { say: None, phonemes: Some("v\u{e3}".to_string()) })),
         ];
         let texts = title_texts(parts, &crate::lexicon::Project::default(), FrontEnd::British)
             .expect("a readable title reading must succeed");
-        assert_eq!(texts.text, "The lead pipes.");
-        assert_eq!(texts.spoken, "The [lead](/lˈɛd/) pipes.");
+        assert_eq!(texts.text, "The lead pipes vin");
+        assert_eq!(texts.spoken, "The [lead](/lˈɛd/) pipes [vin](/va\u{303}/)");
     }
 
     #[test]
