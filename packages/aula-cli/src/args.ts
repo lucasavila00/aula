@@ -199,7 +199,7 @@ export const COMMANDS = {
     options: ["--video", "--language"],
     summary: "Kokoro v1.0's token ids of texts: for training data, and to test a reading.",
     description:
-      'Kokoro v1.0\'s token ids of texts, for training data: it reads JSON lines {"id"?, "text"} on stdin, and writes {"id"?, "batches": [{"phonemes", "ids"}]} on stdout, one batch for each model run. With no --video, give --language. With --video, it reads the texts in the language and with the lexicon of the video: the phonemes that the narrator reads, to test a reading.',
+      'Kokoro v1.0\'s token ids of texts, for training data: it reads JSON lines {"id"?, "text"} on stdin, and writes {"id"?, "batches": [{"phonemes", "ids"}]} on stdout, with the whole text in one batch. With no --video, give --language. With --video, it reads the texts in the language and with the lexicon of the video: the phonemes that the narrator reads, to test a reading.',
   },
 } as const satisfies Readonly<Record<string, Command>>;
 

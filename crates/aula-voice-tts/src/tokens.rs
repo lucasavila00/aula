@@ -1,9 +1,5 @@
-//! The tokens of the model: Kokoro v1.0's token table, the cut of phonemes into the batches of the
-//! model calls, the token ids of a batch, and what a sound is.
-//!
-//! These are the rules of kokoro-onnx 0.6's `create_timed`, with Kokoro's batches of at most
-//! [`MAX_PHONEME_LENGTH`] (`aula tokens`) or the narrator's of at most [`MAX_CALL_PHONEMES`]. The
-//! training data of aula-voice copies them, so a change here changes the training data.
+//! The tokens of the model: Kokoro v1.0's token table, the token ids of phonemes, and what a sound
+//! is. The training data of aula-voice copies them, so a change here changes the training data.
 
 /// Kokoro v1.0's token table: each phoneme and its token id. It is `model.vocab` of
 /// `tokenizer.json` of the ONNX export `onnx-community/Kokoro-82M-v1.0-ONNX-timestamped` at the
@@ -130,14 +126,10 @@ pub const VOCAB: [(char, u32); 115] = [
 /// The pad token: the model call has it at both ends.
 pub const PAD: u32 = 0;
 
-/// The phonemes of a batch of `aula tokens`: the context of a Kokoro run, without its two pads.
-pub const MAX_PHONEME_LENGTH: usize = 510;
-
-/// The phonemes of one call of the narrator: about 15 s of speech, the longest training clip.
+/// The most phonemes of one call of the narrator: about 15 s of speech, the longest training clip.
+/// A call speaks one sentence, and a longer sentence is an error.
 pub const MAX_CALL_PHONEMES: usize = 250;
 
-const SENTENCE_MARKS: &str = ".!?…";
-const CLAUSE_MARKS: &str = ",;:";
 const STRESS: &str = "ˈˌ";
 
 /// The token id of `phoneme`, if the table has it.
@@ -157,10 +149,11 @@ pub fn is_sound(c: char) -> bool {
     c.is_alphabetic() && !STRESS.contains(c) && id(c).is_some()
 }
 
-/// The phonemes of `phonemes` that are in the table, as Kokoro's tokenizer keeps them, with no
-/// space at the ends.
+/// The phonemes of `phonemes` that are in the table, as Kokoro's tokenizer keeps them, with one
+/// space between two words and none at the ends.
 pub fn keep_vocab(phonemes: &str) -> String {
-    phonemes.chars().filter(|&c| id(c).is_some()).collect::<String>().trim().to_string()
+    let known: String = phonemes.chars().filter(|&c| id(c).is_some()).collect();
+    known.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The ids of the phonemes of `phonemes` that are in the table, and those phonemes (one to one).
@@ -175,142 +168,14 @@ pub fn spoken_words(phonemes: &str) -> usize {
     phonemes.split_whitespace().filter(|run| run.chars().any(is_sound)).count()
 }
 
-/// `text` cut at each run of spaces that comes after one of `marks` (at each run of spaces with
-/// no marks).
-fn cut<'a>(text: &'a str, marks: Option<&str>) -> Vec<&'a str> {
-    let mut pieces = Vec::new();
-    let mut start = 0;
-    let mut before: Option<char> = None;
-    let mut chars = text.char_indices().peekable();
-    while let Some((i, c)) = chars.next() {
-        if c.is_whitespace() && marks.is_none_or(|m| before.is_some_and(|b| m.contains(b))) {
-            let mut end = i + c.len_utf8();
-            while let Some(&(j, d)) = chars.peek() {
-                if !d.is_whitespace() {
-                    break;
-                }
-                end = j + d.len_utf8();
-                chars.next();
-            }
-            pieces.push(&text[start..i]);
-            start = end;
-            before = None;
-            continue;
-        }
-        before = Some(c);
-    }
-    pieces.push(&text[start..]);
-    pieces
-}
-
-/// The pieces of `phonemes` of at most `max` phonemes each: cut at sentences, then clauses, then
-/// words (from the cut `level`), and sliced only as a last resort.
-fn atoms(phonemes: &str, max: usize, level: usize, out: &mut Vec<String>) {
-    if phonemes.chars().count() <= max {
-        if !phonemes.is_empty() {
-            out.push(phonemes.to_string());
-        }
-        return;
-    }
-    let cuts = [Some(SENTENCE_MARKS), Some(CLAUSE_MARKS), None];
-    for (index, marks) in cuts.iter().enumerate().skip(level) {
-        let pieces = cut(phonemes, *marks);
-        if pieces.len() > 1 {
-            for piece in pieces {
-                atoms(piece.trim(), max, index + 1, out);
-            }
-            return;
-        }
-    }
-    let chars: Vec<char> = phonemes.chars().collect();
-    out.extend(chars.chunks(max).map(|chunk| chunk.iter().collect::<String>()));
-}
-
-/// The batches of pieces of `lengths`, each at most `limit` with one space between two pieces:
-/// `[start, end)` of each.
-fn pack(lengths: &[usize], limit: usize) -> Vec<(usize, usize)> {
-    let mut batches = Vec::new();
-    let (mut start, mut size) = (0, 0);
-    for (index, &length) in lengths.iter().enumerate() {
-        let candidate = if index == start { length } else { size + 1 + length };
-        if candidate > limit && index > start {
-            batches.push((start, index));
-            start = index;
-            size = length;
-        } else {
-            size = candidate;
-        }
-    }
-    if !lengths.is_empty() {
-        batches.push((start, lengths.len()));
-    }
-    batches
-}
-
-/// `phonemes` cut into evenly sized batches of at most `max` phonemes, at the least disruptive
-/// place: a sentence, a clause, a word, and only as a last resort inside a word.
-pub fn split_phonemes(phonemes: &str, max: usize) -> Vec<String> {
-    let mut all = Vec::new();
-    atoms(phonemes.trim(), max, 0, &mut all);
-    if all.is_empty() {
-        return Vec::new();
-    }
-    let lengths: Vec<usize> = all.iter().map(|a| a.chars().count()).collect();
-    let fewest = pack(&lengths, max).len();
-    let mut low = lengths.iter().copied().max().unwrap_or(0);
-    let mut high = max;
-    while low < high {
-        let middle = (low + high) / 2;
-        if pack(&lengths, middle).len() <= fewest {
-            high = middle;
-        } else {
-            low = middle + 1;
-        }
-    }
-    pack(&lengths, low).into_iter().map(|(start, end)| all[start..end].join(" ")).collect()
-}
-
-/// The batches of `phonemes`, of at most `max` phonemes each. A newline is not in the table: the
-/// lines are joined with one space first.
-pub fn batches(phonemes: &str, max: usize) -> Vec<String> {
-    split_phonemes(&phonemes.split_whitespace().collect::<Vec<_>>().join(" "), max)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn phonemes_split_at_sentences_first_into_balanced_batches() {
-        let sentence = format!("{}.", "a".repeat(300));
-        let batches = split_phonemes(&format!("{sentence} {sentence} {sentence}"), 700);
-        let lengths: Vec<usize> = batches.iter().map(|b| b.chars().count()).collect();
-        assert_eq!(lengths, [603, 301]);
-    }
-
-    #[test]
-    fn a_long_word_is_sliced_not_dropped() {
-        assert_eq!(split_phonemes(&"x".repeat(25), 10), ["xxxxxxxxxx", "xxxxxxxxxx", "xxxxx"]);
-    }
-
-    #[test]
-    fn clauses_are_the_second_cut_and_words_the_third() {
-        assert_eq!(split_phonemes("ab, cd ef", 5), ["ab,", "cd ef"]);
-        assert_eq!(split_phonemes("abc def ghi", 7), ["abc def", "ghi"]);
-    }
-
-    #[test]
-    fn token_batches_are_the_phoneme_batches_with_their_ids() {
-        let batches = batches("ab,\nba.", MAX_PHONEME_LENGTH);
-        assert_eq!(batches, ["ab, ba."]);
-        assert_eq!(tokenize(&batches[0]).0, [43, 44, 3, 16, 44, 43, 4]);
-        assert!(super::batches(" \n ", MAX_PHONEME_LENGTH).is_empty());
-    }
-
-    #[test]
     fn a_phoneme_that_is_not_in_the_table_has_no_token() {
         assert_eq!(tokenize("a\u{1}b"), (vec![43, 44], vec!['a', 'b']));
-        assert_eq!(keep_vocab(" a\u{1}b. "), "ab.");
+        assert_eq!(keep_vocab(" a\u{1}b  \u{1} a. "), "ab a.");
     }
 
     #[test]

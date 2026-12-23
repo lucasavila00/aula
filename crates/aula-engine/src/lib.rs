@@ -2986,10 +2986,12 @@ impl Guest for Component {
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         at: bindings::aula::engine::types::Location,
         parts: Vec<bindings::exports::aula::engine::engine::SayPart>,
+        lexicon: Vec<bindings::exports::aula::engine::engine::LexiconEntry>,
     ) -> Vec<Diagnostic> {
         text::check_title(
             crate::convert::place(&at),
             parts,
+            lexicon,
             crate::lexicon::FrontEnd::of(language.into()),
         )
     }

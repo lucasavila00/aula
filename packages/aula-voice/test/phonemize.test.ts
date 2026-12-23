@@ -46,24 +46,6 @@ test("a number is read whole, with its currency after it", async () => {
   `);
 });
 
-test("long text splits into balanced batches at sentences", async () => {
-  await using _run = await videoRun(engineCapabilities);
-  const sentence = "The bank keeps a small part of its deposits as reserves, and it lends the rest.";
-  const batches = await tokens(Array.from({ length: 8 }, () => sentence).join(" "));
-  expect(batches.map(({ phonemes }) => [phonemes.length, phonemes.slice(-3)])).toMatchInlineSnapshot(`
-    [
-      [
-        339,
-        "st.",
-      ],
-      [
-        339,
-        "st.",
-      ],
-    ]
-  `);
-});
-
 // aula's pronunciation lexicon (crates/aula-engine/src/lexicon.rs). The CLI and the
 // browser's narrator worker both read with this same engine, so these readings are the readings
 // of both.

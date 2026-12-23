@@ -327,7 +327,7 @@ pub(crate) fn say(text: &str, front_end: FrontEnd) -> String {
 }
 
 /// `text` with each inline form `[word](/phonemes/)` replaced by its word.
-fn written_words(text: &str) -> String {
+pub(crate) fn written_words(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(open) = rest.find('[') {
