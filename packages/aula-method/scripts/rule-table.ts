@@ -20,7 +20,7 @@ const LANGUAGES = [
 ] as const;
 
 /** A value of an option in the table. */
-const valueText = (value: unknown): string => (typeof value === "string" ? JSON.stringify(value) : String(value));
+const valueText = (value: unknown): string => (typeof value === "number" ? String(value) : JSON.stringify(value));
 
 /** The options of a rule as `name = value`, separated by commas. */
 function optionsText(options: Readonly<Record<string, unknown>>): string {

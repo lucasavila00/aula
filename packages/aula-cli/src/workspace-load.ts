@@ -13,12 +13,12 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
-import type { LazyVideo, NarrationLanguage } from "@beff/aula";
+import { type LazyVideo, type NarrationLanguage, repositoryFindings, rulesOf } from "@beff/aula";
 
 import {
   bundleWorkspace,
   partFindings,
-  repositoryWarnings,
+  repositoryFacts,
   declaredEntryTree,
   noAulaJson,
   REPOSITORY_ENTRY,
@@ -50,6 +50,7 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
   type RunVideo,
+  type TreeFile,
 } from "aula-engine";
 
 import { getBundlerMemoized, diskTree, type DiskTree } from "./bundler.ts";
@@ -408,38 +409,63 @@ export async function repositoryPartFindingsOf(
   return new Map(drawn);
 }
 
-/** The warnings of the repository layout and imports of `built` (`repository-layout`,
- * `repository-import`): none for a repository of one video. `ids` are the checked videos whose
- * chapters are already loaded (`LocalVideo`); the other listed videos contribute their id, module
- * and `AulaVideo` call. */
-export async function repositoryLayoutWarnings(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+/** The files and the folders of the repository `folder`, by their paths from it, in the order of their
+ * paths. It leaves out `node_modules`, each name that starts with a dot, and each folder that has its
+ * own `aula.json`: that is another repository. */
+async function repositoryFiles(capabilities: Capabilities<FsCapability>, folder: string): Promise<TreeFile[]> {
+  const found: TreeFile[] = [];
+  const read = async (inside: string): Promise<void> => {
+    for (const entry of await capabilities.fs.readdir(path.join(folder, inside), { withFileTypes: true })) {
+      if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+      const at = path.posix.join(inside, entry.name);
+      if (!entry.isDirectory()) found.push({ path: at, kind: "file" });
+      else if (!capabilities.fs.existsSync(path.join(folder, at, "aula.json"))) {
+        found.push({ path: at, kind: "folder" });
+        await read(at);
+      }
+    }
+  };
+  await read("");
+  return found.toSorted((a, b) => (a.path < b.path ? -1 : 1));
+}
+
+/** The findings of the `repository` hooks of the rules of the themes of `built`. `ids` are the checked
+ * videos, whose chapters are already loaded: another video gives its module and no chapter. */
+export async function repositoryRuleFindings(
+  capabilities: Capabilities<AssetsCapability | FsCapability | RunStorageCapability>,
   built: BuiltRepository,
   ids: readonly string[],
 ): Promise<Diagnostic[]> {
-  if (built.workspace.root === "video") return [];
-  const loaded = new Map<string, LocalVideo>();
-  for (const id of ids) {
-    const project = await built.project(id);
-    if (project._tag === "Right") loaded.set(id, project.right);
-  }
-  const relative = (at: string): string => path.relative(built.treeRoot, at).split(path.sep).join("/");
-  const videos = built.workspace.videos.map((video) => {
-    const project = loaded.get(video.id);
-    if (project != null) return project;
-    const at = definedAt(video, built.host);
-    return {
-      id: video.id,
-      file: at.file,
-      place: { file: at.file, line: at.line, col: at.col },
-      chapterPlaces: [],
-    };
-  });
-  return repositoryWarnings(capabilities, built.bundle, videos, {
-    entry: relative(built.declared.entry),
-    theme: built.declared.theme == null ? null : relative(built.declared.theme),
-    series: true,
-    root: relative(built.declared.folder),
+  const { declared, treeRoot } = built;
+  const relative = (at: string): string => path.relative(treeRoot, at).split(path.sep).join("/");
+  return await repositoryFindings(rulesOf(built.workspace.videos), declared.language, async () => {
+    const videos = await Promise.all(
+      built.workspace.videos.map(async (video) => {
+        const project = ids.includes(video.id) ? await built.project(video.id) : null;
+        if (project?._tag === "Right") return project.right;
+        const at = definedAt(video, built.host);
+        return {
+          id: video.id,
+          file: at.file,
+          place: { file: at.file, line: at.line, col: at.col },
+          chapterPlaces: [],
+        };
+      }),
+    );
+    return await repositoryFacts(
+      capabilities,
+      built.bundle,
+      videos,
+      {
+        entry: relative(declared.entry),
+        theme: declared.theme == null ? undefined : relative(declared.theme),
+        singleVideo: built.workspace.root === "video",
+        root: relative(declared.folder),
+        treeRoot: path.resolve(treeRoot),
+        cwd: path.resolve(built.repository),
+      },
+      await repositoryFiles(capabilities, declared.folder),
+    );
   });
 }
 

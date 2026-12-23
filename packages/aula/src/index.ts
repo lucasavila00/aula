@@ -139,8 +139,17 @@ export type {
   TimedChapter,
   VideoFacts,
 } from "./rules.ts";
-export type { ArrowFact, PictureFact, RegionFact, Rect, TextFact, TimedMove, TimedParagraph } from "aula-engine";
-export { endsSentence, seriesFindings } from "./rules.ts";
+export type {
+  ArrowFact,
+  PictureFact,
+  RegionFact,
+  RepositoryFacts,
+  Rect,
+  TextFact,
+  TimedMove,
+  TimedParagraph,
+} from "aula-engine";
+export { endsSentence, matchesGlob, repositoryFindings, rulesOf, seriesFindings } from "./rules.ts";
 export type { ChapterResult, Host, StackFrame } from "aula-engine";
 export type {
   ChapterClip,

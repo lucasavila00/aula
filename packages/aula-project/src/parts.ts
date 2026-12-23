@@ -6,7 +6,15 @@
 // the rule (`static-chapters`): aula reads no code of the author, and draws nothing.
 
 import type { Capabilities } from "@beff/diy";
-import { type AssetsCapability, type Diagnostic, getEngineMemoized, type RunStorageCapability } from "aula-engine";
+import {
+  type AssetsCapability,
+  type Diagnostic,
+  getEngineMemoized,
+  type RepositoryFacts,
+  type RepositoryInfo,
+  type RunStorageCapability,
+  type TreeFile,
+} from "aula-engine";
 
 import { type Bundle, bundleGraph } from "./bundle.ts";
 import { REPOSITORY_ENTRY, type LocalVideo } from "./workspace.ts";
@@ -31,37 +39,22 @@ export async function partFindings(
   return new Map(projects.map((project, i) => [project.id, found[i] ?? []]));
 }
 
-/** The warnings `repository-layout` and `repository-import` of the repository of `bundle`, at the
- * `AulaVideo` and `AulaChapter` calls and the import statements. None for a repository of one
- * video. `repository` gives the entry and theme modules (paths from the root of the tree; `theme`
- * is none when it is a package) and whether the root is a series or a library. */
-export async function repositoryWarnings(
+/** The facts of the repository of `bundle` for the rules of the theme. `repository` gives its entry
+ * and theme modules and its folder (paths from the root of the tree; `theme` is none when it is a
+ * package), the root of the tree, and the working directory. `files` are the files of its folder. */
+export async function repositoryFacts(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   bundle: Pick<Bundle, "entry" | "metafile" | "imports">,
   videos: readonly Pick<LocalVideo, "id" | "file" | "place" | "chapterPlaces">[],
-  repository: {
-    entry: string;
-    theme?: string | null | undefined;
-    series: boolean;
-    root?: string | null | undefined;
-  },
-): Promise<Diagnostic[]> {
+  repository: RepositoryInfo,
+  files: TreeFile[],
+): Promise<RepositoryFacts> {
   const engine = await getEngineMemoized(capabilities);
   const graph = bundleGraph(bundle.metafile, bundle.entry, bundle.imports);
-  const listed = videos.map(({ id, file, place, chapterPlaces }) => ({
-    id,
-    file,
-    place,
-    chapters: [...chapterPlaces],
-  }));
-  return engine.engine.repositoryWarnings(
+  return engine.engine.repositoryFactsOf(
     { ...graph, imports: graph.imports.filter((module) => module.module !== REPOSITORY_ENTRY) },
-    listed,
-    {
-      entry: repository.entry,
-      theme: repository.theme,
-      series: repository.series,
-      root: repository.root ?? "",
-    },
+    videos.map(({ id, file, place, chapterPlaces }) => ({ id, file, place, chapters: [...chapterPlaces] })),
+    repository,
+    files,
   );
 }

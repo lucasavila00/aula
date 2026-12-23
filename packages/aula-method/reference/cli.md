@@ -43,7 +43,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 
 ## Repository layout
 
-`aula check` suggests one layout for a repository. It warns `repository-layout` and `repository-import` for each module or import that is not in it. A warning does not stop a command; with `"warningsAreErrors": true` in `aula.json`, each of these warnings is an error ([Exit codes](#exit-codes)).
+The method has one layout for a repository. The rules `repository-layout` and `repository-import` of the method report each module or import that is not in it, and the rule `file-names` reports each name that is not in `kebab-case`. The theme sets the severity of each rule and the styles of the names. Refer to [Rules of the repository](kits.md#rules-of-the-repository).
 
 ```text
 finance/
@@ -61,7 +61,7 @@ finance/
 - Each other module of the repository is in a video folder or in `shared/`, or is the entry or the theme (`repository-layout`).
 - A file of a video imports only its own folder, `shared/` and packages. `shared/` and the theme import only `shared/` and packages (`repository-import`).
 - A repository of one video with no folders (`aula.json` beside the chapters) gets no warning for this layout. The rules start when the entry is a series or a library.
-- `aula check` checks only the modules of the bundle: a file that no module imports is not checked (ADR 16). A module of a package is not a module of the repository.
+- These two rules read only the modules that the entry, the theme or a video loads. A module of a package is not a module of the repository. `file-names` reads each file, also a file that no module imports.
 
 ## check
 
@@ -172,7 +172,6 @@ A code that is not in this list is a rule of the theme. The rules of the method 
 | Slides | `slide-empty` (off with `page.slides: false`) |
 | Narration | `empty-title`, `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-symbols`, `pronounce-empty`, `pronounce-error`, `lexicon-symbols`, `lexicon-no-phonemes`, `lexicon-reading`, `lexicon-shape`, `lexicon-key`, `lexicon-empty-reading`, `misaki-read-error` |
 | Video, files, fonts | `id-invalid`, `id-duplicate`, `thumbnail-missing`, `thumbnail-invalid`, `chapter-static-import`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `accent-contrast`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-entry`, `no-chapter`, `import-missing`, `import-kind`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
-| Repository layout | `repository-layout`, `repository-import` |
 | Commands | `wrong-argument`, `show-open-move`, `bundle-error`, `not-listed`, `version-mismatch` |
 
 These codes are bugs of aula, not of the video. Report them with the chapter line: `engine-error`, `engine-part-tape`, `unreachable`, `js-callback-threw`, `paragraph-no-cue`, `narration-speech-mismatch`, `narration-error`, `g2p-not-loaded`, `g2p-load-error`, `tts-error`, `warp-error`, `music-error`, `music-load`, `task-in-task`.
