@@ -38,7 +38,6 @@ import {
   type FocusTarget,
   defaultVoice,
   level,
-  rowShown,
   setting,
   start as startState,
   type UiEvent,
@@ -797,11 +796,13 @@ export class Page implements View {
     this.send({ type: "catalog", catalog });
   }
 
-  /** The default voice of the catalog, or null before the page reads it and when the viewer cannot
-   * pick a voice. */
+  /** The default voice of the catalog, or null before the page reads it and when the video does not
+   * offer that voice. */
   defaultVoice(): string | null | undefined {
     const { state } = this.ui;
-    return state.catalog == null || !rowShown(state, "narrator") ? null : defaultVoice(state);
+    if (state.catalog == null) return null;
+    const voice = defaultVoice(state);
+    return state.voices.includes(voice) ? voice : null;
   }
 
   /** The share of the seek bar under `x` (a client coordinate), from 0 to 1, or null. */

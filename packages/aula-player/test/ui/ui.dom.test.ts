@@ -740,16 +740,19 @@ test("'Use George' shows under the indicator while the player waits for a slow v
     _tag: "picked",
     narrator: "aula/george",
   });
-  // A player whose viewer cannot pick a voice gets no voice for the button.
+  // The player gets no voice for the button when George is not a voice of the video: one
+  // pre-narrator, and two in the card of aula-cloud, which has no live voices.
   expect(page.defaultVoice()).toBe("aula/george");
-  page.send({
-    type: "offer narrators",
-    initial: "phonon/zoey",
-    prepared: ["phonon/zoey"],
-    voices: ["phonon/zoey"],
-    narrator: { _tag: "video" },
-  });
-  expect(page.defaultVoice()).toBeNull();
+  for (const voices of [["phonon/zoey"], ["phonon/zoey", "phonon/hugh"]]) {
+    page.send({
+      type: "offer narrators",
+      initial: "phonon/zoey",
+      prepared: voices,
+      voices,
+      narrator: { _tag: "video" },
+    });
+    expect(page.defaultVoice()).toBeNull();
+  }
   // The wait ends: the button goes.
   page.render({ ...moment, waiting: false, loading: false, wait: null, slow: null });
   expect(slow?.hidden).toBe(true);
