@@ -49,7 +49,9 @@ export function PromptMenu({
             {prompt != null && (
               <div className="flex flex-col gap-3">
                 <CopyText capabilities={capabilities} text={prompt.text(names)} label="Copy the prompt" />
-                {prompt.example != null && <p className="m-0 text-kumo-subtle">{prompt.example}</p>}
+                {prompt.example != null && (
+                  <p className="m-0 text-[14px] leading-5 text-kumo-subtle">{prompt.example}</p>
+                )}
               </div>
             )}
           </LayerDialog.Body>

@@ -202,7 +202,7 @@ function Card({
         </span>
       </PlayLink>
       {/* Its top is below the thumbnail: 240 px wide at 16:9. */}
-      {menu != null && <div className="absolute top-[137px] right-0">{menu}</div>}
+      {menu != null && <div className="absolute top-[134px] right-0">{menu}</div>}
     </li>
   );
 }
@@ -334,7 +334,9 @@ function Row({
       {...(showTitle ? { "aria-labelledby": heading } : { "aria-label": series.title })}
     >
       {showTitle ? (
-        <div className="flex min-w-0 items-start justify-between gap-2 upto900:pr-4">
+        <div
+          className={`flex min-w-0 items-start justify-between gap-2 upto900:pr-4 ${menu == null ? "" : "upto640:pr-2"}`}
+        >
           <div className="flex min-w-0 flex-col gap-1 upto900:flex-row upto900:flex-wrap upto900:items-baseline upto900:gap-x-3">
             <Heading id={heading} className="m-0 text-[17px] leading-6 font-semibold wrap-anywhere text-kumo-default">
               {title}

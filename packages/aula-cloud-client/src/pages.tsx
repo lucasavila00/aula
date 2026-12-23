@@ -115,6 +115,8 @@ const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[
 const FOCUS_INSIDE = "focus-visible:-outline-offset-2";
 /** The shell of the pages: one column of 1360 px with the gutter of the mockup. */
 const SHELL = "mx-auto flex max-w-[1360px] flex-col gap-6 px-10 pt-8 pb-16 upto640:gap-4 upto640:px-4 upto640:pt-5";
+/** The box of the steps to connect an agent. */
+const STEPS = `max-w-[720px] rounded-xl p-6 upto640:p-4 ${SURFACE}`;
 /** The edge of a card, the fill of a banner and a card, and the shadow of the mockup. */
 const SMALL = "text-kumo-subtle text-[14px] leading-5";
 
@@ -280,7 +282,9 @@ function PageTabs<Id extends string>({
             ) : (
               <span className="flex items-center gap-2">
                 {text}
-                <Badge variant="secondary">{counter.count}</Badge>
+                <span className="min-w-5 rounded-full bg-kumo-line px-1.5 text-center text-[12px] text-kumo-strong tabular-nums">
+                  {counter.count}
+                </span>
               </span>
             ),
           className: `px-3 py-0 text-[14px] leading-5 font-medium text-kumo-subtle aria-selected:text-kumo-strong ${FOCUS_INSIDE}`,
@@ -504,7 +508,9 @@ export function Videos({
             <p className="m-0 text-[17px] leading-6">A project keeps related videos together in playlists.</p>
             {button}
           </div>
-          <ConnectSteps capabilities={capabilities} connector={connector} />
+          <div className={STEPS}>
+            <ConnectSteps capabilities={capabilities} connector={connector} />
+          </div>
         </>
       ) : (
         <>
@@ -550,7 +556,11 @@ export function Repository({
   const { id: repository, name } = project;
   return (
     <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="videos">
-      {project.counts == null && <FirstVideo capabilities={capabilities} name={name} connector={connector} />}
+      {project.counts == null && (
+        <div className={STEPS}>
+          <FirstVideo capabilities={capabilities} name={name} connector={connector} />
+        </div>
+      )}
       {isPublished(series) && (
         <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
           <PlaylistRows

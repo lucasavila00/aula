@@ -2317,12 +2317,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(heading).toBeFocused();
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP });
     for (const [stepTitle, button, text] of [
-      ["1. Connect your agent", "Copy the address", `${APP}/mcp`],
-      [
-        "1. Connect your agent",
-        "Copy the command",
-        `claude mcp add --transport http --scope user aula-cloud ${APP}/mcp`,
-      ],
+      ["1. Connect Claude", "Copy the address", `${APP}/mcp`],
+      ["1. Connect Claude", "Copy the command", `claude mcp add --transport http --scope user aula-cloud ${APP}/mcp`],
       [
         "2. Ask for a video",
         "Copy the prompt",

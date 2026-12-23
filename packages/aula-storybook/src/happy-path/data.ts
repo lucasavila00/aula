@@ -228,12 +228,12 @@ const page = (up: TopBarData["up"]): { readonly bar: TopBarData } => ({
 const homePage = page(null);
 /** A page of the project: the tab of the project that has it. */
 const inProject = (href: string) => ({ ...page({ project: PROJECT_NAME, href }), repository: REPOSITORY });
-/** The open drafts of the project: the one of these stories. */
+/** The open drafts of the project: the one of these stories. A new project has none. */
 const OPEN_DRAFTS = 1;
 /** A tab of the project, and its head. */
 const tabOf = (counts: ProjectHead["counts"]): { readonly bar: TopBarData; readonly project: ProjectHead } => ({
   ...page({ project: null, href: "/" }),
-  project: { id: REPOSITORY, name: PROJECT_NAME, counts, openDrafts: OPEN_DRAFTS },
+  project: { id: REPOSITORY, name: PROJECT_NAME, counts, openDrafts: counts == null ? 0 : OPEN_DRAFTS },
 });
 const projectTab = tabOf({
   playlists: EXPLAINERS.length,

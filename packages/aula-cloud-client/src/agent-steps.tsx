@@ -7,7 +7,6 @@ import type { ReactNode } from "react";
 import type { ClipboardCapability } from "./capabilities.ts";
 import { CopyText } from "./copy-text.tsx";
 import { quoted } from "./prompts.ts";
-import { SURFACE } from "aula-ui/surface";
 
 function Step({
   title,
@@ -19,10 +18,10 @@ function Step({
   readonly children: ReactNode;
 }) {
   return (
-    <li className="flex flex-col gap-3 border-t border-kumo-interact p-6 first:border-t-0 upto640:p-4">
+    <li className="flex flex-col gap-3 border-t border-kumo-interact py-6 first:border-t-0 first:pt-0 last:pb-0">
       <div className="flex flex-col gap-1">
         <h2 className="m-0 text-[17px] leading-6 font-semibold">{title}</h2>
-        {text != null && <p className="m-0 text-kumo-subtle">{text}</p>}
+        {text != null && <p className="m-0 text-[14px] leading-5 text-kumo-subtle">{text}</p>}
       </div>
       {children}
     </li>
@@ -41,7 +40,7 @@ function Client({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="m-0 text-kumo-subtle">
+      <p className="m-0 text-[14px] leading-5 text-kumo-subtle">
         <b className="font-semibold text-kumo-default">{name}</b>
         <br />
         {text}
@@ -66,8 +65,8 @@ function AgentSteps({
   readonly ask: { readonly title: string; readonly text?: string | null | undefined; readonly prompt: string };
 }) {
   return (
-    <ol className={`m-0 max-w-[720px] list-none rounded-xl p-0 ${SURFACE}`}>
-      <Step title="1. Connect your agent" text="You do this one time for all projects.">
+    <ol className="m-0 list-none p-0">
+      <Step title="1. Connect Claude" text="You do this one time for all projects.">
         <Client name="Claude on the web and on the desktop" text="Add a custom connector with this address.">
           <CopyText capabilities={capabilities} text={connector} label="Copy the address" />
         </Client>
