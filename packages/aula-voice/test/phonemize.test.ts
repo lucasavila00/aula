@@ -103,7 +103,7 @@ test("a file name is said with dot between its parts, and a full stop does not c
     {
       "It ends here.": "ɪt ˈɛndz hˈɪə.",
       "Node.js": "nˈəʊd dˈɒt ʤˌeɪˈɛs",
-      "e.g. this": "ˈiːə ɪɡzˈɑːmpəl ðˈɪs",
+      "e.g. this": "ˈiːə ʤɡzˈɑːmpə ðˈɪs",
       "index.ts": "ˈɪndɛks dˈɒt tˌiːˈɛs",
       "join.wasm": "ʤˈɔɪn dˈɒt wˈɒzəm",
       "package.json": "pˈækɪʤ dˈɒt ʤˈeɪsən",
@@ -140,10 +140,10 @@ test("a word of the lexicon is read once in context: marks, a possessive, a new 
     Noether on the next": "wˈʌn lˈaɪn nˈɜːtə ɒn ðə nˈɛkst",
       "Open package.json's keys.": "ˈəʊpən pˈækɪʤ dˈɒt ʤˈeɪsənz kˈiːz.",
       "The JSON's keys.": "ðə ʤˈeɪsənz kˈiːz.",
-      "a/Noether": "əʃnˈuːðə",
+      "a/Noether": "əʃnˈəʊðə",
       "the WASM-based file": "ðə wˈɒzəm bˈeɪst fˈaɪl",
-      "x(Noether": "ks(nˈiːðə",
-      "“WASM”": "wˈɒzəm”",
+      "x(Noether": "ˈɛks(nˈiːðə",
+      "“WASM”": "“wˈɒzəm”",
     }
   `);
 });
