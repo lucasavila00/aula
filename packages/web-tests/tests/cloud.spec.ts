@@ -1563,6 +1563,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "the build of the draft failed",
     );
 
+    // A project with a draft and nothing published keeps the steps to its first video.
+    await page.goto(`${APP}/projects/onboarding`);
+    await expect(page.getByRole("main")).toContainText("Nothing is published yet. Publish a draft to show its videos");
+    await expect(page.getByRole("heading", { level: 2, name: "1. Connect Claude", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "2. Ask for a video", exact: true })).toBeVisible();
+
     // The first version of onboarding: a commit with no parent, the tree of the draft, and a
     // message of the title and the trailers.
     expect(
@@ -1798,6 +1804,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       published("two-columns"),
     );
     await expect(page.getByRole("main")).toContainText("1 playlist · 2 videos");
+    await expect(page.getByRole("heading", { name: "1. Connect Claude", exact: true })).toHaveCount(0);
     expect(loads).toBe(loaded);
     // The reads of the git views need a session: a request with no session gets 401.
     expect((await fetch(`${APP}/api/artifacts/namespaces/default/repos`)).status).toBe(401);
@@ -2360,7 +2367,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.keyboard.press("Escape");
     await expect(connect).toBeHidden();
 
-    // The menu of a playlist, with the keyboard: its prompt has the names, and the focus comes back.
+    // The menu of a playlist, with the keyboard: its prompt has the names, and the id of the
+    // project in code mode. The focus comes back.
     const ofPlaylist = finance.getByRole("button", { name: "More about the playlist Finance" });
     await ofPlaylist.press("Enter");
     await expect(page.getByRole("menuitem")).toHaveText([
@@ -2374,7 +2382,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await renamePlaylist.getByRole("button", { name: "Copy the prompt" }).click();
     await expect(renamePlaylist.getByRole("button", { name: "Copied" })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      "In the aula-cloud project “finance”, rename the playlist “Finance” to “New name”. Show me the draft.",
+      "In the aula-cloud project “finance” (id: finance), rename the playlist “Finance” to “New name”. Show me the draft.",
     );
     await page.keyboard.press("Escape");
     await expect(renamePlaylist).toBeHidden();
@@ -2386,7 +2394,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("menuitem", { name: "Remove the video" }).click();
     const removeVideo = page.getByRole("dialog", { name: "Remove a video" });
     await expect(removeVideo).toContainText(
-      "In the aula-cloud project “onboarding”, remove the video “Your First Week”. Show me the draft.",
+      "In the aula-cloud project “onboarding” (id: onboarding), remove the video “Your First Week”. Show me the draft.",
     );
     expect(page.url()).toBe(`${APP}/`);
     await page.keyboard.press("Escape");

@@ -25,9 +25,6 @@ const STRINGS: PlaylistStrings = {
   chaptersCount: (count) => plural(count, "chapter", "chapters"),
 };
 
-/** Whether the project has a published video. */
-export const isPublished = (series: RepositoryRow["series"]): boolean => series.some((one) => one.videos.length > 0);
-
 /** The menu of a project: Rename, then Archive, each with its dialog. */
 export function ProjectMenu({
   capabilities,
@@ -208,7 +205,7 @@ export function ProjectPanel({
         <DraftsLink capabilities={capabilities} repository={repository} openDrafts={openDrafts} />
         <ProjectMenu capabilities={capabilities} repository={repository} name={name} />
       </div>
-      {isPublished(series) && (
+      {series.length > 0 && (
         <div className="border-t border-kumo-interact">
           <PlaylistRows capabilities={capabilities} codeMode={codeMode} {...project} headingLevel={3} />
         </div>

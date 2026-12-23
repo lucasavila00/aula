@@ -1,5 +1,5 @@
-// The steps to connect an agent to the app, and then to ask it. The home page and the page of a new
-// project show them, each with its own first prompt.
+// The steps to connect an agent to the app, and then to ask it. The home page and the page of a
+// project with no playlist show them, each with its own first prompt.
 import type { Capabilities } from "@beff/diy";
 import { LayerDialog } from "@cloudflare/kumo";
 import type { ReactNode } from "react";
@@ -129,7 +129,7 @@ export function ConnectDialog({
   );
 }
 
-/** The steps to the first video of the new project `name`. */
+/** The steps to the first video of the project `name`. */
 export function FirstVideo({
   capabilities,
   connector,

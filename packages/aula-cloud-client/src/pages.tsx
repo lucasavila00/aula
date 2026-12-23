@@ -93,7 +93,7 @@ import { MoreMenu } from "./more-menu.tsx";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
 import { PageHeader } from "aula-ui/page-header";
 import { PLAYER_FRAME } from "./player-messages.ts";
-import { isPublished, PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
+import { PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { SURFACE } from "aula-ui/surface";
 import { Chevron, CodeId, VideoList } from "./videos.tsx";
@@ -543,8 +543,7 @@ export function Videos({
   );
 }
 
-/** The Videos tab of a project: its published playlists. A project with no draft and no video shows
- * the steps to its first video. */
+/** The Videos tab of a project: its playlists, or the steps to a first video. */
 export function Repository({
   capabilities,
   bar,
@@ -556,12 +555,11 @@ export function Repository({
   const { id: repository, name } = project;
   return (
     <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="videos">
-      {project.counts == null && (
+      {series.length === 0 ? (
         <div className={STEPS}>
           <FirstVideo capabilities={capabilities} name={name} connector={connector} />
         </div>
-      )}
-      {isPublished(series) && (
+      ) : (
         <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
           <PlaylistRows
             capabilities={capabilities}
