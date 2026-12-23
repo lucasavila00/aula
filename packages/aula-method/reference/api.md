@@ -39,15 +39,15 @@ const picture = m.Image(photo, { height: 3 });
 - `aula build` carries each imported file, and no other file.
 - The `sources` of a paragraph are not files: no command loads them.
 
-| Code             | When                                                        |
-| ---------------- | ----------------------------------------------------------- |
-| `import-missing` | No file at the path of an import.                           |
-| `import-kind`    | An import of a file that aula does not load.                |
-| `asset-path`     | A value that is not an imported file, for example a string. |
-| `asset-kind`     | The wrong kind for the call.                                |
-| `asset-missing`  | The file is gone since the import.                          |
-| `asset-file`     | The file is too large, or aula refuses its content.         |
-| `font-file`      | Not a TTF or OTF font, or too large.                        |
+| Code | When |
+| --- | --- |
+| `import-missing` | No file at the path of an import. |
+| `import-kind` | An import of a file that aula does not load. |
+| `asset-path` | A value that is not an imported file, for example a string. |
+| `asset-kind` | The wrong kind for the call. |
+| `asset-missing` | The file is gone since the import. |
+| `asset-file` | The file is too large, or aula refuses its content. |
+| `font-file` | Not a TTF or OTF font, or too large. |
 
 ## Images
 
@@ -108,11 +108,11 @@ export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.pictu
 
 The font files are in `theme.picture.fonts`: `{ family, file, weight?, style? }`. The files of a kit, a series and a video add up. aula reads TTF and OTF only, not WOFF, WOFF2 or TTC.
 
-| Role    | Theme fields                   | Texts                                                                | Default            |
-| ------- | ------------------------------ | -------------------------------------------------------------------- | ------------------ |
-| body    | `bodyFont`, `bodyWeight`       | Every text with no other role, the numbers, the text parts of `Tex`. | Nunito Sans 400    |
-| heading | `headingFont`, `headingWeight` | The cards and the docked heading; `role: "heading"`.                 | Nunito Sans 700    |
-| mono    | `monoFont`, `monoWeight`       | `m.Code`, `\texttt`, `font: "Monospace"`, `role: "mono"`.            | JetBrains Mono 400 |
+| Role | Theme fields | Texts | Default |
+| --- | --- | --- | --- |
+| body | `bodyFont`, `bodyWeight` | Every text with no other role, the numbers, the text parts of `Tex`. | Nunito Sans 400 |
+| heading | `headingFont`, `headingWeight` | The cards and the docked heading; `role: "heading"`. | Nunito Sans 700 |
+| mono | `monoFont`, `monoWeight` | `m.Code`, `\texttt`, `font: "Monospace"`, `role: "mono"`. | JetBrains Mono 400 |
 
 - A text names a family in `font`. A weight or italic with no face is an error. `slant: m.OBLIQUE` is a faux italic. The built-in families have no italic face.
 - Make each text in the timeline of a chapter: the video fonts exist only while a chapter runs (`text-outside-chapter`).
@@ -128,14 +128,14 @@ The theme of a video is `m.theme`, then the theme of the repository's `aula.json
 
 The engine is wasm32. A scene over a limit gets an error at the call, with the fix.
 
-| Limit                        | Value             | Fix                                                                          |
-| ---------------------------- | ----------------- | ---------------------------------------------------------------------------- |
-| Nested groups                | 500               | One flat group.                                                              |
-| Nested animations            | 100               | One flat `Succession` or `AnimationGroup`.                                   |
-| Curves of one object         | 100 000           | Fewer points.                                                                |
-| Shapes in one frame          | 20 000            | Many small marks as one path.                                                |
-| Tokens of one narration text | 4 096             | Shorter paragraphs, heading or title.                                        |
-| Recording of one chapter     | 1 GiB of outlines | Fewer objects or points in the move. Shift, scale and fade store no outline. |
+| Limit | Value | Fix |
+| --- | --- | --- |
+| Nested groups | 500 | One flat group. |
+| Nested animations | 100 | One flat `Succession` or `AnimationGroup`. |
+| Curves of one object | 100 000 | Fewer points. |
+| Shapes in one frame | 20 000 | Many small marks as one path. |
+| Tokens of one narration text | 4 096 | Shorter paragraphs, heading or title. |
+| Recording of one chapter | 1 GiB of outlines | Fewer objects or points in the move. Shift, scale and fade store no outline. |
 
 ## Differences from Manim CE
 
@@ -150,3 +150,4 @@ The engine is wasm32. A scene over a limit gets an error at the call, with the f
 - The parameter `function` is `func`, and `var` is the value: JavaScript reserves the words.
 - `left()`, `right()`, `top()`, `bottom()` and `bounds()` give the edges as numbers. They are not in Manim.
 - The TeX string of a `BulletedList` item has no trailing `\\`, so `getPartByTex("Item 1")` finds it.
+
