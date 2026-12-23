@@ -228,10 +228,12 @@ const page = (up: TopBarData["up"]): { readonly bar: TopBarData } => ({
 const homePage = page(null);
 /** A page of the project: the tab of the project that has it. */
 const inProject = (href: string) => ({ ...page({ project: PROJECT_NAME, href }), repository: REPOSITORY });
+/** The open drafts of the project: the one of these stories. */
+const OPEN_DRAFTS = 1;
 /** A tab of the project, and its head. */
 const tabOf = (counts: ProjectHead["counts"]): { readonly bar: TopBarData; readonly project: ProjectHead } => ({
   ...page({ project: null, href: "/" }),
-  project: { id: REPOSITORY, name: PROJECT_NAME, counts },
+  project: { id: REPOSITORY, name: PROJECT_NAME, counts, openDrafts: OPEN_DRAFTS },
 });
 const projectTab = tabOf({
   playlists: EXPLAINERS.length,
@@ -256,6 +258,7 @@ const seriesOf = (repository: string, series: readonly StorySeries[]): Row["seri
 const row: Row = {
   repository: REPOSITORY,
   name: PROJECT_NAME,
+  openDrafts: OPEN_DRAFTS,
   kind: "library",
   series: seriesOf(REPOSITORY, EXPLAINERS),
 };
@@ -264,17 +267,18 @@ const repositories: readonly Row[] = [
   {
     repository: "team-onboarding",
     name: "Team onboarding",
+    openDrafts: 0,
     kind: "library",
     series: seriesOf("team-onboarding", ONBOARDING),
   },
   // Nothing is published: the server knows no playlist.
-  { repository: "product-launch", name: "Product launch", kind: "series", series: [] },
+  { repository: "product-launch", name: "Product launch", openDrafts: 2, kind: "series", series: [] },
 ];
 
 const APP = "https://videos.example.com";
 const connector = `${APP}/mcp`;
 
-export const home: VideosProps = { ...homePage, app: APP, repositories, errors: {} };
+export const home: VideosProps = { ...homePage, app: APP, connector, repositories, errors: {} };
 /** The home page of an install with no project. */
 export const noProject: VideosProps = { ...home, repositories: [] };
 /** The project just after its creation: no draft and no video. */
