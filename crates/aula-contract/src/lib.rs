@@ -13,6 +13,7 @@
 //! | `HostData` | The host | The player |
 //! | `LiteStart` | The host | The lite player |
 //! | `PlayerMessage` | The player in a frame | The page of the host |
+//! | `PageMessage` | The page of the host | The player in a frame |
 //! | `AulaProgram`, `AulaPlayer` | The npm package `@beff/aula-cli` | The host |
 //!
 //! # Change a record
@@ -390,6 +391,32 @@ pub enum PlayerMessage {
         contract: u64,
         /// The name of the file, with no folder: its URL can have a token.
         file: String,
+    },
+}
+
+/// The start of the name of the frame of a player. The mode of the page comes after it: `aula-mode-dark`.
+pub const MODE_FRAME: &str = "aula-mode-";
+
+/// The mode of a page: its colours.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum PageMode {
+    /// Dark text on a light page.
+    Light,
+    /// Light text on a dark page.
+    Dark,
+}
+
+/// A message of the page that shows a player in a frame to that player.
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "kebab-case")]
+pub enum PageMessage {
+    /// The page is in this mode: the player shows in it too.
+    AulaMode {
+        /// `CONTRACT`.
+        contract: u64,
+        /// The mode of the page.
+        mode: PageMode,
     },
 }
 

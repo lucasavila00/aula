@@ -1,7 +1,7 @@
 // `pnpm build:cloud-image`: makes the Docker image `aula-cloud` of this checkout
 // (crates/aula-cloud-server/Dockerfile). It builds the web app and the static server, puts the two in
 // target/cloud-image/, and builds the image from that folder. app.json has what the server says of the web
-// app: its version, its commit, the HTML document of its pages, and the HTML of the cards
+// app: its version, its commit, the HTML document of its pages and of its messages, and the HTML of the cards
 // (crates/aula-cloud-server/src/web_app.rs).
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 
 import { faviconLink } from "aula-engine/mark";
 import { PAGE_STYLE } from "aula-engine/page-tokens";
+import { MODE_SCRIPT } from "aula-cloud-client/appearance";
 import { KUMO_BODY } from "aula-ui/kumo";
 
 import { SERVER_TARGET } from "./program-target.ts";
@@ -31,9 +32,10 @@ function textOf(file: string, ...keys: readonly string[]): string {
   return value;
 }
 
-/** The HTML of the first load of a page. The server puts the JSON of the page at `<!--page-->`. */
-function pageDocument(): string {
-  const manifest = "packages/aula-cloud-client/dist/app/.vite/manifest.json";
+const manifest = "packages/aula-cloud-client/dist/app/.vite/manifest.json";
+
+/** The HTML document with `body`. The mode of the page is there before the first paint. `scripts` are in the head. */
+function htmlDocument(scripts: string, body: string): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -42,16 +44,26 @@ function pageDocument(): string {
 <title>aula-cloud</title>
 ${faviconLink(readFileSync(fileURLToPath(import.meta.resolve("aula-engine/mark.svg")), "utf8"))}
 <style id="aula-page-style">${PAGE_STYLE}</style>
+<script>${MODE_SCRIPT}</script>
 <link rel="stylesheet" href="/app/${textOf(manifest, "app.css", "file")}">
-<script type="module" src="/app/${textOf(manifest, "src/main.tsx", "file")}"></script>
-</head>
+${scripts}</head>
 <body class="bg-kumo-base font-app ${KUMO_BODY}">
-<script data-page="app" type="application/json"><!--page--></script>
-<div id="app"></div>
+${body}
 </body>
 </html>
 `;
 }
+
+/** The HTML of the first load of a page. The server puts the JSON of the page at `<!--page-->`. */
+const pageDocument = (): string =>
+  htmlDocument(
+    `<script type="module" src="/app/${textOf(manifest, "src/main.tsx", "file")}"></script>\n`,
+    `<script data-page="app" type="application/json"><!--page--></script>\n<div id="app"></div>`,
+  );
+
+/** The HTML of a page with one message and no React. The server puts the text at `<!--message-->`. */
+const messageDocument = (): string =>
+  htmlDocument("", `<p class="p-6 text-[14px] leading-5 wrap-anywhere text-kumo-default"><!--message--></p>`);
 
 run("pnpm", ["--filter", "aula-cloud-client", "build"]);
 run("cargo", ["build", "--release", "--locked", "-p", "aula-cloud-server", "--target", SERVER_TARGET]);
@@ -74,6 +86,7 @@ const about = {
   version: textOf("packages/aula/package.json", "version"),
   commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(),
   document: pageDocument(),
+  message: messageDocument(),
   card: readFileSync(path.join(root, "packages/aula-cloud-client/dist/card.html"), "utf8"),
 };
 writeFileSync(path.join(context, "app.json"), JSON.stringify(about));

@@ -1,4 +1,4 @@
-//! The undo of an agent: it archives a thread that it wrote. `docs/adr/55-an-agent-can-undo-only-its-own-action.md`
+//! The undo of an agent: it archives a comment on a video or a thread of a draft that it wrote. `docs/adr/55-an-agent-can-undo-only-its-own-action.md`
 //! has the rules.
 
 use crate::activity::{Action, Actor, Draft, OnDraft, record};
@@ -17,52 +17,95 @@ fn is_own(person: &str, texts: &[Author]) -> bool {
     texts.iter().all(|text| text.person == person && text.platform == "mcp")
 }
 
+/// What an id names: a comment on a video, or a thread of a draft.
+struct Written {
+    what: &'static str,
+    archived: bool,
+    texts: Vec<Author>,
+    /// The line of the activity for its archive.
+    action: Action,
+}
+
 impl Server {
-    /// Archives the thread `id` for the agent of `person`, or says why not.
+    /// Archives the comment or the thread `id` for the agent of `person`, and gives which one it is, or says
+    /// why not.
     pub async fn undo(
         &self,
         project: &Project,
         id: &str,
         person: &str,
-    ) -> Result<Result<(), String>, Failure> {
+    ) -> Result<Result<&'static str, String>, Failure> {
         // An answer of a person has the same lock: it is read here, or it finds an archived thread.
         let _turn = self.threads.lock().await;
-        let thread = sqlx::query!(
-            "SELECT branch, archived_at FROM draft_threads WHERE id = ? AND project = ?",
-            id,
-            project.id,
-        );
-        let Some(thread) = thread.fetch_optional(&self.database).await? else {
+        let Some(Written { what, archived, texts, action }) = self.written(project, id).await?
+        else {
             return Ok(Err(format!(
-                "the project has no thread {id}: give an id that threads gives"
+                "the project has no comment and no thread {id}: give an id that comments or threads gives"
             )));
         };
-        if thread.archived_at.is_some() {
-            return Ok(Err(format!("the thread {id} is archived already")));
+        if archived {
+            return Ok(Err(format!("the {what} {id} is archived already")));
         }
-        let messages = sqlx::query_as!(
-            Author,
-            "SELECT person, platform FROM draft_messages WHERE thread = ?",
-            id
-        )
-        .fetch_all(&self.database)
-        .await?;
-        if !is_own(person, &messages) {
+        if !is_own(person, &texts) {
             return Ok(Err(format!(
-                "the thread {id} has a message that you did not write: you can archive only what you wrote for the same person"
+                "the {what} {id} has a text that you did not write: you can archive only what you wrote for the same person"
             )));
         }
-        let draft = Draft::of(&self.database, &project.id, &thread.branch).await?;
-        let archived = Action::ThreadArchived(OnDraft { draft, thread: id.to_owned() });
         let mut change = self.database.begin().await?;
+        // An id is a UUID: only one of the two tables has it.
+        sqlx::query!(
+            "UPDATE comments SET archived_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+            id,
+        )
+        .execute(&mut *change)
+        .await?;
         sqlx::query!(
             "UPDATE draft_threads SET archived_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
             id,
         )
         .execute(&mut *change)
         .await?;
-        record(&mut change, Actor::agent(person), &archived).await?;
+        record(&mut change, Actor::agent(person), &action).await?;
         change.commit().await?;
-        Ok(Ok(()))
+        Ok(Ok(what))
+    }
+
+    /// The comment or the thread `id` of a project.
+    async fn written(&self, project: &Project, id: &str) -> Result<Option<Written>, Failure> {
+        let comment = sqlx::query!(
+            r#"SELECT video, "commit", created_by, platform, archived_at FROM comments
+               WHERE id = ? AND project = ?"#,
+            id,
+            project.id,
+        );
+        if let Some(comment) = comment.fetch_optional(&self.database).await? {
+            let on = self.on_comment(project, id, &comment.video, &comment.commit).await?;
+            return Ok(Some(Written {
+                what: "comment",
+                archived: comment.archived_at.is_some(),
+                texts: vec![Author { person: comment.created_by, platform: comment.platform }],
+                action: Action::CommentArchived(on),
+            }));
+        }
+        let thread = sqlx::query!(
+            "SELECT branch, archived_at FROM draft_threads WHERE id = ? AND project = ?",
+            id,
+            project.id,
+        );
+        let Some(thread) = thread.fetch_optional(&self.database).await? else { return Ok(None) };
+        let texts = sqlx::query_as!(
+            Author,
+            "SELECT person, platform FROM draft_messages WHERE thread = ?",
+            id
+        )
+        .fetch_all(&self.database)
+        .await?;
+        let draft = Draft::of(&self.database, &project.id, &thread.branch).await?;
+        Ok(Some(Written {
+            what: "thread",
+            archived: thread.archived_at.is_some(),
+            texts,
+            action: Action::ThreadArchived(OnDraft { draft, thread: id.to_owned() }),
+        }))
     }
 }

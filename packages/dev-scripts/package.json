@@ -9,6 +9,7 @@
   "dependencies": {
     "@beff/aula": "workspace:*",
     "@beff/diy": "^0.0.39",
+    "aula-cloud-client": "workspace:*",
     "aula-engine": "workspace:*",
     "aula-music": "workspace:*",
     "aula-project": "workspace:*",

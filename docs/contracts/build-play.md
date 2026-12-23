@@ -4,7 +4,7 @@ The host runs the CLI that the repository pins and serves the site it builds. Th
 
 | Host  | aula of the repository | Works                                                                                                                          |
 | ----- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Newer | Older                  | Yes. A host update does not break the videos that people made before it. |
+| Newer | Older                  | Yes. A host update does not break the videos that people made before it.                                                       |
 | Older | Newer                  | Yes. A person gets each new aula release (fixes of aula, of `@beff/aula-method`, of the player) without an update of the host. |
 
 Both releases must use the same contract number and support the features the video needs. For example, the host must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
@@ -71,10 +71,10 @@ interface AulaProgram {
 
 The program is in the release `v<version>` of aula on GitHub: `https://github.com/lucasavila00/aula/releases/download/v<version>/<file>`. `<version>` must be exactly `x.y.z`, with an optional prerelease.
 
-| File | What it is |
-| --- | --- |
+| File                                                                                              | What it is                                                                                                                              |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `aula-<version>-<system>.tar.gz`, where the system is `linux-x64`, `linux-arm64` or `macos-arm64` | An archive with the program `aula-<version>`, and the folder `aula-<version>-licenses` with the licenses of all that is in the program. |
-| `SHA256SUMS` | One line for each archive: its SHA-256 in lowercase hexadecimal, two spaces and its name. |
+| `SHA256SUMS`                                                                                      | One line for each archive: its SHA-256 in lowercase hexadecimal, two spaces and its name.                                               |
 
 The host checks the SHA-256 of the archive before it uses the program. A build fails when a file is not there or has another SHA-256.
 
@@ -134,11 +134,11 @@ aula narrate missing.json out --narrator-url http://narration
 
 The CLI checks every requested hash. The field `prepare` of the voice in the [catalogue](voices.md#who-speaks-a-voice) gives what it does then:
 
-| `prepare` | What the CLI does |
-| --- | --- |
-| `engine` | It speaks the cue itself. |
-| `server` | It asks the host for the speech of each sentence, and adds the word times. |
-| None | It stops with the error `aula narrate cannot prepare <id>`. |
+| `prepare` | What the CLI does                                                          |
+| --------- | -------------------------------------------------------------------------- |
+| `engine`  | It speaks the cue itself.                                                  |
+| `server`  | It asks the host for the speech of each sentence, and adds the word times. |
+| None      | It stops with the error `aula narrate cannot prepare <id>`.                |
 
 For the speech of a sentence, the CLI sends its UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The voice ID is URL-encoded, with its slash. The CLI sends each sentence of each cue of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its words of `plain` that are not empty, with one space between them. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
 
@@ -401,7 +401,7 @@ The player sends the message with `postMessage` to its parent window.
 | Full   | The media origin | The web app  | The app origin, never `*`.                                                                         |
 | Lite   | An opaque origin | The card     | `*`. The chat gives the card its origin, and the player cannot know it. The message has no secret. |
 
-The player shows its error by itself, and waits for no answer. No page sends a message to the player.
+The player shows its error by itself, and waits for no answer.
 
 The lite player sends no message when its entry script is the file that is missing.
 
@@ -423,3 +423,35 @@ The frame runs the code of a video, so it can send any message. The receiver ign
 | Another type or another contract | Nothing.                                           | Nothing.                                                                                                                                                                                                 |
 
 When the web app has a new version, the browser loads its page in full. The video starts from its start. When the version is the same, the page and the frame do not change.
+
+### The mode of the page
+
+On a page of aula-cloud, the full player has the mode of the web app: light or dark. It has no setting **Appearance** there.
+
+| When                                      | How the web app gives the mode                                                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| At the start, before the first paint      | The name of the frame: `aula-mode-light` or `aula-mode-dark`. The player reads `window.name`.                |
+| At each change, and when the frame loaded | The message `aula-mode` to the window of the frame. The target origin is the origin of the URL of the frame. |
+
+```ts
+/** A message of the page that shows a player in a frame to that player. */
+type PageMessage = PageMode;
+
+/** The page is in this mode: the player shows in it too. */
+interface PageMode {
+  /** The contract that the web app follows. */
+  contract: 2;
+  type: "aula-mode";
+  mode: "light" | "dark";
+}
+```
+
+The full player ignores a message that fails one of these checks:
+
+| Check          | The full player                         |
+| -------------- | --------------------------------------- |
+| `event.source` | Its parent window.                      |
+| `event.origin` | The app origin: `app` of the host data. |
+| `event.data`   | A `PageMessage` of its own contract.    |
+
+A video whose theme forces a mode (`theme.mode`) keeps it. The lite player follows the browser, and listens to no message.

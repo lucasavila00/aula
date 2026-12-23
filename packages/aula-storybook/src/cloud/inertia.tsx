@@ -19,6 +19,8 @@ export const storyCapabilities = Capabilities.create<CloudAppCapability>({
   },
   http: storyHttp,
   clipboard: { writeText: async () => {} },
+  // The toolbar of the Storybook sets the mode.
+  appearance: { choice: () => "automatic", mode: () => "light", choose: () => {}, subscribe: () => () => {} },
 });
 
 /** A page with the props `props`. The bag of the props (the args of a story have it) stays out of

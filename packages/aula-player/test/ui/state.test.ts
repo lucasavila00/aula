@@ -124,6 +124,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
     language: "en",
     voices: pageVoices("en"),
     hostNarrator: null,
+    hostMode: false,
     page: "full",
     catalog: CATALOG,
     videoValues: {
@@ -454,10 +455,21 @@ test("the Narrator row shows on a page with a voice to pick: at the start, and a
   expect(items(reduce(twoVoices(), { type: "settings click" }).state)).toContain("narrator");
 });
 
+test("on a page of a host with the setting of the mode, the page has the mode of the host, and the menu has no Appearance row", () => {
+  const cloud = after(
+    startOn("en", pageVoices("en"), "full", CATALOG, null, true),
+    { type: "scheme", mode: "dark" },
+    { type: "kept", settings: { ...start("en").settings, mode: viewer("light") } },
+  ).state;
+  expect([pageMode(cloud), rowShown(cloud, "mode")]).toEqual(["dark", false]);
+  expect(pageMode(reduce(cloud, { type: "scheme", mode: "light" }).state)).toBe("light");
+  expect(rowShown(start("en"), "mode")).toBe(true);
+});
+
 /** The video two-columns of aula/george on the player `page`, with the voices aula/george and
  * phonon/zoey, and phonon/zoey picked. */
 const onZoey = (page: "full" | "lite"): UiState =>
-  after(startOn("en", ["aula/george", "phonon/zoey"], page, CATALOG, null), kept(viewer("phonon/zoey"), VIDEO), {
+  after(startOn("en", ["aula/george", "phonon/zoey"], page, CATALOG, null, false), kept(viewer("phonon/zoey"), VIDEO), {
     type: "video",
     name: "two-columns",
     theme: themeOf("aula/george"),
@@ -468,7 +480,7 @@ test("the narrator of the host starts the player and is 'Use initial' for every 
   const prepared = ["phonon/zoey", "aula/george"];
   const cloud = (narrator: Choice<string>, hostNarrator: string | null | undefined): UiState =>
     after(
-      startOn("en", voices, "full", CATALOG, null),
+      startOn("en", voices, "full", CATALOG, null, false),
       kept(narrator, VIDEO),
       ...(hostNarrator == null
         ? []

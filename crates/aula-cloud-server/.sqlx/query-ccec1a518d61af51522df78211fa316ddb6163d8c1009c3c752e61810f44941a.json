@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE comments SET closed_in = ?3, closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')\n         WHERE closed_at IS NULL AND archived_at IS NULL\n           AND id IN (SELECT comment FROM fixes WHERE project = ?1 AND branch = ?2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "ccec1a518d61af51522df78211fa316ddb6163d8c1009c3c752e61810f44941a"
+}

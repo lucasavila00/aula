@@ -108,7 +108,7 @@ export interface UiState {
    * narrator is the voice (#934). */
   settings: Choices;
   /** The video's value of each setting, from the theme of the video that the build said last
-   * (`videoValues`); the mode's is the browser's mode (`prefers-color-scheme`, #1214). */
+   * (`videoValues`); the mode's is the mode of the browser or of the host (src/page-mode.ts). */
   videoValues: SettingValues;
   /** The language of the narration of the current video (#1429), from its theme: the voices
    * dialog shows the voices of this language, and a picked voice of another language does not
@@ -118,6 +118,8 @@ export interface UiState {
   voices: readonly string[];
   /** The host pick for the current video, if any. */
   hostNarrator: string | null | undefined;
+  /** The host has the setting of the mode (aula-cloud): the menu has no Appearance row. */
+  hostMode: boolean;
   /** The voices whose finished cues the host has for the current video, if the page has a host. */
   prepared?: Offered["prepared"] | null | undefined;
   /** The player of the page. */
@@ -393,7 +395,7 @@ export type UiEvent =
    * slow on this device (slow-voice.ts). */
   | { type: "slow click" }
   // The app.
-  /** The browser's mode (`prefers-color-scheme`), at the start and at each change. */
+  /** The mode of the browser or of the host (src/page-mode.ts), at the start and at each change. */
   | { type: "scheme"; mode: Mode }
   /** The kept settings, read one time at the start. */
   | ({ type: "offer narrators"; narrator: Choice<string> } & Offered)
@@ -497,6 +499,7 @@ export function start(
   page: PlayerPage,
   catalog: NarrationCatalog | null | undefined,
   hostNarrator: string | null | undefined,
+  hostMode: boolean,
 ): UiState {
   return {
     menu: { open: false },
@@ -515,6 +518,7 @@ export function start(
     language,
     voices,
     hostNarrator,
+    hostMode,
     page,
     catalog,
     dialog: false,
@@ -570,9 +574,10 @@ const forcedMode = (state: UiState): Mode | null | undefined => {
   return mode === "viewer" ? null : mode;
 };
 
-/** The mode of the page (#1214): the mode that the video forces, else the mode setting (Auto: the
- * browser's mode). */
-export const pageMode = (state: UiState): Mode => forcedMode(state) ?? setting(state, "mode");
+/** The mode of the page (#1214): the mode that the video forces, else the mode of the host, else the mode
+ * setting (Auto: the browser's mode). */
+export const pageMode = (state: UiState): Mode =>
+  forcedMode(state) ?? (state.hostMode ? state.videoValues.mode : setting(state, "mode"));
 
 /** The colours of the page from the theme of the video (#1157): the accent of the page in its mode
  * (`theme.page.accent`), the fill under white text (the light accent in both modes: it has a contrast of
@@ -626,10 +631,10 @@ export function banner({
 }
 
 /** True when the row `item` of the menu shows: the Narrator row when the player offers a voice (on a
- * page of a host, two or more), the Appearance row when the video does not force a mode. */
+ * page of a host, two or more), the Appearance row when neither the host nor the video sets the mode. */
 export function rowShown(state: UiState, item: ItemId): boolean {
   if (item === "narrator") return state.voices.length > (state.prepared == null ? 0 : 1);
-  return item !== "mode" || forcedMode(state) == null;
+  return item !== "mode" || (!state.hostMode && forcedMode(state) == null);
 }
 
 /** The items of the menu panel that shows, in order; none while the menu is closed. */

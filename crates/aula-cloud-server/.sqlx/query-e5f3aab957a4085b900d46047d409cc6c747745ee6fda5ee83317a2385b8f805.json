@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, video, chapter, number, sentence, text, created_by, created_at FROM comments WHERE id IN (SELECT comment FROM fixes WHERE project = ? AND branch = ?)\n             ORDER BY created_at, id",
+  "query": "SELECT id, video, chapter, number, sentence, text, created_by, platform, created_at FROM comments WHERE id IN (SELECT comment FROM fixes WHERE project = ? AND branch = ?)\n               AND archived_at IS NULL\n             ORDER BY created_at, id",
   "describe": {
     "columns": [
       {
@@ -81,8 +81,19 @@
         }
       },
       {
-        "name": "created_at",
+        "name": "platform",
         "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "comments",
+            "name": "platform"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 8,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -103,8 +114,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "f117d9416e92a39246518329972b0d5a2e8d30ca5f98e9ce7507ffa8cfaac7c2"
+  "hash": "e5f3aab957a4085b900d46047d409cc6c747745ee6fda5ee83317a2385b8f805"
 }

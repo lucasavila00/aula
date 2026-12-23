@@ -197,7 +197,7 @@ const open = (
   const ui = createUi(
     dom,
     edge,
-    voices == null ? started("en") : start("en", voices, "full", CATALOG, hostNarrator),
+    voices == null ? started("en") : start("en", voices, "full", CATALOG, hostNarrator, false),
     ENGLISH,
   );
   // Each event shows its new state at once, as the hand-written render did: React shows the menu

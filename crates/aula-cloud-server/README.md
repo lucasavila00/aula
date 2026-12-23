@@ -56,7 +56,7 @@ makes no build: the new commit of `main` has the files of the draft, so it takes
 `src/threads.rs` has the threads of a draft: what a person writes about it before the publish. An open
 thread stops the publish. A message and a publish take the same lock, so a thread is never lost.
 
-`src/undo.rs` lets an agent archive a thread that it wrote, and nothing of a person.
+`src/undo.rs` lets an agent archive a comment or a thread that it wrote, and nothing of a person.
 
 `src/mcp.rs` has the tools of the agent, and `src/card.rs` the cards that the tool `show` puts in a
 chat. `src/limits.rs` counts the calls of the tools.

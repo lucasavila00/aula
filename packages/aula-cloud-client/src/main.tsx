@@ -8,11 +8,12 @@ import { createInertiaApp, router } from "@inertiajs/react";
 import { inertia, resolve } from "aula-inertia/react";
 
 import { cloudApp } from "./app.ts";
+import { appearance } from "./appearance.ts";
 import type { CloudAppCapability } from "./capabilities.ts";
 import { missingChunks } from "./missing-chunks.ts";
 import { versionCheck } from "./new-version.ts";
 import { pages } from "./pages.tsx";
-import { playerMessage } from "./player-messages.ts";
+import { playerFrame, playerMessage, sendMode } from "./player-messages.ts";
 import { appRoot } from "./root.tsx";
 
 /** The version of aula: vite.config.ts defines it. */
@@ -23,6 +24,7 @@ const capabilities = Capabilities.create<CloudAppCapability>({
   inertia: inertia(cloudApp, router),
   http: (input, init) => fetch(input, init),
   clipboard: { writeText: (text) => navigator.clipboard.writeText(text) },
+  appearance: appearance(window),
 });
 
 // The one handler of the page (AGENTS.md, "Errors"): an error that no code handled, in a page
@@ -56,6 +58,11 @@ window.addEventListener("unhandledrejection", (event) => {
 });
 window.addEventListener("message", (event) => {
   playerMessage(document, event, ask);
+});
+
+capabilities.appearance.subscribe(() => {
+  const frame = playerFrame(document);
+  if (frame != null) sendMode(frame, capabilities.appearance.mode());
 });
 
 // The frame URL of a Video page holds a single-use grant: back or forward to one asks the server

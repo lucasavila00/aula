@@ -33,7 +33,7 @@ use serde_json::{Map, Value, json};
 
 use crate::activity::Actor;
 use crate::answer::Failure;
-use crate::comments::fixed_list;
+use crate::comments::{Named, NewComment, fixed_list, sentence};
 use crate::pages::changes::{base_of, commit_of, plural};
 use crate::pages::drafts::draft_href;
 use crate::pages::view::{Project, is_behind};
@@ -143,6 +143,15 @@ struct StartInput {
     address: String,
     branch: String,
     text: String,
+}
+
+#[derive(Deserialize)]
+struct WriteCommentInput {
+    address: String,
+    video: String,
+    text: String,
+    sentence: Option<String>,
+    seconds: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -261,11 +270,26 @@ impl ServerHandler for Tools {
                 &["address", "branch", "text"],
             ),
             tool(
+                "write_comment",
+                include_str!("mcp/write_comment.txt"),
+                json!({
+                    "address": text("The address of the project, as list gives it."),
+                    "video": text("The id of the video."),
+                    "text": text("What the person wants to say about the sentence."),
+                    "sentence": text("Words of the sentence, as the narrator says them. Give sentence or seconds."),
+                    "seconds": {
+                        "type": "number",
+                        "description": "The time in the video, in seconds: 1:02 is 62. Give sentence or seconds.",
+                    },
+                }),
+                &["address", "video", "text"],
+            ),
+            tool(
                 "archive",
                 include_str!("mcp/archive.txt"),
                 json!({
                     "address": text("The address of the project, as list gives it."),
-                    "id": text("The id of the thread, as start_thread or threads gives it."),
+                    "id": text("The id of the comment or of the thread, as write_comment, comments, start_thread or threads gives it."),
                 }),
                 &["address", "id"],
             ),
@@ -365,6 +389,10 @@ impl ServerHandler for Tools {
             },
             "start_thread" => match read(input) {
                 Ok(input) => self.start_thread(person, input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
+            "write_comment" => match read(input) {
+                Ok(input) => self.write_comment(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "archive" => match read(input) {
@@ -737,6 +765,42 @@ impl Tools {
         })
     }
 
+    /// Writes a comment on a sentence of the published video for the person.
+    async fn write_comment(&self, person: &Person, input: WriteCommentInput) -> Answer {
+        let WriteCommentInput { address, video, text, sentence: words, seconds } = &input;
+        let refused = |why: &str| Ok(Err(format!("write_comment refused: {why}")));
+        let project = match self.project(address).await? {
+            Ok(project) => project,
+            Err(reason) => return refused(&reason),
+        };
+        let named = match (words.as_deref(), *seconds) {
+            (Some(words), None) => Named::Words(words),
+            (None, Some(at)) => Named::At(at),
+            _ => return refused("give sentence or seconds, one of the two"),
+        };
+        let text = text.trim();
+        if text.is_empty() {
+            return refused("a comment needs a text");
+        }
+        let Some(commit) = project.refs.main() else {
+            return refused("the project has no published version");
+        };
+        let published = self.server.snapshot(&project.id, commit.as_str()).await?;
+        let videos = published.map(|published| published.videos).unwrap_or_default();
+        let Some(found) = videos.iter().find(|one| one.id == *video) else {
+            return refused(&format!("the published version has no video {video}"));
+        };
+        let said = match sentence(found, &named) {
+            Ok(said) => said,
+            Err(why) => return refused(&why),
+        };
+        let (chapter, number, by) = (said.chapter, said.number, Actor::agent(&person.user));
+        let comment = NewComment { commit, video, chapter, number, text, by };
+        let id = self.server.write_comment(&project, comment).await?;
+        let id = id.ok_or("the published version changed")?;
+        Ok(Ok(format!("Wrote the comment {id} on the sentence at {said}")))
+    }
+
     /// Archives what the agent wrote.
     async fn archive(&self, person: &Person, input: ArchiveInput) -> Answer {
         let ArchiveInput { address, id } = &input;
@@ -745,7 +809,7 @@ impl Tools {
             Err(reason) => Err(reason),
         };
         Ok(match done {
-            Ok(()) => Ok(format!("Archived the thread {id}.")),
+            Ok(what) => Ok(format!("Archived the {what} {id}.")),
             Err(why) => Err(format!("archive refused: {why}")),
         })
     }

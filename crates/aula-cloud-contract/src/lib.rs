@@ -127,9 +127,7 @@ pages! {
     TREE: "/projects/{address}/tree/{...path}" (CodePath, ()) -> CodeProps,
     BLOB: "/projects/{address}/blob/{...path}" (CodePath, ()) -> CodeProps,
     PROJECT_BUILDS: "/projects/{address}/builds" (ProjectPath, ()) -> ProjectBuildsProps,
-    PROJECT_DEPLOYMENTS: "/projects/{address}/deployments" (ProjectPath, ()) -> ProjectDeploymentsProps,
     BUILDS: "/builds" ((), ()) -> BuildsProps,
-    DEPLOYMENTS: "/deployments" ((), ()) -> DeploymentsProps,
     ACTIVITY: "/activity" ((), ()) -> ActivityProps,
     BUILD: "/projects/{address}/builds/{commit}/{n}" (BuildPath, ()) -> BuildProps,
     VIDEO: "/r/{...link}" (VideoPath, ()) -> VideoProps,
@@ -323,8 +321,6 @@ components! {
     "Commit": CommitProps,
     "Builds": BuildsProps,
     "ProjectBuilds": ProjectBuildsProps,
-    "Deployments": DeploymentsProps,
-    "ProjectDeployments": ProjectDeploymentsProps,
     "Activity": ActivityProps,
     "Build": BuildProps,
     "History": HistoryProps,
@@ -580,13 +576,8 @@ data! {
         pub time: String,
         /// The number of the version of main that this build is, or null.
         pub version: Option<usize>,
-    }
-    /// A deployment row of the lists: the build of a publish of main, and its draft.
-    pub struct DeploymentRow {
-        #[serde(flatten)]
-        pub build: BuildRow,
-        /// The draft of the version, from the message of its commit.
-        pub draft: String,
+        /// The draft that this version published, or null.
+        pub draft: Option<String>,
     }
     /// One build: its row and its result.
     pub struct BuildDetail {
@@ -844,8 +835,9 @@ data! {
         pub sentence: String,
         /// What the person wrote.
         pub text: String,
-        /// The person who wrote it.
+        /// The person who wrote it, or the person whose agent wrote it.
         pub person: String,
+        pub platform: Platform,
         /// The time of the comment (ISO 8601).
         pub time: String,
     }
@@ -1134,17 +1126,6 @@ data! {
         pub bar: TopBarData,
         pub project: ProjectHead,
         pub builds: Vec<BuildRow>,
-    }
-    /// The page of all the deployments.
-    pub struct DeploymentsProps {
-        pub bar: TopBarData,
-        pub deployments: Vec<DeploymentRow>,
-    }
-    /// The page of the deployments of one project.
-    pub struct ProjectDeploymentsProps {
-        pub bar: TopBarData,
-        pub project: ProjectHead,
-        pub deployments: Vec<DeploymentRow>,
     }
     /// The page of the activity: the actions in all the projects, newest first.
     pub struct ActivityProps {

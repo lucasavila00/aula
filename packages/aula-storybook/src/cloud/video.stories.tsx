@@ -30,7 +30,7 @@ const paintPlayer = async ({ canvasElement }: { canvasElement: HTMLElement }) =>
   const styles = [...owner.querySelectorAll("link[rel=stylesheet], style")].map((node) => node.outerHTML).join("");
   doc.open();
   doc.write(
-    `<!doctype html><html lang="en"><head>${styles}<style>body{margin:0}</style></head><body class="min-h-dvh bg-page-canvas font-ui text-page-fg">${markup(uiStrings("en"))}</body></html>`,
+    `<!doctype html><html lang="en" data-mode="${owner.documentElement.dataset["mode"] ?? ""}"><head>${styles}<style>body{margin:0}</style></head><body class="min-h-dvh bg-page-canvas font-ui text-page-fg">${markup(uiStrings("en"))}</body></html>`,
   );
   doc.close();
   // The panel of the wide player: its right edge is 12 px from the edge of the page.

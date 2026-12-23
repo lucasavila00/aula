@@ -4,12 +4,15 @@
 //
 // The link has the type of the level and its name. Below 640 px the type is above the name, and
 // the state and the button of an open draft have their own line. The avatar opens the profile menu:
-// who is signed in, the Code mode switch, About (about-dialog.tsx) and, when the host has it, sign out.
+// who is signed in, the Appearance (automatic, light or dark), the Code mode switch, About (about-dialog.tsx) and, when the host has it, sign out.
 
 import { DropdownMenu, LinkButton, Switch } from "@cloudflare/kumo";
-import { type MouseEvent, type ReactNode, useState } from "react";
+import type { Capabilities } from "@beff/diy";
+import { type MouseEvent, type ReactNode, useState, useSyncExternalStore } from "react";
 
 import type { TopBarData, TopBarDraft, TopBarUp } from "./generated/contract.ts";
+import type { AppearanceChoice } from "./appearance.ts";
+import type { AppearanceCapability } from "./capabilities.ts";
 import { AboutDialog } from "./about-dialog.tsx";
 import { DRAFT_STATE, DraftBadge } from "./draft-badge.tsx";
 import { Icon } from "aula-ui/icon";
@@ -79,13 +82,37 @@ function OpenDraft({ draft, onNavigate }: { readonly draft: TopBarDraft } & Pick
   );
 }
 
+const CHOICES: Readonly<Record<AppearanceChoice, string>> = { automatic: "Automatic", light: "Light", dark: "Dark" };
+
+/** The choices of the mode of the app, in the profile menu. The menu stays open: the person sees the change. */
+function AppearanceItems({ capabilities }: { readonly capabilities: Capabilities<AppearanceCapability> }) {
+  const { subscribe, choice, choose } = capabilities.appearance;
+  return (
+    <DropdownMenu.Group>
+      <DropdownMenu.Label>Appearance</DropdownMenu.Label>
+      <DropdownMenu.RadioGroup value={useSyncExternalStore(subscribe, choice)} onValueChange={choose}>
+        {Object.entries(CHOICES).map(([value, label]) => (
+          <DropdownMenu.RadioItem key={value} value={value} closeOnClick={false}>
+            {label}
+            <DropdownMenu.RadioItemIndicator />
+          </DropdownMenu.RadioItem>
+        ))}
+      </DropdownMenu.RadioGroup>
+    </DropdownMenu.Group>
+  );
+}
+
 /** The avatar and its profile menu, or the link to sign in. */
 function Profile({
+  capabilities,
   data,
   onSignOut,
   onCodeModeChange,
   onAbout,
-}: Pick<TopBarProps, "data" | "onSignOut" | "onCodeModeChange"> & { readonly onAbout: () => void }) {
+}: Pick<TopBarProps, "data" | "onSignOut" | "onCodeModeChange"> & {
+  readonly capabilities: Capabilities<AppearanceCapability>;
+  readonly onAbout: () => void;
+}) {
   if (data.user == null) {
     return data.signIn != null ? (
       <a
@@ -99,7 +126,7 @@ function Profile({
   return (
     <DropdownMenu>
       <DropdownMenu.Trigger
-        className="inline-flex size-7 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-kumo-brand p-0 text-[12px] leading-none font-semibold text-white uppercase"
+        className="inline-flex size-7 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-accent-fill p-0 text-[12px] leading-none font-semibold text-white uppercase"
         aria-label={data.user}
       >
         {data.user.slice(0, 1)}
@@ -117,9 +144,12 @@ function Profile({
               </DropdownMenu.Label>
             </DropdownMenu.Group>
             <DropdownMenu.Separator />
+            <AppearanceItems capabilities={capabilities} />
+            <DropdownMenu.Separator />
             {/* A menu item that holds Kumo's Switch. The switch has no handler and no tab stop: a
                 click on it goes up to the item, and the item (click, Space or Enter) changes the
-                mode once. On, the switch has aula's accent, not Kumo's blue. */}
+                mode once. On, the switch has aula's accent under its white
+                thumb, not Kumo's blue. */}
             <DropdownMenu.Item
               aria-label="Code mode"
               closeOnClick={false}
@@ -132,7 +162,7 @@ function Profile({
                 checked={data.codeMode}
                 tabIndex={-1}
                 aria-label="Code mode"
-                className="aria-checked:bg-kumo-brand aria-checked:ring-kumo-brand"
+                className="aria-checked:bg-accent-fill aria-checked:ring-accent-fill"
               />
             </DropdownMenu.Item>
             <DropdownMenu.Separator />
@@ -145,7 +175,15 @@ function Profile({
   );
 }
 
-export function TopBar({ data, onNavigate, onSignOut, onCodeModeChange, onCopy, full }: TopBarProps): ReactNode {
+export function TopBar({
+  capabilities,
+  data,
+  onNavigate,
+  onSignOut,
+  onCodeModeChange,
+  onCopy,
+  full,
+}: TopBarProps & { readonly capabilities: Capabilities<AppearanceCapability> }): ReactNode {
   const { up, draft } = data;
   const [aboutOpen, setAboutOpen] = useState(false);
   // From 1100 px the player starts 12 px from the left, and the bar has the same space at the two sides.
@@ -186,6 +224,7 @@ export function TopBar({ data, onNavigate, onSignOut, onCodeModeChange, onCopy, 
             </div>
           )}
           <Profile
+            capabilities={capabilities}
             data={data}
             onSignOut={onSignOut}
             onCodeModeChange={onCodeModeChange}
