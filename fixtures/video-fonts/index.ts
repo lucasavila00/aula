@@ -1,5 +1,5 @@
 import { AulaVideo, m, say } from "@beff/aula";
-import { theme } from "example-kit";
+import { theme } from "../../examples/example-kit/index.ts";
 import monoRegular from "./fonts/NotoSansMono-Regular.ttf";
 import serifBold from "./fonts/NotoSerif-Bold.ttf";
 import serifItalic from "./fonts/NotoSerif-Italic.ttf";

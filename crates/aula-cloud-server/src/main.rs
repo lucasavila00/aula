@@ -75,6 +75,7 @@
 //! [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en): the Playwright project
 //! `cloud-chromium` (`packages/web-tests`).
 
+mod activity;
 mod answer;
 mod artifacts;
 mod builds;

@@ -629,8 +629,9 @@ impl Tools {
             return Ok(Err(reason.to_owned()));
         }
         // Two calls can ask for the same address at the same time: one makes the project.
+        let new_name = name.as_deref().unwrap_or(address.as_str());
         let made = server.project_at(address.as_str()).await?.is_none()
-            && server.create_project(&address, name.as_deref().unwrap_or(address.as_str())).await?;
+            && server.create_project(&address, new_name, &person.user).await?;
         let project = server.project_at(address.as_str()).await?;
         let project = project.ok_or_else(|| format!("the address {address} has no project"))?;
         if project.archived {

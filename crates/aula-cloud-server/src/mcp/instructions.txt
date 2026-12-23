@@ -21,6 +21,8 @@ A video in a repository:
 7. When the video is ready (its newest build passed with no warnings), give the person the link of the draft page: list gives it on the line "draft page" of the draft. Only a person publishes: they review the changes on that page and click Publish. No tool publishes, and a push to main is refused. Publish adds one commit to main: a new version, where the title of the version is the draft's name, with the draft, the commit, who published it and the commits that it squashed. If the page says that main moved, merge main into the draft, push, and give the link again when the build passed. The person can also rename or close the draft on that page.
    A published draft is finished: it takes no more commits. After a publish, start a new draft from main for the next change: git fetch origin, then git switch -c <new branch> origin/main. A push to a published draft is refused, and git shows the commands that put your new commits in a new draft: run them as they are.
 
+When the person asks for a video file, clone the project, run npm ci in the clone, then npx aula export <file.mp4> (with --video <id> in a series; it needs ffmpeg), and give the person the file: npx aula export --help has the options for the subtitles and the resolution.
+
 What a repository must have for its build. The build runs two commands at the top of the repository, npm ci and then aula build:
 - aula.json at the top of the repository.
 - package.json and package-lock.json at the top: npm ci installs from them.

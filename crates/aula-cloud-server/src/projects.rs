@@ -14,6 +14,7 @@ use sqlx::sqlite::{SqliteArgumentsBuffer, SqliteTypeInfo, SqliteValueRef};
 use sqlx::{Decode, Encode, Result, Sqlite, Type};
 use uuid::Uuid;
 
+use crate::activity::{Action, record};
 use crate::answer::Failure;
 use crate::pages::view::reading;
 use crate::server::Server;
@@ -128,11 +129,16 @@ impl Server {
     }
 
     /// Makes a project with no commit. `false` when `address` has a project. `name` is one line
-    /// (`clean_name`).
+    /// (`clean_name`). `person` makes it.
     ///
     /// The rows are there only when the repository is: a stop between the two leaves an empty folder that
     /// nothing uses, and the address stays free.
-    pub async fn create_project(&self, address: &Address, name: &str) -> Result<bool, Failure> {
+    pub async fn create_project(
+        &self,
+        address: &Address,
+        name: &str,
+        person: &str,
+    ) -> Result<bool, Failure> {
         let id = ProjectId::new()?;
         let mut change = self.database.begin().await?;
         sqlx::query!("INSERT INTO projects (id, name) VALUES (?, ?)", id, name)
@@ -149,6 +155,8 @@ impl Server {
         if added.rows_affected() == 0 {
             return Ok(false);
         }
+        let action = Action::ProjectCreated { project: id.key().to_owned(), name: name.to_owned() };
+        record(&mut change, person, &action).await?;
         reading(|| self.repositories.create(id.repository()))?;
         change.commit().await?;
         Ok(true)
@@ -161,8 +169,18 @@ impl Server {
         id: &ProjectId,
         name: &str,
         address: &Address,
-    ) -> Result<bool> {
-        let mut change = self.database.begin().await?;
+        person: &str,
+    ) -> Result<bool, Failure> {
+        // It reads before it writes: no other write can come between the two.
+        let mut change = self.database.begin_with("BEGIN IMMEDIATE").await?;
+        let was = sqlx::query!(
+            "SELECT projects.name, main.address FROM projects
+               JOIN project_addresses main ON main.project = projects.id AND main.main = 1
+             WHERE projects.id = ?",
+            id,
+        )
+        .fetch_one(&mut *change)
+        .await?;
         sqlx::query!("UPDATE projects SET name = ? WHERE id = ?", name, id)
             .execute(&mut *change)
             .await?;
@@ -187,20 +205,45 @@ impl Server {
         if main.rows_affected() == 0 {
             return Ok(false);
         }
+        let project = || id.key().to_owned();
+        if was.name != name {
+            let action = Action::ProjectRenamed {
+                project: project(),
+                was: was.name,
+                became: name.to_owned(),
+            };
+            record(&mut change, person, &action).await?;
+        }
+        if was.address != address.as_str() {
+            let action = Action::ProjectAddressChanged {
+                project: project(),
+                name: name.to_owned(),
+                was: was.address,
+                became: address.to_string(),
+            };
+            record(&mut change, person, &action).await?;
+        }
         change.commit().await?;
         Ok(true)
     }
 
     /// Archives a project.
-    pub async fn archive(&self, id: &ProjectId, user: &str) -> Result<()> {
-        sqlx::query!(
+    pub async fn archive(&self, id: &ProjectId, user: &str) -> Result<(), Failure> {
+        let mut change = self.database.begin().await?;
+        let archived = sqlx::query!(
             "UPDATE projects SET archived_by = ?, archived_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-             WHERE id = ? AND archived_at IS NULL",
+             WHERE id = ? AND archived_at IS NULL RETURNING name",
             user,
             id,
         )
-        .execute(&self.database)
+        .fetch_optional(&mut *change)
         .await?;
+        if let Some(archived) = archived {
+            let action =
+                Action::ProjectArchived { project: id.key().to_owned(), name: archived.name };
+            record(&mut change, user, &action).await?;
+        }
+        change.commit().await?;
         Ok(())
     }
 }

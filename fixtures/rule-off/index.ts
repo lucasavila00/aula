@@ -1,5 +1,5 @@
 import { AulaVideo, m, say } from "@beff/aula";
-import { theme } from "example-kit";
+import { theme } from "../../examples/example-kit/index.ts";
 
 // A video of the repository: it turns off `slow-move` of the repository theme, so its slow fade is clean
 // when `aula check` runs. The test of this fixture proves that the chapter warns with no such

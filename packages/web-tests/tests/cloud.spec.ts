@@ -19,7 +19,6 @@ import {
   mcp,
   ROOT,
   findHosted,
-  KIT_VERSION,
   signIn,
   webSession,
   test,
@@ -33,6 +32,7 @@ import {
   tool,
 } from "../cloud-setup.ts";
 import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
+import { copiedFixture } from "../../aula-cli/test/copied-fixture.ts";
 import { AULA } from "../../aula-cli/test/program.ts";
 import { expectPlayingVoice, press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "../hosts.ts";
@@ -336,7 +336,7 @@ const writeLock = (repository: string, registry: string) =>
 async function testRepository(folder: string, cloud: Cloud, name: string, entry: string): Promise<string> {
   const repository = join(folder, `${name}-repository`);
   for (const video of ["two-columns", "two-columns-short"]) {
-    await cp(join(ROOT, "fixtures", video), join(repository, video), { recursive: true });
+    await copiedFixture(video, join(repository, video), join(repository, "shared/example-kit"));
   }
   // aula-cloud builds only a repository that sets cloud.
   await writeFile(
@@ -355,7 +355,6 @@ async function testRepository(folder: string, cloud: Cloud, name: string, entry:
     dependencies: {
       "@beff/aula": VERSION,
       "@beff/aula-cli": VERSION,
-      "example-kit": KIT_VERSION,
     },
   };
   await writeFile(join(repository, "package.json"), JSON.stringify(manifest, null, 2) + "\n");
@@ -497,9 +496,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       body: await readFile(file),
     });
   });
-  const { aula: aulaTgz, cli: cliTgz, kit: kitTgz } = await packages;
+  const { aula: aulaTgz, cli: cliTgz } = await packages;
   await cloud.npm.publish(aulaTgz);
-  await cloud.npm.publish(kitTgz);
   const cliManifest = await cloud.npm.publish(cliTgz);
   const source = await testRepository(temp.path, cloud, "finance", FINANCE);
   const onboardingSource = await testRepository(temp.path, cloud, "onboarding", ONBOARDING);
@@ -639,6 +637,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "npm ci",
       "@beff/aula-cli in the dependencies",
       'The language of this app, en, as the "language" of aula.json',
+      // How to make a video file.
+      "npx aula export <file.mp4>",
+      "npx aula export --help",
       // How long a build takes.
       "call list again after about 15 seconds",
       // The build has no Internet.
@@ -779,6 +780,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(dialog.getByRole("textbox")).toHaveCount(1);
     await first.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    await first.getByRole("tab", { name: "Activity", exact: true }).click();
+    await first.waitForURL(`${APP}/activity`);
+    await expect(first.getByText("No activity yet", { exact: true })).toBeVisible();
     await first.close();
   });
 
@@ -1192,7 +1196,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // A repository of two-columns whose aula.json names the app as its cloud, with the packages of the
       // fixtures, and an empty asset cache: the CLI must download the voice weights.
       const root = join(temp.path, "cloud-root");
-      await cp(join(ROOT, "fixtures/two-columns"), join(root, "two-columns"), { recursive: true });
+      await copiedFixture("two-columns", join(root, "two-columns"), join(root, "shared/example-kit"));
       await symlink(join(ROOT, "fixtures/node_modules"), join(root, "node_modules"));
       await writeFile(
         join(root, "package.json"),
@@ -1819,8 +1823,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(home.locator("svg")).toHaveAttribute("viewBox", "0 0 32 32");
     const loaded = loads;
     await expect(page.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
-    // One tab gives no choice: the row of tabs shows only with code mode on.
-    await expect(page.getByRole("tablist", { name: "Home tabs" })).toHaveCount(0);
+    await expect(page.getByRole("tablist", { name: "Home tabs" }).getByRole("tab")).toHaveText([
+      "Projects",
+      "Activity",
+    ]);
     await section("finance")
       .getByRole("link", { name: /^finance/ })
       .click();
@@ -2067,8 +2073,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL(`${APP}/`);
     const homeTabs = page.getByRole("tablist", { name: "Home tabs" });
     await expect(homeTabs.getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true");
-    await expect(homeTabs.getByRole("tab", { name: "Builds", exact: true })).toBeVisible();
-    await expect(homeTabs.getByRole("tab", { name: "Deployments", exact: true })).toBeVisible();
+    await expect(homeTabs.getByRole("tab")).toHaveText(["Projects", "Activity", "Builds", "Deployments"]);
     expect(loads).toBe(loaded);
   });
 
@@ -2499,6 +2504,23 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The menu of a video does not open the video. A project of one video has no playlist.
     const onboardingSection = section("onboarding");
     await expect(onboardingSection.getByRole("button", { name: /^More about the playlist/ })).toHaveCount(0);
+    await onboardingSection.getByRole("button", { name: "More about the video Your First Week" }).click();
+    await expect(page.getByRole("menuitem")).toHaveText([
+      "Rename",
+      "Change something in the video",
+      "Change the narrator",
+      "Download video",
+      "Remove the video",
+    ]);
+    // It downloads nothing: its dialog has a prompt, and what else the person can ask for.
+    await page.getByRole("menuitem", { name: "Download video" }).click();
+    const download = page.getByRole("dialog", { name: "Download video" });
+    await expect(download).toContainText(
+      "In the aula-cloud project “onboarding” (address: onboarding), export the video “Your First Week” as an MP4 file and give me the file.",
+    );
+    await expect(download.getByRole("listitem")).toHaveCount(4);
+    await page.keyboard.press("Escape");
+    await expect(download).toBeHidden();
     await onboardingSection.getByRole("button", { name: "More about the video Your First Week" }).click();
     await page.getByRole("menuitem", { name: "Remove the video" }).click();
     const removeVideo = page.getByRole("dialog", { name: "Remove a video" });
@@ -3037,6 +3059,22 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(duplicate.status).toBe(200);
     expect(await duplicate.text()).toContain("An archived project has this address. Change it.");
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
+  });
+
+  await step("the tab Activity lists the actions of all the projects, newest first, in pages", async () => {
+    await page.goto(`${APP}/`);
+    await page.getByRole("tab", { name: "Activity", exact: true }).click();
+    await page.waitForURL(`${APP}/activity`);
+    const list = page.getByRole("list", { name: "Activity", exact: true });
+    const rows = list.getByRole("listitem");
+    await expect(rows).toHaveCount(10);
+    await expect(rows.first()).toContainText("alice@example.com archived the project onboarding");
+    await expect(rows.filter({ hasText: "published the draft Bob's title in finance" })).toHaveCount(1);
+    await expect(list.getByRole("link")).toHaveCount(0);
+    await page.getByRole("button", { name: "Next page" }).click();
+    await expect(page.getByText(/^11–20 of \d+$/)).toBeVisible();
+    await expect(rows.filter({ hasText: "archived the project onboarding" })).toHaveCount(0);
+    await expect(page).toHaveURL(`${APP}/activity`);
   });
 
   await step(

@@ -107,6 +107,7 @@ impl Server {
             branch: draft.to_owned(),
             commit: push.new.clone(),
             person: push.by.clone(),
+            first: push.old.is_none(),
         };
         builds::accept(self, pushed).await
     }
@@ -122,12 +123,14 @@ impl Server {
                 let builds = self.builds_of(id, version.commit.as_str()).await?;
                 if builds.is_empty() {
                     let (source, main) = (&version.source, &version.commit);
-                    builds::copy_to_main(self, id, &version.draft, source, main).await?;
+                    let (draft, person) = (&version.draft, &version.published_by);
+                    builds::copy_to_main(self, id, source, main, draft, person).await?;
                 }
             }
             for (branch, commit) in project.refs.branches().filter(|(branch, _)| *branch != "main")
             {
-                if !names.contains_key(branch) {
+                let first = !names.contains_key(branch);
+                if first {
                     self.name_draft(id, branch).await?;
                 }
                 if !self.builds_of(id, commit.as_str()).await?.is_empty() {
@@ -140,6 +143,7 @@ impl Server {
                     branch: branch.to_owned(),
                     commit: commit.clone(),
                     person: head.committer.email,
+                    first,
                 };
                 builds::accept(self, pushed).await?;
             }

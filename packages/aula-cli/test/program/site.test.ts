@@ -13,8 +13,11 @@ const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
 /** The hash in the name of a file. */
 const HASHED = /-[0-9a-f]{8}(?=\.)/;
 const NONE = { head: "", fields: "", chapters: "" };
-/** A video that imports the logo of the kit. */
-const WITH_LOGO = { ...NONE, head: 'import logo from "a-kit";\nexport const picture = logo;' };
+/** A video that imports the logo of a kit. */
+const withLogo = (kit: string) => ({
+  ...NONE,
+  head: `import logo from "${kit}/index.ts";\nexport const picture = logo;`,
+});
 
 const series = (ids: readonly string[]): string => `import { AulaSeries } from "@beff/aula";
 ${ids.map((id) => `import ${id} from "./${id}/index.ts";`).join("\n")}
@@ -41,17 +44,20 @@ export default AulaLibrary({
   ],
 });
 `,
-      "one/index.ts": videoModule("one", WITH_LOGO),
+      "one/index.ts": videoModule("one", withLogo("../kit")),
       "one/notes.md": "# Notes\n",
-      "two/index.ts": videoModule("two", { ...WITH_LOGO, fields: "theme: { page: { article: false } }," }),
+      "two/index.ts": videoModule("two", {
+        ...withLogo("../../other-kit"),
+        fields: "theme: { page: { article: false } },",
+      }),
       "unlisted/index.ts": videoModule("unlisted", NONE),
-      "kit/package.json": '{ "name": "a-kit", "type": "module", "exports": "./index.ts" }',
       "kit/index.ts": 'export { default } from "./brand/logo.svg";\n',
       "kit/brand/logo.svg": LOGO,
       "kit/brand/unused.svg": LOGO,
+      // A kit next to the repository.
+      "../other-kit/index.ts": 'export { default } from "./logo.svg";\n',
+      "../other-kit/logo.svg": LOGO,
     });
-    await fs.mkdir(path.join(written.cwd, "node_modules"));
-    await fs.symlink("../kit", path.join(written.cwd, "node_modules/a-kit"));
     const out = written.at("site");
     /** Builds the site: the exit code, the files that are not of the player, and all of them with their bytes. */
     const build = async (...args: string[]) => {
@@ -79,11 +85,13 @@ export default AulaLibrary({
         "one/article/index.html",
         "one/aula-bundle.json",
         "one/index.html",
+        "one/media/_/other-kit/logo.svg",
         "one/media/kit/brand/logo.svg",
         "one/slides/index.html",
         "site.json",
         "two/aula-bundle.json",
         "two/index.html",
+        "two/media/_/other-kit/logo.svg",
         "two/media/kit/brand/logo.svg",
         "two/slides/index.html",
       ]

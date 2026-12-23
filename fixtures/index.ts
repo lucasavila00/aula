@@ -1,6 +1,6 @@
 import { AulaLibrary, AulaSeries, m } from "@beff/aula";
-import { theme } from "example-kit";
-import { theme as logoTheme } from "logo-kit";
+import { theme } from "../examples/example-kit/index.ts";
+import { theme as logoTheme } from "./shared/logo-kit/card.ts";
 import bankFunding from "./bank-funding-and-solvency/index.ts";
 import counter from "./counter/index.ts";
 import embedClip from "./embed-clip/index.ts";

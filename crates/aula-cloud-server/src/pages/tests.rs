@@ -127,7 +127,7 @@ impl Install {
     }
 
     async fn create(&self, address: &str) -> bool {
-        self.server.create_project(&Address::parse(address).unwrap(), address).await.unwrap()
+        self.server.create_project(&Address::parse(address).unwrap(), address, ANA).await.unwrap()
     }
 
     /// Makes the folder of work a repository that pushes to the project at `address`.
@@ -513,6 +513,13 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
         install.git(&["fetch", "-q", "origin", "main"]);
         install.git(&["rev-parse", "FETCH_HEAD"])
     };
+    // How many rows of the activity have a comment, and the text of the newest row.
+    let activity = async || {
+        let sql = "SELECT COUNT(*) FROM activity WHERE action LIKE '%\"kind\":\"comment%'";
+        let count: i64 = sqlx::query_scalar(sql).fetch_one(&install.server.database).await.unwrap();
+        let (_, props) = install.page("/activity").await;
+        (count, props["activity"]["items"][0]["text"].as_str().unwrap().to_owned())
+    };
     let first = install.commit("ana/first", "first");
     let chapters = json!([chapter("one", "Hello."), chapter("two", WRONG), chapter("three", FAST)]);
     install.passed("ana/first", &first, day, chapters).await;
@@ -528,6 +535,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     assert_eq!(write(&main, "three", 1, "Too fast.").await, (SEE, json!(VIDEO)));
     assert_eq!(write(&main, "two", 2, "None").await.0, StatusCode::NOT_FOUND);
     assert_eq!(write(&main, "two", 1, " ").await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(activity().await, (2, "commented on the video Bonds in finance".to_owned()));
     let comments = async |path: &str| install.page(path).await.1["comments"].take();
     let shown = comments(VIDEO).await;
     let (ana, bruno) = (shown[0]["id"].clone(), shown[1]["id"].clone());
@@ -591,6 +599,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
 
     // The publish closes the comment of the list. Nobody did anything for the other one: it stays.
     let main = publish("ana/fix", &fix, &main).await;
+    assert_eq!(activity().await, (2, "published the draft ana/fix in finance".to_owned()));
     let shown = comments(VIDEO).await;
     assert_eq!((ids(&shown), &shown[0]["place"]), (vec![bruno.clone()], &Value::Null));
     assert_eq!(shown[0]["sentence"], FAST);
@@ -610,8 +619,13 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
             .unwrap();
     assert_eq!(closed, [(ana.as_str().unwrap().to_owned(), None)]);
 
-    let close = json!({ "address": "finance", "comment": bruno, "back": VIDEO });
-    assert_eq!(install.act("comment/close", close).await, (SEE, json!(VIDEO)));
+    // The second time, the comment is closed: no row.
+    for _ in 0..2 {
+        let close = json!({ "address": "finance", "comment": bruno, "back": VIDEO });
+        assert_eq!(install.act("comment/close", close).await, (SEE, json!(VIDEO)));
+        let closed = "closed a comment on the video Bonds in finance";
+        assert_eq!(activity().await, (3, closed.to_owned()));
+    }
     assert_eq!((comments(VIDEO).await, lost().await), (json!([]), json!(0)));
 }
 
@@ -867,13 +881,91 @@ async fn an_address_has_one_project() {
     let (one, two) = (install.id("one").await, install.id("two").await);
     let new = Address::parse("new").unwrap();
     let renamed = tokio::join!(
-        install.server.rename_project(&one, "One", &new),
-        install.server.rename_project(&two, "Two", &new),
+        install.server.rename_project(&one, "One", &new, ANA),
+        install.server.rename_project(&two, "Two", &new, ANA),
     );
     let (one, two) = (renamed.0.unwrap(), renamed.1.unwrap());
     assert!(one != two);
     let lost = install.server.project_at(if one { "two" } else { "one" }).await.unwrap().unwrap();
     assert_eq!(lost.address.as_str(), lost.name);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_activity_of_all_projects() {
+    const SEE: StatusCode = StatusCode::SEE_OTHER;
+    let install = Install::with(|settings| {
+        settings.limits.builds_per_person_per_hour = NonZeroU32::new(9).unwrap();
+    })
+    .await;
+    let (component, props) = install.page("/activity").await;
+    assert_eq!(component, "Activity");
+    assert_eq!((&props["activity"]["items"], &props["activity"]["total"]), (&json!([]), &json!(0)));
+
+    for (address, name) in [("finance", "Finance"), ("other", "Other")] {
+        let new = json!({ "address": address, "name": name });
+        assert_eq!(install.act("project/create", new).await.0, SEE);
+    }
+    // The second time, the name and the address are the same: no row.
+    for from in ["finance", "course"] {
+        let to = json!({
+            "address": from, "name": "Finance course", "newAddress": "course", "back": "/",
+        });
+        assert_eq!(install.act("project/rename", to).await, (SEE, json!("/")));
+    }
+
+    // Two pushes, and what follows each one.
+    install.clone_of("course").await;
+    let project = install.id("course").await;
+    let mut commit = String::new();
+    for text in ["Intro", "second"] {
+        commit = install.commit("intro", text);
+        install.server.take_lost_pushes().await.unwrap();
+        let build = BuildId::of(&project, &commit, 1);
+        crate::builds::ended(&install.server, &build).await.unwrap();
+    }
+    for _ in 0..2 {
+        let to = json!({ "address": "course", "branch": "intro", "name": "Fix the intro" });
+        assert_eq!(install.act("draft/rename", to).await.0, SEE);
+    }
+    let again = json!({ "address": "course", "commit": commit, "n": 1, "redirect": "build" });
+    assert_eq!(install.act("build/retry", again).await.0, SEE);
+    let ready = install.commit("intro", "third");
+    let chapters = json!([chapter("one", "a")]);
+    install.passed("intro", &ready, "2026-12-01T10:00:00.000Z", chapters).await;
+    let publish =
+        json!({ "address": "course", "branch": "intro", "commit": ready, "base": "none" });
+    assert_eq!(install.act("draft/publish", publish).await.0, SEE);
+    let closed = install.commit("old", "fourth");
+    let close = json!({ "address": "course", "branch": "old", "commit": closed });
+    assert_eq!(install.act("draft/close", close).await.0, SEE);
+    assert_eq!(install.act("project/archive", json!({ "address": "other" })).await.0, SEE);
+
+    let texts = |props: &Value| -> Vec<String> {
+        let items = props["activity"]["items"].as_array().unwrap();
+        assert!(items.iter().all(|item| item["person"] == ANA && item["time"] == "just now"));
+        items.iter().map(|item| item["text"].as_str().unwrap().to_owned()).collect()
+    };
+    let (_, props) = install.page("/activity").await;
+    let first = [
+        "archived the project Other",
+        "closed the draft old in Finance course",
+        "published the draft Fix the intro in Finance course",
+        "retried a build of the draft Fix the intro in Finance course",
+        "renamed the draft Intro to Fix the intro in Finance course",
+        "pushed to the draft Intro in Finance course",
+        "created the draft Intro in Finance course",
+        "changed the address of the project Finance course from finance to course",
+        "renamed the project Finance to Finance course",
+        "created the project Other",
+    ];
+    assert_eq!(texts(&props), first);
+    let next = json!({ "cursor": props["activity"]["nextCursor"] });
+    let (status, page) = install.act("activity/show", next).await;
+    assert_eq!((status, &page["url"]), (StatusCode::OK, &json!("/activity")));
+    assert_eq!(texts(&page["props"]), ["created the project Finance"]);
+    assert_eq!(page["props"]["activity"]["nextCursor"], json!(null));
+    let wrong = install.act("activity/show", json!({ "cursor": "3" })).await;
+    assert_eq!(wrong.0, StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -4,6 +4,7 @@
 //! Each page reads git, the database and the stored files again: nothing is kept between two requests.
 
 mod actions;
+mod activity;
 mod builds;
 pub mod changes;
 mod code;
@@ -78,6 +79,7 @@ pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
         PROJECT_DEPLOYMENTS: page_handler(builds::project_deployments),
         BUILDS: page_handler(builds::builds),
         DEPLOYMENTS: page_handler(builds::deployments),
+        ACTIVITY: page_handler(activity::activity),
         BUILD: page_handler(builds::build),
         VIDEO: page_handler(video::video),
     };
@@ -93,6 +95,7 @@ pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
         CLOSE_COMMENT: action_handler(actions::close_comment),
         SHOW_COMMITS: action_handler(actions::show_commits),
         SHOW_WARNINGS: action_handler(actions::show_warnings),
+        SHOW_ACTIVITY: action_handler(actions::show_activity),
         RETRY_BUILD: action_handler(actions::retry),
         SET_CODE_MODE: action_handler(actions::code_mode),
         SIGN_OUT: action_handler(session::sign_out),
@@ -197,8 +200,8 @@ pub async fn page(
 
 /// Whether `path` is in the web app: a page, an action or a picture, also one that does not exist.
 fn in_web_app(path: &str) -> bool {
-    const PREFIXES: [&str; 6] =
-        ["/projects/", "/builds", "/deployments", "/r/", "/actions/", "/stills/"];
+    const PREFIXES: [&str; 7] =
+        ["/projects/", "/activity", "/builds", "/deployments", "/r/", "/actions/", "/stills/"];
     path == "/" || path == "/projects" || PREFIXES.iter().any(|prefix| path.starts_with(prefix))
 }
 

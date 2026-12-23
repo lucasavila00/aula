@@ -12,6 +12,7 @@ use aula_site::snapshot::{Place, find_paragraph, paragraph_at};
 use sqlx::{Result, SqliteConnection};
 use uuid::Uuid;
 
+use crate::activity::{Action, OnVideo, record};
 use crate::answer::Failure;
 use crate::pages::view::Project;
 use crate::projects::ProjectId;
@@ -196,24 +197,25 @@ impl Server {
     /// Writes a comment on a sentence of the build of a commit. `false` when the commit has no such sentence.
     pub async fn write_comment(
         &self,
-        project: &ProjectId,
+        project: &Project,
         comment: NewComment<'_>,
     ) -> Result<bool, Failure> {
         let NewComment { commit, video, chapter, number, text, person } = comment;
         let commit = commit.as_str();
-        let snapshot = self.snapshot(project, commit).await?;
-        let sentence = snapshot.and_then(|snapshot| {
-            let video = snapshot.videos.iter().find(|one| one.id == video)?;
-            paragraph_at(video, chapter, number)
+        let snapshot = self.snapshot(&project.id, commit).await?;
+        let found = snapshot.and_then(|snapshot| {
+            let video = snapshot.videos.into_iter().find(|one| one.id == video)?;
+            Some((paragraph_at(&video, chapter, number)?, video.title))
         });
-        let Some(sentence) = sentence else { return Ok(false) };
+        let Some((sentence, video_title)) = found else { return Ok(false) };
         let (id, number) = (Uuid::new_v4().to_string(), i64::try_from(number)?);
+        let mut change = self.database.begin().await?;
         sqlx::query!(
             r#"INSERT INTO comments
                  (id, project, video, chapter, number, sentence, "commit", text, created_by, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"#,
             id,
-            project,
+            project.id,
             video,
             chapter,
             number,
@@ -222,22 +224,47 @@ impl Server {
             text,
             person,
         )
-        .execute(&self.database)
+        .execute(&mut *change)
         .await?;
+        let created = Action::CommentCreated(on_video(project, video, video_title, &id));
+        record(&mut change, person, &created).await?;
+        change.commit().await?;
         Ok(true)
     }
 
     /// Closes a comment of a project. A comment that is closed does not change.
-    pub async fn close_comment(&self, project: &ProjectId, id: &str, person: &str) -> Result<()> {
-        sqlx::query!(
+    pub async fn close_comment(
+        &self,
+        project: &Project,
+        id: &str,
+        person: &str,
+    ) -> Result<(), Failure> {
+        let comment = sqlx::query!(
+            r#"SELECT video, "commit" FROM comments WHERE id = ? AND project = ?"#,
+            id,
+            project.id,
+        );
+        let Some(comment) = comment.fetch_optional(&self.database).await? else { return Ok(()) };
+        let snapshot = self.snapshot(&project.id, &comment.commit).await?;
+        let mut videos = snapshot.into_iter().flat_map(|snapshot| snapshot.videos);
+        let video = videos.find(|one| one.id == comment.video);
+        // A commit whose files are gone has no title.
+        let title = video.map_or_else(|| comment.video.clone(), |video| video.title);
+        let mut change = self.database.begin().await?;
+        let closed = sqlx::query!(
             "UPDATE comments SET closed_by = ?, closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
              WHERE id = ? AND project = ? AND closed_at IS NULL",
             person,
             id,
-            project,
+            project.id,
         )
-        .execute(&self.database)
+        .execute(&mut *change)
         .await?;
+        if closed.rows_affected() > 0 {
+            let closed = Action::CommentClosed(on_video(project, &comment.video, title, id));
+            record(&mut change, person, &closed).await?;
+        }
+        change.commit().await?;
         Ok(())
     }
 
@@ -283,6 +310,17 @@ impl Server {
         }
         change.commit().await?;
         Ok(Ok(()))
+    }
+}
+
+/// The comment `id` of an action, with the names that its project and its video have.
+fn on_video(project: &Project, video: &str, video_title: String, id: &str) -> OnVideo {
+    OnVideo {
+        project: project.id.key().to_owned(),
+        project_name: project.name.clone(),
+        video: video.to_owned(),
+        video_title,
+        comment: id.to_owned(),
     }
 }
 

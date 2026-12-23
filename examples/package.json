@@ -1,0 +1,12 @@
+{
+  "name": "example-kits",
+  "private": true,
+  "type": "module",
+  "description": "The dependencies of the example code: example-kit is a module that the fixtures and the videos import with a relative path.",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
+  },
+  "dependencies": {
+    "@beff/aula": "workspace:*"
+  }
+}

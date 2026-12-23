@@ -39,8 +39,7 @@ export async function partFindings(
 }
 
 /** The facts of the repository of `bundle` for the rules of the theme. `repository` gives its entry
- * and theme modules and its folder (paths from the root of the tree; `theme` is none when it is a
- * package), the root of the tree, and the working directory. `files` are the paths of its files. */
+ * and theme modules and its folder (paths from the root of the tree), the root of the tree, and the working directory. `files` are the paths of its files. */
 export async function repositoryFacts(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   bundle: Pick<Bundle, "entry" | "metafile" | "imports">,

@@ -2,7 +2,7 @@ import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { kit } from "example-kit";
+import { kit } from "../../../examples/example-kit/index.ts";
 
 import { blankNode, code, edge, picture, stripFrame, treeNode } from "./parts.ts";
 

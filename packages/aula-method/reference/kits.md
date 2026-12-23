@@ -1,6 +1,11 @@
 # Kits
 
-A kit is a userspace package of components, a palette and a theme part. aula ships no kit. `examples/example-kit` of the aula repository is the reference.
+A kit is a module of the repository: a folder in `shared/` with components, a palette and a theme part. A video imports it with a relative path. aula ships no kit. `examples/example-kit` of the aula repository is the reference.
+
+```ts
+// compound-interest/what-interest-is.ts
+import { kit } from "../shared/my-kit/index.ts";
+```
 
 - A kit imports `m` from `@beff/aula`, as a chapter does.
 - It exports one namespace object (`export * as kit from "./kit.ts"`) and its `theme` part.
@@ -171,13 +176,13 @@ export const noJpeg: Rule<NoOptions> = {
 | Field of `RepositoryFacts` | Meaning |
 | --- | --- |
 | `singleVideo` | True when the entry is one video, and not a series or a library. |
-| `entry`, `theme` | The path of the entry module and of the theme module. `theme` is absent when the theme is a package. |
+| `entry`, `theme` | The path of the entry module and of the theme module. |
 | `files` | Each file, a `RepositoryFile`: `{ path, place }`. |
 | `modules` | Each module that the entry, the theme or a video loads, a `RepositoryModule`: `{ path, place }`. A picture or a font that a module imports is here too. `place` is the first `import` statement of the module. |
 | `videos` | Each video, a `RepositoryVideo`: `{ id, module, chapters }`. `module` and each chapter are `{ path, place }`, with the place of the `AulaVideo` or `AulaChapter` call. With `--video <id>`, each other video has no chapters here. |
 | `imports` | Each `import` statement between two modules of the repository, a `RepositoryImport`: `{ from, to, place }`. An `import()` is not here. |
 
-Each path starts at the folder of `aula.json`. A module of a package is in none of these fields.
+Each path starts at the folder of `aula.json`. A module of a package, or out of this folder, is in none of these fields.
 
 ### Check the sources
 
@@ -216,7 +221,7 @@ import { method } from "@beff/aula-method";
 export default m.mergeTheme(method, { music: { track: "major-125" } });
 ```
 
-- `theme` can be a package specifier, such as `"my-kit/theme"`. The kit exports a theme part as the default export of that subpath. A specifier that does not resolve is `bad-entry`.
+- `theme` is the relative path of a module, and its default export is the theme part. It can be a module of the kit: `"./shared/my-kit/theme.ts"`. A module that is not there, or that has no default export, is `bad-entry`.
 - `m.theme` has the look, and is fixed: a release does not change its style. `export default {}` uses only the core.
 - `method` has the rules, and can change them in a release.
 
@@ -237,7 +242,6 @@ A kit gives the words of its domain in `narration.lexicon` of its part. Refer to
 
 - A kit [imports](./api.md#files) its files (a logo, a font). The path starts at the folder of the kit file.
 - To let a video replace a file, take an optional asset: `makeCard({ logo })`.
-- A kit on npm lists its asset folders in `files` of its `package.json`.
 
 ## Replace the card
 
@@ -249,7 +253,7 @@ A kit gives the words of its domain in `narration.lexicon` of its part. Refer to
 
 ## Checks
 
-- Each command checks the types of the videos and of a kit in the same project ([The types](./cli.md#the-types)). It does not show the type errors of a kit in `node_modules`: such a kit runs `tsc` in its own project.
+- Each command checks the types of the videos and of the kit ([The types](./cli.md#the-types)).
 - `aula check` finds the errors of a video. To test a rule of the kit, run `aula check --json --repository <fixture>` on a small fixture video. It exits with 1 on an error, and the JSON is still on stdout. Read `code`, never `message`.
 - Look at the pictures of a component in the stills of `aula preview`.
 - Make Mobjects in a function, not at the top level of a module: outside a run, `m.*` is an error.

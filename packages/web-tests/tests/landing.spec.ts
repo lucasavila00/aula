@@ -16,10 +16,8 @@ import { manifestUrl } from "../site-names.ts";
 /** The title of the site: the title of the AulaLibrary of fixtures/index.ts. */
 const SITE_TITLE = "Aula fixtures";
 
-/** A path of a file of a package's kit (#922): fixtures/kit-logo/talk uses the kit logo-kit, a
- * link from fixtures/node_modules to kit-logo/logo-kit. The manifest of the video names the file by its
- * real path (#1072). */
-const LOGO = "kit-logo/logo-kit/brand/logo.svg";
+/** The path of a file of a kit, in the manifest of the video fixtures/kit-logo/talk. */
+const LOGO = "shared/logo-kit/brand/logo.svg";
 
 /** The series rows of fixtures/index.ts (an AulaLibrary) that these tests use: the heading of each row. */
 const USED_SERIES = ["Series", "Short", "Layouts and clips"];

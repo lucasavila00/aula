@@ -56,6 +56,25 @@ One row for each address of a project. A row is never deleted.
 
 The unique index `project_addresses_main` has `project` where `main` is 1: a project has one main address.
 
+### `activity`
+
+One row for each action of a person or an agent in a project: a push, a publish, a rename and so on. The page **Activity** lists the rows, newest first.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `id` | `INTEGER`, primary key | No | The order of the actions. A higher id is a newer action. |
+| `at` | `TEXT` | No | The time of the action, ISO 8601. |
+| `person` | `TEXT` | No | The email of the person, or the subject from the identity provider. |
+| `action` | `TEXT` | No | The JSON of an `Action` (`crates/aula-cloud-server/src/activity.rs`), with the names of the time of the action. |
+
+For example:
+
+```json
+{ "kind": "projectRenamed", "project": "6f1c2a0e-…", "was": "Finance", "became": "Finance course" }
+```
+
+A kind and its fields never change and are never removed, because rows have them: an action that needs other data gets a new kind, such as `projectRenamedV2`.
+
 ### `builds`
 
 One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39-cloud-build-states.md)).

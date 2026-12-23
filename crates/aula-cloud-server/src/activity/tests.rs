@@ -1,0 +1,70 @@
+//! The JSON of the rows that an install has.
+
+use serde_json::{Value, json};
+
+use super::Action;
+
+/// Each variant, as a row has it, and its text. When this test fails, a variant or its fields changed: put it
+/// back, and add a new variant (see `Action`).
+#[test]
+fn a_stored_action_never_changes() {
+    let stored = [
+        (
+            r#"{"kind":"projectCreated","project":"p","name":"Finance"}"#,
+            "created the project Finance",
+        ),
+        (
+            r#"{"kind":"projectRenamed","project":"p","was":"Finance","became":"Finance course"}"#,
+            "renamed the project Finance to Finance course",
+        ),
+        (
+            r#"{"kind":"projectAddressChanged","project":"p","name":"Finance course","was":"finance","became":"course"}"#,
+            "changed the address of the project Finance course from finance to course",
+        ),
+        (
+            r#"{"kind":"projectArchived","project":"p","name":"Finance course"}"#,
+            "archived the project Finance course",
+        ),
+        (
+            r#"{"kind":"draftCreated","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro"}"#,
+            "created the draft Fix the intro in Finance course",
+        ),
+        (
+            r#"{"kind":"draftPushed","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro"}"#,
+            "pushed to the draft Fix the intro in Finance course",
+        ),
+        (
+            r#"{"kind":"draftRenamed","project":"p","projectName":"Finance course","branch":"intro","was":"Intro","became":"Fix the intro"}"#,
+            "renamed the draft Intro to Fix the intro in Finance course",
+        ),
+        (
+            r#"{"kind":"draftPublished","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro"}"#,
+            "published the draft Fix the intro in Finance course",
+        ),
+        (
+            r#"{"kind":"draftClosed","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro"}"#,
+            "closed the draft Fix the intro in Finance course",
+        ),
+        (
+            r#"{"kind":"buildRetried","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro"}"#,
+            "retried a build of the draft Fix the intro in Finance course",
+        ),
+        (
+            r#"{"kind":"buildRetried","project":"p","projectName":"Finance course","branch":"main","draftName":"main"}"#,
+            "retried a build of Finance course",
+        ),
+        (
+            r#"{"kind":"commentCreated","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","comment":"c"}"#,
+            "commented on the video Bonds in Finance course",
+        ),
+        (
+            r#"{"kind":"commentClosed","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","comment":"c"}"#,
+            "closed a comment on the video Bonds in Finance course",
+        ),
+    ];
+    for (row, text) in stored {
+        let action: Action = serde_json::from_str(row).unwrap();
+        assert_eq!(action.text(), text);
+        assert_eq!(json!(action), serde_json::from_str::<Value>(row).unwrap());
+    }
+}

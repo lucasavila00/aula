@@ -122,7 +122,7 @@ export function ciJobs(
   const affected = new Set(changed);
   for (const folder of affected) for (const user of users.get(folder) ?? []) affected.add(user);
   const has = affected.has.bind(affected);
-  const allVitest = has("fixtures") || has("examples/example-kit");
+  const allVitest = has("fixtures") || has("examples");
   for (const { name, packages } of GROUPS) if (packages.some(has)) groups.add(name);
   const web = ALL_GROUPS.filter((g) => groups.has(g));
   return {
