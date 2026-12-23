@@ -61,7 +61,7 @@ impl Repositories {
             return refused(MAIN_MOVED);
         }
         let versions = repository.versions(&refs)?;
-        // The source of a version and its commit of main have the same tree: a draft can go on from
+        // The source of a version and its commit of main have the same tree: a draft can start from
         // each of the two.
         if let Some(newest) = versions.first()
             && !git.is_ancestor(&newest.commit, commit)?
@@ -120,8 +120,7 @@ impl Repositories {
         if head(&refs, draft)? != commit {
             return refused(MOVED);
         }
-        let versions = repository.versions(&refs)?;
-        if refs.state(&versions, draft, commit) == DraftState::Closed {
+        if refs.state(draft, commit) == DraftState::Closed {
             return Ok(());
         }
         let archive = format!("{ARCHIVE}{draft}/closed-{}", now()?);
@@ -166,8 +165,11 @@ impl Repositories {
     }
 }
 
-/// The head of a draft.
+/// The head of a draft that is not published.
 fn head<'a>(refs: &'a Refs, draft: &str) -> Result<&'a CommitId, Error> {
+    if let Some((version, _)) = refs.published(draft) {
+        return Err(Error::Refused(format!("the draft is published as version {version}")));
+    }
     refs.branch(draft)
         .filter(|_| draft != "main")
         .ok_or_else(|| Error::Refused(NO_DRAFT.to_owned()))
@@ -188,7 +190,8 @@ fn now() -> io::Result<u64> {
 
 impl Repository {
     /// The commits that a publish of `commit` squashes, oldest first, each with its subject: those that
-    /// no version has. After a merge by hand, the draft can also have the sources of earlier versions.
+    /// no version has. The draft can also have the sources of earlier versions: it can start from a
+    /// published draft.
     pub fn squashed(&self, commit: &CommitId, versions: &[Version]) -> io::Result<Vec<Squashed>> {
         let git = Git::In(&self.folder);
         let history = git.run(&["rev-list", commit.as_str()], "")?;

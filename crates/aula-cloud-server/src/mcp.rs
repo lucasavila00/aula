@@ -337,7 +337,7 @@ impl Tools {
                     lines.push(format!("  main @{commit}: {state}"));
                     continue;
                 }
-                if reading(|| project.refs.state(&versions, branch, commit)) != DraftState::Open {
+                if project.refs.state(branch, commit) != DraftState::Open {
                     ended += 1;
                     continue;
                 }

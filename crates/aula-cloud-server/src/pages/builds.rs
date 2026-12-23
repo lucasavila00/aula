@@ -41,7 +41,7 @@ async fn tab(
 ) -> Result<(ProjectHead, Vec<Build>, Versions), Reply> {
     let project = view.project(id)?;
     let versions = project.versions()?;
-    let head = view.head_of(&project, &versions).await?;
+    let head = view.head_of(&project).await?;
     let builds = view.server.builds(Some(&project.id), branch).await?;
     Ok((head, builds, HashMap::from([(project.id, versions)])))
 }

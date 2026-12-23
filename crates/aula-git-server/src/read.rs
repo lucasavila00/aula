@@ -22,17 +22,17 @@ pub(crate) const ARCHIVE: &str = "refs/archive/";
 /// The state of a draft.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DraftState {
-    /// Its head is not published and not closed.
+    /// It is not published, and its head is not closed.
     Open,
-    /// Its head is a version.
+    /// It is a version. It takes no more commits.
     Published,
-    /// Its head is closed.
+    /// Its head is closed. A push opens it again.
     Closed,
 }
 
 /// The refs of a repository: `main`, the drafts and their archive.
 #[derive(Debug)]
-pub struct Refs(BTreeMap<String, CommitId>);
+pub struct Refs(pub(crate) BTreeMap<String, CommitId>);
 
 impl Refs {
     /// The commit of `main`, or `None` before the first publish.
@@ -50,28 +50,26 @@ impl Refs {
         self.0.iter().filter_map(|(name, commit)| Some((name.strip_prefix(BRANCH)?, commit)))
     }
 
-    /// The state of the draft `draft` with the head `commit`: that of its newest archive ref at this
-    /// head.
-    pub fn state(&self, versions: &[Version], draft: &str, commit: &CommitId) -> DraftState {
-        let start = format!("{ARCHIVE}{draft}/");
-        let archives = || {
-            self.0
-                .iter()
-                .filter(|(_, at)| *at == commit)
-                .filter_map(|(name, _)| name.strip_prefix(&start))
-        };
-        let closed =
-            archives().filter_map(|name| name.strip_prefix("closed-")?.parse::<i64>().ok()).max();
-        let published = archives()
-            .filter_map(|name| name.strip_prefix("published-")?.parse::<usize>().ok())
-            .filter_map(|number| versions.iter().find(|version| version.number == number))
-            .map(|version| version.time)
-            .max();
-        match (closed, published) {
-            (None, None) => DraftState::Open,
-            (closed, published) if closed >= published => DraftState::Closed,
-            _ => DraftState::Published,
+    /// The state of the draft `draft` with the head `commit`.
+    pub fn state(&self, draft: &str, commit: &CommitId) -> DraftState {
+        if self.published(draft).is_some() {
+            return DraftState::Published;
         }
+        let closed = format!("{ARCHIVE}{draft}/closed-");
+        if self.0.iter().any(|(name, at)| at == commit && name.starts_with(&closed)) {
+            return DraftState::Closed;
+        }
+        DraftState::Open
+    }
+
+    /// The newest version that the draft `draft` is, and the head that was published. `None` when the
+    /// draft is not published.
+    pub(crate) fn published(&self, draft: &str) -> Option<(usize, &CommitId)> {
+        let start = format!("{ARCHIVE}{draft}/published-");
+        self.0
+            .iter()
+            .filter_map(|(name, head)| Some((name.strip_prefix(&start)?.parse().ok()?, head)))
+            .max_by_key(|(version, _)| *version)
     }
 
     pub(crate) fn has(&self, name: &str) -> bool {
