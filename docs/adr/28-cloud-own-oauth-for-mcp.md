@@ -4,13 +4,13 @@
 
 aula-cloud is the OAuth authorization server of the MCP clients (Claude Code, claude.ai and others). The OIDC issuer of the company is only the sign-in.
 
-| Part                | Who does it                                                                                        |
-| ------------------- | -------------------------------------------------------------------------------------------------- |
-| Client registration | aula-cloud: dynamic client registration at `/register`.                                            |
-| Client proof        | PKCE with `S256`, for each client, also one with a secret.                                         |
-| Consent             | aula-cloud: the person allows each client before the sign-in.                                      |
-| Sign-in             | The issuer, with the one client of the app and its secret. Its redirect URI is `<app>/callback`.   |
-| Tokens for `/mcp`   | aula-cloud: an access token of 1 hour and a refresh token. A grant lasts 30 days from the sign-in. |
+| Part | Who does it |
+| --- | --- |
+| Client registration | aula-cloud: dynamic client registration at `/register`. |
+| Client proof | PKCE with `S256`, for each client, also one with a secret. |
+| Consent | aula-cloud: the person allows each client before the sign-in. |
+| Sign-in | The issuer, with the one client of the app and its secret. Its redirect URI is `<app>/callback`. |
+| Tokens for `/mcp` | aula-cloud: an access token of 1 hour and a refresh token. A grant lasts 30 days from the sign-in. |
 
 A person connects with the URL only:
 
@@ -24,11 +24,11 @@ The web app keeps its own sign-in at the issuer, with a session cookie. Only the
 
 Each grant keeps the refresh token that the issuer gave at the sign-in. Each refresh of a token of aula-cloud first refreshes at the issuer, and keeps the new refresh token of the issuer.
 
-| The issuer                                                                                 | aula-cloud                                                                            |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Gives new tokens for the app                                                               | Gives new tokens.                                                                     |
+| The issuer | aula-cloud |
+| --- | --- |
+| Gives new tokens for the app | Gives new tokens. |
 | Refuses: the person left the policy, the session was revoked, or its refresh token expired | Refuses the refresh, and deletes the grant and its tokens. The client signs in again. |
-| Is down (a 5xx or no answer)                                                               | Refuses this refresh as `temporarily_unavailable`, and keeps the grant.               |
+| Is down (a 5xx or no answer) | Refuses this refresh as `temporarily_unavailable`, and keeps the grant. |
 
 Two refreshes of the same grant do not run at the same time: an issuer can give a refresh token that works one time only. The server has 64 locks, and the id of the grant selects one: the refreshes of two grants rarely wait for each other. The issuer has 20 seconds to answer; then the refresh is refused as `temporarily_unavailable`, and the grant stays.
 
@@ -38,11 +38,11 @@ Thus a revocation at the issuer cuts a person off within one hour at most: the l
 
 Each refresh gives a new refresh token. Two clients never both keep a sign-in: one of them is a thief.
 
-| The client sends                                                                          | aula-cloud                                                                                           |
-| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| The newest refresh token                                                                  | Gives new tokens.                                                                                    |
+| The client sends | aula-cloud |
+| --- | --- |
+| The newest refresh token | Gives new tokens. |
 | The one before it, less than one minute after its first use, and the new one was not used | Gives new tokens, and ends all the tokens that the grant had. This is a client that lost the answer. |
-| Each other old one                                                                        | Refuses, and deletes the grant and its tokens. The client signs in again.                            |
+| Each other old one | Refuses, and deletes the grant and its tokens. The client signs in again. |
 
 In the second case, the answer that was lost is old from then on. If someone did get it and uses its refresh token, the grant ends.
 
