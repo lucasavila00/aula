@@ -109,7 +109,7 @@ export async function narrate(
   const { voices } = await getCatalogMemoized(capabilities);
   /** The local voice that speaks `voice`: a cloud voice of aula is the voice of aula with `cloud-` before its
    * id. None: the host speaks it. */
-  const localVoice = (voice: string): string | undefined =>
+  const localVoice = (voice: string): string | null | undefined =>
     voice.startsWith("cloud-")
       ? voices.find(({ id, provider }) => provider === "aula" && voice === `cloud-${id}`)?.id
       : voice;
