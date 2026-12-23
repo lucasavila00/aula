@@ -906,6 +906,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // source and no git repository, as after `aula install`: only the commands of remote push it.
     const remote = await remoteGit(bearer, "onboarding");
     await cp(onboardingSource, onboarding, { recursive: true });
+    // Its build passes with a warning, which the published version keeps.
+    await writeFile(join(onboarding, "theme.ts"), warningTheme(1));
     const commands = /^git init [^]*^git push .*$/m.exec(remote.text)?.[0] ?? "";
     expect(commands).not.toBe("");
     const filled = commands.replaceAll("<branch>", "first-week").replace("<the name of the draft>", "your first week");
@@ -1593,7 +1595,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     )[0];
     expect(sourceBuild?.["id"]).toBe(`onboarding@${firstWeek}/1`);
     const copied = await local.rows(
-      `SELECT id, state, site, branch FROM builds WHERE repository = 'onboarding' AND "commit" = '${onboardingMain.commit}'`,
+      `SELECT id, state, site, branch, warnings FROM builds WHERE repository = 'onboarding' AND "commit" = '${onboardingMain.commit}'`,
     );
     expect(copied).toEqual([
       {
@@ -1601,6 +1603,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         state: "passed",
         site: sourceBuild?.["site"],
         branch: "main",
+        warnings: 1,
       },
     ]);
     expect(await local.hasFile(`builds/onboarding@${onboardingMain.commit}/1.json`)).toBe(true);
