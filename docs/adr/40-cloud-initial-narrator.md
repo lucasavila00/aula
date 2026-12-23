@@ -4,4 +4,4 @@ When `aula.json` sets `cloud`, each video must start with a voice that the insta
 
 The default narrator of a language is such a voice: aula speaks it in the build, with no speech server. Thus a video that names no voice builds on each install.
 
-Only the [narration step](32-cloud-narration-made-once-kept-by-cue.md) makes the speech. The lite player in `card.html` plays the saved cues. It can start the video without a request for speech.
+Only the [narration step](32-cloud-narration-made-once-kept-by-cue.md) makes the speech. The lite player plays the saved cues. It can start the video without a request for speech.

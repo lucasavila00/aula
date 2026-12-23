@@ -12,13 +12,13 @@ The page of a video has one pool of Web Workers. It narrates the cues, builds th
 
 Start workers for waiting tasks up to the pool limit. The [player build](06-player-buffer.md) controls how much work it submits. A worker loads a module on demand. Prefer an idle worker that has already run that module to avoid loading another copy.
 
-The [page](../../packages/aula-player/src/pool/page-pool.ts) allows one or two shared workers. It reserves a logical CPU for the page and budgets half the reported device memory when available. Phonon also limits concurrent cues because its first worker can itself use several threads.
+The [page](../../packages/aula-player/src/pool/page-pool.ts) allows one or two shared workers. It reserves a logical CPU for the page and budgets half the reported device memory when available.
 
 Keep idle workers.
 
 ## Dedicated workers
 
-Tasks with the same affinity run in order on one dedicated worker. It keeps its state, takes no other tasks, and is exempt from the shared worker count. The player keeps the build on one worker and the canvas on another. A canvas cannot move between workers.
+Tasks with the same affinity run in order on one dedicated worker. It keeps its state, takes no other tasks, and is exempt from the shared worker count. The player keeps the build on one worker and the canvas on another. A canvas cannot move between workers. The page speaks the cues of the Phonon voices on [one or two more](../../packages/aula-player/src/narrator/page-narrator.ts): each one has a copy of the model, and the first one can itself use several threads.
 
 ## Data and failures
 

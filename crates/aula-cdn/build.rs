@@ -1,9 +1,10 @@
 //! Reads `hosted.tsv`, the manifest of aula's host, into two tables: the files that a registry
-//! names (the rows of the role `engine` at `aula-cdn/<prefix><name>-<hash>.<ext>`, where the hash is
-//! the first 8 hex digits of the SHA-256 of the file), and the SHA-256 of each key. It fails on a bad
-//! manifest: a header that is not the one of `docs/adr/38-asset-host.md`, a row with another
-//! number of columns, a bad SHA-256, size or role, two rows with one key, rows that are not sorted
-//! by key, and two files of the first table with one SHA-256.
+//! names (the rows of the role `engine`: each key is `aula-cdn/<prefix><name>-<hash>.<ext>`, where
+//! the hash is the first 8 hex digits of the SHA-256 of the file), and the SHA-256 of each key. It
+//! fails on a bad manifest: a header that is not the one of `docs/adr/38-asset-host.md`, a row with
+//! another number of columns, a bad SHA-256, size or role, a row of the role `engine` with another
+//! key, two rows with one key, rows that are not sorted by key, and two files of the first table
+//! with one SHA-256.
 
 use std::collections::BTreeSet;
 use std::env;
@@ -14,6 +15,11 @@ use std::path::Path;
 const HEADER: &str = "key\tsha256\tbytes\ttype\tlicense\tsource\trole";
 /// The folder of the files that aula loads, and of the URL path of a CDN file.
 const CDN: &str = "aula-cdn/";
+
+/// The last part of `key`.
+fn file_name(key: &str) -> &str {
+    key.rsplit_once('/').map_or(key, |(_, name)| name)
+}
 
 /// True when `name` is `<name>-<hash>.<ext>`, or `<name>-<hash>` for a file with no extension,
 /// where the hash is the first 8 digits of `sha256`.
@@ -62,12 +68,17 @@ fn main() {
         );
         assert!(key > last.as_str(), "{at}: the rows are not sorted by key, or two have one key");
         last = key.to_owned();
-        let Some(key) = key.strip_prefix(CDN) else { continue };
+        let hosted = key.strip_prefix(CDN);
+        assert!(
+            role != "engine" || (hosted.is_some() && has_hash(file_name(key), sha256)),
+            "{at}: the role of {key} is engine, but the key is not aula-cdn/<prefix><name>-<hash>.<ext>"
+        );
+        let Some(key) = hosted else { continue };
         writeln!(keys, "    ({key:?}, {sha256:?}),").expect("write the table of the keys");
         key_count += 1;
         let (folder, name) =
             key.rsplit_once('/').unwrap_or_else(|| panic!("{at}: the key {key} has no folder"));
-        if role == "engine" && has_hash(name, sha256) {
+        if role == "engine" {
             assert!(named.insert(sha256.to_owned()), "{at}: a second file of the SHA-256 {sha256}");
             let prefix = format!("{folder}/");
             writeln!(

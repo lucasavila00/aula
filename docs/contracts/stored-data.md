@@ -48,7 +48,7 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | `site` | `TEXT` | Yes | `<site id>` of a passed build. It is the link of the commit. |
 | `error` | `TEXT` | Yes | The first line of the error of a build that did not pass. |
 | `warnings` | `INTEGER` | No | The number of the warnings of the check. The result file has their texts. |
-| `pushed_by` | `TEXT` | Yes | The email of the person who pushed, or of the person who retried. It is null for a publish. |
+| `pushed_by` | `TEXT` | Yes | The email of the person who pushed or retried, or the subject from the identity provider. It is null for a publish. |
 | `created_at` | `TEXT` | No | The time of the row, ISO 8601. For a push, it is the time of the push. |
 | `queued_at` | `TEXT` | Yes | The time when the run of the build took it, ISO 8601. |
 | `ended_at` | `TEXT` | Yes | The time when the build ended, ISO 8601. |
@@ -69,7 +69,7 @@ One row for each archived repository.
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `repository` | `TEXT`, primary key | No | `<repository>` |
-| `archived_by` | `TEXT` | No | The email of the person who archived it. |
+| `archived_by` | `TEXT` | No | The email of the person who archived it, or the subject from the identity provider. |
 | `archived_at` | `TEXT` | No | The time, ISO 8601. |
 
 ### `repository_names`
@@ -107,7 +107,7 @@ The starts of the hourly limits. aula-cloud deletes a row when it is older than 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `kind` | `TEXT` | No | `tool`: an MCP tool call. `token`: a call of the tool `remote`, which makes a git token. |
-| `person` | `TEXT` | No | The email of the person. |
+| `person` | `TEXT` | No | The email of the person, or the subject from the identity provider. |
 | `at` | `INTEGER` | No | The time, in milliseconds since 1970-01-01 UTC. |
 
 Index `starts_kind_person_at` on (`kind`, `person`, `at`).
@@ -125,13 +125,13 @@ The sessions of the web app.
 
 ### The tokens
 
-These tables have only the SHA-256 of each secret, code and token of aula-cloud. The comments of the migration files give the meaning of each column.
+These tables have only the SHA-256 of each secret, code and token of aula-cloud. The exception is `oauth_requests.verifier`: the PKCE verifier of a sign-in at the identity provider, as it is. The comments of the migration files give the meaning of each column.
 
 | Table | One row for each | When it ends |
 | --- | --- | --- |
 | `oauth_clients` | MCP client that registered | `expires_at` |
 | `oauth_requests` | Sign-in of an MCP client that is not complete | `expires_at` |
-| `oauth_grants` | Person who allowed an MCP client. It has the refresh token of the issuer, encrypted with a key of the client secret. | 30 days after the sign-in |
+| `oauth_grants` | Person who allowed an MCP client. It has the refresh token of the issuer, encrypted with a key of the client secret. | 10 minutes after the sign-in. When the client uses its code: 30 days after that. |
 | `oauth_refresh_tokens` | Refresh token of an MCP client, also the old ones | With its grant |
 | `oauth_tokens` | Access token of an MCP client | 1 hour |
 | `git_tokens` | Write token of the MCP tool `remote` | 1 hour |

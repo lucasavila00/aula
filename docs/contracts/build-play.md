@@ -4,7 +4,7 @@ The host runs the CLI that the repository pins and serves the site it builds. Th
 
 | Host  | aula of the repository | Works                                                                                                                          |
 | ----- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Newer | Older                  | Yes. A host update does not break the videos that people made before it.                                                       |
+| Newer | Older                  | Yes, when the older aula has a program ([`aulaProgram`](#the-program)). A host update does not break the videos that people made before it. |
 | Older | Newer                  | Yes. A person gets each new aula release (fixes of aula, of `@beff/aula-method`, of the player) without an update of the host. |
 
 Both releases must use the same contract number and support the features the video needs. For example, the host must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
@@ -30,7 +30,7 @@ Each reader accepts only its own contract number (`CONTRACT`, currently `1`). Th
 
 ### The command
 
-After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. If this field is a string, it must match the language of the install. For Brazilian Portuguese, the configuration uses `pt-BR` and cue keys use `pt-br`. The host also reads the `cloud` URL. A repository without it is refused before `aula build`. Each pre-narrator of a video must be a [voice that the install prepares](voices.md), and the initial voice must be a pre-narrator. The pinned CLI interprets the rest of the repository.
+After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. It must be the language of the install. A repository with no `language`, or with another one, is refused before its packages are installed. For Brazilian Portuguese, the configuration uses `pt-BR` and cue keys use `pt-br`. The host also reads the `cloud` URL. A repository without it is refused before `aula build`. Each pre-narrator of a video must be a [voice that the install prepares](voices.md), and the initial voice must be a pre-narrator. The pinned CLI interprets the rest of the repository.
 
 The host runs this command in the repository.
 
@@ -64,7 +64,7 @@ The package.json of `@beff/aula-cli` says how the version runs. The host reads i
 | `aulaProgram` | What the version needs                                                                               |
 | ------------- | ---------------------------------------------------------------------------------------------------- |
 | There         | The `aula` command of the package runs the native program `aula-<version>`, which must be on `PATH`. |
-| Not there     | Nothing more: the package has the whole CLI.                                                         |
+| Not there     | The host cannot run this version. It refuses the build, and says to update `@beff/aula-cli`.         |
 
 ```ts
 /** The field aulaProgram of package.json. */
@@ -177,13 +177,13 @@ The chapter hash is 64 lowercase hexadecimal characters. It is the SHA-256 of al
 /** The metadata file: a union on `result`. */
 type BuildMetadata = BuildBuilt | BuildFailed;
 
-/** The check found errors. The command wrote no site. */
+/** The check found errors, or a thumbnail cannot be drawn. `dist/` can have files: ignore them. */
 interface BuildFailed {
   contract: 1;
   /** The version of the aula CLI that wrote the file. */
   aula: string;
   result: "failed";
-  /** The errors of the check. One or more. */
+  /** The errors of the check or of the thumbnail. One or more. */
   errors: BuildError[];
   /** The warnings of the check. */
   warnings?: BuildWarning[];
@@ -203,7 +203,7 @@ interface BuildBuilt {
   times: { check: number; site: number };
   /** What the site lists. */
   site: BuildSite;
-  /** Each video of the site, in the order of the site. One or more. */
+  /** Each video of the site, in the order of the site. Empty when each video is a draft: the host refuses this build. */
   videos: BuildVideo[];
   /** Each CDN file that a player of this site can load. */
   cdn: BuildCdn[];
