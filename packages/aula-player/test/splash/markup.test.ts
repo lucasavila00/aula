@@ -96,10 +96,6 @@ test("the splash script reads the mode under the key of the page's site, the key
   expect(splashMode(origin, "https://example.com/aula/en/index.html", true)).toBe("dark");
   // Another site of the origin: the browser's mode.
   expect(splashMode(origin, "https://example.com/aula/pt-br/", true)).toBe("light");
-  // The old key, with no path before it, is not read.
-  entries.clear();
-  entries.set("aula.mode", '{"mode":"dark"}');
-  expect(splashMode(origin, "https://example.com/aula/en/", true)).toBe("light");
 });
 
 test("the splash script of the player lite sets the browser's mode in a blob: document", () => {

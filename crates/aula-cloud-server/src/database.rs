@@ -23,9 +23,8 @@ pub async fn open(data: &Path) -> Result<SqlitePool, Failure> {
     match sqlx::migrate!().run(&database).await {
         Err(error @ (MigrateError::VersionMismatch(_) | MigrateError::VersionMissing(_))) => {
             Err(format!(
-                "another version of aula-cloud made the tables of the database. Reset the install (new, empty \
-                 volumes): https://github.com/lucasavila00/aula/blob/main/docs/cloud/install.md#reset-the-install \
-                 ({error})"
+                "the database is of another version of aula-cloud: start the server with new, empty volumes \
+                 `data` and `builds` ({error})"
             )
             .into())
         }

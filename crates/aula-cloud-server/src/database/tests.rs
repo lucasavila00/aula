@@ -1,7 +1,7 @@
 use super::open;
 
 #[tokio::test]
-async fn a_database_with_the_tables_of_another_version_says_to_reset_the_install() {
+async fn a_database_with_the_tables_of_another_version_says_to_start_with_empty_volumes() {
     for change in [
         // Another text of the file.
         "UPDATE _sqlx_migrations SET checksum = x'00'",
@@ -16,6 +16,6 @@ async fn a_database_with_the_tables_of_another_version_says_to_reset_the_install
         sqlx::raw_sql(change).execute(&database).await.unwrap();
         database.close().await;
         let error = open(folder.path()).await.unwrap_err().to_string();
-        assert!(error.contains("Reset the install"), "{error}");
+        assert!(error.contains("start the server with new, empty volumes `data` and `builds`"), "{error}");
     }
 }
