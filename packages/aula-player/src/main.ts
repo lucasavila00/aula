@@ -11,7 +11,8 @@ import { createBrowserHistory } from "@beff/aula-player";
 import { mountPages } from "./pages/mount.tsx";
 import { pageHost } from "./host-data.ts";
 import { pageData } from "./page-data.ts";
-import { frameHost, webApp } from "./frame-host.ts";
+import { frameHost, webAppOf } from "./frame-host.ts";
+import { browserMode } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 import { siteFiles } from "./site-bundle.ts";
 import { siteRoot } from "./route.ts";
@@ -34,6 +35,8 @@ const data = pageData(document);
 /** The host data of a site on aula-cloud, read one time now (src/host-data.ts). */
 const host =
   data.host.kind === "cloud" ? pageHost(async (url) => (await download(url)).text(), data.host.data, root) : null;
+/** The web app at an origin, on aula-cloud: the page listens to it from now. */
+const webAppAt = webAppOf(window);
 
 const files = siteFiles(
   async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),
@@ -61,6 +64,7 @@ const handlerOf = async (): Promise<PlayerEventHandler | null | undefined> => {
 // (`keepRestoredScroll` of aula-player's router.tsx).
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform; its audio constructors take no null, the platform's callers pass null for absent options, which the constructors read as absent
 const platform = window as unknown as Platform;
+const webApp = host == null ? null : webAppAt((await host).app);
 const app = await createApp(platform, {
   page: "full",
   files: { files: () => files },
@@ -79,7 +83,8 @@ const app = await createApp(platform, {
   },
   isolated: crossOriginIsolated,
   events: await handlerOf(),
-  webApp: host == null ? null : webApp(window, (await host).app),
+  webApp,
+  mode: webApp?.mode ?? browserMode(window),
 });
 const router = siteRouter(app.shell, root, createBrowserHistory(), window);
 app.start(appRouter(router), startsPlaying(window, root.href));

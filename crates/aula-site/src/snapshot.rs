@@ -86,14 +86,18 @@ pub fn paragraph_at(video: &SnapshotVideo, chapter: &str, number: usize) -> Opti
     Some(paragraph.text)
 }
 
-/// Each paragraph of `video`, in order, with its place.
-pub fn paragraphs(video: &SnapshotVideo) -> impl Iterator<Item = (Place, String)> {
-    video.chapters.iter().enumerate().flat_map(|(chapter, one)| {
-        let paragraphs = paragraphs_of(&one.items).into_iter().enumerate();
-        paragraphs.map(move |(index, Paragraph { seconds, text })| {
-            (Place { chapter, number: index + 1, seconds }, text)
-        })
-    })
+/// The paragraphs of the narration of a video, in order: the place and the text of each.
+#[must_use]
+pub fn paragraphs(video: &SnapshotVideo) -> Vec<(Place, String)> {
+    let mut all = Vec::new();
+    for (chapter, one) in video.chapters.iter().enumerate() {
+        for (index, Paragraph { seconds, text }) in
+            paragraphs_of(&one.items).into_iter().enumerate()
+        {
+            all.push((Place { chapter, number: index + 1, seconds }, text));
+        }
+    }
+    all
 }
 
 /// The place in `video` of a paragraph that was the paragraph `number` of the chapter `chapter`: the
@@ -105,8 +109,8 @@ pub fn find_paragraph(
     number: usize,
     text: &str,
 ) -> Option<Place> {
-    let found = paragraphs(video).filter(|(_, one)| one == text).map(|(place, _)| place);
-    found.min_by_key(|place| {
+    let found = paragraphs(video).into_iter().filter(|(_, said)| said == text);
+    found.map(|(place, _)| place).min_by_key(|place| {
         (video.chapters[place.chapter].id != chapter, place.number.abs_diff(number))
     })
 }

@@ -25,7 +25,7 @@ use url::{Url, form_urlencoded};
 
 use super::MOST_BYTES;
 use super::client::is_loopback;
-use crate::answer::{Failure, found, text};
+use crate::answer::{Failure, found};
 use crate::issuer::{Issuer, Refused};
 use crate::pages::{PAGES, WebApp};
 use crate::sealed::{self, Use};
@@ -125,7 +125,7 @@ pub async fn authorize(
                 answer.headers_mut().extend(headers);
                 Ok(answer)
             }
-            Err(stopped) => stop(stopped),
+            Err(stopped) => stop(&server, stopped),
         };
     }
     let Ok(body) = to_bytes(body, MOST_BYTES).await else {
@@ -134,7 +134,9 @@ pub async fn authorize(
     let form = str::from_utf8(&body).ok();
     let handle = parameter(form, "handle").unwrap_or_default();
     let allowed = parameter(form, "decision").as_deref() == Some("allow");
-    decide(&server, &parts.headers, &handle, allowed).await.or_else(stop)
+    decide(&server, &parts.headers, &handle, allowed)
+        .await
+        .or_else(|stopped| stop(&server, stopped))
 }
 
 /// Starts the sign-in that a client asks for: the consent page, and the cookie of the browser.
@@ -263,7 +265,7 @@ pub async fn callback(
     headers: &HeaderMap,
     query: Option<&str>,
 ) -> Result<Response, Failure> {
-    signed_in(server, headers, query).await.or_else(stop)
+    signed_in(server, headers, query).await.or_else(|stopped| stop(server, stopped))
 }
 
 async fn signed_in(
@@ -295,7 +297,7 @@ async fn signed_in(
     };
     let started = match server.start(&code, &verifier).await? {
         Ok(started) => started,
-        Err(Refused(reason)) => return Ok(text(StatusCode::FORBIDDEN, reason)),
+        Err(Refused(reason)) => return Ok(server.web_app.say(StatusCode::FORBIDDEN, &reason)),
     };
     let (code, now) = (random()?, now()?);
     let (kept_code, code_ends) = (id_of(&code), now + STEP_SECONDS);
@@ -374,14 +376,14 @@ fn step_cookie(key: &str, value: &str, seconds: i64) -> Result<HeaderValue, Fail
     Ok(HeaderValue::try_from(text)?)
 }
 
-fn stop(stopped: Stopped) -> Result<Response, Failure> {
+fn stop(server: &Server, stopped: Stopped) -> Result<Response, Failure> {
     match stopped {
         Stopped::Client(url) => found(&url),
         Stopped::Person(reason) => {
             let again = format!("{reason}: start the sign-in again in the MCP client");
-            Ok(text(StatusCode::BAD_REQUEST, again))
+            Ok(server.web_app.say(StatusCode::BAD_REQUEST, &again))
         }
-        Stopped::Late => Ok(text(
+        Stopped::Late => Ok(server.web_app.say(
             StatusCode::BAD_REQUEST,
             "The sign-in took more than 10 minutes, or it started in another browser. Start it again.",
         )),

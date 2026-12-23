@@ -256,10 +256,10 @@ pub async fn write_comment(
     let commit = CommitId::parse(&commit).filter(|commit| version_at(&versions, commit).is_some());
     let commit = commit.ok_or_else(|| bad("a comment is on a published version"))?;
     let number = whole(number).ok_or_else(|| bad("number is the number of a sentence"))?;
-    let person = view.user();
+    let by = Actor::web(view.user());
     let comment =
-        NewComment { commit: &commit, video: &video, chapter: &chapter, number, text, person };
-    if !app.server.write_comment(&project, comment).await? {
+        NewComment { commit: &commit, video: &video, chapter: &chapter, number, text, by };
+    if app.server.write_comment(&project, comment).await?.is_none() {
         return Err(missing("the version has no such sentence"));
     }
     Ok(redirect(back))

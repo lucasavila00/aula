@@ -4,7 +4,7 @@ The host runs the CLI that the repository pins and serves the site it builds. Th
 
 | Host  | aula of the repository | Works                                                                                                                          |
 | ----- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Newer | Older                  | Yes. A host update does not break the videos that people made before it. |
+| Newer | Older                  | Yes. A host update does not break the videos that people made before it.                                                       |
 | Older | Newer                  | Yes. A person gets each new aula release (fixes of aula, of `@beff/aula-method`, of the player) without an update of the host. |
 
 Both releases must use the same contract number and support the features the video needs. For example, the host must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
@@ -71,10 +71,10 @@ interface AulaProgram {
 
 The program is in the release `v<version>` of aula on GitHub: `https://github.com/lucasavila00/aula/releases/download/v<version>/<file>`. `<version>` must be exactly `x.y.z`, with an optional prerelease.
 
-| File | What it is |
-| --- | --- |
+| File                                                                                              | What it is                                                                                                                              |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `aula-<version>-<system>.tar.gz`, where the system is `linux-x64`, `linux-arm64` or `macos-arm64` | An archive with the program `aula-<version>`, and the folder `aula-<version>-licenses` with the licenses of all that is in the program. |
-| `SHA256SUMS` | One line for each archive: its SHA-256 in lowercase hexadecimal, two spaces and its name. |
+| `SHA256SUMS`                                                                                      | One line for each archive: its SHA-256 in lowercase hexadecimal, two spaces and its name.                                               |
 
 The host checks the SHA-256 of the archive before it uses the program. A build fails when a file is not there or has another SHA-256.
 
@@ -134,11 +134,11 @@ aula narrate missing.json out --narrator-url http://narration
 
 The CLI checks every requested hash. The field `prepare` of the voice in the [catalogue](voices.md#who-speaks-a-voice) gives what it does then:
 
-| `prepare` | What the CLI does |
-| --- | --- |
-| `engine` | It speaks the cue itself. |
-| `server` | It asks the host for the speech of each sentence, and adds the word times. |
-| None | It stops with the error `aula narrate cannot prepare <id>`. |
+| `prepare` | What the CLI does                                                          |
+| --------- | -------------------------------------------------------------------------- |
+| `engine`  | It speaks the cue itself.                                                  |
+| `server`  | It asks the host for the speech of each sentence, and adds the word times. |
+| None      | It stops with the error `aula narrate cannot prepare <id>`.                |
 
 For the speech of a sentence, the CLI sends its UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The voice ID is URL-encoded, with its slash. The CLI sends each sentence of each cue of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its words of `plain` that are not empty, with one space between them. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
 
@@ -373,6 +373,7 @@ A player in a frame and the page that shows it send messages with `postMessage`.
 | `aula-file-missing` | Each player      | The page that shows it      | A file did not load. The page can get a new version of itself or of the player.   |
 | `aula-comment`      | The full player  | The web app of aula-cloud   | A person pressed the comment button. The player stopped and left full screen.     |
 | `aula-go`           | The web app      | The full player             | Move to the start of a sentence. The player does not start and does not stop.     |
+| `aula-mode` | The web app | The full player | The page is in light or dark mode. |
 
 ```ts
 /** A message of a player to the page that shows it in a frame. */
@@ -398,13 +399,24 @@ interface PlayerComment {
   at: Sentence;
 }
 
-/** A message of the page that shows a player in a frame to the player. */
-interface PageMessage {
-  /** The contract that the page follows. */
+/** A message of the page that shows a player in a frame to that player. */
+type PageMessage = PageGo | PageMode;
+
+/** Move to the start of a sentence. */
+interface PageGo {
+  /** The contract that the web app follows. */
   contract: 2;
   type: "aula-go";
   /** The sentence to move to. */
   at: Sentence;
+}
+
+/** The page is in this mode: the player shows in it too. */
+interface PageMode {
+  /** The contract that the web app follows. */
+  contract: 2;
+  type: "aula-mode";
+  mode: "light" | "dark";
 }
 
 /** The place of a sentence in a video. A sentence is a paragraph of narration. */
@@ -422,6 +434,7 @@ Examples:
 { "contract": 2, "type": "aula-file-missing", "file": "pool-worker-3f9a1c2b.js" }
 { "contract": 2, "type": "aula-comment", "second": 64.2, "at": { "chapter": 2, "number": 3 } }
 { "contract": 2, "type": "aula-go", "at": { "chapter": 2, "number": 3 } }
+{ "contract": 2, "type": "aula-mode", "mode": "dark" }
 ```
 
 #### Who sends it
@@ -459,3 +472,14 @@ The frame runs the code of a video, so it can send any message. The receiver ign
 For `aula-go`, the full player shows the video at the start of the sentence. If the video does not have the sentence, or the player does not have the video yet, it does not move.
 
 When the web app has a new version, the browser loads its page in full. The video starts from its start. When the version is the same, the page and the frame do not change.
+
+### The mode of the page
+
+On a page of aula-cloud, the full player has the mode of the web app: light or dark. It has no setting **Appearance** there.
+
+| When                                      | How the web app gives the mode                                                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| At the start, before the first paint      | The name of the frame: `aula-mode-light` or `aula-mode-dark`. The player reads `window.name`.                |
+| At each change, and when the frame loaded | The message [`aula-mode`](#the-messages-of-a-player-in-a-frame). |
+
+A video whose theme forces a mode (`theme.mode`) keeps it. The lite player follows the browser, and listens to no message.

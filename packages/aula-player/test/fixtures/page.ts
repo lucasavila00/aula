@@ -12,6 +12,7 @@ import { PAGE_DATA_ID } from "aula-engine";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
 
 import { markup } from "../../src/markup.ts";
+import { browserMode } from "../../src/page-mode.ts";
 import { getSideMemoized } from "../../src/page-views.ts";
 import { mountPages } from "../../src/pages/mount.tsx";
 import type { Player } from "../../src/player.ts";
@@ -171,6 +172,8 @@ export function pageShell(
     },
     blobUrl: () => Promise.resolve(`still:${String((painted.count += 1))}`),
   });
+  const view = document.defaultView;
+  if (view == null) throw new Error("the document has no window");
   const page = new Page(
     document,
     given ?? outside,
@@ -181,6 +184,7 @@ export function pageShell(
     voices ?? pageVoices(language),
     null,
     "full",
+    browserMode(view),
   );
   page.catalog(CATALOG);
   page.wire(fakePlayer, () => undefined);

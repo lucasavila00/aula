@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT video, \"commit\", created_by, platform, archived_at FROM comments\n               WHERE id = ? AND project = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "video",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "comments",
+            "name": "video"
+          }
+        }
+      },
+      {
+        "name": "commit",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "comments",
+            "name": "commit"
+          }
+        }
+      },
+      {
+        "name": "created_by",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "comments",
+            "name": "created_by"
+          }
+        }
+      },
+      {
+        "name": "platform",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "comments",
+            "name": "platform"
+          }
+        }
+      },
+      {
+        "name": "archived_at",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "comments",
+            "name": "archived_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "ecafd24281e5c2b53da239f396057e43d6f4b5294bf7abdd63ced5722ec8294d"
+}

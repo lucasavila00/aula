@@ -1459,6 +1459,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const full = page.frameLocator("iframe");
     const player = full.locator("main");
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    // The web app has the setting of the mode, for its pages and for the player in them.
+    await press(full.getByRole("button", { name: "Settings" }), full);
+    await expect(full.getByRole("menuitem", { name: /^Captions/ })).toBeVisible();
+    await expect(full.getByRole("menuitem", { name: /^Appearance/ })).toHaveCount(0);
+    await press(full.getByRole("button", { name: "Settings" }), full);
     const openVoices = async (frame: FrameLocator) => {
       await press(frame.getByRole("button", { name: "Settings" }), frame);
       await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
@@ -2530,9 +2535,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(await page.locator("iframe").getAttribute("src")).toBe(frame);
 
     // More comments than the window can show: the player keeps its size, and the page scrolls to the last one.
-    await local.run(`INSERT INTO comments (id, project, video, chapter, number, sentence, "commit", text, created_by, created_at)
+    await local.run(`INSERT INTO comments (id, project, video, chapter, number, sentence, "commit", text, created_by, platform, created_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 20)
-       SELECT 'many-' || i, project, video, chapter, number, sentence, "commit", 'Comment ' || i, created_by, created_at
+       SELECT 'many-' || i, project, video, chapter, number, sentence, "commit", 'Comment ' || i, created_by, platform, created_at
        FROM comments, k WHERE text = 'Say what equity is.'`);
     await page.reload();
     const rows = comments.getByRole("listitem");

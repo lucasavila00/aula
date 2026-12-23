@@ -45,6 +45,7 @@ import { createApp, type Platform } from "./services.ts";
 import type { SettingStore } from "./settings.ts";
 import { siteFiles } from "./site-bundle.ts";
 import { liteStart, pageHost } from "./host-data.ts";
+import { browserMode } from "./page-mode.ts";
 import { uiStrings } from "./ui-catalog/index.ts";
 
 /** Shows the error screen of `error` at `place`. */
@@ -165,6 +166,7 @@ const app = await createApp(platform, {
   caches: null,
   isolated: false,
   events,
+  mode: browserMode(window),
 });
 // The app's handler takes each error from now.
 removeEventListener("error", early);

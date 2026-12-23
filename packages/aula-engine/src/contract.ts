@@ -73,8 +73,7 @@ export function readPlayerMessage(value: unknown): PlayerMessage | null | undefi
   return message.success ? message.data : null;
 }
 
-/** The message `value` of the page that shows a player in a frame, when it is one of this contract,
- * else null. */
+/** The message `value` of the page that shows a player in a frame, when it is one of this contract, else null. */
 export function readPageMessage(value: unknown): PageMessage | null | undefined {
   if (contractOf(value) !== CONTRACT) return null;
   const message = Parsers.PageMessage.safeParse(value);

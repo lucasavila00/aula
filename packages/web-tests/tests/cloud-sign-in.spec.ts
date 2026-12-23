@@ -88,10 +88,10 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
 
     // A callback that this browser did not ask for.
     const foreign = await get("/callback?code=a&state=b", { Cookie: "aula-login=c.d./" });
-    expect([foreign.status, await foreign.text()]).toEqual([
-      400,
-      "The sign-in took more than 10 minutes, or it started in another browser. Start it again.\n",
-    ]);
+    expect(foreign.status).toBe(400);
+    expect(await foreign.text()).toContain(
+      "The sign-in took more than 10 minutes, or it started in another browser. Start it again.",
+    );
 
     await page.goto(`${APP}${PAGE}`);
     await page.locator("#username").fill("alice");
@@ -238,10 +238,10 @@ test("a person signs in at an issuer with no sign-out page", async () => {
 
   client = "another-app";
   const refused = await signedIn("/");
-  expect([refused.status, await refused.text()]).toEqual([
-    403,
-    `the token of ${issuer.url} is not for ${APP}: give the client ${CLIENT_ID} this audience\n`,
-  ]);
+  expect(refused.status).toBe(403);
+  expect(await refused.text()).toContain(
+    `the token of ${issuer.url} is not for ${APP}: give the client ${CLIENT_ID} this audience`,
+  );
 
   client = CLIENT_ID;
   const cookie = (await signedIn("/")).headers.getSetCookie()[0]?.split(";")[0] ?? "";

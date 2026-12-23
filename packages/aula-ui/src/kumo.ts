@@ -15,6 +15,7 @@ export const KUMO_BODY = [
   "[--color-kumo-elevated:var(--aula-page-elevated)]",
   "[--color-kumo-tint:var(--aula-page-hover)]",
   "[--color-kumo-line:var(--aula-page-line)]",
+  "[--color-kumo-control:var(--aula-page-bg)]",
   "[--text-color-kumo-default:var(--aula-page-fg)]",
   "[--text-color-kumo-subtle:var(--aula-page-fg-2)]",
   "[--color-kumo-danger:var(--aula-error)]",

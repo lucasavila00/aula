@@ -124,6 +124,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     site.voices,
     null,
     capabilities.page.player,
+    capabilities.page.mode,
   );
   page.showView("video");
   // The kept settings (#1024), read once before the first build.

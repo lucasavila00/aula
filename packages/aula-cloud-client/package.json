@@ -6,7 +6,8 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    ".": "./src/pages.tsx"
+    ".": "./src/pages.tsx",
+    "./appearance": "./src/appearance.ts"
   },
   "scripts": {
     "prepare": "beff -p beff.json",

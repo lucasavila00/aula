@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use url::form_urlencoded;
 
-use crate::answer::{Failure, found, text};
+use crate::answer::{Failure, found};
 use crate::issuer::{Issuer, Refused};
 use crate::oauth;
 use crate::pages::WebApp;
@@ -77,14 +77,14 @@ pub async fn callback(
     if let Some(error) = parameter(query, "error") {
         let issuer = &server.settings.issuer;
         let reason = format!("the sign-in at {issuer} failed: {error}");
-        return Ok(text(StatusCode::FORBIDDEN, reason));
+        return Ok(server.web_app.say(StatusCode::FORBIDDEN, &reason));
     }
     let Some(code) = parameter(query, "code") else {
-        return Ok(text(StatusCode::BAD_REQUEST, "the issuer gave no code"));
+        return Ok(server.web_app.say(StatusCode::BAD_REQUEST, "the issuer gave no code"));
     };
     let started = match server.start(&code, &login.verifier).await? {
         Ok(started) => started,
-        Err(Refused(reason)) => return Ok(text(StatusCode::FORBIDDEN, reason)),
+        Err(Refused(reason)) => return Ok(server.web_app.say(StatusCode::FORBIDDEN, &reason)),
     };
     let session = random()?;
     let mut change = server.database.begin().await?;
@@ -118,7 +118,7 @@ pub async fn sign_out(app: WebApp, request: Request, _: SignOut) -> Result<Reply
 pub async fn signed_out(State(server): State<Arc<Server>>) -> Response {
     let app = &server.settings.app.url;
     let message = format!("You signed out of aula-cloud. To sign in again, open {app}/");
-    text(StatusCode::OK, message)
+    server.web_app.say(StatusCode::OK, &message)
 }
 
 impl Server {

@@ -32,6 +32,7 @@ export const PAGE_TOKENS = {
     "--aula-accent": "#0b57d0", // 6.39:1; 5.3:1 on accent-soft
     "--aula-accent-fill": "#0b57d0", // white text on it 6.39:1: the primary button
     "--aula-error": "#b3261e",
+    "--aula-warning": "#8a4b00", // 6.8:1; 5.98:1 on the tint of a badge
     "--aula-stage": STAGE,
     "--splash-mark": "#c7c7cc",
   },
@@ -46,6 +47,7 @@ export const PAGE_TOKENS = {
     "--aula-accent": "#8ab4f8", // 8.76:1; 7.1:1 on accent-soft
     "--aula-accent-fill": "#0b57d0", // the light accent: white text on the dark accent is 2.11:1
     "--aula-error": "#f2b8b5", // 10.8:1: #b3261e is 2.8:1 here
+    "--aula-warning": "#ff8904", // 7.9:1
     "--aula-stage": STAGE,
     "--splash-mark": "#5f6368",
   },

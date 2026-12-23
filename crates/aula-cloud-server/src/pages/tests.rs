@@ -50,6 +50,7 @@ impl Install {
             version: "1.10.0".to_owned(),
             commit: "f".repeat(40),
             document: "<html><!--page--></html>".to_owned(),
+            message: "<!--message-->\n".to_owned(),
             card: String::new(),
         };
         let one = NonZeroU32::MIN;
@@ -1009,7 +1010,7 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     };
     let not_own = |id: &str| {
         format!(
-            "archive refused: the thread {id} has a message that you did not write: you can archive only what you wrote for the same person"
+            "archive refused: the thread {id} has a text that you did not write: you can archive only what you wrote for the same person"
         )
     };
 
@@ -1040,7 +1041,7 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
         assert_eq!(archive("ana", one).await, not_own(one));
         write("thread/write", json!({ "thread": one, "does": "close" })).await;
     }
-    let why = "archive refused: the project has no thread 3f2a91c4: give an id that threads gives";
+    let why = "archive refused: the project has no comment and no thread 3f2a91c4: give an id that comments or threads gives";
     assert_eq!(archive("ana", "3f2a91c4").await, why);
 
     // It archives the thread of its mistake. Nothing is deleted.
@@ -1074,6 +1075,136 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
         install.tool("threads", json!({ "address": "finance", "branch": "ana/homework" })).await;
     assert_eq!(open["structuredContent"]["threads"]["total"], 0);
     assert_eq!(publish().await, (StatusCode::SEE_OTHER, json!(PAGE)));
+}
+
+/// The agent of Ana writes a comment on a published video for her, by the words of the sentence or by its time,
+/// and archives it. It cannot archive a comment of a person.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_writes_a_comment_and_archives_only_its_own() {
+    const VIDEO: &str = "/r/finance/bonds/";
+    const PAYS: &str = "The bank pays interest on 100.";
+    const AGAIN: &str = "The bank pays interest on 110.";
+    let install = Install::with(|settings| {
+        settings.limits.tool_calls_per_person_per_hour = NonZeroU32::MAX;
+    })
+    .await;
+    install.agent().await;
+    install.finance().await;
+    let call = async |token: &str, tool: &str, more: Value| {
+        let mut input = json!({ "address": "finance" });
+        input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        let answer = install.tool_of(token, tool, input).await;
+        answer["content"][0]["text"].as_str().unwrap().to_owned()
+    };
+    let write = async |more: Value| {
+        let mut input = json!({ "video": "bonds", "text": " Too fast. " });
+        input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        call("ana", "write_comment", input).await
+    };
+    let no = |why: &str| format!("write_comment refused: {why}");
+    let first = install.commit("ana/first", "first");
+    let none = no("the project has no published version");
+    assert_eq!(write(json!({ "seconds": 3 })).await, none);
+    let day = "2026-12-01T10:00:00.000Z";
+    let chapters = json!([chapter("one", PAYS), chapter("two", AGAIN)]);
+    install.passed("ana/first", &first, day, chapters).await;
+    let publish =
+        json!({ "address": "finance", "branch": "ana/first", "commit": first, "base": "none" });
+    assert_eq!(install.act("draft/publish", publish).await.0, StatusCode::SEE_OTHER);
+    let comments = async || install.page(VIDEO).await.1["comments"].take();
+
+    // What names no sentence. The title card is 2.5 s, a chapter is 4.5 s, and a sentence starts after 0.5 s.
+    let choose = "give words of only one of these sentences, or its time";
+    let both = format!("{choose}\n  3.0 s: {PAYS:?}\n  7.5 s: {AGAIN:?}");
+    let one = no("give sentence or seconds, one of the two");
+    let at = no(&format!("the narrator says no sentence at this time: {both}"));
+    for (more, why) in [
+        (json!({}), one.clone()),
+        (json!({ "sentence": "110", "seconds": 8 }), one),
+        (json!({ "sentence": "110", "text": " " }), no("a comment needs a text")),
+        (
+            json!({ "sentence": "110", "video": "loans" }),
+            no("the published version has no video loans"),
+        ),
+        (
+            json!({ "sentence": "120" }),
+            no(&format!("no sentence of the video has these words: {both}")),
+        ),
+        (
+            json!({ "sentence": "the bank  pays" }),
+            no(&format!("more than one sentence of the video has these words: {both}")),
+        ),
+        (json!({ "seconds": 1 }), at.clone()),
+        (json!({ "seconds": 12 }), at),
+    ] {
+        assert_eq!(write(more).await, why);
+    }
+    assert_eq!(comments().await, json!([]));
+
+    // By the time, and by the words.
+    let said = write(json!({ "seconds": 7.5 })).await;
+    let by_time = comments().await[0].clone();
+    let mistake = by_time["id"].as_str().unwrap().to_owned();
+    assert_eq!(said, format!("Wrote the comment {mistake} on the sentence at 7.5 s: {AGAIN:?}"));
+    assert_eq!(
+        (&by_time["person"], &by_time["platform"], &by_time["text"], &by_time["sentence"]),
+        (&json!(ANA), &json!("mcp"), &json!("Too fast."), &json!(AGAIN))
+    );
+    write(json!({ "sentence": "Interest on 100" })).await;
+    assert_eq!(comments().await[0]["sentence"], PAYS);
+
+    // It archives its comment. The agent of Bruno cannot.
+    let archive = async |token: &str, id: &str| call(token, "archive", json!({ "id": id })).await;
+    let not_own = |id: &str| {
+        format!(
+            "archive refused: the comment {id} has a text that you did not write: you can archive only what you wrote for the same person"
+        )
+    };
+    let fixes = json!({ "branch": "ana/fix", "comments": [mistake] });
+    let fix = install.commit("ana/fix", "fix");
+    install.passed("ana/fix", &fix, day, json!([chapter("one", PAYS)])).await;
+    call("ana", "fixes", fixes.clone()).await;
+    assert_eq!(archive("bruno", &mistake).await, not_own(&mistake));
+    assert_eq!(archive("ana", &mistake).await, format!("Archived the comment {mistake}."));
+    let why = format!("archive refused: the comment {mistake} is archived already");
+    assert_eq!(archive("ana", &mistake).await, why);
+
+    // No list has it, and the draft gives no warning for it.
+    let left = comments().await;
+    assert_eq!((left.as_array().unwrap().len(), &left[0]["sentence"]), (1, &json!(PAYS)));
+    let open = install.tool("comments", json!({ "address": "finance" })).await;
+    assert_eq!(open["structuredContent"]["comments"]["total"], 1);
+    let (_, draft) = install.page("/projects/finance/drafts/ana/fix").await;
+    assert_eq!((&draft["fixes"], &draft["removed"]), (&json!([]), &json!([])));
+    assert!(call("ana", "fixes", fixes).await.contains("the project has no comment"));
+
+    // Ana writes one on the page: her agent cannot archive it.
+    let main =
+        install.server.open_project(install.server.project_at("finance").await.unwrap().unwrap());
+    let main = main.unwrap().unwrap().refs.main().unwrap().to_string();
+    let body = json!({ "address": "finance", "video": "bonds", "commit": main, "back": VIDEO,
+        "chapter": "two", "number": 1, "text": "Wrong." });
+    assert_eq!(install.act("comment/write", body).await.0, StatusCode::SEE_OTHER);
+    let of_ana = comments().await[1].clone();
+    assert_eq!(of_ana["platform"], "web");
+    let of_ana = of_ana["id"].as_str().unwrap();
+    assert_eq!(archive("ana", of_ana).await, not_own(of_ana));
+
+    let (_, props) = install.page("/activity").await;
+    let rows: Vec<_> = props["activity"]["items"].as_array().unwrap()[..4]
+        .iter()
+        .map(|item| (item["platform"].as_str().unwrap(), item["text"].as_str().unwrap()))
+        .collect();
+    let commented = "commented on the video Bonds in finance";
+    assert_eq!(
+        rows,
+        [
+            ("web", commented),
+            ("mcp", "archived a comment on the video Bonds in finance"),
+            ("mcp", commented),
+            ("mcp", commented),
+        ]
+    );
 }
 
 /// Only an open draft counts, the same on the home page and on each tab of the project.

@@ -1634,6 +1634,7 @@ const comment = (id: string, person: string, text: string, sentence: string): Co
   chapter: "interest-on-interest",
   sentence,
   text,
+  platform: "web",
   person,
   time: "2026-12-21T10:02:00.000Z",
 });
@@ -1713,7 +1714,7 @@ const showNumber = comment(
 const VIDEO_COMMENTS: readonly VideoComment[] = [
   { ...tooFast, place: null, fixed: false },
   { ...wrongSum, place: { chapter: wrongSum.chapter, number: 2, seconds: 62.4 }, fixed: false },
-  { ...showNumber, place: { chapter: "why-time-matters", number: 1, seconds: 247.1 }, fixed: false },
+  { ...showNumber, platform: "mcp", place: { chapter: "why-time-matters", number: 1, seconds: 247.1 }, fixed: false },
 ];
 /** A video with three comments: the first one lost its sentence. */
 export const videoComments: VideoProps = { ...videoTypical, comments: VIDEO_COMMENTS };

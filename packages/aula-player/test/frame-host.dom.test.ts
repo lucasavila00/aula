@@ -1,0 +1,41 @@
+import { expect, test } from "vitest";
+
+import { webAppOf } from "../src/frame-host.ts";
+
+test("the first mode of the frame is the one before the player draws, with no message of the web app", () => {
+  const root = document.documentElement;
+  root.setAttribute("data-mode", "dark");
+  const page = document.defaultView;
+  if (page == null) throw new Error("the document has no window");
+  const webAppAt = webAppOf(page);
+  root.setAttribute("data-mode", "light");
+  const shown: string[] = [];
+  webAppAt("https://app.test").mode.watch((mode) => shown.push(mode));
+  expect(shown).toEqual(["dark"]);
+  root.removeAttribute("data-mode");
+});
+
+test("the messages before the origin is known count, and a message of another origin does nothing", () => {
+  const page = document.defaultView;
+  if (page == null) throw new Error("the document has no window");
+  const from = (origin: string, message: object): void => {
+    page.dispatchEvent(new page.MessageEvent("message", { source: page.parent, origin, data: message }));
+  };
+  const at = { chapter: 1, number: 2 };
+  const [dark, go] = [
+    { contract: 2, type: "aula-mode", mode: "dark" },
+    { contract: 2, type: "aula-go", at },
+  ];
+  const webAppAt = webAppOf(page);
+  from("https://app.test", dark);
+  from("https://app.test", go);
+  from("https://other.test", { ...dark, mode: "light" });
+  const app = webAppAt("https://app.test");
+  const heard: unknown[] = [];
+  app.mode.watch((mode) => heard.push(mode));
+  app.onGo((sentence) => heard.push(sentence));
+  from("https://other.test", go);
+  from("https://app.test", go);
+  from("https://app.test", { ...dark, mode: "light" });
+  expect(heard).toEqual(["dark", at, "light"]);
+});
