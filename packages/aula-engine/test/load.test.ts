@@ -2,13 +2,7 @@ import { expect, test } from "vitest";
 
 import { CORE } from "../src/capability.ts";
 import { browserFiles } from "../src/files.ts";
-import {
-  getEngine,
-  getEngineMemoized,
-  engineClient,
-  getEngineModulesMemoized,
-  textEngine,
-} from "../src/load.ts";
+import { getEngine, getEngineMemoized, engineClient, getEngineModulesMemoized, textEngine } from "../src/load.ts";
 import { memoryStorage } from "../src/run-storage.ts";
 import { runUserCode } from "../src/user-code.ts";
 import { countingAssets } from "./fixtures/assets.ts";

@@ -152,7 +152,7 @@ test("a Portuguese cue has the words that its G2P guesses, and no word of the En
   // not sure of.
   expect(lines("O Vrelkin de GB roda o nginx às 3:00.", "pt-br")).toEqual([
     "unknown Vrelkin: vɾˈɛwki",
-    "unsure nginx: ˌẽʤĩˈɛks".normalize("NFD"),
+    "unsure nginx: nʤĩˈɛks".normalize("NFD"),
   ]);
   expect(lines("O café e o pão estão na mesa.", "pt-br")).toEqual([]);
 });
