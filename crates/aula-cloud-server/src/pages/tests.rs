@@ -133,7 +133,7 @@ impl Install {
             "narrators": { "bonds": { "narrator": "nova", "preNarrators": [] } },
             "preparedVoices": [],
             "snapshot": { "aula": "1.9.0", "videos": [
-                { "id": "bonds", "title": "Bonds", "head": "h", "chapters": chapters },
+                { "id": "bonds", "title": "Bonds", "head": "h", "titleSeconds": 2.5, "chapters": chapters },
             ] },
             "warnings": [],
             "steps": [{ "step": "aula check", "ms": 12.5 }],
@@ -292,7 +292,11 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!((&props["changesFrom"], &props["author"]), (&json!("version 1"), &json!("Ana")));
     assert_eq!(props["commits"], json!([{ "commit": second, "subject": "second" }]));
     assert_eq!(props["videos"][0]["main"], "http://app.test/r/finance/bonds/");
-    assert_eq!(props["current"]["videos"][0]["seconds"], 9.0);
+    // The title card is in the times, as in the player.
+    assert_eq!(props["current"]["videos"][0]["seconds"], 11.5);
+    assert_eq!(props["current"]["videos"][0]["chapters"][0]["start"], 2.5);
+    assert_eq!(props["current"]["videos"][0]["chapters"][1]["start"], 7.0);
+    assert_eq!(props["changes"]["videos"][0]["seconds"], 11.5);
     let link = format!("http://app.test/r/finance/@{second}/bonds/");
     assert_eq!(props["current"]["videos"][0]["chapters"][1]["link"], link);
     assert!(props["behind"].as_str().unwrap().starts_with("Made with aula 1.9.0."));

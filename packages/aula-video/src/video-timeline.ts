@@ -65,6 +65,8 @@ export interface SnapshotVideoData {
   titleCard: Uint8Array;
   /** The narration script of its title card. */
   titleScript: ScriptCue[];
+  /** The timeline of its title card. */
+  titleTimeline: DrawnTimeline;
   /** The data of each chapter, in the order of the chapters of its model. */
   chapters: SnapshotChapterData[];
 }
@@ -289,6 +291,7 @@ async function checkTimelineOf(
       music: project.music === false ? null : { track: project.music.track, seed: project.music.seed },
       titleCard: new Uint8Array(titleCard.value.scene),
       titleScript: cues[0] ?? [],
+      titleTimeline: titleCard.value.timeline,
       chapters: snapshotChapters,
     },
   };

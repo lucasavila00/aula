@@ -431,7 +431,8 @@ impl Tools {
             .to_owned()))
     }
 
-    /// The git URL and the clone command of a repository. The first call makes it.
+    /// The git URL and the clone command of a repository, and while it has no commit, the commands that
+    /// push a folder that has the source. The first call makes the repository.
     async fn remote(&self, person: &Person, input: RemoteInput) -> Answer {
         let server = &self.server;
         let Some(id) = RepositoryId::parse(&input.repository) else {
@@ -453,6 +454,8 @@ impl Tools {
             }
         }
         reading(|| server.repositories.create(&id))?;
+        let refs = reading(|| server.repositories.read(&id)?.map(|one| one.refs()).transpose())?;
+        let empty = refs.is_none_or(|refs| refs.branches().next().is_none());
         if let Some(name) = name {
             server.name_repository(id.as_str(), &name).await?;
         }
@@ -460,14 +463,27 @@ impl Tools {
         let app = &server.settings.app.url;
         let url = format!("{app}/git/{id}.git");
         let header = format!("http.{app}/git/.extraHeader");
+        let authorization = double_quote(&format!("Authorization: Bearer {token}"));
+        let (name, email) = (double_quote(&person.name), double_quote(&person.user));
         let mut text = format!(
             "Git URL: {url}\n\
              Clone it with the write token in the Authorization header for the app's /git/ paths only (the token works for one hour):\n\
-             git clone -c {header}={} -c user.name={} -c user.email={} {url}\n",
-            double_quote(&format!("Authorization: Bearer {token}")),
-            double_quote(&person.name),
-            double_quote(&person.user),
+             git clone -c {header}={authorization} -c user.name={name} -c user.email={email} {url}\n"
         );
+        if empty {
+            write!(
+                text,
+                "Or, when a folder has the source and no git repository (for example a folder that aula install made), run these commands in it, with the branch of the draft as <branch>:\n\
+                 git init -b <branch>\n\
+                 git remote add origin {url}\n\
+                 git config {header} {authorization}\n\
+                 git config user.name {name}\n\
+                 git config user.email {email}\n\
+                 git add .\n\
+                 git commit -m \"<the name of the draft>\"\n\
+                 git push origin <branch>\n"
+            )?;
+        }
         write!(
             text,
             "The clone command sets git user.name and user.email to the signed-in person. Each commit must have this email as its committer: a push with another committer email is refused before it changes the repository, and the refusal gives the command to amend it. The author may be another person or the agent.\n\

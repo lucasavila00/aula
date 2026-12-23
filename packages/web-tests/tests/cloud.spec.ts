@@ -629,6 +629,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The workflow.
       "Call remote",
       "git clone",
+      "run git init -b <branch> in it first",
       "git switch -c",
       "git push origin",
       "Push one draft at a time",
@@ -921,16 +922,19 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("each push starts a build", async () => {
-    // A second repository, of one video: its build runs with those of finance.
+    // A second repository, of one video: its build runs with those of finance. Its folder has the
+    // source and no git repository, as after `aula install`: only the commands of remote push it.
     const remote = await remoteGit(bearer, "onboarding");
-    gitShellOk(temp.path, `${remote.command} ${shellQuote(onboarding)}`);
-    expect(gitOk(onboarding, "remote", "get-url", "origin")).toBe(remote.url);
     await cp(onboardingSource, onboarding, { recursive: true });
-    gitOk(onboarding, "switch", "-c", "first-week");
-    gitOk(onboarding, "add", ".");
-    gitOk(onboarding, "commit", "-m", "your first week");
-    gitOk(onboarding, "push", "origin", "first-week");
+    const commands = /^git init [^]*^git push .*$/m.exec(remote.text)?.[0] ?? "";
+    expect(commands).not.toBe("");
+    const filled = commands.replaceAll("<branch>", "first-week").replace("<the name of the draft>", "your first week");
+    gitShellOk(onboarding, `set -e\n${filled}`);
+    expect(gitOk(onboarding, "remote", "get-url", "origin")).toBe(remote.url);
     firstWeek = gitOk(onboarding, "rev-parse", "HEAD");
+    expect(gitOk(onboarding, "ls-remote", "origin", "refs/heads/first-week")).toContain(firstWeek);
+    // A repository with a commit is cloned.
+    expect((await remoteGit(bearer, "onboarding")).text).not.toContain("git init");
     // The rows of the build contract: first-week with a released aula from npm, built with the
     // others.
     for (const row of CONTRACT_ROWS) {
@@ -1270,6 +1274,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       pageRequests.push(request.url());
     };
     page.on("request", ask);
+    // The refusals of a permission of the frame, for example the lock that keeps the screen on.
+    const refusals: string[] = [];
+    page.on("console", (message) => {
+      if (message.text().includes("Permissions policy violation")) refusals.push(message.text());
+    });
     const answer = await page.goto(link);
     expect(page.url()).toBe(link);
     expect(answer?.headers()["cross-origin-opener-policy"]).toBe("same-origin");
@@ -1292,6 +1301,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(frame).toMatch(new RegExp(`^${MEDIA}/s/[a-z2-7]+/two-columns/\\?grant=`));
     const hostRequests = cloud.host.requests.length;
     await plays(page);
+    expect(refusals).toEqual([]);
+    // The profile button has the space of the home button to the edge of the window.
+    const size = page.viewportSize();
+    for (const width of [1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const home = await bar.getByRole("link", { name: "Home", exact: true }).boundingBox();
+      const profile = await bar.getByRole("button", { name: "alice@example.com" }).boundingBox();
+      if (home == null || profile == null) throw new Error("the top bar has no home or profile button");
+      expect(width - profile.x - profile.width, String(width)).toBe(home.x);
+    }
+    if (size != null) await page.setViewportSize(size);
     cue = (await cueRequest).url().split("/").pop() ?? "";
     page.off("request", ask);
     expect(pageRequests.filter((url) => url.endsWith(`/${hostedName}`))).toEqual([]);
@@ -1369,6 +1389,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const full = page.frameLocator("iframe");
     await expect(full.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
+    // The draft page shows the length of the player, with the title card.
+    const length = / \/ (\d+:\d\d)$/.exec(await full.locator("main .time").innerText())?.[1] ?? "";
+    expect(length).not.toBe("");
+    await using draft = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => draft.page.close() };
+    await draft.page.goto(`${APP}/projects/finance/drafts/george`);
+    await draft.page.getByRole("tab", { name: "Videos", exact: true }).click();
+    const watch = draft.page.getByRole("link", { name: "Watch Two Columns", exact: true });
+    await expect(watch).toHaveText(length);
     await full.locator("main .play").click();
     await expect(full.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
