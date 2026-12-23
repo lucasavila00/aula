@@ -709,14 +709,18 @@ fn picked_stems(track_id: &str, seed: &str) -> Result<Vec<PinnedFile>, Diagnosti
         .collect()
 }
 
-/// The site listing of `projects` under `source`: the series of the repository that have a listed
-/// video, each with its videos in order.
+/// The site listing of `projects` under `source`: the series of the repository, each with its
+/// videos in order.
 fn site_listing(source: &SiteSource, projects: &[SiteSourceVideo]) -> SiteListing {
     let series = source
         .series
         .iter()
-        .filter_map(|series| {
-            let videos: Vec<SiteListedVideo> = projects
+        .map(|series| SiteListedSeries {
+            id: series.id.clone(),
+            title: series.title.clone(),
+            description: series.description.clone(),
+            description_present: series.description_present,
+            videos: projects
                 .iter()
                 .filter(|project| project.series == series.id)
                 .map(|project| SiteListedVideo {
@@ -727,17 +731,7 @@ fn site_listing(source: &SiteSource, projects: &[SiteSourceVideo]) -> SiteListin
                     views: views_of(project).iter().map(|view| view.name.to_owned()).collect(),
                     notice: project.notice.clone(),
                 })
-                .collect();
-            if videos.is_empty() {
-                return None;
-            }
-            Some(SiteListedSeries {
-                id: series.id.clone(),
-                title: series.title.clone(),
-                description: series.description.clone(),
-                description_present: series.description_present,
-                videos,
-            })
+                .collect(),
         })
         .collect();
     SiteListing {
@@ -790,8 +784,7 @@ struct HtmlPage<'a> {
 /// manifest, its code and its media files), `llms.txt` and, with
 /// `local_assets`, the copies of the hosted files. `source` is what the repository gives the site. An error when the page is not a template of this version, when
 /// `--base` does not start and end with `/`, when a video needs a voice that the site does not
-/// bundle, or when `narrator` is not a voice of aula of the language of the site. With no videos,
-/// the site has no files.
+/// bundle, or when `narrator` is not a voice of aula of the language of the site.
 pub fn site_files(
     projects: &[SiteSourceVideo],
     source: &SiteSource,
@@ -805,15 +798,6 @@ pub fn site_files(
         return Err(Diagnostic::error(format!("--base {base} must start and end with /"))
             .code("wrong-argument")
             .hint("for example --base /aula/"));
-    }
-    if projects.is_empty() {
-        let built = SiteBuilt {
-            root: SiteRoot::Series,
-            series: Vec::new(),
-            videos: Vec::new(),
-            hosted: Vec::new(),
-        };
-        return Ok(SiteFiles { files: Vec::new(), code: Vec::new(), copied: 0, built });
     }
     let language = source.language;
     let listing = site_listing(source, projects);

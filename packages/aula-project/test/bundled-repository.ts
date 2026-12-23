@@ -66,7 +66,7 @@ export async function loadFixture(
   return { project, host };
 }
 
-/** The projects of the repository `folder`, drafts too, or the one with the id `videoId`, loaded through
+/** The projects of the repository `folder`, or the one with the id `videoId`, loaded through
  * its bundle, and the host of its files. */
 export async function loadFixtures(
   capabilities: LoadCapabilities,

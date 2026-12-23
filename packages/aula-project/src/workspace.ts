@@ -56,9 +56,6 @@ export interface LocalVideo {
   /** The id of its series (`ResolvedVideo.series`). */
   series: string;
   title: string;
-  /** True when `AulaVideo({ draft: true })`: a WIP project. Listings omit it unless
-   * `--include-drafts`. */
-  draft: boolean;
   /** The music of `AulaVideo({ music })`: false, or the seed of its bed and the track of its
    * theme (`theme.music.track`, #1379), fixed for the build. */
   music: Engine.ResolvedMusic;
@@ -411,7 +408,6 @@ export function localProject(
     place: { file: place.file, line: place.line, col: place.col },
     series: definition.series,
     title: definition.title,
-    draft: definition.draft ?? false,
     music: definition.music,
     narrator: definition.theme.narration.narrator,
     preNarrators: definition.theme.narration.preNarrators ?? [definition.theme.narration.narrator],

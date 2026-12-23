@@ -33,7 +33,7 @@ test("the root of a root series is the page of the series: no link up, its list,
   await expect(page.locator("main > .player")).toBeHidden();
   await expect(series.locator(".up-link")).toHaveCount(0);
   await expect(series.locator(".counts")).toHaveText("2 videos · 2 chapters");
-  // The draft (wip) is not in the list; the series is the only one: no next playlist.
+  // The series is the only one: no next playlist.
   await expect(series.locator("ol.videos .item")).toHaveCount(2);
   await expect(series.locator("ol.videos .item").nth(0)).toHaveAttribute("data-id", "start-here");
   await expect(series.locator("ol.videos .item").nth(1)).toHaveAttribute("data-id", "next-steps");

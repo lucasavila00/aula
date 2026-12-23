@@ -52,14 +52,12 @@ test("the landing page of the library: its title, Play the first video, a row fo
     const row = landing.locator(".series-row").filter({ has: page.getByRole("heading", { name: "Series" }) });
     await expect(row.locator(".series-link")).toHaveText("Series");
     await expect(row.locator(".series-link")).toHaveAttribute("href", "/series/");
-    // The draft of fixtures/series (wip) has no card.
     const cards = row.locator(".card");
     await expect(cards).toHaveCount(2);
     await expect(cards.nth(0).locator(".title")).toHaveText("1. Start Here");
     await expect(cards.nth(0)).toContainText("1 chapter");
     await expect(cards.nth(1).locator(".title")).toHaveText("2. Next Steps");
     await expect(cards.nth(1)).toHaveAttribute("href", "/next-steps/");
-    await expect(landing.locator('.card[data-id="wip"]')).toHaveCount(0);
     for (const example of FIXTURES) await expect(landing.locator(`.card[data-id="${example.name}"]`)).toHaveCount(1);
   });
   await test.step("a row with more cards than fit has an arrow at each edge with cards past it; a row whose cards fit has none", async () => {

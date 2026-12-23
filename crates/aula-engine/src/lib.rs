@@ -640,8 +640,8 @@ impl Guest for Component {
     }
     fn run_videos(
         run: bindings::exports::aula::engine::engine::VideoRun,
-        videos: Vec<bindings::exports::aula::engine::engine::ListedVideo>,
-    ) -> Result<Vec<bindings::exports::aula::engine::engine::RunVideo>, Diagnostic> {
+        videos: Vec<String>,
+    ) -> Result<Vec<String>, Diagnostic> {
         plan::videos::run_videos(run, videos)
     }
     fn run_targets(

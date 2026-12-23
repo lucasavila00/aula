@@ -90,7 +90,6 @@ test("a hand-made object with the tag and the fields is accepted", async () => {
     titleCall: call,
     storyboard: "",
     chapters: [lazy(handChapter)],
-    draft: false,
     music: false,
     theme: {},
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),

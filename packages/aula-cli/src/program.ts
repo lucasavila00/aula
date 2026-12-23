@@ -233,7 +233,6 @@ export async function runCommand(
       options.repository,
       options.only,
       options.json,
-      options.includeDrafts,
       options.video,
       undefined,
       options.snapshot,
@@ -259,12 +258,10 @@ export async function runCommand(
     }
     // The lexicon and the language of the video only: no chapter loads.
     const repository = repositoryOf(cwd, args);
-    const includeDrafts = args.flags.has("--include-drafts");
     const found = await withRepository(
       capabilities,
       cwd,
       repository,
-      includeDrafts,
       { rules: true, folderLabel: relative(cwd, repository) || ".", command, only: videoId, one: true },
       async (built): Promise<Either<Diagnostic[], LazyVideo>> => ({
         _tag: "Right",
@@ -278,13 +275,11 @@ export async function runCommand(
   }
   // The commands of one video: the video of the repository, or `--video <id>` of its series.
   const repository = repositoryOf(cwd, args);
-  const includeDrafts = args.flags.has("--include-drafts");
   const videoArg = args.values.get("--video");
   const found = await withRepository(
     capabilities,
     cwd,
     repository,
-    includeDrafts,
     {
       rules: true,
       folderLabel: relative(cwd, repository) || ".",

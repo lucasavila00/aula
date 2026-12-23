@@ -15,4 +15,4 @@ The page of a site draws the card of each video before the viewer plays one. It 
 - One loader, `resolveChapters`, calls the thunks of a video and checks its chapters. An entry that can ask for the chapters of a video more than one time calls it through a keyed lazy of its scope ([ADR 17](17-lazy-scope.md)), so they load one time, when a step needs them.
 - One check, `chapter-static-import`, reads the metafile of esbuild and draws nothing. From the entry file and the file of each thumbnail module, it follows the `import` statements. A chapter module that it reaches stops the build, at the chapter. So a chapter that comes in with an `import` statement, or a thunk that wraps one (`() => Promise.resolve({ default: chapter })`), is an error.
 
-The entry keeps order, ids and draft status in code that TypeScript can check. A kit or test can create a video in code. The same dynamic imports tell the bundler where to split and the player how to load a part.
+The entry keeps order and ids in code that TypeScript can check. A kit or test can create a video in code. The same dynamic imports tell the bundler where to split and the player how to load a part.

@@ -305,7 +305,6 @@ jobs:
         run: pnpm build-storybook
         timeout-minutes: 2
       # Every chapter of every published project and fixture runs, with every check and no frames.
-      # `aula check` on a series skips draft: true; check a draft with --include-drafts.
       - if: contains(needs.changes.outputs.roots, 'projects/en')
         run: pnpm aula check
         working-directory: projects/en

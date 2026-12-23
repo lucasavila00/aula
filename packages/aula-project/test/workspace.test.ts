@@ -92,34 +92,6 @@ describe("loadBuiltVideos", () => {
     expect(loaded.right.videos.map((v) => ({ id: v.id, series: v.series, title: v.title }))).toEqual([
       { id: "intro", series: "basics", title: "Intro" },
     ]);
-    expect(loaded.right.videos[0]?.draft).toBe(false);
-  });
-
-  test("draft: true on AulaVideo is kept on the loaded project", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const bundle = { entry: "course-abc.js" };
-    const loaded = await loadBuiltVideos(
-      engineCapabilities,
-      bundle,
-      workspaceHost(() => []),
-      () =>
-        Promise.resolve({
-          url: "blob:test",
-          exports: rooted(
-            AulaVideo({
-              thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-              id: "wip",
-              music: false,
-              title: say`WIP`,
-              draft: true,
-              chapters: [],
-            }),
-          ),
-        }),
-    );
-    expect(loaded._tag).toBe("Right");
-    if (loaded._tag !== "Right") return;
-    expect(loaded.right.videos[0]?.draft).toBe(true);
   });
 });
 

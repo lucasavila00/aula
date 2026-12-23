@@ -75,13 +75,12 @@ import { Parsers, type PlayerFiles, type ProvidedModules } from "./parsers.ts";
 import { tempFolder } from "./temp.ts";
 import { resolveRepositoryProjects } from "./workspace-load.ts";
 
-/** The options of `aula build`: absolute folders, the base path (null: none), whether draft
- * videos are included, and whether the site has the hosted files (`--copy-cdn`). */
+/** The options of `aula build`: absolute folders, the base path (null: none), and
+ * whether the site has the hosted files (`--copy-cdn`). */
 interface BuildArguments {
   folder: string;
   out: string;
   base: string | null | undefined;
-  includeDrafts?: boolean | null | undefined;
   copyCdn?: boolean | null | undefined;
   /** True when `aula build --json-metadata` writes its site into the current folder, which may be
    * the repository. */
@@ -312,8 +311,7 @@ async function writeSite(
   >,
   options: BuildArguments,
 ): Promise<SiteBuilt | null | undefined> {
-  const { folder, out, base, includeDrafts: includeDraftsValue = false, copyCdn: copyCdnValue = false } = options;
-  const includeDrafts = includeDraftsValue ?? false;
+  const { folder, out, base, copyCdn: copyCdnValue = false } = options;
   const copyCdn = copyCdnValue ?? false;
   if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) {
     throw wrongArgument(`${folder} is not a folder`, "give the folder of an aula.json");
@@ -323,7 +321,7 @@ async function writeSite(
     const apart = capabilities.site.siteOut(folder, out);
     if (apart._tag === "Left") throw new Problems([apart.left]);
   }
-  const resolved = await resolveRepositoryProjects(capabilities, folder, includeDrafts);
+  const resolved = await resolveRepositoryProjects(capabilities, folder);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const { projects } = resolved.right;
   // A build does not finish with a chapter that fails: no file is written.
@@ -341,8 +339,6 @@ async function writeSite(
   // The bytes of each file, before the old site goes: a file that cannot be read stops the command
   // with the old site in place.
   const written = await Promise.all([...files].map(async ([file, { read }]) => ({ file, bytes: await read() })));
-  // A site with no videos has no files: it is a success and changes nothing.
-  if (written.length === 0) return built;
 
   await capabilities.fs.mkdir(out, { recursive: true });
   // The files of the earlier run, then each parent of theirs that is empty, deepest first.
@@ -438,7 +434,6 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   const aula = await cliVersion(capabilities);
   const jsonMetadata = options.jsonMetadata;
   const thumbnails = options.thumbnails;
-  const includeDrafts = options.includeDrafts ?? false;
   const wantScenes = jsonMetadata != null || thumbnails != null;
   await using work = await tempFolder(capabilities, path.join(capabilities.env.temp, "aula-site-"));
   const headSnapshot = wantScenes && jsonMetadata != null ? path.join(work.path, "snapshot.json") : null;
@@ -453,7 +448,6 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     options.folder,
     [],
     false,
-    includeDrafts,
     undefined,
     !wantScenes,
     headSnapshot,
@@ -479,7 +473,6 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   start = capabilities.clock.now();
   const built = await writeSite(capabilities, {
     ...options,
-    includeDrafts,
     insideRepository: jsonMetadata != null,
     host: jsonMetadata == null ? null : { tag: "cloud", val: HOST_FILE },
   });
@@ -512,7 +505,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
 
   if (jsonMetadata != null) {
     const snapshot = await readSnapshot(capabilities, headSnapshot ?? fault("no snapshot of the check", "report it"));
-    const { cues, picks } = await listCues(capabilities, cwd, options.folder, includeDrafts);
+    const { cues, picks } = await listCues(capabilities, cwd, options.folder);
     const metadata: BuildMetadata = {
       contract: CONTRACT,
       aula,

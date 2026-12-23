@@ -17,7 +17,6 @@ import oneFrameStreak from "./one-frame-streak/index.ts";
 import ruleOff from "./rule-off/index.ts";
 import startHere from "./series/start-here/index.ts";
 import nextSteps from "./series/next-steps/index.ts";
-import wip from "./series/wip/index.ts";
 import shortDot from "./short/short-dot/index.ts";
 import shortFormula from "./short/short-formula/index.ts";
 import videoFonts from "./video-fonts/index.ts";
@@ -76,8 +75,8 @@ export default AulaLibrary({
     AulaSeries({
       id: "series",
       title: "Series",
-      description: "A series of two videos and a draft.",
-      videos: [startHere, nextSteps, wip],
+      description: "A series of two videos.",
+      videos: [startHere, nextSteps],
     }),
     AulaSeries({
       id: "kit-logo",

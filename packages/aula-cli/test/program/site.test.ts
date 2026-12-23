@@ -1,10 +1,9 @@
-// The site of `aula build`: the pages of a library and a series, the imported files, the drafts, and a second
+// The site of `aula build`: the pages of a library and a series, the imported files, and a second
 // build in the same folder. commands.test.ts has the files of the site of one video, and the tests of
 // packages/web-tests open the pages.
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import type { BuildBuilt } from "aula-cloud-core";
 import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
@@ -14,16 +13,6 @@ const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
 /** The hash in the name of a file. */
 const HASHED = /-[0-9a-f]{8}(?=\.)/;
 const NONE = { head: "", fields: "", chapters: "" };
-/** A chapter that says one word. */
-const WORDS = `import { AulaChapter, paragraph, say } from "@beff/aula";
-export default AulaChapter({
-  id: "words",
-  heading: say\`Words\`,
-  metaphor: "a sheet",
-  camera: "off",
-  timeline: () => [paragraph({}, {}), say\`Words.\`],
-});
-`;
 /** A video that imports the logo of the kit. */
 const WITH_LOGO = { ...NONE, head: 'import logo from "a-kit";\nexport const picture = logo;' };
 
@@ -43,12 +32,11 @@ test(
       "index.ts": `import { AulaLibrary, AulaSeries } from "@beff/aula";
 import one from "./one/index.ts";
 import two from "./two/index.ts";
-import wip from "./wip/index.ts";
 export default AulaLibrary({
   id: "library",
   title: "My videos",
   series: [
-    AulaSeries({ id: "last", title: "The last series", videos: [two, wip] }),
+    AulaSeries({ id: "last", title: "The last series", videos: [two] }),
     AulaSeries({ id: "first", title: "The first series", videos: [one] }),
   ],
 });
@@ -56,7 +44,6 @@ export default AulaLibrary({
       "one/index.ts": videoModule("one", WITH_LOGO),
       "one/notes.md": "# Notes\n",
       "two/index.ts": videoModule("two", { ...WITH_LOGO, fields: "theme: { page: { article: false } }," }),
-      "wip/index.ts": videoModule("wip", { ...NONE, fields: "draft: true," }),
       "unlisted/index.ts": videoModule("unlisted", NONE),
       "kit/package.json": '{ "name": "a-kit", "type": "module", "exports": "./index.ts" }',
       "kit/index.ts": 'export { default } from "./brand/logo.svg";\n',
@@ -131,8 +118,8 @@ export default AulaLibrary({
     `);
 
     // A series has no page of its own: it is the root page. No file of the library stays.
-    await written.write({ "index.ts": series(["one", "wip"]) });
-    const one = await build("--include-drafts");
+    await written.write({ "index.ts": series(["one", "three"]), "three/index.ts": videoModule("three", NONE) });
+    const one = await build();
     expect(one.names.filter((name) => !name.includes("/code/"))).toMatchInlineSnapshot(`
       [
         "index.html",
@@ -144,31 +131,17 @@ export default AulaLibrary({
         "one/media/kit/brand/logo.svg",
         "one/slides/index.html",
         "site.json",
-        "wip/article/index.html",
-        "wip/aula-bundle.json",
-        "wip/index.html",
-        "wip/media/kit/brand/logo.svg",
-        "wip/slides/index.html",
+        "three/article/index.html",
+        "three/aula-bundle.json",
+        "three/index.html",
+        "three/media/kit/brand/logo.svg",
+        "three/slides/index.html",
       ]
     `);
     expect(String(one.files.get("index.html"))).toContain("<title>A &amp; &quot;B&quot; &lt;c&gt;</title>");
     expect(String(one.files.get("one/index.html"))).toContain('<base href="../" />');
     const folders = (await fs.readdir(out, { recursive: true, withFileTypes: true })).filter((f) => f.isDirectory());
     for (const folder of folders) expect(await fs.readdir(path.join(folder.parentPath, folder.name))).not.toEqual([]);
-
-    // The metadata for aula-cloud has the narration of the videos of the site, not of a draft.
-    const chapters = '() => import("./words.ts")';
-    await written.write({
-      "one/index.ts": videoModule("one", { ...NONE, chapters }),
-      "one/words.ts": WORDS,
-      "wip/index.ts": videoModule("wip", { ...NONE, fields: "draft: true,", chapters }),
-      "wip/words.ts": WORDS,
-    });
-    const metadata = written.at("aula-build.json");
-    expect(await build("--json-metadata", metadata)).toMatchObject({ code: 0 });
-    const { videos, cues }: BuildBuilt = JSON.parse(await fs.readFile(metadata, "utf8"));
-    expect(videos.map(({ id }) => id)).toEqual(["one"]);
-    expect([...new Set(cues.map(({ video }) => video))]).toEqual(["one"]);
   },
 );
 
@@ -202,12 +175,6 @@ test(
     await build(path.join(written.cwd, "site"));
     // A voice that the site does not copy.
     await build(out, "--copy-cdn");
-    // Only a draft.
-    await written.write({
-      "index.ts": series(["wip"]),
-      "wip/index.ts": videoModule("wip", { ...NONE, fields: "draft: true," }),
-    });
-    await build(out);
     // A site list that names no files.
     await written.write({ "index.ts": series(["one"]), "aula.json": aulaJson({}) });
     await fs.writeFile(path.join(out, "site-deadbeef.json"), JSON.stringify({ _tag: "Right", right: { videos: [] } }));
@@ -227,8 +194,6 @@ test(
     error[wrong-argument]: video "two" starts with "phonon/hugh", but the site bundles only the voices in bundle.voices of aula.json, and "phonon/hugh" is not there
     fix: add "phonon/hugh" to bundle.voices of aula.json
     exit 1
-
-    exit 0
 
     one: 0 errors, 0 warnings, 0 open moves, 0 notes
     error[site-bundle]: the site list in the output folder does not list its files: an older aula wrote it

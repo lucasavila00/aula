@@ -32,15 +32,10 @@ export default AulaLibrary({ id: "course", title: "A Course", series: [basics, e
 
 - A library holds only series. A series holds only videos.
 - The order of `series` and `videos` is the order of the site. Folder and file names do not change it.
+- To keep a video out of the site, remove its line from `videos` and its import.
 - The `id` of a video or a series is its URL. The ids of a repository are one namespace: two with one id are an error. Titles can repeat.
 - The number of a video is its place in its series. Do not write a number in a title.
 - The page of a video has a link up to the page of its series. "Next" is the next video of the series, then the first video of the next series.
-
-## Draft videos
-
-A draft is `AulaVideo({ draft: true, … })`. `aula check` and `aula build` skip it unless you pass `--include-drafts`.
-
-`draft: true` hides a video. It does not make it private. The site files still contain its code, because the entry module imports it. To keep a video out of a site, remove its import.
 
 ## The settings
 

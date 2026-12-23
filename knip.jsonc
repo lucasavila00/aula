@@ -112,7 +112,6 @@
         "src/bare/{run,globals,node-url}.ts",
         // The repositories that the tests of test/program/ give to the program by their paths.
         "test/fixtures/findings/{index,theme}.ts",
-        "test/fixtures/findings/wip/index.ts",
         "test/fixtures/large-morph/{index,repository-theme}.ts",
         // The site of the web tests' offline.spec.ts: `aula build` makes it by its folder path.
         "test/fixtures/offline-site/{index,repository-theme}.ts",
