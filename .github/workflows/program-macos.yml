@@ -36,8 +36,11 @@ jobs:
   # It compiles no Rust: the setup takes the engine components from the cache.
   test:
     needs: program-macos
-    if: github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
