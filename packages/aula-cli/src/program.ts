@@ -25,6 +25,7 @@ import {
   latestFile,
   oneVersion,
   refreshLatest,
+  type SiteCapability,
 } from "aula-project/program";
 import { targetChapters } from "aula-video";
 import type { NarratorCapability } from "aula-voice";
@@ -61,7 +62,8 @@ type CommandCapability =
   | LogCapability
   | NarratorCapability
   | RepositoryModulesCapability
-  | RunStorageCapability;
+  | RunStorageCapability
+  | SiteCapability;
 
 /** Runs `task` in the aula run of `capabilities`. An error that stops it goes to the log, and the
  * exit code is 1. */
@@ -109,7 +111,9 @@ export async function runLine(
 /** Starts the voice of the language that the `aula.json` of `folder` declares
  * (`Narrators.files`). */
 async function startVoice(
-  capabilities: Capabilities<AssetsCapability | FsCapability | NarratorCapability | RunStorageCapability>,
+  capabilities: Capabilities<
+    AssetsCapability | FsCapability | NarratorCapability | RunStorageCapability | SiteCapability
+  >,
   cwd: string,
   folder: string,
 ): Promise<void> {
@@ -138,7 +142,9 @@ export function printInstall(capabilities: Capabilities<LogCapability>, { lines,
  * narrates starts the voice of the language of its repository at once: its load overlaps the load of
  * the videos. An error of the repository is the load's to give. */
 async function prepare(
-  capabilities: Capabilities<AssetsCapability | FsCapability | NarratorCapability | RunStorageCapability>,
+  capabilities: Capabilities<
+    AssetsCapability | FsCapability | NarratorCapability | RunStorageCapability | SiteCapability
+  >,
   cwd: string,
   command: CommandName,
   args: Args,
@@ -170,6 +176,7 @@ export async function startCommand(
     | LogCapability
     | NarratorCapability
     | RunStorageCapability
+    | SiteCapability
   >,
   cwd: string,
   command: CommandName,

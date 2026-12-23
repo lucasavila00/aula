@@ -13,6 +13,7 @@ import type { Capabilities } from "@beff/diy";
 import { resolveChapters, videoRun, type ResolvedVideo } from "@beff/aula";
 import {
   type AssetsCapability,
+  getCatalogMemoized,
   type Host,
   type MediaSource,
   Problems,
@@ -20,8 +21,8 @@ import {
   type TexCapability,
 } from "aula-engine";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
-import { bundleWorkspace, noAulaJson, SOURCE_PREFIX, type Tree, type WorkspaceBundle } from "../src/bundle.ts";
-import { declaredRepository, writtenBundle } from "../src/program.ts";
+import { bundleWorkspace, SOURCE_PREFIX, type Tree, type WorkspaceBundle } from "../src/bundle.ts";
+import { writtenBundle } from "../src/program.ts";
 import { declaredEntryTree, loadBuiltVideos, REPOSITORY_ENTRY, workspaceHost } from "../src/workspace.ts";
 import type { FsCapability } from "aula-voice/program";
 
@@ -50,11 +51,6 @@ function diskTree(): Tree {
   };
 }
 
-const player = () => ({
-  "@beff/aula": import.meta.resolve("@beff/aula"),
-  "@beff/aula-method": new URL("../../aula-method/src/index.ts", import.meta.url).href,
-});
-
 type LoadCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>;
 
 /** The project `videoId` (or the first video) of the repository `folder` (`loadFixtures`), and the host
@@ -78,19 +74,24 @@ export async function loadFixtures(
   videoId?: string | null | undefined,
 ): Promise<{ projects: ResolvedVideo[]; host: Host }> {
   const repository = path.resolve(folder);
-  const declared = await declaredRepository(capabilities, ROOT, repository);
-  if (declared == null) throw new Problems([noAulaJson(repository)]);
-  const rel = (file: string): string => path.relative(ROOT, file).split(path.sep).join("/");
+  const declared = path.join(repository, "aula.json");
+  /** `language` is the tag of a language of the catalog: `pt-BR`. */
+  const json: { entry: string; theme: string; language: string } = JSON.parse(await fs.readFile(declared, "utf8"));
+  const language = (await getCatalogMemoized(capabilities)).languages.find(
+    (row) => row.tag === json.language,
+  )?.language;
+  if (language == null) throw new Error(`the catalog has no language ${json.language}`);
+  const rel = (at: string): string => path.relative(ROOT, path.resolve(repository, at)).split(path.sep).join("/");
   const tree = diskTree();
   const modules = {
-    file: rel(declared.file),
-    entryWritten: declared.entryWritten,
-    themeWritten: declared.themeWritten,
-    entryPath: rel(declared.entry),
-    themePath: declared.themeSpecifier ?? (declared.theme == null ? declared.themeWritten : rel(declared.theme)),
-    themeIsPackage: declared.themeSpecifier != null,
-    language: declared.language,
-    warningsAreErrors: declared.warningsAreErrors,
+    file: rel(declared),
+    entryWritten: json.entry,
+    themeWritten: json.theme,
+    entryPath: rel(json.entry),
+    themePath: rel(json.theme),
+    themeIsPackage: false,
+    language,
+    warningsAreErrors: false,
   };
   const bundled = await bundleWorkspace(
     esbuild,
@@ -106,7 +107,8 @@ export async function loadFixtures(
     capabilities,
     path.join(scratch.path, "bundle"),
     parts.files,
-    player(),
+    // Vitest finds the provided packages (vitest.config.ts).
+    (code) => code,
     (url) => import(url),
     (file, map) => {
       maps.add(pathToFileURL(file).href, map, SOURCE_PREFIX);

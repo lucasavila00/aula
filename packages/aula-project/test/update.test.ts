@@ -25,7 +25,6 @@ const files = Capabilities.create<AssetsCapability | EngineFilesCapability | Run
   engineFiles: {
     read: (file) => disk.get(file),
     writeAtomic: (file, bytes) => void disk.set(file, bytes),
-    list: () => null,
   },
 });
 

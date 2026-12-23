@@ -24,7 +24,6 @@ const answered =
 /** The `files` import on `fs`. `name` gives a new name for a temporary file. */
 export const engineFiles = (fs: HostFs, name: () => string): EngineFiles => ({
   read: answered((path) => (fs.stat(path) == null ? null : fs.readFile(path))),
-  list: answered((folder) => (fs.stat(folder) == null ? null : fs.readdir(folder).map((entry) => entry.name))),
   // The file is whole at its place, or not there: another process can read it at any time.
   writeAtomic: answered((path, bytes) => {
     const at = path.lastIndexOf("/");

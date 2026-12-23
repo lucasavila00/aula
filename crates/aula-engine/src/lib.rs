@@ -18,7 +18,6 @@ mod lexicon;
 mod mobject;
 mod music;
 mod parts;
-mod paths;
 mod plan;
 mod scene;
 mod sentences;

@@ -2,13 +2,14 @@
 //! to remove when they are empty, the check of the two folders, and the summary line.
 
 use aula_diagnostic::Diagnostic;
+use serde::Serialize;
 
 use crate::code::hashed_name;
 use crate::files::earlier_files;
 
 /// The files to remove from a folder before a site is written, and their parent folders, deepest
 /// first: a folder is removed only when it is empty.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct SiteRemoval {
     /// The path of each file to remove, from the folder.
     pub files: Vec<String>,
@@ -16,7 +17,7 @@ pub struct SiteRemoval {
     pub folders: Vec<String>,
 }
 
-/// What `earlier-files` reads through the engine's `files` import.
+/// The files that `earlier_files_in` reads.
 pub trait Folder {
     /// The names of the entries of `folder`, or none when there is no such folder.
     fn list(&self, folder: &str) -> Result<Option<Vec<String>>, String>;
@@ -62,8 +63,7 @@ fn depth(path: &str) -> usize {
     path.split('/').count()
 }
 
-/// The files that an earlier `aula build` wrote in `out`, read through `folder` (the engine's
-/// `files` import): its site lists, every file that they name, and the parent folders of those
+/// The files that an earlier `aula build` wrote in `out`, read through `folder`: its site lists, every file that they name, and the parent folders of those
 /// files, deepest first. An error when a site list is not one of this version, names a file out
 /// of the folder, or cannot be read.
 pub fn earlier_files_in<F: Folder>(folder: &F, out: &str) -> Result<SiteRemoval, Diagnostic> {

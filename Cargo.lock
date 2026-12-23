@@ -223,6 +223,7 @@ dependencies = [
  "aula-mobject",
  "aula-render",
  "aula-scene",
+ "aula-site",
  "cap-std",
  "dns-lookup",
  "flate2",
@@ -336,6 +337,9 @@ dependencies = [
 [[package]]
 name = "aula-diagnostic"
 version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "aula-engine"
@@ -471,6 +475,7 @@ dependencies = [
  "aula-media",
  "aula-stage",
  "aula-voice-tts",
+ "serde",
  "serde_json",
  "sha2 0.10.9",
  "similar",

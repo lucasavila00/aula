@@ -163,7 +163,7 @@ pub(crate) fn host_file_name(repository: &str, file: &str, glue: &[String]) -> H
             package: Some(HostPackage { name: found.name, folder: found.folder }),
         };
     }
-    unnamed(Some(crate::paths::relative(repository, file)))
+    unnamed(Some(aula_site::paths::relative(repository, file)))
 }
 
 #[cfg(test)]

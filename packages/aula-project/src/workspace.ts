@@ -37,7 +37,7 @@ import type { Pauses, PlayerTheme } from "./video-types.ts";
 import { Parsers } from "./parsers.ts";
 import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 
-/** Imports an output file of a bundle: the host has written them (`link-bundle` of the engine gives each its
+/** Imports an output file of a bundle: the host has written them (`linkBundle` of `Site` gives each its
  * URLs of the provided packages). It imports the file `path` (a path from the folder of the
  * bundle): its exports, and the URL its stack frames carry (the caller maps them back through the
  * file's source map). */

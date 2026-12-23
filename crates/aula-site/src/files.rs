@@ -10,6 +10,7 @@
 use aula_diagnostic::Diagnostic;
 use aula_media::is_asset_file;
 use aula_stage::markdown;
+use serde::{Deserialize, Serialize};
 
 use crate::catalog::pinned_file;
 use crate::catalog::{self, NarrationLanguage, Voice};
@@ -19,7 +20,8 @@ use crate::{HostedFile, PinnedFile, SiteOptions, SitePaths, SiteVideo, hosted_fi
 
 /// Where a copied file comes from: a file of the built page, or a file of the repository (an imported
 /// file of a scene).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum FileRepository {
     /// A file of the built page, as `page_files` names it.
     Page,
@@ -28,7 +30,7 @@ pub enum FileRepository {
 }
 
 /// A file of a site that is a copy of a file of the page or of the repository.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct CopyFile {
     /// The page or the repository.
     pub source: FileRepository,
@@ -37,7 +39,8 @@ pub struct CopyFile {
 }
 
 /// Where the bytes of a file of a site come from.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "tag", content = "val", rename_all = "lowercase")]
 pub enum SiteContent {
     /// This text: a page, the site list, the manifest of a video bundle or `llms.txt`.
     Text(String),
@@ -51,7 +54,8 @@ pub enum SiteContent {
 }
 
 /// A file of a site: its path from the site root, its media type and its content.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SiteFile {
     /// The path from the site root, the ids as written.
     pub path: String,
@@ -62,7 +66,8 @@ pub struct SiteFile {
 }
 
 /// What the entry module of a repository exports.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum SiteRoot {
     /// A library: the landing page lists its series.
     Library,
@@ -157,7 +162,8 @@ struct PageVideo {
 
 /// A video of a repository, as the shell reads it, for `site_files`: its id, title, series, first
 /// paragraph, chapters and what its theme asks the site to show and load.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SiteSourceVideo {
     /// The id of the video.
     pub id: String,
@@ -188,7 +194,8 @@ pub struct SiteSourceVideo {
 }
 
 /// A series of a site's repository, for `site_files`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SiteSourceSeries {
     /// Its id.
     pub id: String,
@@ -201,7 +208,8 @@ pub struct SiteSourceSeries {
 }
 
 /// What a site's repository is, for `site_files`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SiteSource {
     /// What the repository exports.
     pub root: SiteRoot,
@@ -218,7 +226,7 @@ pub struct SiteSource {
 }
 
 /// A file of the code of the repository's bundle.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct CodeOutput {
     /// Its path in the bundle.
     pub path: String,
@@ -237,7 +245,7 @@ pub struct CodeOutput {
 
 /// The code of the repository's bundle: its entry file, each of its files, and the modules that each
 /// module of the repository imports with `import()`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct SiteCode {
     /// The entry file.
     pub entry: String,
@@ -247,16 +255,20 @@ pub struct SiteCode {
     pub lazy: Vec<(String, Vec<String>)>,
     /// Each package that the player provides, and the names that it exports.
     pub provided: Vec<(String, Vec<String>)>,
-    /// Each file that a scene imports, by its path from the repository, and its bytes.
+    /// Each file that a scene imports, by its path from the repository, and its bytes. The caller adds
+    /// them: JSON has no bytes.
+    #[serde(skip)]
     pub media: Vec<(String, Vec<u8>)>,
 }
 
 /// The program that serves a site. The player reads it in the data of its page, and does for each
 /// host what the host needs (ADR 43).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "tag", content = "val", rename_all = "lowercase")]
 pub enum SiteHost {
     /// A static host: `aula build`. Its pages have the version of the site, and a script that
     /// compares it with the server.
+    #[serde(rename = "static-host")]
     Static,
     /// A host that follows the contract of aula-cloud (`aula build --json-metadata`), with the URL
     /// of its host data from the site root (`aula-host.json`).
@@ -264,7 +276,8 @@ pub enum SiteHost {
 }
 
 /// What a site is made with besides its videos and its page.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SiteFilesOptions {
     /// The version of aula that makes the site: each video bundle names it.
     pub aula: String,
@@ -285,7 +298,7 @@ pub struct SiteFilesOptions {
 
 /// The files of a site, how many of them are copies (its media files and its hosted files), and
 /// what the site is.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct SiteFiles {
     /// Every file of the site, in order.
     pub files: Vec<SiteFile>,
@@ -300,7 +313,7 @@ pub struct SiteFiles {
 /// A video of a site, as the metadata file of `aula build --json-metadata` gives it: its id, title, first
 /// paragraph, chapter count, and the path of the page of its player from the site root (it ends
 /// with `/`).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct BuiltVideo {
     /// Its id.
     pub id: String,
@@ -316,7 +329,7 @@ pub struct BuiltVideo {
 
 /// What a site is: what its root is, each series with the ids of its videos, each video in the
 /// order of the site, and each hosted file that a player of the site can load.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct SiteBuilt {
     /// What the site root is.
     pub root: SiteRoot,
@@ -1981,11 +1994,12 @@ mod tests {
 
     #[test]
     fn a_linked_file_imports_the_packages_of_the_player_and_keeps_its_lines() {
-        let code = "import { m } from \"aula-provide:@beff/aula\";\nimport x from \"aula-provide:@beff/aula-method\";\n";
+        // A text of the video that names the package stays as it is.
+        let code = "import { m } from \"aula-provide:@beff/aula\";\nimport x from \"aula-provide:@beff/aula-method\";\nvar a = 'from \"@beff/aula\"';\n";
         let player = [("@beff/aula".to_owned(), "../assets/1/aula.js".to_owned())];
         assert_eq!(
             link_bundle(code, &player),
-            "import { m } from \"../assets/1/aula.js\";\nimport x from \"aula-provide:@beff/aula-method\";\n"
+            "import { m } from \"../assets/1/aula.js\";\nimport x from \"aula-provide:@beff/aula-method\";\nvar a = 'from \"@beff/aula\"';\n"
         );
     }
 

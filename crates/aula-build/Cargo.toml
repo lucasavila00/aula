@@ -8,8 +8,10 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+aula-diagnostic.workspace = true
 aula-install.workspace = true
 aula-render.workspace = true
+aula-site.workspace = true
 cap-std = "4"
 dns-lookup = "4"
 flate2 = "1"
@@ -29,7 +31,6 @@ v8 = "=158.1.0"
 webpki-roots = "1"
 
 [dev-dependencies]
-aula-diagnostic.workspace = true
 aula-mobject.workspace = true
 aula-scene.workspace = true
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }

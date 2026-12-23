@@ -2,6 +2,7 @@
 // that scripts/build-bare.ts lists. This type is the contract with the host.
 
 import type { Diagnostic } from "aula-engine";
+import type { Site } from "aula-project/program";
 
 import type { Clip, Drawing, Ffmpeg } from "../capabilities.ts";
 
@@ -81,6 +82,8 @@ export interface Host {
   /** Draws while the code goes on. It reads and writes the files of `fs`. A job that fails rejects with an
    * `Error`: for a file, the one that the call of `fs` throws. */
   readonly draw: Omit<Drawing, "clip"> & { readonly clip: (job: HostClip) => ReturnType<Drawing["clip"]> };
+  /** The functions of crates/aula-site that only a command uses. */
+  readonly site: Site;
   /** Runs ffmpeg while the code goes on. A host that starts no program rejects. */
   readonly ffmpeg: Ffmpeg;
   /** Sends one request, after redirects, and gives the answer with its whole body. A server that cannot be

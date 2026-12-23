@@ -15,8 +15,8 @@
 //! none. A video bundle has the same bytes at every URL: its code imports each package that the
 //! player provides from a module of its own bundle, which reads it from the page. A player of the
 //! same version of aula reads its manifest, checks its format and its version, and imports its
-//! entry file. It also reads the folder of an earlier site through the engine's `files` import
-//! (`out::earlier_files_in`), checks that the repository folder and the output folder do not hold each other,
+//! entry file. It also plans the bundle of a repository (`repository`), reads the folder of an earlier
+//! site (`out::earlier_files_in`), checks that the repository folder and the output folder do not hold each other,
 //! and writes the summary line of `aula build`. The id of a video or of a series is percent-encoded
 //! in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
 //! file (a weight file of a voice, a stem of the music) is at
@@ -29,6 +29,8 @@ pub mod catalog;
 mod code;
 mod files;
 pub mod out;
+pub mod paths;
+pub mod repository;
 pub mod snapshot;
 pub mod stems;
 pub mod text_models;
@@ -42,6 +44,7 @@ pub use files::{
     read_bundle, site_files,
 };
 pub use out::SiteRemoval;
+use serde::Serialize;
 
 /// The folder of the copies of the CDN files in a site (`aula build --copy-cdn`). A copy is at
 /// `aula-cdn/<key>`.
@@ -66,7 +69,7 @@ pub struct PinnedFile {
 /// cache), `url` is `<origin>/aula-cdn/<key>` (ADR 38), and `key` is its key on aula's host
 /// (`<prefix><name>`, where the name has the hash of the content). A site copies the file to `aula-cdn/<key>` and aula-cloud serves
 /// it at `aula-cdn/<key>`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct HostedFile {
     /// `<sha256>/<name>`.
     pub path: String,

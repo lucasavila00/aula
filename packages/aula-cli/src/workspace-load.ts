@@ -31,7 +31,7 @@ import {
   loadProject,
   type LocalVideo,
 } from "aula-project";
-import { type DeclaredRepository, declaredRepository, writtenBundle } from "aula-project/program";
+import { type DeclaredRepository, declaredRepository, type SiteCapability, writtenBundle } from "aula-project/program";
 import type { FsCapability } from "aula-voice/program";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import {
@@ -147,7 +147,7 @@ function repositoryCache(capabilities: Capabilities<RunStorageCapability>): Repo
 
 /** Builds and writes the bundle of the repository `folder` for the scratch folder of a prepared repository. */
 async function prepareRepository(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
+  capabilities: Capabilities<FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability>,
   folder: string,
   tree: DiskTree,
   modules: DeclaredModules,
@@ -174,7 +174,7 @@ async function prepareRepository(
       capabilities,
       path.join(scratchPath, "bundle"),
       bundle.files,
-      capabilities.repositoryModules.provided,
+      (code) => capabilities.site.linkBundle(code, Object.entries(capabilities.repositoryModules.provided)),
       capabilities.repositoryModules.load,
       (at, map) => {
         getSourceMapsMemoized(capabilities).add(pathToFileURL(at).href, map, SOURCE_PREFIX);
@@ -195,7 +195,7 @@ async function prepareRepository(
 /** The bundle of the repository of `folder`: one time in the run for its declared modules, with its
  * files written to a scratch folder and mapped back through their source maps. */
 async function getPreparedRepository(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
+  capabilities: Capabilities<FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability>,
   folder: string,
   tree: DiskTree,
   treeRoot: string,
@@ -215,7 +215,9 @@ async function getPreparedRepository(
  * no `aula.json`, `bad-entry` naming its `aula.json` when a declared entry or theme module does
  * not exist, and the errors of the bundle. The bundle is built one time in the run. */
 export async function withRepository<T>(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
+  capabilities: Capabilities<
+    AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability
+  >,
   repository: string,
   folder: string,
   includeDrafts: boolean,
@@ -229,7 +231,7 @@ export async function withRepository<T>(
   }
   const engine = await getEngineMemoized(capabilities);
   const shownFile = path.relative(repository, declared.file) || declared.file;
-  const plan = engine.site.planRepository({
+  const plan = capabilities.site.planRepository({
     shown: shownFile,
     repository,
     folder: declared.folder,
@@ -270,7 +272,7 @@ export async function withRepository<T>(
     );
   if (preparedRepository.result._tag === "Left") {
     const left = preparedRepository.result.left;
-    const themeError = engine.site.repositoryThemeError(
+    const themeError = capabilities.site.repositoryThemeError(
       left,
       shownFile,
       declared.themeWritten,
@@ -493,7 +495,9 @@ interface ResolvedRepository {
  * `chapter-static-import` errors (ADR 16). An empty `projects` means every video was a draft. The
  * bundle keeps the drafts, and the page leaves them out unless `includeDrafts`. */
 export async function resolveRepositoryProjects(
-  capabilities: Capabilities<AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability>,
+  capabilities: Capabilities<
+    AssetsCapability | FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability
+  >,
   repository: string,
   includeDrafts: boolean,
 ): Promise<Either<Diagnostic[], ResolvedRepository>> {

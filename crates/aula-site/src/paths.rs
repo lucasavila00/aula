@@ -1,11 +1,10 @@
-//! The one path arithmetic of the engine for the paths of a repository (`repository-plan`,
-//! `part-findings`):
-//! absolute POSIX paths as `/a/b/c`, with `.` and `..` resolved. The shell reads and writes
+//! The one path arithmetic for the paths of a repository (`repository::plan`, and `part-findings` of
+//! the engine): absolute POSIX paths as `/a/b/c`, with `.` and `..` resolved. The shell reads and writes
 //! the files; the rules that name them stay here.
 
 /// The path `path` from `cwd`, as Node's `path.resolve` gives it for `/` paths: absolute, with
 /// `.` and `..` resolved and no trailing `/`.
-pub(crate) fn resolve(cwd: &str, path: &str) -> String {
+pub fn resolve(cwd: &str, path: &str) -> String {
     let raw = if path.starts_with('/') {
         path.to_string()
     } else if cwd.starts_with('/') {
@@ -28,7 +27,7 @@ pub(crate) fn resolve(cwd: &str, path: &str) -> String {
 
 /// The path `to` from `from`, as Node's `path.relative` gives it for `/` paths: `""` when they
 /// are the same, `..` for each folder above `from`, and `/` between the parts.
-pub(crate) fn relative(from: &str, to: &str) -> String {
+pub fn relative(from: &str, to: &str) -> String {
     let from = resolve("/", from);
     let to = resolve("/", to);
     let a: Vec<&str> = from.split('/').filter(|part| !part.is_empty()).collect();

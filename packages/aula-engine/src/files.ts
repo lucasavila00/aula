@@ -35,7 +35,6 @@ function err(reason: string): never {
 export interface EngineFiles {
   read(path: string): Uint8Array | null | undefined;
   writeAtomic(path: string, bytes: Uint8Array): void;
-  list(folder: string): string[] | null | undefined;
 }
 export type EngineFilesCapability = Capability<"engineFiles", EngineFiles>;
 
@@ -43,5 +42,4 @@ export type EngineFilesCapability = Capability<"engineFiles", EngineFiles>;
 export const browserFiles: EngineFiles = {
   read: () => err("no files in the browser"),
   writeAtomic: () => err("no files in the browser"),
-  list: () => err("no files in the browser"),
 };

@@ -5,6 +5,7 @@ Give each concept one owner. A second implementation can disagree with the first
 | Owner | Responsibility |
 | --- | --- |
 | Rust engine | Shared video logic, including layout, animation and timing. Rust gives the models control of [memory allocation](01-allocation-policy.md). |
+| Rust [site crate](../../crates/aula-site) | The files of a site, the voices and `aula.json`. The engine component has the functions that the page uses. The build host gives the commands the functions that only they use, as native code (`host.site`). |
 | Rust renderer | Turn drawing commands into pixels: native code in the [build host](../../crates/aula-build), and the sampler as WebAssembly in the browser. Each WebAssembly component exposes its interface through WIT. Generate the TypeScript bindings from WIT so callers use the same types. |
 | Core TypeScript packages | Bind the components, load modules and coordinate work on each platform. |
 | Authoring API and kits | Expose the synchronous script API and shared presentation through `@beff/aula` and `m`. Keep domain components and rules in kits. |

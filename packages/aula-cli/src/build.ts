@@ -1,10 +1,10 @@
 // The files of a site (ADR 04): `siteFiles` makes the map from each path of a site to its media type
 // and its bytes. `aula build` writes the map to its output folder.
 //
-// The engine makes the list (`site-files` of its `site` interface, crates/aula-site): every path of
+// The site crate (crates/aula-site) makes the list (`siteFiles` of `Site`): every path of
 // the site, its media type, the HTML of each page (its title, its head and its language), the text of
 // each file of the code and which hosted files the site has. This file reads the built page, the
-// imported files of the scenes and what the repository gives, calls the engine once, and gives the
+// imported files of the scenes and what the repository gives, calls the crate once, and gives the
 // bytes of each file of the list:
 // - a text: a page (`player-page`: the built page with its slots filled), the site list
 //   (`site-<hash>.json`), the manifest of the bundle of a video (`<video>/aula-bundle-<hash>.json`) and
@@ -15,10 +15,10 @@
 //   `import logo from "./logo.svg"`, in the bundle of each video that imports it);
 // - a hosted file (`aula-cdn/<key>`, only with `--copy-cdn`):
 //   the files of the voices of the site and the stems of the music beds, from the CLI's asset cache;
-// - a file of the code of a video (`<video>/code/`): the text that the engine made from the files of
+// - a file of the code of a video (`<video>/code/`): the text that the crate made from the files of
 //   the `WorkspaceBundle` that the video loads (split at each `import()`, ADR 16): each file, its
 //   source map, and the module of each package that the player provides.
-// The name of each file that the engine makes, and of each imported file, has the hash of its bytes.
+// The name of each file that the crate makes, and of each imported file, has the hash of its bytes.
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,18 +42,21 @@ import {
   parseJson,
   type Diagnostic,
   getEngineMemoized,
-  planned,
   Problems,
-  type SiteFilesOptions,
-  type SiteSource,
-  type SiteSourceVideo,
-  type SiteBuilt,
-  type SiteFilesResult,
+  type SiteHost,
   wrongArgument,
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
 import { firstParagraph, type LoadedWorkspace, siteCode, type WorkspaceBundle, type LocalVideo } from "aula-project";
+import type {
+  SiteBuilt,
+  SiteCapability,
+  SiteContent,
+  SiteFiles,
+  SiteSource,
+  SiteSourceVideo,
+} from "aula-project/program";
 import type { NarratorCapability } from "aula-voice";
 
 import type {
@@ -84,7 +87,7 @@ interface BuildArguments {
    * the repository. */
   insideRepository?: boolean | null | undefined;
   /** The program that serves the site: absent for a static host. */
-  host?: SiteFilesOptions["host"] | null | undefined;
+  host?: SiteHost | null | undefined;
 }
 
 /** A file of a site: its media type, and a function that reads its bytes. */
@@ -94,8 +97,7 @@ interface SiteFileBytes {
 }
 
 /** The files of a site (`siteFiles`) by path (`index.html`, `<video>/media/a/b.png`), how many of
- * them are copies (its media files and its hosted files), and what the site is (`built` of the
- * engine). */
+ * them are copies (its media files and its hosted files), and what the site is (`SiteBuilt`). */
 interface Site {
   files: ReadonlyMap<string, SiteFileBytes>;
   copied: number;
@@ -121,7 +123,7 @@ interface SiteBuildOptions {
   base: string | null | undefined;
   copyCdn: boolean;
   /** The program that serves the site. */
-  host: SiteFilesOptions["host"];
+  host: SiteHost;
 }
 
 /** The folder of the built page. */
@@ -179,16 +181,15 @@ async function providedModules(
 /** A file of a site made of `content`. */
 const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new TextEncoder().encode(content));
 
-/** The files of the site of `folder` (ADR 04), as the engine lists them (`site-files`): the page, a
+/** The files of the site of `folder` (ADR 04), as the site crate lists them: the page, a
  * page for each video, the site list (`site-<hash>.json`), the bundle of each video and, with the
  * hosted files in the site (`copyCdn`), their copies. */
 async function siteFiles(
-  capabilities: Capabilities<AssetsCapability | FsCapability | HostedFilesCapability | RunStorageCapability>,
+  capabilities: Capabilities<FsCapability | HostedFilesCapability | RunStorageCapability | SiteCapability>,
   folder: string,
   resolved: Resolved,
   options: SiteBuildOptions,
 ): Promise<Site> {
-  const engine = await getEngineMemoized(capabilities);
   const page = await pageFiles(capabilities);
   const index = await capabilities.fs.readFile(path.join(PAGE_FOLDER, "index.html"), "utf8");
   const { projects, bundle, language } = resolved;
@@ -207,31 +208,25 @@ async function siteFiles(
     })),
   };
   const videos: SiteSourceVideo[] = projects.map((project) => {
-    const description = firstParagraph(project);
     return {
       id: project.id,
       title: project.title,
       series: project.series,
-      ...(description == null ? {} : { description }),
+      description: firstParagraph(project),
       chapters: project.chapterPlaces.map((place) => place.file),
       article: project.page.article,
       slides: project.page.slides,
-      ...(project.notice == null ? {} : { notice: project.notice }),
+      notice: project.notice,
       language: project.language,
       narrator: project.narrator,
-      preNarrators: [...project.preNarrators],
-      ...(project.music === false ? {} : { music: { track: project.music.track, seed: project.music.seed } }),
+      preNarrators: project.preNarrators,
+      music: project.music === false ? null : [project.music.track, project.music.seed],
       file: project.file,
     };
   });
   // A site with copies of the hosted files, or with a host, has only the voices of `bundle.voices`.
   const bundled =
-    options.copyCdn || options.host.tag === "cloud"
-      ? resolved.bundled === "all"
-        ? ({ tag: "all" } as const)
-        : { tag: "ids" as const, val: Array.from(resolved.bundled) }
-      : undefined;
-  const { cloud } = resolved;
+    (options.copyCdn || options.host.tag === "cloud") && resolved.bundled !== "all" ? resolved.bundled : null;
   // The files that the scenes import. A file of a package out of the folder
   // (`node_modules/<name>/…`) is read where the tree finds the package.
   const media = new Map(
@@ -244,33 +239,39 @@ async function siteFiles(
         ]),
     ),
   );
-  const code = siteCode(bundle, await providedModules(capabilities, page), media);
+  const code = siteCode(bundle, await providedModules(capabilities, page));
   const aula = await cliVersion(capabilities);
-  const listed = planned(capabilities, () =>
-    engine.site.siteFiles(videos, source, index, [...page.keys()], {
-      ...(options.base == null ? {} : { base: options.base }),
+  const listed = capabilities.site.siteFiles(
+    videos,
+    source,
+    index,
+    [...page.keys()],
+    {
+      base: options.base,
       code,
-      ...(bundled == null ? {} : { bundled }),
+      bundled,
       localAssets: options.copyCdn,
-      ...(cloud == null ? {} : { cloud }),
+      cloud: resolved.cloud,
       host: options.host,
       aula,
-    }),
+    },
+    [...media],
   );
-  return filesOf(capabilities, listed, page, media);
+  if (listed._tag === "Left") throw new Problems([listed.left]);
+  return filesOf(capabilities, listed.right, page, media);
 }
 
-/** The bytes of each file of `listed`: a text and a file of the code are texts of the engine, a copy
+/** The bytes of each file of `listed`: a text and a file of the code are texts of the site crate, a copy
  * is a file of the page (`page`) or of the repository (`media`, the bytes that gave its name), and a
  * hosted file comes from its host through the asset cache. */
 function filesOf(
   capabilities: Capabilities<FsCapability | HostedFilesCapability>,
-  { files: listed, code, copied, built }: SiteFilesResult,
+  { files: listed, code, copied, built }: SiteFiles,
   page: ReadonlyMap<string, URL>,
   media: ReadonlyMap<string, Uint8Array>,
 ): Site {
-  const codeOf = new Map(code.map((file) => [file.path, file.text]));
-  const read = (content: SiteFilesResult["files"][number]["content"]): (() => Promise<Uint8Array>) => {
+  const codeOf = new Map(code);
+  const read = (content: SiteContent): (() => Promise<Uint8Array>) => {
     if (content.tag === "text") return text(content.val);
     if (content.tag === "code") {
       return text(codeOf.get(content.val) ?? fault(`no file ${content.val} in the code`));
@@ -297,7 +298,7 @@ function filesOf(
 }
 
 /** `aula build`: writes the files of the site of the folder (`siteFiles`) into `out`: what the
- * engine says of the written site. When a chapter of any video fails, it writes nothing: it prints the
+ * written site is. When a chapter of any video fails, it writes nothing: it prints the
  * diagnostics of every failed chapter on stderr, and the result is null. */
 async function writeSite(
   capabilities: Capabilities<
@@ -307,6 +308,7 @@ async function writeSite(
     | HostedFilesCapability
     | LogCapability
     | RepositoryModulesCapability
+    | SiteCapability
   >,
   options: BuildArguments,
 ): Promise<SiteBuilt | null | undefined> {
@@ -317,7 +319,10 @@ async function writeSite(
     throw wrongArgument(`${folder} is not a folder`, "give the folder of an aula.json");
   }
   const engine = await getEngineMemoized(capabilities);
-  if (options.insideRepository !== true) planned(capabilities, () => engine.site.siteOut(folder, out));
+  if (options.insideRepository !== true) {
+    const apart = capabilities.site.siteOut(folder, out);
+    if (apart._tag === "Left") throw new Problems([apart.left]);
+  }
   const resolved = await resolveRepositoryProjects(capabilities, folder, includeDrafts);
   if (resolved._tag === "Left") throw new Problems(resolved.left);
   const { projects } = resolved.right;
@@ -341,7 +346,9 @@ async function writeSite(
 
   await capabilities.fs.mkdir(out, { recursive: true });
   // The files of the earlier run, then each parent of theirs that is empty, deepest first.
-  const removal = planned(capabilities, () => engine.site.earlierFiles(out));
+  const earlier = capabilities.site.earlierFiles(out);
+  if (earlier._tag === "Left") throw new Problems([earlier.left]);
+  const removal = earlier.right;
   const inOut = (file: string): string => path.join(out, ...file.split("/"));
   for (const file of removal.files) await capabilities.fs.rm(inOut(file), { force: true });
   for (const parent of removal.folders) {
@@ -357,7 +364,7 @@ async function writeSite(
     await capabilities.fs.writeFile(to, data);
     bytes += data.length;
   }
-  capabilities.log.out(engine.site.siteLine(out, projects.length, copied, BigInt(bytes)));
+  capabilities.log.out(capabilities.site.siteLine(out, projects.length, copied, bytes));
   return built;
 }
 
@@ -380,6 +387,7 @@ type BuildCapabilities = Capabilities<
   | NarratorCapability
   | RepositoryModulesCapability
   | RunStorageCapability
+  | SiteCapability
 >;
 
 /** The names of the files of the player that the build of the page wrote (`.player.json`). */
@@ -516,7 +524,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
       },
       site: {
         root: built.root,
-        series: built.series.map(({ title, videos }) => ({ title, videos })),
+        series: built.series.map(([title, videos]) => ({ title, videos })),
       },
       videos: built.videos.map(({ id, title, description, chapters, page }) => ({
         id,

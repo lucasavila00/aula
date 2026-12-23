@@ -16,7 +16,7 @@ use crate::jobs::{self, Done};
 use crate::modules::import_module;
 use crate::run::{State, string};
 use crate::web::{IN_HEAP, bytes, method, number, throw_type};
-use crate::{Env, draw, outside};
+use crate::{Env, draw, outside, site};
 
 pub type Scope<'a, 's, 'i> = &'a mut v8::PinScope<'s, 'i>;
 pub type Args<'s> = v8::FunctionCallbackArguments<'s>;
@@ -52,6 +52,8 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, draw, "renderer", renderer);
     set(scope, host, "draw", draw.into());
     method(scope, host, "ffmpeg", ffmpeg);
+    let site = site::object(scope);
+    set(scope, host, "site", site.into());
     host
 }
 
@@ -157,7 +159,7 @@ fn message_of(code: Errno) -> String {
 }
 
 /// What is at `path`, and its size. `None`: nothing is there.
-fn look(files: &dyn Files, path: &Path, follow: bool) -> io::Result<Option<(Kind, u64)>> {
+pub fn look(files: &dyn Files, path: &Path, follow: bool) -> io::Result<Option<(Kind, u64)>> {
     match files.stat(path, follow) {
         Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
             Ok(None)
@@ -351,7 +353,16 @@ fn realpath(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
 
 /// The first argument of the function `name`, as JSON gives it. `None`: V8 has the exception.
 fn json<T: DeserializeOwned>(scope: Scope<'_, '_, '_>, args: &Args<'_>, name: &str) -> Option<T> {
-    let value = v8::json::stringify(scope, args.get(0))?;
+    from_json(scope, args.get(0), name)
+}
+
+/// The value of `value`, an argument of the function `name`, as `json` gives it.
+pub fn from_json<T: DeserializeOwned>(
+    scope: Scope<'_, '_, '_>,
+    value: v8::Local<'_, v8::Value>,
+    name: &str,
+) -> Option<T> {
+    let value = v8::json::stringify(scope, value)?;
     serde_json::from_str(&value.to_rust_string_lossy(scope))
         .inspect_err(|error| throw_type(scope, &format!("{name}: {error}")))
         .ok()

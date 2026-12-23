@@ -3,7 +3,7 @@
 // paths relative to it. The `theme` field also takes a package specifier (#1444): a value that
 // does not start with `./` or `../` is left as a specifier for the bundler to resolve, never a path
 // of this module. With no `aula.json` in the folder, the caller throws `no-aula-json`. The
-// engine checks the text of the file (`aula-json` of its `site` interface).
+// site crate checks the text of the file (`aulaJson` of `Site`).
 
 import path from "node:path";
 
@@ -12,14 +12,9 @@ import type { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
 import type { FsCapability } from "aula-voice/program";
 
-import {
-  type AssetsCapability,
-  engineCall,
-  getEngineMemoized,
-  Problems,
-  type RunStorageCapability,
-  settled,
-} from "aula-engine";
+import { Problems, settled } from "aula-engine";
+
+import type { SiteCapability } from "./site.ts";
 
 /** The `aula.json` that governs a folder: the file, its folder (the declared repository), and the
  * entry and theme modules it declares (absolute paths, with the paths as written). */
@@ -54,15 +49,12 @@ export interface DeclaredRepository {
   cloud: string | null | undefined;
 }
 
-/** What the capabilities of a read of `aula.json` have: the files. */
-type RepositoryCapabilities = Capabilities<AssetsCapability | FsCapability | RunStorageCapability>;
-
 /** The repository that the `aula.json` of `folder` (absolute) declares, or null when the folder has
  * none. `repository` is the working directory: the paths of its errors are named from it. Throws
  * `bad-aula-json` for a malformed file. A `theme` package specifier is not resolved here: the
  * bundler resolves it, and a missing one is its error. */
 export async function declaredRepository(
-  capabilities: RepositoryCapabilities,
+  capabilities: Capabilities<FsCapability | SiteCapability>,
   repository: string,
   folder: string,
 ): Promise<DeclaredRepository | null | undefined> {
@@ -71,10 +63,7 @@ export async function declaredRepository(
   if (!capabilities.fs.existsSync(file)) return null;
   const shown = path.relative(repository, file) || file;
   const text = await settled(capabilities.fs.readFile(file, "utf8"));
-  const engine = await getEngineMemoized(capabilities);
-  const parsed = engineCall(capabilities, () =>
-    engine.site.aulaJson(shown, text._tag === "Right" ? text.right : undefined),
-  );
+  const parsed = capabilities.site.aulaJson(shown, text._tag === "Right" ? text.right : null);
   if (parsed._tag === "Left") throw new Problems([parsed.left]);
   const { entry, theme: themeWritten, themeIsPackage, language, bundleVoices, warningsAreErrors, cloud } = parsed.right;
   const themeSpecifier = themeIsPackage ? themeWritten : undefined;
