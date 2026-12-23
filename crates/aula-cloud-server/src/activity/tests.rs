@@ -61,6 +61,18 @@ fn a_stored_action_never_changes() {
             r#"{"kind":"commentClosed","project":"p","projectName":"Finance course","video":"bonds","videoTitle":"Bonds","comment":"c","closedText":"The new version says 110."}"#,
             r#"closed a comment on the video Bonds in Finance course: "The new version says 110.""#,
         ),
+        (
+            r#"{"kind":"threadStarted","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","thread":"t"}"#,
+            "started a thread on the draft Fix the intro in Finance course",
+        ),
+        (
+            r#"{"kind":"threadClosed","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","thread":"t"}"#,
+            "closed a thread on the draft Fix the intro in Finance course",
+        ),
+        (
+            r#"{"kind":"threadReopened","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","thread":"t"}"#,
+            "opened a thread again on the draft Fix the intro in Finance course",
+        ),
     ];
     for (row, text) in stored {
         let action: Action = serde_json::from_str(row).unwrap();

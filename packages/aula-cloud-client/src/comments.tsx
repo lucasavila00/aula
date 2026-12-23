@@ -1,14 +1,16 @@
 // The comments on the videos: the list below a video, and what a draft does to the comments.
 import type { Capabilities } from "@beff/diy";
 import { Badge, Banner, Button } from "@cloudflare/kumo";
+import { usePage } from "@inertiajs/react";
+import { useAction } from "aula-inertia/react";
 import { type ReactNode, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
-import { CloseCommentDialog } from "./close-comment-dialog.tsx";
 import type { BranchProps, Comment, OpenComment, VideoProps } from "./generated/contract.ts";
 import { clockOf, dayTime, plural, shortTime } from "./page-texts.ts";
 import { PromptDialog } from "./prompt-dialog.tsx";
 import { commentPrompt, type PromptText } from "./prompts.ts";
+import { ReasonDialog } from "./reason-dialog.tsx";
 import { CodeId } from "./videos.tsx";
 
 /** The start of the id of a comment: a person gives it to an agent. */
@@ -124,6 +126,8 @@ export function VideoComments({
   address,
   comments,
 }: Pick<VideoProps, "address" | "comments"> & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+  const { url } = usePage();
+  const close = useAction(capabilities, "/actions/comment/close");
   const [open, setOpen] = useState(false);
   /** The comment of the dialog. It stays while the dialog closes. */
   const [closing, setClosing] = useState<Comment | null | undefined>(null);
@@ -163,13 +167,28 @@ export function VideoComments({
           ))}
         </ul>
       )}
-      <CloseCommentDialog
-        capabilities={capabilities}
-        address={address}
-        comment={closing}
+      <ReasonDialog
+        title="Close this comment"
+        label="Why do you close it?"
+        action="Close comment"
+        pending={close.pending}
         open={open}
         onOpenChange={setOpen}
-      />
+        onSend={(text, sent) => {
+          if (closing == null) return;
+          // Only the comments: a new `frame` starts the video again.
+          const options = { only: ["comments"], preserveScroll: true, preserveState: true, ...sent };
+          void close.submit({ address, comment: closing.id, text, back: url }, options);
+        }}
+      >
+        {closing != null && (
+          <div className="wrap-anywhere">
+            <span className="font-medium">{closing.person}</span>:{" "}
+            <span className="whitespace-pre-wrap">{closing.text}</span>
+            <p className="m-0 text-kumo-subtle">“{closing.sentence}”</p>
+          </div>
+        )}
+      </ReasonDialog>
     </section>
   );
 }

@@ -23,6 +23,7 @@ import {
   branchNotBuilt,
   branchPublishRefused,
   branchStopped,
+  branchThreads,
   branchWarnings,
   designBuilding,
   designCodeMode,
@@ -107,6 +108,13 @@ export const AskAgentOpen: Story = {
   args: branchComments,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Ask agent" }));
+  },
+};
+/** The threads of the draft. An open one stops Publish. */
+export const Threads: Story = {
+  args: branchThreads,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("tab", { name: /^Threads/ }));
   },
 };
 export const NoChange: Story = { args: branchNoChange };

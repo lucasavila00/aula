@@ -2875,6 +2875,33 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(log.status()).toBe(404);
   });
 
+  await step("an open thread of a draft stops Publish until a person closes it with a text", async () => {
+    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
+    const publish = page.getByRole("button", { name: "Publish", exact: true });
+    await expect(publish).toBeEnabled();
+    await page.getByRole("tab", { name: "Threads", exact: true }).click();
+    await expect(page.getByText("No thread", { exact: true })).toBeVisible();
+    await page.getByRole("textbox", { name: "New thread" }).fill("Is the title right?");
+    await page.getByRole("button", { name: "Start thread" }).click();
+    const threads = page.getByRole("region", { name: "Threads", exact: true });
+    await expect(threads).toContainText("Is the title right?");
+    await expect(page.getByRole("textbox", { name: "New thread" })).toHaveValue("");
+    await expect(publish).toBeDisabled();
+    await expect(page.getByRole("tab", { name: /^Threads\s*1$/ })).toBeVisible();
+    // The text next to Publish opens the tab.
+    await page.getByRole("tab", { name: "Changes", exact: true }).click();
+    await page.getByRole("button", { name: "1 open thread", exact: true }).click();
+    await threads.getByRole("button", { name: "Close", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Close this thread" });
+    await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("Yes, Bob asked for it.");
+    await dialog.getByRole("button", { name: "Close thread" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(threads).toContainText("by alice@example.com");
+    await expect(threads).toContainText("Yes, Bob asked for it.");
+    await expect(threads.getByRole("button", { name: "Open again" })).toBeVisible();
+    await expect(publish).toBeEnabled();
+  });
+
   await step(
     "Publish in the web app requires a new review after main moves, and the version page shows what it changed",
     async () => {

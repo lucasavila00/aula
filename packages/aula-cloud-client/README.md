@@ -8,7 +8,7 @@ The web app and the MCP card of aula-cloud. It is private: `pnpm build:cloud-ima
 | `src/project.tsx` | What the home page and the page of a project share: its menu, its counts and its playlist rows. `ProjectPanel` is a project on the home page. |
 | `src/new-project-dialog.tsx`, `src/agent-steps.tsx` | The dialog **New project**, and the steps to connect an agent and ask it. |
 | `src/rename-dialog.tsx`, `src/more-menu.tsx` | The dialog that renames a project or a draft, and the "…" menu of each. |
-| `src/comments.tsx`, `src/close-comment-dialog.tsx` | The comments below a video and on the page of a draft, and the dialog that closes a comment with an answer. |
+| `src/comments.tsx`, `src/threads.tsx`, `src/reason-dialog.tsx` | The comments below a video and on the page of a draft, the threads of a draft, and the one dialog that asks why a person closes a comment or a thread, or opens a thread again. |
 | `src/prompts.ts`, `src/prompt-dialog.tsx`, `src/prompt-menu.tsx` | The prompts that a person gives to their agent, the one dialog that shows a prompt to copy, and the "…" menu of a playlist and of a video. |
 | `src/capabilities.ts` | The type of the bag of the web app: the `inertia` capability of `cloudApp`, and the clipboard. |
 | `src/generated/contract.ts` | The types of the pages, the actions and the cards, their parsers, and the declaration of the web app. `pnpm install` writes it from the Rust types of [`crates/aula-cloud-contract`](../../crates/aula-cloud-contract), and Git does not keep it. To change a type, change it in Rust and run `pnpm install`. |
