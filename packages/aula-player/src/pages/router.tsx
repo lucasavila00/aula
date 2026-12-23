@@ -11,13 +11,11 @@
 //   article at `<video>/article/`, the slides at `<video>/slides/`. Each route names its view in its static data. A view reads
 //   the loaded video, as the player does (#1283): no route reads a file of its own.
 //
-// `<path>/index.html` is the same page: the router replaces it with `<path>/`. The hash of a URL is
-// never a route: it is a section of the article (`#c<n>`, `#c<n>p<m>`). The router scrolls to it
-// after the article shows (and the article scrolls to it when it shows late, #1283), and gives
-// each entry of the history its scroll back (Back, Forward); a scroll the browser clamped
-// because the document was still growing is applied again as it grows (`keepRestoredScroll`).
-// A path that no route has (a
-// deeper path, as `<video>/a/b/`) is the router's own "not found", at the root route: it is an
+// `<path>/index.html` is the same page: the router replaces it with `<path>/`. The URL has only the
+// path of the page: the open slide, the Markdown view and the chapter of the article are state of the
+// page (ADR 48). The router gives each entry of the history its scroll back (Back, Forward); a
+// scroll the browser clamped because the document was still growing is applied again as it grows
+// (`keepRestoredScroll`). A path that no route has (a deeper path, as `<video>/a/b/`) is the router's own "not found", at the root route: it is an
 // error (root.tsx).
 //
 // `aula build` writes the app page at each path (ADR 04), so a path opens cold on any host; a path
@@ -111,7 +109,7 @@ function routeTree(shell: Pick<Shell, RoutesShell>) {
       path: `${folder}index.html`,
       staticData: { view },
       beforeLoad: ({ params }) => {
-        throw redirect({ to: folder, params, replace: true, hash: true });
+        throw redirect({ to: folder, params, replace: true });
       },
     });
     return [page, file] as const;
@@ -120,8 +118,17 @@ function routeTree(shell: Pick<Shell, RoutesShell>) {
   return rootRoute.addChildren([listRoute, listFile, ...VIEWS.flatMap((view) => viewRoutes(view))]);
 }
 
-/** The keys that scroll the page. */
-const SCROLL_KEYS: ReadonlySet<string> = new Set([" ", "ArrowDown", "ArrowUp", "End", "Home", "PageDown", "PageUp"]);
+/** The keys that scroll the page: Enter does it on a chapter of the side column. */
+const SCROLL_KEYS: ReadonlySet<string> = new Set([
+  " ",
+  "ArrowDown",
+  "ArrowUp",
+  "End",
+  "Enter",
+  "Home",
+  "PageDown",
+  "PageUp",
+]);
 
 /** The slice of the window that keeping a restored scroll needs: the entry file passes its
  * `window`, as it passes it whole to `createApp` (services.ts). A router of a test (in memory)
@@ -167,8 +174,7 @@ const keyOf = (location: ParsedLocation): string => location.state.__TSR_key ?? 
  * The reader always wins: a manual scroll — the wheel, a touch, a scrolling key, a pointer
  * on the page, or a scrollbar drag (a scroll of the page that is none of ours and arrives
  * with the document's size unchanged) — cancels the chase at once and the place stays where
- * the reader put it. The next navigation cancels it too. A hash target is never chased: the
- * router and the article own the section scroll. Only the window scroll is kept, which is
+ * the reader put it. The next navigation cancels it too. Only the window scroll is kept, which is
  * the page's one scroll; boxes with their own scroll keep TanStack's. */
 function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void {
   const saved = new Map<string, number>();
@@ -271,7 +277,6 @@ function keepRestoredScroll(router: SiteRouter, platform: ScrollPlatform): void 
   });
   router.subscribe("onRendered", (event) => {
     stop();
-    if (event.toLocation.hash) return;
     const key = keyOf(event.toLocation);
     const target = saved.get(key);
     if (!target) return;
@@ -377,7 +382,7 @@ export function placeOf(router: SiteRouter): Place {
   const view = leaf?.staticData.view;
   if (leaf == null || view == null) throw new Error(`the page has no view at ${router.state.location.href}`);
   const params: Partial<Record<string, string>> = leaf.params;
-  return { video: params["video"] == null ? null : params["video"], view, hash: router.state.location.hash };
+  return { video: params["video"] == null ? null : params["video"], view };
 }
 
 /** The router of the app (route.ts) on `router`. */
@@ -387,9 +392,6 @@ export const appRouter = (router: SiteRouter): Router => ({
     const place = placeOf(router);
     if (place.video === name && place.view === "video") return;
     void router.navigate({ to: "/$video/", params: { video: name } });
-  },
-  slide: (video, id) => {
-    void router.navigate({ to: "/$video/slides/", params: { video }, hash: id, replace: true });
   },
   changed: (changed) => {
     router.subscribe("onResolved", () => {

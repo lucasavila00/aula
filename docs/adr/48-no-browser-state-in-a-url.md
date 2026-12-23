@@ -2,7 +2,7 @@
 
 ## Decision
 
-The path of a URL says which page to show. A query (`?name=value`) is for a question to the server, for example the text of a search. The state of the page in the browser never goes in the URL.
+The path of a URL says which page to show. A query (`?name=value`) is for a question to the server, for example the text of a search. The state of the page in the browser never goes in the URL: not in the path, not in the query and not in the fragment (the part after `#`).
 
 This is for the web app of aula-cloud and for the player.
 
@@ -13,6 +13,7 @@ This is for the web app of aula-cloud and for the player.
 | The open tab | The browser |
 | The position in a list | The browser |
 | The time of a video | The browser |
+| The open slide, the Markdown view and the chapter of an article | The browser |
 
 The parameters of a protocol, for example OAuth, git and the grant of a video, are not state of the page. They stay in the query.
 
@@ -23,5 +24,5 @@ The parameters of a protocol, for example OAuth, git and the grant of a video, a
 
 ## Consequences
 
-- A load of the page shows its first tab, the start of its list and the start of its video.
-- A link cannot open a tab or a time of a video. When people need a link to something, it is a page, with its own path.
+- A load of the page shows its first tab, the start of its list, the start of its video, its first slide and the top of its article.
+- A link cannot open a tab, a time of a video, a slide or a chapter. When people need a link to something, it is a page, with its own path.

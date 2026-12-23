@@ -1139,32 +1139,19 @@ test("one held load: the splash paints before any script, the voice downloads fr
   expect(requests.filter((p) => p.startsWith("/tree/"))).toEqual([]);
 });
 
-test("the Markdown link of the view switch shows the Markdown of the video, made in the browser, in the article at 360px", async () => {
+test("the Markdown button of the view switch shows the Markdown of the video, made in the browser, in the article at 360px", async () => {
   // The shared page already shows the first video, chosen and paused: only the width changes.
   await page.setViewportSize({ width: 360, height: 640 });
-  const markdown = page.locator(".title-block .views a.markdown");
-  await expect(markdown).toHaveText("Markdown");
+  const markdown = views(page).getByRole("tab", { name: "Markdown" });
   await expect(markdown).toBeVisible({ timeout: 60_000 });
-  // Its href, resolved against the URL of the page, is the Markdown of the article: no file.
-  const resolved = async (): Promise<string> => {
-    const url = new URL((await markdown.getAttribute("href")) ?? "", page.url());
-    return `${url.pathname}${url.hash}`;
-  };
-  expect(await resolved()).toBe("/a-long-music-video/article/#markdown");
-  await expect(markdown).not.toHaveAttribute("aria-current", /./);
   const box = await markdown.boundingBox();
   expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44);
-  // A move to the article in the app (the page does not load again): its href is the same.
-  await views(page).getByRole("tab", { name: "Article" }).click();
-  await expect(page).toHaveURL(/\/a-long-music-video\/article\/$/);
-  await expect(views(page).getByRole("tab", { name: "Article" })).toHaveAttribute("aria-current", "page");
-  expect(await resolved()).toBe("/a-long-music-video/article/#markdown");
-  // The article shows the Markdown in place of its sections, and the Markdown link is current. The
-  // site has no file of it: the build made it from the running video.
+  // From the player, it opens the article with the Markdown in place of its sections. The site has no
+  // file of it: the build made it from the running video.
   await markdown.click();
-  await expect(page).toHaveURL(/\/a-long-music-video\/article\/#markdown$/);
-  await expect(markdown).toHaveAttribute("aria-current", "page");
-  const text = page.locator("main article pre#markdown");
+  await expect(page).toHaveURL(/\/a-long-music-video\/article\/$/);
+  await expect(markdown).toHaveAttribute("aria-selected", "true");
+  const text = page.locator("main article pre.markdown");
   await expect(text).toContainText("# A Long Music Video");
   await expect(text).toContainText("## 1. A seed is planted");
   await expect(text).toContainText("The sprout drinks the steady air through the field and the work begins again.");
