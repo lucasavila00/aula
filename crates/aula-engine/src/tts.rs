@@ -3,13 +3,15 @@
 
 use std::cell::RefCell;
 
-use aula_voice_tts::{Engine, G2p, Options};
+use aula_stage::Clock;
+use aula_stage::chapter::FPS;
+use aula_voice_tts::{Engine, G2p, Options, SAMPLE_RATE};
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::LexiconEntry;
 use crate::bindings::exports::aula::engine::tts::{
     CueKey, CuePhonemes, CueSpeech, CueText, CueTiming, Encoding, Guest, GuestTtsModel, KeptTiming,
-    NoSpeech, SpeakOptions, TokenBatch, TtsModel, TtsOutput,
+    MadeSpeech, NoSpeech, SpeakOptions, TokenBatch, TtsModel, TtsOutput,
 };
 use crate::lexicon::FrontEnd;
 use crate::speech::{self, Readings};
@@ -70,6 +72,13 @@ fn cue(c: CueText) -> speech::Cue {
     speech::Cue { words: c.words, sentences: c.sentences, pause: c.sentence_pause }
 }
 
+/// `speech` with its length in seconds.
+fn made(speech: CueSpeech) -> MadeSpeech {
+    let CueSpeech { samples, clock } = speech;
+    let seconds = Clock { rate: f64::from(SAMPLE_RATE), fps: FPS }.seconds(samples.len() as i64);
+    MadeSpeech { samples, seconds, clock }
+}
+
 fn no_speech(n: speech::NoSpeech) -> NoSpeech {
     match n {
         speech::NoSpeech::Phonemes => NoSpeech::NoPhonemes,
@@ -84,11 +93,11 @@ impl Guest for Component {
         sounds: Vec<Vec<f32>>,
         c: CueText,
         reference: CueSpeech,
-    ) -> Result<CueSpeech, Diagnostic> {
+    ) -> Result<MadeSpeech, Diagnostic> {
         run(|| {
             let clock = spoken_cue(reference.clock);
             let (samples, clock) = speech::warped(&sounds, &cue(c), &reference.samples, &clock)?;
-            Ok(CueSpeech { samples, clock: spoken_record(clock) })
+            Ok(made(CueSpeech { samples, clock: spoken_record(clock) }))
         })
     }
     fn sentence_texts(c: CueText) -> Result<Vec<String>, Diagnostic> {
@@ -132,8 +141,8 @@ impl Guest for Component {
     fn finished_cue(speech: CueSpeech) -> Vec<u8> {
         crate::cues::finished(&speech)
     }
-    fn read_finished_cue(bytes: Vec<u8>) -> Result<CueSpeech, Diagnostic> {
-        run(|| crate::cues::read_finished(&bytes))
+    fn read_finished_cue(bytes: Vec<u8>) -> Result<MadeSpeech, Diagnostic> {
+        run(|| crate::cues::read_finished(&bytes).map(made))
     }
     fn speech_wav(wav: Vec<u8>) -> Result<Vec<f32>, Diagnostic> {
         run(|| crate::cues::speech_wav(&wav))
@@ -184,7 +193,7 @@ impl GuestTtsModel for TtsModelRes {
         c: CueText,
         language: crate::bindings::aula::engine::types::NarrationLanguage,
         lexicon: Vec<LexiconEntry>,
-    ) -> Result<Result<CueSpeech, NoSpeech>, Diagnostic> {
+    ) -> Result<Result<MadeSpeech, NoSpeech>, Diagnostic> {
         run(|| {
             let mut engine = self.0.borrow_mut();
             let front_end = FrontEnd::of(language.into());
@@ -192,7 +201,7 @@ impl GuestTtsModel for TtsModelRes {
             let mut reader = Readings::new(lexicon, front_end);
             let spoken = speech::speak(&mut model, &mut reader, &cue(c))?;
             Ok(spoken
-                .map(|(samples, clock)| CueSpeech { samples, clock: spoken_record(clock) })
+                .map(|(samples, clock)| made(CueSpeech { samples, clock: spoken_record(clock) }))
                 .map_err(no_speech))
         })
     }

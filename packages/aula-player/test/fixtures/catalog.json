@@ -2318,6 +2318,7 @@
   ],
   "sampleRate": 24000,
   "fps": 60,
+  "frameSeconds": 0.016666666666666666,
   "sentenceWords": 22,
   "textModels": [
     {

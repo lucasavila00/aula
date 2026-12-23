@@ -2,7 +2,7 @@
 // weights, and the Phonon model) is fetched once, even when the voices are asked at the same
 // time. The fake fetch answers 404, so each call gives the first Left in file order; the test
 // counts the fetches and the downloading lines.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -10,10 +10,10 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
-import { type AssetsCapability, type RunStorageCapability, memoryStorage } from "aula-engine";
+import { type AssetsCapability, type EngineFiles, type RunStorageCapability, memoryStorage } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
 
-import { type FsCapability, checkVoiceFiles } from "../src/program.ts";
+import { type FsCapability, checkVoiceFiles, keptPredict } from "../src/program.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
@@ -71,4 +71,35 @@ test("two Phonon voices fetch the three shared model files once each", async () 
   for (const file of ["model.q8.gguf", "tokenizer.json", "config.json"]) {
     expect(fetched(urls, file)).toBe(1);
   }
+});
+
+/** The files of the engine on the disk: it reads and writes the kept cue times. */
+const engineFiles: EngineFiles = {
+  read: (file) => (existsSync(file) ? readFileSync(file) : null),
+  writeAtomic: (file, bytes) => {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, bytes);
+  },
+};
+
+test("another cache folder, install or folder of cues gets a result of its own in one run", async () => {
+  await using _run = await videoRun(await pageEngine());
+  await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-voice-files-"));
+  const urls: string[] = [];
+  await using runStorage = memoryStorage();
+  const bag = { ...bagOf(urls, []), engineFiles, runStorage };
+  const [one, two] = [path.join(folder.path, "one"), path.join(folder.path, "two")];
+  await checkVoiceFiles(bag, one, null, "aula/george", "en");
+  await checkVoiceFiles(bag, two, null, "aula/george", "en");
+  await checkVoiceFiles(bag, two, "https://aula.example", "aula/george", "en");
+  expect(fetched(urls, "aula-voice.avw")).toBe(3);
+
+  const text = { plain: ["Hi."], sentences: [0], sentencePause: 0 };
+  let made = 0;
+  const make = () => {
+    made += 1;
+    return Promise.resolve({ tag: "no-speech" as const, val: "no-spoken" as const });
+  };
+  for (const cues of [one, two, two]) await keptPredict(bag, cues, "en", ["Hi."], text, make);
+  expect(made).toBe(2);
 });

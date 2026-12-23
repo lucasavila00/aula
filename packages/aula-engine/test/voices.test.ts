@@ -22,9 +22,15 @@ test("the catalog has the languages, the voices and the shared numbers", { timeo
   expect(catalog.languages.map((row) => row.defaultVoice)).toEqual(["aula/george", "aula/dora-pt", "aula/dora-es"]);
   expect(getEngine(bag).site.defaultVoice("pt-br")).toBe("aula/dora-pt");
   expect(catalog.voices.map((voice) => voice.id)).toContain("phonon/hugh");
-  expect({ rate: catalog.sampleRate, fps: catalog.fps, words: catalog.sentenceWords }).toEqual({
+  expect({
+    rate: catalog.sampleRate,
+    fps: catalog.fps,
+    frame: catalog.frameSeconds,
+    words: catalog.sentenceWords,
+  }).toEqual({
     rate: 24_000,
     fps: 60,
+    frame: 1 / 60,
     words: 22,
   });
   expect(catalogVoice(catalog, "aula/george").notice).toBeUndefined();

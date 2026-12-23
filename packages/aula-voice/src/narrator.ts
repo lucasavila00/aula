@@ -24,6 +24,8 @@ import { getPhononNarratorMemoized, type PhononCapability } from "./phonon.ts";
 export interface Speech {
   samples: Float32Array;
   sampleRate: number;
+  /** The length of `samples` in seconds, from the engine. */
+  seconds: number;
   /** The sample where each word of the cue starts. */
   words: Uint32Array | null | undefined;
   /** The number of words that the narrator spoke (the runs of its phonemes with a sound): a

@@ -62,7 +62,7 @@ export function getDeclaredRepositoryMemoized(
   repository: string,
   folder: string,
 ): Promise<DeclaredRepository | null | undefined> {
-  return once(capabilities, `repository:${path.resolve(folder)}`, () =>
+  return once(capabilities, `repository:${JSON.stringify([repository, path.resolve(folder)])}`, () =>
     declaredRepository(capabilities, repository, folder),
   );
 }

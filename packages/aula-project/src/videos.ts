@@ -260,9 +260,9 @@ interface Drawing {
 /** The next thing that the loop makes. */
 type Step = { kind: "speak"; cue: ScriptCue } | { kind: "draw"; chapter: number };
 
-/** The seconds of audio that the build resamples between two waits (`Build.scored`): about 10 ms
- * of work in a browser, so a message of the page (a click on another video) waits no longer. A mix
- * that only adds (at the rate of the narration) does not wait. */
+/** The seconds of the audio of a chapter that the build resamples before it waits (`Build.scored`):
+ * about 10 ms of work in a browser, so a message of the page (a click on another video) does not
+ * wait for a whole chapter. A mix that only adds (at the rate of the narration) does not wait. */
 const MIX_STEP = 4;
 
 /** The music bed of a build: the project has no music, its stems are still loading, or the
@@ -704,9 +704,9 @@ class Build {
    * mixer keeps its last resample, so it only stretches the chapter again). The chapter at the
    * position is first, then the other chapters of the window, then the rest; the watcher gets each
    * new audio at once. A first mix resamples and stretches the whole chapter, so it goes in steps.
-   * After each `MIX_STEP` seconds of audio the worker waits for a timer and takes its messages: a
-   * click on another video waits for one step only, and this build stops (`left`). One call mixes
-   * at a time; it mixes the drawings that come while it runs. */
+   * After each `MIX_STEP` seconds of the audio of a chapter, but not after its last step, the
+   * worker waits for a timer and takes its messages: a click on another video stops this build
+   * there (`left`). One call mixes at a time; it mixes the drawings that come while it runs. */
   scored(capabilities: Capabilities<RunStorageCapability>): Promise<void> {
     if (!this.mixing) this.scoring = this.mixes(capabilities);
     return this.scoring;
@@ -723,9 +723,6 @@ class Build {
       return;
     }
     this.mixing = true;
-    const step = MIX_STEP * rate;
-    /** The samples to make before the next wait. */
-    let left = step;
     try {
       chapters: for (
         let index = this.unmixed(capabilities);
@@ -751,21 +748,14 @@ class Build {
           );
         const speed = this.speed;
         mixer.start(speeches, speed);
-        for (;;) {
-          const asked = left;
-          const made = mixer.step(asked);
-          left -= made;
-          if (left === 0) {
-            await new Promise((resolve) => setTimeout(resolve, 0));
-            left = step;
-            if (this.left) {
-              if (!kept) mixer[Symbol.dispose]();
-              return;
-            }
-            // The drawing went (a drop, a hold) and freed its mixer: the next one mixes.
-            if (kept && this.drawings[index]?.mixer !== kept) continue chapters;
+        while (!mixer.step(MIX_STEP)) {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          if (this.left) {
+            if (!kept) mixer[Symbol.dispose]();
+            return;
           }
-          if (made < asked) break;
+          // The drawing went (a drop, a hold) and freed its mixer: the next one mixes.
+          if (kept && this.drawings[index]?.mixer !== kept) continue chapters;
         }
         const sound = mixer.finish();
         const now = this.drawings[index];
@@ -1182,7 +1172,7 @@ export function videoBuild(
         // The work for one second of speech of this voice (`Build.dues`).
         if (voice === build.voice) {
           build.totals.spent += (capabilities.clock.now() - asked) / 1000;
-          build.totals.spoken += speech.samples.length / speech.sampleRate;
+          build.totals.spoken += speech.seconds;
         }
         const timing = {
           samples: speech.samples.length,

@@ -23,6 +23,9 @@
 //!
 //! Each sample is a sum of `f32` values in a fixed order, so every machine gives the same bits.
 
+use crate::chapter::FPS;
+use crate::clock::Clock;
+
 /// Seconds of a block: the length of a cross-fade, and half the length of a frame.
 pub const HOP: f64 = 0.015;
 /// The most seconds that the center of a frame can be from its nominal place.
@@ -59,12 +62,12 @@ impl Stretch {
         if !(speed.is_finite() && speed > 0.0) {
             return Err(format!("a speed of {speed} is not a speed: it must be more than 0"));
         }
-        let rate = f64::from(rate);
+        let clock = Clock { rate: f64::from(rate), fps: FPS };
         Ok(Stretch {
             speed,
-            hop: ((HOP * rate).round() as usize).max(1),
-            tolerance: (TOLERANCE * rate).round() as usize,
-            step: ((rate / COARSE_RATE).round() as usize).max(1),
+            hop: (clock.samples(HOP) as usize).max(1),
+            tolerance: clock.samples(TOLERANCE) as usize,
+            step: ((clock.rate / COARSE_RATE).round() as usize).max(1),
         })
     }
 
@@ -426,6 +429,13 @@ mod tests {
                 assert!(db.abs() < 1.0, "{speed}×, band {band}: {db} dB");
             }
         }
+    }
+
+    #[test]
+    fn the_samples_of_a_stretch_round_as_the_clock_rounds() {
+        // 0.010 s at 22,050 samples a second is 220.5 samples: a tie, to even.
+        let s = Stretch::new(22_050, 1.5).unwrap();
+        assert_eq!((s.hop, s.tolerance), (331, 220));
     }
 
     #[test]

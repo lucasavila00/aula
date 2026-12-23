@@ -89,9 +89,18 @@ async function recorded(page: Page): Promise<void> {
           ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
             setTimeout(() => {
               const { words, samples, rate } = speech(given);
-              port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words, sentences: undefined }, [
-                samples.buffer,
-              ]);
+              port.postMessage(
+                {
+                  kind: "speech",
+                  id,
+                  samples,
+                  sampleRate: rate,
+                  seconds: samples.length / rate,
+                  words,
+                  sentences: undefined,
+                },
+                [samples.buffer],
+              );
             }, 300);
           },
         );

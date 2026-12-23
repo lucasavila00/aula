@@ -1,6 +1,7 @@
 //! The steps and the ffmpeg arguments of `aula export`.
 
 use aula_diagnostic as d;
+use aula_stage::Clock;
 use sha2::{Digest, Sha256};
 
 use crate::bindings::aula::engine::types::{Diagnostic, EmbedKind, NarrationLanguage};
@@ -291,7 +292,9 @@ pub(crate) fn export_sync(
         fixed(narration, 2),
         fixed(diff, 2)
     );
-    if diff.abs() > 1.0 / f64::from(fps) {
+    // `Clock::frame_seconds` reads only the frame rate.
+    let fps = f64::from(fps);
+    if diff.abs() > (Clock { rate: fps, fps }).frame_seconds(1) {
         let message =
             format!("Out of sync: video and narration differ by more than one frame ({out})");
         return Err(crate::convert::diagnostic(&d::Diagnostic::error(message).hint(line)));

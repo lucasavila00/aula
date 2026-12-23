@@ -75,6 +75,7 @@ const speak = (words: readonly string[]): Speech => {
   return {
     samples: Float32Array.from({ length: each * words.length }, (_, n) => noise(text, n) - 0.5),
     sampleRate: RATE,
+    seconds: (each * words.length) / RATE,
     sentences: undefined,
     words: Uint32Array.from({ length: words.length }, (_, i) => i * each),
   };
