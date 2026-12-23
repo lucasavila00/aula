@@ -39,10 +39,6 @@ The required `language` of the repository's `aula.json` sets the language of eve
 
 A number counts as its spoken words. The rules of the method and their values for each language are in [Editorial rules](./kits.md#editorial-rules).
 
-pt-BR has a part-of-speech tagger: spaCy's [`pt_core_news_sm` 3.8.0](https://github.com/explosion/spacy-models/releases/tag/pt_core_news_sm-3.8.0), CC BY-SA 4.0.
-
-Spanish has one too: spaCy's [`es_core_news_sm` 3.8.0](https://github.com/explosion/spacy-models/releases/tag/es_core_news_sm-3.8.0), GPL-3.0.
-
 ## Pauses
 
 aula makes all the silence.

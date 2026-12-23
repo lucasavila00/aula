@@ -23,7 +23,7 @@ entry file. It also reads the folder of an earlier site through the engine's `fi
 (`out::earlier_files_in`), checks that the repository folder and the output folder do not hold each other,
 and writes the summary line of `aula build`. The id of a video or of a series is percent-encoded
 in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
-file (a weight file of a voice, a stem of the music, a file of a tagger) is at
+file (a weight file of a voice, a stem of the music) is at
 `<origin>/aula-cdn/<key>` on its origin (`key` is `<prefix><name>-<hash>.<ext>`), so its URL never
 changes and a copy kept by its URL cannot be old. Each file of aula's host is a row of the
 manifest of `aula-cdn`, which has the origin of the host. No drawing code.

@@ -1,9 +1,0 @@
-tagger_pt.bin and labels_pt.txt are the weights and the labels of the tok2vec and morphologizer
-components of spaCy's pt_core_news_sm 3.8.0, by Explosion
-(https://github.com/explosion/spacy-models/releases/tag/pt_core_news_sm-3.8.0), licensed under
-CC BY-SA 4.0 (LICENSE). The training data of the model: LICENSES_SOURCES.
-
-Change: aula (https://github.com/lucasavila00/aula, crates/aula-voice-g2p/tools/export_tagger.py)
-wrote the same float32 numbers in a different file format (little-endian float32, in a fixed
-order), and the labels as text, one on each line. tagger_pt.bin and labels_pt.txt are licensed
-under CC BY-SA 4.0.

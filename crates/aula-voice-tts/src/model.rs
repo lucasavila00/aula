@@ -2,9 +2,7 @@
 //! frame transformers) and its head (ConvNeXt with a seeded harmonic source, then an inverse STFT).
 
 use aula_kernels::transformer::{BLOCK_TENSORS, StackWork, depthwise, fill, linear, stack, take};
-use aula_kernels::{
-    Arena, SumOrder, exp, fill_blocks, gelu, gemm, layer_norm_welford as layer_norm, pack,
-};
+use aula_kernels::{Arena, exp, fill_blocks, gelu, gemm, layer_norm_welford as layer_norm, pack};
 
 use crate::fft::Plan;
 use crate::kernels::{PredictorWork, conv, im2col_weight, predictor};
@@ -821,7 +819,6 @@ impl Model {
                     None,
                     false,
                     wave_frames,
-                    SumOrder::Block,
                     &mut s.stack.gemm,
                 );
             }

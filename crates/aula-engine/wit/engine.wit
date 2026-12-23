@@ -2048,13 +2048,6 @@ interface engine {
   /// of the catalog). The engine keeps it for the process. Without this call, the G2P functions of
   /// English fail.
   load-g2p: func(model: list<u8>) -> result<_, diagnostic>;
-  /// The data of the part-of-speech tagger of `language` (`pt-br`, spaCy's `pt_core_news_sm`,
-  /// or `es`, spaCy's `es_core_news_sm`): `spacy_pt.bin` or `spacy_es.bin` and `symbols.bin` of
-  /// the G2P data, and the weights and the labels of the asset host (`tagger_pt.bin` and
-  /// `labels_pt.txt`, or `tagger_es.bin` and `labels_es.txt`). The host gives it when the engine
-  /// first needs the tags of the language. Without this call, the tags of a text of the language
-  /// are an error. Another language is an error.
-  load-tagger: func(language: narration-language, spacy: list<u8>, tagger: list<u8>, labels: list<u8>, symbols: list<u8>) -> result<_, diagnostic>;
   /// The problems of the `pronounce` words of the title, at `place` (the line of its `say`): the
   /// problems that a `say` item with the same parts gives in `language`, the language of the
   /// narration.
@@ -2472,7 +2465,7 @@ interface site {
     catalog: narration-catalog,
     files: list<string>,
   }
-  /// The hosted files of the text model of a language: its G2P (en) or its tagger (pt-br, es).
+  /// The hosted files of the text model of a language: its G2P. Only English has one.
   record language-files { language: narration-language, files: list<pinned-file> }
   /// A file of the code of the repository's bundle: its path in the bundle, the module of the repository whose
   /// `import()` it is the entry of (none: the entry file or a chunk of shared code), the files of

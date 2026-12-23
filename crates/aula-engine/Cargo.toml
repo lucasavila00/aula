@@ -30,7 +30,6 @@ ryu-js = "1.0.4"
 
 [dev-dependencies]
 aula-mobject = { path = "../aula-mobject", features = ["test-support"] }
-aula-voice-g2p = { path = "../aula-voice-g2p", features = ["test-support"] }
 aula-voice-tts = { path = "../aula-voice-tts", features = ["test-support"] }
 
 [lints]

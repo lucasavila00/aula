@@ -1,8 +1,7 @@
-// The values of a run (`runStorage`): the engine, the taggers, the sampler, the loaded voices. Each
+// The values of a run (`runStorage`): the engine, the sampler, the loaded voices. Each
 // entry opens one store with `await using` and puts it in its bag. A value that is built from the
 // bag is a plain function of the bag, named `get<Name>Memoized`, that keeps its value here with
-// `once`: `getEngineMemoized(capabilities)`, `getTaggerMemoized(capabilities, language)`. The store
-// is always in memory, for one run: a value that must outlive the run is a file.
+// `once`: `getEngineMemoized(capabilities)`, `getG2pMemoized(capabilities)`. The store is always in memory, for one run: a value that must outlive the run is a file.
 //
 // - `once` keeps what `make` gives: a promise is kept as it is, so two callers share one load, and
 //   a rejection is kept.
@@ -21,7 +20,7 @@ export type RunStorage = AsyncDisposable & {
 export type RunStorageCapability = Capability<"runStorage", RunStorage>;
 
 /** The value of `key` in `capabilities.runStorage`: on a miss, `make` gives it, and it is kept. The
- * key is the name of the value and its arguments (`tagger:pt-BR`). */
+ * key is the name of the value and its arguments (`voice:pt-BR`). */
 export function once<T>(capabilities: Capabilities<RunStorageCapability>, key: string, make: () => T): T {
   const kept = capabilities.runStorage.get<T>(key);
   if (kept != null) return kept;

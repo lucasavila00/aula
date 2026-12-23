@@ -10,8 +10,8 @@ use std::alloc::Allocator;
 
 use crate::exp::{softmax_exp, softmax_exp4};
 use crate::{
-    Arena, GemmScratch, STRIP as L, SumOrder, V4, fill_blocks, gelu, gemm, layer_norm_welford,
-    packed_len, strides,
+    Arena, GemmScratch, STRIP as L, V4, fill_blocks, gelu, gemm, layer_norm_welford, packed_len,
+    strides,
 };
 
 /// The channels of a block.
@@ -93,7 +93,7 @@ pub fn linear<A: Allocator>(
     // The longest K in this model is 903, so 16 blocks of 256 cover every linear layer.
     let mut sizes = [0usize; 16];
     let count = fill_blocks(k, PACKED_K, &mut sizes);
-    gemm(x, rows, k, w, n, &sizes[..count], Some(b), add, y, SumOrder::Block, scratch);
+    gemm(x, rows, k, w, n, &sizes[..count], Some(b), add, y, scratch);
 }
 
 /// A depthwise convolution over time with the kernel `K` (5 or 7), zero padded: x, y [rows, c],
@@ -360,7 +360,6 @@ fn attend(qkv: &[f32], rows: usize, rotary: &[f32], y: &mut [f32], s: &mut Stack
                 None,
                 false,
                 scores,
-                SumOrder::Block,
                 &mut s.gemm,
             );
             for row in scores[..count * rows].chunks_exact_mut(rows) {
@@ -370,19 +369,7 @@ fn attend(qkv: &[f32], rows: usize, rotary: &[f32], y: &mut [f32], s: &mut Stack
                 }
                 softmax(row);
             }
-            gemm(
-                scores,
-                count,
-                rows,
-                v,
-                WIDTH,
-                value_blocks,
-                None,
-                false,
-                out,
-                SumOrder::Block,
-                &mut s.gemm,
-            );
+            gemm(scores, count, rows, v, WIDTH, value_blocks, None, false, out, &mut s.gemm);
             for i in 0..count {
                 let t = first + i;
                 y[t * CHANNELS + head * WIDTH..t * CHANNELS + (head + 1) * WIDTH]

@@ -7,7 +7,11 @@
 //! back. misaki then maps eSpeak's phonemes to its own. This module does all of that; only the
 //! `espeak_TextToPhonemes` loop is outside.
 
-use crate::pyunicode as py;
+/// Python's `str.isspace` of one character: the white space of Unicode, and the four separators
+/// U+001C to U+001F.
+fn is_space(c: char) -> bool {
+    c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
+}
 
 /// espeak_TextToPhonemes as phonemizer-fork calls it, in [`PHONEME_MODE`]: the phonemes of each
 /// clause of `text`, joined by a space.
@@ -38,7 +42,7 @@ fn find_marks(line: &str) -> Vec<(usize, usize)> {
     // One `\s*[MARKS]+\s*` from `start`: its end, or none.
     let one = |start: usize| -> Option<usize> {
         let mut j = start;
-        while j < chars.len() && py::char_is_space(chars[j].1) {
+        while j < chars.len() && is_space(chars[j].1) {
             j += 1;
         }
         let marks_start = j;
@@ -48,7 +52,7 @@ fn find_marks(line: &str) -> Vec<(usize, usize)> {
         if j == marks_start {
             return None;
         }
-        while j < chars.len() && py::char_is_space(chars[j].1) {
+        while j < chars.len() && is_space(chars[j].1) {
             j += 1;
         }
         Some(j)
@@ -114,14 +118,14 @@ fn preserve(line: &str) -> (Vec<String>, Vec<(String, Position)>) {
 /// `EspeakBackend._postprocess_line`, with the stress kept, the tie `^`, the word separator ' '
 /// and no strip.
 fn postprocess_line(line: &str) -> String {
-    let line = line.trim_matches(py::char_is_space).replace('\n', " ").replace("  ", " ");
+    let line = line.trim_matches(is_space).replace('\n', " ").replace("  ", " ");
     let line = collapse_underscores(&line).replace("_ ", " ");
     if line.is_empty() {
         return String::new();
     }
     let mut out = String::new();
     for word in line.split(' ') {
-        out.push_str(&word.trim_matches(py::char_is_space).replace('\u{361}', "^"));
+        out.push_str(&word.trim_matches(is_space).replace('\u{361}', "^"));
         out.push(' ');
     }
     out
@@ -247,7 +251,7 @@ fn espeak_g2p_with(text: &str, raw: impl FnMut(&str) -> String) -> String {
     let phonemized: Vec<String> =
         pieces.iter().map(|piece| postprocess_line(&raw(piece))).collect();
     let mut phonemes = remove_language_flags(&restore(phonemized, marks).concat());
-    phonemes = phonemes.trim_matches(py::char_is_space).to_string();
+    phonemes = phonemes.trim_matches(is_space).to_string();
     for (old, new) in G2P_E2M {
         phonemes = phonemes.replace(old, new);
     }

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild-wasm";
 
 import { catalogVoice, fault, getCatalogMemoized } from "aula-engine";
-import { CORE, G2P_DATA } from "aula-engine/capability";
+import { CORE } from "aula-engine/capability";
 import { voiceNarrator } from "aula-voice";
 
 import { sharedStorage, voiceBag } from "../assets.ts";
@@ -35,7 +35,7 @@ const wasm = [
   // The build with one thread.
   import.meta.resolve("phonon-tts/wasm/phonon_tts_simd_bg.wasm"),
 ];
-for (const url of [...wasm, ...Object.values(G2P_DATA)]) {
+for (const url of wasm) {
   const file = fileURLToPath(url);
   await copyFile(file, path.join(out, "files", path.basename(file)));
 }

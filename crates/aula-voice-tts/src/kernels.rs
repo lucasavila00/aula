@@ -16,8 +16,7 @@ use std::alloc::Allocator;
 
 use aula_kernels::transformer::{empty, fill, linear, take};
 use aula_kernels::{
-    Arena, GemmScratch, SumOrder, fill_blocks, gelu, gemm, layer_norm_welford as layer_norm, pack,
-    strides,
+    Arena, GemmScratch, fill_blocks, gelu, gemm, layer_norm_welford as layer_norm, pack, strides,
 };
 
 use crate::weights::{CHANNELS, PREDICTOR};
@@ -87,7 +86,7 @@ pub fn conv_gemm<A: Allocator>(
         // One MlasGemm. The longest convolution K in this model is under 2048 steps.
         let mut sizes = [0usize; 2048];
         let count = fill_blocks(k, strides(rows, k).1, &mut sizes);
-        gemm(cols, rows, k, w, cout, &sizes[..count], b, false, y, SumOrder::Block, scratch);
+        gemm(cols, rows, k, w, cout, &sizes[..count], b, false, y, scratch);
         return;
     }
     // MlasConvOperation: slices of N (the time steps) and K by the stride rule; each slice's
@@ -115,7 +114,6 @@ pub fn conv_gemm<A: Allocator>(
             b,
             false,
             &mut y[start * cout..],
-            SumOrder::Block,
             scratch,
         );
         start += sn;

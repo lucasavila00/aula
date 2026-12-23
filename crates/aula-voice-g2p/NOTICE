@@ -5,27 +5,6 @@ aula-voice-g2p has code and data from these projects:
   no package has it. src/neural.rs runs it.
 - misaki 0.9.4 (https://github.com/hexgrad/misaki), Apache-2.0: src/espeak.rs is a port of its
   EspeakG2P. Its license text, from the misaki 0.9.4 wheel on PyPI: LICENSE-misaki.
-- spaCy 3.8 (https://github.com/explosion/spaCy), MIT: src/tokenizer.rs and src/tagger.rs are ports
-  of its tokenizer and tagger, and data/symbols.txt is its symbol table, exported by tools/. Its
-  license text, from the spaCy 3.8.18 sdist on PyPI: LICENSE-spacy.
-- spaCy's pt_core_news_sm 3.8.0 (https://github.com/explosion/spacy-models), by Explosion,
-  CC BY-SA 4.0: the weights and the labels of its tok2vec and morphologizer components
-  (data/tagger_pt.bin and data/labels_pt.txt), exported by tools/export_tagger.py. The change: the
-  same fp32 numbers in a different file format, and the labels as text. These two files are under
-  CC BY-SA 4.0. The model is trained on UD Portuguese Bosque v2.8 (CC BY-SA 4.0). Its license text
-  and the licenses of its sources: LICENSE-pt_core_news_sm and LICENSES_SOURCES-pt_core_news_sm
-  (from the pt_core_news_sm 3.8.0 wheel). The tokenizer rules of the model (data/spacy_pt.json)
-  are spaCy's, MIT. The asset host serves the two files, with NOTICE-pt_core_news_sm; no package
-  has them.
-- spaCy's es_core_news_sm 3.8.0 (https://github.com/explosion/spacy-models), by Explosion,
-  GPL-3.0: the weights and the labels of its tok2vec and morphologizer components
-  (data/tagger_es.bin and data/labels_es.txt), exported by tools/export_tagger.py. The change: the
-  same fp32 numbers in a different file format, and the labels as text. These two files are under
-  GPL-3.0. The model is trained on UD Spanish AnCora v2.8 (GPL-3.0) and WikiNER (CC BY 4.0). Its
-  license text and the licenses of its sources: LICENSE-es_core_news_sm and
-  LICENSES_SOURCES-es_core_news_sm (from the es_core_news_sm 3.8.0 wheel). The tokenizer rules of
-  the model (data/spacy_es.json) are spaCy's, MIT. The asset host serves the two files, with
-  NOTICE-es_core_news_sm; no package has them.
 - num2words 0.5.14 (https://github.com/savoirfaireinternational/num2words), LGPL-2.1:
   src/numbers.rs gives the same English number words; it is written from the observed
   output, not translated from its code.

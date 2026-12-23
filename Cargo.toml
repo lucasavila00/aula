@@ -7,7 +7,7 @@
 # aula-media (what a picture or a clip file is, from its header).
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).
 # aula-highlight (syntax highlighting of m.Code), aula-install (the plan of `aula install`),
-# aula-kernels (the shared float kernels of the narrator and the tagger), aula-voice-g2p
+# aula-kernels (the shared float kernels of the narrator and the neural G2P), aula-voice-g2p
 # (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
 # aula-engine (the engine component), aula-build (the build host: V8 that runs the build of a release),
 # aula-cli (the aula program: the commands and the files of a release in one executable file),

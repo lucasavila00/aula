@@ -1,6 +1,6 @@
 /// Little-endian `f32` bytes to native `f32` values, once at load.
 ///
-/// The voice weight file and `tagger.bin` both store `f32` this way.
+/// The weight files of the voice and of the G2P store `f32` this way.
 pub fn decode_f32_le(bytes: &[u8]) -> Result<Vec<f32>, &'static str> {
     if !bytes.len().is_multiple_of(4) {
         return Err("the byte length is not a multiple of 4");

@@ -23,14 +23,7 @@ import {
   once,
   type RunStorageCapability,
 } from "aula-engine";
-import {
-  type ClockCapability,
-  CORE,
-  type HttpCapability,
-  type LogCapability,
-  PACKAGED_FILES,
-  SAMPLER,
-} from "aula-engine/capability";
+import { type ClockCapability, CORE, type HttpCapability, type LogCapability, SAMPLER } from "aula-engine/capability";
 import { browserSize, phononWorkers, type Pool } from "aula-project";
 import { CrashError } from "aula-ui/crash";
 // The SIMD file of each build of Phonon (no Relaxed SIMD: it can give other bits on another CPU).
@@ -100,7 +93,7 @@ export function getVoiceLoadsMemoized(
   });
 }
 
-/** A file of a Phonon voice or of a tagger, at its URL in the site list, from Cache Storage or a
+/** A file of a Phonon voice or a stem of the music, at its URL in the site list, from Cache Storage or a
  * checked download: `progress` gets the bytes that arrived. */
 async function hostedShare(
   capabilities: Capabilities<
@@ -153,9 +146,9 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
           ]),
         ),
         [wasmName(SAMPLER)]: () => capabilities.assets.wasm(SAMPLER),
-        // G2P files and the core bytes for the cue hash, read on first use.
+        // The core bytes for the cue hash, read on first use.
         ...Object.fromEntries(
-          [...PACKAGED_FILES, ...Object.values(CORE)].map((url) => [
+          Object.values(CORE).map((url) => [
             packagedName(url),
             async () => share(capabilities, await capabilities.assets.packaged(url)),
           ]),

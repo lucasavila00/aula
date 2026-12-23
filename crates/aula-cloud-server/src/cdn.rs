@@ -1,4 +1,4 @@
-//! aula's CDN files (`docs/contracts/cdn.md`): the voice weights, the text models and the music. The server
+//! aula's CDN files (`docs/contracts/cdn.md`): the voice weights, the English G2P and the music. The server
 //! is a mirror of aula's CDN: `/aula-cdn/<key>` of both origins, for anyone. The builds and the players
 //! read the same files.
 

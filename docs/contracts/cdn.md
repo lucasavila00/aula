@@ -1,6 +1,6 @@
 # Contract: aula's CDN
 
-aula's CDN serves the large files that a player loads and that are not in npm: the voice models, the text models and the music stems. A released player loads them for as long as it is used, so the CDN only grows.
+aula's CDN serves the large files that a player loads and that are not in npm: the voice models, the English G2P and the music stems. A released player loads them for as long as it is used, so the CDN only grows.
 
 ## Terms
 
@@ -50,7 +50,7 @@ interface HostedRow {
 | --- | --- |
 | `aula-models/g2p/` | The English G2P. |
 | `aula-models/phonon/` | The Phonon voice models and voices. |
-| `aula-models/spacy/<model>/` | The spaCy taggers of pt-BR and es. |
+| `aula-models/spacy/<model>/` | spaCy taggers of pt-BR and es. aula does not load them. |
 | `aula-ost/stems/` | The music stems. |
 | `aula-voice/models/<voice>/` | The weights of the aula voices. |
 
@@ -87,7 +87,7 @@ The origin returns the following response for a file.
 
 | Rule | What it means |
 | --- | --- |
-| Append-only | A row is never changed or removed. A file on the CDN is never changed or deleted. A new file gets a new row. |
+| Append-only | A row is never removed. Only its `role` and its `source` can change. A file on the CDN is never changed or deleted. A new file gets a new row. |
 | Checked at compile time | aula names each file that it loads by its SHA-256. If `hosted.tsv` has no `engine` row with that SHA-256 and its `<hash>` in the name, aula does not compile. |
 | Checked in public | The command `cargo run -p aula-cdn -- public` gets each row from the CDN. It checks the status, the size, the SHA-256, the `Content-Type` and the `Cache-Control`. The workflow `hosted.yml` runs it. |
 | Checked in the bucket | The command `check` fails when the bucket has a file with no row, a row with no file, or a file of another size. |

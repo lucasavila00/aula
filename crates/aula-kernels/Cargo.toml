@@ -1,6 +1,6 @@
 [package]
 name = "aula-kernels"
-description = "Shared float kernels for the voice model, the neural G2P and the part-of-speech tagger: one matrix product, one transformer stack, and the readers of the weight files."
+description = "Shared float kernels for the voice model and the neural G2P: one matrix product, one transformer stack, and the readers of the weight files."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

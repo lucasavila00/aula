@@ -1,4 +1,4 @@
-//! The float kernels that the narrator's model, the neural G2P and the part-of-speech tagger share: the
+//! The float kernels that the narrator's model and the neural G2P share: the
 //! matrix product, the transformer stack and the other small operations that set the bits of their
 //! output. It also has the readers of their weight files: safetensors, half floats and JSON.
 //!
@@ -21,8 +21,6 @@ pub use arena::Arena;
 pub use decode::{decode_f16_le, decode_f32_le};
 pub use exp::exp;
 pub use gelu::gelu;
-pub use gemm::{
-    GemmScratch, STRIP, SumOrder, blocks, fill_blocks, gemm, pack, packed_len, strides,
-};
-pub use norm::{layer_norm_two_pass, layer_norm_welford};
+pub use gemm::{GemmScratch, STRIP, blocks, fill_blocks, gemm, pack, packed_len, strides};
+pub use norm::layer_norm_welford;
 pub use simd::V4;

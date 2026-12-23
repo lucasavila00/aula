@@ -75,7 +75,7 @@ export function share(
   return shared.buffer;
 }
 
-/** The hosted file `file` (a file of a Phonon voice or of a tagger) for the workers: the copy in the
+/** The hosted file `file` (a file of a Phonon voice or a stem) for the workers: the copy in the
  * page's Cache Storage, or a download from `url` (its hosted file in the site list) that is
  * checked and then kept (src/asset-cache.ts). `progress` gets the bytes that arrived. The page's
  * pool asks for each file one time (its `shared` values are lazies of its scope), and keeps a

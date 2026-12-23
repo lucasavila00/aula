@@ -20,7 +20,7 @@ Pass plain data such as the language as parameters. Derive services such as the 
 
 ### How a value is kept
 
-Use [once](../../packages/aula-engine/src/run-storage.ts) to keep a value for the run. Name the function `get<Name>Memoized` and include the arguments in its storage key, for example `tagger:pt-BR`. Concurrent callers share the promise, including a rejection.
+Use [once](../../packages/aula-engine/src/run-storage.ts) to keep a value for the run. Name the function `get<Name>Memoized` and include the arguments in its storage key, for example `voice:pt-BR`. Concurrent callers share the promise, including a rejection.
 
 The [engine loader](../../packages/aula-engine/src/load.ts) also stores the resolved client under `engine:loaded` so synchronous callers can read it with `getEngine(capabilities)`.
 

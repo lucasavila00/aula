@@ -130,15 +130,8 @@ export { once, memoryStorage } from "./run-storage.ts";
 export type { RunStorage, RunStorageCapability } from "./run-storage.ts";
 export { getLexiconMemoized } from "./run-engine.ts";
 export type { LexiconOf } from "./run-engine.ts";
-export {
-  getEngine,
-  getEngineMemoized,
-  engineClient,
-  getEngineModulesMemoized,
-  getTaggerMemoized,
-  textEngine,
-} from "./load.ts";
-export type { CoreModule, EngineClient, TaggerLanguage } from "./load.ts";
+export { getEngine, getEngineMemoized, engineClient, getEngineModulesMemoized, textEngine } from "./load.ts";
+export type { CoreModule, EngineClient } from "./load.ts";
 export type { Assets, AssetsCapability, EngineFiles, EngineFilesCapability, FileUrl } from "./files.ts";
 export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type {
@@ -154,7 +147,6 @@ export type {
   BedDucks,
   BedMix,
   HostedFile,
-  LanguageFiles,
   MusicInstrument,
   MusicTrack,
   DownloadFailure,

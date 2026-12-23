@@ -15,7 +15,7 @@
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
 // components.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempDisposableSync, rmSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempDisposableSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -358,10 +358,6 @@ async function buildEngine(): Promise<void> {
   // component has the locked versions of these packages (COMPONENT_PACKAGES of components.ts).
   const { componentNew } = await import("@bytecodealliance/jco");
   const { transpileBytes } = await import("@bytecodealliance/jco-transpile");
-  // The G2P's data files (#600): `build.rs` copies them where the env says, and the copies
-  // reach `generated/` with the component (below).
-  const dataDir = join(ROOT, "target", "aula-voice-g2p-data");
-  process.env.AULA_G2P_DATA_OUT = dataDir;
   cargo(
     [
       "rustc",
@@ -407,9 +403,6 @@ async function buildEngine(): Promise<void> {
     } else {
       writeFileSync(path, name.endsWith(".wasm") ? stripNames(bytes) : bytes);
     }
-  }
-  for (const name of ["spacy_pt.bin", "spacy_es.bin", "symbols.bin"]) {
-    copyFileSync(join(dataDir, name), join(ENGINE, name));
   }
 }
 

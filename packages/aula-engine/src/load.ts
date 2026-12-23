@@ -13,7 +13,7 @@ import type * as MusicExports from "./generated/interfaces/aula-engine-music.js"
 import type * as SiteExports from "./generated/interfaces/aula-engine-site.js";
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import * as host from "./host.ts";
-import { CORE, G2P_DATA } from "./capability.ts";
+import { CORE } from "./capability.ts";
 import { diagnosticErrors } from "./engine-errors.ts";
 import { AulaError, fault } from "./errors.ts";
 import { browserFiles, type AssetsCapability, type EngineFiles } from "./files.ts";
@@ -118,14 +118,6 @@ export async function engineClient(modules: EngineModules, files: EngineFiles): 
   };
 }
 
-/** A narration language whose tagger is a file of the asset host: spaCy's `pt_core_news_sm` for
- * pt-BR and `es_core_news_sm` for es. */
-export type TaggerLanguage = Exclude<NarrationLanguage, "en">;
-
-/** The bytes of the tagger data file `name` of this package. */
-const g2pFile = (capabilities: Capabilities<AssetsCapability>, name: string): Promise<Uint8Array> =>
-  capabilities.assets.packaged(G2P_DATA[name] ?? fault(`the tagger data has no file ${name}`));
-
 /** The compiled core modules of the engine, by the `href` of each file: made one time for the run
  * (`assets.wasm`). The main thread gives them to its workers. */
 export function getEngineModulesMemoized(capabilities: EngineCapabilities): Promise<EngineModules> {
@@ -161,53 +153,16 @@ export function getEngine(capabilities: Capabilities<RunStorageCapability>): Eng
   return client;
 }
 
-/** The bytes of the file of the text model of `language` whose name starts with `start`, from the
- * asset host. */
-async function textModelFile(
-  capabilities: Capabilities<AssetsCapability>,
-  client: EngineClient,
-  language: NarrationLanguage,
-  start: string,
-): Promise<Uint8Array> {
-  const row = client.site.catalog().textModels.find((one) => one.language === language);
-  const file =
-    row?.files.find((one) => one.name.startsWith(start)) ?? fault(`the text model of ${language} has no file ${start}`);
-  const bytes = await capabilities.assets.hosted(file);
-  if (bytes._tag === "Left") throw new Error(bytes.left);
-  return bytes.right;
-}
-
 /** The engine with the English G2P in it: its model file is on the asset host, and loads one time,
  * on the first call. The engine's G2P functions of English fail without it. */
 export function getG2pMemoized(capabilities: EngineCapabilities): Promise<EngineClient> {
   return once(capabilities, "g2p", async () => {
     const client = await getEngineMemoized(capabilities);
-    client.engine.loadG2p(await textModelFile(capabilities, client, "en", "g2p_en-"));
-    return client;
-  });
-}
-
-/** The tokenizer table of the tagger of each language. */
-const SPACY: Readonly<Record<TaggerLanguage, string>> = { "pt-br": "spacy_pt.bin", es: "spacy_es.bin" };
-
-/** The engine with the tagger of `language` in it, for the line breaks of captions: loaded one
- * time for each language, on the first call for it. The tagger of pt-BR or es reads its files of the
- * asset host, its tokenizer table and the symbol table. English has no tagger: its captions need only
- * the engine. */
-export function getTaggerMemoized(
-  capabilities: EngineCapabilities,
-  language: NarrationLanguage,
-): Promise<EngineClient> {
-  if (language === "en") return getEngineMemoized(capabilities);
-  return once(capabilities, `tagger:${language}`, async () => {
-    const client = await getEngineMemoized(capabilities);
-    const [weights, labels, spacy, symbols] = await Promise.all([
-      textModelFile(capabilities, client, language, "tagger_"),
-      textModelFile(capabilities, client, language, "labels_"),
-      g2pFile(capabilities, SPACY[language]),
-      g2pFile(capabilities, "symbols.bin"),
-    ]);
-    client.engine.loadTagger(language, spacy, weights, labels, symbols);
+    // The model is the first file of the row; its license files come after it.
+    const [model] = client.site.catalog().textModels.find((one) => one.language === "en")?.files ?? [];
+    const bytes = await capabilities.assets.hosted(model ?? fault("the catalog has no English G2P"));
+    if (bytes._tag === "Left") throw new Error(bytes.left);
+    client.engine.loadG2p(bytes.right);
     return client;
   });
 }
