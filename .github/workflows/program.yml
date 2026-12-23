@@ -21,7 +21,7 @@ permissions:
 jobs:
   program:
     name: ${{ matrix.system }}
-    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm""}')[matrix.system] }}
+    runs-on: ${{ fromJSON('{"linux-x64":"ubuntu-24.04","linux-arm64":"ubuntu-24.04-arm"}')[matrix.system] }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
