@@ -2,7 +2,7 @@
 
 The `aula` command of [aula](https://github.com/lucasavila00/aula): it runs chapter modules on the [`@beff/aula`](https://www.npmjs.com/package/@beff/aula) engine, checks and lints them, writes PNG pictures for review, exports MP4 videos, makes websites, and serves the web player, which narrates in the browser: aula-voice on WebAssembly.
 
-`aula build` writes a website of the videos. With `--json-metadata` and `--thumbnails` it gives a host the cue keys and the PNGs. The separate `aula narrate` command makes the missing cues of [contract 1](../../docs/contracts/build-play.md).
+`aula build` writes a website of the videos. With `--json-metadata` and `--thumbnails` it gives a host the cue keys and the PNGs. The separate `aula narrate` command makes the missing cues of [contract 2](../../docs/contracts/build-play.md).
 
 ## The program
 

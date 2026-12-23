@@ -196,7 +196,6 @@ export const SPANISH_CATALOG: UiCatalog = {
     markdown: "Markdown",
   },
   library: {
-    playlist: "Lista",
     allVideos: "Todos los videos",
     playFirst: "Reproducir el primer video",
     play: "Reproducir",

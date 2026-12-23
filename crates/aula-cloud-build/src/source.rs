@@ -4,7 +4,6 @@ use std::io::{self, ErrorKind, Read as _};
 use std::path::Path;
 use std::time::Duration;
 
-use aula_contract::AulaProgram;
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
 use semver::Version;
@@ -69,10 +68,8 @@ pub fn json<T: DeserializeOwned>(repository: &Path, path: &str) -> Result<T, Str
 
 /// The parts of the package.json of `@beff/aula-cli` that the server reads.
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct Cli {
     version: String,
-    aula_program: Option<AulaProgram>,
 }
 
 /// The parts of aula.json that the server reads.
@@ -100,7 +97,7 @@ pub fn check(install: &Install, repository: &Path) -> Result<(), Failure> {
     )))
 }
 
-/// The version of aula that the repository installed, when it has a program.
+/// The version of aula that the repository installed.
 pub fn version(repository: &Path) -> Result<String, Failure> {
     const CLI: &str = "node_modules/@beff/aula-cli/package.json";
     let no_cli = "the repository has no @beff/aula-cli: add it to package.json";
@@ -111,12 +108,6 @@ pub fn version(repository: &Path) -> Result<String, Failure> {
         return Err(Failure::failed(
             "the version of the installed @beff/aula-cli is not x.y.z: install @beff/aula-cli from npm again",
         ));
-    }
-    if cli.aula_program.is_none() {
-        return Err(Failure::failed(format!(
-            "aula {} has no program: update @beff/aula-cli to a version with one",
-            cli.version
-        )));
     }
     Ok(cli.version)
 }

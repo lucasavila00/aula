@@ -59,7 +59,7 @@ impl End {
 pub fn times(video: &SnapshotVideo) -> Vec<Option<f64>> {
     let lengths = video.chapters.iter().map(|chapter| chapter.seconds);
     let mut at = Some(0.0);
-    std::iter::once(video.title_seconds)
+    std::iter::once(Some(video.title_seconds))
         .chain(lengths)
         .map(|length| {
             at = at.zip(length).map(|(at, length)| at + length);

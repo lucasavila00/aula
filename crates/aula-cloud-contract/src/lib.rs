@@ -118,6 +118,8 @@ pages! {
     DRAFT_VIDEO: "/projects/{address}/changes/{video}/{...branch}" (BranchVideoPath, ()) -> VideoDiffProps,
     COMMITS: "/projects/{address}/commits/{...branch}" (BranchPath, ()) -> CommitsProps,
     COMMIT: "/projects/{address}/commit/{commit}" (CommitPath, ()) -> CommitProps,
+    PLAYLIST: "/projects/{address}/playlists/{playlist}" (PlaylistPath, ()) -> PlaylistProps,
+    COMMIT_PLAYLIST: "/projects/{address}/commit/{commit}/playlists/{playlist}" (CommitPlaylistPath, ()) -> PlaylistProps,
     HISTORY: "/projects/{address}/history" (ProjectPath, ()) -> HistoryProps,
     VERSION: "/projects/{address}/history/{version}" (VersionPath, ()) -> VersionProps,
     VERSION_VIDEO: "/projects/{address}/history/{version}/changes/{video}" (VersionVideoPath, ()) -> VideoDiffProps,
@@ -328,6 +330,7 @@ components! {
     "History": HistoryProps,
     "Version": VersionProps,
     "Video": VideoProps,
+    "Playlist": PlaylistProps,
     "VideoDiff": VideoDiffProps,
     "Error": ErrorProps,
     "Authorize": AuthorizeProps,
@@ -361,6 +364,23 @@ pub struct CommitPath {
     pub commit: String,
 }
 
+/// The path of the page of a playlist: the videos of the published build.
+#[derive(Deserialize, Serialize, TS)]
+pub struct PlaylistPath {
+    pub address: String,
+    /// The id of the series.
+    pub playlist: String,
+}
+
+/// The path of the page of a playlist: the videos of the build of a commit.
+#[derive(Deserialize, Serialize, TS)]
+pub struct CommitPlaylistPath {
+    pub address: String,
+    pub commit: String,
+    /// The id of the series.
+    pub playlist: String,
+}
+
 /// The path of the page of a version.
 #[derive(Deserialize, Serialize, TS)]
 pub struct VersionPath {
@@ -391,7 +411,7 @@ pub struct BuildPath {
     pub n: f64,
 }
 
-/// `<address>/[@<commit>/][<video>/]`.
+/// `<address>/[@<commit>/]<video>/`.
 #[derive(Deserialize, Serialize, TS)]
 pub struct VideoPath {
     pub link: String,
@@ -495,6 +515,8 @@ data! {
     /// A series of a project, and its published videos.
     pub struct Series {
         pub title: String,
+        /// The page of the playlist. Null for a project of one video.
+        pub link: Option<String>,
         pub videos: Vec<PublishedVideo>,
     }
     /// A project on the front page: its main address, its name, its kind, and its published series with their
@@ -1150,8 +1172,30 @@ data! {
         pub title: String,
         /// The URL of the frame, with a single-use grant when the install or the visitor needs one.
         pub frame: String,
+        /// The playlist of the video in the build of the page. Null for a project of one video.
+        pub playlist: Option<VideoPlaylist>,
         /// The open comments of the video, in the order of the video. Those whose sentence is not in this
         /// version are first.
         pub comments: Vec<OpenComment>,
+    }
+    /// The playlist of a video.
+    pub struct VideoPlaylist {
+        pub title: String,
+        /// The page of the playlist.
+        pub href: String,
+        /// The place of the video in the playlist, from 1.
+        pub position: usize,
+        /// The number of the videos of the playlist.
+        pub count: usize,
+    }
+
+    // The page of a playlist.
+    pub struct PlaylistProps {
+        pub bar: TopBarData,
+        pub address: String,
+        pub title: String,
+        pub description: Option<String>,
+        /// The videos, in order, with the links of the build of the page.
+        pub videos: Vec<Video>,
     }
 }

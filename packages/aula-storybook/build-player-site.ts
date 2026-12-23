@@ -3,6 +3,7 @@
 //
 // - `site/`: the site of `videos/` as `aula build` writes it, with the built player, and its host
 //   data (`aula-host.json`), as aula-cloud gives it (docs/contracts/build-play.md);
+// - `lists/`: the site of `videos/` for a static host, which also has the pages of the lists;
 // - `cues/`: the finished cues of its videos, from `aula narrate`. The player then downloads no
 //   voice. A cue is named by its hash, so a later run makes only the cues that changed;
 // - `thumbnails/`: the thumbnail of each video.
@@ -11,7 +12,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { type BuildMetadata, HOST_FILE, type HostData, type MissingCue } from "aula-engine/contract";
+import { type BuildMetadata, CONTRACT, HOST_FILE, type HostData, type MissingCue } from "aula-engine/contract";
 import { cueHash } from "aula-engine/test";
 
 const OUT = fileURLToPath(new URL("player-site/", import.meta.url));
@@ -34,6 +35,7 @@ ${stdout}${stderr}`);
 
 mkdirSync(CUES, { recursive: true });
 aula("build", SITE, "--json-metadata", METADATA, "--thumbnails", path.join(OUT, "thumbnails"));
+aula("build", path.join(OUT, "lists"));
 const built: BuildMetadata = JSON.parse(readFileSync(METADATA, "utf8"));
 if (built.result === "failed") throw new Error(built.errors.map(({ message }) => message).join("\n"));
 const { videos } = built;
@@ -57,7 +59,7 @@ if (missing.length > 0) {
  * cues: no story picks it. */
 const SECOND = "phonon/zoey";
 const host: HostData = {
-  contract: 1,
+  contract: CONTRACT,
   app: "http://localhost:6006",
   cdn: "../cdn/",
   narration: {

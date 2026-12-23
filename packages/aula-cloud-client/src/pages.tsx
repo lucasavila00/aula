@@ -51,6 +51,7 @@ import type {
   DeploymentsProps,
   ErrorProps,
   HistoryProps,
+  PlaylistProps,
   ProjectHead as ProjectHeadData,
   TabVideos,
   BuildProps,
@@ -62,6 +63,7 @@ import type {
   TopBarData,
   VersionProps,
   VideoDiffProps,
+  VideoPlaylist,
   VideoProps,
   VideosProps,
 } from "./generated/contract.ts";
@@ -89,11 +91,13 @@ import { InfoMenu } from "./info-menu.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
 import { PageHeader } from "aula-ui/page-header";
+import { PlaylistPage } from "aula-ui/playlist-page";
 import { PLAYER_FRAME } from "./player-messages.ts";
-import { PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
+import { PLAYLIST_STRINGS, PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { Threads } from "./threads.tsx";
 import { SURFACE } from "aula-ui/surface";
+import { UpLink } from "aula-ui/up-link";
 import { Chevron, CodeId, VideoList } from "./videos.tsx";
 
 /** The namespace of the git views, as the server names it. */
@@ -1885,14 +1889,70 @@ export function Build({
   );
 }
 
-/** The page of a video link: the app's top bar, the video in a frame of the media origin, then its comments.
- * The address bar keeps the app's URL. */
+/** The page of a playlist: its title, its description and its counts, **Play**, then its videos in order.
+ * Each link goes to the build of the page: the published one, or the one of a commit. */
+export function Playlist({
+  capabilities,
+  bar,
+  title,
+  description,
+  videos,
+}: PlaylistProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  return (
+    <Shell capabilities={capabilities} bar={bar}>
+      <PlaylistPage
+        title={title}
+        description={description}
+        stacked
+        videos={videos.map((video) => ({
+          id: video.video,
+          title: video.title,
+          description: video.description,
+          chapters: video.chapters,
+          href: video.link,
+          still: video.still,
+        }))}
+        strings={{ ...PLAYLIST_STRINGS, play: "Play" }}
+        onPlay={(video) => visitHref(capabilities, video.href)}
+      />
+    </Shell>
+  );
+}
+
+/** The bar over a video: the name of its playlist, as a link to the page of the playlist, and the place
+ * of the video in it. Its ends line up with the top bar. A long name is cut. */
+function PlaylistBar({
+  capabilities,
+  playlist: { title, href, position, count },
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly playlist: VideoPlaylist;
+}) {
+  return (
+    <nav
+      aria-label="Playlist"
+      className={`flex h-11 flex-none items-center border-b border-kumo-line bg-kumo-base px-4 medium:px-aula-6 wide:px-aula-3 ${FOCUS}`}
+    >
+      <span className="flex min-w-0 items-center">
+        <UpLink kind="Playlist" href={href} onClick={(event) => follow(capabilities, event, href)}>
+          {title}
+        </UpLink>
+      </span>
+      <span className="flex-none text-kumo-subtle">{`· ${String(position)} of ${String(count)}`}</span>
+    </nav>
+  );
+}
+
+/** The page of a video link: the app's top bar, the bar of the playlist of the video, then the player of
+ * the one video in a frame of the media origin, then its comments. Each video gets a new frame. The
+ * address bar keeps the app's URL. */
 export function Video({
   capabilities,
   bar,
   address,
   title,
   frame,
+  playlist,
   comments,
 }: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { url } = usePage();
@@ -1906,8 +1966,9 @@ export function Video({
         onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
         onCopy={(text) => capabilities.clipboard.writeText(text)}
       />
-      <main className="min-h-0 flex-1">
-        <VideoFrame title={title} src={frame} full />
+      {playlist != null && <PlaylistBar capabilities={capabilities} playlist={playlist} />}
+      <main className="grid min-h-0 flex-1">
+        <VideoFrame key={frame} title={title} src={frame} full />
       </main>
       <VideoComments capabilities={capabilities} address={address} comments={comments} />
     </div>
@@ -2167,6 +2228,7 @@ export function VideoDiff({
 /** The component of each page, by the name that the server gives. */
 export const pages = {
   Authorize,
+  Playlist,
   Videos,
   Project,
   Code,

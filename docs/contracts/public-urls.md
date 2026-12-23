@@ -11,6 +11,7 @@ People share the links of aula-cloud, and pages embed them. Each URL in this doc
 | `<address>`      | An address of a project ([Addresses](#addresses)).                                                         | `finance`                                     |
 | `<commit>`       | A commit id: 40 lowercase hexadecimal characters.                                                          | `3f2a…`                                       |
 | `<video>`        | The id of a video (`BuildVideo.id`, `docs/contracts/build-play.md`).                                       | `first-week`                                  |
+| `<playlist>`     | The id of a series of the site (`BuildSeries.id`, `docs/contracts/build-play.md`).                        | `money`                                       |
 | `<site id>`      | The id of the site of a build (`docs/contracts/stored-data.md`).                                           | `k3j…`                                        |
 | `<path>`         | A path in a site, from its root.                                                                           | `first-week/`                                 |
 | `<hash>`         | The hash of a narration cue: 64 lowercase hexadecimal characters.                                          | `0a7f…`                                       |
@@ -38,6 +39,8 @@ Sign in to open these links. All paths below start at `<app>`. In this table, `P
 | Path                                                                      | Page                                                                      |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `/`, `P`                                                                  | Home and project                                                          |
+| `P/playlists/<playlist>`                                                  | A playlist of the current published `main`                                |
+| `P/commit/<commit>/playlists/<playlist>`                                  | A playlist of the latest passed build of a commit                         |
 | `P/drafts`, `P/drafts/<branch>`                                           | Drafts and one draft                                                      |
 | `P/changes/<video>/<branch>`                                              | Video changes in a draft                                                  |
 | `P/commits/<branch>`, `P/commit/<commit>`                                 | Branch history and one commit                                             |
@@ -57,7 +60,6 @@ A shared video link opens the app. A link to an archived project returns `404`.
 | ----------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------- |
 | `<app>/r/<address>/<video>/`              | The video on the current published `main`.                                                 | A person who is signed in. |
 | `<app>/r/<address>/@<commit>/<video>/`    | The video from the latest passed build of this commit.                                     | A person who is signed in. |
-| `<app>/r/<address>/@<commit>/`            | The root of that build. A single video opens directly. A series or library opens its list. | A person who is signed in. |
 
 ## Sites
 

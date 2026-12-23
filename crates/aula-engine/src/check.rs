@@ -1878,7 +1878,7 @@ fn snapshot_video(v: &SnapshotVideo) -> contract::SnapshotVideo {
         id: v.checked.name.clone(),
         title: v.checked.title.clone(),
         head: head_fingerprint(v),
-        title_seconds: Some(chapter_seconds(&v.title_timeline)),
+        title_seconds: chapter_seconds(&v.title_timeline),
         chapters: chapters.map(|(i, c)| snapshot_chapter(c, v.chapters.get(i))).collect(),
     }
 }

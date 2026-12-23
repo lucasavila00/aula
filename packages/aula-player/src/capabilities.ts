@@ -104,8 +104,7 @@ export type Speech = NarrationSpeech;
 /** The page's document. */
 export type DocumentCapability = Capability<"document", Document>;
 
-/** The store of the player's settings (src/settings.ts, #1024): the page's `localStorage`, for the
- * page's site (`siteStore`). */
+/** The store of the player's settings (src/settings.ts, #1024): the page's `localStorage`. */
 export type SettingsCapability = Capability<"settings", SettingStore>;
 
 /** The Web Workers of the page. `start` starts a worker of the pool, named `name` in the browser's

@@ -1,4 +1,4 @@
-//! The metadata file of `aula build` (contract 1, "The metadata file"). The code of a video can write it, so
+//! The metadata file of `aula build` (contract 2, "The metadata file"). The code of a video can write it, so
 //! each value is checked before the server uses it.
 
 use std::collections::{HashMap, HashSet};
@@ -30,8 +30,13 @@ impl Read {
         let contract = value["contract"].as_u64();
         if let Some(contract) = contract.filter(|contract| *contract != CONTRACT) {
             let aula = value["aula"].as_str().unwrap_or_default();
+            let fix = if contract < CONTRACT {
+                "update @beff/aula-cli in the repository"
+            } else {
+                "update aula-cloud"
+            };
             return Err(Failure::failed(format!(
-                "aula {aula} writes contract {contract}: this install reads contract {CONTRACT}: update aula-cloud"
+                "aula {aula} writes contract {contract}: this install reads contract {CONTRACT}: {fix}"
             )));
         }
         serde_json::from_value(value).map(Self).map_err(Self::none)
@@ -93,7 +98,7 @@ impl Read {
             return Err(Self::none("the site has no video"));
         }
         for BuildVideo { id, page, .. } in &metadata.videos {
-            if !page.is_empty() && !page.ends_with('/') {
+            if !page.ends_with('/') {
                 return Err(Self::none(format!("the page {page} of {id} does not end with /")));
             }
         }
@@ -120,4 +125,25 @@ pub fn cues(metadata: &BuildBuilt) -> Result<Vec<MissingCue>, Failure> {
         }
     }
     Ok(cues)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_of_another_contract_says_which_side_is_behind() {
+        let refused = |contract: u64| {
+            let text = format!(r#"{{"contract":{contract},"aula":"1.9.0"}}"#);
+            Read::parse(&text).err().unwrap().errors
+        };
+        assert_eq!(
+            refused(CONTRACT - 1),
+            "aula 1.9.0 writes contract 1: this install reads contract 2: update @beff/aula-cli in the repository"
+        );
+        assert_eq!(
+            refused(CONTRACT + 1),
+            "aula 1.9.0 writes contract 3: this install reads contract 2: update aula-cloud"
+        );
+    }
 }

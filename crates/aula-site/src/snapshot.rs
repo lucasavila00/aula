@@ -453,7 +453,7 @@ mod tests {
 
     /// One video of a snapshot for the diff tests.
     fn snap_video(id: &str, head: &str, chapters: Vec<serde_json::Value>) -> serde_json::Value {
-        serde_json::json!({"id": id, "title": "Title", "head": head, "chapters": chapters})
+        serde_json::json!({"id": id, "title": "Title", "head": head, "titleSeconds": 2.5, "chapters": chapters})
     }
 
     /// A snapshot for the diff tests as JSON text.

@@ -241,7 +241,7 @@ pub(crate) fn export_plan(
     Ok(ExportSteps { chapters, audio, concat, captions, ffmpeg: args, srt })
 }
 
-/// The hash of a chapter video (`export-chapter-hash`, contract 1): the SHA-256 of all that makes
+/// The hash of a chapter video (`export-chapter-hash`, contract 2): the SHA-256 of all that makes
 /// its file. Two chapter videos of one hash are the same picture, encoded in the same way, so a
 /// host can keep one and `aula export` can join it with the others without a new encode.
 pub(crate) fn export_chapter_hash(

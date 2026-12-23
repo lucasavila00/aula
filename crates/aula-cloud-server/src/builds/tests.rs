@@ -282,33 +282,35 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
 
     // A site with no grant and no cookie, or with those of another site, is refused.
     let media = install.server.settings.media.url.clone();
-    let page = format!("{media}/s/{site}/");
+    let root = format!("{media}/s/{site}/");
+    let page = format!("{root}one/");
     let (status, _, body) = install.get(&page, &[]).await;
     assert_eq!((status, &*body), (StatusCode::FORBIDDEN, &b"sign in to watch this video\n"[..]));
     let other = "a".repeat(52);
-    let grant = frame_url(&install.server, BROWSER, &other, "").await.unwrap();
+    let grant = frame_url(&install.server, BROWSER, &other, "one/").await.unwrap();
     let grant = grant.split_once('?').unwrap().1;
     assert_eq!(install.get(&format!("{page}?{grant}"), &[]).await.0, StatusCode::FORBIDDEN);
 
     // A grant works one time, and gives the cookie of the site.
-    let grant = frame_url(&install.server, BROWSER, site, "").await.unwrap();
+    let grant = frame_url(&install.server, BROWSER, site, "one/").await.unwrap();
     let (status, headers, _) = install.get(&grant, &[]).await;
     assert_eq!(status, StatusCode::FOUND);
-    assert_eq!(headers[header::LOCATION], format!("/s/{site}/").as_str());
+    assert_eq!(headers[header::LOCATION], format!("/s/{site}/one/").as_str());
     let set = headers[header::SET_COOKIE].to_str().unwrap();
     assert!(set.contains(&format!("; Path=/s/{site}/; ")) && set.contains("HttpOnly"), "{set}");
     let cookie = [("cookie", set.split_once(';').unwrap().0)];
     assert_eq!(install.get(&grant, &[]).await.0, StatusCode::FORBIDDEN);
     // The browser loads the frame again: the cookie opens the page.
     assert_eq!(install.get(&grant, &cookie).await.0, StatusCode::OK);
-    let old = frame_url(&install.server, BROWSER, site, "").await.unwrap();
+    let old = frame_url(&install.server, BROWSER, site, "one/").await.unwrap();
     sqlx::query("UPDATE media_grants SET expires_at = expires_at - 60")
         .execute(&install.server.database)
         .await
         .unwrap();
     assert_eq!(install.get(&old, &[]).await.0, StatusCode::FORBIDDEN);
 
-    // The files of the site.
+    // The files of the site. Only a video has a page.
+    assert_eq!(install.get(&root, &cookie).await.0, StatusCode::NOT_FOUND);
     let (status, headers, body) = install.get(&page, &cookie).await;
     assert_eq!(
         (status, &headers[header::CONTENT_TYPE] == "text/html; charset=utf-8"),
@@ -319,7 +321,7 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     let tag = headers[header::ETAG].to_str().unwrap();
     let known = install.get(&page, &[cookie[0], ("if-none-match", tag)]).await;
     assert_eq!(known.0, StatusCode::NOT_MODIFIED);
-    let (_, headers, host) = install.get(&format!("{page}aula-host.json"), &cookie).await;
+    let (_, headers, host) = install.get(&format!("{root}aula-host.json"), &cookie).await;
     assert_eq!(headers[header::CACHE_CONTROL], "no-store");
     let host: Value = serde_json::from_slice(&host).unwrap();
     let narration = json!({
@@ -329,15 +331,15 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     assert_eq!(host["narration"], narration);
     for cue in fs::read_dir(install.server.settings.builds.join("files/aula-cue")).unwrap() {
         let cue = cue.unwrap().file_name().into_string().unwrap();
-        let url = format!("{page}aula-cue/{cue}");
+        let url = format!("{root}aula-cue/{cue}");
         assert_eq!(install.get(&url, &cookie).await.0, StatusCode::OK);
         assert_eq!(install.get(&url, &[]).await.0, StatusCode::FORBIDDEN);
     }
-    let lite = install.get(&format!("{page}aula-npm/lite.html"), &[]).await;
+    let lite = install.get(&format!("{root}aula-npm/lite.html"), &[]).await;
     assert_eq!((lite.0, &*lite.2), (StatusCode::OK, &b"<p>the lite player</p>"[..]));
 
     // The card of a chat has no cookie.
-    let card = card_url(&install.server, CHAT, site, "").unwrap();
+    let card = card_url(&install.server, CHAT, site, "one/").unwrap();
     let (status, headers, _) = install.get(&card, &[]).await;
     assert_eq!(
         (status, &headers[header::ACCESS_CONTROL_ALLOW_ORIGIN] == "*"),

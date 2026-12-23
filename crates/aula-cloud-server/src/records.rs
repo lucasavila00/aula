@@ -36,6 +36,7 @@ impl BuildId {
 }
 
 /// A row of `builds`.
+#[derive(Clone)]
 pub struct Build {
     pub id: BuildId,
     pub project: ProjectId,
