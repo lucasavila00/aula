@@ -28,7 +28,8 @@ A request with no sign-in writes nothing to the database. The server seals what 
 | --- | --- | --- |
 | A client registers | In its client id, sealed: the name, the redirect URIs, how it proves who it is, and the SHA-256 of its secret | Until the client secret of the app changes |
 | The consent page | In the form of the page, sealed for a random cookie: what the client asks for | 10 minutes |
-| The sign-in at the issuer | In a cookie, sealed for the `state`: what the client asks for, and the PKCE verifier | 10 minutes |
+| The sign-in at the issuer for a client | In a cookie, sealed for the `state`: what the client asks for, and the PKCE verifier | 10 minutes |
+| The sign-in at the issuer for the web app | In the cookie `aula-login`, sealed for the `state`: the page to go back to, and the PKCE verifier | 10 minutes |
 | The person signed in | In the database: the consent, the sign-in and the grant | The consent: 20 minutes |
 
 Each step needs a cookie of the browser that started it, and its answer deletes the cookie. A sealed text of one step does not open in another one.
