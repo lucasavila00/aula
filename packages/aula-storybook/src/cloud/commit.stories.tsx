@@ -11,7 +11,6 @@ import {
   commitCodeModeOff,
   commitFailedWriter,
   commitLongNames,
-  commitOlderAula,
   commitTypicalWriter,
 } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
@@ -35,4 +34,3 @@ export const Building: Story = { args: commitBuildingWriter };
 export const LongNames: Story = { args: commitLongNames };
 export const CodeModeOff: Story = { args: commitCodeModeOff };
 export const Changes: Story = { args: commitChanges };
-export const OlderAula: Story = { args: commitOlderAula };

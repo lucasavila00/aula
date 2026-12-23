@@ -15,7 +15,6 @@ use super::drafts::whole;
 use super::view::{View, links_of, missing, project_href, relative_time};
 use crate::builds::warnings as warnings_page;
 use crate::records::{Build, newest};
-use crate::stored::{BuildResult, End};
 
 /// The versions of each project that has a row in a list.
 type Versions = HashMap<String, Vec<Version>>;
@@ -143,6 +142,7 @@ pub async fn build_page(
     Ok(BuildProps {
         bar: view.bar_in_project(repository, project_href(repository)),
         name: server.branch_name(repository, &build.branch).await?,
+        info: server.info(Some(&build))?,
         warnings,
         retryable: newest(&all).is_none_or(|build| !build.is_active()),
         build: BuildDetail {
@@ -151,10 +151,6 @@ pub async fn build_page(
             errors: errors.map(ToOwned::to_owned),
             videos: links_of(server.videos(Some(&build), Some(commit))?),
             steps: result.as_ref().map(|result| result.steps.clone()).unwrap_or_default(),
-            picks: match result {
-                Some(BuildResult { end: End::Passed { narrators, .. }, .. }) => Some(narrators),
-                _ => None,
-            },
         },
     })
 }

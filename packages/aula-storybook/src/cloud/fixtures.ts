@@ -24,6 +24,7 @@ import type {
   DraftState,
   ErrorProps,
   HistoryProps,
+  Info,
   TabVideos,
   TopBarData,
   BuildDetail,
@@ -273,9 +274,11 @@ export function storyHttpOf(repos: Record<string, MockRepoFixture>): Capabilitie
 
 export const storyHttp = storyHttpOf(mockRepos);
 
-/** The warning of a build that was made with an older aula than the app. */
-const BEHIND =
-  "Made with aula 0.38.0. This app is on 0.41.0, so this video misses newer player features. Update @beff/aula-cli to 0.41.0.";
+/** What the Info dialog says about the videos of a build. */
+const INFO: Info = {
+  aula: "0.38.0",
+  voices: [{ videos: ["Introducing the video catalog"], narrator: "aula/george", others: ["aula/dora"] }],
+};
 
 type PageBase = { readonly bar: TopBarData };
 
@@ -550,6 +553,7 @@ const draftHead = (repository: string, branch: string, commit: string) => ({
 /** The base of the drafts of demo-videos. */
 const VERSION_3: BranchProps["base"] = { kind: "version", number: 3, commit: DEMO_MAIN };
 export const branchEmptyWriter: BranchProps = {
+  info: null,
   ...page(inDrafts("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
@@ -565,6 +569,7 @@ export const branchEmptyWriter: BranchProps = {
   refused: null,
 };
 const branchTypicalWriter: BranchProps = {
+  info: INFO,
   ...page(inDrafts("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
@@ -580,6 +585,7 @@ const branchTypicalWriter: BranchProps = {
   refused: null,
 };
 export const branchLongNames: BranchProps = {
+  info: INFO,
   ...page(inDrafts(longRepository), { user: LONG_AUTHOR }),
   ...draftHead(longRepository, longBranchName, LONG_FEATURE),
   repository: longRepository,
@@ -637,8 +643,10 @@ export const branchNotBuilt: BranchProps = {
   builds: [],
   videos: [],
   current: null,
+  info: null,
 };
 export const branchPublishRefused: BranchProps = {
+  info: INFO,
   ...page(inDrafts("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
   repository: "demo-videos",
@@ -656,7 +664,6 @@ export const branchPublishRefused: BranchProps = {
 
 // The changes of a version: each case of the section.
 const scriptChanges: Changes = {
-  aula: null,
   many: false,
   videos: [
     {
@@ -802,7 +809,6 @@ const scriptChanges: Changes = {
   ],
 };
 const firstVersionChanges: Changes = {
-  aula: null,
   many: false,
   videos: scriptChanges.videos
     .filter((video) => video.state !== "same")
@@ -823,7 +829,6 @@ const firstVersionChanges: Changes = {
     })),
 };
 const otherChanges: Changes = {
-  aula: { from: "0.40.0", to: "0.41.0" },
   many: true,
   videos: [
     {
@@ -884,7 +889,6 @@ const otherChanges: Changes = {
   ],
 };
 const noChanges: Changes = {
-  aula: null,
   many: false,
   videos: scriptChanges.videos.filter((video) => video.state === "same"),
 };
@@ -910,10 +914,6 @@ export const branchChangesWholeAndRemoved: BranchProps = {
   changes: otherChanges,
 };
 export const branchNoChange: BranchProps = { ...branchTypicalWriter, changes: noChanges };
-export const branchOlderAula: BranchProps = {
-  ...branchTypicalWriter,
-  behind: BEHIND,
-};
 
 // The Commits page.
 const commitRow = (hash: string, message: string, author: string, time: string, check: Check): CommitRow => ({
@@ -1011,6 +1011,7 @@ const commitVideos = [
 const typicalCommitBuild = buildRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "passed", "2 min ago", null, 4);
 
 export const commitTypicalWriter: CommitProps = {
+  info: INFO,
   ...page(inVideos("demo-videos")),
   repository: "demo-videos",
   name: "Add the docs page and its screenshots",
@@ -1029,6 +1030,7 @@ export const commitTypicalWriter: CommitProps = {
   },
 };
 export const commitFailedWriter: CommitProps = {
+  info: null,
   ...page(inVideos("demo-videos")),
   repository: "demo-videos",
   name: "Add the docs page and its screenshots",
@@ -1059,6 +1061,7 @@ export const commitFailedWriter: CommitProps = {
   },
 };
 export const commitBuildingWriter: CommitProps = {
+  info: null,
   ...page(inVideos("demo-videos")),
   repository: "demo-videos",
   name: "Add the docs page and its screenshots",
@@ -1076,11 +1079,8 @@ export const commitBuildingWriter: CommitProps = {
     builds: [buildRow("demo-videos", "feature/add-docs", DEMO_FEATURE, 1, "running", "1 min ago", "npm ci")],
   },
 };
-export const commitOlderAula: CommitProps = {
-  ...commitTypicalWriter,
-  behind: BEHIND,
-};
 export const commitCodeModeOff: CommitProps = {
+  info: INFO,
   ...page(inVideos("demo-videos"), {
     codeMode: false,
   }),
@@ -1102,6 +1102,7 @@ export const commitCodeModeOff: CommitProps = {
 };
 export const commitChanges: CommitProps = { ...commitTypicalWriter, changes: scriptChanges };
 export const commitLongNames: CommitProps = {
+  info: INFO,
   ...page(inVideos(longRepository), {
     user: LONG_AUTHOR,
   }),
@@ -1360,6 +1361,7 @@ const TWO_WARNINGS: WarningsPage["items"] = [
 ];
 const WARNINGS: WarningsPage = { ...NO_WARNINGS, items: TWO_WARNINGS, total: 2 };
 export const buildTypicalWriter: BuildProps = {
+  info: INFO,
   ...page(inVideos("demo-videos")),
   build: typicalBuildDetail("passed", "demo-videos"),
   warnings: NO_WARNINGS,
@@ -1367,7 +1369,19 @@ export const buildTypicalWriter: BuildProps = {
   retryable: true,
 };
 /** A build that passed with warnings. */
+/** A build whose videos have different voices. */
+export const buildSeveralVoices: BuildProps = {
+  ...buildTypicalWriter,
+  info: {
+    ...INFO,
+    voices: [
+      ...INFO.voices,
+      { videos: ["Review a branch before publishing", "Publish a version"], narrator: "cloud-phonon/zoey", others: [] },
+    ],
+  },
+};
 export const buildWarnings: BuildProps = {
+  info: INFO,
   ...page(inVideos("demo-videos"), { codeMode: false }),
   build: { ...typicalBuildDetail("passed", "demo-videos"), warningCount: 2 },
   warnings: WARNINGS,
@@ -1389,6 +1403,7 @@ export const buildManyWarnings: BuildProps = {
 };
 /** A build that failed, and has warnings too. */
 export const buildFailedWarnings: BuildProps = {
+  info: null,
   ...page(inVideos("demo-videos"), { codeMode: false }),
   build: { ...typicalBuildDetail("failed", "demo-videos"), warningCount: 2 },
   warnings: WARNINGS,
@@ -1396,6 +1411,7 @@ export const buildFailedWarnings: BuildProps = {
   retryable: true,
 };
 export const buildFailedBuild: BuildProps = {
+  info: null,
   ...page(inVideos("demo-videos")),
   build: typicalBuildDetail("failed", "demo-videos"),
   warnings: NO_WARNINGS,
@@ -1404,6 +1420,7 @@ export const buildFailedBuild: BuildProps = {
 };
 /** A failed build outside code mode: one item, with its state, its errors and Retry. */
 export const buildFailedBuildPlain: BuildProps = {
+  info: null,
   ...page(inVideos("demo-videos"), {
     codeMode: false,
   }),
@@ -1413,6 +1430,7 @@ export const buildFailedBuildPlain: BuildProps = {
   retryable: true,
 };
 export const buildStopped: BuildProps = {
+  info: null,
   ...page(inVideos("demo-videos")),
   build: {
     ...typicalBuildDetail("failed", "demo-videos"),
@@ -1426,6 +1444,7 @@ export const buildStopped: BuildProps = {
   retryable: true,
 };
 export const buildNotStarted: BuildProps = {
+  info: null,
   ...page(inVideos("demo-videos")),
   build: {
     ...typicalBuildDetail("running", "demo-videos"),
@@ -1438,6 +1457,7 @@ export const buildNotStarted: BuildProps = {
   retryable: false,
 };
 export const buildQueued: BuildProps = {
+  info: null,
   ...page(inVideos("demo-videos")),
   build: { ...typicalBuildDetail("running", "demo-videos"), state: "queued", step: "In the queue" },
   warnings: NO_WARNINGS,
@@ -1445,6 +1465,7 @@ export const buildQueued: BuildProps = {
   retryable: false,
 };
 export const buildBuilding: BuildProps = {
+  info: null,
   ...page(inVideos("demo-videos")),
   build: typicalBuildDetail("running", "demo-videos"),
   warnings: NO_WARNINGS,
@@ -1452,6 +1473,7 @@ export const buildBuilding: BuildProps = {
   retryable: false,
 };
 export const buildLongNames: BuildProps = {
+  info: null,
   ...page(inVideos(longRepository), {
     user: LONG_AUTHOR,
   }),
@@ -1475,7 +1497,6 @@ const version = (number: number, title: string, publishedBy: string, date: strin
   source: DEMO_FEATURE,
   base: DEMO_MAIN,
   publishedBy,
-  aula: "0.41.0",
   squashed: Array.from({ length: squashed }, (_, at) => ({
     commit: String(at).repeat(40).slice(0, 40),
     subject: ["Narration: the example", "Timeline: the coin drops", "Fix a typo"][at % 3] ?? "",
@@ -1514,6 +1535,7 @@ export const historyCodeMode: HistoryProps = {
 };
 
 export const versionTypicalWriter: VersionProps = {
+  info: INFO,
   ...page(inHistory("demo-videos")),
   repository: "demo-videos",
   version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2),
@@ -1535,6 +1557,7 @@ export const versionBuilding: VersionProps = {
   ...versionTypicalWriter,
   current: null,
   changes: null,
+  info: null,
 };
 
 // The profile menu's code mode off: the repository tabs leave out Code.
@@ -1602,10 +1625,6 @@ export const cardDraft: Card = {
   repositoryName: projectName("demo-videos"),
   drafts: ["Add the docs page and its screenshots"],
   version: null,
-};
-export const cardOlderAula: Card = {
-  ...cardDraft,
-  behind: BEHIND,
 };
 export const cardPublished: Card = {
   kind: "main",
@@ -1695,6 +1714,7 @@ const liquidityCommits = [
   ["3f9c2ab", "aula 0.46.0"],
 ].map(([hash, subject]) => ({ commit: `${hash ?? ""}${"0".repeat(33)}`, subject: subject ?? "" }));
 const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
+  info: INFO,
   ...page(inDrafts("finance"), { codeMode, user: "ana@acme.com" }),
   repository: "finance",
   name: LIQUIDITY,
@@ -1740,6 +1760,7 @@ export const designBuilding: BranchProps = {
 export const designCodeMode: BranchProps = liquidityDraft(3, true);
 export const designCodeModeFailed: BranchProps = liquidityFailed(true);
 export const designVersion: VersionProps = {
+  info: INFO,
   ...page(inHistory("finance"), { codeMode: false, user: "ana@acme.com" }),
   repository: "finance",
   version: {
@@ -1749,7 +1770,6 @@ export const designVersion: VersionProps = {
     source: LIQUIDITY_HEAD,
     base: DEMO_MAIN,
     publishedBy: "ana@acme.com",
-    aula: "0.46.0",
     squashed: liquidityCommits,
     date: "2026-12-21T15:00:00Z",
     commit: DEMO_MAIN,

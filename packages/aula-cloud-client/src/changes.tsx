@@ -394,13 +394,10 @@ export function VideoChanges({
           )}
         </Text>
         <p>{base.kind === "version" ? changesLine(changes) : plural(changes.videos.length, "video", "videos")}</p>
-        {changes.many && changes.aula != null && (
+        {base.kind === "version" && changes.many && (
           <p className="text-kumo-subtle">
-            Built with aula {changes.aula.to}, was {changes.aula.from}.
+            The usual cause is a change to shared code, to the theme or to the kit, or an update of aula.
           </p>
-        )}
-        {base.kind === "version" && changes.many && changes.aula == null && (
-          <p className="text-kumo-subtle">The usual cause is a change to shared code, to the theme or to the kit.</p>
         )}
       </div>
       <ul className={VIDEO_LIST}>
