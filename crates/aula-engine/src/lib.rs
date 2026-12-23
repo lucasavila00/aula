@@ -1236,10 +1236,6 @@ impl Guest for Component {
         })?;
         Ok(g.into_iter().map(Color::to_hex).collect())
     }
-    fn color_contrast(a: String, b: String) -> Result<f64, Diagnostic> {
-        let l = "colorContrast";
-        Ok(aula_mobject::color::contrast(parsed(l, &a)?, parsed(l, &b)?))
-    }
     fn rgb_to_hsv(c: (f64, f64, f64)) -> (f64, f64, f64) {
         triple(aula_mobject::color::rgb_to_hsv([c.0, c.1, c.2]))
     }

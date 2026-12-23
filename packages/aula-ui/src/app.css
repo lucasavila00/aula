@@ -83,8 +83,7 @@
   /* The token set (#987): every colour, radius and spacing above comes from here. The page is
    * light here, and dark under `data-mode="dark"`; the player is dark in both. The contrast of each
    * pair is on WCAG 2.2 AA: text 4.5:1 or more; icons, the seek track, the chapter gaps and the
-   * focus ring 3:1 or more. The accent is the default of `theme.page.accent`; the UI sets the
-   * accent of the theme of the video in the mode of the page (#1157). */
+   * focus ring 3:1 or more. */
   --aula-accent-soft: color-mix(in srgb, var(--aula-accent) 12%, var(--aula-page-bg));
   --aula-bar: #000;
   --aula-fg: #fff; /* 21:1 on the bar */

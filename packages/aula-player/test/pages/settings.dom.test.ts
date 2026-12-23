@@ -93,8 +93,6 @@ const maeveTheme = {
   narrator: "phonon/maeve",
   captions: { on: true, size: "medium", colors: "white-on-dark" },
   pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-  mode: "viewer",
-  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
   background: "#0F1318",
 } as const;
 
@@ -553,7 +551,7 @@ test("the row of the setting is the current one", async () => {
   expect(currentVoices()).toEqual(["Hugh (male)"]);
 });
 
-test("the Appearance row says 'Auto · <mode>', picks keep the viewer's mode, and hides when the video forces a mode", async () => {
+test("the Appearance row says 'Auto · <mode>', and picks keep the viewer's mode", async () => {
   const { page, store } = await settingsPage(memory(), pageVoices("en"));
   shown(() => {
     page.send({ type: "scheme", mode: "dark" });
@@ -569,14 +567,6 @@ test("the Appearance row says 'Auto · <mode>', picks keep the viewer's mode, an
   expect(store.entries.get("aula.mode")).toBe('{"mode":"light"}');
   expect(item("mode").querySelector(".value")?.textContent).toBe("Light");
   expect(item("mode").getAttribute("data-choice")).toBe("viewer");
-  shown(() => {
-    page.send({
-      type: "video",
-      name: "night",
-      theme: { ...maeveTheme, mode: "dark" },
-    });
-  });
-  expect(item("mode").hidden).toBe(true);
 });
 
 test("the Pauses and Music panels: each field has its number, its lowest value and its step, and is not a radio item", async () => {

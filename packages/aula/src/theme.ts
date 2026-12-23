@@ -2,7 +2,7 @@
 // complete default theme (`m.theme`), the part that a kit, a series and a video give
 // (`m.ThemePart`), the one rule that lays the parts over each other (`m.mergeTheme`), and the
 // check of a part.
-import { engine, runDefaultVoice } from "./run-engine.ts";
+import { runDefaultVoice } from "./run-engine.ts";
 import {
   isAsset,
   notAsset,
@@ -25,25 +25,11 @@ import type { FontFile } from "./video.ts";
  * one track. */
 export type Track = (typeof TRACKS)[number];
 
-/** A mode of the page: light or dark. */
-export type Mode = "light" | "dark";
-
-/** A colour of the page in both modes: the colour in the light mode and in the dark mode. */
-export interface ColorPair {
-  light: Color;
-  dark: Color;
-}
-
-/** A colour of a part of a theme: a pair, or the colour of one mode (`{ dark: "#8AB4F8" }`, merged
- * over the other mode of the parts before it). In a part that forces a mode (`mode: "light"`), a
- * plain colour is the colour of that mode. */
-export type ColorPart = Color | { readonly light?: Color | null | undefined; readonly dark?: Color | null | undefined };
-
 /** The house style of a video: what the engine draws (`picture`), what the narrator speaks
  * (`narration`), and the captions (`captions`) and the page (`page`) of the player. `m.theme` is
  * the complete default; a kit, a series and a video each give a part (`ThemePart`). The card reads
- * the complete theme of the video (`Heading.theme`). The page shows in the viewer's mode, so each
- * colour of `page` is a pair; the picture keeps its colours in both modes. */
+ * the complete theme of the video (`Heading.theme`). The picture keeps its colours
+ * in the light mode and in the dark mode of the page. */
 /** The captions group of a theme: the defaults of the captions of the player. */
 export interface Captions {
   /** Whether the player shows the captions. */
@@ -56,11 +42,6 @@ export interface Captions {
 }
 
 export interface Theme {
-  /** The mode of the page: `"viewer"` (the viewer's choice: the player's Appearance setting, which
-   * follows the browser by default), or a mode that the video forces (`"light"` or `"dark"`): it
-   * wins over the viewer's, and the player has no Appearance setting. The picture does not change
-   * with the mode. */
-  mode: "viewer" | Mode;
   /** The style rules of `aula check`: each key is the id of a rule (the code of its findings),
    * and the rule reads the facts of the video and reports its findings. `m.theme` has none: the
    * core holds no style rule. A base theme gives them, as `method` of `@beff/aula-method` does. A
@@ -161,10 +142,6 @@ export interface Theme {
   };
   /** The page of the player. */
   page: {
-    /** The brand colour of the site, "#RRGGBB" in each mode: the selected tab, the chosen row, the
-     * times of the transcript and the focus ring. It needs 4.5:1 on the page of its mode
-     * (`accent-contrast`). */
-    accent: ColorPair;
     /** Whether the video has an article: a page with all its text, beside the
      * player. `aula build` writes it, and the view switch of the player links to it. */
     article: boolean;
@@ -177,13 +154,12 @@ export interface Theme {
 
 /** The groups of a theme. */
 /** The groups of fields of a theme. */
-export type ThemeGroup = Exclude<keyof Theme, "mode" | "rules">;
+export type ThemeGroup = Exclude<keyof Theme, "rules">;
 
-/** A part of a theme: each group and each field is optional, and each colour is a `ColorPart`. A
+/** A part of a theme: each group and each field is optional. A
  * kit exports one, and a series and a video give one (`AulaSeries({ theme })`,
  * `AulaVideo({ theme })`). */
 export type ThemePart = {
-  readonly mode?: Theme["mode"] | null | undefined;
   readonly rules?:
     | {
         readonly [Id in keyof RuleOptions]?: Rule | RuleSetting<RuleOptions[Id]> | null | undefined;
@@ -192,15 +168,14 @@ export type ThemePart = {
     | undefined;
 } & {
   readonly [G in ThemeGroup]?: {
-    readonly [F in keyof Theme[G]]?: Theme[G][F] extends ColorPair ? ColorPart : NonNullable<Theme[G][F]>;
+    readonly [F in keyof Theme[G]]?: NonNullable<Theme[G][F]>;
   };
 };
 
-/** The default theme: the mode of the viewer, light text on a dark frame with an amber accent,
+/** The default theme: light text on a dark frame with an amber accent,
  * the house font, the default card, the default voice of English, and the captions on, white on dark.
  * Its music track is `"major-107"`. */
 export const theme: Theme = {
-  mode: "viewer",
   rules: {},
   picture: {
     background: PAGE_TOKENS.dark["--aula-stage"],
@@ -232,7 +207,7 @@ export const theme: Theme = {
   },
   captions: { on: true, size: "medium", colors: "white-on-dark" },
   music: { track: "major-107" },
-  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
+  page: { article: true, slides: true },
 };
 
 /** The check of one field of a part: it throws when `value` (from JavaScript with no types) is
@@ -246,77 +221,11 @@ const color: FieldCheck = (at, value) => {
   if (typeof value !== "string") fault(`${at} must be a colour string`, 'a colour such as "#0F1318"');
 };
 
-/** The background of the page in each mode: `--aula-page-bg` of `PAGE_TOKENS`. */
-const PAGE_BACKGROUND: ColorPair = {
-  light: PAGE_TOKENS.light["--aula-page-bg"],
-  dark: PAGE_TOKENS.dark["--aula-page-bg"],
-};
-
-/** The share of the accent in the soft accent of the page (the chosen row): `--aula-accent-soft` of
- * the one stylesheet mixes the accent with the page background in sRGB. */
-const SOFT_SHARE = 0.12;
-
-/** The contrast that the accent needs on the page: it is the colour of text (WCAG 2.2 AA). */
-const ACCENT_CONTRAST = 4.5;
-
-/** The least contrast of the accent `accent` on the page of the mode `mode`: on the page background
- * and on the soft accent (the chosen row), where the accent is the colour of text. */
-function accentContrast(accent: Color, mode: Mode): number {
-  const page = PAGE_BACKGROUND[mode];
-  const soft = engine().colorMix(page, accent, SOFT_SHARE);
-  return Math.min(engine().colorContrast(accent, page), engine().colorContrast(accent, soft));
-}
-
 const hexColor: FieldCheck = (at, value) => {
   if (typeof value !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(value)) {
     fault(`${at} must be a colour "#RRGGBB"; it is ${JSON.stringify(value)}`, 'a colour such as "#1E2630"');
   }
 };
-
-/** Throws at the call `call` of `name` when the accent of the page of `complete` has a contrast
- * under 4.5:1 on the page of a mode (`accent-contrast`). The contrast needs the engine, so
- * `resolveVideos` checks it, and not the constructors at the import of a module. */
-export function checkAccent(name: string, complete: Theme, call: Error): void {
-  for (const mode of ["light", "dark"] as const) {
-    const value = complete.page.accent[mode];
-    const found = accentContrast(value, mode);
-    if (found >= ACCENT_CONTRAST) continue;
-    throw new AulaError(
-      {
-        severity: "error",
-        code: "accent-contrast",
-        message: `${name}: theme.page.accent.${mode}: ${value} is ${found.toFixed(2)}:1 on the ${mode} page; the text of the page needs ${String(ACCENT_CONTRAST)}:1`,
-        hint: mode === "light" ? "give a darker colour for the light page" : "give a lighter colour for the dark page",
-        stack: [],
-        related: [],
-      },
-      call,
-    );
-  }
-}
-
-/** The check of a colour of the page in a part: a pair of one or both modes, or a plain colour in
- * a part that forces a mode. `mode` is the mode of the part. `checkAccent` checks the contrast. */
-const pageColor =
-  (mode: unknown): FieldCheck =>
-  (at, value, call) => {
-    const pair = '{ light: "#0B57D0", dark: "#8AB4F8" }';
-    if (typeof value === "string") {
-      if (mode === "light" || mode === "dark") {
-        hexColor(at, value, call);
-        return;
-      }
-      fault(
-        `${at}: a plain colour needs a forced mode; give the colour of each mode`,
-        `${pair}, or mode: "light" or "dark" in the same part`,
-      );
-    }
-    if (!isObject(value)) fault(`${at} must be a colour string or a pair of colours`, pair);
-    for (const [key, one] of Object.entries(value)) {
-      if (key !== "light" && key !== "dark") fault(`${at}: a colour has no mode ${key}`, pair);
-      hexColor(`${at}.${key}`, one, call);
-    }
-  };
 
 const fontSize: FieldCheck = (at, value) => {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
@@ -422,9 +331,8 @@ const oneOf =
     }
   };
 
-/** The check of each field of each group, in a part of the mode `mode`: the groups and the fields
- * of a theme are the keys of this table. */
-const checks = (mode: unknown): { readonly [G in ThemeGroup]: { readonly [F in keyof Theme[G]]-?: FieldCheck } } => ({
+/** The check of each field of each group: the groups and the fields of a theme are the keys of this table. */
+const checks: { readonly [G in ThemeGroup]: { readonly [F in keyof Theme[G]]-?: FieldCheck } } = {
   picture: {
     background: hexColor,
     ink: hexColor,
@@ -462,11 +370,8 @@ const checks = (mode: unknown): { readonly [G in ThemeGroup]: { readonly [F in k
     colors: oneOf(["white-on-dark", "yellow-on-dark"]),
   },
   music: { track },
-  page: { accent: pageColor(mode), article: oneOf([true, false]), slides: oneOf([true, false]) },
-});
-
-/** The modes of a theme. */
-const MODES = ["viewer", "light", "dark"] as const;
+  page: { article: oneOf([true, false]), slides: oneOf([true, false]) },
+};
 
 /** True for one of the three severities of a rule. */
 const isSeverity = (v: unknown): v is RuleSeverity => v === "off" || v === "warn" || v === "error";
@@ -608,13 +513,8 @@ export function checkThemePart(name: string, part: unknown, call: Error, field: 
   if (part == null) return;
   const usage = `${field}: { picture: { background: "#0F1318" }, narration: { narrator: "aula/george" } }`;
   if (!isObject(part)) fault(`${name}: the ${field} must be an object of groups`, usage);
-  const mode: unknown = Reflect.get(part, "mode");
-  const table: Readonly<Record<string, Readonly<Record<string, FieldCheck>>>> = checks(mode);
+  const table: Readonly<Record<string, Readonly<Record<string, FieldCheck>>>> = checks;
   for (const [group, fields] of Object.entries(part)) {
-    if (group === "mode") {
-      oneOf(MODES)(`${name}: ${field}.mode`, fields, call);
-      continue;
-    }
     if (group === "rules") {
       rules(`${name}: ${field}.rules`, fields, call);
       continue;
@@ -623,7 +523,7 @@ export function checkThemePart(name: string, part: unknown, call: Error, field: 
     if (fieldChecks == null) {
       fault(
         `${name}: a theme has no group ${group}`,
-        `give only mode, rules and the groups ${Object.keys(table).join(", ")}`,
+        `give only rules and the groups ${Object.keys(table).join(", ")}`,
       );
     }
     if (!isObject(fields)) fault(`${name}: ${field}.${group} must be an object of fields`, usage);
@@ -666,20 +566,8 @@ function addFonts(earlier: readonly FontFile[] | undefined | null, later: readon
   return [...(earlier ?? []).filter((font) => !faces.has(faceOf(font))), ...later];
 }
 
-/** The page colour `value` of a part that forces the mode `mode`, as the modes that it gives: a
- * plain colour is the colour of the forced mode (the check allows it only with one). */
-const modesOf = (value: ColorPart, mode: Theme["mode"] | undefined | null): Partial<ColorPair> => {
-  if (typeof value === "string") return { [mode === "light" ? "light" : "dark"]: value };
-  const pair: Partial<ColorPair> = {};
-  if (value.light != null) pair.light = value.light;
-  if (value.dark != null) pair.dark = value.dark;
-  return pair;
-};
-
 /** The parts laid over each other, in order: for each field, the last part that gives it wins.
- * Each mode of a page colour is a field of its own: `{ dark: "#8AB4F8" }` keeps the light colour
- * of the parts before it, and in a part that forces a mode a plain colour is the colour of that
- * mode. The font files (`picture.fonts`), the words (`narration.lexicon`) and the rules
+ * The font files (`picture.fonts`), the words (`narration.lexicon`) and the rules
  * (`rules`) add up: for one family, weight and style the last file wins, for one word the last
  * reading, and for one rule id the parts are applied in order. A later rule replaces the rule and
  * its settings. A later setting changes the severity and lays its options over the options before
@@ -691,16 +579,13 @@ export function mergeTheme(...parts: readonly ThemePart[]): ThemePart;
 export function mergeTheme(...parts: readonly (Theme | ThemePart)[]): Theme | ThemePart {
   const call = new Error("m.mergeTheme");
   const merged: Record<string, Record<string, unknown>> = {};
-  let mode: Theme["mode"] | undefined | null;
   const byId = new Map<string, Rule | RuleSettingValue>();
   let given = false;
   let files: readonly FontFile[] | undefined | null;
   let words: Lexicon | undefined | null;
-  let accent: Partial<ColorPair> | undefined | null;
   for (const part of parts) {
     checkThemePart("m.mergeTheme", part, call, "theme");
-    const { mode: forced, rules: partRules, ...groups } = part;
-    if (forced != null) mode = forced;
+    const { rules: partRules, ...groups } = part;
     if (partRules != null) {
       given = true;
       for (const [id, entry] of Object.entries(partRules)) {
@@ -718,19 +603,16 @@ export function mergeTheme(...parts: readonly (Theme | ThemePart)[]): Theme | Th
     for (const [group, fields] of Object.entries(groups)) {
       Object.assign((merged[group] ??= {}), fields);
     }
-    if (part.page?.accent != null) accent = { ...accent, ...modesOf(part.page.accent, forced) };
     if (part.picture?.fonts != null) files = addFonts(files, part.picture.fonts);
     if (part.narration?.lexicon != null) words = { ...words, ...part.narration.lexicon };
   }
   if (files != null) Object.assign((merged["picture"] ??= {}), { fonts: files });
   if (words != null) Object.assign((merged["narration"] ??= {}), { lexicon: words });
-  if (accent != null) Object.assign((merged["page"] ??= {}), { accent });
   const mergedRules = Object.fromEntries(
     [...byId].map(([id, value]) => [
       id,
       isRule(value) ? value : value.options == null ? value.severity : [value.severity, value.options],
     ]),
   );
-  const withRules = given ? { rules: mergedRules, ...merged } : merged;
-  return mode == null ? withRules : { mode, ...withRules };
+  return given ? { rules: mergedRules, ...merged } : merged;
 }

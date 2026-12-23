@@ -60,8 +60,6 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
     language: "pt-br",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-    mode: "viewer",
-    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     background: "#0F1318",
   };
   shown(() => {

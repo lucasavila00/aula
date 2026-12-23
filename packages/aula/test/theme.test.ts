@@ -12,7 +12,6 @@ test("m.theme gives every field of every group", async () => {
   await using _run = await videoRun(await pageEngine());
   // The default track never changes (#2013).
   expect(m.theme.music).toEqual({ track: "major-107" });
-  expect(m.theme.mode).toBe("viewer");
   // The core has no style rule (#1392): a kit gives them.
   expect(m.theme.rules).toEqual({});
   expect(m.theme.narration).toEqual({
@@ -22,7 +21,7 @@ test("m.theme gives every field of every group", async () => {
     lexicon: {},
   });
   expect(m.theme.captions).toEqual({ on: true, size: "medium", colors: "white-on-dark" });
-  expect(m.theme.page).toEqual({ accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true });
+  expect(m.theme.page).toEqual({ article: true, slides: true });
   expect(m.theme.picture).toMatchObject({
     ink: "#FFFFFF",
     headingFont: "Nunito Sans",
@@ -39,17 +38,16 @@ test("m.theme gives every field of every group", async () => {
 test("the last part that gives a field wins; a part leaves the other fields", async () => {
   await using _run = await videoRun(await pageEngine());
   const kit: m.ThemePart = { picture: { background: "#101010", accent: "#FF0000" }, captions: { size: "large" } };
-  const merged = m.mergeTheme(kit, { picture: { accent: "#00FF00" }, page: { accent: { light: "#123456" } } });
+  const merged = m.mergeTheme(kit, { picture: { accent: "#00FF00" }, page: { slides: false } });
   expect(merged).toEqual({
     picture: { background: "#101010", accent: "#00FF00" },
     captions: { size: "large" },
-    page: { accent: { light: "#123456" } },
+    page: { slides: false },
   });
   const full = m.mergeTheme(m.theme, merged);
   expect(full.picture).toEqual({ ...m.theme.picture, background: "#101010", accent: "#00FF00" });
   expect(full.captions).toEqual({ on: true, size: "large", colors: "white-on-dark" });
-  expect(full.page).toEqual({ accent: { light: "#123456", dark: "#8AB4F8" }, article: true, slides: true });
-  expect(full.mode).toBe("viewer");
+  expect(full.page).toEqual({ article: true, slides: false });
 });
 
 test("the captions of a series give their colours, and a video's part wins over each field; there is no position (#1356)", async () => {
@@ -65,34 +63,11 @@ test("the captions of a series give their colours, and a video's part wins over 
   expect("position" in m.theme.captions).toBe(false);
 });
 
-test("each mode of a page colour merges on its own; a plain colour is the colour of the mode that its part forces", async () => {
+test("a series turns the article off, a video of it turns it on again, and the slides of the series stay off", async () => {
   await using _run = await videoRun(await pageEngine());
-  const brand = m.mergeTheme(m.theme, { page: { accent: { light: "#0000AA", dark: "#AAAAFF" } } });
-  expect(m.mergeTheme(brand, { page: { accent: { dark: "#FFAA00" } } }).page.accent).toEqual({
-    light: "#0000AA",
-    dark: "#FFAA00",
-  });
-  const paper = m.mergeTheme(brand, { mode: "light", page: { accent: "#550000" } });
-  expect(paper.mode).toBe("light");
-  expect(paper.page.accent).toEqual({ light: "#550000", dark: "#AAAAFF" });
-  const night = m.mergeTheme(m.theme, { mode: "dark", page: { accent: "#FF8080" } });
-  expect(night.page.accent).toEqual({ light: "#0B57D0", dark: "#FF8080" });
-  // A later part keeps the forced mode of an earlier one, and can give the viewer the choice again.
-  expect(m.mergeTheme(paper, { captions: { on: false } }).mode).toBe("light");
-  expect(m.mergeTheme(paper, { mode: "viewer" }).mode).toBe("viewer");
-  // The picture keeps one colour in both modes.
-  expect(paper.picture.background).toBe("#0F1318");
-});
-
-test("a series turns the article off, a video of it turns it on again, and the accent of the series stays", async () => {
-  await using _run = await videoRun(await pageEngine());
-  const series = m.mergeTheme(m.theme, { page: { article: false, accent: { light: "#123456" } } });
-  expect(series.page).toEqual({ accent: { light: "#123456", dark: "#8AB4F8" }, article: false, slides: true });
-  expect(m.mergeTheme(series, { page: { article: true } }).page).toEqual({
-    accent: { light: "#123456", dark: "#8AB4F8" },
-    article: true,
-    slides: true,
-  });
+  const series = m.mergeTheme(m.theme, { page: { article: false, slides: false } });
+  expect(series.page).toEqual({ article: false, slides: false });
+  expect(m.mergeTheme(series, { page: { article: true } }).page).toEqual({ article: true, slides: false });
 });
 
 test("the ink of the video wins over the ink of the series, and the series over the kit", async () => {
@@ -157,25 +132,6 @@ test("a group, a field or a value that a theme does not have is an error at the 
   );
   expect(() => videoWith({ page: { article: "no" } })).toThrow('theme.page.article must be true or false; it is "no"');
   expect(() => videoWith({ page: { slides: "no" } })).toThrow('theme.page.slides must be true or false; it is "no"');
-  expect(() => videoWith({ page: { accent: null } })).toThrow(
-    "theme.page.accent must be a colour string or a pair of colours",
-  );
-  expect(() => videoWith({ page: { accent: "#123456" } })).toThrow(
-    "theme.page.accent: a plain colour needs a forced mode; give the colour of each mode",
-  );
-  expect(() => videoWith({ mode: "viewer", page: { accent: "#123456" } })).toThrow(
-    "a plain colour needs a forced mode",
-  );
-  expect(() => videoWith({ page: { accent: { sepia: "#123456" } } })).toThrow(
-    "theme.page.accent: a colour has no mode sepia",
-  );
-  expect(() => videoWith({ page: { accent: { dark: 1 } } })).toThrow(
-    'theme.page.accent.dark must be a colour "#RRGGBB"; it is 1',
-  );
-  expect(() => videoWith({ page: { accent: { light: "blue" } } })).toThrow(
-    'theme.page.accent.light must be a colour "#RRGGBB"; it is "blue"',
-  );
-  expect(() => videoWith({ mode: "auto" })).toThrow('theme.mode must be "viewer" or "light" or "dark"; it is "auto"');
   expect(() => videoWith({ picture: { background: { dark: "#000000" } } })).toThrow(
     'theme.picture.background must be a colour "#RRGGBB"',
   );
@@ -232,31 +188,12 @@ const codeOf = (run: () => unknown): string | undefined | null => {
   return ran.left instanceof AulaError ? ran.left.diagnostic.code : "not an AulaError";
 };
 
-/** The video of `theme`, resolved: the resolve checks the contrast of the accent, as it needs the
- * engine. */
+/** The video of `theme`, resolved: the resolve checks the rules. */
 const resolved = (theme: unknown): unknown => {
   const video = videoWith(theme);
   if (!isAulaVideo(video)) throw new Error("not a video");
   return resolveVideo(video, EN);
 };
-
-test("the accent of the page needs 4.5:1 on the page of its mode, and on its chosen row", async () => {
-  await using _run = await videoRun(await pageEngine());
-  expect(codeOf(() => resolved({ page: { accent: { light: "#0B57D0", dark: "#8AB4F8" } } }))).toBeUndefined();
-  expect(codeOf(() => resolved({ page: { accent: { light: "#B4432C", dark: "#F0A080" } } }))).toBeUndefined();
-  // A light yellow is good on the dark page only; a dark blue on the light page only.
-  expect(codeOf(() => resolved({ page: { accent: { light: "#E9B04A" } } }))).toBe("accent-contrast");
-  expect(codeOf(() => resolved({ page: { accent: { dark: "#E9B04A" } } }))).toBeUndefined();
-  expect(codeOf(() => resolved({ page: { accent: { dark: "#0B57D0" } } }))).toBe("accent-contrast");
-  // Pure red is 4.6:1 on the dark page, but under 4.5:1 on its chosen row.
-  expect(codeOf(() => resolved({ mode: "dark", page: { accent: "#FF0000" } }))).toBe("accent-contrast");
-  expect(codeOf(() => resolved({ mode: "light", page: { accent: "#FF0000" } }))).toBe("accent-contrast");
-  expect(() => resolved({ mode: "light", page: { accent: "#E9B04A" } })).toThrow(
-    "AulaVideo: theme.page.accent.light: #E9B04A is 1.80:1 on the light page; the text of the page needs 4.5:1",
-  );
-  // A part alone has no page to check: the video that takes it does.
-  expect(codeOf(() => m.mergeTheme({ page: { accent: { light: "#FFFF00" } } }))).toBeUndefined();
-});
 
 /** A rule with no options, with a chapter hook that reports `message`. */
 const probeRule = (message: string): Rule => ({

@@ -11,7 +11,7 @@
 // of the page or of the video) is ignored: the setting is the video's value, and the key stays, so a
 // newer player, or a video that has the voice, still finds its value. An error of the storage goes up: nothing here catches it.
 
-import { catalogLanguage, type Mode, type NarrationCatalog, type NarrationLanguage, type Theme } from "@beff/aula";
+import { catalogLanguage, type NarrationCatalog, type NarrationLanguage, type Theme } from "@beff/aula";
 import type { MusicMix } from "aula-music";
 import type { Pauses } from "aula-project";
 import { uiStrings } from "./ui-catalog/index.ts";
@@ -51,6 +51,9 @@ export type Speed = (typeof SPEEDS)[number];
 /** True when `speed` is one of the speeds of the player. */
 const isSpeed = (speed: number): speed is Speed => SPEEDS.some((known) => known === speed);
 
+/** A mode of the page: light or dark. */
+export type Mode = "light" | "dark";
+
 /** The value of each setting. */
 export interface SettingValues {
   narrator: string;
@@ -78,17 +81,14 @@ export type MenuSetting = Exclude<SettingName, "volume">;
 export type Choices = { [K in SettingName]: Choice<SettingValues[K]> };
 
 /** The fields of the theme of a video that give the video's value of a setting
- * (`theme.narration.narrator`, `theme.captions`, and the pauses of `theme.narration`), its
- * mode (`theme.mode`): a forced mode wins over the mode setting, and the colours of the page
- * (#1157): its accent (`theme.page`) and the colour of the player box (`theme.picture.background`). */
+ * (`theme.narration.narrator`, `theme.captions`, and the pauses of `theme.narration`), and the colour of the
+ * player box (#1157, `theme.picture.background`). */
 export interface VideoTheme {
   narrator: string;
   /** The language of the narration of the video (#1429), when the theme gives it. */
   language?: NarrationLanguage | null | undefined;
   captions: Theme["captions"];
   pauses: Pauses;
-  mode: Theme["mode"];
-  page: Theme["page"];
   background: Theme["picture"]["background"];
 }
 

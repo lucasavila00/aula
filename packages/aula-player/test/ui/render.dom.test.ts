@@ -37,8 +37,6 @@ const onMaeve = (picked: string | null | undefined, change: Partial<UiState>): U
     narrator: "phonon/maeve",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-    mode: "viewer",
-    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     background: "#F6F1E7",
   } as const;
   return choosing(
@@ -348,45 +346,27 @@ test("the mode of the page is the `data-mode` of the root (#1214)", () => {
   expect(root.getAttribute("data-mode")).toBe("dark");
   render(dom, choosing({ mode: viewer("light") }, dark), writes, ENGLISH);
   expect(root.getAttribute("data-mode")).toBe("light");
-  const theme = {
-    narrator: "aula/george",
-    captions: { on: true, size: "medium", colors: "white-on-dark" },
-    pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-    mode: "dark",
-    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
-    background: "#F6F1E7",
-  } as const;
-  render(
-    dom,
-    choosing({ mode: viewer("light") }, { ...dark, video: { name: "night", theme }, look: theme }),
-    writes,
-    ENGLISH,
-  );
-  expect(root.getAttribute("data-mode")).toBe("dark");
 });
 
-test("the page takes the accent of the theme of the video in its mode, and the player box its background (#1157)", () => {
+test("the player box takes the background of the theme of the video, in each mode (#1157)", () => {
   const writes = new Writes();
   const root = document.documentElement;
-  const accent = () => root.style.getPropertyValue("--aula-accent");
   const stage = () => dom.player.style.getPropertyValue("--aula-stage");
-  // Before the build loads a video, the one stylesheet has the colours.
+  // Before the build loads a video, the page tokens have the colour.
   render(dom, choosing({}, {}), writes, ENGLISH);
-  expect([accent(), stage()]).toEqual(["", ""]);
+  expect(stage()).toBe("");
   const look = {
     narrator: "aula/george",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-    mode: "viewer",
-    page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },
     background: "#F6F1E7",
   } as const;
   const loaded = { video: { name: "paper", theme: look }, look };
   render(dom, choosing({ mode: viewer("light") }, loaded), writes, ENGLISH);
-  expect([root.getAttribute("data-mode"), accent(), stage()]).toEqual(["light", "#B4432C", "#F6F1E7"]);
-  // The picture keeps its colour in the dark mode; the accent follows the mode.
+  expect([root.getAttribute("data-mode"), stage()]).toEqual(["light", "#F6F1E7"]);
+  // The picture keeps its colour in the dark mode.
   render(dom, choosing({ mode: viewer("dark") }, loaded), writes, ENGLISH);
-  expect([root.getAttribute("data-mode"), accent(), stage()]).toEqual(["dark", "#F0A080", "#F6F1E7"]);
+  expect([root.getAttribute("data-mode"), stage()]).toEqual(["dark", "#F6F1E7"]);
   render(dom, choosing({}, {}), writes, ENGLISH);
-  expect([accent(), stage()]).toEqual(["", ""]);
+  expect(stage()).toBe("");
 });

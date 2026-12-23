@@ -4,14 +4,7 @@ import type { Offered } from "../host-data.ts";
 // render (render.ts) shows a state, and the loop (ui.ts) runs the effects through the edge
 // (edge.ts). No field of the state is read back from the DOM.
 
-import {
-  catalogLanguage,
-  catalogVoice,
-  type Mode,
-  type NarrationCatalog,
-  type NarrationLanguage,
-  type Voice,
-} from "@beff/aula";
+import { catalogLanguage, catalogVoice, type NarrationCatalog, type NarrationLanguage, type Voice } from "@beff/aula";
 import type { InstrumentName, MusicMix } from "aula-music";
 import { effectiveVoice, type VoiceChoice } from "aula-voice";
 import type { Pauses, Tuning } from "aula-project";
@@ -26,6 +19,7 @@ import {
   MENU_OPTIONS,
   MENU_ROWS,
   type MenuRowId,
+  type Mode,
   type SettingName,
   SETTINGS_DEFAULTS,
   type SettingValues,
@@ -137,7 +131,7 @@ export interface UiState {
   /** The video that the build watches, and the fields of its theme that give the video's value of
    * a setting: null before the build loads it. */
   video: { name: string; theme: VideoTheme | null | undefined } | null | undefined;
-  /** The theme of the last video that the build loaded: the page takes its mode and its colours
+  /** The theme of the last video that the build loaded: the page takes its colours
    * from it (#1157), and keeps them while the next video loads. Null before the first load: the
    * page has the colours of `PAGE_TOKENS` (aula-engine, #1270). */
   look: VideoTheme | null | undefined;
@@ -568,29 +562,8 @@ export function controlsShown({ controls, menu, dialog, info, context }: UiState
 export const setting = <K extends SettingName>(state: UiState, name: K): SettingValues[K] =>
   valueOf(state.settings[name], state.videoValues[name]);
 
-/** The mode that a video forces (#1214), or null: the viewer chooses. */
-const forcedMode = (state: UiState): Mode | null | undefined => {
-  const mode = state.look?.mode ?? "viewer";
-  return mode === "viewer" ? null : mode;
-};
-
-/** The mode of the page (#1214): the mode that the video forces, else the mode of the host, else the mode
- * setting (Auto: the browser's mode). */
-export const pageMode = (state: UiState): Mode =>
-  forcedMode(state) ?? (state.hostMode ? state.videoValues.mode : setting(state, "mode"));
-
-/** The colours of the page from the theme of the video (#1157): the accent of the page in its mode
- * (`theme.page.accent`), the fill under white text (the light accent in both modes: it has a contrast of
- * 4.5:1 or more with the white page, and thus with white text) and the colour of the player box (`theme.picture.background`). Null before
- * the build loads a video: the page keeps the colours of `PAGE_TOKENS` (aula-engine). */
-export const pageColors = (state: UiState): { accent: string; fill: string; stage: string } | null | undefined =>
-  state.look == null
-    ? null
-    : {
-        accent: state.look.page.accent[pageMode(state)],
-        fill: state.look.page.accent.light,
-        stage: state.look.background,
-      };
+/** The mode of the page (#1214): the mode of the host, else the mode setting (Auto: the browser's mode). */
+export const pageMode = (state: UiState): Mode => (state.hostMode ? state.videoValues.mode : setting(state, "mode"));
 
 /** The player's setting of the voice for the build, with the narrator `narrator` on a page whose
  * host narrated with `hostNarrator`: the video's value is "Use initial", which is
@@ -631,10 +604,10 @@ export function banner({
 }
 
 /** True when the row `item` of the menu shows: the Narrator row when the player offers a voice (on a
- * page of a host, two or more), the Appearance row when neither the host nor the video sets the mode. */
+ * page of a host, two or more), the Appearance row when the host does not set the mode. */
 export function rowShown(state: UiState, item: ItemId): boolean {
   if (item === "narrator") return state.voices.length > (state.prepared == null ? 0 : 1);
-  return item !== "mode" || (!state.hostMode && forcedMode(state) == null);
+  return item !== "mode" || !state.hostMode;
 }
 
 /** The items of the menu panel that shows, in order; none while the menu is closed. */
