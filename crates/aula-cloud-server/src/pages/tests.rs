@@ -489,3 +489,22 @@ async fn the_actions_of_a_project() {
     let renamed = install.act("draft/rename", draft(json!({ "name": "Bonds" }))).await;
     assert_eq!(renamed.0, StatusCode::FORBIDDEN);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_health_of_the_server() {
+    let install = Install::new().await;
+    let health = async |host: &str| {
+        let request = Request::builder().uri("/health").header(header::HOST, host);
+        let request = request.body(Body::empty()).unwrap();
+        let answer = router(&install.server).unwrap().oneshot(request).await.unwrap();
+        assert_eq!(answer.headers()[header::CACHE_CONTROL], "no-cache");
+        answer.status()
+    };
+    for host in ["10.1.2.3:8787", "app.test", "media.test"] {
+        assert_eq!(health(host).await, StatusCode::OK);
+    }
+    // The volume `data` is gone.
+    let data = &install.server.settings.data;
+    fs::rename(data, install.folder.path().join("gone")).unwrap();
+    assert_eq!(health("10.1.2.3:8787").await, StatusCode::SERVICE_UNAVAILABLE);
+}

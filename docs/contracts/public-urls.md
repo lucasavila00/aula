@@ -75,3 +75,4 @@ Player files under `aula-npm/` are public on both site routes. A card token is v
 | `<app>/mcp`                                                                                        | The MCP server. Its tools are not a contract: a tool can be removed when a better one comes. |
 | `<app>/.well-known/oauth-authorization-server`, `<app>/authorize`, `<app>/token`, `<app>/register` | The OAuth server of the MCP clients.                                                         |
 | `<app>/login`, `<app>/callback`, `<app>/signed-out`                                                | The sign-in of the web app.                                                                  |
+| `/health`, on each host                                                                            | For probes, with no sign-in: 200 if the server can read its database, 503 if it cannot.      |

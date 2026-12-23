@@ -7,17 +7,17 @@ use std::{fs, io};
 use aula_cloud_build::{Install, Limits};
 use aula_git_server::Repositories;
 use axum::Router;
-use axum::extract::Request;
-use axum::http::{HeaderValue, header};
+use axum::extract::{Request, State};
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware;
 use axum::response::Response;
-use axum::routing::any;
+use axum::routing::{any, get};
 use reqwest::redirect::Policy;
 use sqlx::SqlitePool;
 use tokio::sync::{Mutex, Notify, Semaphore};
 use tower::ServiceExt as _;
 
-use crate::answer::{Failure, ISOLATION};
+use crate::answer::{Failure, ISOLATION, text};
 use crate::files::Files;
 use crate::settings::Settings;
 use crate::web_app::{self, WebApp};
@@ -105,6 +105,7 @@ pub fn router(server: &Arc<Server>) -> io::Result<Router> {
     // The two origins are one server: the `Host` header tells them apart.
     let host = server.settings.media.host.clone();
     Ok(Router::new()
+        .route("/health", get(health))
         .route("/app/{*path}", any(web_app::file))
         .route("/aula-cdn/{*key}", any(cdn::file))
         .with_state(server.clone())
@@ -115,6 +116,20 @@ pub fn router(server: &Arc<Server>) -> io::Result<Router> {
             origin.oneshot(request).await
         })
         .layer(middleware::map_response(checked_again)))
+}
+
+/// Says if the server can read its database: for a probe, with any `Host`.
+async fn health(State(server): State<Arc<Server>>) -> Response {
+    match database::check(&server.database).await {
+        Ok(()) => text(StatusCode::OK, "ok"),
+        Err(failure) => {
+            eprintln!("aula-cloud error: the database cannot be read: {failure}");
+            text(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "aula-cloud cannot read its database: its log has the error",
+            )
+        }
+    }
 }
 
 /// The headers that isolate the pages of the app, so that the players in their frames are too.
