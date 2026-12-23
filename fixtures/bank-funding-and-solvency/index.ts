@@ -1,5 +1,5 @@
 import { AulaVideo, say } from "@beff/aula";
-import { theme } from "example-kit";
+import { theme } from "../../examples/example-kit/index.ts";
 import { accounting } from "./accounting.ts";
 
 export default AulaVideo({

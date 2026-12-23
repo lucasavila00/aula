@@ -514,7 +514,7 @@ function manifestAt(cwd: string, folder: string, fake: object | null | undefined
 
 /** True when `relative` (from the workspace root) is a public entry: `manim.ts`, or a file the
  * `exports` of the nearest enclosing `package.json` names. The nearest manifest wins, so a
- * package nested in another (a kit in `fixtures/`) is its own package. */
+ * package nested in another is its own package. */
 function isEntryFile(relative: string, context: Context, fake: object | null | undefined): boolean {
   if (relative === MANIM_ENTRY) return true;
   const parts = relative.split("/").slice(0, -1);

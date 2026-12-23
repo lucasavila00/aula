@@ -7,7 +7,7 @@ The web app builds and plays the videos of a repository in the browser. For the 
 ## The page
 
 - Supported browsers: Chrome and Edge 132, Firefox 134, Safari and iOS Safari 18.2, and later.
-- The page reads only the files of the repository folder. A package that a video imports must be in the `node_modules` of the repository or of the video.
+- A package that a video imports must be in the `node_modules` of the repository or of the video.
 - No sound plays before a click. The browser does not allow it.
 - An error stops the app and shows the error screen. An error in the code of a video does not get to the page: `aula build` prints it and writes no site.
 - The page does not show timing warnings. Run `aula timeline` to see them.

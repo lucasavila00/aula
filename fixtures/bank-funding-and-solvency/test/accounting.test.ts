@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { checkChapter, AulaChapter, AulaThumbnail, AulaVideo, m, say, show, type OpenMove, videoRun } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
-import { theme } from "example-kit";
+import { theme } from "../../../examples/example-kit/index.ts";
 import { accounting } from "../accounting.ts";
 import { lazy, resolvedVideo } from "../../test/test-inputs.ts";
 import { pageEngine } from "aula-engine/test";

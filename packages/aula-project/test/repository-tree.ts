@@ -18,7 +18,6 @@ const tree = (files: Record<string, string>): Tree =>
   declaredEntryTree(
     {
       read: (file) => Promise.resolve(files[file] ?? (file === "theme.ts" ? "export default {};\n" : undefined)),
-      list: () => Promise.resolve([]),
     },
     {
       file: "aula.json",

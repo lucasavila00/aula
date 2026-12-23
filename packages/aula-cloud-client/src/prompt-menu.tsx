@@ -43,7 +43,7 @@ export function PromptMenu({
         <LayerDialog.Content>
           <LayerDialog.Title>{prompt?.title}</LayerDialog.Title>
           <LayerDialog.Description>
-            Your agent makes this change in a draft. You then review it and publish it.
+            {prompt?.description ?? "Your agent makes this change in a draft. You then review it and publish it."}
           </LayerDialog.Description>
           <LayerDialog.Body>
             {prompt != null && (
@@ -51,6 +51,16 @@ export function PromptMenu({
                 <CopyText capabilities={capabilities} text={prompt.text(names)} label="Copy the prompt" />
                 {prompt.example != null && (
                   <p className="m-0 text-[14px] leading-5 text-kumo-subtle">{prompt.example}</p>
+                )}
+                {prompt.options != null && (
+                  <div className="text-[14px] leading-5 text-kumo-subtle">
+                    <p className="m-0">You can also ask for:</p>
+                    <ul className="m-0 mt-1 list-disc pl-5">
+                      {prompt.options.map((option) => (
+                        <li key={option}>{option}</li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
               </div>
             )}

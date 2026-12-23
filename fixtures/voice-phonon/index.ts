@@ -1,5 +1,5 @@
 import { AulaVideo, m, say } from "@beff/aula";
-import { theme } from "example-kit";
+import { theme } from "../../examples/example-kit/index.ts";
 
 export default AulaVideo({
   id: "voice-phonon",

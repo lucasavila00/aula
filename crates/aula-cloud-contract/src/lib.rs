@@ -129,6 +129,7 @@ pages! {
     PROJECT_DEPLOYMENTS: "/projects/{address}/deployments" (ProjectPath, ()) -> ProjectDeploymentsProps,
     BUILDS: "/builds" ((), ()) -> BuildsProps,
     DEPLOYMENTS: "/deployments" ((), ()) -> DeploymentsProps,
+    ACTIVITY: "/activity" ((), ()) -> ActivityProps,
     BUILD: "/projects/{address}/builds/{commit}/{n}" (BuildPath, ()) -> BuildProps,
     VIDEO: "/r/{...link}" (VideoPath, ()) -> VideoProps,
 }
@@ -142,6 +143,7 @@ actions! {
     CLOSE_DRAFT: "/actions/draft/close" (CloseDraft),
     SHOW_COMMITS: "/actions/commits/show" (ShowCommits),
     SHOW_WARNINGS: "/actions/build/warnings" (ShowWarnings),
+    SHOW_ACTIVITY: "/actions/activity/show" (ShowActivity),
     RETRY_BUILD: "/actions/build/retry" (RetryBuild),
     SET_CODE_MODE: "/actions/code-mode" (SetCodeMode),
     SIGN_OUT: "/actions/sign-out" (SignOut),
@@ -220,6 +222,13 @@ pub struct ShowWarnings {
     pub cursor: Option<String>,
 }
 
+/// Shows another page of the activity. It changes nothing on the server.
+#[derive(Deserialize, TS)]
+pub struct ShowActivity {
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
+    pub cursor: Option<String>,
+}
+
 /// Starts a new build of the commit of a build.
 #[derive(Deserialize, TS)]
 pub struct RetryBuild {
@@ -263,6 +272,7 @@ components! {
     "ProjectBuilds": ProjectBuildsProps,
     "Deployments": DeploymentsProps,
     "ProjectDeployments": ProjectDeploymentsProps,
+    "Activity": ActivityProps,
     "Build": BuildProps,
     "History": HistoryProps,
     "Version": VersionProps,
@@ -974,6 +984,20 @@ data! {
         pub bar: TopBarData,
         pub project: ProjectHead,
         pub deployments: Vec<DeploymentRow>,
+    }
+    /// The page of the activity: the actions in all the projects, newest first.
+    pub struct ActivityProps {
+        pub bar: TopBarData,
+        pub activity: Page<ActivityRow>,
+    }
+    /// One action of a person or an agent in a project.
+    pub struct ActivityRow {
+        /// The email of the person, or the subject from the identity provider.
+        pub person: String,
+        /// What the person did, for example "created the project Finance".
+        pub text: String,
+        /// "just now", "3 min ago", "2 h ago" or "4 d ago".
+        pub time: String,
     }
     /// The page of one build.
     pub struct BuildProps {

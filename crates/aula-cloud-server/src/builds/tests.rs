@@ -66,7 +66,7 @@ impl Install {
         let path = format!("/registry/@beff/aula-cli/{version}");
         fakes.shared.files.lock().unwrap().insert(path, about.to_string().into_bytes());
         let (server, listens) = Self::serve(&fakes, hourly, 0).await;
-        assert!(server.create_project(&address("finance"), "finance").await.unwrap());
+        assert!(server.create_project(&address("finance"), "finance", ANA).await.unwrap());
         fakes.files = {
             let mut files = support::repository(Some(&server.settings.app.url));
             for name in ["package.json", "package-lock.json"] {
@@ -176,6 +176,7 @@ impl Install {
             branch: "draft".to_owned(),
             commit: CommitId::parse(commit).unwrap(),
             person: ANA.to_owned(),
+            first: true,
         };
         accept(&self.server, pushed).await.unwrap();
     }
@@ -616,7 +617,7 @@ async fn git_and_the_tools_take_an_old_address() {
     install.sign_in().await;
     let app = &install.server.settings.app.url;
     let id = install.finance().await;
-    let renamed = install.server.rename_project(&id, "Money", &address("money")).await;
+    let renamed = install.server.rename_project(&id, "Money", &address("money"), ANA).await;
     assert!(renamed.unwrap());
 
     // The tool remote gives the main address, and makes no second project.

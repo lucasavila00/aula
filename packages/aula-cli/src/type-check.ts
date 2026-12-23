@@ -96,10 +96,9 @@ export async function typeErrors(
   const found: Diagnostic[] = [];
   for (const source of program.getSourceFiles()) {
     if (source.fileName === entryFile || source.isDeclarationFile || !/\.[cm]?ts$/.test(source.fileName)) continue;
+    // A package is not the author's.
+    if (program.isSourceFileFromExternalLibrary(source)) continue;
     const file = path.relative(real, capabilities.fs.realpathSync(source.fileName));
-    const folders = file.split(path.sep);
-    // A package, or a file out of the project: not the author's.
-    if (folders[0] === ".." || folders.includes("node_modules")) continue;
     const syntax = program.getSyntacticDiagnostics(source);
     // The bundler has the syntax error already, and the types of such a file mean nothing.
     if (syntax.length > 0 && broken.some((one) => one.location?.file === file)) continue;

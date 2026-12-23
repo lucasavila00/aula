@@ -7,6 +7,7 @@ import path from "node:path";
 import * as consumers from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
+import { copiedFixture } from "../copied-fixture.ts";
 import { AULA } from "../program.ts";
 
 export const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
@@ -41,11 +42,8 @@ export async function temporary() {
  * `broken` has one say with no text, and the chapter of `undrawable` has a picture file that ends too
  * early. */
 export async function repositoryIn(folder: string, kind: "good" | "broken" | "undrawable" | "short"): Promise<string> {
-  await fs.cp(path.join(ROOT, "fixtures", kind === "short" ? "one-frame-streak" : "two-columns"), folder, {
-    recursive: true,
-  });
-  await fs.mkdir(path.join(folder, "node_modules"));
-  await fs.symlink(path.join(ROOT, "examples/example-kit"), path.join(folder, "node_modules/example-kit"));
+  const fixture = kind === "short" ? "one-frame-streak" : "two-columns";
+  await copiedFixture(fixture, folder, path.join(folder, "shared/example-kit"));
   await fs.writeFile(
     path.join(folder, "aula.json"),
     JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en" }),

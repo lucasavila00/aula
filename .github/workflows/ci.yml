@@ -281,7 +281,7 @@ jobs:
         with:
           path: |
             packages/*/node_modules/.cache/*.tsbuildinfo
-            examples/*/node_modules/.cache/*.tsbuildinfo
+            examples/node_modules/.cache/*.tsbuildinfo
             fixtures/node_modules/.cache/*.tsbuildinfo
             projects/*/node_modules/.cache/*.tsbuildinfo
           key: typecheck-${{ github.sha }}

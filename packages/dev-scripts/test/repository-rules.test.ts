@@ -32,7 +32,9 @@ export default AulaSeries({ id: "all", title: "All", videos: [one, two] });
       "one/index.ts": noChapters("one", 'import { a } from "../helpers.ts";\nexport const b = a;'),
       "second/index.ts": noChapters("two", 'import { c } from "../shared/words.ts";\nexport const d = c;'),
       "shared/words.ts": 'import { b } from "../one/index.ts";\nexport const c = b;\n',
-      "helpers.ts": "export const a = 1;\n",
+      "helpers.ts": 'export { a } from "../kit/index.ts";\n',
+      // Not a module of the repository: no finding.
+      "../kit/index.ts": "export const a = 1;\n",
       // No module imports these. Only the names of the code files have a check.
       "README.md": "",
       Dockerfile: "",
@@ -104,19 +106,15 @@ export default AulaSeries({ id: "all", title: "All", videos: [one, two] });
 );
 
 test(
-  "a repository with the theme of a kit package gets the rules that the kit sets",
+  "a repository with the theme of a kit gets the rules that the kit sets",
   { tags: ["program"], timeout: 60_000 },
   async () => {
     await using files = await writtenRepository({
-      "aula.json": aulaJson({}),
-      "theme.ts": 'export { theme as default } from "a-kit";\n',
+      "aula.json": aulaJson({ theme: "./shared/a-kit/theme.ts" }),
       "index.ts": noChapters("one", ""),
       "chartOne.svg": "",
       "old_chart.svg": "",
-      "node_modules/a-kit/package.json": '{ "name": "a-kit", "type": "module", "exports": "./theme.js" }',
-      "node_modules/a-kit/theme.js": methodTheme(
-        '{ "file-names": ["error", { names: { "**/*.svg": "camelCase" } }] }',
-      ).replace("export default", "export const theme ="),
+      "shared/a-kit/theme.ts": methodTheme('{ "file-names": ["error", { names: { "**/*.svg": "camelCase" } }] }'),
     });
     const { code, stdout } = await files.run(["check"]);
     expect(code).toBe(1);

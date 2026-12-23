@@ -112,4 +112,13 @@ export const PromptOpen: Story = {
     await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
   },
 };
+/** The dialog of "Download video": a prompt, and what else the person can ask for. */
+export const DownloadOpen: Story = {
+  args: home,
+  play: async ({ canvasElement }) => {
+    const [button] = within(canvasElement).getAllByRole("button", { name: /^More about the video/ });
+    if (button != null) await userEvent.click(button);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Download video" }));
+  },
+};
 export const CodeModeOff: Story = { args: videosCodeModeOff };

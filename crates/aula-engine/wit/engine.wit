@@ -1992,11 +1992,11 @@ interface engine {
   /// A video of a bundle: its id, its file, the place of its `AulaVideo` call and the place of
   /// each chapter module (its `AulaChapter` call), from the root of the tree.
   record bundle-video { id: string, file: string, place: location, chapters: list<location> }
-  /// The repository of a bundle: the module of its entry, the module of its theme (none when the
-  /// theme is a package), whether its entry is one video, and the folder of the repository (paths
+  /// The repository of a bundle: the module of its entry, the module of its
+  /// theme, whether its entry is one video, and the folder of the repository (paths
   /// from the root of the tree); the root of the tree and the working directory, which names the files
   /// (absolute paths).
-  record repository-info { entry: string, theme: option<string>, single-video: bool, root: string, tree-root: string, cwd: string }
+  record repository-info { entry: string, theme: string, single-video: bool, root: string, tree-root: string, cwd: string }
   /// A file of the repository, by its path from the folder of `aula.json`, and its place.
   record repository-file { path: string, place: location }
   /// A module of the repository, by its path from the folder of `aula.json`. A module that is outside
@@ -2014,14 +2014,14 @@ interface engine {
     single-video: bool,
     /// The entry module.
     entry: string,
-    /// The theme module. None when the theme is a package.
-    theme: option<string>,
+    /// The theme module.
+    theme: string,
     /// Each file, in the order of their paths. Not `node_modules`, a name that starts with a
     /// dot, or a folder that has its own `aula.json`: that is another repository.
     files: list<repository-file>,
     /// Each module that the entry, the theme or a video loads, also a picture or a font that a module
     /// imports, in the order of their paths. The place is the first `import` statement that imports
-    /// it, or its first line. Not a module of a package.
+    /// it, or its first line. Not a module of a package, or out of the folder of `aula.json`.
     modules: list<repository-module>,
     /// Each video.
     videos: list<repository-video>,
