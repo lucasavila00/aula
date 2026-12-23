@@ -31,6 +31,7 @@ const text = { plain: words, sentences: [0], sentencePause: 0 };
 const referenceSpeech: Speech = {
   samples: new Float32Array(4800).fill(0.25),
   sampleRate: 24_000,
+  seconds: 0.2,
   words: Uint32Array.of(0, 2400),
   sentences: Uint32Array.of(0),
   spoken: 2,
@@ -180,6 +181,7 @@ test("Phonon and aula-voice say the same words for each case of the spoken step 
       const speech: Speech = {
         samples: new Float32Array(4800).fill(0.25),
         sampleRate: 24_000,
+        seconds: 0.2,
         words: Uint32Array.from(cue.words, (_, i) => i * 240),
         sentences: Uint32Array.of(0),
         spoken: cue.words.length,

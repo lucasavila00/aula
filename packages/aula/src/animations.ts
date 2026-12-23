@@ -2,7 +2,7 @@
 // defaults. Most run in the engine (`engineAnimation`). The others run in JavaScript, as
 // subclasses of `Animation` that override `interpolateMobject` or `interpolateSubmobject`,
 // exactly as in CE: the engine plays them with its clock (WIT `driven`).
-import { engine } from "./run-engine.ts";
+import { currentEngine, engine } from "./run-engine.ts";
 import { type Animation as RawAnimation, type Color, type Point, register } from "aula-engine";
 import {
   Animation,
@@ -956,12 +956,12 @@ export type LetterByLetterOptions = ShowIncreasingSubsetsOptions & {
 };
 
 /** Manim's run time of a letter-by-letter animation: `max(1 / frame_rate, time_per_char)` for
- * each letter, at Manim's 60 frames a second. */
+ * each letter, at the frame rate of aula. */
 function letterTime(text: Mobject, timePerChar: number): number {
   if (withPoints(text).length === 0) {
     return wrong("AddTextLetterByLetter", "the text has no letters", "give a Text with characters");
   }
-  return Math.max(1 / 60, timePerChar) * text.submobjects.length;
+  return Math.max(currentEngine().site.catalog().frameSeconds, timePerChar) * text.submobjects.length;
 }
 
 /** Shows the letters of a text one at a time (Manim `AddTextLetterByLetter`; rate `linear`,

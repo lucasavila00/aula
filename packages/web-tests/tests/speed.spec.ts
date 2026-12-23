@@ -51,9 +51,18 @@ function toneAndRecorder(hertz: number): void {
         }
         // The sample where each word starts.
         const words = Uint32Array.from(tones, (word) => Math.round(word.start * rate));
-        port.postMessage({ kind: "speech", id, samples, sampleRate: rate, words, sentences: undefined }, [
-          samples.buffer,
-        ]);
+        port.postMessage(
+          {
+            kind: "speech",
+            id,
+            samples,
+            sampleRate: rate,
+            seconds: samples.length / rate,
+            words,
+            sentences: undefined,
+          },
+          [samples.buffer],
+        );
       },
     );
     port.start();

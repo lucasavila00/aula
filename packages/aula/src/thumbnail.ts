@@ -9,6 +9,7 @@ import { AulaError, ownModule } from "aula-engine";
 
 import { type ChapterSlot, drawScene, FRAME_HEIGHT, FRAME_WIDTH, hasTag, Mobject, type SceneRun } from "./engine.ts";
 import { Rectangle } from "./geometry.ts";
+import { currentEngine } from "./run-engine.ts";
 import type { Theme } from "./theme.ts";
 
 // A frame of this module is never the line of a use: an error is at the `AulaThumbnail` call.
@@ -57,12 +58,9 @@ export function drawThumbnail(thumbnail: AulaThumbnail, theme: Theme, slot: Chap
       }),
       picture,
     );
-    s.wait(ONE_FRAME);
+    s.wait(currentEngine().site.catalog().frameSeconds);
   }, slot);
 }
-
-/** The seconds of the one frame of a thumbnail. */
-const ONE_FRAME = 1 / 60;
 
 /** The error `thumbnail-invalid` at `call` (none: no place): the module does not give an
  * `AulaThumbnail`, or its function does not give a mobject. */

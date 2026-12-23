@@ -115,10 +115,10 @@ export interface ChapterMixer extends Disposable {
    * chapter (divided by `speed`), and 2 seconds more when its music has a tail. */
   mix(speeches: Speeches, speed: number): Float32Array<ArrayBuffer>;
   /** `mix` in steps: `start` takes the speeches and the speed, each `step` resamples and stretches
-   * up to `samples` samples of the audio and gives how many (fewer when the mix is done), and
-   * `finish` gives the audio. A new `start` drops a mix that is not finished. */
+   * up to `seconds` seconds of the audio and gives true when the mix is done, and `finish` gives
+   * the audio. A new `start` drops a mix that is not finished. */
   start(speeches: Speeches, speed: number): void;
-  step(samples: number): number;
+  step(seconds: number): boolean;
   finish(): Float32Array<ArrayBuffer>;
 }
 
@@ -132,7 +132,7 @@ function mixerOf(mixer: ReturnType<Music["ChapterMix"]["silent"]>): ChapterMixer
     start: (speeches, speed) => {
       mixer.start([...speeches], speed);
     },
-    step: (samples) => mixer.step(samples),
+    step: (seconds) => mixer.step(seconds),
     finish: () => new Float32Array(mixer.finish()),
     [Symbol.dispose]: () => {
       mixer[Symbol.dispose]();

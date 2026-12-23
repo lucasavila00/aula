@@ -268,6 +268,7 @@ function setup(options: {
         return {
           samples: new Float32Array(clock.samples).fill(0.1),
           sampleRate: clock.sampleRate,
+          seconds: clock.samples / clock.sampleRate,
           sentences: undefined,
           words: clock.words,
         };

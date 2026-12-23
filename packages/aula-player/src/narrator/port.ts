@@ -70,6 +70,7 @@ export function portNarrator(port: MessagePort, workers: NarratorWorkers): Voice
       return {
         samples: answer.samples,
         sampleRate: answer.sampleRate,
+        seconds: answer.seconds,
         words: answer.words,
         sentences: answer.sentences,
       };

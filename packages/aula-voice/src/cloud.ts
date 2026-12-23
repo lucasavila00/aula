@@ -62,10 +62,11 @@ export async function finishedSpeech(
   const { tts } = await getEngineMemoized(capabilities);
   const { sampleRate } = await getCatalogMemoized(capabilities);
   const hash = tts.cueHash(await getCueBuildMemoized(capabilities), cueKeyOf(voice, language, words, text));
-  const { samples, clock } = tts.readFinishedCue(await read(hash));
+  const { samples, seconds, clock } = tts.readFinishedCue(await read(hash));
   return {
     samples,
     sampleRate,
+    seconds,
     words: clock.words,
     sentences: clock.sentences,
     sounds: clock.sounds,

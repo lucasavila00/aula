@@ -31,9 +31,18 @@ export function clickBrowser(): void {
         const times = Uint32Array.from({ length: words.length }, (_, i) => Math.round(24_000 * 0.3 * i));
         const length = Math.round(24_000 * 0.3 * Math.max(1, words.length));
         const samples = new Float32Array(length);
-        port.postMessage({ kind: "speech", id, samples, sampleRate: 24_000, words: times, sentences: undefined }, [
-          samples.buffer,
-        ]);
+        port.postMessage(
+          {
+            kind: "speech",
+            id,
+            samples,
+            sampleRate: 24_000,
+            seconds: length / 24_000,
+            words: times,
+            sentences: undefined,
+          },
+          [samples.buffer],
+        );
       });
       port.start();
     }

@@ -104,6 +104,7 @@ test(
     const speech = laid.right;
     const c = speech.samples;
     expect(speech.sampleRate).toBe(RATE);
+    expect(speech.seconds).toBe(c.length / RATE);
     const at = placeOf(c.subarray(FADE, c.length - FADE), b) - FADE;
     expect(at).toBeGreaterThanOrEqual(0);
     for (let i = 0; i < FADE; i++) {
