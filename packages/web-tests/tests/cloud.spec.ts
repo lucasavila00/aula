@@ -95,7 +95,7 @@ const CONTRACT_ROWS = [
 const VOICE = { id: "cloud-phonon/hugh", name: "Hugh" } as const;
 
 /** The cloud voice of aula, which `aula narrate` speaks with no speech server. */
-const GEORGE = "cloud-aula/george";
+const GEORGE = { id: "cloud-aula/george", name: "George" } as const;
 
 /** The host data (`aula-host.json`, contract 1) of each site of the install, on both routes. */
 const HOST_DATA = {
@@ -990,7 +990,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         await writeLock(work, cloud.npm.url);
       });
     }
-    await branch("george", base, () => edit("theme.ts", VOICE.id, GEORGE));
+    await branch("george", base, () => edit("theme.ts", VOICE.id, GEORGE.id));
     await branch("local-initial", base, () => edit("theme.ts", VOICE.id, "aula/george"));
     // aula-cloud builds only a repository whose aula.json sets cloud.
     await branch("no-cloud", base, () => edit("aula.json", `\n  "cloud": "${APP}",`, ""));
@@ -1368,7 +1368,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(link);
     const full = page.frameLocator("iframe");
     await expect(full.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    await expect(full.locator(".build-tag .playing-voice")).toHaveText(`voice ${GEORGE}`, { timeout: 120_000 });
+    await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
     await full.locator("main .play").click();
     await expect(full.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
@@ -1381,7 +1381,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(lite.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
     await press(lite.getByRole("button", { name: "Settings" }), lite);
     await lite.getByRole("menuitem", { name: /^Narrator/ }).click();
-    await expect(lite.locator(".voices-list section button")).toHaveAttribute("data-voice", GEORGE);
+    await expect(lite.locator(".voices-list section button")).toHaveAttribute("data-voice", GEORGE.id);
   });
 
   await step("the player of each row of the build contract plays its video with the cloud voice", async () => {
@@ -1392,9 +1392,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const player = frame.locator("main");
       await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
       // The player of each row starts with the initial narrator of the build.
-      await expect(frame.locator(".build-tag .playing-voice"), row).toHaveText(`voice ${VOICE.id}`, {
-        timeout: 120_000,
-      });
+      await expectPlayingVoice(page, `voice ${VOICE.name}`, frame, 120_000);
       await frame.locator("main .play").click();
       // The first caption is enough: the row checks the contract, not the whole video.
       await expect(frame.locator("main .caption-text"), row).toHaveText(/\S/u, { timeout: 60_000 });
