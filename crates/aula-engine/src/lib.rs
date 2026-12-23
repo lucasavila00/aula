@@ -40,8 +40,7 @@ use aula_mobject::{Anim, Color, Mob, P};
 mod bindings {
     wit_bindgen::generate!({
         world: "aula:engine/aula",
-        path: ["../aula-voice-g2p/espeak/wit", "wit"],
-        with: { "aula:espeak/espeak": generate },
+        path: "wit",
     });
     use super::Component;
     export!(Component with_types_in self);
@@ -2939,12 +2938,11 @@ impl Guest for Component {
         check::cue_no_spoken(&cue, chapter)
     }
     fn word_notes(
-        language: crate::bindings::aula::engine::types::NarrationLanguage,
         script: Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>>,
         scope: Option<Vec<u32>>,
         unclear: Vec<Vec<Vec<bindings::exports::aula::engine::engine::UnclearWord>>>,
     ) -> Vec<bindings::exports::aula::engine::engine::WordNote> {
-        check::check_notes(language, script, scope, unclear)
+        check::check_notes(script, scope, unclear)
     }
     fn check_error_json(name: String, findings: Vec<Diagnostic>) -> String {
         check::check_error_json(name, findings)

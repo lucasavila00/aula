@@ -62,22 +62,20 @@ export const AULA_VOICE_FILES_PT = {
   },
 } as const satisfies Record<string, ModelFile>;
 
-/** The release of aula-voice for Spanish (#1418): the v0.2.13 student with no
- * change, trained from zero on Kokoro `ef_dora` (28.36 h) at step 90,000. Its
- * `config.json` has a `language` in `student_config`, a setting the engine does not use
- * (`NOT_USED` of crates/aula-voice-tts/src/config.rs). */
-export const AULA_VOICE_RELEASE_ES = "v0.0.2-es-419";
+/** The release of aula-voice for Spanish: a student of Kokoro `ef_dora`, which reads the phonemes of the
+ * neural Spanish G2P (`"g2p": "aula-es"` in its `config.json`). */
+export const AULA_VOICE_RELEASE_ES = "v0.0.3-es-419";
 
 /** The raw model of the Spanish release, beside the English one (`AULA_VOICE_FILES`). */
 export const AULA_VOICE_FILES_ES = {
   model: {
     name: "model.safetensors",
     bytes: 34_108_276,
-    sha256: "b758896613bca8f22508a0262f34a3979497d194b847a90a4573dd3bf678ea50",
+    sha256: "0746fb5435dbfff535854bccb3c459293b565152188b3abff4fff39e846f794c",
   },
   config: {
     name: "config.json",
-    bytes: 2313,
-    sha256: "7e121a941ae926d01a15c9e46bfd4feb977f2dbc27e0c6510e196f816738a77a",
+    bytes: 2413,
+    sha256: "b6ce604b96cc6ed3dd496c086641fe4235b5f1ad324b6ef8d29e15a990260328",
   },
 } as const satisfies Record<string, ModelFile>;

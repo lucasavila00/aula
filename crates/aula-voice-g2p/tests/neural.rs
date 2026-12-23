@@ -219,7 +219,7 @@ fn matches_python(language: Language, rows: &str, given: &str) {
         }
         // A word with no small vowel ("XXI", "fps") can have the sounds of more than one word.
         let words = text.split(' ').filter(|w| w.len() > 1 && w.chars().all(char::is_alphabetic));
-        for word in words.filter(|w| w.contains(|c| "aeiouyáéíóúâêôãõ".contains(c))) {
+        for word in words.filter(|w| w.contains(|c| "aeiouyáéíóúâêôãõü".contains(c))) {
             let at = word.as_ptr() as usize - text.as_ptr() as usize;
             let (before, after) = (&text[..at], &text[at + word.len()..]);
             let got = g2p.read(&format!("{before}[{word}](/{given}/){after}")).unwrap().phonemes;
@@ -244,4 +244,10 @@ fn english_matches_python() {
 #[ignore = "needs the Portuguese model of aula-voice: AULA_G2P_MODEL=<g2p.safetensors>"]
 fn portuguese_matches_python() {
     matches_python(Language::Portuguese, include_str!("data/neural_pt.tsv"), "ɲɲ");
+}
+
+#[test]
+#[ignore = "needs the Spanish model of aula-voice: AULA_G2P_MODEL=<g2p.safetensors>"]
+fn spanish_matches_python() {
+    matches_python(Language::Spanish, include_str!("data/neural_es.tsv"), "ɲɲ");
 }

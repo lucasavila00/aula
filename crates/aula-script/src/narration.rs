@@ -277,9 +277,9 @@ pub(crate) const CHARS_PER_SECOND: f64 = 17.6;
 pub const PT_CHARS_PER_SECOND: f64 = 15.2;
 
 /// Characters a second of the Spanish aula-voice on the paragraphs of `fixtures/language-es/`
-/// (#1418): 670 characters over 42.89 s of sound (48.99 s measured, less 4 s of pauses between
+/// (#1418): 670 characters over 42.4 s of sound (48.5 s measured, less 4 s of pauses between
 /// sentences and 2.1 s of margins), measured the same way as `PT_CHARS_PER_SECOND`.
-pub const ES_CHARS_PER_SECOND: f64 = 15.6;
+pub const ES_CHARS_PER_SECOND: f64 = 15.8;
 
 /// Audio samples per second of the estimate.
 pub(crate) const ESTIMATE_RATE: f64 = 100.0;

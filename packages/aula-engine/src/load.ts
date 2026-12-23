@@ -153,9 +153,8 @@ export function getEngine(capabilities: Capabilities<RunStorageCapability>): Eng
   return client;
 }
 
-/** The engine with what it reads the text of `language` with: the neural G2P of the language, or
- * nothing more for es, whose text eSpeak NG in the engine reads. The model file of the G2P is on the
- * asset host, and loads one time, on the first call for the language. The engine's G2P functions of
+/** The engine with what it reads the text of `language` with: the neural G2P of the
+ * language. The model file of the G2P is on the asset host, and loads one time, on the first call for the language. The engine's G2P functions of
  * the language fail without it. Call this where text of the language is first read (the load of a
  * repository, a narrator). */
 export function textEngine(capabilities: EngineCapabilities, language: NarrationLanguage): Promise<EngineClient> {
@@ -163,7 +162,7 @@ export function textEngine(capabilities: EngineCapabilities, language: Narration
     const client = await getEngineMemoized(capabilities);
     // The model is the first file of the row; its license files come after it.
     const [model] = client.site.catalog().textModels.find((one) => one.language === language)?.files ?? [];
-    if (model == null) return client;
+    if (model == null) fault(`the catalog has no text model of ${language}`);
     const bytes = await capabilities.assets.hosted(model);
     if (bytes._tag === "Left") {
       throw new AulaError({

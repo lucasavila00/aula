@@ -1,4 +1,4 @@
-// The licenses of the Rust crates compiled into what aula ships (#1609): the wasm (`WASM`: aula.core5.wasm of
+// The licenses of the Rust crates compiled into what aula ships (#1609): the wasm (`WASM`: aula.core.wasm of
 // crates/aula-engine and sampler.wasm of crates/aula-sampler), and the aula program (crates/aula-cli). `cargo metadata` for the target
 // gives the resolved graph; the crates are those that the roots reach by normal dependencies, without the dev and build
 // dependencies and without the proc macros (they run on the build machine). The workspace's own
@@ -32,7 +32,7 @@ export const WASM: Shipped = {
   roots: ["aula-engine", "aula-sampler"],
   target: "wasm32-unknown-unknown",
   intro:
-    "The Rust crates compiled into the WebAssembly of aula's engine (aula.core5.wasm and\n" +
+    "The Rust crates compiled into the WebAssembly of aula's engine (aula.core.wasm and\n" +
     "sampler.wasm), each with its license and the license files of its source.\n\n",
 };
 

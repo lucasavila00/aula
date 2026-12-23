@@ -19,12 +19,16 @@ use aula_voice_g2p::spoken::{self, CLOSING, Language, OPENING, marks};
 use unicode_normalization::UnicodeNormalization;
 
 /// The symbols of the phonemes of English: those that the neural G2P writes. Each is in the token
-/// table of the voices, which has other symbols too (misaki's `A` for eɪ), so a reading with one
+/// table of the voices, which has other symbols too (`A` for eɪ), so a reading with one
 /// of those is an error.
 const ENGLISH_SYMBOLS: &str = " ;:,.!?—…\"()“”ˈˌː\u{303}aæɑɒɔəɛɜeiɪuʊʌbdfhjklmnpstvwxzðŋɡɹʃʒθʤʧ";
 
 /// The symbols of the phonemes of Portuguese, as [`ENGLISH_SYMBOLS`].
 const PORTUGUESE_SYMBOLS: &str = " ;:,.!?—…\"()“”ˈˌ\u{303}aɐɛeiɪɔouʊbdfjklmnpstvwxzɡɲɾrʃʎʒʤʧ";
+
+/// The symbols of the phonemes of Spanish, as [`ENGLISH_SYMBOLS`]. The G2P also writes "¿" and "¡", which
+/// are not in the token table: the narrator leaves them out.
+const SPANISH_SYMBOLS: &str = " ;:,.!?—…\"()“”¿¡ˈˌaeioubdfjklmnpstwxɡɲɾrʃʝʧ";
 
 /// Each word, in lower case, and its phonemes. The match has any case. The phonemes use the
 /// symbols of the English G2P ([`ENGLISH_SYMBOLS`]), with each stress mark before its vowel. The
@@ -608,26 +612,23 @@ impl FrontEnd {
         }
     }
 
-    /// The symbols that the neural G2P of this front end writes, or none when eSpeak NG reads its text.
-    pub(crate) fn symbols(self) -> Option<&'static str> {
+    /// The symbols that the neural G2P of this front end writes.
+    pub(crate) fn symbols(self) -> &'static str {
         match self {
-            FrontEnd::British => Some(ENGLISH_SYMBOLS),
-            FrontEnd::Portuguese => Some(PORTUGUESE_SYMBOLS),
-            FrontEnd::Spanish => None,
+            FrontEnd::British => ENGLISH_SYMBOLS,
+            FrontEnd::Portuguese => PORTUGUESE_SYMBOLS,
+            FrontEnd::Spanish => SPANISH_SYMBOLS,
         }
     }
 
-    /// True when a word can have a possessive `'s`, which is not a part of the word. Portuguese has none.
+    /// True when a word can have a possessive `'s`, which is not a part of the word: only in English.
     fn has_possessive(self) -> bool {
-        self != FrontEnd::Portuguese
+        self == FrontEnd::British
     }
 
     /// The symbols of the given phonemes `phonemes` that the voices of this language do not read.
     fn unread_symbols(self, phonemes: &str) -> String {
-        let reads = |c: char| match self.symbols() {
-            Some(symbols) => symbols.contains(c),
-            None => aula_voice_tts::tokens::is_phoneme(c),
-        };
+        let reads = |c: char| self.symbols().contains(c) && aula_voice_tts::tokens::is_phoneme(c);
         let mut unread = String::new();
         for c in phonemes.chars().filter(|&c| !reads(c)) {
             if !unread.contains(c) {
@@ -635,12 +636,6 @@ impl FrontEnd {
             }
         }
         unread
-    }
-
-    /// True when the front end has the data of the word notes of `aula check`: the words that the
-    /// neural G2P knows. A language that eSpeak NG reads gets one `missing-data` note.
-    pub(crate) fn has_word_data(self) -> bool {
-        self.symbols().is_some()
     }
 }
 

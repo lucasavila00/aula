@@ -23,28 +23,6 @@ pub(crate) fn word_count(plain: &str) -> usize {
         .sum()
 }
 
-/// The number of words of Spanish `plain` that a narrator speaks: a number counts as the words
-/// eSpeak NG reads for it (the runs with a sound in its phonemes), each other token as one word.
-/// `plain` has the rules of the lexicon of its language said as words already.
-fn word_count_es(plain: &str, espeak: &mut dyn aula_voice_g2p::Espeak) -> usize {
-    plain
-        .split_whitespace()
-        .map(|token| {
-            let core = token.trim_matches(|c: char| !(c.is_ascii_digit() || c == '.' || c == ','));
-            let number = !core.is_empty()
-                && core.starts_with(|c: char| c.is_ascii_digit())
-                && core.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',');
-            if !number {
-                return 1;
-            }
-            aula_voice_tts::tokens::spoken_words(&aula_voice_g2p::espeak::espeak_g2p_es(
-                core, espeak,
-            ))
-            .max(1)
-        })
-        .sum()
-}
-
 /// A sentence that is longer than [`SENTENCE_WORDS`]: its first word, its number of spoken words,
 /// and the index and the count of each of its written words that counts as more than one word.
 #[derive(Debug, PartialEq)]
@@ -54,18 +32,15 @@ pub(crate) struct LongSentence {
     pub(crate) multi: Vec<(usize, usize)>,
 }
 
-/// Each sentence of `words` that is longer than [`SENTENCE_WORDS`], with `count` the number of
-/// spoken words of the written word at an index.
-fn long_sentences(
-    words: &[&str],
-    plain_len: usize,
-    mut count: impl FnMut(usize) -> usize,
-) -> Vec<LongSentence> {
+/// Each sentence that is longer than [`SENTENCE_WORDS`] ([`LongSentence`]). `words` are the written
+/// words of the cue and `plain` the text of each for a text voice.
+pub(crate) fn too_long(words: &[&str], plain: &[String]) -> Vec<LongSentence> {
     let starts = aula_script::sentences::sentence_starts(words);
     let mut out = Vec::new();
     for (k, &start) in starts.iter().enumerate() {
-        let end = starts.get(k + 1).copied().unwrap_or(words.len()).min(plain_len);
-        let counts: Vec<(usize, usize)> = (start.min(end)..end).map(|i| (i, count(i))).collect();
+        let end = starts.get(k + 1).copied().unwrap_or(words.len()).min(plain.len());
+        let counts: Vec<(usize, usize)> =
+            (start.min(end)..end).map(|i| (i, word_count(&plain[i]))).collect();
         let total: usize = counts.iter().map(|&(_, c)| c).sum();
         if total > SENTENCE_WORDS {
             let multi = counts.into_iter().filter(|&(_, c)| c > 1).collect();
@@ -73,20 +48,4 @@ fn long_sentences(
         }
     }
     out
-}
-
-/// Each sentence that is longer than [`SENTENCE_WORDS`] ([`LongSentence`]). `words` are the written
-/// words of the cue and `plain` the text of each for a text voice.
-pub(crate) fn too_long(words: &[&str], plain: &[String]) -> Vec<LongSentence> {
-    long_sentences(words, plain.len(), |i| word_count(&plain[i]))
-}
-
-/// [`too_long`] for a Spanish cue: each number counts as the words eSpeak NG reads for it
-/// ([`word_count_es`]). `plain` has the rules of the lexicon of its language said as words already.
-pub(crate) fn too_long_es(
-    words: &[&str],
-    plain: &[String],
-    espeak: &mut dyn aula_voice_g2p::Espeak,
-) -> Vec<LongSentence> {
-    long_sentences(words, plain.len(), |i| word_count_es(&plain[i], espeak))
 }

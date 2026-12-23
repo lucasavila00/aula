@@ -58,9 +58,9 @@ const bag: PageBag = Capabilities.create<AssetsCapability | RunStorageCapability
   tex: importTex,
 });
 
-/** The bag of a page, with the G2P of English and of Portuguese in its engine: each call of a process or a Vitest worker gives
- * the same bag. */
+/** The bag of a page, with the G2P of each language in its engine: each call of a process or a Vitest worker
+ * gives the same bag. */
 export async function pageEngine(): Promise<PageBag> {
-  await Promise.all([textEngine(bag, "en"), textEngine(bag, "pt-br")]);
+  await Promise.all((["en", "pt-br", "es"] as const).map((language) => textEngine(bag, language)));
   return bag;
 }

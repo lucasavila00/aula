@@ -71,7 +71,7 @@ export interface WeightOptions {
 }
 
 /** The `student_config` of a model that fits the engine: that of aula-voice v0.0.1-george's
- * config.json (`STUDENT_CONFIG` of crates/aula-voice-tts/src/weights.rs). */
+ * config.json, with a G2P (`STUDENT_CONFIG` of crates/aula-voice-tts/src/weights.rs). */
 export const STUDENT_CONFIG: Readonly<Record<string, unknown>> = {
   acoustic_layers: 5,
   aperiodic_bias: -3.0,
@@ -85,6 +85,7 @@ export const STUDENT_CONFIG: Readonly<Record<string, unknown>> = {
   f0_max: 600.0,
   f0_min: 50.0,
   feedforward: 640,
+  g2p: "aula-en",
   harmonic_limit: 0.1042,
   head: "convnext-src",
   head_blocks: 8,

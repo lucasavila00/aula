@@ -457,6 +457,8 @@ mod tests {
             ("US$ 1 millón", "un millón de dólares"),
             ("$ 2 mil", "dos mil pesos"),
             ("$ 0,50", "cincuenta centavos"),
+            ("¿3,5 GB?", "¿tres coma cinco gigabytes?"),
+            ("¿$ 20?", "¿veinte pesos?"),
             ("100", "cien"),
             ("101", "ciento uno"),
             ("31", "treinta y uno"),

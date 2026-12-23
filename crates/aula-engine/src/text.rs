@@ -20,24 +20,15 @@ use crate::lexicon::FrontEnd;
 use aula_voice_g2p::neural::{Doubt, NeuralG2p, Reading, clean};
 
 impl FrontEnd {
-    /// The phonemes of `text` as this front end reads it: its lexicon rules, then its G2P (the
-    /// neural G2P, or eSpeak NG with no error). Callers ask the front end instead of branching on
-    /// the language.
+    /// The phonemes of `text` as this front end reads it: its lexicon rules, then its neural
+    /// G2P. Callers ask the front end instead of branching on the language.
     pub(crate) fn phonemize_words(self, text: &str) -> Result<String, Diagnostic> {
-        let text = crate::lexicon::say(text, self);
-        Ok(match self.symbols() {
-            Some(symbols) => read_neural(&text, self, symbols)?.phonemes,
-            None => phonemize_es(&text),
-        })
+        Ok(read_neural(&crate::lexicon::say(text, self), self)?.phonemes)
     }
 
-    /// The words of `text` that the G2P guesses, each use, with its phonemes there. eSpeak NG gives
-    /// none: it reads each word by its rules.
+    /// The words of `text` that the G2P guesses, each use, with its phonemes there.
     pub(crate) fn guesses(self, text: &str) -> Result<Vec<UnclearWord>, Diagnostic> {
-        let Some(symbols) = self.symbols() else {
-            return Ok(Vec::new());
-        };
-        let guesses = read_neural(&crate::lexicon::say(text, self), self, symbols)?.guesses;
+        let guesses = read_neural(&crate::lexicon::say(text, self), self)?.guesses;
         Ok(guesses
             .into_iter()
             .map(|g| UnclearWord {
@@ -65,11 +56,7 @@ impl FrontEnd {
         words: &[&str],
         plain: &[String],
     ) -> Vec<crate::sentences::LongSentence> {
-        let plain = self.plain(plain);
-        match self {
-            FrontEnd::Spanish => crate::sentences::too_long_es(words, &plain, &mut Espeak),
-            FrontEnd::British | FrontEnd::Portuguese => crate::sentences::too_long(words, &plain),
-        }
+        crate::sentences::too_long(words, &self.plain(plain))
     }
 
     /// The characters a second of this front end's aula-voice estimate, when it has a measure of
@@ -418,18 +405,6 @@ pub(crate) fn words(text: &str) -> Vec<String> {
     aula_stage::words(text).into_iter().map(str::to_string).collect()
 }
 
-/// eSpeak NG: the component that engine-build.ts plugs into the engine.
-struct Espeak;
-
-impl aula_voice_g2p::Espeak for Espeak {
-    fn text_to_phonemes_es_419(&mut self, text: &str) -> String {
-        crate::bindings::aula::espeak::espeak::text_to_phonemes_es419(
-            text,
-            aula_voice_g2p::espeak::PHONEME_MODE,
-        )
-    }
-}
-
 thread_local! {
     /// The neural G2P of each language whose `load-g2p` has run: the host downloads its model file.
     static G2P: RefCell<HashMap<FrontEnd, NeuralG2p>> = RefCell::new(HashMap::new());
@@ -439,7 +414,7 @@ thread_local! {
 /// A symbol that a reading cannot use ([`FrontEnd::symbols`]) is an error.
 pub(crate) fn load_g2p(front_end: FrontEnd, model: &[u8]) -> Result<(), Diagnostic> {
     let fail = |e: String| crate::convert::err_code(e, None, "g2p-load-error");
-    let symbols = front_end.symbols().unwrap_or_default();
+    let symbols = front_end.symbols();
     let g2p = NeuralG2p::new(front_end.language(), model).map_err(fail)?;
     let other: String = g2p.symbols().concat().replace(|c| symbols.contains(c), "");
     if !other.is_empty() {
@@ -449,68 +424,12 @@ pub(crate) fn load_g2p(front_end: FrontEnd, model: &[u8]) -> Result<(), Diagnost
     Ok(())
 }
 
-/// The parts of a token with the inline form `[word](/phonemes/)`: the marks before it,
-/// its phonemes and the marks after it.
-fn inline_parts(t: &str) -> Option<(&str, &str, &str)> {
-    let open = t.find('[')?;
-    let mid = t[open..].find("](/").map(|m| open + m)?;
-    let start = mid + 3;
-    let end = t[start..].find("/)").map(|e| start + e)?;
-    Some((&t[..open], &t[start..end], &t[end + 2..]))
-}
-
-/// Kokoro's Spanish phonemes of `text`, the words of the spoken step: eSpeak NG `es-419` through
-/// misaki's `EspeakG2P`. A word with an inline form (a `pronounce` word, or a
-/// word of the project lexicon) keeps its phonemes: the marks around it go to eSpeak NG, its
-/// phonemes go as they are.
-fn phonemize_es(text: &str) -> String {
-    let g2p = |text: &str| aula_voice_g2p::espeak::espeak_g2p_es(text, &mut Espeak);
-    let mut out: Vec<String> = Vec::new();
-    let mut run: Vec<&str> = Vec::new();
-    for t in aula_stage::words(text) {
-        let inline = aula_stage::has_inline_form(t).then(|| inline_parts(t)).flatten();
-        match inline {
-            Some((lead, phonemes, trail)) => {
-                if !run.is_empty() {
-                    out.push(g2p(&run.join(" ")));
-                    run.clear();
-                }
-                let mut said = String::new();
-                for part in [
-                    if lead.is_empty() { None } else { Some(g2p(lead)) },
-                    if phonemes.is_empty() { None } else { Some(phonemes.to_string()) },
-                    if trail.is_empty() { None } else { Some(g2p(trail)) },
-                ]
-                .into_iter()
-                .flatten()
-                {
-                    let part = part.trim().to_string();
-                    if !part.is_empty() {
-                        if !said.is_empty() {
-                            said.push(' ');
-                        }
-                        said.push_str(&part);
-                    }
-                }
-                if !said.is_empty() {
-                    out.push(said);
-                }
-            }
-            None => run.push(t),
-        }
-    }
-    if !run.is_empty() {
-        out.push(g2p(&run.join(" ")));
-    }
-    out.join(" ")
-}
-
-/// What the neural G2P of `front_end` reads for `text`: its phonemes, written with `symbols`, and the
-/// words that it guesses. A text with no letter and no digit has only its marks: the model can give a sound for it.
-fn read_neural(text: &str, front_end: FrontEnd, symbols: &str) -> Result<Reading, Diagnostic> {
+/// What the neural G2P of `front_end` reads for `text`: its phonemes, and the words that
+/// it guesses. A text with no letter and no digit has only its marks: the model can give a sound for it.
+fn read_neural(text: &str, front_end: FrontEnd) -> Result<Reading, Diagnostic> {
     if !text.contains(char::is_alphanumeric) {
         let mut marks = clean(text);
-        marks.retain(|c| symbols.contains(c));
+        marks.retain(|c| front_end.symbols().contains(c));
         return Ok(Reading { phonemes: marks, guesses: Vec::new() });
     }
     G2P.with(|g| {
@@ -539,8 +458,7 @@ fn read_neural(text: &str, front_end: FrontEnd, symbols: &str) -> Result<Reading
 ///   (`lexicon::ambiguous`, the English list). Its reading is in words.
 /// - Unknown or unsure: the G2P guesses it, or a part of it ([`FrontEnd::guesses`]).
 ///
-/// Every language takes this path. Portuguese has no ambiguous list. Spanish has no guesses too, so
-/// the loop finds none: the missing-data note of the check tells the author.
+/// Every language takes this path. Only English has an ambiguous list.
 pub(crate) fn unclear_words(
     given: &[String],
     front_end: FrontEnd,
@@ -734,9 +652,6 @@ mod tests {
             FrontEnd::of(aula_site::catalog::NarrationLanguage::En),
             FrontEnd::British
         ));
-        assert!(FrontEnd::British.has_word_data());
-        assert!(FrontEnd::Portuguese.has_word_data());
-        assert!(!FrontEnd::Spanish.has_word_data());
         // The estimate rate is measured for Portuguese and Spanish; British keeps the default rate.
         assert_eq!(FrontEnd::Portuguese.chars_per_second(), Some(PT_CHARS_PER_SECOND));
         assert_eq!(FrontEnd::Spanish.chars_per_second(), Some(ES_CHARS_PER_SECOND));

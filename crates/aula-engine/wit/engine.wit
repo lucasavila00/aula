@@ -1801,11 +1801,10 @@ interface engine {
   /// One note of a check: a word of the narration whose reading is not clear. `ambiguous`: the
   /// context decides its reading, and aula's lexicon gives it one reading. `unknown`: the
   /// G2P does not know it and guesses it. `unsure`: the G2P is not sure of its phonemes. `reader`: it has a reading for one reader, but
-  /// none for the other (`reading` names the reader). `missing-data`: the language has no data
-  /// for the word notes, so `word` is the language and `reading` names what is missing.
-  enum note-kind { ambiguous, unknown, unsure, reader, missing-data }
-  /// `reading` is the reading now (words, phonemes, the reader with no reading, or the missing
-  /// data); `uses` the number of times the narration has the word (for `missing-data`, its cues);
+  /// none for the other (`reading` names the reader).
+  enum note-kind { ambiguous, unknown, unsure, reader }
+  /// `reading` is the reading now (words, phonemes, or the reader with no reading);
+  /// `uses` the number of times the narration has the word;
   /// `place` the first use (`file:line`), none for the title.
   record word-note { word: string, kind: note-kind, reading: string, uses: u32, place: option<string> }
   /// What the passes of one chapter of a check gave. `read` is the read of its text, or why it
@@ -1838,8 +1837,7 @@ interface engine {
   /// parts), and `title-card` what the passes of the title card gave: both are the video's.
   /// `script` is the narration script (the title card first) and `scope` its chapters
   /// (all when none); `unclear` the unclear words of each cue that the clock found (none: the
-  /// engine finds them). A language with no data for the word notes gets one `missing-data`
-  /// note. `warnings-are-errors` makes each warning an error, the counts too. `open-moves-are-errors`
+  /// engine finds them). `warnings-are-errors` makes each warning an error, the counts too. `open-moves-are-errors`
   /// (`aula export`: a video has no hold for a move that is not written) adds a `show-open-move`
   /// error for each open move.
   record check-options {
@@ -2054,7 +2052,6 @@ interface engine {
   /// The notes of the words of `script` in `scope`: the word notes and the reader notes, as
   /// `video-check` gives them. `unclear` is the unclear words of each cue.
   word-notes: func(
-    language: narration-language,
     script: list<list<script-cue>>,
     scope: option<list<u32>>,
     unclear: list<list<list<unclear-word>>>,
@@ -2076,7 +2073,7 @@ interface engine {
   phonemize: func(text: string, lexicon: list<lexicon-entry>) -> result<string, diagnostic>;
   /// The model file of the neural G2P of `language`, as the host downloads it from the asset host
   /// (`text-models` of the catalog). The engine keeps it for the process. Without this call, the G2P
-  /// functions of a language with a text model fail.
+  /// functions of the language fail.
   load-g2p: func(language: narration-language, model: list<u8>) -> result<_, diagnostic>;
   /// The problems of the `pronounce` words of the title, at `place` (the line of its `say`): the
   /// problems that a `say` item with the same parts gives in `language`, the language of the
@@ -2458,7 +2455,7 @@ interface site {
     catalog: narration-catalog,
     files: list<string>,
   }
-  /// The hosted files of the text model of a language: its G2P. Spanish has none: eSpeak NG reads it.
+  /// The hosted files of the text model of a language: its G2P.
   record language-files { language: narration-language, files: list<pinned-file> }
   /// The program that serves a site: a static host (`aula build`), a host that follows the contract
   /// of aula-cloud (`aula build --json-metadata`), with the URL of its host data from the site root
@@ -2588,9 +2585,6 @@ interface site {
 world aula {
   import files;
   import host;
-  /// eSpeak NG (crates/aula-voice-g2p/espeak): packages/aula-engine/scripts/engine-build.ts plugs the
-  /// eSpeak NG component in, so the built engine does not import it.
-  import aula:espeak/espeak;
   export engine;
   export tts;
   export music;

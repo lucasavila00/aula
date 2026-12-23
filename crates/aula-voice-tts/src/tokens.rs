@@ -151,8 +151,7 @@ pub fn is_phoneme(c: char) -> bool {
 }
 
 /// True for a phoneme that is a sound: a letter of the table that is not a stress mark. In
-/// context, eSpeak NG drops the stress of short words, so the alignment leaves the stress marks
-/// out. Spaces and marks are not sounds.
+/// context, a short word can lose its stress, so the alignment leaves the stress marks out. Spaces and marks are not sounds.
 pub fn is_sound(c: char) -> bool {
     c.is_alphabetic() && !STRESS.contains(c) && id(c).is_some()
 }

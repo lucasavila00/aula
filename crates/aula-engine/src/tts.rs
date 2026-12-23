@@ -40,7 +40,7 @@ impl<'a> Model<'a> {
         let writes = match front_end {
             FrontEnd::British => G2p::AulaEn,
             FrontEnd::Portuguese => G2p::AulaPt,
-            FrontEnd::Spanish => G2p::Misaki,
+            FrontEnd::Spanish => G2p::AulaEs,
         };
         let reads = engine.g2p();
         if reads != writes {

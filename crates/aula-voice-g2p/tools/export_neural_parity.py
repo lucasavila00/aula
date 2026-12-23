@@ -1,12 +1,11 @@
 """Writes tests/data/neural_<language>.tsv from the Python model of aula-voice: on each line a text, its phonemes, and its
 words that can be wrong (`doubt word phonemes`, with `|` between them). Run it with the Python of a checkout of aula-voice:
 
-    <aula-voice>/.venv/bin/python tools/export_neural_parity.py <en or pt> <aula-voice> <g2p.safetensors>
+    <aula-voice>/.venv/bin/python tools/export_neural_parity.py <en, pt or es> <aula-voice> <g2p.safetensors>
 
 The texts are sentences of aula-voice, and `neural_<language>_texts.txt`.
 """
 
-import re
 import sys
 from pathlib import Path
 
@@ -17,14 +16,14 @@ sys.path.insert(0, str(repository / "src"))
 import torch  # noqa: E402
 from aula_voice.g2p import sentences as english  # noqa: E402
 from aula_voice.g2p.model import Codec, load_model, phonemes  # noqa: E402
+from aula_voice.g2p.read import cut  # noqa: E402
 from aula_voice.g2p.romance import sentences as romance  # noqa: E402
 
 clean, names = {
     "en": (english.clean, ("technical_en.tsv", "hard_en.tsv")),
     "pt": (romance.clean, ("technical_pt-BR.tsv", "hard_pt-BR.tsv", "numbers_pt-BR.tsv")),
+    "es": (romance.clean, ("technical_es-419.tsv", "hard_es-419.tsv", "numbers_es-419.tsv")),
 }[language]
-# A small letter does not start a sentence.
-SPACE = re.compile(r"(?<=[.!?…])\s+(?=(\S))")
 
 out = Path(__file__).parent.parent / "tests" / "data"
 torch.set_num_threads(1)
@@ -40,8 +39,7 @@ texts += (out / f"neural_{language}_texts.txt").read_text(encoding="utf-8").spli
 rows = []
 for text in dict.fromkeys(texts):
     # One sentence at a time, as the voice was trained (`g2p/read.py`).
-    cut = SPACE.sub(lambda space: space[0] if space[1].islower() else "\n", clean(text))
-    answers = [phonemes(model, codec, sentence) for sentence in cut.split("\n")]
+    answers = [phonemes(model, codec, sentence) for sentence in cut(clean(text))]
     said = " ".join(answer.ipa for answer in answers if answer.ipa)
     doubts = "|".join(f"{w.doubt} {w.text} {w.ipa}" for answer in answers for w in answer.words if w.doubt)
     rows.append(f"{text}\t{said}\t{doubts}\n")

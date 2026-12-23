@@ -157,23 +157,13 @@ test("a Portuguese cue has the words that its G2P guesses, and no word of the En
   expect(lines("O café e o pão estão na mesa.", "pt-br")).toEqual([]);
 });
 
-test("a Spanish cue has no unclear words of its own: a caller can give them", async () => {
+test("a Spanish cue has the words that its G2P guesses, and no word of the English list", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect(lines("En GB, sin, a las 3:00.", "es")).toEqual([]);
-  expect(
-    getEngine(tested).engine.unclearWordsFrom(
-      "es",
-      getEngine(tested).engine.words("El Docker aquí"),
-      [{ word: "Docker", kind: "unknown", reading: "dˈɔkeɾ" }],
-      ["el", "dˈɔkeɾ", "akˈi"],
-    ),
-  ).toEqual([{ word: "Docker", kind: "unknown", reading: "dˈɔkeɾ" }]);
-  // English is unchanged after the Spanish cues.
-  expect(lines("The sin of GB at 3:00.", "en")).toEqual([
-    "ambiguous sin: sine",
-    "ambiguous GB: gigabytes",
-    "ambiguous 3:00: three o'clock",
+  expect(lines("¿Vrelkin usa GB a las 3:00? El login pide un código de seis dígitos.", "es")).toEqual([
+    "unknown Vrelkin: bɾˈelkin",
+    "unsure pide: pˈide",
   ]);
+  expect(lines("El café y el pan están en la mesa.", "es")).toEqual([]);
 });
 
 test("the phonemes do not change", async () => {

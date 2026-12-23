@@ -445,13 +445,13 @@ fn js_string(s: &str, out: &mut String) {
 }
 
 /// `student_config` of a model that fits the engine, for tests: that of aula-voice v0.0.1-george's
-/// config.json.
+/// config.json, with a G2P.
 #[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
 pub const STUDENT_CONFIG: &str = r#"{"acoustic_layers": 5, "aperiodic_bias": -3.0,
     "channels": 192, "context": false, "dropout": 0.1, "duration_labels": "own-sound",
     "encoder_layers": 4, "energy_mean": -4.0, "energy_scale": 2.0, "f0_max": 600.0, "f0_min": 50.0,
-    "feedforward": 640, "harmonic_limit": 0.1042, "head": "convnext-src", "head_blocks": 8,
+    "feedforward": 640, "g2p": "aula-en", "harmonic_limit": 0.1042, "head": "convnext-src", "head_blocks": 8,
     "head_channels": 256, "head_fft": 600, "head_inner": 768, "head_kernel": 7, "heads": 4,
     "hop": 300, "kernel": 7, "max_frames": 6000, "max_tokens": 512, "n_fft": 1200, "n_mels": 80,
     "pitch_reference_hz": 200.0, "predictor_channels": 128, "prosody_layers": 2,

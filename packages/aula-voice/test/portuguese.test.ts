@@ -1,41 +1,21 @@
 // Brazilian Portuguese tokens, through the engine: the spoken step, then the neural G2P of aula-voice.
-// The texts of crates/aula-voice-g2p/tests/data/neural_pt.tsv are from the Python model of the G2P: the
-// Rust test reads all of them with the model alone. The engine first says numbers, symbols and file names
-// as words, so the texts with those are not here.
-import { readFileSync } from "node:fs";
-
 import { expect, test } from "vitest";
 
 import { videoRun } from "@beff/aula";
-import { textTokens } from "../src/program.ts";
-import { pageEngine } from "aula-engine/test";
+import { engineCapabilities, engineTokens, pythonTokens, reader } from "./python-texts.ts";
 
-/** The engine of the tests, as a capability. */
-const engineCapabilities = await pageEngine();
-
-/** The phonemes of `text` that the narrator reads with the video lexicon `lexicon`. */
-const reader =
-  (lexicon: Parameters<typeof textTokens>[1], language: Parameters<typeof textTokens>[2]) =>
-  async (text: string): Promise<string> =>
-    (await textTokens(engineCapabilities, lexicon, language)(text)).map((batch) => batch.phonemes).join(" ");
 const phonemize = reader({}, "pt-br");
 
-const TEXTS = new URL("../../../crates/aula-voice-g2p/tests/data/neural_pt.tsv", import.meta.url);
-
-/** A text that the engine changes before the model: a digit, a power, a symbol or a file name, or a text with
- * no letter, which the model does not read. */
-const CHANGED = /[\d²³/]|\w\.\w|^\P{L}*$/u;
-
-test("the engine gives the phonemes of the Python model", { timeout: 120_000 }, async () => {
+test("the engine gives the voice the tokens of the Python model", { timeout: 120_000 }, async () => {
   await using _run = await videoRun(engineCapabilities);
-  const rows = readFileSync(TEXTS, "utf8")
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => line.split("\t"))
-    .filter(([text = ""]) => !CHANGED.test(text));
-  expect(rows.length).toBe(139);
-  const read = await Promise.all(rows.map(async ([text = ""]) => [text, await phonemize(text)]));
-  expect(read).toEqual(rows.map((row) => row.slice(0, 2)));
+  const python = pythonTokens("pt-br");
+  expect(python.length).toBe(139);
+  expect(
+    await engineTokens(
+      "pt-br",
+      python.map(({ text }) => text),
+    ),
+  ).toEqual(python);
 });
 
 test("the Portuguese rules of the lexicon are said as words, then read by the G2P", async () => {

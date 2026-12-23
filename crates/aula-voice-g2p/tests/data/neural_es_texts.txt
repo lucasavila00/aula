@@ -1,0 +1,55 @@
+¿Quién llama? ¡Nadie! ¿Seguro? Sí.
+¿Dónde está la biblioteca?
+¡Qué sorpresa!
+¿¡Cómo!? ¡¿Otra vez?!
+Dime, ¿cuándo llegas? Mañana, ¡por fin!
+Si llueve, ¿qué hacemos? ¡A correr!
+Preguntó: "¿Vienes?" Y dijo: "¡Claro!"
+“¿Es eso?” “¡Eso!” … “Bueno.”
+¿ Con espacio ? ¡ También !
+¿?
+¡
+¿El 25% de 1.200 es 300? ¡Exacto!
+Ella dijo ‘hola, gente’, y salió – sin prisa – por la puerta.
+Espera... ¿qué? Sí -- es eso--de verdad.
+El intervalo es 10–20, o 10 – 20, o 10 - 20.
+Él dijo: "¡Para!" Después salió. "¿Por qué?", preguntó ella.
+«Comillas de libro» y un guion sua­ve.
+Ella paró… es cierto que paró. A veces… a veces no. ¡Único! es eso.
+¿Paró? árbol caído. ¡última idea! ñandú… éxito.
+Un texto con marcas separadas: pingüino, mañana, canción, Ángel, Ñandú.
+Mucho   espacio   aquí .
+Me gusta 日本語 y Привет, y el emoji 🙂 también.
+¿Cuánto es x² + y³? Son 5 °C, ½ de $ 3,50 o € 20, unos 50%.
+El Sr. García y la Sra. López llegaron a las 9:30. El Dr. Lima no vino.
+El McDonald's abrió. Let's Encrypt renueva el certificado.
+sin mayúscula aquí. y aquí. Pero aquí.
+...
+—
+"
+Ella tiene 21 años, 2 hermanas y 1 perro.
+El precio bajó de $ 1.250,00 a $ 999,90 el 24/12/2025.
+La tasa subió 0,25 puntos, a 13,75% al año.
+En 1822, 200 personas y 1.500 caballos salieron a las 6:15.
+El registro guardó 1.234.567 líneas en 3,5 GB.
+El video tiene 1920x1080 píxeles y 60 cuadros por segundo.
+Suma 3/4 de taza con 1/2 litro.
+Guadalajara, Oaxaca, Xochimilco y Teotihuacán están en México.
+Gabriel García Márquez nació en Aracataca, y Jorge Luis Borges, en Buenos Aires.
+Popocatépetl e Iztaccíhuatl son volcanes.
+Zuckerberg, Turing, Dijkstra y Knuth son nombres de fuera.
+Vrelkin y Zantrópico no existen, y el Quibraxo tampoco.
+Kubernetes, PostgreSQL y nginx corren en el servidor.
+Haz el deploy con Docker, Terraform y GitHub Actions.
+TypeScript, Rust y WebAssembly corren en el navegador.
+Ejecuta pnpm install, abre package.json y edita tsconfig.json.
+El endpoint GET /users devuelve un JSON de 12 KB.
+El LLM usa embeddings, tokens y un prompt de sistema.
+El hilo bloquea el mutex, y el garbage collector espera.
+La FFT cuesta O(n log n), y la DFT cuesta O(n²).
+La derivada de f(x) es f'(x), y el seno de π es 0.
+La partida doble registra cada débito y cada crédito.
+La fotosíntesis transforma dióxido de carbono en glucosa.
+El otorrinolaringólogo y el paralelepípedo son palabras largas.
+Veamos qué cambia cuando la caché está llena: primero la lectura falla, después el banco responde y, al final, el valor queda guardado para la próxima vez.
+Una persona pide un video a un agente, en palabras sencillas. El agente hace el video con aula, y la persona lo mira en el navegador.

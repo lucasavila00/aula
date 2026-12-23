@@ -573,7 +573,6 @@ export async function preview(
   const n = clocked.narrations;
   const scope = only == null ? undefined : Uint32Array.from(only);
   const notes = engine.engine.wordNotes(
-    project.language,
     cues,
     scope,
     clocked.unclear.map((chapter) => chapter.map((cue) => [...cue])),

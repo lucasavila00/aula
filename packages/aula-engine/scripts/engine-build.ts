@@ -1,10 +1,8 @@
 // Builds the engine, the WebAssembly component of a checkout: a Rust crate (wasm32-unknown-unknown)
-// -> a component (`jco new`) -> the components it imports plugged in (crates/aula-compose, as
-// `wac plug`) -> JS + core wasm in a `generated` folder (`jco transpile`).
+// -> a component (`jco new`) -> JS + core wasm in a `generated` folder (`jco transpile`).
 // - the engine: crates/aula-engine -> packages/aula-engine/src/generated, as an `instantiate` function
 //   that does nothing at import time: src/load.ts compiles its core wasm files and passes the
-//   host (src/host.ts) in `engineClient()`. eSpeak NG (crates/aula-voice-g2p/espeak/espeak.wasm,
-//   built by its own build.sh and committed) is plugged in.
+//   host (src/host.ts) in `engineClient()`.
 // It also builds the sampler of the scene (crates/aula-sampler) as a plain core module, with no
 // component: packages/aula-engine/src/generated/sampler.wasm. The render worker of the web app
 // loads it (src/sampler.ts). The native `constants` binary of the engine
@@ -15,8 +13,8 @@
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
 // components.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempDisposableSync, rmSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { mkdirSync, rmSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -342,16 +340,6 @@ function cargo(args: string[], what: string): void {
   if (run.status !== 0) throw new Error(`cargo could not ${what} (see the errors above)`);
 }
 
-/** `socket` with `plug` plugged into the imports that it exports (crates/aula-compose). */
-function plugInto(socket: Uint8Array, plug: string): Uint8Array {
-  using dirFolder = mkdtempDisposableSync(join(tmpdir(), "aula-compose-"));
-  const dir = dirFolder.path;
-  writeFileSync(join(dir, "socket.wasm"), socket);
-  const args = [join(dir, "socket.wasm"), plug, join(dir, "out.wasm")];
-  cargo(["run", "--release", "--locked", "--quiet", "-p", "aula-compose", "--", ...args], `plug ${plug} in`);
-  return readFileSync(join(dir, "out.wasm"));
-}
-
 /** Builds the engine component and its JS bindings. */
 async function buildEngine(): Promise<void> {
   // jco is a development dependency: only a checkout builds the component. The cache key of the
@@ -375,10 +363,7 @@ async function buildEngine(): Promise<void> {
     "build crates/aula-engine",
   );
   const wasm = join(ROOT, "target/wasm32-unknown-unknown/release", "aula_engine.wasm");
-  const built = plugInto(
-    await componentNew(readFileSync(wasm)),
-    join(ROOT, "crates/aula-voice-g2p/espeak/espeak.wasm"),
-  );
+  const built = await componentNew(readFileSync(wasm));
   const { files } = await transpileBytes(built, {
     name: "aula",
     // It loads only when it is called, with no top-level await.

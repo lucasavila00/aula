@@ -106,25 +106,24 @@ pub enum NoiseRule {
     UnvoicedAndBreath,
 }
 
-/// The key of the G2P whose phonemes the model reads ([`G2p`]). The exports of the older releases do
-/// not have the key: their models read misaki's.
+/// The key of the G2P whose phonemes the model reads ([`G2p`]).
 const G2P: &str = "g2p";
 
 /// The G2P whose phonemes a model reads. Each writes them with the symbols of the token table
-/// ([`crate::tokens::VOCAB`]), but not with the same symbols: the vowel of "day" is `A` in misaki and
-/// `eɪ` in the neural G2P.
+/// ([`crate::tokens::VOCAB`]), but each language has its own symbols.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum G2p {
-    /// misaki (Kokoro's own G2P), or eSpeak NG through it.
-    Misaki,
     /// The neural English G2P of aula-voice.
     AulaEn,
     /// The neural Portuguese G2P of aula-voice.
     AulaPt,
+    /// The neural Spanish G2P of aula-voice.
+    AulaEs,
 }
 
 /// The value of [`G2P`] for each neural G2P.
-const G2PS: &[(&str, G2p)] = &[("aula-en", G2p::AulaEn), ("aula-pt", G2p::AulaPt)];
+const G2PS: &[(&str, G2p)] =
+    &[("aula-en", G2p::AulaEn), ("aula-pt", G2p::AulaPt), ("aula-es", G2p::AulaEs)];
 
 /// What the settings of a model choose.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -217,19 +216,16 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
             )));
         }
     };
-    let g2p = match settings.get(G2P) {
-        None => G2p::Misaki,
-        Some(got) => {
-            let g2p = G2PS.iter().find(|(name, _)| Setting::Text(name).matches(got));
-            g2p.map(|(_, g2p)| *g2p).ok_or_else(|| {
-                let names: Vec<String> = G2PS.iter().map(|(name, _)| format!("{name:?}")).collect();
-                Error::new(format!(
-                    "the model's config.json has {G2P} {got}; the engine has {}",
-                    names.join(" or ")
-                ))
-            })?
-        }
-    };
+    let got = settings.get(G2P);
+    let g2p = G2PS.iter().find(|(name, _)| got.is_some_and(|got| Setting::Text(name).matches(got)));
+    let g2p = g2p.map(|(_, g2p)| *g2p).ok_or_else(|| {
+        let names: Vec<String> = G2PS.iter().map(|(name, _)| format!("{name:?}")).collect();
+        let got = got.map_or_else(|| format!("no {G2P}"), |got| format!("{G2P} {got}"));
+        Error::new(format!(
+            "the model's config.json has {got}; the engine has {}",
+            names.join(" or ")
+        ))
+    })?;
     Ok(Chosen { noise_rule, g2p })
 }
 
@@ -339,12 +335,16 @@ mod tests {
     #[test]
     fn the_model_names_the_g2p_that_it_reads() {
         let g2p = |value| check(&with(G2P, value), 178, 8);
-        assert_eq!(g2p(None).unwrap().g2p, G2p::Misaki);
         assert_eq!(g2p(Some("\"aula-en\"")).unwrap().g2p, G2p::AulaEn);
         assert_eq!(g2p(Some("\"aula-pt\"")).unwrap().g2p, G2p::AulaPt);
+        assert_eq!(g2p(Some("\"aula-es\"")).unwrap().g2p, G2p::AulaEs);
+        assert_eq!(
+            g2p(None).unwrap_err().to_string(),
+            "the model's config.json has no g2p; the engine has \"aula-en\" or \"aula-pt\" or \"aula-es\""
+        );
         assert_eq!(
             g2p(Some("\"other\"")).unwrap_err().to_string(),
-            "the model's config.json has g2p \"other\"; the engine has \"aula-en\" or \"aula-pt\""
+            "the model's config.json has g2p \"other\"; the engine has \"aula-en\" or \"aula-pt\" or \"aula-es\""
         );
     }
 
