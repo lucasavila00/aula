@@ -31,8 +31,12 @@ import type { Narrator } from "./narrator.ts";
 import { getAulaVoiceNarratorMemoized, speechNarrator } from "./speech-narrator.ts";
 import { warpedSpeech } from "./warped.ts";
 
+/** The parts of a loaded model of the runtime that aula uses. */
+type RuntimeModel = Pick<Raw.Model, "add_voice" | "start_generation" | "next_chunk" | "generation_step">;
 /** The runtime: the raw module of `phonon-tts`, loaded. */
-export type PhononRuntime = Pick<typeof Raw, "Model">;
+export interface PhononRuntime {
+  readonly Model: { load(...args: Parameters<typeof Raw.Model.load>): Promise<RuntimeModel> };
+}
 /** Loads the runtime of the Phonon voices: the command loads its one-thread
  * build, a worker of the page the build that the page compiled. */
 export type PhononCapability = Capability<"phonon", () => Promise<PhononRuntime>>;
@@ -56,7 +60,7 @@ const step = <T>(name: string, what: string, run: () => T | Promise<T>): Promise
  * (each voice is a voice of the model, `add_voice`). It makes one sound at a time. `name` is the
  * voice that asks: an error of a step goes up as `<name>: <step> failed: <message>`, with the error
  * as its `cause` (#990). */
-export interface PhononModel {
+interface PhononModel {
   /** Adds the voice whose file is `file` to the model, and gives its index: the first call loads the
    * model. */
   voice(file: PinnedFile, name: string): Promise<number>;
@@ -104,7 +108,7 @@ export function getPhononModelMemoized(
   if (!weights || !tokenizer || !config) return fault("a Phonon model has three files", "report it");
   /** Loads the runtime and the model files; `name` is the voice that asks first: it names the steps
    * of the load. */
-  const load = async (name: string): Promise<Raw.Model> => {
+  const load = async (name: string): Promise<RuntimeModel> => {
     const runtime = await step(name, "runtime load", () => getPhononRuntimeMemoized(capabilities));
     const [w, t, c] = await Promise.all([weights, tokenizer, config].map((file) => download(capabilities, name, file)));
     if (!w || !t || !c) return fault("a file of the Phonon model did not load", "report it");
@@ -112,8 +116,8 @@ export function getPhononModelMemoized(
   };
   return once(capabilities, `phonon-model:${weights.sha256}`, (): PhononModel => {
     /** The model: the runtime and the model files, loaded on the first call. */
-    let model: Promise<Raw.Model> | null | undefined = null;
-    const loaded = (name: string): Promise<Raw.Model> => (model ??= load(name));
+    let model: Promise<RuntimeModel> | null | undefined = null;
+    const loaded = (name: string): Promise<RuntimeModel> => (model ??= load(name));
     /** The model makes one sound at a time: each call waits for the one before it. */
     let turn: Promise<void> = Promise.resolve();
     return {

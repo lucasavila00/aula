@@ -24,6 +24,7 @@ import type { Capabilities } from "@beff/diy";
 import { offeredNarrators } from "./host-data.ts";
 import { getBuildClientMemoized } from "./build/page-build.ts";
 import type { PageIo, Site } from "./capabilities.ts";
+import { getClipUrlMemoized } from "./clip-url.ts";
 import { showCrash } from "./crash.ts";
 import type { Listing } from "aula-engine";
 import type { Crash } from "aula-ui/crash";
@@ -145,11 +146,13 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     splash.end();
   };
   // A clip of the chosen video is a file of its bundle.
-  page.reads(async (path) => {
-    const files = current();
-    const chosen = state.kind === "open" && state.chosen.kind === "chosen" ? state.chosen.name : null;
-    return files == null || chosen == null ? { _tag: "Right", right: null } : await files.media(chosen, path);
-  });
+  page.clipUrls((clip) =>
+    getClipUrlMemoized(capabilities, clip, async (path) => {
+      const files = current();
+      const chosen = state.kind === "open" && state.chosen.kind === "chosen" ? state.chosen.name : null;
+      return files == null || chosen == null ? { _tag: "Right", right: null } : await files.media(chosen, path);
+    }),
+  );
   const player = createPlayer(capabilities, page, strings);
   /** The player and the build play at `speed` (#1151): the player waits at its place until the
    * build's sound is at it. */

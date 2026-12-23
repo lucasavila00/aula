@@ -80,7 +80,12 @@ function OpenDraft({ draft, onNavigate }: { readonly draft: TopBarDraft } & Pick
 }
 
 /** The avatar and its profile menu, or the link to sign in. */
-function Profile({ data, onSignOut, onCodeModeChange, onAbout }: TopBarProps & { readonly onAbout: () => void }) {
+function Profile({
+  data,
+  onSignOut,
+  onCodeModeChange,
+  onAbout,
+}: Pick<TopBarProps, "data" | "onSignOut" | "onCodeModeChange"> & { readonly onAbout: () => void }) {
   if (data.user == null) {
     return data.signIn != null ? (
       <a
@@ -140,8 +145,7 @@ function Profile({ data, onSignOut, onCodeModeChange, onAbout }: TopBarProps & {
   );
 }
 
-export function TopBar(props: TopBarProps): ReactNode {
-  const { data, onNavigate, onCopy, full } = props;
+export function TopBar({ data, onNavigate, onSignOut, onCodeModeChange, onCopy, full }: TopBarProps): ReactNode {
   const { up, draft } = data;
   const [aboutOpen, setAboutOpen] = useState(false);
   // From 1100 px the player starts 12 px from the left, and the bar has the same space at the two sides.
@@ -181,7 +185,12 @@ export function TopBar(props: TopBarProps): ReactNode {
               <OpenDraft draft={draft} onNavigate={onNavigate} />
             </div>
           )}
-          <Profile {...props} onAbout={() => setAboutOpen(true)} />
+          <Profile
+            data={data}
+            onSignOut={onSignOut}
+            onCodeModeChange={onCodeModeChange}
+            onAbout={() => setAboutOpen(true)}
+          />
         </div>
         {/* A phone has no space for the state and the button beside the name: they have their own line. */}
         {draft?.state === "open" && (

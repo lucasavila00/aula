@@ -17,7 +17,7 @@
 import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
 import { videoRun } from "@beff/aula";
-import { fault, importTex, memoryStorage, parseJson } from "aula-engine";
+import { fault, importTex, memoryStorage, once, parseJson, type RunStorageCapability } from "aula-engine";
 import { PROVIDED_IMPORTS, type LoadFile, type VoiceLike, type WorkspaceFiles } from "aula-project";
 import { type CloudCues, type CloudCuesCapability, playerNarrator, type PhononCapability } from "aula-voice";
 
@@ -134,16 +134,17 @@ async function putProvided(): Promise<void> {
     Reflect.set(globalThis, Symbol.for(key), await playerFile(url, () => import(/* @vite-ignore */ url)));
   }
 }
-let provided: Promise<void> | null | undefined = null;
-const provide = (): Promise<void> => (provided ??= putProvided());
+/** The provided modules, put one time for the worker. */
+const getProvidedMemoized = (capabilities: Capabilities<RunStorageCapability>): Promise<void> =>
+  once(capabilities, "provided-modules", putProvided);
 
 // The files of the bundle of a video, by their URLs from the site root (`<video>/code/…`, ADR
 // 16), which the page gives (`siteRoot`): the site list can give a bundle at any path or origin.
 // The code of a bundle imports each provided package from a module of its own bundle, which reads
-// the module that `provide` put on `globalThis` (a worker reads no import map), so it shares this
+// the module that `putProvided` put on `globalThis` (a worker reads no import map), so it shares this
 // worker's engine.
 const modules: LoadFile = async (path) => {
-  await provide();
+  await getProvidedMemoized(capabilities);
   const url = new URL(path, await siteRoot()).href;
   return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
 };
@@ -163,11 +164,13 @@ async function readCloudCues(): Promise<CloudCues> {
     },
   };
 }
-let cloudCues: Promise<CloudCues> | null | undefined = null;
+/** The finished cues, read one time for the worker (`readCloudCues`). */
+const getCloudCuesMemoized = (capabilities: Capabilities<RunStorageCapability>): Promise<CloudCues> =>
+  once(capabilities, "cloud-cues", readCloudCues);
 
 /** The narrator of the build, over the port that the page gives in `BuildStart`. */
-let buildVoice: VoiceLike | null | undefined = null;
-const voiceOf = (build: BuildStart): VoiceLike => (buildVoice ??= portNarrator(build.narrator, build.workers));
+const getBuildVoiceMemoized = (capabilities: Capabilities<RunStorageCapability>, build: BuildStart): VoiceLike =>
+  once(capabilities, "build-voice", () => portNarrator(build.narrator, build.workers));
 
 /** The root bag of this worker: the page's files, the clock, the values of the run, MathJax, the
  * Phonon runtime, the finished cues of the prepared voices, the narrator of each voice,
@@ -200,10 +203,10 @@ const capabilities: Capabilities<BuildTaskIo | CloudCuesCapability | NarratorCap
     },
     tex: importTex,
     voice: {
-      speak: async (cue, voice) => voiceOf(await whenOpened()).speak(cue, voice),
+      speak: async (cue, voice) => getBuildVoiceMemoized(capabilities, await whenOpened()).speak(cue, voice),
       workers: (family) => {
         if (openBuild == null) throw new Error("the build has not opened");
-        return voiceOf(openBuild).workers(family);
+        return getBuildVoiceMemoized(capabilities, openBuild).workers(family);
       },
     },
     workspace: files,
@@ -235,7 +238,7 @@ const capabilities: Capabilities<BuildTaskIo | CloudCuesCapability | NarratorCap
             () => import("phonon-tts/raw-threads"),
           )
         : oneThreadRuntime(compiled(PHONON_WASM.one)),
-    cloudCues: () => (cloudCues ??= readCloudCues()),
+    cloudCues: () => getCloudCuesMemoized(capabilities),
     narrator: { of: (voice, language) => playerNarrator(capabilities, voice, language) },
   });
 

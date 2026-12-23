@@ -23,7 +23,7 @@
 import { createStore, type Readable } from "@tanstack/store";
 
 import type { Capabilities } from "@beff/diy";
-import { Lazy, once, settled, type Either, type RunStorageCapability } from "aula-engine";
+import { once, settled, type Either, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 
 import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideOf, slideRefs, type SlideRef } from "./slide-text.ts";
@@ -158,6 +158,17 @@ export function getSlidesMemoized(capabilities: SlidesCapabilities): Slides {
   return once(capabilities, "slides", () => videoSlides(capabilities));
 }
 
+/** What the build gives of timeline chapter `at` of the video `name`, asked for one time. */
+function getSlidesChapterMemoized(
+  capabilities: SlidesCapabilities,
+  name: string,
+  at: number,
+): Promise<ChapterSlidesMeta | null | undefined> {
+  return once(capabilities, `slides-chapter:${String(at)}/${name}`, async () =>
+    getBuildClientMemoized(capabilities).slides(name, at, slideChapterKey(name, at)),
+  );
+}
+
 function videoSlides(capabilities: SlidesCapabilities): Slides {
   /** Gives `message` to the slide task: it paints the slide frame and says which frame it
    * painted. */
@@ -167,15 +178,9 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
     new Promise((resolve) => {
       capabilities.page.frame(resolve);
     });
-  /** The chapters. A key is `<chapter>/<name>`: the name is last, so it may have a `/`. */
-  const chapters = Lazy.scope().keyed((key: string) => {
-    const [at = "", ...name] = key.split("/");
-    const video = name.join("/");
-    return getBuildClientMemoized(capabilities).slides(video, Number(at), slideChapterKey(video, Number(at)));
-  });
   const state = createStore<SlidesState>(SLIDES_START);
   const chapter = (name: string, at: number): Promise<Either<unknown, ChapterSlidesMeta | null | undefined>> =>
-    settled(chapters(`${String(at)}/${name}`));
+    settled(getSlidesChapterMemoized(capabilities, name, at));
   /** The canvas of the slides view: null while the view does not show. */
   let canvasNow: HTMLCanvasElement | null | undefined = null;
   /** The canvas given to the render worker (once): StrictMode attaches a ref twice, and a
