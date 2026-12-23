@@ -23,13 +23,20 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { ShikiProvider, useShikiHighlighter, type LanguageInput } from "@cloudflare/kumo/code";
+import {
+  ShikiProvider,
+  useShikiHighlighter,
+  type LanguageInput,
+} from "@cloudflare/kumo/code";
 import { Badge, Button, DropdownMenu, cn } from "@cloudflare/kumo";
 import { codeLanguage, MAX_LINES, SHIKI_DARK } from "./artifacts-code";
 import { ArtifactsFileIcon } from "./artifacts-file-icon";
 import { FileTree } from "./file-tree";
 import { useLabels, type ArtifactsLabels } from "./artifacts-labels";
-import { ArtifactsFileLabel, scrollElementIntoContainer } from "./artifacts-shared";
+import {
+  ArtifactsFileLabel,
+  scrollElementIntoContainer,
+} from "./artifacts-shared";
 import type {
   ArtifactsDiffFile,
   ArtifactsDiffMode,
@@ -159,7 +166,10 @@ function gitHeaderPaths(rest: string): [string, string] {
     while (end < rest.length && rest[end] !== '"') {
       end += rest[end] === "\\" ? 2 : 1;
     }
-    return [unquoteGitPath(rest.slice(0, end + 1)), unquoteGitPath(rest.slice(end + 2))];
+    return [
+      unquoteGitPath(rest.slice(0, end + 1)),
+      unquoteGitPath(rest.slice(end + 2)),
+    ];
   }
   if (rest.endsWith('"')) {
     const split = rest.lastIndexOf(' "');
@@ -175,7 +185,9 @@ function gitHeaderPaths(rest: string): [string, string] {
   const split = rest.indexOf(" b/");
   if (split >= 0) return [rest.slice(0, split), rest.slice(split + 1)];
   const space = rest.indexOf(" ");
-  return space < 0 ? [rest, rest] : [rest.slice(0, space), rest.slice(space + 1)];
+  return space < 0
+    ? [rest, rest]
+    : [rest.slice(0, space), rest.slice(space + 1)];
 }
 
 /** A `---` or `+++` path, without its prefix or a plain diff's timestamp. */
@@ -345,7 +357,10 @@ export function parseUnifiedPatch(patch: string): ParsedFileDiff[] {
     }
     if (line.startsWith("--- ")) {
       // In a plain diff, `---` after a file's hunks starts the next file.
-      const file = at.file && !at.file.sawOld && !at.file.hunks.length ? at.file : start(null, null);
+      const file =
+        at.file && !at.file.sawOld && !at.file.hunks.length
+          ? at.file
+          : start(null, null);
       file.oldPath = headerPath(line.slice(4));
       file.sawOld = true;
       if (file.oldPath === null) file.added = true;
@@ -387,7 +402,10 @@ export function parseUnifiedPatch(patch: string): ParsedFileDiff[] {
         file.oldMode = mode;
         file.newMode = mode;
       }
-    } else if (line.startsWith("Binary files ") || line.startsWith("GIT binary patch")) {
+    } else if (
+      line.startsWith("Binary files ") ||
+      line.startsWith("GIT binary patch")
+    ) {
       file.binary = true;
     }
   }
@@ -404,7 +422,8 @@ export function formatUnifiedPatch(diff: ParsedFileDiff): string {
   const before = diff.oldPath ?? diff.path;
   const after = diff.newPath ?? diff.path;
   const out = [`diff --git a/${before} b/${after}`];
-  if (diff.status === "added") out.push(`new file mode ${diff.newMode ?? "100644"}`);
+  if (diff.status === "added")
+    out.push(`new file mode ${diff.newMode ?? "100644"}`);
   else if (diff.status === "deleted") {
     out.push(`deleted file mode ${diff.oldMode ?? "100644"}`);
   } else if (diff.oldMode && diff.newMode && diff.oldMode !== diff.newMode) {
@@ -422,7 +441,10 @@ export function formatUnifiedPatch(diff: ParsedFileDiff): string {
     for (const hunk of diff.hunks) {
       out.push(hunkHeader(hunk));
       for (const line of hunk.lines) {
-        out.push((line.type === "add" ? "+" : line.type === "del" ? "-" : " ") + line.text);
+        out.push(
+          (line.type === "add" ? "+" : line.type === "del" ? "-" : " ") +
+            line.text,
+        );
         if (line.noNewline) out.push("\\ No newline at end of file");
       }
     }
@@ -439,11 +461,20 @@ const INSERT = 2;
  * diff-match-patch). Returns the edit script, or `null` once `budget` work
  * units are spent.
  */
-function diffSequences(a: Int32Array, b: Int32Array, budget: number): number[] | null {
+function diffSequences(
+  a: Int32Array,
+  b: Int32Array,
+  budget: number,
+): number[] | null {
   const ops: number[] = [];
   let cost = 0;
 
-  const bisect = (aLo: number, aHi: number, bLo: number, bHi: number): [number, number] | "none" | null => {
+  const bisect = (
+    aLo: number,
+    aHi: number,
+    bLo: number,
+    bHi: number,
+  ): [number, number] | "none" | null => {
     const n = aHi - aLo;
     const m = bHi - bLo;
     const maxD = Math.ceil((n + m) / 2);
@@ -463,7 +494,9 @@ function diffSequences(a: Int32Array, b: Int32Array, budget: number): number[] |
       for (let k1 = -d + k1start; k1 <= d - k1end; k1 += 2) {
         const i1 = offset + k1;
         let x1 =
-          k1 === -d || (k1 !== d && forward[i1 - 1]! < forward[i1 + 1]!) ? forward[i1 + 1]! : forward[i1 - 1]! + 1;
+          k1 === -d || (k1 !== d && forward[i1 - 1]! < forward[i1 + 1]!)
+            ? forward[i1 + 1]!
+            : forward[i1 - 1]! + 1;
         let y1 = x1 - k1;
         const x0 = x1;
         while (x1 < n && y1 < m && a[aLo + x1] === b[bLo + y1]) {
@@ -484,7 +517,9 @@ function diffSequences(a: Int32Array, b: Int32Array, budget: number): number[] |
       for (let k2 = -d + k2start; k2 <= d - k2end; k2 += 2) {
         const i2 = offset + k2;
         let x2 =
-          k2 === -d || (k2 !== d && reverse[i2 - 1]! < reverse[i2 + 1]!) ? reverse[i2 + 1]! : reverse[i2 - 1]! + 1;
+          k2 === -d || (k2 !== d && reverse[i2 - 1]! < reverse[i2 + 1]!)
+            ? reverse[i2 + 1]!
+            : reverse[i2 - 1]! + 1;
         let y2 = x2 - k2;
         const x0 = x2;
         while (x2 < n && y2 < m && a[aHi - 1 - x2] === b[bHi - 1 - y2]) {
@@ -509,7 +544,12 @@ function diffSequences(a: Int32Array, b: Int32Array, budget: number): number[] |
     return "none";
   };
 
-  const walk = (aLo: number, aHi: number, bLo: number, bHi: number): boolean => {
+  const walk = (
+    aLo: number,
+    aHi: number,
+    bLo: number,
+    bHi: number,
+  ): boolean => {
     while (aLo < aHi && bLo < bHi && a[aLo] === b[bLo]) {
       ops.push(EQUAL);
       aLo++;
@@ -528,11 +568,16 @@ function diffSequences(a: Int32Array, b: Int32Array, budget: number): number[] |
       const split = bisect(aLo, aHi, bLo, bHi);
       if (split === null) return false;
       const stuck =
-        split === "none" || (split[0] === aLo && split[1] === bLo) || (split[0] === aHi && split[1] === bHi);
+        split === "none" ||
+        (split[0] === aLo && split[1] === bLo) ||
+        (split[0] === aHi && split[1] === bHi);
       if (stuck) {
         for (let i = aLo; i < aHi; i++) ops.push(DELETE);
         for (let i = bLo; i < bHi; i++) ops.push(INSERT);
-      } else if (!walk(aLo, split[0], bLo, split[1]) || !walk(split[0], aHi, split[1], bHi)) {
+      } else if (
+        !walk(aLo, split[0], bLo, split[1]) ||
+        !walk(split[0], aHi, split[1], bHi)
+      ) {
         return false;
       }
     }
@@ -640,7 +685,11 @@ function buildHunks(
  * span over `MAX_DIFF_LINES` lines on either side, or one that takes too
  * long, shows as removed and re-added lines with `approximate: true`.
  */
-export function computeFileDiff(oldText: string, newText: string, contextLines = 3): ParsedFileDiff {
+export function computeFileDiff(
+  oldText: string,
+  newText: string,
+  contextLines = 3,
+): ParsedFileDiff {
   const a = splitText(oldText);
   const b = splitText(newText);
   // Lines become numbers so comparisons are cheap. A last line without a
@@ -662,7 +711,11 @@ export function computeFileDiff(oldText: string, newText: string, contextLines =
   const left = toIds(a);
   const right = toIds(b);
   let start = 0;
-  while (start < left.length && start < right.length && left[start] === right[start]) {
+  while (
+    start < left.length &&
+    start < right.length &&
+    left[start] === right[start]
+  ) {
     start++;
   }
   let endA = left.length;
@@ -673,9 +726,17 @@ export function computeFileDiff(oldText: string, newText: string, contextLines =
   }
   const middle =
     endA - start <= MAX_DIFF_LINES && endB - start <= MAX_DIFF_LINES
-      ? diffSequences(left.subarray(start, endA), right.subarray(start, endB), LINE_DIFF_BUDGET)
+      ? diffSequences(
+          left.subarray(start, endA),
+          right.subarray(start, endB),
+          LINE_DIFF_BUDGET,
+        )
       : null;
-  const ops = new Uint8Array(start + (left.length - endA) + (middle?.length ?? endA - start + endB - start));
+  const ops = new Uint8Array(
+    start +
+      (left.length - endA) +
+      (middle?.length ?? endA - start + endB - start),
+  );
   let at = start;
   if (middle) {
     ops.set(middle, at);
@@ -686,7 +747,14 @@ export function computeFileDiff(oldText: string, newText: string, contextLines =
     ops.fill(INSERT, at, at + endB - start);
     at += endB - start;
   }
-  const result = buildHunks(ops, a.lines, b.lines, a.missingNewline, b.missingNewline, contextLines);
+  const result = buildHunks(
+    ops,
+    a.lines,
+    b.lines,
+    a.missingNewline,
+    b.missingNewline,
+    contextLines,
+  );
   return {
     oldPath: null,
     newPath: null,
@@ -721,8 +789,11 @@ function mergeRanges(ranges: DiffRange[], line: string): DiffRange[] {
 }
 
 /** The characters of tokens `from` to `to`, as one range. */
-const tokenSpan = (offsets: Int32Array, from: number, to: number): DiffRange[] =>
-  to > from ? [[offsets[from]!, offsets[to]!]] : [];
+const tokenSpan = (
+  offsets: Int32Array,
+  from: number,
+  to: number,
+): DiffRange[] => (to > from ? [[offsets[from]!, offsets[to]!]] : []);
 
 /**
  * Which words changed between a removed line and the added line paired with
@@ -730,8 +801,15 @@ const tokenSpan = (offsets: Int32Array, from: number, to: number): DiffRange[] =
  * middle has over `MAX_ALIGNMENT_COMPARISONS` token pairs, the whole middle
  * is one range.
  */
-export function computeWordDiffRanges(oldLine: string, newLine: string): WordDiffRanges {
-  if (oldLine === newLine || oldLine.length > MAX_DIFF_LINE_LENGTH || newLine.length > MAX_DIFF_LINE_LENGTH) {
+export function computeWordDiffRanges(
+  oldLine: string,
+  newLine: string,
+): WordDiffRanges {
+  if (
+    oldLine === newLine ||
+    oldLine.length > MAX_DIFF_LINE_LENGTH ||
+    newLine.length > MAX_DIFF_LINE_LENGTH
+  ) {
     return { oldRanges: [], newRanges: [] };
   }
   const a = oldLine.match(WORD) ?? [];
@@ -765,7 +843,11 @@ export function computeWordDiffRanges(oldLine: string, newLine: string): WordDif
     }
     return out;
   };
-  const ops = diffSequences(toIds(a, start, endA), toIds(b, start, endB), Number.POSITIVE_INFINITY)!;
+  const ops = diffSequences(
+    toIds(a, start, endA),
+    toIds(b, start, endB),
+    Number.POSITIVE_INFINITY,
+  )!;
   const oldRanges: DiffRange[] = [];
   const newRanges: DiffRange[] = [];
   let i = start;
@@ -800,7 +882,8 @@ function similarity(a: string, b: string) {
   let suffix = 0;
   while (
     suffix < max - prefix &&
-    left.charCodeAt(left.length - 1 - suffix) === right.charCodeAt(right.length - 1 - suffix)
+    left.charCodeAt(left.length - 1 - suffix) ===
+      right.charCodeAt(right.length - 1 - suffix)
   ) {
     suffix++;
   }
@@ -823,7 +906,11 @@ export function alignChangeBlock(
   const rows: Array<readonly [number | null, number | null]> = [];
   const fewer = Math.min(m, n);
   const surplus = Math.abs(m - n);
-  if (m === n || fewer === 0 || fewer * (surplus + 1) > MAX_ALIGNMENT_COMPARISONS) {
+  if (
+    m === n ||
+    fewer === 0 ||
+    fewer * (surplus + 1) > MAX_ALIGNMENT_COMPARISONS
+  ) {
     for (let i = 0; i < Math.max(m, n); i++) {
       rows.push([i < m ? i : null, i < n ? i : null]);
     }
@@ -844,20 +931,23 @@ export function alignChangeBlock(
         best = score[(i - 1) * width + j]!;
         bestJ = j;
       }
-      score[i * width + j] = (i > 0 ? best : 0) + similarity(short[i]!, long[i + j]!);
+      score[i * width + j] =
+        (i > 0 ? best : 0) + similarity(short[i]!, long[i + j]!);
       from[i * width + j] = bestJ;
     }
   }
   let j = 0;
   for (let k = 1; k < width; k++) {
-    if (score[(fewer - 1) * width + k]! > score[(fewer - 1) * width + j]!) j = k;
+    if (score[(fewer - 1) * width + k]! > score[(fewer - 1) * width + j]!)
+      j = k;
   }
   const shifts = new Int32Array(fewer);
   for (let i = fewer - 1; i >= 0; i--) {
     shifts[i] = j;
     j = from[i * width + j]!;
   }
-  const single = (index: number) => (removedShorter ? ([null, index] as const) : ([index, null] as const));
+  const single = (index: number) =>
+    removedShorter ? ([null, index] as const) : ([index, null] as const);
   let next = 0;
   for (let i = 0; i < fewer; i++) {
     const target = i + shifts[i]!;
@@ -920,7 +1010,11 @@ function buildRows(
   const pushContext = (oldNumber: number, newNumber: number) => {
     const text = oldLines?.[oldNumber - 1] ?? newLines?.[newNumber - 1] ?? "";
     const line: DiffLine = { type: "context", text, oldNumber, newNumber };
-    rows.push(mode === "split" ? { kind: "split", left: line, right: line } : { kind: "line", line, pair: null });
+    rows.push(
+      mode === "split"
+        ? { kind: "split", left: line, right: line }
+        : { kind: "line", line, pair: null },
+    );
   };
   const pushGap = (
     gap: number,
@@ -994,13 +1088,22 @@ function buildRows(
     const oldFirst = hunk.oldLines ? hunk.oldStart : hunk.oldStart + 1;
     const newFirst = hunk.newLines ? hunk.newStart : hunk.newStart + 1;
     offset = newFirst - oldFirst;
-    pushGap(index, previousOldEnd + 1, oldFirst - 1, offset, hunkHeader(hunk), true, index > 0);
+    pushGap(
+      index,
+      previousOldEnd + 1,
+      oldFirst - 1,
+      offset,
+      hunkHeader(hunk),
+      true,
+      index > 0,
+    );
     let block: DiffLine[] = [];
     for (const line of hunk.lines) {
       if (line.type === "context") {
         if (block.length) pushBlock(block);
         block = [];
-        if (mode === "split") rows.push({ kind: "split", left: line, right: line });
+        if (mode === "split")
+          rows.push({ kind: "split", left: line, right: line });
         else rows.push({ kind: "line", line, pair: null });
       } else block.push(line);
     }
@@ -1011,7 +1114,15 @@ function buildRows(
   });
   if (canExpand && diff.hunks.length) {
     const oldTotal = oldLines ? oldLines.length : newLines!.length - offset;
-    pushGap(diff.hunks.length, previousOldEnd + 1, oldTotal, offset, null, false, true);
+    pushGap(
+      diff.hunks.length,
+      previousOldEnd + 1,
+      oldTotal,
+      offset,
+      null,
+      false,
+      true,
+    );
   }
   return rows;
 }
@@ -1059,8 +1170,12 @@ function hashText(text: string) {
     h1 = Math.imul(h1 ^ code, 2654435761);
     h2 = Math.imul(h2 ^ code, 1597334677);
   }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  h1 =
+    Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
+    Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 =
+    Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
+    Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
@@ -1166,9 +1281,12 @@ function highlightChunk(highlight: Highlight, chunk: Chunk, lang: string) {
 
 function scheduleIdle(run: (timeLeft: () => number) => void): () => void {
   if (typeof requestIdleCallback === "function") {
-    const id = requestIdleCallback((deadline) => run(() => deadline.timeRemaining()), {
-      timeout: 300,
-    });
+    const id = requestIdleCallback(
+      (deadline) => run(() => deadline.timeRemaining()),
+      {
+        timeout: 300,
+      },
+    );
     return () => cancelIdleCallback(id);
   }
   const id = setTimeout(() => {
@@ -1179,7 +1297,11 @@ function scheduleIdle(run: (timeLeft: () => number) => void): () => void {
 }
 
 /** Feeds Kumo's highlighter to `DiffHighlighting` without wrapping the diff tree. */
-function HighlightBridge({ onChange }: { onChange: (highlight: Highlight | null) => void }) {
+function HighlightBridge({
+  onChange,
+}: {
+  onChange: (highlight: Highlight | null) => void;
+}) {
   const { highlight, isReady } = useShikiHighlighter();
   const active = isReady ? highlight : null;
   useEffect(() => {
@@ -1204,7 +1326,10 @@ function DiffHighlighting({
   children: ReactNode;
 }) {
   const [highlight, setHighlight] = useState<Highlight | null>(null);
-  const onChange = useCallback((next: Highlight | null) => setHighlight(() => next), []);
+  const onChange = useCallback(
+    (next: Highlight | null) => setHighlight(() => next),
+    [],
+  );
   return (
     <>
       {enabled && languages.length > 0 && (
@@ -1212,13 +1337,19 @@ function DiffHighlighting({
           <HighlightBridge onChange={onChange} />
         </ShikiProvider>
       )}
-      <DiffHighlight.Provider value={highlight}>{children}</DiffHighlight.Provider>
+      <DiffHighlight.Provider value={highlight}>
+        {children}
+      </DiffHighlight.Provider>
     </>
   );
 }
 
 /** Wraps word ranges in `<mark>` inside a highlighted line's HTML without breaking its tags. */
-function markHtml(html: string, ranges: readonly DiffRange[], className: string) {
+function markHtml(
+  html: string,
+  ranges: readonly DiffRange[],
+  className: string,
+) {
   let out = "";
   let position = 0;
   let range = 0;
@@ -1253,7 +1384,11 @@ function markHtml(html: string, ranges: readonly DiffRange[], className: string)
   return open ? `${out}</mark>` : out;
 }
 
-function markText(text: string, ranges: readonly DiffRange[], className: string) {
+function markText(
+  text: string,
+  ranges: readonly DiffRange[],
+  className: string,
+) {
   const parts: ReactNode[] = [];
   let at = 0;
   for (const [start, end] of ranges) {
@@ -1281,7 +1416,9 @@ const INITIAL_ROWS = 60;
 
 function isOverflowScrollableY(element: HTMLElement): boolean {
   const { overflowY } = getComputedStyle(element);
-  return overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay";
+  return (
+    overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay"
+  );
 }
 
 function scrollParent(element: HTMLElement): HTMLElement | null {
@@ -1319,7 +1456,10 @@ function useRowWindow(
   overscan: number,
 ): readonly [number, number] {
   const count = offsets.length - 1;
-  const [range, setRange] = useState<readonly [number, number]>(() => [0, Math.min(count, INITIAL_ROWS)]);
+  const [range, setRange] = useState<readonly [number, number]>(() => [
+    0,
+    Math.min(count, INITIAL_ROWS),
+  ]);
   useLayoutEffect(() => {
     const element = ref.current;
     if (!enabled || !element) return undefined;
@@ -1330,10 +1470,17 @@ function useRowWindow(
       const rect = element.getBoundingClientRect();
       const view = clip?.getBoundingClientRect();
       const top = Math.max(view?.top ?? 0, 0) - rect.top;
-      const bottom = Math.min(view?.bottom ?? window.innerHeight, window.innerHeight) - rect.top;
+      const bottom =
+        Math.min(view?.bottom ?? window.innerHeight, window.innerHeight) -
+        rect.top;
       const from = Math.max(0, rowAt(offsets, top) - overscan);
-      const to = Math.min(count, rowAt(offsets, Math.max(top, bottom)) + 1 + overscan);
-      setRange((previous) => (previous[0] === from && previous[1] === to ? previous : [from, to]));
+      const to = Math.min(
+        count,
+        rowAt(offsets, Math.max(top, bottom)) + 1 + overscan,
+      );
+      setRange((previous) =>
+        previous[0] === from && previous[1] === to ? previous : [from, to],
+      );
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -1351,7 +1498,9 @@ function useRowWindow(
       window.removeEventListener("resize", schedule);
     };
   }, [ref, offsets, enabled, count, overscan]);
-  return enabled ? [Math.min(range[0], count), Math.min(range[1], count)] : [0, count];
+  return enabled
+    ? [Math.min(range[0], count), Math.min(range[1], count)]
+    : [0, count];
 }
 
 // =============================================================================
@@ -1390,12 +1539,25 @@ interface RowContext {
   expand: (gap: number, direction: "up" | "down" | "all") => void;
 }
 
-function LineCode({ line, pair, context }: { line: DiffLine; pair: DiffLine | null; context: RowContext }) {
+function LineCode({
+  line,
+  pair,
+  context,
+}: {
+  line: DiffLine;
+  pair: DiffLine | null;
+  context: RowContext;
+}) {
   const { labels } = context;
   const html = context.htmlFor(line);
   const ranges = line.type === "context" ? [] : context.rangesFor(line, pair);
   const mark = line.type === "add" ? MARK.add : MARK.del;
-  const cue = line.type === "add" ? labels.lineAdded : line.type === "del" ? labels.lineRemoved : null;
+  const cue =
+    line.type === "add"
+      ? labels.lineAdded
+      : line.type === "del"
+        ? labels.lineRemoved
+        : null;
   return (
     <span
       className="pr-4 text-kumo-default"
@@ -1419,9 +1581,18 @@ function LineCode({ line, pair, context }: { line: DiffLine; pair: DiffLine | nu
   );
 }
 
-function LineNumber({ value, digits }: { value: number | null; digits: number }) {
+function LineNumber({
+  value,
+  digits,
+}: {
+  value: number | null;
+  digits: number;
+}) {
   return (
-    <span className="shrink-0 px-2 text-right text-kumo-subtle" style={{ width: `${digits + 2}ch` }}>
+    <span
+      className="shrink-0 px-2 text-right text-kumo-subtle"
+      style={{ width: `${digits + 2}ch` }}
+    >
       {value ?? ""}
     </span>
   );
@@ -1438,7 +1609,10 @@ function Gutter({ tone, children }: { tone: string; children: ReactNode }) {
 
 function Sign({ type }: { type: DiffLineType }) {
   return (
-    <span aria-hidden className={cn("w-5 shrink-0 text-center", TONES[type].sign)}>
+    <span
+      aria-hidden
+      className={cn("w-5 shrink-0 text-center", TONES[type].sign)}
+    >
       {TONES[type].symbol}
     </span>
   );
@@ -1470,7 +1644,10 @@ function GapRow({
           className="sticky left-0 z-[1] flex h-full items-center bg-kumo-elevated"
           style={{ maxWidth: "100cqi" }}
         >
-          <span className="flex h-full shrink-0 items-center gap-0.5 px-1" style={{ width }}>
+          <span
+            className="flex h-full shrink-0 items-center gap-0.5 px-1"
+            style={{ width }}
+          >
             {expandable && row.down && (
               <Button
                 size="xs"
@@ -1514,7 +1691,13 @@ function GapRow({
 function UnifiedRow({ row, context }: { row: DiffRow; context: RowContext }) {
   const { digits } = context;
   if (row.kind === "gap") {
-    return <GapRow row={row} context={context} width={`calc(${2 * (digits + 2)}ch + 1.25rem)`} />;
+    return (
+      <GapRow
+        row={row}
+        context={context}
+        width={`calc(${2 * (digits + 2)}ch + 1.25rem)`}
+      />
+    );
   }
   if (row.kind !== "line") return null;
   const { line } = row;
@@ -1537,10 +1720,25 @@ const SPLIT_EMPTY_HATCH =
   "linear-gradient(-45deg, var(--color-kumo-hairline) 0, var(--color-kumo-hairline) 0.5px, transparent 0.5px, transparent calc(50% - 0.5px), var(--color-kumo-hairline) calc(50% - 0.5px), var(--color-kumo-hairline) calc(50% + 0.5px), transparent calc(50% + 0.5px), transparent calc(100% - 0.5px), var(--color-kumo-hairline) calc(100% - 0.5px), var(--color-kumo-hairline) 100%)";
 const SPLIT_EMPTY_HATCH_SIZE = "10px 10px";
 
-function SplitHalf({ row, side, context }: { row: DiffRow; side: "old" | "new"; context: RowContext }) {
+function SplitHalf({
+  row,
+  side,
+  context,
+}: {
+  row: DiffRow;
+  side: "old" | "new";
+  context: RowContext;
+}) {
   const { digits } = context;
   if (row.kind === "gap") {
-    return <GapRow row={row} context={context} width={`calc(${digits + 2}ch + 1.25rem)`} controls={side === "old"} />;
+    return (
+      <GapRow
+        row={row}
+        context={context}
+        width={`calc(${digits + 2}ch + 1.25rem)`}
+        controls={side === "old"}
+      />
+    );
   }
   if (row.kind !== "split") return null;
   const line = side === "old" ? row.left : row.right;
@@ -1563,7 +1761,10 @@ function SplitHalf({ row, side, context }: { row: DiffRow; side: "old" | "new"; 
   return (
     <div className={cn("flex", tone.row)} style={{ height: LINE_HEIGHT }}>
       <Gutter tone={tone.gutter}>
-        <LineNumber value={side === "old" ? line.oldNumber : line.newNumber} digits={digits} />
+        <LineNumber
+          value={side === "old" ? line.oldNumber : line.newNumber}
+          digits={digits}
+        />
         <Sign type={line.type} />
       </Gutter>
       <LineCode
@@ -1577,16 +1778,21 @@ function SplitHalf({ row, side, context }: { row: DiffRow; side: "old" | "new"; 
 
 function DiffNote({ children }: { children: ReactNode }) {
   return (
-    <p className="border-b border-kumo-hairline bg-kumo-recessed px-3 py-1.5 text-xs text-kumo-subtle">{children}</p>
+    <p className="border-b border-kumo-hairline bg-kumo-recessed px-3 py-1.5 text-xs text-kumo-subtle">
+      {children}
+    </p>
   );
 }
 
 function DiffPlaceholder({ children }: { children: ReactNode }) {
-  return <p className="px-4 py-6 text-center text-sm text-kumo-subtle">{children}</p>;
+  return (
+    <p className="px-4 py-6 text-center text-sm text-kumo-subtle">{children}</p>
+  );
 }
 
 /** Stands in for the rows outside the window, at their height. */
-const spacer = (height: number) => height > 0 && <div aria-hidden style={{ height, contain: "strict" }} />;
+const spacer = (height: number) =>
+  height > 0 && <div aria-hidden style={{ height, contain: "strict" }} />;
 
 /**
  * The built-in diff lines for one file, and `DiffView`'s default: split or
@@ -1604,16 +1810,25 @@ export function ArtifactsDiffLines(input: ArtifactsRenderDiffInput) {
     if (oldContents === undefined && newContents === undefined) return null;
     return computeFileDiff(oldContents ?? "", newContents ?? "");
   }, [kind, patch, oldContents, newContents]);
-  const oldLines = useMemo(() => (oldContents === undefined ? null : splitText(oldContents).lines), [oldContents]);
-  const newLines = useMemo(() => (newContents === undefined ? null : splitText(newContents).lines), [newContents]);
-  const [expansions, setExpansions] = useState<ReadonlyMap<number, Expansion>>(() => new Map());
+  const oldLines = useMemo(
+    () => (oldContents === undefined ? null : splitText(oldContents).lines),
+    [oldContents],
+  );
+  const newLines = useMemo(
+    () => (newContents === undefined ? null : splitText(newContents).lines),
+    [newContents],
+  );
+  const [expansions, setExpansions] = useState<ReadonlyMap<number, Expansion>>(
+    () => new Map(),
+  );
   const [expandedFor, setExpandedFor] = useState(diff);
   if (expandedFor !== diff) {
     setExpandedFor(diff);
     setExpansions(new Map());
   }
   const rows = useMemo(
-    () => (diff ? buildRows(diff, mode, expansions, { oldLines, newLines }) : []),
+    () =>
+      diff ? buildRows(diff, mode, expansions, { oldLines, newLines }) : [],
     [diff, mode, expansions, oldLines, newLines],
   );
   const offsets = useMemo(() => {
@@ -1640,7 +1855,10 @@ export function ArtifactsDiffLines(input: ArtifactsRenderDiffInput) {
     const hunks = diff?.hunks ?? [];
     const sparse = !patch || patch.length <= MAX_HIGHLIGHT_CHARS;
     const fits = (text: string | undefined, lines: readonly string[] | null) =>
-      text === undefined ? sparse : text.length <= MAX_HIGHLIGHT_CHARS && (lines?.length ?? 0) <= MAX_LINES;
+      text === undefined
+        ? sparse
+        : text.length <= MAX_HIGHLIGHT_CHARS &&
+          (lines?.length ?? 0) <= MAX_LINES;
     return {
       old: createSide(fits(oldContents, oldLines), oldLines, hunks, "old"),
       new: createSide(fits(newContents, newLines), newLines, hunks, "new"),
@@ -1651,12 +1869,19 @@ export function ArtifactsDiffLines(input: ArtifactsRenderDiffInput) {
     if (!lang) return null;
     if (line.type === "del") return locate(sides.old, lang, line.oldNumber!);
     if (line.type === "add") return locate(sides.new, lang, line.newNumber!);
-    return locate(sides.new, lang, line.newNumber!) ?? locate(sides.old, lang, line.oldNumber!);
+    return (
+      locate(sides.new, lang, line.newNumber!) ??
+      locate(sides.old, lang, line.oldNumber!)
+    );
   };
   const pending = new Map<string, Chunk>();
   if (highlight && lang) {
     for (const row of visible) {
-      for (const line of row.kind === "line" ? [row.line] : row.kind === "split" ? [row.left, row.right] : []) {
+      for (const line of row.kind === "line"
+        ? [row.line]
+        : row.kind === "split"
+          ? [row.left, row.right]
+          : []) {
         const found = line && find(line);
         if (found && !cachedHighlight(found.chunk.key)) {
           pending.set(found.chunk.key, found.chunk);
@@ -1689,7 +1914,9 @@ export function ArtifactsDiffLines(input: ArtifactsRenderDiffInput) {
   // Removed lines are stable objects of `diff`, so they key the cache.
   const [words] = useState(() => new WeakMap<DiffLine, WordDiffRanges>());
   const context: RowContext = {
-    digits: String(Math.max(oldLines?.length ?? 0, newLines?.length ?? 0, lastNumber(diff))).length,
+    digits: String(
+      Math.max(oldLines?.length ?? 0, newLines?.length ?? 0, lastNumber(diff)),
+    ).length,
     labels,
     htmlFor: (line) => {
       const found = highlight && find(line);
@@ -1759,23 +1986,39 @@ export function ArtifactsDiffLines(input: ArtifactsRenderDiffInput) {
           aria-label={labels.changesTo(name)}
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling region must take focus so keyboard users can scroll it
           tabIndex={0}
-          className={cn("font-mono text-xs leading-5 @max-[640px]/artifacts:overflow-x-auto", FOCUS_RING)}
+          className={cn(
+            "font-mono text-xs leading-5 @max-[640px]/artifacts:overflow-x-auto",
+            FOCUS_RING,
+          )}
         >
           <div className="grid grid-cols-2 @max-[640px]/artifacts:min-w-[34rem]">
             {(["old", "new"] as const).map((side) => (
               <div
                 key={side}
                 role="group"
-                aria-label={side === "old" ? labels.diffOldSide(name) : labels.diffNewSide(name)}
+                aria-label={
+                  side === "old"
+                    ? labels.diffOldSide(name)
+                    : labels.diffNewSide(name)
+                }
                 // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling region must take focus so keyboard users can scroll it
                 tabIndex={0}
-                className={cn("min-w-0 overflow-x-auto", side === "new" && "border-l border-kumo-hairline", FOCUS_RING)}
+                className={cn(
+                  "min-w-0 overflow-x-auto",
+                  side === "new" && "border-l border-kumo-hairline",
+                  FOCUS_RING,
+                )}
                 style={{ contain: "content", containerType: "inline-size" }}
               >
                 <div className="w-max min-w-full">
                   {spacer(top)}
                   {visible.map((row, i) => (
-                    <SplitHalf key={first + i} row={row} side={side} context={context} />
+                    <SplitHalf
+                      key={first + i}
+                      row={row}
+                      side={side}
+                      context={context}
+                    />
                   ))}
                   {spacer(bottom)}
                 </div>
@@ -1790,7 +2033,10 @@ export function ArtifactsDiffLines(input: ArtifactsRenderDiffInput) {
           aria-label={labels.changesTo(name)}
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling region must take focus so keyboard users can scroll it
           tabIndex={0}
-          className={cn("overflow-x-auto font-mono text-xs leading-5", FOCUS_RING)}
+          className={cn(
+            "overflow-x-auto font-mono text-xs leading-5",
+            FOCUS_RING,
+          )}
           style={{ contain: "content", containerType: "inline-size" }}
         >
           <div className="w-max min-w-full">
@@ -1808,20 +2054,29 @@ export function ArtifactsDiffLines(input: ArtifactsRenderDiffInput) {
 
 function lastNumber(diff: ParsedFileDiff | null) {
   const hunk = diff?.hunks[diff.hunks.length - 1];
-  return hunk ? Math.max(hunk.oldStart + hunk.oldLines, hunk.newStart + hunk.newLines) : 0;
+  return hunk
+    ? Math.max(hunk.oldStart + hunk.oldLines, hunk.newStart + hunk.newLines)
+    : 0;
 }
 
 /**
  * Override the diff lines locally, such as with another diff library. The
  * root's `renderDiff` sets it for the whole block.
  */
-export const DiffView = createContext<ComponentType<ArtifactsRenderDiffInput>>(ArtifactsDiffLines);
+export const DiffView =
+  createContext<ComponentType<ArtifactsRenderDiffInput>>(ArtifactsDiffLines);
 
 // =============================================================================
 // File header, single-file diff and multi-file list
 // =============================================================================
 
-function DiffStatsText({ additions, deletions }: { additions: number; deletions: number }) {
+function DiffStatsText({
+  additions,
+  deletions,
+}: {
+  additions: number;
+  deletions: number;
+}) {
   const labels = useLabels();
   return (
     <span className="shrink-0 font-mono text-xs tabular-nums">
@@ -1836,11 +2091,20 @@ function DiffStatsText({ additions, deletions }: { additions: number; deletions:
   );
 }
 
-function DiffFileName({ path, oldPath }: { path: string; oldPath?: string | undefined }) {
+function DiffFileName({
+  path,
+  oldPath,
+}: {
+  path: string;
+  oldPath?: string | undefined;
+}) {
   const labels = useLabels();
   const renamed = oldPath !== undefined && oldPath !== path;
   return (
-    <span className="min-w-0 truncate font-mono text-xs" title={renamed ? labels.renamedFrom(oldPath) : undefined}>
+    <span
+      className="min-w-0 truncate font-mono text-xs"
+      title={renamed ? labels.renamedFrom(oldPath) : undefined}
+    >
       {renamed && (
         <>
           <span className="text-kumo-subtle">{oldPath}</span>
@@ -1893,7 +2157,9 @@ function DiffOptionsMenu({
       <DropdownMenu.Content>
         <DropdownMenu.RadioGroup
           value={mode}
-          onValueChange={(value) => onModeChange(value === "split" ? "split" : "unified")}
+          onValueChange={(value) =>
+            onModeChange(value === "split" ? "split" : "unified")
+          }
         >
           <DropdownMenu.RadioItem value="unified">
             {labels.diffUnified}
@@ -1907,7 +2173,9 @@ function DiffOptionsMenu({
         {canToggleFiles && (
           <>
             <DropdownMenu.Separator />
-            <DropdownMenu.Item onClick={anyExpanded ? onCollapseAll : onExpandAll}>
+            <DropdownMenu.Item
+              onClick={anyExpanded ? onCollapseAll : onExpandAll}
+            >
               {anyExpanded ? labels.collapseAllFiles : labels.expandAllFiles}
             </DropdownMenu.Item>
           </>
@@ -1917,9 +2185,13 @@ function DiffOptionsMenu({
   );
 }
 
-const HEADER = "sticky top-0 z-10 flex min-h-10 items-center gap-2 bg-kumo-elevated px-4 py-1.5 text-kumo-default";
+const HEADER =
+  "sticky top-0 z-10 flex min-h-10 items-center gap-2 bg-kumo-elevated px-4 py-1.5 text-kumo-default";
 
-export interface ArtifactsDiffProps extends Omit<ArtifactsRenderDiffInput, "mode"> {
+export interface ArtifactsDiffProps extends Omit<
+  ArtifactsRenderDiffInput,
+  "mode"
+> {
   /** Layout mode. Default `"split"`. */
   mode?: ArtifactsDiffMode | undefined;
   className?: string | undefined;
@@ -1930,17 +2202,30 @@ export interface ArtifactsDiffProps extends Omit<ArtifactsRenderDiffInput, "mode
  * Unified/Split switch when `onModeChange` is given, and the lines from
  * `DiffView`.
  */
-export function ArtifactsDiff({ className, mode = "split", ...input }: ArtifactsDiffProps) {
+export function ArtifactsDiff({
+  className,
+  mode = "split",
+  ...input
+}: ArtifactsDiffProps) {
   const Lines = useContext(DiffView);
   const lang = codeLanguage(input.path);
   const lines = <Lines {...input} mode={mode} />;
   return (
-    <div data-artifacts-part="diff" className={cn("rounded-lg border border-kumo-hairline bg-kumo-base", className)}>
+    <div
+      data-artifacts-part="diff"
+      className={cn(
+        "rounded-lg border border-kumo-hairline bg-kumo-base",
+        className,
+      )}
+    >
       <div className={cn(HEADER, "rounded-t-lg border-b border-kumo-hairline")}>
         <ArtifactsFileIcon path={input.path} />
         <DiffFileName path={input.path} oldPath={input.oldPath} />
         {input.additions !== undefined && input.deletions !== undefined && (
-          <DiffStatsText additions={input.additions} deletions={input.deletions} />
+          <DiffStatsText
+            additions={input.additions}
+            deletions={input.deletions}
+          />
         )}
         <DiffBadges approximate={Boolean(input.approximate)} />
         {input.onModeChange && (
@@ -1949,7 +2234,11 @@ export function ArtifactsDiff({ className, mode = "split", ...input }: Artifacts
           </span>
         )}
       </div>
-      {Lines === ArtifactsDiffLines && lang ? <DiffHighlighting languages={[lang]}>{lines}</DiffHighlighting> : lines}
+      {Lines === ArtifactsDiffLines && lang ? (
+        <DiffHighlighting languages={[lang]}>{lines}</DiffHighlighting>
+      ) : (
+        lines
+      )}
     </div>
   );
 }
@@ -1967,7 +2256,11 @@ function initiallyExpanded(files: readonly ArtifactsDiffFile[]) {
   if (files.length > AUTO_EXPAND_LIST_SIZE) return open;
   for (const file of files) {
     if (open.size >= AUTO_EXPAND_FILES) break;
-    if (file.kind === "text" && !file.isBinary && file.additions + file.deletions <= SMALL_FILE_LINES) {
+    if (
+      file.kind === "text" &&
+      !file.isBinary &&
+      file.additions + file.deletions <= SMALL_FILE_LINES
+    ) {
       open.add(file.path);
     }
   }
@@ -2042,12 +2335,24 @@ export function ArtifactsDiffToolbar({
         <div
           className={cn(
             "flex flex-wrap items-center gap-x-3 gap-y-1.5",
-            leading ? "ml-auto py-1.5 @max-[640px]/artifacts:ml-0 @max-[640px]/artifacts:w-full" : "min-w-0 flex-1",
+            leading
+              ? "ml-auto py-1.5 @max-[640px]/artifacts:ml-0 @max-[640px]/artifacts:w-full"
+              : "min-w-0 flex-1",
           )}
         >
-          <span className="text-xs font-medium text-kumo-default">{fileCount}</span>
-          <DiffStatsText additions={totals.additions} deletions={totals.deletions} />
-          <span className={cn("flex items-center gap-2", leading ? "@max-[640px]/artifacts:ml-auto" : "ml-auto")}>
+          <span className="text-xs font-medium text-kumo-default">
+            {fileCount}
+          </span>
+          <DiffStatsText
+            additions={totals.additions}
+            deletions={totals.deletions}
+          />
+          <span
+            className={cn(
+              "flex items-center gap-2",
+              leading ? "@max-[640px]/artifacts:ml-auto" : "ml-auto",
+            )}
+          >
             <DiffOptionsMenu
               mode={mode}
               onModeChange={onModeChange}
@@ -2114,13 +2419,21 @@ const DiffFileCard = memo(function DiffFileCard({
   const Caret = expanded ? CaretDownIcon : CaretRightIcon;
   return (
     <div data-artifacts-part="diff-file" className="bg-kumo-base">
-      <div className={cn(HEADER, (expanded || !isLast) && "border-b border-kumo-hairline")}>
+      <div
+        className={cn(
+          HEADER,
+          (expanded || !isLast) && "border-b border-kumo-hairline",
+        )}
+      >
         <button
           type="button"
           aria-expanded={expanded}
           aria-controls={expanded ? bodyId : undefined}
           onClick={() => onToggle(file.path)}
-          className={cn("flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left", FOCUS_RING)}
+          className={cn(
+            "flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left",
+            FOCUS_RING,
+          )}
         >
           <Caret aria-hidden className="shrink-0 text-kumo-subtle" />
           <ArtifactsFileIcon path={file.path} />
@@ -2130,7 +2443,10 @@ const DiffFileCard = memo(function DiffFileCard({
         <DiffStatsText additions={file.additions} deletions={file.deletions} />
       </div>
       {expanded && (
-        <div id={bodyId} className={cn(!isLast && "border-b border-kumo-hairline")}>
+        <div
+          id={bodyId}
+          className={cn(!isLast && "border-b border-kumo-hairline")}
+        >
           <Lines {...diffInput(file, mode, onModeChange)} />
         </div>
       )}
@@ -2177,7 +2493,10 @@ export interface ArtifactsDiffListHandle {
  * small files; long lists start collapsed and mount only files near the
  * viewport.
  */
-export const ArtifactsDiffList = forwardRef<ArtifactsDiffListHandle, ArtifactsDiffListProps>(function ArtifactsDiffList(
+export const ArtifactsDiffList = forwardRef<
+  ArtifactsDiffListHandle,
+  ArtifactsDiffListProps
+>(function ArtifactsDiffList(
   {
     files,
     mode: controlledMode,
@@ -2219,7 +2538,10 @@ export const ArtifactsDiffList = forwardRef<ArtifactsDiffListHandle, ArtifactsDi
       return next;
     });
   }, []);
-  const expandAll = useCallback(() => setExpanded(new Set(files.map((file) => file.path))), [files]);
+  const expandAll = useCallback(
+    () => setExpanded(new Set(files.map((file) => file.path))),
+    [files],
+  );
   const collapseAll = useCallback(() => setExpanded(new Set()), []);
 
   // File-level virtualization
@@ -2235,15 +2557,27 @@ export const ArtifactsDiffList = forwardRef<ArtifactsDiffListHandle, ArtifactsDi
   } | null>(null);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!virtual || typeof IntersectionObserver === "undefined") return undefined;
-    const root = list.current && (isOverflowScrollableY(list.current) ? list.current : scrollParent(list.current));
+    if (!virtual || typeof IntersectionObserver === "undefined")
+      return undefined;
+    const root =
+      list.current &&
+      (isOverflowScrollableY(list.current)
+        ? list.current
+        : scrollParent(list.current));
     const intersection = new IntersectionObserver(
       (entries) =>
         setNear((previous) => {
           let next: Set<string> | null = null;
           for (const entry of entries) {
-            const path = entry.target instanceof HTMLElement ? entry.target.dataset.diffPath : undefined;
-            if (path === undefined || entry.isIntersecting === previous.has(path)) continue;
+            const path =
+              entry.target instanceof HTMLElement
+                ? entry.target.dataset.diffPath
+                : undefined;
+            if (
+              path === undefined ||
+              entry.isIntersecting === previous.has(path)
+            )
+              continue;
             next ??= new Set(previous);
             if (entry.isIntersecting) next.add(path);
             else next.delete(path);
@@ -2258,9 +2592,15 @@ export const ArtifactsDiffList = forwardRef<ArtifactsDiffListHandle, ArtifactsDi
         : new ResizeObserver((entries) => {
             for (const entry of entries) {
               const target = entry.target;
-              const path = target instanceof HTMLElement ? target.dataset.diffPath : undefined;
+              const path =
+                target instanceof HTMLElement
+                  ? target.dataset.diffPath
+                  : undefined;
               if (path !== undefined && target.firstElementChild) {
-                heights.current.set(path, target.getBoundingClientRect().height);
+                heights.current.set(
+                  path,
+                  target.getBoundingClientRect().height,
+                );
               }
             }
           });
@@ -2303,7 +2643,9 @@ export const ArtifactsDiffList = forwardRef<ArtifactsDiffListHandle, ArtifactsDi
   // Jump to a file
   const [jump, setJump] = useState<{ path: string; at: number } | null>(null);
   const scrollToPath = useCallback((path: string) => {
-    setExpanded((previous) => (previous.has(path) ? previous : new Set(previous).add(path)));
+    setExpanded((previous) =>
+      previous.has(path) ? previous : new Set(previous).add(path),
+    );
     setJump((previous) => ({ path, at: (previous?.at ?? 0) + 1 }));
   }, []);
   useEffect(() => {
@@ -2314,7 +2656,11 @@ export const ArtifactsDiffList = forwardRef<ArtifactsDiffListHandle, ArtifactsDi
     const target = elements.current.get(jump.path);
     if (target) scrollElementIntoContainer(target, { block: "start" });
   }, [jump]);
-  useImperativeHandle(ref, () => ({ scrollToPath, expandAll, collapseAll }), [scrollToPath, expandAll, collapseAll]);
+  useImperativeHandle(ref, () => ({ scrollToPath, expandAll, collapseAll }), [
+    scrollToPath,
+    expandAll,
+    collapseAll,
+  ]);
 
   const languages = useMemo(
     () => [
@@ -2347,7 +2693,8 @@ export const ArtifactsDiffList = forwardRef<ArtifactsDiffListHandle, ArtifactsDi
           mounted
             ? undefined
             : {
-                height: heights.current.get(file.path) ?? estimateHeight(file, open),
+                height:
+                  heights.current.get(file.path) ?? estimateHeight(file, open),
                 contain: "strict",
               }
         }
@@ -2368,7 +2715,11 @@ export const ArtifactsDiffList = forwardRef<ArtifactsDiffListHandle, ArtifactsDi
   });
 
   return (
-    <div ref={list} data-artifacts-part="diff-list" className={cn("flex min-w-0 flex-col gap-0", className)}>
+    <div
+      ref={list}
+      data-artifacts-part="diff-list"
+      className={cn("flex min-w-0 flex-col gap-0", className)}
+    >
       {!hideToolbar && (
         <ArtifactsDiffToolbar
           files={files}
@@ -2387,7 +2738,10 @@ export const ArtifactsDiffList = forwardRef<ArtifactsDiffListHandle, ArtifactsDi
           {labels.diffTruncated(files.length, omittedFiles)}
         </p>
       )}
-      <DiffHighlighting languages={languages} enabled={Lines === ArtifactsDiffLines && anyExpanded}>
+      <DiffHighlighting
+        languages={languages}
+        enabled={Lines === ArtifactsDiffLines && anyExpanded}
+      >
         {cards}
       </DiffHighlighting>
     </div>
@@ -2399,74 +2753,94 @@ export const ArtifactsDiffList = forwardRef<ArtifactsDiffListHandle, ArtifactsDi
  * screens: choosing one opens it and scrolls to it. The commit and compare
  * views use it.
  */
-export const ArtifactsDiffBrowser = forwardRef<ArtifactsDiffListHandle, ArtifactsDiffListProps>(
-  function ArtifactsDiffBrowser({ className, ...list }, ref) {
-    const labels = useLabels();
-    const diffs = useRef<ArtifactsDiffListHandle>(null);
-    useImperativeHandle(
-      ref,
-      () => ({
-        scrollToPath: (path) => diffs.current?.scrollToPath(path),
-        expandAll: () => diffs.current?.expandAll(),
-        collapseAll: () => diffs.current?.collapseAll(),
-      }),
-      [],
-    );
-    const nav = list.files.length > 1;
-    const paths = useMemo(() => list.files.map((file) => file.path), [list.files]);
-    const filesKey = paths.join("\n");
-    const [selectedPath, setSelectedPath] = useState<string | null>(null);
-    const [shownKey, setShownKey] = useState(filesKey);
-    if (shownKey !== filesKey) {
-      setShownKey(filesKey);
-      setSelectedPath(null);
-    }
-    const filesByPath = useMemo(() => new Map(list.files.map((file) => [file.path, file])), [list.files]);
-    return (
-      <div
-        data-artifacts-part="diff-browser"
-        className={cn(
-          "flex min-h-0 min-w-0 flex-1 flex-col",
-          nav &&
-            "@min-[1024px]/artifacts:grid @min-[1024px]/artifacts:grid-cols-[18rem_minmax(0,1fr)] @min-[1024px]/artifacts:grid-rows-[minmax(0,1fr)]",
-          className,
-        )}
-      >
-        {nav && (
-          <nav
-            aria-label={labels.changedFiles}
-            className="hidden min-h-0 self-stretch border-r border-kumo-hairline bg-kumo-base @min-[1024px]/artifacts:block"
-          >
-            <div className="sticky top-0 flex h-full max-h-[calc(100dvh-4rem)] min-h-0 flex-col">
-              <FileTree
-                key={filesKey}
-                aria-label={labels.changedFiles}
-                className="min-h-0 flex-1"
-                paths={paths}
-                selectedPath={selectedPath}
-                defaultExpandAll
-                compactFolders
-                stickyFolders
-                onSelect={(path) => {
-                  setSelectedPath(path);
-                  diffs.current?.scrollToPath(path);
-                }}
-                renderIcon={({ directory, path }) =>
-                  directory ? undefined : <ArtifactsFileIcon path={path} className="size-4" />
-                }
-                renderLabel={({ directory, label }) => (directory ? undefined : <ArtifactsFileLabel name={label} />)}
-                renderTrailing={({ directory, path }) => {
-                  if (directory) return null;
-                  const file = filesByPath.get(path);
-                  if (!file) return null;
-                  return <DiffStatsText additions={file.additions} deletions={file.deletions} />;
-                }}
-              />
-            </div>
-          </nav>
-        )}
-        <ArtifactsDiffList ref={diffs} {...list} className="min-h-0 flex-1 overflow-y-auto overscroll-contain" />
-      </div>
-    );
-  },
-);
+export const ArtifactsDiffBrowser = forwardRef<
+  ArtifactsDiffListHandle,
+  ArtifactsDiffListProps
+>(function ArtifactsDiffBrowser({ className, ...list }, ref) {
+  const labels = useLabels();
+  const diffs = useRef<ArtifactsDiffListHandle>(null);
+  useImperativeHandle(
+    ref,
+    () => ({
+      scrollToPath: (path) => diffs.current?.scrollToPath(path),
+      expandAll: () => diffs.current?.expandAll(),
+      collapseAll: () => diffs.current?.collapseAll(),
+    }),
+    [],
+  );
+  const nav = list.files.length > 1;
+  const paths = useMemo(
+    () => list.files.map((file) => file.path),
+    [list.files],
+  );
+  const filesKey = paths.join("\n");
+  const [selectedPath, setSelectedPath] = useState<string | null>(null);
+  const [shownKey, setShownKey] = useState(filesKey);
+  if (shownKey !== filesKey) {
+    setShownKey(filesKey);
+    setSelectedPath(null);
+  }
+  const filesByPath = useMemo(
+    () => new Map(list.files.map((file) => [file.path, file])),
+    [list.files],
+  );
+  return (
+    <div
+      data-artifacts-part="diff-browser"
+      className={cn(
+        "flex min-h-0 min-w-0 flex-1 flex-col",
+        nav &&
+          "@min-[1024px]/artifacts:grid @min-[1024px]/artifacts:grid-cols-[18rem_minmax(0,1fr)] @min-[1024px]/artifacts:grid-rows-[minmax(0,1fr)]",
+        className,
+      )}
+    >
+      {nav && (
+        <nav
+          aria-label={labels.changedFiles}
+          className="hidden min-h-0 self-stretch border-r border-kumo-hairline bg-kumo-base @min-[1024px]/artifacts:block"
+        >
+          <div className="sticky top-0 flex h-full max-h-[calc(100dvh-4rem)] min-h-0 flex-col">
+            <FileTree
+              key={filesKey}
+              aria-label={labels.changedFiles}
+              className="min-h-0 flex-1"
+              paths={paths}
+              selectedPath={selectedPath}
+              defaultExpandAll
+              compactFolders
+              stickyFolders
+              onSelect={(path) => {
+                setSelectedPath(path);
+                diffs.current?.scrollToPath(path);
+              }}
+              renderIcon={({ directory, path }) =>
+                directory ? undefined : (
+                  <ArtifactsFileIcon path={path} className="size-4" />
+                )
+              }
+              renderLabel={({ directory, label }) =>
+                directory ? undefined : <ArtifactsFileLabel name={label} />
+              }
+              renderTrailing={({ directory, path }) => {
+                if (directory) return null;
+                const file = filesByPath.get(path);
+                if (!file) return null;
+                return (
+                  <DiffStatsText
+                    additions={file.additions}
+                    deletions={file.deletions}
+                  />
+                );
+              }}
+            />
+          </div>
+        </nav>
+      )}
+      <ArtifactsDiffList
+        ref={diffs}
+        {...list}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+      />
+    </div>
+  );
+});
