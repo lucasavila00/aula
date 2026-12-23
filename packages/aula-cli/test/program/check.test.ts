@@ -175,6 +175,7 @@ test(
           "chapter": null,
           "fix": null,
           "message": "local-kit/side.ts:1:14: Type 'string' is not assignable to type 'number'.",
+          "rule": null,
           "video": null,
         },
         "result": "failed",

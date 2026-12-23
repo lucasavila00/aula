@@ -163,9 +163,9 @@ async function openFile(url: string): Promise<Response> {
   return answer;
 }
 
-/** Checks each file of the site at `root`, read with `init`: its name has the hash of its content, or
+/** Checks each file of the site at `root`, read with `init`, from the page of its `video`: its name has the hash of its content, or
  * it is a page or `llms.txt`, and its `Cache-Control` is the one of its name (ADR 44). */
-async function servedNames(root: string, init: RequestInit): Promise<void> {
+async function servedNames(root: string, video: string, init: RequestInit): Promise<void> {
   const caches: Record<string, string | null | undefined> = {};
   const read = async (file: string): Promise<Buffer> => {
     const answer = await fetch(`${root}${file}`, init);
@@ -173,9 +173,9 @@ async function servedNames(root: string, init: RequestInit): Promise<void> {
     caches[file] = answer.headers.get("cache-control");
     return Buffer.from(await answer.arrayBuffer());
   };
-  const list = /"list":"([^"]+)"/.exec((await read("")).toString("utf8"))?.[1] ?? "";
+  const list = /"list":"([^"]+)"/.exec((await read(`${video}/`)).toString("utf8"))?.[1] ?? "";
   const siteList: SiteList = JSON.parse((await read(list)).toString("utf8"));
-  for (const page of siteList.paths.videos.flatMap((video) => video.views)) await read(page.href);
+  for (const page of siteList.paths.videos.flatMap((one) => one.views)) await read(page.href);
   const files = new Map<string, Buffer>();
   for (const file of [list, ...siteList.files]) {
     const bytes = await read(file);
@@ -1340,7 +1340,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect((await fetch(`${MEDIA}/s/${id}/${root}`, { headers })).status, root).toBe(404);
     }
     // The names and the cache headers of the site (ADR 44).
-    await servedNames(`${MEDIA}/s/${id}/`, { headers });
+    await servedNames(`${MEDIA}/s/${id}/`, "two-columns", { headers });
     // A page is asked for again each time, with the cookie: the grant was for the first load.
     const etag = (await fetch(videoPage, { headers })).headers.get("etag") ?? "";
     const known = await fetch(videoPage, { headers: { ...headers, "If-None-Match": etag } });

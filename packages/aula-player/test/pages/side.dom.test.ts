@@ -4,6 +4,7 @@ import type { Listing, Video } from "aula-engine";
 import { seriesListing, video } from "../fixtures/listing.ts";
 import { type LoadedText, openPage, shown, type TestPage } from "../fixtures/page.ts";
 import { appRouter } from "../../src/pages/router.tsx";
+import { AULA_URL } from "../../src/markup.ts";
 import type { Moment } from "../../src/player.ts";
 
 // The React part of the page (#1281) in each view: the side column, the same components in the
@@ -212,7 +213,8 @@ test("a root video, the page of a video on aula-cloud, has no way out of its fol
     expect(document.querySelector(".side .video-title")?.textContent).toBe("Intro");
     expect(document.querySelectorAll(".up-link")).toHaveLength(0);
     const hrefs = [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["/site/intro/", "/site/intro/article/", "/site/intro/slides/"]);
+    // The mark of aula in the controls opens the website of aula.
+    expect(hrefs).toEqual([AULA_URL, "/site/intro/", "/site/intro/article/", "/site/intro/slides/"]);
   }
 });
 
