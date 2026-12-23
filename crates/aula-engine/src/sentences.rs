@@ -23,17 +23,10 @@ pub(crate) fn word_count(plain: &str) -> usize {
         .sum()
 }
 
-/// The number of words of `plain` that a narrator speaks (#1416, decision 6): a
-/// number counts as the words eSpeak NG reads for it (the runs with a sound in its phonemes),
-/// each other token as one word. `plain` has the rules of the lexicon of its language said as
-/// words already. `g2p` reads the number with the voice of its language (`espeak_g2p` for pt-BR,
-/// `espeak_g2p_es` for es): the caller passes the front end's function as data, so no branch
-/// on the language lives here.
-fn word_count_espeak(
-    plain: &str,
-    espeak: &mut dyn aula_voice_g2p::Espeak,
-    g2p: fn(&str, &mut dyn aula_voice_g2p::Espeak) -> String,
-) -> usize {
+/// The number of words of Spanish `plain` that a narrator speaks: a number counts as the words
+/// eSpeak NG reads for it (the runs with a sound in its phonemes), each other token as one word.
+/// `plain` has the rules of the lexicon of its language said as words already.
+fn word_count_es(plain: &str, espeak: &mut dyn aula_voice_g2p::Espeak) -> usize {
     plain
         .split_whitespace()
         .map(|token| {
@@ -44,7 +37,10 @@ fn word_count_espeak(
             if !number {
                 return 1;
             }
-            aula_voice_tts::tokens::spoken_words(&g2p(core, espeak)).max(1)
+            aula_voice_tts::tokens::spoken_words(&aula_voice_g2p::espeak::espeak_g2p_es(
+                core, espeak,
+            ))
+            .max(1)
         })
         .sum()
 }
@@ -85,32 +81,12 @@ pub(crate) fn too_long(words: &[&str], plain: &[String]) -> Vec<LongSentence> {
     long_sentences(words, plain.len(), |i| word_count(&plain[i]))
 }
 
-/// [`too_long`] for a cue of a narrator that eSpeak reads for: each number counts as the words eSpeak
-/// NG reads for it ([`word_count_espeak`]). `plain` has the rules of the lexicon of its language
-/// said as words already.
-fn too_long_espeak(
-    words: &[&str],
-    plain: &[String],
-    espeak: &mut dyn aula_voice_g2p::Espeak,
-    g2p: fn(&str, &mut dyn aula_voice_g2p::Espeak) -> String,
-) -> Vec<LongSentence> {
-    long_sentences(words, plain.len(), |i| word_count_espeak(&plain[i], espeak, g2p))
-}
-
-/// [`too_long_espeak`] for a `pt-BR` cue.
-pub(crate) fn too_long_pt(
-    words: &[&str],
-    plain: &[String],
-    espeak: &mut dyn aula_voice_g2p::Espeak,
-) -> Vec<LongSentence> {
-    too_long_espeak(words, plain, espeak, aula_voice_g2p::espeak::espeak_g2p)
-}
-
-/// [`too_long_espeak`] for an `es` cue.
+/// [`too_long`] for a Spanish cue: each number counts as the words eSpeak NG reads for it
+/// ([`word_count_es`]). `plain` has the rules of the lexicon of its language said as words already.
 pub(crate) fn too_long_es(
     words: &[&str],
     plain: &[String],
     espeak: &mut dyn aula_voice_g2p::Espeak,
 ) -> Vec<LongSentence> {
-    too_long_espeak(words, plain, espeak, aula_voice_g2p::espeak::espeak_g2p_es)
+    long_sentences(words, plain.len(), |i| word_count_es(&plain[i], espeak))
 }

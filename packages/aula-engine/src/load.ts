@@ -153,14 +153,18 @@ export function getEngine(capabilities: Capabilities<RunStorageCapability>): Eng
   return client;
 }
 
-/** The engine with the English G2P in it: its model file is on the asset host, and loads one time,
- * on the first call. The engine's G2P functions of English fail without it. */
-export function getG2pMemoized(capabilities: EngineCapabilities): Promise<EngineClient> {
-  return once(capabilities, "g2p", async () => {
+/** The engine with what it reads the text of `language` with: the neural G2P of the language, or
+ * nothing more for es, whose text eSpeak NG in the engine reads. The model file of the G2P is on the
+ * asset host, and loads one time, on the first call for the language. The engine's G2P functions of
+ * the language fail without it. Call this where text of the language is first read (the load of a
+ * repository, a narrator). */
+export function textEngine(capabilities: EngineCapabilities, language: NarrationLanguage): Promise<EngineClient> {
+  return once(capabilities, `text-engine:${language}`, async () => {
     const client = await getEngineMemoized(capabilities);
     // The model is the first file of the row; its license files come after it.
-    const [model] = client.site.catalog().textModels.find((one) => one.language === "en")?.files ?? [];
-    const bytes = await capabilities.assets.hosted(model ?? fault("the catalog has no English G2P"));
+    const [model] = client.site.catalog().textModels.find((one) => one.language === language)?.files ?? [];
+    if (model == null) return client;
+    const bytes = await capabilities.assets.hosted(model);
     if (bytes._tag === "Left") {
       throw new AulaError({
         severity: "error",
@@ -171,14 +175,7 @@ export function getG2pMemoized(capabilities: EngineCapabilities): Promise<Engine
         related: [],
       });
     }
-    client.engine.loadG2p(bytes.right);
+    client.engine.loadG2p(language, bytes.right);
     return client;
   });
-}
-
-/** The engine with what it reads the text of `language` with: the English G2P, or
- * nothing more for pt-BR and es, whose text eSpeak NG in the engine reads. Call it where text of
- * the language is first read (the load of a repository, a narrator). */
-export function textEngine(capabilities: EngineCapabilities, language: NarrationLanguage): Promise<EngineClient> {
-  return language === "en" ? getG2pMemoized(capabilities) : getEngineMemoized(capabilities);
 }

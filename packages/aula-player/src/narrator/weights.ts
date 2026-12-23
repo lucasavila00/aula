@@ -1,4 +1,4 @@
-// The page side of the default aula voice: the read of its weight file (about 17 MB). Only the
+// The page side of the default aula voice: the read of its weight file (about 20 MB). Only the
 // player full (src/main.ts) loads this module, with a dynamic `import()` when the page opens a
 // video: the player lite (src/main-lite.ts) plays the cues of its build and has no copy of this
 // code (test/vite.test.ts checks it in the build).

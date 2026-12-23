@@ -1,6 +1,6 @@
 # Contract: aula's CDN
 
-aula's CDN serves the large files that a player loads and that are not in npm: the voice models, the English G2P and the music stems. A released player loads them for as long as it is used, so the CDN only grows.
+aula's CDN serves the large files that a player loads and that are not in npm: the voice models, the G2P models and the music stems. A released player loads them for as long as it is used, so the CDN only grows.
 
 ## Terms
 
@@ -48,9 +48,9 @@ interface HostedRow {
 
 | Prefix | What its files are |
 | --- | --- |
-| `aula-models/g2p/` | The English G2P. |
+| `aula-models/g2p/` | The G2P models of English and Portuguese. |
 | `aula-models/phonon/` | The Phonon voice models and voices. |
-| `aula-models/spacy/<model>/` | spaCy taggers of pt-BR and es. aula does not load them. The license text of the pt-BR tagger is also the license text of the English G2P. |
+| `aula-models/spacy/<model>/` | spaCy taggers of pt-BR and es. aula does not load them. The license text of the pt-BR tagger is also the license text of the G2P models. |
 | `aula-ost/stems/` | The music stems. |
 | `aula-voice/models/<voice>/` | The weights of the aula voices. |
 

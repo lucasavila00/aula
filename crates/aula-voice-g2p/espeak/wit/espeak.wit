@@ -8,10 +8,6 @@ interface espeak {
   /// `phonememode` (for example IPA with a tie: 0x02 | 0x80 | 0x361 << 8).
   text-to-phonemes: func(text: string, phoneme-mode: s32) -> string;
 
-  /// The same call with the Brazilian Portuguese voice `pt-br`. The British voice is restored
-  /// before the call returns, so `text-to-phonemes` stays `gmw/en`.
-  text-to-phonemes-pt-br: func(text: string, phoneme-mode: s32) -> string;
-
   /// The same call with the eSpeak voice `es-419` (not our language id `es`). The British voice is restored
   /// before the call returns, so `text-to-phonemes` stays `gmw/en`. (The export has no `-419`
   /// segment: a WIT identifier segment cannot start with a digit.)

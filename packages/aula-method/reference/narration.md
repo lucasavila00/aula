@@ -32,7 +32,7 @@ The required `language` of the repository's `aula.json` sets the language of eve
 | Language | G2P |
 | --- | --- |
 | en | [aula-voice](https://github.com/lucasavila00/aula-voice)'s neural G2P (British) |
-| pt-BR | eSpeak NG `pt-br` |
+| pt-BR | [aula-voice](https://github.com/lucasavila00/aula-voice)'s neural G2P (Brazilian) |
 | es | eSpeak NG `es-419` |
 
 A number counts as its spoken words. The rules of the method and their values for each language are in [Editorial rules](./kits.md#editorial-rules).
@@ -128,11 +128,11 @@ Compare the `phonemes` with the reading that you want. Change the lexicon or `pr
 
 `aula check` gives a note (not an error) for each such word, once per video:
 
-- **Ambiguous:** aula's lexicon picks one reading (`sin`, `GB`, `*`, `3:00`).
-- **Unknown:** the English G2P does not know the word and guesses its phonemes (`Manim`). About half of these guesses are wrong.
-- **Unsure:** the English G2P knows the word, but it is not sure of its phonemes here.
+- **Ambiguous:** in English, aula's lexicon picks one reading (`sin`, `GB`, `*`, `3:00`).
+- **Unknown:** the G2P of English or Portuguese does not know the word and guesses its phonemes (`Manim`). About half of these guesses are wrong.
+- **Unsure:** the G2P of English or Portuguese knows the word, but it is not sure of its phonemes here.
 - **No `say`:** a reading has `phonemes` but no `say`.
-- **Missing data:** pt-BR and es have no list of ambiguous words, so they give one note for the language.
+- **Missing data:** es has no data for these notes, so it gives one note for the language.
 
 A note for an unknown or an unsure word has its phonemes. To remove a note, give the word its reading in the video lexicon or with `pronounce`.
 

@@ -110,16 +110,21 @@ pub enum NoiseRule {
 /// not have the key: their models read misaki's.
 const G2P: &str = "g2p";
 
-/// The G2P whose phonemes a model reads. Both write them with the symbols of the token table
+/// The G2P whose phonemes a model reads. Each writes them with the symbols of the token table
 /// ([`crate::tokens::VOCAB`]), but not with the same symbols: the vowel of "day" is `A` in misaki and
 /// `eɪ` in the neural G2P.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum G2p {
     /// misaki (Kokoro's own G2P), or eSpeak NG through it.
     Misaki,
-    /// The neural English G2P of aula-voice: `"g2p": "aula-en"`.
+    /// The neural English G2P of aula-voice.
     AulaEn,
+    /// The neural Portuguese G2P of aula-voice.
+    AulaPt,
 }
+
+/// The value of [`G2P`] for each neural G2P.
+const G2PS: &[(&str, G2p)] = &[("aula-en", G2p::AulaEn), ("aula-pt", G2p::AulaPt)];
 
 /// What the settings of a model choose.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,7 +142,7 @@ pub(crate) const NOT_USED: &[&str] = &[
     "dropout",
     "duration_labels",
     "energy_mean",
-    // The language of the model's speech (`"pt-BR"` in aula-voice v0.0.1-pt-br): metadata only.
+    // The language of the model's speech (`"pt-BR"`): metadata only.
     // The weight file is already per-language, so the language does not change the engine's output.
     "language",
     "energy_scale",
@@ -214,11 +219,15 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
     };
     let g2p = match settings.get(G2P) {
         None => G2p::Misaki,
-        Some(got) if Setting::Text("aula-en").matches(got) => G2p::AulaEn,
         Some(got) => {
-            return Err(Error::new(format!(
-                "the model's config.json has {G2P} {got}; the engine has \"aula-en\""
-            )));
+            let g2p = G2PS.iter().find(|(name, _)| Setting::Text(name).matches(got));
+            g2p.map(|(_, g2p)| *g2p).ok_or_else(|| {
+                let names: Vec<String> = G2PS.iter().map(|(name, _)| format!("{name:?}")).collect();
+                Error::new(format!(
+                    "the model's config.json has {G2P} {got}; the engine has {}",
+                    names.join(" or ")
+                ))
+            })?
         }
     };
     Ok(Chosen { noise_rule, g2p })
@@ -248,10 +257,9 @@ mod tests {
     #[test]
     fn a_model_with_the_engine_values_loads() {
         check(&json::parse(FITS.as_bytes()).unwrap(), 178, 8).unwrap();
-        // aula-voice v0.0.1-pt-br: the same settings with `"language": "pt-BR"` (metadata the
-        // engine does not use).
+        // The language is metadata that the engine does not use.
         check(&with("language", Some("\"pt-BR\"")), 178, 8).unwrap();
-        // The exports of the older releases (pt-BR and es) have no `context`.
+        // The exports of the older releases have no `context`.
         check(&with("context", None), 178, 8).unwrap();
         // 600.0 and 600 are the same number.
         check(&with("head_fft", Some("600.0")), 178, 8).unwrap();
@@ -333,9 +341,10 @@ mod tests {
         let g2p = |value| check(&with(G2P, value), 178, 8);
         assert_eq!(g2p(None).unwrap().g2p, G2p::Misaki);
         assert_eq!(g2p(Some("\"aula-en\"")).unwrap().g2p, G2p::AulaEn);
+        assert_eq!(g2p(Some("\"aula-pt\"")).unwrap().g2p, G2p::AulaPt);
         assert_eq!(
             g2p(Some("\"other\"")).unwrap_err().to_string(),
-            "the model's config.json has g2p \"other\"; the engine has \"aula-en\""
+            "the model's config.json has g2p \"other\"; the engine has \"aula-en\" or \"aula-pt\""
         );
     }
 

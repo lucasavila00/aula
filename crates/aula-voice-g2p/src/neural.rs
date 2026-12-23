@@ -1,4 +1,4 @@
-//! The neural English G2P of [aula-voice](https://github.com/lucasavila00/aula-voice) (its
+//! The neural G2P of [aula-voice](https://github.com/lucasavila00/aula-voice) (its
 //! `docs/g2p.md`): the characters of a sentence to its phonemes, in one pass of a small transformer.
 //!
 //! 1. [`clean`] writes each mark in one way, and `sentences` cuts the text.
@@ -9,6 +9,9 @@
 //!    the written word, so the words around it keep their context.
 //! 4. A word that the training does not have, or whose phonemes the model is not sure of, is a
 //!    [`Guess`]: its phonemes are often wrong.
+//!
+//! Each language has its own model file, with its characters, its symbols and its words. Two
+//! rules are only for English: the sounds of the possessive "'s", and the titles ("Mr").
 //!
 //! The arithmetic is that of `aula-kernels`: the same output on every target.
 
@@ -22,7 +25,7 @@ use aula_kernels::transformer::{
 use aula_kernels::{Arena, decode_f16_le, decode_f32_le, pack, safetensors};
 use fancy_regex::Regex;
 
-use crate::spoken::inline_form;
+use crate::spoken::{Language, inline_form};
 
 /// The output "nothing"; the input "a character that the model does not know".
 const BLANK: usize = 0;
@@ -52,10 +55,10 @@ fn regex(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
 /// A letter with a mark that is written as two characters, as one: the letters that the model knows.
 fn composed(text: &str) -> String {
     const MARKS: &[(char, &str, &str)] = &[
-        ('\u{300}', "aeiou", "àèìòù"),
+        ('\u{300}', "aeiouAEIOU", "àèìòùÀÈÌÒÙ"),
         ('\u{301}', "aeiouyAEIOU", "áéíóúýÁÉÍÓÚ"),
-        ('\u{302}', "aeiou", "âêîôû"),
-        ('\u{303}', "aon", "ãõñ"),
+        ('\u{302}', "aeiouAEIOU", "âêîôûÂÊÎÔÛ"),
+        ('\u{303}', "aonAON", "ãõñÃÕÑ"),
         ('\u{304}', "aeiou", "āēīōū"),
         ('\u{308}', "aeiouAOU", "äëïöüÄÖÜ"),
         ('\u{327}', "cC", "çÇ"),
@@ -80,15 +83,22 @@ fn composed(text: &str) -> String {
 pub fn clean(text: &str) -> String {
     static QUOTED: OnceLock<Regex> = OnceLock::new();
     static DASH: OnceLock<Regex> = OnceLock::new();
-    static TITLE: OnceLock<Regex> = OnceLock::new();
-    let mut text = composed(text).replace(['’', '‘', '´', '`'], "'").replace("...", "…");
+    let mut text = composed(text)
+        .replace(['’', '‘', '´', '`'], "'")
+        .replace(['«', '»', '„'], "\"")
+        .replace("...", "…");
     text.retain(|c| !matches!(c, '\u{ad}' | '\u{200b}'));
     // 'quoted' words, not the end of "boys'".
     let quoted = r#"(?<![\p{L}\p{N}_\x{e001}])'(?=[\p{L}\p{N}_\x{e000}])([^"]*?[\p{L}\p{N}_.,!?…\x{e001}])'(?![\p{L}\p{N}_\x{e000}])"#;
     let text = regex(&QUOTED, quoted).replace_all(&text, "\"$1\"");
     let text = regex(&DASH, r"\s+[-–—]+\s+|\s*(?:–|—|--)\s*").replace_all(&text, " — ");
-    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    regex(&TITLE, r"\b(Mr|Mrs|Ms)\.(?=\s)").replace_all(&text, "$1").into_owned()
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// `clean` English text with no point after a title: "Mr Smith".
+fn titles(text: &str) -> String {
+    static TITLE: OnceLock<Regex> = OnceLock::new();
+    regex(&TITLE, r"\b(Mr|Mrs|Ms)\.(?=\s)").replace_all(text, "$1").into_owned()
 }
 
 /// The sentences of `clean` text. A mark with a small letter after it does not end a sentence
@@ -98,7 +108,7 @@ fn sentences(text: &str) -> Vec<&str> {
     let (mut start, mut before) = (0, ' ');
     for (i, c) in text.char_indices() {
         let next = text[i + c.len_utf8()..].chars().find(|&n| n != OPEN);
-        if c == ' ' && ".!?…".contains(before) && next.is_some_and(|n| !n.is_ascii_lowercase()) {
+        if c == ' ' && ".!?…".contains(before) && next.is_some_and(|n| !n.is_lowercase()) {
             out.push(&text[start..i]);
             start = i + 1;
         }
@@ -119,7 +129,7 @@ struct Choice {
     given: bool,
 }
 
-/// The plural, the third person or the possessive of `sounds`.
+/// The English possessive of `sounds`.
 fn add_s(sounds: &str) -> String {
     let end = match sounds.chars().last() {
         Some(c) if "szʃʒʧʤ".contains(c) => "ɪz",
@@ -164,8 +174,9 @@ pub struct Reading {
 struct Known(Vec<u8>);
 
 impl Known {
+    /// True when the filter has `word`: "Cat", "cat" and "cat's" are one word in the filter of
+    /// each language. A word in capitals is another one.
     fn has(&self, word: &str) -> bool {
-        // "Cat", "cat" and "cat's" are one word. A word in capitals is another one.
         let word = word.strip_suffix('\'').unwrap_or(word);
         let word = word.strip_suffix("'s").unwrap_or(word);
         let name = if capitals(word) { word.to_string() } else { word.to_lowercase() };
@@ -192,25 +203,32 @@ fn sound(c: char) -> bool {
     c.is_alphabetic() || matches!(c, 'ˈ' | 'ˌ' | '\u{303}')
 }
 
-/// True when each word of `ipa` can be a word, and there is one or more: consonants and whole
-/// vowels, each stress mark before a vowel, and one main stress at most.
-fn right_shape(ipa: &str) -> bool {
-    static SHAPE: OnceLock<Regex> = OnceLock::new();
-    let shape = regex(
-        &SHAPE,
-        r"^(?:[bdfhjklmnpstvwxzðŋɡɹʃʒθʤʧ]*[ˈˌ]?(?:eɪ|aɪ|aʊ|ɔɪ|əʊ|ɪə|ɛə|ʊə|[iuɑɔɜ]ː|[aæɑɒɔəɛɜeiɪuʊʌ]\x{303}ː?|[æɒəɛɪiʊuʌ]))+[bdfhjklmnpstvwxzðŋɡɹʃʒθʤʧ]*$",
-    );
-    let mut words = ipa.split(|c| !sound(c)).filter(|word| !word.is_empty()).peekable();
-    words.peek().is_some()
-        && words.all(|word| shape.is_match(word).unwrap_or(false) && word.matches('ˈ').count() < 2)
+/// The shape of a word: consonants and whole vowels, each stress mark before a vowel. The vowels are
+/// the `symbols` that also exist with a stress mark.
+fn word_shape(symbols: &[String]) -> Result<Regex, String> {
+    let vowels: Vec<&str> = symbols.iter().filter_map(|s| s.strip_prefix('ˈ')).collect();
+    let consonants = symbols.iter().map(String::as_str).filter(|s| {
+        s.starts_with(|c: char| c.is_alphabetic() && !"ˈˌ".contains(c)) && !vowels.contains(s)
+    });
+    let consonants: Vec<&str> = consonants.collect();
+    // The longest symbol first: "eɪ" and not "e".
+    let any = |mut list: Vec<&str>| {
+        list.sort_by_key(|s| std::cmp::Reverse(s.len()));
+        list.join("|")
+    };
+    let (vowel, consonant) = (any(vowels), any(consonants));
+    Regex::new(&format!("^(?:(?:{consonant})*[ˈˌ]?(?:{vowel}))+(?:{consonant})*$"))
+        .map_err(|e| format!("has symbols that give no shape of a word: {e}"))
 }
 
 /// The neural G2P: a model and its work space.
 pub struct NeuralG2p {
+    language: Language,
     characters: HashMap<char, usize>,
     symbols: Vec<String>,
     readings: HashMap<String, Vec<String>>,
     known: Known,
+    word_shape: Regex,
     layers: usize,
     slot_layers: usize,
     shape: Shape,
@@ -227,10 +245,10 @@ pub struct NeuralG2p {
 type Given = (usize, usize, String);
 
 impl NeuralG2p {
-    /// The G2P of a model file (`g2p.safetensors` of aula-voice): its weights and the
-    /// words of its training, and its sizes, its characters, its symbols and its list of
+    /// The G2P of `language` from its model file (`g2p.safetensors` of aula-voice): its weights and
+    /// the words of its training, and its sizes, its characters, its symbols and its list of
     /// pronunciations in the header.
-    pub fn new(file: &[u8]) -> Result<NeuralG2p, String> {
+    pub fn new(language: Language, file: &[u8]) -> Result<NeuralG2p, String> {
         let bad = |message: String| format!("the G2P model {message}");
         let file = safetensors::read(file).map_err(bad)?;
         let header = |name: &str| {
@@ -266,6 +284,7 @@ impl NeuralG2p {
         if !symbols.iter().any(|s| s == " ") {
             return Err(bad("has no space in its symbols".into()));
         }
+        let word_shape = word_shape(&symbols).map_err(bad)?;
         let known = file.tensors.iter().find(|t| t.name == "known" && !t.bytes.is_empty());
         let known = known.filter(|t| t.dtype == safetensors::Dtype::U8);
         let known = Known(known.ok_or_else(|| bad("has no known words".into()))?.bytes.to_vec());
@@ -317,10 +336,12 @@ impl NeuralG2p {
             tensors.push(if matrix { pack(&values, shape[0], shape[1]) } else { values });
         }
         Ok(NeuralG2p {
+            language,
             characters: characters.into_iter().zip(1..).collect(),
             symbols,
             readings,
             known,
+            word_shape,
             layers,
             slot_layers,
             shape,
@@ -358,7 +379,11 @@ impl NeuralG2p {
         }
         let mut given = given.into_iter();
         let mut out = Reading::default();
-        for sentence in sentences(&clean(&marked)) {
+        let mut text = clean(&marked);
+        if self.language == Language::English {
+            text = titles(&text);
+        }
+        for sentence in sentences(&text) {
             let mut chars = Vec::with_capacity(sentence.len());
             let mut places = Vec::new();
             let mut start = 0;
@@ -464,13 +489,25 @@ impl NeuralG2p {
         out
     }
 
+    /// True when each word of `ipa` can be a word, and there is one or more: each has the shape of
+    /// a word, and one main stress at most.
+    fn right_shape(&self, ipa: &str) -> bool {
+        let mut words = ipa.split(|c| !sound(c)).filter(|word| !word.is_empty()).peekable();
+        words.peek().is_some()
+            && words.all(|word| {
+                self.word_shape.is_match(word).unwrap_or(false) && word.matches('ˈ').count() < 2
+            })
+    }
+
     /// The pronunciations of `word` in the list, or none. A word in capitals is another word ("US").
     fn find(&self, word: &str) -> Vec<String> {
         let small = if capitals(word) { word.to_string() } else { word.to_lowercase() };
         if let Some(found) = self.readings.get(word).or_else(|| self.readings.get(&small)) {
             return found.clone();
         }
-        if let Some(stem) = word.strip_suffix("'s") {
+        if self.language == Language::English
+            && let Some(stem) = word.strip_suffix("'s")
+        {
             return self.find(stem).iter().map(|ipa| add_s(ipa)).collect();
         }
         word.strip_suffix('\'').map(|stem| self.find(stem)).unwrap_or_default()
@@ -598,7 +635,9 @@ impl NeuralG2p {
             let half = -std::f64::consts::LN_2;
             let doubt = if !self.known.has(&word) {
                 Doubt::New
-            } else if !right_shape(ipa) || self.chance(scores, start, end, &around(ipa)) <= half {
+            } else if !self.right_shape(ipa)
+                || self.chance(scores, start, end, &around(ipa)) <= half
+            {
                 Doubt::Unsure
             } else {
                 continue;

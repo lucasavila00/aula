@@ -2974,10 +2974,13 @@ impl Guest for Component {
     ) -> Result<String, Diagnostic> {
         let british = crate::lexicon::FrontEnd::British;
         let project = crate::lexicon::project(lexicon, british).0;
-        text::phonemize(&crate::lexicon::say(&project.apply(&text), british))
+        british.phonemize_words(&project.apply(&text))
     }
-    fn load_g2p(model: Vec<u8>) -> Result<(), Diagnostic> {
-        text::load_g2p(&model)
+    fn load_g2p(
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
+        model: Vec<u8>,
+    ) -> Result<(), Diagnostic> {
+        text::load_g2p(crate::lexicon::FrontEnd::of(language.into()), &model)
     }
     fn check_title(
         language: crate::bindings::aula::engine::types::NarrationLanguage,

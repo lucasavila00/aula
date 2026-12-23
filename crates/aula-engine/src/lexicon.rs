@@ -16,12 +16,15 @@
 
 use aula_site::catalog::NarrationLanguage;
 use aula_voice_g2p::spoken::{self, CLOSING, Language, OPENING, marks};
+use unicode_normalization::UnicodeNormalization;
 
 /// The symbols of the phonemes of English: those that the neural G2P writes. Each is in the token
-/// table of the voices, which has other symbols too (misaki's `A` for eɪ), so an English reading
-/// with one of those is an error.
-pub(crate) const ENGLISH_SYMBOLS: &str =
-    " ;:,.!?—…\"()“”ˈˌː\u{303}aæɑɒɔəɛɜeiɪuʊʌbdfhjklmnpstvwxzðŋɡɹʃʒθʤʧ";
+/// table of the voices, which has other symbols too (misaki's `A` for eɪ), so a reading with one
+/// of those is an error.
+const ENGLISH_SYMBOLS: &str = " ;:,.!?—…\"()“”ˈˌː\u{303}aæɑɒɔəɛɜeiɪuʊʌbdfhjklmnpstvwxzðŋɡɹʃʒθʤʧ";
+
+/// The symbols of the phonemes of Portuguese, as [`ENGLISH_SYMBOLS`].
+const PORTUGUESE_SYMBOLS: &str = " ;:,.!?—…\"()“”ˈˌ\u{303}aɐɛeiɪɔouʊbdfjklmnpstvwxzɡɲɾrʃʎʒʤʧ";
 
 /// Each word, in lower case, and its phonemes. The match has any case. The phonemes use the
 /// symbols of the English G2P ([`ENGLISH_SYMBOLS`]), with each stress mark before its vowel. The
@@ -258,8 +261,8 @@ fn hyphens(t: &str) -> String {
 }
 
 impl FrontEnd {
-    /// The language of the spoken step of this front end.
-    fn language(self) -> Language {
+    /// The language of the spoken step and of the neural G2P of this front end.
+    pub(crate) fn language(self) -> Language {
         match self {
             FrontEnd::British => Language::English,
             FrontEnd::Portuguese => Language::Portuguese,
@@ -379,8 +382,11 @@ pub(crate) fn plain(words: &[String], front_end: FrontEnd) -> Vec<String> {
 }
 
 /// The middle of a token: the token with no marks around it and no possessive `'s`.
-pub(crate) fn middle(t: &str) -> &str {
+pub(crate) fn middle(t: &str, front_end: FrontEnd) -> &str {
     let core = marks(t).1;
+    if !front_end.has_possessive() {
+        return core;
+    }
     let s = core.char_indices().rev().nth(1).map_or(core.len(), |(i, _)| i);
     if possessive_at(&core[s..]).is_empty() { core } else { &core[..s] }
 }
@@ -400,7 +406,7 @@ pub(crate) fn ambiguous(t: &str, before: Option<&str>) -> Option<String> {
     if t == "*" {
         return spoken::en::symbol(t).map(str::to_string);
     }
-    let core = middle(t);
+    let core = middle(t, FrontEnd::British);
     match core.to_ascii_lowercase().as_str() {
         "sin" => return Some("sine".to_string()),
         "cos" => return Some("koz".to_string()),
@@ -433,6 +439,8 @@ pub(crate) struct Project {
     /// Each key, the phonemes for `aula` (its phonemes, else its `say`), and the words of its `say` (none
     /// for a reader with no reading).
     words: Vec<(String, Option<String>, Option<String>)>,
+    /// True when a word can have a possessive `'s` ([`FrontEnd::has_possessive`]).
+    possessive: bool,
 }
 
 /// The reading of a word of the project lexicon for each reader: the phonemes for `aula` (its phonemes, else its `say`) and the
@@ -458,13 +466,17 @@ impl Project {
     /// in a JavaScript object.
     #[cfg(test)]
     pub(crate) fn new(words: Vec<(String, String)>) -> Project {
-        Project::with_said(words.into_iter().map(|(w, p)| (w, Some(p), None)).collect())
+        let words = words.into_iter().map(|(w, p)| (w, Some(p), None)).collect();
+        Project::with_said(words, FrontEnd::British)
     }
 
     /// The lexicon of `words` (a key, the phonemes for `aula` (its phonemes, else its `say`), and the words that
-    /// a voice that reads text speaks).
-    pub(crate) fn with_said(words: Vec<(String, Option<String>, Option<String>)>) -> Project {
-        Project { words: words.into_iter().rev().collect() }
+    /// a voice that reads text speaks), for text of `front_end`.
+    pub(crate) fn with_said(
+        words: Vec<(String, Option<String>, Option<String>)>,
+        front_end: FrontEnd,
+    ) -> Project {
+        Project { words: words.into_iter().rev().collect(), possessive: front_end.has_possessive() }
     }
 
     /// The readings of `word`: its key, or the key in lower case of a word with a capital first
@@ -484,6 +496,9 @@ impl Project {
     fn readings(&self, core: &str) -> Option<Found> {
         if let Some((p, said)) = self.find(core) {
             return Some((p.map(str::to_string), said.map(str::to_string)));
+        }
+        if !self.possessive {
+            return None;
         }
         let s = core.char_indices().rev().nth(1).map(|(i, _)| i)?;
         let stem = &core[..s];
@@ -550,10 +565,25 @@ enum Pronunciation {
     Phonemes(String),
 }
 
+/// `phonemes` with the symbols of the token table: a letter and its mark in one character (`ẽ`) become
+/// two (`e` and the tilde). A character stays when the table has no symbol for a part of it (`ç`).
+fn decomposed(phonemes: &str) -> String {
+    let mut out = String::with_capacity(phonemes.len());
+    for c in phonemes.chars() {
+        let parts: String = std::iter::once(c).nfd().collect();
+        if parts.chars().all(aula_voice_tts::tokens::is_phoneme) {
+            out.push_str(&parts);
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// The reading of the voices of `aula` of `reading`: its phonemes, else its `say` (#1132).
 fn aula_reading(phonemes: Option<String>, say: Option<&str>) -> Option<Pronunciation> {
     match phonemes {
-        Some(p) => Some(Pronunciation::Phonemes(p)),
+        Some(p) => Some(Pronunciation::Phonemes(decomposed(&p))),
         None => say.map(|w| Pronunciation::Words(w.to_string())),
     }
 }
@@ -578,11 +608,25 @@ impl FrontEnd {
         }
     }
 
+    /// The symbols that the neural G2P of this front end writes, or none when eSpeak NG reads its text.
+    pub(crate) fn symbols(self) -> Option<&'static str> {
+        match self {
+            FrontEnd::British => Some(ENGLISH_SYMBOLS),
+            FrontEnd::Portuguese => Some(PORTUGUESE_SYMBOLS),
+            FrontEnd::Spanish => None,
+        }
+    }
+
+    /// True when a word can have a possessive `'s`, which is not a part of the word. Portuguese has none.
+    fn has_possessive(self) -> bool {
+        self != FrontEnd::Portuguese
+    }
+
     /// The symbols of the given phonemes `phonemes` that the voices of this language do not read.
     fn unread_symbols(self, phonemes: &str) -> String {
-        let reads = |c: char| match self {
-            FrontEnd::British => ENGLISH_SYMBOLS.contains(c),
-            FrontEnd::Portuguese | FrontEnd::Spanish => aula_voice_tts::tokens::is_phoneme(c),
+        let reads = |c: char| match self.symbols() {
+            Some(symbols) => symbols.contains(c),
+            None => aula_voice_tts::tokens::is_phoneme(c),
         };
         let mut unread = String::new();
         for c in phonemes.chars().filter(|&c| !reads(c)) {
@@ -593,13 +637,10 @@ impl FrontEnd {
         unread
     }
 
-    /// True when the front end has the data of the word notes of `aula check` (its list of the
-    /// ambiguous words): English only. Another language gets one `missing-data` note.
+    /// True when the front end has the data of the word notes of `aula check`: the words that the
+    /// neural G2P knows. A language that eSpeak NG reads gets one `missing-data` note.
     pub(crate) fn has_word_data(self) -> bool {
-        match self {
-            FrontEnd::British => true,
-            FrontEnd::Portuguese | FrontEnd::Spanish => false,
-        }
+        self.symbols().is_some()
     }
 }
 
@@ -650,10 +691,12 @@ pub(crate) fn say_parts(
             continue;
         };
         let WordReading { say, phonemes } = reading;
-        let unread = front_end.unread_symbols(phonemes.as_deref().unwrap_or_default());
-        let phonemes = aula_reading(phonemes, say.as_deref())
-            .map(|r| reading_phonemes(r, front_end))
-            .transpose()?;
+        let reading = aula_reading(phonemes, say.as_deref());
+        let unread = match &reading {
+            Some(Pronunciation::Phonemes(p)) => front_end.unread_symbols(p),
+            _ => String::new(),
+        };
+        let phonemes = reading.map(|r| reading_phonemes(r, front_end)).transpose()?;
         let said = say.map(|w| w.trim().to_string());
         out.push(aula_stage::SayPart::Pronounce { written: part.text, phonemes, unread, said });
     }
@@ -702,7 +745,7 @@ pub(crate) fn project(
             words.push((word, phonemes, said));
         }
     }
-    (Project::with_said(words), problems)
+    (Project::with_said(words, front_end), problems)
 }
 
 /// The phonemes of the reading of the voices of `aula` of the lexicon key `word`, or its
@@ -797,7 +840,7 @@ mod plain_tests {
 
 #[cfg(test)]
 mod project_tests {
-    use super::{Project, is_project_key};
+    use super::{FrontEnd, Project, is_project_key};
 
     fn project() -> Project {
         Project::new(vec![
@@ -887,14 +930,18 @@ mod project_tests {
                 entry("Mobject", Some("M object"), Some("ɛm/x")),
                 entry("x", None, Some(" ")),
                 entry("Felix", Some(" "), Some("fˈilɪks")),
+                entry("vin", None, Some("v\u{e3}")),
+                entry("ich", None, Some("ɪç")),
             ],
             super::FrontEnd::British,
         );
         // A say with a problem is left out, and so are phonemes with a problem: "Mobject" keeps
         // its say, and "Felix" its phonemes.
+        // The one character "ã" becomes the two symbols of the model. "ç" is one symbol of the token table,
+        // so it stays, and the English G2P has no such symbol.
         assert_eq!(
-            lexicon.apply("aula GB Mobject x Felix"),
-            "[aula](/ˈaʊlə/) GB Mobject x [Felix](/fˈilɪks/)"
+            lexicon.apply("aula GB Mobject x Felix vin"),
+            "[aula](/ˈaʊlə/) GB Mobject x [Felix](/fˈilɪks/) [vin](/va\u{303}/)"
         );
         assert_eq!(
             lexicon.split("Mobject"),
@@ -909,16 +956,21 @@ mod project_tests {
                 r#"lexicon: the aula phonemes of "Mobject" have symbols that the voices do not read: "/""#,
                 r#"lexicon: the reading of "x" has no phonemes"#,
                 r#"lexicon: the say of "Felix" is empty"#,
+                r#"lexicon: the aula phonemes of "ich" have symbols that the voices do not read: "ç""#,
             ]
         );
     }
 
     #[test]
     fn each_reader_has_its_own_reading() {
-        let p = Project::with_said(vec![
+        let words = vec![
             ("Felix".into(), Some("fˈilɪks".into()), Some("fee-lix".into())),
             ("GB".into(), None, Some("gigabytes".into())),
-        ]);
+        ];
+        // Portuguese has no possessive: "Felix's" is another word.
+        let portuguese = Project::with_said(words.clone(), FrontEnd::Portuguese);
+        assert_eq!(portuguese.apply("Felix's Felix"), "Felix's [Felix](/fˈilɪks/)");
+        let p = Project::with_said(words, FrontEnd::British);
         // Only the reading for `aula` is in the inline form: a word with no reading for `aula` stays as
         // written, and the G2P reads it in its context.
         assert_eq!(p.apply("Felix's GB."), "[Felix's](/fˈilɪksɪz/) GB.");
@@ -938,7 +990,7 @@ mod project_tests {
 
     #[test]
     fn phonemes_given_as_they_are_stay_as_they_are() {
-        use super::{FrontEnd, Pronunciation, reading_phonemes};
+        use super::{Pronunciation, reading_phonemes};
         // A symbol that the voices do not read stays in the phonemes, so the caller
         // names it (`pronounce-symbols`): filtering it here would drop the error.
         for front_end in [FrontEnd::British, FrontEnd::Portuguese, FrontEnd::Spanish] {
@@ -1049,10 +1101,10 @@ mod tests {
     #[test]
     fn the_middle_of_a_token_has_no_marks_and_no_possessive() {
         for (t, m) in [("(Manim),", "Manim"), ("“Manim's”", "Manim"), ("Manim’s.", "Manim")] {
-            assert_eq!(middle(t), m);
+            assert_eq!(middle(t, FrontEnd::British), m);
         }
         for t in ["Node.js", "f(x)", "s", "*"] {
-            assert_eq!(middle(t), t);
+            assert_eq!(middle(t, FrontEnd::British), t);
         }
     }
 
