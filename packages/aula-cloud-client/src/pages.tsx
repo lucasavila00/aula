@@ -1,8 +1,8 @@
 // The pages of the web app: each shows the props that its route of the server gives
 // (src/web.ts). The home page shows each project as one panel, with one row for each playlist, and
 // its button New project opens the dialog that creates a project. The page of a project has tabs
-// for its published videos, its drafts and its history (the versions of main), and its code, builds
-// and deployments with code mode on. A video opens at its published link, in the player of its aula version. The git views of a draft and
+// for its published videos, its drafts and its history (the versions of main), and its code
+// and builds with code mode on. A video opens at its published link, in the player of its aula version. The git views of a draft and
 // of the code page are Cloudflare's Kumo block (kumo/artifacts/, copied in by
 // `npx @cloudflare/kumo add Artifacts`) and the hooks of @cloudflare/artifacts, which read the
 // server at /api/artifacts/. The playlist of videos is `Playlist` of aula-ui
@@ -49,7 +49,6 @@ import type {
   CodeProps,
   CommitProps,
   CommitsProps,
-  DeploymentsProps,
   ErrorProps,
   HistoryProps,
   PlaylistProps,
@@ -58,7 +57,6 @@ import type {
   BuildProps,
   BuildRow,
   ProjectBuildsProps,
-  ProjectDeploymentsProps,
   ProjectProps,
   Squashed,
   TopBarData,
@@ -310,9 +308,9 @@ function PageTabs<Id extends string>({
   );
 }
 
-type HomeTab = "projects" | "activity" | "builds" | "deployments";
+type HomeTab = "projects" | "activity" | "builds";
 
-/** The tabs of the home pages: Projects and Activity, then Builds and Deployments with code mode on. */
+/** The tabs of the home pages: Projects and Activity, then Builds with code mode on. */
 function HomeTabs({
   capabilities,
   codeMode,
@@ -326,16 +324,13 @@ function HomeTabs({
     { id: "projects", link: { to: "/" }, label: "Projects" },
     { id: "activity", link: { to: "/activity" }, label: "Activity" },
   ];
-  const codeTabs: TabItem<HomeTab>[] = [
-    { id: "builds", link: { to: "/builds" }, label: "Builds" },
-    { id: "deployments", link: { to: "/deployments" }, label: "Deployments" },
-  ];
+  const codeTabs: TabItem<HomeTab>[] = [{ id: "builds", link: { to: "/builds" }, label: "Builds" }];
   // The tab of this page stays when a person turns code mode off on it.
   tabs.push(...codeTabs.filter(({ id }) => codeMode || id === current));
   return <PageTabs capabilities={capabilities} label="Home tabs" current={current} tabs={tabs} />;
 }
 
-type ProjectTab = "videos" | "code" | "branches" | "builds" | "deployments" | "history";
+type ProjectTab = "videos" | "code" | "branches" | "builds" | "history";
 
 /** A page of the app: the top bar, then the page on its grey background. */
 function Shell({
@@ -364,7 +359,7 @@ function Shell({
 }
 
 /** A tab of a project: the name of the project with its counts and its menu, its tabs (Videos, Drafts
- * and History, then Code, Builds and Deployments with code mode on), then the content of the tab. */
+ * and History, then Code and Builds with code mode on), then the content of the tab. */
 function ProjectShell({
   capabilities,
   bar,
@@ -392,7 +387,6 @@ function ProjectShell({
   const codeTabs: TabItem<ProjectTab>[] = [
     { id: "code", link: { to: "/projects/{address}/tree", params }, label: "Code" },
     { id: "builds", link: { to: "/projects/{address}/builds", params }, label: "Builds" },
-    { id: "deployments", link: { to: "/projects/{address}/deployments", params }, label: "Deployments" },
   ];
   // The tab of this page stays when a person turns code mode off on it.
   tabs.push(...codeTabs.filter(({ id }) => bar.codeMode || id === tab));
@@ -1565,11 +1559,8 @@ export function Commit({
   );
 }
 
-/** A build row of a plain list: a deployment row also names its draft from the version of main. */
-type ListedBuild = BuildRow & { readonly draft?: string | null | undefined };
-
-/** The plain table of builds, newest first: state, project (not on a page of one project), draft,
- * commit and time. On a phone, the project and the commit are under the draft. A row opens the page
+/** The plain table of builds, newest first: state, project (not on a page of one project), draft (with
+ * the version that it published), commit and time. On a phone, the project and the commit are under the draft. A row opens the page
  * of its build. */
 function BuildsTable({
   capabilities,
@@ -1578,7 +1569,7 @@ function BuildsTable({
   empty,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly builds: readonly ListedBuild[];
+  readonly builds: readonly BuildRow[];
   readonly showProject: boolean;
   readonly empty: { readonly title: string; readonly description: string };
 }) {
@@ -1618,6 +1609,12 @@ function BuildsTable({
                 {showProject && <Table.Cell className="upto640:hidden">{build.projectName}</Table.Cell>}
                 <Table.Cell>
                   <span className="wrap-anywhere">{build.draft ?? build.branch}</span>
+                  {build.version != null && (
+                    <span className="text-kumo-subtle">
+                      {" · "}
+                      <span className="whitespace-nowrap">version {String(build.version)}</span>
+                    </span>
+                  )}
                   <span className="hidden text-kumo-subtle upto640:block">
                     {showProject && <span className="block">{build.projectName}</span>}
                     {commit}
@@ -1712,46 +1709,6 @@ export function ProjectBuilds({
         builds={builds}
         showProject={false}
         empty={{ title: "No build yet", description: "A push to a draft starts a build." }}
-      />
-    </ProjectShell>
-  );
-}
-
-/** The global page of the deployments: the builds of main (one for each publish), newest
- * first. */
-export function Deployments({
-  capabilities,
-  bar,
-  deployments,
-}: DeploymentsProps & { readonly capabilities: Capabilities<CloudShellCapability> }): ReactNode {
-  return (
-    <Shell capabilities={capabilities} bar={bar}>
-      <PageHeader title="Deployments" />
-      <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="deployments" />
-      <BuildsTable
-        capabilities={capabilities}
-        builds={deployments}
-        showProject={true}
-        empty={{ title: "No deployment yet", description: "Publish a draft to make a deployment." }}
-      />
-    </Shell>
-  );
-}
-
-/** The page of the deployments of one project. */
-export function ProjectDeployments({
-  capabilities,
-  bar,
-  project,
-  deployments,
-}: ProjectDeploymentsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  return (
-    <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="deployments">
-      <BuildsTable
-        capabilities={capabilities}
-        builds={deployments}
-        showProject={false}
-        empty={{ title: "No deployment yet", description: "Publish a draft to make a deployment." }}
       />
     </ProjectShell>
   );
@@ -2257,8 +2214,6 @@ export const pages = {
   Commit,
   Builds,
   ProjectBuilds,
-  Deployments,
-  ProjectDeployments,
   Activity,
   Build,
   History,

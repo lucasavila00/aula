@@ -1882,7 +1882,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const tabs = page.getByRole("tablist", { name: "Project tabs" });
     await expect(tabs.getByRole("tab", { name: "Code", exact: true })).toHaveCount(0);
     await expect(tabs.getByRole("tab", { name: "Builds", exact: true })).toHaveCount(0);
-    await expect(tabs.getByRole("tab", { name: "Deployments", exact: true })).toHaveCount(0);
     await expect(tabs.getByRole("tab", { name: /^Drafts, \d+ open$/ })).toBeVisible();
     await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     await expect(page.getByRole("region", { name: "Code diff" })).toHaveCount(0);
@@ -2095,18 +2094,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.keyboard.press("Escape");
     await expect(page.getByRole("region", { name: "Builds", exact: true })).toBeVisible();
 
-    // The project page now has the Code, Builds and Deployments tabs too. The links of the top bar
+    // The project page now has the Code and Builds tabs too. The links of the top bar
     // are Inertia visits.
     await up.click();
     await page.waitForURL(`${APP}/projects/finance`);
     await expect(tabs.getByRole("tab", { name: "Code", exact: true })).toBeVisible();
     await expect(tabs.getByRole("tab", { name: "Builds", exact: true })).toBeVisible();
-    await expect(tabs.getByRole("tab", { name: "Deployments", exact: true })).toBeVisible();
     await bar.getByRole("link", { name: "Home", exact: true }).click();
     await page.waitForURL(`${APP}/`);
     const homeTabs = page.getByRole("tablist", { name: "Home tabs" });
     await expect(homeTabs.getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true");
-    await expect(homeTabs.getByRole("tab")).toHaveText(["Projects", "Activity", "Builds", "Deployments"]);
+    await expect(homeTabs.getByRole("tab")).toHaveText(["Projects", "Activity", "Builds"]);
     expect(loads).toBe(loaded);
   });
 
@@ -2226,6 +2224,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const failedRow = page.getByRole("row").filter({ hasText: broken.slice(0, 7) });
     await expect(failedRow).toContainText("failed");
     await expect(failedRow).not.toContainText("aula build");
+    // The build of a published version has the draft that it published and its number.
+    const publishedRow = page
+      .getByRole("row")
+      .filter({ hasText: "finance" })
+      .filter({ hasText: "maria/two-columns · version 1" });
+    await expect(publishedRow).toContainText("passed");
+    await expect(publishedRow.getByRole("link")).toHaveAttribute(
+      "href",
+      /^\/projects\/finance\/builds\/[0-9a-f]{40}\/1$/,
+    );
 
     // In code mode, the page of a failing build shows its step and its errors, and
     // the time of each step.
@@ -2272,28 +2280,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(versions.first()).toContainText("Version 1");
     await expect(versions.first()).toContainText("alice@example.com published it");
     await expect(versions.first()).toContainText("from the draft your first week");
-
-    // The Deployments page lists the builds of main (the publishes), newest first, with the
-    // draft of the version; a row opens its build page.
-    await page.goto(`${APP}/deployments`);
-    await expect(page.getByRole("columnheader")).toHaveText(["State", "Project", "Draft", "Commit", "Time"]);
-    const deployment = page
-      .getByRole("row")
-      .filter({ hasText: "finance" })
-      .filter({ hasText: "maria/two-columns" })
-      .first();
-    await expect(deployment).toContainText("passed");
-    const deploymentCommit = deployment.getByRole("link");
-    const deploymentHref = await deploymentCommit.getAttribute("href");
-    expect(deploymentHref).toMatch(/^\/projects\/finance\/builds\/[0-9a-f]{40}\/1$/);
-    await deploymentCommit.click();
-    await page.waitForURL(`${APP}${deploymentHref ?? ""}`);
-    await expect(page.getByText("passed", { exact: true }).first()).toBeVisible();
-    const financeDeployments = await fetch(`${APP}/projects/finance/deployments`, {
-      headers: { Cookie: `aula-session=${session}` },
-    });
-    expect(financeDeployments.status).toBe(200);
-    expect(await financeDeployments.text()).toContain('"address":"finance"');
   });
 
   await step(
