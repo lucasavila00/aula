@@ -18,7 +18,7 @@ Each command of the CLI stops when the three installed versions are different (A
 
 | Step | What it does |
 | --- | --- |
-| Check | The commit is in `main`, the tag is `v` and the version of the three packages, and GitHub has no release of the tag (`release-check.sh`). |
+| Check | The commit is in `main`, the tag is `v` and the version of the three packages, and the version is newer than each version on npm and each GitHub release. ghcr.io has no image of it (`release-check.sh`). |
 | Programs | Builds the `aula` program on each system, packs it and starts it (`pack-program.sh`). |
 | Packages | Packs and checks the npm packages (`pack-check.sh`). |
 | Image build | Builds the image of aula-cloud, for Linux x64, as CI does (`pnpm build:cloud-image`). |
@@ -26,8 +26,16 @@ Each command of the CLI stops when the three installed versions are different (A
 | Image push | Pushes the image of aula-cloud to `ghcr.io/lucasavila00/aula-cloud:<version>`, with its build attestation. |
 | npm | Publishes the three packages with OIDC. |
 | Release | Publishes the draft. |
+| Last check | npm, GitHub and ghcr.io have this version, and npm has it from the commit of the tag (`release-versions-check.ts`). It tries again for about 7 minutes. |
 
 There is no dry run: fix a bad release with a new version. When a release stops after the draft, delete the draft. An image that a stopped release pushed can stay: no public release names it.
+
+### When the last check is red
+
+The release is public, but one place is different. The log names each difference.
+
+1. If the log shows a network error, or a place was only slow, run the failed job again.
+2. If a difference stays, make a new version. Do not move the tag, and do not publish the missing part by hand.
 
 ### The first image
 

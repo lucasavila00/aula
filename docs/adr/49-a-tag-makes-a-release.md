@@ -10,8 +10,9 @@ Nobody publishes a part of a release by hand: not to npm, and not on the GitHub 
 | --- | --- |
 | The tag is `v` and the version of the npm packages in its commit | The workflow checks it first. If it is wrong, nothing is published. |
 | The commit is in `main` | The same check. |
-| A version is released one time | The same check: GitHub must have no release of this tag. |
+| A version is released one time | The same check: the version must be newer than all that npm and GitHub have, and ghcr.io must not have it. |
 | The GitHub release is public only at the end | It is a draft until the npm packages are published. |
+| All places have the same version | The last job checks npm, GitHub and ghcr.io. |
 | A bad release is fixed with a new version | A pushed tag never moves, and is never used again. |
 
 The owner decides when to release. An agent pushes a tag only when the owner asks for that release.
