@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "@playwright/test";
 import { catalogVoice } from "aula-engine";
-import { press } from "../controls.ts";
+import { expectPlayingVoice, press } from "../controls.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { CATALOG } from "../hosts.ts";
@@ -125,6 +125,24 @@ test("the notice of a non-commercial voice shows in the picture and in the side 
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await settled(page);
   await expect.poll(() => bandColours(page), { timeout: 60_000 }).toBe(1);
+});
+
+// The sites of the languages can have one origin, and then they share the kept settings (#2794).
+test("a page in Spanish ignores a kept English voice: its own narrator speaks and shows, and the pick stays kept", async ({
+  page,
+}) => {
+  const kept = '{"_tag":"picked","narrator":"phonon/maeve"}';
+  await fakeNarrator(page, fastNarrators, 0);
+  await page.addInitScript((value) => {
+    localStorage.setItem("aula.narrator", value);
+  }, kept);
+  await page.goto(SITE);
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  const { name } = catalogVoice(CATALOG, "aula/dora-es");
+  await expectPlayingVoice(page, `voz ${name}`);
+  await press(page.locator("main .settings-button"));
+  await expect(page.locator('#settings-menu [data-item="narrator"]')).toContainText(name);
+  expect(await page.evaluate(() => localStorage.getItem("aula.narrator"))).toBe(kept);
 });
 
 // Spanish has the longest names of the views. The page uses the font of the system, and DejaVu Sans, a

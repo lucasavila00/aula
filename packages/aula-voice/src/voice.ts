@@ -48,7 +48,7 @@ export interface VoiceChoice {
 /** The voice that speaks a video with initial narrator `initial`, with the setting
  * `choice`: the picked voice, else the initial one. No other voice ever speaks in its place:
  * a page that cannot run a voice, or a voice that fails to load, is an error (#1315). The player
- * keeps a pick for each language and reads only a voice that speaks it (#1528). */
+ * reads a kept pick only when the page has that voice (#1528). */
 export function effectiveVoice(initial: string, choice: VoiceChoice): string {
   return choice.picked ?? initial;
 }
