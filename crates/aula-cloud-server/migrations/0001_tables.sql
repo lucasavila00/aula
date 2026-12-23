@@ -72,14 +72,18 @@ CREATE TABLE comments (
   "commit" TEXT NOT NULL,
   text TEXT NOT NULL,
   created_by TEXT NOT NULL,
+  -- 'web': the person wrote it on a page. 'mcp': their agent wrote it with a tool.
+  platform TEXT NOT NULL CHECK (platform IN ('web', 'mcp')),
   created_at TEXT NOT NULL,
   -- The person who closed it and why, or the commit of main of the version that closed it.
   closed_by TEXT,
   closed_text TEXT,
   closed_in TEXT,
-  closed_at TEXT
+  closed_at TEXT,
+  -- NULL for a comment that is not archived. No list shows an archived comment.
+  archived_at TEXT
 );
-CREATE INDEX comments_open ON comments (project) WHERE closed_at IS NULL;
+CREATE INDEX comments_open ON comments (project) WHERE closed_at IS NULL AND archived_at IS NULL;
 
 -- The comments that each draft fixes: its publish closes them.
 CREATE TABLE fixes (

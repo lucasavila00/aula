@@ -133,13 +133,15 @@ One row for each comment on a video. A row is never deleted.
 | `"commit"` | `TEXT` | No | The `<commit>` that the person watched: a published version. |
 | `text` | `TEXT` | No | What the person wrote. |
 | `created_by` | `TEXT` | No | The email of the person, or the subject from the identity provider. |
+| `platform` | `TEXT` | No | `web`: the person wrote it on a page. `mcp`: their agent wrote it with a tool. |
 | `created_at` | `TEXT` | No | The time of the comment, ISO 8601. |
 | `closed_by` | `TEXT` | Yes | The person who closed it. It is null when a publish closed it. |
 | `closed_text` | `TEXT` | Yes | Why the person closed it: their answer to the comment. It is null when a publish closed it, because the draft is then the answer. |
 | `closed_in` | `TEXT` | Yes | The commit of `main` of the version that closed it. It is null when a person closed it. |
 | `closed_at` | `TEXT` | Yes | The time of the close, ISO 8601. It is null while the comment is open. |
+| `archived_at` | `TEXT` | Yes | The time when an agent took back the comment that it wrote ([ADR 55](../adr/55-an-agent-can-undo-only-its-own-action.md)), ISO 8601. No page and no tool then shows the comment. It is null for each other comment. |
 
-Index `comments_open` on `project`, for the rows where `closed_at` is null.
+Index `comments_open` on `project`, for the rows where `closed_at` and `archived_at` are null.
 
 The database does not have the place where a comment shows. aula-cloud finds it each time, in the snapshot of the version that it shows:
 

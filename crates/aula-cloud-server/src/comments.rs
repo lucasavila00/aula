@@ -2,18 +2,19 @@
 //! finds the sentence in the version that it shows. `docs/contracts/stored-data.md` has the rules.
 //!
 //! A comment closes in two ways: a person closes it and writes why, or the publish of a draft that has it in
-//! its list.
+//! its list. An agent can also take back a comment that it wrote (`undo.rs`): no list then has it.
 
 use std::collections::{BTreeSet, HashMap};
+use std::fmt;
 
 use aula_cloud_contract::{Comment, CommentPlace, OpenComment};
 use aula_contract::{Snapshot, SnapshotVideo};
 use aula_git_server::{CommitId, DraftState};
-use aula_site::snapshot::{Place, find_paragraph, paragraph_at};
+use aula_site::snapshot::{Place, find_paragraph, paragraph_at, paragraphs};
 use sqlx::{Result, SqliteConnection};
 use uuid::Uuid;
 
-use crate::activity::{Action, Actor, OnVideo, record};
+use crate::activity::{Action, Actor, OnVideo, platform, record};
 use crate::answer::Failure;
 use crate::pages::view::Project;
 use crate::projects::ProjectId;
@@ -29,6 +30,7 @@ struct Row {
     sentence: String,
     text: String,
     created_by: String,
+    platform: String,
     created_at: String,
 }
 
@@ -44,7 +46,8 @@ impl Row {
 impl From<Row> for Comment {
     fn from(row: Row) -> Self {
         let Row { id, video, chapter, sentence, text, created_by, created_at, .. } = row;
-        Self { id, video, chapter, sentence, text, person: created_by, time: created_at }
+        let platform = platform(&row.platform);
+        Self { id, video, chapter, sentence, text, person: created_by, platform, time: created_at }
     }
 }
 
@@ -53,7 +56,7 @@ macro_rules! comments {
     ($end:literal, $($value:expr),+ $(,)?) => {
         sqlx::query_as!(
             Row,
-            "SELECT id, video, chapter, number, sentence, text, created_by, created_at FROM comments "
+            "SELECT id, video, chapter, number, sentence, text, created_by, platform, created_at FROM comments "
                 + $end,
             $($value),+
         )
@@ -67,7 +70,83 @@ pub struct NewComment<'a> {
     pub chapter: &'a str,
     pub number: usize,
     pub text: &'a str,
-    pub person: &'a str,
+    pub by: Actor<'a>,
+}
+
+/// How an agent names a sentence of a video.
+pub enum Named<'a> {
+    /// Words of the sentence.
+    Words(&'a str),
+    /// A time in the video, in seconds.
+    At(f64),
+}
+
+/// A sentence of a video.
+pub struct Sentence<'a> {
+    pub chapter: &'a str,
+    /// Its number in the chapter, from 1.
+    pub number: usize,
+    /// Its time in the video.
+    pub seconds: Option<f64>,
+    pub text: String,
+}
+
+impl fmt::Display for Sentence<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(seconds) = self.seconds {
+            write!(f, "{seconds:.1} s: ")?;
+        }
+        write!(f, "{:?}", self.text)
+    }
+}
+
+/// The one sentence of `video` that an agent names, or why there is none, with the sentences to choose from.
+pub fn sentence<'a>(
+    video: &'a SnapshotVideo,
+    named: &Named<'_>,
+) -> std::result::Result<Sentence<'a>, String> {
+    let starts = times(video);
+    let mut all: Vec<_> = paragraphs(video)
+        .into_iter()
+        .map(|(Place { chapter, number, seconds }, text)| Sentence {
+            chapter: &video.chapters[chapter].id,
+            number,
+            seconds: starts[chapter].zip(seconds).map(|(start, seconds)| start + seconds),
+            text,
+        })
+        .collect();
+    let choose = |why: &str, all: &[Sentence]| {
+        let lines: Vec<_> = all.iter().map(|one| format!("\n  {one}")).collect();
+        Err(format!(
+            "{why}: give words of only one of these sentences, or its time{}",
+            lines.concat()
+        ))
+    };
+    match named {
+        Named::Words(words) => {
+            let plain =
+                |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+            let words = plain(words);
+            let has = |one: &Sentence| plain(&one.text).contains(&words);
+            match all.iter().filter(|one| has(one)).count() {
+                0 => choose("no sentence of the video has these words", &all),
+                1 => Ok(all.swap_remove(all.iter().position(has).unwrap_or_default())),
+                _ => {
+                    all.retain(has);
+                    choose("more than one sentence of the video has these words", &all)
+                }
+            }
+        }
+        Named::At(at) => {
+            // The agent reads the times with one decimal.
+            let started = |one: &Sentence| one.seconds.is_some_and(|start| start <= at + 0.05);
+            let ended = starts.last().copied().flatten().is_some_and(|end| *at > end);
+            match all.iter().rposition(started).filter(|_| !ended) {
+                Some(index) => Ok(all.swap_remove(index)),
+                None => choose("the narrator says no sentence at this time", &all),
+            }
+        }
+    }
 }
 
 /// Why the list of the draft `branch` cannot change.
@@ -88,7 +167,7 @@ pub async fn close_fixed(
 ) -> Result<()> {
     sqlx::query!(
         "UPDATE comments SET closed_in = ?3, closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE closed_at IS NULL
+         WHERE closed_at IS NULL AND archived_at IS NULL
            AND id IN (SELECT comment FROM fixes WHERE project = ?1 AND branch = ?2)",
         project,
         draft,
@@ -101,9 +180,12 @@ pub async fn close_fixed(
 
 impl Server {
     async fn open_rows(&self, project: &ProjectId) -> Result<Vec<Row>> {
-        comments!("WHERE project = ? AND closed_at IS NULL ORDER BY created_at, id", project)
-            .fetch_all(&self.database)
-            .await
+        let rows = comments!(
+            "WHERE project = ? AND closed_at IS NULL AND archived_at IS NULL
+             ORDER BY created_at, id",
+            project,
+        );
+        rows.fetch_all(&self.database).await
     }
 
     /// The open comments of a project, the oldest first, with their places in `snapshot`.
@@ -163,6 +245,7 @@ impl Server {
     pub async fn fixes(&self, project: &ProjectId, branch: &str) -> Result<Vec<Comment>> {
         let rows = comments!(
             "WHERE id IN (SELECT comment FROM fixes WHERE project = ? AND branch = ?)
+               AND archived_at IS NULL
              ORDER BY created_at, id",
             project,
             branch,
@@ -195,26 +278,28 @@ impl Server {
         Ok(rows.into_iter().map(Comment::from).collect())
     }
 
-    /// Writes a comment on a sentence of the build of a commit. `false` when the commit has no such sentence.
+    /// Writes a comment on a sentence of the build of a commit, and gives its id. `None` when the commit has
+    /// no such sentence.
     pub async fn write_comment(
         &self,
         project: &Project,
         comment: NewComment<'_>,
-    ) -> Result<bool, Failure> {
-        let NewComment { commit, video, chapter, number, text, person } = comment;
+    ) -> Result<Option<String>, Failure> {
+        let NewComment { commit, video, chapter, number, text, by } = comment;
         let commit = commit.as_str();
         let snapshot = self.snapshot(&project.id, commit).await?;
         let found = snapshot.and_then(|snapshot| {
             let video = snapshot.videos.into_iter().find(|one| one.id == video)?;
             Some((paragraph_at(&video, chapter, number)?, video.title))
         });
-        let Some((sentence, video_title)) = found else { return Ok(false) };
+        let Some((sentence, video_title)) = found else { return Ok(None) };
+        let platform = by.column();
         let (id, number) = (Uuid::new_v4().to_string(), i64::try_from(number)?);
         let mut change = self.database.begin().await?;
         sqlx::query!(
             r#"INSERT INTO comments
-                 (id, project, video, chapter, number, sentence, "commit", text, created_by, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"#,
+                 (id, project, video, chapter, number, sentence, "commit", text, created_by, platform, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"#,
             id,
             project.id,
             video,
@@ -223,14 +308,15 @@ impl Server {
             sentence,
             commit,
             text,
-            person,
+            by.person,
+            platform,
         )
         .execute(&mut *change)
         .await?;
         let created = Action::CommentCreated(on_video(project, video, video_title, &id));
-        record(&mut change, Actor::web(person), &created).await?;
+        record(&mut change, by, &created).await?;
         change.commit().await?;
-        Ok(true)
+        Ok(Some(id))
     }
 
     /// Closes a comment of a project. `text` is why `person` closes it. A comment that is closed does not change.
@@ -247,15 +333,11 @@ impl Server {
             project.id,
         );
         let Some(comment) = comment.fetch_optional(&self.database).await? else { return Ok(()) };
-        let snapshot = self.snapshot(&project.id, &comment.commit).await?;
-        let mut videos = snapshot.into_iter().flat_map(|snapshot| snapshot.videos);
-        let video = videos.find(|one| one.id == comment.video);
-        // A commit whose files are gone has no title.
-        let title = video.map_or_else(|| comment.video.clone(), |video| video.title);
+        let on = self.on_comment(project, id, &comment.video, &comment.commit).await?;
         let mut change = self.database.begin().await?;
         let closed = sqlx::query!(
             "UPDATE comments SET closed_by = ?, closed_text = ?, closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-             WHERE id = ? AND project = ? AND closed_at IS NULL",
+             WHERE id = ? AND project = ? AND closed_at IS NULL AND archived_at IS NULL",
             person,
             text,
             id,
@@ -264,14 +346,27 @@ impl Server {
         .execute(&mut *change)
         .await?;
         if closed.rows_affected() > 0 {
-            let closed = Action::CommentClosed {
-                on: on_video(project, &comment.video, title, id),
-                closed_text: text.to_owned(),
-            };
+            let closed = Action::CommentClosed { on, closed_text: text.to_owned() };
             record(&mut change, Actor::web(person), &closed).await?;
         }
         change.commit().await?;
         Ok(())
+    }
+
+    /// The comment `id` of an action, with the title that its video had in `commit`.
+    pub async fn on_comment(
+        &self,
+        project: &Project,
+        id: &str,
+        video: &str,
+        commit: &str,
+    ) -> Result<OnVideo, Failure> {
+        let snapshot = self.snapshot(&project.id, commit).await?;
+        let mut videos = snapshot.into_iter().flat_map(|snapshot| snapshot.videos);
+        let found = videos.find(|one| one.id == video);
+        // A commit whose files are gone has no title.
+        let title = found.map_or_else(|| video.to_owned(), |found| found.title);
+        Ok(on_video(project, video, title, id))
     }
 
     /// Gives the draft `branch` the list `ids`. The first id that is not a comment of the project stops it:
@@ -317,7 +412,8 @@ async fn add_fix(
 ) -> Result<bool> {
     let added = sqlx::query!(
         "INSERT INTO fixes (project, branch, comment)
-         SELECT ?1, ?2, id FROM comments WHERE id = ?3 AND project = ?1 ON CONFLICT DO NOTHING",
+         SELECT ?1, ?2, id FROM comments
+           WHERE id = ?3 AND project = ?1 AND archived_at IS NULL ON CONFLICT DO NOTHING",
         project,
         branch,
         id,
