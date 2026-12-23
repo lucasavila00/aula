@@ -11,6 +11,7 @@ import type {
   ChapterChange,
   Changes,
   HistoryProps,
+  Info,
   BuildRow,
   ProjectHead,
   RepositoryProps,
@@ -421,7 +422,6 @@ const changesWith = (linkOf: (id: string) => string): Changes => {
     };
   };
   return {
-    aula: null,
     many: false,
     videos: videosOf(HEAD, TIME, linkOf).videos.map(({ id, title, link, seconds, chapters }) => ({
       id,
@@ -461,8 +461,14 @@ const squashed = [{ commit: HEAD, subject: DRAFT }];
 /** The base of the draft and of version 3. */
 const VERSION_2: BranchProps["base"] = { kind: "version", number: 2, commit: BASE };
 
+const INFO: Info = {
+  aula: "0.43.2",
+  voices: [{ videos: [VIDEO_TITLE], narrator: "aula/george", others: ["aula/dora"] }],
+};
+
 /** The draft page, ready to publish: it opens on Changes. */
 export const draft: BranchProps = {
+  info: INFO,
   ...inProject(draftsHref),
   name: DRAFT,
   branch: BRANCH,
@@ -521,7 +527,6 @@ const version3: Version = {
   source: HEAD,
   base: BASE,
   publishedBy: ANA,
-  aula: "0.46.0",
   squashed,
   date: PUBLISHED,
   commit: VERSION_3,
@@ -529,6 +534,7 @@ const version3: Version = {
 const changes = changesWith(videoLink);
 
 export const version: VersionProps = {
+  info: INFO,
   ...inProject(historyHref),
   version: version3,
   draftName: DRAFT,

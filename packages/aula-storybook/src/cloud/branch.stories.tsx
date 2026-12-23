@@ -2,7 +2,7 @@
 // install (real.ts); the Derived stories are the same draft before Publish (8 commits), building and
 // failed. The other stories (fixtures.ts, with code mode on) are the states that the
 // live install does not have: no video, long names, a stopped build (with the videos of an older
-// passed build), a commit with no build, a refused Publish, an older aula, and each case of the
+// passed build), a commit with no build, a refused Publish, and each case of the
 // changes section. The page opens on the Changes tab; most stories click the Videos tab. The Design
 // stories are the frames of the design of #2410.
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -20,7 +20,6 @@ import {
   branchChangesWholeAndRemoved,
   branchNoChange,
   branchNotBuilt,
-  branchOlderAula,
   branchPublishRefused,
   branchStopped,
   branchWarnings,
@@ -71,7 +70,22 @@ export const RenameOpen: Story = {
     await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
   },
 };
-/** A closed draft: Rename is its only other action, so it is a button. */
+/** The menu of the draft. */
+export const MenuOpen: Story = {
+  args: realDraftPassed,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: `More about ${realDraftPassed.name}` }));
+  },
+};
+/** The dialog of Info, from the menu of the draft. */
+export const InfoOpen: Story = {
+  args: branchChanges,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: `More about ${branchChanges.name}` }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Info" }));
+  },
+};
+/** A closed draft: its menu has no Close. */
 export const Closed: Story = { args: branchClosed };
 export const DerivedBuilding: Story = { args: realDraftBuilding, play: showVideos };
 export const DerivedFailed: Story = { args: realDraftFailed, play: showVideos };
@@ -80,7 +94,6 @@ export const LongNames: Story = { args: branchLongNames, play: showVideos };
 export const Stopped: Story = { args: branchStopped, play: showVideos };
 export const NotBuilt: Story = { args: branchNotBuilt, play: showVideos };
 export const PublishRefused: Story = { args: branchPublishRefused, play: showVideos };
-export const OlderAula: Story = { args: branchOlderAula, play: showVideos };
 export const Changes: Story = { args: branchChanges };
 export const FirstVersion: Story = { args: branchFirstVersion };
 export const ChangesCodeMode: Story = { args: branchChangesCodeMode };

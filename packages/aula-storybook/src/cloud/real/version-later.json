@@ -27,7 +27,6 @@
     "draft": "lucas-narration-1221",
     "source": "4d1e8b0c72a95f3e6b10d4c8a2f7e93b5c06d1a4",
     "publishedBy": "lucas@example.com",
-    "aula": "0.43.0",
     "squashed": [
       {
         "commit": "4d1e8b0c72a95f3e6b10d4c8a2f7e93b5c06d1a4",
@@ -37,8 +36,11 @@
     "date": "2026-12-21T10:12:40.000Z",
     "commit": "e2a7c41b98d03f65a1c27e8b4d90f3a6c5b18e72"
   },
+  "info": {
+    "aula": "0.43.0",
+    "voices": [{ "videos": ["What is aula-cloud?"], "narrator": "aula/george", "others": [] }]
+  },
   "changes": {
-    "aula": null,
     "many": false,
     "videos": [
       {
