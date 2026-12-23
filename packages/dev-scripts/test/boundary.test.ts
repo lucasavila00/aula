@@ -42,7 +42,6 @@ const LAYERS: Readonly<Record<string, Layer>> = {
   "packages/aula-cli": "shell",
   "packages/aula-player": "shell",
   "packages/aula-cloud-client": "shell",
-  "packages/aula-cloud-core": "core",
   "packages/aula-homepage": "shell",
   "packages/aula": "core",
   "packages/aula-engine": "core",
@@ -107,13 +106,21 @@ test("imports go down only: shells import core, core imports only core, nothing 
   expect(bad).toEqual([]);
 });
 
+/** Whether the package `folder` is of aula-cloud. */
+const ofCloud = (folder: string): boolean => folder.startsWith("packages/aula-cloud");
+
+test("aula-cloud builds on aula: only its packages and the tooling import a package of aula-cloud", () => {
+  const bad = EDGES.filter(({ from, to }) => ofCloud(to) && !ofCloud(from) && LAYERS[from] !== "tooling");
+  expect(bad.map(({ where }) => where)).toEqual([]);
+});
+
 test("the check sees the imports of the packages", () => {
   // A guard against a check that passes because it reads nothing.
   const all = EDGES.map(({ from, to }) => `${from} -> ${to}`);
   expect(all).toContain("packages/aula-cli -> packages/aula-voice");
   expect(all).toContain("packages/aula-cli -> packages/aula-video");
   expect(all).toContain("packages/aula-player -> packages/aula-project");
-  expect(all).toContain("packages/aula-cloud-client -> packages/aula-cloud-core");
+  expect(all).toContain("packages/aula-cloud-client -> packages/aula-engine");
   expect(all).toContain("fixtures -> examples/example-kit");
 });
 

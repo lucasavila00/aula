@@ -1,4 +1,0 @@
-{
-  "parser": "./src/generated/contract.ts",
-  "outputDir": "./generated/contract"
-}

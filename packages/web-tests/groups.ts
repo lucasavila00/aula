@@ -35,8 +35,8 @@ export const runsIn = (file: string, browser: Browser): boolean =>
  * bundles the player. */
 const PLAYER = ["packages/aula-cli", "fixtures"];
 
-/** The packages of the cloud group: the web app of the server and what it shows. A crate runs all the groups. */
-const CLOUD = ["packages/aula-cloud-client", "packages/aula-cloud-core"];
+/** The packages of the cloud group: the web app of the server. A crate runs all the groups. */
+const CLOUD = ["packages/aula-cloud-client"];
 
 export type Group = {
   name: string;
