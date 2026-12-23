@@ -514,6 +514,7 @@ dependencies = [
 name = "aula-voice-g2p"
 version = "0.1.0"
 dependencies = [
+ "aula-bench",
  "aula-kernels",
  "fancy-regex",
  "libm",

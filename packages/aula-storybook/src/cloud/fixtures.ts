@@ -547,6 +547,8 @@ const draftHead = (repository: string, branch: string, commit: string) => ({
     { commit, subject: "Add the docs page and its screenshots" },
   ],
 });
+/** The base of the drafts of demo-videos. */
+const VERSION_3: BranchProps["base"] = { kind: "version", number: 3, commit: DEMO_MAIN };
 export const branchEmptyWriter: BranchProps = {
   ...page(inDrafts("demo-videos")),
   ...draftHead("demo-videos", "feature/add-docs", DEMO_FEATURE),
@@ -559,7 +561,7 @@ export const branchEmptyWriter: BranchProps = {
   state: "open",
   name: "Add the docs page and its screenshots",
   changes: null,
-  changesFrom: "version 3",
+  base: VERSION_3,
   refused: null,
 };
 const branchTypicalWriter: BranchProps = {
@@ -574,7 +576,7 @@ const branchTypicalWriter: BranchProps = {
   state: "open",
   name: "Add the docs page and its screenshots",
   changes: null,
-  changesFrom: "version 3",
+  base: VERSION_3,
   refused: null,
 };
 export const branchLongNames: BranchProps = {
@@ -600,7 +602,7 @@ export const branchLongNames: BranchProps = {
   state: "open",
   name: "Add the docs page and its screenshots",
   changes: null,
-  changesFrom: "version 3",
+  base: VERSION_3,
   refused: null,
 };
 /** A draft whose build stopped: the cause is the install, and Retry builds it. */
@@ -648,13 +650,12 @@ export const branchPublishRefused: BranchProps = {
   state: "open",
   name: "Add the docs page and its screenshots",
   changes: null,
-  changesFrom: "version 3",
-  refused: "publish refused: main moved: merge main into the draft, then review the new diff",
+  base: VERSION_3,
+  refused: "Publish refused: main moved: merge main into the draft, then review the new diff",
 };
 
 // The changes of a version: each case of the section.
 const scriptChanges: Changes = {
-  base: DEMO_MAIN,
   aula: null,
   many: false,
   videos: [
@@ -801,7 +802,6 @@ const scriptChanges: Changes = {
   ],
 };
 const firstVersionChanges: Changes = {
-  base: null,
   aula: null,
   many: false,
   videos: scriptChanges.videos
@@ -823,7 +823,6 @@ const firstVersionChanges: Changes = {
     })),
 };
 const otherChanges: Changes = {
-  base: DEMO_MAIN,
   aula: { from: "0.40.0", to: "0.41.0" },
   many: true,
   videos: [
@@ -885,7 +884,6 @@ const otherChanges: Changes = {
   ],
 };
 const noChanges: Changes = {
-  base: DEMO_MAIN,
   aula: null,
   many: false,
   videos: scriptChanges.videos.filter((video) => video.state === "same"),
@@ -899,7 +897,7 @@ export const branchClosed: BranchProps = {
 };
 export const branchFirstVersion: BranchProps = {
   ...branchTypicalWriter,
-  changesFrom: null,
+  base: { kind: "first" },
   changes: firstVersionChanges,
 };
 export const branchChangesCodeMode: BranchProps = {
@@ -1018,6 +1016,7 @@ export const commitTypicalWriter: CommitProps = {
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
   changes: null,
+  base: VERSION_3,
   retryable: true,
   commit: {
     hash: DEMO_FEATURE,
@@ -1035,6 +1034,7 @@ export const commitFailedWriter: CommitProps = {
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
   changes: null,
+  base: VERSION_3,
   retryable: true,
   commit: {
     hash: DEMO_FEATURE,
@@ -1064,6 +1064,7 @@ export const commitBuildingWriter: CommitProps = {
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
   changes: null,
+  base: VERSION_3,
   retryable: false,
   commit: {
     hash: DEMO_FEATURE,
@@ -1087,6 +1088,7 @@ export const commitCodeModeOff: CommitProps = {
   name: "Add the docs page and its screenshots",
   branch: "feature/add-docs",
   changes: null,
+  base: VERSION_3,
   retryable: true,
   commit: {
     hash: DEMO_FEATURE,
@@ -1107,6 +1109,7 @@ export const commitLongNames: CommitProps = {
   name: "Add the docs page and its screenshots",
   branch: longBranchName,
   changes: null,
+  base: VERSION_3,
   retryable: true,
   commit: {
     hash: LONG_FEATURE,
@@ -1122,7 +1125,7 @@ export const commitLongNames: CommitProps = {
 // The Code page.
 export const codeEmptyWriter: CodeProps = {
   ...tabOf("empty-repo", NOTHING_PUBLISHED),
-  location: { repo: "empty-repo", ref: "main" },
+  location: null,
 };
 export const codeTreeWriter: CodeProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
@@ -1196,7 +1199,7 @@ const typicalBuildDetail = (state: "passed" | "failed" | "running", project: str
     videos: state === "passed" ? [videoLink("intro", "Introducing the video catalog")] : [],
     steps:
       state === "running"
-        ? null
+        ? []
         : state === "failed"
           ? [
               { step: "wait", ms: 2000 },
@@ -1470,21 +1473,21 @@ export const versionTypicalWriter: VersionProps = {
   repository: "demo-videos",
   version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z", 2),
   draftName: "Add the doubling example",
-  check: passed,
   current: draftCurrent(DEMO_MAIN, [
     { id: "compound-interest", title: "Compound interest", chapters: ["The doubling example", "The formula"] },
   ]),
   changes: scriptChanges,
+  base: VERSION_3,
 };
 export const versionWholeAndRemoved: VersionProps = {
   ...versionTypicalWriter,
   version: version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z", 1),
   changes: otherChanges,
+  base: { kind: "version", number: 2, commit: DEMO_MAIN },
 };
 export const versionNoChange: VersionProps = { ...versionTypicalWriter, changes: noChanges };
 export const versionBuilding: VersionProps = {
   ...versionTypicalWriter,
-  check: building,
   current: null,
   changes: null,
 };
@@ -1553,6 +1556,7 @@ export const cardDraft: Card = {
   repository: "demo-videos",
   repositoryName: projectName("demo-videos"),
   drafts: ["Add the docs page and its screenshots"],
+  version: null,
 };
 export const cardOlderAula: Card = {
   ...cardDraft,
@@ -1662,7 +1666,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   videos: [],
   current: liquidityVideos(LIQUIDITY_HEAD, count, "2026-12-21T14:04:00Z"),
   changes: scriptChanges,
-  changesFrom: "version 2",
+  base: { kind: "version", number: 2, commit: DEMO_MAIN },
   refused: null,
 });
 const liquidityFailed = (codeMode: boolean): BranchProps => ({
@@ -1706,7 +1710,7 @@ export const designVersion: VersionProps = {
     commit: DEMO_MAIN,
   },
   draftName: LIQUIDITY,
-  check: passed,
   current: liquidityVideos(DEMO_MAIN, 3, "2026-12-21T15:02:00Z"),
   changes: scriptChanges,
+  base: { kind: "version", number: 2, commit: DEMO_MAIN },
 };

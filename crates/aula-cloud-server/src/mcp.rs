@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use aula_cloud_contract::{BuildState, BuildStep, ChangeState};
-use aula_git_server::{DraftState, RepositoryId, Version};
+use aula_git_server::{CommitId, DraftState, RepositoryId, Version};
 use aula_site::catalog;
 use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
@@ -27,7 +27,7 @@ use serde_json::{Map, Value, json};
 
 use crate::answer::Failure;
 use crate::oauth::Person;
-use crate::pages::changes::plural;
+use crate::pages::changes::{base_of, commit_of, plural};
 use crate::pages::drafts::draft_href;
 use crate::pages::view::{Project, is_behind, reading};
 use crate::records::{Build, clean_name, current, name_of};
@@ -306,15 +306,15 @@ impl Tools {
             let mut ended = 0;
             for (branch, commit) in project.refs.branches() {
                 if branch == "main" {
-                    let state = self.commit(&project, &versions, commit.as_str(), false).await?;
+                    let state = self.commit(&project, &versions, commit, false).await?;
                     lines.push(format!("  main @{commit}: {state}"));
                     continue;
                 }
-                if reading(|| project.refs.state(&versions, branch, commit)) != DraftState::Open {
+                if project.refs.state(branch, commit) != DraftState::Open {
                     ended += 1;
                     continue;
                 }
-                let state = self.commit(&project, &versions, commit.as_str(), true).await?;
+                let state = self.commit(&project, &versions, commit, true).await?;
                 lines.push(format!("  {} ({branch}) @{commit}: {state}", name_of(&drafts, branch)));
                 let page = draft_href(id.as_str(), branch);
                 lines.push(format!("    draft page: {}{page}", server.settings.app.url));
@@ -332,10 +332,10 @@ impl Tools {
         &self,
         project: &Project,
         versions: &[Version],
-        commit: &str,
+        at: &CommitId,
         draft: bool,
     ) -> Result<String, Failure> {
-        let server = &self.server;
+        let (server, commit) = (&self.server, at.as_str());
         let builds = server.builds_of(&project.id, commit).await?;
         let Some(shown) = current(&builds).or_else(|| builds.first()) else {
             return Ok("not built".to_owned());
@@ -353,9 +353,10 @@ impl Tools {
                 let app = &server.web_app.version;
                 write!(text, "\n    aula {} (the app is on {app})", site.aula)?;
             }
+            let base = base_of(project, versions, at)?;
             if draft
                 && let Some(changes) =
-                    server.changes(project, versions, commit, None, |_| None).await?
+                    server.changes(project, &base, commit, None, |_| None).await?
             {
                 let changed = |state| state != ChangeState::Same;
                 let videos = changes.videos.iter().filter(|video| changed(video.state)).count();
@@ -366,7 +367,7 @@ impl Tools {
                     "\n    changes {}, {} · base {}",
                     plural(videos, "video", "videos"),
                     plural(chapters, "chapter", "chapters"),
-                    changes.base.as_deref().unwrap_or("none"),
+                    commit_of(&base).unwrap_or("none"),
                 )?;
             }
             text + &steps + &warnings_of(result.as_ref(), draft)

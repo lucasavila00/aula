@@ -626,7 +626,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "The first push of a branch names the draft from the subject of its first new commit",
       "the title of the version is the draft's name",
       "A draft branch stays taken forever",
-      "Never rebase or force push",
+      "Never rebase or force push a branch that you pushed",
+      "After a publish, start a new draft from main",
       "retry a build that stopped or failed because of the install, not one whose video has errors",
       // What a repository must have.
       "aula.json at the top",
@@ -678,6 +679,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "not in the URL",
       "a force push",
       "One token per clone",
+      "after a publish, start a new draft from main",
     ]) {
       expect(description("remote")).toContain(phrase);
     }
@@ -688,6 +690,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       `each as "<name> (<id>)"`,
       "with its latest version (its number and title)",
       "A published or closed draft is not listed",
+      "A published draft takes no more commits: start a new draft from main",
       "older aula than this app",
       '"draft page: <link>"',
     ]) {
@@ -1565,7 +1568,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // A project with a draft and nothing published keeps the steps to its first video.
     await page.goto(`${APP}/projects/onboarding`);
-    await expect(page.getByRole("main")).toContainText("Nothing is published yet. Publish a draft to show its videos");
+    await expect(page.getByRole("main")).toContainText("Nothing is published yet.");
     await expect(page.getByRole("heading", { level: 2, name: "1. Connect Claude", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "2. Ask for a video", exact: true })).toBeVisible();
 
@@ -1633,7 +1636,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const draft = cards.nth(0);
     await expect(draft.getByRole("heading")).toHaveText("Two Columns");
     // The card shows the name of the draft and no id: no branch, no commit.
-    await expect(draft.locator("p").first()).toHaveText("finance · draft two columns");
+    await expect(draft.locator("p").first()).toHaveText("finance · version 1 · draft two columns");
     await expect(draft).not.toContainText(base.slice(0, 7));
     const open = draft.getByRole("link", { name: "Open in the app", exact: true });
     await expect(open).toHaveAttribute("href", link);
@@ -2003,7 +2006,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step(
-    "a published draft keeps its ref; a new push opens it again, and the next publish squashes only what is new",
+    "a push to a published draft is refused, and its commands make a new draft with only what is new",
     async () => {
       // The Drafts page lists every draft, in code mode with its id. The published draft is there, and the
       // archive keeps its head.
@@ -2015,19 +2018,36 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(refOf(work, "refs/heads/maria/two-columns")).toBe(base);
       expect(refOf(work, "refs/archive/maria/two-columns/published-1")).toBe(base);
       expect(await listed("finance", "maria/two-columns")).toBe("");
-      // A plain push of a new commit goes through the guard, and opens the draft again. It changes
-      // one cue: its build calls the model for that cue only.
+      // A push of a new commit changes nothing, and git shows the commands that make a new draft. The
+      // commit changes one cue: the build of the new draft calls the model for that cue only.
       gitOk(work, "switch", "maria/two-columns");
       const calls = cloud.speechCalls.length;
       await edit(CHAPTER, "say`the gap between them is equity.`", "say`the gap between them is the equity.`");
       await writeFile(join(work, "review.txt"), "a newer version\n");
       gitOk(work, "add", "review.txt", CHAPTER);
       gitOk(work, "commit", "-m", "a newer version");
-      gitOk(work, "push", "origin", "maria/two-columns");
+      const abbreviated = (commit: string) => gitOk(work, "rev-parse", "--short", commit);
+      const commands = [
+        "git fetch origin",
+        `git switch -c maria/two-columns-2 ${abbreviated("HEAD")}`,
+        `git rebase --onto origin/main ${abbreviated(base)}`,
+        "git push origin maria/two-columns-2",
+      ].join("\n");
+      const buildIds = "SELECT id FROM builds ORDER BY id";
+      const buildsBefore = await local.rows(buildIds);
+      const refused = git(work, "push", "origin", "maria/two-columns");
+      expect(refused.status).not.toBe(0);
+      expect(refused.output).toContain(
+        `(the draft maria/two-columns is published as version 1, so it takes no more commits. Put your new commits in a new draft:\n${commands}\n)`,
+      );
+      expect(refOf(work, "refs/heads/maria/two-columns")).toBe(base);
+      expect(await local.rows(buildIds)).toEqual(buildsBefore);
+      expect(await listed("finance", "maria/two-columns")).toBe("");
+      gitShellOk(work, `set -e\n${commands}`);
       const newer = gitOk(work, "rev-parse", "HEAD");
       // The draft page shows its banner while the build runs, with Publish disabled, and reloads its
       // data until the build passes. The site of the draft lists its videos.
-      await page.goto(`${APP}/projects/finance/drafts/maria/two-columns`);
+      await page.goto(`${APP}/projects/finance/drafts/maria/two-columns-2`);
       const building = page.getByRole("link", { name: "Building the newest push", exact: true });
       await expect(building).toBeVisible();
       await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
@@ -2042,7 +2062,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect
         .poll(
           async () => {
-            const line = (await listed("finance", "maria/two-columns")).split("\n")[0] ?? "";
+            const line = (await listed("finance", "maria/two-columns-2")).split("\n")[0] ?? "";
             return line.includes(": building") ? "" : line;
           },
           { timeout: 180_000, intervals: [2000] },
@@ -2052,21 +2072,21 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(made.length).toBeGreaterThan(0);
       expect(made.filter(({ text }) => !text.includes("the gap between them is the equity."))).toEqual([]);
       const previous = main();
-      expect(await listed("finance", "maria/two-columns")).toContain(`base ${previous}`);
-      const newerDraft = { repository: "finance", branch: "maria/two-columns", commit: newer };
+      expect(await listed("finance", "maria/two-columns-2")).toContain(`base ${previous}`);
+      const newerDraft = { repository: "finance", branch: "maria/two-columns-2", commit: newer };
       expect(await publishAs(session, { ...newerDraft, base: previous })).toBeNull();
       const secondVersion = mainVersion(work);
       expect(secondVersion.parents).toEqual([previous]);
       expect(tree(work, secondVersion.commit)).toBe(tree(work, newer));
       const lines = secondVersion.message.split("\n");
-      expect(lines[0]).toBe("two columns");
+      expect(lines[0]).toBe("a newer version");
       expect(lines).toContain(`Source: ${newer}`);
       expect(lines).toContain(`Base: ${previous}`);
       expect(lines.filter((line) => line.startsWith("Squashed: "))).toEqual([`Squashed: ${newer} a newer version`]);
-      expect(refOf(work, "refs/archive/maria/two-columns/published-2")).toBe(newer);
-      // Nothing new: a publish of the same commit again is refused.
+      expect(refOf(work, "refs/archive/maria/two-columns-2/published-2")).toBe(newer);
+      // A second publish of the draft is refused.
       expect(await publishAs(session, { ...newerDraft, base: secondVersion.commit })).toContain(
-        "has nothing new to publish: version 2 has it",
+        "the draft is published as version 2",
       );
     },
   );
@@ -2742,7 +2762,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const versions = page.getByRole("list", { name: "Versions" }).getByRole("listitem");
       await expect(versions).toHaveCount(3);
       await expect(versions.nth(0)).toContainText(/Version 3.*from the draft Bob's title/s);
-      await expect(versions.nth(1)).toContainText(/Version 2.*from the draft two columns/s);
+      await expect(versions.nth(1)).toContainText(/Version 2.*from the draft a newer version/s);
       await expect(versions.nth(2)).toContainText(/Version 1.*from the draft two columns/s);
       await versions.nth(1).getByRole("link").click();
       await page.waitForURL(`${APP}/projects/finance/history/2`);

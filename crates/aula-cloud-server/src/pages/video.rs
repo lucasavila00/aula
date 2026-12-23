@@ -47,7 +47,7 @@ pub async fn video(
 
     let bar = if commit.is_some() && build.branch != "main" {
         let state = match project.refs.branch(&build.branch) {
-            Some(head) => state_of(&project, &project.versions()?, &build.branch, head),
+            Some(head) => state_of(&project, &build.branch, head),
             None => return Err(no_video()),
         };
         let href = draft_href(repository, &build.branch);

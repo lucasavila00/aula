@@ -8,7 +8,7 @@ import { useState, type ReactNode } from "react";
 import { Icon } from "aula-ui/icon";
 import { Link } from "aula-inertia/react";
 
-import type { ChapterChange, Changes, Check, ParagraphChange, VideoChange } from "./generated/contract.ts";
+import type { Base, ChapterChange, Changes, ParagraphChange, VideoChange } from "./generated/contract.ts";
 import { changesLine, clockOf, plural, videoRowLine } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { pageLink } from "./links.ts";
@@ -30,8 +30,16 @@ const BADGE: { readonly [State in VideoChange["state"]]: "success" | "error" | "
 
 const short = (hash: string | null | undefined): string => (hash == null ? "—" : hash.slice(0, 7));
 
-/** The heading of the changes of a first version: there is no version to compare it with. */
-export const FIRST_VERSION = "The first version";
+/** The heading of the changes from a base. */
+export const changesHeading = (base: Base): string =>
+  base.kind === "version"
+    ? `Changes from ${versionName(base)}`
+    : base.kind === "first"
+      ? "The first version"
+      : "Changes";
+
+/** The name of the version of a base. */
+export const versionName = (base: Base & { readonly kind: "version" }): string => `version ${String(base.number)}`;
 
 /** The list of videos of the changes. */
 const VIDEO_LIST = `flex flex-col overflow-hidden rounded-lg ${SURFACE}`;
@@ -150,7 +158,11 @@ function Paragraphs({
     rows.push(<Paragraph key={at} capabilities={capabilities} paragraph={paragraph} />);
     at += 1;
   }
-  return <div className="flex flex-col gap-2">{rows}</div>;
+  return rows.length === 0 ? (
+    <p className="text-kumo-subtle">This chapter has no narration.</p>
+  ) : (
+    <div className="flex flex-col gap-2">{rows}</div>
+  );
 }
 
 function ChapterMarks({ chapter, many }: { chapter: ChapterChange; many: boolean }) {
@@ -267,11 +279,7 @@ function VideoBody({
           )}
         </p>
       )}
-      <ul className="flex flex-col">
-        {video.chapters.map((chapter) => (
-          <Chapter key={chapter.id} capabilities={capabilities} chapter={chapter} codeMode={codeMode} many={many} />
-        ))}
-      </ul>
+      <VideoChapterChanges capabilities={capabilities} video={video} codeMode={codeMode} many={many} />
     </div>
   );
 }
@@ -329,7 +337,7 @@ function VideoRow({
   );
 }
 
-/** The chapters of one video, as the one-video page shows them. */
+/** The chapters of one video that changed. */
 export function VideoChapterChanges({
   capabilities,
   video,
@@ -341,7 +349,9 @@ export function VideoChapterChanges({
   codeMode: boolean;
   many: boolean;
 }) {
-  return (
+  return video.chapters.length === 0 ? (
+    <p className="text-kumo-subtle">No chapter changed.</p>
+  ) : (
     <ul className="flex flex-col">
       {video.chapters.map((chapter) => (
         <Chapter key={chapter.id} capabilities={capabilities} chapter={chapter} codeMode={codeMode} many={many} />
@@ -350,22 +360,20 @@ export function VideoChapterChanges({
   );
 }
 
-/** What a version changes from its base: `base` names it (with code mode on, its commit shows), and
- * it is null for a first version. A build that runs or failed has one line. */
+/** What a version changes from its base (with code mode on, the commit of the base shows), or one
+ * line while there are no changes to show. */
 export function VideoChanges({
   capabilities,
   changes,
-  check,
   codeMode,
   base,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
   changes: Changes | null | undefined;
-  check: Check;
   codeMode: boolean;
-  base: string | null | undefined;
+  base: Base;
 }) {
-  if (check.state !== "passed") {
+  if (changes == null) {
     return (
       <section aria-label="Changes" className="flex flex-col gap-2">
         <Text variant="heading">Changes</Text>
@@ -373,24 +381,25 @@ export function VideoChanges({
       </section>
     );
   }
-  if (changes == null) return null;
   return (
     <section aria-label="Changes" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <Text variant="heading">
-          {base == null ? (
-            FIRST_VERSION
+          {codeMode && base.kind === "version" ? (
+            <>
+              Changes from <code>{short(base.commit)}</code>
+            </>
           ) : (
-            <>Changes from {codeMode && changes.base != null ? <code>{short(changes.base)}</code> : base}</>
+            changesHeading(base)
           )}
         </Text>
-        <p>{base == null ? plural(changes.videos.length, "video", "videos") : changesLine(changes)}</p>
+        <p>{base.kind === "version" ? changesLine(changes) : plural(changes.videos.length, "video", "videos")}</p>
         {changes.many && changes.aula != null && (
           <p className="text-kumo-subtle">
             Built with aula {changes.aula.to}, was {changes.aula.from}.
           </p>
         )}
-        {base != null && changes.many && changes.aula == null && (
+        {base.kind === "version" && changes.many && changes.aula == null && (
           <p className="text-kumo-subtle">The usual cause is a change to shared code, to the theme or to the kit.</p>
         )}
       </div>

@@ -429,7 +429,7 @@ test("a title reading the narrator cannot read fails the narration script, not s
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
       id: "video",
       music: false,
-      // A sentence of more than 16,384 slots is too long for the G2P.
+      // A sentence of more than 4,096 slots is too long for the G2P.
       title: say`The ${pronounce("lead", { say: "nine ".repeat(4000) })} story`,
       chapters: [],
     }),

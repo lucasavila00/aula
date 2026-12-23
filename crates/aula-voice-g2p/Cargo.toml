@@ -14,7 +14,13 @@ fancy-regex = "0.16"
 libm = "=0.2.16"
 
 [dev-dependencies]
+aula-bench.workspace = true
 serde_json.workspace = true
+
+[[test]]
+name = "zero_alloc"
+path = "tests/zero_alloc.rs"
+harness = false
 
 [lints]
 workspace = true
