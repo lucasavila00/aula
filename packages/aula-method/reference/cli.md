@@ -1,6 +1,6 @@
 # CLI
 
-The `aula` command is in `@beff/aula-cli`. Run it as `pnpm aula <command>`. `aula --help` lists the commands, and `aula <command> --help` gives the arguments and the options of each command. This page gives only what `--help` does not.
+The `aula` command is in `@beff/aula-cli`. Run it as `npx aula <command>`. `aula --help` lists the commands, and `aula <command> --help` gives the arguments and the options of each command. This page gives only what `--help` does not.
 
 ## Arguments
 
@@ -140,7 +140,7 @@ echo '{"id": "a", "text": "It costs $5."}' | npx aula tokens --video <id>
   - uses: actions/cache@v4
     with:
       path: ~/.cache/aula/assets
-      key: aula-assets-${{ hashFiles('pnpm-lock.yaml') }}
+      key: aula-assets-${{ hashFiles('package-lock.json') }}
   ```
 
 ## Diagnostics

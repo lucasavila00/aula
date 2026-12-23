@@ -87,7 +87,13 @@ The animation is the function of each `show`, and one kit function for each recu
 
 Make the kit functions of the recurring objects first. Each chapter, and the recap, draws the object with that function, so that it looks the same in each chapter (Storyboards 5). Then the chapters are independent, and they can be animated in parallel. A chapter starts when the text review gives no finding on it. Do not animate a paragraph before its text passes: a finding on it deletes the functions.
 
-**Where to look**: the names and signatures of the API are in `node_modules/@beff/aula/dist/index.d.ts`: the mobjects, the animations and the scene `s`. The block `declare namespace m` at the end of the file lists the names of `m`. `grep` it; do not read it all. The docs: [Timing on spoken words](reference/chapters.md#timing-on-spoken-words), [How long a move takes](reference/chapters.md#how-long-a-move-takes), [Run times](reference/api.md#run-times), [Safe area](reference/chapters.md#safe-area) and [Updaters in a move](reference/chapters.md#updaters-in-a-move) (for motion that goes on in a hold).
+**Where to look**: the names and signatures of the API are in the `.d.ts` files of `node_modules/@beff/aula/dist/`: the mobjects, the animations and the scene `s` (`class Scene` of `engine.d.ts`). Search the folder for the name; do not read the files. This command gives the file and the line of the signature of `m.FadeIn`. For `m.Circle` or `s.play`, put `Circle` or `play` in place of `FadeIn`:
+
+```sh
+grep -rnE "^ *(export declare (function|const|class) )?FadeIn\b" node_modules/@beff/aula/dist --include="*.d.ts"
+```
+
+The docs: [Timing on spoken words](reference/chapters.md#timing-on-spoken-words), [How long a move takes](reference/chapters.md#how-long-a-move-takes), [Run times](reference/api.md#run-times), [Safe area](reference/chapters.md#safe-area) and [Updaters in a move](reference/chapters.md#updaters-in-a-move) (for motion that goes on in a hold).
 
 - Give each ``` show`note``25%` ``` its function: ``` show`note``25%`((s) => { … }) ```. As Manim's `construct()`, the function runs one time for each drawing.
 - The frame is `m.FRAME_WIDTH` by `m.FRAME_HEIGHT` (about 14.2 by 8 units), with the origin at the center. Keep the content in the safe area, below the docked heading (Pictures 11), and each text and the object of each move above the caption band (Pictures 12). Objects for the whole chapter go before the `return [` of `timeline`. An object that one move makes and a later move uses is a `let` before `return [`.
@@ -174,7 +180,7 @@ The skill uses four commands, each with one job.
 
 `aula export` writes the video as one MP4 file (H.264 and AAC, by default 1280 × 720 at 60 fps; `--resolution <720|1080|1440|2160>` gives the height in pixels (the width is the height × 16 / 9), and `--fps <30|60>` gives the frame rate) that plays everywhere. Use it only to give a file to a person, also as the watch gate when the person cannot open the site of `aula build` (refer to [What to use for each check](#what-to-use-for-each-check)). It runs `check` first and stops on an error or an open move, then narrates the video. It needs `ffmpeg` on the `PATH`.
 
-The arguments and the options of each command are in [CLI](reference/cli.md), and `aula <command> --help` prints them. Run the commands as `pnpm aula <command>` (or with the package runner of the repository), in the repository. Do not write wait loops around them.
+The arguments and the options of each command are in [CLI](reference/cli.md), and `aula <command> --help` prints them. Run the commands as `npx aula <command>`, in the repository. Do not write wait loops around them.
 
 ### What to use for each check
 
@@ -236,7 +242,7 @@ An agent that another agent started does not ask the person and does not file. I
 **The form of a report**:
 
 - **Title**: what is wrong, in one line.
-- **Version**: the version of the aula packages (the three packages have one version: `pnpm list @beff/aula-cli`, or `npm ls @beff/aula-cli`), the OS, and the browser for a problem of the player.
+- **Version**: the version of the aula packages (the three packages have one version: `npx aula --version`), the OS, and the browser for a problem of the player.
 - **What I ran**: the command, or the smallest chapter code that shows the problem.
 - **What happened**: the error text, or what was wrong on the screen or in the sound.
 - **Expected**: what aula must do.
@@ -268,13 +274,14 @@ aula is a native program, and the package `@beff/aula-cli` runs it from `PATH`. 
 3. Unpack the file, and put the program in a folder of `PATH` under the printed name.
 4. Run the command again.
 
-`install` installs the three aula packages at one version, writes a `tsconfig.json` and links the skills into `.claude/skills/` and `.agents/skills/`. When a step fails, the error tells why and what to do next. Give it to the person.
+`install` installs the three aula packages at one version, writes `package.json`, `.gitignore` and `tsconfig.json` when they are not there, and links the skills into `.claude/skills/` and `.agents/skills/`. When a step fails, the error tells why and what to do next. Give it to the person.
 
 A repository has these files:
 
 | File | Contents |
 | --- | --- |
-| `package.json` | The dependencies: the aula packages and the kit. It has no aula configuration. |
+| `package.json` | The dependencies: the aula packages and the kit. It has no aula configuration. It has `"type": "module"`. |
+| `.gitignore` | The files that git does not keep: `node_modules/`. |
 | `tsconfig.json` | The TypeScript settings. Relative imports end in `.ts`. |
 | The kit | A package that exports `theme` (type `m.ThemePart`: its colours, fonts, card and lexicon), and the parts that two or more videos use. Refer to [Kits](reference/kits.md). |
 | The video module | In the video folder `<slug>/`, with `theme` from the kit. |
