@@ -1,5 +1,5 @@
 ---
-"@beff/aula-cli": patch
+"@beff/aula-cli": minor
 ---
 
-aula-cloud keeps the volume, the captions, the speed and the other player settings of a viewer when a video gets a new version. The settings are now the same for all the videos of one aula-cloud. Before, each new version of a video started with the default settings. A static site of `aula build` still keeps its own settings.
+The player saves each setting under one name, for example `aula.speed`, on every site. In aula-cloud, a viewer keeps the volume, the captions and the speed when a video gets a new version. The sites on one host, for example the sites of two languages, now share the settings of a viewer.

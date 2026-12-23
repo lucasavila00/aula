@@ -24,11 +24,8 @@
 // - `#splash[data-failed]`: a script of the page did not load;
 // - `li[data-stage][data-mode]`: a row, and `waiting`, `loading` or `done`.
 
-import { PAGE_DATA_ID } from "aula-engine";
-
 import { RELOAD_MARK } from "../isolation/register.ts";
 import { SETTINGS } from "../settings.ts";
-import { settingKey } from "../site-key.ts";
 import { UI_CATALOGS, uiStrings, type UiStrings } from "../ui-catalog/index.ts";
 
 /** The tags of the languages that the page has a text of. */
@@ -117,8 +114,7 @@ ${LANGUAGE_STYLE}
  * so it names only its parameters and the page it gets. A classic script for the head, run before
  * anything else. It sets the mode of the page (`data-mode` of the root, #1214) before the first
  * paint, so a dark page has no white flash: the viewer's kept mode (`SETTINGS.mode` of
- * src/settings.ts, under the key of `settingKey`, whose source this script carries,
- * as `siteStore` reads it), else the browser's. This read is display-only: it cannot import the
+ * src/settings.ts), else the browser's. This read is display-only: it cannot import the
  * app's Beff parsers, and it decides nothing trusted — `SETTINGS.mode` re-reads the same key with
  * `Parsers.KeptMode` (src/parsers.ts) when the app starts, and an invalid kept value falls back
  * there as it does here. The UI sets it again when it starts, with the mode that a video forces.
@@ -131,11 +127,10 @@ function splashScriptRun(
   page: Pick<Window, "localStorage" | "document" | "matchMedia" | "addEventListener">,
   modeKey: string,
   reloadMark: string,
-  keyOf: (baseURI: string, key: string) => string,
 ): void {
   let mode: string | null | undefined;
   try {
-    const kept = page.localStorage.getItem(keyOf(page.document.baseURI, modeKey));
+    const kept = page.localStorage.getItem(modeKey);
     const parsed: unknown = kept == null ? null : JSON.parse(kept);
     if (typeof parsed === "object" && parsed != null && "mode" in parsed) {
       const value = parsed.mode;
@@ -160,13 +155,8 @@ function splashScriptRun(
 }
 
 /** The inline script. A page with no `kept` settings (the card:
- * an opaque origin has no `localStorage`) reads no kept mode: it has the browser's. It has no key
- * either: its document is a `blob:` URL, which `settingKey` cannot resolve a path against. The key
- * needs the host of the page: the script reads it in the page's data, which is before it in the head
- * (vite.ts). */
+ * an opaque origin has no `localStorage`) reads no kept mode: it has the browser's. */
 export function splashScript(kept: boolean): string {
   const store = kept ? "localStorage" : "{getItem:function(){return null}}";
-  const host = `JSON.parse(document.getElementById(${JSON.stringify(PAGE_DATA_ID)}).textContent).host.kind`;
-  const keyOf = kept ? `function(b,k){return (${settingKey.toString()})(${host},b,k)}` : 'function(){return ""}';
-  return `(${splashScriptRun.toString()})({localStorage:${store},document:document,matchMedia:function(q){return matchMedia(q)},addEventListener:function(t,f,c){addEventListener(t,f,c)}},${JSON.stringify(SETTINGS.mode.key)},${JSON.stringify(RELOAD_MARK)},(${keyOf}));`;
+  return `(${splashScriptRun.toString()})({localStorage:${store},document:document,matchMedia:function(q){return matchMedia(q)},addEventListener:function(t,f,c){addEventListener(t,f,c)}},${JSON.stringify(SETTINGS.mode.key)},${JSON.stringify(RELOAD_MARK)});`;
 }
