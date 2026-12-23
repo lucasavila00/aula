@@ -158,6 +158,38 @@ One row for each comment in the list of a draft. Only the MCP tool `fixes` chang
 
 The primary key is (`project`, `branch`, `comment`).
 
+### `draft_threads`
+
+One row for each thread of a draft: what a person wrote about the draft, and the answers. A draft with an open thread cannot be published. A row is never deleted.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `id` | `TEXT`, primary key | No | A UUID. It never changes. The pages show its first 8 characters: `#3f2a91c4`. |
+| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
+| `branch` | `TEXT` | No | `<draft>` |
+| `open` | `INTEGER` | No | `1`: the thread is open. `0`: it is closed. It is what the last message of the thread with a `did` says. |
+
+Index `draft_threads_draft` on `project`, `branch`.
+
+### `draft_messages`
+
+One row for each message of a thread. The first message of a thread starts it. A row never changes and is never deleted: the messages are the history of the thread.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `id` | `INTEGER`, primary key | No | The order of the messages. A higher id is a newer message. |
+| `thread` | `TEXT`, foreign key of `draft_threads` | No | The id of the thread. |
+| `person` | `TEXT` | No | The email of the person, or the subject from the identity provider. |
+| `agent` | `INTEGER` | No | `1`: the agent of the person wrote it. `0`: the person wrote it. |
+| `at` | `TEXT` | No | The time of the message, ISO 8601. |
+| `text` | `TEXT` | No | The text. It is not empty. |
+| `"commit"` | `TEXT` | No | The `<commit>` that was the newest one of the draft at that time. |
+| `did` | `TEXT` | Yes | `open`: the message started the thread, or opened it again. `close`: it closed the thread. It is null for an answer. |
+
+Index `draft_messages_thread` on `thread`.
+
+A message is written only while the draft is open. A new thread and a publish at the same time cannot both succeed.
+
 ### `preferences`
 
 | Column | Type | Null | Meaning |

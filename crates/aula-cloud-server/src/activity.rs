@@ -59,6 +59,9 @@ pub enum Action {
         /// Why the person closed it.
         closed_text: String,
     },
+    ThreadStarted(OnDraft),
+    ThreadClosed(OnDraft),
+    ThreadReopened(OnDraft),
 }
 
 /// The draft of an action. Its fields are fields of the variant, with the same rule.
@@ -81,6 +84,15 @@ pub struct OnVideo {
     pub video: String,
     pub video_title: String,
     pub comment: String,
+}
+
+/// The thread of an action, and its draft. Its fields are fields of the variant, with the same rule.
+#[derive(Serialize, Deserialize)]
+pub struct OnDraft {
+    #[serde(flatten)]
+    pub draft: Draft,
+    /// The id of the thread.
+    pub thread: String,
 }
 
 impl Action {
@@ -106,6 +118,9 @@ impl Action {
                 format!("retried a build of {project_name}")
             }
             Self::BuildRetried(draft) => format!("retried a build of {}", draft.text()),
+            Self::ThreadStarted(on) => format!("started a thread on {}", on.draft.text()),
+            Self::ThreadClosed(on) => format!("closed a thread on {}", on.draft.text()),
+            Self::ThreadReopened(on) => format!("opened a thread again on {}", on.draft.text()),
             Self::CommentCreated(OnVideo { video_title, project_name, .. }) => {
                 format!("commented on the video {video_title} in {project_name}")
             }

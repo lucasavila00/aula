@@ -6,7 +6,7 @@
 use aula_cloud_contract::{
     AfterRetry, ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft,
     CommitPath, CreateProject, PublishDraft, RenameDraft, RenameProject, RetryBuild, SetCodeMode,
-    ShowActivity, ShowCommits, ShowWarnings, WriteComment,
+    ShowActivity, ShowCommits, ShowWarnings, StartThread, ThreadChange, WriteComment, WriteMessage,
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing};
 use aula_inertia::{Reply, Request, failure, page_again, page_at, redirect};
@@ -17,7 +17,7 @@ use serde_json::json;
 use super::WebApp;
 use super::activity::activity_page;
 use super::builds::build_page;
-use super::changes::version_at;
+use super::changes::{plural, version_at};
 use super::drafts::{commits_page, draft_href, draft_page, whole};
 use super::view::{Project, View, drafts_href, missing, project_href, reading};
 use crate::activity::{Action, Draft, record};
@@ -28,6 +28,7 @@ use crate::projects::{Address, ProjectId};
 use crate::records::{Build, BuildId, clean_name, current, newest};
 use crate::server::Server;
 use crate::stored::{BuildResult, End};
+use crate::threads::{Refused, Write};
 
 fn bad(message: &str) -> Reply {
     failure(StatusCode::BAD_REQUEST, message)
@@ -175,7 +176,18 @@ pub async fn publish(app: WebApp, request: Request, body: PublishDraft) -> Resul
         published_by: view.user(),
         aula: &aula,
     };
-    match reading(|| server.repositories.publish(project.id.repository(), &publishing)) {
+    let published = {
+        // A new thread has the same lock: it is counted here, or it finds a published draft.
+        let _turn = server.threads.lock().await;
+        match server.open_threads(&project.id, &branch).await? {
+            0 => reading(|| server.repositories.publish(project.id.repository(), &publishing)),
+            open => Err(Error::Refused(format!(
+                "the draft has {}: close each one, then publish",
+                plural(open, "open thread", "open threads")
+            ))),
+        }
+    };
+    match published {
         Ok(published) => {
             let (id, main) = (&project.id, &published.commit);
             builds::copy_to_main(server, id, &commit, main, &branch, view.user()).await?;
@@ -268,6 +280,52 @@ pub async fn close_comment(
     }
     app.server.close_comment(&project, &body.comment, text, view.user()).await?;
     Ok(redirect(back))
+}
+
+/// Starts a thread of a draft.
+pub async fn start_thread(
+    app: WebApp,
+    request: Request,
+    body: StartThread,
+) -> Result<Reply, Reply> {
+    let StartThread { address, branch, text } = body;
+    write_in_thread(&app, &request, &address, branch, Write::Start, &text).await
+}
+
+/// Writes in a thread of a draft: an answer, or why it closes or opens again.
+pub async fn write_message(
+    app: WebApp,
+    request: Request,
+    body: WriteMessage,
+) -> Result<Reply, Reply> {
+    let WriteMessage { address, branch, thread, text, does } = body;
+    let write = match does {
+        None => Write::Answer(&thread),
+        Some(ThreadChange::Close) => Write::Close(&thread),
+        Some(ThreadChange::Open) => Write::Reopen(&thread),
+    };
+    write_in_thread(&app, &request, &address, branch, write, &text).await
+}
+
+/// Writes a message on a draft. The page of the draft shows why it cannot.
+async fn write_in_thread(
+    app: &WebApp,
+    request: &Request,
+    address: &str,
+    branch: String,
+    write: Write<'_>,
+    text: &str,
+) -> Result<Reply, Reply> {
+    let view = View::of(app, request).await?;
+    let project = project_of_draft(&view, address, &branch).await?;
+    let page = draft_href(&project.address, &branch);
+    match app.server.write_message(address, &branch, write, text, view.user()).await? {
+        Ok(()) => Ok(redirect(page)),
+        Err(Refused::Text(why)) => Ok(page_again(page, &json!({ "text": why }))),
+        Err(Refused::Rule(why)) => {
+            refused(&view, &project, branch, format!("Message refused: {why}")).await
+        }
+    }
 }
 
 /// The history of a branch, with more commits than the page shows.

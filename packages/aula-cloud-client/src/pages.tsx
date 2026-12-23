@@ -92,6 +92,7 @@ import { PageHeader } from "aula-ui/page-header";
 import { PLAYER_FRAME } from "./player-messages.ts";
 import { PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
+import { Threads } from "./threads.tsx";
 import { SURFACE } from "aula-ui/surface";
 import { Chevron, CodeId, VideoList } from "./videos.tsx";
 
@@ -233,7 +234,7 @@ type TabItem<Id extends string> = {
   readonly id: Id;
   readonly label: string;
   readonly link?: LinkOf<CloudDecl> | null | undefined;
-  /** A number after the label of a link. A screen reader reads `name` in the place of the two. */
+  /** A number after the label. On a link, a screen reader reads `name` in the place of the two. */
   readonly counter?: { readonly count: number; readonly name: string } | null | undefined;
 };
 
@@ -858,7 +859,7 @@ function CommitsRow({
 /** The column of a draft page and of a version page: 24 px between its parts. */
 const REVIEW = "flex flex-col gap-6 upto640:gap-5";
 
-/** The tab of a draft page and of a version page: a state of the page in the browser (ADR 48). */
+/** A tab of a draft page and of a version page: a state of the page in the browser (ADR 48). */
 type PageView = "changes" | "videos";
 
 /** The tabs of a draft page and of a version page. The page has the data of both. */
@@ -866,6 +867,9 @@ const VIEW_TABS: readonly TabItem<PageView>[] = [
   { id: "changes", label: "Changes" },
   { id: "videos", label: "Videos" },
 ];
+
+/** A tab of a draft page: a version page has no threads. */
+type DraftView = PageView | "threads";
 
 /** The banner of a draft whose head build did not pass, or passed with warnings: what the head build does, as a
  * link to its page, and, on the Videos tab, the build whose videos the list shows. */
@@ -955,24 +959,35 @@ function HeadBanner({
 function DraftActions({
   capabilities,
   draft: { bar, address, branch, commit, name, state, check, base, info },
+  openThreads,
+  onThreads,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly draft: Pick<
     BranchProps,
     "bar" | "address" | "branch" | "commit" | "name" | "state" | "check" | "base" | "info"
   >;
+  /** The number of the open threads: one stops Publish. */
+  readonly openThreads: number;
+  /** Shows the threads. */
+  readonly onThreads: () => void;
 }) {
   const publish = useAction(capabilities, "/actions/draft/publish");
   const close = useAction(capabilities, "/actions/draft/close");
   const rename = useAction(capabilities, "/actions/draft/rename");
   const [renaming, setRenaming] = useState(false);
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+      {state !== "published" && openThreads > 0 && (
+        <Button variant="ghost" className="text-accent" onClick={onThreads}>
+          {plural(openThreads, "open thread", "open threads")}
+        </Button>
+      )}
       {state !== "published" && (
         <Button
           variant="primary"
           size="lg"
-          disabled={check.state !== "passed"}
+          disabled={check.state !== "passed" || openThreads > 0}
           loading={publish.pending}
           onClick={() =>
             void publish.submit(
@@ -1008,8 +1023,8 @@ function DraftActions({
 }
 
 /** The page of a draft, in the order of a review: its name with its actions, why
- * an action was refused, its errors in code mode, the comments that it fixes and those whose sentence it removes, its two tabs (Changes from its base, the first one, and
- * the Videos of its newest passed build), and in code mode the commits that Publish squashes.
+ * an action was refused, its errors in code mode, the comments that it fixes and those whose sentence it removes, its tabs (Changes from its base, the first one,
+ * the Videos of its newest passed build, and its Threads), and in code mode the commits that Publish squashes.
  * Code mode adds the ids, the commit hash and the code diff against its reviewed base. */
 export function Branch({
   capabilities,
@@ -1031,9 +1046,20 @@ export function Branch({
   refused,
   fixes,
   removed,
+  threads,
   info,
 }: BranchProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
-  const [view, setView] = useState<PageView>("changes");
+  const [view, setView] = useState<DraftView>("changes");
+  const openThreads = threads.filter((thread) => thread.open).length;
+  const tabs: readonly TabItem<DraftView>[] = [
+    ...VIEW_TABS,
+    {
+      id: "threads",
+      label: "Threads",
+      counter:
+        openThreads === 0 ? null : { count: openThreads, name: plural(openThreads, "open thread", "open threads") },
+    },
+  ];
   const when = (
     <time dateTime={time} title={shortTime(time)}>
       {dayTime(time)}
@@ -1078,6 +1104,8 @@ export function Branch({
         <DraftActions
           capabilities={capabilities}
           draft={{ bar, address, branch, commit, name, state, check, base, info }}
+          openThreads={openThreads}
+          onThreads={() => setView("threads")}
         />
       </PageHeader>
       <div className={REVIEW}>
@@ -1090,7 +1118,7 @@ export function Branch({
         )}
         <DraftComments capabilities={capabilities} draft={{ address, branch, state, fixes, removed }} />
         <div className="flex flex-col gap-4">
-          <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={VIEW_TABS} onTab={setView} />
+          <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={tabs} onTab={setView} />
           <HeadBanner
             capabilities={capabilities}
             check={check}
@@ -1099,7 +1127,9 @@ export function Branch({
             videos={view === "videos"}
             codeMode={bar.codeMode}
           />
-          {view === "videos" ? (
+          {view === "threads" ? (
+            <Threads capabilities={capabilities} draft={{ address, branch, state, threads }} />
+          ) : view === "videos" ? (
             <VideoList
               capabilities={capabilities}
               current={current}

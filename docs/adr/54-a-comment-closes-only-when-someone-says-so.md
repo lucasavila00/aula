@@ -21,6 +21,10 @@ Each way names the comment. There is no "close all", and no guess from the text 
 | A draft that has the comment in its list is closed and not published | Stays open                                                   |
 | A long time goes by                                                  | Stays open                                                   |
 
+## A thread of a draft
+
+A thread is what a person writes about a draft on its page, before the publish. It closes in the same way: a person closes it with a text, or an agent closes it with the commit that does what the thread asks. The agent names the thread and the commit. Nothing else closes a thread, and it closes at once.
+
 ## Example
 
 Bruno writes a comment: "Too fast. Show year three too." An agent rewrites that part of the video in a draft, and the sentence of Bruno is not there any more. The agent does not put the comment in its list.
