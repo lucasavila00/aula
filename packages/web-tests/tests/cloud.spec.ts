@@ -633,6 +633,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "give the person the link of the draft page",
       "Only a person publishes",
       "update @beff/aula-cli to the version of the app",
+      "Do not say that the video is ready while a thread is open",
       "lucas-video-01-edit-1219",
       "A draft is a branch with a name",
       "the branch is its id",
@@ -709,6 +710,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "A published draft takes no more commits: start a new draft from main",
       "older aula than this app",
       '"draft page: <link>"',
+      '"<number> open threads stop the publish"',
     ]) {
       expect(description("list")).toContain(phrase);
     }

@@ -5,9 +5,11 @@ import { Badge, Button, Empty, InputArea } from "@cloudflare/kumo";
 import { Link, useAction } from "aula-inertia/react";
 import { type FormEvent, type ReactNode, useState } from "react";
 
-import type { CloudInertiaCapability } from "./capabilities.ts";
+import type { CloudInertiaCapability, CloudShellCapability } from "./capabilities.ts";
 import type { BranchProps, Message, Thread, ThreadChange } from "./generated/contract.ts";
 import { dayTime, shortTime } from "./page-texts.ts";
+import { AskAgent } from "./prompt-dialog.tsx";
+import { threadPrompt } from "./prompts.ts";
 import { ReasonDialog, type Sent } from "./reason-dialog.tsx";
 import { CodeId, LINK } from "./videos.tsx";
 
@@ -105,14 +107,15 @@ function ThreadItem({
   capabilities,
   draft: { address, branch },
   writable,
-  thread: { id, open, messages },
+  thread,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudShellCapability>;
   readonly draft: DraftOf;
   /** The draft is open. */
   readonly writable: boolean;
   readonly thread: Thread;
 }) {
+  const { id, open, messages } = thread;
   const write = useAction(capabilities, "/actions/thread/write");
   const [asking, setAsking] = useState(false);
   /** The change of the dialog. It stays while the dialog closes. */
@@ -161,6 +164,12 @@ function ThreadItem({
           <Button variant="ghost" onClick={ask("close")}>
             Close
           </Button>
+          <AskAgent
+            capabilities={capabilities}
+            prompt={threadPrompt({ address, branch }, thread)}
+            variant="ghost"
+            size="base"
+          />
         </TextForm>
       )}
       {writable && !open && (
@@ -184,7 +193,7 @@ export function Threads({
   capabilities,
   draft: { address, branch, state, threads },
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudShellCapability>;
   readonly draft: DraftOf & Pick<BranchProps, "state" | "threads">;
 }) {
   const start = useAction(capabilities, "/actions/thread/start");

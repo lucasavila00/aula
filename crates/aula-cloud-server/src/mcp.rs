@@ -9,7 +9,8 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildState, BuildStep, BuildWarnings, ChangeState, Comment, ProjectComments, WarningCount,
+    BuildState, BuildStep, BuildWarnings, ChangeState, Comment, DraftThreads, Platform,
+    ProjectComments, WarningCount,
 };
 use aula_contract::Finding;
 use aula_git_server::{CommitId, DraftState, Version};
@@ -41,6 +42,7 @@ use crate::records::{Build, clean_name, current, name_of};
 use crate::server::Server;
 use crate::sign_in::Person;
 use crate::stored::{BuildResult, End};
+use crate::threads::{Refused, Write};
 use crate::{builds, card};
 
 const ADDRESS_RULE: &str =
@@ -119,6 +121,22 @@ struct FixesInput {
     comments: BTreeSet<String>,
 }
 
+#[derive(Deserialize)]
+struct ThreadsInput {
+    address: String,
+    branch: String,
+    cursor: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct AnswerInput {
+    address: String,
+    branch: String,
+    thread: String,
+    text: String,
+    commit: Option<String>,
+}
+
 impl ServerHandler for Tools {
     fn get_info(&self) -> ServerConfig {
         let settings = &self.server.settings;
@@ -194,6 +212,29 @@ impl ServerHandler for Tools {
                     },
                 }),
                 &["address", "branch", "comments"],
+            ),
+            tool(
+                "threads",
+                include_str!("mcp/threads.txt"),
+                json!({
+                    "address": text("The address of the project, as list gives it."),
+                    "branch": text("The branch of the draft."),
+                    "cursor": text("The nextCursor of the answer before. With no cursor, the first page."),
+                }),
+                &["address", "branch"],
+            )
+            .with_output_schema::<DraftThreads>(),
+            tool(
+                "answer",
+                include_str!("mcp/answer.txt"),
+                json!({
+                    "address": text("The address of the project, as list gives it."),
+                    "branch": text("The branch of the draft."),
+                    "thread": text("The id of the thread, as threads gives it."),
+                    "text": text("What you changed, or your question."),
+                    "commit": text("The whole id of the commit that does what the thread asks. It closes the thread. With no commit, the thread stays open."),
+                }),
+                &["address", "branch", "thread", "text"],
             ),
             tool(
                 "show",
@@ -279,6 +320,14 @@ impl ServerHandler for Tools {
             },
             "fixes" => match read(input) {
                 Ok(input) => self.fixes(input).await,
+                Err(reason) => Ok(Err(reason)),
+            },
+            "threads" => match read(input) {
+                Ok(input) => keep(self.threads(input).await, "threads", &mut data),
+                Err(reason) => Ok(Err(reason)),
+            },
+            "answer" => match read(input) {
+                Ok(input) => self.answer(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "show" => match read::<ShowInput>(input) {
@@ -392,6 +441,14 @@ impl Tools {
                 let state = self.commit(&project, &versions, commit, true).await?;
                 lines.push(format!("  {} ({branch}) @{commit}: {state}", name_of(&drafts, branch)));
                 lines.extend(self.comments_of_draft(&project, branch, commit).await?);
+                let open = server.open_threads(&project.id, branch).await?;
+                if open > 0 {
+                    let stop = if open == 1 { "stops" } else { "stop" };
+                    lines.push(format!(
+                        "    {} {stop} the publish: call threads with the address and this branch",
+                        plural(open, "open thread", "open threads")
+                    ));
+                }
                 let page = draft_href(&project.address, branch);
                 lines.push(format!("    draft page: {}{page}", server.settings.app.url));
             }
@@ -583,6 +640,56 @@ impl Tools {
         Ok(Ok(lines.join("\n")))
     }
 
+    /// A page of the open threads of a draft.
+    async fn threads(&self, input: ThreadsInput) -> Answer<card::Told> {
+        let ThreadsInput { address, branch, cursor } = &input;
+        let project = match self.project(address).await? {
+            Ok(project) => project,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        if branch == "main" || project.refs.branch(branch).is_none() {
+            return Ok(Err("the project has no such draft".to_owned()));
+        }
+        let mut all = self.server.threads(&project.id, branch).await?;
+        all.retain(|thread| thread.open);
+        let threads = page(cursor.as_deref(), THREADS_OF_PAGE, all.len(), |range| {
+            all.into_iter().skip(range.start).take(range.len()).collect()
+        });
+        let threads = match threads {
+            Ok(threads) => threads,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        let data = serde_json::to_value(DraftThreads { threads })?;
+        Ok(Ok(card::Told { text: data.to_string(), data }))
+    }
+
+    /// Answers in a thread of a draft. With a commit, it closes the thread.
+    async fn answer(&self, person: &Person, input: AnswerInput) -> Answer {
+        let AnswerInput { address, branch, thread, text, commit } = &input;
+        let write = match commit {
+            None => Write::Answer(thread),
+            Some(commit) => Write::CloseWith { thread, commit },
+        };
+        let server = &self.server;
+        let written =
+            server.write_message(address, branch, write, text, &person.user, Platform::Mcp);
+        if let Err(refused) = written.await? {
+            let why = match refused {
+                Refused::Text(why) => why.to_owned(),
+                Refused::Rule(why) => why,
+            };
+            return Ok(Err(format!("answer refused: {why}")));
+        }
+        let project = server.project_at(address).await?.ok_or("the project is gone")?;
+        let open = server.open_threads(&project.id, branch).await?;
+        let open = plural(open, "open thread", "open threads");
+        let done = match commit {
+            None => format!("Answered the thread {thread}. It is open."),
+            Some(commit) => format!("Closed the thread {thread} with the commit {commit}."),
+        };
+        Ok(Ok(format!("{done} The draft {branch} has {open}.")))
+    }
+
     /// The project at `address`, or why a tool cannot read it.
     async fn project(&self, address: &str) -> Answer<Project> {
         let Some(row) = self.server.project_at(address).await? else {
@@ -730,6 +837,9 @@ const WARNINGS_OF_PAGE: usize = 50;
 
 /// The most comments of an answer of the tool `comments`.
 const COMMENTS_OF_PAGE: usize = 50;
+
+/// The most threads of an answer of the tool `threads`.
+const THREADS_OF_PAGE: usize = 50;
 
 /// How many warnings have each video and rule, most first.
 fn summary_of(warnings: &[Finding]) -> Vec<WarningCount> {

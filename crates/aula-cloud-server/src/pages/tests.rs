@@ -670,12 +670,15 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     assert_eq!(answers, [(id(&ana), None), (id(&bruno), Some(why))]);
 }
 
-/// Persons review a draft in two threads, and an open thread stops the publish. Then a thread and the publish
-/// come at the same time: one of the two is refused.
+/// Persons and an agent work in two threads of a draft, and an open thread stops the publish. Then a thread and
+/// the publish come at the same time: one of the two is refused.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_open_thread_of_a_draft_stops_the_publish() {
     const SEE: StatusCode = StatusCode::SEE_OTHER;
-    let install = Install::new().await;
+    let install = Install::with(|settings| {
+        settings.limits.tool_calls_per_person_per_hour = NonZeroU32::MAX;
+    })
+    .await;
     install.finance().await;
     let day = "2026-12-01T10:00:00.000Z";
     let draft_page = |branch: &str| format!("/projects/finance/drafts/{branch}");
@@ -744,18 +747,110 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
         );
         assert_eq!(refused(&write(fast, "Again", does).await), why);
     }
-    // A person opens it again, and closes the two.
+    // A person opens it again.
     assert_eq!(write(fast, "Still too fast.", json!("open")).await, done);
     let why = format!("Message refused: the thread {id} is open");
     assert_eq!(refused(&write(fast, "Again", json!("open")).await), why);
-    assert_eq!(write(fast, "Now it is fine.", json!("close")).await, done);
+
+    // The agent reads the two threads.
+    install.agent().await;
+    let text = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
+    let draft = json!({ "address": "finance", "branch": "ana/homework" });
+    let read = install.tool("threads", draft.clone()).await;
+    let read = &read["structuredContent"]["threads"];
+    assert_eq!((&read["total"], &read["items"]), (&json!(2), &threads().await));
+    let line = |threads: &str| {
+        format!(
+            "\n    {threads} the publish: call threads with the address and this branch\n    draft page: "
+        )
+    };
+    let all = text(&install.tool("list", json!({})).await);
+    assert!(all.contains(&line("2 open threads stop")), "{all}");
+    let none = install.tool("threads", json!({ "address": "finance", "branch": "main" })).await;
+    assert_eq!(text(&none), "threads refused:\nthe project has no such draft");
+
+    // It asks a question: the thread stays open. Then what a commit cannot do.
+    let answer = async |thread: &str, text: &str, commit: Option<&str>| {
+        let mut call = draft.clone();
+        call["thread"] = json!(thread);
+        call["text"] = json!(text);
+        if let Some(commit) = commit {
+            call["commit"] = json!(commit);
+        }
+        let answer = install.tool("answer", call).await;
+        (answer["isError"] == true, answer["content"][0]["text"].as_str().unwrap().to_owned())
+    };
+    let on_draft = "The draft ana/homework has";
+    let said = format!("Answered the thread {id}. It is open. {on_draft} 2 open threads.");
+    assert_eq!(answer(id, "How slow?", None).await, (false, said));
+    let push = "push your commit, then call answer again";
+    let (other, main) = ("a".repeat(40), "the project has no such draft");
+    for (thread, text, commit, why) in [
+        (id, " ", None, "a message needs a text".to_owned()),
+        (id, long.as_str(), None, "the text has more than 10,000 characters".to_owned()),
+        (
+            "3f2a91c4",
+            "Done",
+            None,
+            "the draft has no thread 3f2a91c4: give an id that threads gives".to_owned(),
+        ),
+        (id, "Done", Some(&head[..7]), "commit is the whole id of a commit".to_owned()),
+        (
+            id,
+            "Done",
+            Some(&*other),
+            format!("the commit {other} is not the newest commit of the draft ({head}): {push}"),
+        ),
+        (
+            id,
+            "Done",
+            Some(&*head),
+            format!(
+                "the draft had the commit {head} when the thread was opened: push a commit that does what the thread asks, then call answer with it"
+            ),
+        ),
+    ] {
+        assert_eq!(answer(thread, text, commit).await, (true, format!("answer refused: {why}")));
+    }
+    let call = json!({ "address": "finance", "branch": "main", "thread": id, "text": "Done" });
+    assert_eq!(text(&install.tool("answer", call).await), format!("answer refused: {main}"));
+
+    // It pushes a commit: the old head is not the newest one now. The new head closes the thread.
+    let old = head;
+    let head = install.commit("ana/homework", "slower");
+    install.passed("ana/homework", &head, day, json!([chapter("one", "Hello.")])).await;
+    let why = format!(
+        "answer refused: the commit {old} is not the newest commit of the draft ({head}): {push}"
+    );
+    assert_eq!(answer(id, "Done", Some(&old)).await, (true, why));
+    let said = format!("Closed the thread {id} with the commit {head}. {on_draft} 1 open thread.");
+    assert_eq!(answer(id, "I split the chapter.", Some(&head)).await, (false, said));
+    let why = format!(
+        "answer refused: the thread {id} is closed: a person opens it again on the page of the draft"
+    );
+    assert_eq!(answer(id, "Done", Some(&head)).await, (true, why));
+    let all = text(&install.tool("list", json!({})).await);
+    assert!(all.contains(&line("1 open thread stops")), "{all}");
+    let closed = threads().await[0]["messages"].as_array().unwrap().last().unwrap().clone();
+    assert_eq!(
+        (&closed["person"], &closed["platform"], &closed["commit"], &closed["did"]),
+        (&json!(ANA), &json!("mcp"), &json!(head), &json!("close"))
+    );
+    // A person closes the other thread.
     assert_eq!(write(music, "No.", json!("close")).await, done);
     let shown = threads().await;
     let did: Vec<_> =
         shown[0]["messages"].as_array().unwrap().iter().map(|one| &one["did"]).collect();
     assert_eq!(
         did,
-        [&json!("open"), &json!(null), &json!("close"), &json!("open"), &json!("close")]
+        [
+            &json!("open"),
+            &json!(null),
+            &json!("close"),
+            &json!("open"),
+            &json!(null),
+            &json!("close")
+        ]
     );
     assert_eq!((&shown[0]["open"], &shown[1]["open"]), (&json!(false), &json!(false)));
     let (_, props) = install.page("/activity").await;
@@ -774,6 +869,8 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
         let why = "Message refused: the draft is published: its threads do not change";
         assert_eq!(refused(&answer), why);
     }
+    let why = "answer refused: the draft is published: its threads do not change";
+    assert_eq!(answer(id, "Late", None).await, (true, why.to_owned()));
     assert_eq!(threads().await, shown);
 
     // A closed draft takes no message.

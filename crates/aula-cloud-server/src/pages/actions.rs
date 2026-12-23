@@ -5,8 +5,9 @@
 
 use aula_cloud_contract::{
     AfterRetry, ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft,
-    CommitPath, CreateProject, PublishDraft, RenameDraft, RenameProject, RetryBuild, SetCodeMode,
-    ShowActivity, ShowCommits, ShowWarnings, StartThread, ThreadChange, WriteComment, WriteMessage,
+    CommitPath, CreateProject, Platform, PublishDraft, RenameDraft, RenameProject, RetryBuild,
+    SetCodeMode, ShowActivity, ShowCommits, ShowWarnings, StartThread, ThreadChange, WriteComment,
+    WriteMessage,
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing};
 use aula_inertia::{Reply, Request, failure, page_again, page_at, redirect};
@@ -319,7 +320,11 @@ async fn write_in_thread(
     let view = View::of(app, request).await?;
     let project = project_of_draft(&view, address, &branch).await?;
     let page = draft_href(&project.address, &branch);
-    match app.server.write_message(address, &branch, write, text, view.user()).await? {
+    match app
+        .server
+        .write_message(address, &branch, write, text, view.user(), Platform::Web)
+        .await?
+    {
         Ok(()) => Ok(redirect(page)),
         Err(Refused::Text(why)) => Ok(page_again(page, &json!({ "text": why }))),
         Err(Refused::Rule(why)) => {

@@ -4,7 +4,7 @@
 //! A thread is not a comment on a published video: `comments.rs` has those.
 
 use aula_cloud_contract::{Message, Platform, Thread, ThreadChange};
-use aula_git_server::DraftState;
+use aula_git_server::{CommitId, DraftState};
 use sqlx::Result;
 use uuid::Uuid;
 
@@ -22,6 +22,11 @@ pub enum Write<'a> {
     Start,
     Answer(&'a str),
     Close(&'a str),
+    /// An agent closes the thread with the commit that does what the thread asks.
+    CloseWith {
+        thread: &'a str,
+        commit: &'a str,
+    },
     Reopen(&'a str),
 }
 
@@ -83,7 +88,7 @@ impl Server {
         Ok(usize::try_from(count).unwrap_or_default())
     }
 
-    /// Writes a message of a person on the draft `branch` of the project at `address`, or says why not.
+    /// Writes a message of a person, or of their agent, on the draft `branch` of the project at `address`, or says why not.
     pub async fn write_message(
         &self,
         address: &str,
@@ -91,6 +96,7 @@ impl Server {
         write: Write<'_>,
         text: &str,
         person: &str,
+        platform: Platform,
     ) -> Result<Result<(), Refused>, Failure> {
         let refused = |why: String| Ok(Err(Refused::Rule(why)));
         // A publish has the same lock. The refs are read after the lock: the draft can be published now.
@@ -126,7 +132,10 @@ impl Server {
         }
         let thread = match write {
             Write::Start => Uuid::new_v4().to_string(),
-            Write::Answer(thread) | Write::Close(thread) | Write::Reopen(thread) => {
+            Write::Answer(thread)
+            | Write::Close(thread)
+            | Write::CloseWith { thread, .. }
+            | Write::Reopen(thread) => {
                 let open = sqlx::query_scalar!(
                     r#"SELECT open AS "open: bool" FROM draft_threads
                        WHERE id = ? AND project = ? AND branch = ?"#,
@@ -143,7 +152,7 @@ impl Server {
                     (Some(true), Write::Reopen(_)) => {
                         return refused(format!("the thread {thread} is open"));
                     }
-                    (Some(false), Write::Answer(_) | Write::Close(_)) => {
+                    (Some(false), Write::Answer(_) | Write::Close(_) | Write::CloseWith { .. }) => {
                         return refused(format!(
                             "the thread {thread} is closed: a person opens it again on the page of the draft"
                         ));
@@ -152,12 +161,19 @@ impl Server {
                 }
             }
         };
+        if let Write::CloseWith { thread, commit } = write
+            && let Some(why) = self.not_done(thread, commit, head).await?
+        {
+            return refused(why);
+        }
         let draft = Draft::of(&self.database, &project.id, branch).await?;
         let on = OnDraft { draft, thread: thread.clone() };
         let (did, action) = match write {
             Write::Start => (Some("open"), Some(Action::ThreadStarted(on))),
             Write::Answer(_) => (None, None),
-            Write::Close(_) => (Some("close"), Some(Action::ThreadClosed(on))),
+            Write::Close(_) | Write::CloseWith { .. } => {
+                (Some("close"), Some(Action::ThreadClosed(on)))
+            }
             Write::Reopen(_) => (Some("open"), Some(Action::ThreadReopened(on))),
         };
         let mut change = self.database.begin().await?;
@@ -175,11 +191,16 @@ impl Server {
             .await?;
         }
         let commit = head.as_str();
+        let platform = match platform {
+            Platform::Web => "web",
+            Platform::Mcp => "mcp",
+        };
         sqlx::query!(
             r#"INSERT INTO draft_messages (thread, person, platform, at, text, "commit", did)
-               VALUES (?, ?, 'web', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?, ?, ?)"#,
+               VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?, ?, ?)"#,
             thread,
             person,
+            platform,
             text,
             commit,
             did,
@@ -191,5 +212,35 @@ impl Server {
         }
         change.commit().await?;
         Ok(Ok(()))
+    }
+
+    /// Why `commit` cannot do what a thread asks. A push only adds commits: the newest commit that is not
+    /// the one of the last opening came after it.
+    async fn not_done(
+        &self,
+        thread: &str,
+        commit: &str,
+        head: &CommitId,
+    ) -> Result<Option<String>> {
+        if CommitId::parse(commit).is_none() {
+            return Ok(Some("commit is the whole id of a commit".to_owned()));
+        }
+        if commit != head.as_str() {
+            return Ok(Some(format!(
+                "the commit {commit} is not the newest commit of the draft ({head}): push your commit, then call answer again"
+            )));
+        }
+        let opened = sqlx::query_scalar!(
+            r#"SELECT "commit" FROM draft_messages WHERE thread = ? AND did = 'open'
+               ORDER BY id DESC LIMIT 1"#,
+            thread,
+        )
+        .fetch_one(&self.database)
+        .await?;
+        Ok((commit == opened).then(|| {
+            format!(
+                "the draft had the commit {commit} when the thread was opened: push a commit that does what the thread asks, then call answer with it"
+            )
+        }))
     }
 }
