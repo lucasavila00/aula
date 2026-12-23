@@ -1,6 +1,6 @@
 # Contract: aula-cloud stored data
 
-An aula-cloud install stores its data in two volumes: `data` and `builds`. [ADR 46](../adr/46-cloud-server.md#the-migrations) says which data a new release keeps. Before v1, an install can reset its data ([ADR 27](../adr/27-cloud-reset-before-v1.md)).
+An aula-cloud install stores its data in two volumes: `data` and `builds`. Before aula v1, a new release can need a reset of the two ([ADR 27](../adr/27-cloud-reset-before-v1.md)).
 
 ## Terms
 
@@ -30,7 +30,7 @@ An aula-cloud install stores its data in two volumes: `data` and `builds`. [ADR 
 
 ## The database
 
-The database is SQLite. The migration files in `crates/aula-cloud-server/migrations/` make its tables.
+The database is SQLite. The file `crates/aula-cloud-server/migrations/0001_tables.sql` makes its tables ([the rule for a change](../adr/46-cloud-server.md#the-migrations)).
 
 ### `builds`
 
@@ -129,7 +129,7 @@ One row for each browser and each MCP client that is signed in. [ADR 28](../adr/
 
 ### The tokens
 
-These tables have only the SHA-256 of each secret, code and token of aula-cloud. A row is written only after a person signed in. The comments of the migration files give the meaning of each column.
+These tables have only the SHA-256 of each secret, code and token of aula-cloud. A row is written only after a person signed in. The comments of the SQL file give the meaning of each column.
 
 | Table | One row for each | When it ends |
 | --- | --- | --- |

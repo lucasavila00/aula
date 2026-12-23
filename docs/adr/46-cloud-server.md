@@ -34,11 +34,14 @@ The first write of a key wins. A retry, a publish and an archive leave each stor
 
 ## The migrations
 
-A migration is a numbered SQL file in `crates/aula-cloud-server/migrations/`. The program has the files in it, and applies the new ones when it starts, before it answers a request.
+One SQL file, `crates/aula-cloud-server/migrations/0001_tables.sql`, has all the tables. The program has the file in it, and makes the tables of a new database when it starts.
 
-1. A change of the tables is a new file. A released file never changes: the server does not start on a database that has another text of that file.
-2. A migration goes only forward. To undo a change, write a new migration.
-3. From v1, an install upgrades from each 1.x release to each later 1.x release, and keeps all its data.
+| When | How the tables change |
+| --- | --- |
+| Before aula v1 | Edit the file in place. Do not add a second file. Each install then needs a [reset](27-cloud-reset-before-v1.md). |
+| From aula v1 | The file never changes. Each change is a new numbered file, and it goes only forward. An install upgrades from each 1.x release to each later 1.x release, and keeps all its data. |
+
+The server does not start on a database that another text of the file made, also when only a comment is different. Its error says to reset the install.
 
 ## A build is a child process
 

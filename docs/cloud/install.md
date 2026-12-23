@@ -216,7 +216,7 @@ docker start aula-cloud
 ## Update to a new version
 
 1. Make a backup of the volume `data`.
-2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). Until aula v1, a release can ask for new, empty volumes.
+2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). Until aula v1, a release can need a [reset](#reset-the-install).
 3. Compare your settings file with the [`aula-cloud.jsonc`](../../crates/aula-cloud-server/example/aula-cloud.jsonc) of the release. The server does not start with a setting that is missing or that it does not know.
 4. Stop and remove the container. Then start the new version, with the same volumes:
 
@@ -225,6 +225,19 @@ docker start aula-cloud
    docker rm aula-cloud
    ```
 
-The new version changes the tables of the database when it starts. To go back to the old version, put back the backup.
+To go back to the old version, put back the backup.
 
 The app does not answer during the change. A build that runs gets the state `stopped`: retry it.
+
+### Reset the install
+
+Until aula v1, a new version does not start when the tables of the database are different from its own. The log then says to reset the install.
+
+A reset deletes **all the projects and all the videos**. The new version cannot use a backup of the old one. To keep the source of a project, clone its git repository first, with the old version.
+
+```bash
+docker rm --force aula-cloud
+docker volume rm aula-cloud-data aula-cloud-builds
+```
+
+Then start the new version, as in [Install it](#install-it). Each person signs in again.
