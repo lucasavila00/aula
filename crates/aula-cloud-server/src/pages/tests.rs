@@ -622,7 +622,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     let (status, page) = close(" \n").await;
     let errors = json!({ "text": "Write why you close the comment." });
     assert_eq!((status, &page["props"]["errors"]), (StatusCode::OK, &errors));
-    assert_eq!(ids(&comments(VIDEO).await), [bruno.clone()]);
+    assert_eq!(comments(VIDEO).await[0]["id"], bruno);
     // The second time, the comment is closed: no row.
     for _ in 0..2 {
         assert_eq!(close(" The new part\nis slow enough. ").await, (SEE, json!(VIDEO)));

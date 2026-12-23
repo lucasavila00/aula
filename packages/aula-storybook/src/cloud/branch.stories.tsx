@@ -6,7 +6,7 @@
 // changes section. The page opens on the Changes tab; most stories click the Videos tab. The Design
 // stories are the frames of the design of #2410.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { screen, userEvent, within } from "storybook/test";
+import { screen } from "storybook/test";
 
 import { Branch } from "../../../aula-cloud-client/src/pages.tsx";
 
@@ -105,8 +105,8 @@ export const Comments: Story = { args: branchComments };
 /** The prompt about a comment whose sentence the draft removes. */
 export const AskAgentOpen: Story = {
   args: branchComments,
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("button", { name: "Ask agent" }));
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Ask agent" }));
   },
 };
 export const NoChange: Story = { args: branchNoChange };
