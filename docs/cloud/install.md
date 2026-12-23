@@ -2,6 +2,8 @@
 
 This page is for the person who runs the server of aula-cloud. An install is one Docker image, one settings file, one secret and two volumes.
 
+To try it on your own computer first, with one command, refer to [Test aula-cloud on one computer](compose.md).
+
 ## What you need
 
 | Part | What it must be |
