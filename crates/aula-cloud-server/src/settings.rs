@@ -109,7 +109,7 @@ pub struct Settings {
     pub data: PathBuf,
     /// The volume of what a build can make again: the stored files and the aula programs.
     pub builds: PathBuf,
-    /// The URL of the server that speaks the cloud voices (`crates/phonon-native-en`).
+    /// The URL of the server that speaks the cloud voices (<https://github.com/lucasavila00/phonon-native-en>).
     pub speech: Url,
     pub limits: Limits,
     pub sources: Sources,

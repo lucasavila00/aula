@@ -1,6 +1,6 @@
 //! The cloud voices (`docs/contracts/cloud-narrators.md`): the English voices of Phonon. The cloud voice
 //! `cloud-phonon/<name>` is the voice `phonon/<name>` of aula, which the server of the settings
-//! (`crates/phonon-native-en`) speaks.
+//! (<https://github.com/lucasavila00/phonon-native-en>) speaks.
 
 use std::collections::BTreeMap;
 use std::future::IntoFuture as _;

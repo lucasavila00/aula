@@ -28,13 +28,13 @@ aula-cloud offers the English voices of Phonon. Their ids come from the voices o
 
 | Voice id | Name and description | Who speaks it |
 | --- | --- | --- |
-| `cloud-phonon/<speaker>`, for example `cloud-phonon/zoey` | Those of the local voice `phonon/<speaker>`, which speaks English. | [`crates/phonon-native-en`](../../crates/phonon-native-en) |
+| `cloud-phonon/<speaker>`, for example `cloud-phonon/zoey` | Those of the local voice `phonon/<speaker>`, which speaks English. | [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) |
 
 - The players and the MCP tool `voices` show the name and the description. The install cannot change them.
 - An install offers a voice only when the voice speaks the language of the install.
 - The MCP tool `voices` gives the voices of one install.
 
-The voices of Phonon are in `crates/aula-site/src/voices.rs`, and `crates/aula-cloud-server/src/speech.rs` offers them.
+The voices of Phonon are in `crates/aula-site/src/voices.rs`, and `crates/aula-cloud-server/src/speech.rs` offers them. The speech server has its own list of its voices: a new English voice of Phonon needs a new image of it first.
 
 ## What a video can name
 

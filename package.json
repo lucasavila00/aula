@@ -10,7 +10,6 @@
     "build:bare": "pnpm --filter @beff/aula-cli build:bare",
     "build:aula": "node packages/dev-scripts/build-aula.ts",
     "build:cloud-image": "node packages/dev-scripts/build-cloud-image.ts",
-    "build:phonon-native-en": "cargo build --release --locked -p phonon-native-en --target x86_64-unknown-linux-musl --config crates/phonon-native-en/x86-64-v3.toml",
     "build:engine": "pnpm --filter aula-engine build:engine",
     "test": "node packages/dev-scripts/test.ts",
     "bench": "node packages/dev-scripts/bench.ts",

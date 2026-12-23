@@ -36,7 +36,7 @@ A person can get the image only when its package is public. After the first rele
 1. Open [the package `aula-cloud`](https://github.com/users/lucasavila00/packages/container/package/aula-cloud) and then **Package settings**.
 2. If the package is private, select **Change visibility** and **Public**. GitHub cannot make a public package private again.
 
-[docs/cloud/install.md](../docs/cloud/install.md) is the page for the person who installs the image. The speech server `phonon-native-en` is not published.
+[docs/cloud/install.md](../docs/cloud/install.md) is the page for the person who installs the image. The speech server [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) has its own repository and image.
 
 The files of a GitHub release:
 
