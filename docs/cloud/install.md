@@ -1,6 +1,6 @@
 # Install aula-cloud with Docker
 
-This page is for the person who runs the server of aula-cloud. An install is one Docker image, one settings file, one secret and two volumes. To try aula-cloud on one computer, use [Docker Compose](../../crates/aula-cloud-server/README.md#try-it-on-one-computer).
+This page is for the person who runs the server of aula-cloud. An install is one Docker image, one settings file, one secret and two volumes.
 
 ## What you need
 

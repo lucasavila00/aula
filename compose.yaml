@@ -1,4 +1,11 @@
-# aula-cloud with its sign-in and its speech server, on one computer: `docker compose up`.
+# aula-cloud with its sign-in and its speech server, on one computer:
+#
+#   docker compose up
+#   claude mcp add --transport http aula-cloud http://localhost:8787/mcp
+#
+# Sign in at http://localhost:8787 with the name alice and the password alice.
+# To use the server of this checkout: pnpm build:cloud-image, then AULA_CLOUD_IMAGE=aula-cloud docker compose up
+# To remove the containers and all the data: docker compose down --volumes
 #
 # It is only for tests on one computer. The secret and the password are public: they are those of the browser
 # tests. docs/cloud/install.md is the page for a real install.
