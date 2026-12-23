@@ -2,7 +2,7 @@
 // weights, and the Phonon model) is fetched once, even when the voices are asked at the same
 // time. The fake fetch answers 404, so each call gives the first Left in file order; the test
 // counts the fetches and the downloading lines.
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -24,7 +24,7 @@ const tested = await pageEngine();
 const bagOf = (urls: string[], lines: string[]) =>
   Capabilities.create<AssetsCapability | FsCapability | HttpCapability | LogCapability | RunStorageCapability>({
     ...tested,
-    fs: { ...fs, existsSync, statSync, readFileSync },
+    fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
     http: (url) => {
       urls.push(url);
       return Promise.resolve(new Response("not here", { status: 404 }));

@@ -1,6 +1,6 @@
 // Load the videos of a repository the way the page does: from the canonical `WorkspaceBundle` of the
 // synthetic entry that its `aula.json` declares, split at each `import()` (ADR 16). The host is the
-// compiler frontend: it bundles the repository with esbuild, writes the files to a scratch folder and
+// compiler frontend: it bundles the repository with esbuild, checks its types (type-check.ts), writes the files to a scratch folder and
 // imports them (`repositoryModules`). Every command loads the repository through `withRepository`, which keeps the one bundle and
 // its scratch files for the run in `runStorage`.
 //
@@ -55,6 +55,7 @@ import { getBundlerMemoized, diskTree, type DiskTree } from "./bundler.ts";
 import type { RepositoryModulesCapability } from "./capabilities.ts";
 
 import { tempFolder } from "./temp.ts";
+import { typeErrors } from "./type-check.ts";
 import { repositoryHost } from "./video.ts";
 
 /** What the videos of a repository load as: the options of a run that change the resolved videos. */
@@ -105,6 +106,8 @@ interface PreparedRepository {
 /** The bundles of the repositories of one run, kept in `runStorage`. */
 class RepositoryCache implements AsyncDisposable {
   readonly entries = new Map<string, Promise<Either<Diagnostic[], PreparedRepository>>>();
+  /** The folders whose types are correct: `aula build` can bundle a folder two times, from two roots. */
+  readonly typed = new Set<string>();
 
   async [Symbol.asyncDispose](): Promise<void> {
     const entries = [...this.entries.values()];
@@ -125,17 +128,26 @@ async function prepareRepository(
   capabilities: Capabilities<FsCapability | RepositoryModulesCapability | RunStorageCapability | SiteCapability>,
   folder: string,
   tree: DiskTree,
+  treeRoot: string,
   modules: DeclaredModules,
   key: string,
 ): Promise<Either<Diagnostic[], PreparedRepository>> {
+  const withEntry = declaredEntryTree(tree, modules);
   const bundled = await bundleWorkspace(
     getBundlerMemoized(capabilities),
-    declaredEntryTree(tree, modules),
+    withEntry,
     path.basename(folder),
     REPOSITORY_ENTRY,
   );
   if (bundled._tag === "Left") return bundled;
   const { bundle, inputs } = bundled.right;
+  const entry = (await withEntry.read(REPOSITORY_ENTRY)) ?? fault("the repository has no entry", "report it");
+  const { typed } = getRepositoryCacheMemoized(capabilities);
+  if (!typed.has(folder)) {
+    const wrong = await typeErrors(capabilities, treeRoot, REPOSITORY_ENTRY, entry, bundled.right);
+    if (wrong.length > 0) return { _tag: "Left", left: wrong };
+    typed.add(folder);
+  }
   const scratch = await tempFolder(capabilities, path.join(capabilities.repositoryModules.folder, "aula-workspace-"));
   const scratchPath = scratch.path;
   let closed = false;
@@ -180,7 +192,7 @@ async function getPreparedRepository(
   const cache = getRepositoryCacheMemoized(capabilities);
   const existing = cache.entries.get(key);
   if (existing != null) return { key, result: await existing };
-  const promise = prepareRepository(capabilities, folder, tree, modules, key);
+  const promise = prepareRepository(capabilities, folder, tree, treeRoot, modules, key);
   cache.entries.set(key, promise);
   return { key, result: await promise };
 }

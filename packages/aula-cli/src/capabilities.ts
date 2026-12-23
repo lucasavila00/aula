@@ -12,11 +12,18 @@ import type { LoadModule } from "aula-project/program";
 /** What the bundler uses of `esbuild-wasm`. */
 export type Esbuild = Pick<typeof import("esbuild-wasm"), "build" | "stop">;
 
+/** The TypeScript compiler. */
+export type TypeScript = typeof import("typescript");
+
 /** How a run bundles a repository and loads the modules of its bundle, which has one file for each
  * part. */
 interface RepositoryModules {
   /** Starts esbuild. */
   readonly esbuild: () => Promise<Esbuild>;
+  /** Loads the TypeScript compiler. */
+  readonly typescript: () => Promise<TypeScript>;
+  /** The folder of the declarations that a check of the types reads (scripts/build-bare.ts). */
+  readonly types: string;
   /** The folder where the files of each bundle get a folder of their own. */
   readonly folder: string;
   /** The URL of the module of each package that aula provides to the videos. */

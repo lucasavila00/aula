@@ -279,7 +279,7 @@ const warningTheme = (count: number) => `const pace = {
   summary: "A test rule.",
   options: {},
   create: () => ({
-    chapter: (_chapter, report) => {
+    chapter: (_chapter: unknown, report: (finding: { message: string; hint: string }) => void) => {
       for (let part = 1; part <= ${String(count)}; part++)
         report({ message: \`part \${String(part)} is slow\`, hint: "say it in fewer words" });
     },

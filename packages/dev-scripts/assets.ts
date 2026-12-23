@@ -5,7 +5,7 @@
 // A failed download fails the test with the file and its URL. CI keeps the asset cache in the
 // Actions cache.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
@@ -71,7 +71,7 @@ export function voiceBag(runStorage: RunStorage): VoiceBag {
       hosted: (file) => hostedBytes(bag, ASSETS, null, file),
     },
     tex: importTex,
-    fs: { ...fs, existsSync, statSync, readFileSync },
+    fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
     http: (url, init) => fetch(url, init?.headers == null ? {} : { headers: init.headers }),
     log: {
       out: (line) => {

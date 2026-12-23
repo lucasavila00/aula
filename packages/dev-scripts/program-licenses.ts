@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { inlinedPackages } from "aula-engine/npm-licenses";
 import * as esbuild from "esbuild-wasm";
 
-import { bundleBare } from "../aula-cli/scripts/build-bare.ts";
+import { bundleBare, bundleTypeScript } from "../aula-cli/scripts/build-bare.ts";
 import { writeRustLicenses } from "../aula-engine/scripts/rust-licenses.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -30,7 +30,10 @@ if (notices.length !== 2) throw new Error(`${player} does not have the license f
 for (const name of notices) cpSync(join(player, name), join(out, name), { recursive: true });
 
 using temp = mkdtempDisposableSync(join(tmpdir(), "aula-licenses-"));
-const inputs = await bundleBare(join(temp.path, "run.js"));
+const inputs = [
+  ...(await bundleBare(join(temp.path, "run.js"))),
+  ...(await bundleTypeScript(join(temp.path, "typescript.js"))),
+];
 await esbuild.stop();
 writeFileSync(
   join(out, "npm-packages-LICENSES.txt"),

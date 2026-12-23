@@ -65,6 +65,9 @@ export interface Bundle {
   /** The path of the entry file in `files`. */
   entry: string;
   files: BundleOutput[];
+  /** The errors of the modules that do not build: each of them is a module that throws its error, and loads only
+   * with a lazy part. */
+  broken: readonly Diagnostic[];
   /** The metafile of esbuild: `loadedInputs`, `lazyOutputs` and `bundleGraph` read it. */
   metafile: Metafile;
   inputs: string[];
@@ -96,7 +99,7 @@ export const PROVIDED_IMPORTS: ImportMap = Object.fromEntries(PROVIDED.map((name
 /** The canonical prebuilt bundle of a workspace, consumed identically by `aula build` and the other
  * commands: its files, with the canonical `PROVIDED_IMPORTS` externals, which each host links to
  * its own URLs (`linkBundle` of `Site`) when it writes them. */
-export interface WorkspaceBundle extends Omit<Bundle, "inputs"> {
+export interface WorkspaceBundle extends Omit<Bundle, "inputs" | "broken"> {
   /** The workspace folder or zip name. */
   name: string;
 }
@@ -107,6 +110,8 @@ export interface WorkspaceBundle extends Omit<Bundle, "inputs"> {
 export interface BundledWorkspace {
   bundle: WorkspaceBundle;
   inputs: string[];
+  /** The errors of the modules of lazy parts that do not build. */
+  broken: readonly Diagnostic[];
 }
 
 export const SOURCE_PREFIX = "tree:";
@@ -360,7 +365,8 @@ export async function bundle(
 ): Promise<Either<Diagnostic[], Bundle>> {
   const firstSources = new Map<string, string>();
   const first = await esbuildOnce(bundler, tree, entry, imports, new Map(), firstSources);
-  if (first._tag === "Right") return { _tag: "Right", right: written(first.right, entry, firstSources) };
+  if (first._tag === "Right")
+    return { _tag: "Right", right: { ...written(first.right, entry, firstSources), broken: [] } };
   const broken = brokenModules(first.left);
   if (broken == null) return first;
   const againSources = new Map<string, string>();
@@ -369,11 +375,11 @@ export async function bundle(
   const done = written(again.right, entry, againSources);
   const withEntry = loadedInputs(done.metafile, done.entry);
   const stops = first.left.filter((one) => one.location != null && withEntry.has(one.location.file));
-  return stops.length > 0 ? { _tag: "Left", left: stops } : { _tag: "Right", right: done };
+  return stops.length > 0 ? { _tag: "Left", left: stops } : { _tag: "Right", right: { ...done, broken: first.left } };
 }
 
 /** The bundle of the module `entry` that esbuild built as `result`. */
-function written(result: Built, entry: string, sources: ReadonlyMap<string, string>): Bundle {
+function written(result: Built, entry: string, sources: ReadonlyMap<string, string>): Omit<Bundle, "broken"> {
   const maps = new Map(
     result.outputFiles.filter((f) => f.path.endsWith(".js.map")).map((f) => [own(f.path).slice(0, -4), f.text]),
   );
@@ -691,6 +697,6 @@ export async function bundleWorkspace(
   if ((await tree.read(entry)) == null) throw new Error(`no ${entry} in ${name}`);
   const bundled = await bundle(bundler, tree, entry, PROVIDED_IMPORTS);
   if (bundled._tag === "Left") return bundled;
-  const { inputs, ...split } = bundled.right;
-  return { _tag: "Right", right: { bundle: { name, ...split }, inputs } };
+  const { inputs, broken, ...split } = bundled.right;
+  return { _tag: "Right", right: { bundle: { name, ...split }, inputs, broken } };
 }

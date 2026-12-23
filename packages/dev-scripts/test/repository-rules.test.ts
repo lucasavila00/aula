@@ -93,7 +93,7 @@ export default AulaSeries({ id: "all", title: "All", videos: [one, two] });
 
     await files.write({
       "theme.ts": methodTheme(`{
-        "file-names": ["warn", { names: { "**": "kebab" } }],
+        "file-names": ["warn", { names: { "**": "kebab" as never } }],
         "repository-layout": "off",
         "repository-import": "off",
       }`),

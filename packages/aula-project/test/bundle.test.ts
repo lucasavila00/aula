@@ -93,7 +93,7 @@ async function bundledTree(t: Tree, entry: string): Promise<Bundle> {
   expect(out._tag).toBe("Right");
   return out._tag === "Right"
     ? out.right
-    : { entry: "", files: [], metafile: { inputs: {}, outputs: {} }, inputs: [], imports: [] };
+    : { entry: "", files: [], metafile: { inputs: {}, outputs: {} }, inputs: [], imports: [], broken: [] };
 }
 
 /** The code of the entry file of `out`. */

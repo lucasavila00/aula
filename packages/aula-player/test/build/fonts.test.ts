@@ -4,7 +4,7 @@
 // `aula build` makes it, and the files from the disk, and a fake narrator gives the clock of each cue. Each chapter that the build draws must
 // be the scene of `aula export` (`renderChapter`) on the same clock, bit for bit.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -179,7 +179,7 @@ test(
     const bundle = bundled.right.bundle;
     const fsCapabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
       ...tested,
-      fs: { ...fs, existsSync, statSync, readFileSync },
+      fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
     });
 
     const send = buildHost(

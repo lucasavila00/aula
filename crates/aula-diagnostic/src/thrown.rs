@@ -31,9 +31,6 @@ pub struct Thrown {
     pub defined: Option<Location>,
 }
 
-/// The hint of a wrong name: `tsc` names the name and its line.
-const TSC: &str = "run tsc: it finds wrong names before aula runs";
-
 /// The path of a frame's file: a `file:` URL as its path.
 fn frame_path(at: &str) -> String {
     let Some(rest) = at.strip_prefix("file:") else {
@@ -206,21 +203,16 @@ fn error_diagnostic(thrown: &Thrown, chapter_file: &str) -> Diagnostic {
                 if let Some(place) = &thrown.place {
                     location = Some(place.clone());
                 }
-                if message.contains("does not provide an export named") {
-                    hint = Some(TSC.into());
-                } else {
+                if !message.contains("does not provide an export named") {
                     message = format!("syntax error: {message}");
                 }
             }
             "ReferenceError" => {
                 code = "reference-error".into();
-                hint = Some(TSC.into());
             }
             "TypeError" => {
                 code = "type-error".into();
-                if message.contains(" is not a function") {
-                    hint = Some(TSC.into());
-                } else if message.starts_with("Cannot read properties of") {
+                if message.starts_with("Cannot read properties of") {
                     hint = Some(
                         "the value before the dot is undefined or null: check that it was made, or returned by the function that made it"
                             .into(),

@@ -3,6 +3,9 @@
 // crates/aula-cli/dist, for the `aula` program. It is a package folder as npm has it (its dist/ mirrors
 // this package):
 // - `dist/src/run.js`: the entry, with no import;
+// - `dist/src/typescript.js`: the TypeScript compiler, which only the check of the types loads;
+// - `dist/src/types/`: what that check reads: the options (`tsconfig.json`), the declarations of the language
+//   (`lib/`) and those of the packages that aula gives to the videos (`node_modules/`);
 // - `dist/src/*.wasm`: esbuild and the Phonon runtime; `dist/src/generated/`: the engine and the G2P data;
 // - `dist/web/site/`: the player, for the site;
 // - `package.json`: the version.
@@ -15,8 +18,9 @@
 // src/bare/node-url.ts in place of `node:url`. A module of the CLI may
 // import another part of Node for a function that the entry does not use: the bundler drops the function
 // and the import. An import of Node that stays stops this script.
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { join, sep } from "node:path";
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import * as esbuild from "esbuild-wasm";
@@ -75,10 +79,71 @@ export async function bundleBare(outfile: string): Promise<string[]> {
   return Object.keys(metafile.inputs);
 }
 
+/** Writes the module of the TypeScript compiler to `outfile`: its default export is the compiler. Gives the
+ * files that it inlines, from the folder of this package. */
+export async function bundleTypeScript(outfile: string): Promise<string[]> {
+  const { metafile } = await esbuild.build({
+    absWorkingDir: PACKAGE,
+    stdin: { contents: `export { default } from "typescript";`, resolveDir: PACKAGE },
+    outfile,
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    mainFields: ["main"],
+    target: "es2024",
+    minify: true,
+    metafile: true,
+    logLevel: "warning",
+    plugins: [
+      {
+        name: "no-node",
+        setup(build) {
+          // The compiler loads these only when it finds Node, for the parts that aula does not use.
+          build.onResolve({ filter: /^[^./]/ }, ({ path, kind }) =>
+            kind === "require-call" ? { path, namespace: "none" } : undefined,
+          );
+          build.onLoad({ filter: /.*/, namespace: "none" }, () => ({ contents: "" }));
+        },
+      },
+    ],
+  });
+  return Object.keys(metafile.inputs);
+}
+
+/** Writes the folder that the check of the types reads into `out`. */
+function writeTypes(out: string): void {
+  cpSync(join(PACKAGE, "../../crates/aula-install/src/video-tsconfig.json"), join(out, "tsconfig.json"));
+  const lib = dirname(fileURLToPath(import.meta.resolve("typescript")));
+  const add = (name: string): void => {
+    const file = `lib.${name}.d.ts`;
+    if (existsSync(join(out, "lib", file))) return;
+    cpSync(join(lib, file), join(out, "lib", file));
+    const text = readFileSync(join(lib, file), "utf8");
+    for (const [, more] of text.matchAll(/^\/\/\/ <reference lib="(.+)"/gm)) if (more != null) add(more);
+  };
+  // The language of the options, and what the declarations of @beff/aula add.
+  for (const name of ["es2024", "esnext.disposable"]) add(name);
+  for (const name of ["aula", "aula-method"]) {
+    execFileSync("pnpm", ["--silent", "build"], { cwd: join(PACKAGE, "..", name), stdio: "inherit" });
+    const to = join(out, "node_modules/@beff", name);
+    cpSync(join(PACKAGE, "..", name, "dist"), join(to, "dist"), { recursive: true });
+    cpSync(join(PACKAGE, "..", name, "package.publish.json"), join(to, "package.json"));
+  }
+  const diy = fileURLToPath(new URL("../..", import.meta.resolve("@beff/diy")));
+  const to = join(out, "node_modules/@beff/diy");
+  cpSync(join(diy, "package.json"), join(to, "package.json"));
+  cpSync(join(diy, "dist/types"), join(to, "dist/types"), {
+    recursive: true,
+    filter: (from) => !from.endsWith(".map"),
+  });
+}
+
 /** Writes the package folder of the commands with no Node into `out`. */
 async function writeBare(out: string): Promise<void> {
   const src = join(out, "dist/src");
   await bundleBare(join(src, "run.js"));
+  await bundleTypeScript(join(src, "typescript.js"));
+  writeTypes(join(src, "types"));
   const copy = (from: string, to: string): void => cpSync(from, join(out, to), { recursive: true });
   mkdirSync(join(src, "generated"), { recursive: true });
   copy(fileURLToPath(import.meta.resolve("esbuild-wasm/esbuild.wasm")), "dist/src/esbuild.wasm");

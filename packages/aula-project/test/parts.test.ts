@@ -1,6 +1,6 @@
 // The one check of the lazy parts (ADR 16): no chapter module loads with the entry file or with
 // the file of a thumbnail module. It reads the metafile of the bundle, and draws nothing.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -26,7 +26,7 @@ const engineCapabilities = await pageEngine();
 
 const DISK = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability>({
   ...engineCapabilities,
-  fs: { ...fs, existsSync, statSync, readFileSync },
+  fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });
 
 /** The findings of the lazy parts of the video `demo` of a repository with `files`, as `aula build` finds

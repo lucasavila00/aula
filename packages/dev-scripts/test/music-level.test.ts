@@ -15,7 +15,7 @@
 // It gets the weight file and the stems as the CLI does (assets.ts: the asset cache, downloaded on
 // first use). It runs the model. `pnpm test` runs it with the narration tests.
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -51,7 +51,7 @@ const SEED = "warm-field";
 
 const capabilities = Capabilities.create<AssetsCapability | FsCapability | RunStorageCapability | TexCapability>({
   ...tested,
-  fs: { ...fs, existsSync, statSync, readFileSync },
+  fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });
 
 /** The samples of `samples` that are in `spans`, one after the other. */
