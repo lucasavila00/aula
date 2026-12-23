@@ -89,6 +89,7 @@ mod mcp;
 mod media;
 mod oauth;
 mod pages;
+mod paging;
 mod players;
 mod projects;
 mod records;

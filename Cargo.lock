@@ -278,6 +278,7 @@ dependencies = [
  "aula-contract",
  "aula-inertia",
  "aula-typescript",
+ "schemars 1.2.3",
  "serde",
  "ts-rs",
 ]

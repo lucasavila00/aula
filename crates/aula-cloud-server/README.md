@@ -36,7 +36,7 @@ needs no backup.
 | Volume | Path | What it is |
 | --- | --- | --- |
 | `data` | `aula-cloud.sqlite` | The database. |
-| `data` | `repositories/<project>.git` | The git repository of each project. |
+| `data` | `repositories/<id>.git` | The git repository of each project. |
 | `builds` | `files/<key>` | The files that never change. The keys are those of `docs/contracts/stored-data.md`. |
 | `builds` | `programs/aula-<version>` | The aula program of each version that a repository pins. |
 | `builds` | `tmp/` | The files that are being written, and the work folder of each build. |
@@ -48,7 +48,7 @@ server that speaks the voices of Phonon is another program: `speech` of the sett
 
 ## What a person does
 
-`src/pages/actions.rs` has the actions of the web app: a project, a draft, Publish and Retry. Publish
+`src/projects.rs` has the projects and their addresses. `src/pages/actions.rs` has the actions of the web app: a project, a draft, Publish and Retry. Publish
 makes no build: the new commit of `main` has the files of the draft, so it takes the build of the draft.
 
 `src/mcp.rs` has the tools of the agent, and `src/card.rs` the cards that the tool `show` puts in a

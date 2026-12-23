@@ -42,7 +42,7 @@ Do not use `export` for your own checks. It is the slowest command, and it shows
 
 ## Repository layout
 
-The method has one layout for a repository. The rules `repository-layout` and `repository-import` of the method report each module or import that is not in it, and the rule `file-names` reports each name that is not in `kebab-case`. The theme sets the severity of each rule and the styles of the names. Refer to [Rules of the repository](kits.md#rules-of-the-repository).
+The method has one layout for a repository. The rules `repository-layout` and `repository-import` of the method report each module or import that is not in it, and the rule `file-names` reports each code file whose name is not in `kebab-case`. The theme sets the severity of each rule and the styles of the names. Refer to [Rules of the repository](kits.md#rules-of-the-repository).
 
 ```text
 finance/
@@ -60,7 +60,7 @@ finance/
 - Each other module of the repository is in a video folder or in `shared/`, or is the entry or the theme (`repository-layout`).
 - A file of a video imports only its own folder, `shared/` and packages. `shared/` and the theme import only `shared/` and packages (`repository-import`).
 - A repository of one video with no folders (`aula.json` beside the chapters) gets no warning for this layout. The rules start when the entry is a series or a library.
-- These two rules read only the modules that the entry, the theme or a video loads. A module of a package is not a module of the repository. `file-names` reads each file, also a file that no module imports.
+- These two rules read only the modules that the entry, the theme or a video loads. A module of a package is not a module of the repository. `file-names` checks each code file, also one that no module imports.
 
 ## check
 

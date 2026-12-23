@@ -71,6 +71,7 @@ pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
         CLOSE_DRAFT: action_handler(actions::close),
         PUBLISH_DRAFT: action_handler(actions::publish),
         SHOW_COMMITS: action_handler(actions::show_commits),
+        SHOW_WARNINGS: action_handler(actions::show_warnings),
         RETRY_BUILD: action_handler(actions::retry),
         SET_CODE_MODE: action_handler(actions::code_mode),
         SIGN_OUT: action_handler(session::sign_out),

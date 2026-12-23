@@ -6,6 +6,7 @@
 use aula_cloud_contract::{
     AfterRetry, ArchiveProject, BranchPath, BuildPath, BuildState, CloseDraft, CommitPath,
     CreateProject, PublishDraft, RenameDraft, RenameProject, RetryBuild, SetCodeMode, ShowCommits,
+    ShowWarnings,
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing};
 use aula_inertia::{Reply, Request, failure, page_again, page_at, redirect};
@@ -13,6 +14,7 @@ use axum::http::StatusCode;
 use serde::Serialize;
 
 use super::WebApp;
+use super::builds::build_page;
 use super::drafts::{commits_page, draft_href, draft_page, whole};
 use super::view::{Project, View, drafts_href, missing, project_href, reading};
 use crate::answer::Failure;
@@ -228,6 +230,20 @@ pub async fn show_commits(
     let path = BranchPath { address: project.address.to_string(), branch };
     let page = commits_page(&view, &path, shown).await?;
     Ok(page_at(&aula_cloud_contract::COMMITS, &path, &(), &page))
+}
+
+/// The page of a build, with another page of its warnings.
+pub async fn show_warnings(
+    app: WebApp,
+    request: Request,
+    body: ShowWarnings,
+) -> Result<Reply, Reply> {
+    let view = View::of(&app, &request).await?;
+    let ShowWarnings { address, commit, n, cursor } = body;
+    let address = view.project(&address).await?.address.to_string();
+    let path = BuildPath { address, commit, n };
+    let page = build_page(&view, &path, cursor.as_deref()).await?;
+    Ok(page_at(&aula_cloud_contract::BUILD, &path, &(), &page))
 }
 
 /// Builds the commit of a build again.

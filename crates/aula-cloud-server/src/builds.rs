@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_cloud_build::State;
+use aula_cloud_contract::{Page, Warning};
 use aula_contract::Finding;
 use aula_git_server::CommitId;
 use serde_json::json;
@@ -20,6 +21,7 @@ use tokio::time::timeout;
 use crate::answer::Failure;
 use crate::making::make;
 use crate::pages::view::reading;
+use crate::paging::page;
 use crate::projects::{ProjectId, ProjectRow};
 use crate::records::{Build, BuildId, current, newest};
 use crate::server::Server;
@@ -63,6 +65,52 @@ pub async fn accept(server: &Arc<Server>, pushed: Pushed) -> Result<(), Failure>
     let Pushed { project, branch, commit, person } = pushed;
     start(server, Order { project, branch, commit, n: 1 }, person).await?;
     Ok(())
+}
+
+/// The build `<address>@<commit>/<n>` that an agent names, with its project, or why there is none for it.
+pub async fn known(
+    server: &Server,
+    name: &str,
+) -> Result<Result<(ProjectRow, Build), String>, Failure> {
+    let none = || Ok(Err(format!("there is no build {name}")));
+    let Some((address, commit, n)) = parts(name) else { return none() };
+    let Some(project) = server.project_at(address).await? else { return none() };
+    let build = server.build(&BuildId::of(&project.id, commit, n)).await?;
+    let Some(build) = build else { return none() };
+    if project.archived {
+        return Ok(Err(format!("the project {address} is archived")));
+    }
+    Ok(Ok((project, build)))
+}
+
+/// The address, the commit and the number of the name of a build.
+fn parts(name: &str) -> Option<(&str, &str, i64)> {
+    let (address, rest) = name.split_once('@')?;
+    let (commit, n) = rest.split_once('/')?;
+    Some((address, commit, n.parse().ok()?))
+}
+
+/// The page at `cursor` of the warnings that have this video and this rule: `None` keeps each one.
+pub fn warnings(
+    warnings: &[Finding],
+    video: Option<&str>,
+    rule: Option<&str>,
+    cursor: Option<&str>,
+    size: usize,
+) -> Result<Page<Warning>, String> {
+    let has = |value: &Option<String>, wanted: Option<&str>| {
+        wanted.is_none() || value.as_deref() == wanted
+    };
+    let kept = warnings.iter().filter(|one| has(&one.video, video) && has(&one.rule, rule));
+    page(cursor, size, kept.clone().count(), |range| {
+        let shown = kept.skip(range.start).take(range.len());
+        shown.cloned().map(warning).collect()
+    })
+}
+
+fn warning(Finding { video, chapter, message, fix, rule }: Finding) -> Warning {
+    // A finding with no fix can have an empty text.
+    Warning { video, chapter, message, fix: fix.filter(|fix| !fix.is_empty()), rule }
 }
 
 /// Starts the next build of the commit `commit` of a project, when its newest build is ended: the id of

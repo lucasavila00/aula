@@ -1,13 +1,13 @@
 # Contract: aula-cloud git
 
-aula-cloud keeps the source of each repository in git. People and agents clone it and push drafts to it. A person publishes a draft to `main` in the web app.
+aula-cloud keeps the source of each project in one git repository. People and agents clone it and push drafts to it. A person publishes a draft to `main` in the web app.
 
 ## Terms
 
 | Term | Meaning | Example |
 | --- | --- | --- |
 | `<app>` | The origin of the aula-cloud install. | `https://videos.example.com` |
-| `<repository>` | The id of a repository. It never changes. 1 to 63 characters: letters, digits, `-` and `_`. The first character is a letter or a digit. | `finance` |
+| `<address>` | An address of the project ([Addresses](public-urls.md#addresses)). A clone with an old address continues to pull and push. | `finance` |
 | `<draft>` | The name of a git branch that is not `main`. One draft is one branch. | `lucas-video-01-edit-1219` |
 | `<version>` | The number of a published version. The first commit of `main` is version 1, the next is version 2, and so on. Only the first-parent history of `main` is counted. | `7` |
 | `<unix seconds>` | A time, in seconds since 1970-01-01 UTC. | `1766233200` |
@@ -18,7 +18,7 @@ aula-cloud keeps the source of each repository in git. People and agents clone i
 
 | Item | Value |
 | --- | --- |
-| URL | `<app>/git/<repository>.git` |
+| URL | `<app>/git/<address>.git` |
 | Protocol | git smart HTTP |
 | Token | The MCP tool `remote` gives it. It can read and write. It expires after 1 hour. |
 | Header | `Authorization: Bearer <token>`. Send it only on the `/git/` paths. Send one `Authorization` header in each request. |
@@ -52,7 +52,8 @@ The server reports a refused ref with `ng` and a token error with `ERR`. The tab
 | Forward only | The new commit has the old head of the draft in its history. | The new commit does not have the old head. This is a force push, or a new draft with a name that is already used. | `the draft <draft> has commits that this push does not have: merge them (git pull --no-rebase) and push again, or push to a new name, for example <draft>-2` |
 | Free name | No draft is a folder of the name, and the name is not a folder of a draft. | For example, the push is of `maria/two-columns`, and the draft `maria` exists. | `git cannot have the draft <draft> and the draft <other>: push to a new name, for example <name>` |
 | Committer | The committer email of each new commit is the email of the token. The author is not checked. | A new commit has another committer email. | `commit <commit> has the committer <other>, but this token is for <email>. Run: git config user.email <email>, then amend the commit and push again.` |
-| Not archived | The repository is not archived. A clone and a fetch have this check too. | The repository is archived. | `the repository <repository> is archived` |
+| Not archived | The repository is not archived. A clone and a fetch have this check too. | The repository is archived. | `the repository <address> is archived` |
+| A project | A project has the address. A clone and a fetch have this check too. | No project has the address. The answer is `404`. | `there is no repository <address>: call the tool remote` |
 | One token | The request has one `Authorization` header. | The request has two `Authorization` headers. | `this request has two Authorization headers. A clone keeps one token: …` |
 | Token | The token is valid. | The token is expired or wrong. | `the aula-cloud token of this clone expired. Call the tool remote of aula-cloud …` |
 

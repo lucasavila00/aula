@@ -143,7 +143,7 @@ impl Repositories {
 
     fn existing(&self, repository: &RepositoryId) -> Result<Repository, Error> {
         self.read(repository)?
-            .ok_or_else(|| Error::Refused(format!("there is no repository {repository}")))
+            .ok_or_else(|| Error::Refused("the repository of this project is missing".to_owned()))
     }
 
     /// The bytes of the commit of `main` of a publish.

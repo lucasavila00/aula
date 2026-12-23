@@ -887,7 +887,7 @@ fn publish_refusals() {
 
     let missing = RepositoryId::parse("safety").unwrap();
     let error = site.repositories.close(&missing, "one", &id(&first)).unwrap_err();
-    assert_eq!(error.to_string(), "there is no repository safety");
+    assert_eq!(error.to_string(), "the repository of this project is missing");
 }
 
 fn publish_after_a_merge_by_hand() {

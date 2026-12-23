@@ -8,7 +8,7 @@ People share the links of aula-cloud, and pages embed them. Each URL in this doc
 | ---------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | `<app>`          | The origin of the web app: the setting `app` of the install.                                               | `https://videos.example.com`                  |
 | `<media>`        | The origin of the sites: the setting `media` of the install. The code of a video runs only on this origin. | `https://media.example.com`                   |
-| `<repository>`   | The id of a repository (`docs/contracts/git.md`).                                                          | `finance`                                     |
+| `<address>`      | An address of a project ([Addresses](#addresses)).                                                         | `finance`                                     |
 | `<commit>`       | A commit id: 40 lowercase hexadecimal characters.                                                          | `3f2a…`                                       |
 | `<video>`        | The id of a video (`BuildVideo.id`, `docs/contracts/build-play.md`).                                       | `first-week`                                  |
 | `<site id>`      | The id of the site of a build (`docs/contracts/stored-data.md`).                                           | `k3j…`                                        |
@@ -18,9 +18,22 @@ People share the links of aula-cloud, and pages embed them. Each URL in this doc
 | `<key>`          | The key of a CDN file (`docs/contracts/cdn.md`).                                                           | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<token>`        | A signed token that the MCP tool `watch` makes for one site. It is valid for one hour.                     |                                               |
 
+## Addresses
+
+A project has one or more addresses. One is the main address: aula-cloud writes its links with it. A person changes it with **Rename** in the menu of the project.
+
+| Rule | Value |
+| --- | --- |
+| Characters | 1 to 63 letters, digits, `-` and `_`. The first character is a letter or a digit. |
+| One project | An address opens one project forever, also when the project is archived. No other project can take it. |
+| A page or a video link with another address of the project | It redirects to the same page at the main address, with the rest of the path and the query. |
+| Git and the MCP tools | They take each address, with no redirect. Their answers have the main address. |
+
+For example, the main address of a project changes from `finance` to `money`. Then `/r/finance/first-week/?t=12` redirects to `/r/money/first-week/?t=12`.
+
 ## App pages
 
-Sign in to open these links. All paths below start at `<app>`. In this table, `P` stands for `/projects/<repository>`. Replace each parameter with its URL-encoded value. Keep the slashes between parts of a draft name such as `maria/two-columns`.
+Sign in to open these links. All paths below start at `<app>`. In this table, `P` stands for `/projects/<address>`. Replace each parameter with its URL-encoded value. Keep the slashes between parts of a draft name such as `maria/two-columns`.
 
 | Path                                                                      | Page                                                                      |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -31,19 +44,19 @@ Sign in to open these links. All paths below start at `<app>`. In this table, `P
 | `P/history`, `P/history/<version>`, `P/history/<version>/changes/<video>` | Published versions, one version and its changes to a video                |
 | `P/tree`, `P/tree/<ref>/<path>`, `P/blob/<ref>/<path>`                    | Source tree, folder and file. Omit the folder path for the root of a ref. |
 | `/builds`, `/deployments`, `P/builds`, `P/deployments`                    | Lists for all projects or one project.                                    |
-| `/projects/<repository>/builds/<commit>/<n>`                              | One build of a commit                                                     |
+| `/projects/<address>/builds/<commit>/<n>`                                 | One build of a commit                                                     |
 
 For example, `/projects/finance/drafts/maria/two-columns` opens a draft.
 
 ## Video links
 
-A shared video link opens the app. A link to an archived repository returns `404`.
+A shared video link opens the app. A link to an archived project returns `404`.
 
 | URL                                       | What it opens                                                                              | Who can open it            |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------- |
-| `<app>/r/<repository>/<video>/`           | The video on the current published `main`.                                                 | A person who is signed in. |
-| `<app>/r/<repository>/@<commit>/<video>/` | The video from the latest passed build of this commit.                                     | A person who is signed in. |
-| `<app>/r/<repository>/@<commit>/`         | The root of that build. A single video opens directly. A series or library opens its list. | A person who is signed in. |
+| `<app>/r/<address>/<video>/`              | The video on the current published `main`.                                                 | A person who is signed in. |
+| `<app>/r/<address>/@<commit>/<video>/`    | The video from the latest passed build of this commit.                                     | A person who is signed in. |
+| `<app>/r/<address>/@<commit>/`            | The root of that build. A single video opens directly. A series or library opens its list. | A person who is signed in. |
 
 ## Sites
 
@@ -70,7 +83,7 @@ Player files under `aula-npm/` are public on both site routes. A card token is v
 
 | URL                                                                                                | What it is                                                                                   |
 | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `<app>/git/<repository>.git`                                                                       | The git remote of a repository (`docs/contracts/git.md`).                                    |
+| `<app>/git/<address>.git`                                                                          | The git remote of a project (`docs/contracts/git.md`).                                       |
 | `<app>/.well-known/oauth-protected-resource/mcp`                                                   | OAuth protected resource metadata for MCP clients.                                           |
 | `<app>/mcp`                                                                                        | The MCP server. Its tools are not a contract: a tool can be removed when a better one comes. |
 | `<app>/.well-known/oauth-authorization-server`, `<app>/authorize`, `<app>/token`, `<app>/register` | The OAuth server of the MCP clients.                                                         |

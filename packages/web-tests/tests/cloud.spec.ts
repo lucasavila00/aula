@@ -133,7 +133,7 @@ const actionAs = (session: string | null | undefined, path: string, method: stri
  * Gives why the page refused it, or null. */
 async function publishAs(
   session: string,
-  draft: { repository: string; branch: string; commit: string; base: string },
+  draft: { address: string; branch: string; commit: string; base: string },
 ): Promise<string | null | undefined> {
   const answer = await actionAs(session, "/actions/draft/publish", "POST", draft);
   if (answer.status === 303) return null;
@@ -537,7 +537,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step("the MCP server refuses each tool with no token", async () => {
     const calls: [string, object][] = [
       ["list", {}],
-      ["remote", { repository: "finance" }],
+      ["remote", { address: "finance" }],
       ["retry", { build: `finance@${"0".repeat(40)}/1` }],
     ];
     for (const [name, args] of calls) {
@@ -650,8 +650,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "Each commit must have the email of the signed-in person as its committer",
       "The author is not checked",
       // The two forms of a link.
-      `${APP}/r/<repository>/@<commit>/<video>/`,
-      `${APP}/r/<repository>/<video>/`,
+      `${APP}/r/<address>/@<commit>/<video>/`,
+      `${APP}/r/<address>/<video>/`,
     ]) {
       expect(instructions).toContain(phrase);
     }
@@ -687,7 +687,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "the step that failed",
       "the last 20,000 characters",
       "building: <step>",
-      `each as "<name> (<id>)"`,
+      `each as "<name> (<address>)"`,
       "with its latest version (its number and title)",
       "A published or closed draft is not listed",
       "A published draft takes no more commits: start a new draft from main",
@@ -700,7 +700,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     for (const phrase of [
       "a new build of the commit of a build, from the start",
       "the newest build of the commit is ended",
-      "<project>@<commit>/<n>",
+      "<address>@<commit>/<n>",
       "no automatic retries",
     ]) {
       expect(description("retry")).toContain(phrase);
@@ -749,6 +749,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   /** The second repository, of one video, and the commit of its branch. */
   const onboarding = join(temp.path, "onboarding");
   let firstWeek = "";
+  /** The ids of the two projects: only the database and the files have them. */
+  let financeId = "";
+  let onboardingId = "";
+  const idOf = async (address: string): Promise<string> => {
+    const rows = await local.rows(`SELECT project FROM project_addresses WHERE address = '${address}'`);
+    return String(rows[0]?.["project"]);
+  };
 
   await step("with no project, the home page says what a project is, and New project asks for a name", async () => {
     const first = await clientBrowser.newPage();
@@ -774,9 +781,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step(
     "remote makes a repository; a branch push goes through, also one over 1 MiB, and list shows it at once",
     async () => {
-      expect((await tool(bearer, "list", {})).text).toContain("no repository yet");
-      expect((await tool(bearer, "remote", { repository: "../finance" })).refused).toBe(true);
+      expect((await tool(bearer, "list", {})).text).toContain("no project yet");
+      expect((await tool(bearer, "remote", { address: "../finance" })).refused).toBe(true);
       const remote = await remoteGit(bearer, "finance");
+      financeId = await idOf("finance");
+      expect(financeId).toMatch(/^[0-9a-f]{8}-[0-9a-f-]{27}$/);
       expect(remote.command).toContain('-c user.name="Alice Example"');
       expect(remote.command).toContain('-c user.email="alice@example.com"');
       gitShellOk(temp.path, remote.command);
@@ -803,7 +812,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step(
     "an expired or wrong token, or two tokens, says how to fix it, and a push and fetch after the refresh work",
     async () => {
-      const message = `fatal: remote error: the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the repository "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>"`;
+      const message = `fatal: remote error: the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the address "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>"`;
       const fresh = await remoteGit(bearer, "finance");
       // Change one character of the token itself: the server refuses it with 401, as an expired token.
       const query = fresh.token.indexOf("?");
@@ -838,7 +847,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       );
       expect(twice.status).not.toBe(0);
       expect(twice.output).toContain(
-        `fatal: remote error: this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the repository "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>" (it replaces the old one), and do not also pass -c`,
+        `fatal: remote error: this request has two Authorization headers. A clone keeps one token: call the tool remote of aula-cloud with the address "finance", then run: git config http.${APP}/git/.extraHeader "Authorization: Bearer <the new token>" (it replaces the old one), and do not also pass -c`,
       );
     },
   );
@@ -889,8 +898,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(askedPlayer(VERSION)).toBe(1);
       expect(await local.hasFile(`npm/${VERSION}.json`)).toBe(true);
       // The result of a build is at its build id, and no route writes a running/ object.
-      expect(await local.hasFile(`builds/finance@${base}/1.json`)).toBe(true);
-      expect(await local.hasFile(`running/finance/${base}.json`)).toBe(false);
+      expect(await local.hasFile(`builds/${financeId}@${base}/1.json`)).toBe(true);
+      expect(await local.hasFile(`running/${financeId}/${base}.json`)).toBe(false);
     },
   );
 
@@ -900,15 +909,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect
       .poll(() => listed("finance", "same-commit-base"), { timeout: 60_000, intervals: [500] })
       .toContain(`@${base}: `);
-    expect(await local.rows(`SELECT id, n FROM builds WHERE repository = 'finance' AND "commit" = '${base}'`)).toEqual([
-      { id: `finance@${base}/1`, n: 1 },
-    ]);
+    expect(
+      await local.rows(`SELECT id, n FROM builds WHERE project = '${financeId}' AND "commit" = '${base}'`),
+    ).toEqual([{ id: `${financeId}@${base}/1`, n: 1 }]);
   });
 
   await step("each push starts a build", async () => {
     // A second repository, of one video: its build runs with those of finance. Its folder has the
     // source and no git repository, as after `aula install`: only the commands of remote push it.
     const remote = await remoteGit(bearer, "onboarding");
+    onboardingId = await idOf("onboarding");
     await cp(onboardingSource, onboarding, { recursive: true });
     // Its build passes with a warning, which the published version keeps.
     await writeFile(join(onboarding, "theme.ts"), warningTheme(1));
@@ -932,7 +942,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await edit(COLUMNS, "  theme,\n", '  theme: { ...theme, music: { track: "major-125" } },\n');
       await edit(CHAPTER, "export default AulaChapter(", `${intruder(`finance@${base}/1`)}export default AulaChapter(`);
     });
-    // The other video of the repository has more warnings than list shows.
+    // The other video of the repository has more than two pages of warnings on the page of the build.
     await branch("broken", base, async () => {
       await edit(
         CHAPTER,
@@ -1069,25 +1079,34 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(broken).not.toContain(`${APP}/r/`);
     expect(broken).toContain(`\n    draft page: ${APP}/projects/finance/drafts/broken`);
     expect(broken).toContain(`
-    21 warnings: correct them in the same push as the errors
-      two-columns-short, chapter 1: part 1 is slow (test-pace)
-        fix: say it in fewer words
-      two-columns-short, chapter 1: part 2 is slow (test-pace)
-`);
-    expect(broken).toContain(`part 20 is slow (test-pace)
-        fix: say it in fewer words
-      and 1 more warning: run aula check in the repository to see all of them
-`);
-    // A build that passed with warnings has its links, and then the warnings.
+    21 warnings: call warnings with this build id, and correct them in the same push as the errors
+    draft page: `);
+    // A build that passed with warnings has its links, and then the number of the warnings.
     const warned = await listed("finance", "warned");
     expect(warned).toContain(preview("warned", "two-columns-short"));
     expect(warned).toContain(`)
-    passed with 2 warnings: correct them, and push again
-      two-columns, chapter 1: part 1 is slow (test-pace)
-        fix: say it in fewer words
-      two-columns-short, chapter 1: part 1 is slow (test-pace)
-        fix: say it in fewer words
+    passed with 2 warnings: call warnings with this build id, correct them, and push again
     draft page: `);
+    const warnedBuild = `finance@${commits["warned"] ?? ""}/1`;
+    const slow = { chapter: 1, message: "part 1 is slow", fix: "say it in fewer words", rule: "test-pace" };
+    expect(JSON.parse((await tool(bearer, "warnings", { build: warnedBuild })).text)).toEqual({
+      build: warnedBuild,
+      summary: [
+        { video: "two-columns", rule: "test-pace", count: 1 },
+        { video: "two-columns-short", rule: "test-pace", count: 1 },
+      ],
+      warnings: {
+        items: [
+          { video: "two-columns", ...slow },
+          { video: "two-columns-short", ...slow },
+        ],
+        total: 2,
+        start: 0,
+        size: 50,
+        previousCursor: null,
+        nextCursor: null,
+      },
+    });
     expect(
       (
         await fetch(preview("broken", "two-columns"), {
@@ -1542,11 +1561,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   );
 
   await step("Publish refuses a failed build, and publishes onboarding: one squash commit, a version", async () => {
-    const draft = { repository: "finance", branch: "maria/two-columns", commit: base, base: "none" };
+    const draft = { address: "finance", branch: "maria/two-columns", commit: base, base: "none" };
     const shortId = await actionAs(session, "/actions/draft/publish", "POST", { ...draft, commit: "c3d4" });
     expect(shortId.status).toBe(400);
-    const noRepository = { ...draft, repository: "nosuchrepository" };
-    expect((await actionAs(session, "/actions/draft/publish", "POST", noRepository)).status).toBe(404);
+    const noProject = { ...draft, address: "nosuchproject" };
+    expect((await actionAs(session, "/actions/draft/publish", "POST", noProject)).status).toBe(404);
     const signedOut = await actionAs(null, "/actions/draft/publish", "POST", draft);
     expect(signedOut.headers.get("location")).toContain("/login?next=");
     expect(await publishAs(session, { ...draft, branch: "bob/columns" })).toContain(
@@ -1575,7 +1594,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The first version of onboarding: a commit with no parent, the tree of the draft, and a
     // message of the title and the trailers.
     expect(
-      await publishAs(session, { repository: "onboarding", branch: "first-week", commit: firstWeek, base: "none" }),
+      await publishAs(session, { address: "onboarding", branch: "first-week", commit: firstWeek, base: "none" }),
     ).toBeNull();
     const onboardingMain = mainVersion(onboarding);
     expect(onboardingMain.parents).toEqual([]);
@@ -1601,22 +1620,22 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(refOf(onboarding, "refs/archive/first-week/published-1")).toBe(firstWeek);
     // The squash commit has a build copied from the draft's current build: same site, and no new build runs.
     const sourceBuild = (
-      await local.rows(`SELECT id, site FROM builds WHERE repository = 'onboarding' AND "commit" = '${firstWeek}'`)
+      await local.rows(`SELECT id, site FROM builds WHERE project = '${onboardingId}' AND "commit" = '${firstWeek}'`)
     )[0];
-    expect(sourceBuild?.["id"]).toBe(`onboarding@${firstWeek}/1`);
+    expect(sourceBuild?.["id"]).toBe(`${onboardingId}@${firstWeek}/1`);
     const copied = await local.rows(
-      `SELECT id, state, site, branch, warnings FROM builds WHERE repository = 'onboarding' AND "commit" = '${onboardingMain.commit}'`,
+      `SELECT id, state, site, branch, warnings FROM builds WHERE project = '${onboardingId}' AND "commit" = '${onboardingMain.commit}'`,
     );
     expect(copied).toEqual([
       {
-        id: `onboarding@${onboardingMain.commit}/1`,
+        id: `${onboardingId}@${onboardingMain.commit}/1`,
         state: "passed",
         site: sourceBuild?.["site"],
         branch: "main",
         warnings: 1,
       },
     ]);
-    expect(await local.hasFile(`builds/onboarding@${onboardingMain.commit}/1.json`)).toBe(true);
+    expect(await local.hasFile(`builds/${onboardingId}@${onboardingMain.commit}/1.json`)).toBe(true);
 
     // The first version of finance.
     expect(await publishAs(session, draft)).toBeNull();
@@ -1666,7 +1685,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     async () => {
       const link = preview("carol/columns", "two-columns");
       const callsBeforePlay = cloud.speechCalls.length;
-      const buildsOfBase = `SELECT id FROM builds WHERE repository = 'finance' AND "commit" = '${base}'`;
+      const buildsOfBase = `SELECT id FROM builds WHERE project = '${financeId}' AND "commit" = '${base}'`;
       const buildsBefore = await local.rows(buildsOfBase);
       await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
       const { view, log } = await showInHost(chat.page, bearer, [link]);
@@ -1724,7 +1743,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const commit = "e".repeat(40);
     const at = new Date().toISOString();
     await local.run(
-      `INSERT INTO builds (id, repository, branch, "commit", n, state, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${commit}/1', 'finance', 'waiting-draft', '${commit}', 1, 'accepted', NULL, NULL, NULL, '${at}', NULL, NULL)`,
+      `INSERT INTO builds (id, project, branch, "commit", n, state, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('${financeId}@${commit}/1', '${financeId}', 'waiting-draft', '${commit}', 1, 'accepted', NULL, NULL, NULL, '${at}', NULL, NULL)`,
     );
     const link = `${APP}/r/finance/@${commit}/two-columns/`;
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
@@ -1733,11 +1752,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await card.getByRole("button", { name: "Play" }).click();
     await expect(card.getByText("Loading…", { exact: true })).toBeVisible();
     await expect(card.locator("iframe")).toHaveCount(0);
-    await local.run(`UPDATE builds SET state = 'failed', ended_at = '${at}' WHERE id = 'finance@${commit}/1'`);
+    await local.run(`UPDATE builds SET state = 'failed', ended_at = '${at}' WHERE id = '${financeId}@${commit}/1'`);
     await expect(card.getByText("Error", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(card.locator("iframe")).toHaveCount(0);
     await expect(card.getByRole("link", { name: "Open in the app", exact: true })).toBeVisible();
-    await local.run(`DELETE FROM builds WHERE id = 'finance@${commit}/1'`);
+    await local.run(`DELETE FROM builds WHERE id = '${financeId}@${commit}/1'`);
   });
 
   /** The panel of a repository on the home page. */
@@ -1866,7 +1885,38 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await error.click();
     await page.waitForURL(`${APP}/projects/finance/builds/${brokenCommit}/1`);
     expect(loads).toBe(visits);
-    await expect(page.getByRole("region", { name: "Warnings" })).toContainText("part 21 is slow (test-pace)");
+    // The warnings are a list, and the server gives one page of 10 at a time.
+    const warnings = page.getByRole("region", { name: "Warnings" });
+    const previous = warnings.getByRole("button", { name: "Previous page" });
+    const next = warnings.getByRole("button", { name: "Next page" });
+    const expectFirstPage = async () => {
+      await expect(warnings).toContainText("1–10 of 21");
+      await expect(warnings.getByRole("listitem")).toHaveCount(10);
+      await expect(warnings.getByRole("listitem").last()).toContainText("part 10 is slow (test-pace)");
+      await expect(previous).toBeDisabled();
+    };
+    await expect(warnings.getByRole("heading")).toHaveText("Warnings (21)");
+    await expectFirstPage();
+    const entries = await page.evaluate(() => history.length);
+    const answered = page.waitForResponse(`${APP}/actions/build/warnings`);
+    await next.click();
+    // The answer has only the prop that the page asks for.
+    const { props }: { props: object } = await (await answered).json();
+    expect(Object.keys(props)).toEqual(["errors", "warnings"]);
+    await expect(warnings).toContainText("11–20 of 21");
+    await expect(warnings.getByRole("listitem").first()).toContainText("part 11 is slow (test-pace)");
+    await next.click();
+    await expect(warnings).toContainText("21–21 of 21");
+    await expect(warnings.getByRole("listitem")).toHaveText([/part 21 is slow \(test-pace\)/]);
+    await expect(next).toBeDisabled();
+    await previous.click();
+    await expect(warnings).toContainText("11–20 of 21");
+    // The position in the list is not in the URL or in the history: a reload shows the first page.
+    expect(page.url()).toBe(`${APP}/projects/finance/builds/${brokenCommit}/1`);
+    expect(await page.evaluate(() => history.length)).toBe(entries);
+    expect(loads).toBe(visits);
+    await page.reload();
+    await expectFirstPage();
     // Outside code mode a build is one item: its draft, its state, its failed step, its errors and
     // Retry, with no step times and no id.
     await expect(page.locator("pre").first()).toContainText("a broken chapter");
@@ -1886,10 +1936,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("link", { name: "The newest build passed with 2 warnings", exact: true }).click();
     await page.waitForURL(`${APP}/projects/finance/builds/${commits["warned"] ?? ""}/1`);
     await expect(page.getByRole("main")).toContainText(/passed\s*2 warnings/);
-    await expect(page.getByRole("region", { name: "Warnings" }).locator("pre")).toHaveText(
-      "two-columns, chapter 1: part 1 is slow (test-pace)\n  fix: say it in fewer words\n" +
-        "two-columns-short, chapter 1: part 1 is slow (test-pace)\n  fix: say it in fewer words",
-    );
+    await expect(warnings.getByRole("listitem")).toHaveText([
+      "two-columns, chapter 1: part 1 is slow (test-pace)\n  fix: say it in fewer words",
+      "two-columns-short, chapter 1: part 1 is slow (test-pace)\n  fix: say it in fewer words",
+    ]);
+    await expect(warnings.getByRole("button")).toHaveCount(0);
     // The commit page of the failed draft has the same Error link.
     await page.goto(`${APP}/projects/finance/commit/${brokenCommit}`);
     const commitError = page.getByRole("link", { name: "Error", exact: true });
@@ -2073,7 +2124,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(made.filter(({ text }) => !text.includes("the gap between them is the equity."))).toEqual([]);
       const previous = main();
       expect(await listed("finance", "maria/two-columns-2")).toContain(`base ${previous}`);
-      const newerDraft = { repository: "finance", branch: "maria/two-columns-2", commit: newer };
+      const newerDraft = { address: "finance", branch: "maria/two-columns-2", commit: newer };
       expect(await publishAs(session, { ...newerDraft, base: previous })).toBeNull();
       const secondVersion = mainVersion(work);
       expect(secondVersion.parents).toEqual([previous]);
@@ -2184,9 +2235,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     async () => {
       const carol = commits["carol/columns"] ?? "";
       const before = await local.rows(
-        `SELECT id, state, site FROM builds WHERE repository = 'finance' AND "commit" = '${carol}' ORDER BY n`,
+        `SELECT id, state, site FROM builds WHERE project = '${financeId}' AND "commit" = '${carol}' ORDER BY n`,
       );
-      expect(before).toEqual([{ id: `finance@${carol}/1`, state: "passed", site: expect.any(String) }]);
+      expect(before).toEqual([{ id: `${financeId}@${carol}/1`, state: "passed", site: expect.any(String) }]);
       const frameBefore = await frameUrlOf(preview("carol/columns", "two-columns"), session);
       const siteBefore = /\/s\/([a-z2-7]+)\//.exec(frameBefore)?.[1] ?? "";
       expect(siteBefore).toBe(String(before[0]?.site));
@@ -2197,7 +2248,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // `stopped`, with no site; the commit has no links until a build passes.
       const stoppedAt = new Date().toISOString();
       await local.run(
-        `UPDATE builds SET state = 'stopped', site = NULL, error = 'the build failed: the server stopped', ended_at = '${stoppedAt}' WHERE id = 'finance@${carol}/1'`,
+        `UPDATE builds SET state = 'stopped', site = NULL, error = 'the build failed: the server stopped', ended_at = '${stoppedAt}' WHERE id = '${financeId}@${carol}/1'`,
       );
       const stoppedPage = await writerHtml(session, `/projects/finance/builds/${carol}/1`);
       expect(stoppedPage).toContain('"state":"stopped"');
@@ -2210,15 +2261,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.waitForURL(`${APP}/projects/finance/builds/${carol}/2`, { timeout: 180_000 });
       await expect(page.getByText("passed", { exact: true }).first()).toBeVisible();
       const after = await local.rows(
-        `SELECT id, n, state, site FROM builds WHERE repository = 'finance' AND "commit" = '${carol}' ORDER BY n`,
+        `SELECT id, n, state, site FROM builds WHERE project = '${financeId}' AND "commit" = '${carol}' ORDER BY n`,
       );
       expect(after.map(({ id, n, state }) => ({ id, n, state }))).toEqual([
-        { id: `finance@${carol}/1`, n: 1, state: "stopped" },
-        { id: `finance@${carol}/2`, n: 2, state: "passed" },
+        { id: `${financeId}@${carol}/1`, n: 1, state: "stopped" },
+        { id: `${financeId}@${carol}/2`, n: 2, state: "passed" },
       ]);
       expect(after[0]?.["site"]).toBeNull();
       expect(after[1]?.site).not.toBe(siteBefore);
-      expect(await local.hasFile(`builds/finance@${carol}/2.json`)).toBe(true);
+      expect(await local.hasFile(`builds/${financeId}@${carol}/2.json`)).toBe(true);
       // The new build wrote only the files that the install did not have.
       expect(cloud.host.requests.length).toBe(requestsBefore);
       expect(askedPlayer(VERSION)).toBe(playersBefore);
@@ -2247,15 +2298,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // disabled. A request with no session goes to the sign-in page.
       const at = new Date().toISOString();
       await local.run(
-        `INSERT INTO builds (id, repository, branch, "commit", n, state, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('finance@${carol}/3', 'finance', 'carol/columns', '${carol}', 3, 'accepted', NULL, NULL, NULL, '${at}', NULL, NULL)`,
+        `INSERT INTO builds (id, project, branch, "commit", n, state, site, error, pushed_by, created_at, queued_at, ended_at) VALUES ('${financeId}@${carol}/3', '${financeId}', 'carol/columns', '${carol}', 3, 'accepted', NULL, NULL, NULL, '${at}', NULL, NULL)`,
       );
       for (const buildState of ["accepted", "running"]) {
-        await local.run(`UPDATE builds SET state = '${buildState}' WHERE id = 'finance@${carol}/3'`);
+        await local.run(`UPDATE builds SET state = '${buildState}' WHERE id = '${financeId}@${carol}/3'`);
         const refused = await tool(bearer, "retry", { build: `finance@${carol}/2` });
         expect(refused.refused, refused.text).toBe(true);
         expect(refused.text).toContain(`a build that is not ended (build 3 is ${buildState})`);
       }
-      const retry = { repository: "finance", commit: carol, n: 2, redirect: "build" };
+      const retry = { address: "finance", commit: carol, n: 2, redirect: "build" };
       const webRefused = await actionAs(session, "/actions/build/retry", "POST", retry);
       expect(webRefused.status).toBe(409);
       expect(await webRefused.text()).toContain("this build cannot run again now: load its page again");
@@ -2268,7 +2319,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       ).toBeDisabled();
       await page.goto(`${APP}/projects/finance/builds/${carol}/2`);
       await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeDisabled();
-      await local.run(`DELETE FROM builds WHERE id = 'finance@${carol}/3'`);
+      await local.run(`DELETE FROM builds WHERE id = '${financeId}@${carol}/3'`);
     },
   );
 
@@ -2359,7 +2410,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
     }
     expect((await tool(bearer, "list", {})).text).toContain("Safety training (safety): no version yet");
-    const noName = await actionAs(session, "/actions/project/create", "POST", { repository: "nameless", name: " " });
+    const noName = await actionAs(session, "/actions/project/create", "POST", { address: "nameless", name: " " });
     expect(await noName.text()).toContain("Type a name.");
 
     await page.goto(`${APP}/`);
@@ -2387,7 +2438,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.keyboard.press("Escape");
     await expect(connect).toBeHidden();
 
-    // The menu of a playlist, with the keyboard: its prompt has the names, and the id of the
+    // The menu of a playlist, with the keyboard: its prompt has the names, and the address of the
     // project in code mode. The focus comes back.
     const ofPlaylist = finance.getByRole("button", { name: "More about the playlist Finance" });
     await ofPlaylist.press("Enter");
@@ -2402,7 +2453,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await renamePlaylist.getByRole("button", { name: "Copy the prompt" }).click();
     await expect(renamePlaylist.getByRole("button", { name: "Copied" })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      "In the aula-cloud project “finance” (id: finance), rename the playlist “Finance” to “New name”. Show me the draft.",
+      "In the aula-cloud project “finance” (address: finance), rename the playlist “Finance” to “New name”. Show me the draft.",
     );
     await page.keyboard.press("Escape");
     await expect(renamePlaylist).toBeHidden();
@@ -2414,7 +2465,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("menuitem", { name: "Remove the video" }).click();
     const removeVideo = page.getByRole("dialog", { name: "Remove a video" });
     await expect(removeVideo).toContainText(
-      "In the aula-cloud project “onboarding” (id: onboarding), remove the video “Your First Week”. Show me the draft.",
+      "In the aula-cloud project “onboarding” (address: onboarding), remove the video “Your First Week”. Show me the draft.",
     );
     expect(page.url()).toBe(`${APP}/`);
     await page.keyboard.press("Escape");
@@ -2437,14 +2488,23 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect((await readStill(still.replace(stillHash, wrongHash), `aula-session=${session}`)).status).toBe(404);
     expect((await readStill(still, "")).status).toBe(302);
 
-    // Rename in the menu of the project changes its name on the page that shows it. Its ID and its
-    // links stay.
+    // Rename in the menu of the project changes its name on the page that shows it. Its address stays.
     await page.getByRole("button", { name: "More about Safety training" }).click();
     await page.getByRole("menuitem", { name: "Rename" }).click();
     const rename = page.getByRole("dialog", { name: "Rename Safety training" });
     // On a desktop the dialog is a box, not a sheet as wide as the window.
     expect((await rename.boundingBox())?.width).toBeLessThan(500);
     await rename.getByRole("textbox", { name: "Name" }).fill("Safety 2027");
+    // An address of another project: the message is at the field, and nothing changes.
+    const newAddress = rename.getByRole("textbox", { name: "Address" });
+    await expect(newAddress).toHaveValue("safety");
+    await expect(rename).toContainText(`${new URL(APP).host}/projects/safety`);
+    await expect(rename).toContainText("Old links and clones continue to work.");
+    await newAddress.fill("finance");
+    await rename.getByRole("button", { name: "Rename" }).click();
+    await expect(newAddress).toHaveAccessibleDescription("Another project has this address. Change it.");
+    await expect(newAddress).toBeFocused();
+    await newAddress.fill("safety");
     await rename.getByRole("button", { name: "Rename" }).click();
     await expect(rename).toBeHidden();
     await expect(section("Safety training")).toHaveCount(0);
@@ -2500,7 +2560,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // A page of the app that answers 404 to an Inertia visit gives the Error page, in the shell
     // with the top bar and the same status, not plain text that Inertia shows in a modal.
     await page.goto(`${APP}/projects/safety`);
-    const archived = await actionAs(session, "/actions/project/archive", "POST", { repository: "safety" });
+    const archived = await actionAs(session, "/actions/project/archive", "POST", { address: "safety" });
     expect(archived.status).toBe(303);
     const loaded = loads;
     const answer = page.waitForResponse((response) => response.url() === `${APP}/projects/safety/drafts`);
@@ -2522,11 +2582,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(await plain.text()).toBe("there is no project safety");
 
     // An archived project has no rename, and a restored one keeps its name.
-    const rename = { repository: "safety", name: "Closed", back: "/" };
+    const rename = { address: "safety", name: "Closed", newAddress: "closed", back: "/" };
     expect((await actionAs(session, "/actions/project/rename", "POST", rename)).status).toBe(404);
-    await local.run("DELETE FROM archived_repositories WHERE repository = 'safety'");
+    await local.run("UPDATE projects SET archived_by = NULL, archived_at = NULL WHERE name = 'Safety 2027'");
     expect((await tool(bearer, "list", {})).text).toContain("Safety 2027 (safety): ");
-    expect((await actionAs(session, "/actions/project/archive", "POST", { repository: "safety" })).status).toBe(303);
+    expect((await actionAs(session, "/actions/project/archive", "POST", { address: "safety" })).status).toBe(303);
   });
 
   await step("a push that names main is refused as a whole", async () => {
@@ -2648,7 +2708,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const previous = main();
       await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
       // The name of the draft is the subject of its first commit. Rename it in the menu beside
-      // Publish, with the dialog that renames a project.
+      // Publish, with its dialog.
       await page.getByRole("button", { name: "More about bob/columns" }).click();
       await page.getByRole("menuitem", { name: "Rename" }).click();
       const renameDialog = page.getByRole("dialog", { name: "Rename bob/columns" });
@@ -2671,7 +2731,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(main()).toBe(previous);
       // Giving the new main as the base cannot bypass the check of the reviewed pair.
       expect(
-        await publishAs(session, { repository: "finance", branch: "bob/columns", commit: original, base: previous }),
+        await publishAs(session, { address: "finance", branch: "bob/columns", commit: original, base: previous }),
       ).toContain(moved);
       // The first squash and the draft have separate roots. Keep Bob's title on conflict.
       gitOk(work, "switch", "bob/columns");
@@ -2720,17 +2780,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       ).toBeVisible();
       const third = mainVersion(work);
       const copiedBuilds = await local.rows(
-        `SELECT id, state, site, branch FROM builds WHERE repository = 'finance' AND "commit" = '${third.commit}'`,
+        `SELECT id, state, site, branch FROM builds WHERE project = '${financeId}' AND "commit" = '${third.commit}'`,
       );
       expect(copiedBuilds).toHaveLength(1);
       expect(copiedBuilds[0]).toMatchObject({
-        id: `finance@${third.commit}/1`,
+        id: `${financeId}@${third.commit}/1`,
         state: "passed",
         branch: "main",
       });
       const bobBuild = (
         await local.rows(
-          `SELECT site FROM builds WHERE repository = 'finance' AND "commit" = '${bob}' AND state = 'passed' ORDER BY n DESC LIMIT 1`,
+          `SELECT site FROM builds WHERE project = '${financeId}' AND "commit" = '${bob}' AND state = 'passed' ORDER BY n DESC LIMIT 1`,
         )
       )[0];
       expect(copiedBuilds[0]?.["site"]).toBe(bobBuild?.["site"]);
@@ -2797,14 +2857,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   );
 
   await step("remote names a new repository, and refuses a name for one that exists", async () => {
-    const named = { repository: "handbook", name: "Team handbook" };
+    const named = { address: "handbook", name: "Team handbook" };
     const made = await tool(bearer, "remote", named);
     expect(made.refused, made.text).toBe(false);
     expect(made.text).toContain(`Git URL: ${APP}/git/handbook.git`);
     expect((await tool(bearer, "list", {})).text).toContain("Team handbook (handbook): no version yet");
     const again = await tool(bearer, "remote", { ...named, name: "Another name" });
     expect(again.refused).toBe(true);
-    expect(again.text).toContain("the repository handbook exists already: call remote with no name");
+    expect(again.text).toContain("the project handbook exists already: call remote with no name");
     await remoteGit(bearer, "handbook");
     expect((await tool(bearer, "list", {})).text).toContain("Team handbook (handbook): ");
   });
@@ -2812,7 +2872,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step("Publish refuses an old base", async () => {
     const merge = main();
     const refused = await publishAs(session, {
-      repository: "finance",
+      address: "finance",
       branch: "carol/columns",
       commit: commits["carol/columns"] ?? "",
       base: gitOk(work, "rev-parse", `${merge}~2`),
@@ -2830,7 +2890,51 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect.poll(() => listed("finance", "zoey")).toBe("");
   });
 
-  await step("the web app archives a repository", async () => {
+  await step("a person changes the address of a project, and the old links and clones work", async () => {
+    await page.goto(`${APP}/projects/onboarding`);
+    await page.getByRole("button", { name: "More about onboarding" }).click();
+    await page.getByRole("menuitem", { name: "Rename" }).click();
+    const rename = page.getByRole("dialog", { name: "Rename onboarding" });
+    await rename.getByRole("textbox", { name: "Address" }).fill("first steps");
+    await rename.getByRole("button", { name: "Rename" }).click();
+    await page.waitForURL(`${APP}/projects/first-steps`);
+    await expect(rename).toBeHidden();
+    await expect(page.getByRole("heading", { level: 1, name: "onboarding", exact: true })).toBeVisible();
+
+    // A page and a video link of the old address open at the new one, with the path and the query.
+    await page.goto(`${APP}/projects/onboarding/history/1`);
+    await page.waitForURL(`${APP}/projects/first-steps/history/1`);
+    await expect(page.getByRole("heading", { level: 1, name: "Version 1", exact: true })).toBeVisible();
+    await page.goto(`${APP}/r/onboarding/two-columns-short/?t=2`);
+    await page.waitForURL(`${APP}/r/first-steps/two-columns-short/?t=2`);
+    await plays(page);
+
+    // The clone has the old address: a pull and a push work, and the push starts a build. Its language
+    // is not the one of the install, so the build ends at once.
+    const { text } = await tool(bearer, "remote", { address: "onboarding" });
+    expect(text).toContain(`Git URL: ${APP}/git/first-steps.git`);
+    expect(gitOk(onboarding, "remote", "get-url", "origin")).toBe(`${APP}/git/onboarding.git`);
+    gitOk(onboarding, "fetch", "origin");
+    gitOk(onboarding, "switch", "-c", "old-address", "origin/main");
+    gitOk(onboarding, "pull", "origin", "main");
+    const config = await readFile(join(onboarding, "aula.json"), "utf8");
+    await writeFile(join(onboarding, "aula.json"), config.replace('"en"', '"pt-BR"'));
+    gitOk(onboarding, "commit", "-am", "old address");
+    gitOk(onboarding, "push", "origin", "old-address");
+    await expect
+      .poll(() => listed("first-steps", "old-address"), { timeout: 60_000, intervals: [500] })
+      .toContain("the repository is in pt-BR");
+
+    // No other project gets the old address. Its project makes it the main one again.
+    const refused = await actionAs(session, "/actions/project/create", "POST", { address: "onboarding", name: "New" });
+    expect(await refused.text()).toContain("Another project has this address. Change it.");
+    const back = { address: "first-steps", name: "onboarding", newAddress: "onboarding", back: "/" };
+    expect((await actionAs(session, "/actions/project/rename", "POST", back)).status).toBe(303);
+    await page.goto(`${APP}/projects/first-steps`);
+    await page.waitForURL(`${APP}/projects/onboarding`);
+  });
+
+  await step("the web app archives a project", async () => {
     await page.goto(`${APP}/`);
     // Archive with the name hides the repository from the pages and the MCP tools, refuses its
     // links, pushes and publishes, and refuses a new repository with its name.
@@ -2845,9 +2949,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(section("onboarding")).toBeHidden();
     await expect(section("finance")).toBeVisible();
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
-    const archived = await local.rows(
-      "SELECT repository, archived_by, archived_at FROM archived_repositories WHERE repository = 'onboarding'",
-    );
+    const archived = await local.rows(`SELECT archived_by, archived_at FROM projects WHERE id = '${onboardingId}'`);
     expect(archived).toHaveLength(1);
     expect(archived[0]?.["archived_by"]).toBe("alice@example.com");
     expect(String(archived[0]?.["archived_at"])).not.toBe("");
@@ -2868,12 +2970,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     }
     const shown = await tool(bearer, "show", { links: [`${APP}/r/onboarding/two-columns-short/`] });
     expect(shown.refused).toBe(true);
-    expect(shown.text).toContain("the repository onboarding is archived");
-    const refusedRemote = await tool(bearer, "remote", { repository: "onboarding" });
+    expect(shown.text).toContain("the project onboarding is archived");
+    const refusedRemote = await tool(bearer, "remote", { address: "onboarding" });
     expect(refusedRemote.refused).toBe(true);
-    expect(refusedRemote.text).toContain("the repository onboarding is archived");
+    expect(refusedRemote.text).toContain("the project onboarding is archived");
     const refusedPublish = await actionAs(session, "/actions/draft/publish", "POST", {
-      repository: "onboarding",
+      address: "onboarding",
       branch: "first-week",
       commit: firstWeek,
       base: "none",
@@ -2890,7 +2992,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(push.status).not.toBe(0);
     expect(push.output).toContain("the repository onboarding is archived");
     const duplicate = await actionAs(session, "/actions/project/create", "POST", {
-      repository: "onboarding",
+      address: "onboarding",
       name: "Onboarding",
     });
     expect(duplicate.status).toBe(200);
@@ -2906,7 +3008,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // Fill the database up to buildsPerPersonPerHour with builds of alice in the last hour, in a repository
       // that git does not have: a restart of the server with low limits stops the builds that run.
       const now = new Date().toISOString();
-      await local.run(`INSERT INTO builds (id, repository, branch, "commit", n, state, pushed_by, created_at, queued_at)
+      await local.run(`INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, created_at, queued_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(limit)})
        SELECT 'limits-fill@' || i || '/1', 'limits-fill', 'main', 'fill' || i, 1, 'passed', '${email}', '${now}', '${now}' FROM k`);
       const reached = `Build limit reached: ${String(limit)} builds in one hour (buildsPerPersonPerHour) for ${email}.`;
@@ -2928,12 +3030,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(refused).toContain(`The commit ${refusedCommit.slice(0, 7)} was not built. After `);
       expect(refused).toContain('git commit --allow-empty -m "Build again" && git push');
       expect(refused).not.toContain("/r/finance/@");
-      expect(await local.hasFile(`builds/finance@${refusedCommit}/1.json`)).toBe(true);
-      expect(await local.hasFile(`running/finance/${refusedCommit}.json`)).toBe(false);
+      expect(await local.hasFile(`builds/${financeId}@${refusedCommit}/1.json`)).toBe(true);
+      expect(await local.hasFile(`running/${financeId}/${refusedCommit}.json`)).toBe(false);
       expect(
         (
           await local.rows(
-            `SELECT state FROM builds WHERE repository = 'finance' AND "commit" = '${refusedCommit}' AND id = 'finance@${refusedCommit}/1'`,
+            `SELECT state FROM builds WHERE project = '${financeId}' AND "commit" = '${refusedCommit}' AND id = '${financeId}@${refusedCommit}/1'`,
           )
         )[0]?.["state"],
       ).toBe("refused");
@@ -2957,7 +3059,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(refusedRetry.refused, refusedRetry.text).toBe(true);
       expect(refusedRetry.text).toContain(reached);
       expect(
-        (await local.rows(`SELECT state, pushed_by FROM builds WHERE id = 'finance@${refusedCommit}/2'`))[0],
+        (await local.rows(`SELECT state, pushed_by FROM builds WHERE id = '${financeId}@${refusedCommit}/2'`))[0],
       ).toEqual({
         state: "refused",
         pushed_by: email,
@@ -2965,7 +3067,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
       // Under the limit again (as after the hour), an empty commit builds: its build runs (and fails
       // at the language of portuguese), and is not refused.
-      await local.run("DELETE FROM builds WHERE repository = 'limits-fill'");
+      await local.run("DELETE FROM builds WHERE project = 'limits-fill'");
       gitOk(work, "commit", "--allow-empty", "-m", "Build again");
       gitOk(work, "push", "origin", "limits/refused");
       const afterHour = gitOk(work, "rev-parse", "HEAD");
@@ -2987,7 +3089,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await local.run(`INSERT INTO starts (kind, person, at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(tokens)})
        SELECT 'token', '${email}', ${String(Date.now())} FROM k`);
-      const refusedToken = await mcp(bearer, "tools/call", { name: "remote", arguments: { repository: "finance" } });
+      const refusedToken = await mcp(bearer, "tools/call", { name: "remote", arguments: { address: "finance" } });
       expect(refusedToken.status).toBe(429);
       const tokenRefused = await refusedToken.text();
       expect(tokenRefused).toContain(

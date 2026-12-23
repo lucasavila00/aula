@@ -13,7 +13,6 @@ import {
   type RepositoryFacts,
   type RepositoryInfo,
   type RunStorageCapability,
-  type TreeFile,
 } from "aula-engine";
 
 import { type Bundle, bundleGraph } from "./bundle.ts";
@@ -41,13 +40,13 @@ export async function partFindings(
 
 /** The facts of the repository of `bundle` for the rules of the theme. `repository` gives its entry
  * and theme modules and its folder (paths from the root of the tree; `theme` is none when it is a
- * package), the root of the tree, and the working directory. `files` are the files of its folder. */
+ * package), the root of the tree, and the working directory. `files` are the paths of its files. */
 export async function repositoryFacts(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   bundle: Pick<Bundle, "entry" | "metafile" | "imports">,
   videos: readonly Pick<LocalVideo, "id" | "file" | "place" | "chapterPlaces">[],
   repository: RepositoryInfo,
-  files: TreeFile[],
+  files: string[],
 ): Promise<RepositoryFacts> {
   const engine = await getEngineMemoized(capabilities);
   const graph = bundleGraph(bundle.metafile, bundle.entry, bundle.imports);

@@ -174,6 +174,7 @@ impl Install {
         accept(&self.server, pushed).await.unwrap();
     }
 
+    /// The project, also after a change of its main address.
     async fn row(&self) -> ProjectRow {
         self.server.project_at("finance").await.unwrap().unwrap()
     }
@@ -612,20 +613,16 @@ async fn git_and_the_tools_take_an_old_address() {
     assert!(given.starts_with(&format!("Git URL: {app}/git/money.git\n")), "{given}");
     assert_eq!(install.server.projects().await.unwrap().len(), 1);
 
-    // A clone with the old address pushes, and the build starts.
+    // Git reads at the old address. (A push needs the program of the server as the hook of git, and this is
+    // the program of the tests: `packages/web-tests/tests/cloud.spec.ts` pushes.)
+    let commit = install.push().await;
     let token = given.split_once("Authorization: Bearer ").unwrap().1.split('"').next().unwrap();
-    let (repository, commit) = install.fakes.commit(|_| ());
-    let header = format!("http.{app}/git/.extraHeader=Authorization: Bearer {token}");
-    let git = async |args: &[&str]| {
-        let mut git = tokio::process::Command::new("git");
-        git.args(["--git-dir", repository.to_str().unwrap(), "-c", &header]).args(args);
-        let ran = git.output().await.unwrap();
-        assert!(ran.status.success(), "{ran:?}");
-        String::from_utf8(ran.stdout).unwrap()
-    };
-    let old = format!("{app}/git/finance.git");
-    git(&["push", "--quiet", &old, "HEAD:refs/heads/draft"]).await;
-    assert!(git(&["ls-remote", &old]).await.starts_with(&commit));
+    let header = format!("http.extraHeader=Authorization: Bearer {token}");
+    let mut git = tokio::process::Command::new("git");
+    git.args(["-c", &header, "ls-remote", &format!("{app}/git/finance.git")]);
+    let refs = git.output().await.unwrap();
+    assert!(refs.stdout.starts_with(commit.as_bytes()), "{refs:?}");
+
     assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Passed");
 
     // Each text of a tool has the main address, also for a link and a build with the old one.
@@ -633,15 +630,120 @@ async fn git_and_the_tools_take_an_old_address() {
     let link = format!("{app}/r/finance/@{commit}/one/");
     let (_, shown) = install.tool("show", json!({ "links": [link] })).await;
     let retry = json!({ "build": format!("finance@{commit}/1") });
+    let (_, warned) = install.tool("warnings", retry.clone()).await;
     let (_, retried) = install.tool("retry", retry).await;
     for (answer, part) in [
         (listed, format!("(money@{commit}/1)")),
         (shown, format!("{app}/r/money/@{commit}/one/")),
+        (warned, format!("money@{commit}/1")),
         (retried, format!("(money@{commit}/2)")),
     ] {
         let text = answer.to_string();
-        assert_eq!(answer["isError"].as_bool().unwrap_or(false), false, "{text}");
+        assert_ne!(answer["isError"], true, "{text}");
         assert!(text.contains(&part), "{part}: {text}");
         assert!(!text.contains("finance") && !text.contains(id.key()), "{text}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
+    let mut install = Install::new(10).await;
+    install.sign_in().await;
+    install.fakes.files.insert("theme.ts".to_owned(), "export default {};".to_owned());
+    let commit = install.push().await;
+    let (key, id) = (install.build(&commit, 1).await, format!("finance@{commit}/1"));
+    assert_eq!(install.ended(&key).await.0, "Passed");
+    // The result of a check with 61 warnings: one is of the repository, and has no rule.
+    let warning = |video: &str, chapter: u32, rule: &str| json!({ "video": video, "chapter": chapter, "message": "it is small", "fix": "make it larger", "rule": rule });
+    let mut warnings: Vec<Value> = (1..=55).map(|n| warning("bonds", n, "layout-tiny")).collect();
+    warnings.extend((1..=3).map(|n| warning("one", n, "slow-move")));
+    warnings.extend((4..=5).map(|n| warning("one", n, "layout-tiny")));
+    warnings.push(json!({
+        "video": null, "chapter": null, "message": "it is old", "fix": null, "rule": null,
+    }));
+    let file = format!("files/builds/{}.json", key.key());
+    let file = install.server.settings.builds.join(file);
+    let mut result: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    result["warnings"] = json!(warnings);
+    fs::remove_file(&file).unwrap();
+    fs::write(&file, result.to_string()).unwrap();
+
+    let call = async |name: &str, arguments: Value| {
+        // The test makes more calls than the limit of an hour.
+        sqlx::query("DELETE FROM starts").execute(&install.server.database).await.unwrap();
+        install.tool(name, arguments).await.1
+    };
+    let text_of = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
+    let list = text_of(&call("list", json!({})).await);
+    let count = "\n    passed with 61 warnings: call warnings with this build id, correct them, and push again\n    draft page: ";
+    assert!(list.contains(count) && !list.contains("it is small"), "{list}");
+
+    let (_, tools) = install.mcp("tools/list", json!({})).await;
+    let tool = tools["tools"].as_array().unwrap().iter().find(|tool| tool["name"] == "warnings");
+    let schema = &tool.unwrap()["outputSchema"];
+    assert_eq!(schema["required"], json!(["build", "summary", "warnings"]));
+    let page = schema["properties"]["warnings"]["$ref"].as_str().unwrap();
+    let page = schema.pointer(page.strip_prefix('#').unwrap()).unwrap();
+    let fields = json!(["items", "total", "start", "size", "previousCursor", "nextCursor"]);
+    assert_eq!(page["required"], fields);
+
+    // The first page, as a whole.
+    let first = call("warnings", json!({ "build": id })).await;
+    let of = |video: &str, rule: &str, count: u32| json!({ "video": video, "rule": rule, "count": count });
+    let summary = json!([
+        of("bonds", "layout-tiny", 55),
+        of("one", "slow-move", 3),
+        of("one", "layout-tiny", 2),
+        { "video": null, "rule": null, "count": 1 },
+    ]);
+    let expected = json!({
+        "build": id,
+        "summary": summary,
+        "warnings": {
+            "items": warnings[..50],
+            "total": 61,
+            "start": 0,
+            "size": 50,
+            "previousCursor": null,
+            "nextCursor": "50",
+        },
+    });
+    assert_eq!((&first["structuredContent"], &first["isError"]), (&expected, &json!(false)));
+    assert_eq!(first["content"].as_array().unwrap().len(), 1);
+    assert_eq!(serde_json::from_str::<Value>(&text_of(&first)).unwrap(), expected);
+
+    // Each warning one time, to the end.
+    let mut read = Vec::new();
+    let mut cursor = Value::Null;
+    loop {
+        let answer = call("warnings", json!({ "build": id, "cursor": cursor })).await;
+        let page = &answer["structuredContent"]["warnings"];
+        read.extend(page["items"].as_array().unwrap().clone());
+        cursor = page["nextCursor"].clone();
+        if cursor.is_null() {
+            assert_eq!(page["previousCursor"], "0");
+            break;
+        }
+    }
+    assert_eq!(read, warnings);
+
+    // The filters keep the summary of the build.
+    let tiny = call("warnings", json!({ "build": id, "rule": "layout-tiny" })).await;
+    let tiny = &tiny["structuredContent"];
+    assert_eq!((&tiny["warnings"]["total"], &tiny["summary"]), (&json!(57), &summary));
+    let none =
+        call("warnings", json!({ "build": id, "video": "one", "rule": "no-such-rule" })).await;
+    let empty = json!({
+        "items": [], "total": 0, "start": 0, "size": 50, "previousCursor": null, "nextCursor": null,
+    });
+    assert_eq!((&none["structuredContent"]["warnings"], &none["isError"]), (&empty, &json!(false)));
+
+    for cursor in ["7", "100", "next"] {
+        let wrong = call("warnings", json!({ "build": id, "cursor": cursor })).await;
+        let why = format!("the cursor \"{cursor}\" is not of this list");
+        assert!(wrong["isError"] == true && text_of(&wrong).contains(&why), "{wrong}");
+    }
+    let unknown = call("warnings", json!({ "build": "finance@0/1" })).await;
+    assert_eq!(unknown["isError"], true);
+    assert_eq!(text_of(&unknown), "warnings refused:\nthere is no build finance@0/1");
 }

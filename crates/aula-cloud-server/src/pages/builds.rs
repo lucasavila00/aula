@@ -7,13 +7,15 @@ use aula_cloud_contract::{
     ProjectBuildsProps, ProjectDeploymentsProps, ProjectHead, ProjectPath,
 };
 use aula_git_server::Version;
-use aula_inertia::{Reply, Request};
+use aula_inertia::{Reply, Request, failure};
+use axum::http::StatusCode;
 
 use super::WebApp;
 use super::drafts::whole;
 use super::view::{View, links_of, missing, project_href, relative_time};
+use crate::builds::warnings as warnings_page;
 use crate::records::{Build, BuildId, newest};
-use crate::stored::{BuildResult, End, text_of};
+use crate::stored::{BuildResult, End};
 
 /// A list has the builds, or the builds of `main`.
 const ALL: Option<&str> = None;
@@ -105,34 +107,49 @@ pub async fn project_deployments(
     Ok(ProjectDeploymentsProps { bar: view.bar_of_project(), project, deployments })
 }
 
-/// One build: its state, its errors, the time of its steps and its videos.
 pub async fn build(
     app: WebApp,
     request: Request,
     path: BuildPath,
     (): (),
 ) -> Result<BuildProps, Reply> {
-    let BuildPath { address, commit, n } = &path;
+    build_page(&View::of(&app, &request).await?, &path, None).await
+}
+
+/// The most warnings that the page of a build shows at a time.
+const WARNINGS_OF_PAGE: usize = 10;
+
+/// One build: its state, its errors, the page at `cursor` of its warnings, the time of its steps and its
+/// videos.
+pub async fn build_page(
+    view: &View,
+    path: &BuildPath,
+    cursor: Option<&str>,
+) -> Result<BuildProps, Reply> {
+    let BuildPath { address, commit, n } = path;
+    let server = &view.server;
     let not_found = || missing("not found");
-    let view = View::of(&app, &request).await?;
     let project = view.project(address).await?;
     let n = whole(*n).and_then(|n| i64::try_from(n).ok()).ok_or_else(not_found)?;
-    let build = app.server.build(&BuildId::of(&project.id, commit, n)).await?;
+    let build = server.build(&BuildId::of(&project.id, commit, n)).await?;
     let build = build.ok_or_else(not_found)?;
     let versions = project.versions()?;
-    let all = app.server.builds_of(&project.id, commit).await?;
-    let result = app.server.result(&build)?;
+    let all = server.builds_of(&project.id, commit).await?;
+    let result = server.result(&build)?;
     let errors = result.as_ref().and_then(|result| result.end.errors()).or(build.error.as_deref());
+    let warnings = result.as_ref().map_or(&[][..], |result| &result.warnings);
+    let warnings = warnings_page(warnings, None, None, cursor, WARNINGS_OF_PAGE)
+        .map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     Ok(BuildProps {
         bar: view.bar_in_project(&project, project_href(&project.address)),
-        name: app.server.branch_name(&project.id, &build.branch).await?,
+        name: server.branch_name(&project.id, &build.branch).await?,
+        warnings,
         retryable: newest(&all).is_none_or(|build| !build.is_active()),
         build: BuildDetail {
             build: View::row_of(&project.address, &project.name, &build, &versions),
             ended_time: build.ended_at.as_deref().map(relative_time),
             errors: errors.map(ToOwned::to_owned),
-            warnings: result.as_ref().map(|result| text_of(&result.warnings)).unwrap_or_default(),
-            videos: links_of(app.server.videos(&project.address, Some(&build), Some(commit))?),
+            videos: links_of(server.videos(&project.address, Some(&build), Some(commit))?),
             steps: result.as_ref().map(|result| result.steps.clone()).unwrap_or_default(),
             picks: match result {
                 Some(BuildResult { end: End::Passed { narrators, .. }, .. }) => Some(narrators),

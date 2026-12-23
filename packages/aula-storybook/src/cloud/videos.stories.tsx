@@ -4,7 +4,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
-import type { VideosProps } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { Videos } from "../../../aula-cloud-client/src/pages.tsx";
 import { home } from "../happy-path/data.ts";
 
@@ -35,8 +34,8 @@ const inDialog =
     if (name !== "") await userEvent.type(dialog.getByRole("textbox", { name: "Name" }), name);
     for (const button of then) await userEvent.click(dialog.getByRole("button", { name: button }));
   };
-/** The page whose action to create a project refuses it with `errors`, as the server does. */
-const refusedWith = (errors: VideosProps["errors"]): NonNullable<Story["render"]> =>
+/** The page whose action on a project refuses it with `errors`, as the server does. */
+const refusedWith = (errors: Record<string, string>): NonNullable<Story["render"]> =>
   function Refused(args) {
     return (
       <PageStory
@@ -44,11 +43,7 @@ const refusedWith = (errors: VideosProps["errors"]): NonNullable<Story["render"]
         name="Videos"
         props={args}
         post={async (_action, _body, options) => {
-          options?.onError?.(
-            Object.fromEntries(
-              Object.entries(errors).flatMap(([field, text]) => (text == null ? [] : [[field, text]])),
-            ),
-          );
+          options?.onError?.(errors);
         }}
       />
     );
@@ -63,7 +58,7 @@ export const NewProjectNoName: Story = {
 };
 export const NewProjectAddressTaken: Story = {
   args: home,
-  render: refusedWith({ id: "Another project has this address. Change it." }),
+  render: refusedWith({ address: "Another project has this address. Change it." }),
   play: inDialog("Product launch", "Create project"),
 };
 export const NewProjectPending: Story = {
@@ -78,12 +73,22 @@ const openMenu = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
 };
 /** The menu of a project: Rename, then Archive. */
 export const MenuOpen: Story = { args: videosTypicalWriter, play: openMenu };
-/** The dialog of Rename. */
-export const RenameOpen: Story = {
+const openRename: NonNullable<Story["play"]> = async (context) => {
+  await openMenu(context);
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+};
+/** The dialog of Rename: the name and the address. */
+export const RenameOpen: Story = { args: videosTypicalWriter, play: openRename };
+export const RenameAddressTaken: Story = {
   args: videosTypicalWriter,
+  render: refusedWith({ address: "Another project has this address. Change it." }),
   play: async (context) => {
-    await openMenu(context);
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
+    await openRename(context);
+    const dialog = within(await screen.findByRole("dialog"));
+    const address = dialog.getByRole("textbox", { name: "Address" });
+    await userEvent.clear(address);
+    await userEvent.type(address, "product-launch");
+    await userEvent.click(dialog.getByRole("button", { name: "Rename" }));
   },
 };
 /** The steps to connect an agent, on the page with projects. */

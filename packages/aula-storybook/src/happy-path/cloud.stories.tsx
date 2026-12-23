@@ -8,7 +8,7 @@ import {
   Branch,
   Branches,
   History as HistoryPage,
-  Repository,
+  Project as ProjectPage,
   Version as VersionPage,
   Video as VideoPage,
   Videos,
@@ -85,7 +85,7 @@ export const NewProject = {
 } satisfies Story;
 export const ProjectCreated = {
   name: "The new project",
-  render: () => <PageStory component={Repository} name="Repository" props={{ ...newProject, ...bag }} />,
+  render: () => <PageStory component={ProjectPage} name="Project" props={{ ...newProject, ...bag }} />,
 } satisfies Story;
 export const Drafts = {
   name: "Drafts",
@@ -108,7 +108,7 @@ export const DraftPublished = {
 } satisfies Story;
 export const Project = {
   name: "Project",
-  render: () => <PageStory component={Repository} name="Repository" props={{ ...project, ...bag }} />,
+  render: () => <PageStory component={ProjectPage} name="Project" props={{ ...project, ...bag }} />,
 } satisfies Story;
 /** The frame of the video is the story Playing of the player. */
 export const Video = {

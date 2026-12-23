@@ -3,10 +3,13 @@
 //!
 //! Each call stands alone: there is no session, and `oauth.rs` gives the person of its token.
 
+use std::cmp::Reverse;
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use aula_cloud_contract::{BuildState, BuildStep, ChangeState};
+use aula_cloud_contract::{BuildState, BuildStep, BuildWarnings, ChangeState, WarningCount};
+use aula_contract::Finding;
 use aula_git_server::{CommitId, DraftState, Version};
 use aula_site::catalog;
 use axum::http::request::Parts;
@@ -31,9 +34,9 @@ use crate::pages::changes::{base_of, commit_of, plural};
 use crate::pages::drafts::draft_href;
 use crate::pages::view::{Project, is_behind};
 use crate::projects::Address;
-use crate::records::{Build, BuildId, clean_name, current, name_of};
+use crate::records::{Build, clean_name, current, name_of};
 use crate::server::Server;
-use crate::stored::{BuildResult, End, text_of};
+use crate::stored::{BuildResult, End};
 use crate::{builds, card};
 
 const ADDRESS_RULE: &str =
@@ -91,6 +94,14 @@ struct RetryInput {
     build: String,
 }
 
+#[derive(Deserialize)]
+struct WarningsInput {
+    build: String,
+    video: Option<String>,
+    rule: Option<String>,
+    cursor: Option<String>,
+}
+
 impl ServerHandler for Tools {
     fn get_info(&self) -> ServerConfig {
         let settings = &self.server.settings;
@@ -131,6 +142,18 @@ impl ServerHandler for Tools {
                 json!({ "build": text("The build id from list.") }),
                 &["build"],
             ),
+            tool(
+                "warnings",
+                include_str!("mcp/warnings.txt"),
+                json!({
+                    "build": text("The build id, as list and retry give it."),
+                    "video": text("Only the warnings of this video, by its id."),
+                    "rule": text("Only the warnings of this rule."),
+                    "cursor": text("The nextCursor of the answer before, with the same build, video and rule. With no cursor, the first page."),
+                }),
+                &["build"],
+            )
+            .with_output_schema::<BuildWarnings>(),
             tool(
                 "show",
                 include_str!("mcp/show.txt"),
@@ -205,6 +228,10 @@ impl ServerHandler for Tools {
                 Ok(input) => self.retry(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
+            "warnings" => match read(input) {
+                Ok(input) => keep(self.warnings(input).await, "warnings", &mut data),
+                Err(reason) => Ok(Err(reason)),
+            },
             "show" => match read::<ShowInput>(input) {
                 Ok(input) => keep(card::show(&self.server, &input.links).await, "show", &mut data),
                 Err(reason) => Ok(Err(reason)),
@@ -234,7 +261,7 @@ impl ServerHandler for Tools {
     }
 }
 
-/// The text of a tool of the cards. Its data goes to `data`.
+/// The text of a tool that has data. The data goes to `data`.
 fn keep(answer: Answer<card::Told>, tool: &str, data: &mut Option<Value>) -> Answer {
     Ok(match answer? {
         Ok(told) => {
@@ -367,7 +394,7 @@ impl Tools {
                     commit_of(&base).unwrap_or("none"),
                 )?;
             }
-            text + &steps + &warnings_of(result.as_ref(), draft)
+            text + &steps + &warnings_line(result.as_ref(), draft)
         } else {
             let state = match shown.state {
                 BuildState::Refused => "the build was refused".to_owned(),
@@ -376,7 +403,7 @@ impl Tools {
             };
             let at = shown.step.as_ref().map(|step| format!(" at {step}")).unwrap_or_default();
             let errors = errors_of(shown, result.as_ref()).replace('\n', "\n    ");
-            let warnings = warnings_of(result.as_ref(), draft);
+            let warnings = warnings_line(result.as_ref(), draft);
             format!("{state} ({id}){at}{steps}\n    {errors}{warnings}")
         };
         for other in builds.iter().filter(|other| other.n != shown.n) {
@@ -396,17 +423,15 @@ impl Tools {
     /// Runs a new build of the commit of a build to its end.
     async fn retry(&self, person: &Person, input: RetryInput) -> Answer {
         let server = &self.server;
-        let refused = |reason: &str| Ok(Err(format!("retry refused: {reason}")));
-        let asked = input.build.trim();
-        let none = || format!("there is no build {asked}");
-        let Some((address, commit, n)) = parts(asked) else { return refused(&none()) };
-        let Some(project) = server.project_at(address).await? else { return refused(&none()) };
-        if server.build(&BuildId::of(&project.id, commit, n)).await?.is_none() {
-            return refused(&none());
-        }
-        let id = match builds::retry(server, &project, commit, person.user.clone()).await? {
+        let refused = |reason: String| Ok(Err(format!("retry refused: {reason}")));
+        let (project, build) = match builds::known(server, input.build.trim()).await? {
+            Ok(known) => known,
+            Err(reason) => return refused(reason),
+        };
+        let person = person.user.clone();
+        let id = match builds::retry(server, &project, &build.commit, person).await? {
             Ok(id) => id,
-            Err(reason) => return refused(&reason),
+            Err(reason) => return refused(reason),
         };
         let build = builds::ended(server, &id).await?;
         let result = server.result(&build)?;
@@ -416,9 +441,9 @@ impl Tools {
             let mut lines = vec![format!("{of} passed ({id})")];
             let commit = Some(&*build.commit);
             lines.extend(videos.iter().map(|id| server.video_link(address, commit, id)));
-            return Ok(
-                Ok(lines.join("\n") + &warnings_of(result.as_ref(), build.branch != "main")),
-            );
+            return Ok(Ok(
+                lines.join("\n") + &warnings_line(result.as_ref(), build.branch != "main")
+            ));
         }
         let why = match build.state {
             BuildState::Refused => "was refused",
@@ -426,10 +451,38 @@ impl Tools {
             _ => "failed",
         };
         let errors = errors_of(&build, result.as_ref());
-        let warnings = warnings_of(result.as_ref(), build.branch != "main");
+        let warnings = warnings_line(result.as_ref(), build.branch != "main");
         Ok(Err(format!("retry failed: {of} {why} ({id})\n{errors}{warnings}")
             .trim_end()
             .to_owned()))
+    }
+
+    /// A page of the warnings of a build, and the number of them for each video and rule.
+    async fn warnings(&self, input: WarningsInput) -> Answer<card::Told> {
+        let (project, build) = match builds::known(&self.server, input.build.trim()).await? {
+            Ok(known) => known,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        let id = build.name(&project.address);
+        if build.is_active() {
+            return Ok(Err(format!(
+                "the build {id} has not ended: call list, and call warnings when it ends"
+            )));
+        }
+        let Some(BuildResult { warnings: all, .. }) = self.server.result(&build)? else {
+            return Ok(Err(format!(
+                "the build {id} has no result, so its warnings are not known: call retry with this build id"
+            )));
+        };
+        let WarningsInput { video, rule, cursor, .. } = &input;
+        let (video, rule, cursor) = (video.as_deref(), rule.as_deref(), cursor.as_deref());
+        let warnings = match builds::warnings(&all, video, rule, cursor, WARNINGS_OF_PAGE) {
+            Ok(warnings) => warnings,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        let summary = summary_of(&all);
+        let data = serde_json::to_value(BuildWarnings { build: id, summary, warnings })?;
+        Ok(Ok(card::Told { text: data.to_string(), data }))
     }
 
     /// The git URL and the clone command of a project, and while it has no commit, the commands that
@@ -496,13 +549,6 @@ impl Tools {
     }
 }
 
-/// The address, the commit and the number of `<address>@<commit>/<n>`.
-fn parts(build: &str) -> Option<(&str, &str, i64)> {
-    let (address, rest) = build.split_once('@')?;
-    let (commit, n) = rest.split_once('/')?;
-    Some((address, commit, n.parse().ok()?))
-}
-
 /// What a build that is not ended does, and the seconds since its push.
 fn building(build: &Build) -> String {
     let doing = match build.state {
@@ -530,31 +576,42 @@ fn errors_of<'a>(build: &'a Build, result: Option<&'a BuildResult>) -> &'a str {
     errors.or(build.error.as_deref()).unwrap_or_default()
 }
 
-/// The most warnings of a build in an answer.
-const MOST_WARNINGS: usize = 20;
-
-/// The warnings of a build, below its other lines: what to do with them, then each one with its fix.
-fn warnings_of(result: Option<&BuildResult>, draft: bool) -> String {
-    let warnings = result.map_or(&[][..], |result| &result.warnings);
-    if warnings.is_empty() {
+/// The number of the warnings of a build, below its other lines, and what to do with them.
+fn warnings_line(result: Option<&BuildResult>, draft: bool) -> String {
+    let count = result.map_or(0, |result| result.warnings.len());
+    if count == 0 {
         return String::new();
     }
     let passed = result.is_some_and(|result| matches!(result.end, End::Passed { .. }));
-    let count = plural(warnings.len(), "warning", "warnings");
-    let them = if warnings.len() == 1 { "it" } else { "them" };
-    let mut text = match (passed, draft) {
-        (true, true) => format!("\n    passed with {count}: correct {them}, and push again"),
-        (true, false) => format!("\n    passed with {count}: correct {them} in a draft"),
-        (false, _) => format!("\n    {count}: correct {them} in the same push as the errors"),
+    let them = if count == 1 { "it" } else { "them" };
+    let (passed, then) = match (passed, draft) {
+        (true, true) => ("passed with ", format!("correct {them}, and push again")),
+        (true, false) => ("passed with ", format!("and correct {them} in a draft")),
+        (false, _) => ("", format!("and correct {them} in the same push as the errors")),
     };
-    let (shown, more) = warnings.split_at(warnings.len().min(MOST_WARNINGS));
-    text += "\n      ";
-    text += &text_of(shown).replace('\n', "\n      ");
-    if !more.is_empty() {
-        let more = plural(more.len(), "more warning", "more warnings");
-        text += &format!("\n      and {more}: run aula check in the repository to see all of them");
+    let count = plural(count, "warning", "warnings");
+    format!("\n    {passed}{count}: call warnings with this build id, {then}")
+}
+
+/// The most warnings of an answer of the tool `warnings`.
+const WARNINGS_OF_PAGE: usize = 50;
+
+/// How many warnings have each video and rule, most first.
+fn summary_of(warnings: &[Finding]) -> Vec<WarningCount> {
+    let mut counts = BTreeMap::new();
+    for Finding { video, rule, .. } in warnings {
+        *counts.entry((video, rule)).or_default() += 1;
     }
-    text
+    let mut summary: Vec<_> = counts
+        .into_iter()
+        .map(|((video, rule), count)| WarningCount {
+            video: video.clone(),
+            rule: rule.clone(),
+            count,
+        })
+        .collect();
+    summary.sort_by_key(|one| Reverse(one.count));
+    summary
 }
 
 /// The steps of a build on a line of their own: `npm ci 31 s · aula check 6 s (total 37 s)`.

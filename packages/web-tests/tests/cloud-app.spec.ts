@@ -314,7 +314,7 @@ test("Show more adds the next commits below the list, and the URL stays", async 
   await expect(rows).toHaveCount(next.length);
   const asked = page.waitForRequest((request) => request.url().endsWith(more));
   await page.getByRole("button", { name: "Show more", exact: true }).click();
-  expect((await asked).postDataJSON()).toEqual({ repository: "demo-videos", branch: "main", shown: next.length });
+  expect((await asked).postDataJSON()).toEqual({ address: "demo-videos", branch: "main", shown: next.length });
   await expect(rows).toHaveCount(2 * next.length);
   await expect(page.getByRole("button", { name: "Show more", exact: true })).toHaveCount(0);
   await expect(page).toHaveURL(new URL(history, server.url).href);

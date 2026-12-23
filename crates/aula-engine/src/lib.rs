@@ -2914,7 +2914,7 @@ impl Guest for Component {
         graph: bindings::exports::aula::engine::engine::BundleGraph,
         videos: Vec<bindings::exports::aula::engine::engine::BundleVideo>,
         info: bindings::exports::aula::engine::engine::RepositoryInfo,
-        files: Vec<bindings::exports::aula::engine::engine::TreeFile>,
+        files: Vec<String>,
     ) -> bindings::exports::aula::engine::engine::RepositoryFacts {
         parts::repository_facts(&graph, &videos, &info, files)
     }

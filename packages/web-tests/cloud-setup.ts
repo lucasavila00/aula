@@ -845,15 +845,15 @@ export async function tool(bearer: string, name: string, args: object): Promise<
   return { text, refused: Reflect.get(Object(result), "isError") === true };
 }
 
-/** The git URL, write token and clone command that the tool `remote` gives for `repository`. The
+/** The git URL, write token and clone command that the tool `remote` gives for the project at `address`. The
  * URL is plain, and the token is in the Authorization header of the command. */
 export async function remoteGit(
   bearer: string,
-  repository: string,
+  address: string,
 ): Promise<{ url: string; token: string; command: string; text: string }> {
-  const { text, refused } = await tool(bearer, "remote", { repository });
+  const { text, refused } = await tool(bearer, "remote", { address });
   expect(refused, text).toBe(false);
-  const url = new RegExp(`${APP}/git/${repository}\\.git`).exec(text)?.[0];
+  const url = new RegExp(`${APP}/git/${address}\\.git`).exec(text)?.[0];
   if (url == null) throw new Error(`the tool remote gave no git URL: ${text}`);
   const command = /^git clone -c .+$/m.exec(text)?.[0];
   if (command == null) throw new Error(`the tool remote gave no clone command: ${text}`);
