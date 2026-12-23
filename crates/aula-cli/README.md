@@ -36,7 +36,7 @@ that this crate reads.
 There is no program for Windows (WSL runs the Linux one) and none for a Mac with an Intel processor.
 `packages/dev-scripts/pack-program.sh` builds the program of a release. Linux builds the one for macOS too,
 with Zig and the names of the functions in `macos-sdk/` (`packages/dev-scripts/build-aula.ts`). CI runs all
-the tests on Linux x64, and one export of a video on each of the other two: on a Mac, only on `main`.
+the tests on Linux x64, and one export of a video on each of the other two: on a Mac, one time each day.
 
 ### Limits
 

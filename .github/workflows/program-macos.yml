@@ -2,9 +2,9 @@ name: aula program for macOS
 
 # The aula program of a release for macOS (arm64). Linux builds it, packs it and checks its signature
 # (packages/dev-scripts/pack-program.sh), and gives the artifact `program-macos-arm64`, as program.yml does for
-# Linux: GitHub has few Macs, and a release must not wait for one. On main, a Mac then unpacks this artifact and
-# exports a video with it. A pull request and a release (publish.yml) use no Mac. Its own workflow, not a
-# system of program.yml: the Rust cache has the name of its job (.github/actions/rust).
+# Linux: GitHub has few Macs, and CI and a release must not wait for one. macos-test.yml tests the program on a
+# Mac. Its own workflow, not a system of program.yml: the Rust cache has the name of its job
+# (.github/actions/rust).
 on:
   workflow_call:
 
@@ -32,25 +32,3 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
-
-  # It compiles no Rust: the setup takes the engine components from the cache.
-  test:
-    needs: program-macos
-    if: github.ref == 'refs/heads/main'
-    runs-on: macos-26
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: ./.github/actions/setup
-      - uses: ./.github/actions/program
-      - run: |
-          codesign --verify --strict --verbose target/aula
-          [ "$(target/aula --commit)" = "$(git rev-parse HEAD)" ]
-      - uses: ./.github/actions/asset-cache
-        with:
-          files: program
-      - uses: ./.github/actions/ffmpeg
-      - run: >
-          pnpm exec vitest run packages/aula-cli/test/program/export.test.ts
-          -t "export writes a video with the voice, the frames and the captions"
-        timeout-minutes: 2

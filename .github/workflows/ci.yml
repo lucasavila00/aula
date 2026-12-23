@@ -49,7 +49,7 @@ concurrency:
 # - the engine (the inputs of the components), .github/, .githooks/, packages/dev-scripts/, a
 #   root file that is not *.md, or a path with no rule: all the jobs. Only these run `rust`,
 #   `build-host`, `arm-programs` and `program-macos`.
-# On main, all the jobs run, and only there `program-macos` starts its program on a Mac. `checks` is the one result of the run.
+# On main, all the jobs run. `checks` is the one result of the run.
 jobs:
   # The jobs that this run runs, from the changed paths of the pull request: `git diff` of the
   # merge commit with its first parent. It needs only Node and Git, and no `pnpm install`.
@@ -136,7 +136,7 @@ jobs:
     with:
       systems: '["linux-arm64"]'
 
-  # The aula program for macOS, which Linux builds. Only on main, a Mac tests it.
+  # The aula program for macOS, which Linux builds. macos-test.yml tests it on a Mac.
   program-macos:
     needs: [changes, engine]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.rust == 'true' }}
