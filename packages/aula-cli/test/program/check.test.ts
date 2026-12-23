@@ -170,7 +170,6 @@ test(
       ["check", "--video", "wip"],
       ["export", "out/a.mov", "--video", "notes"],
       ["export", "out/a.mp4", "--video", "notes", "--voice", "nobody"],
-      ["export", "out/a.mp4", "--video", "notes", "--voice", "cloud-aura2/pandora"],
       ["tokens"],
       ["tokens", "--language", "fr"],
       ["tokens", "--language", "en", "--video", "notes"],

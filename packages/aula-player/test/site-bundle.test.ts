@@ -194,8 +194,7 @@ test("with host data, a hosted file's URL is the cdn of the host data and its ke
     app: "https://videos.example",
     cdn: "https://media.example/aula-cdn/",
     narration: {
-      narrators: [{ id: "cloud-aura2/pandora", name: "Pandora", description: "Host" }],
-      videos: { "two-columns": { narrator: "cloud-aura2/pandora", preNarrators: ["cloud-aura2/pandora"] } },
+      videos: { "two-columns": { narrator: "phonon/zoey", preNarrators: ["phonon/zoey"] } },
       cueFolder: "https://media.example/s/x/aula-cue/",
     },
   };

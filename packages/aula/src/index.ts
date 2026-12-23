@@ -97,7 +97,8 @@ export type {
   LanguageInfo,
   NarrationCatalog,
   NarrationLanguage,
-  Provider,
+  Family,
+  Prepare,
   Voice,
   VoicePins,
 } from "aula-engine";
@@ -188,6 +189,6 @@ export type {
   WordReading,
 } from "aula-engine";
 export type { ChapterCheckOptions, FontProject, ReadOptions, RenderOptions } from "./chapter-run.ts";
-export type { Lexicon, ProviderPhonemes, Reading } from "aula-engine";
+export type { Lexicon, FamilyPhonemes, Reading } from "aula-engine";
 export { checkThemePart, themePartProblems, TRACKS } from "./theme.ts";
 export type { Captions, ColorPair, ColorPart, Mode, Theme, ThemePart, Track } from "./theme.ts";

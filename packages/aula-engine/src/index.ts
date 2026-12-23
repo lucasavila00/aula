@@ -131,7 +131,7 @@ export type {
 } from "./generated/interfaces/aula-engine-types.js";
 export { hasPending, register, takePending } from "./host.ts";
 export { READING_FORM, badReadings, lexiconEntries, rawReading, readingProblem } from "./lexicon.ts";
-export type { Lexicon, ProviderPhonemes, Reading } from "./lexicon.ts";
+export type { Lexicon, FamilyPhonemes, Reading } from "./lexicon.ts";
 export { Lazy } from "./lazy.ts";
 export type { LazyScope } from "./lazy.ts";
 export { once, memoryStorage } from "./run-storage.ts";
@@ -238,7 +238,8 @@ export type {
   LanguageFiles,
   LanguageInfo,
   NarrationCatalog,
-  Provider,
+  Family,
+  Prepare,
   Voice,
   VoicePins,
 } from "./generated/interfaces/aula-engine-site.js";

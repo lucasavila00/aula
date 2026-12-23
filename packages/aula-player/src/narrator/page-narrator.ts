@@ -46,7 +46,7 @@ function pageNarrator(capabilities: PoolCapabilities): PageVoice {
   /** The cues of the Phonon voices that wait or run on each of their workers. */
   const phononJobs = PHONON_WORKERS.slice(0, narratorWorkers(capabilities).phonon).map(() => 0);
   const run = <R>(spoken: Voice, task: (options: RunOptions, threads: boolean) => Promise<R>, signal: AbortSignal) => {
-    if (spoken.provider !== "phonon") return task({ signal }, false);
+    if (spoken.family !== "phonon") return task({ signal }, false);
     const fewest = Math.min(...phononJobs);
     const index = phononJobs.indexOf(fewest);
     phononJobs[index] = fewest + 1;

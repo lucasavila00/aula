@@ -1077,16 +1077,8 @@ export function videoBuild(
     if (voice !== build.voice || tuned !== build.tuned) build.hold(build.drawings.map((_, index) => index));
     if (voice !== build.voice) build.totals = { spent: 0, spoken: 0 };
     build.voice = voice;
-    // A host supplies its narrator through the page choice. A cloud id in the theme alone
-    // has no cues here. Keep the theme so the viewer can pick a live voice and resume.
+    // The page choice names the voices whose finished cues the host has.
     const pre = choice.preNarrators?.includes(voice) === true;
-    if (!pre && voice.startsWith("cloud-")) {
-      send(build, {
-        type: "failed",
-        errors: [error(`Only a host can speak ${voice}. Choose another narrator.`, { code: "voice-cloud" })],
-      });
-      return;
-    }
     if (!pre && voices.liveVoices != null && !voices.liveVoices.includes(voice)) {
       send(build, {
         type: "failed",
@@ -1099,7 +1091,7 @@ export function videoBuild(
     build.mix = mix;
     build.workers = Math.max(
       1,
-      capabilities.voice.workers(pre ? "aula" : catalogVoice(engine.site.catalog(), voice).provider),
+      capabilities.voice.workers(pre ? "aula" : catalogVoice(engine.site.catalog(), voice).family),
     );
     build.titles = project.titles;
     build.script = script;

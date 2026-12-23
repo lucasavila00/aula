@@ -197,8 +197,8 @@ test("aula check: a key that is not one word, an empty say and a phoneme not in 
   expect(checkLexicon(project, { host }).map((d) => [d.severity, d.message, ...at(d)])).toEqual(
     [
       'lexicon: the reading of "bad": "words" is not a key of a reading (say or phonemes)',
-      'lexicon: the reading of "Lottie": "phonon" is not a provider of voices that reads phonemes (aula)',
-      'lexicon: the reading of "Kolmogorov": "espeak" is not a provider of voices that reads phonemes (aula)',
+      'lexicon: the reading of "Lottie": "phonon" is not a family of voices that reads phonemes (aula)',
+      'lexicon: the reading of "Kolmogorov": "espeak" is not a family of voices that reads phonemes (aula)',
       'lexicon: the reading of "Manim": it has no say and no phonemes',
       'lexicon: the reading of "Vite": it has no say and no phonemes',
       'lexicon: the reading of "sin": its say is not a string',
@@ -293,7 +293,7 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   expect(plain[1]?.[0]?.words).toEqual(heading.words);
 });
 
-test("the provider tables of before #1132 are an error at AulaVideo", async () => {
+test("the family tables of before #1132 are an error at AulaVideo", async () => {
   await using _run = await videoRun(await pageEngine());
   // A lexicon from JavaScript with no types, in the shape of #1071.
   const tables = { aula: { Felix: { say: "fee-lix" } } };
@@ -304,7 +304,7 @@ test("the provider tables of before #1132 are an error at AulaVideo", async () =
       music: false,
       title: say`Words`,
       chapters: [],
-      // @ts-expect-error A reading of #1071 is a table of providers.
+      // @ts-expect-error A reading of #1071 is a table of families.
       theme: { narration: { lexicon: tables } },
     }),
   );
@@ -316,10 +316,10 @@ test("the provider tables of before #1132 are an error at AulaVideo", async () =
 /** `pronounce` of "Felix" with a reading from JavaScript with no types. */
 const bad = (reading: unknown) => () => Reflect.apply(pronounce, undefined, ["Felix", reading]);
 
-test("pronounce takes a say, phonemes for the providers that read phonemes, or both", async () => {
+test("pronounce takes a say, phonemes for the families that read phonemes, or both", async () => {
   await using _run = await videoRun(await pageEngine());
   expect(bad({ phonemes: { phonon: "fˈilɪks" } })).toThrow(
-    'pronounce: the reading of "Felix": "phonon" is not a provider of voices that reads phonemes (aula)',
+    'pronounce: the reading of "Felix": "phonon" is not a family of voices that reads phonemes (aula)',
   );
   expect(bad({ aula: { say: "fee-lix" } })).toThrow(
     'pronounce: the reading of "Felix": "aula" is not a key of a reading (say or phonemes)',
@@ -328,7 +328,7 @@ test("pronounce takes a say, phonemes for the providers that read phonemes, or b
   expect(bad({ phonemes: {} })).toThrow('pronounce: the reading of "Felix": it has no say and no phonemes');
 });
 
-test("each provider says its phonemes, else the say, else the word as written (#1132)", async () => {
+test("each family says its phonemes, else the say, else the word as written (#1132)", async () => {
   await using _run = await videoRun(await pageEngine());
   const lexicon: Lexicon = {
     Felix: { say: "fee-lix", phonemes: { aula: "fˈilɪks" } },

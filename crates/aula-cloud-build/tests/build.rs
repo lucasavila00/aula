@@ -69,7 +69,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let mut requests = server.shared.requests.lock().unwrap().clone();
     requests.sort();
     let sentences = ["A square.", "The first video.", "Vello draws a square."];
-    let expected = sentences.map(|text| format!("POST /speech?voice=cloud-aura2%2Fpandora {text}"));
+    let expected = sentences.map(|text| format!("POST /speech?voice=phonon%2Fzoey {text}"));
     assert_eq!(requests, expected);
 }
 

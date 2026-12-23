@@ -1,0 +1,74 @@
+# Contract: the voices
+
+A voice has one id, no matter who speaks it: the browser, `aula export` or an install of aula-cloud. A video names a voice by its id in its source. The source of a video lives for many releases, so each id keeps the same voice after v1.
+
+## Terms
+
+| Term | Meaning | Example |
+| --- | --- | --- |
+| `<voice id>` | The id of a voice: `<family>/<speaker>`. | `phonon/zoey` |
+| `<family>` | The first part of the id. It names the group of AI models that make the sound of the voice. | `aula`, `phonon` |
+| `<speaker>` | The last part of the id. It names the voice in its family. | `zoey` |
+| `<language>` | The language of an install: the setting `language` of `aula-cloud.jsonc`. | `en` |
+| narrator | The voice that a video plays when it starts: `theme.narration.narrator`. | `phonon/zoey` |
+| pre-narrators | The voices whose audio a host makes before a person watches: `theme.narration.preNarrators`. | `["phonon/zoey", "aula/george"]` |
+| to prepare a voice | To make the finished audio of each sentence of a video in this voice. An install does it in the build. | |
+| live voice | A voice that the engine of aula speaks, on the computer of the viewer or of the author. | `phonon/maeve` |
+
+## The voice id
+
+- The id does not say who speaks the voice. The catalogue says it: `crates/aula-site/src/voices.rs`.
+- An id never changes, and it is never used again for another voice. A new model or a new speaker gets a new id. This is also true for a new model in the speech server of an install.
+- The hash of a narration cue includes the voice id ([Build and play](build-play.md#the-narration-step)). So an install keeps the cues of a voice for as long as the id exists.
+
+## Who speaks a voice
+
+Two fields of the row of a voice in the catalogue give the answer.
+
+| Field | Value | Meaning |
+| --- | --- | --- |
+| `files` | One or more files | The voice is live: the engine speaks it with these files. |
+| `files` | Empty | Only a host that prepared the voice plays it. |
+| `prepare` | `engine` | An install prepares the voice. `aula narrate` speaks it, and needs no speech server. |
+| `prepare` | `server` | An install prepares the voice. Its speech server speaks each sentence, and `aula narrate` adds the word times. |
+| `prepare` | None | No install prepares the voice. |
+
+| Who | Speaks or offers a voice when |
+| --- | --- |
+| The browser, and `aula export` with no `--host-url` | The voice is live. |
+| The page of a site | The voice is live, and the site has its files (`bundle.voices` of `aula.json`). |
+| An install of aula-cloud | The voice has a `prepare`, and it speaks the language of the install. |
+| `aula export --host-url` | The voice is in the catalogue: the host gives the audio. |
+
+## The voices that an install prepares
+
+| Voice id | `prepare` | Who speaks it |
+| --- | --- | --- |
+| `aula/george` | `engine` | `aula narrate`, in the build. |
+| `phonon/<speaker>` of Phonon 31M, for example `phonon/zoey` | `server` | [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en), the speech server. |
+
+- These are the English voices: an install is only in English for now ([ADR 47](../adr/47-cloud-one-language.md)).
+- The finished audio of `aula/george` is the same as in the browser, rounded to 16 bits. The audio of a Phonon voice can have other samples than in the browser. For one video and one voice, a player uses one source for all the sentences.
+- The MCP tool `voices` gives these voices, with the name and the description of the catalogue.
+- The speech server has its own list of its voices. A new English voice of Phonon needs a new image of it first.
+
+## What a video can name
+
+```ts
+/** The narration of a video: `theme.narration` of its source. */
+interface Narration {
+  /** The voice that the video plays when it starts. The default is the aula voice of the language. */
+  narrator: string;
+  /** The voices that a host prepares. It includes `narrator`. The default is only `narrator`. */
+  preNarrators: string[];
+}
+```
+
+| Where the video plays | What it can name | What happens to another choice |
+| --- | --- | --- |
+| aula-cloud | The voices that the install prepares. | `aula check` gives `voice-not-prepared` when `aula.json` sets `cloud`. The build of the install gives the same error. |
+| Any other host (`aula build`, `aula export`) | Each live voice of the language. | `aula export` gives `voice-not-live`. |
+
+An id that is not in the catalogue is the error `voice-unknown`. A voice of another language is the error `voice-language`.
+
+The lite player (`card.html`) offers only the pre-narrators. The full player offers the pre-narrators and the live voices of its page.

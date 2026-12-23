@@ -7,7 +7,7 @@ import { join } from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
 
-import { type Browser, expect, type Locator, type Page } from "@playwright/test";
+import { type Browser, expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import { faviconHref, type SiteList } from "aula-engine";
 
 import {
@@ -79,11 +79,11 @@ const VERSION = String(
   Reflect.get(Object(JSON.parse(readFileSync(join(ROOT, "packages/aula/package.json"), "utf8"))), "version"),
 );
 
-/** The cloud voice of the test repositories. */
-const VOICE = { id: "cloud-phonon/hugh", name: "Hugh" } as const;
+/** The voice of the test repositories, which the speech server speaks. */
+const VOICE = { id: "phonon/hugh", name: "Hugh" } as const;
 
-/** The cloud voice of aula, which `aula narrate` speaks with no speech server. */
-const GEORGE = { id: "cloud-aula/george", name: "George" } as const;
+/** The voice of aula, which `aula narrate` speaks with no speech server. */
+const GEORGE = { id: "aula/george", name: "George" } as const;
 
 /** The host data (`aula-host.json`, contract 1) of each site of the install, on both routes. */
 const HOST_DATA = {
@@ -91,7 +91,6 @@ const HOST_DATA = {
   app: APP,
   cdn: "/aula-cdn/",
   narration: {
-    narrators: expect.arrayContaining([expect.objectContaining(VOICE)]),
     videos: expect.objectContaining({ "two-columns": { narrator: VOICE.id, preNarrators: [VOICE.id] } }),
     cueFolder: "aula-cue/",
   },
@@ -328,7 +327,7 @@ const writeLock = (repository: string, registry: string) =>
   });
 
 /** A repository `name` in `folder` of the videos of the fixtures two-columns and two-columns-short,
- * with the entry `entry` and the cloud voice, and its package-lock.json, whose aula and CLI are those
+ * with the entry `entry` and the voice `VOICE`, and its package-lock.json, whose aula and CLI are those
  * of this checkout, from the npm registry of `cloud` (their integrity in the lock file pins them): what Claude
  * pushes. Gives its folder. */
 async function testRepository(folder: string, cloud: Cloud, name: string, entry: string): Promise<string> {
@@ -432,6 +431,10 @@ const expectWhiteText = async (button: Locator, token: string) => {
 
 /** The name of the link of a video card on the home page: its place, its title and its chapters. */
 const videoCard = (video: string) => new RegExp(`^\\d+\\. ${video} \\d+ chapters?$`);
+
+/** The voice of each row of the open Narrator dialog of a player ("" is "Use initial"). */
+const voices = (player: FrameLocator) =>
+  player.locator(".voices-list [data-voice]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-voice")));
 
 const shellQuote = (value: string): string => `'${value.replaceAll("'", `'\\''`)}'`;
 
@@ -960,8 +963,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         await writeLock(work, cloud.npm.url);
       });
     }
-    await branch("george", base, () => edit("theme.ts", VOICE.id, GEORGE.id));
-    await branch("local-initial", base, () => edit("theme.ts", VOICE.id, "aula/george"));
+    // A repository that names no voice: its narrator is the voice of aula.
+    await branch("george", base, () => writeFile(join(work, "theme.ts"), "export default {};\n"));
+    await branch("two-voices", base, () =>
+      edit("theme.ts", `"${VOICE.id}"`, `"${VOICE.id}",preNarrators:["${VOICE.id}","${GEORGE.id}"]`),
+    );
+    await branch("not-prepared", base, () =>
+      edit("theme.ts", `narrator:"${VOICE.id}"`, 'preNarrators:["phonon/debora"]'),
+    );
     // aula-cloud builds only a repository whose aula.json sets cloud.
     await branch("no-cloud", base, () => edit("aula.json", `\n  "cloud": "${APP}",`, ""));
     // The voices of the tests fail a text with the word xyzzy.
@@ -1081,7 +1090,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         })
       ).status,
     ).toBe(404);
-    expect(await listed("finance", "local-initial")).toMatch(/choose a cloud voice/i);
+    expect(await listed("finance", "not-prepared")).toMatch(
+      /the video two-columns pre-narrates phonon\/debora, but aula-cloud does not prepare it\s+fix: name only these voices in theme\.narration\.narrator and preNarrators: aula\/george, /,
+    );
     const noCloud = await listed("finance", "no-cloud");
     expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');
     expect(noCloud).not.toContain("aula build failed");
@@ -1320,14 +1331,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
       await expectPlayingVoice(page, `voice ${VOICE.name}`, frame, 120_000);
       // The page of the site is the player full: its Narrator row lists the voice of the build
-      // first, as the initial voice.
+      // first, as the initial voice, and the other voices of the page.
       await press(frame.getByRole("button", { name: "Settings" }), frame);
       await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
       const dialog = frame.getByRole("dialog", { name: "Narrator" });
       await expect(dialog.locator(".voices-list button").first()).toHaveAccessibleName(
         new RegExp(`^Use initial \\(${VOICE.name}\\)`),
       );
-      await expect(dialog.locator(".voices-list section button").first()).toHaveAttribute("data-voice", VOICE.id);
+      await expect(dialog.locator(`.voices-list [data-voice="${VOICE.id}"]`)).toHaveCount(1);
       await dialog.getByRole("button", { name: "Close" }).click();
       await expect(dialog).toBeHidden();
       await frame.locator("main .play").click();
@@ -1339,6 +1350,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("a video in the voice of aula plays its cues in the full player and in a card", async () => {
     const link = preview("george", "two-columns");
+    const { page: videoPage, get } = await sitePage(link, session);
+    const host: unknown = JSON.parse(await get(new URL("../aula-host.json", videoPage).href));
+    expect(host).toMatchObject({
+      narration: { videos: { "two-columns": { narrator: GEORGE.id, preNarrators: [GEORGE.id] } } },
+    });
     await page.goto(link);
     const full = page.frameLocator("iframe");
     await expect(full.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
@@ -1364,6 +1380,54 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await press(lite.getByRole("button", { name: "Settings" }), lite);
     await lite.getByRole("menuitem", { name: /^Narrator/ }).click();
     await expect(lite.locator(".voices-list section button")).toHaveAttribute("data-voice", GEORGE.id);
+  });
+
+  await step("the dialog has each voice one time; only a prepared voice asks for its cues", async () => {
+    const link = preview("two-voices", "two-columns");
+    const cues: string[] = [];
+    const ask = (request: { url(): string }) => {
+      if (/\/aula-cue\/[0-9a-f]{64}$/.test(request.url())) cues.push(request.url());
+    };
+    await page.goto(link);
+    const full = page.frameLocator("iframe");
+    const player = full.locator("main");
+    await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    const openVoices = async (frame: FrameLocator) => {
+      await press(frame.getByRole("button", { name: "Settings" }), frame);
+      await frame.getByRole("menuitem", { name: /^Narrator/ }).click();
+      await expect(frame.locator('.voices-list [data-voice=""]')).toHaveAccessibleName(
+        new RegExp(`^Use initial \\(${VOICE.name}\\)`),
+      );
+    };
+    const pick = (voice: string) => full.locator(`.voices-list [data-voice="${voice}"]`).click();
+    await openVoices(full);
+    expect(await voices(full)).toEqual(["", GEORGE.id, "phonon/maeve", VOICE.id]);
+    page.on("request", ask);
+    await pick(GEORGE.id);
+    await expect.poll(() => cues.length, { timeout: 30_000 }).toBeGreaterThan(0);
+    await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
+    await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    const ofGeorge = cues.length;
+    // The browser speaks a voice that the host did not prepare.
+    await openVoices(full);
+    await pick("phonon/maeve");
+    await expectPlayingVoice(page, "voice Maeve", full, 120_000);
+    await player.locator(".play").click();
+    await expect(player).toHaveAttribute("data-playback", "playing", { timeout: 120_000 });
+    expect(cues.slice(ofGeorge)).toEqual([]);
+    page.off("request", ask);
+    // The next steps have no kept setting.
+    await openVoices(full);
+    await pick("");
+    await expectPlayingVoice(page, `voice ${VOICE.name}`, full, 120_000);
+    await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
+    const { view } = await showInHost(chat.page, bearer, [link]);
+    const card = view.getByRole("article");
+    await card.getByRole("button", { name: "Play" }).click();
+    const lite = card.frameLocator("iframe");
+    await expect(lite.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await openVoices(lite);
+    expect(await voices(lite)).toEqual(["", GEORGE.id, VOICE.id]);
   });
 
   await step(

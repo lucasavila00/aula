@@ -4,7 +4,7 @@ The `aula` command is in `@beff/aula-cli`. Run it as `npx aula <command>`. `aula
 
 ## Arguments
 
-- The repository is the current folder. Its `aula.json` names the entry module, the theme module and the narration language: `{ "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }`. The language is `en`, `pt-BR` or `es`. The optional `bundle` field is for [`build`](#build). The optional `"warningsAreErrors": true` makes each warning of each video an error ([Exit codes](#exit-codes)). The optional `"cloud": "https://videos.example.com"` names an aula-cloud install: aula downloads the voice files from it, and the pages of a site load them from it. When you set `cloud`, choose a cloud voice from the install for `theme.narration.narrator`. If you list `preNarrators`, include that voice. A missing or unknown field is `bad-aula-json`. The theme can be a package specifier, such as `"my-kit/theme"` ([Kits](./kits.md#the-theme-of-the-repository-and-the-two-contracts)).
+- The repository is the current folder. Its `aula.json` names the entry module, the theme module and the narration language: `{ "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }`. The language is `en`, `pt-BR` or `es`. The optional `bundle` field is for [`build`](#build). The optional `"warningsAreErrors": true` makes each warning of each video an error ([Exit codes](#exit-codes)). The optional `"cloud": "https://videos.example.com"` names an aula-cloud install: aula downloads the voice files from it, and the pages of a site load them from it. When you set `cloud`, name only voices that aula-cloud prepares ([Voices](./narration.md#voices)). A missing or unknown field is `bad-aula-json`. The theme can be a package specifier, such as `"my-kit/theme"` ([Kits](./kits.md#the-theme-of-the-repository-and-the-two-contracts)).
 - `--repository <folder>` reads the `aula.json` of `<folder>` in place of the current folder.
 - `<chapter>` is the number of the chapter in the chapter list of the page: `1` is the first item of `chapters`, and `0` is the title card. A command loads only the chapters that it names.
 - On a series, `timeline`, `preview` and `export` need `--video <id>`.
@@ -120,7 +120,7 @@ With `--json-metadata <file>`, the command also writes a metadata file. The file
 
 ## narrate
 
-A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the same version of aula that made the site. Each entry gives the voice id, cue key and hash. The command checks all hashes before it writes a finished cue at `<folder>/<hash>`. It asks the server at `<url>` for the speech of each cloud voice, except those of aula (`cloud-aula/<name>`): it speaks them itself. It needs no repository.
+A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the same version of aula that made the site. Each entry gives the voice id, cue key and hash. The command checks all hashes before it writes a finished cue at `<folder>/<hash>`. It speaks the voices of aula itself. It asks the server at `<url>` for the speech of the English voices of Phonon. No host prepares another voice: it is an error. It needs no repository.
 
 ## tokens
 

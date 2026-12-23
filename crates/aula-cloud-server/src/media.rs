@@ -164,8 +164,7 @@ async fn host_data(server: &Server, id: &str) -> Result<Response, Failure> {
         Some(build) => server.files.result(&build)?,
         None => None,
     };
-    let Some(End::Passed { narrators, prepared_voices, .. }) = result.map(|result| result.end)
-    else {
+    let Some(End::Passed { narrators, .. }) = result.map(|result| result.end) else {
         return Ok(text(StatusCode::NOT_FOUND, "this site has no passed narration"));
     };
     let data = json!({
@@ -173,7 +172,6 @@ async fn host_data(server: &Server, id: &str) -> Result<Response, Failure> {
         "app": server.settings.app.url,
         "cdn": "/aula-cdn/",
         "narration": {
-            "narrators": prepared_voices,
             "videos": narrators,
             "cueFolder": CUES,
         },

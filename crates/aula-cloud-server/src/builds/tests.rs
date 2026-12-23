@@ -26,7 +26,7 @@ use crate::settings::{Limits, Origin, Settings, Sources};
 use crate::web_app::WebApp;
 
 const ANA: &str = "ana@acme.com";
-const VOICE: &str = "cloud-phonon/zoey";
+const VOICE: &str = "phonon/zoey";
 
 struct Install {
     server: Arc<Server>,
@@ -237,9 +237,9 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
         ]
     );
     let speech = install.fakes.shared.requests.lock().unwrap().iter().any(|request| {
-        request.starts_with(&format!("POST /speech?voice={} ", VOICE[6..].replace('/', "%2F")))
+        request.starts_with(&format!("POST /speech?voice={} ", VOICE.replace('/', "%2F")))
     });
-    assert!(speech, "the speech server gets the voice with no `cloud-`");
+    assert!(speech, "the speech server gets the id of the voice");
     let site = result["site"].as_str().unwrap();
 
     // A site with no grant and no cookie, or with those of another site, is refused.
@@ -282,8 +282,11 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     let (_, headers, host) = install.get(&format!("{page}aula-host.json"), &cookie).await;
     assert_eq!(headers[header::CACHE_CONTROL], "no-store");
     let host: Value = serde_json::from_slice(&host).unwrap();
-    assert_eq!(host["narration"]["narrators"][0]["id"], VOICE);
-    assert_eq!(host["narration"]["videos"]["one"]["narrator"], VOICE);
+    let narration = json!({
+        "videos": { "one": { "narrator": VOICE, "preNarrators": [VOICE] } },
+        "cueFolder": "aula-cue/",
+    });
+    assert_eq!(host["narration"], narration);
     for cue in fs::read_dir(install.server.settings.builds.join("files/aula-cue")).unwrap() {
         let cue = cue.unwrap().file_name().into_string().unwrap();
         let url = format!("{page}aula-cue/{cue}");
@@ -313,17 +316,20 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_voice_of_aula_needs_no_speech_server() {
-    const GEORGE: &str = "cloud-aula/george";
+async fn a_repository_that_names_no_voice_needs_no_speech_server() {
+    const GEORGE: &str = "aula/george";
     let mut install = Install::new(10).await;
     install.sign_in().await;
     let (_, answer) = install.tool("voices", json!({})).await;
     let offered: Vec<Value> =
         serde_json::from_str(answer["content"][0]["text"].as_str().unwrap()).unwrap();
-    let provider = |id: &str| &offered.iter().find(|voice| voice["id"] == id).unwrap()["provider"];
-    assert_eq!((provider(GEORGE), provider(VOICE)), (&json!("aula"), &json!("phonon")));
+    let of = |id: &str| offered.iter().filter(|voice| voice["id"] == id).collect::<Vec<_>>();
+    let george = json!({
+        "id": GEORGE, "name": "George", "description": "aula's own voice.", "languages": ["en"],
+    });
+    assert_eq!((of(GEORGE), of(VOICE).len()), (vec![&george], 1));
 
-    install.narrator(GEORGE);
+    install.fakes.files.insert("theme.ts".to_owned(), "export default {};".to_owned());
     let commit = install.push().await;
     let id = format!("finance@{commit}/1");
     let (state, error) = install.ended(&id).await;
@@ -332,19 +338,27 @@ async fn a_voice_of_aula_needs_no_speech_server() {
     assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
     let cues = install.server.settings.builds.join("files/aula-cue");
     assert_eq!(fs::read_dir(cues).unwrap().count(), 3);
+    let result = install.server.files.result(&id).unwrap().unwrap();
+    let result = serde_json::to_value(result).unwrap();
+    assert_eq!(
+        result["narrators"],
+        json!({ "one": { "narrator": GEORGE, "preNarrators": [GEORGE] } })
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_build_that_does_not_run_or_pass_says_why() {
     let mut install = Install::new(2).await;
-    install.narrator("cloud-aura2/pandora");
+    install.narrator("phonon/debora");
     let commit = install.push().await;
     let id = format!("finance@{commit}/1");
     let active = retry(&install.server, &id, ANA.to_owned()).await.unwrap().unwrap_err();
     assert!(active.contains("has a build that is not ended"), "{active}");
-    let (state, error) = install.ended(&id).await;
-    assert_eq!(state, "Failed");
-    assert!(error.contains("asks for the narrator cloud-aura2/pandora: choose a voice"), "{error}");
+    assert_eq!(install.ended(&id).await.0, "Failed");
+    let result = install.server.files.result(&id).unwrap().unwrap();
+    let error = result.end.errors().unwrap();
+    let expected = "the video one pre-narrates phonon/debora, but aula-cloud does not prepare it\n  fix: name only these voices";
+    assert!(error.contains(expected), "{error}");
     assert!(retry(&install.server, "finance@0/1", ANA.to_owned()).await.unwrap().is_err());
 
     // The server stops while a build runs. The next start ends it.

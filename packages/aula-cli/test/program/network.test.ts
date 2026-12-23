@@ -106,10 +106,7 @@ async function online() {
       JSON.stringify({ entry: "./index.ts", theme: "./theme.ts", language: "en", cloud }),
     );
   await setCloud(server.url);
-  await fs.writeFile(
-    path.join(cwd, "theme.ts"),
-    'export default { narration: { narrator: "cloud-aura2/pandora" } };\n',
-  );
+  await fs.writeFile(path.join(cwd, "theme.ts"), 'export default { narration: { narrator: "aula/george" } };\n');
   /** The arguments of `aula narrate` for the first cue of the site in each of `voices`. */
   const narrate = async (...voices: string[]): Promise<string[]> => {
     const list = at("missing.json");
@@ -163,14 +160,18 @@ test("build --copy-cdn puts the files of the voices in the site", { tags: ["prog
 test("narrate writes the cues of a list", { tags: ["program"], timeout: 60_000 }, async () => {
   await using made = await online();
   // `narrate` has no repository: its downloads would come from aula's host. The cache has the files.
-  const args = await made.narrate("cloud-aura2/pandora", "aula/george", "phonon/maeve", "cloud-aula/george");
+  const args = await made.narrate("aula/george", "phonon/maeve");
   const narrated = await made.run(args, made.kept, {});
-  expect([narrated.code, narrated.files.size]).toEqual([0, 4]);
-  // The cloud voice of aula is the voice of aula.
-  const george = async (voice: string) => narrated.files.get(`speech/${await cueHash(voice, made.key)}`);
-  expect(await george("cloud-aula/george")).toEqual(await george("aula/george"));
-  // Only a cloud voice of another provider asks the narration service.
-  expect(made.server.taken()).toEqual([expect.stringMatching(/^POST \/speech\?voice=\S+ text\/plain/)]);
+  expect([narrated.code, narrated.files.size]).toEqual([0, 2]);
+  // aula speaks its own voice, and the narration service speaks the other one.
+  expect(made.server.taken()).toEqual([expect.stringMatching(/^POST \/speech\?voice=phonon%2Fmaeve text\/plain/)]);
+  // No host prepares this voice.
+  const refused = await made.run(await made.narrate("phonon/debora"), made.kept, {});
+  expect(refused).toMatchObject({ code: 1, files: new Map() });
+  expect(refused.stderr).toMatch(
+    /aula narrate cannot prepare phonon\/debora\nfix: name a voice that the host prepares/,
+  );
+  expect(made.server.taken()).toEqual([]);
 });
 
 test("check says why a download failed", { tags: ["program"], timeout: 60_000 }, async () => {
@@ -191,7 +192,7 @@ test("check says why a download failed", { tags: ["program"], timeout: 60_000 },
 
 test("narrate gives the error of the narration service", { tags: ["program"], timeout: 60_000 }, async () => {
   await using made = await online();
-  const args = await made.narrate("cloud-aura2/pandora");
+  const args = await made.narrate("phonon/maeve");
   made.server.mode = "down";
   const closed = await made.run(args, made.kept, {});
   expect(closed).toMatchObject({ code: 1, files: new Map() });

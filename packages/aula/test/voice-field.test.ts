@@ -71,30 +71,30 @@ test("the catalog has the facts of each voice", async () => {
   await using _run = await videoRun(await pageEngine());
   const catalog = await getCatalogMemoized(await pageEngine());
   expect(catalogVoice(catalog, "phonon/hugh")).toMatchObject({
-    provider: "phonon",
+    family: "phonon",
     locale: "en-GB",
     name: "Hugh",
     gender: "male",
   });
-  expect(catalogVoice(catalog, "phonon/zoey")).toMatchObject({ provider: "phonon", locale: "en-US" });
-  expect(catalogVoice(catalog, "aula/george")).toMatchObject({ provider: "aula", locale: "en-GB", name: "George" });
-  expect(catalogVoice(catalog, "aula/dora-pt")).toMatchObject({ provider: "aula", locale: "pt-BR", name: "Dora" });
-  expect(catalogVoice(catalog, "aula/dora-es")).toMatchObject({ provider: "aula", locale: "es-419", name: "Dora" });
+  expect(catalogVoice(catalog, "phonon/zoey")).toMatchObject({ family: "phonon", locale: "en-US" });
+  expect(catalogVoice(catalog, "aula/george")).toMatchObject({ family: "aula", locale: "en-GB", name: "George" });
+  expect(catalogVoice(catalog, "aula/dora-pt")).toMatchObject({ family: "aula", locale: "pt-BR", name: "Dora" });
+  expect(catalogVoice(catalog, "aula/dora-es")).toMatchObject({ family: "aula", locale: "es-419", name: "Dora" });
   expect(catalog.voices.map((voice) => voice.id)).not.toContain("aula/retired");
 });
 
-test("every id is <provider>/<voice>, with the provider of its row", async () => {
+test("every id is <family>/<speaker>, with the family of its row", async () => {
   await using _run = await videoRun(await pageEngine());
   const catalog = await getCatalogMemoized(await pageEngine());
   for (const voice of catalog.voices) {
-    const [provider, name, ...rest] = voice.id.split("/");
+    const [family, name, ...rest] = voice.id.split("/");
     expect(rest).toEqual([]);
     expect(name).toMatch(/^[a-z0-9-]+$/);
-    expect(provider).toBe(voice.provider);
+    expect(family).toBe(voice.family);
   }
 });
 
-test("an old id that has no provider is not a voice", async () => {
+test("an old id that has no family is not a voice", async () => {
   await using _run = await videoRun(await pageEngine());
   const catalog = await getCatalogMemoized(await pageEngine());
   expect(catalog.voices.map((voice) => voice.id)).not.toContain("aula-voice");
@@ -136,12 +136,11 @@ test("checkNarrator reports voice-unknown and voice-language at the AulaVideo ca
     name: (file: string) => path.basename(file),
     exists: () => true,
   };
-  const hostVoice = "cloud-custom/name";
-  const check = async (ids: string[]) =>
-    checkNarrator(await resolvedVideo(makeNarratorVideo(hostVoice, ids)), { host });
-  expect(await check([hostVoice, "aula/george"])).toEqual([]);
+  const zoey = "phonon/zoey";
+  const check = async (ids: string[]) => checkNarrator(await resolvedVideo(makeNarratorVideo(zoey, ids)), { host });
+  expect(await check([zoey, "aula/george"])).toEqual([]);
   expect(await check(["aula/george"])).toMatchObject([{ code: "narrator-not-pre-narrated" }]);
-  expect(await check([hostVoice, "cloud-x/", "phonon/debora"])).toMatchObject([
+  expect(await check([zoey, "zoey", "phonon/debora"])).toMatchObject([
     { code: "voice-unknown" },
     { code: "voice-language" },
   ]);

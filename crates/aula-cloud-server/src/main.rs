@@ -40,7 +40,7 @@
 //! # The builds
 //!
 //! `src/builds.rs` is the queue, `src/making.rs` makes one build, and `src/media.rs` serves it. The
-//! server that speaks the cloud voices is another program: `speech` of the settings has its URL.
+//! server that speaks the voices of Phonon is another program: `speech` of the settings has its URL.
 //!
 //! # What a person does
 //!

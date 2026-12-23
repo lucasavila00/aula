@@ -2247,7 +2247,7 @@ interface tts {
   keep-cue: func(cues: string, build: string, key: cue-key, timing: kept-timing) -> result<_, diagnostic>;
   /// The SHA-256 of canonical JSON {key, voice} (contract 1). The key includes the build.
   cue-hash: func(build: string, key: cue-key) -> string;
-  /// The bytes of a finished cue of the cloud voice: its samples (16-bit) and its clock.
+  /// The bytes of a finished cue of aula-cloud: its samples (16-bit) and its clock.
   finished-cue: func(speech: cue-speech) -> list<u8>;
   /// The finished cue of `bytes` (`finished-cue`). Other bytes are an error.
   read-finished-cue: func(bytes: list<u8>) -> result<cue-speech, diagnostic>;
@@ -2525,22 +2525,26 @@ interface site {
   /// them. An error (`site-page`) when a path has no hash of a bundler. The Vite builds of the web apps call it.
   named-files: func(files: list<bundled-file>) -> result<list<named-file>, diagnostic>;
 
-  /// The provider of a voice: the narrator code that runs it, and the first part of its id.
-  enum provider { aula, phonon }
+  /// The family of a voice: the group of models that makes its sound, and the first part of its id.
+  enum family { aula, phonon }
+  /// How an install of aula-cloud makes the finished cues of a voice: `aula narrate` speaks it with the
+  /// engine, or the speech server of the install speaks each sentence.
+  enum prepare { engine, server }
   /// The gender of a voice, for the dialog of the voices.
   enum gender { female, male }
   /// A narration language: its tag (BCP 47, as the `language` of `aula.json` gives it), the
   /// locales of the voices that speak it (in the order of the dialog of the voices), and the id
   /// of its default voice.
   record language-info { language: narration-language, tag: string, locales: list<string>, default-voice: string }
-  /// A voice: its id (`<provider>/<voice>`, the value of `--voice` and of
-  /// `theme.narration.narrator`), its provider, the locale of its speech (BCP 47), its name, its
+  /// A voice: its id (`<family>/<speaker>`, the value of `--voice` and of
+  /// `theme.narration.narrator`), its family, the locale of its speech (BCP 47), its name, its
   /// gender, a description of one line, the license of its model (a `CC-BY-NC-4.0` voice is
-  /// non-commercial), its files, and its notice when its licence needs one (none for a free
-  /// voice).
+  /// non-commercial), the files with which the engine speaks it (empty: only a host that prepared it
+  /// plays it), its notice when its licence needs one (none for a free voice), and how an install
+  /// prepares it (none: no install does).
   record voice {
     id: string,
-    provider: provider,
+    family: family,
     locale: string,
     name: string,
     gender: gender,
@@ -2548,6 +2552,7 @@ interface site {
     license: string,
     files: list<pinned-file>,
     notice: option<string>,
+    prepare: option<prepare>,
   }
   /// The registry of the narration languages and of the voices (crates/aula-site), the files
   /// of the text models, the music library (the tracks and their files, and the mix), and the numbers that

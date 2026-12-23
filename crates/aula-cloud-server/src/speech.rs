@@ -1,6 +1,6 @@
-//! The cloud voices (`docs/contracts/cloud-narrators.md`): the English voices of aula. The cloud voice
-//! `cloud-<id>` is the local voice `<id>`. The program `aula narrate` speaks `cloud-aula/<name>` itself, and
-//! asks the server of the settings (<https://github.com/lucasavila00/phonon-native-en>) to speak `cloud-phonon/<name>`.
+//! The voices of the videos of a build (`docs/contracts/voices.md`). The program `aula narrate` speaks a voice
+//! of aula itself, and asks the server of the settings (<https://github.com/lucasavila00/phonon-native-en>) to
+//! speak a voice of Phonon.
 
 use std::collections::BTreeMap;
 use std::future::IntoFuture as _;
@@ -8,16 +8,15 @@ use std::net::Ipv4Addr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use aula_cloud_build::{Failure, Metadata, MissingCue, Site};
+use aula_cloud_build::{Failure, Finding, Metadata, MissingCue, Site};
 use aula_cloud_contract::NarratorPick;
-use aula_site::catalog::{self, NarrationLanguage};
+use aula_site::catalog;
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::{RawQuery, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use axum::routing::post;
-use serde::{Deserialize, Serialize};
 use tokio::net::TcpListener;
 
 use crate::answer::text;
@@ -26,62 +25,23 @@ use crate::server::Server;
 use crate::session::parameter;
 use crate::settings::Settings;
 
-/// The start of the id of each cloud voice. The rest is the id of the local voice.
-const CLOUD: &str = "cloud-";
-
-/// A voice, as people read it.
-#[derive(Serialize, Deserialize)]
-pub struct VoiceName {
-    pub id: String,
-    pub name: String,
-    pub description: String,
-}
-
-impl VoiceName {
-    /// Who speaks the voice: `aula` or `phonon`.
-    pub fn provider(&self) -> &str {
-        let local = self.id.strip_prefix(CLOUD).unwrap_or(&self.id);
-        local.split_once('/').map_or(local, |(provider, _)| provider)
-    }
-}
-
-/// The cloud voices that the install offers.
-pub fn voices() -> Vec<VoiceName> {
-    catalog::local_voices(NarrationLanguage::En.tag())
-        .map(|voice| VoiceName {
-            id: format!("{CLOUD}{}", voice.id),
-            name: voice.name.to_owned(),
-            description: voice.description.to_owned(),
-        })
-        .collect()
-}
-
-/// The voices of each video of a build, or why the install does not make their audio.
-pub fn picks(metadata: &Metadata) -> Result<BTreeMap<String, NarratorPick>, String> {
-    let offered: Vec<_> = voices().into_iter().map(|voice| voice.id).collect();
+/// The voices of each video of a build, or why the install does not make their audio. `language` is that of
+/// the install.
+pub fn picks(
+    metadata: &Metadata,
+    language: &str,
+) -> Result<BTreeMap<String, NarratorPick>, String> {
     let mut picks = BTreeMap::new();
     for video in &metadata.videos {
         let (id, narrator) = (&video.id, &video.narrator);
-        if !narrator.starts_with(CLOUD) {
-            return Err(format!(
-                "the video {id} starts with the local voice {narrator}: choose a cloud voice as the initial narrator"
-            ));
-        }
         if !video.pre_narrators.contains(narrator) {
             return Err(format!("the pre-narrators of {id} must include the initial narrator"));
         }
-        for voice in &video.pre_narrators {
-            if !voice.starts_with(CLOUD) {
-                return Err(format!(
-                    "the video {id} pre-narrates the local voice {voice}: a local voice narrates live in the full player. Remove it from preNarrators."
-                ));
-            }
-            if !offered.contains(voice) {
-                return Err(format!(
-                    "the video {id} asks for the narrator {voice}: choose a voice from voices. This install offers {}",
-                    offered.join(", ")
-                ));
-            }
+        if let Some(error) = catalog::unprepared(id, &video.pre_narrators, language) {
+            // As the check of `aula build` gives it.
+            let (message, fix) = (error.message, error.hint);
+            let finding = Finding { video: None, chapter: None, message, fix, rule: None };
+            return Err(finding.to_string());
         }
         let pick =
             NarratorPick { narrator: narrator.clone(), pre_narrators: video.pre_narrators.clone() };
@@ -90,13 +50,7 @@ pub fn picks(metadata: &Metadata) -> Result<BTreeMap<String, NarratorPick>, Stri
     Ok(picks)
 }
 
-/// The voices that have audio in a build.
-pub fn prepared(picks: &BTreeMap<String, NarratorPick>) -> Vec<VoiceName> {
-    let used = |id: &String| picks.values().any(|pick| pick.pre_narrators.contains(id));
-    voices().into_iter().filter(|voice| used(&voice.id)).collect()
-}
-
-/// The speech of the sentence `text` in the cloud voice `voice`, as a WAV file, or why there is none.
+/// The speech of the sentence `text` in the voice `voice`, as a WAV file, or why there is none.
 /// The server of the settings makes it.
 async fn speak(
     settings: &Settings,
@@ -108,7 +62,7 @@ async fn speak(
         format!("the speech server gave no answer: {}", aula_cloud_build::causes(&error))
     };
     let mut url = settings.speech.join("speech").map_err(|error| error.to_string())?;
-    url.query_pairs_mut().append_pair("voice", voice.strip_prefix(CLOUD).unwrap_or(voice));
+    url.query_pairs_mut().append_pair("voice", voice);
     let answer = http.post(url).body(text).send().await.map_err(lost)?;
     let status = answer.status();
     let body = answer.bytes().await.map_err(lost)?;

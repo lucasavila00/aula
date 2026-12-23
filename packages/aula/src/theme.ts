@@ -144,7 +144,7 @@ export interface Theme {
     /** The words that have one reading in all of the video:
      * `{ GB: { say: "Great Britain" }, Felix: { say: "Feelix", phonemes: { aula: "fˈilɪks" } } }`.
      * Each key is a written word, and each value is the reading (as for `pronounce`) that the
-     * voices speak at each use of the word in a `say`, in the title and in a heading. A provider
+     * voices speak at each use of the word in a `say`, in the title and in a heading. A family
      * says its phonemes, else the `say`, else the word as written. The match is the whole word,
      * with marks around it and a possessive `'s`, in the same case; a key that starts with a
      * lowercase letter also matches the word with a capital first letter. `pronounce` comes
@@ -451,7 +451,7 @@ const checks = (mode: unknown): { readonly [G in ThemeGroup]: { readonly [F in k
     narrator,
     preNarrators: (at, value, call) => {
       if (!Array.isArray(value))
-        fault(`${at} must be a list of voice ids`, 'narration: { preNarrators: ["cloud-phonon/zoey"] }');
+        fault(`${at} must be a list of voice ids`, 'narration: { preNarrators: ["phonon/zoey"] }');
       for (const [index, id] of value.entries()) narrator(`${at}[${index}]`, id, call);
     },
     paragraphPauseSeconds: pause,

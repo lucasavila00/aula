@@ -234,10 +234,10 @@ test("pronounce takes one written word and its reading: a say, phonemes or both"
     reading: { say: "sine", phonemes: { aula: "sˈaɪn" } },
   });
   const problems = [
-    [{ say: "sine", phonemes: "sˈaɪn" }, "its phonemes are not an object of providers, { aula: string }"],
+    [{ say: "sine", phonemes: "sˈaɪn" }, "its phonemes are not an object of families, { aula: string }"],
     [{ words: "sine" }, '"words" is not a key of a reading (say or phonemes)'],
     [{ say: 4 }, "its say is not a string"],
-    [{ phonemes: { phonon: "sˈaɪn" } }, '"phonon" is not a provider of voices that reads phonemes (aula)'],
+    [{ phonemes: { phonon: "sˈaɪn" } }, '"phonon" is not a family of voices that reads phonemes (aula)'],
     [{}, "it has no say and no phonemes"],
     ["sine", "it is not an object"],
     [null, "it is not an object"],

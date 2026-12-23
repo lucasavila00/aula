@@ -12,7 +12,7 @@ To try it on your own computer first, with one command, refer to [Test aula-clou
 | Two host names | One for the app and one for the media, for example `videos.example.com` and `media.example.com`. |
 | A proxy | It has the TLS certificates of the two host names, and sends their requests to the server. |
 | An OIDC issuer | The sign-in of your company, for example Keycloak. |
-| A speech server | It speaks the cloud voices of Phonon: the image of [`phonon-native-en`](#the-speech-server). Its CPU must have AVX2. |
+| A speech server | It speaks the English voices of Phonon: the image of [`phonon-native-en`](#the-speech-server). Its CPU must have AVX2. |
 
 The server must reach these addresses:
 
@@ -151,7 +151,7 @@ The server of aula-cloud starts without a speech server. Then this is what works
 | --- | --- |
 | The sign-in, the web app, MCP and git | They work. |
 | A video that has a build that passed | It plays, with its audio. |
-| A build with a voice of aula only, `cloud-aula/george` | It passes. |
+| A build with a voice of aula only, `aula/george` | It passes. |
 | A build with a new sentence in a voice of Phonon | It fails at the step `narration`. Start the speech server, then retry the build. |
 | A build in which each sentence has its audio from an earlier build | It passes. |
 

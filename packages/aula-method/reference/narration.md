@@ -4,26 +4,24 @@ The narration is the clock of the chapters. aula speaks each text in its engine,
 
 ## Voices
 
-A voice id is `<provider>/<voice>`.
+A voice id is `<family>/<speaker>`: the family of its model and the speaker. A voice has the same id in the browser, in `aula export` and on aula-cloud.
 
 | Voice | Model | Language | License |
 | --- | --- | --- | --- |
 | `aula/george` (the default for en) | [aula-voice](https://github.com/lucasavila00/aula-voice) | en | Apache-2.0 |
 | `aula/dora-pt` (the default for pt-BR) | [aula-voice](https://github.com/lucasavila00/aula-voice) | pt-BR | Apache-2.0 |
 | `aula/dora-es` (the default for es) | [aula-voice](https://github.com/lucasavila00/aula-voice) | es | Apache-2.0 |
-| `phonon/<name>` (25 voices, e.g. `phonon/maeve`) | [Phonon 31M](https://huggingface.co/gradium/phonon-31m-en) | en | Apache-2.0 |
-| `phonon/<name>` (12 voices, e.g. `phonon/debora`) | [Phonon 40M pt](https://huggingface.co/gradium/phonon-40m-pt) | pt-BR | CC BY-NC 4.0 |
-| `phonon/<name>` (25 voices, e.g. `phonon/rebeca`) | [Phonon 40M es](https://huggingface.co/gradium/phonon-40m-es) | es | CC BY-NC 4.0 |
+| `phonon/<speaker>` (25 voices, e.g. `phonon/maeve`) | [Phonon 31M](https://huggingface.co/gradium/phonon-31m-en) | en | Apache-2.0 |
+| `phonon/<speaker>` (12 voices, e.g. `phonon/debora`) | [Phonon 40M pt](https://huggingface.co/gradium/phonon-40m-pt) | pt-BR | CC BY-NC 4.0 |
+| `phonon/<speaker>` (25 voices, e.g. `phonon/rebeca`) | [Phonon 40M es](https://huggingface.co/gradium/phonon-40m-es) | es | CC BY-NC 4.0 |
 
 - `theme.narration.narrator` is the initial narrator. It defaults to the voice of the language. A viewer can select another voice. `aula export --voice <id>` overrides the initial narrator.
 - `theme.narration.preNarrators` lists the voices for which a host makes cues before playback. It defaults to the initial narrator alone. A list without that narrator gives `narrator-not-pre-narrated`.
 - Each field comes from the video, then its series, then the theme of `aula.json`. A host can override both for a built site.
-- A host id has the form `cloud-<provider>/<voice>`, for example `cloud-aula/george` or `cloud-phonon/zoey`: the voice `<provider>/<voice>`, which the host narrates before playback. Only the host checks availability. Without a host, pick a local narrator in the player or give `--voice` to export.
-- If `aula.json` sets `cloud`, each video must start with a cloud voice that the install offers. Include it in `preNarrators`.
-- If `aula.json` sets `cloud`, pre-narrate only cloud voices: a local voice narrates live in the full player. A local voice in `preNarrators` gives `cloud-local-pre-narrator`. aula's host builds only a repository that sets `cloud`.
+- If `aula.json` sets `cloud`, name only voices that aula-cloud prepares: `aula/george` and the English `phonon/<speaker>` voices. Another voice in `preNarrators` gives `voice-not-prepared`. With no `theme.narration`, the video starts with the voice of the language. A viewer can also select a live voice of the page: the browser speaks it.
 - A voice id never changes its weights: a new model is a new voice. A release can retire a voice: new videos cannot select it (`voice-unknown`), and a kept player setting with that id is ignored. Old files stay on aula's host.
 - `check`, `timeline` and `preview` take no `--voice`. They make no audio. They use the predicted clock ([Arguments](./cli.md#arguments)).
-- A voice of another language than the repository is the error `voice-language`. `aula check` finds it for each local voice in both fields; `aula export --voice` finds it for the voice of the run.
+- A voice of another language than the repository is the error `voice-language`. `aula check` finds it in both fields; `aula export --voice` finds it for the voice of the run.
 - A Phonon 40M voice is non-commercial: its notice (`voice.notice` of the catalog) shows on every frame, in the pages and in the MP4 metadata. The notice comes before the notice of the video (`theme.picture.notice`); `false` removes only the notice of the video. There is no option that removes the voice notice.
 - Phonon reads text, not phonemes. It gets the `say` of each reading, else the written word.
 
@@ -80,7 +78,7 @@ aula's lexicon fixes words that the G2P reads badly. The phonemes of a reading u
 
 The order for each word: `pronounce`, the video lexicon, aula's lexicon, the G2P.
 
-A reading has `say` (plain text for every provider), `phonemes` (keyed by provider; only `aula` reads phonemes) or both. With `phonemes`, also give a `say`, so a Phonon voice says the word well.
+A reading has `say` (plain text for every family), `phonemes` (keyed by family; only `aula` reads phonemes) or both. With `phonemes`, also give a `say`, so a Phonon voice says the word well.
 
 ### A reading that depends on the context
 

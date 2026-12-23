@@ -4,7 +4,7 @@
 import type { Capability } from "@beff/diy";
 
 import type { Diagnostic, ScriptCue, TimedVideo, VideoChapter } from "aula-engine";
-import type { NarrationLanguage, Provider, Theme } from "@beff/aula";
+import type { NarrationLanguage, Family, Theme } from "@beff/aula";
 import type { Speech } from "aula-voice";
 import type { MusicMix } from "aula-music";
 
@@ -193,8 +193,8 @@ export interface VoiceLike {
   /** The audio and the word times of `cue` with `voice`; null when the build no longer needs the
    * cue (the viewer chose another voice). */
   speak(cue: VoiceCue, voice: string): Promise<Speech | null | undefined>;
-  /** The number of workers that speak a voice of `provider` at the same time: the build has at
+  /** The number of workers that speak a voice of `family` at the same time: the build has at
    * most this many requests in work. */
-  workers(provider: Provider): number;
+  workers(family: Family): number;
 }
 export type VoiceCapability = Capability<"voice", VoiceLike>;

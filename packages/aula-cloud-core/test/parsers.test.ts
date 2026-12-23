@@ -10,7 +10,6 @@ const host = {
   app: "https://videos.example",
   cdn: "/aula-cdn/",
   narration: {
-    narrators: [],
     videos: {},
     cueFolder: "aula-cue/",
   },

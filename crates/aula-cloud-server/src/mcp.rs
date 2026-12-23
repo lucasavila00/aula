@@ -33,7 +33,7 @@ use crate::pages::view::{Project, is_behind, reading};
 use crate::records::{Build, clean_name, current, name_of};
 use crate::server::Server;
 use crate::stored::{BuildResult, End, text_of};
-use crate::{builds, card, speech};
+use crate::{builds, card};
 
 const REPOSITORY_RULE: &str =
     "An ID has 1 to 63 letters, digits, - and _, and starts with a letter or a digit";
@@ -113,7 +113,7 @@ impl ServerHandler for Tools {
         Ok(ListToolsResult::with_all_items(vec![
             tool(
                 "voices",
-                "List the narrator ids, providers, names, descriptions and languages available on this install.",
+                "List the voices that this install prepares: the id, the name, the description and the languages of each. A video names them in theme.narration.narrator and preNarrators.",
                 json!({}),
                 &[],
             ),
@@ -262,7 +262,7 @@ fn read<T: DeserializeOwned>(input: Map<String, Value>) -> Result<T, String> {
 }
 
 impl Tools {
-    /// The voices of the language of the install.
+    /// The voices that the install prepares.
     fn voices(&self) -> Answer {
         #[derive(Serialize)]
         struct Offered<'a> {
@@ -270,26 +270,15 @@ impl Tools {
             name: &'a str,
             description: &'a str,
             languages: [&'a str; 1],
-            provider: &'a str,
         }
-        let settings = &self.server.settings;
-        let languages = [&*settings.language];
-        let cloud = speech::voices();
-        let local = catalog::local_voices(&settings.language).map(|voice| Offered {
+        let language = &*self.server.settings.language;
+        let voices = catalog::prepared_voices(language).map(|voice| Offered {
             id: voice.id,
             name: voice.name,
             description: voice.description,
-            languages,
-            provider: "local",
+            languages: [language],
         });
-        let cloud = cloud.iter().map(|voice| Offered {
-            id: &voice.id,
-            name: &voice.name,
-            description: &voice.description,
-            languages,
-            provider: voice.provider(),
-        });
-        Ok(Ok(serde_json::to_string(&local.chain(cloud).collect::<Vec<_>>())?))
+        Ok(Ok(serde_json::to_string(&voices.collect::<Vec<_>>())?))
     }
 
     /// Each repository with its newest version, `main` and its open drafts.

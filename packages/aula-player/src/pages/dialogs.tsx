@@ -30,8 +30,8 @@ const GROUP_HEADINGS: Readonly<Record<string, (strings: UiStrings) => string>> =
 };
 
 /** The groups of the voices in the dialog of the voices, in order, for a video in `language`:
- * one group for each heading of the locales of the language in the engine's catalog. The aula,
- * Phonon and cloud voices of a locale are listed in its group. No branch on a language tag: a new
+ * one group for each heading of the locales of the language in the engine's catalog. The aula
+ * and Phonon voices of a locale are listed in its group. No branch on a language tag: a new
  * group is a catalog row and a heading row. */
 interface VoiceGroup {
   language: string;
@@ -121,40 +121,20 @@ function Voices({
   const initial = state.videoValues.narrator;
   const current = state.settings.narrator._tag === "video" ? "" : state.settings.narrator.value;
   const sections: ReactNode[] = [];
-  if (state.pre != null)
-    sections.push(
-      <section key="host">
-        {state.pre.map(({ id, name, description }) => (
-          <VoiceRow
-            key={id}
-            picked={id}
-            label={name}
-            description={description}
-            current={id === current}
-            currentRef={row}
-            onPick={(picked) => {
-              send({ type: "voice click", picked });
-            }}
-          />
-        ))}
-      </section>,
-    );
-
   // A video shows the voices of its language (#1429, #1438): the aula voices and the Phonon
   // voices of that language.
   // The catalog comes with the list of the videos: before it, the dialog lists no voice.
   const groups = state.catalog == null ? [] : voiceGroups(state.catalog, state.language, strings);
   for (const [index, group] of groups.entries()) {
-    // The voices of the page (`PageData.voices`): with `aula build --copy-cdn`, only the voices
-    // that the site bundles (#1560).
+    // The offered voices: those of the page (`PageData.voices`), with `aula build --copy-cdn` only the
+    // voices that the site bundles (#1560), and those that the host prepared.
     const shown = (state.catalog?.voices ?? []).filter(
-      (voice) =>
-        group.include(voice) && state.voices.includes(voice.id) && !state.pre?.some((one) => one.id === voice.id),
+      (voice) => group.include(voice) && state.voices.includes(voice.id),
     );
     if (shown.length === 0) continue;
-    const others = shown.filter((v) => v.provider !== "aula");
+    const others = shown.filter((v) => v.family !== "aula");
     const sorted = [
-      ...shown.filter((v) => v.provider === "aula"),
+      ...shown.filter((v) => v.family === "aula"),
       ...others.filter((v) => v.gender === "female"),
       ...others.filter((v) => v.gender !== "female"),
     ];
@@ -208,7 +188,7 @@ function Voices({
 }
 
 /** The fields of the UI state that the dialogs show. */
-const shownOf = ({ dialog, info, settings, videoValues, catalog, voices, language, pre }: UiState) => ({
+const shownOf = ({ dialog, info, settings, videoValues, catalog, voices, language }: UiState) => ({
   dialog,
   info,
   settings,
@@ -216,7 +196,6 @@ const shownOf = ({ dialog, info, settings, videoValues, catalog, voices, languag
   catalog,
   voices,
   language,
-  pre,
 });
 
 type DialogState = ReturnType<typeof shownOf>;

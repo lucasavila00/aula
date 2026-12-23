@@ -113,7 +113,7 @@ interface Running extends AsyncDisposable {
 
 /** A sentence that the server asked the speech server to speak. */
 interface SpeechCall {
-  /** The id of the cloud voice. */
+  /** The id of the voice. */
   readonly voice: string;
   readonly text: string;
 }
@@ -283,7 +283,7 @@ async function speechServer(): Promise<{
   const calls: SpeechCall[] = [];
   const speak = async (request: IncomingMessage, response: ServerResponse) => {
     const text = await textOf(request);
-    calls.push({ voice: `cloud-${new URL(request.url ?? "", origin).searchParams.get("voice") ?? ""}`, text });
+    calls.push({ voice: new URL(request.url ?? "", origin).searchParams.get("voice") ?? "", text });
     if (UNSPOKEN.test(text)) {
       response.writeHead(500).end(`the test fails the text "${text}"`);
       return;

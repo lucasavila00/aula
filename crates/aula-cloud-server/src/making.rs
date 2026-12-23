@@ -33,7 +33,7 @@ pub async fn make(
     steps.add(&report.steps);
     *warnings = report.warnings;
     let site = report.result?;
-    let narrators = speech::picks(&site.metadata).map_err(failed)?;
+    let narrators = speech::picks(&site.metadata, &server.settings.language).map_err(failed)?;
     let snapshot = serde_json::from_value(site.metadata.snapshot.clone())
         .map_err(|error| failed(format!("the snapshot of the build is wrong: {error}")))?;
     let cues = site.cues()?;
@@ -67,7 +67,6 @@ pub async fn make(
     Ok(End::Passed {
         site: id,
         videos: site.metadata.videos.iter().map(|video| video.id.clone()).collect(),
-        prepared_voices: speech::prepared(&narrators),
         narrators,
         snapshot,
     })

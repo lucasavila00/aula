@@ -36,7 +36,6 @@ import type { FsCapability } from "aula-voice/program";
 import { bundleFrames, getSourceMapsMemoized } from "aula-video";
 import {
   definedAt,
-  error,
   type Diagnostic,
   type Either,
   fault,
@@ -306,26 +305,12 @@ export async function withRepository<T>(
     .filter((video) => !video.skip)
     .map(({ id }) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`));
   if (declared.cloud != null) {
+    const { voices } = engine.site.catalog();
     const problems = listed.flatMap((video) => {
       const { narrator, preNarrators } = video.theme.narration;
-      if (!narrator.startsWith("cloud-"))
-        return [
-          error(
-            `The video ${video.id} needs a cloud initial narrator because aula.json sets cloud. Choose a cloud voice from the install with the voices tool.`,
-            { code: "cloud-initial-narrator" },
-          ),
-        ];
-      if (preNarrators != null && !preNarrators.includes(narrator))
-        return [error(`Include ${narrator} in preNarrators for ${video.id}.`, { code: "narrator-not-pre-narrated" })];
-      const local = preNarrators?.find((id) => !id.startsWith("cloud-"));
-      if (local != null)
-        return [
-          error(
-            `the video ${video.id} pre-narrates the local voice ${local}: a local voice narrates live in the full player.`,
-            { code: "cloud-local-pre-narrator", hint: "Remove it from preNarrators." },
-          ),
-        ];
-      return [];
+      // The check of the video reports an id that is not a voice (`voice-unknown`).
+      const known = (preNarrators ?? [narrator]).filter((id) => voices.some((voice) => voice.id === id));
+      return capabilities.site.unprepared(video.id, known, declared.language) ?? [];
     });
     if (problems.length > 0) return { _tag: "Left", left: problems };
   }

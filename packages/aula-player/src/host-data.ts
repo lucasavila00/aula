@@ -52,16 +52,21 @@ export function liteStart(document: {
   return read.value;
 }
 
-/** The host names the initial voice and the pre-narrators of this video. */
-export function offeredNarrators(host: PageHost, video: string, live: readonly string[]) {
+/** The voices of a video on a page of a host. */
+export interface Offered {
+  /** The initial narrator of the video on this host. */
+  readonly initial: string;
+  /** The voices that have finished cues: the player downloads their audio. */
+  readonly prepared: readonly string[];
+  /** `prepared`, then the live voices of the page, each id one time. */
+  readonly voices: readonly string[];
+}
+
+/** The voices of `video` on `host`, on a page with the live voices `live`. */
+export function offeredNarrators(host: PageHost, video: string, live: readonly string[]): Offered {
   const pick = Object.hasOwn(host.narration.videos, video) ? host.narration.videos[video] : null;
   if (pick == null || !pick.preNarrators.includes(pick.narrator))
     throw new Error(`the host has no initial pre-narrator of ${video}`);
-  const byId = new Map(host.narration.narrators.map((entry) => [entry.id, entry]));
-  const pre = Array.from(new Set(pick.preNarrators)).map((id) => {
-    const row = byId.get(id);
-    if (row == null) throw new Error(`the host has no narrator ${id}`);
-    return row;
-  });
-  return { initial: pick.narrator, pre, voices: Array.from(new Set([...pick.preNarrators, ...live])) };
+  const prepared = Array.from(new Set(pick.preNarrators));
+  return { initial: pick.narrator, prepared, voices: Array.from(new Set([...prepared, ...live])) };
 }
