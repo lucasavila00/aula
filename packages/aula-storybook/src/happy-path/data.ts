@@ -391,7 +391,6 @@ const changesWith = (linkOf: (id: string) => string): Changes => {
       id,
       heading,
       state: changed ? "changed" : "same",
-      seconds,
       narration: changed,
       picture: false,
       fingerprint: { before: "2e955f982b", after: changed ? "8c41d07e6a" : "2e955f982b" },

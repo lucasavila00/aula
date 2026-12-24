@@ -174,28 +174,6 @@ pub fn sentences_of(video: &SnapshotVideo) -> Vec<VideoSentence> {
     paragraphs(video).into_iter().map(sentence).collect()
 }
 
-/// The start of a chapter or of a sentence of a video.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Start {
-    /// The number of the chapter. The first is 1.
-    pub chapter: usize,
-    /// The number of the sentence in the chapter. `None` is the start of the chapter.
-    pub sentence: Option<usize>,
-}
-
-/// The last chapter or sentence of `video` that starts at or before `t` seconds of the link clock (ADR 57).
-/// `None`: `t` is in the title card.
-pub fn start_at(video: &SnapshotVideo, t: f64) -> Option<Start> {
-    let chapters = (1..=video.chapters.len()).map(|chapter| Start { chapter, sentence: None });
-    let chapters = times(video).into_iter().zip(chapters);
-    let sentences = sentences_of(video).into_iter().map(|one| {
-        (one.seconds, Start { chapter: one.chapter_number, sentence: Some(one.number) })
-    });
-    let started =
-        chapters.chain(sentences).filter(|(seconds, _)| seconds.is_some_and(|at| at <= t));
-    started.map(|(_, start)| start).max()
-}
-
 /// Closes the open comments in the list of the draft that the commit `version` of `main` published.
 pub async fn close_fixed(
     database: &mut SqliteConnection,

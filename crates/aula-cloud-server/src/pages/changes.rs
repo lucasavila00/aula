@@ -15,7 +15,7 @@ use crate::answer::Failure;
 use crate::projects::ProjectId;
 use crate::records::current;
 use crate::server::Server;
-use crate::stored::{End, seconds, time_of, times};
+use crate::stored::{End, seconds, time_of};
 
 /// The output of `aula diff`.
 #[derive(Deserialize)]
@@ -40,7 +40,6 @@ struct DiffVideo {
 struct DiffChapter {
     id: String,
     state: ChangeState,
-    seconds: Option<f64>,
     #[serde(default)]
     narration: bool,
     #[serde(default)]
@@ -163,11 +162,8 @@ fn video_change(
         let old = before.zip(old_at).map(|(video, at)| &video.chapters[at]);
         let new = after.zip(new_at).map(|(video, at)| &video.chapters[at]);
         let (in_old, in_new) = (before.zip(old_at), after.zip(new_at));
-        let start = in_new.and_then(|(video, at)| times(video)[at]);
-        let seconds = chapter
-            .seconds
-            .or_else(|| new.and_then(|chapter| chapter.seconds))
-            .or_else(|| old.and_then(|chapter| chapter.seconds));
+        // The number of the last paragraph that the video of the link has.
+        let mut number = 0;
         let paragraphs = chapter.paragraphs.into_iter().map(|paragraph| {
             // The video of the link does not have a removed paragraph: its time is of the base.
             let removed = paragraph.state == ChangeState::Removed;
@@ -177,13 +173,15 @@ fn video_change(
                 state: paragraph.state,
                 seconds,
                 text: paragraph.text,
-                link: (!removed).then(|| video_at(&link, seconds)),
+                link: (!removed).then(|| {
+                    number += 1;
+                    video_at(&link, &chapter.id, Some(number))
+                }),
             }
         });
         ChapterChange {
             heading: new.or(old).map_or(&chapter.id, |chapter| &chapter.heading).clone(),
             state: chapter.state,
-            seconds,
             narration: chapter.narration,
             picture: chapter.picture,
             paragraphs: paragraphs.collect(),
@@ -192,7 +190,7 @@ fn video_change(
                 after: new.map(|chapter| chapter.fingerprint.clone()),
             },
             link: matches!(chapter.state, ChangeState::New | ChangeState::Changed)
-                .then(|| video_at(&link, start)),
+                .then(|| video_at(&link, &chapter.id, None)),
             id: chapter.id,
         }
     });

@@ -394,7 +394,7 @@ impl Server {
             let link = self.video_link(address, Some(&build.commit), &video.id);
             let (seconds, starts) = (seconds(&video), times(&video));
             let chapters = video.chapters.into_iter().zip(starts).map(|(chapter, start)| {
-                let link = video_at(&link, start);
+                let link = video_at(&link, &chapter.id, None);
                 TabChapter { id: chapter.id, heading: chapter.heading, start, link }
             });
             Ok(TabVideo {
@@ -425,9 +425,11 @@ fn still_url(address: &Address, video: &BuildVideo) -> String {
     format!("/stills/{address}/{name}")
 }
 
-/// The video link `link` with the time of the link clock where the video starts (ADR 57), when it is known.
-pub fn video_at(link: &str, start: Option<f64>) -> String {
-    start.map_or_else(|| link.to_owned(), |start| format!("{link}?t={start}"))
+/// The video link `link` that starts at the sentence `number` of the chapter `chapter`, or at the start of the
+/// chapter (ADR 57).
+pub fn video_at(link: &str, chapter: &str, number: Option<usize>) -> String {
+    let number = number.map(|number| format!(".{number}")).unwrap_or_default();
+    format!("{link}?at={chapter}{number}")
 }
 
 /// The links of `videos`.

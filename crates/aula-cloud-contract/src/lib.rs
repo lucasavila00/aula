@@ -420,9 +420,9 @@ pub struct VideoPath {
 #[derive(Deserialize, Serialize, TS)]
 #[ts(optional_fields = nullable)]
 pub struct VideoQuery {
-    /// The time of the link clock where the video starts (ADR 57), in seconds. It is a text, so that the page
-    /// opens also when it is no number.
-    pub t: Option<String>,
+    /// Where the video starts (ADR 57): `<chapter id>.<number>` is a sentence, and `<chapter id>` is the start
+    /// of the chapter.
+    pub at: Option<String>,
 }
 
 data! {
@@ -660,7 +660,7 @@ data! {
         /// Its start in the video.
         pub seconds: Option<f64>,
         pub text: Vec<ChangeSpan>,
-        /// The link that plays the video of this version from `seconds`. A removed paragraph has none.
+        /// The link that plays the video of this version from this paragraph. A removed paragraph has none.
         pub link: Option<String>,
     }
     /// What a version changes in a chapter.
@@ -668,8 +668,6 @@ data! {
         pub id: String,
         pub heading: String,
         pub state: ChangeState,
-        /// Its length.
-        pub seconds: Option<f64>,
         pub narration: bool,
         pub picture: bool,
         pub paragraphs: Vec<ParagraphChange>,

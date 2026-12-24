@@ -5,19 +5,21 @@
 //! | `/r/<address>/<video>/` | The published video |
 //! | `/r/<address>/@<commit>/<video>/` | The video of the build of a commit |
 //!
-//! `?t=<seconds>` is the time of the link clock where the video starts (ADR 57). The page gives the frame the
-//! chapter and the sentence there, so the video starts at that sentence with each narrator.
+//! `?at=<chapter id>.<number>` is the sentence where the video starts, and `?at=<chapter id>` is the start of the
+//! chapter (ADR 57). The page gives the place to the frame.
 //!
 //! `/r/<address>/` goes to the page of the project.
 
 use aula_cloud_contract::{VideoPath, VideoPlaylist, VideoProps, VideoQuery};
+use aula_contract::SnapshotVideo;
 use aula_git_server::CommitId;
 use aula_inertia::{Reply, Request, redirect};
+use aula_site::snapshot::paragraph_at;
 
 use super::WebApp;
 use super::playlist::{bar_of, playlist_href, playlists, shown_build};
 use super::view::{View, missing, project_href};
-use crate::comments::{Start, sentences_of, start_at};
+use crate::comments::sentences_of;
 use crate::grants::frame_url;
 use crate::stored::End;
 
@@ -55,15 +57,8 @@ pub async fn video(
     let id = build.site.as_deref().unwrap_or_default();
     let spoken = snapshot.videos.iter().find(|one| one.id == video).ok_or_else(no_video)?;
     let bar = bar_of(&view, &project, &build, commit.as_ref());
-    // A text that is no time does not count.
-    let t = query.t.and_then(|t| t.parse().ok()).filter(|t: &f64| t.is_finite() && *t >= 0.0);
-    let start = match t.and_then(|t| start_at(spoken, t)) {
-        Some(Start { chapter, sentence: Some(sentence) }) => {
-            format!("&chapter={chapter}&sentence={sentence}")
-        }
-        Some(Start { chapter, sentence: None }) => format!("&chapter={chapter}"),
-        None => String::new(),
-    };
+    // A place that the video does not have does not count.
+    let start = query.at.and_then(|at| start_of(spoken, &at)).unwrap_or_default();
     let draft = bar.draft.as_ref().map(|_| build.branch.clone());
     Ok(VideoProps {
         address: address.to_string(),
@@ -80,6 +75,16 @@ pub async fn video(
         draft,
         bar,
     })
+}
+
+/// The place `at` of a link in the URL of the frame (docs/contracts/build-play.md). `None`: `video` does not
+/// have it.
+fn start_of(video: &SnapshotVideo, at: &str) -> Option<String> {
+    let (id, number) = at.split_once('.').map_or((at, None), |(id, number)| (id, Some(number)));
+    let chapter = video.chapters.iter().position(|chapter| chapter.id == id)? + 1;
+    let Some(number) = number else { return Some(format!("&chapter={chapter}")) };
+    let number = number.parse().ok()?;
+    paragraph_at(video, id, number).map(|_| format!("&chapter={chapter}&sentence={number}"))
 }
 
 /// The commit of a link, and the rest of its path.

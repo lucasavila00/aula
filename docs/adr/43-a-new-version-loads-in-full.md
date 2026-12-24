@@ -32,7 +32,7 @@ The version is a hash of the template of the player and of the name of the site 
 | Answer of the server           | What the page does                                                                                                                                                                                              |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The same version, or no answer | It stays. A missing file shows its error.                                                                                                                                                                       |
-| Another version                | It loads in full, one time for each version of the server. The URL keeps the video and the view. The video starts at the `t` of the URL, or at 0:00 ([ADR 48](48-no-browser-state-in-a-url.md)), and it plays if it played before. |
+| Another version                | It loads in full, one time for each version of the server. The URL keeps the video and the view. The video starts at the place in the URL, or at 0:00 ([ADR 48](48-no-browser-state-in-a-url.md)), and it plays if it played before. |
 
 An inline script in the head does the same check when a file of the first load is missing, because the entry of the player can be that file.
 

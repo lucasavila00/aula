@@ -30,7 +30,7 @@ A project has one or more addresses. One is the main address: aula-cloud writes 
 | A page or a video link with another address of the project | It redirects to the same page at the main address, with the rest of the path and the query. |
 | Git and the MCP tools | They take each address, with no redirect. Their answers have the main address. |
 
-For example, the main address of a project changes from `finance` to `money`. Then `/r/finance/first-week/?t=12` redirects to `/r/money/first-week/?t=12`.
+For example, the main address of a project changes from `finance` to `money`. Then `/r/finance/first-week/?at=loans.2` redirects to `/r/money/first-week/?at=loans.2`.
 
 ## App pages
 
@@ -60,9 +60,10 @@ A shared video link opens the app. A link to an archived project returns `404`.
 | ----------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------- |
 | `<app>/r/<address>/<video>/`              | The video on the current published `main`.                                                 | A person who is signed in. |
 | `<app>/r/<address>/@<commit>/<video>/`    | The video from the latest passed build of this commit.                                     | A person who is signed in. |
-| A URL above with `?t=<seconds>`           | The same video. It starts at the sentence at `<seconds>`, and it is paused.               | A person who is signed in. |
+| A URL above with `?at=<chapter>.<number>` | The same video. It starts at this sentence, and it is paused.                             |
+| A URL above with `?at=<chapter>`          | The same video. It starts at the start of this chapter, and it is paused.                 | A person who is signed in. |
 
-`<seconds>` is a time of the link clock ([ADR 57](../adr/57-a-link-has-the-time-of-the-default-voice.md)), 0 or more, with or without decimals. For example, `/r/finance/first-week/?t=250.6` is 4 minutes and 10.6 seconds. The video starts at the last sentence, or the last chapter, that starts at or before this time. The clock of the player can show a different time there. A `t` that is not such a number does not count. The page reads `t` when it opens, and never changes it.
+`<chapter>` is the id of a chapter, and `<number>` is the number of a sentence in it. The first sentence is 1. For example, `/r/finance/first-week/?at=loans.2` starts at the second sentence of the chapter `loans`. The narrator of the viewer does not change the place, and the link has no time ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)). A video that does not have the place starts at its start. The page reads `at` when it opens, and never changes it.
 
 ## Sites
 
