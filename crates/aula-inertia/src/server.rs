@@ -285,9 +285,9 @@ impl<A: App> Inertia<A> {
         };
         let request = Request { method: Method::GET, url, headers: request.headers.clone() };
         match run(app.clone(), request).await.0 {
-            Kind::Page { component, mut props, url } => {
+            Kind::Page { component, mut props, url, headers } => {
                 props.0.push(("errors".into(), errors));
-                Reply(Kind::Page { component, props, url })
+                Reply(Kind::Page { component, props, url, headers })
             }
             reply => Reply(reply),
         }
@@ -325,8 +325,9 @@ impl<A: App> Inertia<A> {
             }
             // Only an action gives it, and `fetch` makes its page.
             Kind::Again { .. } => Err("only an action shows a page again".into()),
-            Kind::Page { component, props, url } => {
-                show(app, request, StatusCode::OK, component, props, &url)
+            Kind::Page { component, props, url, headers } => {
+                let page = show(app, request, StatusCode::OK, component, props, &url)?;
+                Ok((headers, page).into_response())
             }
             Kind::Fault(fault) => Err(fault),
         }

@@ -11,7 +11,7 @@ use aula_cloud_contract::{
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing};
 use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redirect};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 
 use super::WebApp;
 use super::activity::activity_page;
@@ -398,7 +398,7 @@ pub async fn show_projects(
         return Ok(redirect("/"));
     };
     let home = Request { url: app.server.settings.app.root.clone(), ..request };
-    Ok(page_here(&home, &page))
+    Ok(page_here(&home, &page, HeaderMap::new()))
 }
 
 /// Gives a person a level.

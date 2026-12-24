@@ -163,12 +163,9 @@ impl Server {
         }))
     }
 
-    /// Whether a search engine can list the page at `path`: not the home page with no listed project, and not the
-    /// page of a key, but for a video of a listed project.
+    /// Whether a search engine can list the page at `path`: not the page of a key, but for a video of a listed
+    /// project. The home page with no project to show says it itself.
     pub async fn finds(&self, path: &str) -> Result<bool, Failure> {
-        if path == "/" {
-            return Ok(!self.listed_projects().await?.is_empty());
-        }
         let Some(key) = path.strip_prefix(LINKS) else { return Ok(true) };
         let opened = self.opens(key).await?;
         Ok(opened.is_some_and(|opened| opened.project.visibility == Visibility::PublicListed))
