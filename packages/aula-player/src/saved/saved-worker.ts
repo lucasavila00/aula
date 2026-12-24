@@ -12,7 +12,7 @@ import { crashOf } from "aula-ui/crash";
 import { sharedModule } from "../pool/phonon-wasm.ts";
 import { serveWorker } from "../pool/serve.ts";
 import type { TaskModules } from "../pool/tasks.ts";
-import { wasmName } from "../pool/voice-files.ts";
+import { SAMPLER_NAME } from "../pool/voice-files.ts";
 import { workerClock, workerScope } from "../pool/worker-scope.ts";
 import { PAINT_TIMES } from "../render/protocol.ts";
 import * as render from "../render/render-task.ts";
@@ -30,7 +30,7 @@ const runStorage = memoryStorage();
 const capabilities = Capabilities.create<SavedIo>({
   runStorage,
   assets: {
-    wasm: async (url) => sharedModule(await (await page.promise)(wasmName(url)), url.href),
+    wasm: async (url) => sharedModule(await (await page.promise)(SAMPLER_NAME), url.href),
     hosted: (file) => Promise.resolve({ _tag: "Left", left: `a prebuilt page reads no hosted file (${file.name})` }),
   },
   clock: workerClock,

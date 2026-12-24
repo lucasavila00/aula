@@ -17,7 +17,8 @@
 import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
 import { videoRun } from "@beff/aula";
-import { fault, importTex, memoryStorage, once, parseJson, type RunStorageCapability } from "aula-engine";
+import { fault, type FileUrl, importTex, memoryStorage, once, parseJson, type RunStorageCapability } from "aula-engine";
+import { WASM_FILES } from "aula-engine/core-files";
 import { PROVIDED_IMPORTS, type LoadFile, type VoiceLike, type RepositoryFiles } from "aula-project";
 import type { PhononCapability } from "aula-voice";
 
@@ -77,6 +78,11 @@ let threads = false;
 
 /** The compiled module of a build of Phonon, from the page. */
 const compiled = (name: string) => async () => sharedModule(await shared(name), name);
+
+/** The name of the wasm file of aula's packages at `url`. */
+const fileName = (url: FileUrl): string =>
+  Object.entries(WASM_FILES).find(([, file]) => file.href === url.href)?.[0] ??
+  fault(`${url.href} is no file of aula's packages`, "report it");
 
 /** Posts a message of the build to the page, on its port. */
 const postBuild = (build: BuildStart, message: FromBuild, transfer: Transferable[]): void => {
@@ -154,7 +160,7 @@ const getBuildVoiceMemoized = (capabilities: Capabilities<RunStorageCapability>,
 const capabilities: Capabilities<BuildTaskIo | PhononCapability> = Capabilities.create<BuildTaskIo | PhononCapability>({
   runStorage,
   assets: {
-    wasm: async (url) => sharedModule(await shared(wasmName(url)), url.href),
+    wasm: async (url) => sharedModule(await shared(wasmName(fileName(url))), url.href),
     hosted: async (file) => {
       const value = await shared(hostedFileName(file));
       if (typeof value === "object" && value != null && "failed" in value)

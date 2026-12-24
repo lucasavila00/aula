@@ -121,9 +121,8 @@ pub async fn authorize(
         let request = aula_inertia::Request::new(&app, &parts);
         return match consent(&server, parts.uri.query()) {
             Ok((props, headers)) => {
-                let mut answer = PAGES.reply(&app, &request, page_here(&request, &props)).await?;
-                answer.headers_mut().extend(headers);
-                Ok(answer)
+                let page = page_here(&request, &props, headers);
+                Ok(PAGES.reply(&app, &request, page).await?)
             }
             Err(stopped) => stop(&server, stopped),
         };

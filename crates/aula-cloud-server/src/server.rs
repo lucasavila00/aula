@@ -104,7 +104,6 @@ pub fn router(server: &Arc<Server>) -> io::Result<Router> {
     let pages = Router::new()
         .route("/login", any(session::login))
         .route("/callback", any(session::callback))
-        .route("/signed-out", any(session::signed_out))
         .route("/authorize", any(oauth::authorize))
         .route("/api/artifacts/{*path}", any(artifacts::answer))
         .fallback(pages::page)

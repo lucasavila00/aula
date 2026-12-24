@@ -23,7 +23,7 @@ pub(crate) enum Kind {
     Failure { status: StatusCode, message: String },
     Refused(String),
     Again { href: String, errors: Box<RawValue> },
-    Page { component: &'static str, props: Fields, url: String },
+    Page { component: &'static str, props: Fields, url: String, headers: HeaderMap },
     Fault(Fault),
 }
 
@@ -73,16 +73,21 @@ pub fn page_again(href: impl Into<String>, errors: &impl Serialize) -> Reply {
     }
 }
 
-/// The page of `props` at the URL of `request`, for a page that has no path in the declaration.
+/// The page of `props` at the URL of `request`, with more headers, for a component that is not the one of its path in the
+/// declaration.
 #[must_use]
-pub fn page_here<T: Props>(request: &Request, props: &T) -> Reply {
-    shown(props, request.path())
+pub fn page_here<T: Props>(request: &Request, props: &T, headers: HeaderMap) -> Reply {
+    page_with(props, request.path(), headers)
 }
 
 /// The page of `props` at `url`.
 pub(crate) fn shown<T: Props>(props: &T, url: String) -> Reply {
+    page_with(props, url, HeaderMap::new())
+}
+
+fn page_with<T: Props>(props: &T, url: String, headers: HeaderMap) -> Reply {
     match fields(props) {
-        Ok(props) => Reply(Kind::Page { component: T::COMPONENT, props, url }),
+        Ok(props) => Reply(Kind::Page { component: T::COMPONENT, props, url, headers }),
         Err(error) => error.into(),
     }
 }

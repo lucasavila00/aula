@@ -51,8 +51,9 @@
 //!
 //! `src/people.rs` has the persons who signed in, and `src/levels.rs` what the level of a person lets them do.
 //!
-//! `src/strangers.rs` says what a request with no sign-in can read: one published video of a public project, with its
-//! key, and the pages of a listed project. `src/embed.rs` is the player of such a video in a page of another site.
+//! `src/strangers.rs` says what a request with no sign-in can read: the home page, one published video of a public
+//! project, with its key, and the pages of a listed project. `src/embed.rs` is the player of such a video in a page of
+//! another site.
 //!
 //! `src/comments.rs` has the comments on the videos, and the list of the comments that a draft fixes.
 //!

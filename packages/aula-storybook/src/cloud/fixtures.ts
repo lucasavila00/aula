@@ -39,6 +39,8 @@ import type {
   VideoLink,
   VideoProps,
   WatchProps,
+  WelcomeProps,
+  ListedHomeProps,
   ListedPlaylistProps,
   ListedProjectProps,
   ListedVideo,
@@ -1613,6 +1615,8 @@ export const videoOfPublic: VideoProps = {
     visibility: "public-unlisted",
   },
 };
+/** The home page of a person with no sign-in. */
+export const welcome: WelcomeProps = { signIn: "/login" };
 /** The page of that video for anyone with its link. */
 export const watchTypical: WatchProps = {
   bar: { ...page(null).bar, user: null, level: null, codeMode: false, signIn: "/login" },
@@ -1660,6 +1664,38 @@ export const listedProject: ListedProjectProps = {
 export const listedProjectEmpty: ListedProjectProps = {
   ...listedProject,
   project: { ...listedProject.project, series: [] },
+};
+/** A listed project of one video. */
+const listedOfOneVideo: ListedProjectProps["project"] = {
+  address: "first-week",
+  name: "Your first week",
+  kind: "video",
+  series: [
+    {
+      title: "Your first week",
+      description: null,
+      link: null,
+      videos: listedProject.project.series[0]?.videos.slice(0, 1) ?? [],
+    },
+  ],
+};
+/** The home page of a person with no sign-in, with two listed projects. */
+export const listedHome: ListedHomeProps = {
+  bar: watchTypical.bar,
+  head: { title: "aula-cloud", description: "Narrated videos that anyone can watch." },
+  projects: {
+    items: [listedProject.project, listedOfOneVideo],
+    total: 2,
+    start: 0,
+    size: 10,
+    previousCursor: null,
+    nextCursor: null,
+  },
+};
+/** The last page of a long list of projects. */
+export const listedHomeLong: ListedHomeProps = {
+  ...listedHome,
+  projects: { ...listedHome.projects, total: 12, start: 10, previousCursor: "0" },
 };
 /** The page of a playlist of a listed project, for a person with no sign-in. */
 export const listedPlaylist: ListedPlaylistProps = {

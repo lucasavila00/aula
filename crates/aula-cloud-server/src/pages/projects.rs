@@ -5,21 +5,32 @@ use std::io;
 
 use aula_cloud_contract::{
     ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow, Published, PublishedVideo,
-    Series, SiteRoot, VideosProps,
+    Series, SiteRoot, VideosProps, WelcomeProps,
 };
 use aula_contract::{BuildRoot, BuildSite};
 use aula_inertia::{Reply, Request, page_here};
+use axum::http::HeaderMap;
 
 use super::WebApp;
-use super::listed::project_page;
+use super::listed::{home_page, project_page};
 use super::playlist::{playlist_href, playlists, share_of_page, videos_of};
-use super::view::{Project, View, project_href};
+use super::view::{Project, SIGN_IN, View, project_href};
 use crate::answer::Failure;
+use crate::media::UNLISTED;
 use crate::records::{Build, current};
 use crate::server::Server;
 
 pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<VideosProps, Reply> {
-    let view = View::of(&app, &request).await?;
+    let Some(person) = app.visitor(&request).await? else {
+        return Err(match home_page(&app.server, None).await? {
+            Some(listed) => page_here(&request, &listed, HeaderMap::new()),
+            None => {
+                let props = WelcomeProps { sign_in: SIGN_IN };
+                page_here(&request, &props, HeaderMap::from_iter([UNLISTED]))
+            }
+        });
+    };
+    let view = View { server: app.server.clone(), person };
     let mut projects = Vec::new();
     for row in app.server.projects().await? {
         let Some(project) = app.server.open_project(row)? else { continue };
@@ -44,7 +55,11 @@ pub async fn project(
     if app.visitor(&request).await?.is_none() {
         let project = app.server.listed(&path.address).await?;
         let project = project.ok_or_else(|| app.sign_in(&request))?;
-        return Err(page_here(&request, &project_page(&app.server, &project).await?));
+        return Err(page_here(
+            &request,
+            &project_page(&app.server, &project).await?,
+            HeaderMap::new(),
+        ));
     }
     let view = View::of(&app, &request).await?;
     let project = view.project(&path.address).await?;

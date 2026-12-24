@@ -114,7 +114,8 @@ export async function engineModule(
   capabilities: Capabilities<PageAssetsCapability | RunStorageCapability>,
   name: string,
 ): Promise<unknown> {
-  const url = Object.values(CORE).find((one) => wasmName(one) === name) ?? fault(`the pool shares no value ${name}`);
+  const url =
+    Object.entries(CORE).find(([file]) => wasmName(file) === name)?.[1] ?? fault(`the pool shares no value ${name}`);
   return (await getEngineModulesMemoized(capabilities))[url.href];
 }
 

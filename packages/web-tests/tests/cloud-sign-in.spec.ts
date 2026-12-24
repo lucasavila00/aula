@@ -121,7 +121,9 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
   expect(out.headers.get("set-cookie")).toMatch(/^aula-session=; Path=\/; Max-Age=0;/);
   // The browser of the sign-in ends its session at Keycloak too, with no page to confirm.
   await page.goto(out.headers.get("x-inertia-location") ?? "");
-  await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
+  await page.waitForURL(`${APP}/`);
+  await page.getByRole("link", { name: "Sign in", exact: true }).click();
+  // Keycloak asks for the password again.
   await expect(page.locator("#username")).toBeVisible();
   expect((await get(PAGE, cookie)).status).toBe(302);
 });
@@ -245,7 +247,7 @@ test("a person signs in at an issuer with no sign-out page", async () => {
   client = CLIENT_ID;
   const cookie = (await signedIn("/")).headers.getSetCookie()[0]?.split(";")[0] ?? "";
   const out = await signOut(APP, { Cookie: cookie });
-  expect([out.status, out.headers.get("location")]).toEqual([302, "/signed-out"]);
+  expect([out.status, out.headers.get("location")]).toEqual([302, "/"]);
 });
 
 /** Registers an MCP client: the status and the JSON of the answer. */

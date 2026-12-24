@@ -106,8 +106,7 @@ pub async fn callback(
 }
 
 /// The action **Sign out** of the web app: ends the sign-in of the browser here, then sends the browser to the
-/// issuer to sign out there. It comes back to the app. With an issuer that has no sign-out, the browser goes to
-/// `/signed-out`: the app would sign it in again at once.
+/// issuer to sign out there. It comes back to `/`. With an issuer that has no sign-out, it goes to `/` at once.
 pub async fn sign_out(app: WebApp, request: Request, _: SignOut) -> Result<Reply, Reply> {
     let server = &app.server;
     if let Some(id) = server.session(&request.headers).await? {
@@ -116,14 +115,7 @@ pub async fn sign_out(app: WebApp, request: Request, _: SignOut) -> Result<Reply
     let mut headers = HeaderMap::new();
     set_cookie(server, &mut headers, SESSION, "", "/", 0)?;
     let end = Issuer::discover(server).await?.sign_out();
-    Ok(away(end.map_or_else(|| "/signed-out".to_owned(), String::from), headers))
-}
-
-/// `/signed-out`: the page after a sign-out at an issuer that has no sign-out of its own.
-pub async fn signed_out(State(server): State<Arc<Server>>) -> Response {
-    let app = &server.settings.app.url;
-    let message = format!("You signed out of aula-cloud. To sign in again, open {app}/");
-    server.web_app.say(StatusCode::OK, &message)
+    Ok(away(end.map_or_else(|| "/".to_owned(), String::from), headers))
 }
 
 impl Server {

@@ -14,6 +14,7 @@ use aula_cloud_contract::{
 use aula_contract::{BuildRoot, BuildSeries, BuildSite};
 use aula_git_server::CommitId;
 use aula_inertia::{Reply, Request, page_here};
+use axum::http::HeaderMap;
 
 use super::WebApp;
 use super::drafts::draft_of;
@@ -33,7 +34,7 @@ pub async fn playlist(
         let project = app.server.listed(&path.address).await?;
         let project = project.ok_or_else(|| app.sign_in(&request))?;
         let page = playlist_page(&app.server, &project, &path.playlist).await?;
-        return Err(page_here(&request, &page.ok_or_else(no_playlist)?));
+        return Err(page_here(&request, &page.ok_or_else(no_playlist)?, HeaderMap::new()));
     }
     page(&app, &request, &path.address, None, &path.playlist).await
 }

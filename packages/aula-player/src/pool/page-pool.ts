@@ -22,7 +22,7 @@ import type { NarratorWorkers } from "../narrator/port.ts";
 import { voiceLoads, type VoiceLoad } from "../narrator/voice-load.ts";
 import { PHONON_WASM } from "./phonon-wasm.ts";
 import { browserPool } from "./pool-browser.ts";
-import { hostedSha256, SITE_ROOT, wasmName } from "./voice-files.ts";
+import { hostedSha256, SAMPLER_NAME, SITE_ROOT } from "./voice-files.ts";
 
 /** What the pool of the page is made from. */
 export type PagePoolCapabilities = Capabilities<
@@ -82,7 +82,7 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
           if (files == null) throw new Error("the page has no site files: no site root for a worker");
           return files.root;
         },
-        [wasmName(SAMPLER)]: () => capabilities.assets.wasm(SAMPLER),
+        [SAMPLER_NAME]: () => capabilities.assets.wasm(SAMPLER),
         // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
         [PHONON_WASM.one]: async () => (await liveVoices(capabilities)).phononModule(capabilities, "one"),
         [PHONON_WASM.threads]: async () => (await liveVoices(capabilities)).phononModule(capabilities, "threads"),
