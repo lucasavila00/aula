@@ -251,7 +251,8 @@ async fn start(
     Ok(true)
 }
 
-/// Ends the builds that ran when the server stopped. Call it before the server takes a push.
+/// Ends the builds that ran when the server stopped, and stops each build that passed and whose files
+/// are gone (a lost volume `builds`). Call it before the server takes a push.
 pub async fn stop_unfinished(server: &Server) -> Result<(), Failure> {
     let ids = sqlx::query_scalar!(
         r#"SELECT id AS "id: BuildId" FROM builds WHERE state IN ('accepted', 'queued', 'running')"#
@@ -261,6 +262,23 @@ pub async fn stop_unfinished(server: &Server) -> Result<(), Failure> {
     for id in ids {
         let why = "the build stopped before it ended: the server stopped (for example in a deploy). Retry the build.";
         end(server, &id, stopped(why), Vec::new(), Steps::default()).await?;
+    }
+    let passed = sqlx::query!(
+        r#"SELECT id AS "id: BuildId", site AS "site!" FROM builds WHERE state = 'passed' AND site IS NOT NULL"#
+    )
+    .fetch_all(&server.database)
+    .await?;
+    for build in passed {
+        if server.files.has_build(&build.id, &build.site) {
+            continue;
+        }
+        sqlx::query!(
+            "UPDATE builds SET state = 'stopped', site = NULL, error = 'the files of this build are gone'
+             WHERE id = ? AND state = 'passed'",
+            build.id,
+        )
+        .execute(&server.database)
+        .await?;
     }
     Ok(())
 }

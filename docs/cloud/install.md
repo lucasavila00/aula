@@ -115,12 +115,11 @@ The server reads the file one time, when it starts. Each setting is necessary.
 | `data` | The folder of the volume `data` in the container. Keep `/data`. |
 | `databaseFileName` | The name of the file of the database in `data`, for example `aula-cloud-053.sqlite`. |
 | `repositoriesFolderName` | The name of the folder of the git repositories in `data`, for example `repositories-053`. |
-| `videoFilesFolderName` | The name of the folder of the files of the videos in `data`, for example `video-files-053`. |
 | `builds` | The folder of the volume `builds` in the container. Keep `/builds`. |
 
 Each limit is a whole number of 1 or more.
 
-`databaseFileName`, `repositoriesFolderName` and `videoFilesFolderName` are each one name, with no `/`. The name cannot be `..` or `tmp`. The server makes the file and the folders when they do not exist. Change the three names together: they belong to [one set of data](#start-with-no-data).
+`databaseFileName` and `repositoriesFolderName` are each one name, with no `/`, and not `..`. The server makes the file and the folder when they do not exist. Change the two names together: they belong to [one set of data](#start-with-no-data).
 
 The secret is not in the file. The server reads it from the environment variable `OIDC_CLIENT_SECRET`, and does not start without it. After a change of the secret, each person signs in again, in the web app and in their MCP clients.
 
@@ -178,8 +177,8 @@ The server of aula-cloud starts without a speech server. Then this is what works
 
 | Volume | What it has | Backup |
 | --- | --- | --- |
-| `data` | The database, the git repositories of the projects, and the files of the videos: the sites, the players and the audio. | Each day, for example. |
-| `builds` | The `aula` programs, and the work folders of the builds that run. You can empty it when the server is stopped. | Not necessary. |
+| `data` | The database and the git repositories of the projects. Nobody can make them again. | Each day, for example. |
+| `builds` | The sites, the players, the audio and the `aula` programs. A build makes them again. | Not necessary. |
 
 The server runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
 
@@ -194,8 +193,6 @@ docker run --rm --volume aula-cloud-data:/data:ro --volume "$PWD:/backup" \
 docker start aula-cloud
 ```
 
-This command copies all the videos each time. The site of one video repository can have 500 MB, and there is one site for each build that passed. The files of the videos never change, so a snapshot or an incremental backup copies only the new ones.
-
 If your disk can make a snapshot of the whole volume at one moment, the server can continue to run. Do not copy the files of a server that runs.
 
 To put a backup back, copy it into an empty volume before you start the server:
@@ -205,25 +202,32 @@ docker run --rm --volume aula-cloud-data:/data --volume "$PWD:/backup:ro" \
   alpine tar -xzf /backup/aula-cloud-data.tar.gz -C /data
 ```
 
-Then start the server. The videos play, with no new build.
+### When the volume `builds` is lost
+
+No video plays until its commit is built again. Turn on **Code mode** in the profile menu, open **Builds**, open the newest build of each version or draft that you want to watch, and click **Retry**.
 
 ## Start with no data
 
-Before aula v1, a new release can need a start with no data. Write three new names in the settings `databaseFileName`, `repositoriesFolderName` and `videoFilesFolderName`. The old data stays in `data`, next to the new data:
+Before aula v1, a new release can need a start with no data. Write two new names, and empty the volume `builds`: its files belong to the old database. The old data stays in `data`, next to the new data:
 
 ```text
-/data/aula-cloud-052.sqlite   /data/repositories-052/   /data/video-files-052/
-/data/aula-cloud-053.sqlite   /data/repositories-053/   /data/video-files-053/
+/data/aula-cloud-052.sqlite   /data/repositories-052/
+/data/aula-cloud-053.sqlite   /data/repositories-053/
 ```
 
 The folder `data` does not change, so its backup continues to work. It has the old data and the new data.
 
 | To do this | Do this |
 | --- | --- |
-| Start a new release with no data | Stop the old server. Write three new names, and start the new release. |
-| Go back | Stop the new server. Write the three old names, and start the old release. Its projects and videos are there. |
+| Start a new release with no data | Stop the old server. Write two new names, empty `builds`, and start the new release. |
+| Go back | Stop the new server. Write the two old names, empty `builds`, and start the old release. The projects are there. Then [retry the build](#when-the-volume-builds-is-lost) of each video that you want to watch. |
 | Get the videos of an old project | Clone its repository from the old folder, for example `/data/repositories-052/`, with git. It is a normal bare repository. |
-| Get the space of the old data back | Delete the file and the two folders of the old names. You then cannot go back. |
+
+To empty `builds` when the server is stopped:
+
+```bash
+docker run --rm --volume aula-cloud-builds:/builds alpine sh -c "rm -rf /builds/*"
+```
 
 ## Restore an archived project
 
@@ -238,7 +242,7 @@ docker start aula-cloud
 
 ## Update to a new version
 
-1. Make [a backup](#the-volumes-and-the-backup).
+1. Make a backup of the volume `data`.
 2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). Until aula v1, a release can need [a start with no data](#start-with-no-data).
 3. Compare your settings file with the [`aula-cloud.jsonc`](../../crates/aula-cloud-server/example/aula-cloud.jsonc) of the release. The server does not start with a setting that is missing or that it does not know.
 4. Stop and remove the container. Then start the new version, with the same volumes:
@@ -248,6 +252,6 @@ docker start aula-cloud
    docker rm aula-cloud
    ```
 
-To go back to the old version, put back the backup. If you started the new version with new names, write [the old names](#start-with-no-data) again: you need no backup.
+To go back to the old version, put back the backup. If you started the new version with new names, [write the old names](#start-with-no-data) again: you need no backup.
 
 The app does not answer during the change. A build that runs gets the state `stopped`: retry it.

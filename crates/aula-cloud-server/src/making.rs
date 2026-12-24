@@ -9,7 +9,6 @@ use aula_cloud_build::{Commit, Failure, Site, State, build};
 use aula_contract::{BuildBuilt, Finding, MissingSpeech, SPEECH_FOLDER};
 use futures_util::future::try_join_all;
 use sha2::{Digest as _, Sha256};
-use tempfile::TempDir;
 use tokio::task::spawn_blocking;
 
 use crate::builds::Order;
@@ -28,7 +27,7 @@ pub async fn make(
     steps: &mut Steps,
     warnings: &mut Vec<Finding>,
 ) -> Result<End, Failure> {
-    let work = TempDir::new_in(&server.work)?;
+    let work = server.files.work()?;
     let repository = server.settings.repositories.join(format!("{}.git", order.project.key()));
     let commit = Commit { repository: &repository, id: order.commit.as_str() };
     steps.close();

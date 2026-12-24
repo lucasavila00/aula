@@ -1,6 +1,5 @@
 //! The routes of the two origins.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use std::{fs, io};
@@ -19,9 +18,9 @@ use tokio::sync::{Mutex, Notify, Semaphore};
 use tower::ServiceExt as _;
 
 use crate::answer::{Failure, ISOLATION, text};
-use crate::files::{self, Files};
+use crate::files::Files;
 use crate::issuer::Discovery;
-use crate::settings::{Settings, TMP};
+use crate::settings::Settings;
 use crate::sign_in::Unknown;
 use crate::web_app::{self, WebApp};
 use crate::{artifacts, builds, cdn, database, git, media, oauth, pages, session};
@@ -31,8 +30,6 @@ pub struct Server {
     pub settings: Settings,
     pub database: SqlitePool,
     pub files: Files,
-    /// The work folders of the builds that run. The next start deletes them.
-    pub work: PathBuf,
     /// The git repositories of the projects.
     pub repositories: Repositories,
     /// The network.
@@ -62,13 +59,12 @@ const MEMORY: u64 = 4 << 30;
 const TIME: Duration = Duration::from_secs(15 * 60);
 
 impl Server {
-    /// The server of `settings`, and its folders. The builds that ran when it stopped are stopped.
+    /// The server of `settings`, and its folders. The builds that ran when it stopped, and those
+    /// whose files are gone, are stopped.
     pub async fn open(settings: Settings, web_app: WebApp) -> Result<Arc<Self>, Failure> {
         fs::create_dir_all(&settings.data)?;
         let database = database::open(&settings.database).await?;
-        let files = Files::open(settings.files.clone(), settings.data.join(TMP))?;
-        let work = settings.builds.join("tmp");
-        files::empty(&work)?;
+        let files = Files::open(&settings.builds)?;
         fs::create_dir_all(&settings.repositories)?;
         let repositories = Repositories::open(&settings.repositories, settings.app.root.clone())?;
         let programs = settings.builds.join("programs");
@@ -89,7 +85,6 @@ impl Server {
             settings,
             database,
             files,
-            work,
             repositories,
             http,
             discovery: Discovery::default(),

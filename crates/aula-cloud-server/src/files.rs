@@ -1,4 +1,4 @@
-//! The files that builds and players keep: `<videoFilesFolderName>/<key>` of the folder `data`. The keys are those of
+//! The files that builds and players keep: `files/<key>` of the volume `builds`. The keys are those of
 //! `docs/contracts/stored-data.md`. A file is written one time and never changes (ADR 46).
 
 use std::fs::{self, File};
@@ -15,14 +15,6 @@ pub fn inside(folder: &Path, name: &str) -> Option<PathBuf> {
     inside.then(|| folder.join(name))
 }
 
-/// Makes the folder `folder` with nothing in it.
-pub fn empty(folder: &Path) -> io::Result<()> {
-    if folder.exists() {
-        fs::remove_dir_all(folder)?;
-    }
-    fs::create_dir_all(folder)
-}
-
 /// The file store. Its functions block their thread.
 #[derive(Clone)]
 pub struct Files {
@@ -32,15 +24,19 @@ pub struct Files {
 }
 
 impl Files {
-    /// The file store in `folder`. `pending` is a folder on the same disk: this deletes what a crash
-    /// left half written there.
-    pub fn open(folder: PathBuf, pending: PathBuf) -> io::Result<Self> {
-        empty(&pending)?;
+    /// The file store in the folder `builds`. It deletes what a crash left half written.
+    pub fn open(builds: &Path) -> io::Result<Self> {
+        let pending = builds.join("tmp");
+        if pending.exists() {
+            fs::remove_dir_all(&pending)?;
+        }
+        fs::create_dir_all(&pending)?;
+        let folder = builds.join("files");
         fs::create_dir_all(&folder)?;
         Ok(Self { folder, pending })
     }
 
-    /// A new empty folder on the disk of the store, for a file that `keep` moves.
+    /// A new empty folder on the disk of the store, for a build or a download.
     pub fn work(&self) -> io::Result<TempDir> {
         TempDir::new_in(&self.pending)
     }
@@ -88,8 +84,8 @@ mod tests {
 
     #[test]
     fn a_file_is_written_one_time() {
-        let data = tempfile::tempdir().unwrap();
-        let files = Files::open(data.path().join("video-files"), data.path().join("tmp")).unwrap();
+        let builds = tempfile::tempdir().unwrap();
+        let files = Files::open(builds.path()).unwrap();
         let read = |key| {
             let mut text = String::new();
             files.read(key).unwrap()?.read_to_string(&mut text).unwrap();
@@ -99,9 +95,9 @@ mod tests {
         files.write("npm/1.0.0/a.js", b"first").unwrap();
         files.write("npm/1.0.0/a.js", b"second").unwrap();
         assert_eq!(read("npm/1.0.0/a.js").as_deref(), Some("first"));
-        assert_eq!(fs::read_dir(data.path().join("tmp")).unwrap().count(), 0);
+        assert_eq!(fs::read_dir(builds.path().join("tmp")).unwrap().count(), 0);
 
-        fs::write(data.path().join("other"), "").unwrap();
+        fs::write(builds.path().join("other"), "").unwrap();
         assert_eq!(read("../other"), None);
         assert!(files.write("../other", b"other").is_err());
     }

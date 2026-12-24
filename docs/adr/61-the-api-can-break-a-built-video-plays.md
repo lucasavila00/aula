@@ -26,4 +26,4 @@ After aula v1, a release can still break the source of a video. It can never bre
 
 - A project gets a new API only when someone upgrades its aula. Its new builds then use it, and its older builds stay as they are.
 - The changelog of a release says what breaks in the source, so that an agent can repair it.
-- Before v1, [ADR 27](27-cloud-reset-before-v1.md) applies: a reset of an install keeps its built videos in `data`, under the old names.
+- Before v1, [ADR 27](27-cloud-reset-before-v1.md) applies: a reset of an install deletes its built videos too.

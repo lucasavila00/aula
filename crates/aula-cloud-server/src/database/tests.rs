@@ -17,6 +17,6 @@ async fn a_database_with_the_tables_of_another_version_says_to_write_new_names()
         sqlx::raw_sql(change).execute(&database).await.unwrap();
         database.close().await;
         let error = open(&file).await.unwrap_err().to_string();
-        assert!(error.contains("write new names in the settings"), "{error}");
+        assert!(error.contains("write new names in the settings `databaseFileName` and `repositoriesFolderName`"), "{error}");
     }
 }

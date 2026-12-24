@@ -26,18 +26,17 @@
 //!
 //! # The two volumes
 //!
-//! `data` has all that a video needs to play: back it up. `builds` has what a build makes again: it needs
-//! no backup. The settings `databaseFileName`, `repositoriesFolderName` and `videoFilesFolderName` are
-//! names in `data`: with new names, the server starts with no data, and the old data stays.
+//! `data` has what nobody can make again: back it up. `builds` has what a build can make again: it
+//! needs no backup. `<databaseFileName>` and `<repositoriesFolderName>` are settings: with new names and an
+//! empty `builds`, the server starts with no data, and the old data stays in `data`.
 //!
 //! | Volume | Path | What it is |
 //! | --- | --- | --- |
 //! | `data` | `<databaseFileName>` | The database. |
 //! | `data` | `<repositoriesFolderName>/<id>.git` | The git repository of each project. |
-//! | `data` | `<videoFilesFolderName>/<key>` | The files that never change. The keys are those of `docs/contracts/stored-data.md`. |
-//! | `data` | `tmp/` | The files that are being written. |
+//! | `builds` | `files/<key>` | The files that never change. The keys are those of `docs/contracts/stored-data.md`. |
 //! | `builds` | `programs/aula-<version>` | The aula program of each version that a repository pins. |
-//! | `builds` | `tmp/` | The work folder of each build, and the downloads of the players. |
+//! | `builds` | `tmp/` | The files that are being written, and the work folder of each build. |
 //!
 //! # The builds
 //!

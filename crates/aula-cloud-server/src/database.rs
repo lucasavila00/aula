@@ -1,4 +1,4 @@
-//! The database: one SQLite file of the folder `data`.
+//! The database: one SQLite file of the volume `data`.
 
 use std::path::Path;
 
@@ -9,8 +9,8 @@ use tokio::time::timeout;
 
 use crate::answer::Failure;
 
-/// Opens the database `file`. A new one gets its tables. One whose tables come from another text of the
-/// file in `migrations/` is refused.
+/// Opens the database `file`. A new one gets its tables. One whose tables come from another
+/// text of the file in `migrations/` is refused.
 pub async fn open(file: &Path) -> Result<SqlitePool, Failure> {
     let options = SqliteConnectOptions::new()
         .filename(file)
@@ -24,8 +24,8 @@ pub async fn open(file: &Path) -> Result<SqlitePool, Failure> {
         Err(error @ (MigrateError::VersionMismatch(_) | MigrateError::VersionMissing(_))) => {
             Err(format!(
                 "the database {} is of another version of aula-cloud: write new names in the settings \
-                 `databaseFileName`, `repositoriesFolderName` and `videoFilesFolderName`. The server then starts with no data, and the old \
-                 data stays in `data` ({error})",
+                 `databaseFileName` and `repositoriesFolderName`, and empty the folder `builds`. The server then \
+                 starts with no data, and the old data stays in the folder `data` ({error})",
                 file.display()
             )
             .into())

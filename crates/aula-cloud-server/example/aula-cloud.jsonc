@@ -20,16 +20,12 @@
     // The MCP tool calls of one person in one hour.
     "toolCallsPerPersonPerHour": 600,
   },
-  // The volume of the database, the git repositories and the videos: back it up.
+  // The two volumes. `data` has the database and the git repositories: back it up.
+  // `builds` has the files and the programs that a build can make again: it needs no backup.
   "data": "/data",
-  // Three names in `data`. They belong to one set of data, so change them together: with new names, the
-  // server starts with no data, and the old data stays.
-  // The file of the database.
+  // The file of the database and the folder of the git repositories, in `data`. To start with no data,
+  // write two new names and empty `builds`. The old data stays in `data`.
   "databaseFileName": "aula-cloud-053.sqlite",
-  // The folder of the git repositories.
   "repositoriesFolderName": "repositories-053",
-  // The folder of the files of the videos.
-  "videoFilesFolderName": "video-files-053",
-  // The volume of the programs and the work folders of the builds: it needs no backup.
   "builds": "/builds",
 }

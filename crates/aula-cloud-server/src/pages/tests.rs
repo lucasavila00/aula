@@ -62,7 +62,6 @@ impl Install {
             client_secret: "secret".to_owned(),
             database: data.join("aula-cloud.sqlite"),
             repositories: data.join("repositories"),
-            files: data.join("video-files"),
             data,
             builds,
             language: "en".to_owned(),
