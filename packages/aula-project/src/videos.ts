@@ -663,7 +663,7 @@ class Build {
       this.timelines[index] = timeline;
       this.timed = null;
     }
-    const made = hashParts([JSON.stringify([names, timeline, background, this.music()]), scene]);
+    const made = hashParts([JSON.stringify([names, timeline, background, this.music()]), scene.bytes]);
     const published = this.drawings[index];
     if (published?.made === made && !published.stale) return { _tag: "Right", right: undefined };
     const chapter: BuiltChapter = {

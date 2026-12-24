@@ -23,6 +23,8 @@ use crate::server::{Server, router};
 use crate::settings::{Limits, Origin, Settings, Sources};
 use crate::web_app::WebApp;
 
+mod readers;
+
 pub struct Install {
     pub server: Arc<Server>,
     folder: TempDir,
@@ -402,8 +404,8 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["connector"], "http://app.test/mcp");
     assert_eq!(props["bar"]["up"], json!({ "project": null, "href": "/" }));
     let head = json!({
-        "app": "http://app.test", "address": "finance", "name": "Finance course", "counts": { "playlists": 1, "videos": 1 },
-        "openDrafts": 1,
+        "app": "http://app.test", "address": "finance", "name": "Finance course", "public": false,
+        "counts": { "playlists": 1, "videos": 1 }, "openDrafts": 1,
     });
     assert_eq!(props["project"], head);
 
@@ -591,11 +593,13 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(answer.status(), StatusCode::FOUND);
     assert_eq!(answer.headers()[header::LOCATION], "/login?next=%2Fprojects%2Ffinance%3Fa%3Db");
 
-    // An archived project is gone: its links also with no session.
+    // An archived project is gone.
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;
     assert_eq!(install.page("/").await.1["projects"], json!([]));
     assert_eq!(install.page("/projects/finance").await.0, "Error");
-    assert_eq!(install.send("/r/finance/bonds/", &[]).await.status(), StatusCode::NOT_FOUND);
+    let (status, page) = install.get("/r/finance/bonds/").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(String::from_utf8(page).unwrap().contains("the project finance is archived"));
     assert_eq!(install.get(&raw).await.0, StatusCode::NOT_FOUND);
 }
 

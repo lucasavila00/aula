@@ -75,7 +75,7 @@ use aula_stage::FrameSink;
 use aula_stage::camera::Key;
 
 use crate::keys::Keying;
-use crate::scene::{Content, Layer, Picture, PictureKind};
+use crate::scene::{Content, Layer};
 
 pub(crate) type Pt = [f64; 2];
 
@@ -1425,16 +1425,6 @@ impl Recording {
             if spans.is_empty() {
                 self.of_leaf.remove(&leaf);
             }
-        }
-    }
-
-    /// The picture of a scene for each file of `files`.
-    pub(crate) fn picture(file: &Rc<ImageFile>) -> Picture {
-        Picture {
-            kind: PictureKind::of(&file.mime),
-            width: file.width,
-            height: file.height,
-            bytes: file.clone(),
         }
     }
 }

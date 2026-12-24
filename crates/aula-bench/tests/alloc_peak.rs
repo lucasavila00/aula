@@ -57,7 +57,7 @@ fn the_draw_does_not_allocate_after_the_first_frame() {
         label.shift([0.05, 0.0]);
         recording.frame(&shapes);
     }
-    let mut player = aula_render::Player::load(recording.scene([0.0; 3]).to_bytes()).unwrap();
+    let mut player = aula_render::Player::of(&recording.scene([0.0; 3])).unwrap();
     player.rgba(0, 1280, 720, None);
     let ((), used) = measure(|| {
         for k in 1..30 {
@@ -66,8 +66,7 @@ fn the_draw_does_not_allocate_after_the_first_frame() {
         player.rgba(29, 1280, 720, None);
     });
     let mut empty =
-        aula_render::Player::load(aula_scene::Recording::default().scene([0.0; 3]).to_bytes())
-            .unwrap();
+        aula_render::Player::of(&aula_scene::Recording::default().scene([0.0; 3])).unwrap();
     empty.rgba(0, 1280, 720, None);
     let ((), render) = measure(|| {
         empty.rgba(0, 1280, 720, None);

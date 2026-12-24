@@ -28,6 +28,8 @@ export interface TopBarProps {
   readonly onCopy: (text: string) => Promise<void>;
   /** When true, the bar fills the window. The side padding is the margin of the player. */
   readonly full?: boolean | null | undefined;
+  /** What the page adds before the avatar. */
+  readonly children?: ReactNode | null | undefined;
 }
 
 const FOCUS =
@@ -178,6 +180,7 @@ export function TopBar({
   onCodeModeChange,
   onCopy,
   full,
+  children,
 }: TopBarProps & { readonly capabilities: Capabilities<AppearanceCapability> }): ReactNode {
   const { up, draft } = data;
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -218,6 +221,7 @@ export function TopBar({
               <OpenDraft draft={draft} onNavigate={onNavigate} />
             </div>
           )}
+          {children}
           <Profile
             capabilities={capabilities}
             data={data}

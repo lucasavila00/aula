@@ -1,3 +1,4 @@
+import type { SceneFile } from "aula-engine";
 import { describe, expect, test } from "vitest";
 
 import type { BuildState } from "aula-project";
@@ -56,11 +57,11 @@ function setup() {
   return { send };
 }
 
+/** A scene of one byte. */
+const sceneOf = (byte: number): SceneFile => ({ bytes: new Uint8Array([byte]), pictures: [] });
+
 /** A chapter as the worker posts it. */
-const message = (
-  scene: Uint8Array<ArrayBuffer> | null | undefined,
-  sound: ChapterMessage["sound"],
-): ChapterMessage => ({
+const message = (scene: SceneFile | null | undefined, sound: ChapterMessage["sound"]): ChapterMessage => ({
   scene,
   width: 854,
   height: 480,
@@ -74,9 +75,9 @@ const message = (
 describe("the page's side of the build", () => {
   test("a chapter keeps its scene and its audio until the worker sends new ones", async () => {
     const { send } = setup();
-    const first = await send([[0, message(new Uint8Array([1]), undefined)]]);
+    const first = await send([[0, message(sceneOf(1), undefined)]]);
     const scene = first?.chapters[0]?.scene;
-    expect(scene).toEqual(new Uint8Array([1]));
+    expect(scene).toEqual(sceneOf(1));
     expect(first?.chapters[0]?.sound).toBeUndefined();
     // The audio of the chapter comes: the same scene.
     const audio = new Float32Array([0.5, 0.5]);
@@ -84,8 +85,8 @@ describe("the page's side of the build", () => {
     expect(second?.chapters[0]?.scene).toBe(scene);
     expect(second?.chapters[0]?.sound).toBe(audio);
     // A new picture with the same audio: the page keeps the samples that it has.
-    const third = await send([[0, message(new Uint8Array([2]), "kept")]]);
-    expect(third?.chapters[0]?.scene).toEqual(new Uint8Array([2]));
+    const third = await send([[0, message(sceneOf(2), "kept")]]);
+    expect(third?.chapters[0]?.scene).toEqual(sceneOf(2));
     expect(third?.chapters[0]?.sound).toBe(audio);
   });
 });

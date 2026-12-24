@@ -24,6 +24,7 @@ import {
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
+  type SceneFile,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -134,7 +135,7 @@ interface Stats {
 /** Compares the segments of the scene `pruned` with those of `full`: the same segments, and each
  * track of a `RAW` one within the error of the same track of `full` at each key time of `full`.
  * Adds each difference to `stats.problems`. */
-function compare(full: Uint8Array, pruned: Uint8Array, place: string, stats: Stats): void {
+function compare(full: SceneFile, pruned: SceneFile, place: string, stats: Stats): void {
   const [a, b] = [readScene(tested, full), readScene(tested, pruned)];
   const [layersA, layersB] = [a.layers, b.layers];
   if (layersA.length !== layersB.length) {
@@ -204,7 +205,7 @@ function compare(full: Uint8Array, pruned: Uint8Array, place: string, stats: Sta
 }
 
 /** The number of keys of the scene. */
-const countKeys = (scene: Uint8Array): number =>
+const countKeys = (scene: SceneFile): number =>
   readScene(tested, scene)
     .layers.flatMap((l) => l.segments)
     .reduce((n, s) => n + s.tracks.reduce((m, t) => m + t.length, 0), 0);
@@ -235,10 +236,10 @@ test("the fixture videos play the same from the pruned scene as from the full on
       const place = `${path.basename(folder)} chapter ${String(index)}`;
       compare(a, b, place, stats);
       expect(stats.problems.slice(0, 5)).toEqual([]);
-      total.full += a.length;
-      total.pruned += b.length;
-      total.fullGzip += gzipSync(a).length;
-      total.prunedGzip += gzipSync(b).length;
+      total.full += a.bytes.length;
+      total.pruned += b.bytes.length;
+      total.fullGzip += gzipSync(a.bytes).length;
+      total.prunedGzip += gzipSync(b.bytes).length;
       total.fullKeys += countKeys(a);
       total.prunedKeys += stats.keys;
       total.worst = Math.max(total.worst, stats.worst);

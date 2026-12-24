@@ -713,6 +713,8 @@ pub struct HostData {
     pub cdn: String,
     /// The audio of the videos.
     pub prebuilt: PrebuiltSite,
+    /// The page around the player takes a comment on the video: the player shows the comment button.
+    pub comment: bool,
 }
 
 /// The data that makes a page prebuilt: the audio that a host has, or that a site of `aula build --prebuilt` has.

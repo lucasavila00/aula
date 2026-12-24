@@ -135,6 +135,7 @@ const mediaServer = async (app: () => string, has: Has, heard: Heard | null | un
           videos: { [VIDEO]: { narrator: PREBUILT, prebuiltVoices: [PREBUILT], times: { [PREBUILT]: times } } },
           mixFolder: "aula-mix/",
         },
+        comment: true,
       };
       response.writeHead(200, mediaHeaders(path));
       response.end(JSON.stringify(host));
@@ -666,10 +667,10 @@ test("the player starts with the first seconds of an answer, and a seek asks for
   const start = lengths.slice(0, chapter).reduce((sum, seconds) => sum + seconds, 0);
   await page.getByRole("slider", { name: "Seek" }).fill(String(start + inside));
   await expect.poll(() => asked.length).toBeGreaterThan(before);
-  const first = asked[before];
-  expect(first?.file).toBe(times.chapters[chapter]?.sound);
-  expect(first?.first).toBeLessThanOrEqual(inside * 48_000);
-  expect(first?.last).toBeGreaterThan(inside * 48_000);
+  const next = asked[before];
+  expect(next?.file).toBe(times.chapters[chapter]?.sound);
+  expect(next?.first).toBeLessThanOrEqual(inside * 48_000);
+  expect(next?.last).toBeGreaterThan(inside * 48_000);
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   for (const { first, last } of asked) expect(last - first + 1).toBeLessThanOrEqual(480_000);
 });

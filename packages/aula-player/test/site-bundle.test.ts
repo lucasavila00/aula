@@ -228,6 +228,7 @@ test("with host data, a hosted file's URL is the cdn of the host data and its ke
       },
       mixFolder: "https://media.example/s/x/aula-mix/",
     },
+    comment: false,
   };
   const { files } = site(SITE, Promise.resolve(host));
   expect(await files.hostedUrl({ name: "voice.bin", sha256: "aaa" })).toBe(

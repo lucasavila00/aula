@@ -70,7 +70,7 @@ function exportScenes(project: ResolvedVideo, disk: Host, narrations: readonly N
   return narrations.map((narration, index) => {
     const drawn = renderChapter(project, index, { voice: "aula/george", host: disk, narration });
     if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
-    return new Uint8Array(drawn.value.scene);
+    return drawn.value.scene.bytes;
   });
 }
 

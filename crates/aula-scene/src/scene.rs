@@ -12,7 +12,8 @@
 //!   scale and opacity;
 //! - the outline pool ([`Scene::outlines`]): each outline of the chapter one time;
 //! - the clocks ([`Clock`]) and the tables of the rates that are not built in;
-//! - the pictures: the bytes of each file (PNG, JPEG, WebP, GIF or SVG), one time each.
+//! - the pictures: the size and the hash of each file (PNG, JPEG, WebP, GIF or SVG), one time
+//!   each. The files are not in the bytes of the scene: who draws it gets them by their hash.
 //!
 //! **Segments.** A segment draws its layer after its time `from`, up to the `from` of the next
 //! one (the first one also before its `from`). Its kind says what it stores, and what the sampler
@@ -54,6 +55,7 @@ use aula_mobject::declare::Window;
 use aula_mobject::declare::{Kind as Declared, Segment as DeclaredSegment};
 use aula_mobject::rate::Rate;
 use aula_mobject::{ImageFile, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
+use sha2::{Digest, Sha256};
 
 use crate::keys::{
     COLOR_ERROR, Encoding, Keying, OPACITY_ERROR, POINT_ERROR, Row, SCALE_ERROR,
@@ -360,45 +362,25 @@ pub struct Layer {
     pub content: Content,
 }
 
-/// The type of a picture file.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PictureKind {
-    /// `image/png`.
-    Png = 1,
-    /// `image/jpeg`.
-    Jpeg = 2,
-    /// `image/webp`.
-    Webp = 3,
-    /// `image/gif` (its first frame).
-    Gif = 4,
-    /// `image/svg+xml`.
-    Svg = 5,
-}
-
-impl PictureKind {
-    /// The kind of the media type `mime`; PNG for a type that is not one of these.
-    pub fn of(mime: &str) -> PictureKind {
-        match mime {
-            "image/jpeg" => PictureKind::Jpeg,
-            "image/webp" => PictureKind::Webp,
-            "image/gif" => PictureKind::Gif,
-            "image/svg+xml" => PictureKind::Svg,
-            _ => PictureKind::Png,
-        }
-    }
-}
-
-/// A picture file of the scene.
+/// A picture of the scene. The scene has its size and the hash of its file, and not the file.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Picture {
-    /// The type of the file.
-    pub kind: PictureKind,
-    /// The size in pixels (of an SVG: its own size).
-    pub width: u32,
-    /// The size in pixels.
-    pub height: u32,
-    /// The file.
-    pub bytes: Rc<ImageFile>,
+    /// The SHA-256 of the bytes of `file`.
+    pub hash: [u8; 32],
+    /// The file, with its size in pixels (of an SVG: its own size).
+    pub file: Rc<ImageFile>,
+}
+
+impl Picture {
+    /// The picture of `file`.
+    pub fn of(file: Rc<ImageFile>) -> Picture {
+        Picture { hash: Sha256::digest(&file.bytes).into(), file }
+    }
+
+    /// The name of its file: its SHA-256 in lowercase hexadecimal.
+    pub fn name(&self) -> String {
+        crate::binary::hex(&self.hash)
+    }
 }
 
 /// A key of the camera: at output frame `frame`, the anchor (the centre of the frame) goes to
@@ -454,7 +436,7 @@ pub struct Scene {
     pub clocks: Vec<Clock>,
     /// The tables of the rates that are not built in ([`aula_mobject::rate::TABLE`] values each).
     pub rates: Vec<Vec<f32>>,
-    /// The picture files.
+    /// The pictures.
     pub pictures: Vec<Picture>,
 }
 
@@ -749,7 +731,7 @@ impl Recording {
         let mut place = |k: usize, files: &[Rc<ImageFile>], placed: &mut Vec<Option<u32>>| {
             placed.resize(files.len(), None);
             *placed[k].get_or_insert_with(|| {
-                pictures.push(Recording::picture(&files[k]));
+                pictures.push(Picture::of(files[k].clone()));
                 pictures.len() as u32 - 1
             })
         };
@@ -874,6 +856,11 @@ impl Recording {
     /// The bytes of [`Recording::scene`] ([`Scene::to_bytes`]), with no copy of the layers
     /// that the recording wrote.
     pub fn scene_bytes(&self, background: [f64; 3]) -> Vec<u8> {
+        self.scene_file(background).0
+    }
+
+    /// The bytes of [`Recording::scene`], and its pictures: the bytes have only their hashes.
+    pub fn scene_file(&self, background: [f64; 3]) -> (Vec<u8>, Vec<Picture>) {
         let (layers, pictures, pool) = self.layers();
         let head = crate::binary::Head {
             width: PIXEL_WIDTH,
@@ -888,13 +875,14 @@ impl Recording {
             clocks: &clocks,
             rates: &self.tables,
         };
-        crate::binary::bytes_of(
+        let bytes = crate::binary::bytes_of(
             &head,
             &self.camera_keys(),
             layers.iter().map(|(layer, chrome, notice)| (&**layer, *chrome, *notice)),
             &pools,
             &pictures,
-        )
+        );
+        (bytes, pictures)
     }
 }
 
@@ -1508,8 +1496,16 @@ mod tests {
         r.frame(std::slice::from_ref(&pic));
         let s = scene(&r);
         assert_eq!(s.pictures.len(), 1);
-        assert_eq!((s.pictures[0].width, s.pictures[0].height), (200, 100));
-        assert_eq!(s.pictures[0].bytes.bytes, [1, 2, 3]);
+        assert_eq!((s.pictures[0].file.width, s.pictures[0].file.height), (200, 100));
+        assert_eq!(s.pictures[0].file.bytes, [1, 2, 3]);
+        // The scene has the name of the file, and not the file.
+        let bytes = s.to_bytes();
+        let picture = crate::SceneView::new(&bytes).unwrap().picture(0);
+        assert_eq!((picture.width, picture.height), (200, 100));
+        assert_eq!(
+            picture.name(),
+            "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81"
+        );
         let Content::Picture(p) = &s.layers[0].content else { panic!("a picture layer") };
         assert_eq!(p.picture, 0);
         assert_eq!(p.position.len(), 3);

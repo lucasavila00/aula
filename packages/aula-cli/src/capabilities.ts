@@ -34,8 +34,8 @@ export interface Drawing {
   /** Writes the pictures of the page of `job`: each tile as `<out>/<folder>/<name>.png`, and the contact
    * sheet `<out>/<folder>/<file>` that tiles them. Gives the path of the sheet. */
   readonly pictures: (job: Pictures) => Promise<string>;
-  /** The PNG file of the first frame of `scene`: a thumbnail. */
-  readonly firstFrame: (scene: Uint8Array) => Promise<Uint8Array>;
+  /** The PNG file of the first frame of the scene file `scene`: a thumbnail. */
+  readonly firstFrame: (scene: string) => Promise<Uint8Array>;
   /** Draws the frames of `job` and gives them to ffmpeg, which encodes them to the file `job.out`. Gives
    * how ffmpeg ended, as `FfmpegCapability` does. */
   readonly clip: (job: Clip) => Promise<Ran | null | undefined>;

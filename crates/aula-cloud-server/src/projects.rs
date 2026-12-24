@@ -98,6 +98,8 @@ pub struct ProjectRow {
     /// What people read.
     pub name: String,
     pub archived: bool,
+    /// Whether a person with no sign-in can watch its published videos (`readers.rs`).
+    pub public: bool,
 }
 
 impl Server {
@@ -107,7 +109,7 @@ impl Server {
         sqlx::query_as!(
             ProjectRow,
             r#"SELECT projects.id AS "id: ProjectId", main.address AS "address: Address", projects.name,
-                 projects.archived_at IS NOT NULL AS "archived: bool"
+                 projects.archived_at IS NOT NULL AS "archived: bool", projects.public AS "public: bool"
                FROM project_addresses asked JOIN projects ON projects.id = asked.project
                  JOIN project_addresses main ON main.project = projects.id AND main.main = 1
                WHERE asked.address = ?"#,
@@ -122,7 +124,7 @@ impl Server {
         sqlx::query_as!(
             ProjectRow,
             r#"SELECT projects.id AS "id: ProjectId", main.address AS "address: Address", projects.name,
-                 FALSE AS "archived: bool"
+                 FALSE AS "archived: bool", projects.public AS "public: bool"
                FROM projects JOIN project_addresses main ON main.project = projects.id AND main.main = 1
                WHERE projects.archived_at IS NULL ORDER BY main.address COLLATE NOCASE, main.address"#
         )
@@ -227,6 +229,30 @@ impl Server {
         }
         change.commit().await?;
         Ok(true)
+    }
+
+    /// Makes a project public, or not public.
+    pub async fn set_public(
+        &self,
+        id: &ProjectId,
+        public: bool,
+        by: &Allowed,
+    ) -> Result<(), Failure> {
+        let mut change = self.database.begin().await?;
+        let changed = sqlx::query!(
+            "UPDATE projects SET public = ?1 WHERE id = ?2 AND public <> ?1 RETURNING name",
+            public,
+            id,
+        )
+        .fetch_optional(&mut *change)
+        .await?;
+        if let Some(changed) = changed {
+            let project = id.key().to_owned();
+            let action = Action::ProjectVisibilityChanged { project, name: changed.name, public };
+            record(&mut change, Actor::web(&by.person), &action).await?;
+        }
+        change.commit().await?;
+        Ok(())
     }
 
     /// Archives a project.

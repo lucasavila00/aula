@@ -34,7 +34,7 @@ For example, the main address of a project changes from `finance` to `money`. Th
 
 ## App pages
 
-Sign in to open these links. All paths below start at `<app>`. In this table, `P` stands for `/projects/<address>`. Replace each parameter with its URL-encoded value. Keep the slashes between parts of a draft name such as `maria/two-columns`.
+Sign in to open these links. With no sign-in, a person can open only `P` and `P/playlists/<playlist>` of a [public project](#public-projects). All paths below start at `<app>`. In this table, `P` stands for `/projects/<address>`. Replace each parameter with its URL-encoded value. Keep the slashes between parts of a draft name such as `maria/two-columns`.
 
 | Path                                                                      | Page                                                                      |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -53,13 +53,26 @@ Sign in to open these links. All paths below start at `<app>`. In this table, `P
 
 For example, `/projects/finance/drafts/maria/two-columns` opens a draft.
 
+## Public projects
+
+An admin makes a project public in **⋯ → Settings**. A person with no sign-in can then open these links of the project:
+
+| Link | What it gives |
+| --- | --- |
+| `<app>/projects/<address>` | The page of the project |
+| `<app>/projects/<address>/playlists/<playlist>` | The page of a playlist |
+| `<app>/r/<address>/<video>/` | The published video |
+| `<media>/s/<site id>/<path>` | A file of the site of a published version |
+
+A link of `<app>` with another address of the project redirects to the main address, and a video that is not in the published version gives `404`. Each other link goes to the sign-in, also when the project is private, archived or does not exist.
+
 ## Video links
 
-A shared video link opens the app. A link to an archived project returns `404`.
+A shared video link opens the app. A link to an archived project returns `404` to a signed-in person.
 
 | URL                                       | What it opens                                                                              | Who can open it            |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------- |
-| `<app>/r/<address>/<video>/`              | The video on the current published `main`.                                                 | A person who is signed in. |
+| `<app>/r/<address>/<video>/`              | The video on the current published `main`.                                                 | A person who is signed in. Anyone, for a [public project](#public-projects). |
 | `<app>/r/<address>/@<commit>/<video>/`    | The video from the latest passed build of this commit.                                     | A person who is signed in. |
 
 ### The place in a link: `?at=`
@@ -80,13 +93,15 @@ A link from one page of the app to a video can have the place where the video st
 
 The web app embeds these URLs in a frame. A person with access to the site can also open them directly. The app gives the browser access to the selected site on the media origin. Signing in to the app alone does not grant direct access to private media URLs.
 
-The access stops when the person signs out in that browser, or loses the access at the identity provider. A request gets `503` when the provider is down.
+The site of a published version of a [public project](#public-projects) is open to anyone, with no cookie. With no sign-in, each answer has `Access-Control-Allow-Origin: *`, and a shared cache can keep a file with a hash in its name.
+
+The access of a signed-in person stops when the person signs out in that browser, or loses the access at the identity provider. A request gets `503` when the provider is down.
 
 | URL                                       | What it gives                                                                                         | Who can open it                     |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `<media>/s/<site id>/<path>`              | A file of the user content of the site. A path that is empty or ends with `/` gives its `index.html`. | A browser with access to this site. |
-| `<media>/s/<site id>/aula-host.json`      | The host data of the site (`HostData`, `docs/contracts/build-play.md`).                               | A browser with access to this site. |
-| `<media>/s/<site id>/aula-mix/<hash>`     | The final sound of one chapter, or the times of one video, by one voice.                              | A browser with access to this site. |
+| `<media>/s/<site id>/<path>`              | A file of the user content of the site. A path that is empty or ends with `/` gives its `index.html`. | A browser with access to this site, or anyone for an open site. |
+| `<media>/s/<site id>/aula-host.json`      | The host data of the site (`HostData`, `docs/contracts/build-play.md`).                               | A browser with access to this site, or anyone for an open site. |
+| `<media>/s/<site id>/aula-mix/<hash>`     | The final sound of one chapter, or the times of one video, by one voice.                              | A browser with access to this site, or anyone for an open site. |
 | `<media>/s/<site id>/aula-npm/<path>`     | A file of the player of the site.                                                                     | Anyone.                             |
 | `<media>/card/<token>/s/<site id>/<path>` | The same site files for the card of `watch`. No cookie is sent or needed.                             | Anyone with the token, for 1 hour, while the MCP client is signed in. |
 

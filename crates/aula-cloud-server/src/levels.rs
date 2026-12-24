@@ -15,6 +15,7 @@ use crate::sign_in::Person;
 #[derive(Clone, Copy)]
 pub enum Right {
     ArchiveProject,
+    ChangeVisibility,
     ChangeLevels,
 }
 
@@ -30,6 +31,7 @@ impl Person {
     pub fn allow(&self, right: Right) -> Result<Allowed, Reply> {
         let refusal = match right {
             Right::ArchiveProject => "Only an admin can archive a project.",
+            Right::ChangeVisibility => "Only an admin can change who watches a project.",
             Right::ChangeLevels => "Only an admin can change the level of a person.",
         };
         match self.level {

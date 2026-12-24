@@ -29,6 +29,7 @@ import {
   type RunStorageCapability,
   type TexCapability,
   getSamplerMemoized,
+  type SceneFile,
 } from "aula-engine";
 import { expect, test } from "vitest";
 
@@ -439,7 +440,7 @@ function agrees(
 
 /** The output frames that lie between two tape frames of the oracle: next to a key whose time is
  * not a whole frame (a move that is compressed or stretched). */
-function betweenTapeFrames(oracle: Uint8Array): Set<number> {
+function betweenTapeFrames(oracle: SceneFile): Set<number> {
   const frames = new Set<number>();
   for (const layer of readScene(tested, oracle).layers) {
     for (const time of layer.segments.flatMap((s) => s.tracks.flat().map((key) => key.time))) {

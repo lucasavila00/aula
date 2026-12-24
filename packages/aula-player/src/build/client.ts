@@ -116,7 +116,7 @@ export function buildClient(
     }
     const heard = message.pieces?.map((piece) => {
       const known = typeof piece === "number" ? pieces.get(piece) : piece;
-      if (!known) throw new Error(`the build kept piece ${String(piece)} of the sound, and the page has none`);
+      if (!known) throw new Error("the build kept a piece of the sound that the page does not have");
       return known;
     });
     pieces = new Map(heard?.map((piece) => [piece.index, piece]));

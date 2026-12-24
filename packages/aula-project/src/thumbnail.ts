@@ -13,6 +13,7 @@ import {
   importUserModule,
   type Location,
   type RunStorageCapability,
+  type SceneFile,
 } from "aula-engine";
 
 /** The place of the define call of `definition` (`AulaVideo`), as diagnostics name it. */
@@ -43,8 +44,8 @@ export function thumbnailScene(
   video: Pick<Engine.LazyVideo, "id" | "theme" | "language" | "call">,
   module: unknown,
   host: Host,
-): Either<Diagnostic[], Uint8Array<ArrayBuffer>> {
+): Either<Diagnostic[], SceneFile> {
   const run = Engine.renderThumbnail(video, module, { host });
   if (!run.ok || run.value == null) return { _tag: "Left", left: run.diagnostics };
-  return { _tag: "Right", right: new Uint8Array(run.value.scene) };
+  return { _tag: "Right", right: run.value.scene };
 }

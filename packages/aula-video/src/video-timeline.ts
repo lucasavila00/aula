@@ -170,7 +170,7 @@ function clockRuns(
       diagnostics: run.diagnostics,
       ...(snapshot
         ? {
-            scene: value == null ? undefined : new Uint8Array(value.scene),
+            scene: value == null ? undefined : value.scene.bytes,
             files: [...media.values()].map((source) => new Uint8Array(source.read())),
           }
         : {}),
@@ -297,7 +297,7 @@ async function checkTimelineOf(
       notice: noticeText(project.theme.picture.notice),
       captions: project.theme.captions,
       music: project.music === false ? null : { track: project.music.track, seed: project.music.seed },
-      titleCard: new Uint8Array(titleCard.value.scene),
+      titleCard: titleCard.value.scene.bytes,
       titleScript: cues[0] ?? [],
       titleTimeline: titleCard.value.timeline,
       chapters: snapshotChapters,

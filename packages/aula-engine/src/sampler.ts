@@ -30,18 +30,16 @@ import type { AssetsCapability } from "./files.ts";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 import type { CoreModule } from "./load.ts";
 import * as engineConstants from "./generated/constants.ts";
+import type { SceneFile, ScenePicture } from "./generated/interfaces/aula-engine-engine.js";
 import type { SamplerExports } from "./generated/sampler-exports.ts";
 
 /** The ops of the commands. */
 export const { OP } = engineConstants;
 
-/** One picture of a scene: its size in pixels, and the place of its file in the bytes of the
- * scene (`at`, `length` bytes). */
-interface ScenePicture {
+/** One picture of a scene: its size in pixels. */
+interface PictureInfo {
   width: number;
   height: number;
-  at: number;
-  length: number;
 }
 
 /** What a painter needs of the header of a scene, read by the sampler. */
@@ -52,7 +50,7 @@ export interface SceneInfo {
   frames: number;
   /** The colour behind everything: red, green, blue, each 0..=1. */
   background: [number, number, number];
-  pictures: ScenePicture[];
+  pictures: PictureInfo[];
 }
 
 /** The planned size of the texture of a picture, in pixels of the output. */
@@ -91,6 +89,12 @@ export interface FrameCommands {
   geometryLength: number;
 }
 
+/** Writes `bytes` where the next call of the module reads them. */
+function stage(e: SamplerExports, bytes: Uint8Array): void {
+  const at = e.stage(bytes.byteLength);
+  new Uint8Array(e.memory.buffer, at, bytes.byteLength).set(bytes);
+}
+
 /** The sampler module: it holds the samplers of several scenes. */
 export class SamplerModule {
   readonly #exports: SamplerExports;
@@ -106,17 +110,17 @@ export class SamplerModule {
     return new SamplerModule(instance.exports as SamplerExports);
   }
 
-  /** The sampler of the scene `bytes`, or an error: the scene is not of this build. */
-  load(bytes: Uint8Array): SceneSampler {
+  /** The sampler of `scene`, or an error: the scene is not of this build, or a picture of it did
+   * not come with it. */
+  load({ bytes, pictures }: SceneFile): SceneSampler {
     const e = this.#exports;
-    const at = e.stage(bytes.byteLength);
-    new Uint8Array(e.memory.buffer, at, bytes.byteLength).set(bytes);
+    stage(e, bytes);
     const handle = e.load();
     if (handle < 0) {
       const message = new TextDecoder().decode(new Uint8Array(e.memory.buffer, e.error_ptr(), e.error_len()));
       fault(message);
     }
-    return new SceneSampler(e, handle);
+    return new SceneSampler(e, handle, pictures);
   }
 
   /** The level of a draw of a texture whose level 0 is `width`×`height` pixels, for a picture of
@@ -143,6 +147,8 @@ export class SamplerModule {
 export class SceneSampler implements Disposable {
   readonly #exports: SamplerExports;
   readonly #handle: number;
+  /** The file of each picture of the scene. */
+  readonly #pictures: Uint8Array[];
   /** The header of the scene. */
   readonly info: SceneInfo;
   readonly #frame: FrameCommands = {
@@ -156,10 +162,16 @@ export class SceneSampler implements Disposable {
   };
 
   /** @internal Made by `SamplerModule.load`. */
-  constructor(exports: SamplerExports, handle: number) {
+  constructor(exports: SamplerExports, handle: number, pictures: readonly ScenePicture[]) {
     this.#exports = exports;
     this.#handle = handle;
     const e = exports;
+    this.#pictures = Array.from({ length: e.pictures(handle) }, (_, i) => {
+      const hash = new Uint8Array(e.memory.buffer, e.picture_hash_ptr(handle, i), 32);
+      const name = Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
+      const file = pictures.find((picture) => picture.name === name);
+      return file?.bytes ?? fault(`the picture ${name} did not come with its scene`, "report it");
+    });
     this.info = {
       width: e.width(handle),
       height: e.height(handle),
@@ -168,8 +180,6 @@ export class SceneSampler implements Disposable {
       pictures: Array.from({ length: e.pictures(handle) }, (_, i) => ({
         width: e.picture_width(handle, i),
         height: e.picture_height(handle, i),
-        at: e.picture_at(handle, i),
-        length: e.picture_len(handle, i),
       })),
     };
   }
@@ -248,9 +258,11 @@ export class SceneSampler implements Disposable {
    * with its mip chain, level 0 first; an error when the file does not decode. */
   texture(i: number, width: number, height: number): TextureLevel[] {
     const e = this.#exports;
-    const levels = e.texture(this.#handle, i, width, height);
+    stage(e, this.#pictures[i] ?? fault(`the scene has no picture ${String(i)}`, "report it"));
+    const levels = e.texture(width, height);
     if (levels < 0) {
-      fault(new TextDecoder().decode(new Uint8Array(e.memory.buffer, e.error_ptr(), e.error_len())));
+      const problem = new TextDecoder().decode(new Uint8Array(e.memory.buffer, e.error_ptr(), e.error_len()));
+      fault(`picture ${String(i)}: ${problem}`);
     }
     const out = Array.from({ length: levels }, (_, l): TextureLevel => {
       const w = e.level_width(l);
