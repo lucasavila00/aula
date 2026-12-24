@@ -11,6 +11,7 @@ import { expect, type Frame, type Page, test } from "@playwright/test";
 import type { HostData } from "aula-engine/contract";
 
 import type {
+  ActivityProps,
   BranchProps,
   Card,
   CodeProps,
@@ -45,7 +46,6 @@ const {
   commitsMoreWriter,
   storyHttp,
   versionTypicalWriter,
-  videoComments,
   videoOfOpenDraft,
   videoTypical,
 }: {
@@ -54,13 +54,32 @@ const {
   commitsMoreWriter: CommitsProps;
   storyHttp: (input: URL) => Promise<Response>;
   versionTypicalWriter: VersionProps;
-  videoComments: VideoProps;
   videoOfOpenDraft: VideoProps;
   videoTypical: VideoProps;
 } = await import(FIXTURES);
 const { card: publishedCard }: { card: Card } = await import(
   new URL("../../aula-storybook/src/happy-path/cards.ts", import.meta.url).href
 );
+
+/** The page with a comment on the last sentence of the second chapter. */
+const COMMENTED = videoTypical.sentences.findLast((one) => one.chapterNumber === 2);
+const videoComments: VideoProps = {
+  ...videoTypical,
+  comments: [
+    {
+      id: "a4c81f37-6b1d-4e8a-a3f7-2c90d5e41b86",
+      video: videoTypical.video,
+      chapter: COMMENTED?.chapter ?? "",
+      sentence: COMMENTED?.text ?? "",
+      text: "Say it slowly.",
+      person: "ben@example.com",
+      platform: "web",
+      time: "2026-12-18T09:20:00.000Z",
+      place: { chapter: COMMENTED?.chapter ?? "", number: COMMENTED?.number ?? 0, seconds: COMMENTED?.seconds },
+      fixed: false,
+    },
+  ],
+};
 
 test.beforeAll(async () => {
   test.setTimeout(120_000);
@@ -146,6 +165,8 @@ async function appServer(app: App, pages: Record<string, Shown>, has: Has) {
     readFileSync(join(CLIENT, "dist/app/.vite/manifest.json"), "utf8"),
   );
   const script = Object.values(manifest).find((one) => one.isEntry === true)?.file ?? "";
+  // With no style, the backdrop of a dialog is over the dialog.
+  const style = readdirSync(join(CLIENT, "dist/app")).find((file) => file.endsWith(".css")) ?? "";
   const answer = (path: string, response: ServerResponse, request: IncomingMessage): boolean => {
     const url = new URL(request.url ?? "/", `http://${request.headers.host ?? ""}`);
     if (path.startsWith("/api/artifacts")) {
@@ -183,7 +204,7 @@ async function appServer(app: App, pages: Record<string, Shown>, has: Has) {
       const visit = request.headers["x-inertia-version"];
       if (visit == null) {
         const data = JSON.stringify(page).replaceAll("<", "\\u003c");
-        html(`<head><script>${MODE_SCRIPT}</script><script type="module" src="/app/${script}"></script></head>
+        html(`<head><script>${MODE_SCRIPT}</script><link rel="stylesheet" href="/app/${style}"><script type="module" src="/app/${script}"></script></head>
 <body><script data-page="app" type="application/json">${data}</script><div id="app"></div></body>`);
         return;
       }
@@ -352,6 +373,43 @@ test("Show more adds the next commits below the list, and the URL stays", async 
   await expect(page.getByRole("button", { name: "Show more", exact: true })).toHaveCount(0);
   await expect(page).toHaveURL(new URL(history, server.url).href);
   expect(app.visits).toEqual([more]);
+});
+
+test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
+  test.use({ timezoneId: "Asia/Tokyo" });
+
+  test("Activity has the days and the hours of the person", async ({ page }) => {
+    const times = ["22T16:52", "22T15:00", "22T14:59", "21T15:00", "21T14:59", "20T09:06"];
+    const props = (): ActivityProps => ({
+      bar: versionTypicalWriter.bar,
+      activity: {
+        items: times.map((time) => ({
+          person: "ana@acme.test",
+          platform: "web",
+          text: "created the project Finance",
+          times: 1,
+          href: null,
+          time: `2026-12-${time}:00.000Z`,
+        })),
+        total: times.length,
+        start: 0,
+        size: 10,
+        previousCursor: null,
+        nextCursor: null,
+      },
+    });
+    const app: App = { version: "1.0.0", visits: [] };
+    await using server = await appServer(app, { "/activity": { component: "Activity", props } }, () => true);
+    // It is 2:00 on 23 December in Tokyo.
+    await page.clock.setFixedTime("2026-12-22T17:00:00Z");
+    await page.goto(new URL("/activity", server.url).href);
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Today", "Yesterday", "21 Dec", "20 Dec"]);
+    const hours = (day: string) => page.getByRole("list", { name: `Activity, ${day}`, exact: true }).getByRole("time");
+    await expect(hours("Today")).toHaveText(["01:52", "00:00"]);
+    await expect(hours("Yesterday")).toHaveText(["23:59", "00:00"]);
+    await expect(hours("21 Dec")).toHaveText(["23:59"]);
+    await expect(hours("20 Dec")).toHaveText(["18:06"]);
+  });
 });
 
 /** Each `data-mode` that the document of `target` has had. */
@@ -656,16 +714,15 @@ test("no action on the page of a video loads the player again", async ({ page })
   await expect(comments).toContainText("No open comment");
   await same(1);
 
-  const profile = page.getByRole("button", { name: videoTypical.bar.user ?? "" });
+  // The profile menu stays open after a choice of the mode.
+  await page.getByRole("button", { name: videoTypical.bar.user ?? "" }).click();
   for (const [name, mode] of [
     ["Dark", "dark"],
     ["Light", "light"],
   ] as const) {
-    await profile.click();
     await page.getByRole("menuitemradio", { name }).click();
     await expect(root).toHaveAttribute("data-mode", mode);
   }
-  await profile.click();
   await page.getByRole("menuitem", { name: "About" }).click();
   await expect(page.getByRole("dialog", { name: "About" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -846,7 +903,7 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
       .evaluate(() => {
         parent.postMessage({ contract: 2, type: "aula-comment", at: { chapter: 1, number: 1 } }, "*");
       });
-    await expect(card.getByText("0:03 · “It is late.”")).toBeVisible();
+    await expect(card.getByRole("button", { name: "0:03, show the sentence" })).toBeVisible();
   };
   await comment();
   await text.fill("The first text.");
@@ -865,6 +922,47 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
   await expect(card.locator("html")).toHaveCSS("color-scheme", "light");
   await expect(text).toHaveValue("The second text.");
   await expect(card.getByRole("button", { name: "Send to the chat" })).toBeEnabled();
+});
+
+test("the card: the text box is as high as the row, shows the sentence on a press, and says that the chat has the comment", async ({
+  page,
+}) => {
+  await using media = await mediaServer(
+    () => "http://127.0.0.1/",
+    () => true,
+  );
+  const sentence = { chapter: "one", chapterNumber: 1, title: "One", number: 1, seconds: 3, text: "It is late." };
+  const { card } = await openChat(page, media.url, () => ({ ...watched(media.url), sentences: [sentence] }));
+  await expect(card.locator("article iframe")).toHaveCount(1);
+  const height = () => card.getByRole("article").evaluate((article) => article.getBoundingClientRect().height);
+  const closed = await height();
+  await card
+    .frameLocator("article iframe")
+    .locator("html")
+    .evaluate(() => {
+      parent.postMessage({ contract: 2, type: "aula-comment", at: { chapter: 1, number: 1 } }, "*");
+    });
+  const text = card.getByRole("textbox", { name: "Comment" });
+  await expect(text).toBeFocused();
+  expect(await height()).toBe(closed);
+  await expect(card.getByText("“It is late.”")).toBeHidden();
+  await card.getByRole("button", { name: "0:03, show the sentence" }).click();
+  await expect(card.getByText("“It is late.”")).toBeVisible();
+
+  await text.fill("Say it sooner.");
+  await card.getByRole("button", { name: "Send to the chat" }).click();
+  await expect(text).toHaveJSProperty("readOnly", true);
+  await expect.poll(() => page.evaluate(() => typeof Reflect.get(document, "takeMessage"))).toBe("function");
+  await page.evaluate(() => {
+    const take: unknown = Reflect.get(document, "takeMessage");
+    if (typeof take === "function") take();
+  });
+  await expect(card.getByRole("status")).toHaveText("Sent to the chat");
+  await expect(card.locator("article iframe")).toBeFocused();
+  expect(await height()).toBe(closed);
+  // The title comes back.
+  await expect(card.getByRole("heading")).toBeVisible();
+  await expect(card.getByText("Sent to the chat")).toHaveCount(0);
 });
 
 test("the card: an answer of watch that it cannot read shows an error and the link", async ({ page }) => {

@@ -763,12 +763,13 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     let day = "2026-12-01T10:00:00.000Z";
     let draft_page = |branch: &str| format!("/projects/finance/drafts/{branch}");
     let start = async |branch: &str, text: &str| {
-        let body = json!({ "address": "finance", "branch": branch, "text": text });
+        let body = json!({ "address": "finance", "branch": branch, "text": text,
+            "back": draft_page(branch) });
         install.act("thread/start", body).await
     };
     let write = async |thread: &Value, text: &str, does: Value| {
         let body = json!({ "address": "finance", "branch": "ana/homework", "thread": thread,
-            "text": text, "does": does });
+            "text": text, "does": does, "back": draft_page("ana/homework") });
         install.act("thread/write", body).await
     };
     let publish = async |branch: &str, commit: &str, base: &str| {
@@ -778,6 +779,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     };
     let threads = async || install.page(&draft_page("ana/homework")).await.1["threads"].take();
     let refused = |answer: &(StatusCode, Value)| answer.1["props"]["refused"].clone();
+    let not_written = |answer: &(StatusCode, Value)| answer.1["props"]["errors"]["text"].clone();
     let done = (SEE, json!(draft_page("ana/homework")));
 
     let head = install.commit("ana/homework", "homework");
@@ -813,24 +815,23 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
         }
     }
     let unknown = write(&json!("3f2a91c4"), "Hello", json!(null)).await;
-    let why = "Message refused: the draft has no thread 3f2a91c4: give an id that threads gives";
-    assert_eq!(refused(&unknown), why);
-    assert_eq!(refused(&start("ana/none", "Hello").await), Value::Null);
+    let why = "the draft has no thread 3f2a91c4: give an id that threads gives";
+    assert_eq!(not_written(&unknown), why);
+    assert_eq!(not_written(&start("ana/none", "Hello").await), Value::Null);
 
     // An answer, a close, and what a closed thread refuses.
     assert_eq!(write(fast, "At 0:40.", json!(null)).await, done);
     assert_eq!(write(fast, "It is slower now.", json!("close")).await, done);
     let id = fast.as_str().unwrap();
     for does in [json!(null), json!("close")] {
-        let why = format!(
-            "Message refused: the thread {id} is closed: a person opens it again on the page of the draft"
-        );
-        assert_eq!(refused(&write(fast, "Again", does).await), why);
+        let why =
+            format!("the thread {id} is closed: a person opens it again on the page of the draft");
+        assert_eq!(not_written(&write(fast, "Again", does).await), why);
     }
     // A person opens it again.
     assert_eq!(write(fast, "Still too fast.", json!("open")).await, done);
-    let why = format!("Message refused: the thread {id} is open");
-    assert_eq!(refused(&write(fast, "Again", json!("open")).await), why);
+    let why = format!("the thread {id} is open");
+    assert_eq!(not_written(&write(fast, "Again", json!("open")).await), why);
 
     // The agent reads the two threads.
     install.agent().await;
@@ -969,14 +970,15 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     let from_video_done = from_video("Video \"Bonds\", 0:03: \"Hello.\"\nSay who speaks.").await;
     assert_eq!(from_video_done, (SEE, json!(video)));
     let third = threads().await[2]["id"].clone();
+    assert_eq!(install.page(&video).await.1["threads"], threads().await);
     assert_eq!(write(&third, "Done.", json!("close")).await, done);
     let shown = threads().await;
 
     // No thread is open: the publish works, and the threads stay as they are.
     assert_eq!(publish("ana/homework", &head, "none").await, done);
     for answer in [start("ana/homework", "Late").await, write(music, "Late", json!("open")).await] {
-        let why = "Message refused: the draft is published: its threads do not change";
-        assert_eq!(refused(&answer), why);
+        let why = "the draft is published: its threads do not change";
+        assert_eq!(not_written(&answer), why);
     }
     let why = "the draft is published: its threads do not change";
     assert_eq!(from_video("Late").await.1["props"]["errors"]["text"], why);
@@ -988,8 +990,8 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     let old = install.commit("ana/old", "old");
     let close = json!({ "address": "finance", "branch": "ana/old", "commit": old });
     assert_eq!(install.act("draft/close", close).await.0, SEE);
-    let why = "Message refused: the draft is closed: its threads do not change. A push opens the draft again";
-    assert_eq!(refused(&start("ana/old", "Late").await), why);
+    let why = "the draft is closed: its threads do not change. A push opens the draft again";
+    assert_eq!(not_written(&start("ana/old", "Late").await), why);
 
     // A thread and the publish at the same time.
     for round in 0..5 {
@@ -1046,7 +1048,8 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
         install.act("draft/publish", body).await
     };
     let write = async |action: &str, more: Value| {
-        let mut body = json!({ "address": "finance", "branch": "ana/homework", "text": "Hello" });
+        let mut body = json!({ "address": "finance", "branch": "ana/homework", "text": "Hello",
+            "back": PAGE });
         body.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         install.act(action, body).await
     };
@@ -1112,7 +1115,7 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     let why = format!("the thread {mistake} is archived: nobody writes in it");
     for does in [json!(null), json!("close"), json!("open")] {
         let (_, page) = write("thread/write", json!({ "thread": mistake, "does": does })).await;
-        assert_eq!(page["props"]["refused"], format!("Message refused: {why}"));
+        assert_eq!(page["props"]["errors"]["text"], why);
     }
     let more = json!({ "branch": "ana/homework", "thread": mistake, "text": "Hello" });
     assert_eq!(call("ana", "answer", more).await, format!("answer refused: {why}"));
@@ -1250,6 +1253,8 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
             ("mcp", commented),
         ]
     );
+    let href = props["activity"]["items"][0]["href"].as_str().unwrap();
+    assert!(href.ends_with(VIDEO), "{href}");
 }
 
 /// Only an open draft counts, the same on the home page and on each tab of the project.
@@ -1537,11 +1542,11 @@ async fn the_activity_of_all_projects() {
         assert_eq!(install.act("project/rename", to).await, (SEE, json!("/")));
     }
 
-    // Two pushes, and what follows each one.
+    // Three pushes, and what follows each one.
     install.clone_of("course").await;
     let project = install.id("course").await;
     let mut commit = String::new();
-    for text in ["Intro", "second"] {
+    for text in ["Intro", "second", "third"] {
         commit = install.commit("intro", text);
         install.server.take_lost_pushes().await.unwrap();
         let build = BuildId::of(&project, &commit, 1);
@@ -1553,20 +1558,20 @@ async fn the_activity_of_all_projects() {
     }
     let again = json!({ "address": "course", "commit": commit, "n": 1, "redirect": "build" });
     assert_eq!(install.act("build/retry", again).await.0, SEE);
-    let ready = install.commit("intro", "third");
+    let ready = install.commit("intro", "fourth");
     let chapters = json!([chapter("one", "a")]);
     install.passed("intro", &ready, "2026-12-01T10:00:00.000Z", chapters).await;
     let publish =
         json!({ "address": "course", "branch": "intro", "commit": ready, "base": "none" });
     assert_eq!(install.act("draft/publish", publish).await.0, SEE);
-    let closed = install.commit("old", "fourth");
+    let closed = install.commit("old", "fifth");
     let close = json!({ "address": "course", "branch": "old", "commit": closed });
     assert_eq!(install.act("draft/close", close).await.0, SEE);
     assert_eq!(install.act("project/archive", json!({ "address": "other" })).await.0, SEE);
 
     let texts = |props: &Value| -> Vec<String> {
         let items = props["activity"]["items"].as_array().unwrap();
-        assert!(items.iter().all(|item| item["person"] == ANA && item["time"] == "just now"));
+        assert!(items.iter().all(|item| item["person"] == ANA));
         // Only a push is of the agent here.
         for item in items {
             let text = item["text"].as_str().unwrap();
@@ -1589,6 +1594,26 @@ async fn the_activity_of_all_projects() {
         "created the project Other",
     ];
     assert_eq!(texts(&props), first);
+    // The two pushes after the first one are one row. An archived project has no link, and the other links
+    // are of the address that the project has now.
+    let (project, draft) = ("/projects/course", "/projects/course/drafts/intro");
+    let old = "/projects/course/drafts/old";
+    let rows = [
+        (1, None),
+        (1, Some(old)),
+        (1, Some(draft)),
+        (1, Some(draft)),
+        (1, Some(draft)),
+        (2, Some(draft)),
+        (1, Some(draft)),
+        (1, Some(project)),
+        (1, Some(project)),
+        (1, None),
+    ];
+    let items = props["activity"]["items"].as_array().unwrap();
+    let shown: Vec<_> =
+        items.iter().map(|item| (item["times"].as_u64().unwrap(), item["href"].as_str())).collect();
+    assert_eq!(shown, rows);
     let next = json!({ "cursor": props["activity"]["nextCursor"] });
     let (status, page) = install.act("activity/show", next).await;
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!("/activity")));

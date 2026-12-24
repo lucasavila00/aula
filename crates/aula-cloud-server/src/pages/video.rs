@@ -60,6 +60,10 @@ pub async fn video(
     // A place that the video does not have does not count.
     let start = query.at.and_then(|at| start_of(spoken, &at)).unwrap_or_default();
     let draft = bar.draft.as_ref().map(|_| build.branch.clone());
+    let threads = match &draft {
+        Some(branch) => app.server.threads(&project.id, branch).await?,
+        None => Vec::new(),
+    };
     Ok(VideoProps {
         address: address.to_string(),
         commit: build.commit.clone(),
@@ -72,6 +76,7 @@ pub async fn video(
             .server
             .comments_of_video(&project.id, video, &snapshot, draft.as_deref())
             .await?,
+        threads,
         draft,
         bar,
     })

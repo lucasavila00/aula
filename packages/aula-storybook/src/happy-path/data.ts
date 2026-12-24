@@ -581,6 +581,7 @@ export const video = (frame: string): VideoProps => ({
   },
   sentences: SENTENCES,
   comments,
+  threads: [],
 });
 export const videoNoComment = (frame: string): VideoProps => ({ ...video(frame), comments: [] });
 export const videoManyComments = (frame: string): VideoProps => ({ ...video(frame), comments: manyComments });
@@ -607,6 +608,7 @@ export const videoOfDraft = (frame: string): VideoProps => {
       count: playlistOf.videos.length,
     },
     comments: commentsOfDraft,
+    threads: review,
   };
 };
 

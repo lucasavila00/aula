@@ -7,8 +7,14 @@ import { App } from "@inertiajs/react";
 import type { ComponentType } from "react";
 
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
+import { calendar } from "../../../aula-cloud-client/src/calendar.ts";
 import type { CloudAppCapability, CloudShellCapability } from "../../../aula-cloud-client/src/capabilities.ts";
 import { storyHttp } from "./fixtures.ts";
+
+/** The time zone of the team of the stories, and "now": 22 December, 14:00 there. The pictures are the same on each
+ * computer. */
+const ZONE = "America/Sao_Paulo";
+const NOW = "2026-12-22T17:00:00.000Z";
 
 /** The bag of a story: links have their real `href`; a visit, an action and a copy do nothing. */
 export const storyCapabilities = Capabilities.create<CloudAppCapability>({
@@ -19,6 +25,7 @@ export const storyCapabilities = Capabilities.create<CloudAppCapability>({
   },
   http: storyHttp,
   clipboard: { writeText: async () => {} },
+  calendar: calendar(window, () => window.Date.parse(NOW), ZONE),
   // The toolbar of the Storybook sets the mode.
   appearance: { choice: () => "automatic", mode: () => "light", choose: () => {}, subscribe: () => () => {} },
 });

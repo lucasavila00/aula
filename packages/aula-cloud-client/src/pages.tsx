@@ -34,12 +34,13 @@ import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommit
 import { usePage, usePoll } from "@inertiajs/react";
 import type { Link as LinkOf } from "aula-inertia";
 import { Link, navigate, useAction } from "aula-inertia/react";
-import { useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
 import { appArtifactsUrl, ARTIFACTS_API } from "./artifacts.ts";
 import type {
   ActivityProps,
+  ActivityRow,
   AuthorizeProps,
   BranchProps,
   BranchesProps,
@@ -67,7 +68,7 @@ import type {
   VideosProps,
 } from "./generated/contract.ts";
 import { clockOf } from "./clock.ts";
-import { actorOf, codeUrl, dayTime, plural, shortTime, videoChangesLine } from "./page-texts.ts";
+import { actorOf, codeUrl, dayName, dayTime, hour, plural, shortTime, videoChangesLine } from "./page-texts.ts";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
 import {
@@ -80,7 +81,7 @@ import { ArtifactsProvider as ArtifactsBlockProvider } from "./kumo/artifacts/ar
 import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
 import type {
   AppearanceCapability,
-  CloudAppCapability,
+  CalendarCapability,
   CloudInertiaCapability,
   CloudShellCapability,
   HttpCapability,
@@ -1060,8 +1061,9 @@ export function Branch({
   removed,
   threads,
   info,
-}: BranchProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
   const [view, setView] = useState<DraftView>("changes");
+  const views = useRef<HTMLDivElement>(null);
   const openThreads = threads.filter((thread) => thread.open).length;
   const tabs: readonly TabItem<DraftView>[] = [
     ...VIEW_TABS,
@@ -1117,7 +1119,10 @@ export function Branch({
           capabilities={capabilities}
           draft={{ bar, address, branch, commit, name, state, check, base, info }}
           openThreads={openThreads}
-          onThreads={() => setView("threads")}
+          onThreads={() => {
+            setView("threads");
+            views.current?.focus();
+          }}
         />
       </PageHeader>
       <div className={REVIEW}>
@@ -1129,7 +1134,7 @@ export function Branch({
           </Part>
         )}
         <DraftComments capabilities={capabilities} draft={{ address, branch, state, fixes, removed }} />
-        <div className="flex flex-col gap-4">
+        <div ref={views} tabIndex={-1} className="flex flex-col gap-4">
           <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={tabs} onTab={setView} />
           <HeadBanner
             capabilities={capabilities}
@@ -1301,7 +1306,7 @@ export function Code({
   bar,
   project,
   location,
-}: CodeProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: CodeProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="code">
       {location == null ? (
@@ -1443,7 +1448,7 @@ export function Commit({
   base,
   info,
   retryable,
-}: CommitProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: CommitProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
   // The body of a commit of main is the trailers of its version: ids, for code mode. Its line `Aula:` is
   // in Info.
   const text = commitBody(commit.message);
@@ -1629,13 +1634,61 @@ function BuildsTable({
   );
 }
 
-/** The page of the activity: what each person or agent did in the projects, newest first. */
+/** One action of the activity: the hour, who did what, and how many times in a row. The row opens what the
+ * action names. */
+function ActivityItem({
+  capabilities,
+  row,
+  local,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly row: ActivityRow;
+  /** The time of the row in the zone of the person. */
+  readonly local: string;
+}) {
+  const box = "block px-4 py-3 wrap-anywhere";
+  const content = (
+    <>
+      <time className="mr-2 text-kumo-subtle tabular-nums" dateTime={row.time} title={shortTime(row.time)}>
+        {hour(local)}
+      </time>{" "}
+      <strong className="font-semibold text-kumo-strong">{actorOf(row)}</strong> {row.text}
+      {row.times > 1 && (
+        <>
+          {" "}
+          <span className="whitespace-nowrap text-kumo-subtle">· {String(row.times)} times</span>
+        </>
+      )}
+    </>
+  );
+  return (
+    <li className="border-b border-kumo-hairline last:border-b-0">
+      {row.href == null ? (
+        <div className={box}>{content}</div>
+      ) : (
+        <Link
+          capabilities={capabilities}
+          {...pageLink(row.href)}
+          className={`${box} hover:bg-kumo-tint ${FOCUS_INSIDE}`}
+        >
+          {content}
+        </Link>
+      )}
+    </li>
+  );
+}
+
+/** The page of the activity: what each person or agent did in the projects, newest first, with a list for each
+ * day. */
 export function Activity({
   capabilities,
   bar,
   activity,
-}: ActivityProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const { items, start } = activity;
+}: ActivityProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const items = activity.items.map((row) => ({ row, local: capabilities.calendar.local(row.time) }));
+  const dates = [...new Set(items.map(({ local }) => local.slice(0, 10)))];
+  // Each new page of the list reads the day of now again.
+  const lists = dates.map((date) => ({ date, name: dayName(date, capabilities.calendar.days()) }));
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <PageHeader title="Activity" />
@@ -1643,19 +1696,20 @@ export function Activity({
       {items.length === 0 ? (
         <Empty title="No activity yet" description="Each action in a project shows here." />
       ) : (
-        <ul aria-label="Activity" className={`flex flex-col rounded-lg ${SURFACE}`}>
-          {items.map((row, at) => (
-            <li
-              key={start + at}
-              className="flex items-baseline justify-between gap-4 border-b border-kumo-hairline px-4 py-3 last:border-b-0"
-            >
-              <span className="min-w-0 wrap-anywhere">
-                <strong className="font-semibold text-kumo-strong">{actorOf(row)}</strong> {row.text}
-              </span>
-              <span className="whitespace-nowrap text-kumo-subtle">{row.time}</span>
-            </li>
-          ))}
-        </ul>
+        lists.map(({ date, name }) => (
+          <section key={date} className="flex flex-col gap-2">
+            <Text variant="heading" as="h2">
+              {name}
+            </Text>
+            <ul aria-label={`Activity, ${name}`} className={`flex flex-col overflow-hidden rounded-lg ${SURFACE}`}>
+              {items
+                .filter(({ local }) => local.startsWith(date))
+                .map(({ row, local }, at) => (
+                  <ActivityItem key={at} capabilities={capabilities} row={row} local={local} />
+                ))}
+            </ul>
+          </section>
+        ))
       )}
       <PageControls
         page={activity}
@@ -1924,6 +1978,7 @@ export function Video({
   frame,
   playlist,
   comments,
+  threads,
   ...video
 }: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { url } = usePage();
@@ -1962,6 +2017,15 @@ export function Video({
         </main>
       </div>
       <div className={FOCUS}>
+        {draft != null && bar.draft != null && (
+          <div className="px-4 pt-3 medium:px-aula-6 wide:px-aula-3">
+            <Threads
+              capabilities={capabilities}
+              draft={{ address, branch: draft, state: bar.draft.state, threads }}
+              below="video"
+            />
+          </div>
+        )}
         <VideoComments capabilities={capabilities} address={address} sentences={sentences} comments={comments} />
       </div>
       {draft == null ? (
@@ -2047,7 +2111,7 @@ export function Version({
   changes,
   base,
   info,
-}: VersionProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: VersionProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
   const [view, setView] = useState<PageView>("changes");
   return (
     <Shell capabilities={capabilities} bar={bar}>
