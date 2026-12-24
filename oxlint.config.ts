@@ -131,6 +131,8 @@ const REACT = {
   rules: {
     ...errors(react.configs.flat.recommended.rules, "react", "react-js"),
     ...errors(react.configs.flat["jsx-runtime"].rules, "react", "react-js"),
+    // `Head` of @inertiajs/react knows a tag by its `head-key`.
+    "react-js/no-unknown-property": ["error", { ignore: ["head-key"] }],
     ...errors(reactHooks.configs["recommended-latest"].rules, "react-hooks", "react-hooks-js"),
     ...errors(jsxA11y.flatConfigs.recommended.rules, "jsx-a11y", "jsx-a11y-js"),
     "no-restricted-imports": ["error", { paths: [NO_REACT_EFFECTS, NO_REACT_CONTEXT, NO_MANUAL_MEMO] }],

@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE builds SET state = ?1, site = ?2, error = ?3, warnings = ?5,\n             step = CASE ?1 WHEN 'passed' THEN NULL ELSE step END,\n             ended_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')\n           WHERE id = ?4 AND state IN ('accepted', 'queued', 'running')\n           RETURNING CASE branch WHEN 'main' THEN project END AS \"project?: ProjectId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "project?: ProjectId",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "4816bf5a4dcd6c43f7d642a030838e00f13b91b8d145903ef7a8cccbcd3e8895"
+}

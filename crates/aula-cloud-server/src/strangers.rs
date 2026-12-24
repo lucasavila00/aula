@@ -1,17 +1,23 @@
-//! What a stranger can read. A stranger is a request with no sign-in, for one published video of a public
-//! project.
+//! What a stranger can read. A stranger is a request with no sign-in.
 //!
-//! Each video of a project has a key of 128 random bits (`video_keys`). A key opens two things, and all else is
-//! closed: each other page, each action, a link with an address, a site by its id, git and MCP.
+//! Each published video of a project has a key of 128 random bits (`video_keys`). In a public project, the key opens
+//! the one video. A listed project also opens its own page and the pages of its playlists, which have the links with
+//! the keys.
 //!
 //! | URL | What decides |
 //! | --- | --- |
 //! | `<app>/v/<key>` | [`Server::opens`] |
 //! | `<media>/v/<key>/<site id>/<path>` | [`Server::opens_file`], which first asks [`Server::opens`] |
+//! | `<app>/projects/<address>`, `<app>/projects/<address>/playlists/<playlist>` | [`Server::listed`] |
+//! | `<app>/stills/<address>/<picture>` | [`Server::opens_page`], which first asks [`Server::listed`] |
 //!
-//! A closed request gets the same answer, 404, for each reason. The other pages take a
+//! All else is closed: each other page, each action, a site by its id, git and MCP. The other pages take a
 //! [`Person`](crate::sign_in::Person), which a stranger cannot make.
+//!
+//! A closed `/v/` gives the same answer, 404, for each reason. Each other closed page gives the sign-in, as for a
+//! project that does not exist.
 
+use std::collections::HashMap;
 use std::io::BufReader;
 
 use aula_cloud_contract::Visibility;
@@ -19,30 +25,42 @@ use aula_contract::{
     BuildVideo, ChapterTimes, HOST_FILE, MIX_FOLDER, PLAYER_FOLDER, PrebuiltVideo, VideoTimes,
 };
 use aula_site::CODE_FOLDER;
+use percent_encoding::percent_decode_str;
+use sqlx::SqliteConnection;
 
 use crate::answer::Failure;
 use crate::making::mix_file;
+use crate::pages::view::Project;
 use crate::projects::ProjectId;
-use crate::records::current;
+use crate::records::{Build, current};
 use crate::server::Server;
 use crate::session::secret;
-use crate::stored::Said;
+use crate::stored::{End, Said, Site};
 
 /// The start of the path of a link with a key, on the two origins.
 pub const LINKS: &str = "/v/";
 
 /// The published video of a key.
 pub struct Opened {
-    project: ProjectId,
+    pub project: Project,
     /// The id of the site of the published version of now.
     pub site: String,
+    /// The record of this site.
+    pub files: Site,
     /// The video in this version.
     pub video: BuildVideo,
 }
 
-impl Server {
-    /// The key of a video. The first request makes it, and it never changes.
-    pub async fn key_of(&self, project: &ProjectId, video: &str) -> Result<String, Failure> {
+/// Makes the key of each video of a version that has none yet. `end` is the end of the build of the version. The
+/// transaction that publishes the version calls it, so each published video has a key, and it never changes. A key
+/// opens nothing while the project is private.
+pub async fn make_keys(
+    database: &mut SqliteConnection,
+    project: &ProjectId,
+    end: &End,
+) -> Result<(), Failure> {
+    let End::Passed { videos, .. } = end else { return Ok(()) };
+    for video in videos {
         let key = secret::<16>()?;
         sqlx::query!(
             "INSERT INTO video_keys (project, video, key) VALUES (?, ?, ?)
@@ -51,14 +69,26 @@ impl Server {
             video,
             key,
         )
-        .execute(&self.database)
+        .execute(&mut *database)
         .await?;
-        let kept = sqlx::query_scalar!(
-            "SELECT key FROM video_keys WHERE project = ? AND video = ?",
-            project,
-            video,
-        );
-        Ok(kept.fetch_one(&self.database).await?)
+    }
+    Ok(())
+}
+
+impl Server {
+    /// The link of each published video of a project, by the id of the video: `/v/<key>`.
+    pub async fn links_of(&self, project: &ProjectId) -> Result<HashMap<String, String>, Failure> {
+        let rows = sqlx::query!("SELECT video, key FROM video_keys WHERE project = ?", project);
+        let rows = rows.fetch_all(&self.database).await?.into_iter();
+        Ok(rows.map(|row| (row.video, format!("{LINKS}{}", row.key))).collect())
+    }
+
+    /// The build of the published version of a project, with the id and the record of its site.
+    pub async fn published(&self, project: &Project) -> Result<Option<(Build, Site)>, Failure> {
+        let Some(main) = project.refs.main() else { return Ok(None) };
+        let builds = self.builds_of(&project.id, main.as_str()).await?;
+        let Some(build) = current(&builds) else { return Ok(None) };
+        Ok(self.site(build)?.map(|files| (build.clone(), files)))
     }
 
     /// The video of `key`, when its project is public and not archived, and its published version of now has the
@@ -67,20 +97,58 @@ impl Server {
         let Some((project, id)) = self.project_of_key(key).await? else { return Ok(None) };
         let open = match project.visibility {
             Visibility::Private => false,
-            Visibility::PublicUnlisted => !project.archived,
+            Visibility::PublicUnlisted | Visibility::PublicListed => !project.archived,
         };
         if !open {
             return Ok(None);
         }
         let Some(project) = self.open_project(project)? else { return Ok(None) };
-        let Some(main) = project.refs.main() else { return Ok(None) };
-        let builds = self.builds_of(&project.id, main.as_str()).await?;
-        let Some(build) = current(&builds) else { return Ok(None) };
-        let (Some(site), Some(files)) = (build.site.clone(), self.site(build)?) else {
+        let Some((build, files)) = self.published(&project).await? else { return Ok(None) };
+        let (Some(site), Some(video)) = (build.site, files.video(&id).cloned()) else {
             return Ok(None);
         };
-        let video = files.videos.into_iter().find(|video| video.id == id);
-        Ok(video.map(|video| Opened { project: project.id, site, video }))
+        Ok(Some(Opened { project, site, files, video }))
+    }
+
+    /// The project at `address`, when anyone can open its page: it is listed and not archived.
+    pub async fn listed(&self, address: &str) -> Result<Option<Project>, Failure> {
+        let project = self.project_at(address).await?;
+        let project =
+            project.filter(|row| row.visibility == Visibility::PublicListed && !row.archived);
+        let Some(project) = project else { return Ok(None) };
+        Ok(self.open_project(project)?)
+    }
+
+    /// Whether a stranger can ask for `path` of the app. A page then decides again what it shows: with
+    /// [`Self::opens`] for `/v/<key>`, and with [`Self::listed`] for a page of a project.
+    pub async fn opens_page(&self, path: &str) -> Result<bool, Failure> {
+        if path.starts_with(LINKS) {
+            return Ok(true);
+        }
+        let parts: Vec<_> = path.split('/').collect();
+        let (address, still) = match parts[..] {
+            ["", "projects", address] | ["", "projects", address, "playlists", _] => {
+                (address, None)
+            }
+            ["", "stills", address, still] => (address, Some(still)),
+            _ => return Ok(false),
+        };
+        let decoded = |part| percent_decode_str(part).decode_utf8_lossy();
+        let Some(project) = self.listed(&decoded(address)).await? else { return Ok(false) };
+        let Some(still) = still.map(decoded) else { return Ok(true) };
+        // Only a picture of the published version of now: a draft has pictures too.
+        let published = self.published(&project).await?;
+        Ok(published.is_some_and(|(_, files)| {
+            files.videos.iter().any(|video| video.thumbnail.as_deref() == Some(&*still))
+        }))
+    }
+
+    /// Whether a search engine can list the page at `path`: not the page of a key, but for a video of a listed
+    /// project.
+    pub async fn finds(&self, path: &str) -> Result<bool, Failure> {
+        let Some(key) = path.strip_prefix(LINKS) else { return Ok(true) };
+        let opened = self.opens(key).await?;
+        Ok(opened.is_some_and(|opened| opened.project.visibility == Visibility::PublicListed))
     }
 
     /// The id of the video of `key`, when it opens the file `path` of the site `site`: a file that the player
@@ -101,7 +169,7 @@ impl Server {
                  WHERE site = ? AND project = ? AND branch = 'main' AND state = 'passed'
                ) AS "published: bool""#,
             site,
-            project,
+            project.id,
         );
         if !published.fetch_one(&self.database).await? {
             return Ok(None);

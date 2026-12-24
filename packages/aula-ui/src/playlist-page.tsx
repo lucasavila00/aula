@@ -13,6 +13,7 @@ import {
   type PlaylistProps,
   type PlaylistStrings,
   type PlaylistVideo,
+  sizeOf,
   VideoThumbnail,
 } from "./playlist.tsx";
 import { SURFACE } from "./surface.ts";
@@ -38,6 +39,7 @@ export function ListHead<V extends PlaylistVideo>({
   stacked,
   video,
   play,
+  actions,
   onPlay,
 }: {
   readonly title: string;
@@ -48,6 +50,8 @@ export function ListHead<V extends PlaylistVideo>({
   readonly video?: V | null | undefined;
   /** The text of the button. */
   readonly play: string;
+  /** What is before the button. */
+  readonly actions?: ReactNode | null | undefined;
   /** Called on a plain click on the button. */
   readonly onPlay: (video: V) => void;
 }) {
@@ -63,18 +67,21 @@ export function ListHead<V extends PlaylistVideo>({
       }
     >
       {video == null ? null : (
-        <LinkButton
-          variant="primary"
-          size="lg"
-          className="play-first"
-          data-id={video.id}
-          href={video.href}
-          onClick={onPlainClick(() => {
-            onPlay(video);
-          })}
-        >
-          {play}
-        </LinkButton>
+        <div className="flex items-center gap-2">
+          {actions}
+          <LinkButton
+            variant="primary"
+            size="lg"
+            className="play-first"
+            data-id={video.id}
+            href={video.href}
+            onClick={onPlainClick(() => {
+              onPlay(video);
+            })}
+          >
+            {play}
+          </LinkButton>
+        </div>
       )}
     </PageHeader>
   );
@@ -119,7 +126,7 @@ function Item({
               {video.description}
             </span>
           )}
-          <span className="text-kumo-subtle">{strings.chaptersCount(video.chapters)}</span>
+          <span className="text-kumo-subtle">{sizeOf(video, strings)}</span>
         </span>
       </PlayLink>
     </li>
@@ -134,6 +141,7 @@ export function PlaylistPage({
   stacked,
   videos,
   strings,
+  actions,
   onPlay,
   renderThumbnail,
 }: {
@@ -145,6 +153,8 @@ export function PlaylistPage({
   readonly stacked?: boolean | null | undefined;
   readonly videos: readonly PlaylistPageVideo[];
   readonly strings: PlaylistPageStrings;
+  /** What is before the button that plays the first video. */
+  readonly actions?: ReactNode | null | undefined;
   /** Called on a plain click on a video and on the button. */
   readonly onPlay: (video: PlaylistVideo) => void;
   readonly renderThumbnail?: PlaylistProps["renderThumbnail"] | null | undefined;
@@ -162,6 +172,7 @@ export function PlaylistPage({
         ]}
         video={videos[0]}
         play={strings.play}
+        actions={actions}
         onPlay={onPlay}
       />
       <ol className={`videos m-0 list-none overflow-hidden rounded-xl p-0 ${SURFACE}`}>

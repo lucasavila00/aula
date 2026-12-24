@@ -27,7 +27,8 @@ pub struct WebApp {
     pub version: String,
     /// The commit of aula that it was built from.
     pub commit: String,
-    /// The HTML document of a page, with `<!--page-->` at the place of its data.
+    /// The HTML document of a page, with `<!--head-->` at the place of its title and `<!--page-->` at the place of its
+    /// data.
     pub document: String,
     /// The HTML document of a page that has only a message, with `<!--message-->` at its place.
     pub message: String,

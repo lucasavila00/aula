@@ -53,6 +53,8 @@ Sign in to open these links. All paths below start at `<app>`. In this table, `P
 
 For example, `/projects/finance/drafts/maria/two-columns` opens a draft.
 
+In a [listed project](../adr/25-cloud-visibility.md#what-a-listed-project-opens), two of the pages need no sign-in: `/projects/<address>` and `/projects/<address>/playlists/<playlist>`. A person with no sign-in sees only the published videos there.
+
 ## Video links
 
 A shared video link opens the app. A link to an archived project returns `404` to a signed-in person.

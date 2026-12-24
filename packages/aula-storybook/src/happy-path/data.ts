@@ -255,7 +255,7 @@ const tabOf = (
   openDrafts: number,
 ): { readonly bar: TopBarData; readonly project: ProjectHead } => ({
   ...page({ project: null, href: "/" }),
-  project: { app: APP, address: ADDRESS, name: PROJECT_NAME, visibility: "private", counts, openDrafts },
+  project: { app: APP, address: ADDRESS, name: PROJECT_NAME, visibility: "private", share: null, counts, openDrafts },
 });
 const projectTab = tabOf(
   {
@@ -628,6 +628,7 @@ export const playlist: PlaylistProps = {
   ...inProject(projectHref),
   title: playlistOf.title,
   description: "What a bank does with your money, in six short videos.",
+  share: null,
   videos: row.series[0]?.videos ?? [],
 };
 
