@@ -126,7 +126,7 @@ import {
   type PlayedVideo,
   readyEnd,
   readyParts,
-  type SoundPiece,
+  type HeardPiece,
   soundParts,
   type Span,
   type TimelineChapter,
@@ -328,7 +328,7 @@ interface Video {
   /** The build's `soundStarts`: the sample of the sound where each chapter starts. */
   soundStarts: number[];
   /** The build's `pieces`: the final sound of a prebuilt voice around the position. */
-  pieces: SoundPiece[] | null | undefined;
+  pieces: HeardPiece[] | null | undefined;
   chapters: TimelineChapter[];
   duration: number;
   loaded: (Loaded | undefined | null)[];

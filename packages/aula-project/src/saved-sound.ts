@@ -18,7 +18,7 @@ import type { Span } from "./ready.ts";
 const PIECES = 20;
 
 /** A piece of the sound of the player. */
-export interface SoundPiece {
+export interface HeardPiece {
   /** Its index: the pieces follow each other with no gap. */
   index: number;
   /** Its first sample in the sound of the video, at the rate and the speed of the player. */
@@ -43,7 +43,7 @@ export type ReadStream = (
 ) => Promise<void>;
 
 /** The final sound of a video around the position of the player. */
-export interface SavedSound extends Disposable {
+export interface SoundLoader extends Disposable {
   /** The player is at video second `at`. */
   place(at: number): void;
   /** The player plays at `rate` samples a second. No piece is made before. */
@@ -51,19 +51,19 @@ export interface SavedSound extends Disposable {
   /** The player plays at `speed`: the pieces are made again from the loaded parts. */
   speed(speed: number): void;
   /** The pieces that are made, in order. A piece that did not change is the same object. */
-  pieces(): SoundPiece[];
+  pieces(): HeardPiece[];
   /** True while a request or a piece is in work. */
   working(): boolean;
 }
 
 /** The final sound of the video with the chapters `chapters`, whose files `read` gives. `changed` tells that there are new
  * pieces, or that the work ended. */
-export function savedSound(
+export function soundLoader(
   capabilities: Capabilities<RunStorageCapability>,
   chapters: readonly ChapterTimes[],
   read: ReadStream,
   changed: () => void,
-): SavedSound {
+): SoundLoader {
   const engine = getEngine(capabilities);
   const sound = new engine.music.SavedSound(
     chapters.map(({ timeline, tail }) => ({ samples: timeline.samples, tail })),
@@ -71,7 +71,7 @@ export function savedSound(
   const duration = chapters.reduce((sum, { timeline }) => sum + timeline.samples, 0) / engine.catalog.sampleRate;
   /** The requests in work, by their id. */
   const reads = new Map<number, AbortController>();
-  const pieces = new Map<number, SoundPiece>();
+  const pieces = new Map<number, HeardPiece>();
   const player: { rate: number | null | undefined; speed: number } = { rate: null, speed: 1 };
   let making = false;
   let closed = false;

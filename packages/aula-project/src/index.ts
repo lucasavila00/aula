@@ -28,7 +28,7 @@ export { Parsers } from "./parsers.ts";
 export { PoolFailure, browserSize, createPool, phononWorkers, serveTasks, transferables } from "./pool.ts";
 export type { ParentMessage, Pool, RunOptions, TaskRef, WorkerMessage } from "./pool.ts";
 export { readyEnd, readyParts, soundParts } from "./ready.ts";
-export type { ReadRequest, SoundPiece } from "./saved-sound.ts";
+export type { ReadRequest, HeardPiece } from "./saved-sound.ts";
 export type { ReadyChapter, Span } from "./ready.ts";
 export { NOT_LISTED_CODE, localVideos, videoBuild } from "./videos.ts";
 export type { ListedRepository } from "./videos.ts";

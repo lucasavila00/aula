@@ -37,7 +37,7 @@ import {
   type ModulesCapability,
   openBundle,
   paragraphsOf,
-  type SoundPiece,
+  type HeardPiece,
   type StageCapability,
   thumbnailModule,
   thumbnailScene,
@@ -234,7 +234,7 @@ export function buildHost(
   /** The chapters that the page has of the current watch. */
   let sent: (BuiltChapter | undefined | null)[] = [];
   /** The pieces of a final sound that the page has. */
-  let sentPieces: ReadonlySet<SoundPiece> = new Set();
+  let sentPieces: ReadonlySet<HeardPiece> = new Set();
   /** The states that go to the page, in their order: each waits for the engine, which writes the
    * text of its errors. */
   let posting = Promise.resolve();

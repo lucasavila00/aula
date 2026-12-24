@@ -8,7 +8,7 @@
 // loads only what changed). An error of the build stops its worker: the pool gives it to the page's
 // error handler (crash.ts), with its stack.
 
-import type { BuildLike, BuildWatcher, BuiltChapter, Place, SoundPiece, Tuning } from "aula-project";
+import type { BuildLike, BuildWatcher, BuiltChapter, Place, HeardPiece, Tuning } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 
 import type { FilesLike } from "../capabilities.ts";
@@ -74,7 +74,7 @@ export function buildClient(
   let watcher: BuildWatcher | null | undefined = null;
   let chapters: (BuiltChapter | undefined | null)[] = [];
   /** The pieces of the final sound of a prebuilt voice, by their index. */
-  let pieces = new Map<number, SoundPiece>();
+  let pieces = new Map<number, HeardPiece>();
   /** The requests of stills that wait for their answer, by their id. */
   let stilling = 0;
   const stilled = new Map<number, (stills: ChapterStills | null | undefined) => void>();
