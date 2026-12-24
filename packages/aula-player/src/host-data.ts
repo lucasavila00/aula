@@ -6,16 +6,34 @@
 // The lite start data (the `aula-lite` element of the card) is read here too: the lite player
 // learns its site, its video and its page from it.
 
-import { type HostData, type LiteStart, readHostData, readLiteStart } from "aula-engine/contract";
+import { type HostNarration, type LiteStart, readHostData, readLiteStart } from "aula-engine/contract";
+import type { PageHost as PageDataHost } from "aula-engine/site";
 import { parseJson } from "aula-engine";
 
 /** The host data of a page, with each URL absolute. */
 export interface PageHost {
   /** The base URL of the CDN files: the URL of a file is this and then its key. */
   readonly cdn: string;
-  readonly narration: HostData["narration"];
+  readonly narration: HostNarration;
   /** The origin of the page that shows the player in a frame and gets its messages. */
   readonly app: string;
+}
+
+/** `narration` with the URL of its folder absolute: it is absolute, or relative to `base`. */
+const absolute = (narration: HostNarration, base: URL): HostNarration => ({
+  ...narration,
+  speechFolder: new URL(narration.speechFolder, base).href,
+});
+
+/** The speech that the page at `siteRoot` has: of its host data `host`, or of the data of a page of a static host
+ * (`aula build --pre-narrate`), `data`. Null: the browser speaks. */
+export async function pageNarration(
+  data: PageDataHost,
+  host: Promise<PageHost> | null | undefined,
+  siteRoot: URL,
+): Promise<HostNarration | null | undefined> {
+  if (host != null) return (await host).narration;
+  return data.kind === "static" && data.narration != null ? absolute(data.narration, siteRoot) : null;
 }
 
 /** The host data at `host` from `siteRoot` (`PageData.host`), with `download` the text at a URL.
@@ -34,7 +52,7 @@ export async function pageHost(
   return {
     app,
     cdn: new URL(cdn, url).href,
-    narration: { ...narration, speechFolder: new URL(narration.speechFolder, url).href },
+    narration: absolute(narration, url),
   };
 }
 
@@ -51,23 +69,18 @@ export function liteStart(document: {
   return read.value;
 }
 
-/** The voices of a video on a page of a host. */
+/** The voices of a video on a page that has speech: the player offers only these, and the browser speaks none. */
 export interface Offered {
-  /** The initial narrator of the video on this host. */
+  /** The initial narrator of the video on this page. */
   readonly initial: string;
-  /** The voices whose speech the host prepared: the player downloads it. */
+  /** The voices whose speech is prepared, each one time: the player downloads it. */
   readonly prepared: readonly string[];
-  /** The one voice of `prepared`; or, when `prepared` has two or more, these and then the live
-   * voices of the page, each id one time. */
-  readonly voices: readonly string[];
 }
 
-/** The voices of `video` on `host`, on a page with the live voices `live`. */
-export function offeredNarrators(host: PageHost, video: string, live: readonly string[]): Offered {
-  const pick = Object.hasOwn(host.narration.videos, video) ? host.narration.videos[video] : null;
+/** The voices of `video` in `narration`. */
+export function offeredNarrators({ videos }: HostNarration, video: string): Offered {
+  const pick = Object.hasOwn(videos, video) ? videos[video] : null;
   if (pick == null || !pick.preNarrators.includes(pick.narrator))
-    throw new Error(`the host has no initial pre-narrator of ${video}`);
-  const prepared = Array.from(new Set(pick.preNarrators));
-  const voices = prepared.length === 1 ? prepared : Array.from(new Set([...prepared, ...live]));
-  return { initial: pick.narrator, prepared, voices };
+    throw new Error(`the page has no initial pre-narrator of ${video}`);
+  return { initial: pick.narrator, prepared: Array.from(new Set(pick.preNarrators)) };
 }

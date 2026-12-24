@@ -3,13 +3,14 @@
 // own with Phonon's thread build (`speech-threads`), so it plays sooner; the other sentences run on the
 // pool with the one-thread build. A page that is not cross-origin isolated after its one isolation reload
 // shows the error screen and plays nothing (#1315); there is no fallback voice. The speech of a prepared
-// voice is a file of the host: the page reads it, with no worker, so all the requests of the build go out
+// voice is a file of the host or of the site: the page reads it, with no worker, so all the requests of the build go out
 // together. The player lite (the card of aula-cloud) plays only prepared voices.
 
 import type { Capabilities } from "@beff/diy";
 import { catalogVoice, type Either, once, type RunStorageCapability, type Voice } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { RunOptions } from "aula-project";
+import { FileError } from "aula-ui/crash";
 
 import { browserTask } from "../pool/tasks.ts";
 import { getPoolMemoized, getVoiceLoadsMemoized, narratorWorkers, pageCatalog, voiceFile } from "../pool/page-pool.ts";
@@ -57,10 +58,12 @@ function pageNarrator(capabilities: PoolCapabilities): PageVoice {
   };
   return {
     read: async (hash) => {
-      const host = await capabilities.files.files()?.host();
-      if (host == null) throw new Error("only a host has prepared speech: the page has no host data");
-      const file = await capabilities.http(new URL(hash, host.narration.speechFolder).href);
-      if (!file.ok) throw new Error(`the host has no speech ${hash} (HTTP ${String(file.status)})`);
+      const narration = await capabilities.files.files()?.narration();
+      if (narration == null) throw new Error("the page has no prepared speech");
+      const url = new URL(hash, narration.speechFolder).href;
+      const file = await capabilities.http(url);
+      // A new version of a static site does not have the speech of the version before it (ADR 43).
+      if (!file.ok) throw new FileError(url, new Error(`HTTP ${String(file.status)}`));
       return new Uint8Array(await file.arrayBuffer());
     },
     speak: async (sentence, language, id, signal) => {

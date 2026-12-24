@@ -12,7 +12,6 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 
 import type { BuildBuilt, MissingSpeech } from "../src/contract.ts";
-import { catalogVoice } from "../src/index.ts";
 import type { Assets, AssetsCapability } from "../src/files.ts";
 import type { PinnedFile } from "../src/generated/site.ts";
 import { getEngine, getEngineMemoized, textEngine } from "../src/load.ts";
@@ -68,13 +67,10 @@ export async function pageEngine(): Promise<PageBag> {
 
 /** The speech of each sentence of a built site by the voice `voice`, as a host asks `aula narrate` for it. */
 export async function siteSpeech(voice: string, { cues, language }: BuildBuilt): Promise<MissingSpeech[]> {
-  const { catalog, tts } = getEngine(await pageEngine());
-  const { cache } = catalogVoice(catalog, voice);
-  const speech = cues
-    .flatMap(({ sentences }) => sentences.map(({ plain, words }) => ({ plain, words: [...words] })))
-    .map((sentence) => ({
-      hash: tts.speechHash(voice, language, sentence),
-      key: { cache, language, sentence, voice },
-    }));
-  return [...new Map(speech.map((one) => [one.hash, one])).values()];
+  const { tts } = getEngine(await pageEngine());
+  return tts.siteSpeech(
+    language,
+    [...new Set(cues.map(({ video }) => video))].map((video) => [video, [voice]]),
+    cues.map(({ video, sentences }) => [video, sentences.map(({ plain, words }) => ({ plain, words: [...words] }))]),
+  );
 }

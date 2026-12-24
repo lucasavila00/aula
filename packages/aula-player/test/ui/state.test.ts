@@ -471,7 +471,7 @@ test("the narrator of the host starts the player and is 'Use initial' for every 
       kept(narrator, VIDEO),
       ...(hostNarrator == null
         ? []
-        : [{ type: "offer narrators" as const, initial: hostNarrator, prepared, voices, narrator }]),
+        : [{ type: "offer narrators" as const, initial: hostNarrator, prepared, narrator }]),
       { type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") },
     ).state;
   const first = cloud(VIDEO, "phonon/zoey");
@@ -486,10 +486,10 @@ test("the narrator of the host starts the player and is 'Use initial' for every 
   });
   expect(used.state.settings.narrator).toEqual(VIDEO);
   // The kept voice of a viewer wins.
-  const maeve = cloud(viewer("phonon/maeve"), "phonon/zoey");
-  expect(voiceChoice(maeve)).toEqual({ picked: "phonon/maeve", preNarrators: prepared });
-  // A Phonon voice that the host did not prepare downloads its files first.
-  const live = after(first, { type: "voice click", picked: "phonon/maeve" });
+  const george = cloud(viewer("aula/george"), "phonon/zoey");
+  expect(voiceChoice(george)).toEqual({ picked: "aula/george", preNarrators: prepared });
+  // A Phonon voice that the browser speaks downloads its files first.
+  const live = after(cloud(VIDEO, null), { type: "voice click", picked: "phonon/maeve" });
   expect(live.effects[0]).toContainEqual({ kind: "prepare", id: pickId(live.state), voice: "phonon/maeve" });
   // With no narrator of the host, the voice is that of the video.
   const none = cloud(VIDEO, null);

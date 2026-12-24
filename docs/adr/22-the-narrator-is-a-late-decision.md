@@ -18,12 +18,12 @@ A run can change its voice with no change to the video and no change to a check 
 
 | Place | The voice |
 | --- | --- |
-| The video | `theme.narration.narrator` sets the initial voice, by default the voice of the language. `theme.narration.preNarrators` lists the voices a host prepares, by default only the initial voice. |
+| The video | `theme.narration.narrator` sets the initial voice, by default the voice of the language. `theme.narration.preNarrators` lists the voices that a host, or `aula build --pre-narrate`, prepares, by default only the initial voice. |
 | `aula check`, `aula timeline`, `aula preview` | None. They have no `--voice`. |
 | `aula export` | `--voice <id>`, else the initial voice. |
-| The player (`aula build`) | The Narrator row offers "Use initial" and the voices available on the page. |
+| The player | The Narrator row offers "Use initial" and the voices of [the mode of the player](64-a-player-is-dynamic-or-prebuilt.md). |
 
-The [play contract](../contracts/build-play.md#play) defines which voices each player offers. A host prepares the [pre-narrators](32-the-host-makes-the-speech-once.md) that the source names. See [ADR 03](03-voices.md) for voice ids and word times.
+A host prepares the [pre-narrators](32-the-host-makes-the-speech-once.md) that the source names. See [ADR 03](03-voices.md) for voice ids and word times.
 
 ### One limit for all voices
 

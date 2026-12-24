@@ -126,11 +126,12 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 - It runs `check` first. An error writes no file and exits with 1.
 - The output folder must be outside the repository.
 - To show the site to a person on this computer, serve the folder with a static file server ([Watch](../METHOD.md#watch)).
-- With `--copy-cdn`, the site holds the aula voice, the music stems that the videos use, and the voices in `bundle.voices` of `aula.json` (a list of ids, or `"all"`), each at `aula-cdn/<key>`. A voice that a theme names must be in `bundle.voices`.
+- With `--copy-cdn`, the site holds the aula voice, the music stems that the videos use, and the voices in `bundle.voices` of `aula.json` (a list of ids, or `"all"`), each at `aula-cdn/<key>`. A voice that a theme names must be in `bundle.voices`, but not with `--pre-narrate`.
+- With `--pre-narrate`, the site has the speech of each video, and the page plays it: the browser makes no speech. The command speaks each sentence in each voice of [`theme.narration.preNarrators`](./narration.md#voices), and writes it at `aula-speech/<hash>`. It keeps the speech in the asset cache, as `export` does: the next build speaks only the new sentences. The site is larger by about 2.9 MB for each minute of speech and each voice. This computer must be able to speak each voice: another voice is the error `voice-not-live`. The option cannot be together with `--json-metadata`, where the host makes the speech.
 - It writes one bundle folder for each video: its manifest, its code and its media files.
 - Refer to [A site](./site.md#a-site) for the pages and the files.
 
-With `--json-metadata <file>`, the command also writes a metadata file. The file lists the text of each sentence and each video's initial narrator and pre-narrators. With `--thumbnails <folder>`, it writes a PNG for each video. The site has no audio.
+With `--json-metadata <file>`, the command also writes a metadata file. The file lists the text of each sentence and each video's initial narrator and pre-narrators. With `--thumbnails <folder>`, it writes a PNG for each video. The host makes the speech.
 
 ## narrate
 

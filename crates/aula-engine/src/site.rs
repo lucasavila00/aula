@@ -55,6 +55,7 @@ impl Guest for Component {
                 language: language.into(),
                 voices,
                 host: site_host(host),
+                narration: None,
             },
         };
         aula_site::player_page(&template, &page).map_err(|error| crate::convert::diagnostic(&error))

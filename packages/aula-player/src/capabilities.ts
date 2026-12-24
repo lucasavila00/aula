@@ -11,10 +11,10 @@ import type { Capabilities, Capability } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
 import type { Assets, Either, Listing, NarrationCatalog, PinnedFile, RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import type { HostNarration } from "aula-engine/contract";
 import type { SiteBundles } from "aula-project";
 import type { Crash } from "aula-ui/crash";
 import type { AssetStore } from "./asset-cache.ts";
-import type { PageHost } from "./host-data.ts";
 import type { PageVoice } from "./narrator/serve.ts";
 import type { Card, WebApp } from "./frame-host.ts";
 import type { PageModeSource } from "./page-mode.ts";
@@ -43,9 +43,10 @@ export interface FilesLike {
   /** What the site lists (its title, its series and their videos), from the site list, so the
    * list shows before the engine loads. */
   listing(): Promise<Listing>;
-  /** The host data of the page (`aula-host.json` of a site of `aula build`), read one time when the
-   * page opens; null on a page that has none. Data that is not of the type rejects with its one line. */
-  host(): Promise<PageHost | null | undefined>;
+  /** The speech that the page has (`pageNarration` of src/host-data.ts): of its host data, or of its own site
+   * (`aula build --pre-narrate`); null when only the browser speaks. Host data that is not of the type rejects
+   * with its one line. */
+  narration(): Promise<HostNarration | null | undefined>;
   /** The absolute URL of the hosted file `file`, found by its SHA-256 in the hosted files of the
    * paths (at the `cdn` of the host data when the page has it). A file that the site does not
    * list rejects with an error that names it. */
@@ -205,7 +206,7 @@ export interface Site {
   /** The voices of the site that speak its language (`PageData.voices`): the dialog of the voices
    * lists only these, and a kept narrator is one of them. */
   voices: readonly string[];
-  narration: { mode: "onlyLive" } | { mode: "withPrebuilt"; host: PageHost };
+  narration: { mode: "onlyLive" } | { mode: "withPrebuilt"; narration: HostNarration };
   /** The weight file of aula-voice in the language of the repository (`PageData.weights`): the app
    * reads
    * it when it opens a video. */

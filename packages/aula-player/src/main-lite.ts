@@ -122,6 +122,7 @@ const files = siteFiles(
   typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,
   host,
+  async () => (await host).narration,
   start.video,
 );
 

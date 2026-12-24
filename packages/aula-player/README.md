@@ -30,9 +30,9 @@ The two pages share one code: the same components and the same `createApp` of `s
 | A missing prepared speech                               | An error that names the speech                                        | An error that names the speech                                                                                                    |
 | Other settings (captions, speed, theme)                 | The same components                                                   | The same components                                                                                                            |
 
-Both players follow the [narrator list for each video](../../docs/contracts/build-play.md#play). They use the host's name for a prepared voice and play its stored speech. Without a host, the full player offers only live voices.
+Both players follow the [narrator list for each video](../../docs/contracts/build-play.md#play). A player is [dynamic or prebuilt](../../docs/adr/64-a-player-is-dynamic-or-prebuilt.md). A site of `aula build --pre-narrate` has the same data in its pages, and the player has one code path for the two (`pageNarration` of `src/host-data.ts`).
 
-The player keeps a viewer's pick when the video offers it. **Use initial** returns to the host's choice for this video or, without a host, the video's theme. If that voice is unavailable, the player shows an error and lets the viewer choose another voice. It never substitutes a voice.
+The player keeps a viewer's pick when the video offers it. **Use initial** returns to the initial narrator of the prepared speech or, with none, of the video's theme. If that voice is unavailable, the player shows an error and lets the viewer choose another voice. It never substitutes a voice.
 
 ## A host draws the top bar
 

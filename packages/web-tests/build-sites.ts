@@ -20,12 +20,13 @@ import {
   HOSTED_SITE,
   OFFLINE_SITE,
   PAGES_SITE,
+  PRE_NARRATED_SITE,
   SPANISH_SITE,
 } from "./sites.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
-type Site = "pages" | "hosted" | "fixtures" | "spanish" | "base" | "offline";
+type Site = "pages" | "hosted" | "fixtures" | "spanish" | "base" | "offline" | "pre-narrated";
 
 /** The repository of each site, and the arguments of `aula build` in it. */
 const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
@@ -35,6 +36,7 @@ const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
   ["spanish", "fixtures/language-es", [SPANISH_SITE, "--copy-cdn"]],
   ["base", "fixtures/series", [BASE_SITE, "--base", BASE_PATH, "--copy-cdn"]],
   ["offline", "packages/aula-cli/test/fixtures/offline-site", [OFFLINE_SITE, "--copy-cdn"]],
+  ["pre-narrated", "packages/aula-cli/test/fixtures/offline-site", [PRE_NARRATED_SITE, "--copy-cdn", "--pre-narrate"]],
 ];
 
 /** The sites that each group of tests reads. */
@@ -43,7 +45,7 @@ const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
   site: ["fixtures"],
   player: ["fixtures", "spanish"],
   base: ["base"],
-  offline: ["offline"],
+  offline: ["offline", "pre-narrated"],
   // The pages site puts the music stems in the asset cache: the fake aula host of the cloud tests serves them.
   cloud: ["fixtures", "pages"],
   "cloud-app": ["hosted"],

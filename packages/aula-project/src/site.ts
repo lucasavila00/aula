@@ -39,6 +39,9 @@ export interface Site {
     preNarrators: readonly string[],
     language: NarrationLanguage,
   ) => Diagnostic | null | undefined;
+  /** `voice-not-live`: the error of the first pre-narrator that the engine does not speak, for
+   * `aula build --pre-narrate`. Null when it speaks each one. */
+  readonly unspoken: (preNarrators: readonly string[], language: NarrationLanguage) => Diagnostic | null | undefined;
   /** `code`, a file of a bundle, with each package that the player provides linked to its module: `player`
    * gives the name and the URL of each one. Each line stays at its place, for the source map. */
   readonly linkBundle: (code: string, player: readonly (readonly [name: string, url: string])[]) => string;

@@ -2230,6 +2230,14 @@ interface tts {
   /// The name of the speech of `sentence` by `voice` in `language`, in each store (`speech_hash` of
   /// the contract). It has the cache number of the voice. `voice-unknown` when `voice` is not a voice.
   speech-hash: func(voice: string, language: narration-language, sentence: sentence) -> result<string, diagnostic>;
+  /// All that decides the speech of one sentence (`SpeechKey` of the contract).
+  record speech-key { cache: u32, language: narration-language, sentence: sentence, voice: string }
+  /// A sentence to speak, with the name of its speech (`MissingSpeech` of the contract).
+  record missing-speech { hash: string, key: speech-key }
+  /// The speech that a site needs (`site_speech` of the contract): each sentence of `cues` by each
+  /// pre-narrator of its video, one time for each name. `pre-narrators` has the voices of each video by its
+  /// id, and a cue is the id of its video and its sentences. `voice-unknown` when a voice is not one.
+  site-speech: func(language: narration-language, pre-narrators: list<tuple<string, list<string>>>, cues: list<tuple<string, list<sentence>>>) -> result<list<missing-speech>, diagnostic>;
   /// The bytes of a stored speech: its clock and its samples (16-bit).
   speech-bytes: func(speech: sentence-speech) -> list<u8>;
   /// The speech of `bytes` (`speech-bytes`). Other bytes are an error.

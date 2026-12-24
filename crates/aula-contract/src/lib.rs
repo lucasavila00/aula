@@ -23,7 +23,7 @@
 //!    not agree with the change.
 //! 3. If the behaviour changes, correct `docs/contracts/build-play.md`. It does not copy the types.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -291,17 +291,61 @@ pub fn speech_hash(key: &SpeechKey) -> String {
     format!("{:x}", Sha256::digest(canonical))
 }
 
+impl MissingSpeech {
+    /// `sentence` in `language` by `voice`. None when `cache_numbers` has no number of the voice.
+    fn of(
+        language: SpeechLanguage,
+        cache_numbers: &BTreeMap<String, u32>,
+        voice: &str,
+        sentence: &SpokenSentence,
+    ) -> Option<Self> {
+        let key = SpeechKey {
+            cache: *cache_numbers.get(voice)?,
+            language,
+            sentence: sentence.clone(),
+            voice: voice.to_owned(),
+        };
+        Some(Self { hash: speech_hash(&key), key })
+    }
+}
+
+/// The speech that a site needs: each sentence of `cues` by each pre-narrator of its video, one time for each
+/// name. `pre_narrators` has the voices of each video by its id, and a cue is the id of its video and its
+/// sentences.
+///
+/// The voices of a sentence are next to each other: the CLI keeps its last speeches, so it speaks a sentence
+/// one time for a voice of aula and for the times of the others.
+///
+/// # Errors
+///
+/// A cue is of a video that is not there, or a voice has no cache number.
+pub fn site_speech<'a>(
+    language: SpeechLanguage,
+    cache_numbers: &BTreeMap<String, u32>,
+    pre_narrators: &BTreeMap<&str, &[String]>,
+    cues: impl IntoIterator<Item = (&'a str, &'a [SpokenSentence])>,
+) -> Result<Vec<MissingSpeech>, String> {
+    let (mut hashes, mut speech) = (HashSet::new(), Vec::new());
+    for (video, sentences) in cues {
+        let voices = pre_narrators.get(video).ok_or_else(|| format!("invalid cue of {video}"))?;
+        for sentence in sentences {
+            for voice in *voices {
+                let one = MissingSpeech::of(language, cache_numbers, voice, sentence)
+                    .ok_or_else(|| format!("the build has no cache number of {voice}"))?;
+                if hashes.insert(one.hash.clone()) {
+                    speech.push(one);
+                }
+            }
+        }
+    }
+    Ok(speech)
+}
+
 impl BuildBuilt {
     /// The name of the speech of `sentence` by `voice`, and its key. None when the build has no cache number of
     /// the voice.
     pub fn speech(&self, voice: &str, sentence: &SpokenSentence) -> Option<MissingSpeech> {
-        let key = SpeechKey {
-            cache: *self.cache_numbers.get(voice)?,
-            language: self.language,
-            sentence: sentence.clone(),
-            voice: voice.to_owned(),
-        };
-        Some(MissingSpeech { hash: speech_hash(&key), key })
+        MissingSpeech::of(self.language, &self.cache_numbers, voice, sentence)
     }
 }
 
@@ -438,7 +482,7 @@ pub enum SpanChange {
 }
 
 /// The initial narrator of a video, and the voices whose speech the host prepared.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct NarratorPick {
     /// The id of the initial narrator. It is one of `preNarrators`.
@@ -459,8 +503,9 @@ pub struct HostData {
     pub narration: HostNarration,
 }
 
-/// The audio that a host has.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+/// The audio that a host has, or that a site of `aula build --pre-narrate` has: the player reads it in the host
+/// data, or in the data of the page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct HostNarration {
     /// The voices of each video, by its id.
@@ -507,7 +552,7 @@ pub enum PlayerMessage {
     /// pauses.
     AulaNarrator {
         /// The id of a pre-narrator. `null`: the host does not know the times of what the person hears, because the
-        /// browser makes the voice or the person changed the pauses.
+        /// person changed the pauses.
         narrator: Option<String>,
     },
 }

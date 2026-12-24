@@ -34,6 +34,10 @@ export const BASE_PATH = "/videos/";
  * in packages/aula-cli/test/fixtures/offline-site (#958). */
 export const OFFLINE_SITE = here("site/offline");
 
+/** The project of `OFFLINE_SITE` with its speech in the site: `aula build --copy-cdn --pre-narrate`
+ * (pre-narrated.spec.ts). */
+export const PRE_NARRATED_SITE = here("site/pre-narrated");
+
 /** The site of the fixtures served with no isolation headers, as a static host serves it
  * (isolation.spec.ts, voices-site.spec.ts): its page registers the isolation service worker, or
  * shows the error screen when it cannot be isolated (#1315). */

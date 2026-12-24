@@ -1,8 +1,10 @@
-// The narration step of docs/contracts/build-play.md. The build gives the text of each sentence. Only narrate makes speech.
+// The narration step of docs/contracts/build-play.md: the text of each sentence of a site, and the speech of its
+// pre-narrators. `aula narrate` makes the speech for a host, and `aula build --pre-narrate` makes it for its own
+// site: the two differ only in who speaks and in where the speech is stored (ADR 63).
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import type { BuildCue, NarratorPick, SpeechKey } from "aula-engine/contract";
+import type { BuildCue, MissingSpeech, NarratorPick, SpeechKey } from "aula-engine/contract";
 import { Parsers } from "aula-engine/parsers";
 import { resolveChapters } from "@beff/aula";
 import {
@@ -125,6 +127,44 @@ export async function listCues(
 /** `sentence` with the lists of the engine's type. */
 const mutable = ({ words, plain }: SpeechKey["sentence"]): Sentence => ({ words: [...words], plain });
 
+/** The speech that the site of `listed` needs, each one time. */
+export async function siteSpeech(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  { language, picks, cues }: Listed,
+): Promise<MissingSpeech[]> {
+  const { tts } = await getEngineMemoized(capabilities);
+  return tts.siteSpeech(
+    language,
+    [...picks].map(([video, { preNarrators }]) => [video, [...preNarrators]]),
+    cues.map(({ video, sentences }) => [video, sentences.map(mutable)]),
+  );
+}
+
+/** The speech of `key` by the engine. The narrator of the CLI keeps it in the `aula-speech/` folder of the
+ * asset cache, and speaks only a sentence that is not there. */
+export const engineSpeech = (
+  capabilities: Capabilities<NarratorCapability>,
+  { voice, language, sentence }: SpeechKey,
+): Promise<SentenceSpeech> => capabilities.narrator.of(voice, language).speak(mutable(sentence));
+
+/** Calls `make`, which speaks a sentence and stores its speech, for each of `missing`: some at the same time. */
+export async function speakEach(
+  capabilities: Capabilities<LogCapability>,
+  missing: readonly MissingSpeech[],
+  make: (one: MissingSpeech) => Promise<unknown>,
+): Promise<void> {
+  let next = 0;
+  let done = 0;
+  const work = async (): Promise<void> => {
+    for (let at = next++; at < missing.length; at = next++) {
+      await make(missing[at] ?? fault("no sentence"));
+      done += 1;
+      capabilities.log.progress?.(`narrated ${String(done)}/${String(missing.length)} sentences`);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, missing.length) }, work));
+}
+
 export async function narrate(
   capabilities: NarrateCapabilities,
   file: string,
@@ -169,10 +209,11 @@ export async function narrate(
       return tts.speechWav(new Uint8Array(await spoken.arrayBuffer()));
     };
   /** The speech of `key`, as the catalogue says that a host prepares its voice. */
-  const speak = ({ voice, language, sentence }: SpeechKey): Promise<SentenceSpeech> => {
+  const speak = (key: SpeechKey): Promise<SentenceSpeech> => {
+    const { voice, language, sentence } = key;
     switch (catalogVoice(catalog, voice).prepare) {
       case "engine":
-        return capabilities.narrator.of(voice, language).speak(mutable(sentence));
+        return engineSpeech(capabilities, key);
       case "server": {
         const reference = capabilities.narrator.of(site.defaultVoice(language), language);
         return warpedSpeech(capabilities, mutable(sentence), sound(voice), reference);
@@ -181,16 +222,8 @@ export async function narrate(
         return fault(`aula narrate cannot prepare ${voice}`, "name a voice that the host prepares");
     }
   };
-  let next = 0;
-  let done = 0;
-  const work = async (): Promise<void> => {
-    for (let at = next++; at < missing.length; at = next++) {
-      const { key, hash } = missing[at] ?? fault("no sentence");
-      await capabilities.fs.writeFile(path.join(folder, hash), tts.speechBytes(await speak(key)));
-      done += 1;
-      capabilities.log.progress?.(`narrated ${String(done)}/${String(missing.length)} sentences`);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(AT_ONCE, missing.length) }, work));
-  capabilities.log.out(`aula narrate: ${String(done)} sentences`);
+  await speakEach(capabilities, missing, async ({ hash, key }) =>
+    capabilities.fs.writeFile(path.join(folder, hash), tts.speechBytes(await speak(key))),
+  );
+  capabilities.log.out(`aula narrate: ${String(missing.length)} sentences`);
 }

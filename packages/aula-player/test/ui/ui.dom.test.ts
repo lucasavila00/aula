@@ -7,7 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import { pageShell } from "../fixtures/page.ts";
-import { offeredNarrators, type PageHost } from "../../src/host-data.ts";
+import { offeredNarrators } from "../../src/host-data.ts";
 import { markup } from "../../src/markup.ts";
 import { PlayerControls } from "../../src/pages/settings.tsx";
 import { readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../../src/settings.ts";
@@ -694,14 +694,13 @@ test("'Use George' shows under the indicator while the player waits for a slow v
   slow?.click();
   expect(JSON.parse(store.entries.get(SETTINGS.narrator.key) ?? "null")).toEqual({ narrator: "aula/george" });
   // The player gets no voice for the button when George is not a voice of the video: one
-  // pre-narrator, and two in the card of aula-cloud, which has no live voices.
+  // pre-narrator, or two others.
   expect(page.defaultVoice()).toBe("aula/george");
   for (const voices of [["phonon/zoey"], ["phonon/zoey", "phonon/hugh"]]) {
     page.send({
       type: "offer narrators",
       initial: "phonon/zoey",
       prepared: voices,
-      voices,
       narrator: { _tag: "video" },
     });
     expect(page.defaultVoice()).toBeNull();
@@ -828,19 +827,17 @@ test("a site of aula build --copy-cdn lists only the voices it bundles in the di
   settingsButton().click();
   menuItem("narrator").click();
   expect(rows()).toEqual(["", "aula/george", "phonon/hugh"]);
-  // On aula-cloud, a voice that the host prepared is one row, in its group.
-  const voices = ["phonon/zoey", "aula/george", "phonon/hugh"];
-  const ui = open(fakeEdge(memory()), null, voices);
+  // With prepared speech, the dialog has only the prepared voices, each in its group.
+  const ui = open(fakeEdge(memory()), null, ["aula/george", "phonon/hugh"]);
   ui.send({
     type: "offer narrators",
     initial: "phonon/zoey",
     prepared: ["phonon/zoey", "aula/george"],
-    voices,
     narrator: { _tag: "video" },
   });
   settingsButton().click();
   menuItem("narrator").click();
-  expect(rows()).toEqual(["", "aula/george", "phonon/hugh", "phonon/zoey"]);
+  expect(rows()).toEqual(["", "aula/george", "phonon/zoey"]);
   expect(voiceRow("Use initial (Zoey)").getAttribute("data-voice")).toBe("");
   open(fakeEdge(memory()), null);
   settingsButton().click();
@@ -857,18 +854,14 @@ const rowShows = (): boolean => {
   return row != null && !row.hidden;
 };
 
-test("on aula-cloud, a video with one pre-narrator has no Narrator row and plays with that voice, not with the live voice that the browser kept; with two pre-narrators the row shows", async () => {
+test("on a page with prepared speech, a video with one pre-narrator has no Narrator row and plays with that voice, not with the voice that the browser kept; with two pre-narrators the row shows", () => {
   const zoey = "phonon/zoey";
-  const host: PageHost = {
-    app: "https://videos.example",
-    cdn: "https://media.example/aula-cdn/",
-    narration: {
-      speechFolder: "https://media.example/aula-speech/",
-      videos: {
-        one: { narrator: zoey, preNarrators: [zoey] },
-        two: { narrator: zoey, preNarrators: [zoey, "aula/george"] },
-        three: { narrator: zoey, preNarrators: [zoey, "aula/george"] },
-      },
+  const narration = {
+    speechFolder: "https://media.example/aula-speech/",
+    videos: {
+      one: { narrator: zoey, preNarrators: [zoey] },
+      two: { narrator: zoey, preNarrators: [zoey, "aula/george"] },
+      three: { narrator: zoey, preNarrators: [zoey, "aula/george"] },
     },
   };
   const store = memory();
@@ -876,29 +869,25 @@ test("on aula-cloud, a video with one pre-narrator has no Narrator row and plays
   const ui = open(fake, null);
   /** Opens `video`, as the app does. */
   const choose = (video: string): void => {
-    const offered = offeredNarrators(host, video, pageVoices("en"));
-    ui.send({ type: "offer narrators", ...offered, narrator: readSettings(store, offered.voices).narrator });
+    const offered = offeredNarrators(narration, video);
+    ui.send({ type: "offer narrators", ...offered, narrator: readSettings(store, offered.prepared).narrator });
     ui.send({ type: "video", name: video, theme: themeOf(zoey) });
   };
   choose("two");
   expect(rowShows()).toBe(true);
-  voiceRow("Hugh (male)").click();
-  fake.downloads[0]?.done();
-  await settled();
-  expect(voiceChoice(ui.state).picked).toBe("phonon/hugh");
+  voiceRow("George (male)").click();
+  expect(voiceChoice(ui.state).picked).toBe("aula/george");
   const kept = store.entries.get(SETTINGS.narrator.key);
-  expect(kept).toContain("phonon/hugh");
-  // A pick that still downloads when the viewer opens the next video.
-  voiceRow("Maeve (female)").click();
+  expect(kept).toContain("aula/george");
   choose("one");
-  expect(fake.downloads[1]?.signal.aborted).toBe(true);
+  expect(fake.downloads).toEqual([]);
   expect(rowShows()).toBe(false);
   expect(voiceChoice(ui.state)).toEqual({ picked: zoey, preNarrators: [zoey] });
   expect(store.entries.get(SETTINGS.narrator.key)).toBe(kept);
   // The kept voice is the setting again on a video that offers it.
   choose("three");
   expect(rowShows()).toBe(true);
-  expect(voiceChoice(ui.state).picked).toBe("phonon/hugh");
+  expect(voiceChoice(ui.state).picked).toBe("aula/george");
 });
 
 test("the Info row of the settings menu and Info of the player's context menu open the Info dialog with the name of the voice; Close and Escape close it", () => {
