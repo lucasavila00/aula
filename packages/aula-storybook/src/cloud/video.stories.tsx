@@ -9,8 +9,6 @@ import { screen, userEvent, within } from "storybook/test";
 
 import type { TextErrors } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { Video } from "../../../aula-cloud-client/src/pages.tsx";
-import { markup } from "../../../aula-player/src/markup.ts";
-import { uiStrings } from "../../../aula-player/src/ui-catalog/index.ts";
 
 import {
   videoAlone,
@@ -19,33 +17,13 @@ import {
   videoOfOpenDraft,
   videoOfPublic,
   videoOfPublishedDraft,
-  videoOfReader,
   videoTypical,
 } from "./fixtures.ts";
 import { video, videoLostSentence, videoManyComments, videoNoComment, videoOfDraft } from "../happy-path/data.ts";
 import { modeOf } from "../happy-path/overview.tsx";
 import { nextSentence, openComment, VideoPage } from "../happy-path/video-page.tsx";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
-
-/** Paints the player of the page in the frame, so the bar can be checked against it. */
-const paintPlayer = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-  const frame = canvasElement.querySelector("iframe");
-  const doc = frame?.contentDocument;
-  if (doc == null) return;
-  const owner = canvasElement.ownerDocument;
-  const styles = [...owner.querySelectorAll("link[rel=stylesheet], style")].map((node) => node.outerHTML).join("");
-  doc.open();
-  doc.write(
-    `<!doctype html><html lang="en" data-mode="${owner.documentElement.dataset["mode"] ?? ""}"><head>${styles}<style>body{margin:0}</style></head><body class="min-h-dvh bg-page-canvas font-ui text-page-fg">${markup(uiStrings("en"))}</body></html>`,
-  );
-  doc.close();
-  // The panel of the wide player: its right edge is 12 px from the edge of the page.
-  const side = doc.createElement("div");
-  side.className = "side wide:col-start-2 wide:row-start-1 wide:h-dvh wide:py-3 wide:pr-panel-right";
-  side.innerHTML =
-    '<div class="h-full bg-kumo-base p-4 wide:rounded-xl wide:border wide:border-page-fg-2/40">Chapters</div>';
-  doc.querySelector("main")?.append(side);
-};
+import { paintPlayer } from "./paint-player.ts";
 
 const meta = {
   title: "Cloud/Video",
@@ -124,9 +102,7 @@ export const NewThreadOpen = withComments(videoOfDraft, {
     await openComment(canvasElement);
   },
 });
-/** The video of a public project for a person with no sign-in: no comments, and the player fills the window. */
-export const Reader: Story = { args: videoOfReader, play: paintPlayer };
-/** The dialog **Share** of a project that is not public. */
+/** The dialog **Share** of a private project. */
 export const ShareOpen: Story = {
   args: videoTypical,
   play: async ({ canvasElement }) => {

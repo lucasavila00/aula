@@ -1,6 +1,6 @@
 //! The actions of persons and agents in the projects: the table `activity`, and the page that lists it.
 
-use aula_cloud_contract::{ActivityRow, Page, Platform};
+use aula_cloud_contract::{ActivityRow, Page, Platform, Visibility};
 use serde::{Deserialize, Serialize};
 use sqlx::{Result, SqliteConnection, SqliteExecutor};
 
@@ -78,7 +78,7 @@ pub enum Action {
         project: String,
         name: String,
         /// The new value.
-        public: bool,
+        visibility: Visibility,
     },
     DraftCreated(Draft),
     DraftPushed(Draft),
@@ -185,11 +185,12 @@ impl Action {
                 format!("changed the address of the project {name} from {was} to {became}")
             }
             Self::ProjectArchived { name, .. } => format!("archived the project {name}"),
-            Self::ProjectVisibilityChanged { name, public: true, .. } => {
-                format!("made the project {name} public")
-            }
-            Self::ProjectVisibilityChanged { name, public: false, .. } => {
-                format!("made the project {name} not public")
+            Self::ProjectVisibilityChanged { name, visibility, .. } => {
+                let became = match visibility {
+                    Visibility::Private => "private",
+                    Visibility::PublicUnlisted => "public, unlisted",
+                };
+                format!("made the project {name} {became}")
             }
             Self::DraftCreated(draft) => format!("created {}", draft.text()),
             Self::DraftPushed(draft) => format!("pushed to {}", draft.text()),

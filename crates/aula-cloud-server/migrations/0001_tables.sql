@@ -21,8 +21,16 @@ CREATE TABLE projects (
   -- NULL for a project that is not archived.
   archived_by TEXT REFERENCES people (id),
   archived_at TEXT,
-  -- 1: a person with no sign-in can watch the published videos (src/readers.rs).
-  public INTEGER NOT NULL DEFAULT 0 CHECK (public IN (0, 1))
+  -- Who can watch the published videos. 'public-unlisted': anyone with the link of one (src/strangers.rs).
+  visibility TEXT NOT NULL DEFAULT 'private' CHECK (visibility IN ('private', 'public-unlisted'))
+);
+
+-- The key in the link /v/<key> of a video. It never changes. It is not hashed: the page shows it again.
+CREATE TABLE video_keys (
+  project TEXT NOT NULL REFERENCES projects (id),
+  video TEXT NOT NULL,
+  key TEXT NOT NULL UNIQUE,
+  PRIMARY KEY (project, video)
 );
 
 CREATE TABLE project_addresses (

@@ -57,7 +57,17 @@ One row for each project. The list of the projects comes from this table.
 | `name` | `TEXT` | No | The name that people read. |
 | `archived_by` | `TEXT`, foreign key of `people` | Yes | The person who archived the project. It is null when the project is not archived. |
 | `archived_at` | `TEXT` | Yes | The time of the archive, ISO 8601. It is null when the project is not archived. |
-| `public` | `INTEGER` | No | `1`: a person with no sign-in can watch the published videos ([ADR 25](../adr/25-cloud-visibility.md#a-public-project)). `0`: only a signed-in person can. |
+| `visibility` | `TEXT` | No | `private`: only a signed-in person can watch. `public-unlisted`: anyone with the link of a published video can ([ADR 25](../adr/25-cloud-visibility.md#a-public-project)). |
+
+### `video_keys`
+
+One row for each video that has a [link for anyone](public-urls.md#video-links). The first person who opens the published video in the app while its project is public makes the row. A row never changes and is never deleted.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
+| `video` | `TEXT` | No | The id of the video. The primary key is `project` and `video`. |
+| `key` | `TEXT`, unique | No | `<key>` of the link. The page **Share** shows it again, so it is not a hash. |
 
 ### `project_addresses`
 

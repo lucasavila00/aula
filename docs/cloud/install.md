@@ -164,7 +164,7 @@ server {
 
 ### An install with a public project
 
-Anyone can watch the published videos of a public project, with no sign-in. The server has no limit for these requests. Put a proxy or a CDN with a rate limit by IP address in front of the two host names. The CDN must obey `Cache-Control` and keep the `Host` header.
+Anyone with the link of a published video of a public project can watch it, with no sign-in. The server has no limit for these requests. Put a proxy or a CDN with a rate limit by IP address in front of the two host names. The CDN must obey `Cache-Control` and keep the `Host` header.
 
 ## The speech server
 

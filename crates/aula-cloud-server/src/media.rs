@@ -20,9 +20,9 @@ use crate::files::Files;
 use crate::grants::{self, Access};
 use crate::making::mix_file;
 use crate::players;
-use crate::records::BuildId;
 use crate::server::Server;
-use crate::stored::{End, Site};
+use crate::stored::Site;
+use crate::strangers;
 
 /// The headers of a file for anyone: a page of another origin can read it.
 pub const OPEN: [(HeaderName, HeaderValue); 2] = [
@@ -32,6 +32,9 @@ pub const OPEN: [(HeaderName, HeaderValue); 2] = [
         HeaderValue::from_static("cross-origin"),
     ),
 ];
+/// No search engine lists the answers to a stranger.
+pub const UNLISTED: (HeaderName, HeaderValue) =
+    (HeaderName::from_static("x-robots-tag"), HeaderValue::from_static("noindex"));
 /// The bytes that an ETag cannot have.
 const QUOTED: &AsciiSet = &CONTROLS.add(b'"');
 
@@ -42,7 +45,11 @@ pub async fn answer(
     uri: Uri,
     headers: HeaderMap,
 ) -> Result<Response, Failure> {
-    let missing = || Ok(text(StatusCode::NOT_FOUND, "not found"));
+    if let Some(link) = uri.path().strip_prefix(strangers::LINKS) {
+        let mut answer = watched(&server, &headers, link).await?.unwrap_or_else(not_found);
+        put(&mut answer, [UNLISTED]);
+        return Ok(answer);
+    }
     let path = uri.path().trim_start_matches('/');
     if let Some((version, file)) =
         path.strip_prefix(PLAYER_FOLDER).and_then(|rest| rest.split_once('/'))
@@ -65,7 +72,7 @@ pub async fn answer(
         return Ok(answer);
     }
     let Some((id, file)) = path.strip_prefix("s/").and_then(|rest| rest.split_once('/')) else {
-        return missing();
+        return Ok(not_found());
     };
     let mut answer = if let Some(file) = file.strip_prefix(PLAYER_FOLDER) {
         match server.files.site(id)? {
@@ -84,12 +91,7 @@ pub async fn answer(
             }
         };
         match access {
-            Access::Signed => site(&server, &headers, id, file, true).await?,
-            Access::Public => {
-                let mut answer = site(&server, &headers, id, file, false).await?;
-                put(&mut answer, [OPEN[0].clone()]);
-                answer
-            }
+            Access::Open => site(&server, &headers, id, file, None).await?,
             Access::Granted(redirect) => redirect,
             Access::Denied => text(StatusCode::FORBIDDEN, denied),
             Access::Unavailable => text(StatusCode::SERVICE_UNAVAILABLE, server.try_again()),
@@ -99,6 +101,29 @@ pub async fn answer(
         put(&mut answer, OPEN);
     }
     Ok(answer)
+}
+
+fn not_found() -> Response {
+    text(StatusCode::NOT_FOUND, "not found")
+}
+
+/// The answer to `<key>/<site id>/<path>` for anyone, or `None` when it is closed.
+async fn watched(
+    server: &Server,
+    headers: &HeaderMap,
+    link: &str,
+) -> Result<Option<Response>, Failure> {
+    let mut parts = link.splitn(3, '/');
+    let (Some(key), Some(id), Some(path)) = (parts.next(), parts.next(), parts.next()) else {
+        return Ok(None);
+    };
+    let file = percent_decode_str(path).decode_utf8_lossy();
+    let Some(video) = server.opens_file(key, id, &file).await? else { return Ok(None) };
+    if let Some(file) = path.strip_prefix(PLAYER_FOLDER) {
+        let Some(site) = server.files.site(id)? else { return Ok(None) };
+        return player(server, headers, &site.aula, file).map(Some);
+    }
+    site(server, headers, id, path, Some(&video)).await.map(Some)
 }
 
 fn no_site() -> Response {
@@ -130,23 +155,21 @@ fn player(
     Ok(answer)
 }
 
-/// A file of the site `id`, its host data or its audio, for a browser that has access. `signed`: it has the key
-/// of a sign-in. If not, the site is open to anyone.
-///
-/// A sound opens on each site: its name is the SHA-256 of its bytes, so only who read the times of its video
-/// knows the name.
+/// A file of the site `id`, its host data or its audio, for a browser that has access. `only`: the one video that a
+/// stranger watches. `None`: a signed-in person asks, who can open each file.
 async fn site(
     server: &Server,
     headers: &HeaderMap,
     id: &str,
     path: &str,
-    signed: bool,
+    only: Option<&str>,
 ) -> Result<Response, Failure> {
     let Some(site) = server.files.site(id)? else { return Ok(no_site()) };
     let path = percent_decode_str(path).decode_utf8_lossy();
     if path == HOST_FILE {
-        return host_data(server, id, signed).await;
+        return host_data(server, id, only).await;
     }
+    let signed = only.is_none();
     let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, signed));
     if let Some(hash) = path.strip_prefix(MIX_FOLDER) {
         // The build made all sounds that its player asks for, in chunks.
@@ -180,26 +203,19 @@ async fn site(
     Ok(answer)
 }
 
-/// `aula-host.json`: what the player needs of its host. Only a signed-in person writes a comment.
-async fn host_data(server: &Server, id: &str, signed: bool) -> Result<Response, Failure> {
-    // A publish shares the site of its draft. The two results are the same.
-    let build = sqlx::query_scalar!(
-        r#"SELECT id AS "id: BuildId" FROM builds WHERE site = ? AND state = 'passed' LIMIT 1"#,
-        id
-    )
-    .fetch_optional(&server.database)
-    .await?;
-    let result = match build {
-        Some(build) => server.files.result(&build)?,
-        None => None,
-    };
-    let Some(End::Passed { said, .. }) = result.map(|result| result.end) else {
+/// `aula-host.json`: what the player needs of its host. For a stranger, it has the voices of the video `only`, and
+/// the page takes no comment.
+async fn host_data(server: &Server, id: &str, only: Option<&str>) -> Result<Response, Failure> {
+    let Some(mut said) = server.said_in(id).await? else {
         return Ok(text(StatusCode::NOT_FOUND, "this site has no passed narration"));
     };
+    if let Some(only) = only {
+        said.narrators.retain(|video, _| video == only);
+    }
     let data = HostData {
         app: server.settings.app.url.clone(),
         prebuilt: PrebuiltSite { videos: said.narrators, mix_folder: MIX_FOLDER.to_owned() },
-        comment: signed,
+        comment: only.is_none(),
     };
     let mut answer = serde_json::to_string(&data)?.into_response();
     put(

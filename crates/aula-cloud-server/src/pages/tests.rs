@@ -23,7 +23,7 @@ use crate::server::{Server, router};
 use crate::settings::{Limits, Origin, Settings, Sources};
 use crate::web_app::WebApp;
 
-mod readers;
+mod strangers;
 
 pub struct Install {
     pub server: Arc<Server>,
@@ -404,7 +404,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["connector"], "http://app.test/mcp");
     assert_eq!(props["bar"]["up"], json!({ "project": null, "href": "/" }));
     let head = json!({
-        "app": "http://app.test", "address": "finance", "name": "Finance course", "public": false,
+        "app": "http://app.test", "address": "finance", "name": "Finance course", "visibility": "private",
         "counts": { "playlists": 1, "videos": 1 }, "openDrafts": 1,
     });
     assert_eq!(props["project"], head);

@@ -983,11 +983,41 @@ pub fn site_files(
             });
         }
     }
-    let every: Vec<String> = files
+    let mut every: Vec<String> = files
         .iter()
         .map(|one| one.path.clone())
         .chain(pages.iter().map(|page| page.path.to_owned()))
         .collect();
+    // Each page of a host that follows the contract of aula-cloud plays one video, and a stranger can have the link
+    // of only that one: its site list is in the folder of the video, and names no other video.
+    let mut own_lists = BTreeMap::new();
+    if options.host != SiteHost::Static {
+        for video in series.iter().flat_map(|series| &series.videos) {
+            let folder = format!("{}/", video.id);
+            let list = json(&SiteList {
+                root: SiteRoot::Video,
+                title: video.title.clone(),
+                description: video.description.clone(),
+                series: vec![SiteListSeries {
+                    id: video.id.clone(),
+                    title: video.title.clone(),
+                    description: None,
+                    videos: vec![video.clone()],
+                }],
+                hosted: paths.hosted.clone(),
+                catalog: narration_catalog(),
+                files: every
+                    .iter()
+                    .filter(|path| path.starts_with(&folder) || page_files.contains(path))
+                    .cloned()
+                    .collect(),
+            });
+            let name = list_name(&list);
+            own_lists.insert(video.id.as_str(), format!("{}{name}", video.bundle));
+            files.push(file(format!("{folder}{name}"), SiteContent::Text(list)));
+            every.push(format!("{folder}{name}"));
+        }
+    }
     let list = json(&SiteList {
         root: source.root,
         title: source.title.clone(),
@@ -1006,6 +1036,8 @@ pub fn site_files(
     };
     files.push(file(data.list.as_str(), SiteContent::Text(list)));
     for one in pages {
+        let own = one.video.and_then(|video| own_lists.get(video));
+        let list = own.unwrap_or(&data.list).clone();
         let html = player_page(
             page,
             &PlayerPage {
@@ -1013,7 +1045,7 @@ pub fn site_files(
                 video: one.video.map(str::to_owned),
                 base: one.base.map(str::to_owned),
                 head: one.head,
-                data: data.clone(),
+                data: PlayerPageData { list, ..data.clone() },
             },
         )?;
         files.push(file(one.path, SiteContent::Text(html)));
@@ -1621,10 +1653,21 @@ mod tests {
         );
         for page in pages {
             let id = page.split('/').next().unwrap();
+            let other = if id == "next" { "start-here" } else { "next" };
             let host = format!(
                 "\"host\":{{\"kind\":\"cloud\",\"data\":\"aula-host.json\",\"video\":\"{id}\"}}}}"
             );
-            assert!(text(&site.files, page).contains(&host), "{page}");
+            let html = text(&site.files, page);
+            assert!(html.contains(&host), "{page}");
+            // Its site list is in the folder of the video. The two name no other video.
+            let list = html.split("{\"list\":\"").nth(1).unwrap().split('"').next().unwrap();
+            assert!(list.starts_with(&format!("{id}/site-")), "{list}");
+            let list = text(&site.files, list);
+            assert!(list.contains(&format!("\"{id}/index.html\"")), "{list}");
+            for text in [html, list] {
+                assert!(!text.contains(&format!("\"{other}")), "{text}");
+                assert!(!text.contains("Course"), "{text}");
+            }
         }
         let built = site.built;
         assert_eq!(built.root, SiteRoot::Library);

@@ -8,6 +8,7 @@ import type { BuildBuilt, SiteMix, VideoTimes } from "aula-engine/contract";
 import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
+import { wrongHashes } from "../fixtures/hashed-names.ts";
 import { aula, newCache, NO_PROGRAMS, repositoryIn, ROOT, temporary } from "./run.ts";
 
 const MIX = "site/aula-mix/";
@@ -136,6 +137,12 @@ test(
     );
     expect(voices.length).toBeGreaterThan(0);
     expect(files.filter((file) => voices.includes(file))).toEqual([]);
+    // Without those files too, the name of each file agrees with the files of the site (ADR 44).
+    const named = files.flatMap((file) =>
+      /-[0-9a-f]{8}\.\w+$/.test(file) ? [[file, copied.files.get(`site/${file}`) ?? Buffer.of()] as const] : [],
+    );
+    expect(named.length).toBeGreaterThan(40);
+    expect(await wrongHashes(new Map(named))).toEqual([]);
     const page = String(copied.files.get("site/index.html"));
     expect(page).not.toContain("data-aula-voice");
     expect(page).not.toContain('"live":');

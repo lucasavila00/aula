@@ -146,7 +146,7 @@ const platform = window as unknown as Platform;
 const app = await createApp(platform, {
   page: "lite",
   card: start.comment ? cardOf(window.parent) : null,
-  files: { files: () => files },
+  files: { files: () => files, voices: () => import("./narrator/live-voices.ts") },
   // A worker of the pool: the entry chunk `pool-worker` (vite.ts).
   worker: new URL(/* @vite-ignore */ AULA_FILE_POOL_WORKER, import.meta.url),
   // A classic `blob:` worker that imports the worker of the pool with `import()`. Chromium fails a

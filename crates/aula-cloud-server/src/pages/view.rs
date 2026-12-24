@@ -8,7 +8,7 @@ use std::sync::Arc;
 use aula_cloud_contract::{
     BuildRow, BuildState, Check, DraftState, Info, InfoVoices, ProjectHead, ProjectPath, Squashed,
     TabChapter, TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarUp, Video,
-    VideoLink,
+    VideoLink, Visibility,
 };
 use aula_contract::BuildVideo;
 use aula_git_server::{CommitId, Refs, Repository, Version};
@@ -18,21 +18,17 @@ use chrono::{DateTime, SecondsFormat, Utc};
 
 use super::drafts::state_of;
 use super::projects::{head_of, published};
-use super::{COMPONENT, WebApp, sign_in_link};
+use super::{COMPONENT, WebApp};
 use crate::projects::{Address, ProjectId, ProjectRow};
-use crate::readers::Asker;
 use crate::records::{Build, current};
 use crate::server::Server;
 use crate::sign_in::Person;
 use crate::stored::{BuildResult, End, Site};
 
-/// What a request reads first: who asks. `View` is for a signed-in person. `View<Option<Person>>` is for a page
-/// that a reader can open too (`readers.rs`): its `person` is `None` for a reader.
-pub struct View<P = Person> {
+/// What a request reads first: who asks.
+pub struct View {
     pub server: Arc<Server>,
-    pub person: P,
-    /// The link to sign in and come back.
-    sign_in: String,
+    pub person: Person,
 }
 
 /// Reads the disk or runs git. The other requests go on.
@@ -103,8 +99,7 @@ pub struct Project {
     /// The main address.
     pub address: Address,
     pub name: String,
-    /// Whether a reader can watch its published videos.
-    pub public: bool,
+    pub visibility: Visibility,
     pub refs: Refs,
     git: Repository,
 }
@@ -138,7 +133,7 @@ impl Project {
 fn bar_of(server: &Server, person: Option<&Person>, up: Option<TopBarUp>) -> TopBarData {
     let web_app = &server.web_app;
     TopBarData {
-        home: "/".to_owned(),
+        home: "/",
         up,
         draft: None,
         user: person.map(|person| person.email.clone()),
@@ -156,47 +151,22 @@ fn bar_of(server: &Server, person: Option<&Person>, up: Option<TopBarUp>) -> Top
     }
 }
 
-/// The level above a page below the list of the projects.
-fn projects() -> TopBarUp {
-    TopBarUp { project: None, href: "/".to_owned() }
+/// The top bar of a page below the list of the projects: a tab of a project, or an error.
+pub fn bar_below_projects(server: &Server, person: &Person) -> TopBarData {
+    bar_of(server, Some(person), Some(TopBarUp { project: None, href: "/".to_owned() }))
 }
 
-/// The top bar of an error. With no sign-in, it has `sign_in`, the link to sign in.
-pub fn bar_of_error(server: &Server, person: Option<&Person>, sign_in: String) -> TopBarData {
-    match person {
-        Some(_) => bar_of(server, person, Some(projects())),
-        None => TopBarData { sign_in: Some(sign_in), ..bar_of(server, None, None) },
-    }
+/// The top bar of a page for anyone: it names nothing of the install, and has the link to sign in.
+pub fn bar_of_stranger(server: &Server) -> TopBarData {
+    TopBarData { sign_in: Some("/login".to_owned()), ..bar_of(server, None, None) }
 }
 
 impl View {
     /// The view of the person who asks.
     pub async fn of(app: &WebApp, request: &Request) -> Result<Self, Reply> {
-        let person = app.person(request).await?;
-        Ok(Self { server: app.server.clone(), person, sign_in: sign_in_link(app, request) })
+        Ok(Self { server: app.server.clone(), person: app.person(request).await? })
     }
 
-    /// The top bar of a page of all the projects.
-    pub fn bar_of_home(&self) -> TopBarData {
-        bar_of(&self.server, Some(&self.person), None)
-    }
-
-    /// The head of a tab of a project.
-    pub async fn head_of(&self, project: &Project) -> Result<ProjectHead, Reply> {
-        let published = published(&self.server, project, Some(&self.person)).await?;
-        Ok(head_of(&self.server, project, &published, Some(&self.person)))
-    }
-}
-
-impl View<Option<Person>> {
-    /// The view of who asks for a page that a reader can open too.
-    pub async fn open(app: &WebApp, request: &Request) -> Result<Self, Reply> {
-        let person = app.asker(request).await?;
-        Ok(Self { server: app.server.clone(), person, sign_in: sign_in_link(app, request) })
-    }
-}
-
-impl<P: Asker> View<P> {
     /// The project that `address` opens, or the answer when there is none.
     pub async fn project(&self, address: &str) -> Result<Project, Reply> {
         let row = self.server.project_at(address).await?.filter(|row| !row.archived);
@@ -204,34 +174,32 @@ impl<P: Asker> View<P> {
         found.ok_or_else(|| missing(format!("there is no project {address}")))
     }
 
-    /// The top bar of a page of `project`, below `up`. A reader has the link to sign in, and `project` in the
-    /// place of the list of the projects.
-    fn bar(&self, project: &Project, up: Option<TopBarUp>) -> TopBarData {
-        let bar = bar_of(&self.server, self.person.person(), up);
-        if self.person.person().is_some() {
-            return bar;
-        }
-        let home = project_href(&project.address);
-        TopBarData { home, sign_in: Some(self.sign_in.clone()), ..bar }
+    /// The top bar of a page of all the projects.
+    pub fn bar_of_home(&self) -> TopBarData {
+        bar_of(&self.server, Some(&self.person), None)
     }
 
     /// The top bar of a tab of a project.
-    pub fn bar_of_project(&self, project: &Project) -> TopBarData {
-        self.bar(project, self.person.person().map(|_| projects()))
+    pub fn bar_of_project(&self) -> TopBarData {
+        bar_below_projects(&self.server, &self.person)
     }
 
     /// The top bar of a page below a project. `href` is the tab of the project that has the page.
     pub fn bar_in_project(&self, project: &Project, href: String) -> TopBarData {
-        self.bar(project, Some(TopBarUp { project: Some(project.name.clone()), href }))
+        let up = TopBarUp { project: Some(project.name.clone()), href };
+        bar_of(&self.server, Some(&self.person), Some(up))
     }
 
     /// The URL of the MCP server of the app.
     pub fn connector(&self) -> String {
         format!("{}/mcp", self.server.settings.app.url)
     }
-}
 
-impl View {
+    /// The head of a tab of a project.
+    pub async fn head_of(&self, project: &Project) -> Result<ProjectHead, Reply> {
+        Ok(head_of(&self.server, project, &published(&self.server, project).await?))
+    }
+
     /// The rows of the builds of a project. `versions` are those of the project.
     pub fn rows_of(project: &Project, builds: &[Build], versions: &[Version]) -> Vec<BuildRow> {
         let row = |build| Self::row_of(&project.address, &project.name, build, versions);
@@ -284,10 +252,10 @@ struct Passed {
 impl Server {
     /// A project with its git repository. It can be archived.
     pub fn open_project(&self, project: ProjectRow) -> io::Result<Option<Project>> {
-        let ProjectRow { id, address, name, public, .. } = project;
+        let ProjectRow { id, address, name, visibility, .. } = project;
         reading(|| {
             let Some(git) = self.repositories.read(id.repository())? else { return Ok(None) };
-            Ok(Some(Project { id, address, name, public, refs: git.refs()?, git }))
+            Ok(Some(Project { id, address, name, visibility, refs: git.refs()?, git }))
         })
     }
 

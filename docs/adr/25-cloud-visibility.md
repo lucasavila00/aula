@@ -1,39 +1,55 @@
 # ADR 25: Private and public projects, and a separate media origin
 
-Signing in to an install gives a person access to all its projects. A project is private: each link of it requires sign-in. An admin can make it [public](#a-public-project). Code mode changes which controls the app shows. It grants no permissions: the [level of the person](65-two-access-levels.md) does.
+Signing in to an install gives a person access to all its projects. A new project is private: each link of it requires sign-in. An admin can make it [public](#a-public-project). Code mode changes which controls the app shows. It grants no permissions: the [level of the person](65-two-access-levels.md) does.
 
 ## Two origins
 
 The app origin serves the web app, Git, MCP and video links. A video link opens an app page with a frame on the media origin. Repository JavaScript runs in that frame. Separating the origins keeps it outside the app's cookie and DOM while the address bar keeps the shareable app URL.
 
-The [media access checks](../../crates/aula-cloud-server/src/grants.rs) of a private site have two paths.
+The [media access checks](../../crates/aula-cloud-server/src/grants.rs) for a signed-in person have two paths.
 
 - The app issues a short-lived grant for one site. The media origin exchanges it once for a cookie scoped to that site and redirects to a URL without the grant. The cookie has no fixed end, so a page that stays open plays.
 - A chat card cannot use that cookie. The `watch` tool supplies a signed path for one site. That path can be used repeatedly for one hour.
 
 Each one is a key of a sign-in, and stops with it: [ADR 28](28-cloud-own-oauth-for-mcp.md#a-sign-in-and-its-keys) has the rule.
 
-The [media origin](../../crates/aula-cloud-server/src/media.rs) serves player packages and CDN assets publicly. They contain no project content. Private site files require authorization even when the caller knows the site id.
+The [media origin](../../crates/aula-cloud-server/src/media.rs) serves player packages and CDN assets publicly. They contain no project content. The files of a site require authorization even when the caller knows the site id.
 
 ## A public project
 
-A person with no sign-in, a *reader*, can watch the published videos of a public project. The setting is **Public**, in **⋯ → Settings** of the project. Only an [admin](65-two-access-levels.md) changes it, in the web app: an agent cannot open data to anyone through MCP. The server asks its database with each request, so a change works at the next one.
+**Visibility** of a project has two values. An [admin](65-two-access-levels.md) changes it in **⋯ → Settings**.
 
-A reader can open these, and nothing else:
+| Value | Who can watch |
+| --- | --- |
+| **Private** | Only people who sign in |
+| **Public, unlisted** | Anyone with the link of a published video, with no sign-in. Nothing lists the videos. |
+
+No MCP tool changes it: an agent cannot open data to anyone. The server asks its database with each request, so a change works at the next one.
+
+### The key
+
+The link of a public video is `<app>/v/<key>`. The key has 128 random bits, and each video of a project has its own. The key stays the same after a new version, a new address, and private and public again. A video with a new id has a new key.
+
+A person with one key does not learn that another video exists. So the link has no address of the project, and the page has no link to the project or to a playlist. The links with an address always need a sign-in.
+
+### What a key opens
 
 | What | Limit |
 | --- | --- |
-| The page of the project, of a playlist and of a video | Only the published version, at its link with no commit |
-| A thumbnail | Only one that the published version names |
-| The site of a version | Each published version, so that a person who watches continues during a publish |
+| The page `<app>/v/<key>` | The title, the description and the player of the video in the published version |
+| The files `<media>/v/<key>/<site id>/…` | The folder of the video, its sounds, its host data and the files of the player |
 
-- One function decides it: `Server::opens` of [`readers.rs`](../../crates/aula-cloud-server/src/readers.rs). What it does not name is closed.
-- The data of these pages has no comment, no thread, no draft, no commit and no person.
-- A reader can call no action. Their request writes nothing and starts no build.
-- For all else, a reader gets the answer of a project that does not exist: the sign-in. So does a project that is private or archived.
-- The media origin gives an open site with no key. It sets no cookie. A signed-in person still has the key of their sign-in there: only then has the player its comment button.
+- [`strangers.rs`](../../crates/aula-cloud-server/src/strangers.rs) decides it: `Server::opens` for the page and `Server::opens_file` for a file. What they do not name is closed.
+- `aula build` writes a site list for each video, because the site list of the repository names all videos.
+- The id of the site is in the URL of a file, so a person who watches during a publish continues in the same version. The id opens nothing with no key.
+- An unknown key, a private project, an archived project and a video that is not in the published version get the same `404`.
+- The page has no comment, thread, draft, commit or person. A request with a key writes nothing and starts no build.
+- Each answer has `X-Robots-Tag: noindex`.
 
-A copy of a file can stay in a browser or in a CDN after a project is private again.
+### Limits
+
+- A person can send the link to other people. To close it, make the project private.
+- A copy of a file can stay in a browser or in a CDN after a project is private again.
 
 ## Archive
 

@@ -7,7 +7,11 @@
 //!
 //! `Server::project_at` gives the project of an address from outside. Nothing else reads an address.
 
+use aula_cloud_contract::Visibility;
 use aula_git_server::{RepositoryId, is_name};
+use serde::Deserialize as _;
+use serde::de::IntoDeserializer as _;
+use serde::de::value::{Error as WrongVisibility, StrDeserializer};
 use sqlx::encode::IsNull;
 use sqlx::error::BoxDynError;
 use sqlx::sqlite::{SqliteArgumentsBuffer, SqliteTypeInfo, SqliteValueRef};
@@ -98,8 +102,37 @@ pub struct ProjectRow {
     /// What people read.
     pub name: String,
     pub archived: bool,
-    /// Whether a person with no sign-in can watch its published videos (`readers.rs`).
-    pub public: bool,
+    pub visibility: Visibility,
+}
+
+/// The column `visibility` of `projects`: the text of a `Visibility`.
+struct VisibilityColumn(Visibility);
+
+impl Type<Sqlite> for VisibilityColumn {
+    fn type_info() -> SqliteTypeInfo {
+        <str as Type<Sqlite>>::type_info()
+    }
+}
+
+impl<'r> Decode<'r, Sqlite> for VisibilityColumn {
+    fn decode(value: SqliteValueRef<'r>) -> Result<Self, BoxDynError> {
+        let text = <&str as Decode<Sqlite>>::decode(value)?.into_deserializer();
+        Ok(Self(Visibility::deserialize::<StrDeserializer<WrongVisibility>>(text)?))
+    }
+}
+
+impl From<VisibilityColumn> for Visibility {
+    fn from(column: VisibilityColumn) -> Self {
+        column.0
+    }
+}
+
+/// The text of the column `visibility`.
+const fn column(visibility: Visibility) -> &'static str {
+    match visibility {
+        Visibility::Private => "private",
+        Visibility::PublicUnlisted => "public-unlisted",
+    }
 }
 
 impl Server {
@@ -109,7 +142,7 @@ impl Server {
         sqlx::query_as!(
             ProjectRow,
             r#"SELECT projects.id AS "id: ProjectId", main.address AS "address: Address", projects.name,
-                 projects.archived_at IS NOT NULL AS "archived: bool", projects.public AS "public: bool"
+                 projects.archived_at IS NOT NULL AS "archived: bool", projects.visibility AS "visibility: VisibilityColumn"
                FROM project_addresses asked JOIN projects ON projects.id = asked.project
                  JOIN project_addresses main ON main.project = projects.id AND main.main = 1
                WHERE asked.address = ?"#,
@@ -124,7 +157,7 @@ impl Server {
         sqlx::query_as!(
             ProjectRow,
             r#"SELECT projects.id AS "id: ProjectId", main.address AS "address: Address", projects.name,
-                 FALSE AS "archived: bool", projects.public AS "public: bool"
+                 FALSE AS "archived: bool", projects.visibility AS "visibility: VisibilityColumn"
                FROM projects JOIN project_addresses main ON main.project = projects.id AND main.main = 1
                WHERE projects.archived_at IS NULL ORDER BY main.address COLLATE NOCASE, main.address"#
         )
@@ -231,24 +264,38 @@ impl Server {
         Ok(true)
     }
 
-    /// Makes a project public, or not public.
-    pub async fn set_public(
+    /// The project and the video of the key `key` of a link. The project can be archived or private.
+    pub async fn project_of_key(&self, key: &str) -> Result<Option<(ProjectRow, String)>> {
+        let found = sqlx::query!(
+            r#"SELECT video_keys.video, main.address FROM video_keys
+                 JOIN project_addresses main ON main.project = video_keys.project AND main.main = 1
+               WHERE video_keys.key = ?"#,
+            key,
+        );
+        let Some(found) = found.fetch_optional(&self.database).await? else { return Ok(None) };
+        Ok(self.project_at(&found.address).await?.map(|project| (project, found.video)))
+    }
+
+    /// Sets who can watch the published videos of a project.
+    pub async fn set_visibility(
         &self,
         id: &ProjectId,
-        public: bool,
+        visibility: Visibility,
         by: &Allowed,
     ) -> Result<(), Failure> {
         let mut change = self.database.begin().await?;
+        let became = column(visibility);
         let changed = sqlx::query!(
-            "UPDATE projects SET public = ?1 WHERE id = ?2 AND public <> ?1 RETURNING name",
-            public,
+            "UPDATE projects SET visibility = ?1 WHERE id = ?2 AND visibility <> ?1 RETURNING name",
+            became,
             id,
         )
         .fetch_optional(&mut *change)
         .await?;
         if let Some(changed) = changed {
             let project = id.key().to_owned();
-            let action = Action::ProjectVisibilityChanged { project, name: changed.name, public };
+            let action =
+                Action::ProjectVisibilityChanged { project, name: changed.name, visibility };
             record(&mut change, Actor::web(&by.person), &action).await?;
         }
         change.commit().await?;
