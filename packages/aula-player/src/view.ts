@@ -652,7 +652,7 @@ export class Page implements View {
         // the clip.
         const picture = "min(100cqh, 100cqw / (var(--aula-ratio)))";
         const box = this.document.createElement("div");
-        box.style.cssText = `position:absolute;left:0;width:100%;top:calc(50cqh - ${picture} / 2);height:calc(${picture} * ${String(1 - NOTICE_BAND_SHARE)});background:${clip.background}`;
+        box.style.cssText = `position:absolute;left:calc(50cqw - ${picture} * var(--aula-ratio) / 2);width:calc(${picture} * var(--aula-ratio));top:calc(50cqh - ${picture} / 2);height:calc(${picture} * ${String(1 - NOTICE_BAND_SHARE)});background:${clip.background}`;
         box.append(...pictures);
         element.classList.add("[container-type:size]");
         element.append(box);

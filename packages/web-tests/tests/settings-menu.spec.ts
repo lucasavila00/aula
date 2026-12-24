@@ -244,6 +244,31 @@ test("the page shows in the browser's mode, and the Appearance row picks Light o
   await expect.poll(() => themeColors(page)).toEqual({ accent: "rgb(11, 87, 208)", stage: "rgb(15, 19, 24)" });
 });
 
+// The canvas of the picture fills the player, which is wider than the picture on a phone held
+// sideways and in full screen. The bars are transparent there: the dark player box shows (#2823).
+test("the bars beside a light picture are dark", async () => {
+  await page.setViewportSize({ width: 900, height: 360 });
+  await page.goto("/light-theme/");
+  await ready(page);
+  const pixels = (): Promise<{ bars: number[][]; middle: number[] }> =>
+    page.locator("canvas.frame").evaluate((canvas) => {
+      const copy = document.createElement("canvas").getContext("2d");
+      if (!(canvas instanceof HTMLCanvasElement) || !copy) return { bars: [], middle: [] };
+      copy.canvas.width = canvas.width;
+      copy.canvas.height = canvas.height;
+      copy.drawImage(canvas, 0, 0);
+      const at = (x: number): number[] => [...copy.getImageData(x, 20, 1, 1).data];
+      return { bars: [at(4), at(canvas.width - 5)], middle: at(canvas.width / 2) };
+    });
+  await expect.poll(pixels).toEqual({
+    bars: [
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    middle: [246, 241, 231, 255],
+  });
+});
+
 // The splash paints in the mode of the page before the app's script runs (#1214): the browser's
 // mode, else the viewer's kept mode. The scripts of the app do not load here, so only the inline
 // script of the HTML sets the mode.

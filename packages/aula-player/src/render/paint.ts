@@ -222,6 +222,24 @@ function picture<P extends PathLike, I>(
   context.drawImage(scratch.image, 0, 0, bw, bh, x0, y0, bw, bh);
 }
 
+/** Clears the bars that `fit` leaves beside, or above and below, the picture: the canvas is
+ * transparent there, and the dark box of the player shows. A bar is in whole pixels, so the edge of
+ * a picture that fills the canvas stays. */
+export function clearBars<P extends PathLike, I>(context: ContextLike<P, I>, fit: Fit): void {
+  const { width, height } = fit;
+  const x = Math.floor(fit.x);
+  const y = Math.floor(fit.y);
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  if (x > 0) {
+    context.clearRect(0, 0, x, height);
+    context.clearRect(width - x, 0, x, height);
+  }
+  if (y > 0) {
+    context.clearRect(0, 0, width, y);
+    context.clearRect(0, height - y, width, y);
+  }
+}
+
 /** Paints `frame` of `scene` on `context` at `fit`, with `tools`. */
 export function paint<P extends PathLike, I>(
   context: ContextLike<P, I>,
