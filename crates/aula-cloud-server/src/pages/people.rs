@@ -1,0 +1,19 @@
+//! The page of the people: each person who signed in, with their level.
+
+use aula_cloud_contract::PeopleProps;
+use aula_inertia::{Reply, Request, failure};
+use axum::http::StatusCode;
+
+use super::WebApp;
+use super::view::View;
+
+pub async fn people(app: WebApp, request: Request, (): (), (): ()) -> Result<PeopleProps, Reply> {
+    people_page(&View::of(&app, &request).await?, None).await
+}
+
+/// The page at `cursor` of the people.
+pub async fn people_page(view: &View, cursor: Option<&str>) -> Result<PeopleProps, Reply> {
+    let people = view.server.people(cursor).await?;
+    let people = people.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
+    Ok(PeopleProps { bar: view.bar_of_home(), people })
+}

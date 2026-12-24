@@ -6,7 +6,7 @@ import { Link } from "aula-inertia/react";
 import { Playlist, type PlaylistStrings } from "aula-ui/playlist";
 import { useState } from "react";
 
-import type { ProjectCounts as Counts, ProjectRow } from "./generated/contract.ts";
+import type { ProjectCounts as Counts, ProjectRow, TopBarData } from "./generated/contract.ts";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { LostComments } from "./comments.tsx";
@@ -27,16 +27,19 @@ export const PLAYLIST_STRINGS: PlaylistStrings = {
   chaptersCount: (count) => plural(count, "chapter", "chapters"),
 };
 
-/** The menu of a project: Rename, then Archive, each with its dialog. */
+/** The menu of a project: Rename, then Archive, each with its dialog. Archive is only for an admin. */
 export function ProjectMenu({
   capabilities,
   app,
+  level,
   address,
   name,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
   /** The origin of the app. */
   app: string;
+  /** The level of the signed-in person. */
+  level: TopBarData["level"];
   address: string;
   name: string;
 }) {
@@ -45,9 +48,19 @@ export function ProjectMenu({
     <>
       <MoreMenu name={name}>
         <DropdownMenu.Item onClick={() => setDialog("rename")}>Rename</DropdownMenu.Item>
-        <DropdownMenu.Item variant="danger" onClick={() => setDialog("archive")}>
-          Archive
-        </DropdownMenu.Item>
+        {level === "admin" ? (
+          <DropdownMenu.Item variant="danger" onClick={() => setDialog("archive")}>
+            Archive
+          </DropdownMenu.Item>
+        ) : (
+          // The gray of the first line says that the item is disabled: the reason stays easy to read.
+          <DropdownMenu.Item disabled className="data-disabled:opacity-100">
+            <span className="flex flex-col">
+              <span className="opacity-50">Archive</span>
+              <span className="text-[12px] leading-4 text-kumo-subtle">Only an admin can archive a project.</span>
+            </span>
+          </DropdownMenu.Item>
+        )}
       </MoreMenu>
       <RenameProjectDialog
         capabilities={capabilities}
@@ -179,6 +192,7 @@ export function PlaylistRows({
 export function ProjectPanel({
   capabilities,
   app,
+  level,
   codeMode,
   openDrafts,
   ...project
@@ -186,6 +200,8 @@ export function ProjectPanel({
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   /** The origin of the app. */
   readonly app: string;
+  /** The level of the signed-in person. */
+  readonly level: TopBarData["level"];
   readonly codeMode: boolean;
 }) {
   const { address, name, kind, series } = project;
@@ -210,7 +226,7 @@ export function ProjectPanel({
           <ProjectCounts codeMode={codeMode} address={address} counts={counts} />
         </div>
         <DraftsLink capabilities={capabilities} address={address} openDrafts={openDrafts} />
-        <ProjectMenu capabilities={capabilities} app={app} address={address} name={name} />
+        <ProjectMenu capabilities={capabilities} app={app} level={level} address={address} name={name} />
       </div>
       {series.length > 0 && (
         <div className="border-t border-kumo-interact">

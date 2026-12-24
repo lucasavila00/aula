@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM sign_ins\n           WHERE person IN (SELECT id FROM people WHERE subject = ?) AND id IN (SELECT id FROM oauth_grants WHERE client = ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "c183e9dd88b5b21c15d6f9c98563c032336e84910982c8122ff7abaa8291901a"
+}

@@ -1,5 +1,5 @@
-//! What the pages read of the database: the builds, the names of the drafts and the
-//! preferences. `docs/contracts/stored-data.md` says what each column means.
+//! What the pages read of the database: the builds and the names of the
+//! drafts. `docs/contracts/stored-data.md` says what each column means.
 //!
 //! The newest build that passed is the current build of its commit: its site is the link of the commit.
 
@@ -16,6 +16,7 @@ use sqlx::{Decode, Result, Sqlite, Type};
 
 use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
+use crate::people::PersonId;
 use crate::projects::{Address, ProjectId};
 use crate::server::Server;
 
@@ -195,22 +196,13 @@ impl Server {
         Ok(name.filter(|name| !name.is_empty()).unwrap_or_else(|| branch.to_owned()))
     }
 
-    /// Whether a person turned on code mode.
-    pub async fn code_mode(&self, user: &str) -> Result<bool> {
-        let mode =
-            sqlx::query_scalar!(r#"SELECT code_mode FROM preferences WHERE "user" = ?"#, user)
-                .fetch_optional(&self.database)
-                .await?;
-        Ok(mode == Some(1))
-    }
-
     /// Changes the name of a draft. `name` is one line (`clean_name`).
     pub async fn rename_draft(
         &self,
         project: &ProjectId,
         branch: &str,
         name: &str,
-        person: &str,
+        person: &PersonId,
     ) -> Result<(), Failure> {
         // It reads before it writes: no other write can come between the two.
         let mut change = self.database.begin_with("BEGIN IMMEDIATE").await?;
@@ -235,19 +227,6 @@ impl Server {
             record(&mut change, Actor::web(person), &action).await?;
         }
         change.commit().await?;
-        Ok(())
-    }
-
-    /// Turns the code mode of a person on or off.
-    pub async fn set_code_mode(&self, user: &str, on: bool) -> Result<()> {
-        sqlx::query!(
-            r#"INSERT INTO preferences ("user", code_mode) VALUES (?, ?)
-               ON CONFLICT ("user") DO UPDATE SET code_mode = excluded.code_mode"#,
-            user,
-            on,
-        )
-        .execute(&self.database)
-        .await?;
         Ok(())
     }
 }

@@ -16,6 +16,7 @@ use tower::ServiceExt as _;
 use url::Url;
 
 use crate::activity::Actor;
+use crate::people::PersonId;
 use crate::projects::{Address, ProjectId};
 use crate::records::BuildId;
 use crate::server::{Server, router};
@@ -28,6 +29,11 @@ pub struct Install {
 }
 
 const ANA: &str = "ana@example.com";
+
+/// The id of Ana. A test names a person by a word.
+pub fn ana() -> PersonId {
+    PersonId::of("ana".to_owned())
+}
 
 impl Install {
     async fn new() -> Self {
@@ -60,6 +66,7 @@ impl Install {
             issuer: "http://issuer.test".to_owned(),
             client_id: "aula".to_owned(),
             client_secret: "secret".to_owned(),
+            forced_admin: ANA.to_owned(),
             database: data.join("aula-cloud.sqlite"),
             repositories: data.join("repositories"),
             data,
@@ -76,34 +83,37 @@ impl Install {
         };
         change(&mut settings);
         let server = Server::open(settings, web_app).await.unwrap();
-        let id = format!("{:x}", Sha256::digest("ana"));
-        // The issuer said yes at a later time than the test: nobody asks it.
-        sqlx::query(
-            r#"INSERT INTO sign_ins (subject, "user", email, name, upstream, confirmed_at, cookie)
-                 VALUES ('ana', ?, ?, 'Ana', '', ?, ?)"#,
-        )
-        .bind(ANA)
-        .bind(ANA)
-        .bind(9_000_000_000_i64)
-        .bind(id)
-        .execute(&server.database)
-        .await
-        .unwrap();
-        Self { server, folder }
+        let install = Self { server, folder };
+        install.sign_in("ana").await;
+        install
     }
 
     async fn sql(&self, text: &'static str) {
         sqlx::raw_sql(text).execute(&self.server.database).await.unwrap();
     }
 
+    /// Signs in a browser of a new person, with the cookie `name`. The issuer said yes at a later time than
+    /// the test: nobody asks it.
+    async fn sign_in(&self, name: &str) {
+        let id = format!("{:x}", Sha256::digest(name));
+        let rows = format!(
+            "INSERT INTO people (id, subject, email) VALUES ('{name}', '{name}', '{name}@example.com');
+             INSERT INTO sign_ins (person, upstream, confirmed_at, cookie)
+               VALUES ('{name}', '', 9000000000, '{id}');"
+        );
+        let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
+        rows.execute(&self.server.database).await.unwrap();
+    }
+
     /// Signs in the MCP clients of Ana and Bruno, with the tokens `ana` and `bruno`.
     async fn agent(&self) {
         for (sign_in, name) in [(2, "ana"), (3, "bruno")] {
             let id = format!("{:x}", Sha256::digest(name));
-            let email = format!("{name}@example.com");
             let rows = format!(
-                r#"INSERT INTO sign_ins (id, subject, "user", email, name, upstream, confirmed_at)
-                     VALUES ({sign_in}, '{name}', '{email}', '{email}', '{name}', '', 9000000000);
+                r#"INSERT INTO people (id, subject, email)
+                     VALUES ('{name}', '{name}', '{name}@example.com') ON CONFLICT DO NOTHING;
+                   INSERT INTO sign_ins (id, person, upstream, confirmed_at)
+                     VALUES ({sign_in}, '{name}', '', 9000000000);
                    INSERT INTO oauth_grants (id, client, redirect_uri, scope, code, code_used, code_ends)
                      VALUES ({sign_in}, 'chat', '', '', '{name}', 1, 0);
                    INSERT INTO oauth_tokens (id, "grant", expires_at)
@@ -136,7 +146,7 @@ impl Install {
 
     async fn create(&self, address: &str) -> bool {
         self.server
-            .create_project(&Address::parse(address).unwrap(), address, Actor::web(ANA))
+            .create_project(&Address::parse(address).unwrap(), address, Actor::web(&ana()))
             .await
             .unwrap()
     }
@@ -242,11 +252,14 @@ impl Install {
 
     /// The component and the props of the page at `path`.
     async fn page(&self, path: &str) -> (String, Value) {
-        let headers = [
-            ("cookie", "aula-session=ana"),
-            ("x-inertia", "true"),
-            ("x-inertia-version", "1.10.0"),
-        ];
+        self.page_of("ana", path).await
+    }
+
+    /// The component and the props of the page at `path`, for the person with the cookie `session`.
+    async fn page_of(&self, session: &str, path: &str) -> (String, Value) {
+        let cookie = format!("aula-session={session}");
+        let headers =
+            [("cookie", cookie.as_str()), ("x-inertia", "true"), ("x-inertia-version", "1.10.0")];
         let answer = self.send(path, &headers).await;
         let body = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
         let mut page: Value = serde_json::from_slice(&body)
@@ -256,10 +269,15 @@ impl Install {
 
     /// The answer to the action at `path`: its status, and the link to go to, or the page.
     async fn act(&self, path: &str, body: Value) -> (StatusCode, Value) {
+        self.act_of("ana", path, body).await
+    }
+
+    /// The answer to the action at `path` of the person with the cookie `session`.
+    async fn act_of(&self, session: &str, path: &str, body: Value) -> (StatusCode, Value) {
         let request = Request::post(format!("/actions/{path}"))
             .header(header::HOST, "app.test")
             .header(header::ORIGIN, "http://app.test")
-            .header(header::COOKIE, "aula-session=ana")
+            .header(header::COOKIE, format!("aula-session={session}"))
             .header(header::CONTENT_TYPE, "application/json")
             .header("x-inertia", "true")
             .body(Body::from(body.to_string()))
@@ -1562,9 +1580,10 @@ async fn an_address_has_one_project() {
     assert!(install.create("one").await && install.create("two").await);
     let (one, two) = (install.id("one").await, install.id("two").await);
     let new = Address::parse("new").unwrap();
+    let person = ana();
     let renamed = tokio::join!(
-        install.server.rename_project(&one, "One", &new, ANA),
-        install.server.rename_project(&two, "Two", &new, ANA),
+        install.server.rename_project(&one, "One", &new, &person),
+        install.server.rename_project(&two, "Two", &new, &person),
     );
     let (one, two) = (renamed.0.unwrap(), renamed.1.unwrap());
     assert!(one != two);
@@ -1693,4 +1712,64 @@ async fn the_health_of_the_server() {
     let data = &install.server.settings.data;
     fs::rename(data, install.folder.path().join("gone")).unwrap();
     assert_eq!(health("10.1.2.3:8787").await, StatusCode::SERVICE_UNAVAILABLE);
+}
+
+/// Ana is the forced admin. Bruno signed in with the level `write`, and his browser stays the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_admin_archives_a_project_and_changes_a_level() {
+    let install = Install::new().await;
+    for address in ["finance", "money"] {
+        assert!(install.create(address).await);
+    }
+    install.sign_in("bruno").await;
+    let ana = json!({ "id": "ana", "email": ANA, "level": "admin", "forced": true });
+    let bruno = |level: &str| json!({ "id": "bruno", "email": "bruno@example.com", "level": level, "forced": false });
+    let set = |person: &str, level: &str| json!({ "person": person, "level": level });
+    let refused = |(status, page): (StatusCode, Value), why: &str| {
+        assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &json!(why)));
+    };
+
+    let (component, props) = install.page_of("bruno", "/people").await;
+    assert_eq!((&*component, &props["bar"]["level"]), ("People", &json!("write")));
+    assert_eq!(props["people"]["items"], json!([ana, bruno("write")]));
+    let no_archive = "Only an admin can archive a project.";
+    let finance = json!({ "address": "finance" });
+    refused(install.act_of("bruno", "project/archive", finance.clone()).await, no_archive);
+    let no_level = "Only an admin can change the level of a person.";
+    refused(install.act_of("bruno", "people/level", set("bruno", "admin")).await, no_level);
+
+    // Nobody changes the level of the forced admin.
+    let forced = "The server sets the level of this person (FORCED_ADMIN_EMAIL).";
+    refused(install.act("people/level", set("ana", "write")).await, forced);
+    assert_eq!(install.act("people/level", set("carla", "admin")).await.0, StatusCode::NOT_FOUND);
+
+    // A change works at the next request of the person.
+    let (status, page) = install.act("people/level", set("bruno", "admin")).await;
+    assert_eq!((status, &page["url"]), (StatusCode::OK, &json!("/people")));
+    assert_eq!(page["props"]["people"]["items"], json!([ana, bruno("admin")]));
+    let archived = install.act_of("bruno", "project/archive", finance).await;
+    assert_eq!(archived, (StatusCode::SEE_OTHER, json!("/")));
+    let by: String = sqlx::query_scalar("SELECT archived_by FROM projects WHERE name = 'finance'")
+        .fetch_one(&install.server.database)
+        .await
+        .unwrap();
+    assert_eq!(by, "bruno");
+
+    // An admin changes their own level.
+    let (_, page) = install.act_of("bruno", "people/level", set("bruno", "write")).await;
+    assert_eq!(page["props"]["bar"]["level"], "write");
+    let money = json!({ "address": "money" });
+    refused(install.act_of("bruno", "project/archive", money).await, no_archive);
+
+    // The answer has the page of the list with the person.
+    for at in 0..9 {
+        install.sign_in(&format!("person-{at}")).await;
+    }
+    let (_, page) = install.act("people/level", set("person-8", "admin")).await;
+    let people = &page["props"]["people"];
+    assert_eq!((&people["start"], &people["total"]), (&json!(10), &json!(11)));
+    assert_eq!(people["items"][0]["level"], "admin");
+    let back = json!({ "cursor": people["previousCursor"] });
+    let (_, page) = install.act("people/show", back).await;
+    assert_eq!(page["props"]["people"]["items"][0], ana);
 }

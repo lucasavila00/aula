@@ -7,6 +7,7 @@ import { screen, userEvent, within } from "storybook/test";
 import {
   Branch,
   Branches,
+  People as PeoplePage,
   Playlist as PlaylistPage,
   History as HistoryPage,
   Project as ProjectPage,
@@ -34,6 +35,7 @@ import {
   video,
 } from "./data.ts";
 import { modeOf, Overview as Steps } from "./overview.tsx";
+import { people } from "./people.ts";
 import { PROJECT_NAME } from "./team.ts";
 import { nextSentence, openComment, VideoPage } from "./video-page.tsx";
 
@@ -68,6 +70,7 @@ export const Overview: Story = {
         History,
         Version,
         Activity,
+        People,
         VideoCard,
         VideoCardComment,
         CodeMode,
@@ -156,6 +159,10 @@ export const Version = {
 export const Activity = {
   name: "Activity",
   render: () => <ActivityPage from={0} />,
+} satisfies Story;
+export const People = {
+  name: "People",
+  render: () => <PageStory component={PeoplePage} name="People" props={{ ...people, ...bag }} />,
 } satisfies Story;
 export const VideoCard = {
   name: "Video card in the chat",

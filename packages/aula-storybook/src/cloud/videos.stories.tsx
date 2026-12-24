@@ -8,7 +8,13 @@ import type { ProjectErrors } from "../../../aula-cloud-client/src/generated/con
 import { Videos } from "../../../aula-cloud-client/src/pages.tsx";
 import { home } from "../happy-path/data.ts";
 
-import { videosCodeModeOff, videosEmptyWriter, videosOneWriter, videosTypicalWriter } from "./fixtures.ts";
+import {
+  videosCodeModeOff,
+  videosEmptyWriter,
+  videosOneWriter,
+  videosTypicalWriter,
+  videosWriteLevel,
+} from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
@@ -74,6 +80,8 @@ const openMenu = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
 };
 /** The menu of a project: Rename, then Archive. */
 export const MenuOpen: Story = { args: videosTypicalWriter, play: openMenu };
+/** The menu for a person with the level `write`: Archive is disabled. */
+export const MenuOpenWrite: Story = { args: videosWriteLevel, play: openMenu };
 const openRename: NonNullable<Story["play"]> = async (context) => {
   await openMenu(context);
   await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));

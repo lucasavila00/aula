@@ -101,7 +101,12 @@ impl Host for People {
             Some("unknown") => return Access::Unknown(DOWN.to_owned()),
             _ => return Access::Expired,
         };
-        Access::Granted { repository, email: email.to_owned(), permission }
+        Access::Granted {
+            repository,
+            person: email.to_owned(),
+            email: email.to_owned(),
+            permission,
+        }
     }
 
     /// The name of a draft is its branch in capital letters.
@@ -944,24 +949,6 @@ fn publish_makes_versions() {
     );
     assert_eq!(site.at("refs/archive/ana/third/published-2"), Some(third));
 
-    // A session with no email.
-    let fourth = ana.draft("subject", &["ana/third"]);
-    let published = site
-        .repositories
-        .publish(
-            &finance(),
-            &Publish {
-                draft: "subject",
-                commit: &id(&fourth),
-                base: Some(&id(&two)),
-                title: "Subject",
-                published_by: "user-7",
-                aula: "0.48.0",
-            },
-        )
-        .unwrap();
-    let three = published.commit.to_string();
-    assert_eq!(show("%an <%ae>", &three), "user-7 <user-7@127.0.0.1>");
     ana.git(&["fetch", "-q", "origin"]);
     ana.git(&["fsck", "--strict"]);
 }

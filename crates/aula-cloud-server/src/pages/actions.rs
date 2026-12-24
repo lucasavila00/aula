@@ -6,8 +6,8 @@
 use aula_cloud_contract::{
     AfterRetry, ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft,
     CommitPath, CreateProject, ProjectErrors, PublishDraft, RenameDraft, RenameProject, RetryBuild,
-    SetCodeMode, ShowActivity, ShowCommits, ShowWarnings, StartThread, TextErrors, ThreadChange,
-    WriteComment, WriteMessage,
+    SetCodeMode, SetLevel, ShowActivity, ShowCommits, ShowPeople, ShowWarnings, StartThread,
+    TextErrors, ThreadChange, WriteComment, WriteMessage,
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing};
 use aula_inertia::{Reply, Request, failure, page_again, page_at, redirect};
@@ -18,11 +18,13 @@ use super::activity::activity_page;
 use super::builds::build_page;
 use super::changes::{plural, version_at};
 use super::drafts::{commits_page, draft_href, draft_page, whole};
+use super::people::people_page;
 use super::view::{Project, View, drafts_href, missing, project_href, reading};
 use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
 use crate::builds;
 use crate::comments::NewComment;
+use crate::levels::Right;
 use crate::projects::{Address, ProjectId};
 use crate::records::{Build, BuildId, clean_name, current, newest};
 use crate::server::Server;
@@ -88,7 +90,7 @@ pub async fn create(app: WebApp, request: Request, body: CreateProject) -> Resul
     let person = app.person(&request).await?;
     let (name, address) = (clean_name(&body.name), Address::parse(&body.address));
     if let (false, Some(address)) = (name.is_empty(), &address)
-        && app.server.create_project(address, &name, Actor::web(&person.user)).await?
+        && app.server.create_project(address, &name, Actor::web(&person.id)).await?
     {
         return Ok(redirect(project_href(address)));
     }
@@ -103,7 +105,7 @@ pub async fn rename(app: WebApp, request: Request, body: RenameProject) -> Resul
     let back = page_of(&app, &body.back)?;
     let (name, address) = (clean_name(&body.name), Address::parse(&body.new_address));
     if let (false, Some(address)) = (name.is_empty(), &address)
-        && app.server.rename_project(&project.id, &name, address, view.user()).await?
+        && app.server.rename_project(&project.id, &name, address, &view.person.id).await?
     {
         // A page of the project moves to its main address.
         return Ok(redirect(back));
@@ -116,8 +118,9 @@ pub async fn rename(app: WebApp, request: Request, body: RenameProject) -> Resul
 /// Hides a project. Its git repository and its builds stay.
 pub async fn archive(app: WebApp, request: Request, body: ArchiveProject) -> Result<Reply, Reply> {
     let view = View::of(&app, &request).await?;
+    let allowed = view.person.allow(Right::ArchiveProject)?;
     let project = view.project(&body.address).await?;
-    app.server.archive(&project.id, view.user()).await?;
+    app.server.archive(&project.id, &allowed).await?;
     Ok(redirect("/"))
 }
 
@@ -136,7 +139,7 @@ pub async fn rename_draft(
     if project.refs.branch(branch).is_none() {
         return Err(missing("the project has no such draft"));
     }
-    app.server.rename_draft(&project.id, branch, &name, view.user()).await?;
+    app.server.rename_draft(&project.id, branch, &name, &view.person.id).await?;
     Ok(redirect(draft_href(&project.address, branch)))
 }
 
@@ -165,7 +168,7 @@ pub async fn publish(app: WebApp, request: Request, body: PublishDraft) -> Resul
         commit: &commit,
         base: base.as_ref(),
         title: &title,
-        published_by: view.user(),
+        published_by: &view.person.email,
         aula: &aula,
     };
     let published = {
@@ -182,7 +185,7 @@ pub async fn publish(app: WebApp, request: Request, body: PublishDraft) -> Resul
     match published {
         Ok(published) => {
             let (id, main) = (&project.id, &published.commit);
-            builds::copy_to_main(server, id, &commit, main, &branch, view.user()).await?;
+            builds::copy_to_main(server, id, &commit, main, &branch, &view.person.id).await?;
             Ok(redirect(draft_href(&project.address, &branch)))
         }
         Err(Error::Refused(why)) => refused_publish(&view, &project, branch, &why).await,
@@ -248,7 +251,7 @@ pub async fn write_comment(
     let commit = CommitId::parse(&commit).filter(|commit| version_at(&versions, commit).is_some());
     let commit = commit.ok_or_else(|| bad("a comment is on a published version"))?;
     let number = whole(number).ok_or_else(|| bad("number is the number of a sentence"))?;
-    let by = Actor::web(view.user());
+    let by = Actor::web(&view.person.id);
     let comment =
         NewComment { commit: &commit, video: &video, chapter: &chapter, number, text, by };
     if app.server.write_comment(&project, comment).await?.is_none() {
@@ -270,7 +273,7 @@ pub async fn close_comment(
     if text.is_empty() {
         return Ok(text_refused(back, "Write why you close the comment.".to_owned()));
     }
-    app.server.close_comment(&project, &body.comment, text, view.user()).await?;
+    app.server.close_comment(&project, &body.comment, text, &view.person.id).await?;
     Ok(redirect(back))
 }
 
@@ -312,7 +315,11 @@ async fn write_in_thread(
     let view = View::of(app, request).await?;
     project_of_draft(&view, address, branch).await?;
     let back = page_of(app, back)?;
-    match app.server.write_message(address, branch, write, text, Actor::web(view.user())).await? {
+    match app
+        .server
+        .write_message(address, branch, write, text, Actor::web(&view.person.id))
+        .await?
+    {
         Ok(_) => Ok(redirect(back)),
         Err(refused) => Ok(text_refused(back, refused.why())),
     }
@@ -358,6 +365,23 @@ pub async fn show_activity(
     Ok(page_at(&aula_cloud_contract::ACTIVITY, &(), &(), &page))
 }
 
+/// The page of the people, with another page of its list.
+pub async fn show_people(app: WebApp, request: Request, body: ShowPeople) -> Result<Reply, Reply> {
+    let view = View::of(&app, &request).await?;
+    let page = people_page(&view, body.cursor.as_deref()).await?;
+    Ok(page_at(&aula_cloud_contract::PEOPLE, &(), &(), &page))
+}
+
+/// Gives a person a level.
+pub async fn set_level(app: WebApp, request: Request, body: SetLevel) -> Result<Reply, Reply> {
+    let allowed = app.person(&request).await?.allow(Right::ChangeLevels)?;
+    let cursor = app.server.set_level(&allowed, &body.person, body.level).await?;
+    // An admin can change their own level: this reads it again.
+    let view = View::of(&app, &request).await?;
+    let page = people_page(&view, Some(&cursor)).await?;
+    Ok(page_at(&aula_cloud_contract::PEOPLE, &(), &(), &page))
+}
+
 /// Builds the commit of a build again.
 pub async fn retry(app: WebApp, request: Request, body: RetryBuild) -> Result<Reply, Reply> {
     let RetryBuild { address, commit, n, redirect: after } = body;
@@ -371,7 +395,7 @@ pub async fn retry(app: WebApp, request: Request, body: RetryBuild) -> Result<Re
         return Err(missing("not found"));
     }
     // The page offers Retry only when it is possible: this page is old.
-    let next = builds::retry(server, &project, &commit, Actor::web(view.user())).await?;
+    let next = builds::retry(server, &project, &commit, Actor::web(&view.person.id)).await?;
     let next = next.map_err(|_| {
         let message = "this build cannot run again now: load its page again";
         failure(StatusCode::CONFLICT, message)
@@ -400,7 +424,7 @@ pub async fn close(app: WebApp, request: Request, body: CloseDraft) -> Result<Re
         Ok(()) => {
             let database = &app.server.database;
             let closed = Action::DraftClosed(Draft::of(database, &project.id, &branch).await?);
-            record(&mut *database.acquire().await?, Actor::web(view.user()), &closed).await?;
+            record(&mut *database.acquire().await?, Actor::web(&view.person.id), &closed).await?;
             Ok(redirect(drafts_href(&project.address)))
         }
         Err(Error::Refused(why)) => {
@@ -425,6 +449,6 @@ async fn refused(
 
 pub async fn code_mode(app: WebApp, request: Request, body: SetCodeMode) -> Result<Reply, Reply> {
     let view = View::of(&app, &request).await?;
-    app.server.set_code_mode(view.user(), body.code_mode).await?;
+    app.server.set_code_mode(&view.person.id, body.code_mode).await?;
     Ok(redirect(page_of(&app, &body.back)?))
 }

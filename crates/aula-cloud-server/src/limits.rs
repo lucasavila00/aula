@@ -14,6 +14,7 @@ use serde_json::Value;
 
 use crate::answer::{Failure, text};
 use crate::oauth::MOST_BYTES;
+use crate::people::PersonId;
 use crate::server::Server;
 use crate::sign_in::Person;
 
@@ -29,7 +30,7 @@ pub async fn limited(
         return Ok(next.run(request).await);
     }
     let person: Option<&Person> = request.extensions().get();
-    let person = person.ok_or("the call has no person")?.user.clone();
+    let person = person.ok_or("the call has no person")?.clone();
     let (parts, body) = request.into_parts();
     let Ok(body) = to_bytes(body, MOST_BYTES).await else {
         return Ok(StatusCode::PAYLOAD_TOO_LARGE.into_response());
@@ -38,23 +39,25 @@ pub async fn limited(
     let (tools, tokens) =
         (limits.tool_calls_per_person_per_hour, limits.tokens_per_person_per_hour);
     for name in tools_of(&body) {
-        if let Some(after) = over(&server, "tool", &person, tools.get()).await? {
+        if let Some(after) = over(&server, "tool", &person.id, tools.get()).await? {
             let calls = if tools.get() == 1 { "MCP tool call" } else { "MCP tool calls" };
             return Ok(text(
                 StatusCode::TOO_MANY_REQUESTS,
                 format!(
-                    "Tool call limit reached: {tools} {calls} in one hour (toolCallsPerPersonPerHour) for {person}.\nTry again after {after}."
+                    "Tool call limit reached: {tools} {calls} in one hour (toolCallsPerPersonPerHour) for {}.\nTry again after {after}.",
+                    person.email
                 ),
             ));
         }
         if name == "remote"
-            && let Some(after) = over(&server, "token", &person, tokens.get()).await?
+            && let Some(after) = over(&server, "token", &person.id, tokens.get()).await?
         {
             let write = if tokens.get() == 1 { "write token" } else { "write tokens" };
             return Ok(text(
                 StatusCode::TOO_MANY_REQUESTS,
                 format!(
-                    "Token limit reached: {tokens} {write} in one hour (tokensPerPersonPerHour) for {person}.\nTry again after {after}."
+                    "Token limit reached: {tokens} {write} in one hour (tokensPerPersonPerHour) for {}.\nTry again after {after}.",
+                    person.email
                 ),
             ));
         }
@@ -78,7 +81,7 @@ fn tools_of(body: &[u8]) -> Vec<String> {
 async fn over(
     server: &Server,
     kind: &str,
-    person: &str,
+    person: &PersonId,
     most: u32,
 ) -> Result<Option<String>, Failure> {
     let now = Utc::now().timestamp_millis();

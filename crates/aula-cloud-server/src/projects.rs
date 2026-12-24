@@ -16,7 +16,9 @@ use uuid::Uuid;
 
 use crate::activity::{Action, Actor, record};
 use crate::answer::Failure;
+use crate::levels::Allowed;
 use crate::pages::view::reading;
+use crate::people::PersonId;
 use crate::server::Server;
 
 /// The id of a project: a UUID. It is also the id of its git repository.
@@ -169,7 +171,7 @@ impl Server {
         id: &ProjectId,
         name: &str,
         address: &Address,
-        person: &str,
+        person: &PersonId,
     ) -> Result<bool, Failure> {
         // It reads before it writes: no other write can come between the two.
         let mut change = self.database.begin_with("BEGIN IMMEDIATE").await?;
@@ -228,12 +230,12 @@ impl Server {
     }
 
     /// Archives a project.
-    pub async fn archive(&self, id: &ProjectId, user: &str) -> Result<(), Failure> {
+    pub async fn archive(&self, id: &ProjectId, by: &Allowed) -> Result<(), Failure> {
         let mut change = self.database.begin().await?;
         let archived = sqlx::query!(
             "UPDATE projects SET archived_by = ?, archived_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
              WHERE id = ? AND archived_at IS NULL RETURNING name",
-            user,
+            by.person,
             id,
         )
         .fetch_optional(&mut *change)
@@ -241,7 +243,7 @@ impl Server {
         if let Some(archived) = archived {
             let action =
                 Action::ProjectArchived { project: id.key().to_owned(), name: archived.name };
-            record(&mut change, Actor::web(user), &action).await?;
+            record(&mut change, Actor::web(&by.person), &action).await?;
         }
         change.commit().await?;
         Ok(())

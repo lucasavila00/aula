@@ -36,7 +36,7 @@ services:
     image: ${AULA_CLOUD_IMAGE:-ghcr.io/lucasavila00/aula-cloud:0.52.1}
     network_mode: service:keycloak
     depends_on: { keycloak: { condition: service_healthy } }
-    environment: { OIDC_CLIENT_SECRET: the client secret of the tests }
+    environment: { OIDC_CLIENT_SECRET: the client secret of the tests, FORCED_ADMIN_EMAIL: alice@example.com }
     configs: [{ source: settings, target: /etc/aula-cloud/aula-cloud.jsonc }]
     volumes: ["data:/data", "builds:/builds"]
 

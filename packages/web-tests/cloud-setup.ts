@@ -214,7 +214,7 @@ export async function installImage(
     ),
   );
   const user = `${String(process.getuid?.())}:${String(process.getgid?.())}`;
-  const options = ["--rm", "--network", "host", "--user", user, "-e", "OIDC_CLIENT_SECRET"];
+  const options = ["--rm", "--network", "host", "--user", user, "-e", "OIDC_CLIENT_SECRET", "-e", "FORCED_ADMIN_EMAIL"];
   const mounts = [
     "-v",
     `${settings}:/etc/aula-cloud/aula-cloud.jsonc:ro`,
@@ -223,7 +223,8 @@ export async function installImage(
     "-v",
     `${builds}:/builds`,
   ];
-  const env = { ...process.env, OIDC_CLIENT_SECRET: CLIENT_SECRET };
+  // Keycloak gives alice's email in lower case: the server ignores the case.
+  const env = { ...process.env, OIDC_CLIENT_SECRET: CLIENT_SECRET, FORCED_ADMIN_EMAIL: "Alice@Example.com" };
   // `docker run` gives the container the signal that stops it.
   const container = () =>
     started("docker", ["run", ...options, ...mounts, "aula-cloud"], { env }, "aula-cloud is ready", () => undefined);
@@ -750,14 +751,15 @@ export async function signIn(context: BrowserContext): Promise<{ client: string 
   return { client, ...tokens };
 }
 
-/** The cookie `aula-session` of the web app for `context`, after its sign-in at the issuer as alice. */
-export async function webSession(context: BrowserContext): Promise<string> {
+/** The cookie `aula-session` of the web app for `context`, after its sign-in at the issuer as `user`. The password
+ * of each test user is their name. */
+export async function webSession(context: BrowserContext, user: "alice" | "bob"): Promise<string> {
   const page = await context.newPage();
   try {
     await page.goto(`${APP}/login?next=%2F`, { timeout: 60_000 });
     if (page.url().startsWith(`${ISSUER}/protocol/openid-connect/auth`)) {
-      await page.locator("#username").fill("alice");
-      await page.locator("#password").fill("alice");
+      await page.locator("#username").fill(user);
+      await page.locator("#password").fill(user);
       await page.locator("#kc-login").click();
     }
     await page.waitForURL(`${APP}/`, { timeout: 60_000 });

@@ -14,6 +14,7 @@ use crate::oauth::sign_ins::{
     CALLBACK, Got, LATE, Provider, Says, VERIFIER, answer, callback_url, consent_page, count, form,
     give, install, new_key, open, register, send,
 };
+use crate::pages::tests::ana;
 use crate::server::router;
 use crate::session::parameter;
 
@@ -233,7 +234,7 @@ async fn row(server: &Server, id: i64) -> Option<i64> {
 async fn start(issuer: &Provider) -> crate::pages::tests::Install {
     let install = install(issuer).await;
     let finance = crate::projects::Address::parse("finance").unwrap();
-    assert!(install.server.create_project(&finance, "finance", Actor::web("ana")).await.unwrap());
+    assert!(install.server.create_project(&finance, "finance", Actor::web(&ana())).await.unwrap());
     install
 }
 
@@ -468,7 +469,13 @@ async fn a_sign_in_ends_when_the_person_ends_it_or_does_not_use_it() {
 
     // The refresh token of another person does not open in this row.
     pass(server, 3600).await;
-    sqlx::query("UPDATE sign_ins SET subject = 'bob' WHERE id = ?")
+    sqlx::raw_sql(
+        "INSERT INTO people (id, subject, email) VALUES ('bob', 'bob', 'bob@example.com')",
+    )
+    .execute(&server.database)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE sign_ins SET person = 'bob' WHERE id = ?")
         .bind(keys.ids[1])
         .execute(&server.database)
         .await
@@ -599,4 +606,52 @@ async fn two_tabs_sign_in_at_the_same_time_and_an_action_goes_back_to_its_page()
         let back = done.location.unwrap();
         assert_eq!(&back[url::Position::BeforePath..], next);
     }
+}
+
+/// The email of Ana changes at the issuer: her level, her actions and her code mode stay.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_person_is_the_same_with_another_email_and_needs_one() {
+    let issuer = Provider::start().await;
+    let install = start(&issuer).await;
+    let server = &install.server;
+    let bar = async |session: &str| {
+        let keys = Request::get("/activity")
+            .header(header::HOST, "app.test")
+            .header(header::COOKIE, session)
+            .header("x-inertia", "true")
+            .header("x-inertia-version", "1.10.0");
+        let page = send(server, keys.body(Body::empty()).unwrap()).await;
+        let mut page: Value = serde_json::from_str(&page.body).unwrap();
+        let person = page["props"]["activity"]["items"][0]["person"].take();
+        (person, page["props"]["bar"].take())
+    };
+    // The setting has the email in lower case, and the issuer does not.
+    *issuer.email.lock().unwrap() = Some("Ana@Example.com");
+    let session = browser(server, "").await;
+    let (person, one) = bar(&session).await;
+    assert_eq!((&person, &one["user"]), (&json!("ana@example.com"), &json!("ana@example.com")));
+    assert_eq!(one["level"], "admin");
+    server.set_code_mode(&ana(), true).await.unwrap();
+
+    // The forced admin is an email, and not a person: Ana now has the level of her row.
+    *issuer.email.lock().unwrap() = Some("ana.maria@example.com");
+    let session = browser(server, "").await;
+    let (person, two) = bar(&session).await;
+    let new = json!("ana.maria@example.com");
+    assert_eq!((&person, &two["user"]), (&new, &new));
+    assert_eq!((&two["level"], &two["codeMode"]), (&json!("write"), &json!(true)));
+    assert_eq!(count(server, "people").await, 1);
+
+    // With no email, there is no sign-in: not of a browser, and not of a client.
+    *issuer.email.lock().unwrap() = None;
+    let sign_ins = count(server, "sign_ins").await;
+    let login = open(server, "/login", "").await;
+    let (handle, cookies) = consent_page(server, &register(server).await).await;
+    let allowed = answer(server, &handle, &cookies, "allow").await;
+    for step in [login, allowed] {
+        let got = open(server, &callback_url(&step, &random_code()), &step.cookies).await;
+        assert_eq!(got.status, StatusCode::FORBIDDEN);
+        assert!(got.body.contains("gave no email for this person"), "{}", got.body);
+    }
+    assert_eq!(count(server, "sign_ins").await, sign_ins);
 }

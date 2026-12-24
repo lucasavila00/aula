@@ -131,6 +131,7 @@ pages! {
     PROJECT_BUILDS: "/projects/{address}/builds" (ProjectPath, ()) -> ProjectBuildsProps,
     BUILDS: "/builds" ((), ()) -> BuildsProps,
     ACTIVITY: "/activity" ((), ()) -> ActivityProps,
+    PEOPLE: "/people" ((), ()) -> PeopleProps,
     BUILD: "/projects/{address}/builds/{commit}/{n}" (BuildPath, ()) -> BuildProps,
     VIDEO: "/r/{...link}" (VideoPath, VideoQuery) -> VideoProps,
 }
@@ -149,6 +150,8 @@ actions! {
     SHOW_COMMITS: "/actions/commits/show" (ShowCommits),
     SHOW_WARNINGS: "/actions/build/warnings" (ShowWarnings),
     SHOW_ACTIVITY: "/actions/activity/show" (ShowActivity),
+    SHOW_PEOPLE: "/actions/people/show" (ShowPeople),
+    SET_LEVEL: "/actions/people/level" (SetLevel),
     RETRY_BUILD: "/actions/build/retry" (RetryBuild),
     SET_CODE_MODE: "/actions/code-mode" (SetCodeMode),
     SIGN_OUT: "/actions/sign-out" (SignOut),
@@ -286,6 +289,29 @@ pub struct ShowActivity {
     pub cursor: Option<String>,
 }
 
+/// Shows another page of the people. It changes nothing on the server.
+#[derive(Deserialize, TS)]
+pub struct ShowPeople {
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
+    pub cursor: Option<String>,
+}
+
+/// Gives a person a level, and shows the page of the people that has the person. Only an admin can.
+#[derive(Deserialize, TS)]
+pub struct SetLevel {
+    /// The id of the person.
+    pub person: String,
+    pub level: Level,
+}
+
+/// What a person can do. An admin can also archive a project and change the level of a person.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum Level {
+    Write,
+    Admin,
+}
+
 /// Starts a new build of the commit of a build.
 #[derive(Deserialize, TS)]
 pub struct RetryBuild {
@@ -328,6 +354,7 @@ components! {
     "Builds": BuildsProps,
     "ProjectBuilds": ProjectBuildsProps,
     "Activity": ActivityProps,
+    "People": PeopleProps,
     "Build": BuildProps,
     "History": HistoryProps,
     "Version": VersionProps,
@@ -457,10 +484,10 @@ data! {
         pub up: Option<TopBarUp>,
         /// The draft of the page of a video, or null.
         pub draft: Option<TopBarDraft>,
-        /// The signed-in user, or null.
+        /// The email of the signed-in person, or null.
         pub user: Option<String>,
-        /// The email of the signed-in user, or null.
-        pub email: Option<String>,
+        /// The level of the signed-in person, or null.
+        pub level: Option<Level>,
         /// Whether the signed-in person sees the code of the videos: off by default.
         pub code_mode: bool,
         pub about: TopBarAbout,
@@ -1174,7 +1201,7 @@ data! {
     }
     /// One action of a person or an agent in a project, or the same action many times in a row on one day.
     pub struct ActivityRow {
-        /// The email of the person, or the subject from the identity provider.
+        /// The email of the person.
         pub person: String,
         pub platform: Platform,
         /// What the person or their agent did, for example "created the project Finance".
@@ -1185,6 +1212,20 @@ data! {
         pub href: Option<String>,
         /// The time of the action, the newest one of many: `2026-12-18T14:05:00.000Z`.
         pub time: String,
+    }
+    /// The page of the people: each person who signed in, in the order of their emails.
+    pub struct PeopleProps {
+        pub bar: TopBarData,
+        pub people: Page<PersonRow>,
+    }
+    /// A person who signed in.
+    pub struct PersonRow {
+        /// A UUID, for `SetLevel`.
+        pub id: String,
+        pub email: String,
+        pub level: Level,
+        /// Whether the server sets the level: nobody can change it here.
+        pub forced: bool,
     }
     /// The page of one build.
     pub struct BuildProps {

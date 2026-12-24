@@ -4,12 +4,13 @@
 use std::io;
 use std::sync::Arc;
 
-use aula_git_server::{Access, Head, Host, Permission, Push, RepositoryId};
+use aula_git_server::{Access, CommitId, Head, Host, Permission, Push, RepositoryId};
 use axum::Router;
 
 use crate::answer::Failure;
 use crate::builds::{self, Pushed};
 use crate::pages::view::reading;
+use crate::people::PersonId;
 use crate::projects::ProjectId;
 use crate::server::Server;
 use crate::session::{id_of, now, random};
@@ -91,7 +92,8 @@ impl Server {
         Ok(match self.renew(sign_in).await? {
             Renewed::Signed(person) => Access::Granted {
                 repository: project.id.repository().clone(),
-                email: person.user,
+                person: person.id.key().to_owned(),
+                email: person.email,
                 permission: Permission::Write,
             },
             Renewed::Ended => Access::Expired,
@@ -110,7 +112,7 @@ impl Server {
             project,
             branch: draft.to_owned(),
             commit: push.new.clone(),
-            person: push.by.clone(),
+            person: PersonId::of(push.by.clone()),
             first: push.old.is_none(),
         };
         builds::accept(self, pushed).await
@@ -127,8 +129,10 @@ impl Server {
                 let builds = self.builds_of(id, version.commit.as_str()).await?;
                 if builds.is_empty() {
                     let (source, main) = (&version.source, &version.commit);
-                    let (draft, person) = (&version.draft, &version.published_by);
-                    builds::copy_to_main(self, id, source, main, draft, person).await?;
+                    if let Some(person) = self.person_of(&version.published_by, main).await? {
+                        let draft = &version.draft;
+                        builds::copy_to_main(self, id, source, main, draft, &person).await?;
+                    }
                 }
             }
             for (branch, commit) in project.refs.branches().filter(|(branch, _)| *branch != "main")
@@ -142,17 +146,32 @@ impl Server {
                 }
                 // The committer of a pushed commit is the person who pushed it.
                 let Some(head) = reading(|| project.commit(commit))? else { continue };
+                let Some(person) = self.person_of(&head.committer.email, commit).await? else {
+                    continue;
+                };
                 let pushed = Pushed {
                     project: id.clone(),
                     branch: branch.to_owned(),
                     commit: commit.clone(),
-                    person: head.committer.email,
+                    person,
                     first,
                 };
                 builds::accept(self, pushed).await?;
             }
         }
         Ok(())
+    }
+
+    /// The person of a commit that a push or a publish wrote. Git has only the email. The log says when nobody
+    /// has it now.
+    async fn person_of(&self, email: &str, commit: &CommitId) -> Result<Option<PersonId>, Failure> {
+        let person = self.person_with(email).await?;
+        if person.is_none() {
+            eprintln!(
+                "aula-cloud error: the commit {commit} gets no build: nobody has the email {email}"
+            );
+        }
+        Ok(person)
     }
 
     /// Names a new draft from the subject of its first new commit: the oldest commit on its first

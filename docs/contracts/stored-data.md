@@ -35,6 +35,18 @@ An aula-cloud install stores its data in two volumes: `data` and `builds`. Befor
 
 The database is SQLite. The file `crates/aula-cloud-server/migrations/0001_tables.sql` makes its tables ([the rule for a change](../adr/46-cloud-server.md#the-migrations)).
 
+### `people`
+
+One row for each person who signed in one time or more. A row is never deleted. Only this table has an email: each other table has the id of the person. So a person whose email changes at the identity provider keeps their level, comments and activity.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `id` | `TEXT`, primary key | No | A UUID. It never changes. |
+| `subject` | `TEXT`, unique | No | The subject from the identity provider: its id of the person. |
+| `email` | `TEXT` | No | The email of the person, in lower case. Each sign-in writes the one that the provider gives. |
+| `level` | `TEXT` | No | `write` or `admin` ([ADR 65](../adr/65-two-access-levels.md)). A new row has `write`. It does not count for the person of `FORCED_ADMIN_EMAIL`, who is always an admin. |
+| `code_mode` | `INTEGER` | No | `1`: the person turned on code mode in the web app. `0`: off. |
+
 ### `projects`
 
 One row for each project. The list of the projects comes from this table.
@@ -43,7 +55,7 @@ One row for each project. The list of the projects comes from this table.
 | --- | --- | --- | --- |
 | `id` | `TEXT`, primary key | No | `<project>` |
 | `name` | `TEXT` | No | The name that people read. |
-| `archived_by` | `TEXT` | Yes | The email of the person who archived the project, or the subject from the identity provider. It is null when the project is not archived. |
+| `archived_by` | `TEXT`, foreign key of `people` | Yes | The person who archived the project. It is null when the project is not archived. |
 | `archived_at` | `TEXT` | Yes | The time of the archive, ISO 8601. It is null when the project is not archived. |
 
 ### `project_addresses`
@@ -66,7 +78,7 @@ One row for each action of a person or an agent in a project: a push, a publish,
 | --- | --- | --- | --- |
 | `id` | `INTEGER`, primary key | No | The order of the actions. A higher id is a newer action. |
 | `at` | `TEXT` | No | The time of the action, ISO 8601. |
-| `person` | `TEXT` | No | The email of the person, or the subject from the identity provider. |
+| `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool. A push is `mcp`: its token comes from the tool `remote`. |
 | `action` | `TEXT` | No | An [`Action`](../../crates/aula-cloud-server/src/activity.rs), serde JSON, with the names of the time of the action. |
 
@@ -88,7 +100,7 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | `site` | `TEXT` | Yes | `<site id>` of a passed build. It is the link of the commit. |
 | `error` | `TEXT` | Yes | The first line of the error of a build that did not pass. |
 | `warnings` | `INTEGER` | No | The number of the warnings of the check. The result file has their texts. |
-| `pushed_by` | `TEXT` | Yes | The email of the person who pushed or retried, or the subject from the identity provider. It is null for a publish. |
+| `pushed_by` | `TEXT`, foreign key of `people` | Yes | The person who pushed or retried. It is null for a publish. |
 | `created_at` | `TEXT` | No | The time of the row, ISO 8601. For a push, it is the time of the push. |
 | `queued_at` | `TEXT` | Yes | The time when the run of the build took it, ISO 8601. |
 | `ended_at` | `TEXT` | Yes | The time when the build ended, ISO 8601. |
@@ -128,10 +140,10 @@ One row for each comment on a video. A row is never deleted.
 | `sentence` | `TEXT` | No | The sentence that the narrator said: one paragraph of the snapshot. |
 | `"commit"` | `TEXT` | No | The `<commit>` that the person watched: a published version. |
 | `text` | `TEXT` | No | What the person wrote. |
-| `created_by` | `TEXT` | No | The email of the person, or the subject from the identity provider. |
+| `created_by` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person wrote it on a page. `mcp`: their agent wrote it with a tool. |
 | `created_at` | `TEXT` | No | The time of the comment, ISO 8601. |
-| `closed_by` | `TEXT` | Yes | The person who closed it. It is null when a publish closed it. |
+| `closed_by` | `TEXT`, foreign key of `people` | Yes | The person who closed it. It is null when a publish closed it. |
 | `closed_text` | `TEXT` | Yes | Why the person closed it: their answer to the comment. It is null when a publish closed it, because the draft is then the answer. |
 | `closed_in` | `TEXT` | Yes | The commit of `main` of the version that closed it. It is null when a person closed it. |
 | `closed_at` | `TEXT` | Yes | The time of the close, ISO 8601. It is null while the comment is open. |
@@ -179,7 +191,7 @@ One row for each message of a thread. The first message of a thread starts it. A
 | --- | --- | --- | --- |
 | `id` | `INTEGER`, primary key | No | The order of the messages. A higher id is a newer message. |
 | `thread` | `TEXT`, foreign key of `draft_threads` | No | The id of the thread. |
-| `person` | `TEXT` | No | The email of the person, or the subject from the identity provider. |
+| `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person wrote it on a page. `mcp`: their agent wrote it with a tool. |
 | `at` | `TEXT` | No | The time of the message, ISO 8601. |
 | `text` | `TEXT` | No | The text. It is not empty. |
@@ -190,13 +202,6 @@ Index `draft_messages_thread` on `thread`.
 
 A message is written only while the draft is open. A new thread and a publish at the same time cannot both succeed.
 
-### `preferences`
-
-| Column | Type | Null | Meaning |
-| --- | --- | --- | --- |
-| `"user"` | `TEXT`, primary key | No | The email of the person or the subject from the identity provider. |
-| `code_mode` | `INTEGER` | No | `1`: the person turned on code mode in the web app. `0`: off. |
-
 ### `starts`
 
 The starts of the hourly limits. aula-cloud deletes a row when it is older than one hour.
@@ -204,7 +209,7 @@ The starts of the hourly limits. aula-cloud deletes a row when it is older than 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `kind` | `TEXT` | No | `tool`: an MCP tool call. `token`: a call of the tool `remote`, which makes a git token. |
-| `person` | `TEXT` | No | The email of the person, or the subject from the identity provider. |
+| `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `at` | `INTEGER` | No | The time, in milliseconds since 1970-01-01 UTC. |
 
 Index `starts_kind_person_at` on (`kind`, `person`, `at`).
@@ -216,10 +221,7 @@ One row for each browser and each MCP client that is signed in. [ADR 28](../adr/
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `id` | `INTEGER`, primary key | No | The id of the sign-in. It is never used again. |
-| `subject` | `TEXT` | No | The subject from the identity provider. |
-| `"user"` | `TEXT` | No | The email of the person, or the subject from the identity provider. |
-| `email` | `TEXT` | Yes | The email of the person. |
-| `name` | `TEXT` | No | The name of the person. With no name, the value of `"user"`. |
+| `person` | `TEXT`, foreign key of `people` | No | The person who signed in. |
 | `upstream` | `BLOB` | No | The refresh token of the identity provider, encrypted with a key of the client secret. |
 | `confirmed_at` | `INTEGER` | No | The last time that the provider said that the person has access, in seconds since 1970-01-01 UTC. |
 | `cookie` | `TEXT`, unique | Yes | The SHA-256 of the cookie of the browser, in hexadecimal. `NULL` for an MCP client. |

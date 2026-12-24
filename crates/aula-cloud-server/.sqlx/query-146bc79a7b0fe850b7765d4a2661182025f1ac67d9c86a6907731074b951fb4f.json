@@ -1,27 +1,27 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT subject, \"user\", email, name, upstream, confirmed_at FROM sign_ins WHERE id = ?",
+  "query": "SELECT person AS \"person: PersonId\", subject, email, level, code_mode AS \"code_mode: bool\",\n                 upstream, confirmed_at\n               FROM sign_ins JOIN people ON people.id = person WHERE sign_ins.id = ?",
   "describe": {
     "columns": [
       {
-        "name": "subject",
+        "name": "person: PersonId",
         "ordinal": 0,
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "sign_ins",
-            "name": "subject"
+            "name": "person"
           }
         }
       },
       {
-        "name": "user",
+        "name": "subject",
         "ordinal": 1,
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "sign_ins",
-            "name": "user"
+            "table": "people",
+            "name": "subject"
           }
         }
       },
@@ -31,25 +31,36 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "sign_ins",
+            "table": "people",
             "name": "email"
           }
         }
       },
       {
-        "name": "name",
+        "name": "level",
         "ordinal": 3,
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "sign_ins",
-            "name": "name"
+            "table": "people",
+            "name": "level"
+          }
+        }
+      },
+      {
+        "name": "code_mode: bool",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "code_mode"
           }
         }
       },
       {
         "name": "upstream",
-        "ordinal": 4,
+        "ordinal": 5,
         "type_info": "Blob",
         "origin": {
           "Table": {
@@ -60,7 +71,7 @@
       },
       {
         "name": "confirmed_at",
-        "ordinal": 5,
+        "ordinal": 6,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -76,11 +87,12 @@
     "nullable": [
       false,
       false,
-      true,
+      false,
+      false,
       false,
       false,
       false
     ]
   },
-  "hash": "723797b151f8bd986fc97978b4485eb2ac1ad181c3df886a22463ac508dd087c"
+  "hash": "146bc79a7b0fe850b7765d4a2661182025f1ac67d9c86a6907731074b951fb4f"
 }

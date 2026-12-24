@@ -95,7 +95,6 @@ pub struct Person {
     /// The id of the person at the issuer.
     pub subject: String,
     pub email: Option<String>,
-    pub name: Option<String>,
 }
 
 /// Why a code of the issuer gives no sign-in. The text is for the person.
@@ -396,13 +395,6 @@ impl<'a> Issuer<'a> {
         Ok(ours.then(|| Person {
             subject: claims.subject().to_string(),
             email: claims.email().map(|email| email.to_string()).filter(|email| !email.is_empty()),
-            name: claims
-                .name()
-                .and_then(|name| name.get(None))
-                .map(|name| name.to_string())
-                .filter(|name| !name.is_empty())
-                .or_else(|| claims.preferred_username().map(|name| name.to_string()))
-                .filter(|name| !name.is_empty()),
         }))
     }
 

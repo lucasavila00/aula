@@ -1,12 +1,25 @@
 -- docs/contracts/stored-data.md says what each column means.
 
+-- Each person who signed in one time or more. Only this table has an email: the others name a person by the id.
+CREATE TABLE people (
+  -- A UUID. It never changes.
+  id TEXT PRIMARY KEY NOT NULL,
+  -- The id of the person at the issuer.
+  subject TEXT NOT NULL UNIQUE,
+  -- In lower case. Each sign-in writes the one that the issuer gives.
+  email TEXT NOT NULL,
+  -- Not the level of the forced admin: src/levels.rs.
+  level TEXT NOT NULL DEFAULT 'write' CHECK (level IN ('write', 'admin')),
+  code_mode INTEGER NOT NULL DEFAULT 0
+);
+
 -- A project has an id that never changes and one or more addresses.
 CREATE TABLE projects (
   -- A UUID.
   id TEXT PRIMARY KEY NOT NULL,
   name TEXT NOT NULL,
   -- NULL for a project that is not archived.
-  archived_by TEXT,
+  archived_by TEXT REFERENCES people (id),
   archived_at TEXT
 );
 
@@ -23,7 +36,7 @@ CREATE UNIQUE INDEX project_addresses_main ON project_addresses (project) WHERE 
 CREATE TABLE activity (
   id INTEGER PRIMARY KEY NOT NULL,
   at TEXT NOT NULL,
-  person TEXT NOT NULL,
+  person TEXT NOT NULL REFERENCES people (id),
   -- 'web': the person did it on a page. 'mcp': their agent did it with a tool, or pushed.
   platform TEXT NOT NULL CHECK (platform IN ('web', 'mcp')),
   -- The JSON of an `Action` of src/activity.rs.
@@ -40,7 +53,7 @@ CREATE TABLE builds (
   step TEXT,
   site TEXT,
   error TEXT,
-  pushed_by TEXT,
+  pushed_by TEXT REFERENCES people (id),
   created_at TEXT NOT NULL,
   queued_at TEXT,
   ended_at TEXT,
@@ -71,12 +84,12 @@ CREATE TABLE comments (
   -- The commit that the person watched.
   "commit" TEXT NOT NULL,
   text TEXT NOT NULL,
-  created_by TEXT NOT NULL,
+  created_by TEXT NOT NULL REFERENCES people (id),
   -- 'web': the person wrote it on a page. 'mcp': their agent wrote it with a tool.
   platform TEXT NOT NULL CHECK (platform IN ('web', 'mcp')),
   created_at TEXT NOT NULL,
   -- The person who closed it and why, or the commit of main of the version that closed it.
-  closed_by TEXT,
+  closed_by TEXT REFERENCES people (id),
   closed_text TEXT,
   closed_in TEXT,
   closed_at TEXT,
@@ -110,7 +123,7 @@ CREATE INDEX draft_threads_draft ON draft_threads (project, branch);
 CREATE TABLE draft_messages (
   id INTEGER PRIMARY KEY NOT NULL,
   thread TEXT NOT NULL REFERENCES draft_threads (id),
-  person TEXT NOT NULL,
+  person TEXT NOT NULL REFERENCES people (id),
   -- 'web': the person wrote it on a page. 'mcp': their agent wrote it with a tool.
   platform TEXT NOT NULL CHECK (platform IN ('web', 'mcp')),
   at TEXT NOT NULL,
@@ -122,15 +135,10 @@ CREATE TABLE draft_messages (
 );
 CREATE INDEX draft_messages_thread ON draft_messages (thread);
 
-CREATE TABLE preferences (
-  "user" TEXT PRIMARY KEY NOT NULL,
-  code_mode INTEGER NOT NULL
-);
-
 -- The starts of the hourly limits.
 CREATE TABLE starts (
   kind TEXT NOT NULL,
-  person TEXT NOT NULL,
+  person TEXT NOT NULL REFERENCES people (id),
   at INTEGER NOT NULL
 );
 CREATE INDEX starts_kind_person_at ON starts (kind, person, at);
@@ -142,14 +150,9 @@ CREATE INDEX starts_kind_person_at ON starts (kind, person, at);
 CREATE TABLE sign_ins (
   -- AUTOINCREMENT: a signed link has this id, so no later sign-in can get it.
   id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-  -- The person, at the issuer.
-  subject TEXT NOT NULL,
-  -- The email of the person, or the subject when the issuer gives no email.
-  "user" TEXT NOT NULL,
-  email TEXT,
-  name TEXT NOT NULL,
-  -- The refresh token of the issuer, encrypted with a key of the client secret. `subject` is its associated
-  -- data: it cannot be read in the row of another person.
+  person TEXT NOT NULL REFERENCES people (id),
+  -- The refresh token of the issuer, encrypted with a key of the client secret. The `subject` of the person is
+  -- its associated data: it cannot be read in the row of another person.
   upstream BLOB NOT NULL,
   -- The last time that the issuer said yes.
   confirmed_at INTEGER NOT NULL,

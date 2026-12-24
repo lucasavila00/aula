@@ -23,6 +23,7 @@ use url::Url;
 use super::{Pushed, accept, retry};
 use crate::activity::Actor;
 use crate::grants::{card_url, frame_url};
+use crate::pages::tests::ana;
 use crate::pages::view::Project;
 use crate::projects::{Address, ProjectId, ProjectRow};
 use crate::records::BuildId;
@@ -75,7 +76,10 @@ impl Install {
         lock_aula(&mut fakes, &support::version());
         let (server, listens) = Self::serve(&fakes, hourly, "052", 0).await;
         assert!(
-            server.create_project(&address("finance"), "finance", Actor::web(ANA)).await.unwrap()
+            server
+                .create_project(&address("finance"), "finance", Actor::web(&ana()))
+                .await
+                .unwrap()
         );
         fakes.files = {
             let mut files = support::repository(Some(&server.settings.app.url));
@@ -115,6 +119,7 @@ impl Install {
             issuer: "http://issuer.test".to_owned(),
             client_id: "aula".to_owned(),
             client_secret: "secret".to_owned(),
+            forced_admin: ANA.to_owned(),
             data: fakes.at("data"),
             database: fakes.at(&format!("data/aula-cloud-{names}.sqlite")),
             repositories: fakes.at(&format!("data/repositories-{names}")),
@@ -129,6 +134,8 @@ impl Install {
             },
         };
         let server = Server::open(settings, web_app()).await.unwrap();
+        let person = "INSERT INTO people (id, subject, email) VALUES ('ana', 'ana', ?) ON CONFLICT DO NOTHING";
+        sqlx::query(person).bind(ANA).execute(&server.database).await.unwrap();
         // The program of this checkout is in no release.
         let kept = server.install.programs.join(format!("aula-{}", support::version()));
         std::os::unix::fs::symlink(support::aula(), kept).unwrap();
@@ -152,9 +159,8 @@ impl Install {
     async fn sign_in(&self) {
         let ana = format!("{:x}", Sha256::digest("ana"));
         let rows = format!(
-            r#"INSERT INTO sign_ins (id, subject, "user", email, name, upstream, confirmed_at, cookie)
-                 VALUES ({BROWSER}, 'ana', '{ANA}', '{ANA}', 'Ana', '', 9000000000, '{ana}'),
-                        ({CHAT}, 'ana', '{ANA}', '{ANA}', 'Ana', '', 9000000000, NULL);
+            r#"INSERT INTO sign_ins (id, person, upstream, confirmed_at, cookie)
+                 VALUES ({BROWSER}, 'ana', '', 9000000000, '{ana}'), ({CHAT}, 'ana', '', 9000000000, NULL);
                INSERT INTO oauth_grants (id, client, redirect_uri, scope, code, code_used, code_ends)
                  VALUES ({CHAT}, 'chat', '', '', '', 1, 0);
                INSERT INTO oauth_tokens (id, "grant", expires_at) VALUES ('{ana}', {CHAT}, 9000000000);"#
@@ -206,7 +212,7 @@ impl Install {
             project: self.finance().await,
             branch: "draft".to_owned(),
             commit: CommitId::parse(commit).unwrap(),
-            person: ANA.to_owned(),
+            person: ana(),
             first: true,
         };
         accept(&self.server, pushed).await.unwrap();
@@ -233,7 +239,7 @@ impl Install {
 
     /// Retries the newest build of a commit of the project.
     async fn retry(&self, commit: &str) -> Result<BuildId, String> {
-        retry(&self.server, &self.row().await, commit, Actor::web(ANA)).await.unwrap()
+        retry(&self.server, &self.row().await, commit, Actor::web(&ana())).await.unwrap()
     }
 
     /// The build `id` when it ended: its state and its error.
@@ -742,7 +748,7 @@ async fn git_and_the_tools_take_an_old_address() {
     install.sign_in().await;
     let app = &install.server.settings.app.url;
     let id = install.finance().await;
-    let renamed = install.server.rename_project(&id, "Money", &address("money"), ANA).await;
+    let renamed = install.server.rename_project(&id, "Money", &address("money"), &ana()).await;
     assert!(renamed.unwrap());
 
     // The tool remote gives the main address, and makes no second project.

@@ -25,6 +25,7 @@ import {
   LinkButton,
   Loader,
   Pagination,
+  Select,
   Table,
   Tabs,
   Text,
@@ -34,7 +35,7 @@ import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommit
 import { usePage, usePoll } from "@inertiajs/react";
 import type { Link as LinkOf } from "aula-inertia";
 import { Link, navigate, useAction } from "aula-inertia/react";
-import { useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { useId, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
 import { appArtifactsUrl, ARTIFACTS_API } from "./artifacts.ts";
@@ -52,6 +53,9 @@ import type {
   CommitsProps,
   ErrorProps,
   HistoryProps,
+  Level,
+  PeopleProps,
+  PersonRow,
   PlaylistProps,
   ProjectHead as ProjectHeadData,
   TabVideos,
@@ -313,9 +317,9 @@ function PageTabs<Id extends string>({
   );
 }
 
-type HomeTab = "projects" | "activity" | "builds";
+type HomeTab = "projects" | "activity" | "people" | "builds";
 
-/** The tabs of the home pages: Projects and Activity, then Builds with code mode on. */
+/** The tabs of the home pages: Projects, Activity and People, then Builds with code mode on. */
 function HomeTabs({
   capabilities,
   codeMode,
@@ -328,6 +332,7 @@ function HomeTabs({
   const tabs: TabItem<HomeTab>[] = [
     { id: "projects", link: { to: "/" }, label: "Projects" },
     { id: "activity", link: { to: "/activity" }, label: "Activity" },
+    { id: "people", link: { to: "/people" }, label: "People" },
   ];
   const codeTabs: TabItem<HomeTab>[] = [{ id: "builds", link: { to: "/builds" }, label: "Builds" }];
   // The tab of this page stays when a person turns code mode off on it.
@@ -402,7 +407,7 @@ function ProjectShell({
         title={name}
         below={<ProjectCounts codeMode={bar.codeMode} address={address} counts={counts} />}
       >
-        <ProjectMenu capabilities={capabilities} app={app} address={address} name={name} />
+        <ProjectMenu capabilities={capabilities} app={app} level={bar.level} address={address} name={name} />
       </PageHeader>
       <PageTabs capabilities={capabilities} label="Project tabs" current={tab} tabs={tabs} />
       {children}
@@ -610,7 +615,13 @@ export function Videos({
           <ul className="flex flex-col gap-6 upto640:gap-4">
             {projects.map((project) => (
               <li key={project.address} aria-label={`Project ${project.name}`}>
-                <ProjectPanel capabilities={capabilities} app={app} codeMode={bar.codeMode} {...project} />
+                <ProjectPanel
+                  capabilities={capabilities}
+                  app={app}
+                  level={bar.level}
+                  codeMode={bar.codeMode}
+                  {...project}
+                />
               </li>
             ))}
           </ul>
@@ -1725,6 +1736,106 @@ export function Activity({
   );
 }
 
+/** The names of the levels, in the order of the select. */
+const LEVELS: Readonly<Record<Level, string>> = { admin: "Admin", write: "Write" };
+
+/** A person of the list, with the select of their level. The server sets the level of the forced admin. */
+function PersonItem({
+  capabilities,
+  person: { id, email, level, forced },
+  refusal,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly person: PersonRow;
+  /** The id of the line that says why the signed-in person cannot change a level. Null: they can. */
+  readonly refusal: string | null | undefined;
+}) {
+  const forcedLine = useId();
+  const reason = forced ? forcedLine : refusal;
+  return (
+    <Table.Row>
+      <Table.Cell className="w-full wrap-anywhere">{email}</Table.Cell>
+      <Table.Cell>
+        <div className="flex flex-col gap-x-3 gap-y-1 sm:flex-row sm:items-center">
+          <Select
+            aria-label={`Level of ${email}`}
+            className="w-28"
+            items={LEVELS}
+            value={level}
+            disabled={reason != null}
+            {...(reason == null ? {} : { "aria-describedby": reason })}
+            onValueChange={(next) => {
+              if (next == null || next === level) return;
+              void capabilities.inertia.post(
+                "/actions/people/level",
+                { person: id, level: next },
+                { preserveScroll: true, preserveState: true },
+              );
+            }}
+          />
+          {forced && (
+            <span id={forcedLine} className={`whitespace-nowrap ${SMALL}`}>
+              Set by the server
+            </span>
+          )}
+        </div>
+      </Table.Cell>
+    </Table.Row>
+  );
+}
+
+/** The page of the people: each person who signed in, in the order of their emails. Only an admin changes a
+ * level. */
+export function People({
+  capabilities,
+  bar,
+  people,
+}: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const refusal = useId();
+  const admin = bar.level === "admin";
+  return (
+    <Shell capabilities={capabilities} bar={bar}>
+      <PageHeader title="People" />
+      <HomeTabs capabilities={capabilities} codeMode={bar.codeMode} current="people" />
+      {!admin && (
+        <p id={refusal} className={`m-0 ${SMALL}`}>
+          Only an admin can change a level.
+        </p>
+      )}
+      <div className={`overflow-hidden rounded-lg ${SURFACE}`}>
+        <Table>
+          <Table.Header>
+            <Table.Row>
+              <Table.Head>Email</Table.Head>
+              <Table.Head>Level</Table.Head>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
+            {people.items.map((person) => (
+              <PersonItem
+                key={person.id}
+                capabilities={capabilities}
+                person={person}
+                refusal={admin ? null : refusal}
+              />
+            ))}
+          </Table.Body>
+        </Table>
+      </div>
+      <PageControls
+        page={people}
+        onCursor={(cursor) =>
+          void capabilities.inertia.post(
+            "/actions/people/show",
+            { cursor },
+            { only: ["people"], preserveScroll: true, preserveState: true },
+          )
+        }
+      />
+    </Shell>
+  );
+}
+
 /** The global page of the builds: every build, newest first. */
 export function Builds({
   capabilities,
@@ -2341,6 +2452,7 @@ export const pages = {
   Builds,
   ProjectBuilds,
   Activity,
+  People,
   Build,
   History,
   Version,

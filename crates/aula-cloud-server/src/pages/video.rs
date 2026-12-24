@@ -69,7 +69,7 @@ pub async fn video(
         commit: build.commit.clone(),
         video: video.to_owned(),
         title: known.title.clone(),
-        frame: frame_url(&app.server, view.sign_in(), id, &known.page).await? + &start,
+        frame: frame_url(&app.server, view.person.sign_in, id, &known.page).await? + &start,
         playlist,
         sentences: sentences_of(spoken),
         comments: app.server.comments_of_video(&project.id, video, &said, draft.as_deref()).await?,

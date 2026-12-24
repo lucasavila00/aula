@@ -24,7 +24,7 @@ pub struct Publish<'a> {
     pub base: Option<&'a CommitId>,
     /// The title of the version.
     pub title: &'a str,
-    /// The email of the person, or the subject of the session when it has no email.
+    /// The email of the person.
     pub published_by: &'a str,
     /// The version of aula that built `commit`.
     pub aula: &'a str,
@@ -155,13 +155,12 @@ impl Repositories {
         squashed: &[Squashed],
     ) -> io::Result<String> {
         let host = self.host();
-        let name = publish.published_by.replace(['<', '>', '\r', '\n'], "").trim().to_owned();
-        let email = if name.contains('@') { name.clone() } else { format!("{name}@{host}") };
+        let person = publish.published_by.replace(['<', '>', '\r', '\n'], "").trim().to_owned();
         let when = format!("{} +0000", now()?);
         let parent = publish.base.map_or_else(String::new, |base| format!("parent {base}\n"));
         let message = message(publish, squashed)?;
         Ok(format!(
-            "tree {tree}\n{parent}author {name} <{email}> {when}\ncommitter aula-cloud <aula-cloud@{host}> {when}\n\n{message}"
+            "tree {tree}\n{parent}author {person} <{person}> {when}\ncommitter aula-cloud <aula-cloud@{host}> {when}\n\n{message}"
         ))
     }
 }

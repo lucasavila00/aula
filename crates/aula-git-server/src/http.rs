@@ -49,6 +49,8 @@ pub enum Access {
     Granted {
         /// The repository of the address.
         repository: RepositoryId,
+        /// The person, as the host names them: `Push::by`.
+        person: String,
         /// The email of the person. Each new commit of a push has it as its committer.
         email: String,
         /// What the token can do.
@@ -75,7 +77,7 @@ pub struct Push {
     pub old: Option<CommitId>,
     /// Its commit now.
     pub new: CommitId,
-    /// The email of the person of the token.
+    /// The person of the token: what `Access::Granted` has.
     pub by: String,
 }
 
@@ -199,8 +201,10 @@ async fn serve<H: Host>(State(server): State<Arc<Server<H>>>, request: Request) 
         (StatusCode::NOT_FOUND, message).into_response()
     };
     let token = authorization.first().and_then(|value| bearer(value));
-    let (repository, email, permission) = match server.host.access(address, token).await {
-        Access::Granted { repository, email, permission } => (repository, email, permission),
+    let (repository, person, email, permission) = match server.host.access(address, token).await {
+        Access::Granted { repository, person, email, permission } => {
+            (repository, person, email, permission)
+        }
         Access::Expired => {
             return refuse(&format!(
                 "the aula-cloud token of this clone expired. Call the tool remote of aula-cloud with the address \"{address}\", then run: {set_token}"
@@ -218,7 +222,7 @@ async fn serve<H: Host>(State(server): State<Arc<Server<H>>>, request: Request) 
         (Step::Advertisement, _) => advertise(service, &folder, &parts.headers).await,
         (Step::Result, Service::UploadPack) => fetch(&folder, &parts.headers, body).await,
         (Step::Result, Service::ReceivePack) => {
-            push(server, repository, &folder, email, &parts.headers, body).await
+            push(server, repository, &folder, (person, &email), &parts.headers, body).await
         }
     };
     match done {
@@ -322,7 +326,7 @@ async fn push<H: Host>(
     server: Arc<Server<H>>,
     repository: RepositoryId,
     folder: &Path,
-    email: String,
+    (person, email): (String, &str),
     headers: &HeaderMap,
     body: Body,
 ) -> io::Result<Body> {
@@ -334,7 +338,7 @@ async fn push<H: Host>(
         .arg(format!("core.hooksPath={}", hooks.display()))
         .args(["receive-pack", "--stateless-rpc"])
         .arg(folder)
-        .env(EMAIL, &email)
+        .env(EMAIL, email)
         .env(VERDICT, verdict.path())
         .env(HEADS, heads.path())
         .stdout(Stdio::piped())
@@ -358,7 +362,7 @@ async fn push<H: Host>(
                 Some(Verdict::Refused(reason)) => refusal(&report, &reason)?,
                 Some(Verdict::Accepted(moved)) if accepts(&report, &moved.reference)? => {
                     let Move { old, new, reference } = moved;
-                    let push = Push { repository, reference, old, new, by: email };
+                    let push = Push { repository, reference, old, new, by: person };
                     server.host.pushed(push).await;
                     report.lines
                 }

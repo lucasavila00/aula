@@ -19,7 +19,6 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use super::drafts::state_of;
 use super::projects::{head_of, published};
 use super::{COMPONENT, WebApp};
-use crate::answer::Failure;
 use crate::projects::{Address, ProjectId, ProjectRow};
 use crate::records::{Build, current};
 use crate::server::Server;
@@ -29,8 +28,7 @@ use crate::stored::{BuildResult, End, Site};
 /// What a request reads first: who asks.
 pub struct View {
     pub server: Arc<Server>,
-    person: Option<Person>,
-    code_mode: bool,
+    pub person: Person,
 }
 
 /// Reads the disk or runs git. The other requests go on.
@@ -130,31 +128,37 @@ impl Project {
     }
 }
 
+/// The top bar of a page below `up`. `person` is `None` only for an error with no sign-in.
+fn bar_of(server: &Server, person: Option<&Person>, up: Option<TopBarUp>) -> TopBarData {
+    let web_app = &server.web_app;
+    TopBarData {
+        home: "/",
+        up,
+        draft: None,
+        user: person.map(|person| person.email.clone()),
+        level: person.map(|person| person.level),
+        code_mode: person.is_some_and(|person| person.code_mode),
+        about: TopBarAbout {
+            name: "aula-cloud",
+            version: web_app.version.clone(),
+            commit: TopBarCommit {
+                hash: web_app.commit.clone(),
+                href: format!("https://github.com/lucasavila00/aula/commit/{}", web_app.commit),
+            },
+        },
+        sign_in: None,
+    }
+}
+
+/// The top bar of a page below the list of the projects: a tab of a project, or an error.
+pub fn bar_below_projects(server: &Server, person: Option<&Person>) -> TopBarData {
+    bar_of(server, person, Some(TopBarUp { project: None, href: "/".to_owned() }))
+}
+
 impl View {
     /// The view of the person who asks.
     pub async fn of(app: &WebApp, request: &Request) -> Result<Self, Reply> {
-        let person = app.person(request).await?;
-        Ok(Self::with(app, Some(person)).await?)
-    }
-
-    /// The view of `person`: `None` only for the page of an error.
-    pub async fn with(app: &WebApp, person: Option<Person>) -> Result<Self, Failure> {
-        let server = app.server.clone();
-        let code_mode = match &person {
-            Some(person) => server.code_mode(&person.user).await?,
-            None => false,
-        };
-        Ok(Self { server, person, code_mode })
-    }
-
-    /// The key of the data of the person who asks. The guard lets only a person through.
-    pub fn user(&self) -> &str {
-        self.person.as_ref().map_or("", |person| &person.user)
-    }
-
-    /// The sign-in of the person who asks: 0 is no sign-in.
-    pub fn sign_in(&self) -> i64 {
-        self.person.as_ref().map_or(0, |person| person.sign_in)
+        Ok(Self { server: app.server.clone(), person: app.person(request).await? })
     }
 
     /// The project that `address` opens, or the answer when there is none.
@@ -164,41 +168,20 @@ impl View {
         found.ok_or_else(|| missing(format!("there is no project {address}")))
     }
 
-    /// The top bar of a page below `up`.
-    fn bar(&self, up: Option<TopBarUp>) -> TopBarData {
-        let web_app = &self.server.web_app;
-        TopBarData {
-            home: "/",
-            up,
-            draft: None,
-            user: self.person.as_ref().map(|person| person.user.clone()),
-            email: self.person.as_ref().and_then(|person| person.email.clone()),
-            code_mode: self.code_mode,
-            about: TopBarAbout {
-                name: "aula-cloud",
-                version: web_app.version.clone(),
-                commit: TopBarCommit {
-                    hash: web_app.commit.clone(),
-                    href: format!("https://github.com/lucasavila00/aula/commit/{}", web_app.commit),
-                },
-            },
-            sign_in: None,
-        }
-    }
-
     /// The top bar of a page of all the projects.
     pub fn bar_of_home(&self) -> TopBarData {
-        self.bar(None)
+        bar_of(&self.server, Some(&self.person), None)
     }
 
-    /// The top bar of a page below the list of the projects: a tab of a project, or an error.
+    /// The top bar of a tab of a project.
     pub fn bar_of_project(&self) -> TopBarData {
-        self.bar(Some(TopBarUp { project: None, href: "/".to_owned() }))
+        bar_below_projects(&self.server, Some(&self.person))
     }
 
     /// The top bar of a page below a project. `href` is the tab of the project that has the page.
     pub fn bar_in_project(&self, project: &Project, href: String) -> TopBarData {
-        self.bar(Some(TopBarUp { project: Some(project.name.clone()), href }))
+        let up = TopBarUp { project: Some(project.name.clone()), href };
+        bar_of(&self.server, Some(&self.person), Some(up))
     }
 
     /// The URL of the MCP server of the app.

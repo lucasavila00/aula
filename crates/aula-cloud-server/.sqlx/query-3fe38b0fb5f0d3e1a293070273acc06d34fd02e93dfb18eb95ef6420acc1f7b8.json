@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, video, chapter, number, sentence, text, created_by, platform, created_at FROM comments WHERE project = ? AND closed_at IS NULL AND archived_at IS NULL\n             ORDER BY created_at, id",
+  "query": "SELECT id, video, chapter, number, sentence, text,\n                 (SELECT email FROM people WHERE people.id = created_by) AS \"person!: String\",\n                 platform, created_at FROM comments WHERE project = ? AND closed_at IS NULL AND archived_at IS NULL\n             ORDER BY created_at, id",
   "describe": {
     "columns": [
       {
@@ -70,13 +70,13 @@
         }
       },
       {
-        "name": "created_by",
+        "name": "person!: String",
         "ordinal": 6,
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "comments",
-            "name": "created_by"
+            "table": "people",
+            "name": "email"
           }
         }
       },
@@ -113,10 +113,10 @@
       false,
       false,
       false,
-      false,
+      true,
       false,
       false
     ]
   },
-  "hash": "fe8ba1299ada5a0958a99a0126678b4a885cf4cb4ee0678e9b6af27d29591508"
+  "hash": "3fe38b0fb5f0d3e1a293070273acc06d34fd02e93dfb18eb95ef6420acc1f7b8"
 }

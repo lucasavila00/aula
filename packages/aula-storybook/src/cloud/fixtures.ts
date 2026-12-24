@@ -22,6 +22,7 @@ import type {
   ErrorProps,
   HistoryProps,
   Info,
+  Level,
   TabVideos,
   TopBarData,
   BuildDetail,
@@ -286,6 +287,7 @@ type PageBase = { readonly bar: TopBarData };
 
 type PageOptions = {
   readonly user?: string | null | undefined;
+  readonly level?: Level | null | undefined;
   readonly codeMode?: boolean | null | undefined;
   readonly draft?: TopBarData["draft"] | null | undefined;
 };
@@ -297,7 +299,7 @@ const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): P
     up,
     draft: options?.draft,
     user: options?.user ?? AUTHOR,
-    email: options?.user ?? AUTHOR,
+    level: options?.level ?? "admin",
     codeMode: options?.codeMode ?? true,
     about: {
       name: "aula-cloud",
@@ -389,6 +391,8 @@ export const videosTypicalWriter: VideosProps = {
   ...INSTALL,
   projects: typicalProjects,
 };
+/** A person who is not an admin cannot archive a project. */
+export const videosWriteLevel: VideosProps = { ...videosTypicalWriter, ...page(null, { level: "write" }) };
 export const videosCodeModeOff: VideosProps = {
   ...page(null, { codeMode: false }),
   app: APP,
