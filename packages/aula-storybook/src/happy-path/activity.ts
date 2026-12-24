@@ -6,7 +6,7 @@ import { homePage } from "./data.ts";
 
 type Bar = Pick<ActivityProps, "bar">;
 /** What an action names, in the words of the server, and its page. An archived project has no page. */
-type Named = { readonly name: string; readonly href: string | null };
+type Named = { readonly name: string; readonly href: string | null | undefined };
 /** The time, the person or "agent of" the person, what they did, with `$` for what it names, and how many times
  * in a row. */
 type Done = readonly [
@@ -14,13 +14,13 @@ type Done = readonly [
   by: string | { readonly agentOf: string },
   text: string,
   named: Named,
-  times?: number,
+  times?: number | null | undefined,
 ];
 
-const rowOf = ([time, by, text, { name, href }, times = 1]: Done): ActivityRow => ({
+const rowOf = ([time, by, text, { name, href }, times]: Done): ActivityRow => ({
   ...(typeof by === "string" ? { person: by, platform: "web" } : { person: by.agentOf, platform: "mcp" }),
   text: text.replace("$", name),
-  times,
+  times: times ?? 1,
   href,
   time: `2026-12-${time}:00.000Z`,
 });
@@ -30,7 +30,7 @@ const projectAt = (name: string, address: string): Named => ({
   href: cloudApp.href({ to: "/projects/{address}", params: { address } }),
 });
 const EXPLAINERS = projectAt(PROJECT_NAME, ADDRESS);
-const draftOf = (name: string, branch: string, project = EXPLAINERS): Named => ({
+const draftOf = (name: string, branch: string, project: Named): Named => ({
   name: `the draft ${name} in ${project.name}`,
   href: `${String(project.href)}/drafts/${branch}`,
 });
@@ -38,8 +38,8 @@ const videoOf = (title: string, id: string): Named => ({
   name: `the video ${title} in ${PROJECT_NAME}`,
   href: `/r/${ADDRESS}/${id}/`,
 });
-const THE_DRAFT = draftOf(DRAFT, BRANCH);
-const DATES = draftOf("Show the date of each event", "clara-event-dates-1221");
+const THE_DRAFT = draftOf(DRAFT, BRANCH, EXPLAINERS);
+const DATES = draftOf("Show the date of each event", "clara-event-dates-1221", EXPLAINERS);
 const LAUNCH = projectAt("Product launch", "product-launch");
 const MINUTE = draftOf("The launch in one minute", "diego-one-minute-1218", LAUNCH);
 const VOICE = draftOf("Try another narrator", "diego-narrator-1218", LAUNCH);
@@ -105,7 +105,7 @@ const WEEK: readonly Done[] = [
   ["18T11:02", ANA, "archived the project $", { name: "First tries", href: null }],
   ["18T09:41", CLARA, "commented on $", THE_VIDEO],
   ["18T09:20", BEN, "commented on $", THE_VIDEO],
-  ["17T11:00", BEN, "published $", draftOf("Add the equity video", "ben-equity-video-1217")],
+  ["17T11:00", BEN, "published $", draftOf("Add the equity video", "ben-equity-video-1217", EXPLAINERS)],
 ];
 
 /** The most rows of a page (`ROWS_OF_PAGE` of the server). */

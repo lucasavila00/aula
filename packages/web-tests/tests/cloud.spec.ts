@@ -3337,14 +3337,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(rows.first()).toContainText("alice@example.com archived the project onboarding");
     // An archived project has no page to go to.
     await expect(rows.first().getByRole("link")).toHaveCount(0);
-    const published = rows.filter({ hasText: "published the draft Bob's title in finance" });
-    await expect(published).toHaveCount(1);
+    const publishedRow = rows.filter({ hasText: "published the draft Bob's title in finance" });
+    await expect(publishedRow).toHaveCount(1);
     await page.getByRole("button", { name: "Next page" }).click();
     await expect(page.getByText(/^11–\d+ of \d+$/)).toBeVisible();
     await expect(rows.filter({ hasText: "archived the project onboarding" })).toHaveCount(0);
     await expect(page).toHaveURL(`${APP}/activity`);
     await page.getByRole("button", { name: "Previous page" }).click();
-    await published.getByRole("link").click();
+    await publishedRow.getByRole("link").click();
     await page.waitForURL(`${APP}/projects/finance/drafts/**`);
     await expect(page.getByRole("heading", { level: 1, name: "Bob's title", exact: true })).toBeVisible();
   });
