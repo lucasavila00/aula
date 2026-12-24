@@ -88,7 +88,7 @@ The weight file `aula-voice-<hash>.avw` (AVW2, about 20.3 MB) of each aula voice
 
 | Voice | Language | Family | Release |
 | --- | --- | --- | --- |
-| `aula/george` | en | `aula-voice-george` | `v0.0.4-george` |
+| `aula/george` | en | `aula-voice-george` | `v0.0.5-george` |
 | `aula/dora-pt` | pt-BR | `aula-voice-pt-br` | `v0.0.2-pt-br` |
 | `aula/dora-es` | es | `aula-voice-es-419` | `v0.0.3-es-419` |
 
