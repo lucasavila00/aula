@@ -1,7 +1,7 @@
 // The host data of a page (`aula-host.json`, contract 2: the player API of docs/contracts/build-play.md): what the host of a site of `aula build` gives its built player. The page data
 // names it (`PageData.host`); the player reads it one time when the page opens, checks `contract`
 // first and parses it with the reader of aula-engine/contract. It gives the base URL of the CDN
-// files, the cue folder and the host picks for each video.
+// files, the folder of the speech and the host picks for each video.
 //
 // The lite start data (the `aula-lite` element of the card) is read here too: the lite player
 // learns its site, its video and its page from it.
@@ -35,7 +35,7 @@ export async function pageHost(
   return {
     app,
     cdn: new URL(cdn, url).href,
-    narration: { ...narration, cueFolder: new URL(narration.cueFolder, url).href },
+    narration: { ...narration, speechFolder: new URL(narration.speechFolder, url).href },
   };
 }
 
@@ -56,7 +56,7 @@ export function liteStart(document: {
 export interface Offered {
   /** The initial narrator of the video on this host. */
   readonly initial: string;
-  /** The voices that have finished cues: the player downloads their audio. */
+  /** The voices whose speech the host prepared: the player downloads it. */
   readonly prepared: readonly string[];
   /** The one voice of `prepared`; or, when `prepared` has two or more, these and then the live
    * voices of the page, each id one time. */

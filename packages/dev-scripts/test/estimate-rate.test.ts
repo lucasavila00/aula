@@ -33,7 +33,7 @@ import {
 import { expect, test } from "vitest";
 
 import { type FsCapability } from "aula-voice/program";
-import { voiceNarrator } from "aula-voice";
+import { cueSpeech, voiceNarrator } from "aula-voice";
 import { sharedStorage, voiceBag } from "../assets.ts";
 import { texts } from "../../aula-video/src/chapters.ts";
 import type { EsbuildCapability } from "aula-project";
@@ -90,8 +90,8 @@ test(
         .filter((one) => one.kind === "paragraph")
         .entries()) {
         if (index % 3 === 2) continue;
-        const timing = await narrator.time(cue.words, cue);
-        measured += timing.samples / timing.sampleRate;
+        const speech = await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence));
+        measured += speech.seconds;
         pauses += (cue.sentences.length - 1) * cue.sentencePause;
         margins += MARGINS;
         const estimate = estimateNarration(tested, [cue], "en");

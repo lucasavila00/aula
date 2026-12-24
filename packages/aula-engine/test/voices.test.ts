@@ -41,38 +41,26 @@ test("the catalog has the languages, the voices and the shared numbers", { timeo
   expect(() => catalogVoice(catalog, "nope")).toThrow("the catalog has no voice nope");
 });
 
-test(
-  "the files of a voice in a language, and its key: its id and the start of each pin",
-  { timeout: 30_000 },
-  async () => {
-    await using runStorage = memoryStorage();
-    const bag = { assets: countingAssets(), runStorage };
-    const catalog = await getCatalogMemoized(bag);
-    const { site } = getEngine(bag);
-    // The voices of English: the aula voice and the voices of its locales.
-    const { locales } = catalogLanguage(catalog, "en");
-    const english = catalog.voices.filter((voice) => locales.includes(voice.locale));
-    const keys = english.map((voice) => site.voiceFiles(voice.id, "en").key);
-    expect(new Set(keys).size).toBe(english.length);
-    const hugh = site.voiceFiles("phonon/hugh", "en");
-    expect(hugh.key.startsWith("phonon/hugh:")).toBe(true);
-    for (const file of hugh.files) expect(hugh.key).toContain(file.sha256.slice(0, 12));
-    // The default aula voice of the language comes first in the files of a Phonon voice.
-    const george = site.voiceFiles("aula/george", "en");
-    expect(george.files).toEqual(catalogVoice(catalog, "aula/george").files);
-    expect(hugh.files[0]).toEqual(george.files[0]);
-    // Each aula voice has its language's weights and refuses another language.
-    const portuguese = site.voiceFiles("aula/dora-pt", "pt-br");
-    expect(portuguese.files).toEqual(catalogVoice(catalog, "aula/dora-pt").files);
-    expect(portuguese.files.map((file) => [file.host, file.name])).toEqual([
-      [
-        `${site.hostedOrigin()}/aula-cdn/aula-voice/models/aula-voice-pt-br/`,
-        expect.stringMatching(/^aula-voice-[0-9a-f]{8}\.avw$/),
-      ],
-    ]);
-    expect(portuguese.key).not.toBe(site.voiceFiles("aula/dora-es", "es").key);
-    expect(() => site.voiceFiles("aula/george", "pt-br")).toThrow("--voice aula/george cannot speak a pt-BR video");
-    // A Phonon voice speaks only its language.
-    expect(() => site.voiceFiles("phonon/hugh", "pt-br")).toThrow("--voice phonon/hugh cannot speak a pt-BR video");
-  },
-);
+test("the files of a voice in a language", { timeout: 30_000 }, async () => {
+  await using runStorage = memoryStorage();
+  const bag = { assets: countingAssets(), runStorage };
+  const catalog = await getCatalogMemoized(bag);
+  const { site } = getEngine(bag);
+  const hugh = site.voiceFiles("phonon/hugh", "en");
+  // The default aula voice of the language comes first in the files of a Phonon voice.
+  const george = site.voiceFiles("aula/george", "en");
+  expect(george).toEqual(catalogVoice(catalog, "aula/george").files);
+  expect(hugh[0]).toEqual(george[0]);
+  // Each aula voice has its language's weights and refuses another language.
+  const portuguese = site.voiceFiles("aula/dora-pt", "pt-br");
+  expect(portuguese).toEqual(catalogVoice(catalog, "aula/dora-pt").files);
+  expect(portuguese.map((file) => [file.host, file.name])).toEqual([
+    [
+      `${site.hostedOrigin()}/aula-cdn/aula-voice/models/aula-voice-pt-br/`,
+      expect.stringMatching(/^aula-voice-[0-9a-f]{8}\.avw$/),
+    ],
+  ]);
+  expect(() => site.voiceFiles("aula/george", "pt-br")).toThrow("--voice aula/george cannot speak a pt-BR video");
+  // A Phonon voice speaks only its language.
+  expect(() => site.voiceFiles("phonon/hugh", "pt-br")).toThrow("--voice phonon/hugh cannot speak a pt-BR video");
+});

@@ -26,23 +26,13 @@ export function clickBrowser(): void {
     postMessage({ port }: { port?: MessagePort | null | undefined }): void {
       // The page's second message is the weight file: the fake needs no model.
       if (!port) return;
-      port.addEventListener("message", (event: MessageEvent<{ id: number; words: string[] }>) => {
-        const { id, words } = event.data;
+      port.addEventListener("message", (event: MessageEvent<{ id: number; sentence: { words: string[] } }>) => {
+        const { id, sentence } = event.data;
+        const { words } = sentence;
         const times = Uint32Array.from({ length: words.length }, (_, i) => Math.round(24_000 * 0.3 * i));
         const length = Math.round(24_000 * 0.3 * Math.max(1, words.length));
         const samples = new Float32Array(length);
-        port.postMessage(
-          {
-            kind: "speech",
-            id,
-            samples,
-            sampleRate: 24_000,
-            seconds: length / 24_000,
-            words: times,
-            sentences: undefined,
-          },
-          [samples.buffer],
-        );
+        port.postMessage({ kind: "speech", id, speech: { samples, words: times } }, [samples.buffer]);
       });
       port.start();
     }

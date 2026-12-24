@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 
-import type { Speech } from "../src/narrator.ts";
+import type { Speech } from "../src/cue.ts";
 import { narratedChapter, narrateScript, timeChapter } from "../src/script.ts";
-import type { ScriptCue } from "aula-engine";
+import type { ScriptCue, Sentence } from "aula-engine";
 import { videoRun } from "@beff/aula";
 import { pageEngine } from "aula-engine/test";
 
@@ -42,23 +42,26 @@ const CUES: ScriptCue[] = [
   },
 ];
 
-/** Speech of 0.1 s per word, at 10 samples a second, each word one sample long, of value 0.5. It
- * has no sentence starts, so no margins: the whole pause is after it. */
-const speak = (words: readonly string[]): Promise<Speech> =>
-  Promise.resolve({
-    samples: new Float32Array(words.length).fill(0.5),
-    sampleRate: 10,
-    seconds: words.length / 10,
-    sentences: undefined,
-    words: Uint32Array.from({ length: words.length }, (_, i) => i),
-  });
+/** The samples of a frame of the engine's voices: 24,000 samples a second. */
+const FRAME = 2400;
 
-/** The speech of each cue. */
-const speeches = (): Promise<Speech[]> => Promise.all(CUES.map((c) => speak(c.words)));
+/** Speech of 0.1 s per word, at 10 samples a second, each word one sample long, of value 0.5. Its
+ * margins (0.2 s and 0.15 s, 2 samples each) are a part of the pause after it. */
+const speech = (words: readonly string[]): Speech => ({
+  samples: new Float32Array(words.length).fill(0.5),
+  sampleRate: 10,
+  seconds: words.length / 10,
+  sentences: Uint32Array.of(0),
+  words: Uint32Array.from({ length: words.length }, (_, i) => i),
+});
 
 test("each cue has its speech, word times and pause, from sample 0", async () => {
   await using _run = await videoRun(await pageEngine());
-  const narrated = narratedChapter(tested, CUES, await speeches());
+  const narrated = narratedChapter(
+    tested,
+    CUES,
+    CUES.map((cue) => speech(cue.words)),
+  );
   expect({
     sampleRate: narrated.narration.sampleRate,
     endFrame: narrated.narration.endFrame,
@@ -68,11 +71,11 @@ test("each cue has its speech, word times and pause, from sample 0", async () =>
     })),
   }).toEqual({
     sampleRate: 10,
-    endFrame: 18,
+    endFrame: 12,
     cues: [
       { frames: [0, 0, 2], words: ["One 0", "heading. 1"] },
-      { frames: [12, 12, 14], words: ["First 12", "words. 13"] },
-      { frames: [16, 16, 18], words: ["Second 16", "words. 17"] },
+      { frames: [8, 8, 10], words: ["First 8", "words. 9"] },
+      { frames: [10, 10, 12], words: ["Second 10", "words. 11"] },
     ],
   });
 });
@@ -82,7 +85,7 @@ const silent: Speech = {
   samples: new Float32Array(0),
   sampleRate: 10,
   seconds: 0,
-  sentences: undefined,
+  sentences: Uint32Array.of(0),
   words: new Uint32Array(),
 };
 
@@ -114,15 +117,18 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
     kind: "paragraph",
     pause: 0,
   };
-  const heard: (readonly string[])[] = [];
-  /** Speech of 0.1 s per word, at 10 samples a second. */
-  const narrator = (words: readonly string[]): Promise<Speech> => {
-    heard.push(words);
-    return speak(words);
+  const heard: Sentence[] = [];
+  /** Speech of one frame per word. */
+  const speak = (sentence: Sentence) => {
+    heard.push(sentence);
+    return Promise.resolve({
+      samples: new Float32Array(sentence.words.length * FRAME).fill(0.5),
+      words: Uint32Array.from(sentence.words, (_, i) => i * FRAME),
+    });
   };
-  const [chapter] = await narrateScript(tested, narrator, [[cue]], () => {});
-  expect(heard).toEqual([cue.words]);
-  const words = chapter?.narration.cues[0]?.words.map((w) => [w.text, w.startFrame]);
+  const [chapter] = await narrateScript(tested, speak, [[cue]], () => {});
+  expect(heard).toEqual([{ words: cue.words, plain: cue.plain.join(" ") }]);
+  const words = chapter?.narration.cues[0]?.words.map((w) => [w.text, w.startFrame / FRAME]);
   expect(words).toEqual([
     ["🙂", 0],
     ["The", 1],
@@ -134,7 +140,7 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
     ["3.", 7],
   ]);
   // The clock with no audio puts the words at the same places.
-  const { samples, sampleRate, words: times } = await narrator(cue.words);
+  const { samples, sampleRate, words: times } = speech(cue.words);
   expect(
     timeChapter(
       tested,
@@ -156,14 +162,13 @@ test("the narrator speaks the words of the cue, and the word times are on the wr
 test("a narrator that gives another number of word starts is an error", async () => {
   await using _run = await videoRun(await pageEngine());
   // The narrator leaves out the first word of each cue.
-  await expect(
-    narrateScript(
+  expect(() =>
+    narratedChapter(
       tested,
-      (words) => speak(words.slice(1)),
-      [CUES],
-      () => {},
+      CUES,
+      CUES.map((cue) => speech(cue.words.slice(1))),
     ),
-  ).rejects.toThrow('the narrator gave 1 word starts for the 2 words of "One heading."');
+  ).toThrow('the narrator gave 1 word starts for the 2 words of "One heading."');
 });
 
 test("the start of each sentence of a speech reaches its cue, and the clock gives the same", async () => {
@@ -178,16 +183,16 @@ test("the start of each sentence of a speech reaches its cue, and the clock give
     kind: "paragraph",
     pause: 0,
   };
-  const speech = { ...(await speak(cue.words)), sentences: Uint32Array.of(0, 2) };
-  const { narration } = narratedChapter(tested, [cue], [speech]);
+  const spoken = { ...speech(cue.words), sentences: Uint32Array.of(0, 2) };
+  const { narration } = narratedChapter(tested, [cue], [spoken]);
   expect(narration.cues[0]?.sentences).toEqual([
     { word: 0, startFrame: 0 },
     { word: 2, startFrame: 2 },
   ]);
-  const timing = { samples: speech.samples.length, sampleRate: 10, words: speech.words, sentences: speech.sentences };
+  const timing = { samples: spoken.samples.length, sampleRate: 10, words: spoken.words, sentences: spoken.sentences };
   expect(timeChapter(tested, [cue], [timing]).cues[0]?.sentences).toEqual(narration.cues[0]?.sentences);
   // Another number of sentence starts is an error.
-  expect(() => narratedChapter(tested, [cue], [{ ...speech, sentences: Uint32Array.of(0) }])).toThrow(
+  expect(() => narratedChapter(tested, [cue], [{ ...spoken, sentences: Uint32Array.of(0) }])).toThrow(
     'the narrator gave 1 sentence starts for the 2 sentences of "It runs. Then stops."',
   );
 });

@@ -4,12 +4,12 @@
 // - (a) ONNX → (b) the engine's `tts` on the float32 weight file of the release (the ONNX export
 //   has the same weights): the same durations, and the same spectrum within the log-mel gates (a
 //   filter, a resample or a ring would change it);
-// - (b) the hosted (quantized) weight file → (c) the paced speech (`speakCue`): the same samples, cut with the fixed margins,
+// - (b) the hosted (quantized) weight file → (c) the paced speech (`speakSentence`): the same samples, cut with the fixed margins,
 //   and only the outer 10 ms of each margin fade;
 // - (c) → (d) the mixer with no music: each sample times the gain of the mix (`GAIN_DB`, -2 dB),
 //   with nothing else.
 
-import { AULA_VOICE_FILES, AULA_VOICE_RELEASE, speakCue } from "aula-voice";
+import { AULA_VOICE_FILES, AULA_VOICE_RELEASE } from "aula-voice";
 import { hostedFiles } from "aula-voice/program";
 import * as ort from "onnxruntime-web";
 import { videoRun } from "@beff/aula";
@@ -99,9 +99,9 @@ test(
     // (c) The paced speech of the hosted file: its model output from its place, with the fades
     // at the outer 10 ms only.
     const b = Float32Array.from(model.speak(Uint32Array.from(ids), options({})).audio);
-    const laid = speakCue(model, RATE, "en", TEXT.split(" "), { sentences: [0], sentencePause: 0.5 });
-    if (laid._tag === "Left") throw new Error("no speech");
-    const speech = laid.right;
+    const said = model.speakSentence({ words: TEXT.split(" "), plain: TEXT }, "en");
+    if (said.tag === "err") throw new Error("no speech");
+    const speech = getEngine(tested).tts.joinSpeech([said.val], 0);
     const c = speech.samples;
     expect(speech.sampleRate).toBe(RATE);
     expect(speech.seconds).toBe(c.length / RATE);

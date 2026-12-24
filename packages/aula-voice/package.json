@@ -1,12 +1,12 @@
 {
   "name": "aula-voice",
   "private": true,
-  "description": "The narration glue of aula around the engine: the narrators of the voices, the join of a chapter and of a script, the voices and their pinned files, the cue task. `./program` has the parts that only the command uses: the asset cache on the disk and the download.",
+  "description": "The narration glue of aula around the engine: the narrators of the voices, the join of a cue, of a chapter and of a script, the voices and their pinned files, the speech task. `./program` has the parts that only the command uses: the asset cache on the disk and the download.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./program": "./src/program.ts",
-    "./cue-task": "./src/cue-task.ts"
+    "./sentence-task": "./src/sentence-task.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"

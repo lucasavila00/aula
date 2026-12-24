@@ -206,7 +206,6 @@ mod tests {
                 samples: 10_000,
                 words: Some((0..l.words.len() as i64).map(|i| i * 1000).collect()),
                 sentences: None,
-                sounds: None,
                 spoken: None,
             })
             .collect();

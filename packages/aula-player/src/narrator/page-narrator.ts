@@ -1,9 +1,10 @@
-// The narrator of the page: each cue is a task on the worker pool (src/pool/page-pool.ts). The
-// voices (#934): the first cue of a Phonon voice runs on a worker of its own with Phonon's thread
-// build (`cue-threads`), so its first sentence plays sooner; the other cues run on the pool with the
-// one-thread build. A page that is not cross-origin isolated after its one isolation reload shows
-// the error screen and plays nothing (#1315); there is no fallback voice. The player lite (the card
-// of aula-cloud) reads only the finished cues of its pre-narrators.
+// The narrator of the page. Each sentence that a voice speaks in the browser is a task on the worker pool
+// (src/pool/page-pool.ts). The voices (#934): the first sentence of a Phonon voice runs on a worker of its
+// own with Phonon's thread build (`speech-threads`), so it plays sooner; the other sentences run on the
+// pool with the one-thread build. A page that is not cross-origin isolated after its one isolation reload
+// shows the error screen and plays nothing (#1315); there is no fallback voice. The speech of a prepared
+// voice is a file of the host: the page reads it, with no worker, so all the requests of the build go out
+// together. The player lite (the card of aula-cloud) plays only prepared voices.
 
 import type { Capabilities } from "@beff/diy";
 import { catalogVoice, type Either, once, type RunStorageCapability, type Voice } from "aula-engine";
@@ -27,23 +28,23 @@ type PoolCapabilities = Capabilities<
   | ThreadCapability
 >;
 
-const SPEAK = browserTask("cue", "speak");
-const SPEAK_THREADS = browserTask("cue-threads", "speak");
+const SPEAK = browserTask("speech", "speak");
+const SPEAK_THREADS = browserTask("speech-threads", "speak");
 
 /** The workers of the Phonon voices: each one has a copy of the model, so they are few (the memory
  * of a page is not unbounded, and Firefox does not tell it), at most 2 (`phononWorkers`, #1517).
  * The first one runs the thread build. */
 const PHONON_WORKERS = ["phonon-threads", "phonon-1"] as const;
 
-/** The narrator of the page on its worker pool, made on its first use. Each cue tells the load of its voice
- * (`getVoiceLoadsMemoized`). A Phonon cue runs on the Phonon worker with the fewest cues: the first
- * one has the thread build, so a first sentence plays sooner. */
+/** The narrator of the page on its worker pool, made on its first use. Each sentence tells the load of its
+ * voice (`getVoiceLoadsMemoized`). A Phonon sentence runs on the Phonon worker with the fewest sentences:
+ * the first one has the thread build, so a first sentence plays sooner. */
 export function getPageNarratorMemoized(capabilities: PoolCapabilities): PageVoice {
   return once(capabilities, "page-narrator", () => pageNarrator(capabilities));
 }
 
 function pageNarrator(capabilities: PoolCapabilities): PageVoice {
-  /** The cues of the Phonon voices that wait or run on each of their workers. */
+  /** The sentences of the Phonon voices that wait or run on each of their workers. */
   const phononJobs = PHONON_WORKERS.slice(0, narratorWorkers(capabilities).phonon).map(() => 0);
   const run = <R>(spoken: Voice, task: (options: RunOptions, threads: boolean) => Promise<R>, signal: AbortSignal) => {
     if (spoken.family !== "phonon") return task({ signal }, false);
@@ -55,10 +56,15 @@ function pageNarrator(capabilities: PoolCapabilities): PageVoice {
     });
   };
   return {
-    speak: async (words, id, language, text, signal) => {
-      if (text.preNarrated === true)
-        return getPoolMemoized(capabilities).run(SPEAK, { words, voice: id, language, text }, { signal });
-      if (capabilities.page.player === "lite") throw new Error(`no finished cues for ${id}`);
+    read: async (hash) => {
+      const host = await capabilities.files.files()?.host();
+      if (host == null) throw new Error("only a host has prepared speech: the page has no host data");
+      const file = await capabilities.http(new URL(hash, host.narration.speechFolder).href);
+      if (!file.ok) throw new Error(`the host has no speech ${hash} (HTTP ${String(file.status)})`);
+      return new Uint8Array(await file.arrayBuffer());
+    },
+    speak: async (sentence, language, id, signal) => {
+      if (capabilities.page.player === "lite") throw new Error(`no prepared speech of ${id}`);
       const spoken = catalogVoice(await pageCatalog(capabilities), id);
       const loads = getVoiceLoadsMemoized(capabilities);
       loads.asked(spoken);
@@ -68,7 +74,7 @@ function pageNarrator(capabilities: PoolCapabilities): PageVoice {
           (options, threads) =>
             getPoolMemoized(capabilities).run(
               threads ? SPEAK_THREADS : SPEAK,
-              { words, voice: id, language, text },
+              { sentence, voice: id, language },
               options,
             ),
           signal,
@@ -76,7 +82,7 @@ function pageNarrator(capabilities: PoolCapabilities): PageVoice {
         loads.answered(spoken);
         return speech;
       } finally {
-        // A cue that the build dropped (another voice) or that failed: its load no longer shows.
+        // A sentence that the build dropped (another voice) or that failed: its load no longer shows.
         loads.ended(spoken);
       }
     },

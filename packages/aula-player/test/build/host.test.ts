@@ -8,7 +8,7 @@ import type { LoadFile } from "aula-project";
 
 import { type BuildWorkerCapabilities, type BuildWorkerIo, buildHost } from "../../src/build/host.ts";
 import { type NarratorWorkers, portNarrator } from "../../src/narrator/port.ts";
-import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
+import type { NarratorAnswer, NarratorRequest } from "../../src/narrator/protocol.ts";
 import type { SlideChapterBytes } from "../../src/render/protocol.ts";
 import type { FromBuild, LoadStage } from "../../src/build/protocol.ts";
 import { manifestText } from "../fixtures/manifest.ts";
@@ -127,8 +127,8 @@ describe("buildHost", () => {
     });
     const narrator = new MessageChannel();
     /** The requests that the narrator got: each one stays in work until the test answers it. */
-    const requests: { id: number; words: string[] }[] = [];
-    narrator.port2.addEventListener("message", (event: MessageEvent<{ id: number; words: string[] }>) => {
+    const requests: NarratorRequest[] = [];
+    narrator.port2.addEventListener("message", (event: MessageEvent<NarratorRequest>) => {
       requests.push(event.data);
     });
     narrator.port2.start();
@@ -148,16 +148,12 @@ describe("buildHost", () => {
     await expect.poll(() => requests.length).toBe(count);
     // A speech frees one worker: one more request.
     const [first] = requests;
-    if (!first) throw new Error("no request");
-    const words = Uint32Array.from(first.words, (_, i) => i * 2400);
+    if (first?.kind !== "speak") throw new Error("no request for a speech");
+    const words = Uint32Array.from(first.sentence.words, (_, i) => i * 2400);
     const answer: NarratorAnswer = {
       kind: "speech",
       id: first.id,
-      samples: new Float32Array(24_000),
-      sampleRate: 24_000,
-      seconds: 1,
-      sentences: undefined,
-      words,
+      speech: { samples: new Float32Array(24_000), words },
     };
     narrator.port2.postMessage(answer);
     await expect.poll(() => requests.length).toBe(count + 1);

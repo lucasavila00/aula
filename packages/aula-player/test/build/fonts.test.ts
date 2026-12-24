@@ -1,7 +1,7 @@
 // The fonts of a project on the web app's path (#886): the build worker (`buildHost`) asks the page
 // for the font files as bytes, and runs a chapter again until it has them. The test drives the
 // real `buildHost` with `fixtures/video-fonts`: the page gives the bundle of the example, as
-// `aula build` makes it, and the files from the disk, and a fake narrator gives the clock of each cue. Each chapter that the build draws must
+// `aula build` makes it, and the files from the disk, and a fake narrator gives the speech of each sentence. Each chapter that the build draws must
 // be the scene of `aula export` (`renderChapter`) on the same clock, bit for bit.
 
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
@@ -17,7 +17,9 @@ import { renderChapter, resolveChapters, videoRun } from "@beff/aula";
 import {
   isAssetFile,
   narrationScript,
-  type ScriptCue,
+  getEngine,
+  type Sentence,
+  type SentenceSpeech,
   type TexCapability,
   type AssetsCapability,
   type RunStorageCapability,
@@ -33,12 +35,12 @@ import {
   type RepositoryFiles,
   bundledRepositoryHost,
 } from "aula-project";
-import { timeChapter, type Timing } from "aula-voice";
+import { narrateScript } from "aula-voice";
 import { plainFrames, texts } from "aula-video";
 import type { FsCapability } from "aula-voice/program";
 import { writtenBundle } from "aula-project/program";
 
-import type { NarratorAnswer } from "../../src/narrator/protocol.ts";
+import type { NarratorAnswer, NarratorRequest } from "../../src/narrator/protocol.ts";
 import { type BuildWorkerIo, buildHost } from "../../src/build/host.ts";
 import { portNarrator } from "../../src/narrator/port.ts";
 import { manifestText } from "../fixtures/manifest.ts";
@@ -115,29 +117,18 @@ const pageFiles = (bundle: RepositoryBundle, inputs: readonly string[], asked: s
   },
 });
 
-/** The fake narrator's clock of a cue: 0.25 seconds for each word. */
-const RATE = 24_000;
-const clock = (words: readonly string[]): Timing => ({
-  samples: words.length * RATE * 0.25,
-  sampleRate: RATE,
-  sentences: undefined,
-  words: Uint32Array.from({ length: words.length }, (_, i) => i * RATE * 0.25),
-});
+/** A silent speech of `sentence`: 0.25 seconds for each word. */
+const speechOf = ({ words }: Sentence): SentenceSpeech => {
+  const word = 0.25 * getEngine(tested).site.catalog().sampleRate;
+  return { samples: new Float32Array(words.length * word), words: Uint32Array.from(words, (_, i) => i * word) };
+};
 
-/** A narrator on `port` that gives a silent speech on `clock` for each cue. */
+/** A narrator on `port` that gives the speech of each sentence. */
 function fakeNarrator(port: MessagePort): void {
-  port.addEventListener("message", (event: MessageEvent<{ id: number; words: string[] }>) => {
-    const { id, words } = event.data;
-    const timing = clock(words);
-    const reply: NarratorAnswer = {
-      kind: "speech",
-      id,
-      samples: new Float32Array(timing.samples),
-      sampleRate: RATE,
-      seconds: timing.samples / RATE,
-      sentences: undefined,
-      words: timing.words,
-    };
+  port.addEventListener("message", (event: MessageEvent<NarratorRequest>) => {
+    const request = event.data;
+    if (request.kind === "read") throw new Error("the video has no prepared voice");
+    const reply: NarratorAnswer = { kind: "speech", id: request.id, speech: speechOf(request.sentence) };
     port.postMessage(reply);
   });
   port.start();
@@ -214,7 +205,7 @@ test(
       "fonts/NotoSerif-Regular.ttf",
     ]);
 
-    // aula export: the same project from the disk, on the same clock of each cue.
+    // aula export: the same project from the disk, on the same speech of each cue.
     const capabilities = programCapabilities;
     const exportModules = await writtenBundle(
       capabilities,
@@ -231,12 +222,13 @@ test(
     const project = await resolveChapters(video);
     const script = narrationScript(tested, project, texts(project, disk));
     expect(script.length).toBe(count);
-    script.forEach((cues: ScriptCue[], index) => {
-      const narration = timeChapter(
-        tested,
-        cues,
-        cues.map((cue) => clock(cue.words)),
-      );
+    const spoken = await narrateScript(
+      tested,
+      (sentence) => Promise.resolve(speechOf(sentence)),
+      script,
+      () => undefined,
+    );
+    spoken.forEach(({ narration }, index) => {
       const drawn = renderChapter(project, index, { host: disk, narration, voice: "aula/george" });
       if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
       expect(scenes.get(index), `chapter ${String(index)}`).toEqual(new Uint8Array(drawn.value.scene));

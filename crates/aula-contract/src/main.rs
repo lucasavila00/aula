@@ -3,15 +3,15 @@
 //! packages/aula-engine.
 
 use aula_contract::{
-    AulaPlayer, AulaProgram, BuildMetadata, CONTRACT, CUE_FOLDER, HOST_FILE, HostData, LiteStart,
-    MODE_FRAME, MissingCue, PLAYER_FOLDER, PageMessage, PlayerMessage,
+    AulaPlayer, AulaProgram, BuildMetadata, CONTRACT, HOST_FILE, HostData, LiteStart, MODE_FRAME,
+    MissingSpeech, PLAYER_FOLDER, PageMessage, PlayerMessage, SPEECH_FOLDER,
 };
 use aula_typescript::File;
 
 fn main() {
     let mut file = File::default();
     file.add::<BuildMetadata>();
-    file.add::<MissingCue>();
+    file.add::<MissingSpeech>();
     file.add::<HostData>();
     file.add::<LiteStart>();
     file.add::<PlayerMessage>();
@@ -21,7 +21,7 @@ fn main() {
     file.constant("CONTRACT", "The number of the contract that this source follows.", &CONTRACT);
     file.constant("HOST_FILE", "The file of the host data, at the root of a site.", &HOST_FILE);
     file.constant("PLAYER_FOLDER", "The folder of the player in a site.", &PLAYER_FOLDER);
-    file.constant("CUE_FOLDER", "The folder of the narration cues in a site.", &CUE_FOLDER);
+    file.constant("SPEECH_FOLDER", "The folder of the speech in a site.", &SPEECH_FOLDER);
     file.constant(
         "MODE_FRAME",
         "The start of the name of the frame of a player. The mode of the page comes after it.",

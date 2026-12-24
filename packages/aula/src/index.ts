@@ -103,7 +103,6 @@ export type {
   Family,
   Prepare,
   Voice,
-  VoicePins,
 } from "aula-engine";
 export type {
   Card,

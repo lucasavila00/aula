@@ -1,42 +1,19 @@
 // The narration of a chapter: the cues of one chapter of the engine's `narrationScript` (the
-// title card, or a chapter's heading and paragraphs). Each cue is spoken alone. The engine's
+// title card, or a chapter's heading and paragraphs). Each sentence is spoken alone. The engine's
 // `chapterNarration` places each speech after the pause of the cue before it, and the mixer puts
 // the samples of each speech at its place on the timeline of the drawn chapter
 // (`DrawnTimeline.cues`). No code here copies a sample.
 
 import type { Capabilities } from "@beff/diy";
-import {
-  chapterNarration,
-  type Narration,
-  type RunStorageCapability,
-  type ScriptCue,
-  type SpokenCue,
-} from "aula-engine";
+import { chapterNarration, type Narration, type RunStorageCapability, type ScriptCue } from "aula-engine";
 
-import type { Timing } from "./aula-voice.ts";
-import type { Speech, TextCue } from "./narrator.ts";
+import { cueSpeech, type Speech, type Timing } from "./cue.ts";
+import type { Narrator } from "./narrator.ts";
 
 /** The narration of a chapter and the speech of each of its cues. */
 export interface NarratedChapter {
   speeches: Speech[];
   narration: Narration;
-}
-
-/** The clock of a speech or a timing as the engine reads it (`SpokenCue`). */
-export function spokenCue(clock: {
-  samples: number;
-  words?: Uint32Array | null | undefined;
-  sentences?: Uint32Array | null | undefined;
-  sounds?: Uint32Array | null | undefined;
-  spoken?: number | null | undefined;
-}): SpokenCue {
-  return {
-    samples: clock.samples,
-    ...(clock.words == null ? {} : { words: clock.words }),
-    ...(clock.sentences == null ? {} : { sentences: clock.sentences }),
-    ...(clock.sounds == null ? {} : { sounds: clock.sounds }),
-    ...(clock.spoken == null ? {} : { spoken: clock.spoken }),
-  };
 }
 
 /** The narration of a chapter's `cues` (`speeches[i]` speaks the words of `cues[i]`), from
@@ -55,7 +32,7 @@ export function narratedChapter(
     if (rate !== 0 && speech.sampleRate !== rate) throw new Error("the narrator changed its sample rate");
     rate = speech.sampleRate;
   }
-  const spoken = speeches.map((s) => spokenCue({ ...s, samples: s.samples.length }));
+  const spoken = speeches.map(({ samples, words, sentences }) => ({ samples: samples.length, words, sentences }));
   return { speeches: [...speeches], narration: chapterNarration(capabilities, cues, spoken, rate) };
 }
 
@@ -71,7 +48,12 @@ export function timeChapter(
   return chapterNarration(
     capabilities,
     cues,
-    timings.map((t) => (t.words ? spokenCue(t) : { samples: t.samples })),
+    timings.map(({ samples, words, sentences, spoken }) => ({
+      samples,
+      ...(words == null ? {} : { words }),
+      ...(words == null || sentences == null ? {} : { sentences }),
+      ...(words == null || spoken == null ? {} : { spoken }),
+    })),
     rate,
   );
 }
@@ -95,22 +77,22 @@ export async function inScriptOrder<T, R>(
   return all;
 }
 
-/** Narrates the script `chapters` (the cues of each chapter) with `speak`: each cue is spoken
- * alone, and the engine places it (`chapterNarration`). All the cues go to `speak` at once (`inScriptOrder`), so a
- * narrator with threads makes them in parallel. `speaking` gets the number of each cue (from 1),
- * the number of cues and the cue, in the order of the script, before its speech is read. It gives
- * the speech of each cue and the narration of each chapter: the mixer places each speech on the
- * timeline of its drawn chapter. */
+/** Narrates the script `chapters` (the cues of each chapter) with `speak`: each sentence is spoken
+ * alone, and the engine places it (`cueSpeech`, `chapterNarration`). All the cues go to `speak` at once
+ * (`inScriptOrder`), so a narrator with threads makes them in parallel. `speaking` gets the number of
+ * each cue (from 1), the number of cues and the cue, in the order of the script, before its speech is
+ * read. It gives the speech of each cue and the narration of each chapter: the mixer places each speech
+ * on the timeline of its drawn chapter. */
 export async function narrateScript(
   capabilities: Capabilities<RunStorageCapability>,
-  speak: (words: readonly string[], text: TextCue) => Promise<Speech>,
+  speak: Narrator["speak"],
   chapters: readonly (readonly ScriptCue[])[],
   speaking: (number: number, count: number, cue: ScriptCue) => void,
 ): Promise<NarratedChapter[]> {
   const cues = chapters.flat();
   const speeches = await inScriptOrder(
     cues,
-    (cue) => speak(cue.words, cue),
+    (cue) => cueSpeech(capabilities, cue, speak),
     (index) => {
       const cue = cues[index];
       if (cue != null) speaking(index + 1, cues.length, cue);

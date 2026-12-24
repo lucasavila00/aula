@@ -7,6 +7,9 @@ const here = (path: string): string => fileURLToPath(new URL(path, import.meta.u
 /** The pages fixture videos: `aula build` in fixtures/pages. */
 export const PAGES_SITE = here("site/pages");
 
+/** The metadata of `PAGES_SITE`: the text of each sentence of its videos. */
+export const PAGES_METADATA = here("site/pages.json");
+
 /** The fixture videos, as fixtures/index.ts lists them: `aula build` in fixtures. */
 export const FIXTURES_SITE = here("site/fixtures");
 

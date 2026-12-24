@@ -661,20 +661,7 @@ pub(crate) fn spoken_cue(s: SpokenCue) -> narration::Spoken {
         samples: s.samples.into(),
         words: s.words.map(samples),
         sentences: s.sentences.map(samples),
-        sounds: s.sounds.map(samples),
         spoken: s.spoken.map(|n| n as usize),
-    }
-}
-
-/// The WIT form of a spoken cue.
-pub(crate) fn spoken_record(s: narration::Spoken) -> SpokenCue {
-    let u = |x: Vec<i64>| x.into_iter().map(|v| v as u32).collect();
-    SpokenCue {
-        samples: s.samples as u32,
-        words: s.words.map(u),
-        sentences: s.sentences.map(u),
-        sounds: s.sounds.map(u),
-        spoken: s.spoken.map(|n| n as u32),
     }
 }
 

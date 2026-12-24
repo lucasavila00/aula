@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use aula_cloud_build::{Failure, Site};
-use aula_contract::{BuildBuilt, Finding, MissingCue, NarratorPick};
+use aula_contract::{BuildBuilt, Finding, MissingSpeech, NarratorPick};
 use aula_site::catalog;
 use axum::Router;
 use axum::body::Bytes;
@@ -73,12 +73,12 @@ async fn speak(
     Err(format!("the speech server gave {}: {}", status.as_u16(), why.trim()))
 }
 
-/// Makes the audio of the cues `missing` of `site`: the folder that has it. `aula narrate` asks for each
+/// Makes the speech `missing` of `site`: the folder that has it. `aula narrate` asks for each
 /// sentence at a port of this machine, which is open only while it runs.
 pub async fn narrate(
     server: &Arc<Server>,
     site: &Site,
-    missing: &[MissingCue],
+    missing: &[MissingSpeech],
 ) -> Result<PathBuf, Failure> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
     let url = format!("http://{}", listener.local_addr()?).parse().map_err(stopped)?;

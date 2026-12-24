@@ -24,7 +24,7 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { narratedChapter, type Speech, voiceNarrator } from "aula-voice";
+import { cueSpeech, narratedChapter, type Speech, voiceNarrator } from "aula-voice";
 import { loadMusicBed, pickBed, musicStems } from "aula-music";
 import { type FsCapability } from "aula-voice/program";
 import { sharedStorage, voiceBag } from "../assets.ts";
@@ -73,7 +73,7 @@ test.each(VOICES)(
     const chapters = [];
     for (const [index, cues] of script.slice(0, 4).entries()) {
       const speeches: Speech[] = [];
-      for (const cue of cues) speeches.push(await narrator.speak(cue.words, cue));
+      for (const cue of cues) speeches.push(await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence)));
       const narrated = narratedChapter(tested, cues, speeches);
       const drawn = renderChapter(project, index, {
         voice,

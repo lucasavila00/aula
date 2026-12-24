@@ -12,7 +12,7 @@
 
 declare global {
   interface Window {
-    /** The answer of the test to one speech: the number of silent samples and the word times,
+    /** The answer of the test to the speech of one sentence: the number of silent samples and the word times,
      * or an error. */
     narrate(words: string[]): Promise<{ samples: number; words: number[] } | { error: string }>;
     /** The time when each sound of the video starts to play, in `performance.now()` milliseconds. */
@@ -27,26 +27,16 @@ export function controlledNarrator(): void {
       // The page's second message is the weight file: the fake needs no model.
       if (!port) return;
       this.port = port;
-      port.addEventListener("message", (event: MessageEvent<{ id: number; words: string[] }>) => {
-        const { id, words } = event.data;
-        void window.narrate(words).then((answer) => {
+      port.addEventListener("message", (event: MessageEvent<{ id: number; sentence: { words: string[] } }>) => {
+        const { id, sentence } = event.data;
+        void window.narrate(sentence.words).then((answer) => {
           if ("error" in answer) {
             port.postMessage({ kind: "error", message: answer.error, stack: "" });
             return;
           }
           const samples = new Float32Array(answer.samples);
-          port.postMessage(
-            {
-              kind: "speech",
-              id,
-              samples,
-              sampleRate: 24_000,
-              seconds: samples.length / 24_000,
-              words: Uint32Array.from(answer.words),
-              sentences: undefined,
-            },
-            [samples.buffer],
-          );
+          const speech = { samples, words: Uint32Array.from(answer.words) };
+          port.postMessage({ kind: "speech", id, speech }, [samples.buffer]);
         });
       });
       port.start();

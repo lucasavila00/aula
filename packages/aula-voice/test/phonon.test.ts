@@ -1,22 +1,18 @@
 // The Phonon narrator on a fake runtime (the capability `phonon`): its model makes a flat sound for
 // each sentence and records the text. The files are the pinned ones, and the reference is the default
-// aula voice of the language. One cue makes its Phonon speech and its reference speech once, and the
-// `Timing.reference` of its `tryTime` is the `tryTime` of the reference.
-import type { NarrationLanguage } from "@beff/aula";
+// aula voice of the language. The predicted time of a Phonon voice is the time of its reference.
 import { videoRun } from "@beff/aula";
 import { getEngine, memoryStorage, narrationScript, type RunStorage } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 import { expect, test } from "vitest";
 
+import { cueSpeech } from "../src/cue.ts";
 import { getPhononNarratorMemoized, phononLanguage, type PhononRuntime } from "../src/phonon.ts";
 import { textTokens } from "../src/program.ts";
 import { getAulaVoiceNarratorMemoized } from "../src/speech-narrator.ts";
 
 /** The engine of the tests. */
 const tested = await pageEngine();
-
-const words = ["Hi", "you."];
-const text = { plain: words, sentences: [0], sentencePause: 0 };
 
 /** A fake Phonon runtime: its model gives one flat frame for each sentence, and adds the text of the
  * sentence to `heard`. */
@@ -58,12 +54,8 @@ const bagOf = (runStorage: RunStorage, heard: string[]) => ({
   runStorage,
 });
 
-/** The reference of the Phonon voices in `language`: its default aula voice. */
-const referenceOf = (bag: ReturnType<typeof bagOf>, language: NarrationLanguage) =>
-  getAulaVoiceNarratorMemoized(bag, getEngine(tested).site.defaultVoice(language), language);
-
 test(
-  "one tryTime makes the reference speech once, and Timing.reference is its tryTime",
+  "a Phonon voice speaks a sentence once, and its time is the time of its reference",
   { timeout: 60_000 },
   async () => {
     await using _run = await videoRun(tested);
@@ -71,20 +63,14 @@ test(
     const heard: string[] = [];
     const bag = bagOf(runStorage, heard);
     const narrator = getPhononNarratorMemoized(bag, "phonon/hugh", "en");
-    const timed = await narrator.tryTime(words, text);
-    if (timed.tag !== "timing") throw new Error("the cue has no speech");
+    const sentence = { words: ["Hi", "you."], plain: "Hi you." };
+    const reference = getAulaVoiceNarratorMemoized(bag, getEngine(tested).site.defaultVoice("en"), "en");
+    expect(await narrator.predict(sentence)).toEqual(await reference.predict(sentence));
+    expect(heard).toEqual([]);
+    const spoken = await narrator.speak(sentence);
+    expect(spoken.words).toHaveLength(sentence.words.length);
+    await narrator.speak(sentence);
     expect(heard).toEqual(["Hi you."]);
-    const clock = timed.val.reference;
-    expect(clock?.words).toHaveLength(words.length);
-    // `speak` after `tryTime` reuses the Phonon speech and the reference speech.
-    const spoken = await narrator.speak(words, text);
-    expect(spoken.words).toHaveLength(words.length);
-    expect(heard).toEqual(["Hi you."]);
-    // The same clock from the reference itself. The same array of words: the reference made one speech.
-    const reference = await referenceOf(bag, "en").tryTime(words, text);
-    if (reference.tag !== "timing") throw new Error("the reference has no speech");
-    expect(clock).toEqual(reference.val);
-    expect(clock?.words).toBe(reference.val.words);
   },
 );
 
@@ -99,18 +85,6 @@ test("the runtime language is the voice tag's primary subtag, with `en` as the t
   expect(phononLanguage("en-CA")).toBe("en");
   expect(phononLanguage("pt-PT")).toBe("pt");
   expect(phononLanguage("fr-FR")).toBe("en");
-});
-
-test("a reference no-speech is the Phonon tryTime, with no Phonon sound", { timeout: 60_000 }, async () => {
-  await using _run = await videoRun(tested);
-  await using runStorage = memoryStorage();
-  const heard: string[] = [];
-  const narrator = getPhononNarratorMemoized(bagOf(runStorage, heard), "phonon/hugh", "en");
-  await expect(narrator.tryTime(["."], { plain: ["."], sentences: [0], sentencePause: 0 })).resolves.toEqual({
-    tag: "no-speech",
-    val: "no-spoken",
-  });
-  expect(heard).toEqual([]);
 });
 
 /** The cases of the spoken step: the written text, and the words of the spoken step in each language. */
@@ -160,7 +134,7 @@ test(
         const cue = narrationScript(tested, { titleParts: [{ text: written }], theme, language }, [])[0]?.[0];
         if (cue == null) throw new Error(`no title cue for ${written}`);
         heard.length = 0;
-        await narrator.speak(cue.words, { plain: cue.plain, sentences: cue.sentences, sentencePause: 0 });
+        await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence));
         expect(heard, `${language} ${written}`).toEqual([`${said}.`]);
         expect(heard.join(" ")).not.toMatch(/\d/);
         // aula-voice phonemizes the words of the cue as the same words.

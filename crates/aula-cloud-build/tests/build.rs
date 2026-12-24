@@ -37,7 +37,9 @@ fn files(folder: &Path) -> BTreeMap<String, Vec<u8>> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
-    let server = Server::start().await;
+    let mut server = Server::start().await;
+    let theme = r#"export default { narration: { narrator: "phonon/zoey", preNarrators: ["phonon/zoey", "aula/george"] } };"#;
+    server.files.insert("theme.ts".into(), theme.into());
     server.release(&version(), &fs::read(support::aula()).unwrap(), false);
     let commit = server.commit(|_| ());
     // Two builds at the same time get the program.
@@ -47,7 +49,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let expected =
         [Step::GitCheckout, Step::NpmCi, Step::AulaProgram, Step::AulaCheck, Step::AulaBuild];
     assert_eq!(steps, expected);
-    let site = one.result.unwrap();
+    let mut site = one.result.unwrap();
     assert_eq!(fs::read_dir(&server.install.programs).unwrap().count(), 1);
 
     let hand = server.at("hand");
@@ -58,19 +60,27 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     assert!(made == expected, "a file has other bytes");
     assert_eq!(site.metadata.videos.len(), 1);
 
-    let cues = site.cues().unwrap();
-    assert_eq!(cues.len(), 3);
+    let speech = site.speech().unwrap();
+    assert_eq!(speech.len(), 6);
     server.shared.requests.lock().unwrap().clear();
-    let report = narrate(&server.install, &site, &cues, &server.install.app).await;
+    let report = narrate(&server.install, &site, &speech, &server.install.app).await;
     let audio = report.result.unwrap();
-    for cue in &cues {
-        assert!(fs::metadata(audio.join(&cue.hash)).unwrap().len() > 1000);
+    for one in &speech {
+        assert!(fs::metadata(audio.join(&one.hash)).unwrap().len() > 1000);
     }
     let mut requests = server.shared.requests.lock().unwrap().clone();
     requests.sort();
     let sentences = ["A square.", "The first video.", "Vello draws a square."];
     let expected = sentences.map(|text| format!("POST /speech?voice=phonon%2Fzoey {text}"));
     assert_eq!(requests, expected);
+
+    // A new cache number of a voice gives new names to the speech of that voice only.
+    *site.metadata.cache_numbers.get_mut("phonon/zoey").unwrap() += 1;
+    let next = site.speech().unwrap();
+    let new: Vec<_> =
+        next.iter().filter(|one| !speech.iter().any(|old| old.hash == one.hash)).collect();
+    assert_eq!(new.len(), 3);
+    assert!(new.iter().all(|one| one.key.voice == "phonon/zoey"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -5,10 +5,10 @@ import path from "node:path";
 import { buffer } from "node:stream/consumers";
 
 import type { BuildBuilt } from "aula-engine/contract";
-import { cueHash } from "aula-engine/test";
+import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
-import { aula, type Ran, repositoryIn, temporary } from "./run.ts";
+import { aula, newCache, type Ran, repositoryIn, temporary } from "./run.ts";
 import { startServer } from "./server.ts";
 
 /** An ffmpeg that encodes with no loss, with the next one on the PATH: the encoder can make a difference
@@ -69,7 +69,8 @@ async function exporting() {
   await fs.writeFile(at("lossless/ffmpeg"), LOSSLESS, { mode: 0o755 });
   const PATH = `${at("lossless")}:${process.env["PATH"] ?? ""}`;
   const cwd = await repositoryIn(at("repository"), "short");
-  const run = (args: readonly string[]) => aula(args, { cwd, out, input: "", env: { PATH } });
+  const AULA_CACHE = await newCache(at("cache"));
+  const run = (args: readonly string[]) => aula(args, { cwd, out, input: "", env: { AULA_CACHE, PATH } });
   return {
     at,
     run,
@@ -130,6 +131,21 @@ test(
   },
 );
 
+test("a second export speaks nothing", { tags: ["program"], timeout: 120_000 }, async () => {
+  await using made = await exporting();
+  expect(loudest(await made.video(await made.export()))).toBeGreaterThan(-12);
+  // The samples of each kept sentence become silence: the next video has the kept speech.
+  const folder = made.at("cache/aula-speech");
+  const kept = await fs.readdir(folder);
+  expect(kept).toHaveLength(4);
+  for (const name of kept) {
+    const speech = await fs.readFile(path.join(folder, name));
+    await fs.writeFile(path.join(folder, name), speech.fill(0, 12 + speech.readUInt32LE(8)));
+  }
+  expect(loudest(await made.video(await made.export()))).toBeLessThan(-80);
+  expect(await fs.readdir(folder)).toEqual(kept);
+});
+
 test("export --captions picture draws the captions", { tags: ["program"], timeout: 120_000 }, async () => {
   await using made = await exporting();
   const done = await made.export("--captions", "picture");
@@ -162,8 +178,8 @@ test.each([
   expect(done.stderr).toMatch(error);
 });
 
-// The host of `--host-url` has the finished cues, which `aula narrate` writes, and it keeps the chapter videos.
-test("--host-url reads the cues and keeps the chapters", { tags: ["program"], timeout: 120_000 }, async () => {
+// The host of `--host-url` has the prepared speech, which `aula narrate` writes, and it keeps the chapter videos.
+test("--host-url reads the speech and keeps the chapters", { tags: ["program"], timeout: 120_000 }, async () => {
   await using made = await exporting();
   const { at } = made;
   const chapters = new Map<string, Buffer>();
@@ -177,7 +193,7 @@ test("--host-url reads the cues and keeps the chapters", { tags: ["program"], ti
       response.writeHead(204).end();
       return;
     }
-    const found = kind === "aula-cue" ? await fs.readFile(at(`aula-cue/${hash}`)) : chapters.get(hash);
+    const found = kind === "aula-speech" ? await fs.readFile(at(`aula-speech/${hash}`)) : chapters.get(hash);
     if (found == null) response.writeHead(404).end("not found");
     else response.end(found);
   });
@@ -189,11 +205,9 @@ test("--host-url reads the cues and keeps the chapters", { tags: ["program"], ti
   };
 
   expect((await made.run(["build", at("site"), "--json-metadata", at("aula-build.json")])).code).toBe(0);
-  const { cues }: BuildBuilt = JSON.parse(await fs.readFile(at("aula-build.json"), "utf8"));
-  const voice = "aula/george";
-  const missing = await Promise.all(cues.map(async ({ key }) => ({ hash: await cueHash(voice, key), voice, key })));
-  await fs.writeFile(at("missing.json"), JSON.stringify(missing));
-  const narrated = await made.run(["narrate", at("missing.json"), at("aula-cue"), "--narrator-url", server.url]);
+  const built: BuildBuilt = JSON.parse(await fs.readFile(at("aula-build.json"), "utf8"));
+  await fs.writeFile(at("missing.json"), JSON.stringify(await siteSpeech("aula/george", built)));
+  const narrated = await made.run(["narrate", at("missing.json"), at("aula-speech"), "--narrator-url", server.url]);
   expect(narrated.code).toBe(0);
   // A voice of aula asks nothing of the narrator.
   expect(taken()).toEqual([]);
@@ -204,9 +218,10 @@ test("--host-url reads the cues and keeps the chapters", { tags: ["program"], ti
   const asked = taken();
   expect(asked).toMatchInlineSnapshot(`
     [
-      "GET aula-cue",
-      "GET aula-cue",
-      "GET aula-cue",
+      "GET aula-speech",
+      "GET aula-speech",
+      "GET aula-speech",
+      "GET aula-speech",
       "GET chapter",
       "GET chapter",
       "PUT chapter",

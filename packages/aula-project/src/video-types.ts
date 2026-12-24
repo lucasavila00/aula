@@ -3,9 +3,8 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { Diagnostic, ScriptCue, TimedVideo, VideoChapter } from "aula-engine";
+import type { Diagnostic, Sentence, SentenceSpeech, TimedVideo, VideoChapter } from "aula-engine";
 import type { NarrationLanguage, Family, Theme } from "@beff/aula";
-import type { Speech } from "aula-voice";
 import type { MusicMix } from "aula-music";
 
 /** One chapter of the player's timeline: the title card or a chapter. */
@@ -119,7 +118,7 @@ export interface BuildState {
   /** Each drawn chapter, by index; undefined before it is drawn. */
   chapters: (BuiltChapter | undefined | null)[];
   /** Each chapter that is not drawn (or drawn with the voice before a change), by index: `done` of
-   * its `total` cues have their speech. The clock of a cue is its speech, so the drawing of the
+   * its `total` sentences have their speech. The clock of a cue is its speech, so the drawing of the
    * chapter waits for every one, and the player names this wait: the speech, not the drawing. Null
    * for a drawn chapter. */
   speeches: ({ done: number; total: number } | null | undefined)[];
@@ -158,7 +157,7 @@ export interface BuildWatcher {
 /** The build of the repository's videos, which runs while a video plays. */
 export interface BuildLike {
   /** Builds `name`, and gives its state to `watcher` until the next watch, also after the build
-   * ends: after a new setting, the build draws the chapters again and speaks the changed cues. The build
+   * ends: after a new setting, the build draws the chapters again and speaks the new sentences. The build
    * keeps one video: the build of another video stops after its request in progress, and its
    * drawings and sounds are dropped. */
   watch(name: string, watcher: BuildWatcher): void;
@@ -173,20 +172,14 @@ export interface BuildLike {
   playing(playing: boolean): void;
 }
 
-/** The words of a cue that a narrator speaks (`ScriptCue.words`), and its text for a voice that reads
- * text (`plain` and `sentences`). */
-type VoiceCue = Pick<ScriptCue, "words" | "plain" | "sentences" | "sentencePause"> & {
-  preNarrated?: boolean | null | undefined;
-  /** The language of the video that speaks the cue (#1429). */
-  language: NarrationLanguage;
-};
-
-/** The narrator of the build: the voices in the workers of the page (aula-player's narrator/port.ts).
- * The clock of a cue is its speech: the length and the word times of its samples. */
+/** The narrator of the build: the voices in the workers of the page (aula-player's narrator/port.ts), and
+ * the speech that the host of the page prepared. A narrator gets one sentence, and no setting of the
+ * player. A result is null when the build no longer needs it (the viewer chose another voice). */
 export interface VoiceLike {
-  /** The audio and the word times of `cue` with `voice`; null when the build no longer needs the
-   * cue (the viewer chose another voice). */
-  speak(cue: VoiceCue, voice: string): Promise<Speech | null | undefined>;
+  /** The speech of `sentence` in `language` with `voice`. */
+  speak(sentence: Sentence, language: NarrationLanguage, voice: string): Promise<SentenceSpeech | null | undefined>;
+  /** The bytes of the prepared speech of `voice` with the name `hash`. */
+  read(hash: string, voice: string): Promise<Uint8Array | null | undefined>;
   /** The number of workers that speak a voice of `family` at the same time: the build has at
    * most this many requests in work. */
   workers(family: Family): number;

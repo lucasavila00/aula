@@ -27,10 +27,10 @@ The two pages share one code: the same components and the same `createApp` of `s
 | Narrator                                                | The [narrators of the video](../../docs/contracts/build-play.md#play) | The pre-narrators of the video. The same Narrator row and "Use initial" choice as the full player                              |
 | Voice model (the weight file of the default aula voice) | Downloaded when a video uses the narrator's aula voice                | Never: `src/narrator/weights.ts` is a dynamic import of `src/main.ts` only. `test/vite.test.ts` checks the chunks of the build |
 | Isolation, service worker, Cache Storage                | Yes                                                                   | None: an opaque origin, the HTTP cache only, settings in memory                                                                |
-| A missing prepared cue                                  | An error that names the cue                                           | An error that names the cue                                                                                                    |
+| A missing prepared speech                               | An error that names the speech                                        | An error that names the speech                                                                                                    |
 | Other settings (captions, speed, theme)                 | The same components                                                   | The same components                                                                                                            |
 
-Both players follow the [narrator list for each video](../../docs/contracts/build-play.md#play). They use the host's name for a prepared voice and play its stored cues. Without a host, the full player offers only live voices.
+Both players follow the [narrator list for each video](../../docs/contracts/build-play.md#play). They use the host's name for a prepared voice and play its stored speech. Without a host, the full player offers only live voices.
 
 The player keeps a viewer's pick when the video offers it. **Use initial** returns to the host's choice for this video or, without a host, the video's theme. If that voice is unavailable, the player shows an error and lets the viewer choose another voice. It never substitutes a voice.
 
@@ -50,7 +50,7 @@ article, the slides, all videos and a playlist.
 | The player state                     | One pure function, `next(state, event)` in `src/playback.ts`. The effects are in `src/player.ts`.                                                                                                                                              |
 | The sound                            | One audio worklet (`src/worklet.ts`) makes all the sound. The sound is the clock.                                                                                                                                                              |
 | The settings                         | `src/settings.ts`. A viewer's pick keeps a key in `localStorage`, for example `aula.mode`. The sites of one origin share the keys.                                                                                                             |
-| The narrator                         | Each cue is a task on the page's worker pool (`src/services.ts`), with at most 2 narrator workers. `voiceScript` of `early.ts` starts the weight download at the first byte of the HTML.                                                       |
+| The narrator                         | Each sentence is a task on the page's worker pool (`src/services.ts`), with at most 2 narrator workers. `voiceScript` of `early.ts` starts the weight download at the first byte of the HTML.                                                       |
 | The player lite                      | `src/main-lite.ts`: the same app with other capabilities (`PageEntry` of `src/services.ts`). Each pool worker starts from a `blob:` URL. It has no router: it plays one video.                                                                 |
 | Cross-origin isolation               | `src/isolation/`. On a static host, `isolation-<hash>.js` adds them and the page reloads once (`sessionStorage` flag `aula-isolation-reload`).                                                                                                 |
 | A file of the player                 | `src/player-file.ts` loads each one after the entry script, in the page and in a worker. The build (`vite.ts`) puts it around each `import()`. A file that does not load is a `FileError`, which goes to the handler of the page.              |
@@ -63,8 +63,8 @@ article, the slides, all videos and a playlist.
 
 - The build runs in a pool worker (affinity `build`), and the frames in another (affinity `render`). The page keeps the DOM, the frame clock and the sound.
 - Playback starts when 2 s after the position are ready, and holds when fewer are ready (ADR 06). The build drops the drawings and audio outside 30 s before to 180 s after the position.
-- The build compares each speech with the clock of its cue. A difference stops the app.
-- A Phonon voice runs its first cue on the thread build (`cue-threads`). Its files stay in Cache Storage.
+- The build keeps the speech of each sentence of the video, and puts the pauses in when it draws a chapter ([ADR 59](../../docs/adr/59-speech-is-one-sentence.md)). A new pause asks for no speech.
+- A Phonon voice runs its first sentence on the thread build (`speech-threads`). Its files stay in Cache Storage.
 - The page loads every file from its own origin, except the model files and stems (CORS). `packages/web-tests/tests/isolation.spec.ts` checks it.
 
 ## Rules

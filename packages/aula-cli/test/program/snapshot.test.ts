@@ -1,14 +1,12 @@
-// The errors of a wrong command, `aula check --snapshot` with `aula diff`, and the cache of the cues. check.test.ts has
+// The errors of a wrong command, `aula check --snapshot` with `aula diff`, and the cache of the times. check.test.ts has
 // the findings of a repository. The two files run at the same time.
 import * as fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 
-import { assetCache } from "aula-voice/program";
 import { expect, test } from "vitest";
 
 import { copiedFixture } from "../copied-fixture.ts";
-import { aula, NO_PROGRAMS, type Ran, ROOT, said, temporary, writeFiles } from "./run.ts";
+import { aula, newCache, NO_PROGRAMS, type Ran, ROOT, said, temporary, writeFiles } from "./run.ts";
 import { aulaJson, CHAPTER, NO_THEME, ONE_CHAPTER, videoModule, writtenRepository } from "./written.ts";
 
 const FINDINGS = path.join(ROOT, "packages/aula-cli/test/fixtures/findings");
@@ -162,22 +160,18 @@ test(
   },
 );
 
-test("the times of the cues stay in the asset cache", { tags: ["program"], timeout: 120_000 }, async () => {
+test("the times of the sentences stay in the asset cache", { tags: ["program"], timeout: 120_000 }, async () => {
   await using one = await writtenRepository({
     "aula.json": aulaJson({}),
     "theme.ts": NO_THEME,
     "index.ts": videoModule("one", ONE_CHAPTER),
     "chapter.ts": CHAPTER,
   });
-  // The voice comes from the cache of this machine, and the cues are new.
-  const cache = one.at("cache");
-  await fs.mkdir(cache);
-  const kept = assetCache(process.env, os.homedir());
-  for (const name of await fs.readdir(kept))
-    if (name !== "cues") await fs.symlink(path.join(kept, name), path.join(cache, name));
+  // The voice comes from the cache of this machine, and the times are new.
+  const cache = await newCache(one.at("cache"));
   const timeline = (): Promise<Ran> =>
     aula(["timeline"], { cwd: one.cwd, out: one.out, input: "", env: { AULA_CACHE: cache, ...NO_PROGRAMS } });
-  const entries = async (): Promise<string[]> => (await fs.readdir(path.join(cache, "cues"))).toSorted();
+  const entries = async (): Promise<string[]> => (await fs.readdir(path.join(cache, "aula-times"))).toSorted();
 
   const first = await timeline();
   expect(first.code).toBe(0);
@@ -192,6 +186,6 @@ test("the times of the cues stay in the asset cache", { tags: ["program"], timeo
 
   // An entry that is not whole is an error with its path: its times are not used.
   const [changed = ""] = after.filter((name) => !before.includes(name));
-  await fs.writeFile(path.join(cache, "cues", changed), '{"_tag": "Ri');
+  await fs.writeFile(path.join(cache, "aula-times", changed), '{"_tag": "Ri');
   expect(await timeline()).toMatchObject({ code: 1, stderr: expect.stringContaining(changed) });
 });

@@ -1,23 +1,23 @@
 // The host of `aula export --host-url` (contract 2, docs/contracts/build-play.md): it gives the
-// finished cues of the run, and it keeps the video of each chapter. A chapter whose video it keeps
+// speech of the run, and it keeps the video of each chapter. A chapter whose video it keeps
 // is not drawn.
 
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
-import { type AssetsCapability, fault, type RunStorageCapability } from "aula-engine";
+import { type AssetsCapability, fault, getEngineMemoized, type RunStorageCapability } from "aula-engine";
 import type { HttpCapability } from "aula-engine/capability";
-import { CUE_FOLDER } from "aula-engine/contract";
-import { finishedSpeech, type Narrator } from "aula-voice";
+import { SPEECH_FOLDER } from "aula-engine/contract";
+import type { Narrator } from "aula-voice";
 import type { FsCapability } from "aula-voice/program";
 
-/** The requests to the host at the same time: a long video has more than a thousand cues. */
+/** The requests to the host at the same time: a long video has more than a thousand sentences. */
 const AT_ONCE = 8;
 
 /** The host of one `aula export`. */
 export interface ExportHost {
-  /** The narrator of `voice`: each speech is a finished cue of the host. */
+  /** The narrator of `voice`: each speech is a file of the host. */
   narrator(voice: string, language: NarrationLanguage): Pick<Narrator, "speak">;
   /** Writes the video of the chapter `hash` to `file`: false when the host does not keep it. */
   readChapter(hash: string, file: string): Promise<boolean>;
@@ -52,17 +52,19 @@ export function exportHost(
   const chapterUrl = (hash: string): string => `${base}/chapter/${hash}`;
   return {
     narrator: (voice, language) => ({
-      speak: (words, text) =>
-        finishedSpeech(capabilities, voice, language, words, text, (hash) =>
-          inLane(async () => {
-            const response = await capabilities.http(`${base}/${CUE_FOLDER}${hash}`);
-            const speech = `speech of "${words.join(" ")}" by ${voice}`;
-            if (response.status === 404)
-              return fault(`the host has no ${speech}`, `make the cue ${hash} with aula narrate, and export again`);
-            if (!response.ok) return refused(`the ${speech}`, response);
-            return new Uint8Array(await response.arrayBuffer());
-          }),
-        ),
+      speak: async (sentence) => {
+        const { tts } = await getEngineMemoized(capabilities);
+        const hash = tts.speechHash(voice, language, sentence);
+        const bytes = await inLane(async () => {
+          const response = await capabilities.http(`${base}/${SPEECH_FOLDER}${hash}`);
+          const speech = `speech of "${sentence.plain}" by ${voice}`;
+          if (response.status === 404)
+            return fault(`the host has no ${speech}`, `make ${hash} with aula narrate, and export again`);
+          if (!response.ok) return refused(`the ${speech}`, response);
+          return new Uint8Array(await response.arrayBuffer());
+        });
+        return tts.readSpeech(bytes);
+      },
     }),
     readChapter: (hash, file) =>
       inLane(async () => {

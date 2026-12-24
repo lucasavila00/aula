@@ -1,11 +1,10 @@
-//! The speech of a cue of aula-voice, in one engine call: the G2P of the language and the project
-//! lexicon give the phonemes of each sentence, the token table gives their ids
-//! (`aula_voice_tts::tokens`), and one call of the model for each sentence gives the audio and the
-//! frames of each token. A sentence that is too long for one call is an error. The frames give each
-//! phoneme its samples, the sounds of each word read alone are aligned to them
-//! (`aula_voice_tts::align_words`), and the pace of the cue joins the sentences
-//! (`aula_script::pace`). A word starts at a sample: the frames of its first sound times the hop
-//! of the model.
+//! The speech of one sentence ([ADR 59](../../../docs/adr/59-speech-is-one-sentence.md)). For aula-voice it
+//! is one engine call: the G2P of the language and the project lexicon give the phonemes of the sentence,
+//! the token table gives their ids (`aula_voice_tts::tokens`), and one call of the model gives the audio and
+//! the frames of each token. A sentence that is too long for one call is an error. The frames give each
+//! phoneme its samples, and the sounds of each word read alone are aligned to them
+//! (`aula_voice_tts::align_words`). A word starts at a sample: the frames of its first sound times the hop
+//! of the model. `aula_script::pace` cuts the audio to its sound and its margins.
 //!
 //! The predicted clock (`time`) is the same path with the duration predictor alone: no sound. A
 //! voice that reads text has no durations, so it gets its word starts from the speech of
@@ -15,9 +14,8 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use aula_script::narration::Spoken;
-use aula_script::pace::{SentenceSound, pace_cue, pace_speech};
-use aula_script::sentences;
+use aula_script::pace::{SentenceClock, SentenceSound, cut_sentence};
+use aula_script::sentences::Sentence;
 use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES};
 use aula_voice_tts::{Phone, align_words};
 
@@ -29,24 +27,23 @@ use crate::lexicon::{FrontEnd, Project};
 /// Samples a second of the speech.
 const RATE: f64 = aula_voice_tts::SAMPLE_RATE as f64;
 
-/// The text of a cue: its words, the first word of each sentence, and the seconds from the last
-/// sound of a sentence to the first sound of the next.
-pub(crate) struct Cue {
-    pub(crate) words: Vec<String>,
-    pub(crate) sentences: Vec<u32>,
-    pub(crate) pause: f64,
+/// The speech of a sentence: its samples, with its margins, and the start of each of its words.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Speech {
+    pub(crate) samples: Vec<f32>,
+    pub(crate) words: Vec<i64>,
 }
 
-/// Why a cue has no speech.
-#[derive(Debug, PartialEq)]
+/// Why a sentence has no speech.
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum NoSpeech {
-    /// The cue has no phonemes.
+    /// The sentence has no phonemes.
     Phonemes,
     /// Its phonemes have no sound.
     Spoken,
 }
 
-/// The G2P of the cues: the phonemes of a text as the G2P gives them (marks and stress marks
+/// The G2P of the sentences: the phonemes of a text as the G2P gives them (marks and stress marks
 /// too).
 pub(crate) trait Reader {
     /// The phonemes of `text`.
@@ -115,25 +112,9 @@ impl Reader for Readings {
     }
 }
 
-/// The words `[first, end)` of each sentence of `cue`.
-fn sentence_ranges(cue: &Cue) -> Result<Vec<(usize, usize)>, Diagnostic> {
-    sentences::sentence_ranges(&cue.sentences, cue.words.len()).map_err(misfit)
-}
-
-/// The text of each sentence of `cue`, for a voice that reads text.
-pub(crate) fn sentence_texts(cue: &Cue) -> Result<Vec<String>, Diagnostic> {
-    sentences::sentence_texts(&cue.words, &cue.sentences).map_err(misfit)
-}
-
-/// The error of sentence starts that do not fit their cue.
-fn misfit(message: String) -> Diagnostic {
-    err_code(message, None, "speech-sentences")
-}
-
-/// One sentence of a cue: its words, its phonemes, and the token ids and the phonemes of its model
-/// call (without the pads).
-struct Sentence {
-    words: (usize, usize),
+/// What the model reads of a sentence: its phonemes, and the token ids and the phonemes of its model call
+/// (without the pads).
+struct Read {
     phonemes: String,
     ids: Vec<u32>,
     known: Vec<char>,
@@ -162,35 +143,26 @@ pub(crate) fn too_many_phonemes(
     Ok(over_limit(&sentence_phonemes(reader, words)?))
 }
 
-/// The sentences of `cue`, each phonemized in its own pass. A sentence that is too long for one
-/// call of the model is an error: `aula check` gives it at the line of its text (`crate::text`).
-fn prepare(
+/// What the model reads of `sentence`. A sentence that is too long for one call of the model is an error:
+/// `aula check` gives it at the line of its text (`crate::text`).
+fn read(
     reader: &mut dyn Reader,
-    cue: &Cue,
-) -> Result<Result<Vec<Sentence>, NoSpeech>, Diagnostic> {
-    if cue.words.is_empty() {
+    sentence: &Sentence,
+) -> Result<Result<Read, NoSpeech>, Diagnostic> {
+    let phonemes = sentence_phonemes(reader, &sentence.words)?;
+    if let Some(count) = over_limit(&phonemes) {
+        let written = crate::lexicon::written_words(&sentence.words.join(" "));
+        let written = aula_stage::words(&written);
+        return Err(diagnostic(&crate::text::too_many_phonemes(&written, count)));
+    }
+    let (ids, known) = tokens::tokenize(&phonemes);
+    if ids.is_empty() {
         return Ok(Err(NoSpeech::Phonemes));
     }
-    let mut sentences = Vec::new();
-    for (first, end) in sentence_ranges(cue)? {
-        let words = &cue.words[first..end];
-        let phonemes = sentence_phonemes(reader, words)?;
-        if let Some(count) = over_limit(&phonemes) {
-            let written = crate::lexicon::written_words(&words.join(" "));
-            let written = aula_stage::words(&written);
-            return Err(diagnostic(&crate::text::too_many_phonemes(&written, count)));
-        }
-        let (ids, known) = tokens::tokenize(&phonemes);
-        sentences.push(Sentence { words: (first, end), phonemes, ids, known });
-    }
-    if sentences.iter().all(|s| s.ids.is_empty()) {
-        return Ok(Err(NoSpeech::Phonemes));
-    }
-    let sound = |s: &Sentence| s.known.iter().any(|&c| tokens::is_sound(c));
-    if !sentences.iter().any(sound) {
+    if !known.iter().any(|&c| tokens::is_sound(c)) {
         return Ok(Err(NoSpeech::Spoken));
     }
-    Ok(Ok(sentences))
+    Ok(Ok(Read { phonemes, ids, known }))
 }
 
 /// The ids of one call: the pads at both ends.
@@ -244,76 +216,52 @@ fn word_starts(
     Ok(align_words(&spoken, &read).into_iter().map(|s| s.start).collect())
 }
 
-/// The number of words that the narrator speaks in `sentences`.
-fn spoken_words(sentences: &[Sentence]) -> usize {
-    sentences.iter().map(|s| tokens::spoken_words(&s.phonemes)).sum()
+/// The error of a sentence with no sound.
+fn no_sound(message: String) -> Diagnostic {
+    err_code(message, None, "speech-no-sound")
 }
 
-/// The speech of `cue` with `voice`: its samples and its clock.
+/// The speech of `sentence` with `voice`.
 pub(crate) fn speak(
     voice: &mut dyn Voice,
     reader: &mut dyn Reader,
-    cue: &Cue,
-) -> Result<Result<(Vec<f32>, Spoken), NoSpeech>, Diagnostic> {
-    let sentences = match prepare(reader, cue)? {
-        Ok(s) => s,
+    sentence: &Sentence,
+) -> Result<Result<Speech, NoSpeech>, Diagnostic> {
+    let read = match read(reader, sentence)? {
+        Ok(read) => read,
         Err(no) => return Ok(Err(no)),
     };
-    let hop = voice.hop();
-    let mut sounds = Vec::with_capacity(sentences.len());
-    let mut starts = Vec::with_capacity(sentences.len());
-    let mut texts = Vec::with_capacity(sentences.len());
-    for s in &sentences {
-        let (sound, durations) = voice.speak(&padded(&s.ids))?;
-        let timed = phones(&s.known, &durations, hop);
-        let words = &cue.words[s.words.0..s.words.1];
-        starts.push(word_starts(reader, words, &timed)?);
-        texts.push(words.join(" "));
-        sounds.push(sound);
-    }
-    let (samples, mut spoken) = pace_speech(&sounds, &texts, Some(&starts), cue.pause, RATE)
-        .map_err(|m| err_code(m, None, "speech-no-sound"))?;
-    spoken.spoken = Some(spoken_words(&sentences));
-    Ok(Ok((samples, spoken)))
+    let (audio, durations) = voice.speak(&padded(&read.ids))?;
+    let words =
+        word_starts(reader, &sentence.words, &phones(&read.known, &durations, voice.hop()))?;
+    let (samples, sound) = cut_sentence(&audio, &sentence.plain, RATE).map_err(no_sound)?;
+    Ok(Ok(Speech { samples, words: sound.clock(&words, RATE).words }))
 }
 
-/// The clock of `cue` with the duration predictor of `voice` alone: the sound of a sentence is
-/// from the start of its first sound token to the end of its last one.
+/// The clock of `sentence` with the duration predictor of `voice` alone, and the number of words that the
+/// voice speaks: the sound of a sentence is from the start of its first sound token to the end of its last
+/// one.
 pub(crate) fn time(
     voice: &mut dyn Voice,
     reader: &mut dyn Reader,
-    cue: &Cue,
-) -> Result<Result<Spoken, NoSpeech>, Diagnostic> {
-    let sentences = match prepare(reader, cue)? {
-        Ok(s) => s,
+    sentence: &Sentence,
+) -> Result<Result<(SentenceClock, usize), NoSpeech>, Diagnostic> {
+    let read = match read(reader, sentence)? {
+        Ok(read) => read,
         Err(no) => return Ok(Err(no)),
     };
-    let hop = voice.hop();
-    let mut spans = Vec::with_capacity(sentences.len());
-    for s in &sentences {
-        let timed = phones(&s.known, &voice.durations(&padded(&s.ids))?, hop);
-        let words = &cue.words[s.words.0..s.words.1];
-        let mut sounds = timed.iter().filter(|p| tokens::is_sound(p.phoneme));
-        let (Some(first), Some(last)) =
-            (sounds.next(), timed.iter().rfind(|p| tokens::is_sound(p.phoneme)))
-        else {
-            return Err(err_code(
-                format!("the voice gave no sound for the sentence {:?}", words.join(" ")),
-                None,
-                "speech-no-sound",
-            ));
-        };
-        let (start, end) = (first.start, last.end);
-        spans.push(SentenceSound { start, end, words: Some(word_starts(reader, words, &timed)?) });
-    }
-    let mut spoken = pace_cue(&spans, cue.pause, RATE);
-    spoken.spoken = Some(spoken_words(&sentences));
-    Ok(Ok(spoken))
+    let timed = phones(&read.known, &voice.durations(&padded(&read.ids))?, voice.hop());
+    let words = word_starts(reader, &sentence.words, &timed)?;
+    let mut sounds = timed.iter().filter(|p| tokens::is_sound(p.phoneme));
+    let start = sounds.next().map_or(0, |first| first.start);
+    let end = timed.iter().rfind(|p| tokens::is_sound(p.phoneme)).map_or(0, |last| last.end);
+    let clock = SentenceSound { start, end }.clock(&words, RATE);
+    Ok(Ok((clock, tokens::spoken_words(&read.phonemes))))
 }
 
-/// The notes of `aula check` for the words of a cue: the phonemes of the cue and of each word alone,
+/// The notes of `aula check` for the words of a sentence: the phonemes of the sentence and of each word alone,
 /// and the words that the G2P guesses.
-pub(crate) fn cue_phonemes(
+pub(crate) fn word_notes(
     reader: &mut dyn Reader,
     words: &[String],
 ) -> Result<(String, Vec<String>, Vec<UnclearWord>), Diagnostic> {
@@ -322,37 +270,23 @@ pub(crate) fn cue_phonemes(
     Ok((reader.phonemes(&text)?, alone, reader.guesses(&text)?))
 }
 
-/// The speech of a voice with no durations: `sounds` is its sound of each sentence of `cue`. The
-/// pace is the one of every voice; the start of each word is the sample of the start of that word
-/// in `reference` (the speech of aula-voice of the same cue) on the warp of the two sounds, which
-/// goes through the start of each sentence.
-pub(crate) fn warped(
-    sounds: &[Vec<f32>],
-    cue: &Cue,
-    reference: &[f32],
-    clock: &Spoken,
-) -> Result<(Vec<f32>, Spoken), Diagnostic> {
-    let ranges = sentence_ranges(cue)?;
-    let texts = sentence_texts(cue)?;
-    let (samples, mut spoken) = pace_speech(sounds, &texts, None, cue.pause, RATE)
-        .map_err(|m| err_code(m, None, "speech-no-sound"))?;
-    let starts = spoken.sounds.clone().unwrap_or_default();
-    let length = reference.len() as i64;
-    let marks: Vec<u32> =
-        clock.words.iter().flatten().map(|&w| w.min(length).max(0) as u32).collect();
-    // The start of each sentence is the start of its first sound in both speeches.
-    let anchors: Vec<(u32, u32)> = ranges
-        .iter()
-        .enumerate()
-        .skip(1)
-        .map(|(k, &(first, _))| {
-            (marks.get(first).copied().unwrap_or(0), starts.get(k).copied().unwrap_or(0) as u32)
-        })
+/// The speech of a voice with no durations: `audio` is its audio of the sentence `text`. The start of each
+/// word is the sample of the start of that word in `reference` (the speech of aula-voice of the same
+/// sentence) on the warp of the two sounds. The first word starts at the first sound of both.
+pub(crate) fn warped(audio: &[f32], text: &str, reference: &Speech) -> Result<Speech, Diagnostic> {
+    let (samples, sound) = cut_sentence(audio, text, RATE).map_err(no_sound)?;
+    let length = reference.samples.len() as i64;
+    let marks: Vec<u32> = reference.words.iter().map(|&w| w.clamp(0, length) as u32).collect();
+    let first = sound.clock(&[sound.start], RATE).words;
+    let anchors: Vec<(u32, u32)> = marks
+        .first()
+        .zip(first.first())
+        .map(|(&mark, &at)| (mark, at as u32))
+        .into_iter()
         .collect();
-    let warped = aula_voice_tts::warp(reference, &samples, &marks, &anchors)
+    let words = aula_voice_tts::warp(&reference.samples, &samples, &marks, &anchors)
         .map_err(|e| err_code(e.0, None, "warp-error"))?;
-    spoken.words = Some(warped.into_iter().map(i64::from).collect());
-    Ok((samples, spoken))
+    Ok(Speech { samples, words: words.into_iter().map(i64::from).collect() })
 }
 
 /// `aula tokens`: the phonemes and the token ids of `text`, in one batch with no cut. None when it
@@ -417,29 +351,23 @@ mod tests {
         }
     }
 
-    fn cue(text: &str, sentences: &[u32]) -> Cue {
-        Cue {
-            words: text.split(' ').map(str::to_string).collect(),
-            sentences: sentences.to_vec(),
-            pause: 1.0,
-        }
+    fn sentence(text: &str) -> Sentence {
+        Sentence { words: text.split(' ').map(str::to_string).collect(), plain: text.to_string() }
     }
 
     #[test]
     fn speak_and_time_give_the_same_clock() {
-        let cue = cue("Hi you. A cat sat.", &[0, 2]);
+        let sentence = sentence("Hi you.");
         let mut voice = Tones { frames: 2, calls: 0 };
-        let (samples, spoken) = speak(&mut voice, &mut Letters, &cue).unwrap().unwrap();
-        let timed = time(&mut voice, &mut Letters, &cue).unwrap().unwrap();
-        assert_eq!(spoken, timed);
-        assert_eq!(samples.len() as i64, spoken.samples);
-        assert_eq!(spoken.spoken, Some(5));
+        let speech = speak(&mut voice, &mut Letters, &sentence).unwrap().unwrap();
+        let (clock, spoken) = time(&mut voice, &mut Letters, &sentence).unwrap().unwrap();
+        assert_eq!(speech.words, clock.words);
+        assert_eq!(speech.samples.len() as i64, clock.samples);
+        assert_eq!(spoken, 2);
         // A word starts at a sample of the grid of its frames: "Hi" at its first sound, after the
-        // lead margin.
+        // lead margin, and "you" after "hi" and the space: three tokens of two frames.
         let lead = (aula_script::pace::LEAD_MARGIN * RATE) as i64;
-        assert_eq!(spoken.words.as_ref().unwrap()[0], lead);
-        // "you" starts after "hi" and the space: three tokens of two frames.
-        assert_eq!(spoken.words.as_ref().unwrap()[1], lead + 3 * 2 * 1200);
+        assert_eq!(speech.words, vec![lead, lead + 3 * 2 * 1200]);
     }
 
     #[test]
@@ -447,9 +375,9 @@ mod tests {
         // 50 words of 4 letters, 49 spaces and the period are 250 phonemes.
         let most = vec!["word"; 50].join(" ") + ".";
         let mut voice = Tones { frames: 1, calls: 0 };
-        assert!(speak(&mut voice, &mut Letters, &cue(&most, &[0])).unwrap().is_ok());
+        assert!(speak(&mut voice, &mut Letters, &sentence(&most)).unwrap().is_ok());
         assert_eq!(voice.calls, 1);
-        let more = cue(&format!("a {most}"), &[0]);
+        let more = sentence(&format!("a {most}"));
         let spoken = speak(&mut voice, &mut Letters, &more).err().unwrap();
         let timed = time(&mut voice, &mut Letters, &more).err().unwrap();
         assert_eq!(voice.calls, 1);
@@ -463,29 +391,14 @@ mod tests {
     }
 
     #[test]
-    fn a_cue_with_no_phonemes_or_no_sound_has_no_speech() {
+    fn a_sentence_with_no_phonemes_or_no_sound_has_no_speech() {
         let mut voice = Tones { frames: 1, calls: 0 };
-        let none = Cue { words: Vec::new(), sentences: Vec::new(), pause: 1.0 };
-        assert_eq!(
-            speak(&mut voice, &mut Letters, &none).unwrap().unwrap_err(),
-            NoSpeech::Phonemes
-        );
-        assert_eq!(
-            time(&mut voice, &mut Letters, &cue("\u{1}", &[0])).unwrap().unwrap_err(),
-            NoSpeech::Phonemes
-        );
-        assert_eq!(
-            speak(&mut voice, &mut Letters, &cue("...", &[0])).unwrap().unwrap_err(),
-            NoSpeech::Spoken
-        );
+        for (text, why) in [("\u{1}", NoSpeech::Phonemes), ("...", NoSpeech::Spoken)] {
+            let spoken = speak(&mut voice, &mut Letters, &sentence(text)).unwrap();
+            let timed = time(&mut voice, &mut Letters, &sentence(text)).unwrap();
+            assert_eq!((spoken.unwrap_err(), timed.unwrap_err()), (why.clone(), why));
+        }
         assert_eq!(voice.calls, 0);
-    }
-
-    #[test]
-    fn sentence_starts_that_do_not_fit_are_an_error() {
-        let mut voice = Tones { frames: 1, calls: 0 };
-        let error = time(&mut voice, &mut Letters, &cue("a b", &[1])).err().unwrap();
-        assert!(error.message.contains("do not fit a cue of 2 words"), "{}", error.message);
     }
 
     #[test]
@@ -495,9 +408,9 @@ mod tests {
     }
 
     #[test]
-    fn the_notes_have_the_cue_and_each_word_alone() {
+    fn the_notes_have_the_sentence_and_each_word_alone() {
         let words = ["Hi".to_string(), "you.".to_string()];
-        let (phonemes, alone, guesses) = cue_phonemes(&mut Letters, &words).unwrap();
+        let (phonemes, alone, guesses) = word_notes(&mut Letters, &words).unwrap();
         assert_eq!((phonemes.as_str(), alone), ("hi you.", vec!["hi".into(), "you.".into()]));
         assert!(guesses.is_empty());
     }

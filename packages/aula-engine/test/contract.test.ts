@@ -11,7 +11,7 @@ const host = {
   cdn: "/aula-cdn/",
   narration: {
     videos: {},
-    cueFolder: "aula-cue/",
+    speechFolder: "aula-speech/",
   },
 };
 

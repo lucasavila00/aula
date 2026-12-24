@@ -1,6 +1,6 @@
 // Serves the harness of tests/pool.spec.ts on the origin of a page, under `/pool-harness/`: its
 // page and its worker, bundled with esbuild, and the engine's files, which the harness's page
-// reads beside its bundle (`wasmName`, `packagedName`), and the WebAssembly file of each
+// reads beside its bundle (`wasmName`), and the WebAssembly file of each
 // build of Phonon (under `phonon/`), which the page compiles. The page is cross-origin isolated.
 
 import { readFile } from "node:fs/promises";

@@ -1,33 +1,27 @@
 // The messages between the build (src/build/) and the page's narrator (serve.ts), on the port that
-// the page gives to the build task. The build asks for the speech of a cue (its clock too); the
-// page runs each request as a cue task on the worker pool.
+// the page gives to the build task. The build asks for the speech of a sentence: the page runs the request
+// as a task on the worker pool, or reads the file of a prepared voice from the host.
 
 import type { NarrationLanguage } from "@beff/aula";
-import type { TextCue } from "aula-voice";
-
-import type { Speech } from "../capabilities.ts";
+import type { Sentence, SentenceSpeech } from "aula-engine";
 
 /** How far the narrator's load is: `start`, the first request went to the pool (a worker loads the
  * engine and the model); `ready`, its answer came. The page's splash shows it (the page itself
  * knows the progress of the weight file's download). */
 export type NarratorProgress = { kind: "start" } | { kind: "ready" };
 
-/** Build to page: speak `words` (the words of a cue) with `voice`. */
-export interface SpeakRequest {
-  id: number;
-  words: readonly string[];
-  /** The voice that speaks the cue. */
-  voice: string;
-  /** The language of the video of the cue (#1429). */
-  language: NarrationLanguage;
-  /** The text of the cue (`plain`, `sentences` and `sentencePause`). */
-  text: TextCue;
-}
+/** Build to page: speak `sentence` with `voice`, or read the prepared speech of `voice` with the name
+ * `hash`. */
+export type NarratorRequest = { id: number; voice: string } & (
+  | { kind: "speak"; sentence: Sentence; language: NarrationLanguage }
+  | { kind: "read"; hash: string }
+);
 
-/** Page to build: the answer to request `id` (a speech), or the error of a cue (the app stops with
- * it). */
+/** Page to build: the answer to request `id` (a speech, or the bytes of a prepared one), or the error of a
+ * request (the app stops with it). */
 export type NarratorAnswer =
-  | ({ kind: "speech"; id: number } & Speech)
+  | { kind: "speech"; id: number; speech: SentenceSpeech }
+  | { kind: "bytes"; id: number; bytes: Uint8Array }
   | { kind: "error"; message: string; stack: string }
-  /** The build no longer needs request `id`: it asked for a cue of another voice since. */
+  /** The build no longer needs request `id`: it asked for another voice since. */
   | { kind: "dropped"; id: number };

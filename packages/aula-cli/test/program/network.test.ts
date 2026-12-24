@@ -7,7 +7,7 @@ import path from "node:path";
 import { buffer } from "node:stream/consumers";
 
 import type { BuildBuilt } from "aula-engine/contract";
-import { cueHash } from "aula-engine/test";
+import { siteSpeech } from "aula-engine/test";
 import { assetCache } from "aula-voice/program";
 import { expect, test } from "vitest";
 
@@ -72,21 +72,21 @@ async function startCdn(): Promise<Cdn> {
 
 const CHECKED = "two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes\n";
 
-let firstCue: Promise<BuildBuilt["cues"][number]["key"]> | undefined | null;
+let first: Promise<BuildBuilt> | undefined | null;
 
-/** The first cue of the site of `cwd`. Its one build for this file also puts the files of the voices into the
+/** The metadata of the site of `cwd`, with only the first sentence. Its one build for this file also puts the files of the voices into the
  * asset cache of this machine, from which the server gives them. */
-async function builtCue(cwd: string): Promise<BuildBuilt["cues"][number]["key"]> {
+async function builtSentence(cwd: string): Promise<BuildBuilt> {
   await using temp = await temporary();
   const metadata = temp.at("aula-build.json");
   const args = ["build", temp.at("site"), "--copy-cdn", "--json-metadata", metadata];
   const env = { AULA_CACHE: assetCache(process.env, os.homedir()), ...NO_PROGRAMS };
   const made = await aula(args, { cwd, out: temp.at("out"), input: "", env });
   expect([made.code, made.stderr]).toEqual([0, ""]);
-  const { cues }: BuildBuilt = JSON.parse(await fs.readFile(metadata, "utf8"));
-  const key = cues[0]?.key;
-  if (key == null) throw new Error("the site has no cues");
-  return key;
+  const built: BuildBuilt = JSON.parse(await fs.readFile(metadata, "utf8"));
+  const [cue] = built.cues;
+  if (cue == null) throw new Error("the site has no cues");
+  return { ...built, cues: [{ ...cue, sentences: cue.sentences.slice(0, 1) }] };
 }
 
 /** A repository whose voices come from `server`, the asset cache of this
@@ -99,7 +99,7 @@ async function online() {
   const kept = assetCache(process.env, os.homedir());
   const run = (args: readonly string[], cache: string, env: Readonly<Record<string, string>>) =>
     aula(args, { cwd, out, input: "", env: { AULA_CACHE: cache, ...NO_PROGRAMS, ...env } });
-  const key = await (firstCue ??= builtCue(cwd));
+  const built = await (first ??= builtSentence(cwd));
   const server = await startCdn();
   const setCloud = (cloud: string) =>
     fs.writeFile(
@@ -108,16 +108,16 @@ async function online() {
     );
   await setCloud(server.url);
   await fs.writeFile(path.join(cwd, "theme.ts"), 'export default { narration: { narrator: "aula/george" } };\n');
-  /** The arguments of `aula narrate` for the first cue of the site in each of `voices`. */
+  /** The arguments of `aula narrate` for the first sentence of the site in each of `voices`. */
   const narrate = async (...voices: string[]): Promise<string[]> => {
     const list = at("missing.json");
-    const entries = voices.map(async (voice) => ({ hash: await cueHash(voice, key), voice, key }));
-    await fs.writeFile(list, JSON.stringify(await Promise.all(entries)));
+    const entries = await Promise.all(voices.map((voice) => siteSpeech(voice, built)));
+    await fs.writeFile(list, JSON.stringify(entries.flat()));
     return ["narrate", list, path.join(out, "speech"), "--narrator-url", server.url];
   };
   return {
     run,
-    key,
+    built,
     server,
     setCloud,
     narrate,

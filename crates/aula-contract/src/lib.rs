@@ -9,7 +9,7 @@
 //! | Record | Who writes it | Who reads it |
 //! | --- | --- | --- |
 //! | `BuildMetadata`, with its `Snapshot` | `aula build --json-metadata` | The host |
-//! | `MissingCue` | The host | `aula narrate` |
+//! | `MissingSpeech` | The host | `aula narrate` |
 //! | `HostData` | The host | The player |
 //! | `LiteStart` | The host | The lite player |
 //! | `PlayerMessage` | The player in a frame | The page of the host |
@@ -37,8 +37,12 @@ pub const CONTRACT: u64 = 2;
 pub const HOST_FILE: &str = "aula-host.json";
 /// The folder of the player in a site. A path in it is of the player, and no path of a video is in it.
 pub const PLAYER_FOLDER: &str = "aula-npm/";
-/// The folder of the narration cues in a site.
-pub const CUE_FOLDER: &str = "aula-cue/";
+/// The folder of the speech in a site: the name of a file is the hash of its sentence.
+pub const SPEECH_FOLDER: &str = "aula-speech/";
+/// The first bytes of the speech of a sentence. The length of its clock comes after them (4 bytes,
+/// little-endian), then the clock, in JSON (`samples`: its length, `words`: the sample where each word starts),
+/// then its samples as 16-bit PCM, little-endian.
+pub const SPEECH_START: &[u8; 8] = b"aulaspk1";
 
 /// The metadata file of `aula build --json-metadata`.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
@@ -52,6 +56,7 @@ pub enum BuildMetadata {
 
 /// The metadata of a build that passed.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct BuildBuilt {
     /// `CONTRACT`.
     pub contract: u64,
@@ -67,6 +72,10 @@ pub struct BuildBuilt {
     pub videos: Vec<BuildVideo>,
     /// Each file of the CDN that a player of the site can load.
     pub cdn: Vec<BuildCdn>,
+    /// The language of what the videos say.
+    pub language: SpeechLanguage,
+    /// The cache number of each voice that needs audio, by the id of the voice.
+    pub cache_numbers: BTreeMap<String, u32>,
     /// Each narration cue.
     pub cues: Vec<BuildCue>,
     /// What each chapter says and shows.
@@ -206,7 +215,7 @@ pub struct BuildCdn {
     pub bytes: u64,
 }
 
-/// A narration cue of a video.
+/// A narration cue of a video: a title, a heading or a paragraph.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct BuildCue {
     /// The id of the video.
@@ -215,50 +224,71 @@ pub struct BuildCue {
     pub chapter: u32,
     /// The length of its speech in the predicted clock, which the times of the snapshot have.
     pub seconds: f64,
-    /// The cue.
-    pub key: BuildCueKey,
+    /// The seconds of silence that a player puts between the files of two sentences.
+    pub gap: f64,
+    /// Its sentences, in order.
+    pub sentences: Vec<SpokenSentence>,
 }
 
-/// What a cue says, for each voice.
+/// The text of one sentence, for each voice.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct BuildCueKey {
-    /// The SHA-256 of the engine and of the pins of its weights.
-    pub build: String,
-    /// The language of the text.
-    pub language: CueLanguage,
-    /// The plain text of each word.
-    pub plain: Vec<String>,
-    /// The seconds between two sentences.
-    pub sentence_pause: f64,
-    /// The first word of each sentence.
-    pub sentences: Vec<u32>,
-    /// The words, with their readings.
+pub struct SpokenSentence {
+    /// Its text for a voice that reads text.
+    pub plain: String,
+    /// Its words with their readings, for a voice that reads phonemes.
     pub words: Vec<String>,
 }
 
-/// The hash of the cue `key` in the voice `voice`. No voice: the kept time of the predicted clock.
+/// All that decides the speech of one sentence, and nothing else ([ADR 59]).
 ///
-/// It is the SHA-256, in lowercase hex, of the text that `JSON.stringify` of JavaScript writes for
-/// `{ key, voice }`, with the names of each object in order.
-pub fn cue_hash(key: &BuildCueKey, voice: Option<&str>) -> String {
+/// [ADR 59]: ../../docs/adr/59-speech-is-one-sentence.md
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct SpeechKey {
+    /// The cache number of the voice.
+    pub cache: u32,
+    /// The language of the text.
+    pub language: SpeechLanguage,
+    /// The sentence.
+    pub sentence: SpokenSentence,
+    /// The id of the voice.
+    pub voice: String,
+}
+
+/// The name of the speech of one sentence in each store: in a host, in the cache of the CLI and in the
+/// memory of a player.
+///
+/// It is the SHA-256, in lowercase hex, of the text that `JSON.stringify` of JavaScript writes for `key`,
+/// with the names of each object in order.
+pub fn speech_hash(key: &SpeechKey) -> String {
+    let SpeechKey { cache, language, sentence: SpokenSentence { plain, words }, voice } = key;
     let canonical = format!(
-        r#"{{"key":{{"build":{},"language":{},"plain":{},"sentencePause":{},"sentences":{},"words":{}}},"voice":{}}}"#,
-        json!(key.build),
-        json!(key.language),
-        json!(key.plain),
-        ryu_js::Buffer::new().format(key.sentence_pause),
-        json!(key.sentences),
-        json!(key.words),
+        r#"{{"cache":{cache},"language":{},"sentence":{{"plain":{},"words":{}}},"voice":{}}}"#,
+        json!(language),
+        json!(plain),
+        json!(words),
         json!(voice)
     );
     format!("{:x}", Sha256::digest(canonical))
 }
 
-/// The language of a cue.
+impl BuildBuilt {
+    /// The name of the speech of `sentence` by `voice`, and its key. None when the build has no cache number of
+    /// the voice.
+    pub fn speech(&self, voice: &str, sentence: &SpokenSentence) -> Option<MissingSpeech> {
+        let key = SpeechKey {
+            cache: *self.cache_numbers.get(voice)?,
+            language: self.language,
+            sentence: sentence.clone(),
+            voice: voice.to_owned(),
+        };
+        Some(MissingSpeech { hash: speech_hash(&key), key })
+    }
+}
+
+/// The language of speech.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "kebab-case")]
-pub enum CueLanguage {
+pub enum SpeechLanguage {
     /// English.
     En,
     /// Spanish.
@@ -267,15 +297,13 @@ pub enum CueLanguage {
     PtBr,
 }
 
-/// A cue to narrate, in one voice.
+/// A sentence to speak.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
-pub struct MissingCue {
-    /// The name of its audio.
+pub struct MissingSpeech {
+    /// The name of its audio (`speech_hash`).
     pub hash: String,
-    /// The cue.
-    pub key: BuildCueKey,
-    /// The id of the voice.
-    pub voice: String,
+    /// What to speak.
+    pub key: SpeechKey,
 }
 
 /// What each chapter of the videos of a build says and shows. The diff of two of them is what a change
@@ -368,8 +396,8 @@ pub struct HostData {
 pub struct HostNarration {
     /// The voices of each video, by its id.
     pub videos: BTreeMap<String, NarratorPick>,
-    /// The base URL of the audio of a cue: the name of a file is the hash of the cue.
-    pub cue_folder: String,
+    /// The base URL of the speech: the name of a file is the hash of its sentence.
+    pub speech_folder: String,
 }
 
 /// The start data of a lite player: the element `aula-lite` of its page.

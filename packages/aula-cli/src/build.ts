@@ -508,7 +508,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
 
   if (jsonMetadata != null) {
     const snapshot = await readSnapshot(capabilities, headSnapshot ?? fault("no snapshot of the check", "report it"));
-    const { cues, picks } = await listCues(capabilities, cwd, options.folder);
+    const { cacheNumbers, cues, language, picks } = await listCues(capabilities, cwd, options.folder);
     const metadata: BuildMetadata = {
       contract: CONTRACT,
       aula,
@@ -537,6 +537,8 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
         thumbnail: thumbnailPaths.get(id) == null ? null : thumbnailPaths.get(id),
       })),
       cdn: built.hosted.map(({ key, sha256, bytes }) => ({ key, sha256, bytes })),
+      language,
+      cacheNumbers,
       cues,
       snapshot,
     };

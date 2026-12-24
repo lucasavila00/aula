@@ -276,13 +276,13 @@ jobs:
       - name: Static checks
         run: pnpm check:static js
         timeout-minutes: 6
-      # The finished cues of the videos of the Storybook: build-player-site.ts narrates only those that are not there.
+      # The speech of the videos of the Storybook: build-player-site.ts makes only those that are not there.
       - if: needs.changes.outputs.pack == 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: packages/aula-storybook/player-site/cues
-          key: storybook-cues-${{ hashFiles('packages/aula-storybook/videos/**', 'crates/aula-script/**', 'crates/aula-voice-*/**', 'crates/aula-cdn/hosted.tsv') }}
-          restore-keys: storybook-cues-
+          path: packages/aula-storybook/player-site/speech
+          key: storybook-speech-${{ hashFiles('packages/aula-storybook/videos/**', 'crates/aula-script/**', 'crates/aula-voice-*/**', 'crates/aula-cdn/hosted.tsv') }}
+          restore-keys: storybook-speech-
       # At the same time (packages/dev-scripts/together.sh):
       # - `aula check` of each root: every chapter of every published project and fixture runs, with every check
       #   and no frames;

@@ -114,7 +114,7 @@ export interface UiState {
   hostNarrator: string | null | undefined;
   /** The host has the setting of the mode (aula-cloud): the menu has no Appearance row. */
   hostMode: boolean;
-  /** The voices whose finished cues the host has for the current video, if the page has a host. */
+  /** The voices whose speech the host prepared for the current video, if the page has a host. */
   prepared?: Offered["prepared"] | null | undefined;
   /** The player of the page. */
   page: PlayerPage;

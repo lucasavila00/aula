@@ -1,7 +1,8 @@
 //! When each sentence of a video starts, for each voice that the build prepared (ADR 57).
 //!
-//! The snapshot has the predicted times, and the file of a cue has the length of its real speech. A cue that is
-//! longer than its prediction moves all that comes after it:
+//! The snapshot has the predicted times, and the file of each sentence has the length of its real speech. The real
+//! length of a cue is the sum of its files and of the silence between them. A cue that is longer than its
+//! prediction moves all that comes after it:
 //!
 //! > start = predicted start + the sum of (real length - predicted length) of the cues before it
 //!
@@ -11,13 +12,13 @@
 use std::collections::BTreeMap;
 use std::io::{self, Read as _};
 
-use aula_contract::{BuildBuilt, BuildCue, SnapshotVideo, cue_hash};
+use aula_contract::{BuildBuilt, BuildCue, SPEECH_START, SnapshotVideo};
 use aula_site::catalog::SAMPLE_RATE;
 use aula_site::snapshot::paragraphs;
 use serde::{Deserialize, Serialize};
 
 use crate::files::Files;
-use crate::making::cue_key;
+use crate::making::speech_file;
 
 /// The starts of each video, by its id and the id of the voice.
 pub type AllStarts = BTreeMap<String, BTreeMap<String, Starts>>;
@@ -40,7 +41,13 @@ pub fn starts(files: &Files, metadata: &BuildBuilt) -> io::Result<AllStarts> {
         let known = metadata.videos.iter().find(|one| one.id == video.id).ok_or_else(wrong)?;
         let cues: Vec<_> = metadata.cues.iter().filter(|cue| cue.video == video.id).collect();
         let voices = known.pre_narrators.iter().map(|voice| {
-            let length = |cue: &BuildCue| length(files, &cue_hash(&cue.key, Some(voice)));
+            let length = |cue: &BuildCue| {
+                let gaps = cue.gap * cue.sentences.len().saturating_sub(1) as f64;
+                cue.sentences.iter().try_fold(gaps, |sum, sentence| {
+                    let speech = metadata.speech(voice, sentence).ok_or_else(wrong)?;
+                    Ok(sum + length(files, &speech.hash)?)
+                })
+            };
             Ok((voice.clone(), starts_of(video, &cues, length)?.ok_or_else(wrong)?))
         });
         Ok((video.id.clone(), voices.collect::<io::Result<_>>()?))
@@ -88,24 +95,23 @@ fn starts_of(
     Ok(Some(starts))
 }
 
-/// The start of the bytes of a finished cue: the clock of its speech.
+/// The clock at the start of a file of speech.
 #[derive(Deserialize)]
-struct CueClock {
+struct Clock {
     samples: u32,
 }
 
-/// The length of the speech of the cue `hash` in seconds: its file starts with `aulacue1`, the length of its clock
-/// in 4 bytes and the clock, in JSON.
+/// The length of the speech `hash` in seconds. The form of its file is at [`SPEECH_START`].
 fn length(files: &Files, hash: &str) -> io::Result<f64> {
-    let wrong = || io::Error::other(format!("the narration cue {hash} is wrong"));
-    let mut file = files.read(&cue_key(hash))?.ok_or_else(wrong)?;
+    let wrong = || io::Error::other(format!("the speech {hash} is wrong"));
+    let mut file = files.read(&speech_file(hash))?.ok_or_else(wrong)?;
     let mut head = [0; 12];
     file.read_exact(&mut head)?;
-    let Some(size) = head.strip_prefix(b"aulacue1").and_then(|size| size.try_into().ok()) else {
+    let Some(size) = head.strip_prefix(SPEECH_START).and_then(|size| size.try_into().ok()) else {
         return Err(wrong());
     };
     let clock = file.take(u32::from_le_bytes(size).into());
-    let CueClock { samples } = serde_json::from_reader(io::BufReader::new(clock))?;
+    let Clock { samples } = serde_json::from_reader(io::BufReader::new(clock))?;
     Ok(f64::from(samples) / f64::from(SAMPLE_RATE))
 }
 
@@ -126,9 +132,8 @@ mod tests {
         ] });
         let video: SnapshotVideo = serde_json::from_value(video).unwrap();
         let cue = |chapter: u32, word: &str| {
-            let key = json!({ "build": "", "language": "en", "plain": [], "sentencePause": 1,
-                "sentences": [], "words": [word] });
-            let cue = json!({ "video": "one", "chapter": chapter, "seconds": 1, "key": key });
+            let sentences = json!([{ "plain": word, "words": [word] }]);
+            let cue = json!({ "video": "one", "chapter": chapter, "seconds": 1, "gap": 0, "sentences": sentences });
             serde_json::from_value::<BuildCue>(cue).unwrap()
         };
         let cues = [
@@ -142,7 +147,7 @@ mod tests {
         let cues: Vec<_> = cues.iter().collect();
         // Each cue has a predicted length of 1 s.
         let real = |cue: &BuildCue| {
-            Ok(match cue.key.words[0].as_str() {
+            Ok(match cue.sentences[0].plain.as_str() {
                 "title" => 1.5,
                 "x" => 0.75,
                 _ => 1.0,

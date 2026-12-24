@@ -20,7 +20,7 @@ const bagWith = (phonon: () => Promise<PhononRuntime>, runStorage: ReturnType<ty
   runStorage,
 });
 
-test("a thread pool that does not start: the error of the cue names the voice and each step, and keeps each cause", async () => {
+test("a thread pool that does not start: the error of the speech names the voice and each step, and keeps each cause", async () => {
   const first = new Error("called `Result::unwrap_throw()` on an `Err` value");
   const build: ThreadBuild = {
     default: () => Promise.resolve(),
@@ -41,25 +41,23 @@ test("a thread pool that does not start: the error of the cue names the voice an
     runStorage,
   );
   await using _run = await videoRun(bag);
-  const words = ["It", "runs."];
   await expect(
-    voiceNarrator(bag, "phonon/zoey", "en").speak(words, { plain: words, sentences: [0], sentencePause: 1 }),
+    voiceNarrator(bag, "phonon/zoey", "en").speak({ words: ["It", "runs."], plain: "It runs." }),
   ).rejects.toMatchObject({
     message: expect.stringMatching(/^phonon\/zoey: runtime load failed: thread pool start failed: called `Result/),
     cause: { message: expect.stringMatching(/^thread pool start failed:/), cause: first },
   });
 });
 
-test("a worker that gets no compiled module from the page: the error of the cue names the voice, the step and the shared name", async () => {
+test("a worker that gets no compiled module from the page: the error of the speech names the voice, the step and the shared name", async () => {
   await using runStorage = memoryStorage();
   const bag = bagWith(
     () => oneThreadRuntime(() => Promise.resolve(sharedModule(new ArrayBuffer(8), PHONON_WASM.one))),
     runStorage,
   );
   await using _run = await videoRun(bag);
-  const words = ["It", "runs."];
   await expect(
-    voiceNarrator(bag, "phonon/zoey", "en").speak(words, { plain: words, sentences: [0], sentencePause: 1 }),
+    voiceNarrator(bag, "phonon/zoey", "en").speak({ words: ["It", "runs."], plain: "It runs." }),
   ).rejects.toThrow(
     /^phonon\/zoey: runtime load failed: wasm load failed: the page shared no compiled module phonon-wasm$/,
   );
