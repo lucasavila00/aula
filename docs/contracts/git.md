@@ -85,7 +85,7 @@ The message has no `git fetch` and no `git rebase` when the new commits have a m
 
 ## A publish
 
-A publish takes the reviewed draft head (`commit`) and the commit of `main` used for the diff (`base`, or `none` before the first publish). The base is the newest version whose commit or source is in the history of the draft. Both heads must still match. If `main` moved, merge it into the draft, push and review the new diff. A draft is published one time.
+A publish takes the reviewed draft head (`commit`) and the commit of `main` used for the diff (`base`, or `none` before the first publish). The base is the newest version whose commit or source is in the history of the draft. Both heads must still match. If `main` moved, merge it into the draft, push and review the new diff. A draft is published one time. A draft with no commit after the newest version is refused.
 
 A publish adds one commit to `main`. Only aula-cloud makes this commit. Nobody pushes it.
 
@@ -128,7 +128,7 @@ The lines are in this order. A line break inside a value becomes a space.
 
 Use full commit IDs for `Source`, `Base` (after version 1) and `Squashed`. Each ID has 40 lowercase hexadecimal characters. Use one space after each colon. When a commit has no subject, end its `Squashed` line immediately after its ID.
 
-The title must be nonempty and have no leading or trailing whitespace. Each trailer must have a value, with no leading or trailing whitespace. Reject missing, unknown or out-of-order trailers. Only `Squashed` can occur more than once. The writer ends the message with a newline. A reader ignores trailing newlines.
+The title must be nonempty. The title, the values and the subjects have no leading or trailing ASCII whitespace. Each trailer must have a value. Reject missing, unknown or out-of-order trailers. Only `Squashed` can occur more than once. The writer ends the message with a newline. A reader ignores trailing newlines.
 
 ### The version, as data
 

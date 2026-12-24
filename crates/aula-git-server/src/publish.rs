@@ -70,6 +70,13 @@ impl Repositories {
             return refused(MAIN_MOVED);
         }
         let squashed = repository.squashed(commit, &versions)?;
+        // A version has one or more commits: the reader refuses a message with none.
+        if squashed.is_empty() {
+            return Err(Error::Refused(format!(
+                "the draft has no change since version {}: push a commit to it, then publish it",
+                versions.len()
+            )));
+        }
         let version = versions.len() + 1;
         let tree = git.run(&["rev-parse", "--verify", &format!("{commit}^{{tree}}")], "")?;
         let object = self.commit_object(tree.trim(), publish, &squashed)?;

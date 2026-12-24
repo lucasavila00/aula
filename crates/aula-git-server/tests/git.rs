@@ -47,6 +47,8 @@ fn main() -> ExitCode {
         ("a_new_draft_when_a_rebase_is_wrong", a_new_draft_when_a_rebase_is_wrong),
         ("publish_makes_versions", publish_makes_versions),
         ("publish_refusals", publish_refusals),
+        ("publish_of_a_draft_with_no_change", publish_of_a_draft_with_no_change),
+        ("publish_of_texts_with_odd_spaces", publish_of_texts_with_odd_spaces),
         ("publish_after_a_merge_by_hand", publish_after_a_merge_by_hand),
         ("two_publishes_at_the_same_time", two_publishes_at_the_same_time),
         ("close_archives_a_draft", close_archives_a_draft),
@@ -998,6 +1000,66 @@ fn publish_refusals() {
     let missing = RepositoryId::parse("safety").unwrap();
     let error = site.repositories.close(&missing, "one", &id(&first)).unwrap_err();
     assert_eq!(error.to_string(), "the repository of this project is missing");
+}
+
+fn publish_of_a_draft_with_no_change() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let source = ana.draft("one", &[]);
+    let one = site.publish("one", &source, None).unwrap().commit.to_string();
+    let server = Checkout(site.bare());
+    let why = "the draft has no change since version 1: push a commit to it, then publish it";
+    for (draft, commit) in [("at-the-source", &source), ("at-main", &one)] {
+        // A push of this commit is refused, so the test makes the branch on the server.
+        server.git(&["branch", draft, commit]);
+        let before = site.state();
+        assert_eq!(site.publish(draft, commit, Some(&one)), Err(why.to_owned()));
+        assert_eq!(site.state(), before);
+    }
+    let repository = site.repositories.read(&finance()).unwrap().unwrap();
+    let versions = repository.versions(&repository.refs().unwrap()).unwrap();
+    assert_eq!(versions.len(), 1);
+    // The draft can be published after a commit.
+    let next = ana.commit("next.txt", "next");
+    ana.git(&["push", "-q", "origin", "one:at-the-source"]);
+    assert_eq!(site.publish("at-the-source", &next, Some(&one)).unwrap().version, 2);
+}
+
+/// The reader takes each message that a publish writes.
+fn publish_of_texts_with_odd_spaces() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let draft = "\u{a0}ana/\u{3000}rates\u{2003}\u{85}";
+    ana.git(&["switch", "-q", "-c", draft]);
+    let subjects = [
+        (" \t two  spaces \u{3000}\t", "two  spaces"),
+        ("\u{a0}", ""),
+        ("\r\n\n below", ""),
+        ("return\rin it\u{b}", "return in it"),
+        ("\u{2028}line\u{2028}end\u{85}", "line\u{2028}end"),
+    ];
+    for (subject, _) in subjects {
+        let args = ["commit", "-q", "--allow-empty", "--allow-empty-message", "--cleanup=verbatim"];
+        ana.git(&[&args[..], &["-m", subject]].concat());
+    }
+    let head = ana.git(&["rev-parse", "HEAD"]);
+    ana.git(&["push", "-q", "origin", draft]);
+    let publish = Publish {
+        draft,
+        commit: &id(&head),
+        base: None,
+        title: "\u{3000}\t Two \r\n\n\u{a0}columns\u{85} ",
+        published_by: "\n ana@acme.com\u{2003}",
+        aula: "\u{a0}0.48.0\r",
+    };
+    site.repositories.publish(&finance(), &publish).unwrap();
+    let repository = site.repositories.read(&finance()).unwrap().unwrap();
+    let versions = repository.versions(&repository.refs().unwrap()).unwrap();
+    let [version] = &versions[..] else { panic!("{versions:?}") };
+    assert_eq!((version.title.as_str(), version.draft.as_str()), ("Two columns", draft));
+    assert_eq!((version.published_by.as_str(), version.aula.as_str()), (ANA, "0.48.0"));
+    let read: Vec<_> = version.squashed.iter().map(|commit| commit.subject.as_str()).collect();
+    assert_eq!(read, subjects.map(|(_, subject)| subject));
 }
 
 fn publish_after_a_merge_by_hand() {

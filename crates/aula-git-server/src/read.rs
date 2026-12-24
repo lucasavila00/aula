@@ -378,8 +378,10 @@ fn signature(signature: &gix::actor::SignatureRef<'_>) -> Signature {
 
 /// The version `number` of a commit of `main`, or `None` when its message is not that of a version.
 fn version(commit: &Commit, number: usize) -> Option<Version> {
-    // A text that is not empty and has no space at its ends.
-    let text = |text: &str| (!text.is_empty() && text.trim() == text).then(|| text.to_owned());
+    // A text that is not empty and has no ASCII whitespace at its ends. The name of a branch can end with
+    // another space of Unicode.
+    let text =
+        |text: &str| (!text.is_empty() && text.trim_ascii() == text).then(|| text.to_owned());
     let mut lines = commit.message.trim_end_matches('\n').split('\n');
     let title = text(lines.next()?)?;
     lines.next().filter(|line| line.is_empty())?;
