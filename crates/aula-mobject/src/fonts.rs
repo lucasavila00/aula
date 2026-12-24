@@ -111,6 +111,11 @@ fn fallback(bold: bool) -> &'static Face<'static> {
     if bold { &faces.1 } else { &faces.0 }
 }
 
+/// The house font at the normal weight, upright, whatever the fonts of the project.
+pub fn house_normal() -> Chosen {
+    Chosen { face: house(false), slant: 0.0, fallback: Some(fallback(false)) }
+}
+
 /// The built-in monospace face: JetBrains Mono.
 fn mono() -> &'static Face<'static> {
     builtin_used(MONOSPACE_FONT);
@@ -485,7 +490,7 @@ impl FontError {
 }
 
 /// The face of a text: its glyphs, the shear of a faux italic, and for a built-in face the
-/// face that draws the characters it lacks. Only [`choose`] makes one.
+/// face that draws the characters it lacks. [`choose`] and [`house_normal`] make one.
 #[derive(Clone, Copy)]
 pub struct Chosen {
     face: &'static Face<'static>,

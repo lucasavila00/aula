@@ -35,7 +35,7 @@ function setup() {
     const state = {
       building: true,
       place: { chapter: 0, seconds: 0 },
-      video: { sampleRate: 10, end: { sample: 0, seconds: 0 }, chapters: [] },
+      video: { sampleRate: 10, end: { sample: 0, seconds: 0 }, chapters: [], outlines: new Int32Array() },
       timeline: [],
       duration: 0,
       soundStarts: [],

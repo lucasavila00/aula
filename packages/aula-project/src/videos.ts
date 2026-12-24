@@ -454,10 +454,11 @@ class Build {
    * of the others, with no frames of the scenes: the build and the player read no frame. Before
    * the script loads it has no chapters, and the engine may not be loaded yet. */
   played(capabilities: Capabilities<RunStorageCapability>): PlayedVideo {
-    if (this.estimates.length === 0) return { sampleRate: 1, end: { sample: 0, seconds: 0 }, chapters: [] };
+    if (this.estimates.length === 0)
+      return { sampleRate: 1, end: { sample: 0, seconds: 0 }, chapters: [], outlines: new Int32Array() };
     if (this.timed == null) {
       const engine = getEngine(capabilities);
-      const { sampleRate, end, chapters } = engine.engine.videoTimeline(
+      const { sampleRate, end, chapters, outlines } = engine.engine.videoTimeline(
         this.estimates.map((estimate, index) => {
           const timeline = this.timelines[index];
           return timeline ? { tag: "drawn", val: timeline } : { tag: "estimate", val: estimate };
@@ -468,6 +469,7 @@ class Build {
       this.timed = {
         sampleRate,
         end,
+        outlines,
         chapters: chapters.map(({ frames: _frames, ...chapter }) => chapter),
       };
     }

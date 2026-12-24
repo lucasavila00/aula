@@ -30,7 +30,7 @@ import type { AssetsCapability } from "./files.ts";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 import type { CoreModule } from "./load.ts";
 import * as engineConstants from "./generated/constants.ts";
-import type { SceneFile, ScenePicture } from "./generated/interfaces/aula-engine-engine.js";
+import type { CaptionColors, CaptionSize, SceneFile, ScenePicture } from "./generated/interfaces/aula-engine-engine.js";
 import type { SamplerExports } from "./generated/sampler-exports.ts";
 
 /** The ops of the commands. */
@@ -89,10 +89,31 @@ export interface FrameCommands {
   geometryLength: number;
 }
 
-/** Writes `bytes` where the next call of the module reads them. */
-function stage(e: SamplerExports, bytes: Uint8Array): void {
-  const at = e.stage(bytes.byteLength);
-  new Uint8Array(e.memory.buffer, at, bytes.byteLength).set(bytes);
+/** Writes the bytes of `data` where the next call of the module reads them. */
+function stage(e: SamplerExports, data: Uint8Array | Int32Array): void {
+  const at = e.stage(data.byteLength);
+  new Uint8Array(e.memory.buffer, at, data.byteLength).set(
+    new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+  );
+}
+
+/** The number of each size and of the colours of a caption in the sampler. */
+const CAPTION_SIZE: Record<CaptionSize, number> = { small: 0, medium: 1, large: 2 };
+const CAPTION_COLORS: Record<CaptionColors, number> = { "white-on-dark": 0, "yellow-on-dark": 1 };
+
+/** A caption to draw over a frame. */
+export interface Caption {
+  /** The outlines of the glyphs of the captions of its video (`TimedVideo.outlines`). */
+  outlines: Int32Array;
+  /** The shape of its block (`CaptionBlock.shape`). */
+  shape: Int32Array;
+  size: CaptionSize;
+  colors: CaptionColors;
+  /** The index of the spoken word: it has the colour of the text, and the others are dimmer. */
+  mark: number | null | undefined;
+  /** The height of the picture on the screen in CSS pixels: the caption has the same CSS size at
+   * each height. */
+  height: number;
 }
 
 /** The sampler module: it holds the samplers of several scenes. */
@@ -121,6 +142,31 @@ export class SamplerModule {
       fault(message);
     }
     return new SceneSampler(e, handle, pictures);
+  }
+
+  /** The commands of `caption` over a frame, in the pixels of the scene: one box in the caption band
+   * and its lines. The export draws the same (crates/aula-caption). The commands
+   * are a copy: they stay valid after the next call. */
+  caption({ outlines, shape, size, colors, mark, height }: Caption): FrameCommands {
+    const e = this.#exports;
+    stage(e, outlines);
+    e.caption_outlines();
+    stage(e, shape);
+    const length = e.caption(CAPTION_SIZE[size], CAPTION_COLORS[colors], mark ?? 0xffffffff, height);
+    const geometryLength = e.caption_geometry_len();
+    const words = new Uint32Array(length + geometryLength);
+    words.set(new Uint32Array(e.memory.buffer, e.caption_commands_ptr(), length));
+    words.set(new Uint32Array(e.memory.buffer, e.caption_geometry_ptr(), geometryLength), length);
+    return {
+      words,
+      floats: new Float32Array(words.buffer),
+      // Every path of a caption is in its geometry (path id 0): it reads no words of a scene.
+      scene: 0,
+      commands: 0,
+      length,
+      geometry: length,
+      geometryLength,
+    };
   }
 
   /** The level of a draw of a texture whose level 0 is `width`×`height` pixels, for a picture of

@@ -164,6 +164,7 @@ import {
   type WaitReason,
   wants,
 } from "./playback.ts";
+import type { ShapedCaptions } from "./render/protocol.ts";
 import { WATCH, type Watch, slowIn, watch } from "./slow-voice.ts";
 import { chapterAt, makingAt, placeAt, sentenceAt, type Start, startSecond } from "./timeline.ts";
 import type { FromProcessor } from "./worklet.ts";
@@ -191,13 +192,9 @@ type PlayerCapabilities = Capabilities<
 
 /** What the player shows: the pictures, the chapters and errors. */
 export interface View {
-  /** Adds chapter `index`'s scene (the bytes of aula-engine) and its size, hidden, with the lines of each of
-   * its caption blocks: the render worker draws the caption from them. */
-  add(
-    index: number,
-    chapter: Pick<BuiltChapter, "scene" | "width" | "height">,
-    captions: readonly (readonly string[])[],
-  ): void;
+  /** Adds chapter `index`'s scene (the bytes of aula-engine) and its size, hidden, with its captions:
+   * the render worker draws them. */
+  add(index: number, chapter: Pick<BuiltChapter, "scene" | "width" | "height">, captions: ShapedCaptions): void;
   /** Removes chapter `index`'s scene, if loaded. */
   remove(index: number): void;
   /** Shows chapter `index` at second `seconds` of the chapter with the camera at its second
@@ -698,12 +695,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       return;
     }
     if (current.loaded[index]?.source.scene !== chapter.scene) {
-      const blocks = current.video.chapters[index]?.captions ?? [];
-      view.add(
-        index,
-        chapter,
-        blocks.map((block) => block.lines),
-      );
+      const { outlines, chapters } = current.video;
+      const blocks = (chapters[index]?.captions ?? []).map((block) => block.shape);
+      view.add(index, chapter, { outlines, blocks });
     }
     current.loaded[index] = { source: chapter };
   };
@@ -791,7 +785,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       const current: Video = {
         name,
         start,
-        video: { sampleRate: 1, end: { sample: 0, seconds: 0 }, chapters: [] },
+        video: { sampleRate: 1, end: { sample: 0, seconds: 0 }, chapters: [], outlines: new Int32Array() },
         soundStarts: [],
         pieces: null,
         chapters: [],

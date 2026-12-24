@@ -94,6 +94,7 @@ const videoBlocks = (blocks: readonly LocalBlock[], start: number): CaptionBlock
     from: Math.round(b.start * 60),
     to: Math.round(b.end * 60),
     lines: b.lines,
+    shape: new Int32Array(),
     words: b.words.map((w) => ({ text: w.text, ...(w.start == null ? {} : { start: videoTime(start + w.start) }) })),
   }));
 /** A chapter of `seconds` with one spoken cue over all of it, with version `version` of its sound
@@ -222,6 +223,7 @@ function setup() {
     const video = {
       sampleRate: MIX,
       end: videoTime(at),
+      outlines: new Int32Array(),
       chapters: chapters.map(({ start }, index) => {
         const part = parts[index];
         return {

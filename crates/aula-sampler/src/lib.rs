@@ -60,12 +60,14 @@
 
 use std::cell::RefCell;
 
+use aula_caption::{Colors, Commands, Size};
 use aula_scene::Sampler;
 use aula_stage::chapter::FPS;
 use aula_stage::clock::Clock;
 use aula_texture::{Plan, Source, Texture};
 
-/// The samplers, by handle, the staged scene or picture file, the last plan and the last texture.
+/// The samplers, by handle, the staged scene, picture file or numbers, the last plan, the last texture, the
+/// outlines of the captions and the last caption.
 #[derive(Default)]
 struct State {
     samplers: Vec<Option<Sampler>>,
@@ -73,6 +75,8 @@ struct State {
     error: String,
     plan: Vec<Option<Plan>>,
     texture: Option<Texture>,
+    outlines: Vec<i32>,
+    caption: Commands,
 }
 
 thread_local! {
@@ -83,8 +87,8 @@ fn with<T>(f: impl FnOnce(&mut State) -> T) -> T {
     STATE.with(|s| f(&mut s.borrow_mut()))
 }
 
-/// The address of `len` bytes where the caller writes a scene for [`load`], or a picture file for
-/// [`texture`].
+/// The address of `len` bytes where the caller writes a scene for [`load`], a picture file for
+/// [`texture`], or numbers for [`caption`].
 #[unsafe(no_mangle)]
 pub extern "C" fn stage(len: u32) -> u32 {
     with(|s| {
@@ -164,6 +168,52 @@ pub extern "C" fn frames(handle: u32) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn background(handle: u32, k: u32) -> f32 {
     sampler(handle, |s| s.scene().background()[k as usize])
+}
+
+/// The staged bytes as numbers.
+fn staged(s: &mut State) -> Vec<i32> {
+    let bytes = std::mem::take(&mut s.staged);
+    bytes.as_chunks().0.iter().map(|n| i32::from_le_bytes(*n)).collect()
+}
+
+/// Takes the staged numbers as the outlines of the glyphs of the captions, for [`caption`].
+#[unsafe(no_mangle)]
+pub extern "C" fn caption_outlines() {
+    with(|s| s.outlines = staged(s));
+}
+
+/// Draws the caption block of the staged numbers (its shape, `crates/aula-caption`) over a frame,
+/// for a picture `height` CSS pixels high on the screen: the number of words of its commands. The
+/// size is 0 small, 1 medium or 2 large; the colours 0 white or 1 yellow on dark; `mark` the index
+/// of the spoken word, or `u32::MAX` for none.
+#[unsafe(no_mangle)]
+pub extern "C" fn caption(size: u32, colors: u32, mark: u32, height: f64) -> u32 {
+    with(|s| {
+        let shape = staged(s);
+        let size = [Size::Small, Size::Medium, Size::Large][size as usize];
+        let colors = [Colors::WhiteOnDark, Colors::YellowOnDark][colors as usize];
+        let mark = (mark != u32::MAX).then_some(mark);
+        s.caption = aula_caption::picture(&s.outlines, &shape, size, colors, mark, height);
+        s.caption.commands.len() as u32
+    })
+}
+
+/// The address of the commands of the last [`caption`].
+#[unsafe(no_mangle)]
+pub extern "C" fn caption_commands_ptr() -> u32 {
+    with(|s| s.caption.commands.as_ptr() as usize as u32)
+}
+
+/// The address of the outlines of the last [`caption`]: each path of it has id 0.
+#[unsafe(no_mangle)]
+pub extern "C" fn caption_geometry_ptr() -> u32 {
+    with(|s| s.caption.geometry.as_ptr() as usize as u32)
+}
+
+/// The number of words of the outlines of the last [`caption`].
+#[unsafe(no_mangle)]
+pub extern "C" fn caption_geometry_len() -> u32 {
+    with(|s| s.caption.geometry.len() as u32)
 }
 
 /// The address of the words of the scene `handle`.

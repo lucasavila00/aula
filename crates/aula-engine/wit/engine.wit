@@ -485,14 +485,6 @@ interface engine {
   /// Draw commands over a frame, in the format of the sampler's (`u32` words, a number as the
   /// bits of an `f32`), each with path id 0: an outline of `geometry` at that word.
   record overlay { commands: list<u32>, geometry: list<u32> }
-  /// The caption block of `lines` (the lines of a `caption-block`) as the player and the export
-  /// draw it over the frame, in the pixels of the scene: one rounded box in the caption band and
-  /// its lines, centred, in the house font, in `size` and `colors`. `height` is the height of the
-  /// picture on the screen in CSS pixels: the caption has the same CSS size at each height, the
-  /// export's at 1080. The size scales the lines; it breaks them again only when a line is wider
-  /// than the frame allows. With `mark`, the word of that index is in the colour of the text and
-  /// the others are dimmer (the spoken word).
-  caption-picture: func(lines: list<string>, size: caption-size, colors: caption-colors, mark: option<u32>, height: f64) -> result<overlay, diagnostic>;
   /// The one size of the paragraph slides of a video and the lines of each paragraph, measured in
   /// `face`: the largest size, at most 28, at which every paragraph fits the inner box of the
   /// slide band, its lines broken by the line break of the captions.
@@ -1302,8 +1294,9 @@ interface engine {
   /// A caption block: its start and end, the video frames of its chapter that show it
   /// (`from` to `to`, indices of `video-chapter.frames`), its one or two lines that fit the
   /// caption box in the house font, and its words. A block ends at the end of a sentence or
-  /// before a word that would not fit.
-  record caption-block { start: time, end: time, %from: u32, to: u32, lines: list<string>, words: list<caption-word> }
+  /// before a word that would not fit. `shape` is what a player draws it from: the places of the
+  /// glyphs of its lines (docs/contracts/build-play.md, "The shaped captions").
+  record caption-block { start: time, end: time, %from: u32, to: u32, lines: list<string>, words: list<caption-word>, shape: list<s32> }
   /// One chapter of the video: where it starts and ends, the frame of its scene for each video
   /// frame (empty for an estimate), its cues, its clips and its caption blocks.
   record video-chapter {
@@ -1314,8 +1307,10 @@ interface engine {
     clips: list<video-clip>,
     captions: list<caption-block>,
   }
-  /// The timeline of a video: the rate of its samples, its end and its chapters.
-  record timed-video { sample-rate: f64, end: time, chapters: list<video-chapter> }
+  /// The timeline of a video: the rate of its samples, its end, its chapters, and the outlines of
+  /// the glyphs of its captions, each one time (docs/contracts/build-play.md, "The shaped
+  /// captions").
+  record timed-video { sample-rate: f64, end: time, chapters: list<video-chapter>, outlines: list<s32> }
 
   /// The reading of one word (#1132). `say`: the words that every voice says.
   /// `phonemes`: the phonemes of Kokoro's token table for a voice that reads phonemes; a voice
@@ -1565,8 +1560,8 @@ interface engine {
   /// (crates/aula-stage/src/timeline.rs): each chapter starts at the sum of the samples before it,
   /// at the rate of the first drawn chapter, and has the video frames from the frame of its start
   /// to the frame of the next start. The captions break their lines with the grammar of
-  /// `language`, the language of the narration. A font error of the captions is an error.
-  video-timeline: func(chapters: list<chapter-source>, fps: f64, language: narration-language) -> result<timed-video, diagnostic>;
+  /// `language`, the language of the narration.
+  video-timeline: func(chapters: list<chapter-source>, fps: f64, language: narration-language) -> timed-video;
   /// The sample of the player's sound (at `sound-rate`, played at `speed`) where a chapter that
   /// starts at sample `start` of a video at `sample-rate` starts.
   sound-start: func(start: u32, sample-rate: f64, sound-rate: u32, speed: f64) -> u32;
