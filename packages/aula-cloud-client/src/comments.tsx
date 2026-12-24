@@ -223,18 +223,10 @@ function bySentence(comments: readonly VideoComment[]): readonly Sentence[] {
   return groups;
 }
 
-/** The open comments of a video by sentence, below it. Those that lost their sentence are first. A click on a
- * sentence moves the video to it. When the top of the video is not in the window, the page moves there too, and
- * the line of the heading, below the video, has the button that goes back to the sentence in the list. */
-export function VideoComments({
-  capabilities,
-  address,
-  sentences,
-  comments,
-}: Pick<VideoProps, "address" | "sentences" | "comments"> & {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-}) {
-  const { close, dialog } = useClosing(capabilities, address);
+/** The way from a comment to its sentence in the video, and back. When the top of the video is not in the window,
+ * `go` moves the page there too. `button` then goes back to the same place in the list: it is in the first line
+ * below the video. */
+export function useWayBack(sentences: VideoProps["sentences"]) {
   /** Where the page was before it moved to the video, and the button of the sentence. */
   const [left, setLeft] = useState<{ readonly top: number; readonly button: HTMLElement } | null | undefined>(null);
   const go = ({ currentTarget: button }: MouseEvent<HTMLElement>, { chapter, number }: CommentPlace): void => {
@@ -252,6 +244,33 @@ export function VideoComments({
     left.button.focus({ preventScroll: true });
     setLeft(null);
   };
+  return {
+    go,
+    forget: (): void => setLeft(null),
+    button:
+      left == null ? null : (
+        <Button ref={focusNow} variant="secondary" size="sm" onClick={back}>
+          Back to the comment
+        </Button>
+      ),
+  };
+}
+
+/** The open comments of a video by sentence, below it. Those that lost their sentence are first. A click on a
+ * sentence moves the video to it. */
+export function VideoComments({
+  capabilities,
+  address,
+  comments,
+  way: { go, forget },
+  wayBack,
+}: Pick<VideoProps, "address" | "comments"> & {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly way: Pick<ReturnType<typeof useWayBack>, "go" | "forget">;
+  /** The button of `useWayBack`, when the comments are the first thing below the video. */
+  readonly wayBack: ReactNode | null | undefined;
+}) {
+  const { close, dialog } = useClosing(capabilities, address);
   return (
     <section aria-label="Comments" className="px-4 pt-3 pb-16 medium:px-aula-6 wide:px-aula-3">
       <div className="flex max-w-[880px] flex-col gap-4">
@@ -259,11 +278,7 @@ export function VideoComments({
           <Text variant="heading" as="h2">
             Comments ({String(comments.length)})
           </Text>
-          {left != null && (
-            <Button ref={focusNow} variant="secondary" size="sm" onClick={back}>
-              Back to the comment
-            </Button>
-          )}
+          {wayBack}
         </div>
         {comments.length === 0 ? (
           <Empty
@@ -298,7 +313,7 @@ export function VideoComments({
                         comment={comment}
                         mark={<Mark comment={comment} />}
                         onClose={() => {
-                          setLeft(null);
+                          forget();
                           close(comment);
                         }}
                       />

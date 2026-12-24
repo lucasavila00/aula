@@ -1627,7 +1627,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view, log } = await showInHost(chat.page, bearer, [preview("maria/two-columns", "two-columns")]);
     const card = view.getByRole("article");
-    await expect(card.locator("p")).toHaveText("Draft: two columns");
+    await expect(card.getByText("Draft: two columns", { exact: true })).toBeVisible();
     // The row can cut its text: the tooltip has all of it, with the project.
     await expect(card.getByTitle("Two Columns · Draft: two columns · finance", { exact: true })).toBeVisible();
     await card.getByRole("link", { name: "Review and publish", exact: true }).click();
@@ -1652,9 +1652,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const row = card.getByRole("link", { name: "Review and publish", exact: true });
     await expect(row).toHaveCount(0);
     const sentence = "A bank owns loans. On the other side, it owes deposits.";
-    const place = await card.getByText(`“${sentence}”`).innerText();
-    const time = /^\d+:\d\d/.exec(place)?.[0] ?? "";
-    expect(place).toBe(`${time} · “${sentence}”`);
+    const place = card.getByRole("button", { name: "show the sentence" });
+    const time = await place.innerText();
+    expect(time).toMatch(/^\d+:\d\d$/);
+    await place.click();
+    await expect(card.getByText(`“${sentence}”`)).toBeVisible();
     const send = card.getByRole("button", { name: "Send to the chat" });
     await expect(send).toBeDisabled();
     await card.getByRole("textbox", { name: "Comment" }).fill("Say what equity is.");
@@ -1764,7 +1766,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const draft = cards.nth(0);
     await expect(draft.getByRole("heading")).toHaveText("Two Columns");
     // The card shows the name of the draft and no id: no branch, no commit.
-    await expect(draft.locator("p")).toHaveText("Published as version 1: two columns");
+    await expect(draft.getByText("Published as version 1: two columns", { exact: true })).toBeVisible();
     await expect(draft).not.toContainText(base.slice(0, 7));
     const open = draft.getByRole("link", { name: "Full player", exact: true });
     await expect(open).toHaveAttribute("href", link);
@@ -1774,7 +1776,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     const publishedCard = cards.nth(1);
     await expect(publishedCard.getByRole("heading")).toHaveText("Two Columns");
-    await expect(publishedCard.locator("p")).toHaveText("Published");
+    await expect(publishedCard.getByText("Published", { exact: true })).toBeVisible();
     const openPublished = publishedCard.getByRole("link", { name: "Full player", exact: true });
     await expect(openPublished).toHaveAttribute("href", publishedLink);
     await expect(publishedCard.getByRole("button", { name: "Play" })).toBeVisible();
@@ -2566,14 +2568,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(dialog).toContainText("“So the gap between them is the equity.”");
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    // The video plays, pauses and seeks, and a setting changes: the player and the URL stay.
+    // The person seeks, plays and pauses, and changes a setting: the player and the URL stay.
+    await player.getByRole("slider", { name: "Seek" }).fill("0");
+    await expect(controls.locator(".time")).toContainText("0:00 /");
     await controls.locator(".play").click();
     await expect(controls).toHaveAttribute("data-playback", "playing");
     await controls.locator(".play").click();
     await expect(controls).toHaveAttribute("data-playback", "paused");
-    const before = await controls.locator(".time").innerText();
-    await page.keyboard.press("Home");
-    await expect(controls.locator(".time")).not.toHaveText(before);
     await press(player.getByRole("button", { name: "Settings" }), player);
     await player.getByRole("menuitem", { name: /^Speed: / }).click();
     await player.getByRole("menuitemradio", { name: "1.5×" }).click();
@@ -3088,12 +3089,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const publish = page.getByRole("button", { name: "Publish", exact: true });
     await expect(publish).toBeEnabled();
     await page.getByRole("tab", { name: "Threads", exact: true }).click();
-    await expect(page.getByText("No thread", { exact: true })).toBeVisible();
-    await page.getByRole("textbox", { name: "New thread" }).fill("Is the title right?");
-    await page.getByRole("button", { name: "Start thread" }).click();
+    await expect(page.getByText("No open thread", { exact: true })).toBeVisible();
+    const started = page.getByRole("dialog", { name: "New thread" });
+    await page.getByRole("button", { name: "New thread" }).click();
+    await started.getByRole("textbox", { name: "Message" }).fill("Is the title right?");
+    await started.getByRole("button", { name: "Start thread" }).click();
+    await expect(started).toHaveCount(0);
     const threads = page.getByRole("region", { name: "Threads", exact: true });
     await expect(threads).toContainText("Is the title right?");
-    await expect(page.getByRole("textbox", { name: "New thread" })).toHaveValue("");
     await expect(publish).toBeDisabled();
     await expect(page.getByRole("tab", { name: /^Threads\s*1$/ })).toBeVisible();
     // The text next to Publish opens the tab.
@@ -3104,25 +3107,30 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("Yes, Bob asked for it.");
     await dialog.getByRole("button", { name: "Close thread" }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(threads).toContainText("by alice@example.com");
+    // The closed thread is one line. A click shows its messages.
+    await expect(threads).toBeFocused();
+    await expect(threads.getByText("Yes, Bob asked for it.")).toHaveCount(0);
+    await threads.getByRole("button", { name: "Is the title right? by alice@example.com" }).click();
     await expect(threads).toContainText("Yes, Bob asked for it.");
     await expect(threads.getByRole("button", { name: "Open again" })).toBeVisible();
     await expect(publish).toBeEnabled();
-    // The comment button on the video of the draft starts a thread too, and the page stays on the video.
+    // The comment button on the video of the draft starts a thread too. The page stays on the video, and shows the
+    // thread below it.
     const video = preview("bob/columns", "two-columns");
     await page.goto(video);
     const player = page.frameLocator("iframe");
     await expect(player.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     await press(player.getByRole("button", { name: "Comment", exact: true }), player);
-    const started = page.getByRole("dialog", { name: "New thread" });
     const text = started.getByRole("textbox", { name: "Message" });
     await expect(text).toBeFocused();
-    // The player is at 0:00, and the text has the start of the sentence.
-    await expect(text).toHaveValue(/^Video "Two Columns by Bob", 0:0[1-9]: "A bank owns loans\..*"\n$/);
+    // The player is at 0:00, and the dialog has the start of the sentence.
+    await expect(started).toContainText(/Video "Two Columns by Bob", 0:0[1-9]: "A bank owns loans\..*"/);
     await page.keyboard.type("Say what a loan is.");
-    await started.getByRole("button", { name: "Save" }).click();
+    await started.getByRole("button", { name: "Start thread" }).click();
     await expect(started).toHaveCount(0);
     await expect(page).toHaveURL(video);
+    await expect(threads).toContainText(/Video "Two Columns by Bob", 0:0[1-9]: .*\n?Say what a loan is\./);
+    await expect(player.locator("main")).toHaveAttribute("data-build", "done");
     await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     await expect(publish).toBeDisabled();
     await page.getByRole("button", { name: "1 open thread", exact: true }).click();
@@ -3438,16 +3446,22 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${APP}/`);
     await page.getByRole("tab", { name: "Activity", exact: true }).click();
     await page.waitForURL(`${APP}/activity`);
-    const list = page.getByRole("list", { name: "Activity", exact: true });
-    const rows = list.getByRole("listitem");
+    // One list for each day.
+    const rows = page.getByRole("list", { name: /^Activity, / }).getByRole("listitem");
     await expect(rows).toHaveCount(10);
     await expect(rows.first()).toContainText("alice@example.com archived the project onboarding");
-    await expect(rows.filter({ hasText: "published the draft Bob's title in finance" })).toHaveCount(1);
-    await expect(list.getByRole("link")).toHaveCount(0);
+    // An archived project has no page to go to.
+    await expect(rows.first().getByRole("link")).toHaveCount(0);
+    const publishedRow = rows.filter({ hasText: "published the draft Bob's title in finance" });
+    await expect(publishedRow).toHaveCount(1);
     await page.getByRole("button", { name: "Next page" }).click();
-    await expect(page.getByText(/^11–20 of \d+$/)).toBeVisible();
+    await expect(page.getByText(/^11–\d+ of \d+$/)).toBeVisible();
     await expect(rows.filter({ hasText: "archived the project onboarding" })).toHaveCount(0);
     await expect(page).toHaveURL(`${APP}/activity`);
+    await page.getByRole("button", { name: "Previous page" }).click();
+    await publishedRow.getByRole("link").click();
+    await page.waitForURL(`${APP}/projects/finance/drafts/**`);
+    await expect(page.getByRole("heading", { level: 1, name: "Bob's title", exact: true })).toBeVisible();
   });
 
   await step(

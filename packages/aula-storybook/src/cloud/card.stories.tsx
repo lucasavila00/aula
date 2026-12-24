@@ -38,11 +38,12 @@ const send: Play = async (context) => {
   await context.userEvent.click(context.canvas.getByRole("button", { name: "Send to the chat" }));
 };
 
-/** A comment on a sentence of many lines. */
+/** A comment on a sentence of many lines, after a press on its time. */
 export const CommentLongSentence: Story = {
   args: { cards: [cardDraft], second: 340 },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Play" }));
+    await userEvent.click(await canvas.findByRole("button", { name: /show the sentence$/ }));
   },
 };
 /** A comment of four lines. */
@@ -51,5 +52,7 @@ export const CommentWithText: Story = { args: { cards: [cardDraft] }, play: writ
 export const CommentSending: Story = { args: { cards: [cardDraft], chat: "waits" }, play: send };
 /** The chat did not take the message. */
 export const CommentRefused: Story = { args: { cards: [cardDraft], chat: "refuses" }, play: send };
+/** The chat has the comment: the row says it for four seconds. */
+export const CommentSent: Story = { args: { cards: [cardDraft], chat: "takes" }, play: send };
 /** Two cards of one answer: one with the text box, and one without it. */
 export const TwoCards: Story = { args: { cards: [card, otherCard] }, play: write };

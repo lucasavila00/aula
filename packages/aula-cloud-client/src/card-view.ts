@@ -3,8 +3,8 @@
 // failed, or the player in a nested frame, 16:9, as wide as the card), and one row below it: its
 // title, its draft (or published), and its button: Review and publish for an open draft, else Full
 // player. The video is the purpose of the card: the row is thin at each width, and nothing else takes
-// space. When the person presses the comment button of the player, a text box is in the place of the row, until they
-// send the text to the chat or cancel. The view has the actions that a host gives it; it does no JSON-RPC itself.
+// space. When the person presses the comment button of the player, a text box of the same height is in the place of
+// the row, until they send the text to the chat or cancel. The view has the actions that a host gives it; it does no JSON-RPC itself.
 import type { PlayerMessage, Sentence } from "aula-engine/contract";
 import { iconHtml } from "aula-ui/icon";
 
@@ -90,7 +90,7 @@ const CARD_BOX =
 export const CARD_RESULT =
   "result mx-0 mb-0 whitespace-pre-wrap wrap-anywhere text-[color:var(--color-text-secondary,inherit)] empty:hidden";
 /** The classes of a refused answer of the tool. */
-export const CARD_REFUSED = "refused text-[color:var(--color-text-danger,#c62828)]";
+export const CARD_REFUSED = "refused text-[color:var(--color-text-danger,light-dark(#c62828,#ff8a80))]";
 
 /** The text of a build state in the player box. */
 const stateText = (state: CardVideoState): string => (state === "loading" ? "Loading…" : "Error");
@@ -175,13 +175,17 @@ function playerBox(card: Card, actions: CardActions, comment: (at: VideoSentence
   return box;
 }
 
+/** How long the row says that the chat has the comment. */
+const SENT_MS = 4000;
+
 /** The row below the player: the title and the draft in one line of text, and the button. The text
  * is cut with "…", and all of it, with the project, is in the `title` attribute. The title
  * leaves 9rem for the draft: that shows that it is a draft, and the start of its name. In a narrow
- * card, the button of an open draft is "Review". */
-function rowOf(card: Card, actions: CardActions): HTMLElement {
+ * card, the button of an open draft is "Review". `sent` says for a moment, in the place of the text, that the chat has
+ * the comment. */
+function rowOf(card: Card, actions: CardActions): { readonly root: HTMLElement; readonly sent: () => void } {
   const what = whatOf(card);
-  const text = element("div", "flex min-w-0 flex-1", "");
+  const text = element("div", "flex min-w-0 flex-1 [&[hidden]]:hidden", "");
   text.title = `${card.title} · ${what} · ${card.projectName}`;
   const draft = card.kind === "commit" && card.draft != null;
   text.append(
@@ -212,49 +216,83 @@ function rowOf(card: Card, actions: CardActions): HTMLElement {
     event.preventDefault();
     actions.open(card.page);
   });
+  const status = element("p", "sent m-0 flex min-w-0 flex-1 items-center gap-1.5 empty:hidden", "");
+  status.role = "status";
   const row = element("div", "row flex h-8 items-center pl-2.5", "");
-  row.append(text, button);
-  return row;
+  row.append(text, status, button);
+  let shown = 0;
+  return {
+    root: row,
+    sent: () => {
+      window.clearTimeout(shown);
+      text.hidden = true;
+      status.textContent = "Sent to the chat";
+      status.insertAdjacentHTML("afterbegin", iconHtml("check", "size-4"));
+      shown = window.setTimeout(() => {
+        status.replaceChildren();
+        text.hidden = false;
+      }, SENT_MS);
+    },
+  };
 }
 
 /** The classes of a button of the text box. */
 const FORM_BUTTON =
-  "flex h-7 cursor-pointer items-center rounded-[var(--border-radius-md,8px)] border-solid bg-transparent px-2.5 [border-width:var(--border-width-regular,1px)] [font:inherit] text-inherit focus-visible:outline-2 focus-visible:outline-current disabled:cursor-default disabled:opacity-50";
+  "flex h-6.5 flex-none cursor-pointer items-center justify-center rounded-[var(--border-radius-md,8px)] border-solid bg-transparent [border-width:var(--border-width-regular,1px)] [font:inherit] whitespace-nowrap text-inherit focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-current disabled:cursor-default disabled:opacity-50";
 
-/** The text box of a comment, in the place of the row: the place in the video, the text, and its two buttons.
+/** The text box of a comment, in the place of the row and as high as it: the time in the video, the text, Cancel and
+ * Send. The text box grows with the text, to five lines. A press on the time shows the sentence above.
  * `close` puts the row back. `move` gives the text box another place, and keeps its text. */
 function commentBox(
   card: Card,
   actions: CardActions,
-  close: () => void,
+  close: (sent: boolean) => void,
 ): { readonly root: HTMLElement; readonly move: (at: VideoSentence) => void } {
   let place: VideoSentence | null | undefined = null;
-  const root = element("div", "comment flex flex-col gap-1 px-2.5 pt-1.5", "");
-  const line = element(
+  const root = element("div", "comment flex flex-col", "");
+  const sentence = element(
     "p",
-    "place m-0 truncate text-[color:var(--color-text-secondary,color-mix(in_srgb,CanvasText_65%,transparent))]",
+    "place m-0 px-2.5 pt-1.5 pb-0.5 wrap-anywhere text-[color:var(--color-text-secondary,color-mix(in_srgb,CanvasText_65%,transparent))]",
     "",
   );
+  sentence.hidden = true;
+  const time = element("button", `${FORM_BUTTON} group gap-0.5 border-transparent px-1 tabular-nums`, "");
+  time.type = "button";
+  time.ariaExpanded = "false";
+  time.addEventListener("click", () => {
+    sentence.hidden = !sentence.hidden;
+    time.ariaExpanded = String(!sentence.hidden);
+  });
   const text = element(
     "textarea",
-    "m-0 box-border w-full resize-none rounded-[var(--border-radius-md,8px)] border-solid border-[color:var(--color-border-primary,color-mix(in_srgb,CanvasText_20%,transparent))] bg-transparent px-2 py-1 [border-width:var(--border-width-regular,1px)] [font:inherit] text-inherit focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-current",
+    "m-0 box-border field-sizing-content max-h-[calc(5lh+6px)] min-h-6.5 min-w-0 flex-1 resize-none rounded-[var(--border-radius-md,8px)] border-solid border-[color:var(--color-border-primary,color-mix(in_srgb,CanvasText_20%,transparent))] bg-transparent px-2 py-0.5 [border-width:var(--border-width-regular,1px)] [font:inherit] text-inherit read-only:opacity-50 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-current",
     "",
   );
-  text.rows = 2;
+  text.rows = 1;
   text.placeholder = "Write a comment";
   text.ariaLabel = "Comment";
-  const refused = element("p", "refused m-0 text-[color:var(--color-text-danger,#c62828)]", "");
+  const refused = element("p", `${CARD_REFUSED} m-0 px-2.5 pt-1.5 pb-0.5`, "");
   refused.role = "alert";
   refused.hidden = true;
-  const cancel = element("button", `${FORM_BUTTON} border-transparent`, "Cancel");
+  const cancel = element("button", `${FORM_BUTTON} w-6.5 border-transparent p-0`, "");
   cancel.type = "button";
-  cancel.addEventListener("click", close);
+  cancel.ariaLabel = "Cancel";
+  cancel.title = "Cancel";
+  cancel.insertAdjacentHTML("beforeend", iconHtml("close", "size-4"));
+  cancel.addEventListener("click", () => {
+    close(false);
+  });
   const send = element(
     "button",
-    `${FORM_BUTTON} border-[color:var(--color-border-primary,color-mix(in_srgb,CanvasText_20%,transparent))] [font-weight:var(--font-weight-semibold,600)]`,
-    "Send to the chat",
+    `${FORM_BUTTON} border-[color:var(--color-border-primary,color-mix(in_srgb,CanvasText_20%,transparent))] px-2.5 [font-weight:var(--font-weight-semibold,600)]`,
+    "",
+  );
+  send.append(
+    element("span", "@min-[400px]:hidden", "Send"),
+    element("span", "@max-[400px]:hidden", "Send to the chat"),
   );
   send.type = "button";
+  send.ariaLabel = "Send to the chat";
   send.disabled = true;
   text.addEventListener("input", () => {
     send.disabled = text.value.trim() === "";
@@ -274,7 +312,7 @@ function commentBox(
       // The person pressed Cancel before the answer.
       if (!root.isConnected) return;
       if (taken) {
-        close();
+        close(true);
         return;
       }
       wait(false);
@@ -282,15 +320,19 @@ function commentBox(
       refused.hidden = false;
     });
   });
-  const buttons = element("div", "flex h-8 items-center justify-end gap-1", "");
-  buttons.append(cancel, send);
-  root.append(line, text, refused, buttons);
+  const line = element("div", "flex min-h-8 items-end gap-1 px-1.5 py-[3px]", "");
+  line.append(time, text, cancel, send);
+  root.append(sentence, refused, line);
   return {
     root,
     move: (at) => {
       place = at;
-      line.textContent = `${clockOf(at.seconds)} · “${at.text}”`;
-      line.title = at.text;
+      const clock = clockOf(at.seconds);
+      time.textContent = clock;
+      time.insertAdjacentHTML("beforeend", iconHtml("caret-down", "size-3 group-aria-expanded:rotate-180"));
+      time.ariaLabel = `${clock}, show the sentence`;
+      time.title = at.text;
+      sentence.textContent = `“${at.text}”`;
       text.focus();
     },
   };
@@ -303,15 +345,18 @@ export function cardView(card: Card, actions: CardActions): HTMLElement {
   let box: ReturnType<typeof commentBox> | null | undefined = null;
   const comment = (at: VideoSentence): void => {
     if (box == null) {
-      const opened = commentBox(card, actions, () => {
-        opened.root.replaceWith(row);
+      const opened = commentBox(card, actions, (sent) => {
+        opened.root.replaceWith(row.root);
         box = null;
+        if (sent) row.sent();
+        // The focus goes back to the player: the comment button there opened the text box.
+        root.querySelector("iframe")?.focus();
       });
-      row.replaceWith(opened.root);
+      row.root.replaceWith(opened.root);
       box = opened;
     }
     box.move(at);
   };
-  root.append(playerBox(card, actions, comment), row);
+  root.append(playerBox(card, actions, comment), row.root);
   return root;
 }

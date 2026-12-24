@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH actions AS (\n               SELECT id, substr(at, 1, 10) || platform || person || action AS same FROM activity\n             ), pairs AS (SELECT same, LAG(same) OVER (ORDER BY id) AS before FROM actions)\n             SELECT COUNT(*) FROM pairs WHERE same IS NOT before",
+  "describe": {
+    "columns": [
+      {
+        "name": "COUNT(*)",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8dda075de5bf00414e5a04ea3eb2f280ef6cc0e69daa4d7c940688b8b16bcb1c"
+}
