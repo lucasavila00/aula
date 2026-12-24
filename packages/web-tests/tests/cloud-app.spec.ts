@@ -550,7 +550,7 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
       .frameLocator("article iframe")
       .locator("html")
       .evaluate(() => {
-        parent.postMessage({ contract: 2, type: "aula-comment", second: 3, at: { chapter: 1, number: 1 } }, "*");
+        parent.postMessage({ contract: 2, type: "aula-comment", at: { chapter: 1, number: 1 } }, "*");
       });
     await expect(card.getByText("0:03 · “It is late.”")).toBeVisible();
   };

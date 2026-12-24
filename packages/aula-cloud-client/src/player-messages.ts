@@ -57,16 +57,13 @@ export function playerMessage(
   if (messageOf(playerFrame(document), event)?.type === "aula-file-missing") ask(() => undefined);
 }
 
-/** A press of the comment button: the position in seconds, and the sentence there. */
-export type Press = Pick<Extract<PlayerMessage, { readonly type: "aula-comment" }>, "second" | "at">;
-
-/** Calls `pressed` with each press of the comment button of the player in `frame`, until
+/** Calls `pressed` with the sentence of each press of the comment button of the player in `frame`, until
  * the function that it gives is called. */
-export function onCommentButton(frame: HTMLIFrameElement, pressed: (press: Press) => void): () => void {
+export function onCommentButton(frame: HTMLIFrameElement, pressed: (at: Sentence) => void): () => void {
   const window = frame.ownerDocument.defaultView;
   const heard = (event: MessageEvent): void => {
     const message = messageOf(frame, event);
-    if (message?.type === "aula-comment") pressed(message);
+    if (message?.type === "aula-comment") pressed(message.at);
   };
   window?.addEventListener("message", heard);
   return () => window?.removeEventListener("message", heard);

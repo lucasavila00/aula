@@ -33,10 +33,10 @@ export const frameHost =
 
 /** The card of aula-cloud around the lite player. */
 export interface Card {
-  /** Tells the card that a person pressed the comment button at video second `second`, in the sentence `at`. */
-  commented(second: number, at: Sentence): void;
+  /** Tells the card that a person pressed the comment button in the sentence `at`. */
+  commented(at: Sentence): void;
   /** Tells the card that the video paused there. */
-  paused(second: number, at: Sentence): void;
+  paused(at: Sentence): void;
 }
 
 /** The card in the window `parent`. Its origin is opaque or of the chat app, and the player cannot know it: the
@@ -44,8 +44,8 @@ export interface Card {
 export function cardOf(parent: Pick<Window, "postMessage">): Card {
   const send =
     (type: "aula-comment" | "aula-paused") =>
-    (second: number, at: Sentence): void => {
-      const message: PlayerMessage = { contract: CONTRACT, type, second, at };
+    (at: Sentence): void => {
+      const message: PlayerMessage = { contract: CONTRACT, type, at };
       parent.postMessage(message, "*");
     };
   return { commented: send("aula-comment"), paused: send("aula-paused") };
@@ -55,9 +55,8 @@ export function cardOf(parent: Pick<Window, "postMessage">): Card {
 export interface WebApp {
   /** The mode of the web app: light or dark. */
   readonly mode: PageModeSource;
-  /** Tells the web app that a person pressed the comment button at video second `second`, in the
-   * sentence `at`. */
-  commented(second: number, at: Sentence): void;
+  /** Tells the web app that a person pressed the comment button in the sentence `at`. */
+  commented(at: Sentence): void;
   /** Calls `go` with each sentence that the web app moves to. */
   onGo(go: (at: Sentence) => void): void;
 }
@@ -95,8 +94,8 @@ export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventLis
           shown(mode);
         },
       },
-      commented: (second, at) => {
-        const message: PlayerMessage = { contract: CONTRACT, type: "aula-comment", second, at };
+      commented: (at) => {
+        const message: PlayerMessage = { contract: CONTRACT, type: "aula-comment", at };
         page.parent.postMessage(message, origin);
       },
       onGo: (move) => {

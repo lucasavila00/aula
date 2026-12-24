@@ -280,10 +280,10 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   }
   /** The comment button: the player pauses and leaves full screen, then the web app or the card gets the place. */
   const comment = async (to: WebApp | Card): Promise<void> => {
-    const [second, at] = [player.position(), player.sentence()];
+    const at = player.sentence();
     player.pause();
     if (capabilities.document.fullscreenElement != null) await capabilities.document.exitFullscreen();
-    if (at != null) to.commented(second, at);
+    if (at != null) to.commented(at);
   };
   page.wire(player, (level) => {
     capabilities.audio.volume(level);

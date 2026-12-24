@@ -399,9 +399,7 @@ pub enum PlayerMessage {
     AulaComment {
         /// `CONTRACT`.
         contract: u64,
-        /// The position in the video in seconds.
-        second: f64,
-        /// The last sentence that starts at or before the position. Before the first sentence of the
+        /// The sentence of the position: the last one that starts at or before it. Before the first sentence of the
         /// video, it is the first one.
         at: Sentence,
     },
@@ -409,8 +407,6 @@ pub enum PlayerMessage {
     AulaPaused {
         /// `CONTRACT`.
         contract: u64,
-        /// The position in the video in seconds.
-        second: f64,
         /// The sentence of the position, as in `AulaComment`.
         at: Sentence,
     },
