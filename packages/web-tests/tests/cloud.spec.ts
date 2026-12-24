@@ -96,7 +96,6 @@ const GEORGE = { id: "aula/george", name: "George" } as const;
 
 /** The host data (`aula-host.json`) of each site of the install, on both routes. */
 const HOST_DATA = {
-  contract: 1,
   app: APP,
   cdn: "/aula-cdn/",
   narration: {
@@ -1563,7 +1562,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const urls: unknown = result["structuredContent"];
       // The lite start data of the contract: the site root of the card, the video and its page.
       const start: unknown = Reflect.get(Object(urls), "start");
-      expect(start).toMatchObject({ contract: 1, video: "two-columns", page: "two-columns/" });
+      expect(start).toMatchObject({ video: "two-columns", page: "two-columns/" });
       const card = `${String(Reflect.get(Object(start), "site"))}${String(Reflect.get(Object(start), "page"))}`;
       const player = String(Reflect.get(Object(urls), "player"));
       const token = new RegExp(`^${MEDIA}/card/([\\w-]+\\.[\\w-]+)/s/${site}/two-columns/$`).exec(card)?.[1] ?? "";

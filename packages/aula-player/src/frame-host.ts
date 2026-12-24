@@ -9,7 +9,7 @@
 // On a page of the web app of aula-cloud, the full player also has `webApp` (ADR 53): it has the mode of the web
 // app, it says where a person pressed the comment button, and it moves to a sentence when the web app asks for it.
 
-import { CONTRACT, type PageMode, type PlayerMessage, readPageMessage, type Sentence } from "aula-engine/contract";
+import { type PageMode, type PlayerMessage, readPageMessage, type Sentence } from "aula-engine/contract";
 
 import type { PageModeSource } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
@@ -17,7 +17,6 @@ import type { PlayerEventHandler } from "./player-events.ts";
 /** The message that the file at the URL `url` did not load. The URL can have the token of a card: the
  * message has only the name of the file. */
 const fileMissing = (url: string): PlayerMessage => ({
-  contract: CONTRACT,
   type: "aula-file-missing",
   file: new URL(url).pathname.split("/").at(-1) ?? "",
 });
@@ -46,9 +45,9 @@ export interface Card {
 export function cardOf(parent: Pick<Window, "postMessage">): Card {
   const send = (message: PlayerMessage): void => parent.postMessage(message, "*");
   return {
-    commented: (at) => send({ contract: CONTRACT, type: "aula-comment", at }),
-    paused: (at) => send({ contract: CONTRACT, type: "aula-paused", at }),
-    narrated: (narrator) => send({ contract: CONTRACT, type: "aula-narrator", narrator }),
+    commented: (at) => send({ type: "aula-comment", at }),
+    paused: (at) => send({ type: "aula-paused", at }),
+    narrated: (narrator) => send({ type: "aula-narrator", narrator }),
   };
 }
 
@@ -98,8 +97,8 @@ export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventLis
           shown(mode);
         },
       },
-      commented: (at) => send({ contract: CONTRACT, type: "aula-comment", at }),
-      narrated: (narrator) => send({ contract: CONTRACT, type: "aula-narrator", narrator }),
+      commented: (at) => send({ type: "aula-comment", at }),
+      narrated: (narrator) => send({ type: "aula-narrator", narrator }),
       onGo: (move) => {
         go = move;
       },
