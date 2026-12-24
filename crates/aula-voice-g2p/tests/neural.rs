@@ -3,7 +3,7 @@
 
 mod common;
 
-use aula_voice_g2p::neural::{Doubt, NeuralG2p, clean};
+use aula_voice_g2p::neural::{Doubt, NeuralG2p, clean, inputs};
 use aula_voice_g2p::spoken::Language;
 
 /// A filter that knows every word.
@@ -26,6 +26,22 @@ fn each_mark_has_one_form() {
     ] {
         assert_eq!(clean(text), want);
     }
+}
+
+#[test]
+fn the_model_gets_words_cut_into_sentences() {
+    let english = |text: &str| inputs(text, Language::English);
+    assert_eq!(
+        english("D3.js  turns the ‘table’ into bars... Mr. Smith has 12% of 1.5 GB."),
+        [
+            "D three dot js turns the \"table\" into bars…",
+            "Mr Smith has twelve percent of one point five gigabytes."
+        ]
+    );
+    assert_eq!(english("See No. 5, e.g. the last. Go!"), ["See No. five, e.g. the last.", "Go!"]);
+    assert_eq!(english(" — …"), [""; 0]);
+    assert_eq!(inputs("São R$ 20. Já?", Language::Portuguese), ["São vinte reais.", "Já?"]);
+    assert_eq!(inputs("¿Son 2? Sí.", Language::Spanish), ["¿Son dos?", "Sí."]);
 }
 
 #[test]
