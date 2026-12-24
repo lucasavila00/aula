@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Playlist } from "../../../aula-cloud-client/src/pages.tsx";
 
-import { playlistLongNames, playlistOfDraft, playlistTypical } from "./fixtures.ts";
+import { playlistListed, playlistLongNames, playlistOfDraft, playlistTypical } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
@@ -21,4 +21,6 @@ type Story = StoryObj<typeof meta>;
 
 export const Typical: Story = { args: playlistTypical };
 export const OfOpenDraft: Story = { args: playlistOfDraft };
+/** The playlist of a listed project, with **Share**. */
+export const OfListed: Story = { args: playlistListed };
 export const LongNames: Story = { args: playlistLongNames };

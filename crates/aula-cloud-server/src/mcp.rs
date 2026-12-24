@@ -431,6 +431,7 @@ impl Tools {
             let public = match project.visibility {
                 Visibility::Private => "",
                 Visibility::PublicUnlisted => ", public, unlisted",
+                Visibility::PublicListed => ", public, listed",
             };
             lines.push(format!("{} ({}): {latest}{public}", project.name, project.address));
             let mut ended = 0;

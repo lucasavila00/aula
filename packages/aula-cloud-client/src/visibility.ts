@@ -5,4 +5,5 @@ import type { Visibility } from "./generated/contract.ts";
 export const VISIBILITY: Readonly<Record<Visibility, string>> = {
   private: "Private",
   "public-unlisted": "Public, unlisted",
+  "public-listed": "Public, listed",
 };

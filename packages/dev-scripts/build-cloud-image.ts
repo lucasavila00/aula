@@ -35,14 +35,15 @@ function textOf(file: string, ...keys: readonly string[]): string {
 
 const manifest = "packages/aula-cloud-client/dist/app/.vite/manifest.json";
 
-/** The HTML document with `body`. The mode of the page is there before the first paint. `scripts` are in the head. */
-function htmlDocument(scripts: string, body: string): string {
+/** The HTML document with `body`. The mode of the page is there before the first paint. `title` and `scripts` are in the
+ * head. */
+function htmlDocument(title: string, scripts: string, body: string): string {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>aula-cloud</title>
+${title}
 ${faviconLink(readFileSync(fileURLToPath(import.meta.resolve("aula-engine/mark.svg")), "utf8"))}
 <style id="aula-page-style">${PAGE_STYLE}</style>
 <script>${MODE_SCRIPT}</script>
@@ -55,16 +56,22 @@ ${body}
 `;
 }
 
-/** The HTML of the first load of a page. The server puts the JSON of the page at `<!--page-->`. */
+/** The HTML of the first load of a page. The server puts the title and the description of the page at
+ * `<!--head-->`, and its JSON at `<!--page-->`. */
 const pageDocument = (): string =>
   htmlDocument(
+    "<!--head-->",
     `<script type="module" src="/app/${textOf(manifest, "src/main.tsx", "file")}"></script>\n`,
     `<script data-page="app" type="application/json"><!--page--></script>\n<div id="app"></div>`,
   );
 
 /** The HTML of a page with one message and no React. The server puts the text at `<!--message-->`. */
 const messageDocument = (): string =>
-  htmlDocument("", `<p class="p-6 text-[14px] leading-5 wrap-anywhere text-kumo-default"><!--message--></p>`);
+  htmlDocument(
+    "<title>aula-cloud</title>",
+    "",
+    `<p class="p-6 text-[14px] leading-5 wrap-anywhere text-kumo-default"><!--message--></p>`,
+  );
 
 run("pnpm", ["--filter", "aula-cloud-client", "build"]);
 rmSync(context, { recursive: true, force: true });

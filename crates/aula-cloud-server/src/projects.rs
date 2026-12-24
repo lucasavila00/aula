@@ -132,6 +132,7 @@ const fn column(visibility: Visibility) -> &'static str {
     match visibility {
         Visibility::Private => "private",
         Visibility::PublicUnlisted => "public-unlisted",
+        Visibility::PublicListed => "public-listed",
     }
 }
 

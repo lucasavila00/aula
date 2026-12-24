@@ -13,6 +13,7 @@ import {
   projectEmptyWriter,
   projectFailedBuild,
   projectLongNames,
+  projectListed,
   projectOfLevelWrite,
   projectPublic,
   projectTypicalWriter,
@@ -42,6 +43,15 @@ export const CodeModeOff: Story = { args: projectCodeModeOff };
 /** With the label **Public, unlisted**. */
 export const Public: Story = { args: projectPublic };
 
+/** With the label **Public, listed** and the button **Share**. */
+export const Listed: Story = { args: projectListed };
+export const ListedShareOpen: Story = {
+  args: projectListed,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Share" }));
+  },
+};
+
 /** Opens **⋯ → Settings**. */
 const openSettings = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
   await userEvent.click(within(canvasElement).getByRole("button", { name: /^More about Demo/ }));
@@ -51,6 +61,16 @@ const openSettings = async ({ canvasElement }: { canvasElement: HTMLElement }) =
 export const SettingsOpen: Story = { args: projectPublic, play: openSettings };
 /** The setting **Visibility** for a person who is not an admin. */
 export const SettingsOfLevelWrite: Story = { args: projectOfLevelWrite, play: openSettings };
+/** The question before everyone can find a project. */
+export const SettingsAsksListed: Story = {
+  args: projectPublic,
+  play: async (context) => {
+    await openSettings(context);
+    await userEvent.click(screen.getByRole("combobox", { name: "Visibility" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Public, listed" }));
+    await screen.findByRole("alertdialog");
+  },
+};
 /** The question before a project gets public. */
 export const SettingsAsks: Story = {
   args: projectTypicalWriter,
