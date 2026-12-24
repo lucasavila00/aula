@@ -182,7 +182,7 @@ export default AulaChapter({
           s.play(m.FadeIn(dot));
         },
       ),
-      say`El agente devuelve la etiqueta adentro, y el punto rojo desaparece.`,
+      say`El agente mueve la etiqueta hacia adentro, y la marca roja desaparece.`,
       show`la etiqueta se desliza de vuelta dentro del borde de guiones, y el punto rojo sale del enchufe``40%`((s) => {
         s.play(frameLabel.animate.moveTo(labelIn), m.FadeOut(dot));
       }),

@@ -128,11 +128,11 @@ export default AulaChapter({
     );
     const reportName = label("panic", RED).moveTo([-4.5, 1.95]);
 
-    /** A result travels back just under the return arrow, from the engine's door to the host, and stops clear of the host box. */
+    /** A result travels back under the return arrow, with a gap, from the engine's door to the host, and stops clear of the host box and its names. */
     const back = (s: m.Scene, x: m.Mobject): void => {
-      x.moveTo([engineDoor.left() - 0.1 - x.width / 2, y(-0.55)]);
+      x.moveTo([engineDoor.left() - 0.1 - x.width / 2, y(-0.8)]);
       s.play(m.FadeIn(x));
-      s.play(x.animate.moveTo([host.right() + 0.15 + x.width / 2, y(-0.55)]));
+      s.play(x.animate.moveTo([host.right() + 0.45 + x.width / 2, y(-0.8)]));
     };
     /** A call: a white dot goes from the host into the engine's door. */
     const call = (s: m.Scene): void => {
@@ -237,8 +237,9 @@ export default AulaChapter({
         back(s, diag);
       }),
       say`A Rust panic is an engine bug. A hook reports it to the host, and then the instance stops.`,
-      show`the engine box turns red and a red call arrow carries a report out through the door, up and over to the host box, on the path of the callback, then the engine box goes dark``25%`(
+      show`the diagnostic tag leaves; the engine box turns red and a red call arrow carries a report out through the door, up and over to the host box, on the path of the callback, then the engine box goes dark``25%`(
         (s) => {
+          s.play(m.FadeOut(diag));
           s.play(engine.animate.setStroke(RED, { width: 3 }).setFill(RED, { opacity: 0.3 }));
           s.play(m.Create(report), m.FadeIn(reportName));
           s.wait();

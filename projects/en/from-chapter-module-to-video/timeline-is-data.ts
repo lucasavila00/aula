@@ -105,6 +105,10 @@ export default AulaChapter({
     const project = box("video module", GREY, { width: 3.4, height: 2.9, fill: 0 });
     project.frame.moveTo([1.4, -0.4]);
     project.name.nextTo(project.frame, m.UP, { buff: 0.12 });
+    /** The repository: the folder around the video module. */
+    const repository = box("repository", GREY, { width: 4.2, height: 3.6, fill: 0 });
+    repository.frame.moveTo([1.4, -0.17]);
+    repository.name.nextTo(repository.frame, m.UP, { buff: 0.12 });
     const chapters = [0, 1, 2].map((i) => chapterTile([1.4, 0.4 - i * 0.8]));
     const chapterFrames = chapters.map((c) => c.submobjects[0] ?? c);
     const pkgFrame = m
@@ -113,8 +117,8 @@ export default AulaChapter({
       .setFill(GREY, { opacity: 0.25 })
       .moveTo([5.2, 2.4]);
     const pkg = m.VGroup(pkgFrame, label("aula.json").moveTo([5.2, 2.4]));
-    const pkgArrow = arrow([5.2, 2.0], [project.frame.right() + 0.05, 0.8]);
-    const program = box("aula", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
+    const pkgArrow = arrow([5.2, 2.0], [repository.frame.right() + 0.05, 1.0]);
+    const program = box("aula program", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
     program.frame.moveTo([-3.6, -0.15]);
     program.name.nextTo(program.frame, m.UP, { buff: 0.12 });
     const programArrow = arrow([program.frame.right() + 0.05, -0.15], [project.frame.left() - 0.05, -0.15], HOST);
@@ -128,7 +132,7 @@ export default AulaChapter({
     timeline.moveTo([-6.6 + timeline.width / 2, 0.55]);
     const timelineDone = codePanel(TIMELINE_DONE);
     timelineDone.alignTo(timeline, m.LEFT).alignTo(timeline, m.UP);
-    const column = timelineColumn(EXCERPT_ITEMS, { width: 2.0, top: [5.1, 1.9], moves: [true, false] });
+    const column = timelineColumn(EXCERPT_ITEMS, { width: 1.8, top: [4.9, 1.9], moves: [true, false] });
     const [bar, firstSay, firstShow] = column.tiles;
     const names = [
       label("paragraph")
@@ -193,13 +197,16 @@ export default AulaChapter({
           );
         },
       ),
-      say`Its folder is a repository, where an aula dot json names the module to start from.`,
-      show`a small aula.json tile appears at the upper right and points an arrow at the video module box``25%`((s) => {
-        s.play(m.FadeIn(pkg, { shift: m.mul(m.DOWN, 0.2) }));
-        s.play(m.GrowArrow(pkgArrow));
-      }),
+      say`The video is in a repository: a folder where an aula dot json names the module to start from.`,
+      show`a grey outline with the name repository draws around the video module box; a small aula.json tile appears at the upper right and points an arrow at the outline``25%`(
+        (s) => {
+          s.play(m.Create(repository.frame), m.FadeIn(repository.name));
+          s.play(m.FadeIn(pkg, { shift: m.mul(m.DOWN, 0.2) }));
+          s.play(m.GrowArrow(pkgArrow));
+        },
+      ),
       say`The aula program bundles these modules. Then a command loads only the chapters that it needs.`,
-      show`a blue box with the name aula at the left sends an arrow into the video module box; the box turns from outline to solid, then one chapter tile, and the other two stay outlines``25%`(
+      show`a blue box with the name aula program at the left sends an arrow into the video module box; the box turns from outline to solid, then one chapter tile, and the other two stay outlines``25%`(
         (s) => {
           s.play(m.FadeIn(program.group));
           s.play(m.GrowArrow(programArrow));
@@ -213,7 +220,11 @@ export default AulaChapter({
       say`The call that makes a chapter runs nothing.`,
       show`the boxes leave; the AulaChapter code panel comes back at the center``25%`((s) => {
         panel.moveTo([0, 0.6]);
-        s.play(...[program.group, programArrow, project.group, ...chapters, pkg, pkgArrow].map((x) => m.FadeOut(x)));
+        s.play(
+          ...[repository.group, program.group, programArrow, project.group, ...chapters, pkg, pkgArrow].map((x) =>
+            m.FadeOut(x),
+          ),
+        );
         s.play(m.FadeIn(panel));
       }),
       say`It stores the fields, with the file and line of its own call. It reads these from the call stack.`,

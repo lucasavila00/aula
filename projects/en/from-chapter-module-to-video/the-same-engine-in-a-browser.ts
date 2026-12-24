@@ -102,16 +102,16 @@ export default AulaChapter({
     const writes = arrow([-4.0, 0], [-0.35, 0], HOST);
     const FOLDER_X = -5.7;
     const smallFolder = folder([FOLDER_X, -0.4], 1.9, 2.4);
-    const browser = browserWindow(9.4, 5.8, [1.8, -0.45]);
+    const browser = browserWindow(9.4, 4.85, [1.8, 0.125]);
     const feed = arrow([-4.7, -0.4], [-2.95, -0.4], HOST);
 
     // Paragraph 2: the bundle goes into the browser and opens into the timeline column.
     const column = timelineColumn(["paragraph", "say", "show", "say", "show"], { width: 1.8, top: [-1.0, 1.55] });
     const engine = engineBox(2.4, 2.0);
-    engine.group.shift([3.4, 0.0]);
+    engine.group.shift([4.9, 0.0]);
 
     // Paragraph 3: the time line of six chapters at the bottom of the browser.
-    const lineY = -2.2;
+    const lineY = -1.65;
     const segW = (7.0 - 0.5) / 6;
     const segX = [0, 1, 2, 3, 4, 5].map((i) => -1.0 + i * (segW + 0.1));
     const line = timeLine(-1.0, 6.0, lineY);
@@ -124,7 +124,10 @@ export default AulaChapter({
     );
     const segs = segX.map((x) => segment(x, x + segW, lineY));
     const head = m.Line([-1.0, lineY - 0.15], [-1.0, lineY + 0.5]).setStroke(HOST, { width: 4 });
-    const canvas = label("Canvas 2D").moveTo([-0.2, lineY + 0.8]);
+    // Paragraph 4: the render worker, between the column and the engine.
+    const worker = box("render worker", GREY, { width: 2.3, height: 1.2, fill: 0.16 });
+    worker.group.shift(m.sub([2.1, 0], worker.frame.getCenter()));
+    const painter = m.VGroup(worker.group, label("Canvas 2D").moveTo([2.1, 0]));
 
     // Paragraph 5: the changed words of a say tile, and the reload.
     const changed = column.tiles[1];
@@ -157,8 +160,8 @@ export default AulaChapter({
     const recapPlugs = recap.tiles.flatMap((t) => (t.plug === undefined ? [] : [t.plug]));
     // The box of the aula program, as in chapter 1, with no name: the recap adds no labels.
     const programBox = box("", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
-    programBox.frame.moveTo([4.4, 1.0]);
-    const browserBox = browserWindow(2.4, 2.0, [4.4, -1.6]);
+    programBox.frame.moveTo([4.4, 1.6]);
+    const browserBox = browserWindow(2.4, 2.0, [4.4, -0.6]);
 
     return [
       paragraph`aula build writes a site to a folder: the player, and the bundle of each video, and no finished video.`(
@@ -182,10 +185,10 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`the page runs the same read and render functions as the command line tool, on the same engine.`({
+      paragraph`the page runs the same read and render functions as the aula program, on the same engine.`({
         sources: [HOST_TS, REPOSITORY, WEB],
       }),
-      say`The page loads the bundle and runs the same functions as the command line tool, on the same engine.`,
+      say`The page loads the bundle and runs the same functions as the aula program, on the same engine.`,
       show`a copy of the bundle tile goes along the arrow into the browser and opens into the timeline column, and the violet engine box from the earlier chapters slides in beside it, inside the browser``50%`(
         (s) => {
           const copy = bundleFrame.copy();
@@ -219,24 +222,24 @@ export default AulaChapter({
         sources: [RENDER_TASK, WEB],
       }),
       say`A render worker paints each built chapter with Canvas 2D, in time with its audio.`,
-      show`a white play head moves along the green segments and stops at the edge of the first segment that is not yet green``25%`(
+      show`a grey box with the name render worker appears between the timeline column and the engine box, with Canvas 2D in it; a blue play head moves along the green segments and stops at the edge of the first segment that is not yet green``25%`(
         (s) => {
-          s.play(m.FadeIn(head), m.FadeIn(canvas));
+          s.play(m.FadeIn(head), m.FadeIn(painter));
           s.play(head.animate({ rateFunc: m.linear }).shift([4 * (segW + 0.1) - 0.1, 0]));
         },
       ),
 
-      paragraph`after an edit, the agent runs aula build again, and the person reloads the page.`({
+      paragraph`after an edit, run aula build again, and reload the page.`({
         sources: [SITE, METHOD],
       }),
-      say`The site does not change by itself. After an edit, the agent runs aula build again, and you reload the page.`,
+      say`The site does not change by itself. After an edit, run aula build again, and reload the page.`,
       show`the words of one tile in the timeline column change; the bundle tile in the folder flashes, a new copy of it goes to the browser, the title bar reads reload, and the green segments and the play head start again from the left``70%`(
         (s) => {
           if (changed?.words === undefined) return;
           s.play(m.Indicate(bundleFrame, { color: TEXT }));
           const copy = bundleFrame.copy();
           s.add(copy);
-          s.play(copy.animate.moveTo([-1.0, 0.4]), m.FadeIn(reload), m.FadeOut(canvas));
+          s.play(copy.animate.moveTo([-1.0, 0.4]), m.FadeIn(reload), m.FadeOut(painter));
           s.play(
             m.FadeOut(copy),
             m.Transform(changed.words, newWords),
@@ -288,10 +291,10 @@ export default AulaChapter({
         (s) => {
           s.play(...recapPlugs.map((pl, i) => pl.animate.moveTo([tickX[i * 3] ?? 0, recapLineY + 1.3])));
           s.play(...recapPlugs.map((pl) => pl.animate.shift([0, -0.85])));
-          const inBrowser = smallEngine([4.4, -1.8]);
+          const inBrowser = smallEngine([4.4, -0.85]);
           s.play(m.FadeIn(programBox.group), m.FadeIn(browserBox.group));
           s.play(
-            m.TransformFromCopy(recapEngine, smallEngine([4.4, 1.0])),
+            m.TransformFromCopy(recapEngine, smallEngine([4.4, 1.6])),
             m.TransformFromCopy(recapEngine, inBrowser),
           );
         },

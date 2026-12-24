@@ -79,12 +79,12 @@ export default AulaChapter({
     const request2 = request([-5.1, REQUEST_Y], 0.8);
 
     return [
-      paragraph`quando as verificações passam, o agente monta um site com o aula build, e a pessoa assiste e pede mudanças em palavras simples.`(
+      paragraph`quando tudo passa nas verificações, o agente monta um site com o aula build, e a pessoa assiste e pede mudanças em palavras simples.`(
         {
           sources: [METHOD],
         },
       ),
-      say`Quando as verificações passam, o agente monta um site com o aula build e dá o link à pessoa.`,
+      say`Quando tudo passa nas verificações, o agente monta um site com o aula build e dá o link à pessoa.`,
       show`a cadeia fica no alto com todas as barras de verificação levantadas; a figura da pessoa à esquerda e o agente ao lado dela; o agente entrega à pessoa uma linha cinza curta, o link``40%`(
         (s) => {
           s.play(m.FadeIn(top.group, ...top.checks.map((k) => k.bar), user.group, helper.group));
@@ -197,7 +197,7 @@ export default AulaChapter({
           }
         },
       ),
-      say`A voz marca o relógio, então cada imagem se move nas suas palavras.`,
+      say`A voz marca o relógio, então cada imagem se move junto com as suas palavras.`,
       show`na metade direita, volta uma pequena linha de tempo com suas barras verdes e marcas brancas, e as barras âmbar descem sob as suas primeiras marcas``60%`(
         (s) => {
           s.play(m.FadeIn(clock.line, ...clock.bars, ...clock.ticks));
