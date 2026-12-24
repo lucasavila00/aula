@@ -6,13 +6,14 @@ import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import { ONLY_THREADS, ReasonDialog } from "./reason-dialog.tsx";
+import { type Field, ONLY_THREADS, ReasonDialog } from "./reason-dialog.tsx";
 
 export function NewThreadDialog({
   capabilities,
   address,
   branch,
   place,
+  field,
   open,
   onOpenChange,
 }: {
@@ -21,6 +22,8 @@ export function NewThreadDialog({
   readonly branch: string;
   /** The line that says where in the video the person was. */
   readonly place?: string | null | undefined;
+  /** The text box, for the dialog of a video: it leaves the video free. */
+  readonly field?: Field | null | undefined;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }) {
@@ -32,6 +35,7 @@ export function NewThreadDialog({
       label="Message"
       action="Start thread"
       pending={start.pending}
+      besideVideo={field}
       open={open}
       onOpenChange={onOpenChange}
       onSend={(said, sent) => {
@@ -40,7 +44,7 @@ export function NewThreadDialog({
         void start.submit({ address, branch, text, back: url }, { ...ONLY_THREADS, ...sent });
       }}
     >
-      {place != null && <p className="m-0 text-kumo-subtle wrap-anywhere">{place}</p>}
+      {place != null && <p className="m-0 max-h-22 overflow-y-auto rounded-lg bg-page-canvas px-3 py-2 wrap-anywhere">{place}</p>}
     </ReasonDialog>
   );
 }

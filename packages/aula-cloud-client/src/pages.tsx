@@ -1987,7 +1987,7 @@ export function Video({
   const [writing, setWriting] = useState(false);
   /** The index of the sentence of the last press, or the one that the person selected in the dialog. */
   const [at, setAt] = useState(0);
-  /** The text box of a new comment. */
+  /** The text box of a new comment or of a new thread. */
   const field = useField();
   const way = useWayBack(sentences);
   const state = bar.draft?.state;
@@ -2058,6 +2058,7 @@ export function Video({
           address={address}
           branch={draft}
           place={`Video "${title}", ${clockOf(sentences[at]?.seconds)}: "${sentences[at]?.text ?? ""}"`}
+          field={field}
           open={writing}
           onOpenChange={setWriting}
         />

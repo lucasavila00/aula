@@ -3126,6 +3126,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The player is at 0:00, and the dialog has the start of the sentence.
     await expect(started).toContainText(/Video "Two Columns by Bob", 0:0[1-9]: "A bank owns loans\..*"/);
     await page.keyboard.type("Say what a loan is.");
+    // The dialog leaves the video free.
+    await expect(player.locator(".play")).toBeInViewport();
+    await player.locator(".play").click();
+    await expect(player.locator("main")).toHaveAttribute("data-playback", "playing");
     await started.getByRole("button", { name: "Start thread" }).click();
     await expect(started).toHaveCount(0);
     await expect(page).toHaveURL(video);
