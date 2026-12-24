@@ -231,6 +231,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-caption"
+version = "0.1.0"
+dependencies = [
+ "aula-mobject",
+ "aula-scene",
+ "aula-stage",
+ "aula-voice-g2p",
+]
+
+[[package]]
 name = "aula-cdn"
 version = "0.1.0"
 dependencies = [
@@ -344,6 +354,7 @@ dependencies = [
 name = "aula-engine"
 version = "0.1.0"
 dependencies = [
+ "aula-caption",
  "aula-cdn",
  "aula-contract",
  "aula-diagnostic",
@@ -445,6 +456,7 @@ dependencies = [
 name = "aula-sampler"
 version = "0.1.0"
 dependencies = [
+ "aula-caption",
  "aula-mobject",
  "aula-scene",
  "aula-stage",

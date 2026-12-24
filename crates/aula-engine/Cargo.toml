@@ -11,6 +11,7 @@ license.workspace = true
 crate-type = ["rlib"]
 
 [dependencies]
+aula-caption.workspace = true
 aula-mobject.workspace = true
 aula-stage.workspace = true
 aula-voice-g2p.workspace = true

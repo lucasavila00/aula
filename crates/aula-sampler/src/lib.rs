@@ -60,12 +60,14 @@
 
 use std::cell::RefCell;
 
+use aula_caption::{Colors, Commands, Size};
 use aula_scene::Sampler;
 use aula_stage::chapter::FPS;
 use aula_stage::clock::Clock;
 use aula_texture::{Plan, Source, Texture};
 
-/// The samplers, by handle, the staged scene or picture file, the last plan and the last texture.
+/// The samplers, by handle, the staged scene or picture file, the last plan, the last texture and the
+/// last caption.
 #[derive(Default)]
 struct State {
     samplers: Vec<Option<Sampler>>,
@@ -73,6 +75,7 @@ struct State {
     error: String,
     plan: Vec<Option<Plan>>,
     texture: Option<Texture>,
+    caption: Commands,
 }
 
 thread_local! {
@@ -164,6 +167,42 @@ pub extern "C" fn frames(handle: u32) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn background(handle: u32, k: u32) -> f32 {
     sampler(handle, |s| s.scene().background()[k as usize])
+}
+
+/// Draws the caption of the staged lines (UTF-8, one line for each line of the text) over a frame,
+/// for a picture `height` CSS pixels high on the screen: the number of words of its commands. The
+/// size is 0 small, 1 medium or 2 large; the colours 0 white or 1 yellow on dark; `mark` the index
+/// of the spoken word, or `u32::MAX` for none (`crates/aula-caption`).
+#[unsafe(no_mangle)]
+pub extern "C" fn caption(size: u32, colors: u32, mark: u32, height: f64) -> u32 {
+    with(|s| {
+        let staged = std::mem::take(&mut s.staged);
+        let text = String::from_utf8_lossy(&staged);
+        let lines: Vec<&str> = text.lines().collect();
+        let size = [Size::Small, Size::Medium, Size::Large][size as usize];
+        let colors = [Colors::WhiteOnDark, Colors::YellowOnDark][colors as usize];
+        let mark = (mark != u32::MAX).then_some(mark);
+        s.caption = aula_caption::picture(&lines, size, colors, mark, height);
+        s.caption.commands.len() as u32
+    })
+}
+
+/// The address of the commands of the last [`caption`].
+#[unsafe(no_mangle)]
+pub extern "C" fn caption_commands_ptr() -> u32 {
+    with(|s| s.caption.commands.as_ptr() as usize as u32)
+}
+
+/// The address of the outlines of the last [`caption`]: each path of it has id 0.
+#[unsafe(no_mangle)]
+pub extern "C" fn caption_geometry_ptr() -> u32 {
+    with(|s| s.caption.geometry.as_ptr() as usize as u32)
+}
+
+/// The number of words of the outlines of the last [`caption`].
+#[unsafe(no_mangle)]
+pub extern "C" fn caption_geometry_len() -> u32 {
+    with(|s| s.caption.geometry.len() as u32)
 }
 
 /// The address of the words of the scene `handle`.

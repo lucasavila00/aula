@@ -20,13 +20,11 @@
 import type { Capabilities } from "@beff/diy";
 import {
   type FrameCommands,
-  type Overlay,
   type SamplerModule,
   type SceneFile,
   type SceneSampler,
   type AssetsCapability,
   type RunStorageCapability,
-  getEngineMemoized,
   getSamplerMemoized,
   once,
 } from "aula-engine";
@@ -62,23 +60,6 @@ interface Loaded extends PaintedScene<Path2D, Image> {
   /** The largest planned size that the texture of each picture serves: its level 0, or no limit
    * for a raster file that gave all its pixels. */
   serves: ({ width: number; height: number } | undefined | null)[];
-}
-
-/** The commands of `overlay` as the painter reads a frame's: the commands, then their outlines. */
-function commandsOf(overlay: Overlay): FrameCommands {
-  const words = new Uint32Array(overlay.commands.length + overlay.geometry.length);
-  words.set(overlay.commands);
-  words.set(overlay.geometry, overlay.commands.length);
-  return {
-    words,
-    floats: new Float32Array(words.buffer),
-    // Every path of an overlay is in its geometry (path id 0): it reads no words of a scene.
-    scene: 0,
-    commands: 0,
-    length: overlay.commands.length,
-    geometry: overlay.commands.length,
-    geometryLength: overlay.geometry.length,
-  };
 }
 
 function close(levels: readonly Image[] | undefined | null): void {
@@ -143,7 +124,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
     | { index: number | null | undefined; frame: number; camera: number; chapter: Loaded | null | undefined }
     | null
     | undefined = null;
-  /** The caption that the page asks for, the picture of it (the engine's commands) and the key of
+  /** The caption that the page asks for, the picture of it (the sampler's commands) and the key of
    * what that picture shows. */
   let captionWanted: Extract<ToRender, { kind: "caption" }> | null | undefined = null;
   let over: { index: number; commands: FrameCommands } | null | undefined = null;
@@ -205,9 +186,9 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
     times.push(capabilities.clock.now() - start);
   }
 
-  /** Makes the picture of the wanted caption from the lines of its chapter, when it changed (the
-   * engine of the worker loads on the first), and paints the frame again. */
-  async function paintCaption(tools: Tools<Path2D, Image>): Promise<void> {
+  /** Makes the picture of the wanted caption from the lines of its chapter, when it changed, and
+   * paints the frame again. */
+  function paintCaption(tools: Tools<Path2D, Image>, module: SamplerModule): void {
     const want = captionWanted;
     const chapter = want == null ? null : chapters.get(want.index);
     const lines = want?.block == null ? null : chapter?.captions[want.block];
@@ -225,14 +206,8 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
       overKey = key;
       over = null;
       if (want && chapter && lines && height > 0) {
-        const { engine } = await getEngineMemoized(capabilities);
-        // A later message changed the caption while the engine loaded.
-        if (overKey !== key) return;
-        const mark = want.mark == null ? undefined : want.mark;
-        over = {
-          index: chapter.index,
-          commands: commandsOf(engine.captionPicture([...lines], want.size, want.colors, mark, height)),
-        };
+        const { size, colors, mark } = want;
+        over = { index: chapter.index, commands: module.caption({ lines, size, colors, mark, height }) };
       }
     }
     painted = null;
@@ -349,7 +324,10 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
           // A larger canvas can need larger textures; a smaller one takes smaller levels.
           if (grows) for (const chapter of chapters.values()) replan(chapter);
           // The caption keeps its CSS size: its picture is made again for the new fit.
-          if (captionWanted != null) return paintCaption(tools).then(() => null);
+          if (captionWanted != null) {
+            paintCaption(tools, module);
+            return null;
+          }
         }
         break;
       case "add": {
@@ -372,7 +350,10 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
         chapters.set(message.index, chapter);
         replan(chapter);
         // The caption of this chapter takes its new lines.
-        if (captionWanted?.index === message.index) return paintCaption(tools).then(() => null);
+        if (captionWanted?.index === message.index) {
+          paintCaption(tools, module);
+          return null;
+        }
         break;
       }
       case "remove":
@@ -388,7 +369,8 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
         return makeTexture(tools);
       case "caption":
         captionWanted = message;
-        return paintCaption(tools).then(() => null);
+        paintCaption(tools, module);
+        return null;
       case "clear":
         for (const index of chapters.keys()) drop(index);
         wanted = { index: null, seconds: 0, camera: 0 };

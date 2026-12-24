@@ -240,15 +240,42 @@ pub struct ShapedText {
     pub missing: Vec<char>,
 }
 
-/// One line of text in the face that `face` asks the resolver for, at one em: the text parts
-/// of `m.Tex` and `m.MathTex` (MathJax lays them out; the engine gives their glyphs).
-pub fn shape_text(content: &str, face: &FaceStyle) -> Result<ShapedText, FontError> {
-    let chosen = face.choose()?;
-    let line = content.replace('\n', " ");
-    let (shaped, width) = shape_run(chosen, &line, 1.0, [0.0, 0.0], true);
-    let mut missing = Vec::new();
-    note_lacking(chosen, &line, &mut missing);
+/// The size of one line of text at one em: what [`extent`] gives.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Extent {
+    /// The advance of the pen, in ems.
+    pub width: f64,
+    /// The top of the glyphs above the baseline, in ems.
+    pub height: f64,
+    /// The bottom of the glyphs below the baseline, in ems.
+    pub depth: f64,
+}
+
+/// The size of the glyphs `shaped`, with the advance `width` of the pen.
+fn extent_of(shaped: &[(usize, Path)], width: f64) -> Extent {
     let (mut height, mut depth) = (0.0f64, 0.0f64);
+    let curves = shaped.iter().flat_map(|(_, path)| &path.subpaths).flat_map(|sub| &sub.curves);
+    for p in curves.flatten() {
+        height = height.max(p[1]);
+        depth = depth.max(-p[1]);
+    }
+    Extent { width, height, depth }
+}
+
+/// The size of one line of `content` in `face`, at one em.
+pub fn extent(content: &str, face: Chosen) -> Extent {
+    let (shaped, width) = shape_run(face, &content.replace('\n', " "), 1.0, [0.0, 0.0], true);
+    extent_of(&shaped, width)
+}
+
+/// One line of text in `face`, at one em: the text parts of `m.Tex` and `m.MathTex` (MathJax lays
+/// them out; the engine gives their glyphs).
+pub fn shape_text(content: &str, face: Chosen) -> ShapedText {
+    let line = content.replace('\n', " ");
+    let (shaped, width) = shape_run(face, &line, 1.0, [0.0, 0.0], true);
+    let mut missing = Vec::new();
+    note_lacking(face, &line, &mut missing);
+    let Extent { width, height, depth } = extent_of(&shaped, width);
     let mut glyphs = Vec::new();
     for (_, path) in shaped {
         let mut d = String::new();
@@ -256,10 +283,6 @@ pub fn shape_text(content: &str, face: &FaceStyle) -> Result<ShapedText, FontErr
             let [x, y] = sub.start;
             d.push_str(&format!("M{x} {y}"));
             for [h0, h1, b] in &sub.curves {
-                for p in [h0, h1, b] {
-                    height = height.max(p[1]);
-                    depth = depth.max(-p[1]);
-                }
                 d.push_str(&format!("C{} {} {} {} {} {}", h0[0], h0[1], h1[0], h1[1], b[0], b[1]));
             }
             if sub.closed {
@@ -268,13 +291,36 @@ pub fn shape_text(content: &str, face: &FaceStyle) -> Result<ShapedText, FontErr
         }
         glyphs.push(d);
     }
-    Ok(ShapedText { glyphs, width, height, depth, missing })
+    ShapedText { glyphs, width, height, depth, missing }
 }
 
-/// The advance of one line of `content` in the face that `face` asks the resolver for, in ems:
-/// the width of [`shape_text`], with no outlines.
-pub fn text_width(content: &str, face: &FaceStyle) -> Result<f64, FontError> {
-    Ok(shape_run(face.choose()?, &content.replace('\n', " "), 1.0, [0.0, 0.0], false).1)
+/// The advance of one line of `content` in `face`, in ems: the width of [`extent`], with no
+/// outlines.
+pub fn text_width(content: &str, face: Chosen) -> f64 {
+    shape_run(face, &content.replace('\n', " "), 1.0, [0.0, 0.0], false).1
+}
+
+/// The glyphs of the run `run` in `face` at `em`, the pen starting at `origin`, as one shape each,
+/// and the advance of the pen. `color` gives the colour of the character at a byte of `run`.
+fn glyph_mobs(
+    face: Chosen,
+    run: &str,
+    em: f64,
+    origin: P,
+    color: impl Fn(usize) -> Color,
+) -> (impl Iterator<Item = Mob>, f64) {
+    let (shaped, advance) = shape_run(face, run, em, origin, true);
+    let mobs = shaped.into_iter().map(move |(at, path)| {
+        Mob::new(Kind::Shape, path, glyph_style(color(at))).named("VMobjectFromSVGPath")
+    });
+    (mobs, advance)
+}
+
+/// One line of text in `face` at `size`: a group of its glyphs, centred on the origin. `color`
+/// gives the colour of the character at a byte of `line`.
+pub fn text_line(line: &str, size: f64, face: Chosen, color: impl Fn(usize) -> Color) -> Mob {
+    let (glyphs, _) = glyph_mobs(face, line, EM_PER_SIZE * size, [0.0, 0.0], color);
+    Mob::group(glyphs).move_to([0.0, 0.0])
 }
 
 /// The byte ranges of `content` that a Manim `t2c` key selects: each occurrence of the key,
@@ -450,12 +496,10 @@ pub fn text_styled(
             let run = &line[run_start..end];
             let chosen = choose(font, o.role, weight, slant)?;
             note_lacking(chosen, run, &mut missing);
-            let (shaped, advance) = shape_run(chosen, run, em, [pen, baseline], true);
-            for (at, path) in shaped {
-                let at = start + run_start + at;
-                let mob = Mob::new(Kind::Shape, path, glyph_style(keyed(&colours, at, color)));
-                glyphs.push(mob.named("VMobjectFromSVGPath"));
-            }
+            let first = start + run_start;
+            let color = |at: usize| keyed(&colours, first + at, color);
+            let (shaped, advance) = glyph_mobs(chosen, run, em, [pen, baseline], color);
+            glyphs.extend(shaped);
             pen += advance;
             run_start = end;
         }

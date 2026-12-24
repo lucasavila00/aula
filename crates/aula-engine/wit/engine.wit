@@ -485,14 +485,6 @@ interface engine {
   /// Draw commands over a frame, in the format of the sampler's (`u32` words, a number as the
   /// bits of an `f32`), each with path id 0: an outline of `geometry` at that word.
   record overlay { commands: list<u32>, geometry: list<u32> }
-  /// The caption block of `lines` (the lines of a `caption-block`) as the player and the export
-  /// draw it over the frame, in the pixels of the scene: one rounded box in the caption band and
-  /// its lines, centred, in the house font, in `size` and `colors`. `height` is the height of the
-  /// picture on the screen in CSS pixels: the caption has the same CSS size at each height, the
-  /// export's at 1080. The size scales the lines; it breaks them again only when a line is wider
-  /// than the frame allows. With `mark`, the word of that index is in the colour of the text and
-  /// the others are dimmer (the spoken word).
-  caption-picture: func(lines: list<string>, size: caption-size, colors: caption-colors, mark: option<u32>, height: f64) -> result<overlay, diagnostic>;
   /// The one size of the paragraph slides of a video and the lines of each paragraph, measured in
   /// `face`: the largest size, at most 28, at which every paragraph fits the inner box of the
   /// slide band, its lines broken by the line break of the captions.

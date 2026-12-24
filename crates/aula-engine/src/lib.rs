@@ -595,29 +595,6 @@ impl Guest for Component {
     fn ink() -> String {
         hex(aula_mobject::color::ink())
     }
-    fn caption_picture(
-        lines: Vec<String>,
-        size: bindings::exports::aula::engine::engine::CaptionSize,
-        colors: bindings::exports::aula::engine::engine::CaptionColors,
-        mark: Option<u32>,
-        height: f64,
-    ) -> Result<bindings::exports::aula::engine::engine::Overlay, Diagnostic> {
-        use bindings::exports::aula::engine::engine::{CaptionColors, CaptionSize};
-        let size = match size {
-            CaptionSize::Small => caption::Size::Small,
-            CaptionSize::Medium => caption::Size::Medium,
-            CaptionSize::Large => caption::Size::Large,
-        };
-        let colors = match colors {
-            CaptionColors::WhiteOnDark => caption::Colors::WhiteOnDark,
-            CaptionColors::YellowOnDark => caption::Colors::YellowOnDark,
-        };
-        let drawn = caption::picture(&lines, size, colors, mark, height).map_err(caption_error)?;
-        Ok(bindings::exports::aula::engine::engine::Overlay {
-            commands: drawn.commands,
-            geometry: drawn.geometry,
-        })
-    }
     fn read_scene(
         scene: Vec<u8>,
     ) -> Result<bindings::exports::aula::engine::engine::SceneParts, Diagnostic> {
@@ -635,7 +612,7 @@ impl Guest for Component {
             .iter()
             .zip(&video.chapters)
             .map(|(c, v)| caption::blocks(c.narration(), v, &video.clock, front_end))
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect();
         Ok(convert::video_record(video, captions))
     }
     fn run_videos(
@@ -3072,9 +3049,4 @@ impl Guest for Component {
 /// The Mobject that `call-redraw` handed back (an empty group when it threw).
 pub(crate) fn redrawn() -> Mob {
     REDRAWN.with(|r| r.borrow_mut().take()).unwrap_or_else(|| Mob::group([]))
-}
-
-/// The diagnostic of a font error of the captions.
-pub(crate) fn caption_error(e: aula_mobject::text::FontError) -> Diagnostic {
-    convert::err_code(format!("caption: {e}"), Some(&e.hint()), e.code())
 }

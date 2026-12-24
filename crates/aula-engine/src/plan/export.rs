@@ -97,19 +97,19 @@ pub(crate) fn export_path(cwd: &str, out: &str) -> Result<String, Diagnostic> {
 }
 
 /// The caption size of the theme (`theme.captions.size`).
-fn caption_size(size: CaptionSize) -> crate::caption::Size {
+fn caption_size(size: CaptionSize) -> aula_caption::Size {
     match size {
-        CaptionSize::Small => crate::caption::Size::Small,
-        CaptionSize::Medium => crate::caption::Size::Medium,
-        CaptionSize::Large => crate::caption::Size::Large,
+        CaptionSize::Small => aula_caption::Size::Small,
+        CaptionSize::Medium => aula_caption::Size::Medium,
+        CaptionSize::Large => aula_caption::Size::Large,
     }
 }
 
 /// The caption colours of the theme (`theme.captions.colors`).
-fn caption_colors(colors: CaptionColors) -> crate::caption::Colors {
+fn caption_colors(colors: CaptionColors) -> aula_caption::Colors {
     match colors {
-        CaptionColors::WhiteOnDark => crate::caption::Colors::WhiteOnDark,
-        CaptionColors::YellowOnDark => crate::caption::Colors::YellowOnDark,
+        CaptionColors::WhiteOnDark => aula_caption::Colors::WhiteOnDark,
+        CaptionColors::YellowOnDark => aula_caption::Colors::YellowOnDark,
     }
 }
 
@@ -145,29 +145,24 @@ pub(crate) fn export_plan(
                     .captions
                     .iter()
                     .map(|block| {
-                        let drawn = crate::caption::picture(
-                            &block.lines,
-                            size,
-                            colors,
-                            None,
-                            crate::caption::EXPORT_HEIGHT,
-                        )
-                        .map_err(crate::caption_error)?;
-                        Ok(ExportCaption {
+                        let lines: Vec<&str> = block.lines.iter().map(String::as_str).collect();
+                        let height = aula_caption::EXPORT_HEIGHT;
+                        let drawn = aula_caption::picture(&lines, size, colors, None, height);
+                        ExportCaption {
                             from: block.from,
                             to: block.to,
                             over: Overlay { commands: drawn.commands, geometry: drawn.geometry },
-                        })
+                        }
                     })
-                    .collect::<Result<Vec<_>, Diagnostic>>()?
+                    .collect()
             } else {
                 Vec::new()
             };
             let video = work(&format!("{name}.mp4"));
             let ffmpeg = clip_args(&options.format, &video);
-            Ok(ExportChapter { video, frames: chapter.frames.clone(), captions, ffmpeg })
+            ExportChapter { video, frames: chapter.frames.clone(), captions, ffmpeg }
         })
-        .collect::<Result<Vec<_>, Diagnostic>>()?;
+        .collect();
     let audio = work("narration.wav");
     let concat = (
         work("concat.txt"),

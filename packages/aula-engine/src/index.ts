@@ -62,7 +62,6 @@ export type {
   LexiconEntry,
   LoadedFont,
   Narration,
-  Overlay,
   NarrationCue,
   NarrationSentence,
   NarrationWord,

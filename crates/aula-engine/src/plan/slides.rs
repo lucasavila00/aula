@@ -3,6 +3,7 @@
 //! measure with the line break of the captions ([`fill_lines`]). A short paragraph is shorter
 //! text, not larger text.
 
+use aula_caption::{Widths, fill_lines};
 use aula_mobject::FRAME_HEIGHT;
 use aula_mobject::color::BLACK;
 use aula_mobject::text::{EM_PER_SIZE, FaceStyle, FontError, TextStyle, text_styled};
@@ -10,7 +11,6 @@ use aula_scene::sample::SLIDE_BAND_SHARE;
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::{self, SlideText};
-use crate::caption::{Widths, fill_lines};
 
 /// The largest size of a slide's text.
 const MAX_SIZE: f64 = 28.0;
@@ -44,7 +44,8 @@ pub(crate) fn slide_layout(
 /// drawn: the lines of a paragraph as one text of `face`.
 fn layout(paragraphs: &[String], face: &FaceStyle) -> Result<SlideText, FontError> {
     let words: Vec<Vec<&str>> = paragraphs.iter().map(|p| aula_stage::words(p)).collect();
-    let mut widths: Vec<Widths> = words.iter().map(|w| Widths::new(w, face.clone(), 0.0)).collect();
+    let chosen = face.choose()?;
+    let mut widths: Vec<Widths> = words.iter().map(|w| Widths::new(w, chosen, 0.0)).collect();
     let style = TextStyle::of(face.clone());
     let height = text_height();
     let mut size = MAX_SIZE;
@@ -53,7 +54,7 @@ fn layout(paragraphs: &[String], face: &FaceStyle) -> Result<SlideText, FontErro
         let (mut widest, mut tallest) = (0.0f64, 0.0f64);
         for w in &mut widths {
             w.limit = TEXT_WIDTH / (EM_PER_SIZE * size);
-            let paragraph = fill_lines(w)?;
+            let paragraph = fill_lines(w);
             let text = text_styled(&paragraph.join("\n"), size, BLACK, &style)?;
             widest = widest.max(text.width());
             tallest = tallest.max(text.height());

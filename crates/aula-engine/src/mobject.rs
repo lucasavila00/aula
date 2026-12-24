@@ -137,8 +137,10 @@ pub(crate) fn face_style(
 /// The glyphs of a text part of a formula (`shape-text`).
 pub(crate) fn shape_text(content: String, face: FaceStyle) -> Result<ShapedText, Diagnostic> {
     let face = face_style("Tex", face)?;
-    let s = aula_mobject::text::shape_text(&content, &face)
+    let face = face
+        .choose()
         .map_err(|e| crate::convert::err_code(format!("Tex: {e}"), Some(&e.hint()), e.code()))?;
+    let s = aula_mobject::text::shape_text(&content, face);
     Ok(ShapedText {
         glyphs: s.glyphs,
         width: s.width,

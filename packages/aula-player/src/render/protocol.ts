@@ -27,7 +27,7 @@ export type ToRender =
   | { kind: "show"; index: number | null | undefined; seconds: number; camera: number }
   /** The caption over the frame: block `block` of chapter `index` (null: no caption), in `size`
    * and `colors`, with the word of index `mark` as the spoken word (none: no mark). The worker
-   * makes its picture (`captionPicture` of the engine) from the lines that came with the scene,
+   * makes its picture (`caption` of the sampler) from the lines that came with the scene,
    * and paints it after each frame of that chapter, higher by `lift` (a share of the height of
    * the canvas) while the controls cover the bottom. `height` is the CSS height of the stage: the
    * caption has the same CSS size at each size of the player. */
