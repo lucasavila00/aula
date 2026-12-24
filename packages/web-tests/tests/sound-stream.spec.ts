@@ -1,3 +1,5 @@
+import { setTimeout as delay } from "node:timers/promises";
+
 import { expect } from "@playwright/test";
 
 import { press, twiceSpeed } from "../controls.ts";
@@ -64,12 +66,12 @@ test("a video plays when the HTTP cache has the second part of a sound and not t
   await using media = await mediaServer(
     () => "http://localhost",
     () => true,
-    // The answers take longer than Chromium keeps a request of the same file waiting.
-    { head: 0, rest: () => new Promise((resolve) => void setTimeout(resolve, 60)) },
+    // The player asks for the second part while the answer of the first waits.
+    { head: 0, rest: ({ file, first }) => (file === sound && first === 0 ? delay(500) : Promise.resolve()) },
   );
   await page.goto(`${media.url}aula-host.json`);
   const size = await page.evaluate(
-    async ({ url, range }) => (await (await fetch(url, { headers: { Range: range } })).arrayBuffer()).byteLength,
+    async ({ url, range }) => (await (await window.fetch(url, { headers: { Range: range } })).arrayBuffer()).byteLength,
     { url: `${media.url}aula-mix/${sound}`, range: `bytes=${String(part)}-${String(2 * part - 1)}` },
   );
   expect(size).toBe(part);
