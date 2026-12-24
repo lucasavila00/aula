@@ -11,6 +11,7 @@ import { expect, type Frame, type Page, test } from "@playwright/test";
 import type { HostData } from "aula-engine/contract";
 
 import type {
+  ActivityProps,
   BranchProps,
   Card,
   CodeProps,
@@ -369,6 +370,43 @@ test("Show more adds the next commits below the list, and the URL stays", async 
   await expect(page.getByRole("button", { name: "Show more", exact: true })).toHaveCount(0);
   await expect(page).toHaveURL(new URL(history, server.url).href);
   expect(app.visits).toEqual([more]);
+});
+
+test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
+  test.use({ timezoneId: "Asia/Tokyo" });
+
+  test("Activity has the days and the hours of the person", async ({ page }) => {
+    const times = ["22T16:52", "22T15:00", "22T14:59", "21T15:00", "21T14:59", "20T09:06"];
+    const props = (): ActivityProps => ({
+      bar: versionTypicalWriter.bar,
+      activity: {
+        items: times.map((time) => ({
+          person: "ana@acme.test",
+          platform: "web",
+          text: "created the project Finance",
+          times: 1,
+          href: null,
+          time: `2026-12-${time}:00.000Z`,
+        })),
+        total: times.length,
+        start: 0,
+        size: 10,
+        previousCursor: null,
+        nextCursor: null,
+      },
+    });
+    const app: App = { version: "1.0.0", visits: [] };
+    await using server = await appServer(app, { "/activity": { component: "Activity", props } }, () => true);
+    // It is 2:00 on 23 December in Tokyo.
+    await page.clock.setFixedTime("2026-12-22T17:00:00Z");
+    await page.goto(new URL("/activity", server.url).href);
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Today", "Yesterday", "21 Dec", "20 Dec"]);
+    const hours = (day: string) => page.getByRole("list", { name: `Activity, ${day}`, exact: true }).getByRole("time");
+    await expect(hours("Today")).toHaveText(["01:52", "00:00"]);
+    await expect(hours("Yesterday")).toHaveText(["23:59", "00:00"]);
+    await expect(hours("21 Dec")).toHaveText(["23:59"]);
+    await expect(hours("20 Dec")).toHaveText(["18:06"]);
+  });
 });
 
 /** Each `data-mode` that the document of `target` has had. */
