@@ -3452,7 +3452,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       `${APP}/r/onboarding/two-columns-short/`,
       `${APP}/r/onboarding/@${firstWeek}/two-columns-short/`,
     ]) {
-      const answer = await fetch(link, { redirect: "manual" });
+      const answer = await fetch(link, { redirect: "manual", headers: { Cookie: `aula-session=${session}` } });
       expect(answer.status, link).toBe(404);
       expect(await answer.text(), link).toBe("the project onboarding is archived");
     }
