@@ -961,7 +961,14 @@ fn say<R: Rules>(t: &str) -> Said {
         let said: Vec<String> = powers.split_whitespace().map(say_part::<R>).collect();
         (said.join(" "), Sure::Unread)
     });
+    let sure = if is_factorial(core, trail) { Sure::Unread } else { sure };
     Said { words: format!("{lead}{words}{trail}"), sure }
+}
+
+/// True when the middle `core` and the end marks `trail` of a token can be the factorial of a variable (`n!`), or a
+/// letter that ends an exclamation. No rule reads it.
+pub fn is_factorial(core: &str, trail: &str) -> bool {
+    trail.starts_with('!') && core.len() == 1 && core.starts_with(|c: char| c.is_ascii_lowercase())
 }
 
 /// `t` with no sign before its number or its amount (`~5ms`, `(<$5`), and the words of the sign, or None.
@@ -1306,11 +1313,11 @@ mod tests {
         for language in [Language::English, Language::Portuguese, Language::Spanish] {
             for text in [
                 "Ca2+", "555-1234", "24/7", "11/12", "10-20", "-v", "0x7aed84", "a@b.com", "w/o",
-                "x*y",
+                "x*y", "(n!)", "k!.",
             ] {
                 assert_eq!(sure(text, language), Sure::Unread, "{text}");
             }
-            for text in ["well-known", "U.S.", "it’s", "(n!)", "—", "...", "PostgreSQL", "“Oh”"]
+            for text in ["well-known", "U.S.", "it’s", "Oh!", "—", "...", "PostgreSQL", "“Oh”"]
             {
                 assert_eq!(sure(text, language), Sure::Read, "{text}");
             }

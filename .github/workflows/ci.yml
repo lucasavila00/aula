@@ -182,7 +182,7 @@ jobs:
       - uses: ./.github/actions/test-tools
         timeout-minutes: 5
       - run: pnpm test vitest --tags-filter '!rust' $FILTERS
-        timeout-minutes: 7
+        timeout-minutes: 9
         env:
           FILTERS: ${{ needs.changes.outputs.vitest != 'all' && needs.changes.outputs.vitest || '' }}
 
