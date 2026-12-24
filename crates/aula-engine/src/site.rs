@@ -67,6 +67,7 @@ impl Guest for Component {
         let aula_site::Formulas { chapters, thumbnail } = read.formulas;
         Ok(BundleRead {
             formulas: Formulas { chapters, thumbnail },
+            script: read.script,
             entry: read.entry,
             media: read.media,
         })

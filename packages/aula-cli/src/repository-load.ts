@@ -40,6 +40,7 @@ import {
   type Diagnostic,
   type Either,
   fault,
+  textEngine,
   getEngineMemoized,
   Lazy,
   Problems,
@@ -271,6 +272,8 @@ export async function withRepository<T>(
     await prepared.close();
     return loaded;
   }
+  // The script of a video comes from the text of its chapters, which needs the text data of its language.
+  await textEngine(capabilities, declared.language);
   const ids = planned(capabilities, () =>
     engine.engine.runVideos(
       {

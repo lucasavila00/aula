@@ -24,3 +24,8 @@ export function getLexiconMemoized(capabilities: Capabilities<RunStorageCapabili
     getEngine(capabilities).engine.ProjectLexicon.of(video.language, entries),
   );
 }
+
+/** The lexicon `written` of the engine of the run: each `say` of a chapter that is only drawn is its written
+ * words, with no G2P. */
+export const getWrittenLexiconMemoized = (capabilities: Capabilities<RunStorageCapability>): ProjectLexicon =>
+  once(capabilities, "lexicon:written", () => getEngine(capabilities).engine.ProjectLexicon.written());

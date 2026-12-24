@@ -15,8 +15,8 @@ use serde::{Deserialize, Serialize};
 use crate::bindings::aula::engine::types::{Diagnostic, NarrationLanguage};
 use crate::bindings::exports::aula::engine::engine::{UnclearKind, UnclearWord};
 use crate::bindings::exports::aula::engine::tts::{
-    MissingSpeech, NoSpeech, Sentence, SentenceSpeech, SentenceTime, SpeechKey as WitKey,
-    SpokenTime, WordPhonemes,
+    MissingSpeech, NoSpeech, Sentence, SentenceSpeech, SentenceTime, SpeechClock as WitClock,
+    SpeechKey as WitKey, SpokenTime, TimesFile, WordPhonemes,
 };
 use crate::speech::Speech;
 
@@ -43,29 +43,44 @@ pub(crate) fn hash(
     }))
 }
 
+/// The cache number of each voice of `pre_narrators`, from the catalogue.
+fn cache_numbers(
+    pre_narrators: &[(String, Vec<String>)],
+) -> Result<BTreeMap<String, u32>, Diagnostic> {
+    let voices = pre_narrators.iter().flat_map(|(_, voices)| voices);
+    let number = |id: &String| {
+        let voice = aula_site::catalog::known_voice(id)
+            .map_err(|error| crate::convert::diagnostic(&error))?;
+        Ok((id.clone(), voice.cache))
+    };
+    voices.map(number).collect()
+}
+
+/// The voices of each video, as the contract takes them.
+fn voices(pre_narrators: &[(String, Vec<String>)]) -> BTreeMap<&str, &[String]> {
+    pre_narrators.iter().map(|(video, voices)| (&**video, &**voices)).collect()
+}
+
+/// The sentences of each cue, as the contract takes them.
+fn spoken_cues(cues: Vec<(String, Vec<Sentence>)>) -> Vec<(String, Vec<SpokenSentence>)> {
+    let spoken = |Sentence { words, plain }| SpokenSentence { plain, words };
+    cues.into_iter()
+        .map(|(video, sentences)| (video, sentences.into_iter().map(spoken).collect()))
+        .collect()
+}
+
 /// The speech that a site needs, with the cache numbers of the catalogue ([`aula_contract::site_speech`]).
 pub(crate) fn site_speech(
     language: NarrationLanguage,
     pre_narrators: &[(String, Vec<String>)],
     cues: Vec<(String, Vec<Sentence>)>,
 ) -> Result<Vec<MissingSpeech>, Diagnostic> {
-    let mut cache_numbers = BTreeMap::new();
-    for id in pre_narrators.iter().flat_map(|(_, voices)| voices) {
-        let voice = aula_site::catalog::known_voice(id)
-            .map_err(|error| crate::convert::diagnostic(&error))?;
-        cache_numbers.insert(id.clone(), voice.cache);
-    }
-    let voices = pre_narrators.iter().map(|(video, voices)| (&**video, &**voices)).collect();
-    let cues: Vec<(String, Vec<SpokenSentence>)> = cues
-        .into_iter()
-        .map(|(video, sentences)| {
-            let spoken = |Sentence { words, plain }| SpokenSentence { plain, words };
-            (video, sentences.into_iter().map(spoken).collect())
-        })
-        .collect();
+    let numbers = cache_numbers(pre_narrators)?;
+    let cues = spoken_cues(cues);
     let cues = cues.iter().map(|(video, sentences)| (&**video, &**sentences));
-    let speech = aula_contract::site_speech(language.into(), &cache_numbers, &voices, cues)
-        .map_err(failure)?;
+    let speech =
+        aula_contract::site_speech(language.into(), &numbers, &voices(pre_narrators), cues)
+            .map_err(failure)?;
     Ok(speech
         .into_iter()
         .map(|aula_contract::MissingSpeech { hash, key }| MissingSpeech {
@@ -73,6 +88,34 @@ pub(crate) fn site_speech(
             key: speech_key(language, key),
         })
         .collect())
+}
+
+/// The files of the times of a site ([`aula_contract::site_times`]), from the clock of each speech.
+pub(crate) fn site_times(
+    language: NarrationLanguage,
+    pre_narrators: &[(String, Vec<String>)],
+    cues: Vec<(String, Vec<Sentence>)>,
+    clocks: Vec<(String, WitClock)>,
+) -> Result<Vec<TimesFile>, Diagnostic> {
+    let numbers = cache_numbers(pre_narrators)?;
+    let cues = spoken_cues(cues);
+    let cues = cues.iter().map(|(video, sentences)| (&**video, &**sentences));
+    let clocks: BTreeMap<String, WitClock> = clocks.into_iter().collect();
+    let clock = |hash: &str| {
+        let WitClock { samples, words } =
+            clocks.get(hash).cloned().ok_or_else(|| format!("no clock of the speech {hash}"))?;
+        Ok(SpeechClock { samples, words })
+    };
+    let times =
+        aula_contract::site_times(language.into(), &numbers, &voices(pre_narrators), cues, clock)
+            .map_err(failure)?;
+    let files = times.into_iter().flat_map(|(video, voices)| {
+        voices.into_iter().map(move |(voice, times)| {
+            let (name, text) = times.file();
+            TimesFile { video: video.clone(), voice, name, text }
+        })
+    });
+    Ok(files.collect())
 }
 
 fn speech_key(language: NarrationLanguage, key: SpeechKey) -> WitKey {
@@ -98,13 +141,8 @@ pub(crate) fn bytes(speech: &SentenceSpeech) -> Vec<u8> {
 /// The speech of `bytes` ([`bytes`]). Other bytes are an error.
 pub(crate) fn read(bytes: &[u8]) -> Result<SentenceSpeech, Diagnostic> {
     let bad = |why: &str| failure(format!("the bytes are not the speech of a sentence: {why}"));
-    let rest = bytes.strip_prefix(SPEECH_START).ok_or_else(|| bad("no header"))?;
-    let (length, rest) = rest.split_first_chunk::<4>().ok_or_else(|| bad("no header"))?;
-    let (head, data) = rest
-        .split_at_checked(u32::from_le_bytes(*length) as usize)
-        .ok_or_else(|| bad("the clock is cut"))?;
-    let clock: SpeechClock =
-        serde_json::from_slice(head).map_err(|error| bad(&error.to_string()))?;
+    let mut data = bytes;
+    let clock = SpeechClock::read(&mut data).map_err(|error| bad(&error.to_string()))?;
     let samples: Vec<f32> = data
         .as_chunks::<2>()
         .0

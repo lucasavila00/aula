@@ -2781,13 +2781,21 @@ impl Guest for Component {
     }
     fn video_markdown(
         title: String,
-        texts: Vec<bindings::aula::engine::types::ChapterText>,
+        chapters: Vec<(String, Vec<String>)>,
         notice: Option<String>,
     ) -> String {
-        text::video_markdown(title, texts, notice)
+        aula_stage::markdown::video(&title, &chapters, notice.as_deref())
     }
-    fn paragraph_texts(text: bindings::aula::engine::types::ChapterText) -> Vec<String> {
-        convert::chapter_text(text).paragraphs.iter().map(|p| p.text()).collect()
+    fn saved_script(
+        chapters: Vec<Vec<bindings::exports::aula::engine::engine::SavedCue>>,
+        paragraph_pause: f64,
+        sentence_pause: f64,
+    ) -> Vec<Vec<bindings::exports::aula::engine::engine::ScriptCue>> {
+        let pauses = aula_script::narration::Pauses {
+            paragraphs: paragraph_pause,
+            sentences: sentence_pause,
+        };
+        text::saved_script(chapters, pauses)
     }
     fn narration_script(
         language: crate::bindings::aula::engine::types::NarrationLanguage,

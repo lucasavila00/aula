@@ -1,7 +1,8 @@
 //! When each sentence of a video starts, for each voice that the build prepared (ADR 57).
 //!
-//! The snapshot has the predicted times, and the file of each sentence has the length of its real speech. The real
-//! length of a cue is the sum of its files and of the silence between them. A cue that is longer than its
+//! The snapshot has the predicted times, and the times of the speech ([`VideoTimes`]) have the length of the real speech
+//! of each sentence. The real
+//! length of a cue is the sum of its sentences and of the silence between them. A cue that is longer than its
 //! prediction moves all that comes after it:
 //!
 //! > start = predicted start + the sum of (real length - predicted length) of the cues before it
@@ -10,16 +11,15 @@
 //! picture.
 
 use std::collections::BTreeMap;
-use std::io::{self, Read as _};
+use std::io;
 
-use aula_contract::{BuildBuilt, BuildCue, SPEECH_START, SnapshotVideo, SpeechClock};
+use aula_contract::{BuildBuilt, BuildCue, SnapshotVideo, VideoTimes};
 use aula_site::catalog::SAMPLE_RATE;
 use aula_site::snapshot::paragraphs;
 use serde::{Deserialize, Serialize};
 
-use crate::files::Files;
-use crate::making::speech_file;
-
+/// The times of the speech of each video, by its id and the id of the voice.
+pub type AllTimes = BTreeMap<String, BTreeMap<String, VideoTimes>>;
 /// The starts of each video, by its id and the id of the voice.
 pub type AllStarts = BTreeMap<String, BTreeMap<String, Starts>>;
 
@@ -34,34 +34,36 @@ pub struct Starts {
     pub end: f64,
 }
 
-/// The starts of each video of a build whose audio is in the store. It blocks its thread.
-pub fn starts(files: &Files, metadata: &BuildBuilt) -> io::Result<AllStarts> {
+/// The starts of each video of a build, from the times of its speech.
+pub fn starts(metadata: &BuildBuilt, times: &AllTimes) -> io::Result<AllStarts> {
     let videos = metadata.snapshot.videos.iter().map(|video| {
         let wrong = || io::Error::other(format!("the metadata has wrong times of {}", video.id));
-        let known = metadata.videos.iter().find(|one| one.id == video.id).ok_or_else(wrong)?;
         let cues: Vec<_> = metadata.cues.iter().filter(|cue| cue.video == video.id).collect();
-        let voices = known.pre_narrators.iter().map(|voice| {
+        let voices = times.get(&video.id).ok_or_else(wrong)?.iter().map(|(voice, times)| {
+            let mut samples = times.sentences.iter().map(|sentence| sentence.samples);
             let length = |cue: &BuildCue| {
                 let gaps = cue.gap * cue.sentences.len().saturating_sub(1) as f64;
-                cue.sentences.iter().try_fold(gaps, |sum, sentence| {
-                    let speech = metadata.speech(voice, sentence).ok_or_else(wrong)?;
-                    Ok(sum + length(files, &speech.hash)?)
-                })
+                cue.sentences.iter().try_fold(gaps, |sum, _| Some(sum + seconds(samples.next()?)))
             };
-            Ok((voice.clone(), starts_of(video, &cues, length)?.ok_or_else(wrong)?))
+            Ok((voice.clone(), starts_of(video, &cues, length).ok_or_else(wrong)?))
         });
         Ok((video.id.clone(), voices.collect::<io::Result<_>>()?))
     });
     videos.collect()
 }
 
-/// The starts of `video` when the speech of a cue has the length `length`. `None`: the times of the snapshot and
-/// the cues are not of one video.
+/// The length of `samples` samples of speech.
+fn seconds(samples: u32) -> f64 {
+    f64::from(samples) / f64::from(SAMPLE_RATE)
+}
+
+/// The starts of `video` when the speech of a cue has the length `length`, which gets each cue one time, in order.
+/// `None`: the times of the snapshot and the cues are not of one video.
 fn starts_of(
     video: &SnapshotVideo,
     cues: &[&BuildCue],
-    length: impl Fn(&BuildCue) -> io::Result<f64>,
-) -> io::Result<Option<Starts>> {
+    mut length: impl FnMut(&BuildCue) -> Option<f64>,
+) -> Option<Starts> {
     let sentences = paragraphs(video);
     let mut starts = Starts { chapters: Vec::new(), sentences: Vec::new(), end: 0.0 };
     // The predicted start of the part, and how much later it is with the voice.
@@ -69,7 +71,7 @@ fn starts_of(
     let parts = std::iter::once(Some(video.title_seconds))
         .chain(video.chapters.iter().map(|chapter| chapter.seconds));
     for (part, seconds) in (0..).zip(parts) {
-        let Some(seconds) = seconds else { return Ok(None) };
+        let seconds = seconds?;
         let said = sentences.iter().filter(|(place, _)| place.chapter + 1 == part);
         let mut said = said.map(|(place, _)| place.seconds);
         let mut own = Vec::new();
@@ -79,13 +81,13 @@ fn starts_of(
             cues.iter().filter(|cue| cue.chapter_number as usize == part).enumerate()
         {
             if index > 0 {
-                let Some(Some(seconds)) = said.next() else { return Ok(None) };
+                let seconds = said.next()??;
                 own.push(at + seconds + later);
             }
             later += length(cue)? - cue.seconds;
         }
         if said.next().is_some() {
-            return Ok(None);
+            return None;
         }
         if part > 0 {
             starts.chapters.push(start);
@@ -94,21 +96,7 @@ fn starts_of(
         at += seconds;
     }
     starts.end = at + later;
-    Ok(Some(starts))
-}
-
-/// The length of the speech `hash` in seconds. The form of its file is at [`SPEECH_START`].
-fn length(files: &Files, hash: &str) -> io::Result<f64> {
-    let wrong = || io::Error::other(format!("the speech {hash} is wrong"));
-    let mut file = files.read(&speech_file(hash))?.ok_or_else(wrong)?;
-    let mut head = [0; 12];
-    file.read_exact(&mut head)?;
-    let Some(size) = head.strip_prefix(SPEECH_START).and_then(|size| size.try_into().ok()) else {
-        return Err(wrong());
-    };
-    let clock = file.take(u32::from_le_bytes(size).into());
-    let SpeechClock { samples, .. } = serde_json::from_reader(io::BufReader::new(clock))?;
-    Ok(f64::from(samples) / f64::from(SAMPLE_RATE))
+    Some(starts)
 }
 
 #[cfg(test)]
@@ -143,19 +131,19 @@ mod tests {
         let cues: Vec<_> = cues.iter().collect();
         // Each cue has a predicted length of 1 s.
         let real = |cue: &BuildCue| {
-            Ok(match cue.sentences[0].plain.as_str() {
+            Some(match cue.sentences[0].plain.as_str() {
                 "title" => 1.5,
                 "x" => 0.75,
                 _ => 1.0,
             })
         };
-        let starts = starts_of(&video, &cues, real).unwrap().unwrap();
+        let starts = starts_of(&video, &cues, real).unwrap();
         let expected = Starts {
             chapters: vec![3.5, 13.25],
             sentences: vec![vec![5.5, 9.25], vec![15.25]],
             end: 23.0,
         };
         assert_eq!(starts, expected);
-        assert_eq!(starts_of(&video, &cues[..5], real).unwrap(), None);
+        assert_eq!(starts_of(&video, &cues[..5], real), None);
     }
 }

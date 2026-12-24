@@ -1,7 +1,15 @@
 // Running a project's chapters on the engine, for the commands and the web app's
 // in-browser build alike: reading one chapter and drawing it, with every failure turned into a
 // diagnostic at its chapter line (`run.ts` of aula-engine).
-import { currentEngine, currentRun, engine, runLexicon, runPart, type VideoPart } from "./run-engine.ts";
+import {
+  currentEngine,
+  currentRun,
+  engine,
+  runLexicon,
+  runPart,
+  type VideoPart,
+  writtenLexicon,
+} from "./run-engine.ts";
 import {
   type AulaChapter,
   type ChapterRun,
@@ -18,6 +26,7 @@ import {
   type SceneRun,
   weightNumber,
   type Weight,
+  walkTimeline,
 } from "./engine.ts";
 import { drawThumbnail, invalidThumbnail, isAulaThumbnail } from "./thumbnail.ts";
 import type { ResolvedVideo } from "./video.ts";
@@ -240,11 +249,13 @@ export function checkFonts(project: FontProject, options: ReadOptions): Diagnost
 
 /** The slot of a run of `project`: chapter `index` (from 1), or the title card (0) with the
  * project file as its file. Every run of a project has its slot from here, so `m.Image`, `embed`
- * and the fonts find their files by one rule in each chapter and on the title card. */
+ * and the fonts find their files by one rule in each chapter and on the title card. With `written`, the chapter
+ * is only drawn: it has the lexicon `written` of the engine, which reads no word and needs no G2P. */
 function projectSlot(
   project: Pick<ResolvedVideo, "chapters" | "theme" | "call" | "language">,
   index: number,
   host: Host,
+  written: boolean,
 ): ChapterSlot {
   const chapter = index === 0 ? undefined : project.chapters[index - 1];
   const frame = definedAt(chapter ?? project, host);
@@ -256,7 +267,7 @@ function projectSlot(
     file: host.name(frame.file) ?? frame.file,
     frames: (e) => host.frames(e),
     language: project.language,
-    lexicon: chapter == null ? undefined : runLexicon(project),
+    lexicon: chapter == null ? undefined : written ? writtenLexicon() : runLexicon(project),
     asset: (file, used, use) => resolveAsset(currentRun().capabilities, place, file, used, use),
     assetName: (file) => assetName(host, file),
   };
@@ -292,7 +303,7 @@ export function readChapter(
   const host = options.host ?? stackHost(currentRun().capabilities);
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
-  const slot = projectSlot(project, index, host);
+  const slot = projectSlot(project, index, host, false);
   const run = withProjectFonts(project, host, () =>
     attempt(slot.source, host, chapterPart(project, index), () => readTimeline(chapter, slot)),
   );
@@ -318,7 +329,7 @@ export function checkChapter(
   const host = options.host ?? stackHost(currentRun().capabilities);
   const { theme } = project;
   if (index === 0) {
-    const slot = projectSlot(project, 0, host);
+    const slot = projectSlot(project, 0, host, false);
     const at = placeOf(project, host);
     return withProjectFonts(project, host, () =>
       attempt(slot.source, host, chapterPart(project, 0), () => checkTitleCard(project.title, theme, slot, at)),
@@ -326,7 +337,7 @@ export function checkChapter(
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
-  const slot = projectSlot(project, index, host);
+  const slot = projectSlot(project, index, host, false);
   return withProjectFonts(project, host, () =>
     attempt(slot.source, host, chapterPart(project, index), () =>
       checkTimeline(chapter, theme, slot, (p) => host.exists(p), options.text),
@@ -451,7 +462,7 @@ export function renderThumbnail(
   // The thumbnail runs as the title card of a video with no chapter, at the `AulaThumbnail` call:
   // its files (`m.Image`) are found from its module, and the fonts are those of the theme.
   const project = { theme: video.theme, language: video.language, call: thumbnail.call, chapters: [] };
-  const slot = projectSlot(project, 0, host);
+  const slot = projectSlot(project, 0, host, false);
   return withProjectFonts(project, host, () =>
     attempt(slot.source, host, { id: video.id, part: "thumbnail", where: `video ${video.id}, thumbnail` }, () => ({
       ...drawThumbnail(thumbnail, video.theme, slot),
@@ -476,6 +487,35 @@ export interface RenderOptions extends ReadOptions {
   /** Record every look and every key, and no description of an animation (default `false`).
    * Only the tests that compare the frames against this recording turn it on. */
   oracle?: boolean | undefined | null;
+  /** Only draw (default `false`): no rule of the theme runs, and no word gets a reading, so it needs no G2P. The
+   * player draws so: its narration has the words to speak. */
+  drawOnly?: boolean | undefined | null;
+}
+
+/** `project` with no rule of its theme. */
+const unruled = <P extends Pick<ResolvedVideo, "theme">>(project: P): P => ({
+  ...project,
+  theme: { ...project.theme, rules: {} },
+});
+
+/** Runs the moves of chapter `index` (0 is the title card) of `project` with no clock and no frames, so that the
+ * host sees the files that they ask for. It only draws, as `drawOnly` of `RenderOptions`. */
+export function walkChapter(
+  project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "call" | "language">,
+  index: number,
+  options: ReadOptions,
+): ChapterResult<{ diagnostics: Diagnostic[] }> {
+  if (index === 0) return checkChapter(unruled(project), 0, options);
+  const host = options.host ?? stackHost(currentRun().capabilities);
+  const chapter = chapterOf(project, index);
+  if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
+  const slot = projectSlot(project, index, host, true);
+  return withProjectFonts(project, host, () =>
+    attempt(slot.source, host, chapterPart(project, index), () => {
+      walkTimeline(chapter, project.theme, slot);
+      return { diagnostics: [] };
+    }),
+  );
 }
 
 /** Draws chapter `index` (0 is the title card) of `project` on its narration: its scene, its
@@ -487,7 +527,8 @@ export function renderChapter(
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {
   const host = options.host ?? stackHost(currentRun().capabilities);
-  const { theme } = project;
+  const drawOnly = options.drawOnly ?? false;
+  const { theme } = drawOnly ? unruled(project) : project;
   const notice = currentEngine().site.runNotice(options.voice, noticeText(theme.picture.notice));
   const drawing = {
     narration: options.narration,
@@ -498,7 +539,7 @@ export function renderChapter(
     count: project.chapters.length + 1,
   };
   if (index === 0) {
-    const slot = projectSlot(project, 0, host);
+    const slot = projectSlot(project, 0, host, false);
     const at = placeOf(project, host);
     return withProjectFonts(project, host, () =>
       attempt(slot.source, host, chapterPart(project, 0), () => drawTitle(project.title, theme, slot, at, drawing)),
@@ -506,7 +547,7 @@ export function renderChapter(
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
-  const slot = projectSlot(project, index, host);
+  const slot = projectSlot(project, index, host, drawOnly);
   return withProjectFonts(project, host, () =>
     attempt(slot.source, host, chapterPart(project, index), () => drawTimeline(chapter, theme, slot, drawing)),
   );

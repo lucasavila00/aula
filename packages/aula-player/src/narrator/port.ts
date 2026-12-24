@@ -4,6 +4,8 @@
 // the host. An error of the narrator stops the app: the port's listener throws it to the error handler of
 // the build's worker, which gives it to the page.
 
+import { fault } from "aula-engine";
+import { readVideoTimes } from "aula-engine/contract";
 import type { VoiceLike } from "aula-project";
 import { ForeignError } from "aula-ui/crash";
 
@@ -43,6 +45,14 @@ export function portNarrator(port: MessagePort, workers: NarratorWorkers): Voice
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a port's postMessage has no target origin
       port.postMessage(of(id));
     });
+  /** The bytes that answer the request of `of`, a file of the prepared speech; null when the build no longer needs
+   * it. */
+  const file = async (of: (id: number) => NarratorRequest): Promise<Uint8Array | null | undefined> => {
+    const answer = await ask(of);
+    if (answer.kind === "dropped") return null;
+    if (answer.kind !== "bytes") throw new Error(`the narrator answered ${answer.kind} to a read`);
+    return answer.bytes;
+  };
   return {
     workers: (family) => (family === "phonon" ? workers.phonon : workers.aulaVoice),
     speak: async (sentence, language, voice) => {
@@ -51,11 +61,12 @@ export function portNarrator(port: MessagePort, workers: NarratorWorkers): Voice
       if (answer.kind !== "speech") throw new Error(`the narrator answered ${answer.kind} to a speech`);
       return answer.speech;
     },
-    read: async (hash, voice) => {
-      const answer = await ask((id) => ({ kind: "read", id, voice, hash }));
-      if (answer.kind === "dropped") return null;
-      if (answer.kind !== "bytes") throw new Error(`the narrator answered ${answer.kind} to a read`);
-      return answer.bytes;
+    read: (hash, voice) => file((id) => ({ kind: "read", id, voice, hash })),
+    times: async (video, voice) => {
+      const bytes = await file((id) => ({ kind: "times", id, voice, video }));
+      if (bytes == null) return null;
+      const times = readVideoTimes(new TextDecoder().decode(bytes));
+      return "refused" in times ? fault(`${video}: ${times.refused}`, "build the site again") : times.value;
     },
   };
 }

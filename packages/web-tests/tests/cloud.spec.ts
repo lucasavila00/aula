@@ -94,12 +94,17 @@ const VOICE = { id: "phonon/hugh", name: "Hugh" } as const;
 /** The voice of aula, which `aula narrate` speaks with no speech server. */
 const GEORGE = { id: "aula/george", name: "George" } as const;
 
+/** The name of a file of the speech. */
+const NAME = expect.stringMatching(/^[0-9a-f]{64}$/);
+
 /** The host data (`aula-host.json`) of each site of the install, on both routes. */
 const HOST_DATA = {
   app: APP,
   cdn: "/aula-cdn/",
   narration: {
-    videos: expect.objectContaining({ "two-columns": { narrator: VOICE.id, preNarrators: [VOICE.id] } }),
+    videos: expect.objectContaining({
+      "two-columns": { narrator: VOICE.id, preNarrators: [VOICE.id], times: { [VOICE.id]: NAME } },
+    }),
     speechFolder: "aula-speech/",
   },
 };
@@ -1417,7 +1422,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const { page: videoPage, get } = await sitePage(link, session);
     const host: unknown = JSON.parse(await get(new URL("../aula-host.json", videoPage).href));
     expect(host).toMatchObject({
-      narration: { videos: { "two-columns": { narrator: GEORGE.id, preNarrators: [GEORGE.id] } } },
+      narration: {
+        videos: { "two-columns": { narrator: GEORGE.id, preNarrators: [GEORGE.id], times: { [GEORGE.id]: NAME } } },
+      },
     });
     await page.goto(link);
     const full = page.frameLocator("iframe");

@@ -34,6 +34,7 @@ import {
   localVideos,
   type ModulesCapability,
   openBundle,
+  paragraphsOf,
   type StageCapability,
   thumbnailModule,
   thumbnailScene,
@@ -112,7 +113,7 @@ export function buildHost(
   const stills = async (name: string, chapter: number): Promise<ChapterStills | null | undefined> => {
     const project = await loadedProject(name, "stills");
     if (project == null) return null;
-    const script = await (project.readScript?.() ?? project.script());
+    const script = project.script();
     if (script._tag === "Left") return null;
     await project.readChapter?.(chapter + 1);
     const drawn = project.render(
@@ -194,10 +195,9 @@ export function buildHost(
    * its alt text, whether it has an `embed`, and its text scene (the engine shapes its words,
    * centred for the band). The title card (chapter 0) has only its card frame. */
   const slides = async (name: string, chapter: number): Promise<DrawnSlides | null | undefined> => {
-    const engine = await getEngineMemoized(capabilities);
     const project = await loadedProject(name, "slides");
     if (project == null) return null;
-    const script = await (project.readScript?.() ?? project.script());
+    const script = project.script();
     if (script._tag === "Left") return null;
     await project.readChapter?.(chapter);
     const drawn = project.render(
@@ -217,13 +217,9 @@ export function buildHost(
       embeds: paragraphs.map((p) => p.hasEmbed),
     };
     if (chapter === 0) return { ...views, texts: [] };
-    const texts = project.texts();
-    if (texts._tag === "Left") return null;
-    const text = texts.right[chapter - 1];
-    if (text == null) return null;
     return {
       ...views,
-      texts: engine.engine.paragraphTexts(text).map((paragraph) => {
+      texts: (paragraphsOf(script.right.script)[chapter] ?? []).map((paragraph) => {
         const laid = project.slideText?.(paragraph);
         return laid == null
           ? null

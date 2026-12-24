@@ -101,6 +101,7 @@ async function webAudio(project: Parameters<typeof localProject>[1], files: Host
       clock: fakeClock(() => 0),
       voice: {
         read: unread,
+        times: unread,
         speak: (sentence) => Promise.resolve(speak(sentence)),
         workers: () => 1,
       },

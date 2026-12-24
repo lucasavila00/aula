@@ -4537,6 +4537,20 @@ export function checkTimeline(
   };
 }
 
+/** Runs the moves of a chapter in list order, with no clock, no narration and no rule: the host sees the files that
+ * they ask for. A chapter error is thrown. */
+export function walkTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSlot): void {
+  const items = timelineOf(chapter, slot);
+  const handle = ofRun(
+    engine().Chapter.orderPass(slot.number, slot.count + 1, theme.picture.background, slot.language, slot.lexicon),
+  );
+  const heading = { title: chapter.heading, chapter: slot.number, count: slot.count, theme };
+  write(handle, chapter, items, slot, Scene.of(handle, slot), () => {
+    playCard(handle, slot, placeIn(chapter.call, slot), heading, noticeText(theme.picture.notice));
+  });
+  handle.finish();
+}
+
 /** Checks chapter 0: the card of the project `title`, with no clock. `slot` is the slot of the
  * project file, and `at` the place of its `AulaVideo` call. */
 export function checkTitleCard(
@@ -4596,24 +4610,29 @@ export interface ChapterRun {
   pace: Pace | undefined | null;
 }
 
+/** The findings of the rules of the theme on the narrator's clock, for a chapter with the facts `chapter`. */
+function timedRules(
+  handle: RawChapter,
+  theme: Pick<Theme, "rules">,
+  pace: Pace | null | undefined,
+  language: NarrationLanguage,
+  chapter: ChapterFacts | null | undefined,
+): Diagnostic[] {
+  const facts = chapter == null ? undefined : { ...chapter, pace, timed: handle.timedParagraphs() };
+  return timedFindings(theme.rules, handle.timedMoves(), facts, language);
+}
+
 function finished(
   handle: RawChapter,
   theme: Pick<Theme, "rules">,
   files: readonly Diagnostic[],
   language: NarrationLanguage,
-  chapter?: ChapterFacts | null | undefined,
+  /** The facts of the chapter for the rules: none for the title card. */
+  facts: () => ChapterFacts | null | undefined,
 ): ChapterRun {
   handle.finish();
   const pace = handle.pace();
-  const timed =
-    Object.keys(theme.rules).length === 0
-      ? []
-      : timedFindings(
-          theme.rules,
-          handle.timedMoves(),
-          chapter == null ? undefined : { ...chapter, pace, timed: handle.timedParagraphs() },
-          language,
-        );
+  const timed = Object.keys(theme.rules).length === 0 ? [] : timedRules(handle, theme, pace, language, facts());
   return {
     diagnostics: [...files, ...handle.problems(), ...handle.report(), ...timed],
     scene: handle.sceneBytes(),
@@ -4647,13 +4666,8 @@ export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
   const files = write(handle, chapter, items, slot, scene, () => {
     playCard(handle, slot, placeIn(chapter.call, slot), heading, drawing.notice);
   });
-  return finished(
-    handle,
-    theme,
-    files,
-    slot.language,
-    chapterFacts(handle.text(), slot, () => true),
-  );
+  // Only the rules read the text: a player draws with no rule and with the lexicon `written`, which has no text.
+  return finished(handle, theme, files, slot.language, () => chapterFacts(handle.text(), slot, () => true));
 }
 
 /** Draws chapter 0: the card of the project `title` while the title is spoken. `slot` is the
@@ -4674,7 +4688,7 @@ export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Lo
     ),
   );
   playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme }, drawing.notice);
-  return finished(handle, theme, [], slot.language, undefined);
+  return finished(handle, theme, [], slot.language, () => undefined);
 }
 
 /** One leaf of one frame of a scene, in frame units, y up. */

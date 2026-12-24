@@ -84,6 +84,7 @@ async function build() {
       clock: fakeClock(() => 0),
       voice: {
         read: unread,
+        times: unread,
         speak: (sentence) => {
           asked.push(sentence.plain);
           return Promise.resolve(speak(sentence));

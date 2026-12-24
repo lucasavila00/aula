@@ -48,6 +48,13 @@ impl GuestProjectLexicon for LexiconRes {
         })
     }
 
+    fn written() -> crate::bindings::exports::aula::engine::engine::ProjectLexicon {
+        crate::bindings::exports::aula::engine::engine::ProjectLexicon::new(LexiconRes {
+            project: Rc::new(crate::lexicon::Project::written()),
+            problems: Vec::new(),
+        })
+    }
+
     fn problems(&self, at: Location) -> Vec<Diagnostic> {
         let at = place(&at);
         self.problems
@@ -441,13 +448,24 @@ impl GuestChapter for ChapterRes {
         crate::close_run();
     }
 
-    fn text(&self) -> ChapterText {
-        wit_text(self.inner.borrow().text())
+    fn text(&self) -> Result<ChapterText, Diagnostic> {
+        if self.lexicon.is_written() {
+            return Err(crate::convert::err_code(
+                "the chapter is only drawn: it has no text to speak".to_string(),
+                Some("read the saved script of the video"),
+                "written-lexicon",
+            ));
+        }
+        Ok(wit_text(self.inner.borrow().text()))
     }
 
-    /// The text problems, and the sentence limits of each text (`text_limits`).
+    /// The text problems, and the sentence limits of each text (`text_limits`): not those of a chapter that is
+    /// only drawn, which does not have the words to speak.
     fn problems(&self) -> Vec<Diagnostic> {
         let inner = self.inner.borrow();
+        if self.lexicon.is_written() {
+            return inner.problems().iter().map(diagnostic).collect();
+        }
         let limits = crate::text::text_limits(inner.text(), self.front_end);
         inner.problems().iter().chain(&limits).map(diagnostic).collect()
     }

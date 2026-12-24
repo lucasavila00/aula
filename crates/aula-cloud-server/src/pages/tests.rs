@@ -202,7 +202,7 @@ impl Install {
         });
         let result = json!({
             "state": "passed", "site": site, "videos": ["bonds"],
-            "narrators": { "bonds": { "narrator": "nova", "preNarrators": ["nova", "dora"] } },
+            "narrators": { "bonds": { "narrator": "nova", "preNarrators": ["nova", "dora"], "times": { "nova": "a1", "dora": "b2" } } },
             "snapshot": { "aula": "1.9.0", "videos": [
                 { "id": "bonds", "title": "Bonds", "head": "h", "titleSeconds": 2.5, "chapters": chapters },
             ] },

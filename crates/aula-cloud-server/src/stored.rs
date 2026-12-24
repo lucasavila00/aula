@@ -92,7 +92,7 @@ impl Said {
 impl<'a> SaidVideo<'a> {
     /// The times of its first narrator.
     pub fn starts(self) -> &'a Starts {
-        // `speech::picks` refuses a video that does not prepare its first narrator.
+        // `speech::check` refuses a video that does not prepare its first narrator.
         &self.voices[self.narrator]
     }
 }

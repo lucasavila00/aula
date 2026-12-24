@@ -264,10 +264,11 @@ pub fn video(chapters: &[Timed], fps: f64) -> Video {
             Timed::Estimate(n) => Clock { rate: n.sample_rate, fps: FPS },
         };
         let length = match chapter {
-            Timed::Drawn(t) => t.samples,
-            Timed::Estimate(n) => n.end_frame,
+            Timed::Drawn(t) => clock.of(&own, t.samples),
+            // As a drawn chapter: a narration with the real times then has the same length before the drawing.
+            Timed::Estimate(n) => whole(clock.of(&own, n.end_frame), clock.rate),
         };
-        let end = start + clock.of(&own, length);
+        let end = start + length;
         let (first, next) = (clock.frame(start), clock.frame(end));
         let (frames, cues, clips) = match chapter {
             Timed::Drawn(t) => {

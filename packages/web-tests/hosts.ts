@@ -52,6 +52,9 @@ export const SITE_WEIGHTS = await siteUrlOf(bag, ENGLISH_WEIGHTS);
 /** The files of the English G2P. */
 export const ENGLISH_G2P = CATALOG.textModels.filter((one) => one.language === "en").flatMap((one) => one.files);
 
+/** Whether `path` is the model file of the English G2P. The page reads it when a worker first reads text. */
+export const isG2pFile = (path: string): boolean => /\/g2p_en-[0-9a-f]{8}\.safetensors$/.test(path);
+
 const SITE_URLS = new Map<string, string>([[ENGLISH_WEIGHTS.sha256, SITE_WEIGHTS]]);
 for (const file of [...ENGLISH_G2P, ...CATALOG.voices.flatMap((voice) => voice.files)])
   SITE_URLS.set(file.sha256, await siteUrlOf(bag, file));

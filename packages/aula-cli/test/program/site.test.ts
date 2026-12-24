@@ -83,6 +83,7 @@ export default AulaLibrary({
         "one/index.html",
         "one/media/kit/brand/logo.svg",
         "one/media/other-kit/logo.svg",
+        "one/script.json",
         "one/slides/index.html",
         "site.json",
         "two/article/index.html",
@@ -90,6 +91,7 @@ export default AulaLibrary({
         "two/index.html",
         "two/media/kit/brand/logo.svg",
         "two/media/other-kit/logo.svg",
+        "two/script.json",
         "two/slides/index.html",
       ]
     `);

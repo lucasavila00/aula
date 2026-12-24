@@ -22,7 +22,7 @@ import {
   type RunStorageCapability,
   type TexCapability,
 } from "aula-engine";
-import type { Pauses } from "./video-types.ts";
+import { readVideoScript, type VideoScript } from "aula-engine/contract";
 import type { Formulas } from "aula-engine/site";
 import { plainFrames } from "aula-video";
 
@@ -60,12 +60,13 @@ export interface RepositoryFiles {
 /** The bundle of a video as `openBundle` reads it. */
 export interface OpenedBundle {
   formulas: Formulas;
+  script: () => Promise<VideoScript>;
   entry: string;
   bytes: (path: string) => Promise<Uint8Array | null | undefined>;
 }
 
 /** The bundle of the video `id` of `site`, as the engine reads its manifest: the parts that draw a
- * formula, the path of its entry file from the site root, and the bytes of a file that a scene imports, by its path from the
+ * formula, its narration script, the path of its entry file from the site root, and the bytes of a file that a scene imports, by its path from the
  * repository (a clip of an `embed`, a picture of `m.Image`, a font file), null when the bundle has
  * no such file. A Left is the error of a manifest that this player does not read. */
 export async function openBundle(
@@ -84,6 +85,11 @@ export async function openBundle(
     _tag: "Right",
     right: {
       formulas: read.right.formulas,
+      script: async () => {
+        const file = await capabilities.repository.file(id, read.right.script);
+        const script = readVideoScript(new TextDecoder().decode(file));
+        return "refused" in script ? fault(`${id}: ${script.refused}`, "build the site again") : script.value;
+      },
       entry: `${listed.bundle}${read.right.entry}`,
       bytes: async (path) => {
         const file = media.get(path);
@@ -147,10 +153,9 @@ export async function listedRepository(
     capabilities.stage("project");
     return { ids: [], project: () => null };
   }
-  // The script comes first, so the first request to the narrator goes at once: `readScript` runs
-  // it, reads the clips that the `embed` items asked for, and runs it again only while a clip is
-  // missing. A chapter reads its pictures (`m.Image`: a move makes them) just before it is drawn
-  // (`readChapter` runs its moves with no clock). A path that was read is not asked for again.
+  // A chapter reads its clips (`embed`) and its pictures (`m.Image`: a move makes them) just before it
+  // is drawn: `readChapter` runs its moves with no clock, and again while a file is missing. A path that
+  // was read is not asked for again.
   const opened = lazies.keyed(async (id: string): Promise<Either<Diagnostic[], LocalVideo>> => {
     const bundle = await openBundle(capabilities, site, id);
     if (bundle._tag === "Left") {
@@ -161,12 +166,15 @@ export async function listedRepository(
     if (bundle.right.formulas.chapters) await getTexMemoized(capabilities);
     const { media, read } = fileReader(bundle.right);
     const host = bundledRepositoryHost(await plainFrames(capabilities), media);
-    const loaded = await loadBuiltVideos(capabilities, bundle.right, host, capabilities.modules);
+    const [loaded, script] = await Promise.all([
+      loadBuiltVideos(capabilities, bundle.right, host, capabilities.modules),
+      bundle.right.script(),
+    ]);
     capabilities.stage("project");
     if (loaded._tag === "Left") return loaded;
     const video: LazyVideo =
       loaded.right.videos.find((one) => one.id === id) ?? fault(`the bundle of the video ${id} does not have it`);
-    const loadedProject = await loadProject(capabilities, video, host);
+    const loadedProject = await loadProject(capabilities, video, host, script);
     if (loadedProject._tag === "Left") return loadedProject;
     const one = loadedProject.right;
     const walked = new Set<number>();
@@ -174,7 +182,6 @@ export async function listedRepository(
       _tag: "Right",
       right: {
         ...one,
-        readScript: (pauses?: Pauses | null | undefined) => read(() => one.script(pauses)),
         readChapter: async (index: number): Promise<void> => {
           if (walked.has(index)) return;
           await read(() => one.walk?.(index));

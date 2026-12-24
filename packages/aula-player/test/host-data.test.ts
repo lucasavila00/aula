@@ -12,7 +12,9 @@ const HOST = {
   app: "https://videos.example",
   cdn: "/aula-cdn/",
   narration: {
-    videos: { "two-columns": { narrator: "phonon/zoey", preNarrators: ["phonon/zoey"] } },
+    videos: {
+      "two-columns": { narrator: "phonon/zoey", preNarrators: ["phonon/zoey"], times: { "phonon/zoey": "a1" } },
+    },
     speechFolder: "aula-speech/",
   },
 };
@@ -71,8 +73,8 @@ test("a video with one pre-narrator offers only that voice; with two, only these
   const narration = {
     ...HOST.narration,
     videos: {
-      intro: { narrator: george, preNarrators: [george, george] },
-      "two-columns": { narrator: "phonon/zoey", preNarrators: ["phonon/zoey", george] },
+      intro: { narrator: george, preNarrators: [george, george], times: {} },
+      "two-columns": { narrator: "phonon/zoey", preNarrators: ["phonon/zoey", george], times: {} },
     },
   };
   expect(offeredNarrators(narration, "intro")).toEqual({ initial: george, prepared: [george] });

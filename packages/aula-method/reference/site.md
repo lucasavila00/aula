@@ -101,6 +101,7 @@ The bundle of a video has these files:
 | Path                                | What it has                                                                                                                                                |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `<video>/aula-bundle-<hash>.json`   | The manifest of the video. The site list gives its name.                                                                                                   |
+| `<video>/script-<hash>.json`        | The narration script: the text of each paragraph, with the reading of each word. The player speaks and shows it, and does not make it again.                |
 | `<video>/code/<name>-<hash>.js`     | The code of the video, and a module for each package that the player gives it.                                                                             |
 | `<video>/code/<name>.js-<hash>.map` | The source map of a code file.                                                                                                                             |
 | `<video>/media/<path>-<hash>.<ext>` | The files that the code of the video imports: pictures, clips and fonts. `<path>` is the path in the repository. The manifest gives the file of each path. |
@@ -136,5 +137,5 @@ The weight file of the narrator's aula voice (aula-voice, about 20 MB, Apache-2.
 - The page of a plain `aula build` downloads them from aula's CDN.
 - `aula build --copy-cdn` copies them into `aula-cdn/<key>`: the default aula voice of the repository's language, the voices in `bundle.voices` of `aula.json` (including their aula voices), the files of the G2P of the language, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the command, but not with `--pre-narrate`.
 - The page keeps each file in Cache Storage and checks its SHA-256. A page that is not a secure context (http on a LAN address) has no Cache Storage and does not check the SHA-256.
-- Each page that plays a video downloads the G2P of the language. Only a page that speaks downloads the weight file: a page of `aula build --pre-narrate` has the speech. A failed download stops the app. There is no fallback voice.
+- Only a page that speaks downloads the G2P of the language and the weight file. The G2P loads when the voice first speaks. A page of `aula build --pre-narrate` has the speech, and downloads none of the two. A failed download stops the app. There is no fallback voice.
 - A page loads MathJax (1.7 MB, in the files of the player) only for a video or a thumbnail with a formula (`m.MathTex`, `m.Tex` and what uses them). `aula build` runs each chapter and thumbnail to find the formulas.

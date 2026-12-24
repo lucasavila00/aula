@@ -171,11 +171,6 @@ function setup(options: {
       if (name === "demo") events.push("script");
       return { _tag: "Right", right: { script: cues().map((c) => [...c]) } };
     },
-    texts: () => ({ _tag: "Right", right: [] }),
-    readScript: () => {
-      if (name === "demo") events.push("read script");
-      return Promise.resolve({ _tag: "Right", right: { script: cues().map((c) => [...c]) } });
-    },
     readChapter: (index) => {
       if (name === "demo") events.push(`read chapter ${String(index)}`);
       return Promise.resolve();
@@ -245,6 +240,7 @@ function setup(options: {
     voice: {
       workers: () => options.workers ?? 1,
       read: () => Promise.reject(new Error("the voices are not prepared")),
+      times: () => Promise.reject(new Error("the voices are not prepared")),
       speak: async ({ words, plain: text }, _language, voice) => {
         voices.push(`speak ${voice}`);
         events.push(`speak ${text}`);
@@ -381,10 +377,11 @@ const heard = (state: BuildState, index: number): boolean[] => {
   });
 };
 
-/** The engine's estimate of chapter `i`, in seconds. */
+/** The engine's estimate of chapter `i`, in seconds: whole frames, as a drawn chapter has. */
 const estimate = (i: number): number => {
   const e = estimateNarration(tested, SCRIPT[i] ?? [], "en");
-  return e.endFrame / e.sampleRate;
+  const { fps } = getEngine(tested).catalog;
+  return Math.ceil((e.endFrame / e.sampleRate) * fps) / fps;
 };
 
 /** The texts of the first three chapters: the window at 0:00 (chapter 3 starts at 308 s). */
@@ -487,7 +484,7 @@ describe("the app's build", () => {
     hold("A one.");
     watch("demo");
     await settle();
-    expect(events).toEqual(["read script", "speak Title.", "read chapter 0", "render 0", "speak One.", "speak A one."]);
+    expect(events).toEqual(["script", "speak Title.", "read chapter 0", "render 0", "speak One.", "speak A one."]);
   });
 
   test("a chapter reads its files once, just before its drawing", async () => {
@@ -497,7 +494,7 @@ describe("the app's build", () => {
     await settle();
     const reads = events.filter((e) => e.startsWith("read chapter") || e.startsWith("render"));
     expect(reads).toEqual(["read chapter 0", "render 0", "read chapter 1", "render 1", "read chapter 2", "render 2"]);
-    expect(events.filter((e) => e === "script" || e === "read script")).toEqual(["read script"]);
+    expect(events.filter((e) => e === "script")).toEqual(["script"]);
   });
 
   test("a chapter is published with its drawing when each of its cues has its speech, with the places of its cues", async () => {
@@ -845,6 +842,7 @@ describe("the app's build", () => {
         clock: fakeClock(() => 0),
         voice: {
           read: () => Promise.reject(new Error("no voice")),
+          times: () => Promise.reject(new Error("no voice")),
           speak: () => Promise.reject(new Error("no voice")),
           workers: () => 1,
         },

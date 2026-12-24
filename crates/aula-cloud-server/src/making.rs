@@ -35,7 +35,7 @@ pub async fn make(
     steps.add(&report.steps);
     *warnings = report.warnings;
     let site = report.result?;
-    let narrators = speech::picks(&site.metadata, &server.settings.language).map_err(failed)?;
+    speech::check(&site.metadata, &server.settings.language).map_err(failed)?;
     let speech = site.speech()?;
 
     steps.next("hosted files");
@@ -66,7 +66,9 @@ pub async fn make(
     }
     let (files, metadata) = (server.files.clone(), site.metadata);
     let said = spawn_blocking(move || -> io::Result<_> {
-        let starts = starts(&files, &metadata)?;
+        let times = speech::times(&files, &metadata)?;
+        let narrators = speech::picks(&files, &metadata, &times)?;
+        let starts = starts(&metadata, &times)?;
         let videos = metadata.videos.into_iter().map(|video| video.id).collect();
         Ok((videos, Said { narrators, snapshot: metadata.snapshot, starts }))
     });
@@ -74,9 +76,9 @@ pub async fn make(
     Ok(End::Passed { site: id, videos, said })
 }
 
-/// The key of the file of the speech `hash`.
-pub fn speech_file(hash: &str) -> String {
-    format!("{SPEECH_FOLDER}{hash}")
+/// The key of a file of the speech: the speech `name` of a sentence, or the times `name` of a video by a voice.
+pub fn speech_file(name: &str) -> String {
+    format!("{SPEECH_FOLDER}{name}")
 }
 
 /// Keeps the pictures and the site of a build. It blocks its thread.

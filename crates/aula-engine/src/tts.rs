@@ -12,9 +12,9 @@ use aula_voice_tts::{Engine, G2p, Options, SAMPLE_RATE};
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::LexiconEntry;
 use crate::bindings::exports::aula::engine::tts::{
-    CueSpeech, CueTime, CueTiming, Encoding, Guest, GuestTtsModel, MissingSpeech, NoSpeech,
-    Sentence, SentenceSpeech, SentenceTime, SpeakOptions, SpokenTime, TokenBatch, TtsModel,
-    TtsOutput, WordPhonemes,
+    CueClock, CueSpeech, CueTime, CueTiming, Encoding, Guest, GuestTtsModel, MissingSpeech,
+    NoSpeech, Sentence, SentenceSpeech, SentenceTime, SpeakOptions, SpeechClock, SpokenTime,
+    TimesFile, TokenBatch, TtsModel, TtsOutput, WordPhonemes,
 };
 use crate::lexicon::FrontEnd;
 use crate::speech::{self, Readings};
@@ -151,6 +151,17 @@ impl Guest for Component {
             phonemes: notes,
         })
     }
+    fn join_clocks(sentences: Vec<SpeechClock>, pause: f64) -> CueClock {
+        let clocks: Vec<_> =
+            sentences.iter().map(|s| clock(s.samples as usize, &s.words)).collect();
+        let clock = pace::pace_cue(&clocks, pause, RATE);
+        CueClock {
+            samples: clock.samples as u32,
+            sample_rate: RATE,
+            words: places(clock.words),
+            sentences: places(clock.sentences),
+        }
+    }
     fn sentence_gap(pause: f64) -> f64 {
         pace::sentence_gap(pause, RATE) as f64 / RATE
     }
@@ -190,6 +201,14 @@ impl Guest for Component {
         cues: Vec<(String, Vec<Sentence>)>,
     ) -> Result<Vec<MissingSpeech>, Diagnostic> {
         run(|| crate::stored::site_speech(language, &pre_narrators, cues))
+    }
+    fn site_times(
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
+        pre_narrators: Vec<(String, Vec<String>)>,
+        cues: Vec<(String, Vec<Sentence>)>,
+        clocks: Vec<(String, SpeechClock)>,
+    ) -> Result<Vec<TimesFile>, Diagnostic> {
+        run(|| crate::stored::site_times(language, &pre_narrators, cues, clocks))
     }
     fn speech_bytes(speech: SentenceSpeech) -> Vec<u8> {
         crate::stored::bytes(&speech)

@@ -8,6 +8,7 @@ import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import type { ChapterText } from "./generated/interfaces/aula-engine-types.js";
+import type { VideoScript } from "./generated/contract.ts";
 import type { NarrationLanguage } from "./generated/site.ts";
 import type {
   Narration,
@@ -31,14 +32,15 @@ export function scriptMarkdown(
 
 /** The text of a video as Markdown (the article view makes it in the browser): its notice (null
  * for none) in a YAML front matter block, its `#` title, then per chapter its numbered `##`
- * heading and the written words of each paragraph. No pictures, no notes for the author. */
+ * heading and its paragraphs. `chapters` has the heading and the text of each paragraph of each
+ * chapter. No pictures, no notes for the author. */
 export function videoMarkdown(
   capabilities: Capabilities<RunStorageCapability>,
   title: string,
-  texts: readonly ChapterText[],
+  chapters: readonly [heading: string, paragraphs: string[]][],
   notice: string | null | undefined,
 ): string {
-  return getEngine(capabilities).engine.videoMarkdown(title, [...texts], notice == null ? undefined : notice);
+  return getEngine(capabilities).engine.videoMarkdown(title, [...chapters], notice == null ? undefined : notice);
 }
 
 /** The narration script, one list of cues for each chapter: the title card (the title), then
@@ -73,6 +75,36 @@ export function narrationScript(
     [...texts],
     paragraphPauseSeconds,
     sentencePauseSeconds,
+  );
+}
+
+/** The narration script `chapters` of a video (`narrationScript`) as the bundle of the video has it: with no
+ * pauses, which the viewer can change. */
+export const videoScript = (chapters: readonly ScriptCue[][]): VideoScript => ({
+  chapters: chapters.map((cues) =>
+    cues.map(({ kind, text, words, plain, sentences }) => ({ kind, text, words, plain, sentences: [...sentences] })),
+  ),
+});
+
+/** The narration script of a video from the file `script` of its bundle, with the pauses `pauses`: the cues of
+ * `narrationScript`, with no `place` and no `readers`. It needs no G2P. */
+export function savedScript(
+  capabilities: Capabilities<RunStorageCapability>,
+  script: VideoScript,
+  pauses: { readonly paragraphPauseSeconds: number; readonly sentencePauseSeconds: number },
+): ScriptCue[][] {
+  return getEngine(capabilities).engine.savedScript(
+    script.chapters.map((cues) =>
+      cues.map(({ kind, text, words, plain, sentences }) => ({
+        kind,
+        text,
+        words: [...words],
+        plain: [...plain],
+        sentences: new Uint32Array(sentences),
+      })),
+    ),
+    pauses.paragraphPauseSeconds,
+    pauses.sentencePauseSeconds,
   );
 }
 

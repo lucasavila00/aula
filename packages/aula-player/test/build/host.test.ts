@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
-import { getSamplerMemoized } from "aula-engine";
+import { getSamplerMemoized, videoScript } from "aula-engine";
+import type { VideoScript } from "aula-engine/contract";
 
 import { Capabilities } from "@beff/diy";
-import type { LoadFile } from "aula-project";
+import { bundledRepositoryHost, type LoadFile, loadBuiltVideos, loadProject } from "aula-project";
 
 import { type BuildWorkerCapabilities, type BuildWorkerIo, buildHost } from "../../src/build/host.ts";
 import { type NarratorWorkers, portNarrator } from "../../src/narrator/port.ts";
@@ -63,8 +64,20 @@ const nothingAsked = (): Asked => ({ questions: [], stages: [] });
 /** The workers of the narrator of a test: one of each. */
 const ONE_WORKER: NarratorWorkers = { aulaVoice: 1, phonon: 1 };
 
+/** The script file of the bundle of the video that `modules` gives, as `aula build` writes it. */
+async function scriptOf(modules: LoadFile): Promise<VideoScript> {
+  const host = bundledRepositoryHost(() => []);
+  const loaded = await loadBuiltVideos(tested, { entry: "code/site-abc.js" }, host, modules);
+  const [video] = loaded._tag === "Right" ? loaded.right.videos : [];
+  if (video == null) throw new Error("the modules have no video");
+  const project = await loadProject(tested, video, host);
+  const script = project._tag === "Right" ? project.right.script() : project;
+  if (script._tag === "Left") throw new Error("the video has no script");
+  return videoScript(script.right.script);
+}
+
 /** The bag of the build of a test: the engine of the tests, a clock that stands still, the files
- * of the page (the bundle of the video `demo`, `MANIFEST`, and no other file), the modules `modules`, the narrator at
+ * of the page (the bundle of the video `demo`: `MANIFEST` and its script, and no other file), the modules `modules`, the narrator at
  * the other end of `narrator` with `workers`, and no music. */
 function buildBag(
   modules: LoadFile,
@@ -83,11 +96,11 @@ function buildBag(
           videos: [{ id: "demo", bundle: "demo/", manifest: "aula-bundle-0a1b2c3d.json" }],
         });
       },
-      file: (_video, path) => {
+      file: async (_video, path) => {
         asked.questions.push(path);
-        return path === "aula-bundle-0a1b2c3d.json"
-          ? Promise.resolve(new TextEncoder().encode(MANIFEST))
-          : Promise.reject(new Error(`no ${path}`));
+        if (path === "aula-bundle-0a1b2c3d.json") return new TextEncoder().encode(MANIFEST);
+        if (path === "script.json") return new TextEncoder().encode(JSON.stringify(await scriptOf(modules)));
+        throw new Error(`no ${path}`);
       },
     },
     modules,

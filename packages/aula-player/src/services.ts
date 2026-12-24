@@ -208,6 +208,7 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
     narrator: {
       speak: (...request) => getPageNarratorMemoized(capabilities).speak(...request),
       read: (...request) => getPageNarratorMemoized(capabilities).read(...request),
+      times: (...request) => getPageNarratorMemoized(capabilities).times(...request),
     },
     page: {
       frame: (callback) => {

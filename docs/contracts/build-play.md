@@ -12,7 +12,7 @@ The metadata of a build has the contract number (`CONTRACT`), and a host accepts
 | ---------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
 | The host         | The program that builds the repository and serves the site. aula-cloud is a host.                            |                                               |
 | The player       | The web app in `aula-npm/` of a built site. It plays the videos.                                             |                                               |
-| `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters. The host and the player use the same hash. | `0a7f…`                                       |
+| `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters. The times of a video give it to the player. | `0a7f…`                                       |
 | `<site>`         | The URL of the root of a site. It ends with `/`.                                                             | `https://media.example.com/s/k3j…/`           |
 | `<key>`          | The key of a [CDN file](cdn.md).                                                                             | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<id>`           | The id of a video.                                                                                           | `first-week`                                  |
@@ -123,6 +123,19 @@ The CLI writes one speech to `out/<hash>` for each entry. A failed command or a 
 | The clock | A [`SpeechClock`](../../crates/aula-contract/src/lib.rs), serde JSON. The samples are 24,000 a second |
 | The rest | The samples, mono, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is multiplied by 32,767 and rounded. A reader divides by 32,767 |
 
+#### The times of a video
+
+After the narration step, the host makes one file for each video and each of its pre-narrators: a [`VideoTimes`](../../crates/aula-contract/src/lib.rs), serde JSON. It has each sentence of the video, in order: the name of its speech, its samples and the start of each word.
+
+```json
+{"sentences":[{"speech":"e17d8ff1…","samples":51234,"words":[0,4100,9800,14200]}]}
+```
+
+- `site_times` of `crates/aula-contract` makes it from the clocks of the speech files. aula-cloud and `aula build --pre-narrate` both call it.
+- The file has no pause: the viewer can change the pauses.
+- Its name is the SHA-256, in lowercase hexadecimal, of its bytes. The host stores and serves it as a speech, in the same folder.
+- `times` of a [`NarratorPick`](../../crates/aula-contract/src/lib.rs) gives the name of the file for each pre-narrator.
+
 #### In a site of `aula build`
 
 `aula build <out> --pre-narrate` makes the speech for its own site, with no host ([ADR 63](../adr/63-aula-build-and-aula-cloud-share-each-step.md)). It runs the same steps as a host, in one command:
@@ -133,6 +146,7 @@ The CLI writes one speech to `out/<hash>` for each entry. A failed command or a 
 | The voices | The computer speaks each one, so each must be a [live voice](voices.md#who-speaks-a-voice). |
 | The speech that the command keeps | The folder `aula-speech/` of its asset cache. The next build speaks only the new sentences. |
 | The speech of the site | `aula-speech/<hash>`, with the same bytes. The site has only the speech that its videos use. |
+| The times of each video | `aula-speech/<hash>`, as [a host has them](#the-times-of-a-video). |
 | The voices of each video | `narration` of the data of each page: a `HostNarration`, as in [the host data](#the-host-data-aula-hostjson). Its `speechFolder` is relative to the root of the site. |
 
 The site is still a site of a static host: it has no `aula-host.json`. `--pre-narrate` with `--json-metadata` is an error, because a host makes the speech of that site.
@@ -193,9 +207,18 @@ A player is [dynamic or prebuilt](../adr/64-a-player-is-dynamic-or-prebuilt.md).
 
 On a prebuilt page, a video with one pre-narrator always plays with it, and the settings menu has no **Narrator** row.
 
-The player takes the name and the description of each voice from the catalogue of its site. On a prebuilt page, both players fetch the speech from `speechFolder` followed by the hash. A dynamic page starts with the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
+The player takes the name and the description of each voice from the catalogue of its site. On a prebuilt page, both players fetch [the times](#the-times-of-a-video) of the video by the chosen voice, and then the speech, from `speechFolder` followed by the name. The times give the names of the speech and the length of the video, so the seek bar is correct before any audio loads. A dynamic page starts with the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
 
 The manifest of each video (`aula-bundle-<hash>.json`) says in `formulas` if its chapters and if its thumbnail draw a formula. A player loads MathJax (1.7 MB) only for a part that draws one.
+
+The manifest names in `script` the file of the narration script of the video: a [`VideoScript`](../../crates/aula-contract/src/lib.rs), serde JSON. It has each cue: its kind, its text, the words to speak and the start of each sentence. For example, this is a paragraph of the second chapter:
+
+```json
+{"chapters":[[…],[{"kind":"paragraph","text":"A bank owes deposits.","words":["A","bank","owes","deposits."],"plain":["A","bank","owes","deposits."],"sentences":[0]}]]}
+```
+
+- A player takes all the narration text from this file, for the speech, the captions, the article and the slides. It never makes the text again from the code of a chapter.
+- The words have the reading of each `pronounce` word and of each word of the lexicon. So a player needs the G2P (about 6 MB) only to speak, and a prebuilt player never loads it.
 
 ### What can change
 
@@ -212,7 +235,7 @@ The rule is also for [what the player needs of its page](#what-the-player-needs-
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `<site><path>`                                            | Each file of `dist/` but `aula-cdn/`, at its path. A path that is empty or ends with `/` gives its `index.html`. |
 | `<site>aula-host.json`                                    | The host data (`HostData`).                                                                                      |
-| The `narration.speechFolder` of the host data, then `<hash>` | The speech of one sentence.                                                                                   |
+| The `narration.speechFolder` of the host data, then `<hash>` | The speech of one sentence, or [the times](#the-times-of-a-video) of one video by one voice. |
 | The `cdn` of the host data, then `<key>`                  | One CDN file.                                                                                                    |
 
 The host can add a start to the URL of the page of a video:
@@ -242,7 +265,7 @@ The web app of aula-cloud makes this start from the `?at=` of a [video link](pub
 
 ### The host data: `aula-host.json`
 
-The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's pre-narrators. The player requests each speech by the hash defined in [the narration step](#the-narration-step).
+The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's pre-narrators. The player requests each speech by the name that [the times](#the-times-of-a-video) give.
 
 The file is a [`HostData`](../../crates/aula-contract/src/lib.rs), serde JSON.
 
