@@ -33,7 +33,7 @@ export const OPTIONS = {
   "--json": { about: "print the result as one JSON object" },
   "--json-metadata": {
     value: "<file>",
-    about: "build: write the metadata file of contract 2, with the snapshot, to <file>",
+    about: "build: write the metadata file for a host, with the snapshot, to <file>",
   },
   "--narrator-url": {
     value: "<url>",
@@ -76,7 +76,7 @@ export const OPTIONS = {
   },
   "--host-url": {
     value: "<url>",
-    about: "export: for a host (contract 2), the base URL that gives the prepared speech and keeps the chapter videos",
+    about: "export: for a host, the base URL that gives the prepared speech and keeps the chapter videos",
   },
   "--base": {
     value: "<path>",
@@ -165,7 +165,7 @@ export const COMMANDS = {
   },
   narrate: {
     arguments: [
-      { name: "<list.json>", about: "the missing speech of contract 2" },
+      { name: "<list.json>", about: "the missing speech of a host" },
       { name: "<folder>", about: "the output folder" },
     ],
     options: ["--narrator-url"],
@@ -178,7 +178,7 @@ export const COMMANDS = {
     options: ["--json-metadata", "--thumbnails", "--base", "--copy-cdn"],
     summary: "A website of the videos, as plain files for any static host.",
     description:
-      "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`python3 -m http.server --directory <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. The title is the title of the entry module. With --json-metadata <file>, it writes the metadata file of contract 2, with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",
+      "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`python3 -m http.server --directory <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. The title is the title of the entry module. With --json-metadata <file>, it writes the metadata file for a host, with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",
   },
   diff: {
     arguments: [

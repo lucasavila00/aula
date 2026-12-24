@@ -1,4 +1,4 @@
-// Contract 2. The build gives the text of each sentence. Only narrate makes speech.
+// The narration step of docs/contracts/build-play.md. The build gives the text of each sentence. Only narrate makes speech.
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
@@ -106,7 +106,7 @@ export async function listCues(
             if (time == null) return fault("the check passed a cue with no speech", "report it");
             cues.push({
               video: project.id,
-              chapter,
+              chapterNumber: chapter,
               seconds: time.samples / time.sampleRate,
               gap: tts.sentenceGap(cue.sentencePause),
               sentences: cueSentences(capabilities, cue),
@@ -136,7 +136,11 @@ export async function narrate(
   const json = parseJson(await capabilities.fs.readFile(file, "utf8"));
   if (json._tag === "Left") throw json.left;
   const parsed = Parsers.MissingSpeech.safeParse(json.right);
-  if (!parsed.success) return fault("invalid list of missing speech", "give the list of contract 2");
+  if (!parsed.success)
+    return fault(
+      "invalid list of missing speech",
+      "give a list of `MissingSpeech`: docs/contracts/build-play.md has its form",
+    );
   const missing = parsed.data;
   const { site, tts } = await getEngineMemoized(capabilities);
   const catalog = await getCatalogMemoized(capabilities);

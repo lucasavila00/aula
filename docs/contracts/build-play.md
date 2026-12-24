@@ -9,7 +9,7 @@ The host runs the CLI that the repository pins and serves the site it builds. Th
 
 Both releases must use the same contract number and support the features the video needs. For example, the host must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
 
-Each reader accepts only its own contract number (`CONTRACT`, currently `2`). The Rust types of [`crates/aula-contract`](../../crates/aula-contract) define the data below. The TypeScript of aula comes from them.
+Each reader accepts only its own contract number (`CONTRACT`, currently `3`). The Rust types of [`crates/aula-contract`](../../crates/aula-contract) define the data below. The TypeScript of aula comes from them.
 
 ## Terms
 
@@ -111,7 +111,7 @@ The CLI gives the host the cues of each video in `BuildBuilt.cues`, in the order
 interface BuildCue {
   video: string;
   /** The number of its chapter: the title card is 0, and the first chapter is 1. */
-  chapter: number;
+  chapterNumber: number;
   /** Its predicted length in seconds, with the default voice of the language. The times of the snapshot have this length. */
   seconds: number;
   /** The seconds of silence between two of its sentences: the pause of the theme, less the margins of the speech. */
@@ -145,7 +145,7 @@ interface SpeechKey {
 }
 ```
 
-The hash is SHA-256 in lowercase hex of the UTF-8 bytes of the canonical JSON of `key`. Sort the keys of each object in lexicographic order, as above. Write the numbers and strings as `JSON.stringify` does, with no extra space. The hash has no pause, position, setting or version of aula ([ADR 59](../adr/59-speech-is-one-sentence.md)).
+The hash is SHA-256 in lowercase hex of the UTF-8 bytes of `key` in canonical JSON ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)): the names of each object are in lexicographic order, as above, and there is no extra space. The hash has no pause, position, setting or version of aula ([ADR 59](../adr/59-speech-is-one-sentence.md)).
 
 The length of a cue with a voice is the sum of the lengths of its speeches, and `gap` between each two of them.
 
@@ -171,8 +171,8 @@ The CLI writes one speech to `out/<hash>` for each entry. A failed command or a 
 | --- | --- |
 | 8 | `aulaspk1` |
 | 4 | The length of the clock in bytes, little-endian |
-| The clock | JSON: `samples` is the length of the speech in samples at 24,000 a second, and `words` is the sample where each word starts |
-| The rest | The samples as 16-bit PCM, little-endian |
+| The clock | JSON: `samples` is the length of the speech in samples at 24,000 a second, and `words` is the sample where each word of `key.sentence.words` starts |
+| The rest | The samples, mono, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is multiplied by 32,767 and rounded. A reader divides by 32,767 |
 
 ### The MP4
 
@@ -204,7 +204,7 @@ type BuildMetadata = BuildBuilt | BuildFailed;
 
 /** The check found errors, or a thumbnail cannot be drawn. `dist/` can have files: ignore them. */
 interface BuildFailed {
-  contract: 2;
+  contract: 3;
   /** The version of the aula CLI that wrote the file. */
   aula: string;
   result: "failed";
@@ -218,7 +218,7 @@ interface BuildFailed {
 
 /** The check passed. The site is in dist/. */
 interface BuildBuilt {
-  contract: 2;
+  contract: 3;
   /** The version of the aula CLI that wrote the file. */
   aula: string;
   result: "built";
@@ -247,7 +247,7 @@ interface Finding {
   /** The id of the video. Null: a finding of the repository. */
   video: string | null;
   /** The number of the chapter; the title card is 0. Null: a finding of the video or of the repository. */
-  chapter: number | null;
+  chapterNumber: number | null;
   /** What is wrong. */
   message: string;
   /** How to fix it. */
@@ -363,8 +363,8 @@ The host can add a start to the URL of the page of a video:
 
 | Query | Where the full player starts |
 | --- | --- |
-| `?chapter=3&sentence=2` | At the start of sentence 2 of chapter 3 |
-| `?chapter=3` | At the start of chapter 3 |
+| `?chapterNumber=3&sentence=2` | At the start of sentence 2 of chapter 3 |
+| `?chapterNumber=3` | At the start of chapter 3 |
 
 - The numbers are those of [`aula-go`](#the-messages-of-a-player-in-a-frame): the first chapter is 1, and the first sentence of a chapter is 1.
 - The video starts at that sentence with each narrator. It is paused.
@@ -380,7 +380,7 @@ The host gives the player the voices of each video ID. The initial `narrator` mu
 ```ts
 interface HostData {
   /** The contract that the host follows. */
-  contract: 2;
+  contract: 3;
   /** The app origin: the origin of the page that shows the full player in a frame. */
   app: string;
   /** The base URL of the CDN files. The URL of a file is `cdn` and then its key. Ends with "/". */
@@ -403,7 +403,7 @@ The host supplies the lite player with `LiteStart` as JSON in `<script id="aula-
 ```ts
 interface LiteStart {
   /** The contract that the host follows. */
-  contract: 2;
+  contract: 3;
   /** The root of the site: an absolute URL that ends with "/". */
   site: string;
   /** The id of the video. */
@@ -435,7 +435,7 @@ type PlayerMessage = PlayerFileMissing | PlayerComment | PlayerPaused | PlayerNa
 /** A file of the player or of the video did not load. */
 interface PlayerFileMissing {
   /** The contract that the player follows. */
-  contract: 2;
+  contract: 3;
   type: "aula-file-missing";
   /** The name of the file, with no folder. The URL of a file can have a token, so it is not in the message. */
   file: string;
@@ -444,7 +444,7 @@ interface PlayerFileMissing {
 /** A person pressed the comment button. */
 interface PlayerComment {
   /** The contract that the player follows. */
-  contract: 2;
+  contract: 3;
   type: "aula-comment";
   /** The sentence of the position: the last one that starts at or before it. Before the first sentence of the video, it is the first one. */
   at: Sentence;
@@ -453,7 +453,7 @@ interface PlayerComment {
 /** The video paused. */
 interface PlayerPaused {
   /** The contract that the player follows. */
-  contract: 2;
+  contract: 3;
   type: "aula-paused";
   /** The sentence of the position, as in `PlayerComment`. */
   at: Sentence;
@@ -462,7 +462,7 @@ interface PlayerPaused {
 /** The player has this voice now. It sends this when a video opens, and when the person changes the voice or the pauses. */
 interface PlayerNarrator {
   /** The contract that the player follows. */
-  contract: 2;
+  contract: 3;
   type: "aula-narrator";
   /** The voice ID. Null: the host does not know the times of the player, because it did not prepare the voice or the person changed the pauses. */
   narrator: string | null;
@@ -474,7 +474,7 @@ type PageMessage = PageGo | PageMode;
 /** Move to the start of a sentence. */
 interface PageGo {
   /** The contract that the web app follows. */
-  contract: 2;
+  contract: 3;
   type: "aula-go";
   /** The sentence to move to. */
   at: Sentence;
@@ -483,7 +483,7 @@ interface PageGo {
 /** The page is in this mode: the player shows in it too. */
 interface PageMode {
   /** The contract that the web app follows. */
-  contract: 2;
+  contract: 3;
   type: "aula-mode";
   mode: "light" | "dark";
 }
@@ -491,7 +491,7 @@ interface PageMode {
 /** The place of a sentence in a video. A sentence is a paragraph of narration. */
 interface Sentence {
   /** The number of its chapter. The first is 1: the title card is 0, and it has no sentence. */
-  chapter: number;
+  chapterNumber: number;
   /** Its number in the chapter. The first is 1. */
   number: number;
 }
@@ -500,12 +500,12 @@ interface Sentence {
 Examples:
 
 ```json
-{ "contract": 2, "type": "aula-file-missing", "file": "pool-worker-3f9a1c2b.js" }
-{ "contract": 2, "type": "aula-comment", "at": { "chapter": 2, "number": 3 } }
-{ "contract": 2, "type": "aula-paused", "at": { "chapter": 2, "number": 3 } }
-{ "contract": 2, "type": "aula-narrator", "narrator": "aula/george" }
-{ "contract": 2, "type": "aula-go", "at": { "chapter": 2, "number": 3 } }
-{ "contract": 2, "type": "aula-mode", "mode": "dark" }
+{ "contract": 3, "type": "aula-file-missing", "file": "pool-worker-3f9a1c2b.js" }
+{ "contract": 3, "type": "aula-comment", "at": { "chapterNumber": 2, "number": 3 } }
+{ "contract": 3, "type": "aula-paused", "at": { "chapterNumber": 2, "number": 3 } }
+{ "contract": 3, "type": "aula-narrator", "narrator": "aula/george" }
+{ "contract": 3, "type": "aula-go", "at": { "chapterNumber": 2, "number": 3 } }
+{ "contract": 3, "type": "aula-mode", "mode": "dark" }
 ```
 
 #### Who sends it

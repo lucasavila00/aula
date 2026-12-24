@@ -1,4 +1,4 @@
-// The host data of a page (`aula-host.json`, contract 2: the player API of docs/contracts/build-play.md): what the host of a site of `aula build` gives its built player. The page data
+// The host data of a page (`aula-host.json`, the player API of docs/contracts/build-play.md): what the host of a site of `aula build` gives its built player. The page data
 // names it (`PageData.host`); the player reads it one time when the page opens, checks `contract`
 // first and parses it with the reader of aula-engine/contract. It gives the base URL of the CDN
 // files, the folder of the speech and the host picks for each video.

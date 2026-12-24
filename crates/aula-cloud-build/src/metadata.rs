@@ -1,5 +1,5 @@
-//! The metadata file of `aula build` (contract 2, "The metadata file"). The code of a video can write it, so
-//! each value is checked before the server uses it.
+//! The metadata file of `aula build` ("The metadata file" of `docs/contracts/build-play.md`). The code of
+//! a video can write it, so each value is checked before the server uses it.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -144,11 +144,11 @@ mod tests {
         };
         assert_eq!(
             refused(CONTRACT - 1),
-            "aula 1.9.0 writes contract 1: this install reads contract 2: update @beff/aula-cli in the repository"
+            "aula 1.9.0 writes contract 2: this install reads contract 3: update @beff/aula-cli in the repository"
         );
         assert_eq!(
             refused(CONTRACT + 1),
-            "aula 1.9.0 writes contract 3: this install reads contract 2: update aula-cloud"
+            "aula 1.9.0 writes contract 4: this install reads contract 3: update aula-cloud"
         );
     }
 }

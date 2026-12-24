@@ -164,8 +164,8 @@ function playerBox(card: Card, actions: CardActions, comment: (heard: Heard) => 
         frame.className = "block h-full w-full border-0";
         frame.title = "The video";
         frame.src = answer.frame;
-        const sentenceAt = ({ chapter, number }: Sentence): VideoSentence | null | undefined =>
-          answer.sentences.find((one) => one.chapterNumber === chapter && one.number === number);
+        const sentenceAt = ({ chapterNumber, number }: Sentence): VideoSentence | null | undefined =>
+          answer.sentences.find((one) => one.chapterNumber === chapterNumber && one.number === number);
         let missing = false;
         let narrator: string | null | undefined = null;
         actions.listen(frame, (message) => {

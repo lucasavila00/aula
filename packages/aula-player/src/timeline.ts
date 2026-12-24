@@ -37,15 +37,17 @@ export function sentenceAt(chapters: SpokenChapters, t: number): Sentence | null
     for (const [number, cue] of cues.entries()) {
       if (number === 0) continue;
       if (last != null && cue.start.seconds > t) return last;
-      last = { chapter, number };
+      last = { chapterNumber: chapter, number };
     }
   }
   return last;
 }
 
 /** The start of a sentence in video seconds. Null: the video has no such sentence. */
-export const sentenceStart = (chapters: SpokenChapters, { chapter, number }: Sentence): number | null | undefined =>
-  number > 0 ? chapters[chapter]?.cues[number]?.start.seconds : null;
+export const sentenceStart = (
+  chapters: SpokenChapters,
+  { chapterNumber, number }: Sentence,
+): number | null | undefined => (number > 0 ? chapters[chapterNumber]?.cues[number]?.start.seconds : null);
 
 /** The place where a video starts: a sentence of a chapter, or the start of the chapter (`number` 0). */
 export type Start = Sentence;
@@ -55,7 +57,7 @@ export type Start = Sentence;
 export const startSecond = (
   chapters: readonly (SpokenChapters[number] & { readonly start: { readonly seconds: number } })[],
   start: Start,
-): number | null | undefined => sentenceStart(chapters, start) ?? chapters[start.chapter]?.start.seconds;
+): number | null | undefined => sentenceStart(chapters, start) ?? chapters[start.chapterNumber]?.start.seconds;
 
 /** The played part of a seek bar `pixels` wide at `share` (0 to 1), in whole pixels. */
 export function barStep(share: number, pixels: number): number {

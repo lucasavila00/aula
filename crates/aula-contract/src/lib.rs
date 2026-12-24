@@ -1,4 +1,4 @@
-//! Contract 2 between aula and a host of its videos ([the records](../../docs/contracts/build-play.md)):
+//! The contract between aula and a host of its videos ([the records](../../docs/contracts/build-play.md)):
 //! what `aula build` writes, and what a player reads. It is the one source of both sides. A host in Rust
 //! uses the types of this crate, and its program writes them as TypeScript for the CLI and the player.
 //!
@@ -22,27 +22,42 @@
 //! 2. Run `pnpm install`. `cargo check` and `pnpm check:static` then give an error for each place that does
 //!    not agree with the change.
 //! 3. Write the change in `docs/contracts/build-play.md`.
+//! 4. If the last release has the same number as [`CONTRACT`], add 1 to it.
 
 use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use ts_rs::TS;
 
-/// The number of the contract that this source follows.
-pub const CONTRACT: u64 = 2;
+/// The number of the contract that this source follows. A reader accepts only its own number.
+///
+/// It goes up by 1 in the release whose formats changed: the records of this crate, the stored speech or
+/// its name. More changes before that release do not change it again.
+pub const CONTRACT: u64 = 3;
 /// The file of the host data, at the root of a site.
 pub const HOST_FILE: &str = "aula-host.json";
 /// The folder of the player in a site. A path in it is of the player, and no path of a video is in it.
 pub const PLAYER_FOLDER: &str = "aula-npm/";
 /// The folder of the speech in a site: the name of a file is the hash of its sentence.
 pub const SPEECH_FOLDER: &str = "aula-speech/";
-/// The first bytes of the speech of a sentence. The length of its clock comes after them (4 bytes,
-/// little-endian), then the clock, in JSON (`samples`: its length, `words`: the sample where each word starts),
-/// then its samples as 16-bit PCM, little-endian.
+/// The first bytes of the stored speech of a sentence. After them:
+///
+/// 1. The length of the clock in bytes: 4 bytes, little-endian.
+/// 2. The clock: a [`SpeechClock`] in JSON.
+/// 3. The samples: mono, 24,000 a second, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is
+///    multiplied by 32,767 and rounded. A reader divides by 32,767.
 pub const SPEECH_START: &[u8; 8] = b"aulaspk1";
+
+/// The clock of a stored speech ([`SPEECH_START`]).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SpeechClock {
+    /// The number of its samples.
+    pub samples: u32,
+    /// The sample where each word of its sentence starts: one for each of `SpokenSentence::words`.
+    pub words: Vec<u32>,
+}
 
 /// The metadata file of `aula build --json-metadata`.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
@@ -115,12 +130,13 @@ pub struct CheckTimes {
 
 /// An error of the check, or a warning.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct Finding {
     /// The id of the video. `null`: the finding is of the repository.
     pub video: Option<String>,
     /// The number of the chapter; the title card is 0. `null`: the finding is of the video or of the
     /// repository.
-    pub chapter: Option<u32>,
+    pub chapter_number: Option<u32>,
     /// What is wrong.
     pub message: String,
     /// How to correct it.
@@ -132,7 +148,7 @@ pub struct Finding {
 /// The text of a finding, as `aula build` writes it.
 impl fmt::Display for Finding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match (&self.video, self.chapter) {
+        match (&self.video, self.chapter_number) {
             (None, _) => f.write_str("the repository")?,
             (Some(video), None) => f.write_str(video)?,
             (Some(video), Some(chapter)) => write!(f, "{video}, chapter {chapter}")?,
@@ -217,11 +233,12 @@ pub struct BuildCdn {
 
 /// A narration cue of a video: a title, a heading or a paragraph.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct BuildCue {
     /// The id of the video.
     pub video: String,
     /// The number of its chapter. The title card is 0. The first cue of a chapter is its heading.
-    pub chapter: u32,
+    pub chapter_number: u32,
     /// The length of its speech in the predicted clock, which the times of the snapshot have.
     pub seconds: f64,
     /// The seconds of silence that a player puts between the files of two sentences.
@@ -257,17 +274,16 @@ pub struct SpeechKey {
 /// The name of the speech of one sentence in each store: in a host, in the cache of the CLI and in the
 /// memory of a player.
 ///
-/// It is the SHA-256, in lowercase hex, of the text that `JSON.stringify` of JavaScript writes for `key`,
-/// with the names of each object in order.
+/// It is the SHA-256, in lowercase hex, of `key` in canonical JSON ([RFC 8785]). The fields of [`SpeechKey`]
+/// and of [`SpokenSentence`] are in the order of their names, as that form needs.
+///
+/// [RFC 8785]: https://www.rfc-editor.org/rfc/rfc8785
+///
+/// # Panics
+///
+/// Never: a key is always JSON.
 pub fn speech_hash(key: &SpeechKey) -> String {
-    let SpeechKey { cache, language, sentence: SpokenSentence { plain, words }, voice } = key;
-    let canonical = format!(
-        r#"{{"cache":{cache},"language":{},"sentence":{{"plain":{},"words":{}}},"voice":{}}}"#,
-        json!(language),
-        json!(plain),
-        json!(words),
-        json!(voice)
-    );
+    let canonical = serde_json::to_vec(key).expect("a key is JSON");
     format!("{:x}", Sha256::digest(canonical))
 }
 
@@ -455,9 +471,10 @@ pub enum PlayerMessage {
 
 /// The place of a sentence in a video. A sentence is a paragraph of narration.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct Sentence {
     /// The number of its chapter. The first is 1: the title card is 0, and it has no sentence.
-    pub chapter: u32,
+    pub chapter_number: u32,
     /// Its number in the chapter. The first is 1.
     pub number: u32,
 }

@@ -1,4 +1,5 @@
-//! The aula program of a version, from its GitHub release (contract 2, "The program").
+//! The aula program of a version, from its GitHub release ("The program" of
+//! `docs/contracts/build-play.md`).
 
 use std::error::Error;
 use std::fs::{File, Permissions};

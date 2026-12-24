@@ -42,7 +42,7 @@ export function NewCommentDialog({
     const to = sentences[next];
     if (to == null) return;
     onAt(next);
-    goTo(event.currentTarget.ownerDocument, { chapter: to.chapterNumber, number: to.number });
+    goTo(event.currentTarget.ownerDocument, { chapterNumber: to.chapterNumber, number: to.number });
   };
   return (
     <ReasonDialog

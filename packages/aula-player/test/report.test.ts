@@ -6,7 +6,7 @@ test("the report of a crash with a cause has the build, the page, the voice, the
   const report = bugReport({
     tag: "aula v0.15.2 · aula-voice v1.0.0",
     commit: "1fb234c0d1",
-    url: "https://example.test/aula/bank/?chapter=2",
+    url: "https://example.test/aula/bank/?chapterNumber=2",
     voice: "phonon/zoey (setting: phonon/zoey)",
     browser: "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",
     crash: {
@@ -24,7 +24,7 @@ test("the report of a crash with a cause has the build, the page, the voice, the
       "## aula bug report",
       "",
       "- aula: aula v0.15.2 · aula-voice v1.0.0, commit 1fb234c0d1",
-      "- page: https://example.test/aula/bank/?chapter=2",
+      "- page: https://example.test/aula/bank/?chapterNumber=2",
       "- voice: phonon/zoey (setting: phonon/zoey)",
       "- browser: Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",
       "",

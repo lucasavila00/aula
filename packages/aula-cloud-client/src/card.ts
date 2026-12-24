@@ -5,11 +5,11 @@
 // A click on Play calls the tool watch through the host, gets the lite page of the player (the
 // player lite) from the media origin with `fetch`, makes each URL of it absolute (no `<base>`:
 // Claude's CSP has `base-uri 'self'`), adds the `aula-lite` element (the lite start data of
-// contract 2: the site, the video and its page) as the first element of its head, and plays it in a
+// the contract: the site, the video and its page) as the first element of its head, and plays it in a
 // nested frame of a `blob:` document with `sandbox="allow-scripts"`. The code of the video runs
 // there, in an opaque origin. A message of that frame never goes to the code that reads the messages
 // of the host (`window.parent`), so the frame cannot call a tool or answer for the host. It can send
-// only a `PlayerMessage` of contract 2. When a file did not load, the card makes the player again, one time for each
+// only a `PlayerMessage` of its own contract. When a file did not load, the card makes the player again, one time for each
 // click on Play. When the person pressed the comment button, the card opens its text box, and sends the text to
 // the chat as a message of the person (`ui/message`). When the video paused, the card tells the agent the place
 // (`ui/update-model-context`). The card itself loads no script of the media origin and puts none of its HTML in its own

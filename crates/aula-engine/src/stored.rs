@@ -5,7 +5,9 @@
 
 use std::path::{Path, PathBuf};
 
-use aula_contract::{SPEECH_FOLDER, SPEECH_START, SpeechKey, SpokenSentence, speech_hash};
+use aula_contract::{
+    SPEECH_FOLDER, SPEECH_START, SpeechClock, SpeechKey, SpokenSentence, speech_hash,
+};
 use aula_diagnostic as d;
 use serde::{Deserialize, Serialize};
 
@@ -39,18 +41,9 @@ pub(crate) fn hash(
     }))
 }
 
-/// The clock of a stored speech.
-#[derive(Serialize, Deserialize)]
-struct Clock {
-    /// Its length.
-    samples: u32,
-    /// The sample where each word starts.
-    words: Vec<u32>,
-}
-
 /// The bytes of a stored speech: the form is at [`SPEECH_START`].
 pub(crate) fn bytes(speech: &SentenceSpeech) -> Vec<u8> {
-    let clock = Clock { samples: speech.samples.len() as u32, words: speech.words.clone() };
+    let clock = SpeechClock { samples: speech.samples.len() as u32, words: speech.words.clone() };
     let head = serde_json::to_vec(&clock).unwrap_or_default();
     let mut out = Vec::with_capacity(12 + head.len() + 2 * speech.samples.len());
     out.extend_from_slice(SPEECH_START);
@@ -71,7 +64,8 @@ pub(crate) fn read(bytes: &[u8]) -> Result<SentenceSpeech, Diagnostic> {
     let (head, data) = rest
         .split_at_checked(u32::from_le_bytes(*length) as usize)
         .ok_or_else(|| bad("the clock is cut"))?;
-    let clock: Clock = serde_json::from_slice(head).map_err(|error| bad(&error.to_string()))?;
+    let clock: SpeechClock =
+        serde_json::from_slice(head).map_err(|error| bad(&error.to_string()))?;
     let samples: Vec<f32> = data
         .as_chunks::<2>()
         .0

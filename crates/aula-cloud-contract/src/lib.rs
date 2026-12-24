@@ -582,11 +582,8 @@ data! {
         pub error: Option<String>,
         /// The number of the warnings of its check.
         pub warning_count: i64,
-        #[serde(rename = "created_at")]
         pub created_at: String,
-        #[serde(rename = "queued_at")]
         pub queued_at: Option<String>,
-        #[serde(rename = "ended_at")]
         pub ended_at: Option<String>,
         pub time: String,
         /// The number of the version of main that this build is, or null.
@@ -611,7 +608,7 @@ data! {
         pub video: Option<String>,
         /// The number of the chapter; the title card is 0. `null`: the warning is of the video or of
         /// the repository.
-        pub chapter: Option<u32>,
+        pub chapter_number: Option<u32>,
         /// What is wrong.
         pub message: String,
         /// How to correct it.

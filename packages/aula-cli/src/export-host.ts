@@ -1,4 +1,4 @@
-// The host of `aula export --host-url` (contract 2, docs/contracts/build-play.md): it gives the
+// The host of `aula export --host-url` (docs/contracts/build-play.md): it gives the
 // speech of the run, and it keeps the video of each chapter. A chapter whose video it keeps
 // is not drawn.
 

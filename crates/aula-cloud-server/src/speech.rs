@@ -40,7 +40,7 @@ pub fn picks(
         if let Some(error) = catalog::unprepared(id, &video.pre_narrators, language) {
             // As the check of `aula build` gives it.
             let (message, fix) = (error.message, error.hint);
-            let finding = Finding { video: None, chapter: None, message, fix, rule: None };
+            let finding = Finding { video: None, chapter_number: None, message, fix, rule: None };
             return Err(finding.to_string());
         }
         let pick =
