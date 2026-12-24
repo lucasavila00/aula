@@ -5,7 +5,7 @@ include = [{ path = "sccache.toml", optional = true }]
 # The caches of the compiled crates in CI (.github/actions/rust) have the hash of this file in their keys, and CI
 # saves a key only one time. When the commands of a job change, its cache does not have the new crates: add 1 to
 # this number. Each job then starts from its old cache, and main saves the new one.
-# Rust caches of CI: 1
+# Rust caches of CI: 2
 
 # WebAssembly SIMD for the two components: vello_cpu draws the frames about 3 times faster
 # with it (lucasavila00/aula#14). Node 26 and current browsers support it.

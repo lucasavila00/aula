@@ -78,7 +78,7 @@ cargo sqlx prepare
 `src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft.
 
 `src/builds/tests.rs` builds a repository from the push to the player, publishes it, and reads its cards
-over MCP. It starts `target/aula`: run `pnpm build:aula` first, then `pnpm test cloud-build`.
+over MCP. It starts `target/aula`: run `pnpm build:aula` first, then `pnpm test rust`.
 
 The browser tests run the image with the speech server
 [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en): the Playwright project
