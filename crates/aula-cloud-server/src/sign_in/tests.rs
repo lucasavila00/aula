@@ -4,6 +4,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use serde_json::{Value, json};
 use tokio::time::sleep;
+use tower::ServiceExt as _;
 use url::Url;
 
 use super::*;
@@ -13,6 +14,8 @@ use crate::oauth::sign_ins::{
     CALLBACK, Got, LATE, Provider, Says, VERIFIER, answer, callback_url, consent_page, count, form,
     give, install, new_key, open, register, send,
 };
+use crate::server::router;
+use crate::session::parameter;
 
 const SITE: &str = "asite";
 const DAY: i64 = 24 * 3600;
@@ -482,18 +485,18 @@ async fn only_a_sign_in_that_the_server_started_asks_the_issuer() {
     let login = open(server, "/login?next=%2Ffinance", "").await;
     let url = callback_url(&login, "a");
     let state = login.parameter("state").unwrap();
-    let sealed = login.cookies.strip_prefix("aula-login=").unwrap();
+    let (name, sealed) = login.cookies.split_once('=').unwrap();
     let value: Value = sealed::open_value(secret, Use::Login, &state, sealed).unwrap();
     let mut late = value.clone();
     late["expires_at"] = json!(now().unwrap());
     for cookie in [
         format!("{state}.verifier./"),
-        open(server, "/login", "").await.cookies.replace("aula-login=", ""),
+        open(server, "/login", "").await.cookies.split_once('=').unwrap().1.to_owned(),
         sealed::seal_value("another secret", Use::Login, &state, &value).unwrap(),
         sealed::seal_value(secret, Use::SignIn, &state, &value).unwrap(),
         sealed::seal_value(secret, Use::Login, &state, &late).unwrap(),
     ] {
-        let got = open(server, &url, &format!("aula-login={cookie}")).await;
+        let got = open(server, &url, &format!("{name}={cookie}")).await;
         assert_eq!((got.status, &*got.body), (StatusCode::BAD_REQUEST, LATE), "{cookie}");
     }
     assert_eq!(*issuer.asked.lock().unwrap(), 0);
@@ -548,4 +551,51 @@ async fn each_step_says_to_try_again_when_the_issuer_is_down() {
     let install = crate::pages::tests::Install::with(|settings| settings.issuer = wrong).await;
     let failed = open(&install.server, "/login", "").await;
     assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn two_tabs_sign_in_at_the_same_time_and_an_action_goes_back_to_its_page() {
+    let issuer = Provider::start().await;
+    let install = start(&issuer).await;
+    let server = &install.server;
+
+    // The browser has the cookies of the two sign-ins. Each tab comes back to its page.
+    let first = open(server, "/login?next=%2Ffinance", "").await;
+    let second = open(server, "/login?next=%2Factivity", "").await;
+    let cookies = format!("{}; {}", first.cookies, second.cookies);
+    for (login, page) in [(&first, "/finance"), (&second, "/activity")] {
+        let done = open(server, &callback_url(login, &random_code()), &cookies).await;
+        assert_eq!(done.status, StatusCode::FOUND, "{}", done.body);
+        assert_eq!(done.location.unwrap().path(), page);
+        assert_eq!(open(server, "/", &done.cookies).await.status, StatusCode::OK);
+    }
+
+    // The sign-in ended, and the person presses a button of a page. No page is at the path of an action: the
+    // browser comes back to the page of the button.
+    let action = |page: Option<&str>| {
+        let request = Request::post("/actions/code-mode")
+            .header(header::HOST, "app.test")
+            .header(header::ORIGIN, "http://app.test")
+            .header("x-inertia", "true")
+            .header(header::CONTENT_TYPE, "application/json");
+        let request = match page {
+            Some(page) => request.header(header::REFERER, page),
+            None => request,
+        };
+        router(server).unwrap().oneshot(request.body(Body::from(r#"{"codeMode":true}"#)).unwrap())
+    };
+    for (page, next) in [
+        (Some("http://app.test/projects/finance/drafts?page=2"), "/projects/finance/drafts?page=2"),
+        (Some("http://other.test/projects/finance"), "/"),
+        (None, "/"),
+    ] {
+        let answer = action(page).await.unwrap();
+        assert_eq!(answer.status(), StatusCode::CONFLICT);
+        let login = answer.headers()["x-inertia-location"].to_str().unwrap();
+        assert_eq!(parameter(login.split_once('?').map(|(_, query)| query), "next").unwrap(), next);
+        let login = open(server, login, "").await;
+        let done = open(server, &callback_url(&login, &random_code()), &login.cookies).await;
+        let back = done.location.unwrap();
+        assert_eq!(&back[url::Position::BeforePath..], next);
+    }
 }

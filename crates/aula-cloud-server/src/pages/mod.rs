@@ -53,11 +53,27 @@ impl WebApp {
                 Err(failure(StatusCode::SERVICE_UNAVAILABLE, reason))
             }
             Renewed::Ended => {
-                let next = utf8_percent_encode(&request.path(), COMPONENT).to_string();
+                let next = utf8_percent_encode(&back_of(self, request), COMPONENT).to_string();
                 Err(away(format!("/login?next={next}"), HeaderMap::new()))
             }
         }
     }
+}
+
+/// Where the browser goes after the sign-in that `request` needs: its own path and query. An action has no
+/// page at its path, so its request goes back to the page that sent it (`Referer`).
+fn back_of(app: &WebApp, request: &aula_inertia::Request) -> String {
+    if request.method == Method::GET || request.method == Method::HEAD {
+        return request.path();
+    }
+    let root = &app.server.settings.app.root;
+    let page = request.headers.get(header::REFERER).and_then(|page| page.to_str().ok());
+    let page = page.and_then(|page| Url::parse(page).ok());
+    let page = page.filter(|page| page.origin() == root.origin());
+    page.map_or_else(
+        || "/".to_owned(),
+        |page| page[url::Position::BeforePath..url::Position::AfterQuery].to_owned(),
+    )
 }
 
 /// The pages and the actions, each with its handler.

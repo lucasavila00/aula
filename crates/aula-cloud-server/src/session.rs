@@ -1,5 +1,8 @@
 //! The sign-in of the web app. `/login` sends the browser to the issuer, and `/callback` starts the sign-in
 //! (`sign_in.rs`). The cookie `aula-session` is its key.
+//!
+//! A sign-in that runs has its own cookie, with a name from its `state`: two tabs of a browser can sign in at
+//! the same time.
 
 use std::fmt::Write as _;
 use std::sync::Arc;
@@ -28,11 +31,11 @@ use crate::sign_in::Renewed;
 const SESSION: &str = "aula-session";
 /// A browser keeps no cookie for more than 400 days.
 const SESSION_SECONDS: i64 = 400 * 24 * 3600;
-/// The cookie of a sign-in that runs, from `/login` to `/callback`.
+/// The start of the name of the cookie of a sign-in that runs, from `/login` to `/callback`.
 const LOGIN: &str = "aula-login";
 const LOGIN_SECONDS: i64 = 600;
 
-/// The value of the cookie `aula-login`, sealed for the `state` of the sign-in.
+/// The value of the cookie of a sign-in that runs, sealed for the `state` of the sign-in.
 #[derive(Deserialize, Serialize)]
 struct Login {
     /// The PKCE verifier.
@@ -54,12 +57,13 @@ pub async fn login(
     let next = back_to(parameter(query.as_deref(), "next").as_deref());
     let login = Login { verifier, next, expires_at: now()? + LOGIN_SECONDS };
     let login = sealed::seal_value(&server.settings.client_secret, Use::Login, &state, &login)?;
-    set_cookie(&server, answer.headers_mut(), LOGIN, &login, "/callback", LOGIN_SECONDS)?;
+    let name = login_name(&state);
+    set_cookie(&server, answer.headers_mut(), &name, &login, "/callback", LOGIN_SECONDS)?;
     Ok(answer)
 }
 
-/// `/callback?code=…&state=…`: takes the tokens of the code, and starts the sign-in. When the cookie
-/// `aula-login` is not of this state, or is late, the state can be of the sign-in of an MCP client.
+/// `/callback?code=…&state=…`: takes the tokens of the code, and starts the sign-in. When the browser has no
+/// cookie of this state, or the cookie is late, the state can be of the sign-in of an MCP client.
 pub async fn callback(
     State(server): State<Arc<Server>>,
     RawQuery(query): RawQuery,
@@ -68,7 +72,8 @@ pub async fn callback(
     let query = query.as_deref();
     let state = parameter(query, "state").unwrap_or_default();
     let secret = &server.settings.client_secret;
-    let login: Option<Login> = cookie(&headers, LOGIN)
+    let name = login_name(&state);
+    let login: Option<Login> = cookie(&headers, &name)
         .and_then(|login| sealed::open_value(secret, Use::Login, &state, login));
     let opened = now()?;
     let Some(login) = login.filter(|login| login.expires_at > opened) else {
@@ -96,7 +101,7 @@ pub async fn callback(
     change.commit().await?;
     let mut answer = found(&login.next)?;
     set_cookie(&server, answer.headers_mut(), SESSION, &session, "/", SESSION_SECONDS)?;
-    set_cookie(&server, answer.headers_mut(), LOGIN, "", "/callback", 0)?;
+    set_cookie(&server, answer.headers_mut(), &name, "", "/callback", 0)?;
     Ok(answer)
 }
 
@@ -136,6 +141,11 @@ impl Server {
         let id = sqlx::query_scalar!("SELECT id FROM sign_ins WHERE cookie = ?", session);
         Ok(id.fetch_optional(&self.database).await?)
     }
+}
+
+/// The name of the cookie of the sign-in with this `state`.
+fn login_name(state: &str) -> String {
+    format!("{LOGIN}-{}", &id_of(state)[..16])
 }
 
 /// The id in the database of a secret: a session, a token or a code.
