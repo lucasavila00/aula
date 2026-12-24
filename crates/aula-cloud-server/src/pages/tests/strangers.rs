@@ -487,7 +487,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
         format!(
             "<html><head><base href=\"http://media.test/aula-npm/1.9.0/\">\
              <script id=\"aula-lite\" type=\"application/json\">\
-             {{\"site\":\"http://media.test/v/{key}/{main}/\",\"video\":\"bonds\",\"page\":\"bonds/\",\"comment\":false}}\
+             {{\"site\":\"http://media.test/v/{key}/{main}/\",\"video\":\"bonds\",\"page\":\"bonds/\",\"comment\":false,\"fills\":true}}\
              </script><title>aula</title></head></html>"
         )
     );
@@ -502,7 +502,10 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
         HashMap::from([
             ("content-type", "text/html; charset=utf-8"),
             ("content-length", &*size),
-            ("content-security-policy", "sandbox allow-scripts; frame-ancestors *"),
+            (
+                "content-security-policy",
+                "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors *"
+            ),
             ("cross-origin-resource-policy", "cross-origin"),
             ("cache-control", "no-store"),
             ("x-robots-tag", "noindex"),
@@ -570,7 +573,7 @@ async fn a_key_stays_and_opens_only_a_published_video_of_a_public_project() {
     let link = format!("/v/{key}");
     let page = format!("/v/{key}/{first}/bonds/");
     let code = format!(
-        "<iframe src=\"http://media.test/embed/{key}\" width=\"960\" height=\"540\" \
+        "<iframe src=\"http://media.test/embed/{key}\" style=\"width:100%;aspect-ratio:16/9;border:0\" \
          allow=\"autoplay *; fullscreen *\" allowfullscreen title=\"Bonds\"></iframe>"
     );
     assert_eq!(install.page("/r/finance/bonds/").await.1["share"]["embed"], json!(code));

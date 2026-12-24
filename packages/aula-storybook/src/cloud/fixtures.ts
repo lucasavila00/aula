@@ -1609,7 +1609,7 @@ export const videoOfPublic: VideoProps = {
   ...videoTypical,
   share: {
     link: `${APP}/v/3q2-7wAAECk0NTY3ODkxMg`,
-    embed: `<iframe src="https://media.example.test/embed/3q2-7wAAECk0NTY3ODkxMg" width="960" height="540" allow="autoplay *; fullscreen *" allowfullscreen title="${videoTypical.title}"></iframe>`,
+    embed: `<iframe src="https://media.example.test/embed/3q2-7wAAECk0NTY3ODkxMg" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay *; fullscreen *" allowfullscreen title="${videoTypical.title}"></iframe>`,
     visibility: "public-unlisted",
   },
 };

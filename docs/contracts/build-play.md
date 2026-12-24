@@ -343,7 +343,7 @@ The web app of aula-cloud makes this start from the `?at=` of a [video link](pub
 | --- | --- | --- |
 | Full | The `allow` of its frame | `autoplay`, `fullscreen` and `screen-wake-lock`, each with `*` |
 | Lite | Its page, from [the package](#the-player-on-npm) | The host puts [`aula-lite`](#the-lite-start-data-the-aula-lite-element) first in the head. Each `src` and `href` is relative to the URL of the page: the card makes them absolute, and the [embed page](public-urls.md#the-player-in-a-page-of-another-site) has a `<base>`. |
-| Lite | Its frame | In the card, `sandbox="allow-scripts"` on a `blob:` document. The embed page has the same sandbox in its header. |
+| Lite | Its frame | In the card, `sandbox="allow-scripts"` on a `blob:` document. The embed page has [its sandbox in a header](public-urls.md#the-player-in-a-page-of-another-site). |
 | Lite | The files of the site and of the player, and the saved files | `Access-Control-Allow-Origin: *`: the origin of the frame is opaque |
 
 The page needs no special header: a prebuilt player needs no cross-origin isolation. A dynamic player needs it, and [a site of `aula build`](../../packages/aula-method/reference/site.md#cross-origin-isolation) gets it with a service worker.

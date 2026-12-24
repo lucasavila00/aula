@@ -20,6 +20,7 @@ test("the host data and the lite start data parse", () => {
     video: "first-week",
     page: "first-week/",
     comment: true,
+    fills: false,
   };
   expect(readLiteStart(start)).toEqual({ value: start });
 });

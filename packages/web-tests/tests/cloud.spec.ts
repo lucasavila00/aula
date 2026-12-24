@@ -3576,6 +3576,19 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await embedded.locator("main .fullscreen").click();
     await expect.poll(() => embedded.locator("html").evaluate(() => document.fullscreenElement != null)).toBe(true);
     await stranger.page.evaluate(() => document.exitFullscreen());
+    // The player fills the frame, and its link to aula opens in a new window.
+    const edges = await embedded.locator(".player").evaluate((player) => {
+      const { left, top, right, bottom } = player.getBoundingClientRect();
+      return [left, top, window.innerWidth - right, window.innerHeight - bottom];
+    });
+    expect(edges).toEqual([0, 0, 0, 0]);
+    await context.route("https://lucasavila00.github.io/**", (route) => route.fulfill({ body: "aula" }));
+    const opened = context.waitForEvent("page");
+    await embedded.locator(".player").hover();
+    await embedded.getByRole("link", { name: "aula" }).click();
+    const website = await opened;
+    await expect(website.locator("body")).toHaveText("aula");
+    await website.close();
     expect(await context.cookies()).toEqual([]);
     expect(failed).toEqual([]);
 

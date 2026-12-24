@@ -70,15 +70,15 @@ A shared video link opens the app. A link to an archived project returns `404` t
 
 ### The player in a page of another site
 
-`<media>/embed/<key>` is the [lite player](build-play.md#what-the-player-needs-of-its-page) with the video of the key, for an `<iframe>` in a page of another site. It has no comment button. The page is of the version that is published when it loads. **Share** gives the code:
+`<media>/embed/<key>` is the [lite player](build-play.md#what-the-player-needs-of-its-page) with the video of the key, for an `<iframe>` in a page of another site. It fills the frame, and has no comment button. The page is of the version that is published when it loads. **Share** gives the code:
 
 ```html
-<iframe src="https://media.example.com/embed/3q2-7wAAECk0NTY3ODkxMg" width="960" height="540" allow="autoplay *; fullscreen *" allowfullscreen title="Bonds"></iframe>
+<iframe src="https://media.example.com/embed/3q2-7wAAECk0NTY3ODkxMg" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay *; fullscreen *" allowfullscreen title="Bonds"></iframe>
 ```
 
 | Header of the page | Value | Why |
 | --- | --- | --- |
-| `Content-Security-Policy` | `sandbox allow-scripts; frame-ancestors *` | The origin of the page is opaque, also when a person opens the URL directly: it has no cookie and no storage. Each site can show it. |
+| `Content-Security-Policy` | `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors *` | The origin of the page is opaque, also when a person opens the URL directly: it has no cookie and no storage. Each site can show it. The link to the website of aula opens in a new window. |
 | `Cross-Origin-Resource-Policy` | `cross-origin` | A site with cross-origin isolation can show it. |
 | `Cache-Control` | `no-store` | A new version has another page. |
 | `X-Robots-Tag` | `noindex` | |

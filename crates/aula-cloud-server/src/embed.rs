@@ -4,7 +4,8 @@
 //! (`strangers.rs`) gives it the video, and it loads the files that the key opens.
 //!
 //! Each site can show the page, so its header has a sandbox: its origin is opaque, also when a person opens the URL
-//! directly. So the code of the video reads no cookie and no storage of the media origin.
+//! directly. So a site that shows it gets no access to the cookies and the storage of the media origin. The sandbox lets
+//! the player open a link in a new window, with no sandbox there: its link to the website of aula.
 
 use std::io::Read as _;
 
@@ -22,7 +23,9 @@ use crate::strangers::{EMBED, LINKS, Opened};
 const HEADERS: [(HeaderName, HeaderValue); 3] = [
     (
         header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static("sandbox allow-scripts; frame-ancestors *"),
+        HeaderValue::from_static(
+            "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors *",
+        ),
     ),
     // The page of now: a new version has another one.
     (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
@@ -44,6 +47,7 @@ pub async fn page(server: &Server, key: &str) -> Result<Option<Response>, Failur
         video: video.id,
         page: video.page,
         comment: false,
+        fills: true,
     };
     // JSON in a script element: `<` as an escape, so that no `</script>` ends it.
     let start = serde_json::to_string(&start)?.replace('<', "\\u003c");
@@ -68,7 +72,7 @@ pub async fn page(server: &Server, key: &str) -> Result<Option<Response>, Failur
 pub fn code(server: &Server, link: &str, title: &str) -> String {
     let key = link.trim_start_matches(LINKS);
     format!(
-        "<iframe src=\"{}{EMBED}{key}\" width=\"960\" height=\"540\" \
+        "<iframe src=\"{}{EMBED}{key}\" style=\"width:100%;aspect-ratio:16/9;border:0\" \
          allow=\"autoplay *; fullscreen *\" allowfullscreen title=\"{}\"></iframe>",
         server.settings.media.url,
         escape_html(title),
