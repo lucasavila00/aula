@@ -1,6 +1,6 @@
 {
   "name": "@beff/aula-method",
-  "version": "0.51.0",
+  "version": "0.52.0",
   "type": "module",
   "description": "The aula method: one way to make a narrated explainer video with aula. It has two agent skills, the rules for scripts, storyboards and pictures, a review rubric, and the theme and the rules that aula check runs.",
   "license": "MIT",
