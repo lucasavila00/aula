@@ -15,7 +15,7 @@ import {
   loadedInputs,
   PROVIDED_IMPORTS,
   resolvePackage,
-  type Tree,
+  type RepositoryTree,
 } from "../src/bundle.ts";
 import { bundled, bundling, chapter, thumbnail, video } from "./repository-tree.ts";
 
@@ -63,7 +63,10 @@ test("bundleGraph gives each part with what loads with it, and the import statem
 });
 
 /** A checkout in memory. */
-const tree = (files: Record<string, string>): Tree => ({ read: (path) => Promise.resolve(files[path]) });
+const tree = (files: Record<string, string>): RepositoryTree => ({
+  folder: "",
+  read: (path) => Promise.resolve(files[path]),
+});
 
 const files = {
   "videos/index.ts": [
@@ -84,7 +87,7 @@ const files = {
 };
 
 /** The bundle of `entry`; a Left fails the test. */
-async function bundledTree(t: Tree, entry: string): Promise<Bundle> {
+async function bundledTree(t: RepositoryTree, entry: string): Promise<Bundle> {
   const out = await bundle(bundling, t, entry, imports);
   expect(out._tag).toBe("Right");
   return out._tag === "Right"

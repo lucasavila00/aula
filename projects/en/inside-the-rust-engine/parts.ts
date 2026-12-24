@@ -4,7 +4,7 @@
 // uses these objects, so they stay here and not in the example kit.
 import { m } from "@beff/aula";
 
-import { kit } from "../../../examples/example-kit/index.ts";
+import { kit } from "example-kit";
 
 const { FAINT, GREY, INK } = kit.aula;
 

@@ -32,9 +32,10 @@ export default AulaSeries({ id: "all", title: "All", videos: [one, two] });
       "one/index.ts": noChapters("one", 'import { a } from "../helpers.ts";\nexport const b = a;'),
       "second/index.ts": noChapters("two", 'import { c } from "../shared/words.ts";\nexport const d = c;'),
       "shared/words.ts": 'import { b } from "../one/index.ts";\nexport const c = b;\n',
-      "helpers.ts": 'export { a } from "../kit/index.ts";\n',
+      "helpers.ts": 'export { a } from "a-kit";\n',
       // Not a module of the repository: no finding.
-      "../kit/index.ts": "export const a = 1;\n",
+      "node_modules/a-kit/package.json": '{ "name": "a-kit", "type": "module", "exports": "./index.ts" }',
+      "node_modules/a-kit/index.ts": "export const a = 1;\n",
       // No module imports these. Only the names of the code files have a check.
       "README.md": "",
       Dockerfile: "",

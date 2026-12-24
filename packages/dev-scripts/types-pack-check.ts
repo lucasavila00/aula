@@ -10,7 +10,7 @@
 // - No comment of a declaration of @beff/aula has an issue number or names a private package.
 // - `tsc --noEmit` passes on fixtures/kit-logo (a `AulaSeries` index, a kit that imports
 //   `type FontFile`) and on example-kit, with `@beff/aula` and `@beff/aula-method` from the
-//   tarballs, not the sources (the theme of kit-logo is from `@beff/aula-method`).
+//   tarballs, not the sources (the theme of the fixtures is from `@beff/aula-method`).
 // - `tsc --noEmit` passes on a chapter with the `lib` of es2022, no `@types/node` and no
 //   `skipLibCheck`: the types of @beff/aula bring `Disposable` themselves. In it, `new` of a
 //   Mobject or of a scene is a type error.
@@ -24,6 +24,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
@@ -66,7 +67,10 @@ cpSync(join(methodFolder, "package"), join(modules, "@beff/aula-method"), { recu
 const noModules = (from: string): boolean => !from.includes("node_modules");
 cpSync(join(ROOT, "fixtures/kit-logo"), join(app, "fixtures/kit-logo"), { recursive: true, filter: noModules });
 cpSync(join(ROOT, "fixtures/shared"), join(app, "fixtures/shared"), { recursive: true, filter: noModules });
+cpSync(join(ROOT, "fixtures/theme.ts"), join(app, "fixtures/theme.ts"));
+cpSync(join(ROOT, "examples/package.json"), join(app, "examples/package.json"));
 cpSync(join(ROOT, "examples/example-kit"), join(app, "examples/example-kit"), { recursive: true, filter: noModules });
+symlinkSync(join(app, "examples"), join(modules, "example-kit"));
 
 const problems: string[] = [];
 

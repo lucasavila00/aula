@@ -2,7 +2,7 @@ import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { kit } from "../../../examples/example-kit/index.ts";
+import { kit } from "example-kit";
 
 import { PIC, RENDER as BLUE, frameBox, pixelGrid, stripFrame } from "./parts.ts";
 

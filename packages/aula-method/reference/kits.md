@@ -1,6 +1,6 @@
 # Kits
 
-A kit is a module of the repository: a folder in `shared/` with components, a palette and a theme part. A video imports it with a relative path. aula ships no kit. `examples/example-kit` of the aula repository is the reference.
+A kit is a module of the repository: a folder in `shared/` with components, a palette and a theme part. A video imports it with a relative path. A kit that is not in the folder of `aula.json` is a package, and a video imports it by its name. aula ships no kit. `examples/example-kit` of the aula repository is the reference.
 
 ```ts
 // compound-interest/what-interest-is.ts

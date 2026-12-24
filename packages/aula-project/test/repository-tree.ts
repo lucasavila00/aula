@@ -3,7 +3,7 @@
 import { Capabilities } from "@beff/diy";
 import { memoryStorage, type RunStorageCapability } from "aula-engine";
 
-import { type Bundle, bundleRepository, type Tree } from "../src/bundle.ts";
+import { type Bundle, bundleRepository, type RepositoryTree } from "../src/bundle.ts";
 import type { EsbuildCapability } from "../src/bundler.ts";
 import { declaredEntryTree, REPOSITORY_ENTRY } from "../src/loaded-repository.ts";
 
@@ -14,7 +14,7 @@ export const bundling = Capabilities.create<EsbuildCapability | RunStorageCapabi
 });
 
 /** A repository in memory whose entry module is `index.ts`, with the files `files`. */
-const tree = (files: Record<string, string>): Tree =>
+const tree = (files: Record<string, string>): RepositoryTree =>
   declaredEntryTree(
     {
       read: (file) => Promise.resolve(files[file] ?? (file === "theme.ts" ? "export default {};\n" : undefined)),

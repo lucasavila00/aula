@@ -80,6 +80,9 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../packages/aula-engine
+      example-kit:
+        specifier: workspace:*
+        version: link:../examples
 
   packages/aula:
     dependencies:
@@ -399,6 +402,12 @@ importers:
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
+      example-kit:
+        specifier: workspace:*
+        version: link:../../examples
+      fixture-videos:
+        specifier: workspace:*
+        version: link:../../fixtures
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -570,6 +579,9 @@ importers:
       '@beff/aula-method':
         specifier: workspace:*
         version: link:../../packages/aula-method
+      example-kit:
+        specifier: workspace:*
+        version: link:../../examples
 
   projects/es:
     dependencies:
@@ -579,6 +591,9 @@ importers:
       '@beff/aula-method':
         specifier: workspace:*
         version: link:../../packages/aula-method
+      example-kit:
+        specifier: workspace:*
+        version: link:../../examples
 
   projects/pt-br:
     dependencies:
@@ -588,6 +603,9 @@ importers:
       '@beff/aula-method':
         specifier: workspace:*
         version: link:../../packages/aula-method
+      example-kit:
+        specifier: workspace:*
+        version: link:../../examples
 
 packages:
 

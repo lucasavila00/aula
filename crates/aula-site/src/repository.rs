@@ -4,7 +4,7 @@ use aula_diagnostic::Diagnostic;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::aula_json::{ModuleKind, missing_module};
+use crate::aula_json::{ModuleKind, missing_module, outside_module};
 use crate::paths::{relative, resolve};
 
 /// What the repository of a folder declares.
@@ -43,10 +43,10 @@ pub struct RepositoryPlan {
     pub theme_path: String,
     /// The display path of the entry module from `repository`.
     pub entry_name: String,
-    /// The `bad-entry` diagnostic of the first module that does not exist, in the order entry, then
-    /// theme.
+    /// The `bad-entry` diagnostic of the first module that is not in the folder of `aula.json` (ADR 58)
+    /// or does not exist, in the order entry, then theme.
     #[ts(type = "Diagnostic | null")]
-    pub missing: Option<Diagnostic>,
+    pub problem: Option<Diagnostic>,
 }
 
 /// `at` as the messages name it from `repository`.
@@ -61,21 +61,23 @@ pub fn plan(input: &RepositoryInput) -> RepositoryPlan {
     let folder = resolve("/", &input.folder);
     let entry = resolve("/", &input.entry);
     let theme = resolve("/", &input.theme);
-    let tree_root =
-        if relative(&repository, &folder).starts_with("..") { folder } else { repository.clone() };
+    let outside = relative(&repository, &folder).starts_with("..");
+    let tree_root = if outside { folder.clone() } else { repository.clone() };
     let entry_name = name_from(&repository, &entry);
-    let missing =
-        |kind, written: &str, name: &str| Some(missing_module(&input.shown, kind, written, name));
-    let missing = if !input.entry_exists {
-        missing(ModuleKind::Entry, &input.entry_written, &entry_name)
-    } else if !input.theme_exists {
-        missing(ModuleKind::Theme, &input.theme_written, &name_from(&repository, &theme))
-    } else {
-        None
+    let problem = |kind, written: &str, module: &str, exists: bool| {
+        if relative(&folder, module).starts_with("../") {
+            Some(outside_module(&input.shown, kind, written))
+        } else if exists {
+            None
+        } else {
+            Some(missing_module(&input.shown, kind, written, &name_from(&repository, module)))
+        }
     };
+    let problem = problem(ModuleKind::Entry, &input.entry_written, &entry, input.entry_exists)
+        .or_else(|| problem(ModuleKind::Theme, &input.theme_written, &theme, input.theme_exists));
     let theme_path = relative(&tree_root, &theme);
     let entry_path = relative(&tree_root, &entry);
-    RepositoryPlan { tree_root, entry_path, theme_path, entry_name, missing }
+    RepositoryPlan { tree_root, entry_path, theme_path, entry_name, problem }
 }
 
 #[cfg(test)]
@@ -103,21 +105,21 @@ mod tests {
         assert_eq!(both.entry_path, "videos/en/index.ts");
         assert_eq!(both.theme_path, "videos/en/theme.ts");
         assert_eq!(both.entry_name, "videos/en/index.ts");
-        let missing = both.missing.unwrap();
+        let missing = both.problem.unwrap();
         assert_eq!(missing.code.as_deref(), Some("bad-entry"));
         assert_eq!(
             missing.message,
             r#"aula.json declares entry "./index.ts", but videos/en/index.ts does not exist"#
         );
 
-        let missing = plan(&input(true, false)).missing.unwrap();
+        let missing = plan(&input(true, false)).problem.unwrap();
         assert_eq!(missing.code.as_deref(), Some("bad-entry"));
         assert_eq!(
             missing.message,
             r#"aula.json declares theme "./theme.ts", but videos/en/theme.ts does not exist"#
         );
 
-        assert!(plan(&input(true, true)).missing.is_none());
+        assert!(plan(&input(true, true)).problem.is_none());
     }
 
     #[test]

@@ -6,11 +6,21 @@ export {
   SOURCE_PREFIX,
   bundle,
   bundleRepository,
+  inFolder,
+  outsideProblem,
   noAulaJson,
   resolvePackage,
   siteCode,
 } from "./bundle.ts";
-export type { Bundle, BundledRepository, BundleOutput, ImportMap, Tree, RepositoryBundle } from "./bundle.ts";
+export type {
+  Bundle,
+  BundledRepository,
+  BundleOutput,
+  ImportMap,
+  RepositoryTree,
+  Tree,
+  RepositoryBundle,
+} from "./bundle.ts";
 export type { EsbuildCapability } from "./bundler.ts";
 export { partFindings, repositoryFacts } from "./parts.ts";
 export { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
