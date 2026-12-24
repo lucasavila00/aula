@@ -133,7 +133,7 @@ function join(from: string, relative: string): string {
 }
 
 /** True for a path in a package: `node_modules/<name>/…`. */
-const inPackage = (path: string): boolean => /(?:^|\/)node_modules\//.test(path);
+const inPackage = (path: string): boolean => !path.startsWith("../") && /(?:^|\/)node_modules\//.test(path);
 
 /** The path of `file` from `folder` (paths from the root), or null when it is not in it. */
 function pathIn(folder: string, file: string): string | null | undefined {
@@ -147,16 +147,13 @@ export const inFolder = (folder: string, file: string): boolean => pathIn(folder
 
 /** The error of the import of `specifier` in the module `importer` (a path from the root), when it is a path that
  * leaves the folder `folder` of `aula.json` (ADR 58). It reads the path as written: a symbolic link in the folder is
- * a file of the folder. The name of a package gives none, and a package can import its own files. */
+ * a file of the folder. A module of a package and the name of a package give none: `resolved` checks the file that
+ * they find. */
 export function outsideProblem(folder: string, importer: string, specifier: string): ImportProblem | null | undefined {
   if (specifier.startsWith("/")) return outsideFile(specifier);
   if (!isRelative(specifier)) return null;
   const own = pathIn(folder, importer);
-  if (own != null) return inFolder("", join(dirname(own), specifier)) ? null : outsideFile(specifier);
-  // A package that is not below the folder, or the entry of the bundle (`REPOSITORY_ENTRY`): the plan of the
-  // repository has checked the modules of `aula.json`.
-  if (!inPackage(importer) || inPackage(join(dirname(importer), specifier))) return null;
-  return outsideFile(specifier);
+  return own == null || inFolder("", join(dirname(own), specifier)) ? null : outsideFile(specifier);
 }
 
 /** True when `specifier` is a relative path, and not the name of a package. */
@@ -235,10 +232,12 @@ const failed = ({ code, message, hint }: ImportProblem) => ({
   errors: [{ detail: code, text: message, notes: [{ text: hint }] }],
 });
 
-/** The tree path `path` that `specifier` names: an error when it is neither a module nor a file
- * that a scene loads. */
-const resolved = (specifier: string, path: string) =>
-  isAssetFile(path) || isModuleFile(path) ? { path, namespace: "tree" } : failed(unknownFile(specifier));
+/** The tree path `path` that `specifier` names: an error when it is not in the folder `folder` of `aula.json` or in
+ * a package, and when it is neither a module nor a file that a scene loads. */
+const resolved = (folder: string, specifier: string, path: string) => {
+  if (!inFolder(folder, path) && !inPackage(path)) return failed(outsideFile(specifier));
+  return isAssetFile(path) || isModuleFile(path) ? { path, namespace: "tree" } : failed(unknownFile(specifier));
+};
 
 /** The plugin that reads modules from `tree` and keeps the `imports` external. An import of a file
  * that a scene loads (`import logo from "./logo.svg"`) is its asset module (`assetModule`, the rule
@@ -262,14 +261,14 @@ function treePlugin(
         if (outside != null) return failed(outside);
         if (!isRelative(args.path)) {
           const file = await resolvePackage(tree, args.path, args.importer);
-          if (file != null) return resolved(args.path, file);
+          if (file != null) return resolved(tree.folder, args.path, file);
           return {
             errors: [{ text: `cannot find the package "${args.path}" in node_modules` }],
           };
         }
         const path = join(dirname(args.importer), args.path);
         for (const candidate of [path, `${path}.ts`]) {
-          if ((await tree.read(candidate)) != null) return resolved(args.path, candidate);
+          if ((await tree.read(candidate)) != null) return resolved(tree.folder, args.path, candidate);
         }
         return failed(missingFile(args.path, path));
       });
