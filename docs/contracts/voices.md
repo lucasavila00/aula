@@ -11,8 +11,8 @@ A voice has one id, no matter who speaks it: the browser, `aula export` or an in
 | `<speaker>` | The last part of the id. It names the voice in its family. | `zoey` |
 | `<language>` | The language of an install: the setting `language` of `aula-cloud.jsonc`. | `en` |
 | narrator | The voice that a video plays when it starts: `theme.narration.narrator`. | `phonon/zoey` |
-| pre-narrators | The voices whose audio a host, or `aula build --pre-narrate`, makes before a person watches: `theme.narration.preNarrators`. | `["phonon/zoey", "aula/george"]` |
-| to prepare a voice | To make the finished audio of each sentence of a video in this voice. An install does it in the build. | |
+| prebuilt voices | The voices whose audio a host, or `aula build --prebuilt`, makes before a person watches: `theme.narration.prebuiltVoices`. | `["phonon/zoey", "aula/george"]` |
+| cloud voice | A voice that an install of aula-cloud makes: its build makes the finished audio of each sentence of a video in this voice. | `phonon/zoey` |
 | live voice | A voice that the engine of aula speaks, on the computer of the viewer or of the author. | `phonon/maeve` |
 
 ## The voice id
@@ -28,24 +28,24 @@ Two fields of the row of a voice in the catalogue give the answer.
 | Field | Value | Meaning |
 | --- | --- | --- |
 | `files` | One or more files | The voice is live: the engine speaks it with these files. |
-| `files` | Empty | Only a host that prepared the voice plays it. |
-| `prepare` | `engine` | An install prepares the voice. `aula narrate` speaks it, and needs no speech server. |
-| `prepare` | `server` | An install prepares the voice. Its speech server speaks each sentence, and `aula narrate` adds the word times. |
-| `prepare` | None | No install prepares the voice. |
+| `files` | Empty | Only a host that makes the speech of the voice plays it. |
+| `cloud` | `engine` | It is a cloud voice. `aula narrate` speaks it, and needs no speech server. |
+| `cloud` | `server` | It is a cloud voice. Its speech server speaks each sentence, and `aula narrate` adds the word times. |
+| `cloud` | None | It is not a cloud voice: no install makes it. |
 
 | Who | Speaks or offers a voice when |
 | --- | --- |
 | The browser, and `aula export` with no `--host-url` | The voice is live. |
-| `aula build --pre-narrate` | The voice is live, and it is a pre-narrator of the video. |
+| `aula build --prebuilt` | The voice is live, and it is a prebuilt voice of the video. |
 | The page of a site of `aula build` | The voice is live. |
 | The page of a site made with `--copy-cdn` | The voice is live, and it is the default voice of the language or `bundle.voices` of `aula.json` names it (`"all"` names each one). |
-| The page of a site made with `--pre-narrate`, or served by aula-cloud | The voice is a pre-narrator of the video. The browser speaks nothing. |
-| An install of aula-cloud | The voice has a `prepare`, and it speaks the language of the install. |
+| The page of a site made with `--prebuilt`, or served by aula-cloud | The voice is a prebuilt voice of the video. The browser speaks nothing. |
+| An install of aula-cloud | It is a cloud voice, and it speaks the language of the install. |
 | `aula export --host-url` | The voice is in the catalogue: the host gives the audio. |
 
-## The voices that an install prepares
+## The cloud voices
 
-| Voice id | `prepare` | Who speaks it |
+| Voice id | `cloud` | Who speaks it |
 | --- | --- | --- |
 | `aula/george` | `engine` | `aula narrate`, in the build. |
 | `phonon/<speaker>` of Phonon 31M, for example `phonon/zoey` | `server` | [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en), the speech server. |
@@ -62,15 +62,15 @@ Two fields of the row of a voice in the catalogue give the answer.
 interface Narration {
   /** The voice that the video plays when it starts. The default is the aula voice of the language. */
   narrator: string;
-  /** The voices that a host, or `aula build --pre-narrate`, prepares. It includes `narrator`. The default is only `narrator`. */
-  preNarrators: string[];
+  /** The prebuilt voices: a host, or `aula build --prebuilt`, makes their speech. It includes `narrator`. The default is only `narrator`. */
+  prebuiltVoices: string[];
 }
 ```
 
 | Where the video plays | What it can name | What happens to another choice |
 | --- | --- | --- |
-| aula-cloud | The voices that the install prepares. | `aula check` gives `voice-not-prepared` when `aula.json` sets `cloud`. The build of the install gives the same error. |
-| Any other host (`aula build`, `aula export`) | Each live voice of the language. With `aula build --copy-cdn`, the narrator must be the default voice or a voice of `bundle.voices`, but not with `--pre-narrate`: the site has its audio and does not need its model. | `aula export` and `aula build --pre-narrate` give `voice-not-live`. `aula build --copy-cdn` gives `wrong-argument`. |
+| aula-cloud | The cloud voices in the language of the install. | `aula check` gives `voice-not-on-cloud` when `aula.json` sets `cloud`. The build of the install gives the same error. |
+| Any other host (`aula build`, `aula export`) | Each live voice of the language. With `aula build --copy-cdn`, the narrator must be the default voice or a voice of `bundle.voices`, but not with `--prebuilt`: the site has its audio and does not need its model. | `aula export` and `aula build --prebuilt` give `voice-not-live`. `aula build --copy-cdn` gives `wrong-argument`. |
 
 An id that is not in the catalogue is the error `voice-unknown`. A voice of another language is the error `voice-language`.
 

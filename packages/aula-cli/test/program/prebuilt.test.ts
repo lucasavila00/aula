@@ -1,4 +1,4 @@
-// `aula build --pre-narrate` of the aula program: the speech of a site, which is the one that a host makes with
+// `aula build --prebuilt` of the aula program: the speech of a site, which is the one that a host makes with
 // `aula narrate` (ADR 63).
 import * as fs from "node:fs/promises";
 import path from "node:path";
@@ -28,7 +28,7 @@ async function narrating() {
     run,
     /** Builds the site with its speech: the bytes of each speech by its name, the times of the video, and its page. */
     build: async () => {
-      const done = await run("build", path.join(out, "site"), "--pre-narrate");
+      const done = await run("build", path.join(out, "site"), "--prebuilt");
       expect([done.code, done.stderr]).toEqual([0, ""]);
       const speech = new Map(
         [...done.files].flatMap(([file, bytes]) =>
@@ -54,7 +54,7 @@ test(
     const first = await made.build();
     expect(first.speech.size).toBe(4);
     expect(first.page).toContain(
-      `"narration":{"videos":{"one-frame-streak":{"narrator":"aula/george","preNarrators":["aula/george"],"times":{"aula/george":"${first.times.name}"}}},"speechFolder":"aula-speech/"}`,
+      `"prebuilt":{"videos":{"one-frame-streak":{"narrator":"aula/george","prebuiltVoices":["aula/george"],"times":{"aula/george":"${first.times.name}"}}},"speechFolder":"aula-speech/"}`,
     );
     // The times name the speech of the site, in the order of the script, with the clock of each file.
     expect(first.times.sentences).toHaveLength(4);
@@ -100,12 +100,12 @@ test(
     // Without the option, the site has no speech.
     const plain = await made.run("build", path.join(made.out, "site"));
     expect([...plain.files.keys()].filter((file) => file.startsWith(SPEECH))).toEqual([]);
-    expect(String(plain.files.get("site/index.html"))).not.toContain('"narration":{');
+    expect(String(plain.files.get("site/index.html"))).not.toContain('"prebuilt":{');
   },
 );
 
 test(
-  "a pre-narrator of a site with its speech needs no copy of its model, and a host takes no such site",
+  "a prebuilt voice of a site with its speech needs no copy of its model, and a host takes no such site",
   { tags: ["program"], timeout: 240_000 },
   async () => {
     await using made = await narrating();
@@ -114,12 +114,12 @@ test(
       'export default { narration: { narrator: "phonon/maeve" } };\n',
     );
     const site = path.join(made.out, "site");
-    const copied = await made.run("build", site, "--copy-cdn", "--pre-narrate");
+    const copied = await made.run("build", site, "--copy-cdn", "--prebuilt");
     // The Phonon library writes lines of its own to stderr.
     expect([copied.code, copied.stderr]).toEqual([0, expect.stringMatching(/^(\[phonon\] .*\n)*$/)]);
     expect([...copied.files.keys()].filter((file) => file.startsWith(SPEECH))).toHaveLength(5);
-    const both = await made.run("build", site, "--pre-narrate", "--json-metadata", made.at("aula-build.json"));
+    const both = await made.run("build", site, "--prebuilt", "--json-metadata", made.at("aula-build.json"));
     expect([both.code, both.files.size]).toEqual([1, 0]);
-    expect(both.stderr).toContain("error[wrong-argument]: --pre-narrate and --json-metadata cannot be together");
+    expect(both.stderr).toContain("error[wrong-argument]: --prebuilt and --json-metadata cannot be together");
   },
 );

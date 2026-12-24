@@ -96,13 +96,13 @@ export type { Asset } from "aula-engine";
 export { TRACKS } from "aula-engine";
 export { catalogLanguage, catalogVoice } from "aula-engine";
 export type {
+  CloudSpeech,
   Gender,
   LanguageFiles,
   LanguageInfo,
   NarrationCatalog,
   NarrationLanguage,
   Family,
-  Prepare,
   Voice,
 } from "aula-engine";
 export type {

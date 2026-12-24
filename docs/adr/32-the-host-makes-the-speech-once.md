@@ -2,7 +2,7 @@
 
 ## Decision
 
-`aula build` records the text of each sentence. The host combines it with each pre-narrator of its video: this gives the name of each speech ([ADR 59](59-speech-is-one-sentence.md)). See [Build and play](../contracts/build-play.md) for the hash, the command, the host data and the player rules.
+`aula build` records the text of each sentence. The host combines it with each prebuilt voice of its video: this gives the name of each speech ([ADR 59](59-speech-is-one-sentence.md)). See [Build and play](../contracts/build-play.md) for the hash, the command, the host data and the player rules.
 
 aula-cloud looks in its stored files first. For the missing sentences only, it runs `aula narrate`, with the aula that the repository installed. With no missing sentence, it does not run.
 
@@ -12,7 +12,7 @@ The install keeps each speech at `aula-speech/<hash>` forever. The first write w
 
 ## A site of `aula build`
 
-`aula build --pre-narrate` makes the speech one time too, on the computer of the author. It runs the steps of a host in one command, with the same code ([ADR 63](63-aula-build-and-aula-cloud-share-each-step.md)). It keeps the speech in the asset cache, as `aula export` does, and writes it to `aula-speech/<hash>` of the site.
+`aula build --prebuilt` makes the speech one time too, on the computer of the author. It runs the steps of a host in one command, with the same code ([ADR 63](63-aula-build-and-aula-cloud-share-each-step.md)). It keeps the speech in the asset cache, as `aula export` does, and writes it to `aula-speech/<hash>` of the site.
 
 The player of such a site is [prebuilt](64-a-player-is-dynamic-or-prebuilt.md).
 

@@ -4,7 +4,7 @@ The `aula` command is in `@beff/aula-cli`. Run it as `npx aula <command>`. `aula
 
 ## Arguments
 
-- The repository is the current folder. Its `aula.json` names the entry module, the theme module and the narration language: `{ "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }`. The language is `en`, `pt-BR` or `es`. The optional `bundle` field is for [`build`](#build). The optional `"warningsAreErrors": true` makes each warning of each video an error ([Exit codes](#exit-codes)). The optional `"cloud": "https://videos.example.com"` names an aula-cloud install: aula downloads the voice files from it, and the pages of a site load them from it. When you set `cloud`, name only voices that aula-cloud prepares ([Voices](./narration.md#voices)). A missing or unknown field is `bad-aula-json`. `entry` and `theme` are relative paths ([The theme](./kits.md#the-theme-of-the-repository-and-the-two-contracts)).
+- The repository is the current folder. Its `aula.json` names the entry module, the theme module and the narration language: `{ "entry": "./video.ts", "theme": "./theme.ts", "language": "en" }`. The language is `en`, `pt-BR` or `es`. The optional `bundle` field is for [`build`](#build). The optional `"warningsAreErrors": true` makes each warning of each video an error ([Exit codes](#exit-codes)). The optional `"cloud": "https://videos.example.com"` names an aula-cloud install: aula downloads the voice files from it, and the pages of a site load them from it. When you set `cloud`, name only voices that aula-cloud makes ([Voices](./narration.md#voices)). A missing or unknown field is `bad-aula-json`. `entry` and `theme` are relative paths ([The theme](./kits.md#the-theme-of-the-repository-and-the-two-contracts)).
 - `--repository <folder>` reads the `aula.json` of `<folder>` in place of the current folder.
 - `<chapter>` is the number of the chapter in the chapter list of the page: `1` is the first item of `chapters`, and `0` is the title card. A command loads only the chapters that it names.
 - On a series, `timeline`, `preview` and `export` need `--video <id>`.
@@ -126,16 +126,16 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 - It runs `check` first. An error writes no file and exits with 1.
 - The output folder must be outside the repository.
 - To show the site to a person on this computer, serve the folder with a static file server ([Watch](../METHOD.md#watch)).
-- With `--copy-cdn`, the site holds the aula voice, the music stems that the videos use, and the voices in `bundle.voices` of `aula.json` (a list of ids, or `"all"`), each at `aula-cdn/<key>`. A voice that a theme names must be in `bundle.voices`, but not with `--pre-narrate`.
-- With `--pre-narrate`, the site has the speech of each video, and the page plays it: the browser makes no speech. The command speaks each sentence in each voice of [`theme.narration.preNarrators`](./narration.md#voices), and writes it at `aula-speech/<hash>`. It keeps the speech in the asset cache, as `export` does: the next build speaks only the new sentences. The site is larger by about 2.9 MB for each minute of speech and each voice. This computer must be able to speak each voice: another voice is the error `voice-not-live`. The option cannot be together with `--json-metadata`, where the host makes the speech.
+- With `--copy-cdn`, the site holds the aula voice, the music stems that the videos use, and the voices in `bundle.voices` of `aula.json` (a list of ids, or `"all"`), each at `aula-cdn/<key>`. A voice that a theme names must be in `bundle.voices`, but not with `--prebuilt`.
+- With `--prebuilt`, the site has the speech of each video, and the page plays it: the browser makes no speech. The command speaks each sentence in each voice of [`theme.narration.prebuiltVoices`](./narration.md#voices), and writes it at `aula-speech/<hash>`. It keeps the speech in the asset cache, as `export` does: the next build speaks only the new sentences. The site is larger by about 2.9 MB for each minute of speech and each voice. This computer must be able to speak each voice: another voice is the error `voice-not-live`. The option cannot be together with `--json-metadata`, where the host makes the speech.
 - It writes one bundle folder for each video: its manifest, its code and its media files.
 - Refer to [A site](./site.md#a-site) for the pages and the files.
 
-With `--json-metadata <file>`, the command also writes a metadata file. The file lists the text of each sentence and each video's initial narrator and pre-narrators. With `--thumbnails <folder>`, it writes a PNG for each video. The host makes the speech.
+With `--json-metadata <file>`, the command also writes a metadata file. The file lists the text of each sentence and each video's initial narrator and prebuilt voices. With `--thumbnails <folder>`, it writes a PNG for each video. The host makes the speech.
 
 ## narrate
 
-A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the same version of aula that made the site. Each entry gives the voice id, the text of one sentence and its hash. The command checks all hashes before it writes the speech of a sentence at `<folder>/<hash>`. It speaks the voices of aula itself. It asks the server at `<url>` for the speech of the English voices of Phonon. No host prepares another voice: it is an error. It needs no repository.
+A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the same version of aula that made the site. Each entry gives the voice id, the text of one sentence and its hash. The command checks all hashes before it writes the speech of a sentence at `<folder>/<hash>`. It speaks the voices of aula itself. It asks the server at `<url>` for the speech of the English voices of Phonon. No host makes the speech of another voice: it is an error. It needs no repository.
 
 ## tokens
 

@@ -188,7 +188,7 @@ function writeSample(folder: string): void {
       video
         .replace('id: "first-video"', `id: "${id}"`)
         .replace("say`First Video`", `say\`${title}\``)
-        .replace("  theme,\n", `  theme: { narration: { narrator: "${voice}", preNarrators: ["${voice}"] } },\n`),
+        .replace("  theme,\n", `  theme: { narration: { narrator: "${voice}", prebuiltVoices: ["${voice}"] } },\n`),
     );
   }
   write(

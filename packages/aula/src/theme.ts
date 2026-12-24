@@ -112,8 +112,9 @@ export interface Theme {
   narration: {
     /** The initial narrator. The player and export can select another voice. */
     narrator: string;
-    /** A host makes cues for these voices before playback. Defaults to the initial narrator. */
-    preNarrators?: readonly string[] | null | undefined;
+    /** The prebuilt voices: aula-cloud, or `aula build --prebuilt`, makes their speech before playback.
+     * Defaults to the initial narrator. */
+    prebuiltVoices?: readonly string[] | null | undefined;
     /** Seconds from the last sound of a paragraph to the first sound of the next paragraph of
      * the chapter: 0 or more. The pause is longer only when the narration waits for a move. */
     paragraphPauseSeconds: number;
@@ -344,9 +345,9 @@ const checks: { readonly [G in ThemeGroup]: { readonly [F in keyof Theme[G]]-?: 
   },
   narration: {
     narrator,
-    preNarrators: (at, value, call) => {
+    prebuiltVoices: (at, value, call) => {
       if (!Array.isArray(value))
-        fault(`${at} must be a list of voice ids`, 'narration: { preNarrators: ["phonon/zoey"] }');
+        fault(`${at} must be a list of voice ids`, 'narration: { prebuiltVoices: ["phonon/zoey"] }');
       for (const [index, id] of value.entries()) narrator(`${at}[${index}]`, id, call);
     },
     paragraphPauseSeconds: pause,

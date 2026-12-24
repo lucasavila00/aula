@@ -73,8 +73,8 @@ export interface RepositoryLoadOptions {
   only?: string | null | undefined;
   /** True when the command needs one video. */
   one?: boolean | null | undefined;
-  /** True for `aula build --pre-narrate`: a pre-narrator that this computer cannot speak is an error. */
-  preNarrate?: boolean | null | undefined;
+  /** True for `aula build --prebuilt`: a prebuilt voice that this computer cannot speak is an error. */
+  prebuilt?: boolean | null | undefined;
 }
 
 /** The videos of a repository as every command loads them: the bundle of
@@ -292,17 +292,17 @@ export async function withRepository<T>(
   if (declared.cloud != null) {
     const { voices } = engine.catalog;
     const problems = listed.flatMap((video) => {
-      const { narrator, preNarrators } = video.theme.narration;
+      const { narrator, prebuiltVoices } = video.theme.narration;
       // The check of the video reports an id that is not a voice (`voice-unknown`).
-      const known = (preNarrators ?? [narrator]).filter((id) => voices.some((voice) => voice.id === id));
-      return capabilities.site.unprepared(video.id, known, declared.language) ?? [];
+      const known = (prebuiltVoices ?? [narrator]).filter((id) => voices.some((voice) => voice.id === id));
+      return capabilities.site.notOnCloud(video.id, known, declared.language) ?? [];
     });
     if (problems.length > 0) return { _tag: "Left", left: problems };
   }
-  if (options.preNarrate === true) {
+  if (options.prebuilt === true) {
     const problems = listed.flatMap((video) => {
-      const { narrator, preNarrators } = video.theme.narration;
-      return capabilities.site.unspoken(preNarrators ?? [narrator], declared.language) ?? [];
+      const { narrator, prebuiltVoices } = video.theme.narration;
+      return capabilities.site.unspoken(prebuiltVoices ?? [narrator], declared.language) ?? [];
     });
     if (problems.length > 0) return { _tag: "Left", left: problems };
   }

@@ -11,9 +11,9 @@ const ROOT = new URL("https://media.example/s/abc/");
 const HOST = {
   app: "https://videos.example",
   cdn: "/aula-cdn/",
-  narration: {
+  prebuilt: {
     videos: {
-      "two-columns": { narrator: "phonon/zoey", preNarrators: ["phonon/zoey"], times: { "phonon/zoey": "a1" } },
+      "two-columns": { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey"], times: { "phonon/zoey": "a1" } },
     },
     speechFolder: "aula-speech/",
   },
@@ -36,7 +36,7 @@ test("the host data gives the CDN files and the cues, each URL absolute from aul
   expect(await pageHost(host.download, "aula-host.json", ROOT)).toEqual({
     app: "https://videos.example",
     cdn: "https://media.example/aula-cdn/",
-    narration: { ...HOST.narration, speechFolder: "https://media.example/s/abc/aula-speech/" },
+    prebuilt: { ...HOST.prebuilt, speechFolder: "https://media.example/s/abc/aula-speech/" },
   });
   expect(host.asked).toEqual(["https://media.example/s/abc/aula-host.json"]);
 });
@@ -68,22 +68,22 @@ test("the lite player reads its site, its video and its page from the aula-lite 
   );
 });
 
-test("a video with one pre-narrator offers only that voice; with two, only these, each one time", () => {
+test("a video with one prebuilt voice offers only that voice; with two, only these, each one time", () => {
   const george = "aula/george";
-  const narration = {
-    ...HOST.narration,
+  const prebuilt = {
+    ...HOST.prebuilt,
     videos: {
-      intro: { narrator: george, preNarrators: [george, george], times: {} },
-      "two-columns": { narrator: "phonon/zoey", preNarrators: ["phonon/zoey", george], times: {} },
+      intro: { narrator: george, prebuiltVoices: [george, george], times: {} },
+      "two-columns": { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey", george], times: {} },
     },
   };
-  expect(offeredNarrators(narration, "intro")).toEqual({ initial: george, prepared: [george] });
-  expect(offeredNarrators(narration, "two-columns")).toEqual({
+  expect(offeredNarrators(prebuilt, "intro")).toEqual({ initial: george, prebuilt: [george] });
+  expect(offeredNarrators(prebuilt, "two-columns")).toEqual({
     initial: "phonon/zoey",
-    prepared: ["phonon/zoey", george],
+    prebuilt: ["phonon/zoey", george],
   });
 });
 
 test("a video with no initial narrator fails without a substitute", () => {
-  expect(() => offeredNarrators(HOST.narration, "missing")).toThrow("no initial pre-narrator");
+  expect(() => offeredNarrators(HOST.prebuilt, "missing")).toThrow("no initial prebuilt voice");
 });

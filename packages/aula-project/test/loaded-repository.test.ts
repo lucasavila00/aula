@@ -53,7 +53,7 @@ const record = {
 const rooted = (value: unknown) => ({ default: value, __aulaJson: record, __aulaTheme: {} });
 
 describe("loadBuiltVideos", () => {
-  test("loads the entry file of a prebuilt RepositoryBundle without invoking any bundler", async () => {
+  test("loads the entry file of a built RepositoryBundle without invoking any bundler", async () => {
     await using _run = await videoRun(await pageEngine());
     const bundle = { entry: "course-abc.js" };
     const seen: string[] = [];

@@ -291,7 +291,7 @@ export async function checkRepository(
   snapshot?: string | null | undefined,
   findings?: CheckFinding[] | null | undefined,
   thumbnails?: Map<string, Uint8Array> | null | undefined,
-  preNarrate?: boolean | null | undefined,
+  prebuilt?: boolean | null | undefined,
 ): Promise<boolean> {
   const found = await withRepository(
     capabilities,
@@ -301,7 +301,7 @@ export async function checkRepository(
       rules: true,
       folderLabel: path.relative(cwd, folder) || ".",
       command: "check",
-      preNarrate,
+      prebuilt,
       only: videoId,
       one: only.length > 0,
     },

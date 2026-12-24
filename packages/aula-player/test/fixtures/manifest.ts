@@ -11,7 +11,7 @@ export const manifestText = (fields: Partial<BundleManifest>): string =>
     description: null,
     language: "en",
     narrator: "aula/george",
-    preNarrators: ["aula/george"],
+    prebuiltVoices: ["aula/george"],
     music: null,
     chapters: 1,
     formulas: { chapters: false, thumbnail: false },

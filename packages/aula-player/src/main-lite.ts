@@ -12,8 +12,8 @@
 // `sessionStorage` and no Cache Storage, and has no history. So:
 //
 // - The page's data comes from the page of the video on the site: the entry puts it in this page
-//   (the `PAGE_DATA_ID` element). Only the pre-narrators of the video are available.
-//   They read the prepared speech of the host. The code that reads
+//   (the `PAGE_DATA_ID` element). Only the prebuilt voices of the video are available.
+//   Their speech is on the host. The code that reads
 //   aula-voice's weight file is not in its chunks (src/narrator/weights.ts, test/vite.test.ts).
 // - The settings are in memory (a card keeps no setting): the player starts with the narrator.
 // - Each worker of the pool starts from a classic `blob:` script that imports the worker of the
@@ -122,7 +122,7 @@ const files = siteFiles(
   typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,
   host,
-  async () => (await host).narration,
+  async () => (await host).prebuilt,
   start.video,
 );
 

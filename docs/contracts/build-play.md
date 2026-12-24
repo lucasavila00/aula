@@ -2,7 +2,7 @@
 
 The host runs the CLI that the repository pins and serves the site it builds. This contract covers the data that the host exchanges with the CLI and the built player.
 
-The host must support the features the video needs. For example, it must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
+The host must support the features the video needs. For example, it must offer the requested prebuilt voices. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
 
 The metadata of a build has the contract number (`CONTRACT`), and a host accepts only its own number. The number is `1` until aula v1: before it, a format changes in place ([ADR 27](../adr/27-cloud-reset-before-v1.md)). What a player and its host exchange [has no number](#what-can-change). The Rust types of [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs) define the data below. Each record is [serde JSON](README.md#the-rules). The TypeScript of aula comes from them.
 
@@ -25,7 +25,7 @@ The metadata of a build has the contract number (`CONTRACT`), and a host accepts
 
 ### The command
 
-After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. It must be the language of the install. A repository with no `language`, or with another one, is refused before its packages are installed. For Brazilian Portuguese, the configuration uses `pt-BR` and the metadata uses `pt-br`. The host also reads the `cloud` URL. A repository without it is refused before `aula build`. Each pre-narrator of a video must be a [voice that the install prepares](voices.md), and the initial voice must be a pre-narrator. The pinned CLI interprets the rest of the repository.
+After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. It must be the language of the install. A repository with no `language`, or with another one, is refused before its packages are installed. For Brazilian Portuguese, the configuration uses `pt-BR` and the metadata uses `pt-br`. The host also reads the `cloud` URL. A repository without it is refused before `aula build`. Each prebuilt voice of a video must be a [cloud voice](voices.md#the-cloud-voices), and the initial voice must be a prebuilt voice. The pinned CLI interprets the rest of the repository.
 
 The host runs this command in the repository.
 
@@ -83,7 +83,7 @@ A run that goes over a limit ends with an exit code that is not `0`. The host mu
 
 ### The narration step
 
-The CLI gives the host the cues of each video in `BuildBuilt.cues`, in the order of the video. The host pairs each sentence of a cue with the voice ID of each pre-narrator of that video.
+The CLI gives the host the cues of each video in `BuildBuilt.cues`, in the order of the video. The host pairs each sentence of a cue with the ID of each prebuilt voice of that video.
 
 A cue is a [`BuildCue`](../../crates/aula-contract/src/lib.rs). A speech that the host lacks is a [`MissingSpeech`](../../crates/aula-contract/src/lib.rs): its hash, and all that the hash is made from (`SpeechKey`).
 
@@ -104,13 +104,13 @@ The host writes a list to `missing.json` (`Vec<MissingSpeech>`, serde JSON) with
 aula narrate missing.json out --narrator-url http://narration
 ```
 
-The CLI checks every requested hash. The field `prepare` of the voice in the [catalogue](voices.md#who-speaks-a-voice) gives what it does then:
+The CLI checks every requested hash. The field `cloud` of the voice in the [catalogue](voices.md#who-speaks-a-voice) gives what it does then:
 
-| `prepare` | What the CLI does |
+| `cloud` | What the CLI does |
 | --- | --- |
 | `engine` | It speaks the sentence itself. |
 | `server` | It asks the host for the speech of each sentence, and adds the word times. |
-| None | It stops with the error `aula narrate cannot prepare <id>`. |
+| None | It stops with the error `aula narrate cannot make the speech of <id>`. |
 
 For the speech of a sentence, the CLI sends its UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The voice ID is URL-encoded, with its slash. The CLI sends each sentence of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its `plain`. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
 
@@ -125,31 +125,31 @@ The CLI writes one speech to `out/<hash>` for each entry. A failed command or a 
 
 #### The times of a video
 
-After the narration step, the host makes one file for each video and each of its pre-narrators: a [`VideoTimes`](../../crates/aula-contract/src/lib.rs), serde JSON. It has each sentence of the video, in order: the name of its speech, its samples and the start of each word.
+After the narration step, the host makes one file for each video and each of its prebuilt voices: a [`VideoTimes`](../../crates/aula-contract/src/lib.rs), serde JSON. It has each sentence of the video, in order: the name of its speech, its samples and the start of each word.
 
 ```json
 {"sentences":[{"speech":"e17d8ff1…","samples":51234,"words":[0,4100,9800,14200]}]}
 ```
 
-- `site_times` of `crates/aula-contract` makes it from the clocks of the speech files. aula-cloud and `aula build --pre-narrate` both call it.
+- `site_times` of `crates/aula-contract` makes it from the clocks of the speech files. aula-cloud and `aula build --prebuilt` both call it.
 - The file has no pause: the viewer can change the pauses.
 - Its name is the SHA-256, in lowercase hexadecimal, of its bytes. The host stores and serves it as a speech, in the same folder.
-- `times` of a [`NarratorPick`](../../crates/aula-contract/src/lib.rs) gives the name of the file for each pre-narrator.
+- `times` of a [`PrebuiltVideo`](../../crates/aula-contract/src/lib.rs) gives the name of the file for each prebuilt voice.
 
 #### In a site of `aula build`
 
-`aula build <out> --pre-narrate` makes the speech for its own site, with no host ([ADR 63](../adr/63-aula-build-and-aula-cloud-share-each-step.md)). It runs the same steps as a host, in one command:
+`aula build <out> --prebuilt` makes the speech for its own site, with no host ([ADR 63](../adr/63-aula-build-and-aula-cloud-share-each-step.md)). It runs the same steps as a host, in one command:
 
 | What | Where |
 | --- | --- |
-| The sentences to speak | The same list: each sentence by each pre-narrator of its video, one time for each hash. |
+| The sentences to speak | The same list: each sentence by each prebuilt voice of its video, one time for each hash. |
 | The voices | The computer speaks each one, so each must be a [live voice](voices.md#who-speaks-a-voice). |
 | The speech that the command keeps | The folder `aula-speech/` of its asset cache. The next build speaks only the new sentences. |
 | The speech of the site | `aula-speech/<hash>`, with the same bytes. The site has only the speech that its videos use. |
 | The times of each video | `aula-speech/<hash>`, as [a host has them](#the-times-of-a-video). |
-| The voices of each video | `narration` of the data of each page: a `HostNarration`, as in [the host data](#the-host-data-aula-hostjson). Its `speechFolder` is relative to the root of the site. |
+| The voices of each video | `prebuilt` of the data of each page: a `PrebuiltSite`, as in [the host data](#the-host-data-aula-hostjson). Its `speechFolder` is relative to the root of the site. |
 
-The site is still a site of a static host: it has no `aula-host.json`. `--pre-narrate` with `--json-metadata` is an error, because a host makes the speech of that site.
+The site is still a site of a static host: it has no `aula-host.json`. `--prebuilt` with `--json-metadata` is an error, because a host makes the speech of that site.
 
 ### The MP4
 
@@ -203,9 +203,9 @@ A build fails when the package, with no compression, is larger than 200 MB.
 
 ## Play
 
-A player is [dynamic or prebuilt](../adr/64-a-player-is-dynamic-or-prebuilt.md). It is prebuilt when its page has a `HostNarration`: from the host data, or in the data of the page. It then offers only the `preNarrators` of the video, and starts with its `narrator`.
+A player is [dynamic or prebuilt](../adr/64-a-player-is-dynamic-or-prebuilt.md). It is prebuilt when its page has a `PrebuiltSite`: from the host data, or in the data of the page. It then offers only the `prebuiltVoices` of the video, and starts with its `narrator`.
 
-On a prebuilt page, a video with one pre-narrator always plays with it, and the settings menu has no **Narrator** row.
+On a prebuilt page, a video with one prebuilt voice always plays with it, and the settings menu has no **Narrator** row.
 
 The player takes the name and the description of each voice from the catalogue of its site. On a prebuilt page, both players fetch [the times](#the-times-of-a-video) of the video by the chosen voice, and then the speech, from `speechFolder` followed by the name. The times give the names of the speech and the length of the video, so the seek bar is correct before any audio loads. A dynamic page starts with the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
 
@@ -235,7 +235,7 @@ The rule is also for [what the player needs of its page](#what-the-player-needs-
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `<site><path>`                                            | Each file of `dist/` but `aula-cdn/`, at its path. A path that is empty or ends with `/` gives its `index.html`. |
 | `<site>aula-host.json`                                    | The host data (`HostData`).                                                                                      |
-| The `narration.speechFolder` of the host data, then `<hash>` | The speech of one sentence, or [the times](#the-times-of-a-video) of one video by one voice. |
+| The `prebuilt.speechFolder` of the host data, then `<hash>` | The speech of one sentence, or [the times](#the-times-of-a-video) of one video by one voice. |
 | The `cdn` of the host data, then `<key>`                  | One CDN file.                                                                                                    |
 
 The host can add a start to the URL of the page of a video:
@@ -265,7 +265,7 @@ The web app of aula-cloud makes this start from the `?at=` of a [video link](pub
 
 ### The host data: `aula-host.json`
 
-The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's pre-narrators. The player requests each speech by the name that [the times](#the-times-of-a-video) give.
+The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's prebuilt voices. The player requests each speech by the name that [the times](#the-times-of-a-video) give.
 
 The file is a [`HostData`](../../crates/aula-contract/src/lib.rs), serde JSON.
 
@@ -298,7 +298,7 @@ A message of a player is a [`PlayerMessage`](../../crates/aula-contract/src/lib.
 | Lite player | An opaque origin | The card        | `*`. The chat gives the card its origin, and the player cannot know it. The message has no secret. |
 | The web app | The app origin   | The full player | The origin of the URL of the frame, never `*`.                                                     |
 
-A message has the sentence and no time: the time of a sentence depends on the narrator and the pauses of the viewer. The page has the start of each sentence with each voice that the host prepared, and shows the one of the last `aula-narrator`. With `null`, it shows the chapter and no time ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
+A message has the sentence and no time: the time of a sentence depends on the narrator and the pauses of the viewer. The page has the start of each sentence with each prebuilt voice, and shows the one of the last `aula-narrator`. With `null`, it shows the chapter and no time ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
 
 No sender waits for an answer. For a missing file, the player shows its error by itself.
 

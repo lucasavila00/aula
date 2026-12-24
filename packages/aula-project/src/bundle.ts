@@ -95,7 +95,7 @@ const PROVIDED: readonly string[] = ["@beff/aula", "@beff/aula-method"];
  * links them to its own module URLs when it writes the files (`linkBundle` of `Site`). */
 export const PROVIDED_IMPORTS: ImportMap = Object.fromEntries(PROVIDED.map((name) => [name, `${PROVIDE}${name}`]));
 
-/** The canonical prebuilt bundle of a repository, consumed identically by `aula build` and the other
+/** The canonical bundle of a repository, consumed identically by `aula build` and the other
  * commands: its files, with the canonical `PROVIDED_IMPORTS` externals, which each host links to
  * its own URLs (`linkBundle` of `Site`) when it writes them. */
 export interface RepositoryBundle extends Omit<Bundle, "inputs" | "broken"> {

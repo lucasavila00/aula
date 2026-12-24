@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::io::{self, BufReader};
 
 use aula_cloud_contract::BuildStep;
-use aula_contract::{BuildSite, BuildVideo, Finding, NarratorPick, Snapshot, SnapshotVideo};
+use aula_contract::{BuildSite, BuildVideo, Finding, PrebuiltVideo, Snapshot, SnapshotVideo};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -61,10 +61,10 @@ impl End {
 #[derive(Deserialize, Serialize)]
 pub struct Said {
     /// The voices of each video, by its id.
-    pub narrators: BTreeMap<String, NarratorPick>,
+    pub narrators: BTreeMap<String, PrebuiltVideo>,
     /// `snapshot` of the metadata file.
     pub snapshot: Snapshot,
-    /// The real times of each video, by its id and then by the id of each voice that the build prepared.
+    /// The real times of each video, by its id and then by the id of each of its prebuilt voices.
     pub starts: AllStarts,
 }
 
@@ -74,7 +74,7 @@ pub struct SaidVideo<'a> {
     pub video: &'a SnapshotVideo,
     /// Its first narrator: where no player is on the page, each time is of this voice (ADR 57).
     pub narrator: &'a str,
-    /// The times of each voice that the build prepared.
+    /// The times of each of its prebuilt voices.
     pub voices: &'a BTreeMap<String, Starts>,
 }
 
@@ -92,7 +92,7 @@ impl Said {
 impl<'a> SaidVideo<'a> {
     /// The times of its first narrator.
     pub fn starts(self) -> &'a Starts {
-        // `speech::check` refuses a video that does not prepare its first narrator.
+        // `speech::check` refuses a video whose first narrator is not a prebuilt voice.
         &self.voices[self.narrator]
     }
 }

@@ -166,11 +166,11 @@ test("narrate writes the cues of a list", { tags: ["program"], timeout: 120_000 
   expect([narrated.code, narrated.files.size]).toEqual([0, 2]);
   // aula speaks its own voice, and the narration service speaks the other one.
   expect(made.server.taken()).toEqual([expect.stringMatching(/^POST \/speech\?voice=phonon%2Fmaeve text\/plain/)]);
-  // No host prepares this voice.
+  // No host makes the speech of this voice.
   const refused = await made.run(await made.narrate("phonon/debora"), made.kept, {});
   expect(refused).toMatchObject({ code: 1, files: new Map() });
   expect(refused.stderr).toMatch(
-    /aula narrate cannot prepare phonon\/debora\nfix: name a voice that the host prepares/,
+    /aula narrate cannot make the speech of phonon\/debora\nfix: name a voice whose speech the host makes/,
   );
   expect(made.server.taken()).toEqual([]);
 });

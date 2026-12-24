@@ -47,7 +47,7 @@ import { getSlidesMemoized } from "./slides.ts";
 import { getStillsMemoized } from "./stills.ts";
 import { poolRenderer } from "./render/client.ts";
 import { readSettings } from "./settings.ts";
-import { preparedVoice, setting, tuning, type UiState, voiceChoice } from "./ui/state.ts";
+import { prebuiltVoice, setting, tuning, type UiState, voiceChoice } from "./ui/state.ts";
 import { Page } from "./view.ts";
 import {
   type RepositoryEffect,
@@ -178,12 +178,12 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
         show(effect.listing);
         return;
       case "choose":
-        // The player full reads aula-voice's weight file now, but not on a page that has
-        // the speech of its videos: a voice reads it when it needs it. A
+        // The player full reads aula-voice's weight file now, but not on a prebuilt
+        // page: a voice reads it when it needs it. A
         // failed download goes up to the page's handler. The player lite downloads no voice.
-        if (site.narration.mode === "withPrebuilt") {
-          const offered = offeredNarrators(site.narration.narration, effect.name);
-          const { narrator } = readSettings(capabilities.settings, offered.prepared);
+        if (site.narration.mode === "prebuilt") {
+          const offered = offeredNarrators(site.narration.prebuilt, effect.name);
+          const { narrator } = readSettings(capabilities.settings, offered.prebuilt);
           page.send({ type: "offer narrators", ...offered, narrator });
           built.voices(voiceChoice(page.ui.state), player.place());
         } else if (capabilities.page.player === "full") void capabilities.assets.hosted(site.weights);
@@ -283,9 +283,9 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     /** The voice of the last message. */
     let told: string | null | undefined;
     page.ui.store.subscribe((shown: UiState) => {
-      const narrator = preparedVoice(shown);
+      const narrator = prebuiltVoice(shown);
       // The host did not give the voices of the video yet.
-      if (shown.prepared == null || narrator === told) return;
+      if (shown.prebuilt == null || narrator === told) return;
       told = narrator;
       around.narrated(narrator);
     });

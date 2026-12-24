@@ -9,7 +9,7 @@
 // each), the files of the Phonon models, and each voice: the speaker-named aula voices
 // (`aula/george`, `aula/dora-pt`, `aula/dora-es`), then the Phonon voices,
 // `phonon/<name in lower case, with no accent>`, with their family, their locale, their name,
-// their gender, their description, the license of their model, their files and how an install of aula-cloud prepares them. It names each file
+// their gender, their description, the license of their model, their files and how an install of aula-cloud makes their speech. It names each file
 // by its SHA-256 (`hosted("…")`); the manifest has the rest. The engine gives it through WIT
 // (`catalog` of the `site` interface); TypeScript has no copy.
 // The script keeps the cache number of each voice that the Rust file has (`Voice::cache`, which a person
@@ -217,7 +217,7 @@ const voice = (fields: {
   description: string;
   license: string;
   files: string;
-  prepare: string;
+  cloud: string;
 }): string =>
   `    Voice {
         id: ${JSON.stringify(fields.id)},
@@ -228,7 +228,7 @@ const voice = (fields: {
         description: ${JSON.stringify(fields.description)},
         license: ${JSON.stringify(fields.license)},
         files: ${fields.files},
-        prepare: ${fields.prepare},
+        cloud: ${fields.cloud},
         cache: ${cacheNumbers.get(fields.id) ?? "1"},
     },`;
 
@@ -244,7 +244,7 @@ use aula_cdn::{Pin, hosted};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::catalog::{Family, Gender, Language, Prepare, Voice};
+use crate::catalog::{CloudSpeech, Family, Gender, Language, Voice};
 
 /// A narration language: the required \`language\` of a repository's \`aula.json\`. \`En\` narrates in
 /// English (its voices are British and American English), \`PtBr\` in Brazilian Portuguese and
@@ -292,7 +292,7 @@ ${[
       description: v.description,
       license: v.license,
       files: `&[${pinned(aulaVoice(v.prefix))}]`,
-      prepare: "Some(Prepare::Engine)",
+      cloud: "Some(CloudSpeech::Engine)",
     }),
   ),
   ...catalogueVoices.map((v) => {
@@ -308,7 +308,7 @@ ${[
       license: localeOf(v).license,
       files: `&[${weights}, ${tokenizer}, ${config}, ${pinned(file)}]`,
       // The speech server of an install has Phonon 31M only.
-      prepare: modelOf(v) === "PHONON_31M_EN" ? "Some(Prepare::Server)" : "None",
+      cloud: modelOf(v) === "PHONON_31M_EN" ? "Some(CloudSpeech::Server)" : "None",
     });
   }),
 ].join("\n")}

@@ -21,7 +21,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, site, "aulaJson", aula_json);
     method(scope, site, "planRepository", plan_repository);
     method(scope, site, "runVoice", run_voice);
-    method(scope, site, "unprepared", unprepared);
+    method(scope, site, "notOnCloud", not_on_cloud);
     method(scope, site, "unspoken", unspoken);
     method(scope, site, "linkBundle", link_bundle);
     method(scope, site, "siteFiles", site_files);
@@ -101,16 +101,16 @@ fn run_voice(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     answer(scope, given, &Either::from(voice));
 }
 
-/// `unprepared(video, preNarrators, language)`: the error of the first pre-narrator that aula-cloud does
-/// not prepare, or null.
-fn unprepared(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+/// `notOnCloud(video, prebuiltVoices, language)`: the error of the first prebuilt voice that aula-cloud does
+/// not make, or null.
+fn not_on_cloud(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     type Input = (String, Vec<String>, catalog::NarrationLanguage);
-    let input = arguments::<Input>(scope, &args, 3, "site.unprepared");
+    let input = arguments::<Input>(scope, &args, 3, "site.notOnCloud");
     let Some((video, voices, language)) = input else { return };
-    answer(scope, given, &catalog::unprepared(&video, &voices, language.tag()));
+    answer(scope, given, &catalog::not_on_cloud(&video, &voices, language.tag()));
 }
 
-/// `unspoken(preNarrators, language)`: the error of the first pre-narrator that the engine does not speak,
+/// `unspoken(prebuiltVoices, language)`: the error of the first prebuilt voice that the engine does not speak,
 /// or null.
 fn unspoken(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     type Input = (Vec<String>, catalog::NarrationLanguage);

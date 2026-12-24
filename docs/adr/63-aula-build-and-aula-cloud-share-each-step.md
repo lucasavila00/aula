@@ -4,7 +4,7 @@
 
 Each step that makes a playable video has one implementation: the site, the list of the missing speech, the speech, the times of the sentences and the final sound. The `aula` command and aula-cloud both call it.
 
-An option of `aula build` that does the work of aula-cloud, such as `--pre-narrate` ([#2905](https://github.com/lucasavila00/aula/issues/2905)), is only a front end. It runs the same steps, one after the other, in one command. It has no code of its own for a step.
+An option of `aula build` that does the work of aula-cloud, such as `--prebuilt` ([#2905](https://github.com/lucasavila00/aula/issues/2905)), is only a front end. It runs the same steps, one after the other, in one command. It has no code of its own for a step.
 
 The player also has one code path. It gets the same data, of the same Rust types (`crates/aula-contract`), from a site and from an install.
 

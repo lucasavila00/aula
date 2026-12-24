@@ -8,16 +8,16 @@
 // bytes of each file of the list:
 // - a text: a page (`player-page`: the built page with its slots filled), the site list
 //   (`site-<hash>.json`), the manifest of the bundle of a video (`<video>/aula-bundle-<hash>.json`), its
-//   narration script (`<video>/script-<hash>.json`), the times of the speech of a video by a pre-narrator
-//   (`aula-speech/<hash>`, only with `--pre-narrate`) and `llms.txt`;
+//   narration script (`<video>/script-<hash>.json`), the times of the speech of a video by a prebuilt voice
+//   (`aula-speech/<hash>`, only with `--prebuilt`) and `llms.txt`;
 // - a copy: a file of the web app (packages/aula-player, built into web/site/, with the license
 //   texts of the packages that its build inlines and the notices of its wasm and data files), or
 //   an imported file of a scene (`<video>/media/<path>-<hash>.<ext>`: clips, pictures and fonts,
 //   `import logo from "./logo.svg"`, in the bundle of each video that imports it);
 // - a hosted file (`aula-cdn/<key>`, only with `--copy-cdn`):
 //   the files of the voices of the site and the stems of the music beds, from the CLI's asset cache;
-// - a speech (`aula-speech/<hash>`, only with `--pre-narrate`): a sentence of a video by one of its
-//   pre-narrators, from the CLI's asset cache;
+// - a speech (`aula-speech/<hash>`, only with `--prebuilt`): a sentence of a video by one of its
+//   prebuilt voices, from the CLI's asset cache;
 // - a file of the code of a video (`<video>/code/`): the text that the crate made from the files of
 //   the `RepositoryBundle` that the video loads (split at each `import()`, ADR 16): each file, its
 //   source map, and the module of each package that the player provides.
@@ -84,7 +84,7 @@ import { tempFolder } from "./temp.ts";
 import { resolveRepositoryProjects } from "./repository-load.ts";
 
 /** The options of `aula build`: absolute folders, the base path (null: none),
- * whether the site has the hosted files (`--copy-cdn`), and its speech (`--pre-narrate`; null: none). */
+ * whether the site has the hosted files (`--copy-cdn`), and its speech (`--prebuilt`; null: none). */
 interface BuildArguments {
   folder: string;
   out: string;
@@ -253,7 +253,7 @@ async function siteFiles(
       notice: project.notice,
       language: project.language,
       narrator: project.narrator,
-      preNarrators: project.preNarrators,
+      prebuiltVoices: project.prebuiltVoices,
       music: project.music === false ? null : [project.music.track, project.music.seed],
       ...(read.get(project.id) ?? fault(`no script of ${project.id}`)),
       file: project.file,
@@ -432,7 +432,7 @@ async function writeSite(
 /** The options of `aula build <out>` from the command line: the site, and the optional cloud
  * options. Each cloud option is independent of the others. */
 export interface BuildOptions extends Omit<BuildArguments, "speech"> {
-  readonly preNarrate: boolean;
+  readonly prebuilt: boolean;
   readonly jsonMetadata?: string | null | undefined;
   readonly thumbnails?: string | null | undefined;
 }
@@ -520,7 +520,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
     headSnapshot,
     jsonMetadata == null ? undefined : findings,
     wantScenes ? scenes : undefined,
-    options.preNarrate,
+    options.prebuilt,
   );
   const check = elapsed(start);
   const warnings = buildWarnings(findings);
@@ -539,10 +539,10 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   if (!ok) return fail(buildErrors(findings));
 
   start = capabilities.clock.now();
-  const listed = options.preNarrate || jsonMetadata != null ? await listCues(capabilities, cwd, options.folder) : null;
+  const listed = options.prebuilt || jsonMetadata != null ? await listCues(capabilities, cwd, options.folder) : null;
   const built = await writeSite(capabilities, {
     ...options,
-    speech: options.preNarrate ? listed : null,
+    speech: options.prebuilt ? listed : null,
     insideRepository: jsonMetadata != null,
     host: jsonMetadata == null ? null : { tag: "cloud", val: HOST_FILE },
   });

@@ -151,7 +151,7 @@ export async function run(
 }
 
 /** The options of `build`: the repository and the output folder (absolute), the base path (null: the
- * site works at any path), `--copy-cdn`, `--pre-narrate`, and the optional cloud options
+ * site works at any path), `--copy-cdn`, `--prebuilt`, and the optional cloud options
  * `--json-metadata` and `--thumbnails`. A host makes the speech of a site with `--json-metadata`. */
 export function buildOptions(
   cwd: string,
@@ -161,17 +161,17 @@ export function buildOptions(
   out: string;
   base: string | null | undefined;
   copyCdn: boolean;
-  preNarrate: boolean;
+  prebuilt: boolean;
   jsonMetadata: string | null | undefined;
   thumbnails: string | null | undefined;
 } {
   const base = args.values.get("--base");
   const jsonMetadata = args.values.get("--json-metadata");
   const thumbnails = args.values.get("--thumbnails");
-  const preNarrate = args.flags.has("--pre-narrate");
-  if (preNarrate && jsonMetadata != null)
+  const prebuilt = args.flags.has("--prebuilt");
+  if (prebuilt && jsonMetadata != null)
     throw wrongArgument(
-      "--pre-narrate and --json-metadata cannot be together: the host makes the speech of a site with --json-metadata",
+      "--prebuilt and --json-metadata cannot be together: the host makes the speech of a site with --json-metadata",
       "leave out one of them",
     );
   return {
@@ -179,7 +179,7 @@ export function buildOptions(
     out: path.resolve(cwd, argumentAt(args, 0)),
     base: typeof base === "string" ? base : null,
     copyCdn: args.flags.has("--copy-cdn"),
-    preNarrate,
+    prebuilt,
     jsonMetadata: typeof jsonMetadata === "string" ? path.resolve(cwd, jsonMetadata) : null,
     thumbnails: typeof thumbnails === "string" ? path.resolve(cwd, thumbnails) : null,
   };

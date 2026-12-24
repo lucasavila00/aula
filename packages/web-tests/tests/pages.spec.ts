@@ -16,7 +16,7 @@ import { press } from "../controls.ts";
 const STEMS = CATALOG.tracks.find((track) => track.id === "major-125")?.instruments.length ?? 0;
 
 // The pages fixture site (`aula build` in fixtures/pages, see sites.ts), served as static files.
-// The page lists the fixture videos of `fixtures/pages/` from the prebuilt site list
+// The page lists the fixture videos of `fixtures/pages/` from the built site list
 // (`site-<hash>.json`) that the command wrote, and opens one: it narrates and plays it.
 // The page
 // narrates with aula-voice. The test puts a fake in place of the narrator worker: CI downloads no model. It answers each speech with silence and even word

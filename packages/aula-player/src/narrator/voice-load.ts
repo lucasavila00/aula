@@ -40,7 +40,7 @@ export function voiceLoads(report: (load: VoiceLoad | null | undefined) => void)
     report(load);
   };
   /** Starts the load of `voice`, if it is a Phonon voice that did not answer a sentence yet: aula-voice
-   * and the prepared voices have no load to show. */
+   * and the prebuilt voices have no load to show. */
   const load = (voice: Voice): void => {
     if (voice.family !== "phonon" || ready.has(voice.id) || loading?.id === voice.id) return;
     loading = voice;
