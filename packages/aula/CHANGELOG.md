@@ -1,5 +1,7 @@
 # @beff/aula
 
+## 0.52.1
+
 ## 0.52.0
 
 ### Minor Changes
