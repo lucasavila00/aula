@@ -257,9 +257,9 @@ test("the notice is on every frame (#1344): the title and chapter cards, a frame
     const scene = drawnScene(project, 1);
     using sampler = module.load(scene);
     const last = Math.max(sampler.info.frames - 1, 0);
-    expect(dockedFills(sampler.slide(last, last, false, words)) > 0).toBe(present);
+    expect(dockedFills(sampler.slide(last, last, false, words, 0)) > 0).toBe(present);
     const mid = Math.floor(last / 2);
-    expect(dockedFills(sampler.slide(mid, mid, false, words)) > 0).toBe(present);
+    expect(dockedFills(sampler.slide(mid, mid, false, words, 0)) > 0).toBe(present);
   }
 });
 

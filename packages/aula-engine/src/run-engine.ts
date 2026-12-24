@@ -1,13 +1,22 @@
-// The lexicon of a run: the project lexicon of a video, made one time for its language and its
-// entries and kept in `runStorage`. The text pass, the order pass and the render pass of each
-// chapter borrow this one lexicon. The global of the open run is private to `@beff/aula`.
+// The catalog and the lexicon of a run. The catalog is that of the engine of the run. The lexicon is the
+// project lexicon of a video, made one time for its language and its entries and kept in `runStorage`.
+// The text pass, the order pass and the render pass of each chapter borrow this one lexicon. The global
+// of the open run is private to `@beff/aula`.
 import type { Capabilities } from "@beff/diy";
 
 import { lexiconEntries, type Lexicon } from "./lexicon.ts";
-import { getEngine } from "./load.ts";
+import type { AssetsCapability } from "./files.ts";
+import { getEngine, getEngineMemoized } from "./load.ts";
 import type { ProjectLexicon } from "./generated/interfaces/aula-engine-engine.js";
-import type { NarrationLanguage } from "./generated/site.ts";
+import type { NarrationCatalog, NarrationLanguage } from "./generated/site.ts";
 import { once, type RunStorageCapability } from "./run-storage.ts";
+
+/** The catalog of the engine of the run. */
+export async function getCatalogMemoized(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+): Promise<NarrationCatalog> {
+  return (await getEngineMemoized(capabilities)).catalog;
+}
 
 /** What the lexicon of a run is made from: the language of a video and its lexicon. */
 export interface LexiconOf {

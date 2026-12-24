@@ -22,9 +22,8 @@ import type {
 import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
 import { clockOf } from "../../aula-cloud-client/src/clock.ts";
 import { pickSetting, press, twiceSpeed } from "../controls.ts";
-import { type Has, mediaServer, NO_SOUND, PREBUILT, VIDEO } from "../hosted-media.ts";
-import { isG2pFile } from "../hosts.ts";
-import { playerChunk } from "../site-names.ts";
+import { ALL_SOUNDS, type Has, mediaServer, NO_SOUND, PREBUILT, VIDEO } from "../hosted-media.ts";
+import { playerChunk, PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
 import { plainHeaders, sendFile, siteServer } from "../site-server.ts";
 import { HOSTED_SITE } from "../sites.ts";
 
@@ -223,7 +222,7 @@ for (const deploys of [true, false]) {
     await using media = await mediaServer(
       () => appUrl,
       (path) => {
-        const gone = path === `/${playerChunk("build-task")}`;
+        const gone = path === `/${playerChunk("saved-worker")}`;
         if (gone && deploys) app.version = "1.0.1";
         return !gone;
       },
@@ -246,7 +245,7 @@ for (const deploys of [true, false]) {
     }
     // The file is missing again after the load: the frame shows its error, and nothing loads again.
     await expect(page.frameLocator("iframe").getByRole("alert")).toContainText(
-      `${playerChunk("build-task")} did not load`,
+      `${playerChunk("saved-worker")} did not load`,
     );
     await expect.poll(() => app.visits.length).toBe(deploys ? 2 : 1);
     expect(loads()).toBe(deploys ? 2 : 1);
@@ -443,7 +442,7 @@ test("a link to a sentence of a video: each visit loads the player one time, and
   await using media = await mediaServer(
     () => appUrl,
     () => true,
-    NO_SOUND,
+    ALL_SOUNDS,
   );
   const changes = "/projects/demo-videos/drafts/a";
   let sentences = 0;
@@ -468,8 +467,7 @@ test("a link to a sentence of a video: each visit loads the player one time, and
   const links = page.locator('main a[href*="?at="]').filter({ hasText: /^\d+:\d\d$/, visible: true });
   /** The player is there, and the URL of its document has the query `place`. */
   const shows = async (place: string): Promise<void> => {
-    // This host has no audio of the video: the player starts, and shows that.
-    await expect(player.getByRole("alert")).toBeVisible();
+    await expect(player.locator("main")).toHaveAttribute("data-build", "done");
     await expect(page).toHaveURL(new URL(VIDEO_PAGE, server.url).href);
     expect(await player.locator("html").evaluate((html) => new URL(html.ownerDocument.URL).search)).toBe(place);
   };
@@ -748,7 +746,7 @@ test("the web app ignores the message of a player from another window and from a
   await using media = await mediaServer(
     () => appUrl,
     () => true,
-    NO_SOUND,
+    ALL_SOUNDS,
   );
   const props = (): VideoProps => ({ ...videoTypical, frame: `${media.url}${VIDEO}/` });
   await using server = await appServer(app, { [VIDEO_PAGE]: { component: "Video", props } }, () => true);
@@ -837,8 +835,8 @@ for (const again of [false, true]) {
     let asked = 0;
     await using media = await mediaServer(
       () => "http://127.0.0.1/",
-      (path) => path !== `/${playerChunk("build-task")}` || (++asked > 1 && !again),
-      NO_SOUND,
+      (path) => path !== `/${playerChunk("saved-worker")}` || (++asked > 1 && !again),
+      ALL_SOUNDS,
     );
     const { card, watches } = await openChat(page, media.url, () => watched(media.url));
     await expect.poll(watches).toBe(2);
@@ -855,9 +853,7 @@ for (const again of [false, true]) {
   });
 }
 
-test("the card: a video plays its final sounds, and its player asks for no G2P, no voice and no stem", async ({
-  page,
-}) => {
+test("the card: a video plays its saved scenes and sounds, and its player asks for no other file", async ({ page }) => {
   const asked: string[] = [];
   let sounds = 0;
   await using media = await mediaServer(
@@ -881,13 +877,12 @@ test("the card: a video plays its final sounds, and its player asks for no G2P, 
   await press(main.locator(".play"), player);
   await expect(main.locator(".caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
   expect(sounds).toBeGreaterThan(0);
-  expect(asked.some((path) => /\/script-[0-9a-f]+\.json$/.test(path))).toBe(true);
-  expect(asked.filter(isG2pFile)).toEqual([]);
-  // The voices and the stems are hosted files.
-  expect(asked.filter((path) => path.startsWith("/aula-cdn/") || path.startsWith("/aula-speech/"))).toEqual([]);
+  expect(withNoHash(asked)).toEqual(
+    [...PREBUILT_PLAYER, `${VIDEO}/`, `${VIDEO}/site.json`, "aula-npm/assets/lite.js", "aula-npm/lite.html"].toSorted(),
+  );
 });
 
-test("the full player plays the final sounds with no isolation headers, and asks for no voice file, no G2P and no stem", async ({
+test("the full player plays the saved scenes and sounds with no isolation headers, and asks for no other file", async ({
   page,
 }) => {
   const asked: string[] = [];
@@ -898,7 +893,7 @@ test("the full player plays the final sounds with no isolation headers, and asks
       asked.push(path);
       return true;
     },
-    { head: 0, rest: () => Promise.resolve() },
+    ALL_SOUNDS,
   );
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
@@ -914,18 +909,22 @@ test("the full player plays the final sounds with no isolation headers, and asks
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(player.getByRole("alert")).toBeHidden();
   expect(await player.locator("html").evaluate(() => crossOriginIsolated)).toBe(false);
-  const { voices }: { voices: string[] } = JSON.parse(
-    readFileSync(join(CLIENT, "../aula-cli/web/site/.player.json"), "utf8"),
+  expect(withNoHash(asked)).toEqual(
+    [
+      ...PREBUILT_PLAYER,
+      `${VIDEO}/`,
+      `${VIDEO}/site.json`,
+      "aula-npm/assets/CSPContext-iv67i0qqhihg8mur.js",
+      "aula-npm/assets/index.js",
+    ].toSorted(),
   );
-  expect(asked.filter((path) => voices.includes(path.slice(1)))).toEqual([]);
-  expect(asked.filter((path) => path.startsWith("/aula-cdn/") || path.startsWith("/aula-speech/"))).toEqual([]);
 });
 
 test("the card: another window cannot ask for the player, and a player cannot speak for the host", async ({ page }) => {
   await using media = await mediaServer(
     () => "http://127.0.0.1/",
     () => true,
-    NO_SOUND,
+    ALL_SOUNDS,
   );
   const { card, watches } = await openChat(page, media.url, () => watched(media.url));
   await expect(card.locator("iframe")).toHaveCount(1);
@@ -972,7 +971,7 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
   await using media = await mediaServer(
     () => "http://127.0.0.1/",
     () => true,
-    NO_SOUND,
+    ALL_SOUNDS,
   );
   const { card } = await openChat(page, media.url, () => ({ ...watched(media.url), sentences: [LATE] }));
   const text = card.getByRole("textbox", { name: "Comment" });
@@ -1011,7 +1010,7 @@ test("the card: the text box is as high as the row, shows the sentence on a pres
   await using media = await mediaServer(
     () => "http://127.0.0.1/",
     () => true,
-    NO_SOUND,
+    ALL_SOUNDS,
   );
   const { card } = await openChat(page, media.url, () => ({ ...watched(media.url), sentences: [LATE] }));
   await expect(card.locator("article iframe")).toHaveCount(1);

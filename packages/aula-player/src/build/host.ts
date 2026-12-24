@@ -21,15 +21,13 @@ import {
   estimateNarration,
   type TexCapability,
   type AssetsCapability,
+  getEngine,
   getEngineMemoized,
   getTexMemoized,
   type RunStorageCapability,
   type SceneFile,
-  copyScene,
 } from "aula-engine";
 import {
-  type BuildState,
-  type BuiltChapter,
   entryVideos,
   fileReader,
   type LocalVideo,
@@ -37,7 +35,7 @@ import {
   type ModulesCapability,
   openBundle,
   paragraphsOf,
-  type HeardPiece,
+  slideTextFrame,
   type StageCapability,
   thumbnailModule,
   thumbnailScene,
@@ -45,24 +43,17 @@ import {
   type RepositoryCapability,
   bundledRepositoryHost,
 } from "aula-project";
-import { slideTextScene } from "../slide-text.ts";
 import { effectiveVoice, type VoiceChoice } from "aula-voice";
 import { plainFrames } from "aula-video";
 
 import type { ClockCapability } from "aula-engine/capability";
 import { transferables } from "../pool/transfer.ts";
-import {
-  type ChapterMessage,
-  type ChapterStills,
-  type Thumbnailed,
-  type FromBuild,
-  shown,
-  type ToBuild,
-} from "./protocol.ts";
+import type { ChapterStills, Thumbnailed, FromBuild, ShownDiagnostic, ToBuild } from "./protocol.ts";
+import { statePost } from "./state-post.ts";
 import type { SlideChapterBytes } from "../render/protocol.ts";
 
 /** A chapter's slides as the build worker draws them, in this worker only: its scene
- * and its paragraphs' text scenes go straight to the render worker (`sendSlides`); the
+ * and the scene of the texts of its slides go straight to the render worker (`sendSlides`); the
  * page gets only the metadata (`ChapterSlidesMeta` of protocol.ts). */
 interface DrawnSlides {
   scene: SceneFile;
@@ -71,7 +62,7 @@ interface DrawnSlides {
   windows: [number, number][];
   alts: string[];
   embeds: boolean[];
-  texts: (SceneFile | null | undefined)[];
+  texts: SceneFile | null | undefined;
 }
 
 /** The bag of the build's worker (the entry of the pool worker makes it): the engine's files, the
@@ -87,6 +78,18 @@ export type BuildWorkerIo =
   | VoiceCapability
   | RepositoryCapability;
 export type BuildWorkerCapabilities = Capabilities<BuildWorkerIo>;
+
+/** `diagnostics` with their texts, in the build worker. */
+const shown = (
+  capabilities: Capabilities<RunStorageCapability>,
+  diagnostics: readonly Diagnostic[],
+): ShownDiagnostic[] => {
+  const { engine } = getEngine(capabilities);
+  return diagnostics.map((diagnostic) => ({
+    ...diagnostic,
+    text: engine.renderDiagnostics([diagnostic]).trimEnd(),
+  }));
+};
 
 /** The build over the page's repository, with the player's setting of the voice `voices` at the
  * start: `post` posts a message to the page, and `sendSlides` sends a chapter's slides straight to
@@ -196,8 +199,7 @@ export function buildHost(
   };
   /** The slides of timeline chapter `chapter` of the video `name`, from the videos of the last
    * load: its card frame, and for each paragraph (`timeline.paragraphs`) its still, its window,
-   * its alt text, whether it has an `embed`, and its text scene (the engine shapes its words,
-   * centred for the band). The title card (chapter 0) has only its card frame. */
+   * its alt text, whether it has an `embed`, and the scene of its texts. The title card (chapter 0) has only its card frame. */
   const slides = async (name: string, chapter: number): Promise<DrawnSlides | null | undefined> => {
     const project = await loadedProject(name, "slides");
     if (project == null) return null;
@@ -212,99 +214,27 @@ export function buildHost(
     if (drawn._tag === "Left") return null;
     const { scene, timeline } = drawn.right;
     const { paragraphs } = timeline;
-    const views = {
+    const texts = chapter === 0 ? null : (paragraphsOf(script.right.script)[chapter] ?? []);
+    return {
       scene,
       cardFrame: timeline.cardFrame,
       frames: paragraphs.map((p) => p.still),
       windows: paragraphs.map((p) => p.window),
       alts: paragraphs.map((p) => p.alt),
       embeds: paragraphs.map((p) => p.hasEmbed),
-    };
-    if (chapter === 0) return { ...views, texts: [] };
-    return {
-      ...views,
-      texts: (paragraphsOf(script.right.script)[chapter] ?? []).map((paragraph) => {
-        const laid = project.slideText?.(paragraph);
-        return laid == null ? null : project.withFonts(() => slideTextScene(laid.lines, project.theme, laid.fontSize));
-      }),
+      texts: texts && texts.length > 0 ? project.slideTexts(texts) : null,
     };
   };
   const built = localVideos(capabilities, voices);
-
-  /** The chapters that the page has of the current watch. */
-  let sent: (BuiltChapter | undefined | null)[] = [];
-  /** The pieces of a final sound that the page has. */
-  let sentPieces: ReadonlySet<HeardPiece> = new Set();
-  /** The states that go to the page, in their order: each waits for the engine, which writes the
-   * text of its errors. */
-  let posting = Promise.resolve();
-  const postState = (watch: number, { chapters, pieces, ...state }: BuildState): void => {
-    const changed: [number, ChapterMessage | undefined | null][] = [];
-    const transfer: Transferable[] = [];
-    chapters.forEach((chapter, index) => {
-      const old = sent[index];
-      if (chapter === old) return;
-      if (!chapter) {
-        changed.push([index, undefined]);
-        return;
-      }
-      const { scene, sound, ...rest } = chapter;
-      // A chapter with only a new audio has the same scene.
-      let bytes: ChapterMessage["scene"] = null;
-      if (!old || scene !== old.scene) {
-        bytes = copyScene(scene);
-        transfer.push(...transferables(bytes));
-      }
-      let samples: ChapterMessage["sound"] = undefined;
-      if (sound && old && sound === old.sound) samples = "kept";
-      else if (sound) {
-        samples = sound.slice();
-        transfer.push(samples.buffer);
-      }
-      changed.push([index, { ...rest, scene: bytes, sound: samples }]);
-    });
-    sent = chapters;
-    const heard = pieces?.map((piece) => {
-      if (sentPieces.has(piece)) return piece.index;
-      const samples = piece.samples.slice();
-      transfer.push(samples.buffer);
-      return { ...piece, samples };
-    });
-    sentPieces = new Set(pieces);
-    // `state` is already without `chapters` (destructured above). Omit `warnings` too: the page
-    // does not show them; `aula check` and `aula preview` print them.
-    const texts = () => ({
-      building: state.building,
-      place: state.place,
-      video: state.video,
-      timeline: state.timeline,
-      duration: state.duration,
-      soundStarts: state.soundStarts,
-      errors: shown(capabilities, state.errors),
-      stems: state.stems,
-      voice: state.voice,
-      speed: state.speed,
-      theme: state.theme,
-      speeches: state.speeches,
-      paragraphs: state.paragraphs,
-      markdown: state.markdown,
-    });
-    posting = posting.then(() => {
-      post(
-        { kind: "state", watch, state: texts(), count: chapters.length, pieces: heard, chapters: changed },
-        transfer,
-      );
-    });
-  };
+  const states = statePost(post);
 
   return (message) => {
     switch (message.kind) {
       case "watch":
-        sent = [];
-        sentPieces = new Set();
+        states.start();
         built.build.watch(message.name, {
           changed: (state) => {
-            postState(message.watch, state);
+            states.send(message.watch, state, shown(capabilities, state.errors));
           },
         });
         return;
@@ -342,27 +272,15 @@ export function buildHost(
             return;
           }
           // The bytes go straight to the render worker first (#1324), under the page's key;
-          // the page then gets only what it shows. Each paragraph's text scene is named from
-          // the chapter key and its place, the same name in both messages.
-          const textKey = (paragraph: number): string => `${message.key}#${String(paragraph)}`;
-          const texts = found.texts.flatMap((text, paragraph) =>
-            text == null ? [] : [{ textKey: textKey(paragraph), text }],
-          );
-          const chapter: SlideChapterBytes = { kind: "chapter", key: message.key, scene: found.scene, texts };
+          // the page then gets only what it shows.
+          const { scene, texts, ...views } = found;
+          const chapter: SlideChapterBytes = { kind: "chapter", key: message.key, scene, texts };
           sendSlides(chapter, transferables(chapter));
           post(
             {
               kind: "slided",
               id: message.id,
-              slides: {
-                key: message.key,
-                cardFrame: found.cardFrame,
-                frames: found.frames,
-                windows: found.windows,
-                alts: found.alts,
-                embeds: found.embeds,
-                textKeys: found.texts.map((text, paragraph) => (text == null ? null : textKey(paragraph))),
-              },
+              slides: { key: message.key, ...views, textFrames: views.frames.map((_, at) => slideTextFrame(at)) },
             },
             [],
           );

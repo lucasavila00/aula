@@ -5,58 +5,30 @@ import { expect } from "@playwright/test";
 import type { VideoTimes } from "aula-engine/contract";
 
 import { press, twiceSpeed } from "../controls.ts";
+import { PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
 import { partOf, plainHeaders, sendFile, siteServer } from "../site-server.ts";
 import { PREBUILT_SITE } from "../sites.ts";
 import { test } from "../test.ts";
 
-// A site of `aula build --prebuilt` (sites.ts): the page plays the final sound of each chapter, which the build mixed. The
-// browser speaks nothing and mixes nothing. The video has music. Its title and its lexicon have readings in words,
+// A site of `aula build --prebuilt` (sites.ts): the page plays the scene and the final sound of each chapter, which the build
+// saved. The browser draws nothing, speaks nothing and mixes nothing. The video has music. Its title and its lexicon have readings in words,
 // which the build of the site read.
 
 // The server has no special headers, and a page may use a service worker: the page needs none.
 test.use({ serviceWorkers: "allow" });
 
-/** Each file that the page downloads until the end of the video, but the final sounds. A name has no hash, and the page
+/** Each file that the page downloads until the end of the video, but the saved files. A name has no hash, and the page
  * itself has the empty name. */
 const DOWNLOADED: readonly string[] = [
+  ...PREBUILT_PLAYER,
   "",
   "aula-npm/assets/CSPContext-iv67i0qqhihg8mur.js",
-  "aula-npm/assets/app.css",
-  "aula-npm/assets/aula-method.js",
-  "aula-npm/assets/aula.core.wasm",
-  "aula-npm/assets/aula.js",
-  "aula-npm/assets/build-task.js",
-  "aula-npm/assets/capabilities.js",
   "aula-npm/assets/dialogs.js",
   "aula-npm/assets/index.js",
-  "aula-npm/assets/page-mode.js",
-  "aula-npm/assets/player-worklet.js",
-  "aula-npm/assets/pool-worker-main.js",
-  "aula-npm/assets/pool-worker.js",
-  "aula-npm/assets/preload-helper.js",
-  "aula-npm/assets/protocol.js",
-  "aula-npm/assets/provided.json",
-  "aula-npm/assets/render-task.js",
-  "aula-npm/assets/rolldown-runtime.js",
-  "aula-npm/assets/sampler.wasm",
-  "aula-npm/assets/slide-text.js",
-  "aula-npm/assets/splash.js",
-  "aula-npm/assets/src.js",
-  "aula-npm/assets/state.js",
-  "aula-npm/assets/transfer.js",
-  "aula-npm/assets/ui-catalog.js",
-  "aula-npm/assets/usingCtx.js",
-  "aula-npm/assets/voice-files.js",
-  "aula-npm/assets/voice.js",
-  "offline-site/aula-bundle.json",
-  "offline-site/code/aula-entry.js",
-  "offline-site/code/aula-provide-beff-aula.js",
-  "offline-site/code/chunk.js",
-  "offline-site/script.json",
   "site.json",
 ];
 
-test("the page plays the final sounds of the site, with no sentence, no stem and no setting of the mix", async ({
+test("the page plays the saved scenes and sounds of the site, with no engine, no sentence, no stem and no setting of the mix", async ({
   page,
 }) => {
   const folder = join(PREBUILT_SITE, "aula-mix");
@@ -66,7 +38,8 @@ test("the page plays the final sounds of the site, with no sentence, no stem and
   expect(others).toEqual([]);
   const times: VideoTimes = JSON.parse(readFileSync(join(folder, name), "utf8"));
   const sounds = times.chapters.map(({ sound }) => sound);
-  expect(files.toSorted()).toEqual([name, ...sounds].toSorted());
+  /** The scenes that the player shows. The site has the thumbnail and the texts of the slides too. */
+  const scenes = times.chapters.flatMap(({ scene }) => [scene.scene, ...scene.pictures].map((file) => file.name));
   const asked: string[] = [];
   /** The bytes that the page asked for, of each sound. */
   const heard = new Map(sounds.map((sound) => [sound, new Uint8Array(readFileSync(join(folder, sound)).length)]));
@@ -99,7 +72,7 @@ test("the page plays the final sounds of the site, with no sentence, no stem and
   const seek = page.getByRole("slider", { name: "Seek" });
   const length = () => seek.getAttribute("max").then(Number);
   // The seek bar has the exact length of the video before a sound loads.
-  const samples = times.chapters.reduce((sum, { timeline }) => sum + timeline.samples, 0);
+  const samples = times.chapters.reduce((sum, { samples: own }) => sum + own, 0);
   await expect.poll(length, { timeout: 60_000 }).toBeCloseTo(samples / 24_000, 3);
   const before = await length();
   audio.resolve(undefined);
@@ -117,7 +90,7 @@ test("the page plays the final sounds of the site, with no sentence, no stem and
   await page.keyboard.press("Escape");
 
   // A change of the speed in the last chapter: the video goes on from the same place.
-  const start = (times.chapters[0]?.timeline.samples ?? 0) / 24_000;
+  const start = (times.chapters[0]?.samples ?? 0) / 24_000;
   await seek.fill(String(start + 1));
   await press(page.locator("main .play"));
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
@@ -140,6 +113,7 @@ test("the page plays the final sounds of the site, with no sentence, no stem and
   expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
   expect(loads).toBe(1);
   expect(failed).toEqual([]);
-  const site = asked.filter((path) => !path.startsWith("aula-mix/"));
-  expect([...new Set(site.map((path) => path.replace(/-[0-9a-f]{8}(\.\w+)$/, "$1")))].toSorted()).toEqual(DOWNLOADED);
+  const [saved, site] = [true, false].map((mixed) => asked.filter((path) => path.startsWith("aula-mix/") === mixed));
+  expect(new Set(saved)).toEqual(new Set([name, ...scenes, ...sounds].map((file) => `aula-mix/${file}`)));
+  expect(withNoHash(site ?? [])).toEqual(DOWNLOADED.toSorted());
 });

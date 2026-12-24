@@ -11,12 +11,12 @@
 // ignored: the setting is the video's value, and the key stays, so a video that has the voice still
 // finds its value. An error of the storage goes up: nothing here catches it.
 
-import { catalogLanguage, type NarrationCatalog, type NarrationLanguage, type Theme } from "@beff/aula";
+import type { NarrationCatalog, NarrationLanguage, Theme } from "@beff/aula";
 import type { MusicMix } from "aula-music";
 import type { Pauses } from "aula-project";
 import { uiStrings } from "./ui-catalog/index.ts";
 
-import { parseJson, type CaptionColors, type CaptionSize } from "aula-engine";
+import { type CaptionColors, type CaptionSize, catalogLanguage, parseJson } from "aula-engine";
 import { type KeptCaptions, type KeptVolume, Parsers } from "./parsers.ts";
 
 /** The browser's storage of the settings: the page's `localStorage`. */
@@ -86,7 +86,8 @@ export interface VideoTheme {
   /** The language of the narration of the video (#1429), when the theme gives it. */
   language?: NarrationLanguage | null | undefined;
   captions: Theme["captions"];
-  pauses: Pauses;
+  /** Null on a prebuilt page. */
+  pauses: Pauses | null | undefined;
 }
 
 /** The key of the player's Appearance setting: `{ "mode": "dark" }` (#1214). */

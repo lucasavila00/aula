@@ -10,6 +10,7 @@
     "directory": "packages/aula-engine"
   },
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./contract": "./src/contract.ts",
@@ -21,6 +22,7 @@
     "./lazy": "./src/lazy.ts",
     "./errors": "./src/errors.ts",
     "./capability": "./src/capability.ts",
+    "./core-files": "./src/core-files.ts",
     "./run-storage": "./src/run-storage.ts",
     "./mark.svg": "./src/mark.svg",
     "./web": "./scripts/web.ts",

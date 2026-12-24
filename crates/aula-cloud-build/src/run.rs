@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-use aula_contract::{MIX_FILE, MissingSpeech, SiteMix, VideoTimes};
+use aula_contract::{ChapterTimes, MIX_FILE, MissingSpeech, SiteMix, VideoTimes};
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use tokio::io::AsyncReadExt as _;
@@ -21,7 +21,7 @@ use url::Url;
 
 use crate::metadata::Read;
 use crate::source::{LARGEST, text};
-use crate::{Failure, Install, Mixed, Site, Step};
+use crate::{Failure, Install, Mixed, MixedVideo, Site, Step};
 
 /// The folder of the repository in the work folder.
 pub const REPOSITORY: &str = "repository";
@@ -151,29 +151,38 @@ fn mixed(folder: PathBuf, voices: BTreeMap<String, Vec<String>>) -> Result<Mixed
         read.ok_or_else(|| json(name, &"it is not there"))
     };
     let mut files = BTreeSet::new();
-    let names: SiteMix =
+    let mut check = |name: &str, size: Option<u64>| {
+        hashed(&folder, name, size)?;
+        files.insert(name.to_owned());
+        Ok::<_, String>(())
+    };
+    let mut made: SiteMix =
         serde_json::from_str(&read(MIX_FILE)?).map_err(|error| json(MIX_FILE, &error))?;
-    let mut times = BTreeMap::new();
+    let mut videos = BTreeMap::new();
     for (video, voices) in voices {
+        let mut mix =
+            made.videos.remove(&video).ok_or_else(|| format!("{MIX_FILE} has no {video}"))?;
+        mix.times.retain(|voice, _| voices.contains(voice));
+        for file in mix.thumbnail.files() {
+            let (name, bytes) = file.pair();
+            check(name, Some(bytes))?;
+        }
         let mut own = BTreeMap::new();
         for voice in voices {
-            let name = names.videos.get(&video).and_then(|names| names.get(&voice));
+            let name = mix.times.get(&voice);
             let name =
                 name.ok_or_else(|| format!("{MIX_FILE} has no times of {video} by {voice}"))?;
-            hashed(&folder, name, None)?;
-            files.insert(name.clone());
-            let video: VideoTimes =
+            check(name, None)?;
+            let times: VideoTimes =
                 serde_json::from_str(&read(name)?).map_err(|error| json(name, &error))?;
-            for chapter in &video.chapters {
-                let samples = u64::from(chapter.timeline.samples) + u64::from(chapter.tail);
-                hashed(&folder, &chapter.sound, Some(2 * samples))?;
-                files.insert(chapter.sound.clone());
+            for (name, bytes) in times.chapters.iter().flat_map(ChapterTimes::files) {
+                check(name, Some(bytes))?;
             }
-            own.insert(voice, (name.clone(), video));
+            own.insert(voice, times);
         }
-        times.insert(video, own);
+        videos.insert(video, MixedVideo { mix, times: own });
     }
-    Ok(Mixed { folder, files, times })
+    Ok(Mixed { folder, files, videos })
 }
 
 /// Checks the file `name` of `folder`: the name is the SHA-256 of its bytes, and it has `size` bytes, or as many as the

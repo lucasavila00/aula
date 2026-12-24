@@ -857,12 +857,13 @@ const rowShows = (): boolean => {
 
 test("on a prebuilt page, a video with one prebuilt voice has no Narrator row and plays with that voice, not with the voice that the browser kept; with two prebuilt voices the row shows", () => {
   const zoey = "phonon/zoey";
+  const mix = { thumbnail: { scene: { name: "a", bytes: 1 }, pictures: [] }, times: {} };
   const prebuilt = {
     mixFolder: "https://media.example/aula-mix/",
     videos: {
-      one: { narrator: zoey, prebuiltVoices: [zoey], times: {} },
-      two: { narrator: zoey, prebuiltVoices: [zoey, "aula/george"], times: {} },
-      three: { narrator: zoey, prebuiltVoices: [zoey, "aula/george"], times: {} },
+      one: { narrator: zoey, prebuiltVoices: [zoey], mix },
+      two: { narrator: zoey, prebuiltVoices: [zoey, "aula/george"], mix },
+      three: { narrator: zoey, prebuiltVoices: [zoey, "aula/george"], mix },
     },
   };
   const store = memory();
@@ -883,7 +884,7 @@ test("on a prebuilt page, a video with one prebuilt voice has no Narrator row an
   choose("one");
   expect(fake.downloads).toEqual([]);
   expect(rowShows()).toBe(false);
-  expect(voiceChoice(ui.state)).toEqual({ picked: zoey, prebuiltVoices: [zoey] });
+  expect(voiceChoice(ui.state)).toEqual({ picked: zoey });
   // The page plays final sounds: it has no setting of the pauses and of the music.
   expect(rowShown(ui.state, "pauses")).toBe(false);
   expect(rowShown(ui.state, "mix")).toBe(false);

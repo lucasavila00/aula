@@ -31,7 +31,7 @@ import type { Transcribed } from "../player.ts";
 import { clock } from "../timeline.ts";
 import { diagnosticText } from "../build/protocol.ts";
 import { type ListPanel, TABS, type UiState } from "../ui/state.ts";
-import { slideRefs } from "../slide-text.ts";
+import { slideRefs } from "../slide-list.ts";
 import { PAGE_PART } from "../focus.ts";
 import { useReveal } from "./dom-effects.ts";
 import type { ViewData } from "./router.tsx";

@@ -13,7 +13,7 @@ import type * as MusicExports from "./generated/interfaces/aula-engine-music.js"
 import type * as SiteExports from "./generated/interfaces/aula-engine-site.js";
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import * as host from "./host.ts";
-import { CORE } from "./capability.ts";
+import { CORE } from "./core-files.ts";
 import { diagnosticErrors } from "./engine-errors.ts";
 import { AulaError, fault, parseJson } from "./errors.ts";
 import { browserFiles, type AssetsCapability, type EngineFiles } from "./files.ts";

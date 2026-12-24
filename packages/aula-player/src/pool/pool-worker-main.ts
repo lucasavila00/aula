@@ -17,7 +17,8 @@
 import "virtual:polyfills";
 import { Capabilities } from "@beff/diy";
 import { videoRun } from "@beff/aula";
-import { fault, importTex, memoryStorage, once, parseJson, type RunStorageCapability } from "aula-engine";
+import { fault, type FileUrl, importTex, memoryStorage, once, parseJson, type RunStorageCapability } from "aula-engine";
+import { WASM_FILES } from "aula-engine/core-files";
 import { PROVIDED_IMPORTS, type LoadFile, type VoiceLike, type RepositoryFiles } from "aula-project";
 import type { PhononCapability } from "aula-voice";
 
@@ -30,17 +31,18 @@ import type { TaskModules } from "./tasks.ts";
 import { PAINT_TIMES } from "../render/protocol.ts";
 import { hostedFileName, SITE_ROOT, wasmName } from "./voice-files.ts";
 import { serveWorker } from "./serve.ts";
+import { workerClock, workerScope } from "./worker-scope.ts";
 import { PHONON_WASM, sharedModule } from "./phonon-wasm.ts";
 
 /** The task modules, by name: each loads on its first task. */
-const MODULES: { readonly [M in keyof TaskModules]: () => Promise<TaskModules[M]> } = {
+const MODULES: { readonly [M in Exclude<keyof TaskModules, "saved">]: () => Promise<TaskModules[M]> } = {
   speech: () => import("aula-voice/sentence-task"),
   "speech-threads": () => import("aula-voice/sentence-task"),
   build: () => import("../build/build-task.ts"),
   render: () => import("../render/render-task.ts"),
 };
 
-const isModule = (name: string): name is keyof TaskModules => Object.hasOwn(MODULES, name);
+const isModule = (name: string): name is keyof typeof MODULES => Object.hasOwn(MODULES, name);
 
 /** Bytes that the page shared: an ArrayBuffer (a copy for this worker) or a SharedArrayBuffer (the
  * page is isolated). */
@@ -76,6 +78,11 @@ let threads = false;
 
 /** The compiled module of a build of Phonon, from the page. */
 const compiled = (name: string) => async () => sharedModule(await shared(name), name);
+
+/** The name of the wasm file of aula's packages at `url`. */
+const fileName = (url: FileUrl): string =>
+  Object.entries(WASM_FILES).find(([, file]) => file.href === url.href)?.[0] ??
+  fault(`${url.href} is no file of aula's packages`, "report it");
 
 /** Posts a message of the build to the page, on its port. */
 const postBuild = (build: BuildStart, message: FromBuild, transfer: Transferable[]): void => {
@@ -153,7 +160,7 @@ const getBuildVoiceMemoized = (capabilities: Capabilities<RunStorageCapability>,
 const capabilities: Capabilities<BuildTaskIo | PhononCapability> = Capabilities.create<BuildTaskIo | PhononCapability>({
   runStorage,
   assets: {
-    wasm: async (url) => sharedModule(await shared(wasmName(url)), url.href),
+    wasm: async (url) => sharedModule(await shared(wasmName(fileName(url))), url.href),
     hosted: async (file) => {
       const value = await shared(hostedFileName(file));
       if (typeof value === "object" && value != null && "failed" in value)
@@ -161,23 +168,10 @@ const capabilities: Capabilities<BuildTaskIo | PhononCapability> = Capabilities.
       return { _tag: "Right" as const, right: bytesOf(value) };
     },
   },
-  clock: {
-    now: () => performance.now(),
-    wall: () => Date.now(),
-    after: (seconds, then) => {
-      const id = setTimeout(then, seconds * 1000);
-      return {
-        [Symbol.dispose]: () => {
-          clearTimeout(id);
-        },
-      };
-    },
-  },
+  clock: workerClock,
   tex: importTex,
   voice: {
     speak: async (...request) => getBuildVoiceMemoized(capabilities, await whenOpened()).speak(...request),
-    read: async (...request) => getBuildVoiceMemoized(capabilities, await whenOpened()).read(...request),
-    times: async (...request) => getBuildVoiceMemoized(capabilities, await whenOpened()).times(...request),
     workers: (family) => {
       if (openBuild == null) throw new Error("the build has not opened");
       return getBuildVoiceMemoized(capabilities, openBuild).workers(family);
@@ -223,36 +217,19 @@ Object.defineProperty(self, "aulaPaintTimes", { get: () => runStorage.get(PAINT_
 export async function start(early: readonly MessageEvent[], ready: () => void): Promise<void> {
   /** Resolves when the run of the worker is open: a task loads its module after it. */
   const opened = Promise.withResolvers<void>();
-  serveWorker(
-    capabilities,
-    {
-      postMessage: (message, transfer) => {
-        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
-        self.postMessage(message, { transfer });
-      },
-      addEventListener: (type: string, listener: (event: never) => void) => {
-        // The listeners of `WorkerScope` take the events of these types.
-        Reflect.apply(self.addEventListener, self, [type, listener]);
-        if (type === "message") for (const event of early) Reflect.apply(listener, undefined, [event]);
-      },
-      close: () => {
-        self.close();
-      },
+  serveWorker(capabilities, workerScope(early), {
+    load: async (module) => {
+      if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
+      await opened.promise;
+      if (module === "speech-threads") threads = true;
+      return { ...(await MODULES[module]()) };
     },
-    {
-      load: async (module) => {
-        if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
-        await opened.promise;
-        if (module === "speech-threads") threads = true;
-        return { ...(await MODULES[module]()) };
-      },
-      services: (pageShared) => {
-        page.resolve(pageShared);
-        return capabilities;
-      },
-      describe: (error) => workerCrash(capabilities, error),
+    services: (pageShared) => {
+      page.resolve(pageShared);
+      return capabilities;
     },
-  );
+    describe: (error) => workerCrash(capabilities, error),
+  });
   await using _aulaRun = await videoRun(capabilities, "later");
   opened.resolve();
   ready();

@@ -156,9 +156,16 @@ test("a slide show before any canvas is given paints nothing instead of failing 
   if (bad == null) throw new Error("the bad scene was not made");
   const channel = new MessageChannel();
   await slidePort(taskCapabilities, { port: channel.port2 });
-  channel.port1.postMessage({ kind: "chapter", key: "chapter-early", scene: copyScene(bad), texts: [] });
+  channel.port1.postMessage({ kind: "chapter", key: "chapter-early", scene: copyScene(bad), texts: null });
   await expect(
-    slide(taskCapabilities, { kind: "show", key: "chapter-early", frame: 0, camera: 0, chrome: false, textKey: null }),
+    slide(taskCapabilities, {
+      kind: "show",
+      key: "chapter-early",
+      frame: 0,
+      camera: 0,
+      chrome: false,
+      textFrame: null,
+    }),
   ).resolves.toEqual({ frame: 0 });
   channel.port1.close();
   channel.port2.close();
@@ -170,9 +177,9 @@ test("a slide whose picture does not decode fails the slide task with the decode
   const channel = new MessageChannel();
   await slidePort(taskCapabilities, { port: channel.port2 });
   await slide(taskCapabilities, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
-  channel.port1.postMessage({ kind: "chapter", key: "chapter-1", scene: copyScene(bad), texts: [] });
+  channel.port1.postMessage({ kind: "chapter", key: "chapter-1", scene: copyScene(bad), texts: null });
   await expect(
-    slide(taskCapabilities, { kind: "show", key: "chapter-1", frame: 0, camera: 0, chrome: false, textKey: null }),
+    slide(taskCapabilities, { kind: "show", key: "chapter-1", frame: 0, camera: 0, chrome: false, textFrame: null }),
   ).rejects.toThrow(/^picture 0: PNG:/);
   channel.port1.close();
   channel.port2.close();

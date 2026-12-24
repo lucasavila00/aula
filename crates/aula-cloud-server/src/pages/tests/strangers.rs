@@ -10,10 +10,10 @@ const MEDIA: &str = "media.test";
 const STILL: &str = "bonds-0123456789abcdef.png";
 /// What an answer for a stranger who has the key of `bonds` never has: the id and the title of the other video.
 const OTHER: [&str; 2] = ["loans", "How loans work"];
+/// The files of a video in the times `a1`, by the end of their names.
+const PARTS: [&str; 5] = ["sound", "scene", "picture", "words", "thumbnail"];
 /// The one action that a stranger can send, when a listed project has a published video.
 const SHOW: &str = "projects/show";
-/// The one exception: the code of a video has the module of the repository that lists all of them.
-const NAMES_ALL: &str = "bonds/code/";
 
 /// An answer to a request with no sign-in.
 #[derive(Debug, PartialEq)]
@@ -144,12 +144,24 @@ impl Finance {
         for still in [STILL, "draft-0123456789abcdef.png"] {
             files.write(&format!("stills/{project}/{still}"), b"png").unwrap();
         }
-        for (times, sound) in [("a1", "a1-sound"), ("b2", "b2-sound"), ("c3", "c3-sound")] {
-            let times_of = json!({ "chapters": [{ "sound": sound, "tail": 0, "sentences": [], "timeline": {
-                "samples": 0, "frames": 0, "narration": { "endFrame": 0, "cues": [] }, "cues": [], "clips": [],
-            } }] });
+        for times in ["a1", "b2", "c3"] {
+            let file = |part: &str| json!({ "name": format!("{times}-{part}"), "bytes": 5 });
+            let times_of = json!({
+                "language": "en",
+                "captions": { "on": true, "size": "medium", "colors": "white-on-dark" },
+                "markdown": "", "outlines": [],
+                "chapters": [{
+                    "title": "Bonds", "samples": 2, "tail": 0, "sound": format!("{times}-sound"),
+                    "scene": { "scene": file("scene"), "pictures": [file("picture")] },
+                    "slideTexts": { "scene": file("words"), "pictures": [] },
+                    "width": 1920, "height": 1080, "background": "#000000", "cardFrame": 0,
+                    "paragraphs": [], "cues": [], "clips": [], "captions": [],
+                }],
+            });
             files.write(&format!("aula-mix/{times}"), times_of.to_string().as_bytes()).unwrap();
-            files.write(&format!("aula-mix/{sound}"), b"sound").unwrap();
+            for part in PARTS {
+                files.write(&format!("aula-mix/{times}-{part}"), b"sound").unwrap();
+            }
         }
 
         let comment = json!({ "address": "finance", "video": "bonds", "commit": main, "back": "/r/finance/bonds/",
@@ -258,37 +270,39 @@ const FILES: [(&str, &str); 8] = [
     ("bonds/index.html", "the page of Bonds"),
     ("bonds/article/index.html", "the article of Bonds"),
     ("bonds/site-01234567.json", "the list of Bonds"),
-    ("bonds/code/entry-01234567.js", "Bonds, How loans work"),
+    ("bonds/media/bell-01234567.wav", "the clip of Bonds"),
     ("loans/index.html", "the page of How loans work"),
-    ("loans/code/entry-01234567.js", "Bonds, How loans work"),
+    ("loans/media/bell-01234567.wav", "the clip of How loans work"),
     ("site-01234567.json", "Bonds, How loans work"),
     ("llms.txt", "Bonds, How loans work"),
 ];
 
 /// Each path of a site that a player or a person can ask for.
 fn paths() -> Vec<String> {
-    let mixed = ["a1", "b2", "c3", "a1-sound", "b2-sound", "c3-sound", "none"];
+    let times = ["a1", "b2", "c3"];
+    let parts = times.iter().flat_map(|times| PARTS.map(|part| format!("aula-mix/{times}-{part}")));
+    let mixed = times.iter().chain(&["none"]).map(|name| format!("aula-mix/{name}"));
     let more =
         ["", "aula-host.json", "bonds/", "loans/", "bonds/none.js", "bonds/../loans/index.html"];
     let files = FILES.iter().map(|(path, _)| (*path).to_owned());
-    files
-        .chain(more.map(str::to_owned))
-        .chain(mixed.map(|name| format!("aula-mix/{name}")))
-        .collect()
+    files.chain(more.map(str::to_owned)).chain(mixed).chain(parts).collect()
 }
 
-/// The paths that the key of `bonds` opens.
-const OPEN: [&str; 10] = [
+/// Whether the key of `bonds` opens `path`: the times `a1` and `b2` are of `bonds`, and `c3` is of `loans`.
+fn opens(path: &str) -> bool {
+    let times = path.strip_prefix("aula-mix/").and_then(|name| name.get(..2));
+    // `bonds` has one thumbnail for its two voices.
+    path != "aula-mix/b2-thumbnail" && matches!(times, Some("a1" | "b2")) || OPEN.contains(&path)
+}
+
+/// The paths that the key of `bonds` opens, with its files in `aula-mix/` (`opens`).
+const OPEN: [&str; 6] = [
     "bonds/index.html",
     "bonds/article/index.html",
     "bonds/site-01234567.json",
-    "bonds/code/entry-01234567.js",
+    "bonds/media/bell-01234567.wav",
     "aula-host.json",
     "bonds/",
-    "aula-mix/a1",
-    "aula-mix/b2",
-    "aula-mix/a1-sound",
-    "aula-mix/b2-sound",
 ];
 
 impl Install {
@@ -335,7 +349,10 @@ impl Install {
         change(format!("builds/{}.json", build.key()), &|result| {
             result["videos"] = if bonds { json!(["bonds", "loans"]) } else { json!(["loans"]) };
             copy(&mut result["snapshot"]["videos"], true);
-            let voices = json!({ "narrator": "nova", "prebuiltVoices": ["nova"], "times": { "nova": "c3" } });
+            let voices = json!({ "narrator": "nova", "prebuiltVoices": ["nova"], "mix": {
+                "thumbnail": { "scene": { "name": "c3-thumbnail", "bytes": 5 }, "pictures": [] },
+                "times": { "nova": "c3" },
+            } });
             result["narrators"]["loans"] = voices;
             result["starts"]["loans"] = json!({ "nova": result["starts"]["bonds"]["nova"] });
         });
@@ -424,18 +441,18 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     // Each file of the site.
     for path in paths() {
         let answer = install.media(&format!("/v/{key}/{main}/{path}")).await;
-        let status = if OPEN.contains(&&*path) { StatusCode::OK } else { StatusCode::NOT_FOUND };
+        let status = if opens(&path) { StatusCode::OK } else { StatusCode::NOT_FOUND };
         assert_eq!(answer.status, status, "{path}: {answer:?}");
         assert_eq!(answer.header("x-robots-tag"), Some("noindex"), "{path}");
         assert_eq!(answer.header("set-cookie"), None, "{path}");
-        if status == StatusCode::OK && !path.starts_with(NAMES_ALL) {
+        if status == StatusCode::OK {
             says_no_more(&answer.body);
         }
     }
     let hashed = "public, max-age=31536000, immutable";
     for (path, kept) in [
         ("bonds/", "no-cache"),
-        ("bonds/code/entry-01234567.js", hashed),
+        ("bonds/site-01234567.json", hashed),
         ("aula-host.json", "no-store"),
         ("aula-npm/index-01234567.js", hashed),
     ] {

@@ -16,9 +16,9 @@
 //!   it without the chrome (the stills of an article, #1284). Its commands are `words` `u32` at
 //!   `commands_ptr(handle)`; the outlines between keys are `geometry_len(handle)` words at
 //!   `geometry_ptr(handle)`.
-//! - `slide(handle, text, k, camera, chrome) -> words`: samples frame `k` of `handle` scaled
-//!   into the frame's top part, with a solid band across its bottom third and the frame of
-//!   the text scene `text` in the band (a slide, #1262, #1311: the paragraph text with no
+//! - `slide(handle, text, text_frame, k, camera, chrome) -> words`: samples frame `k` of `handle`
+//!   scaled into the frame's top part, with a solid band across its bottom third and frame
+//!   `text_frame` of the text scene `text` in the band (a slide, #1262, #1311: the paragraph text with no
 //!   shadow in the same frame), or without text when `text` is `u32::MAX`. The commands are
 //!   at `commands_ptr(handle)`.
 //! - `release(handle)`: frees the sampler.
@@ -51,8 +51,24 @@
 //!   pixels with the transform `a b c d` (the pixels of the picture to the pixels of the canvas).
 //!   Its whole part is the level, and the rest is the share of the next level to blend with it.
 //!
+//! The saved video of a prebuilt page (`aula_stage::saved`), one at a time:
+//!
+//! - `saved_open() -> status`: opens the staged video, a list of `u32`: the number of its chapters, the samples and the tail
+//!   of each one, then for each scene and picture 0 or 1 (a scene or a picture), its bytes, the number of its chapters and
+//!   their indexes. A negative status is an error, here and in the next functions.
+//! - `saved_rate(rate) -> status` and `saved_speed(speed) -> status`: the sound of the player. `saved_place(at)`: its position in seconds.
+//! - `saved_starts() -> n`: the first sample of each chapter in that sound. `saved_pieces() -> n`: the pieces that the player keeps. `saved_files() -> n`:
+//!   the loaded scenes and pictures, by the index of their file. `saved_plan() -> n`: the number of requests to stop, their
+//!   ids, then the id, the file, the first byte and the last byte of each new request. Each one gives `n` `u32` at
+//!   `saved_words_ptr()`.
+//! - `saved_put(id) -> status`: takes the staged bytes of the answer of request `id`.
+//! - `saved_loading() -> 0 or 1`: whether a request is in work.
+//! - `saved_take(file) -> len`: the bytes of a loaded scene or picture, at `saved_bytes_ptr()`.
+//! - `saved_make() -> n`: makes the next piece of the sound: its `n` samples (`f32`) are at `saved_piece_ptr()`, its index is
+//!   `saved_piece_index()` and its first sample is `saved_piece_start()`. 0 when no piece can be made now.
+//!
 //! The pointers are byte addresses in the module's memory. The memory can grow only in `stage`,
-//! `load`, `plan` and `texture`: after them, the caller makes its views of the memory again.
+//! `load`, `plan`, `texture` and the `saved` functions: after them, the caller makes its views of the memory again.
 //!
 //! The functions are safe Rust. Only the names of the exports need `no_mangle`, which the
 //! workspace lint `unsafe_code` counts as unsafe.
@@ -64,6 +80,8 @@ use aula_caption::{Colors, Commands, Size};
 use aula_scene::Sampler;
 use aula_stage::chapter::FPS;
 use aula_stage::clock::Clock;
+use aula_stage::loader::Kind;
+use aula_stage::saved::{Chapter, File, Piece, SavedVideo};
 use aula_texture::{Plan, Source, Texture};
 
 /// The samplers, by handle, the staged scene, picture file or numbers, the last plan, the last texture, the
@@ -77,6 +95,11 @@ struct State {
     texture: Option<Texture>,
     outlines: Vec<i32>,
     caption: Commands,
+    /// The saved video of the page, and what its last calls gave.
+    saved: Option<SavedVideo>,
+    words: Vec<u32>,
+    bytes: Vec<u8>,
+    piece: Option<Piece>,
 }
 
 thread_local! {
@@ -275,13 +298,19 @@ pub extern "C" fn frame_without_chrome(handle: u32, k: u32, camera: f64) -> u32 
 
 /// Samples frame `k` of the scene `handle`, with the camera at output frame `camera` and the
 /// chrome when `chrome` is not 0: with a text scene `text`, its picture scaled into the top
-/// part, a solid band across the bottom third and frame 0 of the text scene in the band (a
+/// part, a solid band across the bottom third and frame `text_frame` of the text scene in the band (a
 /// slide, #1262, #1311) — or with no text when `text` is `u32::MAX`: the number of words of
 /// its commands, at `commands_ptr(handle)`.
 #[unsafe(no_mangle)]
-pub extern "C" fn slide(handle: u32, text: u32, k: u32, camera: f64, chrome: u32) -> u32 {
-    let text_frame =
-        if text == u32::MAX { None } else { Some(sampler(text, |s| s.owned_text_frame(0))) };
+pub extern "C" fn slide(
+    handle: u32,
+    text: u32,
+    text_frame: u32,
+    k: u32,
+    camera: f64,
+    chrome: u32,
+) -> u32 {
+    let text_frame = (text != u32::MAX).then(|| sampler(text, |s| s.owned_text_frame(text_frame)));
     sampler(handle, |s| match &text_frame {
         Some(text) => s.frame_with_text(k, camera, chrome != 0, text).commands.len() as u32,
         None if chrome != 0 => s.frame(k, camera).commands.len() as u32,
@@ -409,6 +438,185 @@ pub extern "C" fn pick(
     let (level, share) =
         aula_texture::pick((width, height), (own_width, own_height), [a, b, c, d], levels as usize);
     level as f64 + share
+}
+
+/// The chapters and the files of the staged list `words` ([`saved_open`]). None when it ends too soon.
+fn video(words: &[u32]) -> Option<(Vec<Chapter>, Vec<File>)> {
+    let mut words = words.iter().copied();
+    let mut chapters = Vec::new();
+    for _ in 0..words.next()? {
+        chapters.push(Chapter { samples: words.next()?, tail: words.next()? });
+    }
+    let mut files = Vec::new();
+    while let Some(kind) = words.next() {
+        let kind = if kind == 0 { Kind::Scene } else { Kind::Picture };
+        let bytes = words.next()?;
+        let count = words.next()?;
+        let chapters = (0..count).map(|_| words.next()).collect::<Option<_>>()?;
+        files.push(File { kind, bytes, chapters });
+    }
+    Some((chapters, files))
+}
+
+/// 0, or -1 with the error of `result` kept.
+fn status(s: &mut State, result: Result<(), String>) -> i32 {
+    result.map_or_else(
+        |error| {
+            s.error = error;
+            -1
+        },
+        |()| 0,
+    )
+}
+
+/// Runs `f` on the open video.
+fn saved<T>(s: &mut State, f: impl FnOnce(&mut SavedVideo) -> T) -> T {
+    f(s.saved.as_mut().expect("an open video"))
+}
+
+/// Keeps `words` for the caller: their number.
+fn words(s: &mut State, words: Vec<u32>) -> u32 {
+    s.words = words;
+    s.words.len() as u32
+}
+
+/// Opens the staged video.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_open() -> i32 {
+    with(|s| {
+        let list: Vec<u32> = staged(s).into_iter().map(i32::cast_unsigned).collect();
+        let video = video(&list).ok_or_else(|| "the list of the video ends too soon".to_owned());
+        let opened = video.and_then(|(chapters, files)| SavedVideo::new(&chapters, &files));
+        let opened = opened.map(|video| s.saved = Some(video));
+        status(s, opened)
+    })
+}
+
+/// The player plays at `rate` samples a second.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_rate(rate: u32) -> i32 {
+    with(|s| {
+        let done = saved(s, |video| video.rate(rate));
+        status(s, done)
+    })
+}
+
+/// The player plays at `speed`.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_speed(speed: f64) -> i32 {
+    with(|s| {
+        let done = saved(s, |video| video.speed(speed));
+        status(s, done)
+    })
+}
+
+/// The player is at video second `at`.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_place(at: f64) {
+    with(|s| saved(s, |video| video.place(at)));
+}
+
+/// The requests to stop and to start.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_plan() -> u32 {
+    with(|s| {
+        let plan = saved(s, SavedVideo::plan);
+        let mut list = vec![plan.stop.len() as u32];
+        list.extend(plan.stop);
+        list.extend(plan.start.iter().flat_map(|one| [one.id, one.file, one.first, one.last]));
+        words(s, list)
+    })
+}
+
+/// The first sample of each chapter in the sound of the player.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_starts() -> u32 {
+    with(|s| {
+        let list = saved(s, |video| video.starts());
+        words(s, list)
+    })
+}
+
+/// The indexes of the pieces of the sound that the player keeps.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_pieces() -> u32 {
+    with(|s| {
+        let list = saved(s, |video| video.pieces());
+        words(s, list)
+    })
+}
+
+/// The loaded scenes and pictures.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_files() -> u32 {
+    with(|s| {
+        let list = saved(s, |video| video.files());
+        words(s, list)
+    })
+}
+
+/// Where the list of the last call is.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_words_ptr() -> u32 {
+    with(|s| s.words.as_ptr() as usize as u32)
+}
+
+/// Takes the staged bytes of the answer of request `id`.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_put(id: u32) -> i32 {
+    with(|s| {
+        let bytes = std::mem::take(&mut s.staged);
+        let done = saved(s, |video| video.put(id, &bytes));
+        status(s, done)
+    })
+}
+
+/// 1 while a request is in work.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_loading() -> u32 {
+    with(|s| saved(s, |video| u32::from(video.loading())))
+}
+
+/// Takes the bytes of the loaded scene or picture `file`.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_take(file: u32) -> u32 {
+    with(|s| {
+        s.bytes = saved(s, |video| video.take(file));
+        s.bytes.len() as u32
+    })
+}
+
+/// Where the bytes of the last [`saved_take`] are.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_bytes_ptr() -> u32 {
+    with(|s| s.bytes.as_ptr() as usize as u32)
+}
+
+/// Makes the next piece of the sound: the number of its samples.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_make() -> u32 {
+    with(|s| {
+        s.piece = saved(s, SavedVideo::make);
+        s.piece.as_ref().map_or(0, |piece| piece.samples.len() as u32)
+    })
+}
+
+/// The index of the piece of the last [`saved_make`].
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_piece_index() -> u32 {
+    with(|s| s.piece.as_ref().map_or(0, |piece| piece.index))
+}
+
+/// The first sample of the piece of the last [`saved_make`].
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_piece_start() -> u32 {
+    with(|s| s.piece.as_ref().map_or(0, |piece| piece.start))
+}
+
+/// Where the samples of the piece of the last [`saved_make`] are.
+#[unsafe(no_mangle)]
+pub extern "C" fn saved_piece_ptr() -> u32 {
+    with(|s| s.piece.as_ref().map_or(0, |piece| piece.samples.as_ptr() as usize as u32))
 }
 
 #[cfg(test)]

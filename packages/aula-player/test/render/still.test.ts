@@ -24,7 +24,7 @@ import {
   getSamplerMemoized,
   type SceneFile,
 } from "aula-engine";
-import { slideTextScene } from "../../src/slide-text.ts";
+import { slideTextScene } from "aula-project";
 import { expect, test } from "vitest";
 
 import { fitOf, paint, type ContextLike, type PathLike, type Scratch } from "../../src/render/paint.ts";
@@ -281,14 +281,14 @@ test("a paragraph slide of a video with a notice paints the notice with its pict
   const scene = await dotScene(true);
   const module = await getSamplerMemoized(tested);
   using pic = module.load(scene);
-  using words = module.load(slideTextScene(["A red dot appears."], m.theme, 28));
+  using words = module.load(slideTextScene([["A red dot appears."]], m.theme, 28));
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const { info } = pic;
   const last = Math.max(info.frames - 1, 0);
   paint(
     canvas.context,
-    pic.slide(last, last, false, words),
+    pic.slide(last, last, false, words, 0),
     { info, paths: new Map(), textures: [] },
     fitOf(info.width, info.height, 1280, 720),
     {
@@ -347,14 +347,14 @@ test("a slide paints its paragraph's text in a solid band in the same frame as i
   if (scene == null) throw new Error("chapter 1 did not draw");
   const module = await getSamplerMemoized(tested);
   using pic = module.load(scene);
-  using words = module.load(slideTextScene(["A red dot appears."], m.theme, 28));
+  using words = module.load(slideTextScene([["A red dot appears."]], m.theme, 28));
   const { made } = surface();
   const canvas = made.makeCanvas(1280, 720);
   const { info } = pic;
   const last = Math.max(info.frames - 1, 0);
   paint(
     canvas.context,
-    pic.slide(last, last, false, words),
+    pic.slide(last, last, false, words, 0),
     { info, paths: new Map(), textures: [] },
     fitOf(info.width, info.height, 1280, 720),
     {

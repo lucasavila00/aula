@@ -1,17 +1,27 @@
-// `aula build --prebuilt` of the aula program: the final sounds of a site, which are those that a host makes with
+// `aula build --prebuilt` of the aula program: the saved videos of a site, which are those that a host makes with
 // `aula narrate` and `aula mix` (ADR 63).
 import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import type { BuildBuilt, SiteMix, VideoTimes } from "aula-engine/contract";
+import type { BuildBuilt, PrebuiltSite, SavedScene, SiteMix, VideoMix, VideoTimes } from "aula-engine/contract";
 import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
-import { aula, newCache, NO_PROGRAMS, repositoryIn, ROOT, temporary } from "./run.ts";
+import { aula, dynamicFiles, newCache, NO_PROGRAMS, repositoryIn, ROOT, temporary } from "./run.ts";
 
 const MIX = "site/aula-mix/";
+
+/** The names of the files of `saved`. */
+const sceneNames = (saved: SavedScene | null | undefined): string[] =>
+  saved == null ? [] : [saved.scene.name, ...saved.pictures.map(({ name }) => name)];
+
+/** The names of the files of a video with the files `mix` and the times `times`. */
+const namesOf = (mix: VideoMix, { chapters }: VideoTimes): string[] => {
+  const parts = chapters.flatMap((one) => [one.sound, ...sceneNames(one.scene), ...sceneNames(one.slideTexts)]);
+  return [...new Set([...Object.values(mix.times), ...sceneNames(mix.thumbnail), ...parts])];
+};
 
 /** The short video with a new asset cache, which has no speech. */
 async function narrating() {
@@ -26,8 +36,8 @@ async function narrating() {
     out,
     cache,
     run,
-    /** Builds the site with its final sounds: the bytes of each sound by its name, the times of the video, and its
-     * page. */
+    /** Builds the site with its saved videos: the bytes of each saved file by its name, the names in
+     * its page, the times of the video, and the page. */
     build: async () => {
       const done = await run("build", path.join(out, "site"), "--prebuilt");
       expect([done.code, done.stderr]).toEqual([0, ""]);
@@ -35,32 +45,39 @@ async function narrating() {
         [...done.files].flatMap(([file, bytes]) => (file.startsWith(MIX) ? [[file.slice(MIX.length), bytes]] : [])),
       );
       const page = String(done.files.get("site/index.html"));
-      const name = /"times":\{"aula\/george":"([0-9a-f]{64})"\}/.exec(page)?.[1] ?? "";
-      const times: VideoTimes = JSON.parse(String(files.get(name)));
+      const start: { host: { prebuilt: PrebuiltSite } } = JSON.parse(
+        /<script id="aula-page" type="application\/json">(.*?)<\/script>/s.exec(page)?.[1] ?? "",
+      );
+      const { prebuilt } = start.host;
+      const [mix] = Object.values(prebuilt.videos).map((video) => video.mix);
+      if (mix == null) throw new Error("the page names no saved video");
+      const times: VideoTimes = JSON.parse(String(files.get(Object.values(mix.times)[0] ?? "")));
       expect([...done.files.keys()].filter((file) => file.startsWith("site/aula-speech/"))).toEqual([]);
-      return { files, name, times, page };
+      return { files, mix, prebuilt, times, page };
     },
     [Symbol.asyncDispose]: temp[Symbol.asyncDispose],
   };
 }
 
 test(
-  "the final sounds of a site are those of a host, and a build speaks only the new sentences",
+  "the saved videos of a site are those of a host, and a build speaks only the new sentences",
   { tags: ["program"], timeout: 240_000 },
   async () => {
     await using made = await narrating();
     const { at, cache, cwd } = made;
     const first = await made.build();
-    expect(first.page).toContain(
-      `"prebuilt":{"videos":{"one-frame-streak":{"narrator":"aula/george","prebuiltVoices":["aula/george"],"times":{"aula/george":"${first.name}"}}},"mixFolder":"aula-mix/"}`,
-    );
-    // The times name each other file. The name of a file is the SHA-256 of its bytes.
+    const voices = { narrator: "aula/george", prebuiltVoices: ["aula/george"] };
+    expect(first.prebuilt).toEqual({
+      videos: { "one-frame-streak": { ...voices, mix: first.mix } },
+      mixFolder: "aula-mix/",
+    });
+    // The page names the times and the thumbnail. The times name each other file. The name of a file is the SHA-256 of its bytes.
     const { chapters } = first.times;
     expect(chapters).toHaveLength(2);
-    expect([...first.files.keys()].toSorted()).toEqual([first.name, ...chapters.map(({ sound }) => sound)].toSorted());
+    expect([...first.files.keys()].toSorted()).toEqual(namesOf(first.mix, first.times).toSorted());
     for (const [name, bytes] of first.files) expect(createHash("sha256").update(bytes).digest("hex")).toBe(name);
     // A sound has the samples of the timeline: this video has no music that goes on in the next chapter.
-    for (const { sound, timeline } of chapters) expect(first.files.get(sound)?.length).toBe(2 * timeline.samples);
+    for (const { sound, samples } of chapters) expect(first.files.get(sound)?.length).toBe(2 * samples);
 
     // A host makes the same files, in a cache of its own.
     const hosted = await newCache(at("hosted-cache"));
@@ -77,7 +94,7 @@ test(
     expect([mixed.code, mixed.stderr]).toEqual([0, ""]);
     const files = new Map([...mixed.files].map(([file, bytes]) => [file.slice("mix/".length), bytes]));
     const mix: SiteMix = JSON.parse(String(files.get("mix.json")));
-    expect(mix).toEqual({ videos: { "one-frame-streak": { "aula/george": first.name } } });
+    expect(mix).toEqual({ videos: { "one-frame-streak": first.mix } });
     files.delete("mix.json");
     expect(files).toEqual(first.files);
     // A site for a host has no sound of its own.
@@ -105,18 +122,23 @@ test(
     for (const [name, bytes] of quiet) expect(await fs.readFile(path.join(kept, name))).toEqual(bytes);
     expect(await fs.readdir(kept)).toHaveLength(5);
     // The site has the files of this build only.
-    expect(next.files.size).toBe(3);
-    for (const name of next.files.keys()) expect(first.files.has(name)).toBe(false);
+    expect([...next.files.keys()].toSorted()).toEqual(namesOf(next.mix, next.times).toSorted());
+    const changed = [Object.values(next.mix.times)[0] ?? "", next.times.chapters[1]?.scene.scene.name ?? ""];
+    for (const name of changed) expect([next.files.has(name), first.files.has(name)]).toEqual([true, false]);
 
     // Without the option, the site has no final sound.
     const plain = await made.run("build", path.join(made.out, "site"));
     expect([...plain.files.keys()].filter((file) => file.startsWith(MIX))).toEqual([]);
     expect(String(plain.files.get("site/index.html"))).not.toContain('"prebuilt":{');
+    // Its page is dynamic: the site has the engine and each other file that only such a page loads.
+    const dynamic = await dynamicFiles();
+    expect(dynamic.filter((file) => !plain.files.has(`site/${file}`))).toEqual([]);
+    expect(dynamic).toContainEqual(expect.stringMatching(/\/aula\.core-[0-9a-f]{8}\.wasm$/));
   },
 );
 
 test(
-  "a prebuilt site has no file that makes speech and no music, and a host takes no such site",
+  "a prebuilt site has no engine, no code of a video, no file that makes speech and no music, and a host takes no such site",
   { tags: ["program"], timeout: 240_000 },
   async () => {
     await using made = await narrating();
@@ -124,19 +146,52 @@ test(
       path.join(made.cwd, "theme.ts"),
       'export default { narration: { narrator: "phonon/maeve" } };\n',
     );
+    // Two chapters show one picture.
+    const picture = await fs.readFile(path.join(ROOT, "fixtures/image-scene/pictures/photo.png"));
+    await fs.writeFile(path.join(made.cwd, "photo.png"), picture);
+    const chapter = await fs.readFile(path.join(made.cwd, "a-cup-shrinks.ts"), "utf8");
+    const shows = `import photo from "./photo.png";\n${chapter.replace("s.play(m.Grow", "s.add(m.Image(photo, { height: 1 }).moveTo([-4, -2]));\n      s.play(m.Grow")}`;
+    await fs.writeFile(path.join(made.cwd, "a-cup-shrinks.ts"), shows);
+    await fs.writeFile(
+      path.join(made.cwd, "a-second-cup.ts"),
+      shows
+        .replace("a-cup-shrinks", "a-second-cup")
+        .replace("A cup shrinks", "A second cup")
+        .replace("m, AulaChapter", "m, AulaChapter, embed")
+        .replace("import photo", 'import tone from "./tone.wav";\nimport green from "./tone.png";\nimport photo')
+        .replace(/^ {4}\}\),$/m, "    }),\n    say`A tone plays.`,\n    embed`a tone plays`(tone, { image: green }),"),
+    );
+    for (const file of ["tone.wav", "tone.png"]) {
+      await fs.copyFile(path.join(ROOT, "fixtures/embed-clip/samples", file), path.join(made.cwd, file));
+    }
+    const index = await fs.readFile(path.join(made.cwd, "index.ts"), "utf8");
+    await fs.writeFile(
+      path.join(made.cwd, "index.ts"),
+      index.replace('import("./a-cup-shrinks.ts")', 'import("./a-cup-shrinks.ts"), () => import("./a-second-cup.ts")'),
+    );
     const site = path.join(made.out, "site");
     const copied = await made.run("build", site, "--copy-cdn", "--prebuilt");
     // The Phonon library writes lines of its own to stderr.
     expect([copied.code, copied.stderr]).toEqual([0, expect.stringMatching(/^(\[phonon\] .*\n)*$/)]);
-    expect([...copied.files.keys()].filter((file) => file.startsWith(MIX))).toHaveLength(3);
+    // The site has the picture of the two chapters one time.
+    const saved = [...copied.files].filter(([file]) => file.startsWith(MIX)).map(([, bytes]) => bytes);
+    const shared = saved.filter((bytes) => bytes.equals(picture));
+    expect([shared.length, saved.length]).toEqual([1, 11]);
     // With `--copy-cdn` too, the site has no model and no stem.
     const files = [...copied.files.keys()].map((file) => file.slice("site/".length));
     expect(files.filter((file) => file.startsWith("aula-cdn/"))).toEqual([]);
-    const { voices }: { voices: string[] } = JSON.parse(
-      await fs.readFile(path.join(ROOT, "packages/aula-cli/web/site/.player.json"), "utf8"),
-    );
-    expect(voices.length).toBeGreaterThan(0);
-    expect(files.filter((file) => voices.includes(file))).toEqual([]);
+    const dynamic = await dynamicFiles();
+    expect(files.filter((file) => dynamic.includes(file))).toEqual([]);
+    // The folder of the video has no code and no script, and of the imported files only those of the `embed`.
+    const video = files.filter((file) => file.startsWith("one-frame-streak/"));
+    expect(video.map((file) => file.replace(/-[0-9a-f]{8}\./, ".")).toSorted()).toEqual([
+      "one-frame-streak/article/index.html",
+      "one-frame-streak/aula-bundle.json",
+      "one-frame-streak/index.html",
+      "one-frame-streak/media/tone.png",
+      "one-frame-streak/media/tone.wav",
+      "one-frame-streak/slides/index.html",
+    ]);
     // Without those files too, the name of each file agrees with the files of the site (ADR 44).
     const named = files.flatMap((file) =>
       /-[0-9a-f]{8}\.\w+$/.test(file) ? [[file, copied.files.get(`site/${file}`) ?? Buffer.of()] as const] : [],

@@ -1,6 +1,6 @@
 // The chunks of the player build (vite.ts), from its manifest (`.vite/manifest.json` in
-// packages/aula-cli/web/site/, which `pnpm install` builds): a page loads the code of the voices only with a
-// dynamic import, and the list of its files is complete. And the names of the built files:
+// packages/aula-cli/web/site/, which `pnpm install` builds): a page loads the engine and the code of the
+// voices only with a dynamic import, and the list of its files is complete. And the names of the built files:
 // the player lite, the licenses and the service worker have the hash of their bytes. The files of
 // `aula-npm/assets/` are in the test of the names of a site (packages/aula-cli/test/build.test.ts).
 import { createHash } from "node:crypto";
@@ -22,27 +22,39 @@ const SITE = fileURLToPath(new URL("../../aula-cli/web/site/", import.meta.url))
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the manifest of the build of this package
 const manifest = JSON.parse(readFileSync(join(SITE, ".vite/manifest.json"), "utf8")) as Record<string, Chunk>;
 
-/** What the build gives to `aula build`: `voices` is each file that only a page whose browser speaks loads. */
-const player: { lite: string; provided: string; voices: string[] } = JSON.parse(
+/** What the build gives to `aula build`: `dynamic` is each file that only a dynamic page loads. */
+const player: { lite: string; provided: string; dynamic: string[] } = JSON.parse(
   readFileSync(join(SITE, ".player.json"), "utf8"),
 );
 
-test("the files that make speech in the browser: no other chunk has one as a static import", () => {
-  const names = player.voices.map((file) => file.replace(/-[0-9a-f]{8}(\.\w+)$/, "$1"));
+test("the files that only a dynamic page loads: no other chunk has one as a static import", () => {
+  const names = player.dynamic.map((file) => file.replace(/-[0-9a-f]{8}(\.\w+)$/, "$1"));
   expect([...new Set(names)].toSorted()).toEqual([
+    "aula-npm/assets/aula-method.js",
+    "aula-npm/assets/aula.core.wasm",
+    "aula-npm/assets/aula.js",
+    "aula-npm/assets/build-task.js",
+    "aula-npm/assets/frames.js",
     "aula-npm/assets/live-voices.js",
+    "aula-npm/assets/load.js",
     "aula-npm/assets/phonon-runtime.js",
     "aula-npm/assets/phonon_tts.js",
     "aula-npm/assets/phonon_tts_simd_bg.wasm",
+    "aula-npm/assets/pool-worker-main.js",
+    "aula-npm/assets/pool-worker.js",
+    "aula-npm/assets/render-task.js",
+    "aula-npm/assets/run-engine.js",
     "aula-npm/assets/sentence-task.js",
+    "aula-npm/assets/src.js",
+    "aula-npm/assets/tex-mathjax.js",
     "aula-npm/assets/workerHelpers.js",
     "aula-npm/third-party-licenses/phonon-tts-THIRD_PARTY_LICENSES.md",
     "isolation.js",
   ]);
-  const others = Object.values(manifest).filter(({ file }) => !player.voices.includes(file));
+  const others = Object.values(manifest).filter(({ file }) => !player.dynamic.includes(file));
   const imported = others.flatMap(({ imports }) => (imports ?? []).map((key) => manifest[key]?.file));
   expect(imported.length).toBeGreaterThan(0);
-  expect(imported.filter((file) => file != null && player.voices.includes(file))).toEqual([]);
+  expect(imported.filter((file) => file != null && player.dynamic.includes(file))).toEqual([]);
 });
 
 /** The manifest keys of each chunk that the page `page` loads at its start: its static imports. */

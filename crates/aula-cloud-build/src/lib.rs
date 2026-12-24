@@ -12,7 +12,7 @@
 //! | `build` | The site of a commit and its metadata, or why there is none |
 //! | `Site::speech` | The speech of each sentence that the site needs, with its name |
 //! | `narrate` | The speech that the server does not have |
-//! | `mix` | The final sound of each chapter, and the times of each video |
+//! | `mix` | The saved scene and the final sound of each chapter, and the times of each video |
 //!
 //! ```no_run
 //! use std::{fs::File, path::Path};
@@ -92,7 +92,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use aula_contract::{BuildBuilt, MissingSpeech, VideoTimes};
+use aula_contract::{BuildBuilt, MissingSpeech, VideoMix, VideoTimes};
 use reqwest::Client;
 use url::Url;
 
@@ -159,10 +159,20 @@ pub struct Site {
 pub struct Mixed {
     /// The folder of the files.
     pub folder: PathBuf,
-    /// The name of each file: a final sound, or the times of a video by a voice. It is the SHA-256 of its bytes.
+    /// The name of each file: a scene, a picture, a final sound, or the times of a video by a voice. It is the SHA-256
+    /// of its bytes.
     pub files: BTreeSet<String>,
-    /// The times of each video, by its id and the id of the voice, with the name of their file.
-    pub times: BTreeMap<String, BTreeMap<String, (String, VideoTimes)>>,
+    /// Each video, by its id.
+    pub videos: BTreeMap<String, MixedVideo>,
+}
+
+/// What `aula mix` made of a video.
+#[derive(Debug)]
+pub struct MixedVideo {
+    /// The names of its files.
+    pub mix: VideoMix,
+    /// Its times by each of its prebuilt voices, by the id of the voice.
+    pub times: BTreeMap<String, VideoTimes>,
 }
 
 impl Site {

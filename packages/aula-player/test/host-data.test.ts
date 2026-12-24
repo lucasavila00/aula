@@ -8,11 +8,14 @@ import { liteStart, offeredNarrators, pageHost } from "../src/host-data.ts";
 
 const ROOT = new URL("https://media.example/s/abc/");
 
+/** The files of a video. */
+const MIX = { thumbnail: { scene: { name: "a0", bytes: 1 }, pictures: [] }, times: { "phonon/zoey": "a1" } };
+
 const HOST = {
   app: "https://videos.example",
   prebuilt: {
     videos: {
-      "two-columns": { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey"], times: { "phonon/zoey": "a1" } },
+      "two-columns": { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey"], mix: MIX },
     },
     mixFolder: "aula-mix/",
   },
@@ -73,8 +76,8 @@ test("a video with one prebuilt voice offers only that voice; with two, only the
   const prebuilt = {
     ...HOST.prebuilt,
     videos: {
-      intro: { narrator: george, prebuiltVoices: [george, george], times: {} },
-      "two-columns": { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey", george], times: {} },
+      intro: { narrator: george, prebuiltVoices: [george, george], mix: MIX },
+      "two-columns": { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey", george], mix: MIX },
     },
   };
   expect(offeredNarrators(prebuilt, "intro")).toEqual({ initial: george, prebuilt: [george] });

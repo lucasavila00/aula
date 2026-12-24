@@ -1,9 +1,9 @@
-// A media origin of aula-cloud for the tests: `HOSTED_SITE` with its host data and its final sounds. The test decides when
+// A media origin of aula-cloud for the tests: `HOSTED_SITE` with its host data and its saved videos. The test decides when
 // the bytes of a sound come (cloud-app.spec.ts, sound-stream.spec.ts).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { type HostData, MIX_FILE, type SiteMix, type VideoTimes } from "aula-engine/contract";
+import { type HostData, MIX_FILE, type SiteMix, type VideoMix, type VideoTimes } from "aula-engine/contract";
 
 import { partOf, plainHeaders, siteServer } from "./site-server.ts";
 import { HOSTED_MIX, HOSTED_SITE } from "./sites.ts";
@@ -29,25 +29,32 @@ export interface Heard {
   rest: (part: { file: string; first: number; last: number }) => Promise<void>;
 }
 
-/** A media origin that has the times of the videos, and no sound. */
+/** A media origin that has all the files of the videos. */
+export const ALL_SOUNDS: Heard = { head: 0, rest: () => Promise.resolve() };
+
+/** A media origin that has the times and the scenes of the videos, and no sound. */
 export const NO_SOUND = null;
 
 /** The prebuilt voice of the media origin. */
 export const PREBUILT = "aula/george";
 
-/** The name of the file of the times of the video. */
-const timesName = (): string => {
-  const mix: SiteMix = JSON.parse(readFileSync(join(HOSTED_MIX, MIX_FILE), "utf8"));
-  return mix.videos[VIDEO]?.[PREBUILT] ?? "";
+/** The files of the video. */
+const videoMix = (): VideoMix => {
+  const { videos }: SiteMix = JSON.parse(readFileSync(join(HOSTED_MIX, MIX_FILE), "utf8"));
+  const mix = videos[VIDEO];
+  if (mix == null) throw new Error(`aula mix made no files of ${VIDEO}`);
+  return mix;
 };
 
 /** The times of the video. */
-export const videoTimes = (): VideoTimes => JSON.parse(readFileSync(join(HOSTED_MIX, timesName()), "utf8"));
+export const videoTimes = (): VideoTimes =>
+  JSON.parse(readFileSync(join(HOSTED_MIX, videoMix().times[PREBUILT] ?? ""), "utf8"));
 
 /** The media origin: the site of `HOSTED_SITE` as aula-cloud serves it to the web app at `app`. The answer to
  * a grant is a redirect to the same URL with no grant. */
 export const mediaServer = async (app: () => string, has: Has, heard: Heard | null | undefined) => {
-  const times = timesName();
+  const mix = videoMix();
+  const sounds = new Set(videoTimes().chapters.map(({ sound }) => sound));
   return siteServer(HOSTED_SITE, (path, response, request) => {
     const { search } = new URL(request.url ?? "/", "http://media.test");
     if (search.startsWith("?grant=")) {
@@ -60,7 +67,7 @@ export const mediaServer = async (app: () => string, has: Has, heard: Heard | nu
       const host: HostData = {
         app: new URL(app()).origin,
         prebuilt: {
-          videos: { [VIDEO]: { narrator: PREBUILT, prebuiltVoices: [PREBUILT], times: { [PREBUILT]: times } } },
+          videos: { [VIDEO]: { narrator: PREBUILT, prebuiltVoices: [PREBUILT], mix } },
           mixFolder: "aula-mix/",
         },
         comment: true,
@@ -72,7 +79,7 @@ export const mediaServer = async (app: () => string, has: Has, heard: Heard | nu
     if (path.startsWith("/aula-mix/")) {
       const name = path.slice("/aula-mix/".length);
       const file = join(HOSTED_MIX, name);
-      if (name === times) {
+      if (!sounds.has(name) && existsSync(file)) {
         response.writeHead(200, mediaHeaders(path));
         response.end(readFileSync(file));
         return true;

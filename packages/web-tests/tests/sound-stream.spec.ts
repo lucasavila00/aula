@@ -34,7 +34,7 @@ test(`the player of ${PREBUILT} starts with the first seconds of an answer, and 
   await expect.poll(at).toBeGreaterThan(0.5);
 
   // The middle of the last chapter that is longer than 20 seconds.
-  const lengths = chapters.map(({ timeline }) => timeline.samples / 24_000);
+  const lengths = chapters.map(({ samples }) => samples / 24_000);
   const chapter = lengths.findLastIndex((seconds) => seconds > 20);
   expect(chapter).toBeGreaterThan(0);
   const inside = (lengths[chapter] ?? 0) / 2;

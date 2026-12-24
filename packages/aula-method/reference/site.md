@@ -87,7 +87,7 @@ The page and the bars around the picture have the same colours for each video.
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `aula-npm/`                                                                  | The player: its scripts and data in `assets/`, `lite-<hash>.html` and the license texts (`third-party-licenses-<hash>.md` and the folder `third-party-licenses/`). The same files for each repository. |
 | `aula-cdn/<key>`                                                             | A copy of a CDN file. Only with `--copy-cdn`, and not with `--prebuilt`. The path is the key of aula's CDN: `<prefix><name>-<hash>.<ext>`.                                                                                        |
-| `aula-mix/<hash>` | The final sound of one chapter by one voice, and the times of the sentences of one video. Only with `--prebuilt`. |
+| `aula-mix/<hash>` | The saved scene and the final sound of one chapter by one voice, a picture of a scene, and the times of one video. Only with `--prebuilt`. |
 | The pages, `site-<hash>.json`, `<video>/`, `llms.txt` | Always. |
 | `isolation-<hash>.js` | The service worker of [cross-origin isolation](#cross-origin-isolation). Not with `--prebuilt`. |
 
@@ -102,10 +102,10 @@ The bundle of a video has these files:
 | Path                                | What it has                                                                                                                                                |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `<video>/aula-bundle-<hash>.json`   | The manifest of the video. The site list gives its name.                                                                                                   |
-| `<video>/script-<hash>.json`        | The narration script: the text of each paragraph, with the reading of each word. The player speaks and shows it, and does not make it again.                |
-| `<video>/code/<name>-<hash>.js`     | The code of the video, and a module for each package that the player gives it.                                                                             |
-| `<video>/code/<name>.js-<hash>.map` | The source map of a code file.                                                                                                                             |
-| `<video>/media/<path>-<hash>.<ext>` | The files that the code of the video imports: pictures, clips and fonts. `<path>` is the path in the repository. The manifest gives the file of each path. |
+| `<video>/script-<hash>.json`        | The narration script: the text of each paragraph, with the reading of each word. The player speaks and shows it, and does not make it again. Not with `--prebuilt`. |
+| `<video>/code/<name>-<hash>.js`     | The code of the video, and a module for each package that the player gives it. Not with `--prebuilt`. |
+| `<video>/code/<name>.js-<hash>.map` | The source map of a code file. Not with `--prebuilt`. |
+| `<video>/media/<path>-<hash>.<ext>` | The files that the code of the video imports: pictures, clips and fonts. `<path>` is the path in the repository. The manifest gives the file of each path. With `--prebuilt`, only the clips and the pictures of the `embed` items. |
 
 - A bundle folder has the same bytes at every URL. Its code names no path of the site: the player gives it its packages. The site list gives the URL of each bundle folder, so a bundle can be at any path or on another host. A bundle on another host needs the CORS and `Cross-Origin-Resource-Policy: cross-origin` headers.
 - The player reads only a manifest of its aula version. Another version is an error: make the site again with the same aula.

@@ -102,7 +102,7 @@ test("a slide frame splits in two: its picture scaled into the top, its text in 
   const { info } = pic;
   const last = Math.max(info.frames - 1, 0);
   const settled = fills(pic.frameWithoutChrome(last, last));
-  const slide = fills(pic.slide(last, last, false, words));
+  const slide = fills(pic.slide(last, last, false, words, 0));
   const white = slide.filter((fill) => fill.rgb[0] === 1 && fill.rgb[1] === 1 && fill.rgb[2] === 1);
   // The picture alone, then the picture in the top part, a solid band, and the white text in it.
   expect(settled.some(red)).toBe(true);
@@ -146,5 +146,5 @@ test("a slide frame splits in two: its picture scaled into the top, its text in 
   const black = slide.filter((fill) => fill.rgb[0] === 0 && fill.rgb[1] === 0 && fill.rgb[2] === 0);
   expect(black.length).toBeLessThanOrEqual(info.background.every((v) => v === 0) ? 1 : 0);
   // Without a text scene, a slide is the frame itself.
-  expect(pic.slide(last, last, false, null).length).toBe(pic.frameWithoutChrome(last, last).length);
+  expect(pic.slide(last, last, false, null, 0).length).toBe(pic.frameWithoutChrome(last, last).length);
 });

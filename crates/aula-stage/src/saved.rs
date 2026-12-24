@@ -1,9 +1,10 @@
-//! The final sound of a video by a prebuilt voice (ADR 63). `aula mix` mixes each chapter one time
-//! ([`crate::mix::ChapterMix`]) into one file, and a player loads the files around its position ([`crate::loader`]). A
-//! [`SavedSound`] makes the sound of the player from the loaded parts. It knows no sentence, no pause and no level: there
-//! is nothing to mix.
+//! A saved video: what `aula mix` makes of a video by a prebuilt voice (ADR 63), in a player. Each chapter has a file of its
+//! scene, the files of its pictures and a file of its final sound. The player loads the files around its position
+//! ([`crate::loader`]). A [`SavedVideo`] gives it each scene and each picture as a whole file ([`SavedVideo::take`]), and
+//! makes its sound from the loaded parts of the sounds. It knows no sentence, no pause and no level: there is nothing to
+//! draw and nothing to mix.
 //!
-//! A file has the samples of the mix at the rate of the narration and at speed 1, as signed 16-bit PCM: the chapter,
+//! The file of a sound has the samples of the mix at the rate of the narration and at speed 1, as signed 16-bit PCM: the chapter,
 //! then the tail of its music, which goes into the next chapter. A part is a quarter of a second of one file.
 //!
 //! The files are one sound on the timeline of the video: each tail is added to the start of the next chapter. The sound
@@ -17,10 +18,11 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use crate::loader::{AHEAD, BEHIND, Loader, Part, Plan};
+use crate::loader::{AHEAD, BEHIND, Kind, Loader, Part, Plan};
 use crate::music::RATE;
 use crate::resample::Resampler;
 use crate::stretch::Stretch;
+use crate::timeline::sound_start;
 
 /// The value of a sample of 1 in a file.
 const FULL: f32 = 32_767.0;
@@ -48,6 +50,17 @@ pub struct Chapter {
     pub samples: u32,
     /// The samples of its music after them, which go into the next chapter.
     pub tail: u32,
+}
+
+/// The file of a scene or of a picture.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct File {
+    /// [`Kind::Scene`] or [`Kind::Picture`].
+    pub kind: Kind,
+    /// Its bytes.
+    pub bytes: u32,
+    /// The chapters that show it, in order.
+    pub chapters: Vec<u32>,
 }
 
 /// A piece of the sound of the player: `samples` from its sample `start`.
@@ -133,10 +146,10 @@ impl Output {
     }
 }
 
-/// The final sound of a video, for the player.
+/// A saved video, for the player.
 #[derive(Clone, Debug)]
-pub struct SavedSound {
-    /// The sample of the video where each file starts.
+pub struct SavedVideo {
+    /// The sample of the video where the sound of each chapter starts: the file of chapter `n` is file `n`.
     starts: Vec<usize>,
     /// The samples of the video.
     length: usize,
@@ -148,28 +161,43 @@ pub struct SavedSound {
     output: Option<Output>,
 }
 
-impl SavedSound {
-    /// The sound of the video with the files `chapters`, with the player at its start and at speed 1.
-    pub fn new(chapters: &[Chapter]) -> SavedSound {
+impl SavedVideo {
+    /// The video with the sounds `chapters` and the scenes and pictures `files`, with the player at its start and at
+    /// speed 1. The sound of chapter `n` is file `n`, and `files` are the files after the sounds. An error when a file is
+    /// empty or its chapter is not there.
+    pub fn new(chapters: &[Chapter], files: &[File]) -> Result<SavedVideo, String> {
         let mut length = 0;
-        let (mut starts, mut parts) = (Vec::new(), Vec::new());
+        let (mut starts, mut sounds) = (Vec::new(), Vec::new());
         for (file, chapter) in (0..).zip(chapters) {
             let own = chapter.samples as usize + chapter.tail as usize;
             for first in (0..own).step_by(LENGTH) {
                 let after = (first + LENGTH).min(own);
-                parts.push(Part {
+                sounds.push(Part {
+                    kind: Kind::Sound,
                     file,
                     first: 2 * first as u32,
                     after: 2 * after as u32,
-                    start: second(length + first),
-                    end: second(length + after),
+                    places: vec![(second(length + first), second(length + after))],
                 });
             }
             starts.push(length);
             length += chapter.samples as usize;
         }
+        let place = |&chapter: &u32| {
+            let start = *starts.get(chapter as usize)?;
+            Some((second(start), second(start + chapters[chapter as usize].samples as usize)))
+        };
+        // The scenes and the pictures come before the sound of the same second.
+        let mut parts = Vec::new();
+        for (file, one) in (chapters.len() as u32..).zip(files) {
+            let places = one.chapters.iter().map(place).collect::<Option<Vec<_>>>();
+            let places = places.filter(|_| one.bytes > 0);
+            let places = places.ok_or_else(|| format!("the file {file} of the video is wrong"))?;
+            parts.push(Part { kind: one.kind, file, first: 0, after: one.bytes, places });
+        }
+        parts.extend(sounds);
         let loader = Loader::new(parts);
-        SavedSound { starts, length, loader, at: 0.0, speed: 1.0, output: None }
+        Ok(SavedVideo { starts, length, loader, at: 0.0, speed: 1.0, output: None })
     }
 
     /// The player plays at `rate` samples per second. An error when the sound cannot be resampled to it.
@@ -193,8 +221,18 @@ impl SavedSound {
         Ok(())
     }
 
-    /// The player is at video second `at`: drops the parts and the pieces that are far from it.
+    /// The sample of the sound of the player where each chapter starts, at its rate and its speed. 0 before the player
+    /// gives its rate.
+    pub fn starts(&self) -> Vec<u32> {
+        let rate = self.output.as_ref().map_or(0, |output| output.rate);
+        let start = |&start: &usize| sound_start(start as i64, RATE, rate.into(), self.speed);
+        self.starts.iter().map(|one| start(one) as u32).collect()
+    }
+
+    /// The player is at video second `at`: drops the parts and the pieces that are far from it. The end of the video is in
+    /// its last chapter.
     pub fn place(&mut self, at: f64) {
+        let at = at.min(second(self.length.saturating_sub(1)));
         self.at = at;
         self.loader.place(at);
         if let Some(Output { rate, stretch, pieces, .. }) = &mut self.output {
@@ -221,6 +259,16 @@ impl SavedSound {
     /// Takes the next bytes of the answer of request `id` ([`Loader::put`]).
     pub fn put(&mut self, id: u32, bytes: &[u8]) -> Result<(), String> {
         self.loader.put(id, bytes)
+    }
+
+    /// The scenes and the pictures that are loaded and near the position, by their file.
+    pub fn files(&self) -> Vec<u32> {
+        self.loader.files()
+    }
+
+    /// Takes the bytes of the loaded scene or picture `file` ([`Loader::take`]).
+    pub fn take(&mut self, file: u32) -> Vec<u8> {
+        self.loader.take(file)
     }
 
     /// True while a request is in work.
@@ -276,7 +324,7 @@ impl SavedSound {
     /// video.
     fn joined(&self, from: isize, to: isize) -> Vec<f32> {
         let mut out = vec![0.0; (to - from) as usize];
-        for (part, bytes) in self.loader.loaded() {
+        for (part, bytes) in self.loader.sound() {
             let start = (self.starts[part.file as usize] + part.first as usize / 2) as isize;
             let end = (start + bytes.len() as isize / 2).min(self.length as isize).min(to);
             let first = start.max(from);
@@ -341,7 +389,7 @@ mod tests {
 
     /// Loads and makes all that `sound` needs, with answers that come in pieces of `size` bytes: the requests.
     fn load(
-        sound: &mut SavedSound,
+        sound: &mut SavedVideo,
         files: &[Vec<u8>],
         size: usize,
         out: &mut BTreeMap<u32, Piece>,
@@ -374,7 +422,7 @@ mod tests {
     fn the_pieces_of_the_requests_are_the_sound_made_at_one_time() {
         let (files, chapters) = video();
         for (rate, speed) in [(24_000, 1.0), (48_000, 1.0), (44_100, 1.25), (48_000, 2.0)] {
-            let mut sound = SavedSound::new(&chapters);
+            let mut sound = SavedVideo::new(&chapters, &[]).unwrap();
             sound.speed(speed).unwrap();
             sound.rate(rate).unwrap();
             let mut out = BTreeMap::new();
@@ -403,7 +451,7 @@ mod tests {
         let chapters = [(24_000 * 300, 48_000), (24_000 * 100, 0)];
         let chapters = chapters.map(|(samples, tail)| Chapter { samples, tail });
         let files = chapters.map(|one| vec![0u8; 2 * (one.samples + one.tail) as usize]);
-        let mut sound = SavedSound::new(&chapters);
+        let mut sound = SavedVideo::new(&chapters, &[]).unwrap();
         let mut out = BTreeMap::new();
         /// The file and the seconds of each request.
         fn places(plan: &Plan) -> Vec<(u32, f64, f64)> {
@@ -431,7 +479,7 @@ mod tests {
         assert!(sound.put(seek.start[0].id, &[0; 480_002]).is_err());
 
         // The end of a chapter has the next one in its 60 seconds, and the kept part needs no request.
-        let mut sound = SavedSound::new(&chapters);
+        let mut sound = SavedVideo::new(&chapters, &[]).unwrap();
         sound.rate(48_000).unwrap();
         sound.place(280.0);
         assert!(
@@ -442,7 +490,7 @@ mod tests {
         sound.place(285.0);
         assert_eq!(sound.plan(), Plan::default());
         sound.place(20.0);
-        assert_eq!(sound.loader.loaded().count(), 0);
+        assert_eq!(sound.loader.sound().count(), 0);
         // The start of a chapter has the tail of the chapter before it too. The chapter is first.
         sound.place(300.0);
         assert_eq!(places(&sound.plan())[0], (1, 0.0, 10.0));
@@ -451,7 +499,7 @@ mod tests {
     #[test]
     fn a_seek_back_joins_the_pieces_that_are_there() {
         let (files, chapters) = video();
-        let mut sound = SavedSound::new(&chapters);
+        let mut sound = SavedVideo::new(&chapters, &[]).unwrap();
         sound.speed(1.5).unwrap();
         sound.rate(48_000).unwrap();
         let mut out = BTreeMap::new();
@@ -461,5 +509,45 @@ mod tests {
         load(&mut sound, &files, 480_000, &mut out);
         let made: Vec<f32> = out.values().flat_map(|piece| piece.samples.clone()).collect();
         assert!(made == whole(&files, &chapters, 48_000, 1.5));
+    }
+
+    #[test]
+    fn a_scene_and_its_pictures_come_before_the_sound_and_a_shared_picture_comes_one_time() {
+        let chapters = [30, 50, 100].map(|seconds| Chapter { samples: 24_000 * seconds, tail: 0 });
+        let file =
+            |kind, bytes, chapters: &[u32]| File { kind, bytes, chapters: chapters.to_vec() };
+        let files = [
+            file(Kind::Scene, 900_000, &[0]),
+            file(Kind::Scene, 5, &[1]),
+            file(Kind::Scene, 7, &[2]),
+            file(Kind::Picture, 11, &[0, 2]),
+        ];
+        let mut video = SavedVideo::new(&chapters, &files).unwrap();
+        let mut asked = Vec::new();
+        let mut load = |video: &mut SavedVideo| {
+            let from = asked.len();
+            for plan in std::iter::from_fn(|| {
+                let plan = video.plan();
+                for one in &plan.start {
+                    video.put(one.id, &vec![1; (one.last + 1 - one.first) as usize]).unwrap();
+                }
+                Some(plan).filter(|plan| !plan.start.is_empty())
+            }) {
+                asked.extend(plan.start.iter().map(|one| one.file));
+            }
+            asked[from..].to_vec()
+        };
+        // The scene and the picture of the position, 30 seconds of sound, then the next chapter: its scene is first.
+        assert_eq!(load(&mut video), [3, 6, 0, 0, 0, 4, 1, 1, 1]);
+        assert_eq!(video.files(), [3, 4, 6]);
+        assert_eq!(video.take(6), [1; 11]);
+        // A seek to the last chapter: the picture is there.
+        video.place(85.0);
+        assert_eq!(load(&mut video)[0], 5);
+        assert_eq!(video.files(), [3, 4, 5, 6]);
+        // The end of the video keeps its last chapter.
+        video.place(180.0);
+        assert_eq!(video.files(), [5, 6]);
+        assert!(SavedVideo::new(&chapters, &[file(Kind::Scene, 5, &[3])]).is_err());
     }
 }

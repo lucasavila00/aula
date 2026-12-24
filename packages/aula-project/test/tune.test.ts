@@ -53,9 +53,6 @@ const capabilities = Capabilities.create<
   fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });
 
-/** The videos have no prebuilt voice. */
-const unread = () => Promise.reject(new Error("the voices are not prebuilt"));
-
 /** The fake narrator: 0.3 s of a constant for each word. */
 const speak = ({ words }: Sentence): SentenceSpeech => {
   const each = Math.round(0.3 * RATE);
@@ -83,8 +80,6 @@ async function build() {
       ...tested,
       clock: fakeClock(() => 0),
       voice: {
-        read: unread,
-        times: unread,
         speak: (sentence) => {
           asked.push(sentence.plain);
           return Promise.resolve(speak(sentence));

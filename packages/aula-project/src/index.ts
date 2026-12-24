@@ -23,14 +23,15 @@ export type {
 } from "./bundle.ts";
 export type { EsbuildCapability } from "./bundler.ts";
 export { partFindings, repositoryFacts } from "./parts.ts";
+export { slideTextFrame, slideTextScene } from "./slide-text.ts";
 export { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 export { Parsers } from "./parsers.ts";
 export { PoolFailure, browserSize, createPool, phononWorkers, serveTasks, transferables } from "./pool.ts";
 export type { ParentMessage, Pool, RunOptions, TaskRef, WorkerMessage } from "./pool.ts";
 export { readyEnd, readyParts, soundParts } from "./ready.ts";
-export type { ReadRequest, HeardPiece } from "./saved-sound.ts";
 export type { ReadyChapter, Span } from "./ready.ts";
-export { NOT_LISTED_CODE, localVideos, videoBuild } from "./videos.ts";
+export { NOT_LISTED_CODE } from "./video-types.ts";
+export { localVideos, videoBuild } from "./videos.ts";
 export type { ListedRepository } from "./videos.ts";
 export { fileReader, openBundle } from "./built-repository.ts";
 export type {
@@ -52,7 +53,7 @@ export {
   REPOSITORY_ENTRY,
   bundledRepositoryHost,
 } from "./loaded-repository.ts";
-export type { DeclaredModules, LoadedRepository, LoadFile, LocalVideo, SlideTextLayout } from "./loaded-repository.ts";
+export type { DeclaredModules, LoadedRepository, LoadFile, LocalVideo } from "./loaded-repository.ts";
 export type {
   BuildLike,
   BuildState,
@@ -61,8 +62,10 @@ export type {
   Cue,
   Pauses,
   Place,
+  PlayedCaption,
   PlayedVideo,
   PlayerTheme,
+  HeardPiece,
   TimelineChapter,
   Tuning,
   VoiceCapability,

@@ -15,6 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { type BuildMetadata, HOST_FILE, type HostData, MIX_FILE, type SiteMix } from "aula-engine/contract";
+import { fault } from "aula-engine";
 import { siteSpeech } from "aula-engine/test";
 
 const OUT = fileURLToPath(new URL("player-site/", import.meta.url));
@@ -67,7 +68,7 @@ const host: HostData = {
     videos: Object.fromEntries(
       videos.map(({ id, narrator }) => [
         id,
-        { narrator, prebuiltVoices: [narrator, SECOND], times: mix.videos[id] ?? {} },
+        { narrator, prebuiltVoices: [narrator, SECOND], mix: mix.videos[id] ?? fault(`no files of ${id}`) },
       ]),
     ),
     mixFolder: "../mix/",

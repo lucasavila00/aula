@@ -1,16 +1,5 @@
-// The slides of a video: the list of its slides and the scene of a paragraph's text.
-// A slide is the title card (`c0`), a chapter card (`c<n>`) or a paragraph (`c<n>p<m>`).
-// The text scene is drawn with the engine
-// (`renderScene` of `aula-engine`, its glyphs shaped in Rust), with no shadow; the sampler
-// of a slide paints it in the bottom band of the picture's last frame, scaled into the top
-// part, in the same frame (`SceneSampler.slide` of `aula-engine`). No
-// command draws slides: this module only makes the text's outlines, in the build
-// worker of the page, one paragraph at a time, as the card makes a chapter's heading. All
-// the paragraph slides of one video share one text size and line break (`slideLayout` of the
-// engine), computed once from all its paragraphs, so the size does not jump from slide to slide.
-
-import { type Theme, m, renderScene } from "@beff/aula";
-import type { SceneFile } from "aula-engine";
+// The list of the slides of a video, and the move between two of them. A slide is the title card (`c0`), a chapter card
+// (`c<n>`) or a paragraph (`c<n>p<m>`).
 
 /** One slide of a video: its id, its timeline chapter (0 is the title card), and
  * its paragraph in the chapter (null: the title or chapter card). */
@@ -58,19 +47,4 @@ export function slideMoveShare(seconds: number): number {
  * (#1350): the frame at the share `slideMoveShare(seconds)` of the way, rounded. */
 export function slideMoveFrame(from: number, to: number, seconds: number): number {
   return Math.round(from + (to - from) * slideMoveShare(seconds));
-}
-
-/** The scene of the paragraph text of a slide: its `lines` at `fontSize`, the one size of the
- * paragraph slides of its video (`slideLayout` of the engine), centred in the frame, in the
- * ink of the theme, with no shadow. Frame 0 is the text complete; the sampler moves its centre
- * into the band (the bottom third of the frame) and scales the picture into the part above it,
- * so the two never overlap. The size already fits the band's inner box, so no slide scales its
- * text alone. */
-export function slideTextScene(lines: readonly string[], theme: Theme, fontSize: number): SceneFile {
-  const body = m.Text(lines.join("\n"), { role: "body", fontSize, color: theme.picture.ink });
-  const run = renderScene((s) => {
-    s.add(body);
-    s.wait(0.1);
-  }, {});
-  return run.scene;
 }

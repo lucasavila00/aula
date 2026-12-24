@@ -32,6 +32,7 @@ import type { CoreModule } from "./load.ts";
 import * as engineConstants from "./generated/constants.ts";
 import type { CaptionColors, CaptionSize, SceneFile, ScenePicture } from "./generated/interfaces/aula-engine-engine.js";
 import type { SamplerExports } from "./generated/sampler-exports.ts";
+import { problemOf, SavedVideo, type SavedVideoFile, type SavedVideoSound, stage } from "./saved-video.ts";
 
 /** The ops of the commands. */
 export const { OP } = engineConstants;
@@ -89,14 +90,6 @@ export interface FrameCommands {
   geometryLength: number;
 }
 
-/** Writes the bytes of `data` where the next call of the module reads them. */
-function stage(e: SamplerExports, data: Uint8Array | Int32Array): void {
-  const at = e.stage(data.byteLength);
-  new Uint8Array(e.memory.buffer, at, data.byteLength).set(
-    new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
-  );
-}
-
 /** The number of each size and of the colours of a caption in the sampler. */
 const CAPTION_SIZE: Record<CaptionSize, number> = { small: 0, medium: 1, large: 2 };
 const CAPTION_COLORS: Record<CaptionColors, number> = { "white-on-dark": 0, "yellow-on-dark": 1 };
@@ -137,11 +130,13 @@ export class SamplerModule {
     const e = this.#exports;
     stage(e, bytes);
     const handle = e.load();
-    if (handle < 0) {
-      const message = new TextDecoder().decode(new Uint8Array(e.memory.buffer, e.error_ptr(), e.error_len()));
-      fault(message);
-    }
+    if (handle < 0) fault(problemOf(e));
     return new SceneSampler(e, handle, pictures);
+  }
+
+  /** Opens the saved video with the sounds `sounds` and the scenes and pictures `files`, in place of the one before it. */
+  openVideo(sounds: readonly SavedVideoSound[], files: readonly SavedVideoFile[]): SavedVideo {
+    return new SavedVideo(this.#exports, sounds, files);
   }
 
   /** The commands of `caption` over a frame, in the pixels of the scene: one box in the caption band
@@ -250,15 +245,22 @@ export class SceneSampler implements Disposable {
   }
 
   /** A slide: like `frame` (with the chrome when `chrome`) scaled into the
-   * frame's top part, a solid band across its bottom third, and frame 0 of the text scene
-   * `text` in the band — the paragraph text with no shadow in the same frame, at the camera
+   * frame's top part, a solid band across its bottom third, and frame `textFrame` of the scene of
+   * the texts `text` in the band — the paragraph text with no shadow in the same frame, at the camera
    * taken farther from rest for the text ([`TEXT_DEPTH`] of the sampler: parallax). The text
    * scene centres its text; the sampler moves it into the band. With `text` null, the frame
    * of this scene alone, unscaled and without a band. */
-  slide(k: number, camera: number, chrome: boolean, text: SceneSampler | null | undefined): FrameCommands {
+  slide(
+    k: number,
+    camera: number,
+    chrome: boolean,
+    text: SceneSampler | null | undefined,
+    textFrame: number,
+  ): FrameCommands {
     const e = this.#exports;
     const f = this.#frame;
-    f.length = e.slide(this.#handle, text == null ? 0xffffffff : text.#handle, k, camera, chrome ? 1 : 0);
+    const handle = text == null ? 0xffffffff : text.#handle;
+    f.length = e.slide(this.#handle, handle, textFrame, k, camera, chrome ? 1 : 0);
     const buffer = e.memory.buffer;
     if (f.words.buffer !== buffer) {
       f.words = new Uint32Array(buffer);
@@ -306,10 +308,7 @@ export class SceneSampler implements Disposable {
     const e = this.#exports;
     stage(e, this.#pictures[i] ?? fault(`the scene has no picture ${String(i)}`, "report it"));
     const levels = e.texture(width, height);
-    if (levels < 0) {
-      const problem = new TextDecoder().decode(new Uint8Array(e.memory.buffer, e.error_ptr(), e.error_len()));
-      fault(`picture ${String(i)}: ${problem}`);
-    }
+    if (levels < 0) fault(`picture ${String(i)}: ${problemOf(e)}`);
     const out = Array.from({ length: levels }, (_, l): TextureLevel => {
       const w = e.level_width(l);
       const h = e.level_height(l);

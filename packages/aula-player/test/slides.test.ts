@@ -6,7 +6,8 @@ import { m, videoRun } from "@beff/aula";
 import { getEngine, OP, OP_WORDS, type FrameCommands, getSamplerMemoized } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideMoveShare, slideTextScene } from "../src/slide-text.ts";
+import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideMoveShare } from "../src/slide-list.ts";
+import { slideTextScene } from "aula-project";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of the tests. */
@@ -68,7 +69,7 @@ function fillBounds(frame: FrameCommands) {
 
 /** The white (ink) fills of the text scene of `lines` at `size`, with their bounds. */
 async function inkBounds(lines: readonly string[], size: number) {
-  const scene = slideTextScene(lines, m.theme, size);
+  const scene = slideTextScene([lines], m.theme, size);
   const module = await getSamplerMemoized(tested);
   using sampler = module.load(scene);
   return fillBounds(sampler.frame(0, 0)).filter((f) => f.rgb[0] === 1 && f.rgb[1] === 1 && f.rgb[2] === 1);
@@ -82,7 +83,7 @@ test("the text scene of a slide has the words and no shadow", async () => {
   const ink = await inkBounds(lines, layout.size);
   // The words in the ink of the theme (white by default), and no black shadow copy under them.
   expect(ink.length).toBeGreaterThan(0);
-  const scene = slideTextScene(lines, m.theme, layout.size);
+  const scene = slideTextScene([lines], m.theme, layout.size);
   const module = await getSamplerMemoized(tested);
   using sampler = module.load(scene);
   const fills = fillBounds(sampler.frame(0, 0));

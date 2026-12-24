@@ -115,3 +115,10 @@ export async function aula(
   await fs.rm(out, { recursive: true });
   return { code, stdout: stdout.replaceAll(out, "<out>"), stderr: stderr.replaceAll(out, "<out>"), files };
 }
+
+/** The files of the player that only a dynamic page loads: the engine, the build and the voices. */
+export async function dynamicFiles(): Promise<string[]> {
+  const list = path.join(ROOT, "packages/aula-cli/web/site/.player.json");
+  const { dynamic }: { dynamic: string[] } = JSON.parse(await fs.readFile(list, "utf8"));
+  return dynamic;
+}

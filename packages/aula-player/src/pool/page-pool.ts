@@ -11,8 +11,8 @@
 // come from the code that only a page whose browser speaks loads (`liveVoices`).
 
 import type { Capabilities } from "@beff/diy";
-import { getEngineModulesMemoized, once, type RunStorageCapability } from "aula-engine";
-import { type ClockCapability, CORE, type HttpCapability, type LogCapability, SAMPLER } from "aula-engine/capability";
+import { once, type RunStorageCapability } from "aula-engine";
+import { type ClockCapability, type HttpCapability, type LogCapability, SAMPLER } from "aula-engine/capability";
 import { browserSize, phononWorkers, type Pool } from "aula-project";
 import { CrashError } from "aula-ui/crash";
 
@@ -22,7 +22,7 @@ import type { NarratorWorkers } from "../narrator/port.ts";
 import { voiceLoads, type VoiceLoad } from "../narrator/voice-load.ts";
 import { PHONON_WASM } from "./phonon-wasm.ts";
 import { browserPool } from "./pool-browser.ts";
-import { hostedSha256, SITE_ROOT, wasmName } from "./voice-files.ts";
+import { hostedSha256, SAMPLER_NAME, SITE_ROOT } from "./voice-files.ts";
 
 /** What the pool of the page is made from. */
 export type PagePoolCapabilities = Capabilities<
@@ -82,23 +82,19 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
           if (files == null) throw new Error("the page has no site files: no site root for a worker");
           return files.root;
         },
-        // Each compiled core module of the engine (compiled one time) and the sampler module.
-        ...Object.fromEntries(
-          Object.values(CORE).map((url) => [
-            wasmName(url),
-            async () => (await getEngineModulesMemoized(capabilities))[url.href],
-          ]),
-        ),
-        [wasmName(SAMPLER)]: () => capabilities.assets.wasm(SAMPLER),
+        [SAMPLER_NAME]: () => capabilities.assets.wasm(SAMPLER),
         // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
         [PHONON_WASM.one]: async () => (await liveVoices(capabilities)).phononModule(capabilities, "one"),
         [PHONON_WASM.threads]: async () => (await liveVoices(capabilities)).phononModule(capabilities, "threads"),
       },
-      // The files of the voices and of the music, which the catalog of the site list pins.
+      // The core modules of the engine, and the files of the voices and of the music, which the catalog of the
+      // site list pins.
       unlisted: (name) => {
         const sha256 = hostedSha256(name);
-        if (sha256 == null) return undefined;
-        return async () => (await liveVoices(capabilities)).sharedHostedFile(capabilities, sha256);
+        return async () => {
+          const live = await liveVoices(capabilities);
+          return sha256 == null ? live.engineModule(capabilities, name) : live.sharedHostedFile(capabilities, sha256);
+        };
       },
       crashed: (crash) => {
         throw new CrashError(crash);

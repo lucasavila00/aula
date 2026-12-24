@@ -607,6 +607,8 @@ export default defineConfig({
         "packages/aula-player/vite.ts",
         "packages/aula-player/src/pool/pool-worker-main.ts",
         "packages/aula-player/src/pool/pool-worker.ts",
+        "packages/aula-player/src/pool/worker-scope.ts",
+        "packages/aula-player/src/saved/saved-worker.ts",
         "packages/aula-player/src/isolation/isolation-worker.ts",
       ],
       rules: {

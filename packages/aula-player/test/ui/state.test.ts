@@ -476,18 +476,18 @@ test("the narrator of the host starts the player and is 'Use initial' for every 
     ).state;
   const first = cloud(VIDEO, "phonon/zoey");
   expect(first.videoValues.narrator).toBe("phonon/zoey");
-  expect(voiceChoice(first)).toEqual({ picked: "phonon/zoey", prebuiltVoices: prebuilt });
+  expect(voiceChoice(first)).toEqual({ picked: "phonon/zoey" });
   // "Use initial" changes at once: it is a prebuilt voice.
   const used = after(cloud(viewer("aula/george"), "phonon/zoey"), { type: "voice click", picked: null });
   expect(used.effects[0]).toContainEqual({ kind: "expect", voice: "phonon/zoey" });
   expect(used.effects[0]).toContainEqual({
     kind: "use voice",
-    choice: { picked: "phonon/zoey", prebuiltVoices: prebuilt },
+    choice: { picked: "phonon/zoey" },
   });
   expect(used.state.settings.narrator).toEqual(VIDEO);
   // The kept voice of a viewer wins.
   const george = cloud(viewer("aula/george"), "phonon/zoey");
-  expect(voiceChoice(george)).toEqual({ picked: "aula/george", prebuiltVoices: prebuilt });
+  expect(voiceChoice(george)).toEqual({ picked: "aula/george" });
   // A Phonon voice that the browser speaks downloads its files first.
   const live = after(cloud(VIDEO, null), { type: "voice click", picked: "phonon/maeve" });
   expect(live.effects[0]).toContainEqual({ kind: "prepare", id: pickId(live.state), voice: "phonon/maeve" });

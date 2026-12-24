@@ -14,6 +14,8 @@ export interface TaskModules {
   "speech-threads": typeof import("aula-voice/sentence-task");
   build: typeof import("../build/build-task.ts");
   render: typeof import("../render/render-task.ts");
+  /** The saved videos of a prebuilt page: only its worker (saved/saved-worker.ts) has it, and no build. */
+  saved: typeof import("../saved/saved-task.ts");
 }
 
 /** The argument and the result of the export `N` of the task module `M`: never when it needs more

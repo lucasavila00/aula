@@ -2,7 +2,7 @@
 
 ## Decision
 
-Each step that makes a playable video has one implementation: the site, the list of the missing speech, the speech, the times of the sentences and the final sound. The `aula` command and aula-cloud both call it.
+Each step that makes a playable video has one implementation: the site, the list of the missing speech, the speech, the times of the sentences, the saved scenes and the final sound. The `aula` command and aula-cloud both call it.
 
 An option of `aula build` that does the work of aula-cloud, such as `--prebuilt` ([#2905](https://github.com/lucasavila00/aula/issues/2905)), is only a front end. It runs the same steps, one after the other, in one command. It has no code of its own for a step.
 

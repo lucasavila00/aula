@@ -49,7 +49,9 @@ const ROOT_EXPORTS = {
 };
 
 /** The manifest of the bundle of the video `demo`: its entry file, which the fake modules give. */
-const MANIFEST = manifestText({ entry: "code/site-abc.js" });
+const MANIFEST = manifestText({
+  code: { formulas: { chapters: false, thumbnail: false }, script: "script.json", entry: "code/site-abc.js" },
+});
 
 /** What the build of a test asked of the page: the kind of each question about its files, and each
  * stage of a load. */
@@ -305,11 +307,11 @@ describe("buildHost", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]?.key).toBe("key-1");
     expect(sent[0]?.scene.bytes.byteLength).toBeGreaterThan(0);
-    expect(sent[0]?.texts.map((text) => text.textKey)).toEqual(["key-1#0", "key-1#1"]);
+    expect(sent[0]?.texts?.bytes.byteLength).toBeGreaterThan(0);
     // The page got only what it shows: no scene, no text bytes.
     expect(message.slides).not.toBeNull();
     expect(message.slides?.key).toBe("key-1");
-    expect(message.slides?.textKeys).toEqual(["key-1#0", "key-1#1"]);
+    expect(message.slides?.textFrames).toEqual([0, 6]);
     expect(message.slides?.frames).toHaveLength(2);
     expect("scene" in (message.slides ?? {})).toBe(false);
     expect("texts" in (message.slides ?? {})).toBe(false);

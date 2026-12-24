@@ -1,5 +1,5 @@
-// The voices that the browser speaks, on the page: the speech tasks, the runtime of Phonon and the hosted
-// files (the weight file of the default voice, the voices, the G2P models and the stems of the music). Only `liveVoices` (live.ts) loads this
+// The part of the page that only a dynamic page has: the engine, the voices that the browser speaks, the runtime of
+// Phonon and the hosted files (the weight file of the default voice, the voices, the G2P models and the stems of the music). Only `liveVoices` (live.ts) loads this
 // module (`files.voices` of the bag): a prebuilt page has no copy of it.
 //
 // Each sentence is a task on the worker pool (src/pool/page-pool.ts). The voices (#934): the first sentence
@@ -17,6 +17,7 @@ import {
   catalogVoice,
   type Either,
   fault,
+  getEngineModulesMemoized,
   type NarrationCatalog,
   once,
   type PinnedFile,
@@ -24,6 +25,7 @@ import {
   type Voice,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
+import { CORE } from "aula-engine/core-files";
 import type { LiveVoices } from "aula-engine/site";
 import type { RunOptions } from "aula-project";
 import { FileError } from "aula-ui/crash";
@@ -42,7 +44,7 @@ import type {
 import { getPoolMemoized, getVoiceLoadsMemoized, narratorWorkers } from "../pool/page-pool.ts";
 import { compileWasm } from "../pool/phonon-wasm.ts";
 import { browserTask } from "../pool/tasks.ts";
-import type { SharedFile } from "../pool/voice-files.ts";
+import { type SharedFile, wasmName } from "../pool/voice-files.ts";
 import { getSplashMemoized } from "../splash/splash.ts";
 import { hostedFile, namedByUrl, readWithProgress, share } from "./download.ts";
 import type { PageVoice } from "./serve.ts";
@@ -101,6 +103,21 @@ const voiceFile = (
   hostedShare(capabilities, file, (received) => {
     getVoiceLoadsMemoized(capabilities).progress(file, received);
   });
+
+/** Compiles the engine: the first worker that asks for it waits less. The page never runs it. */
+export const startEngine = (capabilities: Capabilities<PageAssetsCapability | RunStorageCapability>): void => {
+  void getEngineModulesMemoized(capabilities);
+};
+
+/** The compiled core module of the engine with the shared name `name` (`wasmName`). */
+export async function engineModule(
+  capabilities: Capabilities<PageAssetsCapability | RunStorageCapability>,
+  name: string,
+): Promise<unknown> {
+  const url =
+    Object.entries(CORE).find(([file]) => wasmName(file) === name)?.[1] ?? fault(`the pool shares no value ${name}`);
+  return (await getEngineModulesMemoized(capabilities))[url.href];
+}
 
 /** The compiled module of a build of Phonon's runtime. */
 export const phononModule = (

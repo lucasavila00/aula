@@ -70,8 +70,11 @@ const webApp = host == null ? null : webAppAt(await host);
 const app = await createApp(platform, {
   page: "full",
   files: { files: () => files, voices: () => import("./narrator/live-voices.ts") },
-  // A worker of the pool: the entry chunk `pool-worker` (vite.ts).
-  worker: new URL(/* @vite-ignore */ AULA_FILE_POOL_WORKER, import.meta.url),
+  // A worker of the pool: the entry chunk `pool-worker`, or `saved-worker` on a prebuilt page (vite.ts).
+  worker: new URL(
+    /* @vite-ignore */ data.live == null ? AULA_FILE_SAVED_WORKER : AULA_FILE_POOL_WORKER,
+    import.meta.url,
+  ),
   startWorker: (url, name) => new Worker(url, { type: "module", name }),
   settings: localStorage,
   // undefined when the page is not a secure context.

@@ -14,12 +14,19 @@ import { createStore, type Store } from "@tanstack/store";
 
 import { flushSync } from "react-dom";
 
-import { type CaptionBlock, type Either, type Listing, copyScene } from "aula-engine";
+import { copyScene, type Either, FRAME_HEIGHT, type Listing, NOTICE_BAND } from "aula-engine";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
-import { NOTICE_BAND_SHARE, type NarrationCatalog, type NarrationLanguage } from "@beff/aula";
-import { type BuildState, type BuiltChapter, readyEnd, type Span, type TimelineChapter } from "aula-project";
+import type { NarrationCatalog, NarrationLanguage } from "@beff/aula";
+import {
+  type BuildState,
+  type BuiltChapter,
+  type PlayedCaption,
+  readyEnd,
+  type Span,
+  type TimelineChapter,
+} from "aula-project";
 import { fill, plural, type UiStrings } from "./ui-catalog/index.ts";
 import type { PlayerPage } from "./capabilities.ts";
 import type { RenderLike } from "./render/client.ts";
@@ -125,7 +132,7 @@ export function placeState(moment: Pick<Moment, "ready" | "making">, at: number,
 }
 
 /** True when the caption block `b` is the block `old`: the same times, lines and words. */
-const sameBlock = (b: CaptionBlock, old: CaptionBlock | undefined | null): boolean =>
+const sameBlock = (b: PlayedCaption, old: PlayedCaption | undefined | null): boolean =>
   b.start.sample === old?.start.sample &&
   b.end.sample === old.end.sample &&
   b.lines.join("\n") === old.lines.join("\n") &&
@@ -654,7 +661,7 @@ export class Page implements View {
         // the clip.
         const picture = "min(100cqh, 100cqw / (var(--aula-ratio)))";
         const box = this.document.createElement("div");
-        box.style.cssText = `position:absolute;left:calc(50cqw - ${picture} * var(--aula-ratio) / 2);width:calc(${picture} * var(--aula-ratio));top:calc(50cqh - ${picture} / 2);height:calc(${picture} * ${String(1 - NOTICE_BAND_SHARE)});background:${clip.background}`;
+        box.style.cssText = `position:absolute;left:calc(50cqw - ${picture} * var(--aula-ratio) / 2);width:calc(${picture} * var(--aula-ratio));top:calc(50cqh - ${picture} / 2);height:calc(${picture} * ${String(1 - NOTICE_BAND / FRAME_HEIGHT)});background:${clip.background}`;
         box.append(...pictures);
         element.classList.add("[container-type:size]");
         element.append(box);

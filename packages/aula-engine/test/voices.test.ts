@@ -4,7 +4,8 @@ import { expect, test } from "vitest";
 
 import { getEngine } from "../src/load.ts";
 import { memoryStorage } from "../src/run-storage.ts";
-import { catalogLanguage, catalogVoice, getCatalogMemoized } from "../src/voices.ts";
+import { catalogLanguage, catalogVoice } from "../src/voices.ts";
+import { getCatalogMemoized } from "../src/run-engine.ts";
 import { countingAssets } from "./fixtures/assets.ts";
 
 test("the catalog has the languages, the voices and the shared numbers", { timeout: 30_000 }, async () => {

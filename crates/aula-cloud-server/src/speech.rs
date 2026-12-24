@@ -43,16 +43,15 @@ pub fn check(metadata: &BuildBuilt, language: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// The voices of each video of a build, with the file of the times of each voice in `mixed`.
+/// The voices of each video of a build, with its files in `mixed`.
 pub fn picks(metadata: &BuildBuilt, mixed: &Mixed) -> BTreeMap<String, PrebuiltVideo> {
-    let videos = metadata.videos.iter().map(|video| {
-        let times = mixed.times.get(&video.id).into_iter().flatten();
+    let videos = metadata.videos.iter().filter_map(|video| {
         let voices = PrebuiltVideo {
             narrator: video.narrator.clone(),
             prebuilt_voices: video.prebuilt_voices.clone(),
-            times: times.map(|(voice, (name, _))| (voice.clone(), name.clone())).collect(),
+            mix: mixed.videos.get(&video.id)?.mix.clone(),
         };
-        (video.id.clone(), voices)
+        Some((video.id.clone(), voices))
     });
     videos.collect()
 }

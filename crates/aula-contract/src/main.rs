@@ -36,7 +36,7 @@ fn main() {
     );
     file.constant(
         "MIX_FOLDER",
-        "The folder of the final sounds and their times in a site.",
+        "The folder of the saved scenes, the final sounds and their times in a site.",
         &MIX_FOLDER,
     );
     file.constant("MIX_FILE", "The file of what `aula mix` made, in its folder.", &MIX_FILE);

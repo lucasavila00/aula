@@ -223,21 +223,23 @@ const LICENSES = "third-party-licenses.md";
 /** The folder of the notices of the third-party code and data (`thirdPartyNotices`). */
 const NOTICES = "third-party-licenses";
 
-/** The modules that only a page whose browser speaks loads, by their keys in the manifest: the voices on the
- * page, their task and their runtime on a worker, and the service worker of isolation. */
-const VOICE_MODULES = [
+/** The modules that only a dynamic page loads, by their keys in the manifest: the engine and the voices on the
+ * page, the worker with the build, the packages that the code of a video imports, and the service worker of isolation. */
+const DYNAMIC_MODULES = [
   "src/narrator/live-voices.ts",
-  "../aula-voice/src/sentence-task.ts",
-  "src/pool/phonon-runtime.ts",
+  "src/pool/pool-worker.ts",
+  "src/pool/pool-worker-main.ts",
+  "../aula/src/index.ts",
+  "../aula-method/src/index.ts",
   "src/isolation/isolation-worker.ts",
 ];
 
 /** The notice of the third-party code of the Phonon runtime (`thirdPartyNotices`). */
 const PHONON_NOTICE = "phonon-tts-THIRD_PARTY_LICENSES.md";
 
-/** The files of the build that only a page whose browser speaks loads, from its manifest: the files that a
- * page reaches only through `VOICE_MODULES`. */
-function voiceFiles(manifest: Manifest): string[] {
+/** The files of the build that only a dynamic page loads, from its manifest: the files that a
+ * page reaches only through `DYNAMIC_MODULES`. */
+function dynamicFiles(manifest: Manifest): string[] {
   const keyOf = new Map(Object.entries(manifest).map(([key, { file }]) => [file, key]));
   const reached = (from: readonly string[], stop: readonly string[]): Set<string> => {
     const files = new Set<string>();
@@ -252,10 +254,10 @@ function voiceFiles(manifest: Manifest): string[] {
     }
     return files;
   };
-  for (const key of VOICE_MODULES) if (manifest[key] == null) throw new Error(`the build has no chunk ${key}`);
+  for (const key of DYNAMIC_MODULES) if (manifest[key] == null) throw new Error(`the build has no chunk ${key}`);
   const entries = Object.keys(manifest).filter((key) => manifest[key]?.isEntry === true);
-  const plain = reached(entries, VOICE_MODULES);
-  return [...reached(VOICE_MODULES, [])].filter((file) => !plain.has(file)).toSorted();
+  const plain = reached(entries, DYNAMIC_MODULES);
+  return [...reached(DYNAMIC_MODULES, [])].filter((file) => !plain.has(file)).toSorted();
 }
 
 /** The names of the files of the player that the CLI looks for (`PlayerFiles` of
@@ -277,7 +279,7 @@ async function hashName(folder: string, name: string): Promise<string> {
  *
  * Then no file of the player changes, so the player lite, the licenses and the worker get the hash
  * of their bytes in their names. The page and the manifest name the worker, and `PLAYER_FILES`
- * names the player lite, the list of the provided modules and the files of the voices. */
+ * names the player lite, the list of the provided modules and the files that only a dynamic page loads. */
 function npmFolder(): Plugin {
   return {
     name: "aula-npm-folder",
@@ -323,11 +325,11 @@ function npmFolder(): Plugin {
       }
       const manifest: Manifest = JSON.parse(await fs.readFile(join(output.dir, MANIFEST), "utf8"));
       const notice = notices.get(PHONON_NOTICE) ?? this.error(`the build has no ${PHONON_NOTICE}`);
-      const voices = [
-        ...voiceFiles(manifest).map((file) => (file === isolation ? file : `${PLAYER_FOLDER}${file}`)),
+      const dynamic = [
+        ...dynamicFiles(manifest).map((file) => (file === isolation ? file : `${PLAYER_FOLDER}${file}`)),
         `${PLAYER_FOLDER}${NOTICES}/${notice}`,
       ];
-      await fs.writeFile(join(output.dir, PLAYER_FILES), JSON.stringify({ lite, provided, voices }));
+      await fs.writeFile(join(output.dir, PLAYER_FILES), JSON.stringify({ lite, provided, dynamic }));
     },
   };
 }
@@ -386,7 +388,7 @@ function thirdPartyNotices(): Plugin {
  * `outDir`. The engine and the framework package are entry chunks of their own,
  * `aula` and `aula-method`, so the repository's bundles import the
  * very modules that the build task runs (aula-project). The worker of the pool is an entry
- * chunk too, `pool-worker`, not a Vite worker bundle: so it shares those modules with
+ * chunk too, `pool-worker` (`saved-worker` on a prebuilt page), not a Vite worker bundle: so it shares those modules with
  * the bundles, and the projects' code calls the engine that the worker loaded. The page's entry
  * is `index`; the entry of the player lite (`lite.html`, src/main-lite.ts) is `lite`.
  *
@@ -420,6 +422,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       AULA_ISOLATION_HEADERS: JSON.stringify(isolationHeaders),
       AULA_FILE_POOL_WORKER: JSON.stringify(`./${fileSlot("pool-worker")}`),
       AULA_FILE_POOL_WORKER_MAIN: JSON.stringify(`./${fileSlot("pool-worker-main")}`),
+      AULA_FILE_SAVED_WORKER: JSON.stringify(`./${fileSlot("saved-worker")}`),
       AULA_FILE_PROVIDED: JSON.stringify(`./${fileSlot(PROVIDED)}`),
     },
     plugins: [
@@ -446,7 +449,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       target: [...BROWSER_TARGETS],
       chunkSizeWarningLimit: 4096,
       // `.vite/manifest.json`: the chunks of each page and their imports. test/vite.test.ts reads it
-      // (which files only a page whose browser speaks has). `aula build` copies no hidden
+      // (which files only a dynamic page has). `aula build` copies no hidden
       // file, and the CLI package leaves it out (packages/aula-cli/scripts/bundle.ts).
       manifest: true,
       // The license texts of the packages that the build inlines (MathJax, React, …): `aula build`
@@ -466,6 +469,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
           "aula-method": here("../aula-method/src/index.ts"),
           "pool-worker": here("src/pool/pool-worker.ts"),
           "pool-worker-main": here("src/pool/pool-worker-main.ts"),
+          "saved-worker": here("src/saved/saved-worker.ts"),
         },
         preserveEntrySignatures: "exports-only",
         output: {

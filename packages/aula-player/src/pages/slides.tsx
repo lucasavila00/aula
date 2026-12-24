@@ -31,7 +31,7 @@ import { useRef } from "react";
 import { Icon } from "aula-ui/icon";
 
 import { PAGE_PART } from "../focus.ts";
-import { type SlideRef, slideRefs } from "../slide-text.ts";
+import { type SlideRef, slideRefs } from "../slide-list.ts";
 
 import { waitText } from "../view.ts";
 

@@ -118,7 +118,12 @@ function exampleOf(name: string) {
     file: async (_video, file) => {
       if (file === MANIFEST) {
         const media = Object.fromEntries(inputs.filter(isAssetFile).map((input) => [input, `media/${input}`]));
-        return new TextEncoder().encode(manifestText({ entry: bundle.entry, script: SCRIPT, media }));
+        return new TextEncoder().encode(
+          manifestText({
+            code: { formulas: { chapters: false, thumbnail: false }, script: SCRIPT, entry: bundle.entry },
+            media,
+          }),
+        );
       }
       if (file === SCRIPT) return new TextEncoder().encode(JSON.stringify(script));
       const at = file.slice("media/".length);

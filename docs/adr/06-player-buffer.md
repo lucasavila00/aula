@@ -2,7 +2,7 @@
 
 ## Context
 
-A player is [dynamic or prebuilt](64-a-player-is-dynamic-or-prebuilt.md). A prebuilt player loads the final sound of each chapter, which is small for each second but large for a full chapter.
+A player is [dynamic or prebuilt](64-a-player-is-dynamic-or-prebuilt.md). A prebuilt player loads the scene of each chapter, which is small, and its final sound, which is small for each second but large for a full chapter.
 
 A dynamic player plays a video while the build makes it. The narrator can be slower than real time, so the build must stay ahead of the position. A chapter is the unit of a drawing: the engine draws a chapter on the clocks of its cues, and the clock of a cue is its speech.
 
@@ -16,14 +16,15 @@ A dynamic player plays a video while the build makes it. The narrator can be slo
 
 ### A prebuilt player
 
-The player loads the final sound in parts, by range requests. The numbers are constants, not settings.
+The player loads each scene and each picture as one file, and the final sound in parts, by range requests. The numbers are constants, not settings.
 
 | What | Rule |
 | --- | --- |
-| A request | At most 10 seconds of the file of one chapter: 480,000 bytes. At most 2 requests are in work. |
+| A request | One scene, one picture, or at most 10 seconds of the sound of one chapter: 480,000 bytes. At most 2 requests are in work. |
+| The order | The scene of a chapter and its pictures come before its sound. A chapter can play when the three are there. |
 | The start | The player reads the answer as a stream. It plays when the first 2 s are there, and does not wait for the end of the answer. |
 | While it plays | It loads the next 60 seconds of the video, also over the end of a chapter. |
-| A seek | The sound at the new place is first. A request that has none of the first missing parts stops. |
+| A seek | The scene, the pictures and the sound at the new place are first. A request that has none of the first missing parts stops. |
 | Memory | It keeps the last 60 seconds, and drops the rest. |
 | The end of a chapter | The music that goes on after a chapter is at the end of its file. The player adds it to the start of the next chapter. |
 | Another speed or sample rate | The player makes its sound again from the loaded parts, with no request. |

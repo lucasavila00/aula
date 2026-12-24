@@ -37,6 +37,7 @@ import { dirname, ENTRY_HINT, type RepositoryTree, type Tree, type RepositoryBun
 
 import type { Pauses, PlayerTheme } from "./video-types.ts";
 import { Parsers } from "./parsers.ts";
+import { slideTextScene } from "./slide-text.ts";
 import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 
 /** Imports an output file of a bundle: the host has written them (`linkBundle` of `Site` gives each its
@@ -46,7 +47,7 @@ import { placeOf, thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 export type LoadFile = (path: string) => Promise<{ url: string; exports: unknown }>;
 
 /** One project of the repository, as the engine runs it. `walk`, `script`, `render`,
- * `thumbnail` and `slideText` run the code of the video: call them in an open `videoRun`. */
+ * `thumbnail` and `slideTexts` run the code of the video: call them in an open `videoRun`. */
 export interface LocalVideo {
   /** The id of the video (`AulaVideo({ id })`): its URL. */
   id: string;
@@ -90,6 +91,9 @@ export interface LocalVideo {
    * script file of the bundle of the video, or, in a command, from the chapters' texts. A Left has the
    * diagnostics of the texts. */
   script(pauses?: Pauses | null | undefined): Either<Diagnostic[], { script: ScriptCue[][] }>;
+  /** The files that the video plays: the clip and the picture of each `embed`, by their paths from the repository. A
+   * Left has the diagnostics of the chapters. */
+  clips(): Either<Diagnostic[], string[]>;
   /** Chapter `index` drawn against its narration, with `voice` speaking: a Left has the
    * diagnostics. */
   render(index: number, narration: Narration, voice: string): Either<Diagnostic[], DrawnChapter>;
@@ -103,22 +107,8 @@ export interface LocalVideo {
   /** The thumbnail of `module` (the module of `thumbnailModule`): the scene of one frame; a Left
    * has the diagnostics. */
   thumbnail(module: unknown): Either<Diagnostic[], SceneFile>;
-  /** The theme of the video: the page makes a paragraph's slide text scene in its ink. */
-  theme: Engine.Theme;
-  /** Runs `make` with the fonts of this video set in the engine (`withProjectFonts`): the page
-   * makes a paragraph's slide text scene inside it. */
-  withFonts<T>(make: () => T): T;
-  /** The laid-out text of a paragraph's slide (#1262): its lines and the one size of the video
-   * (#1349). Undefined in a host that gives none (the slides then have no text scene: the page
-   * falls back to no text over the picture). */
-  slideText?: ((text: string) => SlideTextLayout) | null | undefined;
-}
-
-/** A paragraph's slide text as the project lays it out: its lines and the one font size of the
- * paragraphs of the video (#1349). */
-export interface SlideTextLayout {
-  lines: readonly string[];
-  fontSize: number;
+  /** The scene of the texts of the slides of a chapter, whose paragraphs are `paragraphs` (slide-text.ts). */
+  slideTexts(paragraphs: readonly string[]): SceneFile;
 }
 
 /** A chapter drawn against its narration. */
@@ -394,9 +384,9 @@ export function localProject(
     }
     return failed.length > 0 ? { _tag: "Left", left: failed } : { _tag: "Right", right: runs };
   };
-  /** The one size of this video's slide text and the lines of each paragraph, by its text: the
-   * engine's `slideLayout` of all its paragraphs in the body face of the theme, computed on its
-   * first text scene and kept for the rest. */
+  /** The one size of the texts of the slides of this video, and the lines of each paragraph by its text: the
+   * engine's `slideLayout` of all its paragraphs in the body face of the theme, computed for the
+   * first chapter and kept for the rest. */
   let slideLayout: { size: number; lines: Map<string, string[]> } | undefined | null;
   const script: LocalVideo["script"] = (pauses) => {
     const { theme } = definition;
@@ -428,25 +418,30 @@ export function localProject(
       sentencePauseSeconds: definition.theme.narration.sentencePauseSeconds,
     },
     notice: Engine.noticeText(definition.theme.picture.notice),
-    theme: definition.theme,
-    withFonts: <T>(make: () => T): T => withProjectFonts(definition, host, make),
     chapters: count,
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     names: chapterNames(definition),
     script,
+    clips: () => {
+      const read = [...definition.chapters.keys()].map((i) => Engine.chapterClips(definition, i + 1, { host }));
+      const failed = read.flatMap(({ value, diagnostics }) => (value == null ? diagnostics : []));
+      if (failed.length > 0) return { _tag: "Left", left: failed };
+      return { _tag: "Right", right: read.flatMap(({ value }) => value?.clips ?? []) };
+    },
     walk: (index) => {
       Engine.walkChapter(definition, index, { host });
     },
-    slideText: (text) =>
+    slideTexts: (own) =>
       withProjectFonts(definition, host, () => {
-        if (slideLayout?.lines.has(text) !== true) {
+        if (slideLayout == null) {
           const read = script();
-          const paragraphs = read._tag === "Right" ? paragraphsOf(read.right.script).flat() : [];
-          if (!paragraphs.includes(text)) paragraphs.push(text);
-          const laid = getEngine(capabilities).engine.slideLayout(paragraphs, { role: "body", slant: "upright" });
-          slideLayout = { size: laid.size, lines: new Map(paragraphs.map((p, i) => [p, laid.lines[i] ?? []])) };
+          const all = read._tag === "Right" ? paragraphsOf(read.right.script).flat() : [];
+          const laid = getEngine(capabilities).engine.slideLayout(all, { role: "body", slant: "upright" });
+          slideLayout = { size: laid.size, lines: new Map(all.map((text, i) => [text, laid.lines[i] ?? []])) };
         }
-        return { lines: slideLayout.lines.get(text) ?? [], fontSize: slideLayout.size };
+        const { size, lines } = slideLayout;
+        const known = own.map((text) => lines.get(text) ?? fault(`the script has no paragraph "${text}"`, "report it"));
+        return slideTextScene(known, definition.theme, size);
       }),
     chapterPlaces: definition.chapters.flatMap((chapter, i) => {
       if (definition.unloaded.has(i + 1)) return [];
