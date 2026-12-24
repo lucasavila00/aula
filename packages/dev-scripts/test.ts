@@ -1,9 +1,9 @@
-// `pnpm test`: the Rust tests, the tests of the build host and the aula program, those of the build runner,
-// then Vitest, with one summary. Vitest runs its three projects in one run: "node", "dom" and "narration" (vitest.config.ts). The
+// `pnpm test`: the Rust tests, then Vitest, with one summary. The tests of the build runner and of the cloud server
+// start `target/aula`: run `pnpm build:aula` first. Vitest runs its three projects in one run: "node", "dom" and "narration" (vitest.config.ts). The
 // tests get the model and music files as a
 // user's install does: the product's download puts a missing file in the asset cache (#1530).
 // Agents run this same command. Every suite runs, also after a failure.
-// `pnpm test <suite> [args]` runs one suite (rust, build-host, cloud-build or vitest), with the args added to its command:
+// `pnpm test <suite> [args]` runs one suite (rust or vitest), with the args added to its command:
 // CI runs each suite in its own job. `pnpm test vitest --project narration` runs only the
 // narration tests.
 import { spawnSync } from "node:child_process";
@@ -15,7 +15,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 // The suite `rust` runs every crate's parallel suite and aula-bench's serial
 // alloc-peak target (`tests/alloc_peak.rs`, harness = false; #616). Do not move peak
 // asserts into unit tests.
-// All the suites have the target of the aula program, so that they compile each crate one time.
+// The target is the one of the aula program: V8 has another library for each target.
 const all: {
   id: string;
   name: string;
@@ -25,35 +25,15 @@ const all: {
   args: string[];
   cwd: string;
 }[] = [
-  // The build host and the aula program have their own suite: they link V8. So does the build runner, whose
-  // tests start `target/aula`.
+  // One command for all the crates. With a command for a part of them, Cargo picks other features for the crates that
+  // they use, and compiles these again.
   {
     id: "rust",
     name: "Rust",
-    command: "cargo",
-    args: [
-      "test",
-      "--workspace",
-      ...["aula-build", "aula-cli", "aula-cloud-build", "aula-cloud-server"].flatMap((crate) => ["--exclude", crate]),
-      "--locked",
-      ...TARGET_ARGS,
-    ],
-    cwd: root,
-  },
-  {
-    id: "build-host",
-    name: "Build host",
-    // The program has the files of `build:bare` in it.
+    // The aula program has the files of `build:bare` in it.
     before: "build:bare",
     command: "cargo",
-    args: ["test", "-p", "aula-build", "-p", "aula-cli", "--locked", ...TARGET_ARGS],
-    cwd: root,
-  },
-  {
-    id: "cloud-build",
-    name: "Build runner and cloud server",
-    command: "cargo",
-    args: ["test", "-p", "aula-cloud-build", "-p", "aula-cloud-server", "--locked", ...TARGET_ARGS],
+    args: ["test", "--workspace", "--locked", ...TARGET_ARGS],
     cwd: root,
   },
   {

@@ -133,7 +133,7 @@
 //!
 //! ## Work on this crate
 //!
-//! `pnpm test build-host` runs the tests. It needs `pnpm install`: one test compares the speech of the voices
+//! `pnpm test rust` runs the tests. It needs `pnpm install`: one test compares the speech of the voices
 //! in the isolate with that in Node. The tests of the commands are in `packages/aula-cli/test/program/`. Cargo downloads the
 //! prebuilt library of V8 (40 MB) on the first build.
 
