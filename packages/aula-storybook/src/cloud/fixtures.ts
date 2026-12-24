@@ -1,4 +1,4 @@
-// The fixture props of the aula-cloud web app's pages and MCP card for Storybook, and the fake
+// The fixture props of the aula-cloud web app's pages for Storybook, and the fake
 // `fetch` of the Kumo Artifacts blocks: an in-memory `@cloudflare/artifacts/mock` repository with
 // the file tree, a file and the branch diff. The props and types are those of the server's
 // Inertia pages (`aula-cloud-client`).
@@ -12,18 +12,15 @@ import type {
   BranchesProps,
   BranchRow,
   BuildsProps,
-  Card,
   Changes,
   Check,
   CodeProps,
-  Comment,
   CommitProps,
   CommitRow,
   CommitsProps,
   DraftState,
   ErrorProps,
   HistoryProps,
-  Message,
   Info,
   TabVideos,
   TopBarData,
@@ -39,7 +36,6 @@ import type {
   VersionProps,
   VersionRow,
   VideoLink,
-  VideoComment,
   VideoProps,
   VideoSentence,
   VideosProps,
@@ -1627,115 +1623,6 @@ export const videoLongNames: VideoProps = {
   comments: [],
 };
 
-// The comments on a video.
-const comment = (id: string, person: string, text: string, sentence: string): Comment => ({
-  id: `${id}-77a1-4c55-9f52-0d5f3c1b2a90`,
-  video: "intro",
-  chapter: "interest-on-interest",
-  sentence,
-  text,
-  platform: "web",
-  person,
-  time: "2026-12-21T10:02:00.000Z",
-});
-const wrongSum = comment(
-  "3f2a91c4",
-  AUTHOR,
-  "The interest is on 110.",
-  "In the second year, the bank pays interest on 100 again.",
-);
-const tooFast = comment(
-  "b81d07e2",
-  OTHER_AUTHOR,
-  "Too fast. Show year three too.",
-  "Now the same thing happens each year.",
-);
-/** A draft that fixes a comment, and that removes the sentence of another one. */
-export const branchComments: BranchProps = { ...branchChanges, fixes: [wrongSum], removed: [tooFast] };
-
-// The threads of a draft.
-const splitChapter = "5d0e7aa1c94b3f6e8d2a70b5c1f4e9d3a6b8c702";
-const message = (person: string, time: string, text: string, more?: Partial<Message> | null | undefined): Message => ({
-  person,
-  platform: "web",
-  time: `2026-12-21T${time}:00.000Z`,
-  text,
-  commit: splitChapter,
-  did: null,
-  ...more,
-});
-/** A draft with an open thread, a thread that an agent closed, a thread that a person closed, and a
- * thread that its agent took back. */
-export const branchThreads: BranchProps = {
-  ...branchChanges,
-  threads: [
-    {
-      id: "3f2a91c4-77a1-4c55-9f52-0d5f3c1b2a90",
-      open: true,
-      archived: false,
-      messages: [
-        message(AUTHOR, "10:02", "The second chapter is too fast.", { did: "open" }),
-        message(OTHER_AUTHOR, "10:15", "I split the chapter into two.", { platform: "mcp", did: "close" }),
-        message(AUTHOR, "10:40", "Still too fast at 0:40.", { did: "open" }),
-      ],
-    },
-    {
-      id: "9c41d07e-77a1-4c55-9f52-0d5f3c1b2a90",
-      open: false,
-      archived: false,
-      messages: [
-        message(AUTHOR, "10:03", "The title has a typing error: intrest.", { did: "open" }),
-        message(OTHER_AUTHOR, "10:16", "I corrected the title.", { platform: "mcp", did: "close" }),
-      ],
-    },
-    {
-      id: "b7720c15-77a1-4c55-9f52-0d5f3c1b2a90",
-      open: false,
-      archived: false,
-      messages: [
-        message(AUTHOR, "10:04", "Is the music too loud in chapter 1?", { did: "open" }),
-        message(AUTHOR, "10:30", "No. It is fine with headphones.", { did: "close" }),
-      ],
-    },
-    {
-      id: "e15d3a62-77a1-4c55-9f52-0d5f3c1b2a90",
-      open: false,
-      archived: true,
-      messages: [message(AUTHOR, "10:50", "The first chapter is too fast.", { platform: "mcp", did: "open" })],
-    },
-  ],
-};
-const showNumber = comment(
-  "b7e2054a",
-  AUTHOR,
-  "Show the number 259 on the picture. The narrator says it, and the picture shows only the bars.",
-  "After ten years, the 100 is 259.",
-);
-const VIDEO_COMMENTS: readonly VideoComment[] = [
-  { ...tooFast, place: null, fixed: false },
-  { ...wrongSum, place: { chapter: wrongSum.chapter, number: 2, seconds: 62.4 }, fixed: false },
-  { ...showNumber, platform: "mcp", place: { chapter: "why-time-matters", number: 1, seconds: 247.1 }, fixed: false },
-];
-/** A video with three comments: the first one lost its sentence. */
-export const videoComments: VideoProps = { ...videoTypical, comments: VIDEO_COMMENTS };
-/** The same comments on the video of a draft, which fixes the first one. */
-export const videoCommentsOfDraft: VideoProps = {
-  ...videoOfOpenDraft,
-  comments: VIDEO_COMMENTS.map((one, at) => ({ ...one, fixed: at === 0 })),
-};
-/** A project with a video that has a comment without its sentence, and with a comment on a deleted video. */
-export const projectLostComments: ProjectProps = {
-  ...projectCodeModeOff,
-  comments: [{ ...wrongSum, video: "compound-interest" }],
-  series: [
-    {
-      title: "Getting started",
-      link: playlistHref("demo-videos", "start"),
-      videos: typicalVideos.slice(0, 2).map((video, at) => ({ ...video, lostComments: at === 0 ? 1 : 0 })),
-    },
-  ],
-};
-
 // The page of a playlist.
 export const playlistTypical: PlaylistProps = {
   ...page(inVideos("demo-videos"), { codeMode: false }),
@@ -1766,46 +1653,6 @@ export const errorConflict: ErrorProps = {
   ...page(PROJECTS),
   status: 409,
   message: "this build cannot run again now: load its page again",
-};
-
-// The MCP card of the tool show.
-const cardLink = `${APP}/r/demo-videos/@7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2/intro/`;
-export const cardDraft: Card = {
-  kind: "commit",
-  link: cardLink,
-  page: `${APP}/projects/demo-videos/drafts/ana-docs-page-1220`,
-  title: "Getting started",
-  address: "demo-videos",
-  projectName: projectName("demo-videos"),
-  draft: { name: "Add the docs page and its screenshots", state: "open" },
-  version: null,
-};
-export const cardPublishedDraft: Card = {
-  ...cardDraft,
-  page: cardLink,
-  draft: { name: "Add the docs page and its screenshots", state: "published" },
-  version: 3,
-};
-export const cardClosedDraft: Card = {
-  ...cardDraft,
-  page: cardLink,
-  draft: { name: "Add the docs page and its screenshots", state: "closed" },
-};
-export const cardPublished: Card = {
-  kind: "main",
-  link: `${APP}/r/demo-videos/intro/`,
-  page: `${APP}/r/demo-videos/intro/`,
-  title: "Getting started",
-  address: "demo-videos",
-  projectName: projectName("demo-videos"),
-};
-export const cardLong: Card = {
-  ...cardDraft,
-  title: "Getting started with the first video, its chapters and the voice that reads each of them",
-  draft: {
-    name: "Add the docs page with twelve screenshots and the answers to the questions of the readers",
-    state: "open",
-  },
 };
 
 // The draft page and the version page of the design of #2410: the draft "Liquidity: add the bank

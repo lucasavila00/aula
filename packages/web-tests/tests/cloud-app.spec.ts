@@ -37,7 +37,6 @@ const VIDEO_PAGE = `/r/demo-videos/${VIDEO}/`;
 const FIXTURES = new URL("../../aula-storybook/src/cloud/fixtures.ts", import.meta.url).href;
 const {
   branchChanges,
-  cardPublished,
   codeFileWriter,
   commitsMoreWriter,
   storyHttp,
@@ -45,13 +44,15 @@ const {
   videoTypical,
 }: {
   branchChanges: BranchProps;
-  cardPublished: Card;
   codeFileWriter: CodeProps;
   commitsMoreWriter: CommitsProps;
   storyHttp: (input: URL) => Promise<Response>;
   versionTypicalWriter: VersionProps;
   videoTypical: VideoProps;
 } = await import(FIXTURES);
+const { card: publishedCard }: { card: Card } = await import(
+  new URL("../../aula-storybook/src/happy-path/cards.ts", import.meta.url).href
+);
 
 test.beforeAll(async () => {
   test.setTimeout(120_000);
@@ -446,7 +447,7 @@ addEventListener("message", async (event) => {
   const answer = (result) => card.postMessage({ jsonrpc: "2.0", id, result }, "*");
   if (method === "ui/initialize") {
     answer({});
-    card.postMessage({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: { cards: [${JSON.stringify(cardPublished)}] } } }, "*");
+    card.postMessage({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: { cards: [${JSON.stringify(publishedCard)}] } } }, "*");
   }
   if (method === "tools/call") answer({ structuredContent: await window.watch() });
 });

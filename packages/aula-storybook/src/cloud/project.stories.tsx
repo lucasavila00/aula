@@ -11,9 +11,9 @@ import {
   projectEmptyWriter,
   projectFailedBuild,
   projectLongNames,
-  projectLostComments,
   projectTypicalWriter,
 } from "./fixtures.ts";
+import { projectLostComments } from "../happy-path/data.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {

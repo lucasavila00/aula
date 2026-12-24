@@ -1,0 +1,24 @@
+// The page Activity of the aula-cloud web app: a page in the middle of the list, no action, and long names. The
+// first page of the list is in the aula-cloud happy path. The buttons to the other pages work.
+import type { Meta, StoryObj } from "@storybook/react-vite";
+
+import { Activity } from "../../../aula-cloud-client/src/pages.tsx";
+import { longActivity, noActivity } from "../happy-path/activity.ts";
+import { ActivityPage } from "../happy-path/activity-page.tsx";
+import { PageStory, storyCapabilities } from "./inertia.tsx";
+
+const meta = { title: "Cloud/Activity", parameters: { layout: "fullscreen" } } satisfies Meta;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+const bag = { capabilities: storyCapabilities };
+
+export const Empty: Story = {
+  render: () => <PageStory component={Activity} name="Activity" props={{ ...noActivity, ...bag }} />,
+};
+export const Pages: Story = { render: () => <ActivityPage from={30} /> };
+export const LongNames: Story = {
+  render: () => <PageStory component={Activity} name="Activity" props={{ ...longActivity, ...bag }} />,
+};

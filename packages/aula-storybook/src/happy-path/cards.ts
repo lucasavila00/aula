@@ -1,0 +1,41 @@
+// The cards of the video of the happy path in a chat, and of its draft in each state.
+import type { Card } from "../../../aula-cloud-client/src/generated/contract.ts";
+import { ADDRESS, APP, BRANCH, DRAFT, HEAD, PROJECT_NAME, VIDEO, VIDEO_TITLE } from "./team.ts";
+
+const published = (video: string, title: string): Card => ({
+  kind: "main",
+  link: `${APP}/r/${ADDRESS}/${video}/`,
+  page: `${APP}/r/${ADDRESS}/${video}/`,
+  title,
+  address: ADDRESS,
+  projectName: PROJECT_NAME,
+});
+export const card: Card = published(VIDEO, VIDEO_TITLE);
+export const otherCard: Card = published("compound-interest", "How Interest Compounds");
+
+const link = `${APP}/r/${ADDRESS}/@${HEAD}/${VIDEO}/`;
+export const cardDraft: Card = {
+  kind: "commit",
+  link,
+  page: `${APP}/projects/${ADDRESS}/drafts/${BRANCH}`,
+  title: VIDEO_TITLE,
+  address: ADDRESS,
+  projectName: PROJECT_NAME,
+  draft: { name: DRAFT, state: "open" },
+  version: null,
+};
+export const cardPublishedDraft: Card = {
+  ...cardDraft,
+  page: link,
+  draft: { name: DRAFT, state: "published" },
+  version: 3,
+};
+export const cardClosedDraft: Card = { ...cardDraft, page: link, draft: { name: DRAFT, state: "closed" } };
+export const cardLong: Card = {
+  ...cardDraft,
+  title: "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money",
+  draft: {
+    name: "Show the names of the two banks on the screen, and say that the money moves at night",
+    state: "open",
+  },
+};
