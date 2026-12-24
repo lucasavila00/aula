@@ -57,6 +57,7 @@ pub async fn answer(
     };
     if card.is_some() && method == Method::OPTIONS {
         // The player of a card is on another origin, and it asks for a range: some browsers ask for the permission first.
+        // The answer is the same for each token: it says nothing of the token, and the request after it is refused.
         let mut answer = StatusCode::NO_CONTENT.into_response();
         let range = (header::ACCESS_CONTROL_ALLOW_HEADERS, HeaderValue::from_static("range"));
         let day = (header::ACCESS_CONTROL_MAX_AGE, HeaderValue::from_static("86400"));
