@@ -144,6 +144,8 @@ fn matches_python(language: Language, rows: &str, given: &str) {
         let [text, want, doubts] = line.split('\t').collect::<Vec<_>>()[..] else {
             panic!("{line}")
         };
+        // The model of Python gets the text after the spoken step.
+        let text = &inputs(text, language).join(" ");
         let read = g2p.read(text).unwrap();
         let guesses = read.guesses.iter().map(|g| {
             let doubt = if g.doubt == Doubt::New { "new" } else { "unsure" };

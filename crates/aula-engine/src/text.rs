@@ -627,9 +627,9 @@ pub(crate) fn unclear_words_from(
         let kind = match said.sure {
             Sure::Read => None,
             Sure::Guess => Some(UnclearKind::Ambiguous),
-            Sure::Unread => Some(UnclearKind::Unread).filter(|_| !broken(words[i])),
+            Sure::Unread => (!broken(words[i])).then_some(UnclearKind::Unread),
         };
-        let list = Some(words[i]).filter(|_| front_end == FrontEnd::British);
+        let list = (front_end == FrontEnd::British).then_some(words[i]);
         if let Some(reading) = list.and_then(crate::lexicon::ambiguous) {
             out.push(UnclearWord {
                 word,
