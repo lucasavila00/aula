@@ -23,6 +23,15 @@ The rules:
 4. A person sees the time of the narrator that they hear. The program calculates it from the place, for that narrator.
 5. When a person gives a time, it is the time of the narrator that they hear. The program finds the place first, and then uses only the place.
 
+### The link is an internal parameter
+
+A place is exact for one build. After an edit, the same place can be another sentence, or no sentence. So `?at=` is only for navigation inside aula-cloud, for example from the list of changes to the video. It is not for a person to share.
+
+- When the page of the video opens, it gives the place to the frame of the player and removes `at` from the address bar at once. The page and the player do not load again for this.
+- The URL that a person copies is thus the URL of the video, with no place.
+- A reload starts the video at its start.
+- No button, text or tool gives a person a link with `at`.
+
 ## Example
 
 The link `?at=loans.2` is the second sentence of the chapter `loans`.
@@ -44,6 +53,6 @@ Each viewer hears the start of the same sentence, and sees the time of their own
 ## Consequences
 
 - A link goes to the start of a sentence or of a chapter, not to a moment in it.
-- Two persons can see two times for the same sentence. To speak about it, they send the link or say the words.
-- A new version can move or remove a sentence. A place is thus of one version of the video. If the version has no such place, the video starts at its start.
+- Two persons can see two times for the same sentence. To speak about it, they write a comment on it or say its words.
+- If the build has no such place, the video starts at its start.
 - A test compares the sentence, not the times of two narrators.
