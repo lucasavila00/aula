@@ -377,10 +377,11 @@ const heard = (state: BuildState, index: number): boolean[] => {
   });
 };
 
-/** The engine's estimate of chapter `i`, in seconds. */
+/** The engine's estimate of chapter `i`, in seconds: whole frames, as a drawn chapter has. */
 const estimate = (i: number): number => {
   const e = estimateNarration(tested, SCRIPT[i] ?? [], "en");
-  return e.endFrame / e.sampleRate;
+  const { fps } = getEngine(tested).catalog;
+  return Math.ceil((e.endFrame / e.sampleRate) * fps) / fps;
 };
 
 /** The texts of the first three chapters: the window at 0:00 (chapter 3 starts at 308 s). */

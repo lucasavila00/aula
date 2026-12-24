@@ -25,6 +25,7 @@ import type {
 import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
 import { clockOf } from "../../aula-cloud-client/src/clock.ts";
 import { LONG_PAUSES, pickSetting, press, setNumbers, twiceSpeed } from "../controls.ts";
+import { isG2pFile } from "../hosts.ts";
 import { preparedSpeech } from "../prepared-speech.ts";
 import { playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
@@ -116,7 +117,7 @@ const PREPARED = "phonon/zoey";
 
 /** The media origin: the site of `HOSTED_SITE` as aula-cloud serves it to the web app at `app`. The answer to
  * a grant is a redirect to the same URL with no grant. */
-const mediaServer = async (app: () => string, has: Has, spoken: Spoken | null) => {
+const mediaServer = async (app: () => string, has: Has, spoken: Spoken | null | undefined) => {
   const speech = await preparedSpeech(HOSTED_METADATA, PREPARED, spoken?.word ?? 1);
   const times = speech.times.get(VIDEO) ?? "";
   return siteServer(HOSTED_SITE, (path, response, request) => {
@@ -946,6 +947,34 @@ for (const again of [false, true]) {
     expect(watches()).toBe(2);
   });
 }
+
+test("the card: a video plays, and its player asks for no G2P", async ({ page }) => {
+  const asked: string[] = [];
+  const spoken: string[] = [];
+  await using media = await mediaServer(
+    () => "http://127.0.0.1/",
+    (path) => {
+      asked.push(path);
+      return true;
+    },
+    {
+      word: 0.3,
+      heard: (name) => {
+        spoken.push(name);
+        return Promise.resolve();
+      },
+    },
+  );
+  const { card } = await openChat(page, media.url, () => watched(media.url));
+  const player = card.frameLocator("iframe");
+  const main = player.locator("main");
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await press(main.locator(".play"), player);
+  await expect(main.locator(".caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
+  expect(spoken.length).toBeGreaterThan(20);
+  expect(asked.some((path) => /\/script-[0-9a-f]+\.json$/.test(path))).toBe(true);
+  expect(asked.filter(isG2pFile)).toEqual([]);
+});
 
 test("the card: another window cannot ask for the player, and a player cannot speak for the host", async ({ page }) => {
   await using media = await mediaServer(

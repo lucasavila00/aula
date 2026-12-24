@@ -1,8 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { press } from "../controls.ts";
+import { controlledNarrator } from "../controlled-narrator.ts";
 import { fastNarrators } from "../fast-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
-import { isSiteWeights } from "../hosts.ts";
+import { isG2pFile, isSiteWeights } from "../hosts.ts";
 import { manifestUrl } from "../site-names.ts";
 
 // The pages of the list of a library (#1642), on the site that `aula build` made of fixtures/ (an
@@ -162,10 +163,6 @@ test("the landing page draws its thumbnails from the entry and the thumbnail fil
   expect(thumbnails.size).toBeGreaterThanOrEqual(Math.min(8, firstScreen.length));
 });
 
-/** Whether `path` is the model file of the English G2P. The page reads it when a worker first reads
- * text. */
-const isG2pFile = (path: string): boolean => /\/g2p_en-[0-9a-f]{8}\.safetensors$/.test(path);
-
 // A thumbnail needs no text: the build draws it from the entry file and the thumbnail module, with
 // no read pass, no narration script and no G2P. A read pass or a script runs the chapters (their
 // files) and reads the words of the language (the G2P, whose file the page reads
@@ -205,6 +202,38 @@ test("the landing page and the page of a series draw every thumbnail with no cha
       path,
     ).toBe(path === "");
   }
+});
+
+// The script of a video is a file of its bundle, with the reading of each word: a page needs the G2P only to speak.
+// The words of this video have readings in words: `GB` is "Great Britain" in the lexicon of the theme, and "gigabytes"
+// in one `pronounce`.
+test("the article, the slides and the player of a video open with no G2P, and the voice gets the readings of its words", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.context().on("request", (request) => {
+    requests.push(new URL(request.url()).pathname);
+  });
+  const said: string[] = [];
+  await page.exposeFunction("narrate", (words: string[]) => {
+    said.push(...words);
+    return { samples: 7200 * words.length, words: words.map((_, i) => 7200 * i) };
+  });
+  await page.addInitScript(controlledNarrator);
+  await page.goto("video-lexicon/article/");
+  await expect(page.locator("main")).toContainText("here the file is 4 GB.", { timeout: 30_000 });
+  await page.goto("video-lexicon/slides/");
+  const last = page.locator(".slide-dot").last();
+  await last.click();
+  await expect(page.locator(".slides")).toHaveAttribute("data-settled", (await last.getAttribute("data-slide")) ?? "", {
+    timeout: 30_000,
+  });
+  said.length = 0;
+  await page.goto("video-lexicon/");
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(page.getByRole("alert")).toBeHidden();
+  expect(said.filter((word) => word.includes("GB"))).toEqual(["[GB](/ɡɹˈeɪt bɹˈɪtən/)", "[GB](/ɡˈɪɡəbˌaɪts/)."]);
+  expect(requests.filter(isG2pFile)).toEqual([]);
 });
 
 // The player of one video calls the thunks of its chapters (ADR 16): the page loads the chapter

@@ -403,12 +403,12 @@ export function localProject(
     if (saved != null) return { _tag: "Right", right: { script: savedScript(capabilities, saved, narration) } };
     const read = reads();
     if (read._tag === "Left") return read;
-    const script = narrationScript(
+    const made = narrationScript(
       capabilities,
       { titleParts: definition.titleParts, theme: { narration }, language: definition.language },
       read.right,
     );
-    return { _tag: "Right", right: { script } };
+    return { _tag: "Right", right: { script: made } };
   };
   const place = definedAt(definition, host);
   return {

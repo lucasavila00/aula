@@ -3,13 +3,15 @@
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import type { BuildBuilt } from "aula-engine/contract";
+import type { BuildBuilt, VideoTimes } from "aula-engine/contract";
 import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { aula, newCache, NO_PROGRAMS, repositoryIn, temporary } from "./run.ts";
 
 const SPEECH = "site/aula-speech/";
+/** The start of the file of a speech. */
+const SPEECH_START = Buffer.from("aulaspk1");
 
 /** The short video with a new asset cache, which has no speech. */
 async function narrating() {
@@ -24,7 +26,7 @@ async function narrating() {
     out,
     cache,
     run,
-    /** Builds the site with its speech: the bytes of each speech by its name, and the page of the video. */
+    /** Builds the site with its speech: the bytes of each speech by its name, the times of the video, and its page. */
     build: async () => {
       const done = await run("build", path.join(out, "site"), "--pre-narrate");
       expect([done.code, done.stderr]).toEqual([0, ""]);
@@ -33,7 +35,11 @@ async function narrating() {
           file.startsWith(SPEECH) ? [[file.slice(SPEECH.length), bytes] as const] : [],
         ),
       );
-      return { speech, page: String(done.files.get("site/index.html")) };
+      // The one file of the folder that is not a speech has the times of the video.
+      const [name = "", text] = [...speech].find(([, bytes]) => !bytes.subarray(0, 8).equals(SPEECH_START)) ?? [];
+      speech.delete(name);
+      const times: VideoTimes = JSON.parse(String(text));
+      return { speech, times: { name, ...times }, page: String(done.files.get("site/index.html")) };
     },
     [Symbol.asyncDispose]: temp[Symbol.asyncDispose],
   };
@@ -48,8 +54,14 @@ test(
     const first = await made.build();
     expect(first.speech.size).toBe(4);
     expect(first.page).toContain(
-      '"narration":{"videos":{"one-frame-streak":{"narrator":"aula/george","preNarrators":["aula/george"]}},"speechFolder":"aula-speech/"}',
+      `"narration":{"videos":{"one-frame-streak":{"narrator":"aula/george","preNarrators":["aula/george"],"times":{"aula/george":"${first.times.name}"}}},"speechFolder":"aula-speech/"}`,
     );
+    // The times name the speech of the site, in the order of the script, with the clock of each file.
+    expect(first.times.sentences).toHaveLength(4);
+    for (const { speech, ...clock } of first.times.sentences) {
+      const bytes = first.speech.get(speech) ?? Buffer.alloc(0);
+      expect(clock).toEqual(JSON.parse(bytes.subarray(12, 12 + bytes.readUInt32LE(8)).toString()));
+    }
 
     // A host makes the same files, in a cache of its own.
     const hosted = await newCache(at("hosted-cache"));
@@ -104,7 +116,7 @@ test(
     const site = path.join(made.out, "site");
     const copied = await made.run("build", site, "--copy-cdn", "--pre-narrate");
     expect([copied.code, copied.stderr]).toEqual([0, ""]);
-    expect([...copied.files.keys()].filter((file) => file.startsWith(SPEECH))).toHaveLength(4);
+    expect([...copied.files.keys()].filter((file) => file.startsWith(SPEECH))).toHaveLength(5);
     const both = await made.run("build", site, "--pre-narrate", "--json-metadata", made.at("aula-build.json"));
     expect([both.code, both.files.size]).toEqual([1, 0]);
     expect(both.stderr).toContain("error[wrong-argument]: --pre-narrate and --json-metadata cannot be together");

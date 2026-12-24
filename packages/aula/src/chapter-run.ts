@@ -255,7 +255,7 @@ function projectSlot(
   project: Pick<ResolvedVideo, "chapters" | "theme" | "call" | "language">,
   index: number,
   host: Host,
-  written = false,
+  written: boolean,
 ): ChapterSlot {
   const chapter = index === 0 ? undefined : project.chapters[index - 1];
   const frame = definedAt(chapter ?? project, host);
@@ -303,7 +303,7 @@ export function readChapter(
   const host = options.host ?? stackHost(currentRun().capabilities);
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
-  const slot = projectSlot(project, index, host);
+  const slot = projectSlot(project, index, host, false);
   const run = withProjectFonts(project, host, () =>
     attempt(slot.source, host, chapterPart(project, index), () => readTimeline(chapter, slot)),
   );
@@ -329,7 +329,7 @@ export function checkChapter(
   const host = options.host ?? stackHost(currentRun().capabilities);
   const { theme } = project;
   if (index === 0) {
-    const slot = projectSlot(project, 0, host);
+    const slot = projectSlot(project, 0, host, false);
     const at = placeOf(project, host);
     return withProjectFonts(project, host, () =>
       attempt(slot.source, host, chapterPart(project, 0), () => checkTitleCard(project.title, theme, slot, at)),
@@ -337,7 +337,7 @@ export function checkChapter(
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
-  const slot = projectSlot(project, index, host);
+  const slot = projectSlot(project, index, host, false);
   return withProjectFonts(project, host, () =>
     attempt(slot.source, host, chapterPart(project, index), () =>
       checkTimeline(chapter, theme, slot, (p) => host.exists(p), options.text),
@@ -462,7 +462,7 @@ export function renderThumbnail(
   // The thumbnail runs as the title card of a video with no chapter, at the `AulaThumbnail` call:
   // its files (`m.Image`) are found from its module, and the fonts are those of the theme.
   const project = { theme: video.theme, language: video.language, call: thumbnail.call, chapters: [] };
-  const slot = projectSlot(project, 0, host);
+  const slot = projectSlot(project, 0, host, false);
   return withProjectFonts(project, host, () =>
     attempt(slot.source, host, { id: video.id, part: "thumbnail", where: `video ${video.id}, thumbnail` }, () => ({
       ...drawThumbnail(thumbnail, video.theme, slot),
@@ -539,7 +539,7 @@ export function renderChapter(
     count: project.chapters.length + 1,
   };
   if (index === 0) {
-    const slot = projectSlot(project, 0, host);
+    const slot = projectSlot(project, 0, host, false);
     const at = placeOf(project, host);
     return withProjectFonts(project, host, () =>
       attempt(slot.source, host, chapterPart(project, 0), () => drawTitle(project.title, theme, slot, at, drawing)),

@@ -164,15 +164,17 @@ export async function listedRepository(
     }
     // Before the code of the video: a formula is sync, so it cannot wait for MathJax.
     if (bundle.right.formulas.chapters) await getTexMemoized(capabilities);
-    const script = bundle.right.script();
     const { media, read } = fileReader(bundle.right);
     const host = bundledRepositoryHost(await plainFrames(capabilities), media);
-    const loaded = await loadBuiltVideos(capabilities, bundle.right, host, capabilities.modules);
+    const [loaded, script] = await Promise.all([
+      loadBuiltVideos(capabilities, bundle.right, host, capabilities.modules),
+      bundle.right.script(),
+    ]);
     capabilities.stage("project");
     if (loaded._tag === "Left") return loaded;
     const video: LazyVideo =
       loaded.right.videos.find((one) => one.id === id) ?? fault(`the bundle of the video ${id} does not have it`);
-    const loadedProject = await loadProject(capabilities, video, host, await script);
+    const loadedProject = await loadProject(capabilities, video, host, script);
     if (loadedProject._tag === "Left") return loadedProject;
     const one = loadedProject.right;
     const walked = new Set<number>();

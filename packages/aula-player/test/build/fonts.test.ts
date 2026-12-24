@@ -69,13 +69,13 @@ const MANIFEST = "aula-bundle-0a1b2c3d.json";
 /** The name of the narration script of the bundle. */
 const SCRIPT = "script-0a1b2c3d.json";
 
+const isFile = (full: string): boolean => existsSync(full) && statSync(full).isFile();
+
 /** The example `fixtures/<name>`: its files on the disk, and the files that the page has of it. */
 function exampleOf(name: string) {
   /** The path on disk of `file`, a path from the example folder. The packages are those of `fixtures/`. */
   const diskPath = (file: string): string =>
     path.join(file.startsWith("node_modules/") ? path.join(ROOT, "fixtures") : path.join(ROOT, "fixtures", name), file);
-
-  const isFile = (full: string): boolean => existsSync(full) && statSync(full).isFile();
 
   /** The bytes of the file of the example at `file`. */
   const mediaOf = (file: string) => {
