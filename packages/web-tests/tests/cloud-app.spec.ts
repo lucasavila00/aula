@@ -42,7 +42,6 @@ const {
   commitsMoreWriter,
   storyHttp,
   versionTypicalWriter,
-  videoComments,
   videoOfOpenDraft,
   videoTypical,
 }: {
@@ -51,13 +50,32 @@ const {
   commitsMoreWriter: CommitsProps;
   storyHttp: (input: URL) => Promise<Response>;
   versionTypicalWriter: VersionProps;
-  videoComments: VideoProps;
   videoOfOpenDraft: VideoProps;
   videoTypical: VideoProps;
 } = await import(FIXTURES);
 const { card: publishedCard }: { card: Card } = await import(
   new URL("../../aula-storybook/src/happy-path/cards.ts", import.meta.url).href
 );
+
+/** The page with a comment on the last sentence of the second chapter. */
+const COMMENTED = videoTypical.sentences.findLast((one) => one.chapterNumber === 2);
+const videoComments: VideoProps = {
+  ...videoTypical,
+  comments: [
+    {
+      id: "a4c81f37-6b1d-4e8a-a3f7-2c90d5e41b86",
+      video: videoTypical.video,
+      chapter: COMMENTED?.chapter ?? "",
+      sentence: COMMENTED?.text ?? "",
+      text: "Say it slowly.",
+      person: "ben@example.com",
+      platform: "web",
+      time: "2026-12-18T09:20:00.000Z",
+      place: { chapter: COMMENTED?.chapter ?? "", number: COMMENTED?.number ?? 0, seconds: COMMENTED?.seconds },
+      fixed: false,
+    },
+  ],
+};
 
 test.beforeAll(async () => {
   test.setTimeout(120_000);
@@ -143,6 +161,8 @@ async function appServer(app: App, pages: Record<string, Shown>, has: Has) {
     readFileSync(join(CLIENT, "dist/app/.vite/manifest.json"), "utf8"),
   );
   const script = Object.values(manifest).find((one) => one.isEntry === true)?.file ?? "";
+  // With no style, the backdrop of a dialog is over the dialog.
+  const style = readdirSync(join(CLIENT, "dist/app")).find((file) => file.endsWith(".css")) ?? "";
   const answer = (path: string, response: ServerResponse, request: IncomingMessage): boolean => {
     const url = new URL(request.url ?? "/", `http://${request.headers.host ?? ""}`);
     if (path.startsWith("/api/artifacts")) {
@@ -180,7 +200,7 @@ async function appServer(app: App, pages: Record<string, Shown>, has: Has) {
       const visit = request.headers["x-inertia-version"];
       if (visit == null) {
         const data = JSON.stringify(page).replaceAll("<", "\\u003c");
-        html(`<head><script>${MODE_SCRIPT}</script><script type="module" src="/app/${script}"></script></head>
+        html(`<head><script>${MODE_SCRIPT}</script><link rel="stylesheet" href="/app/${style}"><script type="module" src="/app/${script}"></script></head>
 <body><script data-page="app" type="application/json">${data}</script><div id="app"></div></body>`);
         return;
       }
@@ -584,16 +604,15 @@ test("no action on the page of a video loads the player again", async ({ page })
   await expect(comments).toContainText("No open comment");
   await same(1);
 
-  const profile = page.getByRole("button", { name: videoTypical.bar.user ?? "" });
+  // The profile menu stays open after a choice of the mode.
+  await page.getByRole("button", { name: videoTypical.bar.user ?? "" }).click();
   for (const [name, mode] of [
     ["Dark", "dark"],
     ["Light", "light"],
   ] as const) {
-    await profile.click();
     await page.getByRole("menuitemradio", { name }).click();
     await expect(root).toHaveAttribute("data-mode", mode);
   }
-  await profile.click();
   await page.getByRole("menuitem", { name: "About" }).click();
   await expect(page.getByRole("dialog", { name: "About" })).toBeVisible();
   await page.keyboard.press("Escape");

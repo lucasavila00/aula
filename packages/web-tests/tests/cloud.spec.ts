@@ -2566,14 +2566,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(dialog).toContainText("“So the gap between them is the equity.”");
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    // The video plays, pauses and seeks, and a setting changes: the player and the URL stay.
+    // The person seeks, plays and pauses, and changes a setting: the player and the URL stay.
+    await player.getByRole("slider", { name: "Seek" }).fill("0");
+    await expect(controls.locator(".time")).toContainText("0:00 /");
     await controls.locator(".play").click();
     await expect(controls).toHaveAttribute("data-playback", "playing");
     await controls.locator(".play").click();
     await expect(controls).toHaveAttribute("data-playback", "paused");
-    const before = await controls.locator(".time").innerText();
-    await page.keyboard.press("Home");
-    await expect(controls.locator(".time")).not.toHaveText(before);
     await press(player.getByRole("button", { name: "Settings" }), player);
     await player.getByRole("menuitem", { name: /^Speed: / }).click();
     await player.getByRole("menuitemradio", { name: "1.5×" }).click();
