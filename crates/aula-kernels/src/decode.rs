@@ -17,6 +17,13 @@ pub fn decode_f16_le(bytes: &[u8]) -> Vec<f32> {
     bytes.as_chunks::<2>().0.iter().map(|b| f16_to_f32(u16::from_le_bytes(*b))).collect()
 }
 
+/// int8 values to `f32`: one signed byte for each value, times the scale of its output channel (the last axis).
+///
+/// The voice files and the G2P files store int8 this way.
+pub fn decode_i8(codes: &[u8], scales: &[f32]) -> Vec<f32> {
+    codes.iter().enumerate().map(|(i, &c)| c as i8 as f32 * scales[i % scales.len()]).collect()
+}
+
 /// The `f32` of the IEEE 754 half float `h` (exact: each half float is an `f32`).
 fn f16_to_f32(h: u16) -> f32 {
     let sign = u32::from(h >> 15) << 31;

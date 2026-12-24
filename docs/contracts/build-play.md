@@ -218,7 +218,7 @@ The manifest names in `script` the file of the narration script of the video: a 
 ```
 
 - A player takes all the narration text from this file, for the speech, the captions, the article and the slides. It never makes the text again from the code of a chapter.
-- The words have the reading of each `pronounce` word and of each word of the lexicon. So a player needs the G2P (about 6 MB) only to speak, and a prebuilt player never loads it.
+- The words have the reading of each `pronounce` word and of each word of the lexicon. So a player needs the G2P (about 3 MB) only to speak, and a prebuilt player never loads it.
 
 ### What can change
 

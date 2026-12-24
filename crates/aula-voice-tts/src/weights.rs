@@ -259,7 +259,7 @@ fn decode(dtype: Dtype, bytes: &[u8], channels: usize) -> Result<Vec<f32>, Error
         Dtype::I8 => {
             let (scales, codes) = bytes.split_at(channels * 4);
             let scales = aula_kernels::decode_f32_le(scales).map_err(bad)?;
-            codes.iter().enumerate().map(|(i, &c)| c as i8 as f32 * scales[i % channels]).collect()
+            aula_kernels::decode_i8(codes, &scales)
         }
     })
 }

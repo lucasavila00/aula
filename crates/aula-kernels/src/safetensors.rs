@@ -1,6 +1,10 @@
-//! The reader of a safetensors file (F32, F16 and U8), and the layout of its tensors in the kernels.
+//! The reader of a safetensors file (F32, F16, I8 and U8), and the layout of its tensors in the kernels.
 
 use crate::json::{self, Value};
+
+/// The end of the name of the scales of an I8 tensor: `x.weight.scale` (F32) has one value for each output
+/// channel of `x.weight`.
+pub const SCALE: &str = ".scale";
 
 /// The type of the values of a tensor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -9,6 +13,8 @@ pub enum Dtype {
     F32,
     /// IEEE 754 half floats.
     F16,
+    /// int8 codes. Their scales are another tensor ([`SCALE`]).
+    I8,
     /// Bytes.
     U8,
 }
@@ -19,7 +25,7 @@ impl Dtype {
         match self {
             Dtype::F32 => 4,
             Dtype::F16 => 2,
-            Dtype::U8 => 1,
+            Dtype::I8 | Dtype::U8 => 1,
         }
     }
 }
@@ -70,6 +76,7 @@ pub fn read(file: &[u8]) -> Result<File<'_>, String> {
         let dtype = match entry.get("dtype").and_then(Value::as_str).ok_or_else(bad)? {
             "F32" => Dtype::F32,
             "F16" => Dtype::F16,
+            "I8" => Dtype::I8,
             "U8" => Dtype::U8,
             other => return Err(format!("has a tensor \"{name}\" of the type {other}")),
         };
