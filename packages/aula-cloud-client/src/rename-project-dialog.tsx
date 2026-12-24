@@ -7,6 +7,7 @@ import { useAction } from "aula-inertia/react";
 import { type FormEvent, useId, useRef, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
+import { projectErrorsParser } from "./generated/contract.ts";
 import { AddressField, NameField, typedAddress } from "./project-fields.tsx";
 
 export function RenameProjectDialog({
@@ -58,9 +59,10 @@ export function RenameProjectDialog({
         preserveScroll: true,
         onSuccess: close,
         onError: (refused) => {
-          setNameError(refused["name"]);
-          setAddressError(refused["address"]);
-          const wrong = refused["name"] == null ? "address" : "name";
+          const errors = projectErrorsParser.parse(refused);
+          setNameError(errors.name);
+          setAddressError(errors.address);
+          const wrong = errors.name == null ? "address" : "name";
           page.querySelector<HTMLInputElement>(`input[name=${wrong}]`)?.focus();
         },
       },

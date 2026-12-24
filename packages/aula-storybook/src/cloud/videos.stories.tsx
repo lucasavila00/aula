@@ -4,6 +4,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
+import type { ProjectErrors } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { Videos } from "../../../aula-cloud-client/src/pages.tsx";
 import { home } from "../happy-path/data.ts";
 
@@ -53,12 +54,12 @@ export const NewProject: Story = { args: home, play: inDialog("Customer training
 export const NewProjectEditAddress: Story = { args: home, play: inDialog("Customer training", "Edit the address") };
 export const NewProjectNoName: Story = {
   args: home,
-  render: refusedWith({ name: "Type a name." }),
+  render: refusedWith({ name: "Type a name." } satisfies ProjectErrors),
   play: inDialog("", "Create project"),
 };
 export const NewProjectAddressTaken: Story = {
   args: home,
-  render: refusedWith({ address: "Another project has this address. Change it." }),
+  render: refusedWith({ address: "Another project has this address. Change it." } satisfies ProjectErrors),
   play: inDialog("Product launch", "Create project"),
 };
 export const NewProjectPending: Story = {
@@ -81,7 +82,7 @@ const openRename: NonNullable<Story["play"]> = async (context) => {
 export const RenameOpen: Story = { args: videosTypicalWriter, play: openRename };
 export const RenameAddressTaken: Story = {
   args: videosTypicalWriter,
-  render: refusedWith({ address: "Another project has this address. Change it." }),
+  render: refusedWith({ address: "Another project has this address. Change it." } satisfies ProjectErrors),
   play: async (context) => {
     await openRename(context);
     const dialog = within(await screen.findByRole("dialog"));

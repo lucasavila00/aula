@@ -4,6 +4,8 @@
 import { InputArea, LayerDialog } from "@cloudflare/kumo";
 import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 
+import { textErrorsParser } from "./generated/contract.ts";
+
 /** The text box of a dialog. */
 export const useField = () => useRef<HTMLTextAreaElement>(null);
 export type Field = ReturnType<typeof useField>;
@@ -71,7 +73,7 @@ export function ReasonDialog({
     onSend(text, {
       onSuccess: () => show(false),
       onError: (refused) => {
-        setError(refused["text"]);
+        setError(textErrorsParser.parse(refused).text);
         field.current?.focus();
       },
     });

@@ -26,6 +26,7 @@ use rmcp::service::RequestContext;
 use rmcp::transport::streamable_http_server::session::never::NeverSessionManager;
 use rmcp::transport::{StreamableHttpServerConfig, StreamableHttpService};
 use rmcp::{ErrorData, RoleServer, ServerHandler};
+use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -81,85 +82,127 @@ pub struct Tools {
 /// The text of a tool, or why it refuses the call. The agent reads the two.
 type Answer<T = String> = Result<Result<T, String>, Failure>;
 
-#[derive(Deserialize)]
+/// The input of a tool that takes nothing.
+#[derive(JsonSchema)]
+// `schemars` leaves out the empty list, and some clients refuse a schema with no `properties`.
+#[schemars(extend("properties" = {}))]
+struct NoInput {}
+
+#[derive(Deserialize, JsonSchema)]
 struct RemoteInput {
+    /// The address of the project, as list gives it, or a new address.
     address: String,
+    /// The name that people read, for a new project only, for example Finance course. With no name, the name is the address.
     name: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 struct ShowInput {
+    /// The links of the videos, as list gave them.
+    #[schemars(length(min = 1, max = card::MOST))]
     links: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 struct WatchInput {
+    /// The link of the video, as the card shows it.
     link: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 struct RetryInput {
+    /// The build id from list.
     build: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 struct WarningsInput {
+    /// The build id, as list and retry give it.
     build: String,
+    /// Only the warnings of this video, by its id.
     video: Option<String>,
+    /// Only the warnings of this rule.
     rule: Option<String>,
+    /// The nextCursor of the answer before, with the same build, video and rule. With no cursor, the first page.
     cursor: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 struct CommentsInput {
+    /// The address of the project, as list gives it.
     address: String,
+    #[schemars(description = NARRATOR)]
     narrator: Option<String>,
+    /// The nextCursor of the answer before. With no cursor, the first page.
     cursor: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 struct FixesInput {
+    /// The address of the project, as list gives it.
     address: String,
+    /// The branch of the draft.
     branch: String,
+    /// The ids of all the comments that the draft fixes, as comments gives them. [] empties the list.
+    #[schemars(with = "Vec<String>")]
     comments: BTreeSet<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 struct ThreadsInput {
+    /// The address of the project, as list gives it.
     address: String,
+    /// The branch of the draft.
     branch: String,
+    /// The nextCursor of the answer before. With no cursor, the first page.
     cursor: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 struct AnswerInput {
+    /// The address of the project, as list gives it.
     address: String,
+    /// The branch of the draft.
     branch: String,
+    /// The id of the thread, as threads gives it.
     thread: String,
+    /// What you changed, or your question.
     text: String,
+    /// The whole id of the commit that does what the thread asks. It closes the thread. With no commit, the thread stays open.
     commit: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 struct StartInput {
+    /// The address of the project, as list gives it.
     address: String,
+    /// The branch of the draft.
     branch: String,
+    /// What the person wants to say about the draft.
     text: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 struct WriteCommentInput {
+    /// The address of the project, as list gives it.
     address: String,
+    /// The id of the video.
     video: String,
+    /// What the person wants to say about the sentence.
     text: String,
+    /// Words of the sentence, as the narrator says them. Give sentence or seconds.
     sentence: Option<String>,
+    /// The time that the person sees in the player, in seconds: 1:02 is 62. Give sentence or seconds.
     seconds: Option<f64>,
+    #[schemars(description = NARRATOR)]
     narrator: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 struct ArchiveInput {
+    /// The address of the project, as list gives it.
     address: String,
+    /// The id of the comment or of the thread, as write_comment, comments, start_thread or threads gives it.
     id: String,
 }
 
@@ -180,145 +223,31 @@ impl ServerHandler for Tools {
         _: Option<PaginatedRequestParams>,
         _: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
-        let text = |description: &str| json!({ "type": "string", "description": description });
-        let name = "The name that people read, for a new project only, for example Finance course. With no name, the name is the address.";
-        let address = "The address of the project, as list gives it, or a new address.";
+        let card = json!({ "ui": { "resourceUri": CARD_URI } });
+        let of_card = json!({ "ui": { "resourceUri": CARD_URI, "visibility": ["app"] } });
         Ok(ListToolsResult::with_all_items(vec![
-            tool(
+            tool::<NoInput>(
                 "voices",
                 "List the voices that this install prepares: the id, the name, the description and the languages of each. A video names them in theme.narration.narrator and preNarrators.",
-                json!({}),
-                &[],
             ),
-            tool("list", include_str!("mcp/list.txt"), json!({}), &[]),
-            tool(
-                "remote",
-                include_str!("mcp/remote.txt"),
-                json!({ "address": text(address), "name": text(name) }),
-                &["address"],
-            ),
-            tool(
-                "retry",
-                include_str!("mcp/retry.txt"),
-                json!({ "build": text("The build id from list.") }),
-                &["build"],
-            ),
-            tool(
-                "warnings",
-                include_str!("mcp/warnings.txt"),
-                json!({
-                    "build": text("The build id, as list and retry give it."),
-                    "video": text("Only the warnings of this video, by its id."),
-                    "rule": text("Only the warnings of this rule."),
-                    "cursor": text("The nextCursor of the answer before, with the same build, video and rule. With no cursor, the first page."),
-                }),
-                &["build"],
-            )
-            .with_output_schema::<BuildWarnings>(),
-            tool(
-                "comments",
-                include_str!("mcp/comments.txt"),
-                json!({
-                    "address": text("The address of the project, as list gives it."),
-                    "narrator": text(NARRATOR),
-                    "cursor": text("The nextCursor of the answer before. With no cursor, the first page."),
-                }),
-                &["address"],
-            )
-            .with_output_schema::<ProjectComments>(),
-            tool(
-                "fixes",
-                include_str!("mcp/fixes.txt"),
-                json!({
-                    "address": text("The address of the project, as list gives it."),
-                    "branch": text("The branch of the draft."),
-                    "comments": {
-                        "type": "array",
-                        "items": { "type": "string" },
-                        "description": "The ids of all the comments that the draft fixes, as comments gives them. [] empties the list.",
-                    },
-                }),
-                &["address", "branch", "comments"],
-            ),
-            tool(
-                "threads",
-                include_str!("mcp/threads.txt"),
-                json!({
-                    "address": text("The address of the project, as list gives it."),
-                    "branch": text("The branch of the draft."),
-                    "cursor": text("The nextCursor of the answer before. With no cursor, the first page."),
-                }),
-                &["address", "branch"],
-            )
-            .with_output_schema::<DraftThreads>(),
-            tool(
-                "answer",
-                include_str!("mcp/answer.txt"),
-                json!({
-                    "address": text("The address of the project, as list gives it."),
-                    "branch": text("The branch of the draft."),
-                    "thread": text("The id of the thread, as threads gives it."),
-                    "text": text("What you changed, or your question."),
-                    "commit": text("The whole id of the commit that does what the thread asks. It closes the thread. With no commit, the thread stays open."),
-                }),
-                &["address", "branch", "thread", "text"],
-            ),
-            tool(
-                "start_thread",
-                include_str!("mcp/start_thread.txt"),
-                json!({
-                    "address": text("The address of the project, as list gives it."),
-                    "branch": text("The branch of the draft."),
-                    "text": text("What the person wants to say about the draft."),
-                }),
-                &["address", "branch", "text"],
-            ),
-            tool(
-                "write_comment",
-                include_str!("mcp/write_comment.txt"),
-                json!({
-                    "address": text("The address of the project, as list gives it."),
-                    "video": text("The id of the video."),
-                    "text": text("What the person wants to say about the sentence."),
-                    "sentence": text("Words of the sentence, as the narrator says them. Give sentence or seconds."),
-                    "seconds": {
-                        "type": "number",
-                        "description": "The time that the person sees in the player, in seconds: 1:02 is 62. Give sentence or seconds.",
-                    },
-                    "narrator": text(NARRATOR),
-                }),
-                &["address", "video", "text"],
-            ),
-            tool(
-                "archive",
-                include_str!("mcp/archive.txt"),
-                json!({
-                    "address": text("The address of the project, as list gives it."),
-                    "id": text("The id of the comment or of the thread, as write_comment, comments, start_thread or threads gives it."),
-                }),
-                &["address", "id"],
-            ),
-            tool(
-                "show",
-                include_str!("mcp/show.txt"),
-                json!({ "links": {
-                    "type": "array",
-                    "items": { "type": "string" },
-                    "minItems": 1,
-                    "maxItems": card::MOST,
-                    "description": "The links of the videos, as list gave them.",
-                } }),
-                &["links"],
-            )
-            .with_meta(meta(json!({ "ui": { "resourceUri": CARD_URI } }))),
+            tool::<NoInput>("list", include_str!("mcp/list.txt")),
+            tool::<RemoteInput>("remote", include_str!("mcp/remote.txt")),
+            tool::<RetryInput>("retry", include_str!("mcp/retry.txt")),
+            tool::<WarningsInput>("warnings", include_str!("mcp/warnings.txt")).with_output_schema::<BuildWarnings>(),
+            tool::<CommentsInput>("comments", include_str!("mcp/comments.txt")).with_output_schema::<ProjectComments>(),
+            tool::<FixesInput>("fixes", include_str!("mcp/fixes.txt")),
+            tool::<ThreadsInput>("threads", include_str!("mcp/threads.txt")).with_output_schema::<DraftThreads>(),
+            tool::<AnswerInput>("answer", include_str!("mcp/answer.txt")),
+            tool::<StartInput>("start_thread", include_str!("mcp/start_thread.txt")),
+            tool::<WriteCommentInput>("write_comment", include_str!("mcp/write_comment.txt")),
+            tool::<ArchiveInput>("archive", include_str!("mcp/archive.txt")),
+            tool::<ShowInput>("show", include_str!("mcp/show.txt")).with_meta(meta(card)),
             // Only a card calls it: the model never sees its token.
-            tool(
+            tool::<WatchInput>(
                 "watch",
                 "Gives the URL of the files of the video of a link, with a token of one hour, and the URL of its player; or says that the build of the link is loading or failed. Only the card of show calls it, on a click on Play.",
-                json!({ "link": text("The link of the video, as the card shows it.") }),
-                &["link"],
             )
-            .with_meta(meta(json!({ "ui": { "resourceUri": CARD_URI, "visibility": ["app"] } }))),
+            .with_meta(meta(of_card)),
         ]))
     }
 
@@ -452,11 +381,9 @@ fn meta(value: Value) -> MetaObject {
     MetaObject(fields)
 }
 
-fn tool(name: &'static str, description: &'static str, fields: Value, required: &[&str]) -> Tool {
-    let schema = [("type", json!("object")), ("properties", fields), ("required", json!(required))];
-    let schema: Map<_, _> =
-        schema.into_iter().map(|(name, value)| (name.to_owned(), value)).collect();
-    Tool::new(name, description.trim_end(), schema)
+/// A tool that takes the input `I`.
+fn tool<I: JsonSchema + 'static>(name: &'static str, description: &'static str) -> Tool {
+    Tool::new(name, description.trim_end(), Map::new()).with_input_schema::<I>()
 }
 
 fn read<T: DeserializeOwned>(input: Map<String, Value>) -> Result<T, String> {
