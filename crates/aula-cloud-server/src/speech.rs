@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use aula_cloud_build::{Failure, Site};
-use aula_contract::{BuildBuilt, Finding, MissingSpeech, NarratorPick, SpeechClock};
+use aula_contract::{BuildBuilt, Finding, MissingSpeech, PrebuiltVideo, SpeechClock};
 use aula_site::catalog;
 use axum::Router;
 use axum::body::Bytes;
@@ -28,15 +28,15 @@ use crate::session::parameter;
 use crate::settings::Settings;
 use crate::starts::AllTimes;
 
-/// Why the install does not make the audio of a build: a voice of a video is not one that it prepares. `language`
+/// Why the install does not make the audio of a build: a voice of a video is not one that it makes. `language`
 /// is that of the install.
 pub fn check(metadata: &BuildBuilt, language: &str) -> Result<(), String> {
     for video in &metadata.videos {
         let (id, narrator) = (&video.id, &video.narrator);
-        if !video.pre_narrators.contains(narrator) {
-            return Err(format!("the pre-narrators of {id} must include the initial narrator"));
+        if !video.prebuilt_voices.contains(narrator) {
+            return Err(format!("the prebuilt voices of {id} must include the initial narrator"));
         }
-        if let Some(error) = catalog::unprepared(id, &video.pre_narrators, language) {
+        if let Some(error) = catalog::not_on_cloud(id, &video.prebuilt_voices, language) {
             // As the check of `aula build` gives it.
             let (message, fix) = (error.message, error.hint);
             let finding = Finding { video: None, chapter_number: None, message, fix, rule: None };
@@ -52,7 +52,7 @@ pub fn picks(
     files: &Files,
     metadata: &BuildBuilt,
     times: &AllTimes,
-) -> io::Result<BTreeMap<String, NarratorPick>> {
+) -> io::Result<BTreeMap<String, PrebuiltVideo>> {
     let videos = metadata.videos.iter().map(|video| {
         let mut names = BTreeMap::new();
         for (voice, times) in times.get(&video.id).into_iter().flatten() {
@@ -60,12 +60,12 @@ pub fn picks(
             files.write(&speech_file(&name), text.as_bytes())?;
             names.insert(voice.clone(), name);
         }
-        let pick = NarratorPick {
+        let voices = PrebuiltVideo {
             narrator: video.narrator.clone(),
-            pre_narrators: video.pre_narrators.clone(),
+            prebuilt_voices: video.prebuilt_voices.clone(),
             times: names,
         };
-        Ok((video.id.clone(), pick))
+        Ok((video.id.clone(), voices))
     });
     videos.collect()
 }

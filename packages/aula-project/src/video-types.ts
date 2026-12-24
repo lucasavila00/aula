@@ -79,7 +79,7 @@ export interface BuildState {
    * there for a build that does nothing. */
   place: Place;
   /** The video timeline (`videoTimeline` of the engine): a chapter that was never drawn has the
-   * length of the engine's estimate from its text, or of the times of a prepared voice. */
+   * length of the engine's estimate from its text, or of the times of a prebuilt voice. */
   video: PlayedVideo;
   /** The chapters, with their start seconds: the titles, and the starts of `video`. */
   timeline: TimelineChapter[];
@@ -134,7 +134,7 @@ export type Pauses = Pick<Theme["narration"], "paragraphPauseSeconds" | "sentenc
  * above its band. */
 export interface PlayerTheme {
   narrator: string;
-  preNarrators: readonly string[];
+  prebuiltVoices: readonly string[];
   /** The language of the narration of the video (#1429): the repository's `aula.json` language. */
   language: NarrationLanguage;
   captions: Theme["captions"];
@@ -174,14 +174,14 @@ export interface BuildLike {
 }
 
 /** The narrator of the build: the voices in the workers of the page (aula-player's narrator/port.ts), and
- * the speech that the host of the page prepared, with its times. A narrator gets one sentence, and no setting of the
+ * the speech of the prebuilt voices, with its times. A narrator gets one sentence, and no setting of the
  * player. A result is null when the build no longer needs it (the viewer chose another voice). */
 export interface VoiceLike {
   /** The speech of `sentence` in `language` with `voice`. */
   speak(sentence: Sentence, language: NarrationLanguage, voice: string): Promise<SentenceSpeech | null | undefined>;
-  /** The times of the prepared speech of `voice` for the video `video`. */
+  /** The times of the prebuilt voice `voice` for the video `video`. */
   times(video: string, voice: string): Promise<VideoTimes | null | undefined>;
-  /** The bytes of the prepared speech of `voice` with the name `hash`. */
+  /** The bytes of the speech of the prebuilt voice `voice` with the name `hash`. */
   read(hash: string, voice: string): Promise<Uint8Array | null | undefined>;
   /** The number of workers that speak a voice of `family` at the same time: the build has at
    * most this many requests in work. */

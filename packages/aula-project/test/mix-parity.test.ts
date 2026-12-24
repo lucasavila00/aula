@@ -74,8 +74,8 @@ const noise = (text: string, n: number): number => {
   return ((h >>> 0) % 10_000) / 10_000;
 };
 
-/** The videos have no prepared voice. */
-const unread = () => Promise.reject(new Error("the voices are not prepared"));
+/** The videos have no prebuilt voice. */
+const unread = () => Promise.reject(new Error("the voices are not prebuilt"));
 
 /** The fake narrator: 0.3 s for each word, and samples from the words. */
 const speak = ({ words, plain }: Sentence): SentenceSpeech => {

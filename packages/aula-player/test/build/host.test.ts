@@ -147,7 +147,7 @@ describe("buildHost", () => {
     narrator.port2.start();
     const send = buildHost(
       buildBag(
-        () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
+        () => Promise.resolve({ url: "blob:built", exports: { ...ROOT_EXPORTS, default: project } }),
         nothingAsked(),
         narrator.port1,
         { aulaVoice: 3, phonon: 2 },
@@ -191,7 +191,7 @@ describe("buildHost", () => {
     const drawn: number[] = [];
     const send = buildHost(
       buildBag(
-        () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
+        () => Promise.resolve({ url: "blob:built", exports: { ...ROOT_EXPORTS, default: project } }),
         nothingAsked(),
         new MessageChannel().port1,
         ONE_WORKER,
@@ -238,7 +238,7 @@ describe("buildHost", () => {
     const stilled = new Map<number, Extract<FromBuild, { kind: "stilled" }>>();
     const send = buildHost(
       buildBag(
-        () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
+        () => Promise.resolve({ url: "blob:built", exports: { ...ROOT_EXPORTS, default: project } }),
         nothingAsked(),
         new MessageChannel().port1,
         ONE_WORKER,
@@ -285,7 +285,7 @@ describe("buildHost", () => {
     const slided = Promise.withResolvers<Extract<FromBuild, { kind: "slided" }>>();
     const send = buildHost(
       buildBag(
-        () => Promise.resolve({ url: "blob:prebuilt", exports: { ...ROOT_EXPORTS, default: project } }),
+        () => Promise.resolve({ url: "blob:built", exports: { ...ROOT_EXPORTS, default: project } }),
         nothingAsked(),
         new MessageChannel().port1,
         ONE_WORKER,

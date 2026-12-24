@@ -1,6 +1,6 @@
 // The page's narrator for the build (narrator/port.ts is the build's side): it answers each request
 // of the build on the port, with a speech task on the worker pool (sentence-task.ts of aula-voice) or with
-// a file of a prepared voice, in the order of their answers. A request that fails is posted to the build
+// a file of a prebuilt voice, in the order of their answers. A request that fails is posted to the build
 // as an error, which stops the app with it; a failure of the pool itself goes up to the page's error
 // handler.
 //
@@ -18,9 +18,9 @@ import type { NarratorAnswer, NarratorProgress, NarratorRequest } from "./protoc
 export interface PageVoice {
   /** The speech of `sentence`, from a task on the pool. */
   speak(sentence: Sentence, language: NarrationLanguage, voice: string, signal: AbortSignal): Promise<SentenceSpeech>;
-  /** The bytes of the prepared speech with the name `hash`, from the host of the page. */
+  /** The bytes of the speech of a prebuilt voice with the name `hash`, from the host of the page. */
   read(hash: string): Promise<Uint8Array<ArrayBuffer>>;
-  /** The bytes of the file of the times of the video `video` by the prepared voice `voice`, from the host of the
+  /** The bytes of the file of the times of the video `video` by the prebuilt voice `voice`, from the host of the
    * page. */
   times(video: string, voice: string): Promise<Uint8Array<ArrayBuffer>>;
 }

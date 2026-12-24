@@ -108,14 +108,14 @@ export interface UiState {
    * dialog shows the voices of this language, and a picked voice of another language does not
    * speak it. */
   language: NarrationLanguage;
-  /** The voices offered for this video: `prepared`, or the live voices of a page with no prepared speech. */
+  /** The voices offered for this video: `prebuilt`, or the live voices of a dynamic page. */
   voices: readonly string[];
-  /** The initial narrator of the prepared speech of the current video, if any. */
+  /** The initial narrator of the current video on a prebuilt page. Null on a dynamic page. */
   hostNarrator: string | null | undefined;
   /** The host has the setting of the mode (aula-cloud): the menu has no Appearance row. */
   hostMode: boolean;
-  /** The voices whose speech is prepared for the current video. Null: the browser speaks. */
-  prepared?: Offered["prepared"] | null | undefined;
+  /** The prebuilt voices of the current video. Null: the browser speaks. */
+  prebuilt?: Offered["prebuilt"] | null | undefined;
   /** The player of the page. */
   page: PlayerPage;
   /** The engine's catalog, from the site list: the names, the groups and the files of the voices.
@@ -563,15 +563,15 @@ export const choiceOf = (narrator: Choice<string>, hostNarrator: string | null |
 /** The player's setting of the voice in `state`, as the build takes it. */
 export const voiceChoice = (state: UiState): VoiceChoice => ({
   ...choiceOf(state.settings.narrator, state.hostNarrator),
-  ...(state.prepared == null ? {} : { preNarrators: state.prepared }),
+  ...(state.prebuilt == null ? {} : { prebuiltVoices: state.prebuilt }),
 });
 
-/** The voice of the viewer in `state`, when the host knows its times (ADR 57): a voice that the host prepared, with
+/** The voice of the viewer in `state`, when the host knows its times (ADR 57): a prebuilt voice, with
  * the pauses of the video. Null for each other one. */
-export function preparedVoice(state: UiState): string | null | undefined {
+export function prebuiltVoice(state: UiState): string | null | undefined {
   const { narrator, pauses } = state.settings;
   const voice = effectiveVoice(state.videoValues.narrator, choiceOf(narrator, state.hostNarrator));
-  return pauses._tag === "video" && state.prepared?.includes(voice) === true ? voice : null;
+  return pauses._tag === "video" && state.prebuilt?.includes(voice) === true ? voice : null;
 }
 
 /** The player's pauses and mix in `state`, as the build takes them (#1115): the video's pauses
@@ -582,9 +582,9 @@ export const tuning = (state: UiState): Tuning => {
 };
 
 /** True when the row `item` of the menu shows: the Narrator row when the player offers a voice (of
- * prepared voices, two or more), the Appearance row when the host does not set the mode. */
+ * prebuilt voices, two or more), the Appearance row when the host does not set the mode. */
 export function rowShown(state: UiState, item: ItemId): boolean {
-  if (item === "narrator") return state.voices.length > (state.prepared == null ? 0 : 1);
+  if (item === "narrator") return state.voices.length > (state.prebuilt == null ? 0 : 1);
   return item !== "mode" || !state.hostMode;
 }
 
@@ -987,14 +987,14 @@ const choose = (state: UiState, picked: Choice<string>): Step => {
 };
 
 /** The viewer chose `picked` for the video. From the pick to the first sound of the new voice, the
- * player waits once, at its place. The setting changes at once for aula-voice and a prepared voice; a live Phonon voice first
+ * player waits once, at its place. The setting changes at once for aula-voice and a prebuilt voice; a live Phonon voice first
  * downloads its files (`prepare`), and the setting changes when they are here. A newer pick stops
  * the download of the one before. */
 function pick(state: UiState, picked: Choice<string>): Step {
   const before: UiEffect[] = state.picking ? [{ kind: "cancel load" }] : [];
   const voice = effectiveVoice(state.videoValues.narrator, choiceOf(picked, state.hostNarrator));
   before.push({ kind: "expect", voice });
-  if (state.prepared?.includes(voice) === true || voiceOf(state, voice).family !== "phonon") {
+  if (state.prebuilt?.includes(voice) === true || voiceOf(state, voice).family !== "phonon") {
     const chosen = choose(state, picked);
     return { state: chosen.state, effects: [...before, ...chosen.effects] };
   }
@@ -1104,8 +1104,8 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "offer narrators": {
       const next = {
         ...state,
-        prepared: event.prepared,
-        voices: event.prepared,
+        prebuilt: event.prebuilt,
+        voices: event.prebuilt,
         hostNarrator: event.initial,
         settings: { ...state.settings, narrator: event.narrator },
         videoValues: { ...state.videoValues, narrator: event.initial },

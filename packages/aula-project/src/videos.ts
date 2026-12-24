@@ -51,7 +51,7 @@
 //   chapter, then the next chapters of the window.
 // - The requests in work (#1172): the fewest that make each chapter of the window that is not
 //   ready before the player gets to it (`workersNeeded` of schedule.ts, `Build.limit`), up to the
-//   workers of the voice (`VoiceLike.workers`), or up to `READS` files of a prepared voice. A chapter is a due: its work is the estimated
+//   workers of the voice (`VoiceLike.workers`), or up to `READS` files of a prebuilt voice. A chapter is a due: its work is the estimated
 //   speech seconds of its sentences with no speech, times the measured seconds of work for one second
 //   of speech of the voice; its time left is the time until the player gets to it, at the play
 //   speed, less the lead `FILL_SECONDS`. So the chapter at the position, a chapter less than 20 s
@@ -69,7 +69,7 @@
 //   asks the narrator for nothing.
 //
 // The build does not measure the chapters outside the window: until it is drawn, a chapter has the length of the
-// engine's estimate from the text (`estimateNarration`), or, with a prepared voice, of the times that the host made
+// engine's estimate from the text (`estimateNarration`), or, with a prebuilt voice, of the times that the host made
 // from its speech (`VoiceLike.times`). A drawn chapter keeps
 // its timeline, even after its drawing is dropped. The engine makes the video timeline from them
 // with `videoTimeline` (the start and the end of each chapter, cue and clip), and the build
@@ -80,7 +80,7 @@
 // the speech when it comes (#764).
 //
 // The build keeps the speech of each sentence of the chosen video by its name (`speechHash` of the
-// engine), or, for a prepared voice, by the name that the times of the host give. The name has the voice, the language and the text, and nothing that a viewer can set
+// engine), or, for a prebuilt voice, by the name that the times of the host give. The name has the voice, the language and the text, and nothing that a viewer can set
 // (docs/adr/59-speech-is-one-sentence.md). After a new setting of the voice, the pauses or the
 // mix, it runs the loop again from the player's position. It draws the chapters of the kept part again, and
 // the narrator gets a request only for a sentence with no speech: none after a new pause. A drawing whose
@@ -185,7 +185,7 @@ interface Said {
   pause: number;
 }
 
-/** The most files of a prepared voice that the build reads at the same time: the first chapters come in
+/** The most files of a prebuilt voice that the build reads at the same time: the first chapters come in
  * one round of requests. */
 const READS = 16;
 /** The lead of the build: a chapter is due this many seconds before the player gets to it. It holds
@@ -309,8 +309,8 @@ class Build {
   project: LocalVideo | null | undefined = null;
   /** The voice that speaks the video (`VoiceLike.effective`), set at each load. */
   voice: string = "";
-  /** True when the host prepared the speech of the voice. */
-  prepared = false;
+  /** True for a prebuilt voice. */
+  prebuilt = false;
   /** The samples a second of the voices, set at each load. */
   speechRate = 1;
   /** The language of the loaded video (#1429): the repository's `aula.json` language. */
@@ -318,7 +318,7 @@ class Build {
     if (this.project == null) return fault("the language of a video that has not loaded", "report it");
     return this.project.language;
   }
-  /** The workers of the voice (`VoiceLike.workers`), or `READS` for a prepared voice, set at each load. */
+  /** The workers of the voice (`VoiceLike.workers`), or `READS` for a prebuilt voice, set at each load. */
   workers = 1;
   /** The fields of the project's theme for the player's settings, set at each load: null before
    * the first load. */
@@ -884,10 +884,10 @@ export function localVideos(
   );
 }
 
-/** The estimate of the narration of the chapter `cues`, with the real clock of each sentence of a prepared voice:
+/** The estimate of the narration of the chapter `cues`, with the real clock of each sentence of a prebuilt voice:
  * the chapter then has its length before its audio loads. `sentences` has the times of the video, in the order of
  * the script. */
-function preparedTimes(
+function prebuiltTimes(
   capabilities: Capabilities<RunStorageCapability>,
   cues: readonly ScriptCue[],
   sentences: Iterator<SentenceTimes, undefined>,
@@ -905,7 +905,7 @@ function preparedTimes(
   return timeChapter(capabilities, cues, clocks);
 }
 
-/** The error of the times of a prepared voice that do not have the sentences of the script. */
+/** The error of the times of a prebuilt voice that do not have the sentences of the script. */
 const TIMES_OF_ANOTHER = "the times of the voice are not those of the script of the video";
 
 /** The build over the projects that `loadProjects` loads, with the player's setting of the voice
@@ -1056,29 +1056,29 @@ export function videoBuild(
     if (voice !== build.voice || tuned !== build.tuned) build.hold(build.drawings.map((_, index) => index));
     if (voice !== build.voice) build.totals = { spent: 0, spoken: 0 };
     build.voice = voice;
-    // The page choice names the voices whose speech the host prepared.
-    const pre = choice.preNarrators?.includes(voice) === true;
-    if (!pre && voices.liveVoices != null && !voices.liveVoices.includes(voice)) {
+    // The page choice names the prebuilt voices.
+    const prebuilt = choice.prebuiltVoices?.includes(voice) === true;
+    if (!prebuilt && voices.liveVoices != null && !voices.liveVoices.includes(voice)) {
       send(build, {
         type: "failed",
         errors: [error(`This player does not offer ${voice}. Choose another narrator.`, { code: "voice-unavailable" })],
       });
       return;
     }
-    const times = pre ? await capabilities.voice.times(build.name, voice) : null;
+    const times = prebuilt ? await capabilities.voice.times(build.name, voice) : null;
     // A new setting or a halt during the read: the load is dropped.
-    if (build.loop.kind !== "loading" || build.loop.stale || (pre && times == null)) {
+    if (build.loop.kind !== "loading" || build.loop.stale || (prebuilt && times == null)) {
       send(build, { type: "loaded" });
       return;
     }
-    build.prepared = pre;
+    build.prebuilt = prebuilt;
     build.speechRate = catalog.sampleRate;
     build.tuned = tuned;
     build.mix = mix;
-    build.workers = pre ? READS : Math.max(1, capabilities.voice.workers(catalogVoice(catalog, voice).family));
+    build.workers = prebuilt ? READS : Math.max(1, capabilities.voice.workers(catalogVoice(catalog, voice).family));
     build.titles = project.titles;
     build.script = script;
-    // A prepared voice has the names of its speech and its real times in the times of the host. A live voice has the
+    // A prebuilt voice has the names of its speech and its real times in the times of the host. A live voice has the
     // names that the engine makes, and the estimate from the text.
     const names = times?.sentences.map(({ speech }) => speech).values();
     build.said = script.map((cues) =>
@@ -1098,7 +1098,7 @@ export function videoBuild(
     build.estimates = script.map((cues) =>
       clocks == null
         ? estimateNarration(capabilities, cues, project.language)
-        : preparedTimes(capabilities, cues, clocks),
+        : prebuiltTimes(capabilities, cues, clocks),
     );
     build.timed = null;
     // The paragraphs of the article (#1283) and its Markdown, from the script.
@@ -1162,11 +1162,11 @@ export function videoBuild(
       send(build, { type: "stepped", facts: build.facts(capabilities) });
       return;
     }
-    const { voice, prepared } = build;
+    const { voice, prebuilt } = build;
     const { name, sentence } = made;
     /** The speech: the file of the host, or the voice. Null when the viewer chose another voice. */
     const speech = async (): Promise<SentenceSpeech | null | undefined> => {
-      if (!prepared) return capabilities.voice.speak(sentence, build.language(), voice);
+      if (!prebuilt) return capabilities.voice.speak(sentence, build.language(), voice);
       const bytes = await capabilities.voice.read(name, voice);
       return bytes == null ? null : getEngine(capabilities).tts.readSpeech(bytes);
     };

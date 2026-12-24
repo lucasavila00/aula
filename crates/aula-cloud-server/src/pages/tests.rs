@@ -198,11 +198,11 @@ impl Install {
         let video = json!({
             "id": "bonds", "title": "Bonds", "description": null, "chapters": count,
             "page": "bonds/", "thumbnail": "bonds-0123456789abcdef.png",
-            "narrator": "nova", "preNarrators": ["nova", "dora"],
+            "narrator": "nova", "prebuiltVoices": ["nova", "dora"],
         });
         let result = json!({
             "state": "passed", "site": site, "videos": ["bonds"],
-            "narrators": { "bonds": { "narrator": "nova", "preNarrators": ["nova", "dora"], "times": { "nova": "a1", "dora": "b2" } } },
+            "narrators": { "bonds": { "narrator": "nova", "prebuiltVoices": ["nova", "dora"], "times": { "nova": "a1", "dora": "b2" } } },
             "snapshot": { "aula": "1.9.0", "videos": [
                 { "id": "bonds", "title": "Bonds", "head": "h", "titleSeconds": 2.5, "chapters": chapters },
             ] },

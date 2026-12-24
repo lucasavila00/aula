@@ -157,6 +157,7 @@ export type { DownloadFailure, SiteHost, ViewName } from "./generated/interfaces
 export type {
   BedDucks,
   BedMix,
+  CloudSpeech,
   Family,
   Gender,
   HostedFile,
@@ -167,7 +168,6 @@ export type {
   NarrationCatalog,
   NarrationLanguage,
   PinnedFile,
-  Prepare,
   SiteList,
   SiteListSeries,
   SiteListVideo,

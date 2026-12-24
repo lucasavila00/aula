@@ -4,7 +4,7 @@
 use std::fs::File;
 use std::sync::Arc;
 
-use aula_contract::{HOST_FILE, HostData, HostNarration, PLAYER_FOLDER, SPEECH_FOLDER};
+use aula_contract::{HOST_FILE, HostData, PLAYER_FOLDER, PrebuiltSite, SPEECH_FOLDER};
 use aula_site::content_type;
 use axum::body::Body;
 use axum::extract::State;
@@ -176,10 +176,7 @@ async fn host_data(server: &Server, id: &str) -> Result<Response, Failure> {
     let data = HostData {
         app: server.settings.app.url.clone(),
         cdn: "/aula-cdn/".to_owned(),
-        narration: HostNarration {
-            videos: said.narrators,
-            speech_folder: SPEECH_FOLDER.to_owned(),
-        },
+        prebuilt: PrebuiltSite { videos: said.narrators, speech_folder: SPEECH_FOLDER.to_owned() },
     };
     let mut answer = serde_json::to_string(&data)?.into_response();
     put(

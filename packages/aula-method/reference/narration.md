@@ -15,10 +15,10 @@ A voice id is `<family>/<speaker>`: the family of its model and the speaker. A v
 | `phonon/<speaker>` (12 voices, e.g. `phonon/debora`) | [Phonon 40M pt](https://huggingface.co/gradium/phonon-40m-pt) | pt-BR | CC BY-NC 4.0 |
 | `phonon/<speaker>` (25 voices, e.g. `phonon/rebeca`) | [Phonon 40M es](https://huggingface.co/gradium/phonon-40m-es) | es | CC BY-NC 4.0 |
 
-- `theme.narration.narrator` is the initial narrator. It defaults to the voice of the language. A viewer can select another voice. On aula-cloud and on a site of `aula build --pre-narrate`, it must be one of the pre-narrators. `aula export --voice <id>` overrides the initial narrator.
-- `theme.narration.preNarrators` lists the voices whose speech is made before playback, by aula-cloud or by [`aula build --pre-narrate`](./cli.md#build). It defaults to the initial narrator alone. A list without that narrator gives `narrator-not-pre-narrated`.
+- `theme.narration.narrator` is the initial narrator. It defaults to the voice of the language. A viewer can select another voice. On aula-cloud and on a site of `aula build --prebuilt`, it must be one of the prebuilt voices. `aula export --voice <id>` overrides the initial narrator.
+- `theme.narration.prebuiltVoices` lists the prebuilt voices: their speech is made before playback, by aula-cloud or by [`aula build --prebuilt`](./cli.md#build). It defaults to the initial narrator alone. A list without that narrator gives `narrator-not-prebuilt`.
 - Each field comes from the video, then its series, then the theme of `aula.json`. A host can override both for a built site.
-- If `aula.json` sets `cloud`, name only voices that aula-cloud prepares: `aula/george` and the English `phonon/<speaker>` voices. Another voice in `preNarrators` gives `voice-not-prepared`. With no `theme.narration`, the video starts with the voice of the language.
+- If `aula.json` sets `cloud`, name only voices that aula-cloud makes: `aula/george` and the English `phonon/<speaker>` voices. Another voice in `prebuiltVoices` gives `voice-not-on-cloud`. With no `theme.narration`, the video starts with the voice of the language.
 - A voice keeps its id when its model changes. An id that is not in the table is the error `voice-unknown`.
 - `check`, `timeline` and `preview` take no `--voice`. They make no audio. They use the predicted clock ([Arguments](./cli.md#arguments)).
 - A voice of another language than the repository is the error `voice-language`. `aula check` finds it in both fields; `aula export --voice` finds it for the voice of the run.

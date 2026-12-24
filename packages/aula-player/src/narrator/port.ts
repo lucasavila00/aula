@@ -1,6 +1,6 @@
 // The narrator of the build (src/build/): the page's narrator, over the port that the page gives
 // to the build task. The build posts each request on the port, and the page posts the answers
-// there (serve.ts): it runs each speech as a task on the worker pool, and reads each prepared speech from
+// there (serve.ts): it runs each speech as a task on the worker pool, and reads each speech of a prebuilt voice from
 // the host. An error of the narrator stops the app: the port's listener throws it to the error handler of
 // the build's worker, which gives it to the page.
 
@@ -45,7 +45,7 @@ export function portNarrator(port: MessagePort, workers: NarratorWorkers): Voice
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a port's postMessage has no target origin
       port.postMessage(of(id));
     });
-  /** The bytes that answer the request of `of`, a file of the prepared speech; null when the build no longer needs
+  /** The bytes that answer the request of `of`, a file of a prebuilt voice; null when the build no longer needs
    * it. */
   const file = async (of: (id: number) => NarratorRequest): Promise<Uint8Array | null | undefined> => {
     const answer = await ask(of);

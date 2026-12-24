@@ -1,10 +1,10 @@
 // The narration step of docs/contracts/build-play.md: the text of each sentence of a site, and the speech of its
-// pre-narrators. `aula narrate` makes the speech for a host, and `aula build --pre-narrate` makes it for its own
+// prebuilt voices. `aula narrate` makes the speech for a host, and `aula build --prebuilt` makes it for its own
 // site: the two differ only in who speaks and in where the speech is stored (ADR 63).
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import type { BuildCue, MissingSpeech, NarratorPick, SpeechKey } from "aula-engine/contract";
+import type { BuildCue, MissingSpeech, PrebuiltVideo, SpeechKey } from "aula-engine/contract";
 import { Parsers } from "aula-engine/parsers";
 import { resolveChapters } from "@beff/aula";
 import {
@@ -51,7 +51,7 @@ export interface Listed {
   cacheNumbers: Record<string, number>;
   cues: BuildCue[];
   /** The voices of each video, by its id. */
-  picks: Map<string, Pick<NarratorPick, "narrator" | "preNarrators">>;
+  picks: Map<string, Pick<PrebuiltVideo, "narrator" | "prebuiltVoices">>;
 }
 
 /** The answer of the narration service to `what`, or the error of a failed request. */
@@ -97,9 +97,9 @@ export async function listCues(
       const picks: Listed["picks"] = new Map();
       for (const video of built.loaded.videos) {
         const project = await resolveChapters(video, null);
-        const { narrator, preNarrators } = project.theme.narration;
-        const voices = preNarrators ?? [narrator];
-        picks.set(project.id, { narrator, preNarrators: voices });
+        const { narrator, prebuiltVoices } = project.theme.narration;
+        const voices = prebuiltVoices ?? [narrator];
+        picks.set(project.id, { narrator, prebuiltVoices: voices });
         for (const voice of voices) cacheNumbers[voice] = catalogVoice(catalog, voice).cache;
         language = project.language;
         // The clock of the times of the snapshot. The check kept the time of each cue.
@@ -168,7 +168,7 @@ export async function narrateSite(
   { language, picks, cues }: Listed,
 ): Promise<SiteNarration> {
   const { tts } = await getEngineMemoized(capabilities);
-  const voices = [...picks].map(([video, { preNarrators }]): [string, string[]] => [video, [...preNarrators]]);
+  const voices = [...picks].map(([video, { prebuiltVoices }]): [string, string[]] => [video, [...prebuiltVoices]]);
   const said = cues.map(({ video, sentences }): [string, Sentence[]] => [video, sentences.map(mutable)]);
   const speech = tts.siteSpeech(language, voices, said);
   const clocks: [string, SpeechClock][] = [];
@@ -222,10 +222,10 @@ export async function narrate(
       );
       return tts.speechWav(new Uint8Array(await spoken.arrayBuffer()));
     };
-  /** The speech of `key`, as the catalogue says that a host prepares its voice. */
+  /** The speech of `key`, as the catalogue says that a host makes it. */
   const speak = (key: SpeechKey): Promise<SentenceSpeech> => {
     const { voice, language, sentence } = key;
-    switch (catalogVoice(catalog, voice).prepare) {
+    switch (catalogVoice(catalog, voice).cloud) {
       case "engine":
         return engineSpeech(capabilities, key);
       case "server": {
@@ -233,7 +233,7 @@ export async function narrate(
         return warpedSpeech(capabilities, mutable(sentence), sound(voice), reference);
       }
       default:
-        return fault(`aula narrate cannot prepare ${voice}`, "name a voice that the host prepares");
+        return fault(`aula narrate cannot make the speech of ${voice}`, "name a voice whose speech the host makes");
     }
   };
   await speakEach(capabilities, missing, async ({ hash, key }) =>

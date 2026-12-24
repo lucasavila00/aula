@@ -38,7 +38,7 @@ fn files(folder: &Path) -> BTreeMap<String, Vec<u8>> {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let mut server = Server::start().await;
-    let theme = r#"export default { narration: { narrator: "phonon/zoey", preNarrators: ["phonon/zoey", "aula/george"] } };"#;
+    let theme = r#"export default { narration: { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey", "aula/george"] } };"#;
     server.files.insert("theme.ts".into(), theme.into());
     server.release(&version(), &fs::read(support::aula()).unwrap(), false);
     let commit = server.commit(|_| ());

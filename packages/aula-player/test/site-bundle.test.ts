@@ -133,7 +133,7 @@ function site(list: SiteList | string, host: Promise<PageHost | null | undefined
     AULA,
     ROOT,
     host,
-    async () => (await host)?.narration,
+    async () => (await host)?.prebuilt,
     only,
   );
   return { files, asked };
@@ -222,9 +222,9 @@ test("with host data, a hosted file's URL is the cdn of the host data and its ke
   const host: PageHost = {
     app: "https://videos.example",
     cdn: "https://media.example/aula-cdn/",
-    narration: {
+    prebuilt: {
       videos: {
-        "two-columns": { narrator: "phonon/zoey", preNarrators: ["phonon/zoey"], times: { "phonon/zoey": "a1" } },
+        "two-columns": { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey"], times: { "phonon/zoey": "a1" } },
       },
       speechFolder: "https://media.example/s/x/aula-speech/",
     },

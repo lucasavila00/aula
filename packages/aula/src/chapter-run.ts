@@ -395,19 +395,19 @@ export function checkNarrator(
   const { voices } = catalog;
   const language = catalogLanguage(catalog, project.language);
   const { defaultVoice } = language;
-  const { narrator, preNarrators } = project.theme.narration;
+  const { narrator, prebuiltVoices } = project.theme.narration;
   const problems: Diagnostic[] = [];
-  if (preNarrators != null && !preNarrators.includes(narrator)) {
+  if (prebuiltVoices != null && !prebuiltVoices.includes(narrator)) {
     problems.push(
-      error(`AulaVideo: theme.narration.preNarrators must include ${JSON.stringify(narrator)}`, {
-        code: "narrator-not-pre-narrated",
+      error(`AulaVideo: theme.narration.prebuiltVoices must include ${JSON.stringify(narrator)}`, {
+        code: "narrator-not-prebuilt",
         location,
-        hint: "include the initial narrator or omit preNarrators",
+        hint: "include the initial narrator or omit prebuiltVoices",
       }),
     );
   }
-  for (const value of new Set([narrator, ...(preNarrators ?? [])])) {
-    const field = value === narrator ? "narrator" : "preNarrators";
+  for (const value of new Set([narrator, ...(prebuiltVoices ?? [])])) {
+    const field = value === narrator ? "narrator" : "prebuiltVoices";
     const voice = voices.find((each) => each.id === value);
     if (voice == null) {
       problems.push(

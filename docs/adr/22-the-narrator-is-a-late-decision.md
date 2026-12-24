@@ -10,7 +10,7 @@ A video is written one time, and any voice of aula can speak it. Voices differ: 
 
 The narrator is chosen last, at the narration step. Nothing before that step depends on the voice: the script, the text rules and their limits, and the findings of `aula check` are the same for every voice.
 
-The configuration check validates the ids and requires the initial narrator in the list. [Cloud videos](40-cloud-initial-narrator.md) start with a voice that the install prepares. Neither field affects script checks, text rules, limits or predicted times.
+The configuration check validates the ids and requires the initial narrator in the list. [Cloud videos](40-cloud-initial-narrator.md) start with a [cloud voice](../contracts/voices.md#the-cloud-voices). Neither field affects script checks, text rules, limits or predicted times.
 
 A run can change its voice with no change to the video and no change to a check result.
 
@@ -18,12 +18,12 @@ A run can change its voice with no change to the video and no change to a check 
 
 | Place | The voice |
 | --- | --- |
-| The video | `theme.narration.narrator` sets the initial voice, by default the voice of the language. `theme.narration.preNarrators` lists the voices that a host, or `aula build --pre-narrate`, prepares, by default only the initial voice. |
+| The video | `theme.narration.narrator` sets the initial voice, by default the voice of the language. `theme.narration.prebuiltVoices` lists the prebuilt voices: a host, or `aula build --prebuilt`, makes their speech. By default, it has only the initial voice. |
 | `aula check`, `aula timeline`, `aula preview` | None. They have no `--voice`. |
 | `aula export` | `--voice <id>`, else the initial voice. |
 | The player | The Narrator row offers "Use initial" and the voices of [the mode of the player](64-a-player-is-dynamic-or-prebuilt.md). |
 
-A host prepares the [pre-narrators](32-the-host-makes-the-speech-once.md) that the source names. See [ADR 03](03-voices.md) for voice ids and word times.
+A host makes the speech of the [prebuilt voices](32-the-host-makes-the-speech-once.md) that the source names. See [ADR 03](03-voices.md) for voice ids and word times.
 
 ### One limit for all voices
 

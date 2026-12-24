@@ -291,8 +291,8 @@ impl Server {
         };
         let Some(site) = self.site(build)? else { return Ok(None) };
         let mut voices: Vec<InfoVoices> = Vec::new();
-        for BuildVideo { title, narrator, pre_narrators, .. } in site.videos {
-            let others: Vec<_> = pre_narrators.into_iter().filter(|id| *id != narrator).collect();
+        for BuildVideo { title, narrator, prebuilt_voices, .. } in site.videos {
+            let others: Vec<_> = prebuilt_voices.into_iter().filter(|id| *id != narrator).collect();
             let same = voices.iter_mut().find(|of| of.narrator == narrator && of.others == others);
             match same {
                 Some(of) => of.videos.push(title),

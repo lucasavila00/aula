@@ -265,7 +265,7 @@ test(
 );
 
 test(
-  "in a repository of aula-cloud, check refuses a voice that no install prepares",
+  "in a repository of aula-cloud, check refuses a voice that no install makes",
   { tags: ["program"], timeout: 120_000 },
   async () => {
     await using written = await writtenRepository({
@@ -278,15 +278,15 @@ test(
       const { code, stdout, stderr } = await written.run(["check"]);
       return `${stdout}${stderr}exit ${String(code)}`;
     };
-    expect(await check({ preNarrators: ["phonon/debora"] })).toMatch(
-      /^error\[voice-not-prepared\]: the video one pre-narrates phonon\/debora, but aula-cloud does not prepare it\nfix: name only these voices in theme\.narration\.narrator and preNarrators: aula\/george, phonon\/zoey, .*\nexit 1$/,
+    expect(await check({ prebuiltVoices: ["phonon/debora"] })).toMatch(
+      /^error\[voice-not-on-cloud\]: the video one has the prebuilt voice phonon\/debora, but aula-cloud does not make this voice\nfix: name only these voices in theme\.narration\.narrator and prebuiltVoices: aula\/george, phonon\/zoey, .*\nexit 1$/,
     );
     // An id that is no voice is the error of each repository.
     const unknown = await check({ narrator: "zoey" });
     expect(unknown).toContain(
       'error[voice-unknown]: AulaVideo: theme.narration.narrator: "zoey" is not a voice of aula',
     );
-    expect(unknown).not.toContain("voice-not-prepared");
+    expect(unknown).not.toContain("voice-not-on-cloud");
     expect(unknown).toMatch(/exit 1$/);
     expect(await check({})).toMatch(/^one: 0 errors, .*\nexit 0$/);
   },
