@@ -1524,7 +1524,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
       await full.getByRole("slider", { name: "Seek" }).fill("0");
       await expect(player.locator(".time")).toContainText("0:00 /");
-      await expect(go).toHaveText(/^\d+:\d\d$/);
+      await expect(go).toHaveAccessibleName(/^Go to \d+:\d\d$/);
       await go.click();
       const shown = secondsOf(await go.innerText());
       // Each clock shows whole seconds: the two can differ by one.
@@ -1536,7 +1536,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await openVoices(full);
     await pick("phonon/maeve");
     await expectPlayingVoice(page, "voice Maeve", full, 120_000);
-    await expect(go).toHaveText(`Ch. ${String(last.chapterNumber)}`);
+    await expect(go).toHaveAccessibleName(`Go to Ch. ${String(last.chapterNumber)}`);
     await openVoices(full);
     await pick("");
     await expectPlayingVoice(page, `voice ${VOICE.name}`, full, 120_000);
