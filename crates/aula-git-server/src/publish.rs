@@ -176,10 +176,14 @@ fn head<'a>(refs: &'a Refs, draft: &str) -> Result<&'a CommitId, Error> {
         .ok_or_else(|| Error::Refused(NO_DRAFT.to_owned()))
 }
 
+/// How long git waits for a ref that a push moves now. Its default is 100 ms: on a busy computer the push takes
+/// more. With the lock free, git checks the ref again.
+const WAIT_FOR_A_PUSH: &str = "core.filesRefLockTimeout=10000";
+
 /// Moves refs: all of them, or none.
 fn transaction(git: &Git<'_>, updates: &[String]) -> io::Result<()> {
     let input = format!("start\n{}\nprepare\ncommit\n", updates.join("\n"));
-    git.run(&["update-ref", "--stdin"], &input).map(|_| ())
+    git.run(&["-c", WAIT_FOR_A_PUSH, "update-ref", "--stdin"], &input).map(|_| ())
 }
 
 fn now() -> io::Result<u64> {
