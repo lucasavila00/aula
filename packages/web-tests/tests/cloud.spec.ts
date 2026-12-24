@@ -1099,7 +1099,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(line.split("\n")[0]).toMatch(/: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times = new RegExp(
-      `^ {4}wait \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · aula check \\d+ s · aula build \\d+ s · hosted files \\d+ s · store \\d+ s · narration \\d+ s \\(total \\d+ s\\)$`,
+      `^ {4}wait \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · aula check \\d+ s · aula build \\d+ s · hosted files \\d+ s · store \\d+ s · narration \\d+ s · aula mix \\d+ s \\(total \\d+ s\\)$`,
     );
     const changes = /^ {4}changes \d+ videos?, \d+ chapters? · base none$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
@@ -1308,8 +1308,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     });
     expect(target.status).toBe(200);
     // No kept setting: the player full of aula-cloud starts with the voice of the build (the
-    // narrator of the page data), speaks its cues at once and downloads no voice model.
-    const speechRequest = page.waitForRequest(/\/aula-speech\/[0-9a-f]{64}$/, { timeout: 120_000 });
+    // narrator of the page data), plays its final sounds and downloads no voice model.
+    const speechRequest = page.waitForRequest(/\/aula-mix\/[0-9a-f]{64}$/, { timeout: 120_000 });
     const pageRequests: string[] = [];
     const ask = (request: { url(): string }) => {
       pageRequests.push(request.url());
@@ -1370,9 +1370,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(ranged.headers.get("content-range")).toBe(`bytes 0-99/${String(full.length)}`);
     expect(Buffer.from(await ranged.arrayBuffer()).equals(full.subarray(0, 100))).toBe(true);
     expect((await fetch(`${MEDIA}/s/${id}/not-in-the-site`, { headers })).status).toBe(404);
-    // The build made every cue that its player asks for: a cue of no build is a 404.
-    expect((await fetch(`${MEDIA}/s/${id}/aula-speech/${"0".repeat(64)}`, { headers })).status).toBe(404);
-    // The host data of the contract: the hosted files at the root, the cues in the site.
+    // The build made every sound that its player asks for: a sound of no build is a 404.
+    expect((await fetch(`${MEDIA}/s/${id}/aula-mix/${"0".repeat(64)}`, { headers })).status).toBe(404);
+    // The host data of the contract: the hosted files at the root, the final sounds in the site.
     const host = await fetch(`${MEDIA}/s/${id}/aula-host.json`, { headers });
     expect(host.status).toBe(200);
     expect(host.headers.get("cache-control")).toBe("no-store");
@@ -1467,11 +1467,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expectNoNarratorRow(lite);
   });
 
-  await step("the dialog has only the prebuilt voices, each one time, and a pick asks for its cues", async () => {
+  await step("the dialog has only the prebuilt voices, each one time, and a pick asks for its sound", async () => {
     const link = preview("two-voices", "two-columns");
     const cues: string[] = [];
     const ask = (request: { url(): string }) => {
-      if (/\/aula-speech\/[0-9a-f]{64}$/.test(request.url())) cues.push(request.url());
+      if (/\/aula-mix\/[0-9a-f]{64}$/.test(request.url())) cues.push(request.url());
     };
     await page.goto(link);
     const full = page.frameLocator("iframe");
@@ -1591,7 +1591,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-host.json`)).json()).toEqual(HOST_DATA);
       expect(cue).toMatch(/^[0-9a-f]{64}$/);
       expect(
-        (await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-speech/${cue}`)).arrayBuffer()).byteLength,
+        (await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-mix/${cue}`)).arrayBuffer()).byteLength,
       ).toBeGreaterThan(0);
       // The player of the aula version, with no token: the same bytes, for every card.
       const npmPath = assetUrl.slice(`${MEDIA}/card/${token}/s/${site}/aula-npm/`.length);
@@ -1863,11 +1863,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // window above it, and it made no build.
       expect(log.calls.map((call) => Reflect.get(Object(call.params), "name"))).toEqual(["watch"]);
       expect(await local.rows(buildsOfBase)).toEqual(buildsBefore);
-      // The card and its player made requests to the media origin only, with the cues of the build
-      // and the music stems.
+      // The card and its player made requests to the media origin only, with the final sounds of the
+      // build and no music stem.
       expect(log.requests.filter((url) => !url.startsWith(`${MEDIA}/`))).toEqual([]);
-      expect(log.requests.some((url) => /\/aula-speech\/[0-9a-f]{64}$/.test(url))).toBe(true);
-      expect(log.requests.filter((url) => /\/[\w-]+-[0-9a-f]{8}\.wav$/.test(url)).length).toBeGreaterThan(0);
+      expect(log.requests.some((url) => /\/aula-mix\/[0-9a-f]{64}$/.test(url))).toBe(true);
+      expect(log.requests.filter((url) => /\/[\w-]+-[0-9a-f]{8}\.wav$/.test(url))).toEqual([]);
       // No voice model file, and no chunk of the code that reads it.
       expect(
         log.requests.filter((url) => url.endsWith(`/${hostedName}`) || /\/assets\/weights-[\w-]+\.js$/.test(url)),

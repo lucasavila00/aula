@@ -154,6 +154,9 @@ pub struct VideoTimes {
 pub struct ChapterTimes {
     /// The name of the file of the sound in [`MIX_FOLDER`].
     pub sound: String,
+    /// The samples of the music after the chapter, at the end of the file: the player adds them to the start of the next
+    /// chapter. The file has `timeline.samples` samples of the chapter, then these.
+    pub tail: u32,
     /// The clock of the speech of each sentence, in order: those of the cues of the [`VideoScript`]. The player draws
     /// the chapter on them.
     pub sentences: Vec<SentenceTimes>,

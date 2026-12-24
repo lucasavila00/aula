@@ -2,13 +2,14 @@
 //! cannot act as the app. `docs/contracts/public-urls.md` has the URLs and who can open each one.
 
 use std::fs::File;
+use std::io::{Seek as _, SeekFrom};
 use std::sync::Arc;
 
 use aula_contract::{HOST_FILE, HostData, MIX_FOLDER, PLAYER_FOLDER, PrebuiltSite};
 use aula_site::content_type;
 use axum::body::Body;
 use axum::extract::State;
-use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, Uri, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri, header};
 use axum::response::{IntoResponse as _, Response};
 use percent_encoding::{AsciiSet, CONTROLS, percent_decode_str, utf8_percent_encode};
 use tokio::io::AsyncReadExt as _;
@@ -37,6 +38,7 @@ const QUOTED: &AsciiSet = &CONTROLS.add(b'"');
 /// Each path of the media origin but the CDN files.
 pub async fn answer(
     State(server): State<Arc<Server>>,
+    method: Method,
     uri: Uri,
     headers: HeaderMap,
 ) -> Result<Response, Failure> {
@@ -53,6 +55,14 @@ pub async fn answer(
         Some((token, path)) => (Some(token), path),
         None => (None, path),
     };
+    if card.is_some() && method == Method::OPTIONS {
+        // The player of a card is on another origin, and it asks for a range: some browsers ask for the permission first.
+        let mut answer = StatusCode::NO_CONTENT.into_response();
+        let range = (header::ACCESS_CONTROL_ALLOW_HEADERS, HeaderValue::from_static("range"));
+        let day = (header::ACCESS_CONTROL_MAX_AGE, HeaderValue::from_static("86400"));
+        put(&mut answer, OPEN.into_iter().chain([range, day]));
+        return Ok(answer);
+    }
     let Some((id, file)) = path.strip_prefix("s/").and_then(|rest| rest.split_once('/')) else {
         return missing();
     };
@@ -129,15 +139,22 @@ async fn site(
     let same_origin = (OPEN[1].0.clone(), HeaderValue::from_static("same-origin"));
     let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, true));
     if let Some(hash) = path.strip_prefix(MIX_FOLDER) {
-        // The build made all sounds that its player asks for.
-        let Some(mut answer) = whole(&server.files, headers, &mix_file(hash))? else {
+        // The build made all sounds that its player asks for, in chunks.
+        let key = mix_file(hash);
+        let Some(file) = server.files.read(&key)? else {
             return Ok(text(StatusCode::NOT_FOUND, "aula-cloud has no such sound"));
         };
+        let size = file.metadata()?.len();
+        let mut answer = ranged(headers, &key, size, |first| {
+            let mut file = file;
+            file.seek(SeekFrom::Start(first))?;
+            Ok(file)
+        })?;
         let kind = HeaderValue::from_static("application/octet-stream");
-        put(
-            &mut answer,
-            [(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, kept), same_origin],
-        );
+        put(&mut answer, [(header::CONTENT_TYPE, kind), same_origin]);
+        if answer.status() != StatusCode::RANGE_NOT_SATISFIABLE {
+            put(&mut answer, [(header::CACHE_CONTROL, kept)]);
+        }
         return Ok(answer);
     }
     let index = if path.is_empty() || path.ends_with('/') { "index.html" } else { "" };
@@ -220,16 +237,31 @@ fn file(
     path: &str,
 ) -> Result<Option<Response>, Failure> {
     let Some(place) = site.files.get(path) else { return Ok(None) };
-    let tag = match known(request, &format!("{id}:{path}"))? {
-        Tag::Known(answer) => return Ok(Some(answer)),
+    let name = format!("{id}:{path}");
+    let mut answer = ranged(request, &name, place.size, |first| Ok(place.open(files, id, first)?))?;
+    if answer.status() != StatusCode::NOT_MODIFIED {
+        put(&mut answer, [(header::CONTENT_TYPE, HeaderValue::from_str(&place.kind)?)]);
+    }
+    Ok(Some(answer))
+}
+
+/// The answer of the file `name` of `size` bytes, or of the part of it that the request asks for. `open` gives the file
+/// from a byte on.
+fn ranged(
+    request: &HeaderMap,
+    name: &str,
+    size: u64,
+    open: impl FnOnce(u64) -> Result<File, Failure>,
+) -> Result<Response, Failure> {
+    let tag = match known(request, name)? {
+        Tag::Known(answer) => return Ok(answer),
         Tag::New(tag) => tag,
     };
     let asked = request.get(header::RANGE).and_then(|range| range.to_str().ok());
-    let size = place.size;
     let mut answer = match range(asked, size) {
-        Range::Whole => body(place.open(files, id, 0)?, size),
+        Range::Whole => body(open(0)?, size),
         Range::Part { first, last } => {
-            let mut answer = body(place.open(files, id, first)?, last - first + 1);
+            let mut answer = body(open(first)?, last - first + 1);
             *answer.status_mut() = StatusCode::PARTIAL_CONTENT;
             let part = HeaderValue::from_str(&format!("bytes {first}-{last}/{size}"))?;
             answer.headers_mut().insert(header::CONTENT_RANGE, part);
@@ -240,15 +272,9 @@ fn file(
             (StatusCode::RANGE_NOT_SATISFIABLE, [(header::CONTENT_RANGE, part)]).into_response()
         }
     };
-    put(
-        &mut answer,
-        [
-            (header::ETAG, tag),
-            (header::CONTENT_TYPE, HeaderValue::from_str(&place.kind)?),
-            (header::ACCEPT_RANGES, HeaderValue::from_static("bytes")),
-        ],
-    );
-    Ok(Some(answer))
+    let bytes = HeaderValue::from_static("bytes");
+    put(&mut answer, [(header::ETAG, tag), (header::ACCEPT_RANGES, bytes)]);
+    Ok(answer)
 }
 
 /// The next `size` bytes of `file` as an answer.

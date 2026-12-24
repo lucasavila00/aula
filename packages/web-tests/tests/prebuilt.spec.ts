@@ -5,7 +5,7 @@ import { expect } from "@playwright/test";
 import type { VideoTimes } from "aula-engine/contract";
 
 import { press, twiceSpeed } from "../controls.ts";
-import { sendFile, siteServer } from "../site-server.ts";
+import { partOf, sendFile, siteServer } from "../site-server.ts";
 import { PREBUILT_SITE } from "../sites.ts";
 import { test } from "../test.ts";
 
@@ -25,11 +25,16 @@ test("the page plays the final sounds of the site, with no sentence, no stem and
   const sounds = times.chapters.map(({ sound }) => sound);
   expect(files.toSorted()).toEqual([name, ...sounds].toSorted());
   const asked: string[] = [];
+  /** The bytes that the page asked for, of each sound. */
+  const heard = new Map(sounds.map((sound) => [sound, new Uint8Array(readFileSync(join(folder, sound)).length)]));
   const audio = Promise.withResolvers<undefined>();
-  await using server = await siteServer(PREBUILT_SITE, (path, response) => {
+  await using server = await siteServer(PREBUILT_SITE, (path, response, request) => {
     asked.push(path.slice(1));
     const file = path.replace("/aula-mix/", "");
     if (!sounds.includes(file)) return false;
+    const part = partOf(request, join(folder, file));
+    if (part == null || part.bytes.length > 480_000) throw new Error(`no range of 10 seconds: ${file}`);
+    heard.get(file)?.set(part.bytes, part.first);
     void audio.promise.then(() => {
       sendFile(response, join(folder, file));
     });
@@ -66,15 +71,16 @@ test("the page plays the final sounds of the site, with no sentence, no stem and
   await expect(main).toHaveAttribute("data-playback", "paused");
   const at = Number(await seek.inputValue());
   expect(at).toBeGreaterThanOrEqual(start + 1);
+  const requests = asked.length;
   await twiceSpeed(page);
   expect(Math.abs(Number(await seek.inputValue()) - at)).toBeLessThan(0.1);
   await press(page.locator("main .play"));
   await expect(main).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
 
-  // Each file one time, also after the change of the speed.
-  const heard = asked.filter((path) => path.startsWith("aula-mix/"));
-  expect(heard.toSorted()).toEqual(files.map((file) => `aula-mix/${file}`).toSorted());
+  // The page has each byte of the sounds: no sound is lost where a chapter ends. The change of the speed asked for nothing.
+  for (const [sound, bytes] of heard) expect(Buffer.from(bytes).equals(readFileSync(join(folder, sound)))).toBe(true);
+  expect(asked.length).toBe(requests);
   // The voices, the G2P and the stems are hosted files. This site has copies of the voice files (`--copy-cdn`), so a page
   // that spoke would ask this server for them.
   expect(asked.filter((path) => path.startsWith("aula-cdn/") || path.startsWith("aula-speech/"))).toEqual([]);

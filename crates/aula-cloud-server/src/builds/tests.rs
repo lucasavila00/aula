@@ -386,6 +386,13 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
         assert_eq!(status, StatusCode::OK);
         assert!(sound.len() as u64 >= 2 * chapter["timeline"]["samples"].as_u64().unwrap());
         assert_eq!(install.get(&url, &[]).await.0, StatusCode::FORBIDDEN);
+        // The player asks for a part.
+        let (status, headers, part) =
+            install.get(&url, &[cookie[0], ("range", "bytes=100-299")]).await;
+        assert_eq!((status, &part[..]), (StatusCode::PARTIAL_CONTENT, &sound[100..300]));
+        assert_eq!(headers["content-range"], format!("bytes 100-299/{}", sound.len()));
+        let far = install.get(&url, &[cookie[0], ("range", "bytes=99999999-")]).await;
+        assert_eq!(far.0, StatusCode::RANGE_NOT_SATISFIABLE);
     }
     for speech in fs::read_dir(install.server.settings.builds.join("files/aula-speech")).unwrap() {
         let speech = speech.unwrap().file_name().into_string().unwrap();

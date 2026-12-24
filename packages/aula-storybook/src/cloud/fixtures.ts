@@ -1230,8 +1230,9 @@ const typicalBuildDetail = (state: "passed" | "failed" | "running", project: str
               { step: "wait", ms: 2000 },
               { step: "npm ci", ms: 31_000 },
               { step: "aula check", ms: 6000 },
-              { step: "narration", ms: 5000 },
               { step: "aula build", ms: 4000 },
+              { step: "narration", ms: 5000 },
+              { step: "aula mix", ms: 2000 },
             ],
   };
 };

@@ -8,7 +8,7 @@
 // loads only what changed). An error of the build stops its worker: the pool gives it to the page's
 // error handler (crash.ts), with its stack.
 
-import type { BuildLike, BuildWatcher, BuiltChapter, Place, Tuning } from "aula-project";
+import type { BuildLike, BuildWatcher, BuiltChapter, Place, SoundPiece, Tuning } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 
 import type { FilesLike } from "../capabilities.ts";
@@ -73,6 +73,8 @@ export function buildClient(
   let watch = 0;
   let watcher: BuildWatcher | null | undefined = null;
   let chapters: (BuiltChapter | undefined | null)[] = [];
+  /** The pieces of the final sound of a prebuilt voice, by their index. */
+  let pieces = new Map<number, SoundPiece>();
   /** The requests of stills that wait for their answer, by their id. */
   let stilling = 0;
   const stilled = new Map<number, (stills: ChapterStills | null | undefined) => void>();
@@ -112,8 +114,14 @@ export function buildClient(
         sound: sound === "kept" ? old?.sound : sound,
       };
     }
+    const heard = message.pieces?.map((piece) => {
+      const known = typeof piece === "number" ? pieces.get(piece) : piece;
+      if (!known) throw new Error(`the build kept piece ${String(piece)} of the sound, and the page has none`);
+      return known;
+    });
+    pieces = new Map(heard?.map((piece) => [piece.index, piece]));
     // Timing warnings are not on the page: `aula check` and `aula preview` print them.
-    watcher.changed({ ...message.state, warnings: [], chapters: [...chapters] });
+    watcher.changed({ ...message.state, warnings: [], chapters: [...chapters], pieces: heard });
   };
 
   worker.addEventListener("message", (event) => {
@@ -155,6 +163,7 @@ export function buildClient(
         watch++;
         watcher = watching;
         chapters = [];
+        pieces = new Map();
         post({ kind: "watch", watch, name }, []);
       },
       seek: (name, place) => {

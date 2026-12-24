@@ -1,6 +1,9 @@
 // What the page sends to the processor of the sound (worklet.ts, #851): the audio of each chapter
 // of the build, and the limit (the end of the ready part).
 //
+// With a prebuilt voice, each piece of the final sound (`BuildState.pieces`) goes as a chapter here: the processor adds
+// sounds, and it knows no chapter.
+//
 // The audio of a chapter is the engine's mix (crates/aula-stage/src/mix.rs). When a cue is
 // spoken, the build gives a new mix of its chapter: the same samples up to the place of the new
 // sound. The page sends only the samples from the first one that differs on. The processor never
@@ -24,15 +27,32 @@ import type { BuiltChapter } from "aula-project";
 import type { AudioLike } from "./capabilities.ts";
 import type { Patch } from "./worklet.ts";
 
-/** A chapter that the processor has: the build's chapter, and its first sample on the video. */
-interface Sent {
-  source: BuiltChapter;
+/** A sound of the build: the audio of a chapter, or a piece of the final sound of a prebuilt voice. Its first sample is
+ * sample `start` of the video. */
+export interface Sound {
   start: number;
+  samples: Float32Array<ArrayBuffer>;
 }
 
-/** A chapter that the processor must have: one with audio. */
-interface Wanted extends Sent {
-  samples: Float32Array<ArrayBuffer>;
+/** The sounds of `chapters` (the build's chapters, by index), each from its sample `starts[index]` of the sound
+ * (`BuildState.soundStarts`), for a player at `rate` samples a second. */
+export function chapterSounds(
+  starts: readonly number[],
+  chapters: readonly (BuiltChapter | undefined | null)[],
+  rate: number,
+): Map<number, Sound> {
+  const sounds = new Map<number, Sound>();
+  for (const [index, source] of chapters.entries()) {
+    const samples = source?.sound;
+    if (!source || !samples) continue;
+    if (source.soundRate !== rate) {
+      throw new Error(
+        `The sound of chapter ${String(index + 1)} has ${String(source.soundRate)} samples a second, and the player plays ${String(rate)}.`,
+      );
+    }
+    sounds.set(index, { samples, start: starts[index] ?? 0 });
+  }
+  return sounds;
 }
 
 /** The samples of `now` (the sound of a chapter) that differ from the samples of `old` (the sound
@@ -50,17 +70,10 @@ function changed(old: Float32Array, now: Float32Array): { from: number; to: numb
 
 /** The feed of the processor. */
 export interface Feed {
-  /** Sends what changed: the audio of `loaded` (the build's chapters, by index), each from its
-   * sample `starts[index]` of the sound (`BuildState.soundStarts`), at speed `speed` (the speed of
+  /** Sends what changed: the sounds of the build, by index, at speed `speed` (the speed of
    * the build's state), and the limit `limit` (video seconds). `from` is the position: a change
    * between it and the limit that the processor has starts a new generation. */
-  sync(
-    starts: readonly number[],
-    loaded: readonly (BuiltChapter | undefined | null)[],
-    speed: number,
-    from: number,
-    limit: number,
-  ): void;
+  sync(wanted: ReadonlyMap<number, Sound>, speed: number, from: number, limit: number): void;
   /** The timeline moved by `by` seconds at the position: the next sync starts a new generation,
    * whose position is `by` seconds after the position of the generation before it. */
   shift(by: number): void;
@@ -75,7 +88,7 @@ export function feed(audio: AudioLike): Feed {
   let generation = 0;
   /** The sum of the shifts up to each generation. */
   const shifts = new Map<number, number>([[0, 0]]);
-  let sent = new Map<number, Sent>();
+  let sent: ReadonlyMap<number, Sound> = new Map();
   /** The speed of the generation that the processor has. */
   let pace = 1;
   /** The shift of the next generation, and whether the next sync must start one. */
@@ -85,29 +98,16 @@ export function feed(audio: AudioLike): Feed {
   let limit = 0;
   const total = (at: number): number => shifts.get(at) ?? 0;
   return {
-    sync: (starts, loaded, speed, from, next) => {
-      const wanted = new Map<number, Wanted>();
+    sync: (wanted, speed, from, next) => {
       // The processor plays the samples as they are: the build mixed them at the rate of the sound.
       const rate = audio.rate();
-      for (const [index, source] of loaded.entries()) {
-        const samples = source?.sound;
-        if (!source || !samples) continue;
-        if (source.soundRate !== rate) {
-          throw new Error(
-            `The sound of chapter ${String(index + 1)} has ${String(source.soundRate)} samples a second, and the player plays ${String(rate)}.`,
-          );
-        }
-        wanted.set(index, { source, samples, start: starts[index] ?? 0 });
-      }
       let renew = fresh || shift !== 0 || speed !== pace;
       const patches: { index: number; from: number }[] = [];
       for (const [index, want] of wanted) {
         const old = sent.get(index);
         if (old && old.start !== want.start) renew = true;
-        if (old?.source.sound === want.samples) continue;
-        const region = old?.source.sound
-          ? changed(old.source.sound, want.samples)
-          : { from: 0, to: want.samples.length };
+        if (old?.samples === want.samples) continue;
+        const region = old ? changed(old.samples, want.samples) : { from: 0, to: want.samples.length };
         if (region.from === region.to) continue;
         const start = ((want.start + region.from) * speed) / rate;
         const end = ((want.start + region.to) * speed) / rate;
@@ -143,7 +143,7 @@ export function feed(audio: AudioLike): Feed {
           chapters.map((c) => c.samples.buffer),
         );
       }
-      sent = new Map([...wanted].map(([index, { source, start }]) => [index, { source, start }]));
+      sent = wanted;
       limit = next;
     },
     shift: (by) => {

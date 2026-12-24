@@ -11,7 +11,7 @@ A voice has one id, no matter who speaks it: the browser, `aula export` or an in
 | `<speaker>` | The last part of the id. It names the voice in its family. | `zoey` |
 | `<language>` | The language of an install: the setting `language` of `aula-cloud.jsonc`. | `en` |
 | narrator | The voice that a video plays when it starts: `theme.narration.narrator`. | `phonon/zoey` |
-| prebuilt voices | The voices whose audio a host, or `aula build --prebuilt`, makes before a person watches: `theme.narration.prebuiltVoices`. | `["phonon/zoey", "aula/george"]` |
+| prebuilt voices | The voices whose final sound a host, or `aula build --prebuilt`, makes before a person watches: `theme.narration.prebuiltVoices`. | `["phonon/zoey", "aula/george"]` |
 | cloud voice | A voice that an install of aula-cloud makes: its build makes the finished audio of each sentence of a video in this voice. | `phonon/zoey` |
 | live voice | A voice that the engine of aula speaks, on the computer of the viewer or of the author. | `phonon/maeve` |
 

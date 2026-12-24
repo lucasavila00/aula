@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 
 import { expect, type Frame, type Page, test } from "@playwright/test";
 
-import { type HostData, MIX_FILE, type SiteMix } from "aula-engine/contract";
+import { type HostData, MIX_FILE, type SiteMix, type VideoTimes } from "aula-engine/contract";
 
 import type {
   ActivityProps,
@@ -26,7 +26,7 @@ import { clockOf } from "../../aula-cloud-client/src/clock.ts";
 import { pickSetting, press, twiceSpeed } from "../controls.ts";
 import { isG2pFile } from "../hosts.ts";
 import { playerChunk } from "../site-names.ts";
-import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
+import { fileHeaders, partOf, sendFile, siteServer } from "../site-server.ts";
 import { HOSTED_MIX, HOSTED_SITE } from "../sites.ts";
 
 // The web app and the card of aula-cloud when a file is missing (ADR 43). The server here is only
@@ -101,8 +101,12 @@ const mediaHeaders = (file: string) => ({
   "Cross-Origin-Resource-Policy": "cross-origin",
 });
 
-/** What the answer to the request of a final sound waits for, on a media origin that has them. */
-type Heard = () => Promise<void>;
+/** What the answer to the request of a part of a final sound waits for, on a media origin that has them. With `head`, its
+ * first bytes do not wait. */
+interface Heard {
+  head: number;
+  rest: (part: { file: string; first: number; last: number }) => Promise<void>;
+}
 
 /** A media origin that has the times of the videos, and no sound. */
 const NO_SOUND = null;
@@ -138,11 +142,23 @@ const mediaServer = async (app: () => string, has: Has, heard: Heard | null | un
     }
     if (path.startsWith("/aula-mix/")) {
       const name = path.slice("/aula-mix/".length);
-      const isTimes = name === times;
-      const found = isTimes || (heard != null && existsSync(join(HOSTED_MIX, name)));
-      void (isTimes || heard == null ? Promise.resolve() : heard()).then(() => {
-        response.writeHead(found ? 200 : 404, mediaHeaders(path));
-        response.end(found ? readFileSync(join(HOSTED_MIX, name)) : null);
+      const file = join(HOSTED_MIX, name);
+      if (name === times) {
+        response.writeHead(200, mediaHeaders(path));
+        response.end(readFileSync(file));
+        return true;
+      }
+      // The player asks for a sound in parts.
+      const part = heard == null || !existsSync(file) ? null : partOf(request, file);
+      if (heard == null || part == null) {
+        response.writeHead(404, mediaHeaders(path));
+        response.end();
+        return true;
+      }
+      response.writeHead(206, { ...mediaHeaders(path), ...part.headers });
+      if (heard.head > 0) response.write(part.bytes.subarray(0, heard.head));
+      void heard.rest({ file: name, first: part.first, last: part.last }).then(() => {
+        response.end(part.bytes.subarray(heard.head));
       });
       return true;
     }
@@ -590,19 +606,22 @@ test("with a prebuilt voice, each setting of the player uses the sounds that the
   await using media = await mediaServer(
     () => "http://localhost",
     () => true,
-    () => {
-      asked += 1;
-      return Promise.resolve();
+    {
+      head: 0,
+      rest: () => {
+        asked += 1;
+        return Promise.resolve();
+      },
     },
   );
   await page.goto(`${media.url}${VIDEO}/`);
   const main = page.locator("main");
   const done = () => expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await done();
-  // One request for each chapter that the build of the page makes.
+  // One request for each 10 seconds of the first minute, and one more where a chapter ends.
   const before = asked;
   expect(before).toBeGreaterThan(0);
-  expect(before).toBeLessThanOrEqual(await page.locator(".chapters li").count());
+  expect(before).toBeLessThan(12);
 
   await twiceSpeed(page);
   await pickSetting(page, [/^Captions/], "Large");
@@ -615,6 +634,46 @@ test("with a prebuilt voice, each setting of the player uses the sounds that the
   expect(asked).toBe(before);
 });
 
+test("the player starts with the first seconds of an answer, and a seek asks for the sound there first", async ({
+  page,
+}) => {
+  const mix: SiteMix = JSON.parse(readFileSync(join(HOSTED_MIX, MIX_FILE), "utf8"));
+  const times: VideoTimes = JSON.parse(readFileSync(join(HOSTED_MIX, mix.videos[VIDEO]?.[PREBUILT] ?? ""), "utf8"));
+  const asked: Parameters<Heard["rest"]>[0][] = [];
+  // Each answer has its first 2.5 seconds, and never ends.
+  await using media = await mediaServer(
+    () => "http://localhost",
+    () => true,
+    {
+      head: 2.5 * 48_000,
+      rest: (part) => {
+        asked.push(part);
+        return new Promise(() => {});
+      },
+    },
+  );
+  await page.goto(`${media.url}${VIDEO}/`);
+  const main = page.locator("main");
+  await press(page.getByRole("button", { name: "Play" }).first());
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+
+  // The middle of the last chapter that is longer than 20 seconds.
+  const lengths = times.chapters.map(({ timeline }) => timeline.samples / 24_000);
+  const chapter = lengths.findLastIndex((seconds) => seconds > 20);
+  expect(chapter).toBeGreaterThan(0);
+  const inside = (lengths[chapter] ?? 0) / 2;
+  const before = asked.length;
+  const start = lengths.slice(0, chapter).reduce((sum, seconds) => sum + seconds, 0);
+  await page.getByRole("slider", { name: "Seek" }).fill(String(start + inside));
+  await expect.poll(() => asked.length).toBeGreaterThan(before);
+  const first = asked[before];
+  expect(first?.file).toBe(times.chapters[chapter]?.sound);
+  expect(first?.first).toBeLessThanOrEqual(inside * 48_000);
+  expect(first?.last).toBeGreaterThan(inside * 48_000);
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  for (const { first, last } of asked) expect(last - first + 1).toBeLessThanOrEqual(480_000);
+});
+
 test("a jump to a comment before the narration is there stays at its sentence when the narration comes", async ({
   page,
 }) => {
@@ -625,7 +684,7 @@ test("a jump to a comment before the narration is there stays at its sentence wh
   await using media = await mediaServer(
     () => appUrl,
     () => true,
-    () => narration.promise,
+    { head: 0, rest: () => narration.promise },
   );
   // The sentences of the second chapter of the video. The comment is on the last one.
   const chapter = "a-steady-pace";
@@ -943,9 +1002,12 @@ test("the card: a video plays its final sounds, and its player asks for no G2P, 
       asked.push(path);
       return true;
     },
-    () => {
-      sounds += 1;
-      return Promise.resolve();
+    {
+      head: 0,
+      rest: () => {
+        sounds += 1;
+        return Promise.resolve();
+      },
     },
   );
   const { card } = await openChat(page, media.url, () => watched(media.url));

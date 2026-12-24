@@ -7,7 +7,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import { type Diagnostic, getEngine, type RunStorageCapability } from "aula-engine";
-import type { BuildState, BuiltChapter, Place, SiteBundles, Tuning } from "aula-project";
+import type { BuildState, BuiltChapter, Place, SiteBundles, SoundPiece, Tuning } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 
 /** A diagnostic with its text, as `renderDiagnostics` of `aula-engine` writes it. The text
@@ -113,10 +113,10 @@ export interface ChapterSlidesMeta {
   textKeys: (string | null | undefined)[];
 }
 
-/** The state of a build without its chapters (they come apart, only when they change) and without
+/** The state of a build without its chapters and its pieces (they come apart, only when they change) and without
  * its timing warnings (`aula check` and `aula preview` print those; the player does not show them).
  * Its `errors` are the worker's `shown` diagnostics, with their texts. */
-type StateMessage = Omit<BuildState, "chapters" | "warnings" | "errors"> & { errors: ShownDiagnostic[] };
+type StateMessage = Omit<BuildState, "chapters" | "pieces" | "warnings" | "errors"> & { errors: ShownDiagnostic[] };
 
 /** A new state of a chapter as it goes to the page: its scene when it is new, and its audio when it
  * is new. The page keeps the rest. */
@@ -141,6 +141,9 @@ export type FromBuild =
       watch: number;
       state: StateMessage;
       count: number;
+      /** The pieces of the final sound of a prebuilt voice, in order: a new one (transferred), or the index of one that
+       * the page has. Null for a voice that speaks in the browser. */
+      pieces: (SoundPiece | number)[] | null | undefined;
       chapters: [number, ChapterMessage | undefined | null][];
     }
   | { kind: "files"; id: number; question: FilesQuestion }

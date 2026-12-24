@@ -24,15 +24,26 @@ export const fileHeaders = (file: string): Record<string, string> => ({
   "Cross-Origin-Resource-Policy": "same-origin",
 });
 
-/** Answers `response` with the file `file`, or with 404 when it is not a file. */
+/** The part of `file` that the header `Range` of `request` asks for (`bytes=<first>-<last>`). Null with no such header. */
+export function partOf(request: IncomingMessage, file: string) {
+  const range = /^bytes=(\d+)-(\d+)$/.exec(request.headers.range ?? "");
+  if (range == null) return null;
+  const bytes = readFileSync(file);
+  const [first, last] = [Number(range[1]), Math.min(Number(range[2]), bytes.length - 1)];
+  const headers = { "Content-Range": `bytes ${String(first)}-${String(last)}/${String(bytes.length)}` };
+  return { first, last, headers, bytes: bytes.subarray(first, last + 1) };
+}
+
+/** Answers `response` with the file `file` or the part that its request asks for, or with 404 when it is not a file. */
 export function sendFile(response: ServerResponse, file: string): void {
   if (!existsSync(file) || !statSync(file).isFile()) {
     response.writeHead(404);
     response.end();
     return;
   }
-  response.writeHead(200, fileHeaders(file));
-  response.end(readFileSync(file));
+  const part = partOf(response.req, file);
+  response.writeHead(part == null ? 200 : 206, { ...fileHeaders(file), ...part?.headers });
+  response.end(part?.bytes ?? readFileSync(file));
 }
 
 /** A server of the site in `folder` on a free port. `answer` answers a path (decoded, from `/`)

@@ -8,7 +8,8 @@
 //
 // The test runs both on fixtures of this repository, with the music on, a fake narrator and fake
 // stems, and compares the audio of each chapter, bit for bit. A prebuilt voice plays the file of the mix (`aula mix`) in
-// place of a mix of the web app: the same audio, rounded to 16 bits, with no request of a sentence or of a stem. The chapters of the fixtures are
+// place of a mix of the web app: the same audio, rounded to 16 bits, from parts of the files, with no request of a sentence
+// or of a stem. The chapters of the fixtures are
 // chapters of each set of the arc of the instruments (#1381), so the two paths mix the arc the
 // same way.
 
@@ -31,8 +32,8 @@ import {
 } from "aula-engine";
 import type { ChapterTimes, VideoTimes } from "aula-engine/contract";
 import { cueSentences, narrateScript } from "aula-voice";
-import { loadMusicBed } from "aula-music";
-import { expect, test } from "vitest";
+import { joinChapters, loadMusicBed } from "aula-music";
+import { expect, test, vi } from "vitest";
 
 import { texts, exportAudio } from "aula-video";
 import type { FsCapability } from "aula-voice/program";
@@ -103,27 +104,23 @@ const stems = trackOf("major-125").instruments.map((_, i) =>
 );
 
 /** The audio of each chapter in the web app: the build of the video, with a seek to each chapter,
- * until every cue of the chapter is spoken. With `prebuilt`, the voice is prebuilt. */
-async function webAudio(
-  project: Parameters<typeof localProject>[1],
-  files: Host,
-  prebuilt: Prebuilt | null | undefined,
-): Promise<Float32Array[]> {
+ * until every cue of the chapter is spoken. */
+async function webAudio(project: Parameters<typeof localProject>[1], files: Host): Promise<Float32Array[]> {
   const local = localProject(capabilities, project, files);
   const built = videoBuild(
     Capabilities.create<AssetsCapability | RunStorageCapability | ClockCapability | TexCapability | VoiceCapability>({
       ...tested,
       clock: fakeClock(() => 0),
       voice: {
-        read: prebuilt == null ? unread : (name) => Promise.resolve(prebuilt.files.get(name)),
-        times: prebuilt == null ? unread : () => Promise.resolve(prebuilt.times),
-        speak: prebuilt == null ? (sentence) => Promise.resolve(speak(sentence)) : unread,
+        read: unread,
+        times: unread,
+        speak: (sentence) => Promise.resolve(speak(sentence)),
         workers: () => 1,
       },
     }),
-    { picked: null, ...(prebuilt == null ? {} : { prebuiltVoices: [local.narrator] }) },
+    { picked: null },
     () => Promise.resolve(listedOf([local])),
-    prebuilt == null ? () => Promise.resolve({ _tag: "Right", right: stems }) : unread,
+    () => Promise.resolve({ _tag: "Right", right: stems }),
   );
   built.rate(24_000);
   const audio: Float32Array[] = [];
@@ -149,6 +146,70 @@ async function webAudio(
   }
   expect(audio.filter(Boolean)).toHaveLength(count);
   return audio;
+}
+
+/** The audio of the video in the web app with the prebuilt voice `prebuilt`: the pieces of the build, with a seek to each
+ * 50 seconds. Each request has at most 10 seconds, and the answers are the bytes of the files. */
+async function savedAudio(
+  project: Parameters<typeof localProject>[1],
+  files: Host,
+  prebuilt: Prebuilt,
+): Promise<Float32Array> {
+  const local = localProject(capabilities, project, files);
+  /** The bytes that the build asked for, of each file. */
+  const got = new Map([...prebuilt.files].map(([name, bytes]) => [name, new Uint8Array(bytes.length)]));
+  const built = videoBuild(
+    Capabilities.create<AssetsCapability | RunStorageCapability | ClockCapability | TexCapability | VoiceCapability>({
+      ...tested,
+      clock: fakeClock(() => 0),
+      voice: {
+        read: (_voice, { name, first, last }, _signal, take) => {
+          expect(last - first + 1).toBeLessThanOrEqual(480_000);
+          const bytes = prebuilt.files.get(name)?.slice(first, last + 1) ?? new Uint8Array();
+          got.get(name)?.set(bytes, first);
+          take(bytes.slice(0, 100_001));
+          take(bytes.slice(100_001));
+          return Promise.resolve();
+        },
+        times: () => Promise.resolve(prebuilt.times),
+        speak: unread,
+        workers: () => 1,
+      },
+    }),
+    { picked: null, prebuiltVoices: [local.narrator] },
+    () => Promise.resolve(listedOf([local])),
+    unread,
+  );
+  built.rate(RATE);
+  const pieces = new Map<number, Float32Array>();
+  /** The end of the last piece, in seconds of the video. */
+  let heard = 0;
+  built.build.watch(local.id, {
+    changed: (state) => {
+      for (const { index, samples, part } of state.pieces ?? []) {
+        pieces.set(index, samples);
+        heard = Math.max(heard, part.end);
+      }
+    },
+  });
+  // The player keeps 60 seconds after its position.
+  let start = 0;
+  for (const [chapter, { timeline }] of prebuilt.times.chapters.entries()) {
+    const length = timeline.samples / RATE;
+    for (let seconds = 0; seconds < length; seconds += 50) {
+      built.build.seek(local.id, { chapter, seconds });
+      const end = start + Math.min(seconds + 50, length);
+      await vi.waitFor(() => {
+        expect(heard).toBeGreaterThan(end - 0.001);
+      }, 60_000);
+    }
+    start += length;
+  }
+  built.stop();
+  for (const [name, bytes] of prebuilt.files)
+    expect(Buffer.from(bytes).equals(got.get(name) ?? Buffer.of())).toBe(true);
+  const ordered = [...pieces].toSorted(([a], [b]) => a - b).map(([, samples]) => Buffer.from(samples.buffer));
+  return new Float32Array(Uint8Array.from(Buffer.concat(ordered)).buffer);
 }
 
 /** The audio of each chapter of `aula export`, and the files of a prebuilt voice from it. */
@@ -177,6 +238,7 @@ async function exportedAudio(
     const sentences = (script[index] ?? []).flatMap((cue) => cueSentences(capabilities, cue).map(speak));
     return {
       sound: name,
+      tail: bytes.length / 2 - timeline.samples,
       sentences: sentences.map(({ samples, words }) => ({ samples: samples.length, words: [...words] })),
       timeline,
     };
@@ -228,9 +290,9 @@ test.each(FIXTURES)(
       ...(chapters == null ? {} : { chapters: loaded.project.chapters.slice(0, chapters) }),
       music: { seed: "parity", track: "major-125" as const },
     };
-    const web = await webAudio(project, loaded.host, null);
+    const web = await webAudio(project, loaded.host);
     const { exported, prebuilt } = await exportedAudio(project, loaded.host);
-    const saved = await webAudio(project, loaded.host, prebuilt);
+    const saved = await savedAudio(project, loaded.host, prebuilt);
     expect(web).toHaveLength(exported.length);
     exported.forEach((samples, i) => {
       const other = web[i];
@@ -238,12 +300,17 @@ test.each(FIXTURES)(
       // The same bits: no sample differs.
       const differs = samples.findIndex((x, n) => !Object.is(x, other?.[n]));
       expect(differs, `chapter ${String(i)}`).toBe(-1);
-      // The saved sound has the same samples, rounded to 16 bits.
-      const rounded = other?.map((x) => Math.fround(roundAway(Math.min(1, Math.max(-1, x)) * 32_767) / 32_767));
-      expect(saved[i]?.length, `the saved chapter ${String(i)}`).toBe(samples.length);
-      const off = saved[i]?.findIndex((x, n) => x !== rounded?.[n]);
-      expect(off, `the saved chapter ${String(i)}`).toBe(-1);
     });
+    // The saved sound is the sum of the same chapters, rounded to 16 bits: each tail is in the start of the next chapter.
+    const parts = prebuilt.times.chapters.map(({ timeline }, i) => ({
+      samples: (exported[i] ?? new Float32Array()).map(
+        (x) => roundAway(Math.min(1, Math.max(-1, x)) * 32_767) / 32_767,
+      ),
+      length: timeline.samples,
+    }));
+    const whole = joinChapters(capabilities, parts);
+    expect(saved.length).toBe(whole.length);
+    expect(saved.findIndex((x, n) => x !== whole[n])).toBe(-1);
     // The compared chapters are chapters of each set of the arc.
     expect([...new Set(exported.map((_, i) => setOf(i, exported.length)))].toSorted()).toEqual(want);
   },

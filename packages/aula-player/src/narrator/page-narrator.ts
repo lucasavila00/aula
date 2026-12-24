@@ -3,7 +3,7 @@
 // own with Phonon's thread build (`speech-threads`), so it plays sooner; the other sentences run on the
 // pool with the one-thread build. A page that is not cross-origin isolated after its one isolation reload
 // shows the error screen and plays nothing (#1315); there is no fallback voice. The final sound of a chapter by a prebuilt
-// voice is a file of the host or of the site, and so are the times of a video by the voice: the page reads them, with no
+// voice is a file of the host or of the site, which the page reads in parts, and so are the times of a video by the voice: the page reads them, with no
 // worker. The player lite (the card of aula-cloud) plays only prebuilt voices.
 
 import type { Capabilities } from "@beff/diy";
@@ -60,8 +60,29 @@ function pageNarrator(capabilities: PoolCapabilities): PageVoice {
   /** The data of the prebuilt page. */
   const prebuilt = async (): Promise<PrebuiltSite> =>
     (await capabilities.files.files()?.prebuilt()) ?? fault("the page is not prebuilt", "report it");
-  /** The bytes of the file `name` of the folder of the final sounds. */
-  const mixFile = async (name: string): Promise<Uint8Array<ArrayBuffer>> => {
+  /** Reads a part of a final sound. The host answers a range with only these bytes: no other answer is taken, so a host
+   * that gives the full file is an error. */
+  const read: PageVoice["read"] = async ({ name, first, last }, signal, take) => {
+    const url = new URL(name, (await prebuilt()).mixFolder).href;
+    const headers = { Range: `bytes=${String(first)}-${String(last)}` };
+    const answer = await capabilities.http(url, { headers, signal });
+    if (answer.status !== 206 || answer.body == null) {
+      await answer.body?.cancel();
+      const status = `HTTP ${String(answer.status)}`;
+      const reason = answer.ok ? `${status}: the web host must answer range requests with 206` : status;
+      throw new FileError(url, new Error(reason));
+    }
+    let left = last - first + 1;
+    for (const reader = answer.body.getReader(); ;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      left -= value.length;
+      take(value);
+    }
+    if (left !== 0) throw new FileError(url, new Error(`the answer has not the bytes of the range ${headers.Range}`));
+  };
+  /** The bytes of the file `name` of the times of a video. */
+  const timesFile = async (name: string): Promise<Uint8Array<ArrayBuffer>> => {
     const url = new URL(name, (await prebuilt()).mixFolder).href;
     const file = await capabilities.http(url);
     // A new version of a static site does not have the files of the version before it (ADR 43).
@@ -69,10 +90,10 @@ function pageNarrator(capabilities: PoolCapabilities): PageVoice {
     return new Uint8Array(await file.arrayBuffer());
   };
   return {
-    read: mixFile,
+    read,
     times: async (video, voice) => {
       const { videos } = await prebuilt();
-      return mixFile(videos[video]?.times[voice] ?? fault(`no times of ${video} by ${voice}`, "report it"));
+      return timesFile(videos[video]?.times[voice] ?? fault(`no times of ${video} by ${voice}`, "report it"));
     },
     speak: async (sentence, language, id, signal) => {
       if (capabilities.page.player === "lite") throw new Error(`${id} is not a prebuilt voice`);

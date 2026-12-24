@@ -2,7 +2,7 @@
 
 The web app builds and plays the videos of a repository in the browser. For the viewer, refer to [Watch and change](https://lucasavila00.github.io/aula/docs/watch/).
 
-`aula build <out>` writes the app and the videos as static files ([A site](#a-site)). Any static file server serves them, on a computer or on a host. The page narrates in the browser, or plays the speech that `aula build --prebuilt` put in the site.
+`aula build <out>` writes the app and the videos as static files ([A site](#a-site)). Any static file server serves them, on a computer or on a host. The page narrates in the browser, or plays the final sound that `aula build --prebuilt` put in the site. The host of a site of `--prebuilt` must answer range requests (`206`).
 
 ## The page
 
@@ -87,7 +87,7 @@ The page and the bars around the picture have the same colours for each video.
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `aula-npm/`                                                                  | The player: its scripts and data in `assets/`, `lite-<hash>.html` and the license texts (`third-party-licenses-<hash>.md` and the folder `third-party-licenses/`). The same files for each repository. |
 | `aula-cdn/<key>`                                                             | A copy of a CDN file. Only with `--copy-cdn`. The path is the key of aula's CDN: `<prefix><name>-<hash>.<ext>`.                                                                                        |
-| `aula-speech/<hash>`                                                         | The speech of one sentence by one voice. Only with `--prebuilt`.                                                                                                                                       |
+| `aula-mix/<hash>` | The final sound of one chapter by one voice, or the times of one video. Only with `--prebuilt`. |
 | `isolation-<hash>.js`, the pages, `site-<hash>.json`, `<video>/`, `llms.txt` | Always.                                                                                                                                                                                                |
 
 A `<hash>` is of the content of its file: new content has a new name, and the content of a name never changes. Only the pages and `llms.txt` have a fixed name.
@@ -137,5 +137,5 @@ The weight file of the narrator's aula voice (aula-voice, about 20 MB, Apache-2.
 - The page of a plain `aula build` downloads them from aula's CDN.
 - `aula build --copy-cdn` copies them into `aula-cdn/<key>`: the default aula voice of the repository's language, the voices in `bundle.voices` of `aula.json` (including their aula voices), the files of the G2P of the language, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the command, but not with `--prebuilt`.
 - The page keeps each file in Cache Storage and checks its SHA-256. A page that is not a secure context (http on a LAN address) has no Cache Storage and does not check the SHA-256.
-- Only a page that speaks downloads the G2P of the language and the weight file. The G2P loads when the voice first speaks. A page of `aula build --prebuilt` has the speech, and downloads none of the two. A failed download stops the app. There is no fallback voice.
+- Only a page that speaks downloads the G2P of the language and the weight file. The G2P loads when the voice first speaks. A page of `aula build --prebuilt` has the final sound, and downloads none of the two, and no stem. A failed download stops the app. There is no fallback voice.
 - A page loads MathJax (1.7 MB, in the files of the player) only for a video or a thumbnail with a formula (`m.MathTex`, `m.Tex` and what uses them). `aula build` runs each chapter and thumbnail to find the formulas.
