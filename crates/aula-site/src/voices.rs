@@ -1,5 +1,5 @@
 // Written by packages/dev-scripts/phonon-voices.ts from the pinned catalogue. Do not edit, except a cache number.
-//! The one registry of the narration languages and of the voices: the ids, the tags and the
+//! The one registry of the narration languages and of the voices: the tags and the
 //! locales of the languages, the default voice of each language, the files of the Phonon models,
 //! and the facts and the files of each voice. The rules that read it are in
 //! [`crate::catalog`].
@@ -28,7 +28,6 @@ pub enum NarrationLanguage {
 pub(crate) const LANGUAGES: [Language; 3] = [
     Language {
         language: NarrationLanguage::En,
-        id: "en",
         tag: "en",
         subtitle: "eng",
         locales: &["en-GB", "en-US"],
@@ -36,7 +35,6 @@ pub(crate) const LANGUAGES: [Language; 3] = [
     },
     Language {
         language: NarrationLanguage::PtBr,
-        id: "pt-br",
         tag: "pt-BR",
         subtitle: "por",
         locales: &["pt-BR"],
@@ -44,7 +42,6 @@ pub(crate) const LANGUAGES: [Language; 3] = [
     },
     Language {
         language: NarrationLanguage::Es,
-        id: "es",
         tag: "es",
         subtitle: "spa",
         locales: &["es-419", "es-MX", "es-ES"],

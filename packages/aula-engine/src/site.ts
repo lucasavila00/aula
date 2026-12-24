@@ -2,7 +2,7 @@
 // a page's HTML that holds its `PageData`, the site list (`site-<hash>.json`, #1314), and the
 // shapes of the list that `aula build` writes.
 
-import type { SiteList, SiteListSeries, SiteListVideo } from "./generated/interfaces/aula-engine-site.js";
+import type { SiteList, SiteListSeries, SiteListVideo } from "./generated/site.ts";
 
 /** The id of the element of a page's HTML that holds its `PageData` as JSON:
  * `<script id="aula-page" type="application/json">`. `aula build` writes it. */

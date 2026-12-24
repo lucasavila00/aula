@@ -8,7 +8,15 @@ export const video = (
   id: string,
   title: string,
   more?: Partial<Pick<Video, "chapters" | "description">> | null | undefined,
-): Video => ({ id, title, description: null, chapters: 2, ...more });
+): Video => ({
+  id,
+  title,
+  description: null,
+  chapters: 2,
+  bundle: `${id}/`,
+  manifest: "aula-bundle-0a1b2c3d.json",
+  ...more,
+});
 
 /** The series `id` titled `title`, with `videos`. */
 export const series = (

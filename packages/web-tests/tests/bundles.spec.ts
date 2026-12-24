@@ -41,7 +41,8 @@ test("a copy of the bundle folder of a video at another depth plays, with the sa
   await cp(join(FIXTURES_SITE, VIDEO), copy.path, { recursive: true });
   const { name, list } = fixtureSiteList();
   // The site list names the copy as the bundle folder of the video. No file of the copy changes.
-  for (const video of list.paths.videos) if (video.id === VIDEO) video.bundle = MOVED.slice(1);
+  for (const video of list.series.flatMap((series) => series.videos))
+    if (video.id === VIDEO) video.bundle = MOVED.slice(1);
   const asked: string[] = [];
   await using site = await siteServer(FIXTURES_SITE, (path, response) => {
     asked.push(path);

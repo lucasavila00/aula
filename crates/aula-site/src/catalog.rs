@@ -37,7 +37,7 @@ pub fn frame_seconds() -> f64 {
 pub const SENTENCE_WORDS: usize = 22;
 
 /// The family of a voice: the group of models that makes its sound, and the first part of its id.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum Family {
     /// aula-voice, which the engine runs: it reads phonemes.
@@ -47,7 +47,7 @@ pub enum Family {
 }
 
 /// How an install of aula-cloud makes the speech of a voice.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum Prepare {
     /// `aula narrate` speaks it with the engine. It needs no speech server.
@@ -58,7 +58,7 @@ pub enum Prepare {
 }
 
 /// The gender of a voice, for the dialog of the voices.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum Gender {
     /// A female voice.
@@ -78,7 +78,7 @@ pub fn pinned_file(pin: &Pin) -> PinnedFile {
     }
 }
 
-/// A narration language: its enum value, its id (the case of the WIT enum), its tag (BCP 47, as
+/// A narration language: its enum value, its tag (BCP 47, as
 /// `aula.json` gives it), the ISO 639-2 code of its subtitle track in an MP4, the locales of the
 /// voices that speak it (in the order of the dialog of the voices), and the id of its default
 /// voice.
@@ -86,8 +86,6 @@ pub fn pinned_file(pin: &Pin) -> PinnedFile {
 pub struct Language {
     /// The language.
     pub language: NarrationLanguage,
-    /// The case of the WIT enum `narration-language`.
-    pub id: &'static str,
     /// The tag of `aula.json`.
     pub tag: &'static str,
     /// The ISO 639-2 code of the subtitle track: `eng`, `por` or `spa`.
@@ -99,8 +97,7 @@ pub struct Language {
 }
 
 /// A voice (`docs/contracts/voices.md`).
-#[derive(Clone, Copy, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug)]
 pub struct Voice {
     /// `<family>/<speaker>`. It never changes, and it says nothing of who speaks the voice.
     pub id: &'static str,
@@ -120,7 +117,6 @@ pub struct Voice {
     /// file of an aula voice, or the weights, the tokenizer and the config of the model of a Phonon
     /// voice, then its own file. Empty: the engine does not speak it, and only a host that prepared
     /// it plays it.
-    #[serde(skip)]
     pub files: &'static [Pin],
     /// How an install prepares it. None: no install prepares it.
     pub prepare: Option<Prepare>,

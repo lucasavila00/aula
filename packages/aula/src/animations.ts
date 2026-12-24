@@ -961,7 +961,7 @@ function letterTime(text: Mobject, timePerChar: number): number {
   if (withPoints(text).length === 0) {
     return wrong("AddTextLetterByLetter", "the text has no letters", "give a Text with characters");
   }
-  return Math.max(currentEngine().site.catalog().frameSeconds, timePerChar) * text.submobjects.length;
+  return Math.max(currentEngine().catalog.frameSeconds, timePerChar) * text.submobjects.length;
 }
 
 /** Shows the letters of a text one at a time (Manim `AddTextLetterByLetter`; rate `linear`,

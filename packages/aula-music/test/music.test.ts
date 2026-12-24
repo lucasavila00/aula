@@ -10,7 +10,7 @@ import { getEngine, type DrawnTimeline, type Narration, type ScriptCue } from "a
 import { pageEngine } from "aula-engine/test";
 
 const tested = await pageEngine();
-const catalog = getEngine(tested).site.catalog();
+const catalog = getEngine(tested).catalog;
 const RATE = catalog.sampleRate;
 const MIX = catalog.mix;
 

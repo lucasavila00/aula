@@ -1,7 +1,7 @@
 // The data of the page (`PageData` of crates/aula-site): `aula build` writes it in the
 // page's HTML, in the element `PAGE_DATA_ID` of aula-engine. It names the site list, the weight
 // file of aula-voice in the language of the repository, the language and the voices of the site. The
-// page builds no path: it reads them here and in the site list (`SiteList.paths`).
+// page builds no path: it reads them here and in the site list (`SiteList`).
 //
 // The JSON of that element comes from the CLI, so it is data this build did not write: it is
 // parsed with `Parsers.PageData` of aula-engine, and a failure is one error of its failures.

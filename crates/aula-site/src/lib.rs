@@ -34,6 +34,7 @@ pub mod out;
 pub mod paths;
 pub mod render;
 pub mod repository;
+mod site_list;
 pub mod snapshot;
 pub mod stems;
 pub mod text_models;
@@ -48,6 +49,7 @@ pub use files::{
 };
 pub use out::SiteRemoval;
 use serde::Serialize;
+pub use site_list::{SiteList, narration_catalog};
 use ts_rs::TS;
 
 /// The folder of the copies of the CDN files in a site (`aula build --copy-cdn`). A copy is at
@@ -57,7 +59,7 @@ pub const SITE_CDN: &str = "aula-cdn/";
 /// A file that aula loads from a host, as it is pinned: its host (the base URL of its CDN folder
 /// on the host, which ends with `/`), its name on the host (with the hash of its content), its size
 /// and its SHA-256.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct PinnedFile {
     /// The base URL of its CDN folder on the host.
     pub host: String,
@@ -144,20 +146,11 @@ pub fn download_failure(url: &str, reason: &str) -> DownloadFailure {
     }
 }
 
-/// A video of a site: its id and the name of the manifest of its bundle.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SiteVideo {
-    /// The id of the video.
-    pub id: String,
-    /// The name of the manifest of its bundle, in the folder of the video.
-    pub manifest: String,
-}
-
 /// What a site is made with besides its videos: the ids of the
 /// series that have a page, the hosted files that the page can load, and whether the page loads
 /// them from the site (`aula-cdn/`) or from their hosts.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SiteOptions {
+pub(crate) struct SiteOptions {
     /// The ids of the series with a page of their own (in a library).
     pub series: Vec<String>,
     /// The hosted files that the page can load.
@@ -173,7 +166,7 @@ pub struct SiteOptions {
 /// the site's folder (`file`, the ids as written), and the site root from the folder of the
 /// file (`root`: `../` for each folder).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PagePath {
+pub(crate) struct PagePath {
     /// The URL from the site root.
     pub href: String,
     /// The path of the file from the site root.
@@ -182,36 +175,13 @@ pub struct PagePath {
     pub root: String,
 }
 
-/// The paths of a video: the page of each view, in the order of `View::ALL`, and the
-/// folder of its bundle.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct VideoPaths {
-    /// The id of the video.
-    pub id: String,
-    /// The page of each view.
-    pub views: Vec<PagePath>,
-    /// The URL of the folder of its bundle from the site root: `<id>/`, the id percent-encoded.
-    pub bundle: String,
-    /// The name of the manifest of its bundle, in that folder.
-    pub manifest: String,
-}
-
-/// The page of a series.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SeriesPaths {
-    /// The id of the series.
-    pub id: String,
-    /// Its page.
-    pub page: PagePath,
-}
-
 /// The paths of a site.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SitePaths {
+pub(crate) struct SitePaths {
     /// The page of each series.
-    pub series: Vec<SeriesPaths>,
-    /// The paths of each video.
-    pub videos: Vec<VideoPaths>,
+    pub series: Vec<PagePath>,
+    /// The page of each view of each video, in the order of `View::ALL`.
+    pub videos: Vec<Vec<PagePath>>,
     /// Each hosted file that the page can load, where it loads it from.
     pub hosted: Vec<HostedFile>,
 }
@@ -223,7 +193,7 @@ fn unreserved(byte: u8) -> bool {
 
 /// `text` percent-encoded as `encodeURIComponent` does: every UTF-8 byte that is not unreserved
 /// is `%XX`.
-pub fn encode_component(text: &str) -> String {
+fn encode_component(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for byte in text.bytes() {
         if unreserved(byte) {
@@ -246,22 +216,13 @@ fn page(id: &str, folder: &str) -> PagePath {
     }
 }
 
-/// The paths of the site of `videos`.
-pub fn site_paths(videos: &[SiteVideo], options: &SiteOptions) -> SitePaths {
+/// The paths of the site of the videos with the ids `videos`.
+pub(crate) fn site_paths(videos: &[String], options: &SiteOptions) -> SitePaths {
     SitePaths {
-        series: options
-            .series
-            .iter()
-            .map(|id| SeriesPaths { id: id.clone(), page: page(id, "") })
-            .collect(),
+        series: options.series.iter().map(|id| page(id, "")).collect(),
         videos: videos
             .iter()
-            .map(|video| VideoPaths {
-                id: video.id.clone(),
-                views: View::ALL.iter().map(|view| page(&video.id, view.folder())).collect(),
-                bundle: format!("{}/", encode_component(&video.id)),
-                manifest: video.manifest.clone(),
-            })
+            .map(|id| View::ALL.iter().map(|view| page(id, view.folder())).collect())
             .collect(),
         hosted: options
             .hosted
@@ -301,10 +262,6 @@ mod tests {
         PinnedFile { host: host.into(), name: name.into(), bytes: 3, sha256: "ab12".into() }
     }
 
-    fn video(id: &str) -> SiteVideo {
-        SiteVideo { id: id.into(), manifest: String::new() }
-    }
-
     #[test]
     fn an_id_with_a_space_and_a_hash_is_encoded_in_a_url_only() {
         let options = SiteOptions {
@@ -313,13 +270,13 @@ mod tests {
             local_assets: false,
             cloud: None,
         };
-        let paths = site_paths(&[video("next steps#2")], &options);
-        let views = &paths.videos[0].views;
+        let paths = site_paths(&["next steps#2".into()], &options);
+        let views = &paths.videos[0];
         assert_eq!(views[0].href, "next%20steps%232/");
         assert_eq!(views[0].file, "next steps#2/index.html");
         assert_eq!(views[1].href, "next%20steps%232/article/");
-        assert_eq!(paths.series[0].page.href, "a%20b%23c/");
-        assert_eq!(paths.series[0].page.file, "a b#c/index.html");
+        assert_eq!(paths.series[0].href, "a%20b%23c/");
+        assert_eq!(paths.series[0].file, "a b#c/index.html");
     }
 
     #[test]

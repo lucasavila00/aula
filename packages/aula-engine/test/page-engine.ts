@@ -14,7 +14,7 @@ import { Capabilities } from "@beff/diy";
 import type { BuildBuilt, MissingSpeech } from "../src/contract.ts";
 import { catalogVoice } from "../src/index.ts";
 import type { Assets, AssetsCapability } from "../src/files.ts";
-import type { PinnedFile } from "../src/generated/interfaces/aula-engine-site.js";
+import type { PinnedFile } from "../src/generated/site.ts";
 import { getEngine, getEngineMemoized, textEngine } from "../src/load.ts";
 import { memoryStorage, type RunStorageCapability } from "../src/run-storage.ts";
 import { importTex, type TexCapability } from "../src/tex.ts";
@@ -68,8 +68,8 @@ export async function pageEngine(): Promise<PageBag> {
 
 /** The speech of each sentence of a built site by the voice `voice`, as a host asks `aula narrate` for it. */
 export async function siteSpeech(voice: string, { cues, language }: BuildBuilt): Promise<MissingSpeech[]> {
-  const { site, tts } = getEngine(await pageEngine());
-  const { cache } = catalogVoice(site.catalog(), voice);
+  const { catalog, tts } = getEngine(await pageEngine());
+  const { cache } = catalogVoice(catalog, voice);
   const speech = cues
     .flatMap(({ sentences }) => sentences.map(({ plain, words }) => ({ plain, words: [...words] })))
     .map((sentence) => ({

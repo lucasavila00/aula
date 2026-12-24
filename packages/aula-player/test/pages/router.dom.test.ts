@@ -1,7 +1,7 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, expect, test } from "vitest";
 
-import { type PagePath, type SitePaths, VIEWS } from "aula-engine";
+import { VIEWS } from "aula-engine";
 import { seriesListing, video } from "../fixtures/listing.ts";
 import { type LoadedText, openPage, pageShell, shown as showSync, type TestPage } from "../fixtures/page.ts";
 import { placeOf, type ScrollPlatform, siteRouter } from "../../src/pages/router.tsx";
@@ -262,56 +262,14 @@ test("Back to the article restores a fractional scroll exactly (#1481), and a wh
   expect(fake.y).toBe(120);
 });
 
-/** A page of a site at `href` from its root, as the engine's `sitePaths` makes it. */
-const pagePath = (href: string, file: string, root: string): PagePath => ({ href, file, root });
-
 test("each page of the app on a site (the site paths that aula build writes) shows its video and its view, the page of a series its id; a path below a view is not found", async () => {
   const videos = [video("intro", "Intro"), video("rates", "Rates")];
-  // The paths of the site of a library with the series `basics` and these videos, as the engine
-  // makes them (`site.sitePaths`).
-  const paths: SitePaths = {
-    series: [{ id: "basics", page: pagePath("basics/", "basics/index.html", "../") }],
-    videos: [
-      {
-        id: "intro",
-        views: [
-          pagePath("intro/", "intro/index.html", "../"),
-          pagePath("intro/article/", "intro/article/index.html", "../../"),
-          pagePath("intro/slides/", "intro/slides/index.html", "../../"),
-        ],
-        bundle: "intro/",
-        manifest: "aula-bundle-0a1b2c3d.json",
-      },
-      {
-        id: "rates",
-        views: [
-          pagePath("rates/", "rates/index.html", "../"),
-          pagePath("rates/article/", "rates/article/index.html", "../../"),
-          pagePath("rates/slides/", "rates/slides/index.html", "../../"),
-        ],
-        bundle: "rates/",
-        manifest: "aula-bundle-0a1b2c3d.json",
-      },
-    ],
-    hosted: [],
-  };
+  // The pages of the site of a library with the series `basics` and these videos.
   const pages = [
     { path: "", video: null, view: "video" },
-    ...paths.series.map((one) => ({ path: one.page.href, video: one.id, view: "video" })),
-    ...paths.videos.flatMap((one) =>
-      one.views.map((page, index) => ({ path: page.href, video: one.id, view: VIEWS[index]?.name })),
-    ),
+    { path: "basics/", video: "basics", view: "video" },
+    ...videos.flatMap(({ id }) => VIEWS.map((view) => ({ path: `${id}/${view.path}`, video: id, view: view.name }))),
   ];
-  expect(pages.map((page) => page.path)).toEqual([
-    "",
-    "basics/",
-    "intro/",
-    "intro/article/",
-    "intro/slides/",
-    "rates/",
-    "rates/article/",
-    "rates/slides/",
-  ]);
   for (const page of pages) {
     const router = await at(`${ROOT.pathname}${page.path}`);
     // The page of a series has no video: its route has its id.
