@@ -12,16 +12,14 @@
 // `sessionStorage` and no Cache Storage, and has no history. So:
 //
 // - The page's data comes from the page of the video on the site: the entry puts it in this page
-//   (the `PAGE_DATA_ID` element). Only the prebuilt voices of the video are available.
-//   Their speech is on the host. The code that reads
-//   aula-voice's weight file is not in its chunks (src/narrator/weights.ts, test/vite.test.ts).
+//   (the `PAGE_DATA_ID` element). The page is prebuilt, as each page of aula-cloud.
 // - The settings are in memory (a card keeps no setting): the player starts with the narrator.
 // - Each worker of the pool starts from a classic `blob:` script that imports the worker of the
 //   player with `import()`: an opaque origin starts no worker by a URL of another origin, and
 //   Chromium starts no module worker from a `blob:` URL of an opaque origin. The page shares
 //   copies of its bytes with the workers.
-// - The files of the site are read from the site root, and the hosted files and the speech from the
-//   URLs of the host data; the files cache in the HTTP cache only (they are `immutable`).
+// - The files of the site are read from the site root, and the final sounds from the
+//   URL of the host data; the files cache in the HTTP cache only (they are `immutable`).
 // - It plays the one video: no router, no list, no article. Its React part is only the settings
 //   menu and its dialogs.
 //
@@ -114,14 +112,13 @@ await host;
 document.documentElement.lang = data.language;
 const element =
   document.getElementById(PAGE_DATA_ID) ?? fault(`the lite page has no element #${PAGE_DATA_ID}`, "report it");
-element.textContent = JSON.stringify({ ...data, voices: [] });
+element.textContent = JSON.stringify(data);
 
 const files = siteFiles(
   async (url) => new Uint8Array(await (await download(new URL(url, root))).arrayBuffer()),
   data.list,
   typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,
-  host,
   async () => (await host).prebuilt,
   start.video,
 );

@@ -307,7 +307,6 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
             "aula program",
             "aula check",
             "aula build",
-            "hosted files",
             "store",
             "narration",
             "aula mix",

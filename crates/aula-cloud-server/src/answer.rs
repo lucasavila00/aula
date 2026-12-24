@@ -8,21 +8,12 @@ use aula_inertia::Reply;
 use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 
-/// The headers of a cross-origin isolated page.
-pub const ISOLATION: [(HeaderName, HeaderValue); 3] = [
-    (
-        HeaderName::from_static("cross-origin-opener-policy"),
-        HeaderValue::from_static("same-origin"),
-    ),
-    (
-        HeaderName::from_static("cross-origin-embedder-policy"),
-        HeaderValue::from_static("require-corp"),
-    ),
-    (
-        HeaderName::from_static("cross-origin-resource-policy"),
-        HeaderValue::from_static("same-origin"),
-    ),
-];
+/// The header of an answer that no page of another origin can put in itself, as an image or a script: the
+/// request has the cookies of the person, and the answer can be private.
+pub const SAME_ORIGIN: (HeaderName, HeaderValue) = (
+    HeaderName::from_static("cross-origin-resource-policy"),
+    HeaderValue::from_static("same-origin"),
+);
 
 /// The issuer is down. The person reads `again`, and the log gets the causes.
 #[derive(Debug)]

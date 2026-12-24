@@ -71,8 +71,8 @@ use std::rc::Rc;
 use aula_mobject::declare::{Clock as DeclaredClock, Parent, Segment as DeclaredSegment};
 use aula_mobject::limits::{Breach, grouped};
 use aula_mobject::{ImageFile, Mob, SCALE};
-use aula_stage::FrameSink;
 use aula_stage::camera::Key;
+use aula_stage::{FrameSink, Place};
 
 use crate::keys::Keying;
 use crate::scene::{Content, Layer};
@@ -689,6 +689,12 @@ pub struct Recording {
     pub(crate) tables: Vec<Vec<f32>>,
     /// The rate functions of `tables`, and their numbers in the scene.
     pub(crate) custom: Vec<(Rc<dyn Fn(f64) -> f64>, u32)>,
+    /// The lines of the calls of the chapter that show an object first, in order.
+    pub(crate) places: Vec<Place>,
+    /// The line of the call that runs.
+    pub(crate) place: Place,
+    /// The line that first showed each leaf, in `places` ([`Recording::weigh`]).
+    pub(crate) place_of: HashMap<usize, u32>,
     /// The declarations of the chapter so far.
     pub(crate) declarations: usize,
 }
@@ -1086,6 +1092,7 @@ impl Recording {
                     fresh_bytes += look_bytes(&l);
                     let s = self.spans.len();
                     self.spans.push(Span::new(id, f, z, l));
+                    self.first_shown(id);
                     self.open.insert(id, s);
                     self.of_leaf.entry(id).or_default().push(s);
                     // Above the leaf drawn just before it on this frame.
@@ -1103,6 +1110,16 @@ impl Recording {
         self.scratch.drawn = drawn;
         self.rank_valid = true;
         Some((fresh, fresh_bytes))
+    }
+
+    /// Leaf `id` shows: when it is the first time, the call that runs showed it.
+    fn first_shown(&mut self, id: usize) {
+        if let std::collections::hash_map::Entry::Vacant(e) = self.place_of.entry(id) {
+            if self.places.last() != Some(&self.place) {
+                self.places.push(self.place.clone());
+            }
+            e.insert(self.places.len() as u32 - 1);
+        }
     }
 
     /// Whether a declared animation draws leaf `m` at recorded frame `f`: no one wrote the leaf
@@ -1325,6 +1342,7 @@ impl Recording {
             let z = m.z_index();
             let s = self.spans.len();
             self.spans.push(Span::new(id, f, z, l));
+            self.first_shown(id);
             self.open.insert(id, s);
             self.of_leaf.entry(id).or_default().push(s);
             self.move_held.insert(id);
@@ -1457,6 +1475,10 @@ pub(crate) fn longest_increasing(xs: &[usize]) -> Vec<bool> {
 pub struct Recorder(pub Rc<std::cell::RefCell<Recording>>);
 
 impl FrameSink for Recorder {
+    fn call(&mut self, place: &Place) {
+        self.0.borrow_mut().place = place.clone();
+    }
+
     fn declares(&self) -> bool {
         !self.0.borrow().every
     }

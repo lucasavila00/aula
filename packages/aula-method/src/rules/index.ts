@@ -7,7 +7,7 @@
 
 import type { Rule } from "@beff/aula";
 
-import { fastChapter, heldPictureSpeech, longParagraph, narrationWaits, slowMove } from "./clock.ts";
+import { fastChapter, heavyObject, heldPictureSpeech, longParagraph, narrationWaits, slowMove } from "./clock.ts";
 import {
   captionOverlap,
   layoutArrow,
@@ -54,6 +54,7 @@ export const rules = {
   "long-paragraph": longParagraph,
   "held-picture-speech": heldPictureSpeech,
   "fast-chapter": fastChapter,
+  "heavy-object": heavyObject,
   "music-same-seed": musicSameSeed,
   "music-same-bed": musicSameBed,
   "file-names": fileNames,

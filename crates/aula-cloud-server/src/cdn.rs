@@ -1,6 +1,6 @@
 //! aula's CDN files (`docs/contracts/cdn.md`): the voice weights, the G2P models and the music. The server
-//! is a mirror of aula's CDN: `/aula-cdn/<key>` of both origins, for anyone. The builds and the players
-//! read the same files.
+//! is a mirror of aula's CDN: `/aula-cdn/<key>` of both origins, for anyone. The builds and the sites of
+//! `aula build` read the same files.
 //!
 //! Anyone can ask for a key, so a request to aula's CDN has a limit: a file of the manifest is got one time,
 //! by one request, and another key is not found.
@@ -38,7 +38,7 @@ fn url(server: &Server, key: &str) -> Option<Url> {
 
 /// Makes sure that the store has the CDN file `key`, whose SHA-256 is `sha256`. A key never gets other
 /// bytes, so a file that is there is that file.
-pub async fn mirror(server: &Server, key: &str, sha256: &str) -> Result<(), Unbuilt> {
+async fn mirror(server: &Server, key: &str, sha256: &str) -> Result<(), Unbuilt> {
     if server.files.has(&stored(key)) {
         return Ok(());
     }

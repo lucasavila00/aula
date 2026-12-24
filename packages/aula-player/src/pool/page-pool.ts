@@ -7,36 +7,22 @@
 // A worker asks the page for a shared value on its first use: the page compiles the engine one
 // time, and reads each G2P data file, the weight file and the files of a voice one time, when a
 // worker first asks for it. A page that is cross-origin isolated shares the bytes with each worker
-// (a SharedArrayBuffer); another page posts a copy to each worker that asks.
-//
-// The page downloads the files of a Phonon voice when a worker asks for them (its first sentence),
-// keeps them in Cache Storage, and shares them with the workers; the load of the voice shows its
-// progress (`getVoiceLoadsMemoized`).
+// (a SharedArrayBuffer); another page posts a copy to each worker that asks. The values of the voices
+// come from the code that only a page whose browser speaks loads (`liveVoices`).
 
 import type { Capabilities } from "@beff/diy";
-import {
-  catalogVoice,
-  type Either,
-  getEngineModulesMemoized,
-  type NarrationCatalog,
-  type PinnedFile,
-  once,
-  type RunStorageCapability,
-} from "aula-engine";
+import { getEngineModulesMemoized, once, type RunStorageCapability } from "aula-engine";
 import { type ClockCapability, CORE, type HttpCapability, type LogCapability, SAMPLER } from "aula-engine/capability";
 import { browserSize, phononWorkers, type Pool } from "aula-project";
 import { CrashError } from "aula-ui/crash";
-// The SIMD file of each build of Phonon (no Relaxed SIMD: it can give other bits on another CPU).
-import phononOneThread from "phonon-tts/wasm/phonon_tts_simd_bg.wasm?url";
-import phononThreads from "phonon-tts/wasm-threads/phonon_tts_simd_bg.wasm?url";
 
 import type { FilesCapability, PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
-import { hostedFile, share } from "../narrator/download.ts";
+import { liveVoices } from "../narrator/live.ts";
 import type { NarratorWorkers } from "../narrator/port.ts";
 import { voiceLoads, type VoiceLoad } from "../narrator/voice-load.ts";
-import { compileWasm, PHONON_WASM } from "./phonon-wasm.ts";
+import { PHONON_WASM } from "./phonon-wasm.ts";
 import { browserPool } from "./pool-browser.ts";
-import { hostedSha256, type SharedFile, SITE_ROOT, wasmName } from "./voice-files.ts";
+import { hostedSha256, SITE_ROOT, wasmName } from "./voice-files.ts";
 
 /** What the pool of the page is made from. */
 export type PagePoolCapabilities = Capabilities<
@@ -56,20 +42,6 @@ export const narratorWorkers = (capabilities: Capabilities<ThreadCapability>): N
   aulaVoice: browserSize(capabilities.thread.cores, capabilities.thread.memory),
   phonon: phononWorkers(capabilities.thread.cores ?? 2),
 });
-
-/** The absolute URL of the hosted file `file`, from the hosted files of the site list. */
-async function hostedUrl(capabilities: Capabilities<FilesCapability>, file: PinnedFile): Promise<string> {
-  const now = capabilities.files.files();
-  if (now == null) throw new Error(`the page has no site files: no URL of the hosted file ${file.name}`);
-  return now.hostedUrl(file);
-}
-
-/** The engine's catalog, from the site list: the languages, the voices and their files. */
-export async function pageCatalog(capabilities: Capabilities<FilesCapability>): Promise<NarrationCatalog> {
-  const now = capabilities.files.files();
-  if (now == null) throw new Error("the page has no site files: no catalog of the voices");
-  return now.catalog();
-}
 
 /** Shows no load: the player gives where loads show. */
 const showNothing = (): void => undefined;
@@ -92,29 +64,6 @@ export function getVoiceLoadsMemoized(
     };
   });
 }
-
-/** A file of a Phonon voice or a stem of the music, at its URL in the site list, from Cache Storage or a
- * checked download: `progress` gets the bytes that arrived. */
-async function hostedShare(
-  capabilities: Capabilities<
-    ClockCapability | FilesCapability | HttpCapability | PageAssetsCapability | PageCapability
-  >,
-  file: PinnedFile,
-  progress: (received: number) => void,
-): Promise<Either<string, ArrayBuffer | SharedArrayBuffer>> {
-  return hostedFile(capabilities, file, await hostedUrl(capabilities, file), progress);
-}
-
-/** A file of a Phonon voice: its download shows in the load of its voice. */
-export const voiceFile = (
-  capabilities: Capabilities<
-    ClockCapability | FilesCapability | HttpCapability | PageAssetsCapability | PageCapability | RunStorageCapability
-  >,
-  file: PinnedFile,
-): Promise<Either<string, ArrayBuffer | SharedArrayBuffer>> =>
-  hostedShare(capabilities, file, (received) => {
-    getVoiceLoadsMemoized(capabilities).progress(file, received);
-  });
 
 /** The name of each worker of the pool (in the browser's tools). */
 const POOL_WORKER = "aula-pool";
@@ -142,45 +91,14 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
         ),
         [wasmName(SAMPLER)]: () => capabilities.assets.wasm(SAMPLER),
         // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
-        [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => capabilities.http(url)),
-        [PHONON_WASM.threads]: () => compileWasm(phononThreads, (url) => capabilities.http(url)),
+        [PHONON_WASM.one]: async () => (await liveVoices(capabilities)).phononModule(capabilities, "one"),
+        [PHONON_WASM.threads]: async () => (await liveVoices(capabilities)).phononModule(capabilities, "threads"),
       },
-      // The hosted files whose pins are in the catalog: the weight file of each aula voice (the
-      // page preloads the default voice of the language, the others download from the site list),
-      // the files of each voice (with the progress of the load of its voice), the files of the text models and
-      // the stems of the music library. A stem that does not download is shared as its message,
-      // and the build shows it as an error of the music.
+      // The files of the voices and of the music, which the catalog of the site list pins.
       unlisted: (name) => {
         const sha256 = hostedSha256(name);
         if (sha256 == null) return undefined;
-        return async () => {
-          const catalog = await pageCatalog(capabilities);
-          const file = catalog.voices.flatMap((voice) => voice.files).find((one) => one.sha256 === sha256);
-          if (file != null) {
-            // The default voice of each language has its file in the page's preload when it is the
-            // language of the repository: the page reads it from the early request.
-            const defaultFiles = catalog.languages.flatMap((row) => catalogVoice(catalog, row.defaultVoice).files);
-            if (defaultFiles.some((one) => one.sha256 === sha256)) {
-              const got = await capabilities.assets.hosted(file);
-              if (got._tag === "Right") return share(capabilities, got.right);
-            }
-            const got = await voiceFile(capabilities, file);
-            if (got._tag === "Left") throw new Error(got.left);
-            return got.right;
-          }
-          const textModel = catalog.textModels.flatMap((row) => row.files).find((one) => one.sha256 === sha256);
-          if (textModel != null) {
-            const got = await hostedShare(capabilities, textModel, () => undefined);
-            if (got._tag === "Left") throw new Error(got.left);
-            return got.right;
-          }
-          const stem = catalog.tracks
-            .flatMap((track) => track.instruments.flatMap((instrument) => instrument.takes))
-            .find((one) => one.sha256 === sha256);
-          if (stem == null) throw new Error(`the catalog has no hosted file ${sha256}`);
-          const got = await hostedShare(capabilities, stem, () => undefined);
-          return (got._tag === "Right" ? got.right : { failed: got.left }) satisfies SharedFile;
-        };
+        return async () => (await liveVoices(capabilities)).sharedHostedFile(capabilities, sha256);
       },
       crashed: (crash) => {
         throw new CrashError(crash);

@@ -6,9 +6,17 @@ use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
     BundleRead, BundledContent, BundledFile, DownloadFailure, Formulas, Guest, HostedFile,
-    NamedFile, PinnedFile, PlayerPageData, PlayerPageOptions, SiteHost,
+    LiveVoices, NamedFile, PinnedFile, PlayerPageData, PlayerPageOptions, SiteHost,
 };
 use aula_site::catalog;
+
+fn live(voices: LiveVoices) -> aula_site::LiveVoices {
+    let PinnedFile { host, name, bytes, sha256 } = voices.weights;
+    aula_site::LiveVoices {
+        weights: aula_site::PageWeights { url: voices.weights_url, host, name, bytes, sha256 },
+        voices: voices.voices,
+    }
+}
 
 fn pinned(file: PinnedFile) -> aula_site::PinnedFile {
     aula_site::PinnedFile {
@@ -42,7 +50,7 @@ fn site_host(host: SiteHost) -> aula_site::SiteHost {
 
 impl Guest for Component {
     fn player_page(template: String, options: PlayerPageOptions) -> Result<String, Diagnostic> {
-        let PlayerPageData { list, weights_url, weights, language, voices, host } = options.data;
+        let PlayerPageData { list, language, live: voices, host } = options.data;
         let page = aula_site::PlayerPage {
             title: options.title,
             video: options.video,
@@ -50,10 +58,8 @@ impl Guest for Component {
             head: options.head,
             data: aula_site::PlayerPageData {
                 list,
-                weights_url,
-                weights: pinned(weights),
                 language: language.into(),
-                voices,
+                live: voices.map(live),
                 host: site_host(host),
                 prebuilt: None,
             },

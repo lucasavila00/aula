@@ -41,7 +41,7 @@ export function fixtureSiteList(): { name: string; list: SiteList } {
 type Get = (url: string) => Promise<string>;
 
 /** The site list that the page at `page` (`<site>/<video>/`) names. `get` reads a file of the site. */
-export async function siteListOf(page: string, get: Get): Promise<SiteList> {
+async function siteListOf(page: string, get: Get): Promise<SiteList> {
   const list = /"list":"([^"]+)"/.exec(await get(page))?.[1];
   if (list == null) throw new Error(`the page ${page} names no site list`);
   return JSON.parse(await get(new URL(`../${list}`, page).href));

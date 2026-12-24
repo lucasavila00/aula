@@ -37,7 +37,7 @@ import type { Sentence } from "aula-engine/contract";
 import { bugReport } from "./report.ts";
 import type { Place, Router } from "./route.ts";
 import { getPoolMemoized, getVoiceLoadsMemoized } from "./pool/page-pool.ts";
-import { prepareVoice } from "./narrator/page-narrator.ts";
+import { liveVoices } from "./narrator/live.ts";
 import { createPlayer } from "./player.ts";
 import type { Start } from "./timeline.ts";
 import { playerEvents } from "./player-events.ts";
@@ -78,6 +78,8 @@ const NO_VIDEOS: Listing = { root: "series", title: "", description: null, serie
  * its view. */
 export function pageApp(capabilities: PageCapabilities, site: Site): App {
   const strings: UiStrings = uiStrings(site.language);
+  /** The voices that the browser speaks: none on a prebuilt page. */
+  const voices = site.narration.mode === "dynamic" ? site.narration.voices : [];
   const splash = getSplashMemoized(capabilities);
   // The splash stays: the app's markup goes beside it.
   capabilities.document.body.insertAdjacentHTML("afterbegin", markup(strings));
@@ -99,7 +101,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     capabilities.document,
     {
       settings: capabilities.settings,
-      prepare: (voice, signal) => prepareVoice(capabilities, voice, signal),
+      prepare: async (voice, signal) => (await liveVoices(capabilities)).prepareVoice(capabilities, voice, signal),
       cancelLoad: () => {
         getVoiceLoadsMemoized(capabilities).cancel();
       },
@@ -124,7 +126,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     () => poolRenderer(capabilities),
     strings,
     site.language,
-    site.voices,
+    voices,
     null,
     capabilities.page.player,
     capabilities.page.mode,
@@ -133,7 +135,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   // The kept settings (#1024), read once before the first build.
   page.send({
     type: "kept",
-    settings: readSettings(capabilities.settings, site.voices),
+    settings: readSettings(capabilities.settings, voices),
   });
   // The player shows the load of a voice that is not aula-voice.
   getVoiceLoadsMemoized(capabilities).show((load) => {
@@ -178,15 +180,14 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
         show(effect.listing);
         return;
       case "choose":
-        // The player full reads aula-voice's weight file now, but not on a prebuilt
-        // page: a voice reads it when it needs it. A
-        // failed download goes up to the page's handler. The player lite downloads no voice.
+        // A page whose browser speaks reads aula-voice's weight file now. A failed download goes up to
+        // the page's handler. A prebuilt page downloads no voice.
         if (site.narration.mode === "prebuilt") {
           const offered = offeredNarrators(site.narration.prebuilt, effect.name);
           const { narrator } = readSettings(capabilities.settings, offered.prebuilt);
           page.send({ type: "offer narrators", ...offered, narrator });
           built.voices(voiceChoice(page.ui.state), player.place());
-        } else if (capabilities.page.player === "full") void capabilities.assets.hosted(site.weights);
+        } else void capabilities.assets.hosted(site.narration.weights);
         page.pick(effect.name);
         player.choose(effect.name, effect.play || firstPlays, firstAt);
         firstPlays = false;

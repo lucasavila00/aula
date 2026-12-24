@@ -192,7 +192,14 @@ export { OP, SamplerModule, SceneSampler, getSamplerMemoized } from "./sampler.t
 export type { FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";
 export { copyScene, readScene } from "./scene.ts";
 export type { SceneData } from "./scene.ts";
-export type { SceneFile, SceneKey, SceneLayer, ScenePicture } from "./generated/interfaces/aula-engine-engine.js";
+export type {
+  LineWeight,
+  SceneFile,
+  SceneKey,
+  SceneLayer,
+  ScenePicture,
+  SceneWeight,
+} from "./generated/interfaces/aula-engine-engine.js";
 export {
   BLACK,
   CLIP_TYPES,

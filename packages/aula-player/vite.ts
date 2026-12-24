@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { AULA_VOICE_RELEASE } from "aula-voice";
 import { BROWSER_TARGETS, BROWSERS } from "aula-project";
 import compat from "core-js-compat";
-import { type Plugin, type UserConfig } from "vite";
+import { type Manifest, type Plugin, type UserConfig } from "vite";
 
 import { buildTag } from "./src/build-tag.ts";
 import { versionScript, voiceScript } from "./early.ts";
@@ -96,7 +96,8 @@ function splash(): Plugin {
       ...(context.filename.endsWith("/lite.html")
         ? []
         : [
-            // The engine keeps this script only in a page of a static host (`player-page`).
+            // The engine keeps the first script only in a page of a static host, and the second only in a
+            // page whose browser speaks (`player-page`).
             {
               tag: "script",
               attrs: { "data-aula-host": "static" },
@@ -105,6 +106,7 @@ function splash(): Plugin {
             },
             {
               tag: "script",
+              attrs: { "data-aula-voice": true },
               children: voiceScript(
                 ISOLATION,
                 byLanguage((strings) => strings.app.isolationError),
@@ -221,6 +223,41 @@ const LICENSES = "third-party-licenses.md";
 /** The folder of the notices of the third-party code and data (`thirdPartyNotices`). */
 const NOTICES = "third-party-licenses";
 
+/** The modules that only a page whose browser speaks loads, by their keys in the manifest: the voices on the
+ * page, their task and their runtime on a worker, and the service worker of isolation. */
+const VOICE_MODULES = [
+  "src/narrator/live-voices.ts",
+  "../aula-voice/src/sentence-task.ts",
+  "src/pool/phonon-runtime.ts",
+  "src/isolation/isolation-worker.ts",
+];
+
+/** The notice of the third-party code of the Phonon runtime (`thirdPartyNotices`). */
+const PHONON_NOTICE = "phonon-tts-THIRD_PARTY_LICENSES.md";
+
+/** The files of the build that only a page whose browser speaks loads, from its manifest: the files that a
+ * page reaches only through `VOICE_MODULES`. */
+function voiceFiles(manifest: Manifest): string[] {
+  const keyOf = new Map(Object.entries(manifest).map(([key, { file }]) => [file, key]));
+  const reached = (from: readonly string[], stop: readonly string[]): Set<string> => {
+    const files = new Set<string>();
+    const wanted = [...from];
+    for (let key = wanted.pop(); key != null; key = wanted.pop()) {
+      const chunk = manifest[key];
+      if (chunk == null || files.has(chunk.file) || stop.includes(key)) continue;
+      files.add(chunk.file);
+      wanted.push(...(chunk.imports ?? []), ...(chunk.dynamicImports ?? []));
+      // The script of a worker is an asset with imports of its own.
+      wanted.push(...(chunk.assets ?? []).flatMap((file) => keyOf.get(file) ?? []));
+    }
+    return files;
+  };
+  for (const key of VOICE_MODULES) if (manifest[key] == null) throw new Error(`the build has no chunk ${key}`);
+  const entries = Object.keys(manifest).filter((key) => manifest[key]?.isEntry === true);
+  const plain = reached(entries, VOICE_MODULES);
+  return [...reached(VOICE_MODULES, [])].filter((file) => !plain.has(file)).toSorted();
+}
+
 /** The names of the files of the player that the CLI looks for (`PlayerFiles` of
  * packages/aula-cli/src/parsers.ts). `aula build` copies no hidden file into a site. */
 const PLAYER_FILES = ".player.json";
@@ -240,7 +277,7 @@ async function hashName(folder: string, name: string): Promise<string> {
  *
  * Then no file of the player changes, so the player lite, the licenses and the worker get the hash
  * of their bytes in their names. The page and the manifest name the worker, and `PLAYER_FILES`
- * names the player lite and the list of the provided modules. */
+ * names the player lite, the list of the provided modules and the files of the voices. */
 function npmFolder(): Plugin {
   return {
     name: "aula-npm-folder",
@@ -270,9 +307,10 @@ function npmFolder(): Plugin {
         await fs.rename(join(output.dir, name), join(npm, name));
       }
       const lite = await hashName(npm, "lite.html");
-      await fs.writeFile(join(output.dir, PLAYER_FILES), JSON.stringify({ lite, provided }));
       await hashName(npm, LICENSES);
-      for (const name of await fs.readdir(join(npm, NOTICES))) await hashName(join(npm, NOTICES), name);
+      const notices = new Map<string, string>();
+      for (const name of await fs.readdir(join(npm, NOTICES)))
+        notices.set(name, await hashName(join(npm, NOTICES), name));
       const isolation = await hashName(output.dir, ISOLATION);
       for (const name of ["index.html", MANIFEST]) {
         const file = join(output.dir, name);
@@ -283,6 +321,13 @@ function npmFolder(): Plugin {
           text.replaceAll(ISOLATION, isolation).replaceAll("./assets/", `./${PLAYER_FOLDER}assets/`),
         );
       }
+      const manifest: Manifest = JSON.parse(await fs.readFile(join(output.dir, MANIFEST), "utf8"));
+      const notice = notices.get(PHONON_NOTICE) ?? this.error(`the build has no ${PHONON_NOTICE}`);
+      const voices = [
+        ...voiceFiles(manifest).map((file) => (file === isolation ? file : `${PLAYER_FOLDER}${file}`)),
+        `${PLAYER_FOLDER}${NOTICES}/${notice}`,
+      ];
+      await fs.writeFile(join(output.dir, PLAYER_FILES), JSON.stringify({ lite, provided, voices }));
     },
   };
 }
@@ -322,7 +367,7 @@ function thirdPartyNotices(): Plugin {
     "fonts-OFL-NunitoSans.txt": here("../../crates/aula-mobject/fonts/OFL.txt"),
     "fonts-OFL-JetBrainsMono.txt": here("../../crates/aula-mobject/fonts/OFL-JetBrainsMono.txt"),
     "fonts-OFL-NotoSans.txt": here("../../crates/aula-mobject/fonts/OFL-NotoSans.txt"),
-    "phonon-tts-THIRD_PARTY_LICENSES.md": here("node_modules/phonon-tts/THIRD_PARTY_LICENSES.md"),
+    [PHONON_NOTICE]: here("node_modules/phonon-tts/THIRD_PARTY_LICENSES.md"),
     // The Rust crates of the engine wasm (aula-engine/scripts/rust-licenses.ts).
     "rust-crates-LICENSES.txt": here("../aula-engine/src/generated/rust-crates-LICENSES.txt"),
   };
@@ -401,7 +446,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       target: [...BROWSER_TARGETS],
       chunkSizeWarningLimit: 4096,
       // `.vite/manifest.json`: the chunks of each page and their imports. test/vite.test.ts reads it
-      // (the player lite has no chunk of src/narrator/weights.ts). `aula build` copies no hidden
+      // (which files only a page whose browser speaks has). `aula build` copies no hidden
       // file, and the CLI package leaves it out (packages/aula-cli/scripts/bundle.ts).
       manifest: true,
       // The license texts of the packages that the build inlines (MathJax, React, …): `aula build`

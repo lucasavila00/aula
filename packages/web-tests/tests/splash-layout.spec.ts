@@ -123,16 +123,8 @@ test("a pt-BR page with JavaScript off shows its splash in Portuguese, and no En
     head: "",
     data: {
       list: "site.json",
-      weightsUrl: ENGLISH_WEIGHTS.name,
-      weights: {
-        host: ENGLISH_WEIGHTS.host,
-        name: ENGLISH_WEIGHTS.name,
-        bytes: ENGLISH_WEIGHTS.bytes,
-        sha256: ENGLISH_WEIGHTS.sha256,
-      },
       language: "pt-br",
       host: { tag: "static-host" },
-      voices: ["aula/george"],
     },
   });
   await using context = await browser.newContext({ javaScriptEnabled: false });

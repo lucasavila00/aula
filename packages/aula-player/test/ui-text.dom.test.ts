@@ -36,8 +36,7 @@ test("the language of the page's data picks the text: pt-BR gets Portuguese, en 
   };
   const base = {
     list: "site-ab.json",
-    weights: { ...weights, bytes: 3, sha256: "sha" },
-    voices: ["aula/george"],
+    live: { weights: { ...weights, bytes: 3, sha256: "sha" }, voices: ["aula/george"] },
     host: { kind: "static", version: "ab" },
   };
   expect(pageData(documentOf(JSON.stringify({ ...base, language: "pt-br" })))).toMatchObject({ language: "pt-br" });

@@ -1,7 +1,6 @@
 // The host data of a page (`aula-host.json`, the player API of docs/contracts/build-play.md): what the host of a site of `aula build` gives its built player. The page data
 // names it (`PageData.host`); the player reads it one time when the page opens, and
-// parses it with the reader of aula-engine/contract. It gives the base URL of the CDN
-// files, the folder of the final sounds and the host picks for each video.
+// parses it with the reader of aula-engine/contract. It gives the folder of the final sounds and the host picks for each video.
 //
 // The lite start data (the `aula-lite` element of the card) is read here too: the lite player
 // learns its site, its video and its page from it.
@@ -12,8 +11,6 @@ import { parseJson } from "aula-engine";
 
 /** The host data of a page, with each URL absolute. */
 export interface PageHost {
-  /** The base URL of the CDN files: the URL of a file is this and then its key. */
-  readonly cdn: string;
   readonly prebuilt: PrebuiltSite;
   /** The origin of the page that shows the player in a frame and gets its messages. */
   readonly app: string;
@@ -49,11 +46,10 @@ export async function pageHost(
   const json = parseJson(await download(url));
   const read = readHostData(json._tag === "Left" ? null : json.right);
   if ("refused" in read) throw new Error(read.refused);
-  const { app, cdn, prebuilt, comment } = read.value;
+  const { app, prebuilt, comment } = read.value;
   // A URL of the host data is absolute, or relative to the URL of the host data.
   return {
     app,
-    cdn: new URL(cdn, url).href,
     prebuilt: absolute(prebuilt, url),
     comment,
   };

@@ -149,6 +149,33 @@ The engine is wasm32. A scene over a limit gets an error at the call, with the f
 | Curves of one object | 100 000 | Fewer points. |
 | Shapes in one frame | 20 000 | Many small marks as one path. |
 | Recording of one chapter | 1 GiB of outlines | Fewer objects or points in the move. Shift, scale and fade store no outline. |
+| Scene of one chapter | 1 MB after gzip | [The size of a scene](#the-size-of-a-scene). |
+
+### The size of a scene
+
+The scene of a chapter is its finished drawing: the shapes, and how they move. A viewer downloads it before the chapter plays. `aula check` measures it after gzip. Picture files do not count: they are files of their own.
+
+| Code | When |
+| --- | --- |
+| `limit-scene` (error) | The scene of a chapter has more than 1 MB (1,000,000 bytes). |
+| `heavy-object` (warning) | The objects that one line shows take more than 250 KB of the scene. |
+
+Each names the line, and what takes the most bytes:
+
+| Cause | Fix |
+| --- | --- |
+| Code draws the shape again on each frame (`alwaysRedraw`, an updater, an animation in JavaScript): the scene keeps each outline | A move that the engine can describe. The scene then keeps the start and the end |
+| The shapes have very many points | Fewer points |
+| Code moves many objects one by one | One animation of their group |
+
+```ts
+// The scene keeps the outline of the curve 60 times a second:
+s.add(m.alwaysRedraw(() => curveAt(t.getValue())));
+s.play(t.animate.setValue(1));
+
+// The scene keeps two outlines:
+s.play(m.Transform(curve, curveAt(1)));
+```
 
 ## Differences from Manim CE
 
