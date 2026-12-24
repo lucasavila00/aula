@@ -8,9 +8,9 @@ use aula_cdn::hosted;
 
 /// English: the model, its license and its notice.
 const EN: &[Pin] = &[
-    hosted("1940c001cf269ae23975c0119678052ae1b4756df56234fa339fc6fc23a005f1"),
+    hosted("525cd73ad3ec6c3fd25df03e0da6e86f6d25278a7585908b1862a5ff867e241f"),
     hosted("3b2890eacd851373001c4a14623458e3adaf1b1967939aa9c38a318e28d61c00"),
-    hosted("ac8e5bb5cf4b9a2636473fa22ec8cd07024aecb4010da0168289c77dbb4edef5"),
+    hosted("e5d05fdf9fccd2272eac0b6cd973bb68e2de7544a9586db7c31707e106505e90"),
 ];
 
 /// Portuguese: the model, its license and its notice.

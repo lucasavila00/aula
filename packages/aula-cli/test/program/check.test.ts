@@ -245,9 +245,7 @@ test(
              fix: write it as two sentences: a voice speaks each sentence in one piece
       chapter.ts
         9:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 phonemes; a sentence has at most 250 phonemes
-      note[unsure]: "telecommunications": the G2P is not sure of it, and says /tˌɛlɪkəmjuːnɪkˈeɪʃənz/
-      fix: give the word its reading with pronounce or in the video lexicon
-      one: 2 errors, 0 warnings, 0 open moves, 1 notes
+      one: 2 errors, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "

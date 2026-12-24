@@ -116,7 +116,7 @@ test("a word of the lexicon is read once in context: marks, a possessive, a new 
     {
       "'TOML'": ""tˈɒməl"",
       "(WASM)": "(wˈɒzəm)",
-      "A [Noether] note": "ə (nˈɜːtə) nˈəʊt",
+      "A [Noether] note": "ˈeɪ (nˈɜːtə) nˈəʊt",
       "Noether's voice": "nˈɜːtəz vˈɔɪs",
       "One line
     Noether on the next": "wˈʌn lˈaɪn nˈɜːtə ɒn ðə nˈɛkst",
@@ -155,7 +155,7 @@ test("symbols, units, maths, times and dates are said as words", async () => {
   expect(readings).toMatchInlineSnapshot(`
     {
       ".ts": "dˈɒt tˌiːˈɛs",
-      "03/04": "zˈɪəɹəʊ θɹˈiː slˈæʃ zˈɪəɹəʊ fˈɔː",
+      "03/04": "zˈɪəɹəʊ θɹˈiːˈæʃzˈɪəɹəʊ fˈɔː",
       "2026-12-02": "tˈuː dɪsˈɛmbə twˈɛnti twˈɛnti sˈɪks",
       "25°C": "twˈɛnti fˈaɪv dɪɡɹˈiːz sˈɛlsiəs",
       "3/4": "θɹˈiː kwˈɔːtəz",

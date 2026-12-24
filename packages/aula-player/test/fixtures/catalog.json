@@ -47,7 +47,7 @@
       ],
       "notice": null,
       "prepare": "engine",
-      "cache": 2
+      "cache": 3
     },
     {
       "id": "aula/dora-pt",
@@ -2456,9 +2456,9 @@
       "files": [
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-models/g2p/",
-          "name": "g2p_en-1940c001.safetensors",
-          "bytes": 5754243,
-          "sha256": "1940c001cf269ae23975c0119678052ae1b4756df56234fa339fc6fc23a005f1"
+          "name": "g2p_en-525cd73a.safetensors",
+          "bytes": 5811982,
+          "sha256": "525cd73ad3ec6c3fd25df03e0da6e86f6d25278a7585908b1862a5ff867e241f"
         },
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-models/spacy/pt_core_news_sm-3.8.0/",
@@ -2468,9 +2468,9 @@
         },
         {
           "host": "https://aula.lucasavila.com/aula-cdn/aula-models/g2p/",
-          "name": "NOTICE-ac8e5bb5",
-          "bytes": 921,
-          "sha256": "ac8e5bb5cf4b9a2636473fa22ec8cd07024aecb4010da0168289c77dbb4edef5"
+          "name": "NOTICE-e5d05fdf",
+          "bytes": 1407,
+          "sha256": "e5d05fdf9fccd2272eac0b6cd973bb68e2de7544a9586db7c31707e106505e90"
         }
       ]
     },
