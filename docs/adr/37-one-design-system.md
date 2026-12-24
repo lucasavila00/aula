@@ -37,7 +37,7 @@ The accent is the colour of text, lines and marks. The primary button has white 
 | The light accent, `#0b57d0` | 6.39:1 | Yes, in both modes |
 | The dark accent, `#8ab4f8` | 2.11:1 | No |
 
-A video cannot set the accent or the mode of the page. Its theme changes its own picture, and the player box takes the background of the picture.
+A video cannot set the accent or the mode of the page, or the colour of the bars around the picture. Its theme changes only its own picture and its captions.
 
 In dark mode the page (`--aula-page-canvas`) is darker than the panels on it.
 

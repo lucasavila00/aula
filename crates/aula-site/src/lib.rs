@@ -144,14 +144,11 @@ pub fn download_failure(url: &str, reason: &str) -> DownloadFailure {
     }
 }
 
-/// A video of a site: its id, the path of each of its views below its folder (`""` for the
-/// player, `"article/"`) and the name of the manifest of its bundle.
+/// A video of a site: its id and the name of the manifest of its bundle.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteVideo {
     /// The id of the video.
     pub id: String,
-    /// The path of each view that is on, below the folder of the video.
-    pub views: Vec<String>,
     /// The name of the manifest of its bundle, in the folder of the video.
     pub manifest: String,
 }
@@ -185,7 +182,7 @@ pub struct PagePath {
     pub root: String,
 }
 
-/// The paths of a video: the page of each view, in the order of `SiteVideo::views`, and the
+/// The paths of a video: the page of each view, in the order of `View::ALL`, and the
 /// folder of its bundle.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VideoPaths {
@@ -261,7 +258,7 @@ pub fn site_paths(videos: &[SiteVideo], options: &SiteOptions) -> SitePaths {
             .iter()
             .map(|video| VideoPaths {
                 id: video.id.clone(),
-                views: video.views.iter().map(|view| page(&video.id, view)).collect(),
+                views: View::ALL.iter().map(|view| page(&video.id, view.folder())).collect(),
                 bundle: format!("{}/", encode_component(&video.id)),
                 manifest: video.manifest.clone(),
             })
@@ -305,11 +302,7 @@ mod tests {
     }
 
     fn video(id: &str) -> SiteVideo {
-        SiteVideo {
-            id: id.into(),
-            views: vec!["".into(), "article/".into()],
-            manifest: String::new(),
-        }
+        SiteVideo { id: id.into(), manifest: String::new() }
     }
 
     #[test]

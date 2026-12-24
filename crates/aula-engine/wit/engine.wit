@@ -2411,9 +2411,8 @@ interface site {
   /// cache), `url` is `<origin>/aula-cdn/<key>`, and `key` is its key on aula's CDN
   /// (`<prefix><name>`, ADR 38); aula-cloud serves it at `aula-cdn/<key>`.
   record hosted-file { path: string, url: string, key: string, bytes: u32, sha256: string }
-  /// A video of a site: its id, the path of each of its views below its folder (`""` for the
-  /// player, `"article/"`), and the name of the manifest of its bundle.
-  record site-video { id: string, views: list<string>, manifest: string }
+  /// A video of a site: its id and the name of the manifest of its bundle.
+  record site-video { id: string, manifest: string }
   /// What a site is made with besides its videos: the ids of the series with a page, the hosted files that the page can load,
   /// whether the page loads them from the site (`aula-cdn/`), and the aula-cloud install that
   /// it loads them from when they are not in the site (`cloud` of `aula.json`; none: their hosts).
@@ -2422,7 +2421,7 @@ interface site {
   /// `encodeURIComponent` does), its path from the site root (`file`, the ids as written), and
   /// the site root from the folder of the file (`root`: `../` for each folder).
   record page-path { href: string, file: string, root: string }
-  /// The page of each view of a video, in the order of `site-video.views`, the URL of the folder
+  /// The page of each view of a video, in the order of `VIEWS`, the URL of the folder
   /// of its bundle from the site root (`<id>/`, the id percent-encoded), and the name of its manifest in that folder.
   record video-paths { id: string, views: list<page-path>, bundle: string, manifest: string }
   /// The page of a series.
@@ -2440,14 +2439,12 @@ interface site {
   enum view-name { video, article, slides }
   /// What a site's entry module exports: a library, a series or one video.
   enum site-root { library, series, video }
-  /// A video in the site list: its id, its title, its description, its chapter count and its
-  /// views.
+  /// A video in the site list: its id, its title, its description, and its chapter count.
   record site-list-video {
     id: string,
     title: string,
     description: option<string>,
     chapters: u32,
-    views: list<view-name>,
   }
   /// A series in the site list.
   record site-list-series {

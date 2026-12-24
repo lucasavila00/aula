@@ -76,8 +76,7 @@ async function frames(played: Card): Promise<Seen[]> {
       id: "gaps",
       music: false,
       title: say`Gaps`,
-      // No slides: the paragraph's move holds (the card is what is drawn here).
-      theme: { picture: { card: watched }, page: { slides: false } },
+      theme: { picture: { card: watched } },
       chapters: chapters.map(lazy),
     }),
   );
@@ -88,7 +87,7 @@ async function frames(played: Card): Promise<Seen[]> {
   });
   const narration = estimateNarration(tested, narrationScript(tested, project, texts)[3] ?? [], "en");
   const drawn = renderChapter(project, 3, { voice: "aula/george", narration });
-  expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+  expect(drawn.diagnostics.filter((d) => d.severity === "error" && d.code !== "slide-empty")).toEqual([]);
   return seen;
 }
 

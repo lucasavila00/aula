@@ -18,7 +18,6 @@ const video = (name: string): Video => ({
   title: `The ${name}`,
   description: null,
   chapters: 2,
-  views: ["video"],
 });
 const series = (id: string, videos: Video[]): Series => ({ id, title: `The ${id} series`, description: null, videos });
 const SITE = "The site";

@@ -300,7 +300,6 @@ test("the video's value comes from the theme of the video: its narrator, its cap
     narrator: "phonon/maeve",
     captions: { on: false, size: "large", colors: "yellow-on-dark" },
     pauses: slow,
-    background: "#0F1318",
   } as const;
   expect(videoValues(theme, "dark", CATALOG, null)).toEqual({
     narrator: "phonon/maeve",

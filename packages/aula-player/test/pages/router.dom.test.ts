@@ -29,10 +29,7 @@ const LOADED: LoadedText = {
   paragraphs: [[], ["A dot appears.", "It moves."], ["Two dots."]],
 };
 
-const COURSE = seriesListing("Course", [
-  video("intro", "Intro", ["video", "article"]),
-  video("rates", "Rates", ["video"]),
-]);
+const COURSE = seriesListing("Course", [video("intro", "Intro"), video("rates", "Rates")]);
 
 /** A fake window for keeping a restored scroll (`ScrollPlatform`): the page's scroll, its
  * size and its frames are the test's to move, as a browser moves them — a scroll clamped to
@@ -269,7 +266,7 @@ test("Back to the article restores a fractional scroll exactly (#1481), and a wh
 const pagePath = (href: string, file: string, root: string): PagePath => ({ href, file, root });
 
 test("each page of the app on a site (the site paths that aula build writes) shows its video and its view, the page of a series its id; a path below a view is not found", async () => {
-  const videos = [video("intro", "Intro", ["video", "article"]), video("rates", "Rates", ["video"])];
+  const videos = [video("intro", "Intro"), video("rates", "Rates")];
   // The paths of the site of a library with the series `basics` and these videos, as the engine
   // makes them (`site.sitePaths`).
   const paths: SitePaths = {
@@ -280,13 +277,18 @@ test("each page of the app on a site (the site paths that aula build writes) sho
         views: [
           pagePath("intro/", "intro/index.html", "../"),
           pagePath("intro/article/", "intro/article/index.html", "../../"),
+          pagePath("intro/slides/", "intro/slides/index.html", "../../"),
         ],
         bundle: "intro/",
         manifest: "aula-bundle-0a1b2c3d.json",
       },
       {
         id: "rates",
-        views: [pagePath("rates/", "rates/index.html", "../")],
+        views: [
+          pagePath("rates/", "rates/index.html", "../"),
+          pagePath("rates/article/", "rates/article/index.html", "../../"),
+          pagePath("rates/slides/", "rates/slides/index.html", "../../"),
+        ],
         bundle: "rates/",
         manifest: "aula-bundle-0a1b2c3d.json",
       },
@@ -296,12 +298,20 @@ test("each page of the app on a site (the site paths that aula build writes) sho
   const pages = [
     { path: "", video: null, view: "video" },
     ...paths.series.map((one) => ({ path: one.page.href, video: one.id, view: "video" })),
-    ...paths.videos.flatMap((one) => {
-      const views = videos.find((listed) => listed.id === one.id)?.views ?? [];
-      return one.views.map((page, index) => ({ path: page.href, video: one.id, view: views[index] }));
-    }),
+    ...paths.videos.flatMap((one) =>
+      one.views.map((page, index) => ({ path: page.href, video: one.id, view: VIEWS[index]?.name })),
+    ),
   ];
-  expect(pages.map((page) => page.path)).toEqual(["", "basics/", "intro/", "intro/article/", "rates/"]);
+  expect(pages.map((page) => page.path)).toEqual([
+    "",
+    "basics/",
+    "intro/",
+    "intro/article/",
+    "intro/slides/",
+    "rates/",
+    "rates/article/",
+    "rates/slides/",
+  ]);
   for (const page of pages) {
     const router = await at(`${ROOT.pathname}${page.path}`);
     // The page of a series has no video: its route has its id.

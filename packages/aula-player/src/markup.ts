@@ -5,8 +5,7 @@
 // `.dialogs`: it is in the player box, so they show in full screen. The classes of the markup are Tailwind's, from the tokens of the one stylesheet
 // (#2156).
 //
-// The player is the banner of a picked voice that is not the initial narrator
-// (#1038), then the picture with the controls over it: the stage (with the loading indicator,
+// The player is the picture with the controls over it: the stage (with the loading indicator,
 // which is empty when nothing loads, with the "Cancel" of the load of a voice, the "Use aula-voice"
 // of a slow voice and the toast), the
 // center buttons of touch, the control bar (the seek bar with its ready parts, the part that is
@@ -42,13 +41,8 @@ export function markup(strings: UiStrings): string {
   const controls = strings.controls;
   return `
     <main data-build="idle" data-playback="idle" class="group/main relative flex min-h-dvh flex-col max-wide:[&:not([data-view=list])]:bg-page-bg [--aula-ratio:16/9] [--aula-column:min(100%_-_48px,(100dvh_-_var(--aula-space-4))*var(--aula-ratio))] medium:pt-aula-4 wide:grid wide:min-h-dvh wide:grid-cols-[minmax(0,1fr)_360px] wide:pt-0 wide:[--aula-control:40px] wide:[--aula-seek-row:16px] wide:[--aula-seek-head:12px] wide:[--aula-column:min(100%_-_24px,100dvh*var(--aula-ratio))] short:block short:pt-0 short:data-[view=article]:flex print:[&:not([data-view=video])]:block">
-      <div class="player group/player relative z-5 grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-lg bg-stage text-fg max-medium:rounded-none max-medium:portrait:sticky max-medium:portrait:top-0 medium:mx-auto medium:w-(--aula-column) wide:col-start-1 wide:row-start-1 wide:self-center short:m-0 short:h-dvh short:w-screen short:rounded-none [&:fullscreen]:m-0 [&:fullscreen]:h-screen [&:fullscreen]:w-screen [&:fullscreen]:rounded-none [&:fullscreen[data-controls=hidden]]:cursor-none ${PLAYER_FOCUS}" data-controls="shown" data-input="mouse">
-        <div class="recommend col-start-1 row-start-1 flex flex-wrap items-center gap-aula-2 bg-bar px-aula-3 py-aula-2 text-[0.9rem]" role="status" hidden>
-          <p class="recommend-text m-0 flex-1 max-medium:basis-full"></p>
-          <button type="button" class="recommend-use cursor-pointer rounded-m border-0 bg-page-bg px-aula-3 py-aula-1 font-semibold text-page-fg hover:bg-accent-soft max-medium:min-h-control max-medium:flex-1"></button>
-          <button type="button" class="recommend-keep cursor-pointer rounded-m border-0 bg-menu px-aula-3 py-aula-1 text-fg hover:bg-menu-hover max-medium:min-h-control max-medium:flex-1"></button>
-        </div>
-        <div class="stage relative col-start-1 row-start-2 aspect-(--aula-ratio) cursor-pointer short:aspect-auto [.player:fullscreen_&]:aspect-auto [.player:fullscreen[data-controls=hidden]_&]:cursor-none">
+      <div class="player group/player relative z-5 grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden rounded-lg bg-stage text-fg max-medium:rounded-none max-medium:portrait:sticky max-medium:portrait:top-0 medium:mx-auto medium:w-(--aula-column) wide:col-start-1 wide:row-start-1 wide:self-center short:m-0 short:h-dvh short:w-screen short:rounded-none [&:fullscreen]:m-0 [&:fullscreen]:h-screen [&:fullscreen]:w-screen [&:fullscreen]:rounded-none [&:fullscreen[data-controls=hidden]]:cursor-none ${PLAYER_FOCUS}" data-controls="shown" data-input="mouse">
+        <div class="stage relative col-start-1 row-start-1 aspect-(--aula-ratio) cursor-pointer short:aspect-auto [.player:fullscreen_&]:aspect-auto [.player:fullscreen[data-controls=hidden]_&]:cursor-none">
           <p class="hint absolute inset-0 m-0 grid place-items-center text-fg-2">${controls.hint}</p>
           <p class="caption-text absolute m-0 size-px overflow-hidden whitespace-nowrap [clip-path:inset(50%)]" aria-live="polite"></p>
           <div class="${WAITS}">
@@ -70,7 +64,7 @@ export function markup(strings: UiStrings): string {
             ${iconHtml("forward10", "size-7 fill-current")}
           </button>
         </div>
-        <div class="controls absolute inset-x-0 bottom-0 z-6 col-start-1 row-start-2 flex flex-col bg-[linear-gradient(transparent,var(--aula-scrim)_var(--aula-space-6))] pt-aula-6 pr-[calc(var(--aula-space-3)_+_var(--aula-inset-right))] pb-aula-1 pl-[calc(var(--aula-space-3)_+_var(--aula-inset-left))] [transition:opacity_150ms] group-data-[controls=hidden]/player:pointer-events-none group-data-[controls=hidden]/player:opacity-0 max-medium:pb-0 short:pb-[calc(var(--aula-space-1)_+_var(--aula-inset-bottom))] [.player:fullscreen_&]:pb-[calc(var(--aula-space-1)_+_var(--aula-inset-bottom))] motion-reduce:[transition:none]">
+        <div class="controls absolute inset-x-0 bottom-0 z-6 col-start-1 row-start-1 flex flex-col bg-[linear-gradient(transparent,var(--aula-scrim)_var(--aula-space-6))] pt-aula-6 pr-[calc(var(--aula-space-3)_+_var(--aula-inset-right))] pb-aula-1 pl-[calc(var(--aula-space-3)_+_var(--aula-inset-left))] [transition:opacity_150ms] group-data-[controls=hidden]/player:pointer-events-none group-data-[controls=hidden]/player:opacity-0 max-medium:pb-0 short:pb-[calc(var(--aula-space-1)_+_var(--aula-inset-bottom))] [.player:fullscreen_&]:pb-[calc(var(--aula-space-1)_+_var(--aula-inset-bottom))] motion-reduce:[transition:none]">
           <span class="track relative flex h-(--aula-seek-row) items-center max-medium:order-1">
             <input class="seek m-0 h-full w-full cursor-pointer touch-none appearance-none bg-transparent accent-fg [&::-webkit-slider-thumb]:h-(--aula-seek-head) [&::-webkit-slider-thumb]:w-(--aula-seek-head) [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:bg-transparent [&::-moz-range-thumb]:h-(--aula-seek-head) [&::-moz-range-thumb]:w-(--aula-seek-head) [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-transparent [&::-moz-range-track]:bg-transparent" type="range" aria-label="${controls.seek}" min="0" max="0" step="any" value="0" disabled />
             <span class="bar pointer-events-none absolute inset-x-0 top-1/2 -mt-0.5 h-1 overflow-hidden rounded-round bg-track [contain:strict]" aria-hidden="true"><span class="ready absolute inset-0"></span><span class="making absolute inset-0 bg-[repeating-linear-gradient(-45deg,var(--aula-ready)_0_4px,transparent_4px_8px)] bg-[length:11.32px_100%] animate-making motion-reduce:animate-none [&:not([data-span])]:invisible [&:not([data-span])]:animate-none"></span><span class="played absolute inset-0 origin-left bg-fg [transform:scaleX(0)] will-change-transform"></span><span class="ticks absolute inset-0"></span></span>

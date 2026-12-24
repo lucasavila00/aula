@@ -5,7 +5,6 @@
 import { createStore, type Store } from "@tanstack/store";
 
 import { keepChoice } from "../settings.ts";
-import type { UiStrings } from "../ui-catalog/index.ts";
 import { Writes } from "../writes.ts";
 import type { UiEdge } from "./edge.ts";
 import { render, type UiDom } from "./render.ts";
@@ -21,7 +20,7 @@ export interface Ui {
 }
 
 /** The UI on `dom`, from `state`: it shows `state` now. */
-export function createUi(dom: UiDom, edge: UiEdge, state: UiState, strings: UiStrings): Ui {
+export function createUi(dom: UiDom, edge: UiEdge, state: UiState): Ui {
   const writes = new Writes();
   const store = createStore(state);
   /** The download of the pick that loads: an effect `cancel load` stops it. */
@@ -108,10 +107,10 @@ export function createUi(dom: UiDom, edge: UiEdge, state: UiState, strings: UiSt
       // The state first: the render can send an event at once (`showModal` moves the focus, and
       // the `focusin` of the player is an event), which must reduce from this state.
       store.setState(() => next);
-      render(dom, store.state, writes, strings);
+      render(dom, store.state, writes);
       for (const effect of effects) run(effect);
     },
   };
-  render(dom, state, writes, strings);
+  render(dom, state, writes);
   return ui;
 }

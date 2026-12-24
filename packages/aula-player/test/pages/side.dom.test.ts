@@ -26,16 +26,13 @@ const LOADED: LoadedText = {
 /** The text of intro as Markdown, as the build makes it. */
 const MARKDOWN = "# Intro\n\n## 1. A dot appears\n\nA dot appears.\n\nIt moves.\n\n## 2. Two dots\n\nTwo dots.\n";
 
-const VIDEOS: Video[] = [
-  video("intro", "Intro", ["video", "article"]),
-  video("rates", "Rates", ["video"], { chapters: 1 }),
-];
+const VIDEOS: Video[] = [video("intro", "Intro"), video("rates", "Rates", { chapters: 1 })];
 
 /** A root series "Course" with the two videos. */
 const COURSE = seriesListing("Course", VIDEOS);
 
 /** A root video: intro alone. */
-const ROOT_VIDEO: Listing = { ...seriesListing("Intro", [VIDEOS[0] ?? video("intro", "Intro", [])]), root: "video" };
+const ROOT_VIDEO: Listing = { ...seriesListing("Intro", [VIDEOS[0] ?? video("intro", "Intro")]), root: "video" };
 
 /** The page at the article of intro, with the list of videos, intro chosen and loaded (its
  * timeline and its paragraphs, as the build gives them). */
@@ -196,12 +193,12 @@ test("opened at the root with no `<base>`, a move to the article in the app keep
   expect(resolvedLinks(links(".title-block .views a"), at)).toEqual([
     ["Video", "/site/intro/", null],
     ["Article", "/site/intro/article/", "page"],
+    ["Slides", "/site/intro/slides/", null],
   ]);
 });
 
 test("a root video, the page of a video on aula-cloud, has no way out of its folder in each of its views", async () => {
-  const views: Video["views"] = ["video", "article", "slides"];
-  const only: Listing = { ...seriesListing("Intro", [video("intro", "Intro", views)]), root: "video" };
+  const only: Listing = { ...seriesListing("Intro", [video("intro", "Intro")]), root: "video" };
   for (const path of ["intro/", "intro/article/", "intro/slides/"]) {
     open?.root.unmount();
     open = await openPage(path, { intro: LOADED }, undefined, [], "en");

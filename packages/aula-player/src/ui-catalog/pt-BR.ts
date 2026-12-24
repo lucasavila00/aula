@@ -44,14 +44,8 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
     notReady: "não pronto",
     seek: "{now} de {duration}, {state}",
   },
-  banner: {
-    before: "Este vídeo começa com ",
-    middle: ". Você ouve ",
-    end: ".",
-    use: "Usar {name}",
-    keep: "Manter {name}",
-  },
   slow: {
+    use: "Usar {name}",
     text: "A voz {name} é lenta demais neste dispositivo. {aula} toca sem pausas.",
   },
   toast: {

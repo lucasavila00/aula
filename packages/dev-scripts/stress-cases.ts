@@ -99,8 +99,11 @@ const glyphs = (count: number, letters: string): m.Mobject => {
 /** A chapter with `heading` and `timeline`. */
 const one = (heading: SayTimelineItem, timeline: () => TimelineItems): Built => ({ heading, timeline });
 
+/** A small dot: the picture at the end of a paragraph whose other shapes are gone (`slide-empty`). */
+const last = (): m.Mobject => m.Dot(m.ORIGIN, { radius: 0.02 });
+
 /** The items of one paragraph of `crates/aula-bench/src/workload.rs`: a title, a box, a text
- * morph, a shift, shapes, and all fade out, on 3 says. */
+ * morph, a shift, shapes, and all fade out, on 3 says. A dot stays. */
 const workParagraph = (i: number): TimelineItem[] => {
   const title = m.Text(`Part ${String(i + 1)}`, { fontSize: 36 }).toEdge(m.UP, { buff: 1 });
   const box = m.Rectangle({ width: 4, height: 2 }).setStroke(m.YELLOW);
@@ -123,6 +126,7 @@ const workParagraph = (i: number): TimelineItem[] => {
     show`a circle and a square grow, then all fade out``25%`((s) => {
       s.play(m.GrowFromCenter(circle), m.GrowFromCenter(square));
       s.fadeAll();
+      s.add(last());
     }),
   ];
 };
@@ -164,17 +168,17 @@ const redrawnWave = (count: number, t: number): Built =>
     ];
   });
 
-/** The case whose time and memory are subtracted from those of each point: it draws nothing. */
+/** The case whose time and memory are subtracted from those of each point: it draws one dot. */
 export const BASELINE = "baseline";
 
 export const CASES: readonly StressCase[] = [
   {
     name: BASELINE,
-    builds: "One chapter with one `say` and no object.",
+    builds: "One chapter with one `say` and one dot.",
     sizes: [1, 1, 1],
     order: { n: 0 },
     build: () =>
-      one(say`Baseline`, () => [paragraph({}, {}), say`Nothing moves.`, show`nothing changes``25%`(() => undefined)]),
+      one(say`Baseline`, () => [paragraph({}, {}), say`Nothing moves.`, show`a dot``25%`((s) => s.add(last()))]),
   },
   {
     name: "lines-to-path",
@@ -302,7 +306,10 @@ export const CASES: readonly StressCase[] = [
           show`the grid shifts and scales``100%`((s) => s.play(group.animate.shift([0.5, -0.3]).scale(0.8))),
           paragraph({}, {}),
           say`Then the grid goes.`,
-          show`the grid fades out``25%`((s) => s.play(m.FadeOut(group))),
+          show`the grid fades out``25%`((s) => {
+            s.play(m.FadeOut(group));
+            s.add(last());
+          }),
         ];
       }),
   },
@@ -534,6 +541,7 @@ export const CASES: readonly StressCase[] = [
           show`the chain morphs into a second chain and fades out``25%`((s) => {
             s.play(m.Transform(first, second));
             s.play(m.FadeOut(first));
+            s.add(last());
           }),
         ];
       }),

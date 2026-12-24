@@ -33,7 +33,6 @@ const tested = await pageEngine();
 const theme: m.ThemePart = {
   rules,
   picture: { background: "#000000", heading: "#FFFFFF", accent: "#FFFF00", docked: "#888888" },
-  page: { slides: false },
 };
 
 /** A fake narration of `cues` at 1000 samples a second: each word takes 0.3 s. */

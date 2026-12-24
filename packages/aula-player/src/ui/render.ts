@@ -3,23 +3,11 @@
 // text through `Writes`, so a write that changes nothing costs nothing. It writes ARIA with
 // `setAttribute`. The settings menu, the dialog of the voices and the Info dialog are React
 // (src/pages/settings.tsx, #1281), in a portal in the player box: this file keeps the bar, the
-// captions button, the banner, the toast, the context menu and the controls
+// captions button, the toast, the context menu and the controls
 // over the picture.
 
 import type { Writes } from "../writes.ts";
-import { fill, type UiStrings } from "../ui-catalog/index.ts";
-import {
-  banner,
-  controlsShown,
-  type Input,
-  isShortcut,
-  JUMP,
-  pageMode,
-  setting,
-  type UiEvent,
-  type UiState,
-  voiceName,
-} from "./state.ts";
+import { controlsShown, type Input, isShortcut, JUMP, pageMode, setting, type UiEvent, type UiState } from "./state.ts";
 
 /** The elements of the page that the UI writes and listens to. */
 export interface UiDom {
@@ -46,8 +34,6 @@ export interface UiDom {
   /** The player's own context menu, and its one item: "Info". */
   context: HTMLElement;
   contextInfo: HTMLButtonElement;
-  /** The banner of a picked voice that is not the initial narrator (#1038). */
-  banner: { box: HTMLElement; text: HTMLElement; use: HTMLButtonElement; keep: HTMLButtonElement };
   /** The toast of a voice that did not load, the "Cancel" of the load of a voice, and the "Use
    * aula-voice" of a slow voice. */
   toast: HTMLElement;
@@ -67,7 +53,6 @@ export const find = <T extends Element>(root: ParentNode, selector: string, kind
 export function uiDom(root: ParentNode): UiDom {
   const player = find(root, ".player", HTMLElement);
   const center = find(player, ".center", HTMLElement);
-  const box = find(player, ".recommend", HTMLElement);
   const context = find(player, ".context-menu", HTMLElement);
   return {
     player,
@@ -85,65 +70,20 @@ export function uiDom(root: ParentNode): UiDom {
     settings: find(player, ".controls .settings-button", HTMLButtonElement),
     context,
     contextInfo: find(context, "[role=menuitem]", HTMLButtonElement),
-    banner: {
-      box,
-      text: find(box, ".recommend-text", HTMLElement),
-      use: find(box, ".recommend-use", HTMLButtonElement),
-      keep: find(box, ".recommend-keep", HTMLButtonElement),
-    },
     toast: find(player, ".voice-toast", HTMLElement),
     cancel: find(player, ".voice-cancel", HTMLButtonElement),
     slow: find(player, ".voice-slow", HTMLButtonElement),
   };
 }
 
-/** The banner that shows, as "<initial> <picked>": the text changes only when the banner does,
- * so that a screen reader reads it one time. */
-const bannered = new WeakMap<HTMLElement, string>();
-
-/** The banner with the names of both voices; null hides it. */
-function paintBanner(
-  writes: Writes,
-  dom: UiDom["banner"],
-  shown: ReturnType<typeof banner>,
-  strings: UiStrings,
-  state: UiState,
-): void {
-  writes.hidden(dom.box, shown == null);
-  if (shown == null) return;
-  const key = `${shown.initial} ${shown.picked}`;
-  if (bannered.get(dom.box) === key) return;
-  bannered.set(dom.box, key);
-  const initial = voiceName(state, shown.initial);
-  const picked = voiceName(state, shown.picked);
-  const name = (word: string): HTMLElement => {
-    const strong = dom.box.ownerDocument.createElement("strong");
-    strong.textContent = word;
-    return strong;
-  };
-  dom.text.replaceChildren(
-    strings.banner.before,
-    name(initial),
-    strings.banner.middle,
-    name(picked),
-    strings.banner.end,
-  );
-  writes.text(dom.use, fill(strings.banner.use, { name: initial }));
-  writes.text(dom.keep, fill(strings.banner.keep, { name: picked }));
-}
-
 /** Writes the DOM of `dom` from `state`: the settings button (expanded while the menu is open,
- * which React shows), the mode of the page, the colour of the player box, the captions button, the size and
+ * which React shows), the mode of the page, the captions button, the size and
  * the colours of the caption line, the mute button and the volume slider, the context
- * menu at its point, the banner and the toast, and the controls over the picture. */
-export function render(dom: UiDom, state: UiState, writes: Writes, strings: UiStrings): void {
+ * menu at its point, the toast, and the controls over the picture. */
+export function render(dom: UiDom, state: UiState, writes: Writes): void {
   writes.attribute(dom.settings, "aria-expanded", String(state.menu.open));
   const root = dom.player.ownerDocument.documentElement;
   writes.attribute(root, "data-mode", pageMode(state));
-  // The player box has the background of the picture (`theme.picture.background`, #1157), which does
-  // not change with the mode. Before the build loads a video, `PAGE_TOKENS` (aula-engine) has it; a
-  // write of "" restores it.
-  writes.style(dom.player, "--aula-stage", state.look?.background ?? "");
   const { on } = setting(state, "captions");
   writes.attribute(dom.captions, "aria-pressed", String(on));
   const volume = setting(state, "volume");
@@ -155,7 +95,6 @@ export function render(dom: UiDom, state: UiState, writes: Writes, strings: UiSt
     writes.style(dom.context, "--aula-context-x", `${String(state.context.x)}px`);
     writes.style(dom.context, "--aula-context-y", `${String(state.context.y)}px`);
   }
-  paintBanner(writes, dom.banner, banner(state), strings, state);
   writes.text(dom.toast, state.toast?.text ?? "");
   paintControls(dom, state, writes);
 }
@@ -232,12 +171,6 @@ export function listen(dom: UiDom, send: (event: UiEvent) => void, now: () => nu
     if (event.key !== "Escape") return;
     event.preventDefault();
     send({ type: "context closed" });
-  });
-  dom.banner.use.addEventListener("click", () => {
-    send({ type: "banner use click" });
-  });
-  dom.banner.keep.addEventListener("click", () => {
-    send({ type: "banner keep click" });
   });
   dom.cancel.addEventListener("click", () => {
     send({ type: "cancel click" });

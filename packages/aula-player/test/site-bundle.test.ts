@@ -49,8 +49,8 @@ const PATHS: SitePaths = {
 };
 
 const VIDEOS: Video[] = [
-  { id: "a", title: "A", description: "The text of a.", chapters: 2, views: ["video"] },
-  { id: "b", title: "B", description: null, chapters: 1, views: ["video", "article"] },
+  { id: "a", title: "A", description: "The text of a.", chapters: 2 },
+  { id: "b", title: "B", description: null, chapters: 1 },
 ];
 
 const LISTING: Listing = {
@@ -241,29 +241,13 @@ test("a list that is not JSON, or not the shape of a site list, did not load", a
   }
 });
 
-test("a list whose views name no view of this build did not load", async () => {
-  const future = shaped(withVideo({ id: "a", title: "A", description: null, chapters: 1, views: ["hologram"] }));
-  const { files } = site(future, Promise.resolve(null));
-  await expect(files.listing()).rejects.toBeInstanceOf(FileError);
-});
-
 // The decode is one Beff parser (`Parsers.SiteList`): a parse failure is a `FileError` with
 // the parser's failures as its cause.
 test("a malformed list did not load, naming the parser's failure path", async () => {
   const bodies = [
-    // No `views`: the field a newer build reads.
-    [
-      shaped(withVideo({ id: "a", title: "A", description: null, chapters: 1 })),
-      "(series[0].videos[0].views) expected array, received: undefined",
-    ],
-    // A view this build does not have.
-    [
-      shaped(withVideo({ id: "a", title: "A", description: null, chapters: 1, views: ["hologram"] })),
-      '(series[0].videos[0].views[0]) expected one of "article", "slides", "video"..., received: "hologram"',
-    ],
     // No count of chapters.
     [
-      shaped(withVideo({ id: "a", title: "A", description: null, views: ["video"] })),
+      shaped(withVideo({ id: "a", title: "A", description: null })),
       "(series[0].videos[0].chapters) expected number, received: undefined",
     ],
     // A root that is not a library, a series or a video.

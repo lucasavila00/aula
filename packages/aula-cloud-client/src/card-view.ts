@@ -267,11 +267,11 @@ function commentBox(
   text.addEventListener("input", () => {
     send.disabled = text.value.trim() === "";
   });
-  /** The text and the buttons do nothing while the chat has the message. */
+  /** The person changes and sends nothing while the chat has the message. Cancel works: a chat can ask the person
+   * first, and answer late or never. */
   const wait = (on: boolean): void => {
     text.readOnly = on;
     send.disabled = on;
-    cancel.disabled = on;
   };
   // Not a form: the frame of a chat can block forms.
   send.addEventListener("click", () => {
@@ -279,6 +279,8 @@ function commentBox(
     wait(true);
     refused.hidden = true;
     void actions.say(commentMessage(card, place, text.value.trim())).then((taken) => {
+      // The person pressed Cancel before the answer.
+      if (!root.isConnected) return;
       if (taken) {
         close();
         return;

@@ -46,10 +46,7 @@ export default AulaLibrary({
 `,
       "one/index.ts": videoModule("one", withLogo("../kit")),
       "one/notes.md": "# Notes\n",
-      "two/index.ts": videoModule("two", {
-        ...withLogo("../../other-kit"),
-        fields: "theme: { page: { article: false } },",
-      }),
+      "two/index.ts": videoModule("two", withLogo("../../other-kit")),
       "unlisted/index.ts": videoModule("unlisted", NONE),
       "kit/index.ts": 'export { default } from "./brand/logo.svg";\n',
       "kit/brand/logo.svg": LOGO,
@@ -89,6 +86,7 @@ export default AulaLibrary({
         "one/media/kit/brand/logo.svg",
         "one/slides/index.html",
         "site.json",
+        "two/article/index.html",
         "two/aula-bundle.json",
         "two/index.html",
         "two/media/_/other-kit/logo.svg",
@@ -98,6 +96,10 @@ export default AulaLibrary({
     `);
     expect(String(library.files.get("llms.txt"))).toMatchInlineSnapshot(`
       "# My videos
+
+      ## The last series
+
+      - [The video two](two/article/)
 
       ## The first series
 

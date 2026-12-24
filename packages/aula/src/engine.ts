@@ -4529,7 +4529,7 @@ export function checkTimeline(
     diagnostics: [
       ...files,
       ...handle.problems(),
-      ...reportOf(handle, theme.page.slides),
+      ...handle.report(),
       ...(cardScene?.warnings ?? []),
       ...scene.warnings,
       ...rules.findings,
@@ -4559,7 +4559,7 @@ export function checkTitleCard(
     rules,
   );
   handle.finish();
-  return { diagnostics: [...reportOf(handle, theme.page.slides), ...scene.warnings, ...rules.findings] };
+  return { diagnostics: [...handle.report(), ...scene.warnings, ...rules.findings] };
 }
 
 /** How a chapter is drawn against a narration. */
@@ -4596,15 +4596,9 @@ export interface ChapterRun {
   pace: Pace | undefined | null;
 }
 
-/** The engine's findings, without `slide-empty` when the theme turns the slides off
- * (`page.slides: false`): the engine does not know the theme, so it gives the finding and
- * this drops it. */
-const reportOf = (handle: RawChapter, slides: boolean): Diagnostic[] =>
-  slides ? [...handle.report()] : handle.report().filter((d) => d.code !== "slide-empty");
-
 function finished(
   handle: RawChapter,
-  theme: Pick<Theme, "page" | "rules">,
+  theme: Pick<Theme, "rules">,
   files: readonly Diagnostic[],
   language: NarrationLanguage,
   chapter?: ChapterFacts | null | undefined,
@@ -4621,7 +4615,7 @@ function finished(
           language,
         );
   return {
-    diagnostics: [...files, ...handle.problems(), ...reportOf(handle, theme.page.slides), ...timed],
+    diagnostics: [...files, ...handle.problems(), ...handle.report(), ...timed],
     scene: handle.sceneBytes(),
     timeline: handle.timeline(),
     pace,

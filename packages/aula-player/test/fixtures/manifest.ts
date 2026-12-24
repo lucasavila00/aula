@@ -14,7 +14,6 @@ export const manifestText = (fields: Partial<BundleManifest>): string =>
     narrator: "aula/george",
     preNarrators: ["aula/george"],
     music: null,
-    views: ["video"],
     chapters: 1,
     entry: "code/index.js",
     media: {},

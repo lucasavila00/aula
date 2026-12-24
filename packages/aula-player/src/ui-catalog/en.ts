@@ -49,14 +49,8 @@ export const ENGLISH_CATALOG = {
     notReady: "not ready",
     seek: "{now} of {duration}, {state}",
   },
-  banner: {
-    before: "This video starts with ",
-    middle: ". You hear ",
-    end: ".",
-    use: "Use {name}",
-    keep: "Keep {name}",
-  },
   slow: {
+    use: "Use {name}",
     text: "{name} is too slow on this device. {aula} plays without pauses.",
   },
   toast: {

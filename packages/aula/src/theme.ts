@@ -26,10 +26,10 @@ import type { FontFile } from "./video.ts";
 export type Track = (typeof TRACKS)[number];
 
 /** The house style of a video: what the engine draws (`picture`), what the narrator speaks
- * (`narration`), and the captions (`captions`) and the page (`page`) of the player. `m.theme` is
+ * (`narration`), and the captions of the player (`captions`). `m.theme` is
  * the complete default; a kit, a series and a video each give a part (`ThemePart`). The card reads
- * the complete theme of the video (`Heading.theme`). The picture keeps its colours
- * in the light mode and in the dark mode of the page. */
+ * the complete theme of the video (`Heading.theme`). The theme
+ * does not change the page around the picture. */
 /** The captions group of a theme: the defaults of the captions of the player. */
 export interface Captions {
   /** Whether the player shows the captions. */
@@ -140,16 +140,6 @@ export interface Theme {
      * the player has no setting for it. */
     track: Track;
   };
-  /** The page of the player. */
-  page: {
-    /** Whether the video has an article: a page with all its text, beside the
-     * player. `aula build` writes it, and the view switch of the player links to it. */
-    article: boolean;
-    /** Whether the video has slides: a page with one slide for the title, one
-     * for each chapter and one for each paragraph, beside the player. `aula build` writes it,
-     * and the view switch links to it. With it off, `aula check` gives no `slide-empty`. */
-    slides: boolean;
-  };
 }
 
 /** The groups of a theme. */
@@ -207,7 +197,6 @@ export const theme: Theme = {
   },
   captions: { on: true, size: "medium", colors: "white-on-dark" },
   music: { track: "major-107" },
-  page: { article: true, slides: true },
 };
 
 /** The check of one field of a part: it throws when `value` (from JavaScript with no types) is
@@ -370,7 +359,6 @@ const checks: { readonly [G in ThemeGroup]: { readonly [F in keyof Theme[G]]-?: 
     colors: oneOf(["white-on-dark", "yellow-on-dark"]),
   },
   music: { track },
-  page: { article: oneOf([true, false]), slides: oneOf([true, false]) },
 };
 
 /** True for one of the three severities of a rule. */
