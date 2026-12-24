@@ -8,8 +8,8 @@
 // with an extension of `ASSET_EXTENSIONS`: its module is `assetModule`, whose default export is an
 // `Asset`, the file as the loader names it (the name of a stack frame of that file). The loaders
 // are the plugin of the bundler and the plugin of the tests. The same functions give their errors: a
-// file that is not there (`missingFile`) and a file that is neither a module nor an asset
-// (`unknownFile`), at the line of the import.
+// file that is not there (`missingFile`), a file that is not in the repository (`outsideFile`) and a file
+// that is neither a module nor an asset (`unknownFile`), at the line of the import.
 //
 // The host names the file from the repository of the run (`Host.name`) and reads it (`Host.media`).
 // `resolveAsset` has the engine check the kind and the size of the file for its use (`check-file`)
@@ -96,7 +96,7 @@ export function isModuleFile(path: string): boolean {
 
 /** An error of an import, for a loader: its code, its message and its fix. */
 export interface ImportProblem {
-  code: "import-missing" | "import-kind";
+  code: "import-missing" | "import-kind" | "import-outside";
   message: string;
   hint: string;
 }
@@ -108,6 +108,19 @@ export function missingFile(specifier: string, looked: string): ImportProblem {
     code: "import-missing",
     message: `no file ${JSON.stringify(specifier)} (looked for ${looked})`,
     hint: 'add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"',
+  };
+}
+
+/** The error of the import of `specifier`, a path that is absolute or that goes out of the folder of
+ * `aula.json` (ADR 58). */
+export function outsideFile(specifier: string): ImportProblem {
+  const absolute = specifier.startsWith("/");
+  return {
+    code: "import-outside",
+    message: `${JSON.stringify(specifier)} ${absolute ? "is an absolute path" : "goes out of the folder of aula.json"}`,
+    hint: absolute
+      ? 'write the path from the folder of this file, like "./names.ts"'
+      : "move the file into the folder of aula.json",
   };
 }
 

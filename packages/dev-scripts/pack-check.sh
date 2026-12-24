@@ -88,17 +88,18 @@ for package in $packages; do
 done
 
 # The CLI from its tarball, in an empty folder: an example with its kit, and the
-# theme of @beff/aula-method. The kit is next to the repository of the video.
+# theme of @beff/aula-method. The kit is a linked package out of the repository of the video.
 install=$(mktemp -d)
-mkdir "$install/fixtures" "$install/examples"
+mkdir "$install/fixtures" "$install/kit"
 cp -r fixtures/first-video "$install/fixtures/"
-cp -r examples/example-kit "$install/examples/"
+cp -r examples/package.json examples/example-kit "$install/kit/"
 (
   cd "$install"
   echo '{ "private": true, "type": "module" }' > package.json
   echo '{ "entry": "./index.ts", "theme": "./theme.ts", "language": "en" }' > fixtures/first-video/aula.json
   printf 'import { method } from "@beff/aula-method";\nexport default method;\n' > fixtures/first-video/theme.ts
   npm install "$out/aula.tgz" "$out/aula-cli.tgz" "$out/aula-method.tgz"
+  ln -s ../kit node_modules/example-kit
   cd fixtures/first-video
   npx aula check
   npx aula timeline

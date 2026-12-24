@@ -13,6 +13,6 @@ export async function copiedFixture(name: string, folder: string, kit: string): 
   for (const file of (await fs.readdir(folder)).filter((one) => one.endsWith(".ts"))) {
     const at = path.join(folder, file);
     const text = await fs.readFile(at, "utf8");
-    await fs.writeFile(at, text.replace('"../../examples/example-kit/', `"./${path.relative(folder, kit)}/`));
+    await fs.writeFile(at, text.replace('"example-kit"', `"./${path.relative(folder, kit)}/index.ts"`));
   }
 }

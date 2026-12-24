@@ -1,6 +1,6 @@
 import { m, AulaChapter, say, show } from "@beff/aula";
 
-import { kit } from "../../examples/example-kit/index.ts";
+import { kit } from "example-kit";
 import { paragraph } from "@beff/aula-method";
 
 /** The sources of the chapter: the notes of the project. */

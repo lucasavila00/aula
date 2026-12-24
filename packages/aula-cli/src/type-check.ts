@@ -9,7 +9,7 @@ import type { Capabilities } from "@beff/diy";
 import type { CompilerHost } from "typescript";
 
 import { type Diagnostic, error, parseJson } from "aula-engine";
-import { type BundledRepository, PROVIDED_IMPORTS, SOURCE_PREFIX } from "aula-project";
+import { type BundledRepository, inFolder, outsideProblem, PROVIDED_IMPORTS, SOURCE_PREFIX } from "aula-project";
 import type { FsCapability } from "aula-voice/program";
 
 import type { RepositoryModulesCapability, TypeScript } from "./capabilities.ts";
@@ -69,10 +69,13 @@ const placeOf = ({ location: at }: Diagnostic): string => `${at?.file}:${at?.lin
 
 /** The type errors of the author's files in the folder `root` that the module `entry` imports, with the errors of
  * the modules of `bundled` that do not build. None when there is no type error. `entry` is the text of the module
- * `entryName` at the root. Each path is from `root`. */
+ * `entryName` at the root. Each path is from `root`. `folder` is the folder of `aula.json`: the errors also have each
+ * import of these files that leaves it (ADR 58), also one for the types only, which the bundler does not see. A
+ * file out of the folder has no errors of its own. */
 export async function typeErrors(
   capabilities: Capabilities<FsCapability | RepositoryModulesCapability>,
   root: string,
+  folder: string,
   entryName: string,
   entry: string,
   { bundle, broken }: BundledRepository,
@@ -95,10 +98,23 @@ export async function typeErrors(
   const known = new Set(broken.map(placeOf));
   const found: Diagnostic[] = [];
   for (const source of program.getSourceFiles()) {
-    if (source.fileName === entryFile || source.isDeclarationFile || !/\.[cm]?ts$/.test(source.fileName)) continue;
     // A package is not the author's.
-    if (program.isSourceFileFromExternalLibrary(source)) continue;
+    if (source.fileName === entryFile || program.isSourceFileFromExternalLibrary(source)) continue;
+    const named = path.relative(real, source.fileName).split(path.sep).join("/");
+    if (!inFolder(folder, named)) continue;
     const file = path.relative(real, capabilities.fs.realpathSync(source.fileName));
+    const { importedFiles, referencedFiles } = ts.preProcessFile(source.text);
+    for (const { fileName, pos } of [...importedFiles, ...referencedFiles]) {
+      const problem = outsideProblem(folder, named, fileName);
+      if (problem == null) continue;
+      const { line, character } = source.getLineAndCharacterOfPosition(pos);
+      const { code, message, hint } = problem;
+      const one = error(message, { code, hint, location: { file, line: line + 1, col: character + 1 } });
+      // TypeScript has an error at the same place when the file is not there.
+      known.add(placeOf(one));
+      found.push(one);
+    }
+    if (source.isDeclarationFile || !/\.[cm]?ts$/.test(source.fileName)) continue;
     const syntax = program.getSyntacticDiagnostics(source);
     // The bundler has the syntax error already, and the types of such a file mean nothing.
     if (syntax.length > 0 && broken.some((one) => one.location?.file === file)) continue;

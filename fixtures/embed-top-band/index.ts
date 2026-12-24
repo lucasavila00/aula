@@ -1,5 +1,5 @@
 import { AulaVideo, say } from "@beff/aula";
-import { theme } from "../../examples/example-kit/index.ts";
+import { theme } from "example-kit";
 
 export default AulaVideo({
   id: "embed-top-band",

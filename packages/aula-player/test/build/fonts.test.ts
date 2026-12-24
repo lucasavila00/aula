@@ -62,8 +62,9 @@ const NAME = "video-fonts";
 /** Vitest finds the provided packages (vitest.config.ts). */
 const link = (code: string): string => code;
 
-/** The path on disk of `file`, a path from the example folder. */
-const diskPath = (file: string): string => path.join(FIXTURE, file);
+/** The path on disk of `file`, a path from the example folder. The packages are those of `fixtures/`. */
+const diskPath = (file: string): string =>
+  path.join(file.startsWith("node_modules/") ? path.join(ROOT, "fixtures") : FIXTURE, file);
 
 const isFile = (full: string): boolean => existsSync(full) && statSync(full).isFile();
 

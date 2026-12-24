@@ -42,6 +42,7 @@ const picture = m.Image(photo, { height: 3 });
 | Code | When |
 | --- | --- |
 | `import-missing` | No file at the path of an import. |
+| `import-outside` | The path of an import goes out of the folder of `aula.json`, or is absolute ([Repository layout](./cli.md#repository-layout)). |
 | `import-kind` | An import of a file that aula does not load. |
 | `asset-path` | A value that is not an imported file, for example a string. |
 | `asset-kind` | The wrong kind for the call. |

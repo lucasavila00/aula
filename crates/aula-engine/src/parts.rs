@@ -53,10 +53,7 @@ pub(crate) fn repository_facts(
     // The path of a file that its place names.
     let from_name = |name: &str| relative(&folder, &resolve(&info.cwd, name));
     let start = |file: String| Location { file, line: 1, col: 1 };
-    // Not a module of a package, or out of the folder of `aula.json`.
-    let own = || {
-        graph.imports.iter().filter(|m| !m.package_module && !path(&m.module).starts_with("../"))
-    };
+    let own = || graph.imports.iter().filter(|m| !m.package_module);
     let modules: HashSet<&str> = own().map(|m| m.module.as_str()).collect();
     let mut imports = Vec::new();
     let mut first: HashMap<&str, &Location> = HashMap::new();
@@ -101,6 +98,7 @@ pub(crate) fn repository_facts(
         modules,
         videos: videos
             .iter()
+            .filter(|video| !video.file.split('/').any(|part| part == "node_modules"))
             .map(|video| RepositoryVideo {
                 id: video.id.clone(),
                 module: RepositoryModule {

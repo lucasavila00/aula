@@ -141,7 +141,7 @@ async function prepareRepository(
   const entry = (await withEntry.read(REPOSITORY_ENTRY)) ?? fault("the repository has no entry", "report it");
   const { typed } = getRepositoryCacheMemoized(capabilities);
   if (!typed.has(folder)) {
-    const wrong = await typeErrors(capabilities, treeRoot, REPOSITORY_ENTRY, entry, bundled.right);
+    const wrong = await typeErrors(capabilities, treeRoot, withEntry.folder, REPOSITORY_ENTRY, entry, bundled.right);
     if (wrong.length > 0) return { _tag: "Left", left: wrong };
     typed.add(folder);
   }
@@ -199,7 +199,7 @@ async function getPreparedRepository(
 /** Runs `task` on the repository `folder` (absolute), with its files named from `repository` (the working
  * directory), its listed videos and their host. Gives Left with `no-aula-json` when the repository has
  * no `aula.json`, `bad-entry` naming its `aula.json` when a declared entry or theme module does
- * not exist, and the errors of the bundle. The bundle is built one time in the run. */
+ * not exist or is not in the folder of `aula.json`, and the errors of the bundle. The bundle is built one time in the run. */
 export async function withRepository<T>(
   capabilities: Capabilities<
     | AssetsCapability
@@ -232,7 +232,7 @@ export async function withRepository<T>(
     entryExists: capabilities.fs.existsSync(declared.entry),
     themeExists: capabilities.fs.existsSync(declared.theme),
   });
-  if (plan.missing != null) return { _tag: "Left", left: [plan.missing] };
+  if (plan.problem != null) return { _tag: "Left", left: [plan.problem] };
   const treeRoot = plan.treeRoot;
   const tree = diskTree(capabilities, treeRoot);
   const rel = (at: string): string => path.relative(treeRoot, at).split(path.sep).join("/");

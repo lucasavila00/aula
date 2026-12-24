@@ -2,7 +2,7 @@ import { m, AulaChapter, say, show } from "@beff/aula";
 
 import { paragraph } from "@beff/aula-method";
 
-import { kit } from "../../../examples/example-kit/index.ts";
+import { kit } from "example-kit";
 
 const { AUDIO, HOST, TEXT, arrow, box, engineBox, label, timelineColumn, tag } = kit.aula;
 

@@ -12,7 +12,7 @@ import {
   type ResolvedVideo,
 } from "@beff/aula";
 import { estimateNarration, narrationScript } from "aula-engine";
-import { theme } from "../../../examples/example-kit/index.ts";
+import { theme } from "example-kit";
 
 import ruleOff from "../index.ts";
 import chapter from "../one.ts";

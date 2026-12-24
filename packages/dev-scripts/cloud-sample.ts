@@ -178,7 +178,7 @@ function writeSample(folder: string): void {
   // The fixture has the look of the example kit. The sample has the look of aula.
   const fixture = path.join(ROOT, "fixtures/first-video");
   const video = readFileSync(path.join(fixture, "index.ts"), "utf8").replace(
-    'import { theme } from "../../examples/example-kit/index.ts";\n',
+    'import { theme } from "example-kit";\n',
     "",
   );
   for (const { id, title, voice } of VIDEOS) {
