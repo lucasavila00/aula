@@ -6,6 +6,8 @@
 //! | The cookie `aula-media` | The browser | It opens one site. It has no end of its own. |
 //! | A card token | The path of the card of a chat, which has no cookie | It opens one site for one hour. |
 //!
+//! With no key, `Server::opens` (`readers.rs`) opens the site of a published version of a public project.
+//!
 //! Each one is a key of a sign-in, and `Server::renew` says if it still works. A grant is a row of
 //! `media_grants`. The cookie and the card token are signed: a JSON payload and its
 //! HMAC-SHA256 with the secret of the client, each in base64url.
@@ -23,6 +25,7 @@ use url::form_urlencoded;
 
 use crate::answer::{Failure, found};
 use crate::media::{OPEN, put};
+use crate::readers::Asked;
 use crate::server::Server;
 use crate::session::{cookie, id_of, now, parameter, random};
 use crate::sign_in::Renewed;
@@ -51,7 +54,10 @@ struct Claims {
 
 /// What the media origin does with a request.
 pub enum Access {
-    Open,
+    /// For a key of a sign-in.
+    Signed,
+    /// For anyone: the site is of a public project.
+    Public,
     /// The answer that sets the cookie: the browser comes back with no grant.
     Granted(Response),
     Denied,
@@ -59,12 +65,21 @@ pub enum Access {
     Unavailable,
 }
 
-/// The URL of `path` of a site, for the frame of a video page. It has a grant.
+/// The URL of `path` of a site that is open, for the frame of a video page of a reader. `start` is the query of
+/// the place where the video starts, or empty.
+pub fn open_url(server: &Server, site: &str, path: &str, start: &str) -> String {
+    let query = if start.is_empty() { String::new() } else { format!("?{start}") };
+    format!("{}/s/{site}/{path}{query}", server.settings.media.url)
+}
+
+/// The URL of `path` of a site, for the frame of a video page of a signed-in person. It has a grant, then
+/// `start`, as in `open_url`.
 pub async fn frame_url(
     server: &Server,
     sign_in: i64,
     site: &str,
     path: &str,
+    start: &str,
 ) -> Result<String, Failure> {
     let grant = random()?;
     let (id, now) = (id_of(&grant), now()?);
@@ -81,7 +96,8 @@ pub async fn frame_url(
     )
     .execute(&server.database)
     .await?;
-    Ok(format!("{}/s/{site}/{path}?{GRANT}={grant}", server.settings.media.url))
+    let start = if start.is_empty() { String::new() } else { format!("&{start}") };
+    Ok(format!("{}/s/{site}/{path}?{GRANT}={grant}{start}", server.settings.media.url))
 }
 
 /// The URL of `path` of a site, for the card of a chat. The token is in the path, so each file of the
@@ -97,8 +113,24 @@ pub async fn card(server: &Arc<Server>, token: &str, site: &str) -> Result<Acces
     access(server, signed(server, token, Kind::MediaCard, site)?).await
 }
 
-/// The access of a browser to `site`.
+/// The access of a browser to `site`: with its key, or that of a reader.
 pub async fn authorize(
+    server: &Arc<Server>,
+    uri: &Uri,
+    headers: &HeaderMap,
+    site: &str,
+) -> Result<Access, Failure> {
+    let access = with_key(server, uri, headers, site).await?;
+    if matches!(access, Access::Denied | Access::Unavailable)
+        && server.opens(Asked::Site(site)).await?
+    {
+        return Ok(Access::Public);
+    }
+    Ok(access)
+}
+
+/// The access that the grant or the cookie of a request gives to `site`.
+async fn with_key(
     server: &Arc<Server>,
     uri: &Uri,
     headers: &HeaderMap,
@@ -116,7 +148,7 @@ pub async fn authorize(
         .await?;
         if let Some(sign_in) = sign_in {
             let access = access(server, Some(sign_in)).await?;
-            if !matches!(access, Access::Open) {
+            if !matches!(access, Access::Signed) {
                 return Ok(access);
             }
             let used = sqlx::query!("DELETE FROM media_grants WHERE id = ?", id);
@@ -135,7 +167,7 @@ pub async fn authorize(
 async fn access(server: &Arc<Server>, sign_in: Option<i64>) -> Result<Access, Failure> {
     let Some(sign_in) = sign_in else { return Ok(Access::Denied) };
     Ok(match server.renew(sign_in).await? {
-        Renewed::Signed(_) => Access::Open,
+        Renewed::Signed(_) => Access::Signed,
         Renewed::Ended => Access::Denied,
         Renewed::Unavailable => Access::Unavailable,
     })

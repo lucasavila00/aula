@@ -18,6 +18,7 @@ use super::WebApp;
 use super::drafts::draft_of;
 use super::view::{Project, View, drafts_href, missing, project_href};
 use crate::projects::Address;
+use crate::readers::Asker;
 use crate::records::{Build, current};
 
 pub async fn playlist(
@@ -26,7 +27,7 @@ pub async fn playlist(
     path: PlaylistPath,
     (): (),
 ) -> Result<PlaylistProps, Reply> {
-    page(&app, &request, &path.address, None, &path.playlist).await
+    page(&View::open(&app, &request).await?, &path.address, None, &path.playlist).await
 }
 
 pub async fn commit_playlist(
@@ -36,7 +37,7 @@ pub async fn commit_playlist(
     (): (),
 ) -> Result<PlaylistProps, Reply> {
     let commit = CommitId::parse(&path.commit).ok_or_else(no_playlist)?;
-    page(&app, &request, &path.address, Some(&commit), &path.playlist).await
+    page(&View::of(&app, &request).await?, &path.address, Some(&commit), &path.playlist).await
 }
 
 fn no_playlist() -> Reply {
@@ -44,27 +45,26 @@ fn no_playlist() -> Reply {
 }
 
 async fn page(
-    app: &WebApp,
-    request: &Request,
+    view: &View<impl Asker>,
     address: &str,
     commit: Option<&CommitId>,
     playlist: &str,
 ) -> Result<PlaylistProps, Reply> {
-    let view = View::of(app, request).await?;
+    let server = &view.server;
     let project = view.project(address).await?;
-    let build = shown_build(&view, &project, commit).await?;
-    let site = app.server.site(&build)?.ok_or_else(no_playlist)?.site;
+    let build = shown_build(view, &project, commit).await?;
+    let site = server.site(&build)?.ok_or_else(no_playlist)?.site;
     let series = playlists(&site).iter().find(|series| series.id == playlist);
     let series = series.ok_or_else(no_playlist)?;
     let videos = videos_of(
         series,
-        &app.server.videos(&project.address, Some(&build), commit.map(CommitId::as_str))?,
+        &server.videos(&project.address, Some(&build), commit.map(CommitId::as_str))?,
     );
     if videos.is_empty() {
         return Err(no_playlist());
     }
     Ok(PlaylistProps {
-        bar: bar_of(&view, &project, &build, commit),
+        bar: bar_of(view, &project, &build, commit),
         address: project.address.to_string(),
         title: series.title.clone(),
         description: series.description.clone(),
@@ -98,7 +98,7 @@ pub fn playlist_href(address: &Address, commit: Option<&CommitId>, playlist: &st
 /// The build whose videos a page shows: the newest one of `commit` that passed, or the published one when
 /// `commit` is `None`.
 pub async fn shown_build(
-    view: &View,
+    view: &View<impl Asker>,
     project: &Project,
     commit: Option<&CommitId>,
 ) -> Result<Build, Reply> {
@@ -110,7 +110,7 @@ pub async fn shown_build(
 
 /// The top bar of a page of the videos of `build`: the project, and the draft for a commit of a draft.
 pub fn bar_of(
-    view: &View,
+    view: &View<impl Asker>,
     project: &Project,
     build: &Build,
     commit: Option<&CommitId>,

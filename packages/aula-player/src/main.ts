@@ -37,7 +37,7 @@ const data = pageData(document);
 /** The host data of a site on aula-cloud, read one time now (src/host-data.ts). */
 const host =
   data.host.kind === "cloud" ? pageHost(async (url) => (await download(url)).text(), data.host.data, root) : null;
-/** The web app at an origin, on aula-cloud: the page listens to it from now. */
+/** The web app of the host data, on aula-cloud: the page listens to it from now. */
 const webAppAt = webAppOf(window);
 
 const files = siteFiles(
@@ -67,7 +67,7 @@ const handlerOf = async (): Promise<PlayerEventHandler | null | undefined> => {
 // (`keepRestoredScroll` of aula-player's router.tsx).
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform; its audio constructors take no null, the platform's callers pass null for absent options, which the constructors read as absent
 const platform = window as unknown as Platform;
-const webApp = host == null ? null : webAppAt((await host).app);
+const webApp = host == null ? null : webAppAt(await host);
 const app = await createApp(platform, {
   page: "full",
   files: { files: () => files },

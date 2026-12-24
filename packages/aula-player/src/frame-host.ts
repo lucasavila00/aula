@@ -11,6 +11,7 @@
 
 import { type PageMode, type PlayerMessage, readPageMessage, type Sentence } from "aula-engine/contract";
 
+import type { PageHost } from "./host-data.ts";
 import type { PageModeSource } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 
@@ -33,7 +34,7 @@ export const frameHost =
 /** The card of aula-cloud around the lite player. */
 export interface Card {
   /** Tells the card that a person pressed the comment button in the sentence `at`. */
-  commented(at: Sentence): void;
+  readonly commented: (at: Sentence) => void;
   /** Tells the card that the video paused there. */
   paused(at: Sentence): void;
   /** Tells the card the voice of the viewer (`prebuiltVoice` of ui/state.ts). */
@@ -55,8 +56,8 @@ export function cardOf(parent: Pick<Window, "postMessage">): Card {
 export interface WebApp {
   /** The mode of the web app: light or dark. */
   readonly mode: PageModeSource;
-  /** Tells the web app that a person pressed the comment button in the sentence `at`. */
-  commented(at: Sentence): void;
+  /** Tells the web app that a person pressed the comment button in the sentence `at`. Null when it takes no comment. */
+  readonly commented: ((at: Sentence) => void) | null | undefined;
   /** Tells the web app the voice of the viewer (`prebuiltVoice` of ui/state.ts). */
   narrated(narrator: string): void;
   /** Calls `go` with each sentence that the web app moves to. */
@@ -65,8 +66,10 @@ export interface WebApp {
 
 /** The web app that shows the window `page` in its frame, from its origin. The page listens at once, because
  * the web app can send a mode before the host data gives that origin: only a message of the parent window from
- * that origin counts. It also reads the first mode at once: the first draw of the player writes the root. */
-export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventListener">): (origin: string) => WebApp {
+ * that origin counts. `comment` of the host data says if it takes a comment. It also reads the first mode at once: the first draw of the player writes the root. */
+export function webAppOf(
+  page: Pick<Window, "parent" | "document" | "addEventListener">,
+): (host: Pick<PageHost, "app" | "comment">) => WebApp {
   let mode: PageMode = page.document.documentElement.getAttribute("data-mode") === "dark" ? "dark" : "light";
   /** The messages before the origin is known. */
   const early: MessageEvent[] = [];
@@ -76,7 +79,7 @@ export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventLis
   page.addEventListener("message", (event) => {
     if (event.source === page.parent) hear(event);
   });
-  return (origin) => {
+  return ({ app: origin, comment }) => {
     let show: ((mode: PageMode) => void) | null | undefined = null;
     let go: ((at: Sentence) => void) | null | undefined = null;
     hear = (event) => {
@@ -97,7 +100,7 @@ export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventLis
           shown(mode);
         },
       },
-      commented: (at) => send({ type: "aula-comment", at }),
+      commented: comment ? (at) => send({ type: "aula-comment", at }) : null,
       narrated: (narrator) => send({ type: "aula-narrator", narrator }),
       onGo: (move) => {
         go = move;

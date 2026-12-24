@@ -8,9 +8,12 @@
 //! `?at=<chapter id>.<number>` is the sentence where the video starts, and `?at=<chapter id>` is the start of the
 //! chapter (ADR 57). The page gives the place to the frame.
 //!
+//! A reader (`readers.rs`) can open only the published video. The data of the page then has no comment, no thread
+//! and no commit, and the frame has no grant.
+//!
 //! `/r/<address>/` goes to the page of the project.
 
-use aula_cloud_contract::{VideoPath, VideoPlaylist, VideoProps, VideoQuery};
+use aula_cloud_contract::{Share, VideoPath, VideoPlaylist, VideoProps, VideoQuery};
 use aula_contract::SnapshotVideo;
 use aula_git_server::CommitId;
 use aula_inertia::{Reply, Request, redirect};
@@ -20,7 +23,7 @@ use super::WebApp;
 use super::playlist::{bar_of, playlist_href, playlists, shown_build};
 use super::view::{View, missing, project_href};
 use crate::comments::sentences_of;
-use crate::grants::frame_url;
+use crate::grants::{frame_url, open_url};
 use crate::stored::End;
 
 pub async fn video(
@@ -31,7 +34,7 @@ pub async fn video(
 ) -> Result<VideoProps, Reply> {
     let no_video = || missing("no video at this link");
     let (address, rest) = path.link.split_once('/').ok_or_else(no_video)?;
-    let view = View::of(&app, &request).await?;
+    let view = View::open(&app, &request).await?;
     let project = view.project(address).await?;
     let address = &project.address;
     if rest.is_empty() {
@@ -59,34 +62,51 @@ pub async fn video(
     let bar = bar_of(&view, &project, &build, commit.as_ref());
     // A place that the video does not have does not count.
     let start = query.at.and_then(|at| start_of(spoken.video, &at)).unwrap_or_default();
-    let draft = bar.draft.as_ref().map(|_| build.branch.clone());
+    let share = commit.is_none().then(|| Share {
+        link: app.server.video_link(address, None, video),
+        public: project.public,
+    });
+    let playing = VideoProps {
+        bar,
+        address: address.to_string(),
+        commit: None,
+        draft: None,
+        video: video.to_owned(),
+        title: known.title.clone(),
+        frame: String::new(),
+        playlist,
+        share,
+        sentences: Vec::new(),
+        comments: Vec::new(),
+        threads: Vec::new(),
+    };
+    let Some(person) = &view.person else {
+        return Ok(VideoProps { frame: open_url(&app.server, id, &known.page, &start), ..playing });
+    };
+    let draft = playing.bar.draft.as_ref().map(|_| build.branch.clone());
     let threads = match &draft {
         Some(branch) => app.server.threads(&project.id, branch).await?,
         None => Vec::new(),
     };
     Ok(VideoProps {
-        address: address.to_string(),
-        commit: build.commit.clone(),
-        video: video.to_owned(),
-        title: known.title.clone(),
-        frame: frame_url(&app.server, view.person.sign_in, id, &known.page).await? + &start,
-        playlist,
+        commit: Some(build.commit.clone()),
+        frame: frame_url(&app.server, person.sign_in, id, &known.page, &start).await?,
         sentences: sentences_of(spoken),
         comments: app.server.comments_of_video(&project.id, video, &said, draft.as_deref()).await?,
         threads,
         draft,
-        bar,
+        ..playing
     })
 }
 
-/// The place `at` of a link in the URL of the frame (docs/contracts/build-play.md). `None`: `video` does not
+/// The place `at` of a link in the query of the URL of the frame (docs/contracts/build-play.md). `None`: `video` does not
 /// have it.
 fn start_of(video: &SnapshotVideo, at: &str) -> Option<String> {
     let (id, number) = at.split_once('.').map_or((at, None), |(id, number)| (id, Some(number)));
     let chapter = video.chapters.iter().position(|chapter| chapter.id == id)? + 1;
-    let Some(number) = number else { return Some(format!("&chapterNumber={chapter}")) };
+    let Some(number) = number else { return Some(format!("chapterNumber={chapter}")) };
     let number = number.parse().ok()?;
-    paragraph_at(video, id, number).map(|_| format!("&chapterNumber={chapter}&sentence={number}"))
+    paragraph_at(video, id, number).map(|_| format!("chapterNumber={chapter}&sentence={number}"))
 }
 
 /// The commit of a link, and the rest of its path.
