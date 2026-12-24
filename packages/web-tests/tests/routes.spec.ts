@@ -619,10 +619,34 @@ test("stepping into a chapter whose bytes are in the render worker shows no load
 test("toggling the views away and back while its chapter is still drawing (#1386): no error screen, and the slide paints on the new page", async ({
   page,
 }) => {
+  // The page keeps its question for the slides of a chapter until `askSlides()`. The title card
+  // draws in less than 50 ms, so without this the test can miss the time while it draws.
+  await page.addInitScript(() => {
+    const held: (() => void)[] = [];
+    let open = false;
+    Object.defineProperty(window, "askSlides", {
+      value: () => {
+        open = true;
+        for (const send of held.splice(0)) send();
+      },
+    });
+    const post: unknown = Reflect.get(MessagePort.prototype, "postMessage");
+    if (typeof post !== "function") return;
+    Object.defineProperty(MessagePort.prototype, "postMessage", {
+      value: function postMessage(this: MessagePort, message: unknown, transfer: unknown) {
+        const send = (): void => {
+          Reflect.apply(post, this, [message, transfer]);
+        };
+        const asks = typeof message === "object" && message != null && Reflect.get(message, "kind") === "slides";
+        if (asks && !open) held.push(send);
+        else send();
+      },
+    });
+  });
   await page.goto("start-here/slides/");
   // The slides page shows while its chapter draws (`aria-busy` on the frame, nothing
-  // settled yet): in that window, toggle away to the video and back to the slides. The
-  // first page unmounts with its paint still in flight; the second mounts fresh, gives its
+  // settled yet): in that window, toggle away to the video, let the chapter draw, and go back to
+  // the slides. The first page unmounts with its paint still in flight; the second mounts fresh, gives its
   // canvas, and paints. Before the fix the unmounted page's `show` reached the render
   // worker ahead of the new page's canvas and took the app to the error screen ("the slide
   // canvas is not given yet", then "PoolFailure: the worker pool is closed" as the crash
@@ -641,6 +665,10 @@ test("toggling the views away and back while its chapter is still drawing (#1386
   };
   await clickView("start-here/");
   await expect(page.locator("main")).toHaveAttribute("data-view", "video");
+  await page.evaluate(() => {
+    const ask: unknown = Reflect.get(window, "askSlides");
+    if (typeof ask === "function") Reflect.apply(ask, window, []);
+  });
   await clickView("start-here/slides/");
   await settled(page, "c0");
   await expect(page.locator(".crash")).toHaveCount(0);
