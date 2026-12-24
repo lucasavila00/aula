@@ -138,9 +138,9 @@ interface engine {
   record region-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, opacity: f64, in-arrow: bool }
   /// An arrow: the start and the end of its shaft, and its stroke opacity.
   record arrow-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, start: point, end: point, opacity: f64 }
-  /// A picture (`m.Image`): its file, the bytes of the file, and the pixels of each side in the 720p export with the
+  /// A picture (`m.Image`): its file, and the pixels of each side in the 720p export with the
   /// most zoom of the camera mode.
-  record picture-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, file: string, export-pixels: tuple<f64, f64>, bytes: u32 }
+  record picture-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, file: string, export-pixels: tuple<f64, f64> }
   /// The stage at the end of one animation of the order pass (#1392): what a rule reads. `place`
   /// is the chapter line of the call; `moves` the number of moves (`show` and `open`) so far;
   /// `margin` the margin of the camera modes on each side, and `safe-area` the frame less it;

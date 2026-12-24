@@ -152,7 +152,6 @@ pub(crate) fn wit_stage(x: &aula_stage::StageFacts) -> StageFacts {
         chrome: p.object.chrome,
         file: p.file.clone(),
         export_pixels: (p.export_pixels[0], p.export_pixels[1]),
-        bytes: p.bytes as u32,
     };
     StageFacts {
         place: location(&x.place),

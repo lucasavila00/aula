@@ -14,7 +14,6 @@ export {
   layoutShape,
   layoutTiny,
   noticeOverlap,
-  pictureHeavy,
   pictureTooLarge,
   sharedObjectPlay,
 } from "./rules/layout.ts";

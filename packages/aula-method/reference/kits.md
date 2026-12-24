@@ -77,7 +77,6 @@ The rules of the method, their default severity, their options and their values 
 | `notice-overlap` | `warn` | `seenOpacity = 0.2` | — | Content is in the reserved notice band or nearer to it than the camera margin. |
 | `caption-overlap` | `warn` | `seenOpacity = 0.2` | — | A text is in the bottom quarter of the frame, under the captions and the controls of a player. |
 | `picture-too-large` | `warn` | `maxSide = 8192` | — | A picture shows more pixels for a side in the 720p export than the limit. |
-| `picture-heavy` | `warn` | `maxBytes = 1000000` | — | A picture file is larger than the maximum. The viewer downloads it before the chapter starts. |
 | `layout-arrow` | `warn` | `margin = 0.02`, `seenOpacity = 0.2` | — | An arrow shaft crosses a text. |
 | `layout-overlap` | `warn` | `gap = 0.06`, `seenOpacity = 0.2` | — | Two texts are nearer than the gap. |
 | `layout-shape` | `warn` | `seenOpacity = 0.2` | — | A text crosses the edge of a shape. |

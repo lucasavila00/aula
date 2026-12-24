@@ -19,7 +19,6 @@ import {
   layoutShape,
   layoutTiny,
   noticeOverlap,
-  pictureHeavy,
   pictureTooLarge,
   sharedObjectPlay,
 } from "./layout.ts";
@@ -39,7 +38,6 @@ export const rules = {
   "notice-overlap": noticeOverlap,
   "caption-overlap": captionOverlap,
   "picture-too-large": pictureTooLarge,
-  "picture-heavy": pictureHeavy,
   "layout-arrow": layoutArrow,
   "layout-overlap": layoutOverlap,
   "layout-shape": layoutShape,

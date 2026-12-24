@@ -40,7 +40,6 @@ const HINTS: Readonly<Record<string, string>> = {
   shape: "move the text clear of the box, or fade the box before the caption",
   contrast:
     "use a colour with a contrast of 4.5:1 or more on its background; to dim a text, change its colour to a grey, not its opacity",
-  heavy: "make the file smaller: fewer pixels, or a format that compresses more, as WebP or JPEG",
   picture: "show the picture smaller: aula draws it at the limit, so it is less sharp than the frame",
 };
 
@@ -204,29 +203,6 @@ export const pictureTooLarge: Rule<{ maxSide: number }> = {
               `picture|${p.file}`,
               out,
               `picture too large: ${quote(p.file)} shows ${w.toFixed(0)}×${h.toFixed(0)} pixels in the 720p export, more than ${String(maxSide)} pixels for a side`,
-            );
-        }
-      },
-    };
-  },
-};
-
-/** `picture-heavy`: a picture file of `m.Image` larger than `maxBytes` bytes. */
-export const pictureHeavy: Rule<{ maxBytes: number }> = {
-  summary: "A picture file is larger than the maximum. The viewer downloads it before the chapter starts.",
-  options: { maxBytes: 1_000_000 },
-  create({ maxBytes }) {
-    const report = once();
-    return {
-      play(stage, out) {
-        for (const p of stage.pictures) {
-          if (p.bytes > maxBytes)
-            report(
-              `heavy|${p.file}`,
-              (finding) => {
-                out({ ...finding, at: p.place });
-              },
-              `heavy picture: ${quote(p.file)} has ${(p.bytes / 1e6).toFixed(1)} MB, and the viewer downloads it before the chapter starts`,
             );
         }
       },

@@ -115,7 +115,7 @@ The storyboard is the `metaphor` and the `camera` of each chapter, the `storyboa
     | A phone that receives a payment | An SVG for the phone, a shape for the payment |
     | A tank whose water level falls | Shapes: the level is a quantity |
     | A stack of blocks that loses a block | Shapes: each block moves |
-15. **Keep the picture light.** A viewer downloads the scene and the picture files of a chapter before the chapter plays. Move a shape with a declared animation (`m.Transform`, `curve.animate`), not with code that draws it again on each frame. Refer to [The size of a scene](reference/api.md#the-size-of-a-scene). [check: `heavy-object`, `picture-heavy`]
+15. **Keep the scene small.** A viewer downloads the scene of a chapter before the chapter plays. Move a shape with a declared animation (`m.Transform`, `curve.animate`), not with code that draws it again on each frame. Refer to [The size of a scene](reference/api.md#the-size-of-a-scene). [check: `heavy-object`]
 
 ## Files
 

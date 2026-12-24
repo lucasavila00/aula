@@ -154,8 +154,6 @@ pub struct PictureFact {
     pub file: String,
     /// The pixels of each side in the export, with the most zoom of the camera mode.
     pub export_pixels: [f64; 2],
-    /// The bytes of the file.
-    pub bytes: usize,
 }
 
 /// The stage at the end of one animation.
@@ -425,7 +423,6 @@ impl Chapter {
                     object: object(m, Bounds::of(m)),
                     file: file.path.clone(),
                     export_pixels: sides,
-                    bytes: file.bytes.len(),
                 })
             })
             .collect();
