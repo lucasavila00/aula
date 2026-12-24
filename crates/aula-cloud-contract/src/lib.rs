@@ -1322,6 +1322,9 @@ data! {
         /// For a video, `/v/<key>` when its project is public, or else the link of the app. It always plays the
         /// published version of now.
         pub link: String,
+        /// The code of an `<iframe>` with the player of the video, for a page of another site. Null when the project is
+        /// private, and for a page of a project or of a playlist.
+        pub embed: Option<String>,
         pub visibility: Visibility,
     }
     /// The title and the description of a page for anyone. They are in its HTML too, for a search engine.

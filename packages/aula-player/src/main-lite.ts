@@ -7,6 +7,9 @@
 // of its own: the files of the player resolve from the URL of each module, and those of the site
 // from the `site` of the lite start data.
 //
+// The embed page of aula-cloud (`<media>/embed/<key>`, docs/contracts/public-urls.md) is this page too: the server adds
+// the `aula-lite` element and a `<base>`, and a header gives it the same sandbox.
+//
 // It is the app of src/main.ts with other capabilities. The page has an opaque origin and is not
 // cross-origin isolated: it registers no service worker, reads no `localStorage`, no
 // `sessionStorage` and no Cache Storage, and has no history. So:

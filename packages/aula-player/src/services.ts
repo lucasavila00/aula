@@ -198,7 +198,9 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
       frame: (callback) => {
         platform.requestAnimationFrame(callback);
       },
-      holdWake: screenWake(platform),
+      // WebKit stops the process of a page with an opaque origin that asks for a wake lock, so the player lite asks for
+      // none.
+      holdWake: entry.page === "lite" ? () => undefined : screenWake(platform),
       copy: async (text) => {
         const clipboard = platform.navigator.clipboard;
         if (!clipboard)

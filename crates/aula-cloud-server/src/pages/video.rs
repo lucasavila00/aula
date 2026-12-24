@@ -21,6 +21,7 @@ use super::playlist::{bar_of, playlist_of, shown_build};
 use super::view::{Project, View, missing, project_href};
 use crate::answer::Failure;
 use crate::comments::sentences_of;
+use crate::embed::code;
 use crate::grants::frame_url;
 use crate::server::Server;
 use crate::stored::End;
@@ -60,7 +61,7 @@ pub async fn video(
     };
     let share = match commit {
         Some(_) => None,
-        None => Some(share_of(&app.server, &project, video).await?),
+        None => Some(share_of(&app.server, &project, video, &known.title).await?),
     };
     Ok(VideoProps {
         address: address.to_string(),
@@ -78,18 +79,23 @@ pub async fn video(
     })
 }
 
-/// The link of the published video `video` for the dialog **Share**.
-async fn share_of(server: &Server, project: &Project, video: &str) -> Result<Share, Failure> {
+/// The link of the published video `video`, and the code of its player, for the dialog **Share**.
+async fn share_of(
+    server: &Server,
+    project: &Project,
+    video: &str,
+    title: &str,
+) -> Result<Share, Failure> {
     let visibility = project.visibility;
-    let link = match visibility {
-        Visibility::Private => server.video_link(&project.address, None, video),
+    let (link, embed) = match visibility {
+        Visibility::Private => (server.video_link(&project.address, None, video), None),
         Visibility::PublicUnlisted | Visibility::PublicListed => {
             let link = server.links_of(&project.id).await?.remove(video);
             let link = link.ok_or_else(|| format!("the published video {video} has no key"))?;
-            format!("{}{link}", server.settings.app.url)
+            (format!("{}{link}", server.settings.app.url), Some(code(server, &link, title)))
         }
     };
-    Ok(Share { link, visibility })
+    Ok(Share { link, embed, visibility })
 }
 
 /// The place `at` of a link in the URL of the frame (docs/contracts/build-play.md). `None`: `video` does not

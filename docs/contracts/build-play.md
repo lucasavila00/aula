@@ -342,8 +342,8 @@ The web app of aula-cloud makes this start from the `?at=` of a [video link](pub
 | Player | What it needs | Value |
 | --- | --- | --- |
 | Full | The `allow` of its frame | `autoplay`, `fullscreen` and `screen-wake-lock`, each with `*` |
-| Lite | Its page, from [the package](#the-player-on-npm) | The card makes each `src` and `href` absolute, from the URL of the page. It puts [`aula-lite`](#the-lite-start-data-the-aula-lite-element) first in the head. |
-| Lite | Its frame | `sandbox="allow-scripts"`, on a `blob:` document |
+| Lite | Its page, from [the package](#the-player-on-npm) | The host puts [`aula-lite`](#the-lite-start-data-the-aula-lite-element) first in the head. Each `src` and `href` is relative to the URL of the page: the card makes them absolute, and the [embed page](public-urls.md#the-player-in-a-page-of-another-site) has a `<base>`. |
+| Lite | Its frame | In the card, `sandbox="allow-scripts"` on a `blob:` document. The embed page has the same sandbox in its header. |
 | Lite | The files of the site and of the player, and the saved files | `Access-Control-Allow-Origin: *`: the origin of the frame is opaque |
 
 The page needs no special header: a prebuilt player needs no cross-origin isolation. A dynamic player needs it, and [a site of `aula build`](../../packages/aula-method/reference/site.md#cross-origin-isolation) gets it with a service worker.
@@ -388,6 +388,8 @@ A message has the sentence and no time: the time of a sentence depends on the na
 No sender waits for an answer. For a missing file, the player shows its error by itself.
 
 A player shows the comment button only when the video has a sentence. The full player also needs `comment` in its [host data](#the-host-data-aula-hostjson), and the lite player needs `comment` in its [start data](#the-lite-start-data-the-aula-lite-element). With no `comment`, the lite player also does not send `aula-paused` and `aula-narrator`. The end of the video is not a pause.
+
+On the embed page, `comment` is false, and the page around the player needs no message.
 
 The lite player sends no message when its entry script is the file that is missing.
 

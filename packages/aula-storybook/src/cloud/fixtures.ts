@@ -438,7 +438,7 @@ export const projectListed: ProjectProps = {
   project: {
     ...projectTypicalWriter.project,
     visibility: "public-listed",
-    share: { link: `${APP}/projects/demo-videos`, visibility: "public-listed" },
+    share: { link: `${APP}/projects/demo-videos`, embed: null, visibility: "public-listed" },
   },
 };
 export const projectLongNames: ProjectProps = {
@@ -1596,7 +1596,7 @@ const VIDEO_DATA = {
 export const videoTypical: VideoProps = {
   ...page(inVideos("demo-videos"), { codeMode: false }),
   ...VIDEO_DATA,
-  share: { link: `${APP}/r/demo-videos/intro/`, visibility: "private" },
+  share: { link: `${APP}/r/demo-videos/intro/`, embed: null, visibility: "private" },
   address: "demo-videos",
   title: "Introducing the video catalog",
   frame: "about:blank",
@@ -1607,7 +1607,11 @@ export const videoTypical: VideoProps = {
 /** The same video in a public project. */
 export const videoOfPublic: VideoProps = {
   ...videoTypical,
-  share: { link: `${APP}/v/3q2-7wAAECk0NTY3ODkxMg`, visibility: "public-unlisted" },
+  share: {
+    link: `${APP}/v/3q2-7wAAECk0NTY3ODkxMg`,
+    embed: `<iframe src="https://media.example.test/embed/3q2-7wAAECk0NTY3ODkxMg" width="960" height="540" allow="autoplay *; fullscreen *" allowfullscreen title="${videoTypical.title}"></iframe>`,
+    visibility: "public-unlisted",
+  },
 };
 /** The page of that video for anyone with its link. */
 export const watchTypical: WatchProps = {
@@ -1724,7 +1728,7 @@ export const playlistTypical: PlaylistProps = {
 /** The playlist of a listed project, for a person who is signed in. */
 export const playlistListed: PlaylistProps = {
   ...playlistTypical,
-  share: { link: `${APP}${playlistHref("demo-videos", "start")}`, visibility: "public-listed" },
+  share: { link: `${APP}${playlistHref("demo-videos", "start")}`, embed: null, visibility: "public-listed" },
 };
 /** The playlist of the build of a draft. */
 export const playlistOfDraft: PlaylistProps = { ...playlistTypical, bar: videoOfOpenDraft.bar };
