@@ -15,6 +15,10 @@ Each one is a key of a sign-in, and stops with it: [ADR 28](28-cloud-own-oauth-f
 
 The [media origin](../../crates/aula-cloud-server/src/media.rs) serves player packages and CDN assets publicly. They contain no project content. The files of a site require authorization even when the caller knows the site id.
 
+## With no sign-in
+
+A person with no sign-in opens two pages: the home page `<app>/`, and the page of a [public video](#a-public-project). [`strangers.rs`](../../crates/aula-cloud-server/src/strangers.rs) has the list. The home page has a sentence about aula-cloud and **Sign in**. The server does not read the projects for it, so it is the same page for an empty install, for private projects and for public ones.
+
 ## A public project
 
 **Visibility** of a project has two values. An [admin](65-two-access-levels.md) changes it in **⋯ → Settings**.
@@ -39,7 +43,7 @@ A person with one key does not learn that another video exists. So the link has 
 | The page `<app>/v/<key>` | The title, the description and the player of the video in the published version |
 | The files `<media>/v/<key>/<site id>/…` | The folder of the video, its sounds, its host data and the files of the player |
 
-- [`strangers.rs`](../../crates/aula-cloud-server/src/strangers.rs) decides it: `Server::opens` for the page and `Server::opens_file` for a file. What they do not name is closed.
+- `strangers.rs` decides it: `Server::opens` for the page and `Server::opens_file` for a file. What they do not name is closed.
 - `aula build` writes a site list for each video, because the site list of the repository names all videos.
 - The id of the site is in the URL of a file, so a person who watches during a publish continues in the same version. The id opens nothing with no key.
 - An unknown key, a private project, an archived project and a video that is not in the published version get the same `404`.

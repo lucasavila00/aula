@@ -32,7 +32,7 @@ use axum::response::{IntoResponse as _, Response};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use url::Url;
 
-use self::view::{bar_below_projects, bar_of_stranger, reading};
+use self::view::{SIGN_IN, bar_below_projects, bar_of_stranger, reading};
 use crate::answer::{Failure, text};
 use crate::media::{UNLISTED, put};
 use crate::projects::Address;
@@ -48,20 +48,25 @@ pub struct WebApp {
 }
 
 impl WebApp {
-    /// The person who asks. With no sign-in, the browser signs in and comes back: the answer does not say what is
-    /// there.
-    async fn person(&self, request: &aula_inertia::Request) -> Result<Person, Reply> {
+    /// The person who asks, or `None` with no sign-in.
+    async fn signed_in(&self, request: &aula_inertia::Request) -> Result<Option<Person>, Reply> {
         match self.server.person(&request.headers).await? {
-            Renewed::Signed(person) => Ok(person),
+            Renewed::Signed(person) => Ok(Some(person)),
             Renewed::Unavailable => {
                 let reason = self.server.try_again().to_string();
                 Err(failure(StatusCode::SERVICE_UNAVAILABLE, reason))
             }
-            Renewed::Ended => {
-                let next = utf8_percent_encode(&back_of(self, request), COMPONENT).to_string();
-                Err(away(format!("/login?next={next}"), HeaderMap::new()))
-            }
+            Renewed::Ended => Ok(None),
         }
+    }
+
+    /// The person who asks. With no sign-in, the browser signs in and comes back: the answer does not say what is
+    /// there.
+    async fn person(&self, request: &aula_inertia::Request) -> Result<Person, Reply> {
+        self.signed_in(request).await?.ok_or_else(|| {
+            let next = utf8_percent_encode(&back_of(self, request), COMPONENT).to_string();
+            away(format!("{SIGN_IN}?next={next}"), HeaderMap::new())
+        })
     }
 }
 
@@ -147,8 +152,7 @@ impl App for WebApp {
     }
 
     async fn guard(&self, request: &aula_inertia::Request) -> Result<(), Reply> {
-        // The page of a key is for anyone, and it is the only one: `Server::opens` decides what it shows.
-        if request.url.path().starts_with(strangers::LINKS) {
+        if strangers::opens_page(request.url.path()) {
             return Ok(());
         }
         self.person(request).await.map(|_| ())
@@ -186,7 +190,7 @@ pub async fn page(
     State(server): State<Arc<Server>>,
     request: Request,
 ) -> Result<Response, Failure> {
-    let hidden = request.uri().path().starts_with(strangers::LINKS);
+    let hidden = strangers::opens_page(request.uri().path());
     let mut answer = answer(server, request).await?;
     if hidden {
         put(&mut answer, [UNLISTED]);

@@ -34,11 +34,12 @@ For example, the main address of a project changes from `finance` to `money`. Th
 
 ## App pages
 
-Sign in to open these links. All paths below start at `<app>`. In this table, `P` stands for `/projects/<address>`. Replace each parameter with its URL-encoded value. Keep the slashes between parts of a draft name such as `maria/two-columns`.
+A person signs in to open these links. Only `/` also opens with no sign-in. All paths below start at `<app>`. In this table, `P` stands for `/projects/<address>`. Replace each parameter with its URL-encoded value. Keep the slashes between parts of a draft name such as `maria/two-columns`.
 
 | Path                                                                      | Page                                                                      |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `/`, `P`                                                                  | Home and project                                                          |
+| `/`                                                                       | Home: the projects. With no sign-in: what aula-cloud is, and **Sign in**. This page is the same for each install, and has `X-Robots-Tag: noindex`. |
+| `P`                                                                       | A project                                                                 |
 | `P/playlists/<playlist>`                                                  | A playlist of the current published `main`                                |
 | `P/commit/<commit>/playlists/<playlist>`                                  | A playlist of the latest passed build of a commit                         |
 | `P/drafts`, `P/drafts/<branch>`                                           | Drafts and one draft                                                      |

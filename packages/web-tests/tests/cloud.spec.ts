@@ -549,7 +549,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   /** How many times the server asked the fake host for `path`. */
   const asked = (path: string): number => cloud.host.requests.filter((one) => one === path).length;
   await step("/signed-out answers with no session, and does not send the browser to the issuer", async () => {
-    // The page after Sign out at an issuer with no end_session_endpoint: a redirect to the sign-in would sign the browser in again at once.
+    // The page after Sign out at an issuer with no end_session_endpoint.
     const answer = await fetch(`${APP}/signed-out`, { redirect: "manual" });
     expect(answer.status).toBe(200);
     expect(await answer.text()).toContain("You signed out of aula-cloud");
@@ -3753,24 +3753,35 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("button", { name: "alice@example.com" }).click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
     // Keycloak ends its session with no page to confirm (the app sends client_id and
-    // post_logout_redirect_uri) and comes back to the app, which has no session: it sends the
-    // browser to the sign-in page of the issuer, which asks for the password again.
-    await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`), {
-      timeout: 30_000,
-    });
-    await expect(page.locator("#username")).toBeVisible();
+    // post_logout_redirect_uri) and comes back to the home page of a person with no
+    // sign-in.
+    await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible({ timeout: 30_000 });
+    expect(page.url()).toBe(`${APP}/`);
     await expect(page.getByText("alice@example.com")).toHaveCount(0);
   });
 
+  await step("a person with no sign-in opens the home page, and Sign in ends on their home page", async () => {
+    const context = await browser.newContext();
+    await using _close = { [Symbol.asyncDispose]: () => context.close() };
+    const stranger = await context.newPage();
+    const answer = await stranger.goto(`${APP}/`);
+    expect(answer?.status()).toBe(200);
+    expect(answer?.headers()["x-robots-tag"]).toBe("noindex");
+    await expect(stranger.getByRole("heading", { level: 1, name: "aula-cloud", exact: true })).toBeVisible();
+    expect(await context.cookies()).toEqual([]);
+    await stranger.getByRole("link", { name: "Sign in", exact: true }).click();
+    await stranger.locator("#username").fill("alice");
+    await stranger.locator("#password").fill("alice");
+    await stranger.locator("#kc-login").click();
+    await stranger.waitForURL(`${APP}/`);
+    await expect(stranger.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
+  });
+
   await step(
-    "every page and link sends the browser to sign-in, and the media origin refuses a direct request",
+    "each other page and link sends the browser to sign-in, and the media origin refuses a direct request",
     async () => {
-      // Every page and link needs a session: with no session the app sends the browser to /login with
-      // next.
-      const root = await fetch(`${APP}/`, { redirect: "manual" });
-      expect(root.status).toBe(302);
-      expect(root.headers.get("location")).toBe(`/login?next=${encodeURIComponent("/")}`);
-      for (const link of [published("two-columns"), preview("maria/two-columns", "two-columns")]) {
+      // With no session, the app sends the browser to /login with next.
+      for (const link of [`${APP}/people`, published("two-columns"), preview("maria/two-columns", "two-columns")]) {
         const path = new URL(link).pathname;
         const answer = await fetch(link, { redirect: "manual" });
         expect(answer.status, link).toBe(302);

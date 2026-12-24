@@ -1,15 +1,16 @@
-//! What a stranger can read. A stranger is a request with no sign-in, for one published video of a public
-//! project.
+//! What a stranger can read. A stranger is a request with no sign-in. It opens the home page with **Sign in**, and
+//! one published video of a public project with its key. All else is closed: each other page, each action, a link
+//! with an address, a site by its id, git and MCP.
 //!
-//! Each video of a project has a key of 128 random bits (`video_keys`). A key opens two things, and all else is
-//! closed: each other page, each action, a link with an address, a site by its id, git and MCP.
+//! Each video of a project has a key of 128 random bits (`video_keys`).
 //!
 //! | URL | What decides |
 //! | --- | --- |
+//! | `<app>/` | Nothing: the page is the same for each install, and never reads the projects |
 //! | `<app>/v/<key>` | [`Server::opens`] |
 //! | `<media>/v/<key>/<site id>/<path>` | [`Server::opens_file`], which first asks [`Server::opens`] |
 //!
-//! A closed request gets the same answer, 404, for each reason. The other pages take a
+//! A closed request with a key gets the same answer, 404, for each reason. The other pages take a
 //! [`Person`](crate::sign_in::Person), which a stranger cannot make.
 
 use std::io::BufReader;
@@ -27,6 +28,11 @@ use crate::stored::Said;
 
 /// The start of the path of a link with a key, on the two origins.
 pub const LINKS: &str = "/v/";
+
+/// Whether the page at `path` of the app has an answer for a stranger.
+pub fn opens_page(path: &str) -> bool {
+    path == "/" || path.starts_with(LINKS)
+}
 
 /// The published video of a key.
 pub struct Opened {

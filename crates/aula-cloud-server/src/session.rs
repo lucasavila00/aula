@@ -107,7 +107,7 @@ pub async fn callback(
 
 /// The action **Sign out** of the web app: ends the sign-in of the browser here, then sends the browser to the
 /// issuer to sign out there. It comes back to the app. With an issuer that has no sign-out, the browser goes to
-/// `/signed-out`: the app would sign it in again at once.
+/// `/signed-out`.
 pub async fn sign_out(app: WebApp, request: Request, _: SignOut) -> Result<Reply, Reply> {
     let server = &app.server;
     if let Some(id) = server.session(&request.headers).await? {

@@ -70,6 +70,7 @@ import type {
   VideoPlaylist,
   VideoProps,
   WatchProps,
+  WelcomeProps,
   VideosProps,
 } from "./generated/contract.ts";
 import { actorOf, codeUrl, dayName, dayTime, hour, plural, shortTime, videoChangesLine } from "./page-texts.ts";
@@ -651,6 +652,26 @@ export function Videos({
       )}
       <NewProjectDialog capabilities={capabilities} app={app} open={creating} onOpenChange={setCreating} />
     </Shell>
+  );
+}
+
+/** The home page of a person with no sign-in: what aula-cloud is, and Sign in. */
+export function Welcome({
+  capabilities,
+  bar,
+  signIn,
+}: WelcomeProps & { readonly capabilities: Capabilities<AppearanceCapability | ClipboardCapability> }) {
+  return (
+    <div className="min-h-dvh bg-page-canvas">
+      <TopBar capabilities={capabilities} data={bar} onCopy={(text) => capabilities.clipboard.writeText(text)} />
+      <main className={`app-page ${PAGE} ${SHELL} ${FOCUS}`}>
+        <PageHeader title={bar.about.name} />
+        <p className="m-0 text-[17px] leading-6">Narrated videos for your team. Sign in to watch and make them.</p>
+        <LinkButton variant="primary" size="lg" className="self-start" href={signIn}>
+          Sign in
+        </LinkButton>
+      </main>
+    </div>
   );
 }
 
@@ -2489,6 +2510,7 @@ export const pages = {
   Authorize,
   Playlist,
   Videos,
+  Welcome,
   Project,
   Code,
   Branches,

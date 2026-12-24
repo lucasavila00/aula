@@ -8,7 +8,7 @@ use std::sync::Arc;
 use aula_cloud_contract::{
     BuildRow, BuildState, Check, DraftState, Info, InfoVoices, ProjectHead, ProjectPath, Squashed,
     TabChapter, TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarUp, Video,
-    VideoLink, Visibility,
+    VideoLink, Visibility, WelcomeProps,
 };
 use aula_contract::BuildVideo;
 use aula_git_server::{CommitId, Refs, Repository, Version};
@@ -156,9 +156,17 @@ pub fn bar_below_projects(server: &Server, person: &Person) -> TopBarData {
     bar_of(server, Some(person), Some(TopBarUp { project: None, href: "/".to_owned() }))
 }
 
+/// The path of the sign-in. After it, the browser goes to the home page, or to the path in `next`.
+pub const SIGN_IN: &str = "/login";
+
 /// The top bar of a page for anyone: it names nothing of the install, and has the link to sign in.
 pub fn bar_of_stranger(server: &Server) -> TopBarData {
-    TopBarData { sign_in: Some("/login".to_owned()), ..bar_of(server, None, None) }
+    TopBarData { sign_in: Some(SIGN_IN.to_owned()), ..bar_of(server, None, None) }
+}
+
+/// The home page of a person with no sign-in. **Sign in** is in the page, and not in the bar too.
+pub fn welcome(server: &Server) -> WelcomeProps {
+    WelcomeProps { bar: bar_of(server, None, None), sign_in: SIGN_IN }
 }
 
 impl View {

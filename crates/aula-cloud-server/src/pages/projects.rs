@@ -8,17 +8,20 @@ use aula_cloud_contract::{
     Series, SiteRoot, VideosProps,
 };
 use aula_contract::BuildRoot;
-use aula_inertia::{Reply, Request};
+use aula_inertia::{Reply, Request, page_here};
 
 use super::WebApp;
 use super::playlist::{playlist_href, playlists, videos_of};
-use super::view::{Project, View};
+use super::view::{Project, View, welcome};
 use crate::answer::Failure;
 use crate::records::{Build, current};
 use crate::server::Server;
 
 pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<VideosProps, Reply> {
-    let view = View::of(&app, &request).await?;
+    let Some(person) = app.signed_in(&request).await? else {
+        return Err(page_here(&request, &welcome(&app.server)));
+    };
+    let view = View { server: app.server.clone(), person };
     let mut projects = Vec::new();
     for row in app.server.projects().await? {
         let Some(project) = app.server.open_project(row)? else { continue };
