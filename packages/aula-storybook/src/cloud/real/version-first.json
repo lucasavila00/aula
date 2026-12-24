@@ -66,10 +66,17 @@
   },
   "info": {
     "aula": "0.43.0",
-    "voices": [{ "videos": ["What is aula-cloud?"], "narrator": "aula/george", "others": [] }]
+    "voices": [
+      {
+        "videos": ["What is aula-cloud?"],
+        "narrator": "aula/george",
+        "others": []
+      }
+    ]
   },
   "changes": {
     "many": false,
+    "line": "1 video: 1 new.",
     "videos": [
       {
         "id": "what-is-aula-cloud",
@@ -217,7 +224,7 @@
         "title": "What is aula-cloud?",
         "link": "https://videos.lucasavila.com/r/test123/@96909c2857523fefae9184faf631f3e925d805e1/what-is-aula-cloud/",
         "still": "",
-        "seconds": null,
+        "seconds": 58.166666666666664,
         "chapters": [
           {
             "id": "one-place",

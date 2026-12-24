@@ -85,7 +85,7 @@ The server gives the [CDN files](../contracts/cdn.md) to anyone, and gets each o
 | Key | What the server does |
 | --- | --- |
 | In the manifest of this version | Gets the file with one request, and keeps it. |
-| Not in the manifest | Only the build of a newer aula needs it. The server gets it only while a build runs, at most 4 at a time, and does not keep it. |
+| Not in the manifest | Answers 404, with no request to aula's CDN. |
 
 ## What follows
 

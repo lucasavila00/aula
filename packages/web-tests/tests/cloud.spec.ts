@@ -73,7 +73,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // its build, its code diff, the links of its video and of the video of main), retries a build, publishes a
 // draft (the History tab lists the version), closes a draft and archives a repository. The test
 // keeps to the flow of the app: the tests of the crates check the parts (the grant, the
-// diff of two snapshots, the refusal of an old aula, the limit messages), the Storybook the pages,
+// diff of two snapshots, the limit messages), the Storybook the pages,
 // and the player tests the playback. Only in Chromium: the other browsers play the same player in
 // player-package.spec.ts.
 
@@ -648,7 +648,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "Call show",
       "give the person the link of the draft page",
       "Only a person publishes",
-      "update @beff/aula-cli to the version of the app",
       "Do not say that the video is ready while a thread is open",
       "you can archive only what you wrote, never what a person wrote",
       "lucas-video-01-edit-1219",
@@ -725,7 +724,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "with its latest version (its number and title)",
       "A published or closed draft is not listed",
       "A published draft takes no more commits: start a new draft from main",
-      "older aula than this app",
       '"draft page: <link>"',
       '"<number> open threads stop the publish"',
     ]) {
@@ -1616,8 +1614,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         expect(answer.status, `${origin}/${weights}`).toBe(404);
         await answer.body?.cancel();
       }
-      // A CDN file at /aula-cdn/<key> on both origins, for anyone; a key that aula's CDN does not
-      // have is 404.
+      // A CDN file at /aula-cdn/<key> on both origins, for anyone; a key that is not in the
+      // manifest is 404.
       for (const origin of [APP, MEDIA]) {
         const answer = await fetch(`${origin}/aula-cdn/${weights}`);
         expect(answer.status, `${origin}/aula-cdn/${weights}`).toBe(200);

@@ -42,11 +42,13 @@
       "step": null,
       "site": "v34oigwwyl65wurr7h224rrbkiabxfmlw35h4d3j2nr5ojkzkqcq",
       "error": null,
-      "created_at": "2026-12-20T02:24:56.298Z",
-      "queued_at": "2026-12-20T02:24:56.298Z",
-      "ended_at": "2026-12-20T02:27:58.013Z",
+      "warningCount": 0,
+      "createdAt": "2026-12-20T02:24:56.298Z",
+      "queuedAt": "2026-12-20T02:24:56.298Z",
+      "endedAt": "2026-12-20T02:27:58.013Z",
       "time": "40 min ago",
-      "version": null
+      "version": null,
+      "draft": null
     }
   ],
   "retryable": true,
@@ -59,7 +61,8 @@
       "description": "aula-cloud keeps the videos of a whole team in one place. Each person asks Claude for a video, and the videos land in the same box. Each video has its own link, and it plays in the browser.",
       "chapters": 2,
       "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/",
-      "main": "https://videos.lucasavila.com/r/test123/what-is-aula-cloud/"
+      "main": "https://videos.lucasavila.com/r/test123/what-is-aula-cloud/",
+      "still": ""
     }
   ],
   "current": {
@@ -72,7 +75,7 @@
         "title": "What is aula-cloud?",
         "link": "https://videos.lucasavila.com/r/test123/@0c5dd18e557c8532c23e8022ab497068cb1a7b55/what-is-aula-cloud/",
         "still": "",
-        "seconds": null,
+        "seconds": 58.166666666666664,
         "chapters": [
           {
             "id": "one-place",
@@ -92,6 +95,7 @@
   },
   "changes": {
     "many": false,
+    "line": "1 video: 1 new.",
     "videos": [
       {
         "id": "what-is-aula-cloud",
@@ -234,9 +238,16 @@
   "refused": null,
   "info": {
     "aula": "0.43.0",
-    "voices": [{ "videos": ["What is aula-cloud?"], "narrator": "aula/george", "others": [] }]
+    "voices": [
+      {
+        "videos": ["What is aula-cloud?"],
+        "narrator": "aula/george",
+        "others": []
+      }
+    ]
   },
   "base": {
     "kind": "first"
-  }
+  },
+  "threads": []
 }

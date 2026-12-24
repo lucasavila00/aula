@@ -21,7 +21,7 @@ pub async fn open(data: &Path) -> Result<SqlitePool, Failure> {
         .synchronous(SqliteSynchronous::Full);
     let database = SqlitePool::connect_with(options).await?;
     match sqlx::migrate!().run(&database).await {
-        Err(error @ (MigrateError::VersionMismatch(_) | MigrateError::VersionMissing(_))) => {
+        Err(error @ MigrateError::VersionMismatch(_)) => {
             Err(format!(
                 "the database is of another version of aula-cloud: start the server with new, empty volumes \
                  `data` and `builds` ({error})"
