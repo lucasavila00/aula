@@ -1,6 +1,6 @@
 // The host data of a page (`aula-host.json`, the player API of docs/contracts/build-play.md): what the host of a site of `aula build` gives its built player. The page data
-// names it (`PageData.host`); the player reads it one time when the page opens, checks `contract`
-// first and parses it with the reader of aula-engine/contract. It gives the base URL of the CDN
+// names it (`PageData.host`); the player reads it one time when the page opens, and
+// parses it with the reader of aula-engine/contract. It gives the base URL of the CDN
 // files, the folder of the speech and the host picks for each video.
 //
 // The lite start data (the `aula-lite` element of the card) is read here too: the lite player
@@ -19,8 +19,7 @@ export interface PageHost {
 }
 
 /** The host data at `host` from `siteRoot` (`PageData.host`), with `download` the text at a URL.
- * A host of another contract, or data that is not of the type,
- * rejects with its one line. */
+ * Data that is not of the type rejects with its one line. */
 export async function pageHost(
   download: (url: URL) => Promise<string>,
   host: string,

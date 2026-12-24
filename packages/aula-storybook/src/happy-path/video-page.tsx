@@ -5,7 +5,7 @@ import { screen, userEvent } from "storybook/test";
 import type { VideoProps } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { Video } from "../../../aula-cloud-client/src/pages.tsx";
 import { playerFrame } from "../../../aula-cloud-client/src/player-messages.ts";
-import { CONTRACT, type PlayerMessage } from "aula-engine/contract";
+import { type PlayerMessage } from "aula-engine/contract";
 import { PageStory, storyCapabilities } from "../cloud/inertia.tsx";
 import { type Mode, storyUrl } from "./overview.tsx";
 import { NARRATOR, SENTENCES } from "./sentences.ts";
@@ -31,7 +31,6 @@ export function pressedAt(second: number): PlayerMessage {
   const at = SENTENCES.findLast(({ starts }) => (starts[NARRATOR] ?? 0) <= second);
   if (at == null) throw new Error("the video has no sentence");
   return {
-    contract: CONTRACT,
     type: "aula-comment",
     at: { chapterNumber: at.chapterNumber, number: at.number },
   };
