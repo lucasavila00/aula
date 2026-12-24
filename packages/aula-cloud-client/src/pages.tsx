@@ -81,7 +81,7 @@ import { ArtifactsProvider as ArtifactsBlockProvider } from "./kumo/artifacts/ar
 import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
 import type {
   AppearanceCapability,
-  CloudAppCapability,
+  CalendarCapability,
   CloudInertiaCapability,
   CloudShellCapability,
   HttpCapability,
@@ -1061,7 +1061,7 @@ export function Branch({
   removed,
   threads,
   info,
-}: BranchProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
   const [view, setView] = useState<DraftView>("changes");
   const openThreads = threads.filter((thread) => thread.open).length;
   const tabs: readonly TabItem<DraftView>[] = [
@@ -1302,7 +1302,7 @@ export function Code({
   bar,
   project,
   location,
-}: CodeProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: CodeProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="code">
       {location == null ? (
@@ -1444,7 +1444,7 @@ export function Commit({
   base,
   info,
   retryable,
-}: CommitProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: CommitProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
   // The body of a commit of main is the trailers of its version: ids, for code mode. Its line `Aula:` is
   // in Info.
   const text = commitBody(commit.message);
@@ -1680,7 +1680,7 @@ export function Activity({
   capabilities,
   bar,
   activity,
-}: ActivityProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: ActivityProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const items = activity.items.map((row) => ({ row, local: capabilities.calendar.local(row.time) }));
   const dates = [...new Set(items.map(({ local }) => local.slice(0, 10)))];
   // Each new page of the list reads the day of now again.
@@ -2097,7 +2097,7 @@ export function Version({
   changes,
   base,
   info,
-}: VersionProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
+}: VersionProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability> }) {
   const [view, setView] = useState<PageView>("changes");
   return (
     <Shell capabilities={capabilities} bar={bar}>

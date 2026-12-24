@@ -25,11 +25,7 @@ export type AppearanceCapability = Capability<"appearance", Appearance>;
 export type CalendarCapability = Capability<"calendar", Calendar>;
 
 /** What a page with no git view uses. */
-export type CloudShellCapability =
-  | CloudInertiaCapability
-  | ClipboardCapability
-  | AppearanceCapability
-  | CalendarCapability;
+export type CloudShellCapability = CloudInertiaCapability | ClipboardCapability | AppearanceCapability;
 
 /** The bag of the web app. */
-export type CloudAppCapability = CloudShellCapability | HttpCapability;
+export type CloudAppCapability = CloudShellCapability | HttpCapability | CalendarCapability;
