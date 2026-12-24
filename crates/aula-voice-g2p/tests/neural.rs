@@ -34,11 +34,14 @@ fn the_model_gets_words_cut_into_sentences() {
     assert_eq!(
         english("D3.js  turns the ‘table’ into bars... Mr. Smith has 12% of 1.5 GB."),
         [
-            "D three dot js turns the \"table\" into bars…",
+            "D three dot J S turns the \"table\" into bars…",
             "Mr Smith has twelve percent of one point five gigabytes."
         ]
     );
-    assert_eq!(english("See No. 5, e.g. the last. Go!"), ["See No. five, e.g. the last.", "Go!"]);
+    assert_eq!(
+        english("See No. 5, e.g. the last. Go!"),
+        ["See number five, for example the last.", "Go!"]
+    );
     assert_eq!(english(" — …"), [""; 0]);
     assert_eq!(inputs("São R$ 20. Já?", Language::Portuguese), ["São vinte reais.", "Já?"]);
     assert_eq!(inputs("¿Son 2? Sí.", Language::Spanish), ["¿Son dos?", "Sí."]);
@@ -141,6 +144,8 @@ fn matches_python(language: Language, rows: &str, given: &str) {
         let [text, want, doubts] = line.split('\t').collect::<Vec<_>>()[..] else {
             panic!("{line}")
         };
+        // The model of Python gets the text after the spoken step.
+        let text = &inputs(text, language).join(" ");
         let read = g2p.read(text).unwrap();
         let guesses = read.guesses.iter().map(|g| {
             let doubt = if g.doubt == Doubt::New { "new" } else { "unsure" };

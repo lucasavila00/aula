@@ -1327,10 +1327,11 @@ interface engine {
   record say-part { text: string, reading: option<word-reading> }
   /// Why the reading of a word is not clear. `ambiguous`: the context decides its reading, and
   /// aula's lexicon gives it one reading. `unknown`: the G2P does not know it and guesses its
-  /// phonemes. `unsure`: the G2P knows it, and is not sure of its phonemes here.
-  enum unclear-kind { ambiguous, unknown, unsure }
+  /// phonemes. `unsure`: the G2P knows it, and is not sure of its phonemes here. `unread`: it has a
+  /// digit or a sign, and no rule reads all of it.
+  enum unclear-kind { ambiguous, unknown, unsure, unread }
   /// One use of a word whose reading is not clear: the written word with no marks around it,
-  /// and its reading now. The reading of an `ambiguous` word is in words ("gigabytes"). The
+  /// and its reading now. The reading of an `ambiguous` or an `unread` word is in words ("gigabytes"). The
   /// reading of an `unknown` or an `unsure` word is its phonemes.
   record unclear-word { word: string, kind: unclear-kind, reading: string }
   /// One entry of the project lexicon (`theme.narration.lexicon`): a written word and its
@@ -1799,9 +1800,10 @@ interface engine {
 
   /// One note of a check: a word of the narration whose reading is not clear. `ambiguous`: the
   /// context decides its reading, and aula's lexicon gives it one reading. `unknown`: the
-  /// G2P does not know it and guesses it. `unsure`: the G2P is not sure of its phonemes. `reader`: it has a reading for one reader, but
+  /// G2P does not know it and guesses it. `unsure`: the G2P is not sure of its phonemes. `unread`: it has a
+  /// digit or a sign, and no rule reads all of it. `reader`: it has a reading for one reader, but
   /// none for the other (`reading` names the reader).
-  enum note-kind { ambiguous, unknown, unsure, reader }
+  enum note-kind { ambiguous, unknown, unsure, unread, reader }
   /// `reading` is the reading now (words, phonemes, or the reader with no reading);
   /// `uses` the number of times the narration has the word;
   /// `place` the first use (`file:line`), none for the title.

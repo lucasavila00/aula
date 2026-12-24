@@ -58,7 +58,6 @@ impl Rules for English {
         (">=", "greater than or equal to"),
         ("@", "at"),
         ("C#", "C sharp"),
-        ("C++", "C plus plus"),
         ("F#", "F sharp"),
         ("\\", "backslash"),
         ("||", "or"),
@@ -165,13 +164,39 @@ impl Rules for English {
         ("⊆", "subset of or equal to"),
     ];
 
-    /// The G2P reads `MHz` and `GHz` well, and the lexicon has `Hz` and `kHz`, so they are not
-    /// here: a number joined to them is said apart from them.
     const UNITS: &'static [Unit] = &[
+        unit("°", "degree", "degrees", false),
+        unit("Gbps", "gigabit per second", "gigabits per second", false),
+        unit("Mbps", "megabit per second", "megabits per second", false),
+        unit("V", "volt", "volts", false),
+        unit("W", "watt", "watts", false),
+        unit("a.m", "AM", "AM", false),
+        unit("am", "AM", "AM", false),
+        unit("fps", "frame per second", "frames per second", false),
+        unit("ft", "foot", "feet", false),
+        unit("hr", "hour", "hours", false),
+        unit("hrs", "hour", "hours", false),
+        unit("kW", "kilowatt", "kilowatts", false),
+        unit("kWh", "kilowatt hour", "kilowatt hours", false),
+        unit("lb", "pound", "pounds", false),
+        unit("lbs", "pound", "pounds", false),
+        unit("mph", "mile per hour", "miles per hour", false),
+        unit("nm", "nanometre", "nanometres", false),
+        unit("p.m", "PM", "PM", false),
+        unit("pm", "PM", "PM", false),
+        unit("sec", "second", "seconds", false),
+        unit("secs", "second", "seconds", false),
+        unit("µm", "micrometre", "micrometres", false),
+        unit("μm", "micrometre", "micrometres", false),
+        unit("μs", "microsecond", "microseconds", false),
         unit("%", "percent", "percent", false),
         unit("°C", "degree Celsius", "degrees Celsius", false),
         unit("°F", "degree Fahrenheit", "degrees Fahrenheit", false),
         unit("GB", "gigabyte", "gigabytes", true),
+        unit("GHz", "gigahertz", "gigahertz", false),
+        unit("Hz", "hertz", "hertz", false),
+        unit("MHz", "megahertz", "megahertz", false),
+        unit("kHz", "kilohertz", "kilohertz", false),
         unit("GiB", "gibibyte", "gibibytes", true),
         unit("KB", "kilobyte", "kilobytes", true),
         unit("KiB", "kibibyte", "kibibytes", true),
@@ -180,11 +205,12 @@ impl Rules for English {
         unit("TB", "terabyte", "terabytes", true),
         unit("cm", "centimetre", "centimetres", true),
         unit("dB", "decibel", "decibels", true),
+        unit("g", "gram", "grams", false),
         unit("h", "hour", "hours", false),
         unit("kB", "kilobyte", "kilobytes", true),
         unit("kg", "kilogram", "kilograms", true),
         unit("km", "kilometre", "kilometres", true),
-        unit("km/h", "kilometre per hour", "kilometres per hour", false),
+        unit("m", "metre", "metres", false),
         unit("mA", "milliamp", "milliamps", true),
         unit("mAh", "milliamp hour", "milliamp hours", true),
         unit("mg", "milligram", "milligrams", true),
@@ -241,6 +267,45 @@ impl Rules for English {
     const OF: &'static str = "";
     const DOT: &'static str = "dot";
     const POINT: &'static str = "point";
+    const TIMES: Unit = unit("x", "time", "times", false);
+    const SIGNS: &'static [(&'static str, &'static str)] =
+        &[("~", "about"), ("<", "less than"), (">", "greater than"), ("+", "plus")];
+    const SIZES: &'static [(&'static str, &'static str, &'static str)] = &[
+        ("k", "thousand", "thousand"),
+        ("K", "thousand", "thousand"),
+        ("m", "million", "million"),
+        ("M", "million", "million"),
+        ("bn", "billion", "billion"),
+        ("B", "billion", "billion"),
+    ];
+    const FRACTIONS: &'static [(&'static str, &'static str)] = &[
+        ("1/2", "one half"),
+        ("1/3", "one third"),
+        ("1/4", "one quarter"),
+        ("2/3", "two thirds"),
+        ("3/4", "three quarters"),
+    ];
+    const HALF: [&'static str; 2] = ["a half", "a half"];
+    const BY: &'static str = "by";
+    const AND: &'static str = "and";
+    const SLASH: &'static str = "slash";
+    const ARTICLES: &'static [&'static str] = &["a", "an"];
+    const SHORT: &'static [(&'static str, &'static str)] = &[
+        ("e.g.", "for example"),
+        ("i.e.", "that is"),
+        ("etc.", "et cetera"),
+        ("vs.", "versus"),
+        ("Dr.", "Doctor"),
+        ("Prof.", "Professor"),
+    ];
+    const NUMBERED: &'static [&'static str] = &["Chapter", "Part", "Volume"];
+    const DASH: &'static str = "dash";
+    const PLUS: &'static str = "plus";
+    const TO: &'static str = "to";
+    const PER: &'static str = "per";
+    const NUMBER: &'static str = "number";
+    const LABELS: &'static [(&'static str, &'static str)] = &[("No.", "number")];
+    const DECIMAL: char = '.';
 
     /// A number as English writes it: a sign, digits with `,` between thousands, and `.` before
     /// its decimals (`-1,500.25`).
@@ -250,9 +315,15 @@ impl Rules for English {
         if !body.starts_with(|c: char| c.is_ascii_digit()) {
             return 0;
         }
-        let mut end = body.find(|c: char| !(c.is_ascii_digit() || c == ',')).unwrap_or(body.len());
-        let int = body[..end].trim_end_matches(',');
-        end = int.len();
+        let digits = |t: &str| t.find(|c: char| !c.is_ascii_digit()).unwrap_or(t.len());
+        let mut end = digits(body);
+        // Groups of three digits, or a list (`1,2,3`).
+        while end < 4 || body[..end].contains(',') {
+            let Some(group) = body[end..].strip_prefix(',').filter(|g| digits(g) == 3) else {
+                break;
+            };
+            end += 1 + digits(group);
+        }
         if let Some(frac) = body[end..].strip_prefix('.') {
             let digits = frac.find(|c: char| !c.is_ascii_digit()).unwrap_or(frac.len());
             if digits > 0 {
@@ -268,12 +339,9 @@ impl Rules for English {
         let body = &n[sign..];
         let said = match body.split_once('.') {
             Some((int, "0")) => format!("{} point oh", whole(int, sign == 0)),
-            Some((int, frac)) => match numbers::float(&body.replace(',', "")) {
-                Some(words) => clean(&words),
-                None => {
-                    format!("{} point {}", whole(int, false), super::digit_words(frac, &DIGITS))
-                }
-            },
+            Some((int, frac)) => {
+                format!("{} point {}", whole(int, false), super::digit_words(frac, &DIGITS))
+            }
             None => whole(body, sign == 0),
         };
         format!("{minus}{said}")
@@ -290,13 +358,27 @@ impl Rules for English {
     }
 
     fn rule(core: &str) -> Option<String> {
-        let rules: [fn(&str) -> Option<String>; 8] =
-            [function, fraction, slash_pair, time, date, size, ordinal, plural];
+        let rules = [function, time, date, ordinal, plural];
         rules.iter().find_map(|rule| rule(core))
     }
 
-    fn factorial(core: &str) -> Option<String> {
-        is_factorial(core, "!").then(|| format!("{core} factorial"))
+    fn more(words: &str) -> String {
+        format!("{words} plus")
+    }
+
+    fn power_of_unit(words: &str, cube: bool) -> String {
+        format!("{} {words}", if cube { "cubic" } else { "square" })
+    }
+
+    /// A time with no "am" or "pm" can be a length of time or a ratio, `30s` seconds or a decade, and `GB` alone Great
+    /// Britain.
+    fn guess(core: &str) -> Option<String> {
+        if core == "GB" {
+            return super::unit_alone::<Self>(core);
+        }
+        let digits = core.strip_suffix('s').unwrap_or(core).len();
+        let clock = core.ends_with(|c: char| c.is_ascii_digit());
+        time(core).filter(|_| clock).or_else(|| plural(core).filter(|_| digits < 4))
     }
 
     /// `²` is "squared", `³` "cubed", and others "to the power of" the number (`⁻³`, `ⁿ`).
@@ -309,20 +391,6 @@ impl Rules for English {
             (true, _) => format!("to the power of minus {said}"),
             _ => format!("to the power of {said}"),
         })
-    }
-
-    /// An amount of dollars with a letter for its size (`$1.5M`, `$20k`): "one point five million
-    /// dollars".
-    fn letter_amount(core: &str) -> Option<String> {
-        let rest = core.strip_prefix('$')?;
-        let n = Self::number_len(rest);
-        let size = match &rest[n..] {
-            "k" | "K" => "thousand",
-            "M" | "m" => "million",
-            "B" | "bn" => "billion",
-            _ => return None,
-        };
-        (n > 0).then(|| format!("{} {size} dollars", Self::number(&rest[..n], None)))
     }
 }
 
@@ -361,13 +429,8 @@ fn cardinal(digits: &str) -> String {
     }
 }
 
-/// True when the whole of `t` is one English number.
-pub fn is_number(t: &str) -> bool {
-    super::is_number::<English>(t)
-}
-
 /// A symbol alone, as words.
-pub fn symbol(t: &str) -> Option<&'static str> {
+fn symbol(t: &str) -> Option<&'static str> {
     super::symbol::<English>(t)
 }
 
@@ -401,11 +464,6 @@ fn letter(c: char) -> char {
     }
 }
 
-/// The words of a unit that is said as words alone (`in ms`).
-pub fn unit_alone(u: &str) -> Option<&'static str> {
-    super::unit_alone::<English>(u)
-}
-
 /// A function of one letter (`f(x)`, `f'(x)`, `P(A)`, `O(n²)`): "f of x", "f prime of x".
 fn function(t: &str) -> Option<String> {
     let mut chars = t.chars();
@@ -425,43 +483,9 @@ fn function(t: &str) -> Option<String> {
     Some(format!("{f}{prime} of {arg}"))
 }
 
-/// True when the middle `core` and its end marks `trail` are a factorial of one letter (`n!`).
-pub fn is_factorial(core: &str, trail: &str) -> bool {
-    trail.starts_with('!') && core.len() == 1 && core.chars().all(|c| c.is_ascii_lowercase())
-}
-
-/// A proper fraction with a small denominator (`1/2`, `3/4`): "one half", "three quarters". A
-/// part with a leading zero (`03/04`) is a date or a code, not a fraction (issue #523).
-fn fraction(t: &str) -> Option<String> {
-    let (a, b) = t.split_once('/')?;
-    if a.starts_with('0') || b.starts_with('0') {
-        return None;
-    }
-    let (n, d): (u32, u32) = (a.parse().ok()?, b.parse().ok()?);
-    let names =
-        ["half", "third", "quarter", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
-    let name = names.get(usize::try_from(d).ok()?.checked_sub(2)?)?;
-    if n == 0 || n >= d {
-        return None;
-    }
-    let plural = if n > 1 { "s" } else { "" };
-    Some(format!("{} {name}{plural}", cardinal(a)))
-}
-
-/// A pair of numbers with a slash whose one part has a leading zero (`03/04`, `01/12`): the
-/// digits as they are written, with "slash" between them ("zero three slash zero four"). A
-/// leading zero marks a date or a code, so the pair is not a fraction (issue #523).
-fn slash_pair(t: &str) -> Option<String> {
-    let (a, b) = t.split_once('/')?;
-    let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
-    (digits(a) && digits(b) && (a.starts_with('0') || b.starts_with('0'))).then(|| {
-        format!("{} slash {}", super::digit_words(a, &DIGITS), super::digit_words(b, &DIGITS))
-    })
-}
-
 /// A time (`9:30`, `9:00am`, `14:00`): "nine thirty", "nine AM", "fourteen hundred". `9:00` is
 /// "nine o'clock", and `9:05` is "nine oh five".
-pub fn time(t: &str) -> Option<String> {
+fn time(t: &str) -> Option<String> {
     let lower = t.to_ascii_lowercase();
     let (clock, half) = match lower.strip_suffix("am").or_else(|| lower.strip_suffix("a.m.")) {
         Some(c) => (c, " AM"),
@@ -494,9 +518,9 @@ pub fn time(t: &str) -> Option<String> {
 
 /// A date in ISO form (`2026-12-02`): "two December twenty twenty-six".
 fn date(t: &str) -> Option<String> {
-    let mut parts = t.split('-');
-    let (y, m, d) = (parts.next()?, parts.next()?, parts.next()?);
-    if parts.next().is_some() || y.len() != 4 || m.len() != 2 || d.len() != 2 {
+    let parts: Vec<&str> = t.split('-').collect();
+    let &[y, m, d] = parts.as_slice() else { return None };
+    if y.len() != 4 || m.len() != 2 || d.len() != 2 {
         return None;
     }
     if !(y.chars().chain(m.chars()).chain(d.chars())).all(|c| c.is_ascii_digit()) {
@@ -510,21 +534,14 @@ fn date(t: &str) -> Option<String> {
     Some(format!("{} {month} {}", cardinal(&d.to_string()), whole(y, true)))
 }
 
-/// A size (`1920x1080`, `1280×720`): "nineteen twenty by ten eighty".
-fn size(t: &str) -> Option<String> {
-    let (a, b) = t.split_once(['x', '×'])?;
-    let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
-    (digits(a) && digits(b)).then(|| format!("{} by {}", whole(a, true), whole(b, true)))
-}
-
 /// An ordinal (`1st`, `3rd`, `21st`): "first", "third", "twenty first".
 fn ordinal(t: &str) -> Option<String> {
-    let n = t.find(|c: char| !c.is_ascii_digit())?;
+    let n = t.find(|c: char| !(c.is_ascii_digit() || c == ','))?;
     let (digits, suffix) = t.split_at(n);
-    if n == 0 || !matches!(suffix, "st" | "nd" | "rd" | "th") {
+    if n == 0 || !matches!(suffix.to_ascii_lowercase().as_str(), "st" | "nd" | "rd" | "th") {
         return None;
     }
-    numbers::ordinal(digits).map(|w| clean(&w))
+    numbers::ordinal(&digits.replace(',', "")).map(|w| clean(&w))
 }
 
 /// The plural of a number (`1990s`, `20s`): "nineteen nineties", "twenties".
@@ -574,7 +591,6 @@ mod tests {
             ("1 km", "one kilometre"),
             ("3rd", "third"),
             ("2026-12-02", "two December twenty twenty six"),
-            ("03/04", "zero three slash zero four"),
             ("9:30", "nine thirty"),
             ("x²", "x squared"),
             ("a ≤ b", "a less than or equal to b"),
@@ -596,8 +612,8 @@ mod tests {
             ("1,500 px", "one thousand five hundred pixels"),
             ("1 °C", "one degree Celsius"),
             ("10 %", "ten percent"),
-            ("24kHz", "twenty four kHz"),
-            ("3GHz", "three GHz"),
+            ("24kHz", "twenty four kilohertz"),
+            ("3GHz", "three gigahertz"),
             ("in ms", "in milliseconds"),
             ("the MB.", "the megabytes."),
             ("the 1990s", "the nineteen nineties"),
@@ -618,13 +634,8 @@ mod tests {
             ("f(x)", "f of x"),
             ("f'(x)", "f prime of x"),
             ("O(n²).", "O of n squared."),
-            ("n!", "n factorial"),
-            ("n!.", "n factorial."),
-            ("(n!)?", "(n factorial)?"),
             ("1/2", "one half"),
             ("3/4", "three quarters"),
-            ("01/12", "zero one slash one two"),
-            ("24/7", "twenty four/seven"),
             ("9:05", "nine oh five"),
             ("10:00", "ten o'clock"),
             ("14:00", "fourteen hundred"),
@@ -637,7 +648,7 @@ mod tests {
             ("$1.5 million", "one point five million dollars"),
             ("€40,000", "forty thousand euros"),
             ("$0.50", "fifty cents"),
-            ("3,000.50", "three thousand point five"),
+            ("3,000.50", "three thousand point five zero"),
             ("2.0", "two point oh"),
             ("v1.2", "v one point two"),
             ("1.0.0", "one point zero point zero"),
@@ -653,19 +664,18 @@ mod tests {
     fn names_and_symbols_are_said_as_words() {
         for (text, expected) in [
             ("package.json", "package dot json"),
-            ("video.mp4", "video dot mp four"),
-            ("$5/month", "five dollars/month"),
-            ("$10-$20", "ten dollars-twenty dollars"),
-            ("~$5", "~five dollars"),
+            ("video.mp4", "video dot M P four"),
+            ("$5/month", "five dollars per month"),
+            ("~$5", "about five dollars"),
             ("$5!", "five dollars!"),
             ("US$5", "five US dollars"),
             ("US$ 5", "five US dollars"),
             ("US$1", "one US dollar"),
-            (".mp4", "dot mp four"),
+            (".mp4", "dot M P four"),
             ("²", "two"),
-            ("Node.js.", "Node dot js."),
-            ("a/package.json", "a/package dot json"),
-            (".tar.gz", "dot tar dot gz"),
+            ("Node.js.", "Node dot J S."),
+            ("a/package.json", "a slash package dot json"),
+            (".tar.gz", "dot tar dot G Z"),
             ("(.yml)", "(dot yml)"),
             ("(∑).", "(sum)."),
             ("χ²", "chi squared"),
@@ -673,9 +683,7 @@ mod tests {
         ] {
             assert_eq!(say(text), expected, "{text}");
         }
-        for text in
-            ["a<b", "#hashtag", "x*y", "a - b", "e.g. this, i.e. that, the U.S.", "...", "./src"]
-        {
+        for text in ["a<b", "#hashtag", "x*y", "a - b", "the U.S.", "...", "./src"] {
             assert_eq!(say(text), text);
         }
     }

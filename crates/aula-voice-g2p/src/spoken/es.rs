@@ -2,8 +2,34 @@
 //! "mil veinticuatro", `3,5` is "tres coma cinco", and a number takes the gender of the noun after
 //! it ("una hora", "un kilómetro"); alone, one is "uno".
 
-use super::pt::{date_words, ends_in_scale_noun, localized_number, localized_number_len};
+use super::pt::{
+    counted_gender, date_words, ends_in_scale_noun, localized_number, localized_number_len,
+};
 use super::{Gender, Money, Rules, Unit};
+
+/// Feminine nouns whose plural does not show it.
+const FEMININE: &[&str] = &[
+    "veces",
+    "partes",
+    "fases",
+    "frases",
+    "clases",
+    "bases",
+    "redes",
+    "imágenes",
+    "llaves",
+    "claves",
+    "noches",
+    "tardes",
+    "leyes",
+    "voces",
+    "órdenes",
+    "series",
+    "manos",
+    "mujeres",
+    "calles",
+    "luces",
+];
 
 /// The rules of Spanish.
 pub(crate) struct Spanish;
@@ -101,6 +127,19 @@ const MONTHS: [&str; 12] = [
 impl Rules for Spanish {
     /// `$` and `US$` alone are the currency words; with a number after them they are amounts.
     const SYMBOLS: &'static [(&'static str, &'static str)] = &[
+        ("%", "por ciento"),
+        ("&", "y"),
+        ("+", "más"),
+        ("/", "barra"),
+        ("=", "igual a"),
+        ("×", "por"),
+        ("÷", "dividido por"),
+        ("−", "menos"),
+        ("¼", "un cuarto"),
+        ("½", "medio"),
+        ("¾", "tres cuartos"),
+        ("⅓", "un tercio"),
+        ("⅔", "dos tercios"),
         ("!=", "distinto de"),
         ("#", "numeral"),
         ("$", "pesos"),
@@ -116,6 +155,19 @@ impl Rules for Spanish {
     ];
 
     const UNITS: &'static [Unit] = &[
+        unit("°", "grado", "grados", M, false),
+        unit("Gbps", "gigabit por segundo", "gigabits por segundo", M, false),
+        unit("Mbps", "megabit por segundo", "megabits por segundo", M, false),
+        unit("V", "voltio", "voltios", M, false),
+        unit("W", "vatio", "vatios", M, false),
+        unit("fps", "cuadro por segundo", "cuadros por segundo", M, false),
+        unit("kW", "kilovatio", "kilovatios", M, false),
+        unit("kWh", "kilovatio hora", "kilovatios hora", M, false),
+        unit("nm", "nanómetro", "nanómetros", M, false),
+        unit("µm", "micrómetro", "micrómetros", M, false),
+        unit("μm", "micrómetro", "micrómetros", M, false),
+        unit("μs", "microsegundo", "microsegundos", M, false),
+        unit("ºC", "grado Celsius", "grados Celsius", M, false),
         unit("%", "por ciento", "por ciento", M, false),
         unit("°C", "grado Celsius", "grados Celsius", M, false),
         unit("°F", "grado Fahrenheit", "grados Fahrenheit", M, false),
@@ -135,7 +187,6 @@ impl Rules for Spanish {
         unit("h", "hora", "horas", F, false),
         unit("kg", "kilogramo", "kilogramos", M, true),
         unit("km", "kilómetro", "kilómetros", M, true),
-        unit("km/h", "kilómetro por hora", "kilómetros por hora", M, false),
         unit("kHz", "kilohercio", "kilohercios", M, true),
         unit("m", "metro", "metros", M, false),
         unit("mg", "miligramo", "miligramos", M, true),
@@ -169,6 +220,14 @@ impl Rules for Spanish {
             cent_more: "centavos",
         },
         Money {
+            sign: "£",
+            one: "libra",
+            more: "libras",
+            gender: F,
+            cent_one: "penique",
+            cent_more: "peniques",
+        },
+        Money {
             sign: "€",
             one: "euro",
             more: "euros",
@@ -191,6 +250,62 @@ impl Rules for Spanish {
     const OF: &'static str = "de";
     const DOT: &'static str = "punto";
     const POINT: &'static str = "punto";
+    const TIMES: Unit = unit("x", "vez", "veces", F, false);
+    const SIGNS: &'static [(&'static str, &'static str)] =
+        &[("~", "cerca de"), ("<", "menos de"), (">", "más de"), ("+", "más")];
+    const SIZES: &'static [(&'static str, &'static str, &'static str)] =
+        &[("k", "mil", "mil"), ("M", "millón", "millones")];
+    const FRACTIONS: &'static [(&'static str, &'static str)] = &[
+        ("1/2", "un medio"),
+        ("1/3", "un tercio"),
+        ("1/4", "un cuarto"),
+        ("2/3", "dos tercios"),
+        ("3/4", "tres cuartos"),
+    ];
+    const HALF: [&'static str; 2] = ["medio", "media"];
+    const BY: &'static str = "por";
+    const AND: &'static str = "y";
+    const SLASH: &'static str = "barra";
+    const SHORT: &'static [(&'static str, &'static str)] = &[
+        ("p. ej.", "por ejemplo"),
+        ("EE. UU.", "Estados Unidos"),
+        ("etc.", "etcétera"),
+        ("vs.", "versus"),
+        ("Dr.", "doctor"),
+        ("Dra.", "doctora"),
+        ("Sr.", "señor"),
+        ("Sra.", "señora"),
+        ("Prof.", "profesor"),
+        ("Profa.", "profesora"),
+        ("Av.", "avenida"),
+        ("av.", "avenida"),
+    ];
+    const NUMBERED: &'static [&'static str] = &[
+        "capítulo",
+        "Capítulo",
+        "parte",
+        "Parte",
+        "volumen",
+        "Volumen",
+        "tomo",
+        "Tomo",
+        "siglo",
+        "Siglo",
+    ];
+    const DASH: &'static str = "guion";
+    const PLUS: &'static str = "más";
+    const TO: &'static str = "a";
+    const PER: &'static str = "por";
+    const NUMBER: &'static str = "número";
+    const LABELS: &'static [(&'static str, &'static str)] = &[
+        ("No.", "número"),
+        ("nº", "número"),
+        ("Nº", "número"),
+        ("n.º", "número"),
+        ("N.º", "número"),
+        ("N°", "número"),
+    ];
+    const DECIMAL: char = ',';
 
     fn number_len(t: &str) -> usize {
         localized_number_len(t)
@@ -210,6 +325,19 @@ impl Rules for Spanish {
 
     fn ends_in_noun(n: &str) -> bool {
         ends_in_scale_noun(n)
+    }
+
+    fn more(words: &str) -> String {
+        format!("más de {words}")
+    }
+
+    fn power_of_unit(words: &str, cube: bool) -> String {
+        let more = if words.ends_with('s') { "s" } else { "" };
+        format!("{words} {}{more}", if cube { "cúbico" } else { "cuadrado" })
+    }
+
+    fn counted(n: &str, word: &str, before: Option<&str>) -> Option<Gender> {
+        counted_gender(n, word, before, FEMININE)
     }
 
     fn rule(core: &str) -> Option<String> {
@@ -346,10 +474,16 @@ const ORDINAL_HUNDREDS: [&str; 10] = [
 ];
 
 /// An ordinal (`3º`, `3ª`, `21º`): "tercero", "tercera", "vigésimo primero". Up to 999.
+/// With letters (`1er`, `3ra`), up to 10.
 fn ordinal(t: &str) -> Option<String> {
-    let (digits, feminine) = match t.strip_suffix('º') {
-        Some(d) => (d, false),
-        None => (t.strip_suffix('ª')?, true),
+    let t = &t.replace(".º", "º").replace(".ª", "ª").replace(".er", "er");
+    let (digits, ending) = t.split_at(t.find(|c: char| !c.is_ascii_digit())?);
+    let feminine = match ending {
+        "º" | "ro" | "do" | "to" | "mo" | "vo" | "no" => false,
+        "ª" | "ra" | "da" | "ta" | "ma" | "va" | "na" => true,
+        "er" if digits == "1" => return Some("primer".to_string()),
+        "er" if digits == "3" => return Some("tercer".to_string()),
+        _ => return None,
     };
     let n: usize = digits.parse().ok().filter(|n| (1..1000).contains(n))?;
     let words: Vec<String> =
@@ -364,9 +498,9 @@ fn ordinal(t: &str) -> Option<String> {
     Some(words.join(" "))
 }
 
-/// A time (`9:30`, `14:00`): "nueve y treinta", "catorce horas", "una hora".
+/// A time (`9:30`, `10h30`, `14:00`): "nueve y treinta", "catorce horas", "una hora".
 fn time(t: &str) -> Option<String> {
-    let (h, m) = t.split_once(':')?;
+    let (h, m) = t.split_once([':', 'h'])?;
     if h.is_empty()
         || h.len() > 2
         || m.len() != 2
@@ -476,9 +610,9 @@ mod tests {
             ("1,5 km", "uno coma cinco kilómetros"),
             ("$ 1,5 millones", "uno coma cinco millones de pesos"),
             ("1 km", "un kilómetro"),
-            ("video.mp4", "video punto mp cuatro"),
+            ("video.mp4", "video punto M P cuatro"),
             ("US$5", "cinco dólares"),
-            ("$5/mes", "cinco pesos/mes"),
+            ("$5/mes", "cinco pesos por mes"),
         ] {
             assert_eq!(say(text), words, "{text}");
         }

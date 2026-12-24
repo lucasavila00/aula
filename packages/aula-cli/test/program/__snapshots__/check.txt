@@ -62,7 +62,9 @@ notes/words.ts
   10 note[unknown]: "Vrelkin": the G2P does not know it, and guesses /vɹˈɛlkɪn/
   10 note[ambiguous]: "sin": the context decides its reading, and the lexicon says "sine"
   16 note[ambiguous]: "GB": the context decides its reading, and the lexicon says "gigabytes"
-notes: 1 errors, 0 warnings, 0 open moves, 4 notes
+  16 note[unread]: "Ca2+": no rule reads this number or sign, and the voice says "Ca two+"
+     fix: write the words, or ${pronounce("Ca2+", { say: "<your words>" })}
+notes: 1 errors, 0 warnings, 0 open moves, 5 notes
 camera/none.ts
   6:12 error[chapter-no-camera]: AulaChapter: the chapter has no camera mode
        fix: give the chapter a camera mode, one of `push-in`, `drift`, `breathe`, `off`: AulaChapter({ heading, metaphor, camera: "push-in", timeline }); see Camera modes in the Chapters page
@@ -94,6 +96,6 @@ bad-lexicon/thumbnail.ts
        fix: write `export default AulaThumbnail((theme) => ...)` and give one mobject: m.VGroup(a, b) for more
 bad-lexicon: 2 errors, 0 warnings, 0 open moves, 0 notes
 open: 0 errors, 0 warnings, 1 open moves, 0 notes
-findings: 12 videos, 28 errors, 4 warnings, 1 open moves, 6 notes
+findings: 12 videos, 28 errors, 4 warnings, 1 open moves, 7 notes
 next: fix the first error of each file, then run aula check --video errors
 exit 1

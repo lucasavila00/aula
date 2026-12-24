@@ -145,7 +145,8 @@ export function phonemize(capabilities: Capabilities<RunStorageCapability>, text
 /** The words of one narration text whose reading is not clear, in the order of the text: each
  * use. `given` is the words of a script cue (`ScriptCue.words`), or the `words` of a plain text.
  * A word is `ambiguous` when the context decides its reading and aula's lexicon gives it one
- * reading (`sin`, `GB`, `3:00`): `reading` is that reading in words. A word is `unknown` when
+ * reading (`sin`, `GB`, `3:00`), and `unread` when it has a digit or a sign that no rule of aula reads
+ * (`Ca2+`): `reading` is that reading in words. A word is `unknown` when
  * the G2P does not know it, and `unsure` when the G2P is not sure of its phonemes: `reading` is its
  * phonemes. A word that `pronounce` or the video lexicon decides is never in the list. `aula check` gives
  * a note for each word. */

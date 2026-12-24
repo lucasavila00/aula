@@ -291,6 +291,7 @@ fn word_notes(
                     UnclearKind::Ambiguous => NoteKind::Ambiguous,
                     UnclearKind::Unknown => NoteKind::Unknown,
                     UnclearKind::Unsure => NoteKind::Unsure,
+                    UnclearKind::Unread => NoteKind::Unread,
                 };
                 let key = format!("{kind:?} {lower}");
                 match notes.find(&key) {
@@ -639,7 +640,13 @@ pub(crate) fn duration_text(seconds: f64) -> String {
 }
 
 /// The fix of a note.
-const NOTE_FIX: &str = "give the word its reading with pronounce or in the video lexicon";
+fn note_fix(note: &WordNote) -> String {
+    if note.kind == NoteKind::Unread {
+        let word = quoted(&note.word);
+        return format!("write the words, or ${{pronounce({word}, {{ say: \"<your words>\" }})}}");
+    }
+    "give the word its reading with pronounce or in the video lexicon".to_string()
+}
 
 /// The last line of `check`, `timeline` and `preview`: the counts of the video.
 pub(crate) fn count_line(
@@ -658,6 +665,7 @@ fn note_kind_name(kind: NoteKind) -> &'static str {
         NoteKind::Ambiguous => "ambiguous",
         NoteKind::Unknown => "unknown",
         NoteKind::Unsure => "unsure",
+        NoteKind::Unread => "unread",
         NoteKind::Reader => "reader",
     }
 }
@@ -668,6 +676,9 @@ fn note_message(note: &WordNote) -> String {
     let why = match note.kind {
         NoteKind::Ambiguous => {
             format!("the context decides its reading, and the lexicon says \"{r}\"")
+        }
+        NoteKind::Unread => {
+            format!("no rule reads this number or sign, and the voice says \"{r}\"")
         }
         NoteKind::Reader => match r.as_str() {
             "text" => "it has no say, so a voice that reads text says it as written".to_string(),
@@ -729,7 +740,7 @@ fn note_entry(note: &WordNote) -> Entry {
         prefix,
         text: note_text(note),
         code: Some(kind.to_string()),
-        fix: Some(NOTE_FIX.to_string()),
+        fix: Some(note_fix(note)),
     }
 }
 
@@ -954,7 +965,7 @@ fn under(
         };
         let line = finding_line(None, &prefix, &note_text(note));
         out.push(format!("{UNDER}{line}"));
-        add_fix(&mut out, &prefix, Some(NOTE_FIX), seen_fixes);
+        add_fix(&mut out, &prefix, Some(&note_fix(note)), seen_fixes);
     }
     out
 }
