@@ -182,6 +182,10 @@ impl Rules for Portuguese {
     const OF: &'static str = "de";
     const DOT: &'static str = "ponto";
     const POINT: &'static str = "ponto";
+    const TIMES: Unit = unit("x", "vez", "vezes", F, false);
+    const ABOUT: &'static str = "cerca de";
+    const DASH: &'static str = "traço";
+    const PLUS: &'static str = "mais";
 
     fn number_len(t: &str) -> usize {
         localized_number_len(t)

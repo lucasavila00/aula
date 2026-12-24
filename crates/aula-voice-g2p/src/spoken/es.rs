@@ -191,6 +191,10 @@ impl Rules for Spanish {
     const OF: &'static str = "de";
     const DOT: &'static str = "punto";
     const POINT: &'static str = "punto";
+    const TIMES: Unit = unit("x", "vez", "veces", F, false);
+    const ABOUT: &'static str = "cerca de";
+    const DASH: &'static str = "guion";
+    const PLUS: &'static str = "más";
 
     fn number_len(t: &str) -> usize {
         localized_number_len(t)

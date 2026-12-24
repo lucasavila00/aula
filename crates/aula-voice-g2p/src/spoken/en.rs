@@ -58,7 +58,6 @@ impl Rules for English {
         (">=", "greater than or equal to"),
         ("@", "at"),
         ("C#", "C sharp"),
-        ("C++", "C plus plus"),
         ("F#", "F sharp"),
         ("\\", "backslash"),
         ("||", "or"),
@@ -241,6 +240,10 @@ impl Rules for English {
     const OF: &'static str = "";
     const DOT: &'static str = "dot";
     const POINT: &'static str = "point";
+    const TIMES: Unit = unit("x", "time", "times", false);
+    const ABOUT: &'static str = "about";
+    const DASH: &'static str = "dash";
+    const PLUS: &'static str = "plus";
 
     /// A number as English writes it: a sign, digits with `,` between thousands, and `.` before
     /// its decimals (`-1,500.25`).
@@ -656,7 +659,7 @@ mod tests {
             ("video.mp4", "video dot mp four"),
             ("$5/month", "five dollars/month"),
             ("$10-$20", "ten dollars-twenty dollars"),
-            ("~$5", "~five dollars"),
+            ("~$5", "about five dollars"),
             ("$5!", "five dollars!"),
             ("US$5", "five US dollars"),
             ("US$ 5", "five US dollars"),

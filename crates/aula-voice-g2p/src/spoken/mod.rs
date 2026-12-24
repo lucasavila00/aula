@@ -123,6 +123,14 @@ pub(crate) trait Rules {
     const DOT: &'static str;
     /// The word for each dot of a number with more than one dot (`1.0.0`, `192.168.0.1`).
     const POINT: &'static str;
+    /// The unit of a multiplier joined to its number (`12x`).
+    const TIMES: Unit;
+    /// The words for "~" before a number.
+    const ABOUT: &'static str;
+    /// The word for each dash of a flag (`--watch`).
+    const DASH: &'static str;
+    /// The word for each sign of `++`.
+    const PLUS: &'static str;
 
     /// The byte length of the number at the start of `t` (its sign, its digits and its marks), or 0.
     fn number_len(t: &str) -> usize;
@@ -462,7 +470,7 @@ fn in_token<R: Rules>(t: &str) -> String {
             let parts: Vec<String> = parts.iter().map(|p| numbers_in::<R>(p)).collect();
             out.push_str(&parts.join(&format!(" {} ", R::DOT)));
         } else {
-            out.push_str(&numbers_in::<R>(run));
+            out.push_str(&number_and_unit::<R>(run).unwrap_or_else(|| numbers_in::<R>(run)));
         }
         rest = &rest[run.len()..];
     }
@@ -494,6 +502,10 @@ fn numbers_in<R: Rules>(run: &str) -> String {
         let parts: Vec<String> = run.split('.').map(|p| R::number(p, None)).collect();
         return parts.join(&format!(" {} ", R::POINT));
     }
+    if let Some((letter, digits)) = model_number(run) {
+        let digits: Vec<String> = digits.chars().map(|d| R::number(&d.to_string(), None)).collect();
+        return format!("{letter} {}", digits.join(" "));
+    }
     let mut pieces: Vec<String> = Vec::new();
     let mut rest = run;
     while !rest.is_empty() {
@@ -515,6 +527,64 @@ fn numbers_in<R: Rules>(run: &str) -> String {
     pieces.join(" ")
 }
 
+/// A multiplier (`12x`): "twelve times".
+fn multiplier<R: Rules>(t: &str) -> Option<String> {
+    let num = t.strip_suffix(['x', '×']).filter(|n| is_number::<R>(n))?;
+    Some(number_before::<R>(num, R::TIMES.gender, unit_words(&R::TIMES, num)))
+}
+
+/// True for a sign of maths alone (`=`, `+`): an `x` next to it is a variable (`3x = 6`).
+fn is_maths_sign(t: &str) -> bool {
+    !t.is_empty() && t.chars().all(|c| "=+-−*·×÷/<>≤≥≠±≈^".contains(c))
+}
+
+/// The letter and the three digits of the name of a model or a format (`H264`, `H.264`, `i386`):
+/// the digits are said one by one. A version (`v120`) and a round number (`H100`) are not.
+fn model_number(run: &str) -> Option<(char, &str)> {
+    let letter =
+        run.chars().next().filter(|c| c.is_ascii_alphabetic() && !matches!(c, 'v' | 'V'))?;
+    let digits = run[1..].strip_prefix('.').unwrap_or(&run[1..]);
+    let three = digits.len() == 3 && digits.chars().all(|c| c.is_ascii_digit());
+    (three && !digits.ends_with("00")).then_some((letter, digits))
+}
+
+/// The rewrites of the forms of code and of the web: each gives the text with words in place of the
+/// signs that are said, and a space in place of the signs that are not, or None.
+fn rewrites<R: Rules>() -> [fn(&str) -> Option<String>; 5] {
+    [web_address, flag::<R>, plus_plus::<R>, path, abbreviations]
+}
+
+/// A web address (`https://example.com/`) with no scheme, no last slash and no colon before its port.
+fn web_address(t: &str) -> Option<String> {
+    let (scheme, address) = t.split_once("://")?;
+    let named = !scheme.is_empty() && scheme.chars().all(|c| c.is_ascii_alphabetic());
+    (named && !address.is_empty()).then(|| address.trim_end_matches('/').replace(':', " "))
+}
+
+/// A flag of a command (`--watch`, `--port=8080`).
+fn flag<R: Rules>(t: &str) -> Option<String> {
+    let name = t.strip_prefix("--").filter(|n| n.starts_with(char::is_alphabetic))?;
+    Some(format!("{0} {0} {1}", R::DASH, name.replace('=', " ")))
+}
+
+/// `++` after or before a name (`C++20`, `i++`).
+fn plus_plus<R: Rules>(t: &str) -> Option<String> {
+    t.contains("++").then(|| t.replace("++", &format!(" {0} {0} ", R::PLUS)))
+}
+
+/// A path of code (`Vec::new`), with the name of the standard library as an abbreviation.
+fn path(t: &str) -> Option<String> {
+    t.contains("::").then(|| t.replace("std::", "STD ").replace("::", " "))
+}
+
+/// Abbreviations with a slash between them (`TCP/IP`), and one with its number (`HTTP/2`).
+fn abbreviations(t: &str) -> Option<String> {
+    let (first, rest) = t.split_once('/')?;
+    let capitals = |p: &str| !p.is_empty() && p.chars().all(char::is_uppercase);
+    let number = first.len() > 1 && rest.starts_with(|c: char| c.is_ascii_digit());
+    (capitals(first) && (number || rest.split('/').all(capitals))).then(|| t.replace('/', " "))
+}
+
 /// One token of the text, as words.
 fn say<R: Rules>(t: &str) -> String {
     let (lead, core, trail) = marks(t);
@@ -528,6 +598,10 @@ fn say<R: Rules>(t: &str) -> String {
         && let Some(said) = R::factorial(core)
     {
         return format!("{lead}{said}{rest}");
+    }
+    if let Some(text) = rewrites::<R>().iter().find_map(|rewrite| rewrite(core)) {
+        let said: Vec<String> = text.split_whitespace().map(say::<R>).collect();
+        return format!("{lead}{}{trail}", said.join(" "));
     }
     let rules: [&dyn Fn(&str) -> Option<String>; 8] = [
         &|c| symbol::<R>(c).map(str::to_string),
@@ -546,8 +620,33 @@ fn say<R: Rules>(t: &str) -> String {
     format!("{lead}{}{trail}", said.join(" "))
 }
 
+/// `t` with no "~" before its number or its amount (`~5ms`, `(~$5`), or None.
+fn exact<R: Rules>(t: &str) -> Option<String> {
+    let (lead, _, _) = marks(t);
+    let rest = t[lead.len()..].strip_prefix('~')?;
+    let number = rest.starts_with(|c: char| c.is_ascii_digit())
+        || R::MONEY.iter().any(|money| rest.starts_with(money.sign));
+    number.then(|| format!("{lead}{rest}"))
+}
+
 /// The words of each written word of a cue, with the rules of `R`.
 fn say_all<R: Rules>(words: &[&str]) -> Vec<String> {
+    let exact: Vec<Option<String>> = words.iter().map(|w| exact::<R>(w)).collect();
+    let numbers: Vec<&str> =
+        words.iter().zip(&exact).map(|(w, e)| e.as_deref().unwrap_or(w)).collect();
+    let mut out = say_numbers::<R>(&numbers);
+    for i in (0..words.len()).filter(|&i| exact[i].is_some()) {
+        // The sign of an amount has no words (`~R$ 20`): they are at its number.
+        if let Some(said) = out[i..].iter_mut().find(|w| !w.is_empty()) {
+            let (lead, _, _) = marks(said);
+            said.insert_str(lead.len(), &format!("{} ", R::ABOUT));
+        }
+    }
+    out
+}
+
+/// The words of each written word of a cue with no "~" before its numbers.
+fn say_numbers<R: Rules>(words: &[&str]) -> Vec<String> {
     let mut out: Vec<String> = words.iter().map(|w| w.to_string()).collect();
     let mut i = 0;
     while i < words.len() {
@@ -576,7 +675,12 @@ fn say_all<R: Rules>(words: &[&str]) -> Vec<String> {
             i += 2;
             continue;
         }
-        out[i] = say::<R>(t);
+        let maths = (i > 0 && is_maths_sign(words[i - 1]))
+            || words.get(i + 1).is_some_and(|n| is_maths_sign(n));
+        out[i] = match multiplier::<R>(core).filter(|_| !maths) {
+            Some(said) => format!("{lead}{said}{trail}"),
+            None => say::<R>(t),
+        };
         i += 1;
     }
     out
@@ -602,6 +706,49 @@ mod tests {
         assert_eq!(marks("GB]…"), ("", "GB", "]…"));
         assert_eq!(marks("(9.5%!\""), ("(", "9.5%", "!\""));
         assert_eq!(marks("n!"), ("", "n", "!"));
+    }
+
+    #[test]
+    fn the_forms_of_code_and_of_the_web_are_said_as_words() {
+        let (en, pt, es) = (Language::English, Language::Portuguese, Language::Spanish);
+        for (language, text, said) in [
+            (en, "12x faster", "twelve times faster"),
+            (en, "from 1x to 1.5x.", "from one time to one point five times."),
+            (en, "3x = 6, y = 2x and f(2x)", "three x equals six, y equals two x and f of two x"),
+            (pt, "2x mais", "duas vezes mais"),
+            (es, "21x más", "veintiuna veces más"),
+            (en, "https://example.com.", "example dot com."),
+            (en, "(http://localhost:3000/)", "(localhost three thousand)"),
+            (pt, "https://example.com/a", "example ponto com/a"),
+            (es, "https://example.com", "example punto com"),
+            (en, "H264, H.265 or i386", "H two six four, H two six five or i three eight six"),
+            (en, "H100 and v120", "H one hundred and v one hundred twenty"),
+            (pt, "H264", "H dois seis quatro"),
+            (es, "H264", "H dos seis cuatro"),
+            (en, "C++20, C++ and i++", "C plus plus twenty, C plus plus and i plus plus"),
+            (pt, "C++20", "C mais mais vinte"),
+            (es, "C++", "C más más"),
+            (en, "~5ms", "about five milliseconds"),
+            (en, "(~$5) or ~3 GB", "(about five dollars) or about three gigabytes"),
+            (en, "~/src", "~/src"),
+            (pt, "~R$ 20", "cerca de vinte reais"),
+            (es, "~5ms", "cerca de cinco milisegundos"),
+            (en, "5-10ms/frame", "five-ten milliseconds/frame"),
+            (en, "TCP/IP, HTTP/2", "TCP IP, HTTP two"),
+            (en, "src/main and N/2", "src/main and N/two"),
+            (pt, "TCP/IP", "TCP IP"),
+            (en, "--watch", "dash dash watch"),
+            (en, "--dry-run --port=8080", "dash dash dry-run dash dash port eighty eighty"),
+            (pt, "--watch", "traço traço watch"),
+            (es, "--watch", "guion guion watch"),
+            (en, "std::vec, Vec::new()", "STD vec, Vec new()"),
+            (es, "std::vec", "STD vec"),
+        ] {
+            let words: Vec<&str> = text.split(' ').collect();
+            let words: Vec<String> =
+                spoken(&words, language).into_iter().filter(|w| !w.is_empty()).collect();
+            assert_eq!(words.join(" "), said, "{text}");
+        }
     }
 
     #[test]
