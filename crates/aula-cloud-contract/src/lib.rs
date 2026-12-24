@@ -153,6 +153,7 @@ actions! {
     SHOW_WARNINGS: "/actions/build/warnings" (ShowWarnings),
     SHOW_ACTIVITY: "/actions/activity/show" (ShowActivity),
     SHOW_PEOPLE: "/actions/people/show" (ShowPeople),
+    SHOW_PROJECTS: "/actions/projects/show" (ShowProjects),
     SET_LEVEL: "/actions/people/level" (SetLevel),
     RETRY_BUILD: "/actions/build/retry" (RetryBuild),
     SET_CODE_MODE: "/actions/code-mode" (SetCodeMode),
@@ -319,6 +320,14 @@ pub struct ShowPeople {
     pub cursor: Option<String>,
 }
 
+/// Shows another page of the listed projects, on the home page of a person with no sign-in. It is the only action that
+/// needs no sign-in, and it changes nothing on the server.
+#[derive(Deserialize, TS)]
+pub struct ShowProjects {
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
+    pub cursor: Option<String>,
+}
+
 /// Gives a person a level, and shows the page of the people that has the person. Only an admin can.
 #[derive(Deserialize, TS)]
 pub struct SetLevel {
@@ -368,6 +377,8 @@ pub struct SignOut {}
 
 components! {
     "Videos": VideosProps,
+    "Welcome": WelcomeProps,
+    "ListedHome": ListedHomeProps,
     "Project": ProjectProps,
     "Code": CodeProps,
     "Branches": BranchesProps,
@@ -1062,6 +1073,12 @@ data! {
         pub connector: String,
         pub projects: Vec<ProjectRow>,
     }
+    /// The home page of a person with no sign-in, when no listed project has a published video. It says nothing of
+    /// what the install has.
+    pub struct WelcomeProps {
+        /// The link of the button **Sign in**.
+        pub sign_in: &'static str,
+    }
     /// The head of each tab of a project.
     pub struct ProjectHead {
         /// The origin of the app, for the address of the project.
@@ -1347,6 +1364,13 @@ data! {
     pub struct NextVideo {
         pub title: String,
         pub link: String,
+    }
+    /// The home page of a person with no sign-in, when a listed project has a published video.
+    pub struct ListedHomeProps {
+        pub bar: TopBarData,
+        pub head: PageHead,
+        /// The listed projects that have a published video.
+        pub projects: Page<ListedProject>,
     }
     /// The page of a listed project, for a person with no sign-in.
     pub struct ListedProjectProps {

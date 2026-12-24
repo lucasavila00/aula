@@ -156,9 +156,12 @@ pub fn bar_below_projects(server: &Server, person: &Person) -> TopBarData {
     bar_of(server, Some(person), Some(TopBarUp { project: None, href: "/".to_owned() }))
 }
 
+/// The path of the sign-in. After it, the browser goes to the home page, or to the path in `next`.
+pub const SIGN_IN: &str = "/login";
+
 /// The top bar of a page for anyone: it names nothing of the install, and has the link to sign in.
 pub fn bar_of_stranger(server: &Server) -> TopBarData {
-    TopBarData { sign_in: Some("/login".to_owned()), ..bar_of(server, None, None) }
+    TopBarData { sign_in: Some(SIGN_IN.to_owned()), ..bar_of(server, None, None) }
 }
 
 impl View {

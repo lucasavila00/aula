@@ -1,19 +1,49 @@
-//! The page of a listed project and of its playlists, for a person with no sign-in. [`Server::listed`]
-//! (`strangers.rs`) gives the project. The props have their own types, with only what anyone can see.
+//! The home page with the listed projects, the page of a listed project and that of its playlists, for a person with no
+//! sign-in. [`Server::listed_projects`] and [`Server::listed`] (`strangers.rs`) give the projects. The props have their own types, with only what anyone can see.
 
 use std::io;
 
 use aula_cloud_contract::{
-    ListedPlaylistProps, ListedProject, ListedProjectProps, ListedSeries, ListedVideo, PageHead,
-    SiteRoot, TopBarData, TopBarUp,
+    ListedHomeProps, ListedPlaylistProps, ListedProject, ListedProjectProps, ListedSeries,
+    ListedVideo, Page, PageHead, SiteRoot, TopBarData, TopBarUp,
 };
+use aula_inertia::{Reply, failure};
+use axum::http::StatusCode;
 
 use super::playlist::{playlist_href, playlists};
 use super::projects::kind_of;
 use super::view::{Project, bar_of_stranger, project_href, still_url};
 use crate::answer::Failure;
+use crate::paging::page;
 use crate::server::Server;
 use crate::stored::End;
+
+/// The most projects that the home page shows at a time.
+const PROJECTS_OF_PAGE: usize = 10;
+
+/// The home page with the page at `cursor` of the listed projects, or `None` when there is no such project.
+pub async fn home_page(
+    server: &Server,
+    cursor: Option<&str>,
+) -> Result<Option<ListedHomeProps>, Reply> {
+    let mut listed = server.listed_projects().await?;
+    if listed.is_empty() {
+        return Ok(None);
+    }
+    let shown = page(cursor, PROJECTS_OF_PAGE, listed.len(), |range| listed.drain(range).collect());
+    let shown: Page<Project> = shown.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
+    let mut items = Vec::new();
+    for project in &shown.items {
+        items.push(listed_project(server, project).await?);
+    }
+    let Page { total, start, size, previous_cursor, next_cursor, .. } = shown;
+    let head = PageHead {
+        title: "aula-cloud".to_owned(),
+        description: Some("Narrated videos that anyone can watch.".to_owned()),
+    };
+    let projects = Page { items, total, start, size, previous_cursor, next_cursor };
+    Ok(Some(ListedHomeProps { bar: bar_of_stranger(server), head, projects }))
+}
 
 /// The page of the project.
 pub async fn project_page(

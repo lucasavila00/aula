@@ -58,6 +58,12 @@ pub struct Action<B> {
 }
 
 impl<B> Action<B> {
+    /// The path of the action.
+    #[must_use]
+    pub const fn path(&self) -> &'static str {
+        self.path
+    }
+
     /// The action at `path`, which has only fixed segments.
     #[must_use]
     pub const fn new(path: &'static str) -> Self {

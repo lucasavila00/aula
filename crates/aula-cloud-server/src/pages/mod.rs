@@ -35,7 +35,7 @@ use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_perc
 use serde::Deserialize;
 use url::Url;
 
-use self::view::{bar_below_projects, bar_of_stranger, reading};
+use self::view::{SIGN_IN, bar_below_projects, bar_of_stranger, reading};
 use crate::answer::{Failure, text};
 use crate::media::{UNLISTED, put};
 use crate::projects::Address;
@@ -72,7 +72,7 @@ impl WebApp {
     /// The sign-in, and then the page of `request`.
     fn sign_in(&self, request: &aula_inertia::Request) -> Reply {
         let next = utf8_percent_encode(&back_of(self, request), COMPONENT).to_string();
-        away(format!("/login?next={next}"), HeaderMap::new())
+        away(format!("{SIGN_IN}?next={next}"), HeaderMap::new())
     }
 }
 
@@ -134,6 +134,7 @@ pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
         SHOW_WARNINGS: action_handler(actions::show_warnings),
         SHOW_ACTIVITY: action_handler(actions::show_activity),
         SHOW_PEOPLE: action_handler(actions::show_people),
+        SHOW_PROJECTS: action_handler(actions::show_projects),
         SET_LEVEL: action_handler(actions::set_level),
         RETRY_BUILD: action_handler(actions::retry),
         SET_CODE_MODE: action_handler(actions::code_mode),
