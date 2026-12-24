@@ -11,6 +11,7 @@ const { timelineColumn } = kit.aula;
 const { TEXT, GREY, INK, AUDIO } = kit.aula;
 
 const CHAPTERS = "../../packages/aula-method/reference/chapters.md";
+const PAUSES = "../../docs/adr/59-speech-is-one-sentence.md";
 const METHOD = "../../packages/aula-method/METHOD.md";
 const RULES = "../../packages/aula-method/RULES.md";
 const REVIEW = "../../packages/aula-method/REVIEW.md";
@@ -155,14 +156,16 @@ export default AulaChapter({
       .setStroke(INK, { width: 0 })
       .setFill(INK, { opacity: 1 })
       .moveTo([columnEdge, readY]);
-    // The green audio bar that grows down beside the three says of the first paragraph.
-    const runTop = tile(1).body.getTop()[1];
-    const runBottom = tile(5).body.getBottom()[1];
-    const run = m
-      .Rectangle({ width: 0.16, height: runTop - runBottom })
-      .setStroke(AUDIO, { width: 0 })
-      .setFill(AUDIO, { opacity: 0.9 })
-      .moveTo([tile(1).body.getLeft()[0] + COL_W * COL_SCALE * 1.5 + 0.2, (runTop + runBottom) / 2]);
+    // The green audio bars that grow down beside the three says of the first paragraph, one for each say.
+    const runs = [1, 3, 5].map((i) => {
+      const top = tile(i).body.getTop()[1];
+      const bottom = tile(i + 1).body.getBottom()[1] + 0.08;
+      return m
+        .Rectangle({ width: 0.16, height: top - bottom })
+        .setStroke(AUDIO, { width: 0 })
+        .setFill(AUDIO, { opacity: 0.9 })
+        .moveTo([tile(1).body.getLeft()[0] + COL_W * COL_SCALE * 1.5 + 0.2, (top + bottom) / 2]);
+    });
 
     return [
       paragraph`o roteiro é um conjunto de capítulos, cada um um arquivo de itens em ordem cronológica, e um parágrafo guarda um mecanismo.`(
@@ -194,9 +197,11 @@ export default AulaChapter({
         s.play(m.GrowFromEdge(bracket, m.UP));
       }),
 
-      paragraph`um item say guarda as próximas palavras faladas, e os says de um parágrafo são falados de uma vez só.`({
-        sources: [CHAPTERS],
-      }),
+      paragraph`um item say guarda as próximas palavras faladas, e o narrador fala uma frase de cada vez, com uma pausa curta entre duas frases.`(
+        {
+          sources: [CHAPTERS, PAUSES],
+        },
+      ),
       say`Um item say guarda as próximas palavras da narração.`,
       show`o colchete sai; o primeiro bloco say se alarga, e linhas curtas de palavras em verde-azulado o preenchem a partir da esquerda``40%`(
         (s) => {
@@ -226,10 +231,10 @@ export default AulaChapter({
           s.play(m.LaggedStart(...dashes.map((d) => m.Create(d)), { lagRatio: 0.3 }));
         },
       ),
-      say`O narrador fala os says de um parágrafo de uma vez, sem pausa.`,
-      show`uma barra verde de áudio, sem interrupção, desce pelos três blocos say do primeiro parágrafo num só movimento, sem vão entre as partes``100%`(
+      say`O narrador fala uma frase de cada vez, com uma pausa curta entre duas frases.`,
+      show`barras verdes de áudio descem ao lado dos três blocos say do primeiro parágrafo, uma barra para cada bloco, uma depois da outra, com um vão entre elas``100%`(
         (s) => {
-          s.play(m.GrowFromEdge(run, m.UP), { rateFunc: m.linear, runTime: 3.5 });
+          for (const bar of runs) s.play(m.GrowFromEdge(bar, m.UP), { rateFunc: m.linear });
         },
       ),
 
@@ -239,7 +244,7 @@ export default AulaChapter({
       say`Sob um say, um item show guarda o storyboard: uma nota do que a imagem faz.`,
       show`um bloco show âmbar, com um encaixe vazio à direita, desliza para baixo do bloco say, e uma linha de nota em verde-azulado o preenche``50%`(
         (s) => {
-          s.play(m.FadeOut(run));
+          s.play(...runs.map((bar) => m.FadeOut(bar)));
           s.play(m.FadeIn(...showTile(2), { shift: [-0.8, 0] }));
           s.play(m.Create(noteLine));
         },

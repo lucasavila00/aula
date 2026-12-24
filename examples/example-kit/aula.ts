@@ -13,7 +13,7 @@ export const CODE = palette.EQUITY;
 export const ENGINE = palette.VIOLET;
 /** Narration audio. */
 export const AUDIO = palette.CASH;
-/** A process or a host: Node, the server, the browser. */
+/** A host of the engine: the aula program, the browser. */
 export const HOST = palette.LIAB;
 /** An error. */
 export const ERROR = palette.LOSS;

@@ -98,9 +98,8 @@ export default AulaChapter({
     );
 
     const from: m.Point = [-0.7, -0.4];
-    const script = terminal("script", [2.2, 2.0]);
-    const timeline = terminal("timeline", [2.2, 1.05]);
-    const check = terminal("check", [2.2, 0.1]);
+    const timeline = terminal("timeline", [2.2, 1.7]);
+    const check = terminal("check", [2.2, 0.4]);
     const voice = speaker([1.85, -0.9]);
     const narrate = label("narrate", AUDIO).nextTo(voice, m.RIGHT, { buff: 0.3 });
 
@@ -150,16 +149,16 @@ export default AulaChapter({
         s.play(m.LaggedStart(...tags.map((t) => m.FadeIn(t, { shift: m.mul(m.RIGHT, 0.4) })), { lagRatio: 0.5 }));
       }),
 
-      paragraph`the script, the timeline, the text rules of check and the narration read only the text.`({
+      paragraph`the timeline command, the text rules of check and the narration read only the text.`({
         sources: [COMMANDS, TEXTS, "../../packages/aula-method/reference/cli.md"],
       }),
-      say`The script and timeline commands print this text.`,
-      show`two arrows lead from the teal stack to two blue terminal boxes, script and timeline``25%`((s) => {
-        s.play(m.FadeIn(script), m.FadeIn(timeline));
-        s.play(m.GrowArrow(arrow(from, left(script))), m.GrowArrow(arrow(from, left(timeline))));
+      say`The timeline command prints this text.`,
+      show`an arrow leads from the teal stack to a blue terminal box, timeline``25%`((s) => {
+        s.play(m.FadeIn(timeline));
+        s.play(m.GrowArrow(arrow(from, left(timeline))));
       }),
       say`aula check runs its text rules on the same text,`,
-      show`a third arrow leads to a blue check box``25%`((s) => {
+      show`a second arrow leads to a blue check box``25%`((s) => {
         s.play(m.FadeIn(check));
         s.play(m.GrowArrow(arrow(from, left(check))));
       }),

@@ -6,7 +6,7 @@ export default AulaVideo({
   music: { seed: "from-chapter-module-to-video" },
   title: say`From Chapter Module to Video`,
   theme,
-  storyboard: `How aula's Node.js side turns a chapter module into a narrated video. Every claim comes from a file of this repository; each paragraph names its files in \`sources\`.
+  storyboard: `How aula's TypeScript side turns a chapter module into a narrated video. Every claim comes from a file of this repository; each paragraph names its files in \`sources\`.
 
 Recurring objects:
 - The timeline column: a chapter's items as a vertical stack of tiles, in time order. A paragraph item is a thin grey bar, a say item is a teal tile with short teal lines for its words, a show item is an amber tile. A show tile has a socket at its right; a move function is an amber plug in the socket. An empty socket is an open move.
@@ -14,15 +14,16 @@ Recurring objects:
 - The time line: a horizontal line with ticks. A green segment is spoken audio, a gap is silence, a short white tick is the start of a word.
 - Code panels: m.Code excerpts of the real files, a few lines each.
 
-Colours: teal is text (say words and notes), amber is code that runs (move functions, callbacks), violet is the engine, green is narration audio, blue is a process or a host (Node, the server, the browser), red is an error. Grey is structure.
+Colours: teal is text (say words and notes), amber is code that runs (move functions, callbacks), violet is the engine, green is narration audio, blue is a host of the engine (the aula program, the browser), red is an error. Grey is structure.
 
-The spoken numbers are exact: one frame each half second, one second of narration wait.`,
+The spoken numbers are exact: one second between two sentences, one second of narration wait, one picture each half second, sixty frames each second.`,
   thumbnail: () => import("./thumbnail.ts"),
   chapters: [
     () => import("./timeline-is-data.ts"),
     () => import("./read-without-running.ts"),
     () => import("./words-become-times.ts"),
     () => import("./drawing-on-the-clock.ts"),
+    () => import("./check-then-look.ts"),
     () => import("./typescript-over-webassembly.ts"),
     () => import("./the-same-engine-in-a-browser.ts"),
   ],

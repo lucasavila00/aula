@@ -11,6 +11,7 @@ const { timelineColumn } = kit.aula;
 const { TEXT, GREY, INK, AUDIO } = kit.aula;
 
 const CHAPTERS = "../../packages/aula-method/reference/chapters.md";
+const PAUSES = "../../docs/adr/59-speech-is-one-sentence.md";
 const METHOD = "../../packages/aula-method/METHOD.md";
 const RULES = "../../packages/aula-method/RULES.md";
 const REVIEW = "../../packages/aula-method/REVIEW.md";
@@ -155,14 +156,16 @@ export default AulaChapter({
       .setStroke(INK, { width: 0 })
       .setFill(INK, { opacity: 1 })
       .moveTo([columnEdge, readY]);
-    // The green audio bar that grows down beside the three says of the first paragraph.
-    const runTop = tile(1).body.getTop()[1];
-    const runBottom = tile(5).body.getBottom()[1];
-    const run = m
-      .Rectangle({ width: 0.16, height: runTop - runBottom })
-      .setStroke(AUDIO, { width: 0 })
-      .setFill(AUDIO, { opacity: 0.9 })
-      .moveTo([tile(1).body.getLeft()[0] + COL_W * COL_SCALE * 1.5 + 0.2, (runTop + runBottom) / 2]);
+    // The green audio bars that grow down beside the three says of the first paragraph, one for each say.
+    const runs = [1, 3, 5].map((i) => {
+      const top = tile(i).body.getTop()[1];
+      const bottom = tile(i + 1).body.getBottom()[1] + 0.08;
+      return m
+        .Rectangle({ width: 0.16, height: top - bottom })
+        .setStroke(AUDIO, { width: 0 })
+        .setFill(AUDIO, { opacity: 0.9 })
+        .moveTo([tile(1).body.getLeft()[0] + COL_W * COL_SCALE * 1.5 + 0.2, (top + bottom) / 2]);
+    });
 
     return [
       paragraph`the script is a set of chapters, each a file of items in time order, and a paragraph holds one mechanism.`(
@@ -194,9 +197,11 @@ export default AulaChapter({
         s.play(m.GrowFromEdge(bracket, m.UP));
       }),
 
-      paragraph`a say item holds the next spoken words, and the says of a paragraph are spoken in one run.`({
-        sources: [CHAPTERS],
-      }),
+      paragraph`a say item holds the next spoken words, and the narrator speaks one sentence at a time, with a short pause between two sentences.`(
+        {
+          sources: [CHAPTERS, PAUSES],
+        },
+      ),
       say`A say item holds the next words of the narration.`,
       show`the bracket leaves; the first teal say tile widens, and short teal word lines fill it from the left``40%`(
         (s) => {
@@ -226,10 +231,10 @@ export default AulaChapter({
           s.play(m.LaggedStart(...dashes.map((d) => m.Create(d)), { lagRatio: 0.3 }));
         },
       ),
-      say`The narrator speaks the says of a paragraph in one run, with no pause.`,
-      show`one unbroken green audio bar grows down the three say tiles of the first paragraph in one sweep, with no gap between its parts``100%`(
+      say`The narrator speaks one sentence at a time, with a short pause between two sentences.`,
+      show`green audio bars grow down beside the three say tiles of the first paragraph, one bar for each tile, one after the other, with a gap between them``100%`(
         (s) => {
-          s.play(m.GrowFromEdge(run, m.UP), { rateFunc: m.linear, runTime: 3.5 });
+          for (const bar of runs) s.play(m.GrowFromEdge(bar, m.UP), { rateFunc: m.linear });
         },
       ),
 
@@ -239,7 +244,7 @@ export default AulaChapter({
       say`Under a say, a show item holds the storyboard: a note of what the picture does.`,
       show`an amber show tile with an empty socket at its right slides in under the say tile, and a teal note line fills it``50%`(
         (s) => {
-          s.play(m.FadeOut(run));
+          s.play(...runs.map((bar) => m.FadeOut(bar)));
           s.play(m.FadeIn(...showTile(2), { shift: [-0.8, 0] }));
           s.play(m.Create(noteLine));
         },

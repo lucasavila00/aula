@@ -9,7 +9,7 @@ import { NAMES } from "./names.ts";
 const { agent, browser, chain, chapterTimeLine, person, request } = kit.request;
 const { GREY, TEXT } = kit.aula;
 
-const WATCH = "../../packages/aula-homepage/docs/watch.html";
+const SITE = "../../packages/aula-method/reference/site.md";
 const SHARE = "../../packages/aula-homepage/docs/share.html";
 const START = "../../packages/aula-homepage/docs/index.html";
 const METHOD = "../../packages/aula-method/METHOD.md";
@@ -50,12 +50,13 @@ export default AulaChapter({
     const part = (a: number, b: number, color: m.Color): m.Mobject =>
       m.Line([wx0 + a * (wx1 - wx0), wy], [wx0 + b * (wx1 - wx0), wy]).setStroke(color, { width: 4 });
     const watched = part(0, 0.4, kit.aula.INK);
-    const through = part(0.4, 0.85, kit.aula.INK);
+    const through = part(0, 0.85, kit.aula.INK);
     const rest = part(0.85, 1, kit.aula.INK);
-    /** The section of the bar that the page builds again: thick, grey while old, teal when new. */
-    const thick = (color: m.Color): m.Mobject => part(0.5, 0.8, color).setStroke(color, { width: 14 });
-    const oldSection = thick(GREY);
-    const newSection = thick(TEXT);
+    /** The new section: a short teal line at the Animation tile, then a thick section of the play bar. */
+    const newSection = part(0.5, 0.8, TEXT).setStroke(TEXT, { width: 14 });
+    const rebuilt = m
+      .Line([animation.center[0] - 0.35, TOP_Y], [animation.center[0] + 0.35, TOP_Y])
+      .setStroke(TEXT, { width: 8 });
     const words = request([-5.1, REQUEST_Y], 0.8);
     const file = m
       .RoundedRectangle({ width: 0.45, height: 0.58, cornerRadius: 0.06 })
@@ -78,12 +79,12 @@ export default AulaChapter({
     const request2 = request([-5.1, REQUEST_Y], 0.8);
 
     return [
-      paragraph`the agent gives the person the address of aula dev, and the person watches there and asks for changes in plain words.`(
+      paragraph`when the checks pass, the agent builds a site with aula build, and the person watches it and asks for changes in plain words.`(
         {
-          sources: [WATCH, METHOD],
+          sources: [METHOD],
         },
       ),
-      say`When the checks pass, the agent starts aula dev and gives the person its address.`,
+      say`When the checks pass, the agent builds a web site with aula build, and gives the person its link.`,
       show`the chain sits at the top with every check bar lifted; the person figure at the left and the agent beside it; the agent hands a short grey link line to the person``40%`(
         (s) => {
           s.play(m.FadeIn(top.group, ...top.checks.map((k) => k.bar), user.group, helper.group));
@@ -132,20 +133,25 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`the page builds the changed chapter again and keeps the place of the playhead.`({
-        sources: [WATCH, METHOD],
+      paragraph`the site changes only when the agent builds it again, and the person then reloads the page.`({
+        sources: [METHOD, SITE],
       }),
-      say`The page builds the changed chapter again, and the playhead keeps its place.`,
-      show`in the video frame, one section of the play bar redraws while the playhead stays where it is``60%`((s) => {
-        s.add(oldSection);
-        s.play(m.Uncreate(oldSection, { rateFunc: m.linear }));
-        s.play(m.Create(newSection, { rateFunc: m.linear }));
-      }),
-      say`The person sees the change at once, with no reload.`,
-      show`the playhead runs on from its place through the new section``40%`((s) => {
-        s.add(through);
-        s.play(m.Create(through, { rateFunc: m.linear }), win.progress(0.85), { rateFunc: m.linear });
-      }),
+      say`The agent then builds the site again.`,
+      show`a short teal line comes out of the Animation tile, drops past the agent into the browser, and becomes one section of the play bar``60%`(
+        (s) => {
+          s.play(m.Create(rebuilt));
+          s.play(rebuilt.animate.moveTo([animation.center[0] - 0.8, LANE_Y]), { rateFunc: m.linear });
+          s.play(m.Transform(rebuilt, newSection));
+        },
+      ),
+      say`The person reloads the page, and sees the change.`,
+      show`the play bar empties and the playhead jumps back to its start; then the playhead runs through the new section``80%`(
+        (s) => {
+          s.play(m.FadeOut(watched), win.progress(0), { runTime: 0.4 });
+          s.add(through);
+          s.play(m.Create(through, { rateFunc: m.linear }), win.progress(0.85), { rateFunc: m.linear });
+        },
+      ),
 
       paragraph`when the person likes the video the work is done, and the agent exports one MP4 file to send it.`({
         sources: [SHARE, METHOD],
@@ -175,7 +181,7 @@ export default AulaChapter({
       show`the browser and the file leave; the chain moves to the left half and fills again tile by tile, each check bar lifting``100%`(
         (s) => {
           s.play(
-            m.FadeOut(win.group, watched, through, rest, newSection, file, helper.group),
+            m.FadeOut(win.group, through, rest, rebuilt, file, helper.group),
             ...top.tiles.flatMap((t) => t.empty()),
             ...top.checks.map((k) => k.drop()),
           );

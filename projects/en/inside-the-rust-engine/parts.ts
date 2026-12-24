@@ -10,7 +10,7 @@ const { FAINT, GREY, INK } = kit.aula;
 
 /** The picture that a chapter draws. */
 export const PIC = kit.ASSET;
-/** The renderer component. */
+/** The renderer. */
 export const RENDER = kit.LIAB;
 /** A value that changes over time: progress, a keyframe. */
 export const VALUE = kit.EQUITY;

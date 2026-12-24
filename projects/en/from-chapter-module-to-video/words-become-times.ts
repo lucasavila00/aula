@@ -10,6 +10,8 @@ const SCRIPT = "../../packages/aula-voice/src/script.ts";
 const AULA_VOICE = "../../packages/aula-voice/src/aula-voice.ts";
 const FRONT_END = "../../crates/aula-engine/src/speech.rs";
 const ALIGN = "../../crates/aula-voice-tts/src/align.rs";
+const MODEL_RS = "../../crates/aula-voice-tts/src/model.rs";
+const PAUSES = "../../docs/adr/59-speech-is-one-sentence.md";
 const TOKENS = "../../crates/aula-voice-tts/src/tokens.rs";
 const TTS = "../../packages/aula-voice/src/speech-narrator.ts";
 const G2P = "../../crates/aula-voice-g2p/src/lib.rs";
@@ -127,6 +129,9 @@ function waveform(loudness: readonly number[] = LOUDNESS): { words: m.Mobject[];
   return { words, starts };
 }
 
+/** How far the second sentence moves right for the pause between the two sentences (schematic). */
+const PAUSE = 0.3;
+
 /** The model box: where the sentences go in. */
 const MODEL: m.Point = [-0.9, 1.05];
 
@@ -157,9 +162,9 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
   return { group: m.VGroup(tab, b.group), frame: b.frame };
 }
 
-/** The model call and the speak call of the narrator (packages/aula-voice/src/speech-narrator.ts), which the
- * CLI and the page's worker both run, shortened. */
-const SPEAK_CALL = ["const model = await loadModel(…);", "model.speakSentence(sentence, language);"].join("\n");
+/** The load and the speak call of the narrator (packages/aula-voice/src/speech-narrator.ts), which the
+ * commands and the page's worker both run, shortened. */
+const SPEAK_CALL = ["const model = TtsModel.load(weights);", "model.speakSentence(sentence, language);"].join("\n");
 
 export default AulaChapter({
   id: "words-become-times",
@@ -178,7 +183,7 @@ export default AulaChapter({
     const inferLines = m.VGroup(...panel.codeLines.submobjects.slice(0, 1));
     const wave = waveform();
     const parts = [m.VGroup(...wave.words.slice(0, CUT)), m.VGroup(...wave.words.slice(CUT))];
-    const ticks = wave.starts.map((x) => tick(x - WAVE_GAP / 2, LINE_Y, 0.4));
+    const ticks = wave.starts.map((x, i) => tick(x - WAVE_GAP / 2 + (i < CUT ? 0 : PAUSE), LINE_Y, 0.4));
     const frontEnd = box("front end", GREY, { width: 1.6, height: 0.7, fill: 0.16 });
     frontEnd.group.moveTo([5.0, ROW1]);
     const voice = box("model", GREY, { width: 1.6, height: 1.5, fill: 0.16 });
@@ -186,11 +191,11 @@ export default AulaChapter({
     const top = lane("CLI", 1.7);
     const bottom = lane("browser", 0.4);
     const lanesEnd: m.Point = [(SPREAD[SPOKEN] ?? 0) - 0.05, WAVE_Y];
-    const old = folder("run 1", [-3.3, -0.05]);
-    const fresh = folder("run 2", [3.3, -0.05]);
+    const old = folder("run 1", [-3.3, 0.65]);
+    const fresh = folder("run 2", [3.3, 0.65]);
 
     let highlight: m.Mobject;
-    let webApp: m.Mobject;
+    let webPage: m.Mobject;
     let phonemes: m.Mobject;
     let phonemesName: m.Mobject;
     let sentences: m.Mobject[] = [];
@@ -199,6 +204,7 @@ export default AulaChapter({
     let lower: m.Mobject;
     let stored: m.Mobject;
     let alone: m.Mobject[] = [];
+    let pauseName: m.Mobject;
 
     return [
       paragraph`the narration script is a list of cues, each with silence before and after it.`({
@@ -226,25 +232,27 @@ export default AulaChapter({
         );
       }),
 
-      paragraph`the CLI and the web app run one narration pipeline, with the same model call.`({
+      paragraph`the CLI and the web page run one narration pipeline, with the same model.`({
         sources: [CLI_AULA_VOICE, AULA_VOICE, TTS, NARRATOR, NARRATION],
       }),
-      say`The package aula narration speaks each cue.`,
-      show`a code panel slides in above the time line: the speak call of the CLI, with its model call``25%`((s) => {
-        panel.moveTo([-6.3 + panel.width / 2, 1.5]);
-        s.play(m.FadeIn(panel, { shift: m.DOWN }), ...names.map((n) => m.FadeOut(n)));
-      }),
-      say`The command line tool and the web app both run this pipeline, with the same model call.`,
-      show`the model call line of the code panel is boxed in amber, and a blue box labelled web app slides in under the panel, with a copy of the same amber model call inside``35%`(
+      say`The narrator loads a voice model, and asks it for one sentence at a time.`,
+      show`a code panel slides in above the time line: one line loads the model, and one line speaks a sentence``25%`(
+        (s) => {
+          panel.moveTo([-6.3 + panel.width / 2, 1.5]);
+          s.play(m.FadeIn(panel, { shift: m.DOWN }), ...names.map((n) => m.FadeOut(n)));
+        },
+      ),
+      say`The command line tool and the web page both run this code, with the same model.`,
+      show`the line of the code panel that loads the model is boxed in amber, and a blue box with the name web page slides in under the panel, with a copy of the same amber line inside``35%`(
         (s) => {
           highlight = m.SurroundingRectangle(inferLines, { buff: 0.1 }).setStroke(CODE, { width: 3 });
           const call = inferLines.copy();
-          const b = box("web app", HOST, { width: highlight.width + 0.5, height: highlight.height + 0.3 });
+          const b = box("web page", HOST, { width: highlight.width + 0.5, height: highlight.height + 0.3 });
           b.name.nextTo(b.frame, m.RIGHT, { buff: 0.2 });
           b.group.shift([highlight.getCenter()[0] - b.frame.getCenter()[0], panel.bottom() - 0.35 - b.frame.top()]);
           call.moveTo(b.frame.getCenter());
           const own = m.SurroundingRectangle(call, { buff: 0.08 }).setStroke(CODE, { width: 3 });
-          webApp = m.VGroup(b.group, own, call);
+          webPage = m.VGroup(b.group, own, call);
           s.play(m.Create(highlight));
           s.play(
             m.FadeIn(b.group, { shift: m.UP }),
@@ -260,7 +268,7 @@ export default AulaChapter({
       show`the code panel leaves; one paragraph cue lifts off the time line into a small grey front end box, and comes out as a strip of small phoneme squares``50%`(
         (s) => {
           const spoken = cues[SPOKEN] ?? line;
-          s.play(m.FadeOut(panel), m.FadeOut(highlight), m.FadeOut(webApp), ...names.map((n) => m.FadeOut(n)));
+          s.play(m.FadeOut(panel), m.FadeOut(highlight), m.FadeOut(webPage), ...names.map((n) => m.FadeOut(n)));
           s.play(m.FadeIn(frontEnd.group));
           s.play(spoken.animate.stretchToFitWidth(frontEnd.frame.width - 0.3).moveTo(frontEnd.frame.getCenter()));
           phonemes = strip(WORDS, STRIP_X0, ROW1);
@@ -316,6 +324,21 @@ export default AulaChapter({
         },
       ),
 
+      paragraph`the engine joins the sentences of a cue, with one second of silence between two sentences.`({
+        sources: [PAUSES, NARRATION],
+      }),
+      say`The engine then joins the sentences of the cue, with one second of silence between them.`,
+      show`the second half of the waveform slides right, away from the first, and the name one second appears over the gap``50%`(
+        (s) => {
+          const second = parts[1] ?? line;
+          const x = second.left() - WAVE_GAP / 2;
+          s.play(second.animate.shift([PAUSE, 0]));
+          pauseName = label("1 s", GREY).moveTo([x + PAUSE / 2, WAVE_Y + 0.85]);
+          s.play(m.FadeIn(pauseName));
+        },
+      ),
+      say`The pause is not part of the speech, so a new length for it makes no new speech.`,
+
       paragraph`each word, read alone, is matched to the spoken phonemes, so the phoneme lengths give each word its start and end.`(
         { sources: [ALIGN, TOKENS, NARRATION] },
       ),
@@ -325,6 +348,7 @@ export default AulaChapter({
           s.play(
             m.FadeOut(voice.frame),
             m.FadeOut(lower),
+            m.FadeOut(pauseName),
             ...[top.name, top.host, bottom.name, bottom.host].map((x) => m.FadeOut(x)),
             ...arrows.map((a) => m.FadeOut(a)),
           );
@@ -344,10 +368,10 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`the model has no noise input, so the same text gives the same audio and the same word times on every run.`(
-        { sources: [AULA_VOICE, REPRODUCIBLE, NARRATION] },
+      paragraph`the noise of the model comes from a fixed seed, so the same text gives the same audio and the same word times on every run.`(
+        { sources: [MODEL_RS, REPRODUCIBLE, NARRATION] },
       ),
-      say`The model has no noise input, so nothing in its speech is random.`,
+      say`The model starts its noise from one fixed number, so nothing in its speech is random.`,
       show`the audio and the ticks of the spoken paragraph fold into a grey block labelled run 1; the other cues stay on the time line``35%`(
         (s) => {
           stored = m.VGroup(...wave.words, ...ticks);

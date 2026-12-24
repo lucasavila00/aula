@@ -9,7 +9,7 @@ import { NAMES } from "./names.ts";
 const { agent, browser, chain, chapterTimeLine, person, request } = kit.request;
 const { GREY, TEXT } = kit.aula;
 
-const WATCH = "../../packages/aula-homepage/docs/watch.html";
+const SITE = "../../packages/aula-method/reference/site.md";
 const SHARE = "../../packages/aula-homepage/docs/share.html";
 const START = "../../packages/aula-homepage/docs/index.html";
 const METHOD = "../../packages/aula-method/METHOD.md";
@@ -50,12 +50,13 @@ export default AulaChapter({
     const part = (a: number, b: number, color: m.Color): m.Mobject =>
       m.Line([wx0 + a * (wx1 - wx0), wy], [wx0 + b * (wx1 - wx0), wy]).setStroke(color, { width: 4 });
     const watched = part(0, 0.4, kit.aula.INK);
-    const through = part(0.4, 0.85, kit.aula.INK);
+    const through = part(0, 0.85, kit.aula.INK);
     const rest = part(0.85, 1, kit.aula.INK);
-    /** The section of the bar that the page builds again: thick, grey while old, teal when new. */
-    const thick = (color: m.Color): m.Mobject => part(0.5, 0.8, color).setStroke(color, { width: 14 });
-    const oldSection = thick(GREY);
-    const newSection = thick(TEXT);
+    /** The new section: a short teal line at the Animation tile, then a thick section of the play bar. */
+    const newSection = part(0.5, 0.8, TEXT).setStroke(TEXT, { width: 14 });
+    const rebuilt = m
+      .Line([animation.center[0] - 0.35, TOP_Y], [animation.center[0] + 0.35, TOP_Y])
+      .setStroke(TEXT, { width: 8 });
     const words = request([-5.1, REQUEST_Y], 0.8);
     const file = m
       .RoundedRectangle({ width: 0.45, height: 0.58, cornerRadius: 0.06 })
@@ -78,12 +79,12 @@ export default AulaChapter({
     const request2 = request([-5.1, REQUEST_Y], 0.8);
 
     return [
-      paragraph`el agente le da a la persona la dirección de aula dev, y la persona mira ahí y pide cambios con palabras sencillas.`(
+      paragraph`cuando las verificaciones pasan, el agente construye un sitio con aula build, y la persona lo mira y pide cambios con palabras sencillas.`(
         {
-          sources: [WATCH, METHOD],
+          sources: [METHOD],
         },
       ),
-      say`Cuando las verificaciones pasan, el agente inicia aula dev y le da a la persona su dirección.`,
+      say`Cuando las verificaciones pasan, el agente construye un sitio web con aula build y le da a la persona el enlace.`,
       show`la cadena está arriba con todas las barras de verificación levantadas; la figura de la persona a la izquierda y el agente a su lado; el agente le entrega a la persona una línea gris corta de enlace``40%`(
         (s) => {
           s.play(m.FadeIn(top.group, ...top.checks.map((k) => k.bar), user.group, helper.group));
@@ -132,22 +133,25 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`la página reconstruye el capítulo cambiado y conserva el lugar del cabezal.`({
-        sources: [WATCH, METHOD],
+      paragraph`el sitio cambia solo cuando el agente lo construye otra vez, y entonces la persona recarga la página.`({
+        sources: [METHOD, SITE],
       }),
-      say`La página reconstruye el capítulo cambiado, y el cabezal de reproducción conserva su lugar.`,
-      show`en el marco de video, una sección de la barra de reproducción se redibuja mientras el cabezal se queda donde está``60%`(
+      say`Luego el agente construye el sitio otra vez.`,
+      show`una línea corta verde azulada sale de la ficha Animación, baja junto al agente hasta el navegador y se vuelve una sección de la barra de reproducción``60%`(
         (s) => {
-          s.add(oldSection);
-          s.play(m.Uncreate(oldSection, { rateFunc: m.linear }));
-          s.play(m.Create(newSection, { rateFunc: m.linear }));
+          s.play(m.Create(rebuilt));
+          s.play(rebuilt.animate.moveTo([animation.center[0] - 0.8, LANE_Y]), { rateFunc: m.linear });
+          s.play(m.Transform(rebuilt, newSection));
         },
       ),
-      say`La persona ve el cambio al instante, sin recargar.`,
-      show`el cabezal sigue corriendo desde su lugar a través de la sección nueva``40%`((s) => {
-        s.add(through);
-        s.play(m.Create(through, { rateFunc: m.linear }), win.progress(0.85), { rateFunc: m.linear });
-      }),
+      say`La persona recarga la página y ve el cambio.`,
+      show`la barra de reproducción se vacía y el cabezal salta al comienzo; luego el cabezal corre a través de la sección nueva``80%`(
+        (s) => {
+          s.play(m.FadeOut(watched), win.progress(0), { runTime: 0.4 });
+          s.add(through);
+          s.play(m.Create(through, { rateFunc: m.linear }), win.progress(0.85), { rateFunc: m.linear });
+        },
+      ),
 
       paragraph`cuando a la persona le gusta el video el trabajo termina, y el agente exporta un archivo MP4 para enviarlo.`(
         {
@@ -179,7 +183,7 @@ export default AulaChapter({
       show`el navegador y el archivo se van; la cadena pasa a la mitad izquierda y se llena otra vez ficha por ficha, y cada barra de verificación se levanta``100%`(
         (s) => {
           s.play(
-            m.FadeOut(win.group, watched, through, rest, newSection, file, helper.group),
+            m.FadeOut(win.group, through, rest, rebuilt, file, helper.group),
             ...top.tiles.flatMap((t) => t.empty()),
             ...top.checks.map((k) => k.drop()),
           );

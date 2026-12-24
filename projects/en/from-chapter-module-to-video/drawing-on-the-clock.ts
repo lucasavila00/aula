@@ -4,19 +4,13 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-const { CODE, ERROR, GREY, HOST, INK, box, label, timelineColumn, segment, tick, timeLine } = kit.aula;
+const { CODE, ERROR, GREY, INK, label, timelineColumn, segment, tick, timeLine } = kit.aula;
 
 const RUN = "../../packages/aula-engine/src/run.ts";
 const ENGINE = "../../packages/aula/src/engine.ts";
 const CHAPTERS = "../../packages/aula-method/reference/chapters.md";
-const CLI = "../../packages/aula-method/reference/cli.md";
-const COMMANDS = "../../packages/aula-video/src/check.ts";
-const RENDER = "from-chapter-module-to-video/render.ts.txt";
-const RENDER_TASK = "from-chapter-module-to-video/render-task.ts.txt";
 const CLOCK = "../../crates/aula-stage/src/chapter.rs";
 const SCENE = "../../crates/aula-scene/src/lib.rs";
-const STILLS = "../../crates/aula-engine/src/plan/stills.rs";
-const PREVIEW = "../../crates/aula-engine/src/plan/preview.rs";
 
 /** The height of the time line. */
 const LINE_Y = -1.15;
@@ -61,29 +55,6 @@ const playBar = (x0: number, x1: number, color: m.Color = CODE): m.Mobject =>
 const holdLine = (x0: number, x1: number): m.Mobject =>
   m.Line([x0, BAR_Y], [x1, BAR_Y]).setStroke(GREY, { width: 2.5 });
 
-/** A box with its name above it, its frame centered at `at`. */
-const placed = (name: string, at: m.Point, width: number): ReturnType<typeof box> => {
-  const b = box(name, GREY, { width, height: 0.7 });
-  b.group.shift(m.sub(at, b.frame.getCenter()));
-  return b;
-};
-
-/** One frame: a small white square. */
-const frame = (x: number, y: number): m.Mobject =>
-  m.Square({ sideLength: 0.22 }).setStroke(INK, { width: 1.5 }).setFill(INK, { opacity: 0.35 }).moveTo([x, y]);
-
-/** One chapter process lane: its renderer box, its PNG files box and its frames, at height `y`. */
-const lane = (y: number): { renderer: ReturnType<typeof box>; png: ReturnType<typeof box>; frames: m.Mobject[] } => ({
-  renderer: placed("renderer", [-3.3, y], 2.0),
-  png: placed("PNG files", [3.5, y], 1.6),
-  // One faint outline for each frame of one second of the scene: none is drawn yet.
-  frames: Array.from({ length: 15 }, (_, i) => frame(-1.99 + i * 0.3, y).setFill(INK, { opacity: 0 })),
-});
-
-/** The height of the frames of the middle lane, and the distance between the lanes. */
-const LANE_Y = -0.2;
-const LANE_GAP = 1.75;
-
 export default AulaChapter({
   id: "drawing-on-the-clock",
   heading: say`Drawing on the clock`,
@@ -114,46 +85,10 @@ export default AulaChapter({
     if (plug0 === undefined || plug1 === undefined) throw new Error("two show tiles");
     const scene = fileBlock(-6.0, -5.95, SCENE_Y, 0.6);
     const sceneName = label("scene").moveTo([-0.5, SCENE_Y + 0.3 + 0.27]);
-    const checkName = label("check");
     // Above the gap in the green audio, where no plug and no tick stands.
     const gap = m.Line([SAYS[1].x0, LINE_Y + 0.4], [SAYS[1].x0 + LONGER - 0.05, LINE_Y + 0.4]);
     const bracket = m.Brace(gap, m.UP).setColor(ERROR);
     const waitName = label("wait", ERROR).nextTo(bracket, m.UP, { buff: 0.06 });
-    const lanes = [lane(LANE_Y + LANE_GAP), lane(LANE_Y), lane(LANE_Y - LANE_GAP)] as const;
-    const [top, mid, bottom] = lanes;
-    const laneGroup = (l: (typeof lanes)[number]): m.Mobject => m.VGroup(l.renderer.group, l.png.group, ...l.frames);
-    const outlines = [1, 0, -1].map((k) =>
-      m
-        .RoundedRectangle({ width: 9.2, height: 1.5, cornerRadius: 0.14 })
-        .setStroke(HOST, { width: 2.5 })
-        .setFill(HOST, { opacity: 0 })
-        .moveTo([0, LANE_Y + 0.25 + k * LANE_GAP]),
-    );
-    // The frames that a review needs, of the 15 of one second: frames 0 and 7 are the half
-    // seconds (floor(k × 15 / 2)), and frame 4 is a move.
-    const KEPT = new Set([0, 4, 7]);
-    const kept = lanes.flatMap((l) => l.frames.filter((_, i) => KEPT.has(i)));
-    const dropped = lanes.flatMap((l) => l.frames.filter((_, i) => !KEPT.has(i)));
-    const midKept = mid.frames.filter((_, i) => KEPT.has(i));
-    const keptName = label("moves, every 0.5s").nextTo(outlines[0] ?? line, m.UP, { buff: 0.15 });
-    /** A contact sheet: a grid of `cols` × `rows` frames in a file block, centered at `x`. */
-    const sheetAt = (x: number, cols: number, rows: number): m.Mobject =>
-      m.VGroup(
-        fileBlock(x - 1.5, x + 1.5, 0, 2.4),
-        ...Array.from({ length: cols * rows }, (_, i) =>
-          frame(
-            x - ((cols - 1) * 0.6) / 2 + (i % cols) * 0.6,
-            ((rows - 1) * 0.5) / 2 - Math.floor(i / cols) * 0.5,
-          ).scale(2),
-        ),
-      );
-    const sheets = [sheetAt(-2.2, 3, 3), sheetAt(2.2, 4, 4)] as const;
-    const sheetNames = [
-      label("stills").nextTo(sheets[0], m.DOWN, { buff: 0.15 }),
-      label("motion").nextTo(sheets[1], m.DOWN, { buff: 0.15 }),
-    ];
-    const reviewName = label("review", HOST).nextTo(m.VGroup(...sheets), m.UP, { buff: 0.3 });
-
     return [
       paragraph`the render pass runs each move from the first word of the say above it.`({
         sources: [RUN, ENGINE, CHAPTERS, CLOCK],
@@ -167,7 +102,7 @@ export default AulaChapter({
           }),
         );
       }),
-      say`This time each move runs from the first word of its say.`,
+      say`This time each move runs, and it starts with the first word of its say.`,
       show`each amber plug drops from its show tile onto the tick of the first word of the say above it``25%`((s) => {
         s.play(
           m.LaggedStart(...[plug0, plug1].map((p, i) => p.animate.moveTo([(SAYS[i]?.x0 ?? 0) + 0.22, LINE_Y + 0.45])), {
@@ -176,12 +111,12 @@ export default AulaChapter({
         );
       }),
 
-      paragraph`a move takes a share of its say, usually a quarter: its plays share that time in proportion to their run times, and the picture holds until the next say.`(
+      paragraph`a move takes the share of its say that its show gives: its plays share that time in proportion to their run times, and the picture holds until the next say.`(
         {
           sources: [ENGINE, CLOCK, "../../crates/aula-stage/README.md"],
         },
       ),
-      say`A move takes a share of its say, usually a quarter. Each call to play in it gets a slice of that time, in proportion to its run time. Then the picture holds until the next say.`,
+      say`The show gives the move a share of the say, here a quarter. Each call to play in it gets a slice of that time, in proportion to its run time. Then the picture holds until the next say.`,
       show`from the first dropped plug, an amber bar grows along the time line in two equal parts, one for each play, a quarter of the way to the next say; then a thin grey hold line runs on to the tick of the next say``25%`(
         (s) => {
           s.play(m.GrowFromEdge(parts[0], m.LEFT, { rateFunc: m.linear }));
@@ -210,25 +145,11 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`check runs the moves in order with every rule, with no clock and no frames.`({
-        sources: [COMMANDS, RUN, ENGINE, CLOCK],
+      paragraph`a move can give its length in seconds; when it is longer than its say, the narration waits.`({
+        sources: [CHAPTERS, ENGINE, CLOCK],
       }),
-      say`aula check runs the moves in order with every rule. It needs no word times, and it draws no frames.`,
-      show`the scene block shrinks to a thin outline; no frames come out of it``25%`((s) => {
-        const outline = m
-          .Rectangle({ width: AUDIO_END + 6.0, height: 0.4 })
-          .setStroke(GREY, { width: 1.5 })
-          .setFill(INK, { opacity: 0 })
-          .moveTo([(AUDIO_END - 6.0) / 2, SCENE_Y]);
-        checkName.nextTo(outline, m.UP, { buff: 0.1 }).alignTo(outline, m.RIGHT);
-        s.play(m.Transform(scene, outline), m.FadeIn(checkName));
-      }),
-
-      paragraph`a move can give its length in seconds; when it is longer than its say, the narration waits, and preview warns at a wait of one second or more.`(
-        { sources: [COMMANDS, RUN, ENGINE, CLOCK] },
-      ),
       say`A move can also give its length in seconds. A move longer than its say makes the narration wait.`,
-      show`the first move's grey hold line leaves and its two amber parts stretch, in two equal parts, past the tick of the second say; the second say, with its green audio, its ticks, its plug, its bar and its hold line, slides right to the end of the bar, a gap with no audio opens, and the check outline stretches with the line``25%`(
+      show`the first move's grey hold line leaves and its two amber parts stretch, in two equal parts, past the tick of the second say; the second say, with its green audio, its ticks, its plug, its bar and its hold line, slides right to the end of the bar, a gap with no audio opens, and the scene block grows with the line``25%`(
         (s) => {
           // The move in seconds: its two parts still split its length equally.
           const end = SAYS[1].x0 - BAR_GAP + LONGER;
@@ -238,86 +159,19 @@ export default AulaChapter({
             m.Transform(parts[0], playBar(SAYS[0].x0, split)),
             m.Transform(parts[1], playBar(split + BAR_GAP, end)),
           );
-          const later = [audio[1], ...ticks.slice(SAYS[0].words.length), plug1, last, holds[1], checkName].filter(
+          const later = [audio[1], ...ticks.slice(SAYS[0].words.length), plug1, last, holds[1]].filter(
             (x): x is m.Mobject => x !== undefined,
           );
-          const longer = m
-            .Rectangle({ width: AUDIO_END + LONGER + 6.0, height: 0.4 })
-            .setStroke(GREY, { width: 1.5 })
-            .setFill(INK, { opacity: 0 })
-            .moveTo([(AUDIO_END + LONGER - 6.0) / 2, SCENE_Y]);
-          s.play(...later.map((x) => x.animate.shift([LONGER, 0])), m.Transform(scene, longer));
+          s.play(
+            ...later.map((x) => x.animate.shift([LONGER, 0])),
+            m.Transform(scene, fileBlock(-6.0, AUDIO_END + LONGER, SCENE_Y, 0.6)),
+          );
         },
       ),
-      say`Preview warns when the narration waits for one second or more.`,
+      say`The next words start later, and their move goes with them, so each picture stays on its words.`,
       show`a red bracket marks the gap with no audio, with the name wait``25%`((s) => {
         s.play(m.GrowFromEdge(bracket, m.LEFT), m.FadeIn(waitName));
       }),
-
-      paragraph`a second WebAssembly component, the renderer, draws the frames of the scene as PNG images.`({
-        sources: [RENDER, RENDER_TASK, SCENE, COMMANDS, STILLS],
-      }),
-      say`Preview draws the frames with a second WebAssembly component, the renderer. The renderer makes each frame a PNG image.`,
-      show`the red marks, the timeline and the time line leave; the scene file block enters a grey renderer box, and a row of faint frame outlines, one for each frame of the scene, appears beside it toward a grey PNG files box``25%`(
-        (s) => {
-          s.play(m.FadeOut(m.VGroup(bracket, waitName)));
-          s.play(
-            m.FadeOut(m.VGroup(...tileGroups, line, ...audio, ...ticks, ...plugs, ...parts, last, holds[1], checkName)),
-          );
-          s.play(m.Transform(scene, fileBlock(-6.3, -5.0, LANE_Y, 0.7)), sceneName.animate.moveTo([-5.65, LANE_Y]));
-          s.play(m.FadeIn(mid.renderer.group), m.FadeIn(mid.png.group));
-          s.play(m.FadeOut(m.VGroup(scene, sceneName), { targetPosition: mid.renderer.frame.getCenter(), scale: 0.3 }));
-          s.play(
-            m.LaggedStart(...mid.frames.map((f) => m.FadeIn(f)), {
-              lagRatio: 0.12,
-            }),
-          );
-        },
-      ),
-      paragraph`each chapter draws in its own Node child process, which saves each image as a file.`({
-        sources: [RENDER, RENDER_TASK, SCENE, COMMANDS, STILLS],
-      }),
-      say`Each chapter draws in its own Node child process. That process saves each image as a file.`,
-      show`the renderer and PNG files pair copies into three parallel lanes, one for each chapter, inside three blue process outlines``25%`(
-        (s) => {
-          const up = laneGroup(top).shift([0, -LANE_GAP]);
-          const down = laneGroup(bottom).shift([0, LANE_GAP]);
-          s.add(up, down);
-          s.play(up.animate.shift([0, LANE_GAP]), down.animate.shift([0, -LANE_GAP]));
-          s.play(...outlines.map((o) => m.Create(o)));
-        },
-      ),
-
-      paragraph`preview draws only the frames that a review needs: one at each move, and one each half second.`({
-        sources: [RENDER, RENDER_TASK, COMMANDS, STILLS, PREVIEW],
-      }),
-      say`Preview draws only the frames that a review needs, one at each move and one each half second.`,
-      show`in each lane only the frame at a move and the frames each half second fill white; the other outlines fade, never drawn``40%`(
-        (s) => {
-          s.play(
-            ...kept.map((f) => f.animate.setFill(INK, { opacity: 0.35 })),
-            m.FadeOut(m.VGroup(...dropped)),
-            m.FadeIn(keptName),
-          );
-        },
-      ),
-
-      paragraph`the renderer tiles the stills and the motion frames into contact sheets for the review.`({
-        sources: [RENDER_TASK, CLI, "../../packages/aula-method/REVIEW.md"],
-      }),
-      say`The renderer then tiles these pictures into contact sheets for the reviewer.`,
-      show`the other lanes leave; the kept frames of the middle chapter gather into that chapter's own two grid sheets, stills and motion, under a blue review label``25%`(
-        (s) => {
-          const others = kept.filter((f) => !midKept.includes(f));
-          s.play(
-            m.FadeOut(
-              m.VGroup(...lanes.flatMap((l) => [l.renderer.group, l.png.group]), ...outlines, keptName, ...others),
-            ),
-          );
-          s.play(m.FadeTransform(m.VGroup(...midKept), m.VGroup(...sheets)));
-          s.play(m.FadeIn(m.VGroup(...sheetNames)), m.FadeIn(reviewName));
-        },
-      ),
     ];
   },
 });

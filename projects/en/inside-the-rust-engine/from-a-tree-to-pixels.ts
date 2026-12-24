@@ -51,7 +51,7 @@ export default AulaChapter({
       paragraph`recap: a tree of nodes morphs on a clock of whole frames, and the frames become pixels.`({
         sources: [],
       }),
-      say`A picture is a tree of shared nodes, and each animation morphs them from start to target.`,
+      say`A picture is a tree of shared nodes, and an animation morphs it from start to target.`,
       show`at the left, the scene tree comes back, and its teal box fades in from transparent to solid``25%`((s) => {
         s.play(m.FadeIn(tree));
         s.play(m.FadeIn(pic.group, { shift: m.mul(m.UP, 0.3) }));
@@ -63,7 +63,7 @@ export default AulaChapter({
           s.play(word.animate.moveTo([grid.x(4), -0.92]));
         },
       ),
-      say`The engine records and checks the frames as one scene. The renderer always draws the same pixels.`,
+      say`The engine records one scene, and the renderer turns any frame of it into pixels.`,
       show`at the right, a lane with keyframe dots comes back, and a pixel grid builds beside it``25%`((s) => {
         s.play(m.Create(lane));
         s.play(m.LaggedStart(...dots.map((d) => m.FadeIn(d)), { lagRatio: 0.4 }));

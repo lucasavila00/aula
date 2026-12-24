@@ -95,7 +95,7 @@ export default AulaChapter({
       paragraph`every picture is a tree of nodes, and the engine must turn that tree into timed frames.`({
         sources: [SIBLING, CORE, MOBJECT],
       }),
-      say`The video From Chapter Module to Video follows a chapter through Node. This one goes under Node, into the Rust crates.`,
+      say`The video From Chapter Module to Video follows a chapter through TypeScript. This one goes under it, into the Rust crates.`,
       show`a teal box with a short label appears at the right; at the left, a scene tree grows: a group node, with a box node and a text node under it``25%`(
         (s) => {
           s.play(m.FadeIn(pic.group, { shift: m.mul(m.LEFT, 0.3) }));
@@ -109,7 +109,7 @@ export default AulaChapter({
       }),
 
       paragraph`a node holds its own points, a style, its children and a kind.`({ sources: [MOBJECT, TEXT] }),
-      say`A node holds its own points, a style for its fill and stroke, and its children. Its kind is group, shape, text, arrow or axis.`,
+      say`A node holds its own points, a style for its fill and stroke, and its children. Its kind says what it is, such as a group, a shape, a text or an image.`,
       show`the film strip leaves; the box node opens into four small slots: points, style, children and kind``25%`(
         (s) => {
           s.play(...strip.map((f) => m.FadeOut(f)));
