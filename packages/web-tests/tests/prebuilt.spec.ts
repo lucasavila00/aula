@@ -43,6 +43,7 @@ const DOWNLOADED: readonly string[] = [
   "aula-npm/assets/splash.js",
   "aula-npm/assets/src.js",
   "aula-npm/assets/state.js",
+  "aula-npm/assets/transfer.js",
   "aula-npm/assets/ui-catalog.js",
   "aula-npm/assets/usingCtx.js",
   "aula-npm/assets/voice-files.js",
