@@ -352,6 +352,13 @@
       "reading": "gigabytes",
       "uses": 1,
       "place": "notes/words.ts:16"
+    },
+    {
+      "word": "Ca2+",
+      "kind": "unread",
+      "reading": "Ca two+",
+      "uses": 1,
+      "place": "notes/words.ts:16"
     }
   ]
 }
