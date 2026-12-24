@@ -1033,7 +1033,7 @@ test("the full player plays the final sounds with no isolation headers, and asks
       asked.push(path);
       return true;
     },
-    () => Promise.resolve(),
+    { head: 0, rest: () => Promise.resolve() },
   );
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
