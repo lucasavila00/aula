@@ -8,6 +8,7 @@
 import { FadeIn, Transform, UpdateFromAlphaFunc } from "./animations.ts";
 import {
   DOWN,
+  firstHalf,
   linear,
   RIGHT,
   smooth,
@@ -30,11 +31,6 @@ export const NUMBER_GAP = 0.3;
 
 /** The widest heading of a card: a longer one shrinks to this width. */
 const CARD_WIDTH = 12.5;
-
-/** Smooth progress over the first half of an animation, then held. */
-function firstHalf(t: number): number {
-  return smooth(Math.min(2 * t, 1));
-}
 
 /** Held, then smooth progress over the second half of an animation. */
 function secondHalf(t: number): number {

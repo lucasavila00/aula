@@ -6,7 +6,7 @@
 // Web Audio. Both sides are aula's code, in the same run: the messages are read as their types.
 
 import type { Capabilities } from "@beff/diy";
-import { type Diagnostic, getEngine, type RunStorageCapability } from "aula-engine";
+import { type Diagnostic, getEngine, type RunStorageCapability, type SceneFile } from "aula-engine";
 import type { BuildState, BuiltChapter, Place, SiteBundles, Tuning } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 
@@ -76,7 +76,7 @@ export type ToBuild =
 
 /** A drawn thumbnail: the scene of its one frame, or the message of its error. */
 export interface Thumbnailed {
-  scene: Uint8Array<ArrayBuffer> | null | undefined;
+  scene: SceneFile | null | undefined;
   problem: string | null | undefined;
 }
 
@@ -84,7 +84,7 @@ export interface Thumbnailed {
  * clock of its script, and for each paragraph the frame of its still and its alt text (the notes
  * of its `show` items), from `paragraphs` of the engine's timeline. */
 export interface ChapterStills {
-  scene: Uint8Array<ArrayBuffer>;
+  scene: SceneFile;
   frames: number[];
   alts: string[];
 }
@@ -121,8 +121,8 @@ type StateMessage = Omit<BuildState, "chapters" | "warnings" | "errors"> & { err
 /** A new state of a chapter as it goes to the page: its scene when it is new, and its audio when it
  * is new. The page keeps the rest. */
 export interface ChapterMessage extends Omit<BuiltChapter, "scene" | "sound"> {
-  /** The bytes of a new scene (transferred); null: the page keeps the scene that it has. */
-  scene: Uint8Array<ArrayBuffer> | null | undefined;
+  /** A new scene (transferred); null: the page keeps the scene that it has. */
+  scene: SceneFile | null | undefined;
   /** The new audio of the chapter (transferred); "kept": the page keeps the audio that it has;
    * undefined: no audio yet. */
   sound: Float32Array<ArrayBuffer> | "kept" | undefined | null;

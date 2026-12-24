@@ -32,12 +32,17 @@ pub(crate) struct Pictures {
 }
 
 impl Pictures {
-    /// Decodes the pictures of a scene; the error names the picture and the problem.
-    pub(crate) fn load(scene: &SceneView) -> Result<Pictures, String> {
+    /// Decodes the pictures of a scene, whose files `file` gives from their names; the error names
+    /// the picture and the problem.
+    pub(crate) fn load<E: From<String>>(
+        scene: &SceneView,
+        file: impl Fn(&str) -> Result<Vec<u8>, E>,
+    ) -> Result<Pictures, E> {
         let mut pictures = Pictures::default();
         for i in 0..scene.pictures() {
             let p = scene.picture(i);
-            let source = Source::decode(p.bytes).map_err(|e| format!("picture {i}: {e}"))?;
+            let source =
+                Source::decode(&file(&p.name())?).map_err(|e| format!("picture {i}: {e}"))?;
             pictures.sources.push(source);
             pictures.own.push((f64::from(p.width), f64::from(p.height)));
         }
@@ -134,7 +139,7 @@ fn pixmap(level: aula_texture::Level) -> Pixmap {
 mod tests {
     use std::rc::Rc;
 
-    use aula_scene::scene::{Content, Key, Layer, Picture, PictureKind, PictureLayer, Scene};
+    use aula_scene::scene::{Content, Key, Layer, Picture, PictureLayer, Scene};
     use vello_cpu::Pixmap;
 
     use crate::player::Player;
@@ -163,7 +168,7 @@ mod tests {
         position: [f32; 2],
         scale: f32,
         opacity: f32,
-    ) -> Vec<u8> {
+    ) -> Scene {
         sized((size, size), bytes, mime, (2, 2), position, scale, opacity)
     }
 
@@ -176,7 +181,7 @@ mod tests {
         position: [f32; 2],
         scale: f32,
         opacity: f32,
-    ) -> Vec<u8> {
+    ) -> Scene {
         let file = aula_mobject::ImageFile {
             path: "p".into(),
             mime: mime.into(),
@@ -193,12 +198,7 @@ mod tests {
             outlines: vec![],
             clocks: vec![],
             rates: vec![],
-            pictures: vec![Picture {
-                kind: PictureKind::of(mime),
-                width: own.0,
-                height: own.1,
-                bytes: Rc::new(file),
-            }],
+            pictures: vec![Picture::of(Rc::new(file))],
             layers: vec![Layer {
                 start: 0,
                 stop: 10,
@@ -213,7 +213,6 @@ mod tests {
                 }),
             }],
         }
-        .to_bytes()
     }
 
     fn pixel(frame: &[u8], size: usize, x: usize, y: usize) -> [u8; 4] {
@@ -224,7 +223,7 @@ mod tests {
     #[test]
     fn a_picture_moves_and_fades() {
         let mut player =
-            Player::load(scene(16, &png(), "image/png", [4.0, 4.0], 4.0, 0.5)).expect("loads");
+            Player::of(&scene(16, &png(), "image/png", [4.0, 4.0], 4.0, 0.5)).expect("loads");
         let frame = player.frame(0).to_vec();
         assert_eq!(pixel(&frame, 16, 1, 1), [0, 0, 0, 255]);
         assert_eq!(pixel(&frame, 16, 14, 14), [0, 0, 0, 255]);
@@ -234,7 +233,7 @@ mod tests {
 
     #[test]
     fn a_picture_that_cannot_be_decoded_is_an_error() {
-        let error = Player::load(scene(8, b"not a picture", "image/png", [0.0, 0.0], 4.0, 1.0))
+        let error = Player::of(&scene(8, b"not a picture", "image/png", [0.0, 0.0], 4.0, 1.0))
             .err()
             .expect("fails");
         assert!(error.starts_with("picture 0:"), "{error}");
@@ -268,7 +267,7 @@ mod tests {
         }
         let mut recording = aula_scene::Recording::default();
         recording.frame(std::slice::from_ref(&pic));
-        Player::load(recording.scene([0.0, 0.0, 0.0]).to_bytes()).expect("loads")
+        Player::of(&recording.scene([0.0, 0.0, 0.0])).expect("loads")
     }
 
     #[test]
@@ -307,13 +306,13 @@ mod tests {
     fn an_svg_is_sharp_when_it_shows_large_and_keeps_its_gradient() {
         // At scale 1: the picture at its own size.
         let small_frame =
-            Player::load(sized((80, 40), LOGO, "image/svg+xml", (80, 40), [0.0, 0.0], 1.0, 1.0))
+            Player::of(&sized((80, 40), LOGO, "image/svg+xml", (80, 40), [0.0, 0.0], 1.0, 1.0))
                 .expect("loads")
                 .frame(0)
                 .to_vec();
         // At scale 8: drawn again at 640×320.
         let large =
-            Player::load(sized((640, 320), LOGO, "image/svg+xml", (80, 40), [0.0, 0.0], 8.0, 1.0))
+            Player::of(&sized((640, 320), LOGO, "image/svg+xml", (80, 40), [0.0, 0.0], 8.0, 1.0))
                 .expect("loads")
                 .frame(0)
                 .to_vec();
@@ -322,7 +321,7 @@ mod tests {
         small.data_as_u8_slice_mut().copy_from_slice(&small_frame);
         let png = small.into_png().expect("encodes");
         let blurry =
-            Player::load(sized((640, 320), &png, "image/png", (80, 40), [0.0, 0.0], 8.0, 1.0))
+            Player::of(&sized((640, 320), &png, "image/png", (80, 40), [0.0, 0.0], 8.0, 1.0))
                 .expect("loads")
                 .frame(0)
                 .to_vec();
@@ -345,7 +344,7 @@ mod tests {
 
     #[test]
     fn an_svg_that_does_not_parse_is_an_error_that_says_so() {
-        let error = Player::load(scene(
+        let error = Player::of(&scene(
             8,
             b"<svg xmlns=\"http://www.w3.org/2000/svg\"><rect",
             "image/svg+xml",
@@ -365,7 +364,7 @@ mod tests {
     /// A scene of 200×200 pixels with the picture `bytes` (`own` pixels) for 100 frames: it
     /// moves, turns, fades in and zooms from scale 0.5 at frame 0 to `most` at frame 60, then
     /// back to 1 at frame 99.
-    fn moving(bytes: &[u8], mime: &str, own: (u32, u32), most: f32) -> Vec<u8> {
+    fn moving(bytes: &[u8], mime: &str, own: (u32, u32), most: f32) -> Scene {
         let file = aula_mobject::ImageFile {
             path: "p".into(),
             mime: mime.into(),
@@ -382,12 +381,7 @@ mod tests {
             outlines: vec![],
             clocks: vec![],
             rates: vec![],
-            pictures: vec![Picture {
-                kind: PictureKind::of(mime),
-                width: own.0,
-                height: own.1,
-                bytes: Rc::new(file),
-            }],
+            pictures: vec![Picture::of(Rc::new(file))],
             layers: vec![Layer {
                 start: 0,
                 stop: 100,
@@ -406,12 +400,11 @@ mod tests {
                 }),
             }],
         }
-        .to_bytes()
     }
 
     /// A scene of 128×128 pixels with the 128×128 picture `bytes` at the top left corner, from
     /// scale 1 at frame 0 to 1/8 at frame 99.
-    fn zoom_out(bytes: &[u8]) -> Vec<u8> {
+    fn zoom_out(bytes: &[u8]) -> Scene {
         let file = aula_mobject::ImageFile {
             path: "p".into(),
             mime: "image/png".into(),
@@ -428,12 +421,7 @@ mod tests {
             outlines: vec![],
             clocks: vec![],
             rates: vec![],
-            pictures: vec![Picture {
-                kind: PictureKind::Png,
-                width: 128,
-                height: 128,
-                bytes: Rc::new(file),
-            }],
+            pictures: vec![Picture::of(Rc::new(file))],
             layers: vec![Layer {
                 start: 0,
                 stop: 100,
@@ -448,14 +436,13 @@ mod tests {
                 }),
             }],
         }
-        .to_bytes()
     }
 
     const DIAGRAM: &[u8] = include_bytes!("../../../fixtures/image-scene/pictures/diagram.svg");
 
     #[test]
     fn a_picture_that_moves_turns_fades_and_zooms_is_made_into_a_texture_once() {
-        let mut player = Player::load(moving(LOGO, "image/svg+xml", (80, 40), 2.0)).expect("loads");
+        let mut player = Player::of(&moving(LOGO, "image/svg+xml", (80, 40), 2.0)).expect("loads");
         assert_eq!(player.pictures().made(), 0, "no texture before the first frame");
         for k in 0..100 {
             player.frame(k);
@@ -473,12 +460,13 @@ mod tests {
 
     #[test]
     fn the_texture_is_the_largest_size_on_screen_and_no_frame_draws_it_larger() {
-        let mut player = Player::load(moving(LOGO, "image/svg+xml", (80, 40), 2.0)).expect("loads");
+        let mut player = Player::of(&moving(LOGO, "image/svg+xml", (80, 40), 2.0)).expect("loads");
         player.frame(0);
         // Scale 2 at frame 60: 160×80 pixels.
         assert_eq!(player.pictures().size(0), Some((160, 80)));
         let mut sampler =
-            aula_scene::Sampler::new(moving(LOGO, "image/svg+xml", (80, 40), 2.0)).unwrap();
+            aula_scene::Sampler::new(moving(LOGO, "image/svg+xml", (80, 40), 2.0).to_bytes())
+                .unwrap();
         let mut most: f64 = 0.0;
         for k in 0..100 {
             let c = sampler.frame(k, f64::from(k)).commands;
@@ -496,12 +484,12 @@ mod tests {
 
     #[test]
     fn a_png_and_an_svg_of_the_same_picture_with_the_same_draws_have_the_same_plan() {
-        let svg = Player::load(moving(LOGO, "image/svg+xml", (80, 40), 2.0)).expect("loads");
+        let svg = Player::of(&moving(LOGO, "image/svg+xml", (80, 40), 2.0)).expect("loads");
         let drawn = aula_scene::svg::rasterize(&aula_scene::svg::parse(LOGO).unwrap(), (320, 160));
         let mut big = Pixmap::new(320, 160);
         big.data_as_u8_slice_mut().copy_from_slice(drawn.data());
         let png = big.into_png().expect("encodes");
-        let raster = Player::load(moving(&png, "image/png", (80, 40), 2.0)).expect("loads");
+        let raster = Player::of(&moving(&png, "image/png", (80, 40), 2.0)).expect("loads");
         let plans = |p: &Player| {
             let scene = p.scene();
             [1.0, 1.5, 2.25].map(|s| aula_texture::plan(&scene, s))
@@ -512,7 +500,7 @@ mod tests {
 
     #[test]
     fn a_picture_that_needs_more_than_the_side_limit_gets_the_limit() {
-        let player = Player::load(moving(LOGO, "image/svg+xml", (80, 40), 120.0)).expect("loads");
+        let player = Player::of(&moving(LOGO, "image/svg+xml", (80, 40), 120.0)).expect("loads");
         let scene = player.scene();
         let plan = aula_texture::plan(&scene, 1.0)[0].expect("shows");
         assert_eq!((plan.width, plan.height), (8192, 4800));
@@ -532,7 +520,7 @@ mod tests {
         let size = tree.size();
         let own = (size.width() as u32, size.height() as u32);
         let frame = (own.0 * 4, own.1 * 4);
-        let shown = Player::load(sized(frame, DIAGRAM, "image/svg+xml", own, [0.0, 0.0], 4.0, 1.0))
+        let shown = Player::of(&sized(frame, DIAGRAM, "image/svg+xml", own, [0.0, 0.0], 4.0, 1.0))
             .expect("loads")
             .frame(0)
             .to_vec();
@@ -554,7 +542,7 @@ mod tests {
         }
         let png = lines.into_png().expect("encodes");
         let frame =
-            Player::load(sized((16, 16), &png, "image/png", (64, 64), [0.0, 0.0], 0.25, 1.0))
+            Player::of(&sized((16, 16), &png, "image/png", (64, 64), [0.0, 0.0], 0.25, 1.0))
                 .expect("loads")
                 .frame(0)
                 .to_vec();
@@ -579,8 +567,7 @@ mod tests {
             *p = if (x + y) % 2 == 0 { [255, 0, 0, 255] } else { [0, 0, 255, 255] };
         }
         let png = checker.into_png().expect("encodes");
-        let bytes = zoom_out(&png);
-        let mut player = Player::load(bytes).expect("loads");
+        let mut player = Player::of(&zoom_out(&png)).expect("loads");
         let mut before: Option<f64> = None;
         for k in 0..100 {
             let scale = 1.0 - (1.0 - 0.125) * f64::from(k) / 99.0;

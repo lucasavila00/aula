@@ -14,6 +14,7 @@ svg = ["dep:resvg"]
 [dependencies]
 aula-mobject.workspace = true
 aula-stage.workspace = true
+sha2.workspace = true
 resvg = { workspace = true, optional = true }
 
 [dev-dependencies]

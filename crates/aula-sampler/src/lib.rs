@@ -5,7 +5,8 @@
 //!
 //! The exports, in the order of use:
 //!
-//! - `stage(len) -> ptr`: the place in memory where the caller writes the `len` bytes of a scene.
+//! - `stage(len) -> ptr`: the place in memory where the caller writes `len` bytes: a scene for
+//!   `load`, or the file of a picture for `texture`.
 //! - `load() -> handle`: the sampler of the staged scene. A negative handle is an error: the
 //!   bytes at `error_ptr()` (`error_len()` of them, UTF-8) say why.
 //! - `frame_at(handle, seconds) -> k`: the frame of the scene at `seconds` of the chapter
@@ -31,15 +32,16 @@
 //!   segments and the values of its keys), a multiple of 4. A command whose path id is not 0
 //!   draws the outline at that word of them; the address stays while the sampler is loaded.
 //! - `pictures(handle)`: its number of pictures. `picture_width(handle, i)` and
-//!   `picture_height(handle, i)`: the size of picture `i` in pixels. `picture_at(handle, i)` and
-//!   `picture_len(handle, i)`: the place of its file in the bytes of the scene.
+//!   `picture_height(handle, i)`: the size of picture `i` in pixels. `picture_hash_ptr(handle, i)`:
+//!   the address of the SHA-256 of its file (32 bytes). A scene does not have the files of its
+//!   pictures: the caller keeps them by their hash.
 //!
 //! The textures of the pictures (`aula-texture`, #896), with the same code as the export:
 //!
 //! - `plan(handle, scale) -> pictures`: plans the texture of each picture of the scene for an
 //!   output of `scale` pixels for each pixel of the scene. `planned(i)` is the size of picture
 //!   `i`: `width | height << 16`, or 0 for a picture that never shows.
-//! - `texture(handle, i, width, height) -> levels`: makes the texture of picture `i` at
+//! - `texture(width, height) -> levels`: makes the texture of the staged picture file at
 //!   `width`×`height` (at most the size of a raster file) with its mip chain. Level `l` is
 //!   `level_width(l)`×`level_height(l)` pixels at `level_ptr(l)`: RGBA bytes with straight
 //!   alpha, as `ImageData` takes them. A negative number is an error (`error_ptr`, `error_len`).
@@ -63,7 +65,7 @@ use aula_stage::chapter::FPS;
 use aula_stage::clock::Clock;
 use aula_texture::{Plan, Source, Texture};
 
-/// The samplers, by handle, the staged scene, the last plan and the last texture.
+/// The samplers, by handle, the staged scene or picture file, the last plan and the last texture.
 #[derive(Default)]
 struct State {
     samplers: Vec<Option<Sampler>>,
@@ -81,7 +83,8 @@ fn with<T>(f: impl FnOnce(&mut State) -> T) -> T {
     STATE.with(|s| f(&mut s.borrow_mut()))
 }
 
-/// The address of `len` bytes where the caller writes a scene for [`load`].
+/// The address of `len` bytes where the caller writes a scene for [`load`], or a picture file for
+/// [`texture`].
 #[unsafe(no_mangle)]
 pub extern "C" fn stage(len: u32) -> u32 {
     with(|s| {
@@ -189,16 +192,10 @@ pub extern "C" fn picture_height(handle: u32, i: u32) -> u32 {
     sampler(handle, |s| s.scene().picture(i as usize).height)
 }
 
-/// The byte offset of the file of picture `i` in the bytes of the scene `handle`.
+/// The address of the SHA-256 (32 bytes) of the file of picture `i` of the scene `handle`.
 #[unsafe(no_mangle)]
-pub extern "C" fn picture_at(handle: u32, i: u32) -> u32 {
-    sampler(handle, |s| s.scene().picture(i as usize).at as u32)
-}
-
-/// The length in bytes of the file of picture `i` of the scene `handle`.
-#[unsafe(no_mangle)]
-pub extern "C" fn picture_len(handle: u32, i: u32) -> u32 {
-    sampler(handle, |s| s.scene().picture(i as usize).bytes.len() as u32)
+pub extern "C" fn picture_hash_ptr(handle: u32, i: u32) -> u32 {
+    sampler(handle, |s| s.scene().picture(i as usize).hash.as_ptr() as usize as u32)
 }
 
 /// The frame of the scene `handle` at `seconds` of its chapter: the nearest one (`Clock`), from
@@ -280,22 +277,17 @@ pub extern "C" fn planned(i: u32) -> u32 {
     })
 }
 
-/// Makes the texture of picture `i` of the scene `handle` at `width`×`height`: its number of
-/// levels, or -1 when the file does not decode.
+/// Makes the texture of the staged picture file at `width`×`height`: its number of levels, or -1
+/// when the file does not decode.
 #[unsafe(no_mangle)]
-pub extern "C" fn texture(handle: u32, i: u32, width: u32, height: u32) -> i32 {
+pub extern "C" fn texture(width: u32, height: u32) -> i32 {
     with(|s| {
         s.texture = None;
-        let Some(Some(sampler)) = s.samplers.get(handle as usize) else { return -1 };
-        let scene = sampler.scene();
-        if i as usize >= scene.pictures() {
-            s.error = format!("the scene has no picture {i}");
-            return -1;
-        }
-        let source = match Source::decode(scene.picture(i as usize).bytes) {
+        let file = std::mem::take(&mut s.staged);
+        let source = match Source::decode(&file) {
             Ok(source) => source,
             Err(error) => {
-                s.error = format!("picture {i}: {error}");
+                s.error = error;
                 return -1;
             }
         };

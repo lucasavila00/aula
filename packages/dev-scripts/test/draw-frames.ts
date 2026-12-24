@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import type { SceneFile } from "aula-engine";
+
 import type { Bitmap } from "../../aula-cli/test/png.ts";
 import { PROGRAM_TARGET, RUST_TESTS } from "../program-target.ts";
 
@@ -22,10 +24,11 @@ function builtFrame(): string {
 }
 
 /** Frame `frame` of the scene `scene` at `width`×`height` pixels. */
-export function drawFrame(scene: Uint8Array, frame: number, width: number, height: number): Bitmap {
+export function drawFrame(scene: SceneFile, frame: number, width: number, height: number): Bitmap {
   using folder = mkdtempDisposableSync(path.join(tmpdir(), "aula-frame-"));
   const file = path.join(folder.path, "scene");
-  writeFileSync(file, scene);
+  writeFileSync(file, scene.bytes);
+  for (const picture of scene.pictures) writeFileSync(path.join(folder.path, picture.name), picture.bytes);
   const run = spawnSync(builtFrame(), [file, String(width), String(height), String(frame)], {
     maxBuffer: width * height * 4 + 1024,
   });

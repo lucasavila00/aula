@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, m, paragraph, say, show, videoRun } from "@beff/aula";
-import { getSamplerMemoized, videoScript } from "aula-engine";
+import { getSamplerMemoized, videoScript, type SceneFile } from "aula-engine";
 import type { VideoScript } from "aula-engine/contract";
 
 import { Capabilities } from "@beff/diy";
@@ -16,7 +16,7 @@ import { manifestText } from "../fixtures/manifest.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The output frames of the scene `scene`, read by the sampler. */
-async function framesOf(scene: Uint8Array): Promise<number> {
+async function framesOf(scene: SceneFile): Promise<number> {
   using loaded = (await getSamplerMemoized(await pageEngine())).load(scene);
   return loaded.info.frames;
 }
@@ -304,7 +304,7 @@ describe("buildHost", () => {
     // The bytes went to the render worker, under the page's key, before the page was told.
     expect(sent).toHaveLength(1);
     expect(sent[0]?.key).toBe("key-1");
-    expect(sent[0]?.scene.byteLength).toBeGreaterThan(0);
+    expect(sent[0]?.scene.bytes.byteLength).toBeGreaterThan(0);
     expect(sent[0]?.texts.map((text) => text.textKey)).toEqual(["key-1#0", "key-1#1"]);
     // The page got only what it shows: no scene, no text bytes.
     expect(message.slides).not.toBeNull();

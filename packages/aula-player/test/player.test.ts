@@ -3,7 +3,13 @@ import { describe, expect, test } from "vitest";
 
 import type { BuildState, BuiltChapter, Place } from "aula-project";
 import { uiStrings } from "../src/ui-catalog/index.ts";
-import { type CaptionBlock, type Diagnostic, memoryStorage, type RunStorageCapability } from "aula-engine";
+import {
+  type CaptionBlock,
+  type Diagnostic,
+  memoryStorage,
+  type RunStorageCapability,
+  type SceneFile,
+} from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import { NOT_LISTED_CODE } from "aula-project";
 import type { ChapterMessage, FromBuild, ToBuild } from "../src/build/protocol.ts";
@@ -147,7 +153,7 @@ function setup() {
    * its samples and its scene. */
   const built = new Map<string, BuiltChapter>();
   const sounds = new Map<string, Float32Array<ArrayBuffer>>();
-  const scenes = new Map<string, Uint8Array<ArrayBuffer>>();
+  const scenes = new Map<string, SceneFile>();
   /** Chapter `index` drawn as `part`, with its sound at `speed`: the fake stretch of the build
    * takes every `speed`-th sample of the sound at 1× (each cue has one level). */
   const chapterOf = (index: number, part: Part | null | undefined, speed: number): BuiltChapter | undefined | null => {
@@ -157,7 +163,7 @@ function setup() {
     if (old) return old;
     const picture = `${String(index)}:${String(part.picture ?? 0)}`;
     // A stand-in for the bytes of a scene: the player only compares and passes them.
-    const scene = scenes.get(picture) ?? new Uint8Array(1);
+    const scene = scenes.get(picture) ?? { bytes: new Uint8Array(1), pictures: [] };
     scenes.set(picture, scene);
     const cues = part.cues.map((cue) => ({ spoken: cue.spoken, sentences: cue.sentences ?? 1 }));
     const heard = JSON.stringify([index, part.length, part.tail ?? 0, part.cues, part.music ?? 0]);

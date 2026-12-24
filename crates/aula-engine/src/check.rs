@@ -1552,7 +1552,7 @@ fn hash_picture_scene(hash: &mut Sha256, scene: &[u8]) {
         let picture = view.picture(index);
         hash_u32(hash, picture.width);
         hash_u32(hash, picture.height);
-        hash_bytes(hash, picture.bytes);
+        hash.update(picture.hash);
     }
     hash_u32(hash, view.clocks() as u32);
     for index in 0..view.clocks() as u32 {

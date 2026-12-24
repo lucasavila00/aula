@@ -1,3 +1,4 @@
+import type { SceneFile } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { getStillsMemoized } from "../src/stills.ts";
@@ -34,11 +35,15 @@ function stillsOf() {
       stills: (name, chapter) => {
         asked.push(`${name}/${String(chapter)}`);
         if (chapter === 1) return Promise.resolve(null);
-        return Promise.resolve({ scene: new Uint8Array(new ArrayBuffer(4)), frames: [10, 20], alts: ["a dot", ""] });
+        return Promise.resolve({
+          scene: { bytes: new Uint8Array(4), pictures: [] },
+          frames: [10, 20],
+          alts: ["a dot", ""],
+        });
       },
       thumbnail: (name) => {
         const { promise, resolve } = Promise.withResolvers<{
-          scene: Uint8Array<ArrayBuffer> | null | undefined;
+          scene: SceneFile | null | undefined;
           problem: string | null | undefined;
         }>();
         const at = drawn.length;
@@ -48,7 +53,7 @@ function stillsOf() {
             resolve(
               name === "broken"
                 ? { scene: null, problem: "no mobject" }
-                : { scene: new Uint8Array([at, 0, 0, 0]), problem: null },
+                : { scene: { bytes: new Uint8Array([at, 0, 0, 0]), pictures: [] }, problem: null },
             );
           },
         });
@@ -62,9 +67,9 @@ function stillsOf() {
         return Promise.resolve(frames.map((frame) => new Blob([String(frame)])));
       },
       thumbnail: (scene) => {
-        const picture = bitmap(scene, closed);
+        const picture = bitmap(scene.bytes, closed);
         // The render task takes the bytes: they move to its worker.
-        structuredClone(scene.buffer, { transfer: [scene.buffer] });
+        structuredClone(scene.bytes.buffer, { transfer: [scene.bytes.buffer] });
         return Promise.resolve(picture);
       },
       slide: unused,
@@ -152,7 +157,7 @@ test("the build of the next thumbnail starts when the scene of one in flight com
         stills: () => Promise.resolve(null),
         thumbnail: (name) => {
           built.push(name);
-          return Promise.resolve({ scene: new Uint8Array([built.length]), problem: null });
+          return Promise.resolve({ scene: { bytes: new Uint8Array([built.length]), pictures: [] }, problem: null });
         },
         slides: unused,
       },
@@ -161,7 +166,7 @@ test("the build of the next thumbnail starts when the scene of one in flight com
         thumbnail: (scene) => {
           const { promise, resolve } = Promise.withResolvers<ImageBitmap>();
           paints.push(() => {
-            resolve(bitmap(scene, []));
+            resolve(bitmap(scene.bytes, []));
           });
           painting.resolve();
           return promise;

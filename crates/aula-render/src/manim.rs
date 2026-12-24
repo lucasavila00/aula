@@ -43,7 +43,7 @@ const CURVE_LIMIT: u8 = 14;
 pub(crate) fn player(mobs: &[Mob]) -> Player {
     let mut recording = Recording::default();
     recording.frame(mobs);
-    Player::load(recording.scene([0.0, 0.0, 0.0]).to_bytes()).unwrap()
+    Player::of(&recording.scene([0.0, 0.0, 0.0])).unwrap()
 }
 
 /// Frame 0 of `mob` alone on black, as RGBA.

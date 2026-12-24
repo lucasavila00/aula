@@ -134,10 +134,10 @@ export function pageShell(
         stilled.push(`${name}/${String(chapter)}`);
         const paragraphs = loaded[name]?.paragraphs[chapter + 1] ?? [];
         const at = paragraphs.map((_, p) => p);
-        const scene = new Uint8Array(new ArrayBuffer(0));
+        const scene = { bytes: new Uint8Array(0), pictures: [] };
         return Promise.resolve({ scene, frames: at, alts: at.map((p) => `notes of ${String(chapter)}.${String(p)}`) });
       },
-      thumbnail: () => Promise.resolve({ scene: new Uint8Array(new ArrayBuffer(0)), problem: null }),
+      thumbnail: () => Promise.resolve({ scene: { bytes: new Uint8Array(0), pictures: [] }, problem: null }),
       slides: async (name, chapter, key) => {
         slid.asked.push(`${name}/${String(chapter)}`);
         const gate = gates.get(chapter);

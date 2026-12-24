@@ -24,6 +24,8 @@ import {
   getEngineMemoized,
   getTexMemoized,
   type RunStorageCapability,
+  type SceneFile,
+  copyScene,
 } from "aula-engine";
 import {
   type BuildState,
@@ -47,6 +49,7 @@ import { effectiveVoice, type VoiceChoice } from "aula-voice";
 import { plainFrames } from "aula-video";
 
 import type { ClockCapability } from "aula-engine/capability";
+import { transferables } from "../pool/transfer.ts";
 import {
   type ChapterMessage,
   type ChapterStills,
@@ -61,13 +64,13 @@ import type { SlideChapterBytes } from "../render/protocol.ts";
  * and its paragraphs' text scenes go straight to the render worker (`sendSlides`); the
  * page gets only the metadata (`ChapterSlidesMeta` of protocol.ts). */
 interface DrawnSlides {
-  scene: Uint8Array<ArrayBuffer>;
+  scene: SceneFile;
   cardFrame: number;
   frames: number[];
   windows: [number, number][];
   alts: string[];
   embeds: boolean[];
-  texts: (Uint8Array<ArrayBuffer> | null | undefined)[];
+  texts: (SceneFile | null | undefined)[];
 }
 
 /** The bag of the build's worker (the entry of the pool worker makes it): the engine's files, the
@@ -180,7 +183,7 @@ export function buildHost(
         const draw = draws[at];
         if (draw == null) throw new Error(`the thumbnail of the request ${String(one.id)} has no draw`);
         void draw().then((found) => {
-          post({ kind: "thumbnailed", id: one.id, ...found }, found.scene == null ? [] : [found.scene.buffer]);
+          post({ kind: "thumbnailed", id: one.id, ...found }, transferables(found.scene));
         });
       }
       if (wave.length > 0 && !draining) void drainThumbnails();
@@ -221,9 +224,7 @@ export function buildHost(
       ...views,
       texts: (paragraphsOf(script.right.script)[chapter] ?? []).map((paragraph) => {
         const laid = project.slideText?.(paragraph);
-        return laid == null
-          ? null
-          : new Uint8Array(project.withFonts(() => slideTextScene(laid.lines, project.theme, laid.fontSize)));
+        return laid == null ? null : project.withFonts(() => slideTextScene(laid.lines, project.theme, laid.fontSize));
       }),
     };
   };
@@ -248,8 +249,8 @@ export function buildHost(
       // A chapter with only a new audio has the same scene.
       let bytes: ChapterMessage["scene"] = null;
       if (!old || scene !== old.scene) {
-        bytes = scene.slice();
-        transfer.push(bytes.buffer);
+        bytes = copyScene(scene);
+        transfer.push(...transferables(bytes));
       }
       let samples: ChapterMessage["sound"] = undefined;
       if (sound && old && sound === old.sound) samples = "kept";
@@ -314,7 +315,7 @@ export function buildHost(
         return;
       case "stills":
         void stills(message.name, message.chapter).then((found) => {
-          post({ kind: "stilled", id: message.id, stills: found }, found == null ? [] : [found.scene.buffer]);
+          post({ kind: "stilled", id: message.id, stills: found }, transferables(found?.scene));
         });
         return;
       case "thumbnail":
@@ -333,10 +334,8 @@ export function buildHost(
           const texts = found.texts.flatMap((text, paragraph) =>
             text == null ? [] : [{ textKey: textKey(paragraph), text }],
           );
-          sendSlides({ kind: "chapter", key: message.key, scene: found.scene, texts }, [
-            found.scene.buffer,
-            ...texts.map((text) => text.text.buffer),
-          ]);
+          const chapter: SlideChapterBytes = { kind: "chapter", key: message.key, scene: found.scene, texts };
+          sendSlides(chapter, transferables(chapter));
           post(
             {
               kind: "slided",
