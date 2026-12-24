@@ -225,6 +225,25 @@ async function showsCurrent(page: Page, press: (target: Locator) => Promise<void
   await expect(player(page)).toHaveAttribute("data-controls", "shown");
 }
 
+/** Checks that the centre button of the player, which shows with touch only, has one icon: play while
+ * the video is paused, pause while it plays, and play at its end. */
+async function centerIcon(page: Page): Promise<void> {
+  const main = page.locator("main");
+  const button = page.locator(".center-play");
+  const icons = button.locator("svg:visible");
+  const only = async (icon: RegExp): Promise<void> => {
+    await expect(icons).toHaveCount(1);
+    await expect(icons).toHaveClass(icon);
+  };
+  await expect(main).toHaveAttribute("data-playback", "paused");
+  await only(/icon-play/);
+  await button.tap();
+  await expect(main).toHaveAttribute("data-playback", "playing");
+  await only(/icon-pause/);
+  await expect(main).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
+  await only(/icon-play/);
+}
+
 /** Checks that `control` shows over the picture, that the element at its center is the control,
  * and, with touch, that it is 44 px or more. */
 async function reachable(page: Page, control: Locator, touch: boolean): Promise<void> {
@@ -419,6 +438,10 @@ test.describe("on a phone, 390 × 844, with touch", () => {
 
     await test.step("the Transcript and the Chapters tabs show the current block and chapter during play, with no scroll of the page", async () => {
       await showsCurrent(page, tap);
+    });
+
+    await test.step("the centre button has one icon: play while paused, pause while the video plays, play at the end", async () => {
+      await centerIcon(page);
     });
   });
 });
