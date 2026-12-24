@@ -240,7 +240,10 @@ async function centerIcon(page: Page): Promise<void> {
   await button.tap();
   await expect(main).toHaveAttribute("data-playback", "playing");
   await only(/icon-pause/);
-  await expect(main).toHaveAttribute("data-playback", "ended", { timeout: 60_000 });
+  // The last second of the video.
+  const seek = page.locator(".seek");
+  await seek.fill(String(Math.floor(Number(await seek.getAttribute("max"))) - 1));
+  await expect(main).toHaveAttribute("data-playback", "ended", { timeout: 15_000 });
   await only(/icon-play/);
 }
 
