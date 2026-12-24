@@ -765,14 +765,14 @@ test("a media error event surfaces once, naming the clip, and embed asks play() 
 
 /** The tab of `name`. */
 const tab = (name: string): HTMLElement => {
-  const found = [...document.querySelectorAll<HTMLElement>("[role=tab]")].find((one) => one.textContent === name);
+  const found = [...document.querySelectorAll<HTMLElement>(".tabs [role=tab]")].find((one) => one.textContent === name);
   if (!found) throw new Error(`the page has no tab ${name}`);
   return found;
 };
 
 /** The names of the tabs that show, and the name of the selected one. */
 const tabs = (): { shown: string[]; selected: string | undefined | null } => {
-  const all = [...document.querySelectorAll<HTMLElement>("[role=tab]")];
+  const all = [...document.querySelectorAll<HTMLElement>(".tabs [role=tab]")];
   return {
     shown: all.filter((one) => !one.hidden).map((one) => one.textContent),
     selected: all.find((one) => one.getAttribute("aria-selected") === "true")?.textContent,

@@ -195,7 +195,6 @@ const open = (
     dom,
     edge,
     voices == null ? started("en") : start("en", voices, "full", CATALOG, hostNarrator, false),
-    ENGLISH,
   );
   // Each event shows its new state at once, as the hand-written render did: React shows the menu
   // and its dialogs from the same store, in a flush.

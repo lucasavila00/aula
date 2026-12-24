@@ -7,17 +7,7 @@
 // over the picture.
 
 import type { Writes } from "../writes.ts";
-import {
-  controlsShown,
-  type Input,
-  isShortcut,
-  JUMP,
-  pageMode,
-  setting,
-  type UiEvent,
-  type UiState,
-  voiceName,
-} from "./state.ts";
+import { controlsShown, type Input, isShortcut, JUMP, pageMode, setting, type UiEvent, type UiState } from "./state.ts";
 
 /** The elements of the page that the UI writes and listens to. */
 export interface UiDom {

@@ -424,7 +424,7 @@ export class Page implements View {
         focusPlayer(this.box, target);
       },
     });
-    this.ui = createUi(dom, edge, startState(language, voices, page, null, hostNarrator, mode.ofHost), this.strings);
+    this.ui = createUi(dom, edge, startState(language, voices, page, null, hostNarrator, mode.ofHost));
     // A page with no hover is touch until the first pointer says otherwise. A browser that does
     // not allow full screen (an iPhone) has no full screen button.
     this.send({
