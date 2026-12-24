@@ -19,6 +19,8 @@ export interface PlaylistVideo {
   readonly title: string;
   /** The number of chapters, without the title card: the card shows its count. */
   readonly chapters: number;
+  /** Its length, such as `3:20`, when the host shows it. */
+  readonly length?: string | null | undefined;
   /** Where the video opens. */
   readonly href: string;
   /** The URL of its still picture, when the host has one. */
@@ -69,6 +71,10 @@ export interface PlaylistProps {
     | null
     | undefined;
 }
+
+/** What a list says of the size of a video: its count of chapters, and its length when the host gives it. */
+export const sizeOf = ({ chapters, length }: PlaylistVideo, strings: Pick<PlaylistStrings, "chaptersCount">): string =>
+  [strings.chaptersCount(chapters), ...(length == null ? [] : [length])].join(" · ");
 
 /** The click handler of a link that gives a plain click (the left button with no key held) to
  * `activate`. A click with a key or another button is the browser's. */
@@ -213,7 +219,7 @@ function Card({
         <VideoThumbnail video={video} className="rounded-lg" renderThumbnail={renderThumbnail} />
         <span className={`flex flex-col gap-aula-1 ${menu == null ? "" : "pr-10"}`}>
           <span className="title line-clamp-2 text-[14px] leading-title font-medium">{title}</span>
-          <span className="text-meta text-page-fg-2">{strings.chaptersCount(video.chapters)}</span>
+          <span className="text-meta text-page-fg-2">{sizeOf(video, strings)}</span>
           {note}
         </span>
       </PlayLink>

@@ -8,17 +8,20 @@
 //! Each link of a page goes to the same build as the page.
 
 use aula_cloud_contract::{
-    COMMIT_PLAYLIST, CommitPlaylistPath, PLAYLIST, PlaylistPath, PlaylistProps, TopBarData, Video,
+    COMMIT_PLAYLIST, CommitPlaylistPath, PLAYLIST, PlaylistPath, PlaylistProps, Share, TopBarData,
+    Video, VideoPlaylist, Visibility,
 };
 use aula_contract::{BuildRoot, BuildSeries, BuildSite};
 use aula_git_server::CommitId;
-use aula_inertia::{Reply, Request};
+use aula_inertia::{Reply, Request, page_here};
 
 use super::WebApp;
 use super::drafts::draft_of;
+use super::listed::playlist_page;
 use super::view::{Project, View, drafts_href, missing, project_href};
 use crate::projects::Address;
 use crate::records::{Build, current};
+use crate::server::Server;
 
 pub async fn playlist(
     app: WebApp,
@@ -26,6 +29,12 @@ pub async fn playlist(
     path: PlaylistPath,
     (): (),
 ) -> Result<PlaylistProps, Reply> {
+    if app.visitor(&request).await?.is_none() {
+        let project = app.server.listed(&path.address).await?;
+        let project = project.ok_or_else(|| app.sign_in(&request))?;
+        let page = playlist_page(&app.server, &project, &path.playlist).await?;
+        return Err(page_here(&request, &page.ok_or_else(no_playlist)?));
+    }
     page(&app, &request, &path.address, None, &path.playlist).await
 }
 
@@ -68,6 +77,14 @@ async fn page(
         address: project.address.to_string(),
         title: series.title.clone(),
         description: series.description.clone(),
+        share: match commit {
+            Some(_) => None,
+            None => share_of_page(
+                &app.server,
+                &project,
+                &playlist_href(&project.address, None, playlist),
+            ),
+        },
         videos,
     })
 }
@@ -93,6 +110,34 @@ pub fn playlist_href(address: &Address, commit: Option<&CommitId>, playlist: &st
         }
         None => PLAYLIST.href(&PlaylistPath { address, playlist }, &()),
     }
+}
+
+/// The first playlist of `site` that has the video `video`, and its series. Its link is of the build of `commit`,
+/// or of the published one when it is `None`.
+pub fn playlist_of<'a>(
+    site: &'a BuildSite,
+    address: &Address,
+    commit: Option<&CommitId>,
+    video: &str,
+) -> Option<(VideoPlaylist, &'a BuildSeries)> {
+    playlists(site).iter().find_map(|series| {
+        let at = series.videos.iter().position(|id| id == video)?;
+        let playlist = VideoPlaylist {
+            title: series.title.clone(),
+            href: playlist_href(address, commit, &series.id),
+            position: at + 1,
+            count: series.videos.len(),
+        };
+        Some((playlist, series))
+    })
+}
+
+/// The link of a page of a listed project, for the dialog **Share**: `href` is the page of the project or of a
+/// playlist. With another visibility, the page is not for anyone, and there is none.
+pub fn share_of_page(server: &Server, project: &Project, href: &str) -> Option<Share> {
+    let visibility = project.visibility;
+    let link = format!("{}{href}", server.settings.app.url);
+    (visibility == Visibility::PublicListed).then_some(Share { link, visibility })
 }
 
 /// The build whose videos a page shows: the newest one of `commit` that passed, or the published one when

@@ -189,6 +189,7 @@ impl Action {
                 let became = match visibility {
                     Visibility::Private => "private",
                     Visibility::PublicUnlisted => "public, unlisted",
+                    Visibility::PublicListed => "public, listed",
                 };
                 format!("made the project {name} {became}")
             }

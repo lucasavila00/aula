@@ -70,6 +70,9 @@ import type {
   VideoPlaylist,
   VideoProps,
   WatchProps,
+  ListedPlaylistProps,
+  ListedProjectProps,
+  NextVideo,
   VideosProps,
 } from "./generated/contract.ts";
 import { actorOf, codeUrl, dayName, dayTime, hour, plural, shortTime, videoChangesLine } from "./page-texts.ts";
@@ -85,7 +88,6 @@ import { ArtifactsProvider as ArtifactsBlockProvider } from "./kumo/artifacts/ar
 import { ArtifactsRepoBrowser } from "./kumo/artifacts/artifacts-repo-browser.tsx";
 import type {
   AppearanceCapability,
-  ClipboardCapability,
   CalendarCapability,
   CloudInertiaCapability,
   CloudShellCapability,
@@ -107,6 +109,8 @@ import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode } from "./player-mes
 import { PLAYLIST_STRINGS, PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { Threads } from "./threads.tsx";
+import { ListedRows, listedVideo } from "./listed.tsx";
+import { PageHead } from "./page-head.tsx";
 import { Share } from "./share.tsx";
 import { VISIBILITY } from "./visibility.ts";
 import { SURFACE } from "aula-ui/surface";
@@ -377,7 +381,7 @@ function Shell({
 function ProjectShell({
   capabilities,
   bar,
-  project: { app, address, name, visibility, counts, openDrafts },
+  project: { app, address, name, visibility, share, counts, openDrafts },
   tab,
   children,
 }: {
@@ -416,6 +420,7 @@ function ProjectShell({
         title={name}
         below={<ProjectCounts codeMode={bar.codeMode} address={address} counts={counts} />}
       >
+        {share != null && <Share capabilities={capabilities} title={name} share={share} large />}
         <ProjectMenu
           capabilities={capabilities}
           app={app}
@@ -2048,6 +2053,7 @@ export function Playlist({
   bar,
   title,
   description,
+  share,
   videos,
 }: PlaylistProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
@@ -2065,6 +2071,54 @@ export function Playlist({
           still: video.still,
         }))}
         strings={{ ...PLAYLIST_STRINGS, play: "Play" }}
+        actions={share != null && <Share capabilities={capabilities} title={title} share={share} large />}
+        onPlay={(video) => visitHref(capabilities, video.href)}
+      />
+    </Shell>
+  );
+}
+
+/** The page of a listed project for a person with no sign-in: its name, its counts, and its playlists. */
+export function ListedProject({
+  capabilities,
+  bar,
+  head,
+  project,
+}: ListedProjectProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const { address, name, kind, series } = project;
+  const counts = {
+    playlists: kind === "video" ? null : series.length,
+    videos: series.flatMap((one) => one.videos).length,
+  };
+  return (
+    <Shell capabilities={capabilities} bar={bar}>
+      <PageHead head={head} />
+      <PageHeader title={name} below={<ProjectCounts codeMode={false} address={address} counts={counts} />} />
+      {series.length > 0 && (
+        <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
+          <ListedRows capabilities={capabilities} project={project} headingLevel={2} />
+        </div>
+      )}
+    </Shell>
+  );
+}
+
+/** The page of a playlist of a listed project for a person with no sign-in. */
+export function ListedPlaylist({
+  capabilities,
+  bar,
+  head,
+  videos,
+}: ListedPlaylistProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  return (
+    <Shell capabilities={capabilities} bar={bar}>
+      <PageHead head={head} />
+      <PlaylistPage
+        title={head.title}
+        description={head.description}
+        stacked
+        videos={videos.map(listedVideo)}
+        strings={{ ...PLAYLIST_STRINGS, play: "Play" }}
         onPlay={(video) => visitHref(capabilities, video.href)}
       />
     </Shell>
@@ -2072,13 +2126,16 @@ export function Playlist({
 }
 
 /** The bar over a video: the name of its playlist, as a link to the page of the playlist, and the place
- * of the video in it. Its ends line up with the top bar. A long name is cut. */
+ * of the video in it, then the link of the next video, when the page has it. Its ends line up with the
+ * top bar. A long name is cut. */
 function PlaylistBar({
   capabilities,
   playlist: { title, href, position, count },
+  next,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly playlist: VideoPlaylist;
+  readonly next?: NextVideo | null | undefined;
 }) {
   return (
     <nav
@@ -2091,6 +2148,15 @@ function PlaylistBar({
         </UpLink>
       </span>
       <span className="flex-none text-kumo-subtle">{`· ${String(position)} of ${String(count)}`}</span>
+      {next != null && (
+        <a
+          href={next.link}
+          onClick={(event) => follow(capabilities, event, next.link)}
+          className="ml-auto min-w-0 truncate pl-6 font-medium text-accent no-underline hover:underline"
+        >
+          Next: {next.title}
+        </a>
+      )}
     </nav>
   );
 }
@@ -2412,20 +2478,24 @@ function Authorize({ client, redirectHost, local, handle }: AuthorizeProps) {
 }
 
 /** The page of a published video of a public project, for anyone with its link: the top bar with Sign in, the player,
- * then the title and the description. It has no link to the project or to another video. */
+ * then the title and the description. Only for a listed project, it has the bar of the playlist, with the next video. */
 export function Watch({
   capabilities,
   bar,
-  title,
-  description,
+  head,
   frame,
-}: WatchProps & { readonly capabilities: Capabilities<AppearanceCapability | ClipboardCapability> }) {
+  playlist,
+  next,
+}: WatchProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const { title, description } = head;
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
       <div className="flex h-[calc(100dvh-4rem)] flex-col">
+        <PageHead head={head} />
         <TopBar capabilities={capabilities} full data={bar} onCopy={(text) => capabilities.clipboard.writeText(text)} />
+        {playlist != null && <PlaylistBar capabilities={capabilities} playlist={playlist} next={next} />}
         <main className="grid min-h-0 flex-1">
-          <VideoFrame capabilities={capabilities} title={title} src={frame} full />
+          <VideoFrame key={frame} capabilities={capabilities} title={title} src={frame} full />
         </main>
       </div>
       <div className="max-w-[960px] px-4 py-4 medium:px-aula-6 wide:px-aula-3">
@@ -2504,6 +2574,8 @@ export const pages = {
   Version,
   Video,
   Watch,
+  ListedProject,
+  ListedPlaylist,
   VideoDiff,
   Error,
 };

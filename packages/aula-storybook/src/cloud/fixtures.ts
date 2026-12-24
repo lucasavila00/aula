@@ -39,6 +39,9 @@ import type {
   VideoLink,
   VideoProps,
   WatchProps,
+  ListedPlaylistProps,
+  ListedProjectProps,
+  ListedVideo,
   VideoSentence,
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
@@ -337,7 +340,7 @@ const tabOf = (
   options?: PageOptions | null | undefined,
 ): PageBase & { readonly project: ProjectHead } => ({
   ...page(PROJECTS, options),
-  project: { app: APP, address, name: projectName(address), visibility: "private", counts, openDrafts: 2 },
+  project: { app: APP, address, name: projectName(address), visibility: "private", share: null, counts, openDrafts: 2 },
 });
 /** The title of a long playlist. */
 const LONG_PLAYLIST = "A very long series title for the company's video catalog and its many chapters";
@@ -428,6 +431,15 @@ export const projectPublic: ProjectProps = {
 export const projectOfLevelWrite: ProjectProps = {
   ...projectPublic,
   bar: { ...projectPublic.bar, level: "write" },
+};
+/** The page of a listed project, for a person who is signed in. */
+export const projectListed: ProjectProps = {
+  ...projectTypicalWriter,
+  project: {
+    ...projectTypicalWriter.project,
+    visibility: "public-listed",
+    share: { link: `${APP}/projects/demo-videos`, visibility: "public-listed" },
+  },
 };
 export const projectLongNames: ProjectProps = {
   ...tabOf(longAddress, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
@@ -1600,9 +1612,59 @@ export const videoOfPublic: VideoProps = {
 /** The page of that video for anyone with its link. */
 export const watchTypical: WatchProps = {
   bar: { ...page(null).bar, user: null, level: null, codeMode: false, signIn: "/login" },
-  title: videoTypical.title,
-  description: "A bank pays you for your money. See what the catalog is, and how a video gets there.",
+  head: {
+    title: videoTypical.title,
+    description: "A bank pays you for your money. See what the catalog is, and how a video gets there.",
+  },
   frame: "about:blank",
+  playlist: null,
+  next: null,
+};
+/** The same page of a listed project. */
+export const watchListed: WatchProps = {
+  ...watchTypical,
+  playlist: { title: "Getting started", href: playlistHref("demo-videos", "start"), position: 1, count: 2 },
+  next: { title: "Publish a video", link: "/v/3q2-7wAAECk0NTY3ODkxMw" },
+};
+/** The page of a listed project, for a person with no sign-in. */
+const listed = (videos: ProjectProps["series"][number]["videos"]): ListedVideo[] =>
+  videos.map(({ video, title, description, chapters, still }) => ({
+    video,
+    title,
+    description,
+    chapters,
+    seconds: chapters * 24.5,
+    link: "/v/3q2-7wAAECk0NTY3ODkxMg",
+    still,
+  }));
+export const listedProject: ListedProjectProps = {
+  bar: watchTypical.bar,
+  head: { title: projectTypicalWriter.project.name, description: null },
+  project: {
+    address: "demo-videos",
+    name: projectTypicalWriter.project.name,
+    kind: "library",
+    series: projectTypicalWriter.series.map(({ title, link, videos }) => ({
+      title,
+      description: null,
+      link,
+      videos: listed(videos),
+    })),
+  },
+};
+/** A listed project with no published video. */
+export const listedProjectEmpty: ListedProjectProps = {
+  ...listedProject,
+  project: { ...listedProject.project, series: [] },
+};
+/** The page of a playlist of a listed project, for a person with no sign-in. */
+export const listedPlaylist: ListedPlaylistProps = {
+  bar: { ...watchTypical.bar, up: { project: projectTypicalWriter.project.name, href: "/projects/demo-videos" } },
+  head: {
+    title: "Getting started",
+    description: "The first videos to watch: what the catalog is, and how a video gets there.",
+  },
+  videos: listed(typicalVideos),
 };
 /** The video of a project of one video: it has no playlist. */
 export const videoAlone: VideoProps = { ...videoTypical, playlist: null };
@@ -1656,7 +1718,13 @@ export const playlistTypical: PlaylistProps = {
   address: "demo-videos",
   title: "Getting started",
   description: "The first videos to watch: what the catalog is, and how a video gets there.",
+  share: null,
   videos: typicalVideos,
+};
+/** The playlist of a listed project, for a person who is signed in. */
+export const playlistListed: PlaylistProps = {
+  ...playlistTypical,
+  share: { link: `${APP}${playlistHref("demo-videos", "start")}`, visibility: "public-listed" },
 };
 /** The playlist of the build of a draft. */
 export const playlistOfDraft: PlaylistProps = { ...playlistTypical, bar: videoOfOpenDraft.bar };
@@ -1665,6 +1733,7 @@ export const playlistLongNames: PlaylistProps = {
   address: longAddress,
   title: LONG_PLAYLIST,
   description: `${longTitle}. ${longTitle}.`,
+  share: null,
   videos: Array.from({ length: 12 }, (_, at) =>
     makeVideo(`long-${String(at)}`, longTitle, 24, `${longTitle}. ${longTitle}.`),
   ),

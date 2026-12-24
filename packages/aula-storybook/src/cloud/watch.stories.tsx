@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Watch } from "../../../aula-cloud-client/src/pages.tsx";
 
-import { watchTypical } from "./fixtures.ts";
+import { watchListed, watchTypical } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { paintPlayer } from "./paint-player.ts";
 
@@ -21,4 +21,9 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Typical: Story = { args: watchTypical, play: paintPlayer };
-export const NoDescription: Story = { args: { ...watchTypical, description: null }, play: paintPlayer };
+export const NoDescription: Story = {
+  args: { ...watchTypical, head: { ...watchTypical.head, description: null } },
+  play: paintPlayer,
+};
+/** A video of a listed project: its playlist and the next video. */
+export const Listed: Story = { args: watchListed, play: paintPlayer };

@@ -1,5 +1,5 @@
 // The dialog Settings of a project, with the setting Visibility. Only an admin changes it: another person sees its
-// value. Before a project gets public, a second dialog asks one time, with the name of the project. The new value
+// value. Before more people can watch, a second dialog asks one time, with the name of the project. The new value
 // comes from the server, with the page.
 import type { Capabilities } from "@beff/diy";
 import { LayerDialog, Select } from "@cloudflare/kumo";
@@ -15,6 +15,16 @@ import { VISIBILITY } from "./visibility.ts";
 const MEANS: Readonly<Record<Visibility, string>> = {
   private: "Only people who sign in can watch.",
   "public-unlisted": "Anyone with the link can watch, with no sign-in. Nothing lists the videos.",
+  "public-listed": "Anyone can find and watch the published videos, with no sign-in.",
+};
+
+/** What the second dialog asks before a project named `name` gets the value. Null: it does not ask. */
+const ASKS: Readonly<
+  Record<Visibility, { readonly title: (name: string) => string; readonly button: string } | null | undefined>
+> = {
+  private: null,
+  "public-unlisted": { title: (name) => `Make ${name} public?`, button: "Make public" },
+  "public-listed": { title: (name) => `List ${name} for everyone?`, button: "List for everyone" },
 };
 
 export function ProjectSettingsDialog({
@@ -38,6 +48,8 @@ export function ProjectSettingsDialog({
   const { url } = usePage();
   const change = useAction(capabilities, "/actions/project/visibility");
   const [asks, setAsks] = useState(false);
+  /** The value that the second dialog asks for. It stays while the dialog closes. */
+  const [asked, setAsked] = useState<Visibility>("public-unlisted");
   const label = useId();
   const about = useId();
   const set = (next: Visibility): void => {
@@ -65,8 +77,13 @@ export function ProjectSettingsDialog({
                 disabled={level !== "admin" || change.pending}
                 onValueChange={(next) => {
                   if (next == null || next === visibility) return;
-                  if (next === "private") set(next);
-                  else setAsks(true);
+                  // From listed to unlisted, fewer people can find the videos.
+                  if (ASKS[next] == null || visibility === "public-listed") {
+                    set(next);
+                    return;
+                  }
+                  setAsked(next);
+                  setAsks(true);
                 }}
               />
               <span id={about} className="text-[14px] leading-5 text-kumo-subtle">
@@ -79,12 +96,12 @@ export function ProjectSettingsDialog({
       </LayerDialog>
       <LayerDialog.Alert open={asks} onOpenChange={setAsks} dismissDisabled={change.pending}>
         <LayerDialog.Content size="sm">
-          <LayerDialog.Title>Make {name} public?</LayerDialog.Title>
-          <LayerDialog.Description>{MEANS["public-unlisted"]}</LayerDialog.Description>
+          <LayerDialog.Title>{ASKS[asked]?.title(name)}</LayerDialog.Title>
+          <LayerDialog.Description>{MEANS[asked]}</LayerDialog.Description>
           <LayerDialog.Body>Its drafts and its comments stay private.</LayerDialog.Body>
           <LayerDialog.Actions dismissLabel="Cancel">
-            <LayerDialog.Action variant="primary" loading={change.pending} onClick={() => set("public-unlisted")}>
-              Make public
+            <LayerDialog.Action variant="primary" loading={change.pending} onClick={() => set(asked)}>
+              {ASKS[asked]?.button}
             </LayerDialog.Action>
           </LayerDialog.Actions>
         </LayerDialog.Content>

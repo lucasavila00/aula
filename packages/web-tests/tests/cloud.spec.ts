@@ -3504,7 +3504,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${APP}/projects/finance`);
     const name = await page.getByRole("heading", { level: 1 }).innerText();
     /** Sets **Visibility** to `value`, and closes the dialog. */
-    const setVisibility = async (value: "Private" | "Public, unlisted"): Promise<void> => {
+    const setVisibility = async (value: "Private" | "Public, unlisted" | "Public, listed"): Promise<void> => {
       await page.goto(`${APP}/projects/finance`);
       await page.getByRole("button", { name: `More about ${name}` }).click();
       await page.getByRole("menuitem", { name: "Settings" }).click();
@@ -3513,8 +3513,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await select.click();
       await page.getByRole("option", { name: value, exact: true }).click();
       if (value !== "Private") {
-        const asks = page.getByRole("alertdialog", { name: `Make ${name} public?` });
-        await asks.getByRole("button", { name: "Make public" }).click();
+        const listed = value === "Public, listed";
+        const title = listed ? `List ${name} for everyone?` : `Make ${name} public?`;
+        const asks = page.getByRole("alertdialog", { name: title });
+        await asks.getByRole("button", { name: listed ? "List for everyone" : "Make public" }).click();
         await expect(asks).toBeHidden();
       }
       await expect(select).toHaveText(value);
@@ -3560,13 +3562,36 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(answer.headers.get("location"), closed).toMatch(/^\/login\?next=/);
     }
 
-    // Private closes the link, and public again opens the same one.
+    // Private closes the link.
     const status = async (): Promise<number> => (await fetch(`${APP}${link}`)).status;
     await setVisibility("Private");
     expect(await status()).toBe(404);
-    await setVisibility("Public, unlisted");
-    expect(await status()).toBe(200);
+
+    // Listed: the same link, from the page of the project and of its playlist.
+    await setVisibility("Public, listed");
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    const shareProject = page.getByRole("dialog", { name: /^Share / });
+    await expect(shareProject).toContainText("Public: anyone can find it");
+    await expect(shareProject).toContainText(`${APP}/projects/finance`);
+    await stranger.page.goto(`${APP}/projects/finance`);
+    await expect(stranger.page.getByRole("heading", { level: 1, name })).toBeVisible();
+    await expect(stranger.page).toHaveTitle(name);
+    await expect(stranger.page.getByRole("button", { name: /^More about / })).toHaveCount(0);
+    await expect(stranger.page.locator(`a[href="${link}"]`).first()).toBeVisible();
+    await stranger.page.locator(`a[href="/projects/finance/playlists/finance"]`).first().click();
+    await expect(stranger.page).toHaveURL(`${APP}/projects/finance/playlists/finance`);
+    const still = stranger.page.locator('img[src^="/stills/finance/"]').first();
+    await expect.poll(() => still.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    await stranger.page.locator(`a[href="${link}"]`).first().click();
+    await expect(stranger.page).toHaveURL(`${APP}${link}`);
+    await plays(stranger.page);
+    await expect(stranger.page.locator(`a[href="/projects/finance/playlists/finance"]`)).toBeVisible();
+    expect(await context.cookies()).toEqual([]);
+    expect(failed).toEqual([]);
+
     await setVisibility("Private");
+    const closed = await fetch(`${APP}/projects/finance`, { redirect: "manual" });
+    expect(closed.headers.get("location")).toMatch(/^\/login\?next=/);
   });
 
   await step("an admin makes a person an admin, who archives a project, and takes the level back", async () => {

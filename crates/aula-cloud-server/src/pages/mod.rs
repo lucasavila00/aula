@@ -10,6 +10,7 @@ pub mod changes;
 mod code;
 pub mod drafts;
 mod history;
+mod listed;
 mod people;
 mod playlist;
 mod projects;
@@ -22,14 +23,16 @@ mod watch;
 use std::io::Read as _;
 use std::sync::{Arc, LazyLock};
 
-use aula_cloud_contract::{Actions, ErrorProps, Pages, web_app};
+use aula_cloud_contract::{Actions, ErrorProps, PageHead, Pages, web_app};
 use aula_inertia::{
     App, Fault, Inertia, Reply, action_handler, away, failure, page_handler, redirect,
 };
+use aula_site::escape_html;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
+use serde::Deserialize;
 use url::Url;
 
 use self::view::{bar_below_projects, bar_of_stranger, reading};
@@ -51,17 +54,25 @@ impl WebApp {
     /// The person who asks. With no sign-in, the browser signs in and comes back: the answer does not say what is
     /// there.
     async fn person(&self, request: &aula_inertia::Request) -> Result<Person, Reply> {
+        self.visitor(request).await?.ok_or_else(|| self.sign_in(request))
+    }
+
+    /// The person who asks, or `None` for a stranger. Only a page that a stranger can open calls it.
+    async fn visitor(&self, request: &aula_inertia::Request) -> Result<Option<Person>, Reply> {
         match self.server.person(&request.headers).await? {
-            Renewed::Signed(person) => Ok(person),
+            Renewed::Signed(person) => Ok(Some(person)),
             Renewed::Unavailable => {
                 let reason = self.server.try_again().to_string();
                 Err(failure(StatusCode::SERVICE_UNAVAILABLE, reason))
             }
-            Renewed::Ended => {
-                let next = utf8_percent_encode(&back_of(self, request), COMPONENT).to_string();
-                Err(away(format!("/login?next={next}"), HeaderMap::new()))
-            }
+            Renewed::Ended => Ok(None),
         }
+    }
+
+    /// The sign-in, and then the page of `request`.
+    fn sign_in(&self, request: &aula_inertia::Request) -> Reply {
+        let next = utf8_percent_encode(&back_of(self, request), COMPONENT).to_string();
+        away(format!("/login?next={next}"), HeaderMap::new())
     }
 }
 
@@ -143,15 +154,31 @@ impl App for WebApp {
     }
 
     fn document(&self, page: &str) -> String {
-        self.server.web_app.document.replace("<!--page-->", page)
+        /// The part of the page that is in the head of its HTML.
+        #[derive(Deserialize)]
+        struct Shown {
+            props: Props,
+        }
+        #[derive(Deserialize)]
+        struct Props {
+            head: Option<PageHead>,
+        }
+        let shown = serde_json::from_str::<Shown>(page).ok();
+        let head = html_head(shown.and_then(|shown| shown.props.head));
+        self.server.web_app.document.replace("<!--head-->", &head).replace("<!--page-->", page)
     }
 
     async fn guard(&self, request: &aula_inertia::Request) -> Result<(), Reply> {
-        // The page of a key is for anyone, and it is the only one: `Server::opens` decides what it shows.
+        // `strangers.rs` decides what is for anyone.
         if request.url.path().starts_with(strangers::LINKS) {
             return Ok(());
         }
-        self.person(request).await.map(|_| ())
+        if self.visitor(request).await?.is_none()
+            && !self.server.opens_page(request.url.path()).await?
+        {
+            return Err(self.sign_in(request));
+        }
+        Ok(())
     }
 
     async fn error(
@@ -167,6 +194,21 @@ impl App for WebApp {
         };
         Ok(ErrorProps { bar, status: status.as_u16(), message })
     }
+}
+
+/// The title and the description in the HTML of a page. The page then keeps them right: `data-inertia` names them
+/// for the client (`packages/aula-cloud-client/src/page-head.tsx`).
+fn html_head(head: Option<PageHead>) -> String {
+    let (title, description) = match &head {
+        Some(head) => (head.title.as_str(), head.description.as_deref()),
+        None => ("aula-cloud", None),
+    };
+    let title = format!("<title data-inertia=\"\">{}</title>", escape_html(title));
+    let Some(description) = description else { return title };
+    let description = escape_html(description);
+    format!(
+        "{title}\n<meta name=\"description\" content=\"{description}\" data-inertia=\"description\">"
+    )
 }
 
 /// What `encodeURIComponent` of a browser writes with `%`.
@@ -186,9 +228,9 @@ pub async fn page(
     State(server): State<Arc<Server>>,
     request: Request,
 ) -> Result<Response, Failure> {
-    let hidden = request.uri().path().starts_with(strangers::LINKS);
+    let found = server.finds(request.uri().path()).await?;
     let mut answer = answer(server, request).await?;
-    if hidden {
+    if !found {
         put(&mut answer, [UNLISTED]);
     }
     Ok(answer)
