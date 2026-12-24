@@ -46,7 +46,6 @@ test("the messages before the origin is known count, and a message of another or
 test("the player has a voice for the page only when the host prepared it, with the pauses of the video", () => {
   const { state } = reduce(started("en"), {
     type: "offer narrators",
-    voices: ["aula/george", "phonon/zoey", "phonon/maeve"],
     prepared: ["aula/george", "phonon/zoey"],
     initial: "aula/george",
     narrator: { _tag: "video" },
@@ -57,6 +56,5 @@ test("the player has a voice for the page only when the host prepared it, with t
   });
   expect(preparedVoice(state)).toBe("aula/george");
   expect(preparedVoice(having({ narrator: viewer("phonon/zoey") }))).toBe("phonon/zoey");
-  expect(preparedVoice(having({ narrator: viewer("phonon/maeve") }))).toBe(null);
   expect(preparedVoice(having({ pauses: viewer({ paragraphPauseSeconds: 3, sentencePauseSeconds: 1 }) }))).toBe(null);
 });

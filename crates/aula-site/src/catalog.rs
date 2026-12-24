@@ -302,18 +302,27 @@ fn check_run(voice: &Voice, language: NarrationLanguage, hosted: bool) -> Result
         return Err(wrong_language(voice, language));
     }
     if !hosted && !voice.live() {
-        return Err(Diagnostic::error(format!(
-            "this computer cannot speak {}: only a host prepares it",
-            voice.id
-        ))
-        .code("voice-not-live")
-        .hint(format!(
-            "give --voice with a voice of {}: {}",
-            language.tag(),
-            ids(run_voices(language))
-        )));
+        let fix = format!("give --voice with a voice of {}", language.tag());
+        return Err(not_live(voice, language, &fix));
     }
     Ok(())
+}
+
+/// `voice-not-live`: the engine does not speak `voice`. `fix` comes before the voices that it can speak.
+fn not_live(voice: &Voice, language: NarrationLanguage, fix: &str) -> Diagnostic {
+    let message = format!("this computer cannot speak {}: only a host prepares it", voice.id);
+    Diagnostic::error(message)
+        .code("voice-not-live")
+        .hint(format!("{fix}: {}", ids(run_voices(language))))
+}
+
+/// `voice-not-live`: the first of `pre_narrators` that the engine does not speak, for
+/// `aula build --pre-narrate` of a video in `language`. The check of the video reports an id that is not a
+/// voice, and a voice of another language.
+pub fn unspoken(pre_narrators: &[String], language: NarrationLanguage) -> Option<Diagnostic> {
+    let voice = pre_narrators.iter().filter_map(|id| voice(id)).find(|voice| !voice.live())?;
+    let fix = "name only these voices in theme.narration.narrator and preNarrators";
+    Some(not_live(voice, language, fix))
 }
 
 /// The notice of a video that `voice` speaks: the notice of the voice when its licence needs one,

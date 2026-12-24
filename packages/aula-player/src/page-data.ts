@@ -6,6 +6,7 @@
 // The JSON of that element comes from the CLI, so it is data this build did not write: it is
 // parsed with `Parsers.PageData` of aula-engine, and a failure is one error of its failures.
 
+import type { HostNarration } from "aula-engine/contract";
 import { Parsers } from "aula-engine/parsers";
 import type { PageData } from "aula-engine/site";
 import { PAGE_DATA_ID, parseJson } from "aula-engine";
@@ -13,7 +14,6 @@ import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
 
-import type { PageHost } from "./host-data.ts";
 import type { DocumentCapability, PageCapability, Site } from "./capabilities.ts";
 import { ISOLATION_FAIL_MARK } from "./isolation/register.ts";
 
@@ -54,10 +54,10 @@ export const pageLanguage = (capabilities: Capabilities<DocumentCapability>): Na
  * early isolation script marked the root element when the page will not be isolated and will not
  * load again (#1315): the app shows the error screen before it lists or plays a video. A page whose
  * isolation load is still to come has no mark yet: it loads again, isolated, and never gets here
- * not isolated. */
+ * not isolated. `narration` is the speech that the page has (`FilesLike.narration`). */
 export function readSite(
   capabilities: Capabilities<DocumentCapability | PageCapability>,
-  host: PageHost | null | undefined,
+  narration: HostNarration | null | undefined,
 ): Site {
   const data = pageData(capabilities.document);
   return {
@@ -66,7 +66,7 @@ export function readSite(
     weights: data.weights,
     isolationFailed:
       !capabilities.page.isolated && capabilities.document.documentElement.hasAttribute(ISOLATION_FAIL_MARK),
-    narration: host == null ? { mode: "onlyLive" } : { mode: "withPrebuilt", host },
+    narration: narration == null ? { mode: "onlyLive" } : { mode: "withPrebuilt", narration },
     browser: capabilities.page.userAgent,
   };
 }

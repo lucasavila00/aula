@@ -53,6 +53,7 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   deep-links.spec.ts opens the links to a chapter and a time.
 // - "offline": the site of a project with music, made with `aula build --copy-cdn`.
 //   offline.spec.ts plays it with the real narrator and the hosts of aula blocked (#958).
+//   pre-narrated.spec.ts plays the site of the same project with its speech in it (`--pre-narrate`).
 //
 // build-sites.ts builds the sites that the selected groups read, all at the same time, before
 // Playwright starts (the `test` script, and a step of CI). Here `vite preview` only serves them,

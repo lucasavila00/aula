@@ -12,9 +12,9 @@ use aula_voice_tts::{Engine, G2p, Options, SAMPLE_RATE};
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::LexiconEntry;
 use crate::bindings::exports::aula::engine::tts::{
-    CueSpeech, CueTime, CueTiming, Encoding, Guest, GuestTtsModel, NoSpeech, Sentence,
-    SentenceSpeech, SentenceTime, SpeakOptions, SpokenTime, TokenBatch, TtsModel, TtsOutput,
-    WordPhonemes,
+    CueSpeech, CueTime, CueTiming, Encoding, Guest, GuestTtsModel, MissingSpeech, NoSpeech,
+    Sentence, SentenceSpeech, SentenceTime, SpeakOptions, SpokenTime, TokenBatch, TtsModel,
+    TtsOutput, WordPhonemes,
 };
 use crate::lexicon::FrontEnd;
 use crate::speech::{self, Readings};
@@ -183,6 +183,13 @@ impl Guest for Component {
         let sentence =
             aula_contract::SpokenSentence { plain: sentence.plain, words: sentence.words };
         run(|| crate::stored::hash(&voice, language, sentence))
+    }
+    fn site_speech(
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
+        pre_narrators: Vec<(String, Vec<String>)>,
+        cues: Vec<(String, Vec<Sentence>)>,
+    ) -> Result<Vec<MissingSpeech>, Diagnostic> {
+        run(|| crate::stored::site_speech(language, &pre_narrators, cues))
     }
     fn speech_bytes(speech: SentenceSpeech) -> Vec<u8> {
         crate::stored::bytes(&speech)

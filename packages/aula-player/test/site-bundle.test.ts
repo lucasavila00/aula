@@ -133,6 +133,7 @@ function site(list: SiteList | string, host: Promise<PageHost | null | undefined
     AULA,
     ROOT,
     host,
+    async () => (await host)?.narration,
     only,
   );
   return { files, asked };
@@ -227,7 +228,6 @@ test("with host data, a hosted file's URL is the cdn of the host data and its ke
     },
   };
   const { files } = site(SITE, Promise.resolve(host));
-  expect(await files.host()).toBe(host);
   expect(await files.hostedUrl({ name: "voice.bin", sha256: "aaa" })).toBe(
     "https://media.example/aula-cdn/aula-voice/aaa/voice.bin",
   );
@@ -245,7 +245,15 @@ test("closing the files closes their downloads", async () => {
 
 test("a list that is not JSON, or not the shape of a site list, did not load", async () => {
   for (const body of ["not json", '{"name":"x"}', "[]"]) {
-    const files = siteFiles(() => Promise.resolve(bytes(body)), LIST_URL, AULA, ROOT, Promise.resolve(null), null);
+    const files = siteFiles(
+      () => Promise.resolve(bytes(body)),
+      LIST_URL,
+      AULA,
+      ROOT,
+      Promise.resolve(null),
+      () => Promise.resolve(null),
+      null,
+    );
     await expect(files.listing()).rejects.toBeInstanceOf(FileError);
   }
 });
@@ -270,7 +278,15 @@ test("a malformed list did not load, naming the parser's failure path", async ()
     [shaped({ ...LISTING, files: [3] }), "(files[0]) expected string, received: 3"],
   ] as const;
   for (const [body, place] of bodies) {
-    const files = siteFiles(() => Promise.resolve(bytes(body)), LIST_URL, AULA, ROOT, Promise.resolve(null), null);
+    const files = siteFiles(
+      () => Promise.resolve(bytes(body)),
+      LIST_URL,
+      AULA,
+      ROOT,
+      Promise.resolve(null),
+      () => Promise.resolve(null),
+      null,
+    );
     await expect(files.listing()).rejects.toMatchObject({
       cause: new Error(`the site list does not match this page (${place})`),
     });

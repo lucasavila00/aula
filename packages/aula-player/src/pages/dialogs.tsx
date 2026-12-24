@@ -126,8 +126,8 @@ function Voices({
   // The catalog comes with the list of the videos: before it, the dialog lists no voice.
   const groups = state.catalog == null ? [] : voiceGroups(state.catalog, state.language, strings);
   for (const [index, group] of groups.entries()) {
-    // The offered voices: those of the page (`PageData.voices`), with `aula build --copy-cdn` only the
-    // voices that the site bundles (#1560), and those that the host prepared.
+    // The offered voices: those whose speech is prepared, or those of the page (`PageData.voices`), with
+    // `aula build --copy-cdn` only the voices that the site bundles (#1560).
     const shown = (state.catalog?.voices ?? []).filter(
       (voice) => group.include(voice) && state.voices.includes(voice.id),
     );

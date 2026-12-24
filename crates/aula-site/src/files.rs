@@ -7,6 +7,7 @@
 //! (`{{aula:data}}`, the JSON of the page's data element). The page carries the text of each
 //! language, and shows the text of its `lang`: no host gives a string. Another slot is an error.
 
+use aula_contract::{HostNarration, NarratorPick, SPEECH_FOLDER};
 use aula_diagnostic::Diagnostic;
 use aula_media::is_asset_file;
 use aula_stage::markdown;
@@ -51,6 +52,8 @@ pub enum SiteContent {
     Copy(CopyFile),
     /// A copy of a hosted file, read from its host (through the asset cache).
     Hosted(HostedFile),
+    /// The speech with this name, which the CLI made (`SiteFilesOptions::speech`).
+    Speech(String),
     /// The text of the code of the repository at this path in `SiteFiles::code`: the bundles of
     /// many videos can have it.
     Code(String),
@@ -245,6 +248,9 @@ pub struct SiteFilesOptions {
     pub cloud: Option<String>,
     /// The program that serves the site.
     pub host: SiteHost,
+    /// The names of the speech of the pre-narrators of the videos, which the site has at `aula-speech/`
+    /// (`aula build --pre-narrate`). None: the site has no speech, and the browser speaks.
+    pub speech: Option<Vec<String>>,
 }
 
 /// The files of a site, how many of them are copies (its media files and its hosted files), and
@@ -472,8 +478,8 @@ fn site_voices(options: &SiteFilesOptions, language: NarrationLanguage) -> Vec<&
 /// The hosted files of a site with `videos`, sorted by SHA-256, each one time: the weight file of
 /// the default voice of the language of the repository, the files of each voice of the site in the
 /// language of each video, the files of the text model of the language of each video, and the stems
-/// of each video. On a static host, a voice that a video starts with and that the site does not
-/// bundle is an error. A cloud host prepares it.
+/// of each video. A voice that a video starts with and that the site does not bundle is an error, but
+/// not when its speech is prepared: by a cloud host, or in the site.
 fn hosted_files(
     videos: &[PageVideo],
     options: &SiteFilesOptions,
@@ -482,6 +488,7 @@ fn hosted_files(
     let in_site = site_voices(options, language);
     for video in videos {
         if matches!(options.host, SiteHost::Cloud(_))
+            || options.speech.is_some()
             || in_site.iter().any(|one| one.id == video.narrator)
         {
             continue;
@@ -522,6 +529,11 @@ pub enum PageHost {
         /// A hash of the names of the files of the player and of the videos: the open page compares it
         /// with the server.
         version: String,
+        /// The speech that the site has (`aula build --pre-narrate`), with the URL of its folder from
+        /// the site root. None: the browser speaks.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional = nullable)]
+        narration: Option<HostNarration>,
     },
     /// A host that follows the contract of aula-cloud (`aula build --json-metadata`).
     Cloud {
@@ -579,11 +591,13 @@ pub struct PlayerPageData {
     pub voices: Vec<String>,
     /// The program that serves the site.
     pub host: SiteHost,
+    /// The speech that a site of a static host has.
+    pub narration: Option<HostNarration>,
 }
 
 /// The version of the site of a page: a hash of the template `template` of its player, which names
 /// the files of the player, and of the URL `list` of its site list, whose name is the hash of a
-/// text that names the files of each video. The player compares it with the server (ADR 43).
+/// text that names each file of the site. The player compares it with the server (ADR 43).
 fn site_version(template: &str, list: &str) -> String {
     sha256(format!("{template}\n{list}").as_bytes())
 }
@@ -605,7 +619,10 @@ fn page_data(page: &PlayerPage, template: &str) -> Result<String, Diagnostic> {
     let data = &page.data;
     let PinnedFile { host, name, bytes, sha256 } = data.weights.clone();
     let host_data = match (&data.host, &page.video) {
-        (SiteHost::Static, _) => PageHost::Static { version: site_version(template, &data.list) },
+        (SiteHost::Static, _) => PageHost::Static {
+            version: site_version(template, &data.list),
+            narration: data.narration.clone(),
+        },
         (SiteHost::Cloud(url), Some(video)) => {
             PageHost::Cloud { data: url.clone(), video: video.clone() }
         }
@@ -779,11 +796,23 @@ struct HtmlPage<'a> {
     head: String,
 }
 
+/// The voices of `videos`, whose speech the site has.
+fn narration(videos: &[PageVideo]) -> HostNarration {
+    let pick = |video: &PageVideo| NarratorPick {
+        narrator: video.narrator.clone(),
+        pre_narrators: video.pre_narrators.clone(),
+    };
+    HostNarration {
+        videos: videos.iter().map(|video| (video.id.clone(), pick(video))).collect(),
+        speech_folder: SPEECH_FOLDER.to_owned(),
+    }
+}
+
 /// The files of the site of `projects`, with the built page `page` (its `index.html`) whose files
 /// are `page_files` (paths from its folder): each file of the page, the site list, the page of each view
 /// of each video, on a static host the root page and the page of each series, the bundle of each video (its
-/// manifest, its code and its media files), `llms.txt` and, with
-/// `local_assets`, the copies of the hosted files. `source` is what the repository gives the site. An error when the page is not a template of this version, when
+/// manifest, its code and its media files), `llms.txt`, with
+/// `local_assets` the copies of the hosted files, and with `speech` the speech of the videos. `source` is what the repository gives the site. An error when the page is not a template of this version, when
 /// `--base` does not start and end with `/`, when a video needs a voice that the site does not
 /// bundle, or when `narrator` is not a voice of aula of the language of the site.
 pub fn site_files(
@@ -871,6 +900,9 @@ pub fn site_files(
             ));
         }
     }
+    for hash in options.speech.iter().flatten() {
+        files.push(file(format!("{SPEECH_FOLDER}{hash}"), SiteContent::Speech(hash.clone())));
+    }
     // The pages: the root, each series and each view of each video. A host that follows the contract of
     // aula-cloud has its own lists: its site has only the pages of the videos. They name the site list,
     // so they come after it.
@@ -927,6 +959,7 @@ pub fn site_files(
         language,
         voices,
         host: options.host.clone(),
+        narration: options.speech.as_ref().map(|_| narration(videos)),
     };
     files.push(file(data.list.as_str(), SiteContent::Text(list)));
     for one in pages {
@@ -1395,6 +1428,7 @@ mod tests {
             local_assets: true,
             cloud: None,
             host: SiteHost::Static,
+            speech: None,
         }
     }
 
@@ -1449,6 +1483,7 @@ mod tests {
                     SiteContent::Text(_) => "text".to_owned(),
                     SiteContent::Copy(copy) => format!("copy {:?} {}", copy.source, copy.file),
                     SiteContent::Hosted(hosted) => format!("hosted {}", hosted.url),
+                    SiteContent::Speech(name) => format!("speech {name}"),
                     SiteContent::Code(path) => format!("code {path}"),
                 };
                 format!("{} | {} | {kind}\n", file.path, file.content_type)
@@ -1645,7 +1680,7 @@ mod tests {
                 site.code.iter().find(|(at, _)| at == path).map(|(_, text)| text.clone()).unwrap()
             }
             SiteContent::Copy(_) => "<svg/>".to_owned(),
-            SiteContent::Hosted(_) => String::new(),
+            SiteContent::Hosted(_) | SiteContent::Speech(_) => String::new(),
         };
         let mut hashed = 0;
         for file in site.files.iter().filter(|file| {
@@ -1753,6 +1788,7 @@ mod tests {
                 language: NarrationLanguage::En,
                 voices: vec!["aula/george".into()],
                 host: SiteHost::Static,
+                narration: None,
             },
         };
         let html = player_page(PAGE, &page).unwrap();
@@ -1776,6 +1812,7 @@ mod tests {
                 language: NarrationLanguage::En,
                 voices: vec![],
                 host,
+                narration: None,
             },
         };
         assert!(player_page(PAGE, &page(SiteHost::Static)).unwrap().contains(script));
@@ -1803,6 +1840,7 @@ mod tests {
                 language: NarrationLanguage::En,
                 voices: vec![],
                 host: SiteHost::Static,
+                narration: None,
             },
         };
         let version = |template: &str, list: &str, title: &str| {

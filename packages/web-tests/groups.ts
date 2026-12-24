@@ -107,7 +107,7 @@ export const GROUPS: readonly Group[] = [
     ],
   },
   { name: "base", packages: PLAYER, testMatch: ["routes.spec.ts", "deep-links.spec.ts"] },
-  { name: "offline", packages: PLAYER, testMatch: ["offline.spec.ts"] },
+  { name: "offline", packages: PLAYER, testMatch: ["offline.spec.ts", "pre-narrated.spec.ts"] },
 ];
 
 /** The groups that a change of `file` (a path in packages/web-tests) runs: a spec file (and its

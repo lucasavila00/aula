@@ -3,6 +3,7 @@
 //! predicted time of a sentence is in the cache too, at the name of its speech by the default voice. The
 //! samples of the audio that a speech server gives are read here too.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use aula_contract::{
@@ -14,7 +15,8 @@ use serde::{Deserialize, Serialize};
 use crate::bindings::aula::engine::types::{Diagnostic, NarrationLanguage};
 use crate::bindings::exports::aula::engine::engine::{UnclearKind, UnclearWord};
 use crate::bindings::exports::aula::engine::tts::{
-    NoSpeech, SentenceSpeech, SentenceTime, SpokenTime, WordPhonemes,
+    MissingSpeech, NoSpeech, Sentence, SentenceSpeech, SentenceTime, SpeechKey as WitKey,
+    SpokenTime, WordPhonemes,
 };
 use crate::speech::Speech;
 
@@ -39,6 +41,43 @@ pub(crate) fn hash(
         sentence,
         voice: voice.id.to_owned(),
     }))
+}
+
+/// The speech that a site needs, with the cache numbers of the catalogue ([`aula_contract::site_speech`]).
+pub(crate) fn site_speech(
+    language: NarrationLanguage,
+    pre_narrators: &[(String, Vec<String>)],
+    cues: Vec<(String, Vec<Sentence>)>,
+) -> Result<Vec<MissingSpeech>, Diagnostic> {
+    let mut cache_numbers = BTreeMap::new();
+    for id in pre_narrators.iter().flat_map(|(_, voices)| voices) {
+        let voice = aula_site::catalog::known_voice(id)
+            .map_err(|error| crate::convert::diagnostic(&error))?;
+        cache_numbers.insert(id.clone(), voice.cache);
+    }
+    let voices = pre_narrators.iter().map(|(video, voices)| (&**video, &**voices)).collect();
+    let cues: Vec<(String, Vec<SpokenSentence>)> = cues
+        .into_iter()
+        .map(|(video, sentences)| {
+            let spoken = |Sentence { words, plain }| SpokenSentence { plain, words };
+            (video, sentences.into_iter().map(spoken).collect())
+        })
+        .collect();
+    let cues = cues.iter().map(|(video, sentences)| (&**video, &**sentences));
+    let speech = aula_contract::site_speech(language.into(), &cache_numbers, &voices, cues)
+        .map_err(failure)?;
+    Ok(speech
+        .into_iter()
+        .map(|aula_contract::MissingSpeech { hash, key }| MissingSpeech {
+            hash,
+            key: speech_key(language, key),
+        })
+        .collect())
+}
+
+fn speech_key(language: NarrationLanguage, key: SpeechKey) -> WitKey {
+    let SpeechKey { cache, sentence: SpokenSentence { plain, words }, voice, .. } = key;
+    WitKey { cache, language, sentence: Sentence { words, plain }, voice }
 }
 
 /// The bytes of a stored speech: the form is at [`SPEECH_START`].

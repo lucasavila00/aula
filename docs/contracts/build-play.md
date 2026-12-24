@@ -123,6 +123,20 @@ The CLI writes one speech to `out/<hash>` for each entry. A failed command or a 
 | The clock | A [`SpeechClock`](../../crates/aula-contract/src/lib.rs), serde JSON. The samples are 24,000 a second |
 | The rest | The samples, mono, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is multiplied by 32,767 and rounded. A reader divides by 32,767 |
 
+#### In a site of `aula build`
+
+`aula build <out> --pre-narrate` makes the speech for its own site, with no host ([ADR 63](../adr/63-aula-build-and-aula-cloud-share-each-step.md)). It runs the same steps as a host, in one command:
+
+| What | Where |
+| --- | --- |
+| The sentences to speak | The same list: each sentence by each pre-narrator of its video, one time for each hash. |
+| The voices | The computer speaks each one, so each must be a [live voice](voices.md#who-speaks-a-voice). |
+| The speech that the command keeps | The folder `aula-speech/` of its asset cache. The next build speaks only the new sentences. |
+| The speech of the site | `aula-speech/<hash>`, with the same bytes. The site has only the speech that its videos use. |
+| The voices of each video | `narration` of the data of each page: a `HostNarration`, as in [the host data](#the-host-data-aula-hostjson). Its `speechFolder` is relative to the root of the site. |
+
+The site is still a site of a static host: it has no `aula-host.json`. `--pre-narrate` with `--json-metadata` is an error, because a host makes the speech of that site.
+
 ### The MP4
 
 The host runs this command in the repository to make the MP4 of a video. It needs ffmpeg.
@@ -175,14 +189,11 @@ A build fails when the package, with no compression, is larger than 200 MB.
 
 ## Play
 
-| Player | Where it runs       | Narrators it offers                                                                                                                       |
-| ------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Full   | Every site          | With a host, the video's one pre-narrator, or its two or more pre-narrators and the live voices of the page. Without a host, live voices. |
-| Lite   | The aula-cloud card | Only the video's pre-narrators.                                                                                                           |
+A player is [dynamic or prebuilt](../adr/64-a-player-is-dynamic-or-prebuilt.md). It is prebuilt when its page has a `HostNarration`: from the host data, or in the data of the page. It then offers only the `preNarrators` of the video, and starts with its `narrator`.
 
-On a site with a host, a video with one pre-narrator always plays with it, and the settings menu has no **Narrator** row.
+On a prebuilt page, a video with one pre-narrator always plays with it, and the settings menu has no **Narrator** row.
 
-The player takes the name and the description of each voice from the catalogue of its site. Both players fetch the speech of the pre-narrators from `speechFolder` followed by the hash, even if the full player could run the same voice live. A site without a host has only live voices and uses the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
+The player takes the name and the description of each voice from the catalogue of its site. On a prebuilt page, both players fetch the speech from `speechFolder` followed by the hash. A dynamic page starts with the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
 
 The manifest of each video (`aula-bundle-<hash>.json`) says in `formulas` if its chapters and if its thumbnail draw a formula. A player loads MathJax (1.7 MB) only for a part that draws one.
 

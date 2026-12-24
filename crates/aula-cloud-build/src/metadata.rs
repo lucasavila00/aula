@@ -1,14 +1,11 @@
 //! The metadata file of `aula build` ("The metadata file" of `docs/contracts/build-play.md`). The code of
 //! a video can write it, so each value is checked before the server uses it.
 
-use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::mem;
 use std::path::Path;
 
-use aula_contract::{
-    BuildBuilt, BuildCue, BuildFailed, BuildMetadata, BuildVideo, CONTRACT, Finding, MissingSpeech,
-};
+use aula_contract::{BuildBuilt, BuildFailed, BuildMetadata, BuildVideo, CONTRACT, Finding};
 use serde_json::Value;
 
 use crate::{Failure, Step, StepTime};
@@ -103,33 +100,6 @@ impl Read {
         }
         Ok(metadata)
     }
-}
-
-/// The speech of the build, each one time. The voices of a sentence are next to each other: `aula narrate`
-/// keeps its last speeches, so it speaks a sentence one time for a voice of aula and for the times of the
-/// others.
-pub fn speech(metadata: &BuildBuilt) -> Result<Vec<MissingSpeech>, Failure> {
-    let voices: HashMap<&str, &Vec<String>> =
-        metadata.videos.iter().map(|video| (&*video.id, &video.pre_narrators)).collect();
-    let (mut hashes, mut speech) = (HashSet::new(), Vec::new());
-    for BuildCue { video, sentences, .. } in &metadata.cues {
-        let Some(voices) = voices.get(&**video) else {
-            return Err(Failure::failed(format!("invalid cue of {video}")));
-        };
-        for sentence in sentences {
-            for voice in *voices {
-                let Some(one) = metadata.speech(voice, sentence) else {
-                    return Err(Failure::failed(format!(
-                        "the build has no cache number of {voice}"
-                    )));
-                };
-                if hashes.insert(one.hash.clone()) {
-                    speech.push(one);
-                }
-            }
-        }
-    }
-    Ok(speech)
 }
 
 #[cfg(test)]

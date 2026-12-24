@@ -1423,7 +1423,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const full = page.frameLocator("iframe");
     await expect(full.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
-    // A live voice that the browser kept from another video does not speak this one.
+    // A voice that the browser kept from another video does not speak this one.
     const opened = (): Frame => {
       const player = page.frames().find((one) => one.url() === videoPage);
       if (player == null) throw new Error("the page has no frame of the video");
@@ -1455,7 +1455,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expectNoNarratorRow(lite);
   });
 
-  await step("the dialog has each voice one time; only a prepared voice asks for its cues", async () => {
+  await step("the dialog has only the prepared voices, each one time, and a pick asks for its cues", async () => {
     const link = preview("two-voices", "two-columns");
     const cues: string[] = [];
     const ask = (request: { url(): string }) => {
@@ -1482,20 +1482,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     });
     const pick = (voice: string) => full.locator(`.voices-list [data-voice="${voice}"]`).click();
     await openVoices(full);
-    expect(await voices(full)).toEqual(["", GEORGE.id, "phonon/maeve", VOICE.id]);
+    expect(await voices(full)).toEqual(["", GEORGE.id, VOICE.id]);
     page.on("request", ask);
     await pick(GEORGE.id);
     await expect.poll(() => cues.length, { timeout: 30_000 }).toBeGreaterThan(0);
     await expectPlayingVoice(page, `voice ${GEORGE.name}`, full, 120_000);
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-    const ofGeorge = cues.length;
-    // The browser speaks a voice that the host did not prepare.
-    await openVoices(full);
-    await pick("phonon/maeve");
-    await expectPlayingVoice(page, "voice Maeve", full, 120_000);
     await player.locator(".play").click();
     await expect(player).toHaveAttribute("data-playback", "playing", { timeout: 120_000 });
-    expect(cues.slice(ofGeorge)).toEqual([]);
     page.off("request", ask);
     // The next steps have no kept setting.
     await openVoices(full);
@@ -1530,11 +1524,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         .poll(async () => Math.abs(secondsOf(await player.locator(".time").innerText()) - shown))
         .toBeLessThanOrEqual(1);
     }
-    // The server does not have the times of a voice that the browser speaks.
-    await openVoices(full);
-    await pick("phonon/maeve");
-    await expectPlayingVoice(page, "voice Maeve", full, 120_000);
-    await expect(go).toHaveAccessibleName(`Go to Ch. ${String(last.chapterNumber)}`);
     await openVoices(full);
     await pick("");
     await expectPlayingVoice(page, `voice ${VOICE.name}`, full, 120_000);

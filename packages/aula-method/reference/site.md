@@ -2,7 +2,7 @@
 
 The web app builds and plays the videos of a repository in the browser. For the viewer, refer to [Watch and change](https://lucasavila00.github.io/aula/docs/watch/).
 
-`aula build <out>` writes the app and the videos as static files ([A site](#a-site)). Any static file server serves them, on a computer or on a host. The page narrates in the browser.
+`aula build <out>` writes the app and the videos as static files ([A site](#a-site)). Any static file server serves them, on a computer or on a host. The page narrates in the browser, or plays the speech that `aula build --pre-narrate` put in the site.
 
 ## The page
 
@@ -39,7 +39,12 @@ export default AulaLibrary({ id: "course", title: "A Course", series: [basics, e
 
 ## The settings
 
-A host can prepare the speech of `theme.narration.preNarrators` before playback and override the initial narrator. With a plain `aula build`, the player ignores this list and speaks on demand. If the initial narrator needs a host, the player shows an error and opens Narrator for a different pick.
+A page is prebuilt or dynamic:
+
+| Page | Where | Narrators that it offers |
+| --- | --- | --- |
+| Prebuilt | aula-cloud, and a site of `aula build --pre-narrate` | Only `theme.narration.preNarrators`. With one, the settings menu has no **Narrator** row. |
+| Dynamic | A site of a plain `aula build` | The voices that the browser can speak. The player ignores `preNarrators`. If the site does not have the initial narrator, the player shows an error and opens Narrator for a different pick. |
 
 The player has eight settings: narrator, captions, caption colours, spoken word, speed, pauses, music mix and mode. A setting has the video's value until the viewer picks another. It comes from the theme:
 
@@ -82,6 +87,7 @@ The page and the bars around the picture have the same colours for each video.
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `aula-npm/`                                                                  | The player: its scripts and data in `assets/`, `lite-<hash>.html` and the license texts (`third-party-licenses-<hash>.md` and the folder `third-party-licenses/`). The same files for each repository. |
 | `aula-cdn/<key>`                                                             | A copy of a CDN file. Only with `--copy-cdn`. The path is the key of aula's CDN: `<prefix><name>-<hash>.<ext>`.                                                                                        |
+| `aula-speech/<hash>`                                                         | The speech of one sentence by one voice. Only with `--pre-narrate`.                                                                                                                                    |
 | `isolation-<hash>.js`, the pages, `site-<hash>.json`, `<video>/`, `llms.txt` | Always.                                                                                                                                                                                                |
 
 A `<hash>` is of the content of its file: new content has a new name, and the content of a name never changes. Only the pages and `llms.txt` have a fixed name.
@@ -128,7 +134,7 @@ The weight file of the narrator's aula voice (aula-voice, about 20 MB, Apache-2.
 
 - `aula check`, `aula export` and `aula build --copy-cdn` download them into the asset cache ([Files](./cli.md#files)). A failed download stops the command.
 - The page of a plain `aula build` downloads them from aula's CDN.
-- `aula build --copy-cdn` copies them into `aula-cdn/<key>`: the default aula voice of the repository's language, the voices in `bundle.voices` of `aula.json` (including their aula voices), the files of the G2P of the language, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the command.
+- `aula build --copy-cdn` copies them into `aula-cdn/<key>`: the default aula voice of the repository's language, the voices in `bundle.voices` of `aula.json` (including their aula voices), the files of the G2P of the language, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the command, but not with `--pre-narrate`.
 - The page keeps each file in Cache Storage and checks its SHA-256. A page that is not a secure context (http on a LAN address) has no Cache Storage and does not check the SHA-256.
-- Only a page that plays a video downloads the weight file and the G2P of the language. A failed download stops the app. There is no fallback voice.
+- Each page that plays a video downloads the G2P of the language. Only a page that speaks downloads the weight file: a page of `aula build --pre-narrate` has the speech. A failed download stops the app. There is no fallback voice.
 - A page loads MathJax (1.7 MB, in the files of the player) only for a video or a thumbnail with a formula (`m.MathTex`, `m.Tex` and what uses them). `aula build` runs each chapter and thumbnail to find the formulas.

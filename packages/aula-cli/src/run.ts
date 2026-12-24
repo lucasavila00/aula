@@ -8,6 +8,7 @@ import type { Capabilities } from "@beff/diy";
 
 import type { ResolvedVideo } from "@beff/aula";
 import {
+  wrongArgument,
   type CaptionsMode,
   type VideoFormat,
   type AssetsCapability,
@@ -150,8 +151,8 @@ export async function run(
 }
 
 /** The options of `build`: the repository and the output folder (absolute), the base path (null: the
- * site works at any path), `--copy-cdn`, and the optional cloud options
- * `--json-metadata` and `--thumbnails`. */
+ * site works at any path), `--copy-cdn`, `--pre-narrate`, and the optional cloud options
+ * `--json-metadata` and `--thumbnails`. A host makes the speech of a site with `--json-metadata`. */
 export function buildOptions(
   cwd: string,
   args: Args,
@@ -160,17 +161,25 @@ export function buildOptions(
   out: string;
   base: string | null | undefined;
   copyCdn: boolean;
+  preNarrate: boolean;
   jsonMetadata: string | null | undefined;
   thumbnails: string | null | undefined;
 } {
   const base = args.values.get("--base");
   const jsonMetadata = args.values.get("--json-metadata");
   const thumbnails = args.values.get("--thumbnails");
+  const preNarrate = args.flags.has("--pre-narrate");
+  if (preNarrate && jsonMetadata != null)
+    throw wrongArgument(
+      "--pre-narrate and --json-metadata cannot be together: the host makes the speech of a site with --json-metadata",
+      "leave out one of them",
+    );
   return {
     folder: repositoryOf(cwd, args),
     out: path.resolve(cwd, argumentAt(args, 0)),
     base: typeof base === "string" ? base : null,
     copyCdn: args.flags.has("--copy-cdn"),
+    preNarrate,
     jsonMetadata: typeof jsonMetadata === "string" ? path.resolve(cwd, jsonMetadata) : null,
     thumbnails: typeof thumbnails === "string" ? path.resolve(cwd, thumbnails) : null,
   };

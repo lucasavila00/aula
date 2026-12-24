@@ -178,12 +178,12 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
         show(effect.listing);
         return;
       case "choose":
-        // The player full reads aula-voice's weight file now, but not on a page whose host
-        // narrated (aula-cloud: the cues of its build speak): a voice reads it when it needs it. A
+        // The player full reads aula-voice's weight file now, but not on a page that has
+        // the speech of its videos: a voice reads it when it needs it. A
         // failed download goes up to the page's handler. The player lite downloads no voice.
         if (site.narration.mode === "withPrebuilt") {
-          const offered = offeredNarrators(site.narration.host, effect.name, site.voices);
-          const { narrator } = readSettings(capabilities.settings, offered.voices);
+          const offered = offeredNarrators(site.narration.narration, effect.name);
+          const { narrator } = readSettings(capabilities.settings, offered.prepared);
           page.send({ type: "offer narrators", ...offered, narrator });
           built.voices(voiceChoice(page.ui.state), player.place());
         } else if (capabilities.page.player === "full") void capabilities.assets.hosted(site.weights);

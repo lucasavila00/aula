@@ -63,6 +63,7 @@ function siteOf(site: SiteList, only: string): SiteList {
 /** The files of the site at `siteRoot`. `download` gets the bytes at a URL from the site root (an
  * HTTP error throws); `list` is the URL of the site list from the site root (`PageData.list`);
  * `aula` is the version of aula of this page; `host` is the host data of the page (null: none);
+ * `narration` gives the speech that the page has;
  * `only` is the one video of the page (null: each video of the list). A hosted file's URL in the list is from the site root, or absolute. Each file is downloaded at most
  * one time; `await using` closes the downloads. */
 export function siteFiles(
@@ -71,6 +72,7 @@ export function siteFiles(
   aula: string,
   siteRoot: URL,
   host: Promise<PageHost | null | undefined>,
+  narration: FilesLike["narration"],
   only: string | null | undefined,
 ): FilesLike & AsyncDisposable {
   const lazies = Lazy.scope();
@@ -126,7 +128,7 @@ export function siteFiles(
       return { root, title, description, series };
     },
     catalog: async () => (await getSite()).json.catalog,
-    host: () => host,
+    narration,
     hostedUrl: async (file: Pick<PinnedFile, "name" | "sha256">) => {
       const url = (await getSite()).hosted.get(file.sha256);
       if (url == null) throw new Error(`the site has no hosted file ${file.name} (${file.sha256})`);

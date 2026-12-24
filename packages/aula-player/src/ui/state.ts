@@ -108,13 +108,13 @@ export interface UiState {
    * dialog shows the voices of this language, and a picked voice of another language does not
    * speak it. */
   language: NarrationLanguage;
-  /** The voices offered for this video, including any pre-narrators named by the host. */
+  /** The voices offered for this video: `prepared`, or the live voices of a page with no prepared speech. */
   voices: readonly string[];
-  /** The host pick for the current video, if any. */
+  /** The initial narrator of the prepared speech of the current video, if any. */
   hostNarrator: string | null | undefined;
   /** The host has the setting of the mode (aula-cloud): the menu has no Appearance row. */
   hostMode: boolean;
-  /** The voices whose speech the host prepared for the current video, if the page has a host. */
+  /** The voices whose speech is prepared for the current video. Null: the browser speaks. */
   prepared?: Offered["prepared"] | null | undefined;
   /** The player of the page. */
   page: PlayerPage;
@@ -581,8 +581,8 @@ export const tuning = (state: UiState): Tuning => {
   return { pauses: pauses._tag === "video" ? null : pauses.value, mix: setting(state, "mix") };
 };
 
-/** True when the row `item` of the menu shows: the Narrator row when the player offers a voice (on a
- * page of a host, two or more), the Appearance row when the host does not set the mode. */
+/** True when the row `item` of the menu shows: the Narrator row when the player offers a voice (of
+ * prepared voices, two or more), the Appearance row when the host does not set the mode. */
 export function rowShown(state: UiState, item: ItemId): boolean {
   if (item === "narrator") return state.voices.length > (state.prepared == null ? 0 : 1);
   return item !== "mode" || !state.hostMode;
@@ -1105,7 +1105,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
       const next = {
         ...state,
         prepared: event.prepared,
-        voices: event.voices,
+        voices: event.prepared,
         hostNarrator: event.initial,
         settings: { ...state.settings, narrator: event.narrator },
         videoValues: { ...state.videoValues, narrator: event.initial },

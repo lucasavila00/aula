@@ -148,7 +148,10 @@ impl Site {
     ///
     /// The metadata has a cue of a video that is not there.
     pub fn speech(&self) -> Result<Vec<MissingSpeech>, Failure> {
-        metadata::speech(&self.metadata)
+        let BuildBuilt { language, cache_numbers, videos, cues, .. } = &self.metadata;
+        let voices = videos.iter().map(|video| (&*video.id, &*video.pre_narrators)).collect();
+        let cues = cues.iter().map(|cue| (&*cue.video, &*cue.sentences));
+        aula_contract::site_speech(*language, cache_numbers, &voices, cues).map_err(Failure::failed)
     }
 }
 

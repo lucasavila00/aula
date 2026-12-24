@@ -9,7 +9,7 @@ import { FileError } from "aula-ui/crash";
 import { appRouter, siteRouter } from "./pages/router.tsx";
 import { createBrowserHistory } from "@beff/aula-player";
 import { mountPages } from "./pages/mount.tsx";
-import { pageHost } from "./host-data.ts";
+import { pageHost, pageNarration } from "./host-data.ts";
 import { pageData } from "./page-data.ts";
 import { frameHost, webAppOf } from "./frame-host.ts";
 import { browserMode } from "./page-mode.ts";
@@ -48,6 +48,7 @@ const files = siteFiles(
   typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,
   Promise.resolve(host),
+  () => pageNarration(data.host, host, root),
   // A page on aula-cloud plays its one video: the web app around it has the lists.
   data.host.kind === "cloud" ? data.host.video : null,
 );
