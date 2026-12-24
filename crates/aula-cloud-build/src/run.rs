@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
+use std::fmt::Display;
 use std::fs::{self, File};
 use std::io;
 use std::os::unix::process::ExitStatusExt as _;
@@ -19,7 +20,7 @@ use tokio::time::sleep;
 use url::Url;
 
 use crate::metadata::Read;
-use crate::source::text;
+use crate::source::{LARGEST, text};
 use crate::{Failure, Install, Mixed, Site, Step};
 
 /// The folder of the repository in the work folder.
@@ -144,22 +145,14 @@ async fn blocking<T: Send + 'static>(
 
 /// What `aula mix` wrote in `folder` for the videos `voices`, each with the ids of its prebuilt voices.
 fn mixed(folder: PathBuf, voices: BTreeMap<String, Vec<String>>) -> Result<Mixed, String> {
+    let json = |name: &str, error: &dyn Display| format!("{name} is wrong: {error}");
     let read = |name: &str| {
-        let wrong = |error: &dyn std::fmt::Display| format!("{name} is wrong: {error}");
-        fs::read(folder.join(name)).map_err(|error| wrong(&error))
+        let read = text(&folder, name).map_err(|error| json(name, &error))?;
+        read.ok_or_else(|| json(name, &"it is not there"))
     };
     let mut files = BTreeSet::new();
-    let mut take = |name: &str| {
-        let bytes = read(name)?;
-        if aula_contract::file_name(&bytes) != name {
-            return Err(format!("{name} is not the SHA-256 of the file"));
-        }
-        files.insert(name.to_owned());
-        Ok(bytes)
-    };
-    let json = |name: &str, error| format!("{name} is wrong: {error}");
     let names: SiteMix =
-        serde_json::from_slice(&read(MIX_FILE)?).map_err(|error| json(MIX_FILE, error))?;
+        serde_json::from_str(&read(MIX_FILE)?).map_err(|error| json(MIX_FILE, &error))?;
     let mut times = BTreeMap::new();
     for (video, voices) in voices {
         let mut own = BTreeMap::new();
@@ -167,16 +160,40 @@ fn mixed(folder: PathBuf, voices: BTreeMap<String, Vec<String>>) -> Result<Mixed
             let name = names.videos.get(&video).and_then(|names| names.get(&voice));
             let name =
                 name.ok_or_else(|| format!("{MIX_FILE} has no times of {video} by {voice}"))?;
+            hashed(&folder, name, None)?;
+            files.insert(name.clone());
             let video: VideoTimes =
-                serde_json::from_slice(&take(name)?).map_err(|error| json(name, error))?;
+                serde_json::from_str(&read(name)?).map_err(|error| json(name, &error))?;
             for chapter in &video.chapters {
-                take(&chapter.sound)?;
+                let samples = u64::from(chapter.timeline.samples) + u64::from(chapter.tail);
+                hashed(&folder, &chapter.sound, Some(2 * samples))?;
+                files.insert(chapter.sound.clone());
             }
             own.insert(voice, (name.clone(), video));
         }
         times.insert(video, own);
     }
     Ok(Mixed { folder, files, times })
+}
+
+/// Checks the file `name` of `folder`: the name is the SHA-256 of its bytes, and it has `size` bytes, or as many as the
+/// server reads into its memory. The code of the videos can write the name, so it is no path before the check.
+fn hashed(folder: &Path, name: &str, size: Option<u64>) -> Result<(), String> {
+    let wrong = |error: &dyn Display| format!("{name} is wrong: {error}");
+    if name.len() != 64 || !name.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')) {
+        return Err(wrong(&"it is not the name of a file of aula mix"));
+    }
+    let mut file = File::open(folder.join(name)).map_err(|error| wrong(&error))?;
+    let found = file.metadata().map_err(|error| wrong(&error))?.len();
+    if size.map_or(found > LARGEST, |size| found != size) {
+        return Err(wrong(&format!("it has {found} bytes")));
+    }
+    let mut hash = Sha256::new();
+    io::copy(&mut file, &mut hash).map_err(|error| wrong(&error))?;
+    if format!("{:x}", hash.finalize()) != name {
+        return Err(wrong(&"it is not the SHA-256 of the file"));
+    }
+    Ok(())
 }
 
 /// The asset cache of a build.
@@ -324,4 +341,29 @@ async fn end_of(mut from: pipe::Receiver) -> String {
     }
     let text = String::from_utf8_lossy(&end);
     format!("{}{}", if cut { "…" } else { "" }, text.trim())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_of_a_file_is_checked_before_it_is_a_path() {
+        let temp = tempfile::TempDir::new().unwrap();
+        let out = temp.path().join("out");
+        fs::create_dir(&out).unwrap();
+        let name = format!("{:x}", Sha256::digest(b"sound"));
+        fs::write(out.join(&name), b"sound").unwrap();
+        fs::write(temp.path().join(&name), b"sound").unwrap();
+        assert_eq!(hashed(&out, &name, Some(5)), Ok(()));
+        assert_eq!(hashed(&out, &name, None), Ok(()));
+        let absolute = temp.path().join(&name).display().to_string();
+        for path in [&absolute, &format!("../{name}"), "/dev/zero", &name.to_uppercase()] {
+            let error = hashed(&out, path, Some(5)).unwrap_err();
+            assert!(error.ends_with("it is not the name of a file of aula mix"), "{error}");
+        }
+        assert!(hashed(&out, &name, Some(6)).unwrap_err().ends_with("it has 5 bytes"));
+        fs::write(out.join(&name), b"other").unwrap();
+        assert!(hashed(&out, &name, Some(5)).unwrap_err().ends_with("the SHA-256 of the file"));
+    }
 }

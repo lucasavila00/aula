@@ -1,7 +1,10 @@
 //! The `music` interface: the music bed (crates/aula-stage/src/music.rs) as a resource. This file
 //! only converts types; the engine has all the logic.
 
+use std::cell::RefCell;
+
 use aula_contract::VideoTimes;
+use aula_stage::loader::{Plan, Request};
 use aula_stage::mix::{self, ChapterMix, Part, Sound};
 use aula_stage::music::{Bed, Chapter, Mix, Stem};
 use aula_stage::saved::{self, SavedSound};
@@ -10,7 +13,8 @@ use aula_stage::timeline::{CuePlace, sounds};
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::music::{
     BedMix, BedPick, ChapterMix as ChapterMixHandle, DrawnTimeline, Guest, GuestChapterMix,
-    GuestMusicBed, GuestSavedSound, MixPart, MixedFile, MusicBed, SavedSound as SavedSoundHandle,
+    GuestMusicBed, GuestSavedSound, LoadPlan, LoadRequest, MixPart, MixedFile, MusicBed,
+    SavedChapter, SoundPiece,
 };
 use crate::bindings::exports::aula::engine::site::PinnedFile;
 use crate::{Component, run};
@@ -21,8 +25,8 @@ pub(crate) struct MusicBedRes(Bed);
 /// The mixer of one chapter, and the place of the speech of each cue.
 pub(crate) struct ChapterMixRes(ChapterMix, Vec<CuePlace>);
 
-/// The final sound of a chapter in a file, for a player.
-pub(crate) struct SavedSoundRes(SavedSound);
+/// The final sound of a video in its files, for a player.
+pub(crate) struct SavedSoundRes(RefCell<SavedSound>);
 
 fn fail(message: String) -> Diagnostic {
     crate::convert::err_code(message, None, "music-error")
@@ -155,23 +159,50 @@ impl GuestChapterMix for ChapterMixRes {
 }
 
 impl GuestSavedSound for SavedSoundRes {
-    fn of(bytes: Vec<u8>, rate: u32) -> Result<SavedSoundHandle, Diagnostic> {
-        run(|| {
-            let sound = SavedSound::new(&bytes, rate).map_err(fail)?;
-            Ok(SavedSoundHandle::new(SavedSoundRes(sound)))
-        })
+    fn new(chapters: Vec<SavedChapter>) -> SavedSoundRes {
+        let chapter = |one: &SavedChapter| saved::Chapter { samples: one.samples, tail: one.tail };
+        let chapters: Vec<_> = chapters.iter().map(chapter).collect();
+        SavedSoundRes(RefCell::new(SavedSound::new(&chapters)))
     }
 
-    fn start(&self, speed: f64) -> Result<(), Diagnostic> {
-        run(|| self.0.start(speed).map_err(fail))
+    fn rate(&self, rate: u32) -> Result<(), Diagnostic> {
+        run(|| self.0.borrow_mut().rate(rate).map_err(fail))
     }
 
-    fn step(&self, seconds: f64) -> Result<bool, Diagnostic> {
-        run(|| self.0.step(seconds).map_err(fail))
+    fn speed(&self, speed: f64) -> Result<(), Diagnostic> {
+        run(|| self.0.borrow_mut().speed(speed).map_err(fail))
     }
 
-    fn finish(&self) -> Result<Vec<f32>, Diagnostic> {
-        run(|| self.0.finish().map_err(fail))
+    fn place(&self, at: f64) {
+        self.0.borrow_mut().place(at);
+    }
+
+    fn plan(&self) -> LoadPlan {
+        let Plan { stop, start } = self.0.borrow_mut().plan();
+        let request = |one: Request| LoadRequest {
+            id: one.id,
+            file: one.file,
+            first: one.first,
+            last: one.last,
+        };
+        LoadPlan { stop, start: start.into_iter().map(request).collect() }
+    }
+
+    fn put(&self, id: u32, bytes: Vec<u8>) -> Result<(), Diagnostic> {
+        run(|| self.0.borrow_mut().put(id, &bytes).map_err(fail))
+    }
+
+    fn loading(&self) -> bool {
+        self.0.borrow().loading()
+    }
+
+    fn make(&self) -> Option<SoundPiece> {
+        let saved::Piece { index, start, samples } = self.0.borrow_mut().make()?;
+        Some(SoundPiece { index, start, samples })
+    }
+
+    fn pieces(&self) -> Vec<u32> {
+        self.0.borrow().pieces()
     }
 }
 

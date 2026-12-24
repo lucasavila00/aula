@@ -12,7 +12,8 @@ The metadata of a build has the contract number (`CONTRACT`), and a host accepts
 | ---------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
 | The host         | The program that builds the repository and serves the site. aula-cloud is a host.                            |                                               |
 | The player       | The web app in `aula-npm/` of a built site. It plays the videos.                                             |                                               |
-| `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters. The times of a video give it to the player. | `0a7f…`                                       |
+| `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters. | `0a7f…`                                       |
+| The final sound  | The voice and the music of one chapter, mixed by the build. | |
 | `<site>`         | The URL of the root of a site. It ends with `/`.                                                             | `https://media.example.com/s/k3j…/`           |
 | `<id>`           | The id of a video.                                                                                           | `first-week`                                  |
 | The web app      | The pages of aula-cloud. The page of a video shows the full player in a frame.                               |                                               |
@@ -113,7 +114,7 @@ The CLI checks every requested hash. The field `cloud` of the voice in the [cata
 
 For the speech of a sentence, the CLI sends its UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The voice ID is URL-encoded, with its slash. The CLI sends each sentence of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its `plain`. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
 
-The CLI writes one speech to `out/<hash>` for each entry. A failed command or a missing output fails the build. The host must store and serve each speech unchanged. It can read the length of a speech from the start of the file:
+The CLI writes one speech to `out/<hash>` for each entry. A failed command or a missing output fails the build. The host must store each speech unchanged. It can read the length of a speech from the start of the file:
 
 | Bytes | What they are |
 | --- | --- |
@@ -122,18 +123,40 @@ The CLI writes one speech to `out/<hash>` for each entry. A failed command or a 
 | The clock | A [`SpeechClock`](../../crates/aula-contract/src/lib.rs), serde JSON. The samples are 24,000 a second |
 | The rest | The samples, mono, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is multiplied by 32,767 and rounded. A reader divides by 32,767 |
 
-#### The times of a video
+### The mix step
 
-After the narration step, the host makes one file for each video and each of its prebuilt voices: a [`VideoTimes`](../../crates/aula-contract/src/lib.rs), serde JSON. It has each sentence of the video, in order: the name of its speech, its samples and the start of each word.
+After the narration step, the host runs this command in the repository, with the CLI that made the site.
 
-```json
-{"sentences":[{"speech":"e17d8ff1…","samples":51234,"words":[0,4100,9800,14200]}]}
+```sh
+aula mix <speech> <out>
 ```
 
-- `site_times` of `crates/aula-contract` makes it from the clocks of the speech files. aula-cloud and `aula build --prebuilt` both call it.
-- The file has no pause: the viewer can change the pauses.
-- Its name is the SHA-256, in lowercase hexadecimal, of its bytes. The host stores and serves it as a speech, in the same folder.
-- `times` of a [`PrebuiltVideo`](../../crates/aula-contract/src/lib.rs) gives the name of the file for each prebuilt voice.
+| Argument | Meaning |
+| --- | --- |
+| `<speech>` | A folder with [the speech](#the-narration-step) of each sentence of the site by each prebuilt voice of its video: `<speech>/<hash>` |
+| `<out>` | The folder where the command writes the files below |
+
+The command runs the code of the videos, so it needs the same sandbox as `aula build`. It makes no speech: a speech that is not there stops it.
+
+| File | What it is |
+| --- | --- |
+| `<out>/mix.json` | A [`SiteMix`](../../crates/aula-contract/src/lib.rs), serde JSON: the name of the times of each video by each prebuilt voice |
+| `<out>/<name>`, times | [The times](#the-times-of-a-video) of one video by one voice |
+| `<out>/<name>`, sound | The final sound of one chapter by one voice: mono, 24,000 samples a second, signed 16-bit PCM, little-endian, with no header |
+
+A `<name>` is the SHA-256, in lowercase hexadecimal, of the bytes of the file. The code of the videos can change these files, so the host checks each name and each size before it reads the file, and then the SHA-256.
+
+#### The times of a video
+
+A [`VideoTimes`](../../crates/aula-contract/src/lib.rs), serde JSON, has each chapter of the video in order. The first one is the title card. For each chapter it gives:
+
+| What | Meaning |
+| --- | --- |
+| `sound` | The name of its final sound |
+| `timeline` | The final times of the chapter: its samples, and the start of each cue and word |
+| `tail` | The samples of the music that goes on into the next chapter |
+
+The file of a sound has the samples of the timeline, then the samples of the tail: `2 × (timeline.samples + tail)` bytes. A player adds the tail to the start of the next chapter.
 
 #### In a site of `aula build`
 
@@ -144,11 +167,10 @@ After the narration step, the host makes one file for each video and each of its
 | The sentences to speak | The same list: each sentence by each prebuilt voice of its video, one time for each hash. |
 | The voices | The computer speaks each one, so each must be a [live voice](voices.md#who-speaks-a-voice). |
 | The speech that the command keeps | The folder `aula-speech/` of its asset cache. The next build speaks only the new sentences. |
-| The speech of the site | `aula-speech/<hash>`, with the same bytes. The site has only the speech that its videos use. |
-| The times of each video | `aula-speech/<hash>`, as [a host has them](#the-times-of-a-video). |
-| The voices of each video | `prebuilt` of the data of each page: a `PrebuiltSite`, as in [the host data](#the-host-data-aula-hostjson). Its `speechFolder` is relative to the root of the site. |
+| The final sounds and the times of each video | `aula-mix/<name>`, as [`aula mix`](#the-mix-step) makes them. The site has no speech of a sentence. |
+| The voices of each video | `prebuilt` of the data of each page: a `PrebuiltSite`, as in [the host data](#the-host-data-aula-hostjson). Its `mixFolder` is relative to the root of the site. |
 
-The site is still a site of a static host: it has no `aula-host.json`. `--prebuilt` with `--json-metadata` is an error, because a host makes the speech of that site.
+The site is still a site of a static host: it has no `aula-host.json`. Its web host must answer [range requests](#range-requests). `--prebuilt` with `--json-metadata` is an error, because a host makes the sound of that site.
 
 ### The MP4
 
@@ -207,7 +229,7 @@ A player is [dynamic or prebuilt](../adr/64-a-player-is-dynamic-or-prebuilt.md).
 
 On a prebuilt page, a video with one prebuilt voice always plays with it, and the settings menu has no **Narrator** row.
 
-The player takes the name and the description of each voice from the catalogue of its site. On a prebuilt page, both players fetch [the times](#the-times-of-a-video) of the video by the chosen voice, and then the speech, from `speechFolder` followed by the name. The times give the names of the speech and the length of the video, so the seek bar is correct before any audio loads. A dynamic page starts with the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
+The player takes the name and the description of each voice from the catalogue of its site. On a prebuilt page, both players fetch [the times](#the-times-of-a-video) of the video by the chosen voice, and then the final sounds in parts, from `mixFolder` followed by the name. The times give the length of the video, so the seek bar is correct before any audio loads. The player changes the sound only to the sample rate of the device and to the speed. The settings have no pauses and no music mix. A dynamic page starts with the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
 
 The manifest of each video (`aula-bundle-<hash>.json`) says in `formulas` if its chapters and if its thumbnail draw a formula. A player loads MathJax (1.7 MB) only for a part that draws one.
 
@@ -254,7 +276,7 @@ A built video plays with the player that was built with it, and that player neve
 - A field or a message can be added. A reader ignores a field and a message that it does not know.
 - No field and no message is removed or gets another meaning.
 
-The rule is also for [what the player needs of its page](#what-the-player-needs-of-its-page). The form of [the stored speech](#the-narration-step) never changes: its name does not say its form, and players of different versions share it.
+The rule is also for [what the player needs of its page](#what-the-player-needs-of-its-page). The form of [the stored speech](#the-narration-step) never changes: its name does not say its form, and builds with different versions of aula share it.
 
 ### What the host serves
 
@@ -262,7 +284,21 @@ The rule is also for [what the player needs of its page](#what-the-player-needs-
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `<site><path>`                                            | Each file of `dist/`, at its path. A path that is empty or ends with `/` gives its `index.html`. |
 | `<site>aula-host.json`                                    | The host data (`HostData`).                                                                                      |
-| The `prebuilt.speechFolder` of the host data, then `<hash>` | The speech of one sentence, or [the times](#the-times-of-a-video) of one video by one voice. |
+| The `prebuilt.mixFolder` of the host data, then `<name>` | One final sound, or [the times](#the-times-of-a-video) of one video by one voice. |
+
+#### Range requests
+
+A prebuilt player loads a final sound in parts of at most 10 seconds ([ADR 06](../adr/06-player-buffer.md#a-prebuilt-player)). So a host of a prebuilt site, also a static one, must answer a range request for a final sound:
+
+| | |
+| --- | --- |
+| The request | `Range: bytes=<first>-<last>` |
+| The answer | `206`, with exactly these bytes |
+| For the lite player | The host also answers the `OPTIONS` request of the browser: `Access-Control-Allow-Origin: *` and `Access-Control-Allow-Headers: range` |
+
+With another answer, also `200` with the full file, the player shows an error that says so.
+
+#### The start of a video
 
 The host can add a start to the URL of the page of a video:
 
@@ -285,13 +321,13 @@ The web app of aula-cloud makes this start from the `?at=` of a [video link](pub
 | Full | The `allow` of its frame | `autoplay`, `fullscreen` and `screen-wake-lock`, each with `*` |
 | Lite | Its page, from [the package](#the-player-on-npm) | The card makes each `src` and `href` absolute, from the URL of the page. It puts [`aula-lite`](#the-lite-start-data-the-aula-lite-element) first in the head. |
 | Lite | Its frame | `sandbox="allow-scripts"`, on a `blob:` document |
-| Lite | The files of the site and of the player, and the sound | `Access-Control-Allow-Origin: *`: the origin of the frame is opaque |
+| Lite | The files of the site and of the player, and the final sounds | `Access-Control-Allow-Origin: *`: the origin of the frame is opaque |
 
 The page needs no special header: a prebuilt player needs no cross-origin isolation. A dynamic player needs it, and [a site of `aula build`](../../packages/aula-method/reference/site.md#cross-origin-isolation) gets it with a service worker.
 
 ### The host data: `aula-host.json`
 
-The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's prebuilt voices. The player requests each speech by the name that [the times](#the-times-of-a-video) give.
+The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's prebuilt voices. The player requests each final sound by the name that [the times](#the-times-of-a-video) give.
 
 The file is a [`HostData`](../../crates/aula-contract/src/lib.rs), serde JSON. Its `comment` says if the page around the player takes a comment. On aula-cloud, it is false with no sign-in.
 

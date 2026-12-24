@@ -37,6 +37,7 @@ import {
   type ModulesCapability,
   openBundle,
   paragraphsOf,
+  type SoundPiece,
   type StageCapability,
   thumbnailModule,
   thumbnailScene,
@@ -232,10 +233,12 @@ export function buildHost(
 
   /** The chapters that the page has of the current watch. */
   let sent: (BuiltChapter | undefined | null)[] = [];
+  /** The pieces of a final sound that the page has. */
+  let sentPieces: ReadonlySet<SoundPiece> = new Set();
   /** The states that go to the page, in their order: each waits for the engine, which writes the
    * text of its errors. */
   let posting = Promise.resolve();
-  const postState = (watch: number, { chapters, ...state }: BuildState): void => {
+  const postState = (watch: number, { chapters, pieces, ...state }: BuildState): void => {
     const changed: [number, ChapterMessage | undefined | null][] = [];
     const transfer: Transferable[] = [];
     chapters.forEach((chapter, index) => {
@@ -261,6 +264,13 @@ export function buildHost(
       changed.push([index, { ...rest, scene: bytes, sound: samples }]);
     });
     sent = chapters;
+    const heard = pieces?.map((piece) => {
+      if (sentPieces.has(piece)) return piece.index;
+      const samples = piece.samples.slice();
+      transfer.push(samples.buffer);
+      return { ...piece, samples };
+    });
+    sentPieces = new Set(pieces);
     // `state` is already without `chapters` (destructured above). Omit `warnings` too: the page
     // does not show them; `aula check` and `aula preview` print them.
     const texts = () => ({
@@ -280,7 +290,10 @@ export function buildHost(
       markdown: state.markdown,
     });
     posting = posting.then(() => {
-      post({ kind: "state", watch, state: texts(), count: chapters.length, chapters: changed }, transfer);
+      post(
+        { kind: "state", watch, state: texts(), count: chapters.length, pieces: heard, chapters: changed },
+        transfer,
+      );
     });
   };
 
@@ -288,6 +301,7 @@ export function buildHost(
     switch (message.kind) {
       case "watch":
         sent = [];
+        sentPieces = new Set();
         built.build.watch(message.name, {
           changed: (state) => {
             postState(message.watch, state);

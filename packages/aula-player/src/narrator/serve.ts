@@ -10,7 +10,7 @@
 
 import type { NarrationLanguage } from "@beff/aula";
 import type { Sentence, SentenceSpeech } from "aula-engine";
-import { PoolFailure } from "aula-project";
+import { PoolFailure, type ReadRequest } from "aula-project";
 
 import type { NarratorAnswer, NarratorProgress, NarratorRequest } from "./protocol.ts";
 
@@ -18,8 +18,8 @@ import type { NarratorAnswer, NarratorProgress, NarratorRequest } from "./protoc
 export interface PageVoice {
   /** The speech of `sentence`, from a task on the pool. */
   speak(sentence: Sentence, language: NarrationLanguage, voice: string, signal: AbortSignal): Promise<SentenceSpeech>;
-  /** The bytes of the final sound of a prebuilt voice with the name `hash`, from the host of the page. */
-  read(hash: string): Promise<Uint8Array<ArrayBuffer>>;
+  /** Reads a part of a final sound of a prebuilt voice from the host of the page: `take` gets its bytes as they come. */
+  read(request: ReadRequest, signal: AbortSignal, take: (bytes: Uint8Array<ArrayBuffer>) => void): Promise<void>;
   /** The bytes of the file of the times of the video `video` by the prebuilt voice `voice`, from the host of the
    * page. */
   times(video: string, voice: string): Promise<Uint8Array<ArrayBuffer>>;
@@ -39,6 +39,10 @@ export function serveNarrator(port: MessagePort, voice: PageVoice, progress: (re
   const pending = new Map<number, { voice: string; stop: AbortController }>();
   port.addEventListener("message", (event: MessageEvent<NarratorRequest>) => {
     const request = event.data;
+    if (request.kind === "stop") {
+      pending.get(request.id)?.stop.abort();
+      return;
+    }
     const { id, voice: spoken } = request;
     // The times are no speech: the splash waits for the first speech.
     const opening = first && request.kind !== "times";
@@ -49,8 +53,13 @@ export function serveNarrator(port: MessagePort, voice: PageVoice, progress: (re
     pending.set(id, { voice: spoken, stop });
     const answer = async (): Promise<void> => {
       try {
-        if (request.kind !== "speak") {
-          const bytes = await (request.kind === "read" ? voice.read(request.hash) : voice.times(request.video, spoken));
+        if (request.kind === "read") {
+          await voice.read(request, stop.signal, (bytes) => {
+            post({ kind: "part", id, bytes }, [bytes.buffer]);
+          });
+          if (!stop.signal.aborted) post({ kind: "end", id }, []);
+        } else if (request.kind === "times") {
+          const bytes = await voice.times(request.video, spoken);
           post({ kind: "bytes", id, bytes }, [bytes.buffer]);
         } else {
           const speech = await voice.speak(request.sentence, request.language, spoken, stop.signal);

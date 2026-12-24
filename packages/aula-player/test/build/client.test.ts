@@ -49,7 +49,7 @@ function setup() {
       paragraphs: [],
       markdown: "",
     };
-    const data: FromBuild = { kind: "state", watch: 1, state, count: 1, chapters };
+    const data: FromBuild = { kind: "state", watch: 1, state, count: 1, pieces: null, chapters };
     for (const listener of listeners) listener({ data });
     for (let i = 0; i < 20; i++) await Promise.resolve();
     return states.at(-1);

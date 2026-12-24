@@ -25,6 +25,8 @@
 // (worklet.ts, through feed.ts), which plays it at the chapter's start. The audio of a chapter
 // that is not the last is 1 second longer than the chapter (the crossfade of the music into the
 // next chapter): the worklet adds it under the start of the next chapter.
+// With a prebuilt voice, a chapter has no audio: the build gives pieces of the final sound (`BuildState.pieces`), and
+// the worklet gets them in the same way.
 //
 // A clip of an `embed` item plays over the picture of its chapter, while the position is in the
 // clip's time (the silence of the cue sound, where the wait of the narration is). The player
@@ -124,6 +126,8 @@ import {
   type PlayedVideo,
   readyEnd,
   readyParts,
+  type SoundPiece,
+  soundParts,
   type Span,
   type TimelineChapter,
 } from "aula-project";
@@ -143,7 +147,7 @@ import type {
   ThreadCapability,
 } from "./capabilities.ts";
 import { getBuildClientMemoized } from "./build/page-build.ts";
-import { feed } from "./feed.ts";
+import { chapterSounds, feed } from "./feed.ts";
 import type { VoiceLoad } from "./narrator/voice-load.ts";
 import {
   awake,
@@ -323,6 +327,8 @@ interface Video {
   video: PlayedVideo;
   /** The build's `soundStarts`: the sample of the sound where each chapter starts. */
   soundStarts: number[];
+  /** The build's `pieces`: the final sound of a prebuilt voice around the position. */
+  pieces: SoundPiece[] | null | undefined;
   chapters: TimelineChapter[];
   duration: number;
   loaded: (Loaded | undefined | null)[];
@@ -356,11 +362,14 @@ interface Video {
  * its pick of a voice or the speed: until the build's state has the picked voice and the speed
  * `speed`, no part is ready. */
 const refresh = (current: Video, speed: number): void => {
-  current.parts = readyParts(
+  const { pieces } = current;
+  const parts = readyParts(
     current.video,
-    current.loaded.map((loaded) => loaded?.source),
+    // The sound of a prebuilt voice is not in its chapters.
+    current.loaded.map((loaded) => loaded && { ...loaded.source, sound: pieces ?? loaded.source.sound }),
     current.expected != null || current.speed !== speed,
   );
+  current.parts = pieces == null ? parts : soundParts(parts, pieces);
 };
 
 /** The controls of the player. */
@@ -453,7 +462,7 @@ function waitAt(current: Video, from: number, voice: VoiceLoad | null | undefine
     if (speech && speech.done < speech.total) return { kind: "speak", chapter: block.chapter, ...speech };
     return { kind: "draw", chapter: block.chapter };
   }
-  if (!loaded.source.sound) return { kind: "sound", chapter: block.chapter };
+  if (current.pieces != null || !loaded.source.sound) return { kind: "sound", chapter: block.chapter };
   return { kind: "speech", ...needed(current, from) };
 }
 
@@ -520,13 +529,15 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
   /** Sends the audio of the build and the limit (the end of the ready part from the position). */
   const sync = (current: Video): void => {
     const from = position();
-    sound.sync(
-      current.soundStarts,
-      current.loaded.map((loaded) => loaded?.source),
-      current.speed ?? speed,
-      from,
-      readyAt(current, from),
-    );
+    const sounds =
+      current.pieces == null
+        ? chapterSounds(
+            current.soundStarts,
+            current.loaded.map((loaded) => loaded?.source),
+            capabilities.audio.rate(),
+          )
+        : new Map(current.pieces.map((piece) => [piece.index, piece]));
+    sound.sync(sounds, current.speed ?? speed, from, readyAt(current, from));
   };
 
   /** Plays the sound from video second `at`. */
@@ -718,6 +729,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     current.duration = build.duration;
     current.video = build.video;
     current.soundStarts = build.soundStarts;
+    current.pieces = build.pieces;
     current.stems = build.stems;
     current.voice = build.voice;
     current.speed = build.speed;
@@ -775,6 +787,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
         start,
         video: { sampleRate: 1, end: { sample: 0, seconds: 0 }, chapters: [], outlines: new Int32Array() },
         soundStarts: [],
+        pieces: null,
         chapters: [],
         duration: 0,
         loaded: [],

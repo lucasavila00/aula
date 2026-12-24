@@ -45,6 +45,21 @@ pub struct Stretch {
     step: usize,
 }
 
+/// The samples of the input from sample `origin` on, which a block reads.
+#[derive(Clone, Copy)]
+struct Window<'a> {
+    samples: &'a [f32],
+    origin: isize,
+}
+
+impl<'a> Window<'a> {
+    /// The `count` samples from sample `from` of the input.
+    fn at(&self, from: isize, count: usize) -> &'a [f32] {
+        let from = (from - self.origin) as usize;
+        &self.samples[from..from + count]
+    }
+}
+
 /// A stretch in progress: the center of each frame that it placed, and the output of the blocks
 /// that it made.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -69,6 +84,11 @@ impl Stretch {
             tolerance: clock.samples(TOLERANCE) as usize,
             step: ((clock.rate / COARSE_RATE).round() as usize).max(1),
         })
+    }
+
+    /// The speed.
+    pub fn speed(&self) -> f64 {
+        self.speed
     }
 
     /// True at speed 1: the output is the input.
@@ -131,24 +151,65 @@ impl Stretch {
             if b >= blocks {
                 break;
             }
-            let center = progress.centers[b];
-            let next = self.search(padded, center, self.nominal(b + 1));
-            let from = &padded[self.at(center)..self.at(center) + self.hop];
-            let to = &padded[self.at(next - self.hop as isize)..self.at(next)];
-            let alike = correlation(from, to);
-            let hop = self.hop as f32;
-            for n in 0..self.hop {
-                let t = n as f32 / hop;
-                let (a, b) = (1.0 - t, t);
-                // Two sounds that are alike add as amplitudes, and two that are not as powers:
-                // the gain keeps the level of both through the cross-fade.
-                let gain = 1.0 / (a * a + b * b + 2.0 * alike * a * b).sqrt();
-                progress.out.push((from[n] * a + to[n] * b) * gain);
-            }
+            let window = Window { samples: padded, origin: -(self.front() as isize) };
+            let next = self.block(window, progress.centers[b], b, &mut progress.out);
             progress.centers.push(next);
             made += self.hop;
         }
         made
+    }
+
+    /// Adds block `b` to `out`, from the frame at `center`: the center of the next frame.
+    fn block(&self, window: Window, center: isize, b: usize, out: &mut Vec<f32>) -> isize {
+        let next = self.search(window, center, self.nominal(b + 1));
+        let from = window.at(center, self.hop);
+        let to = window.at(next - self.hop as isize, self.hop);
+        let alike = correlation(from, to);
+        let hop = self.hop as f32;
+        for n in 0..self.hop {
+            let t = n as f32 / hop;
+            let (a, b) = (1.0 - t, t);
+            // Two sounds that are alike add as amplitudes, and two that are not as powers:
+            // the gain keeps the level of both through the cross-fade.
+            let gain = 1.0 / (a * a + b * b + 2.0 * alike * a * b).sqrt();
+            out.push((from[n] * a + to[n] * b) * gain);
+        }
+        next
+    }
+
+    /// The samples of `blocks` blocks of the output.
+    pub fn span(&self, blocks: usize) -> usize {
+        blocks * self.hop
+    }
+
+    /// The center of the frame of block `b` in a stretch that starts there.
+    pub fn center(&self, b: usize) -> isize {
+        self.nominal(b)
+    }
+
+    /// The samples of the input that `count` blocks from block `first` read, when the frame of the first one is at
+    /// `center`: from the first number to before the second one. They can be out of the input.
+    pub fn reads(&self, first: usize, count: usize, center: isize) -> (isize, isize) {
+        let around = (self.tolerance + self.hop) as isize;
+        let end = self.nominal(first + count) + around;
+        (center.min(self.nominal(first + 1) - around), end.max(center + self.hop as isize))
+    }
+
+    /// The output of `count` blocks from block `first`, whose frame is at `center`, and the center of the frame of the
+    /// block after them. `input` has the samples of [`Stretch::reads`]. A stretch in such parts has the same bits as
+    /// [`Stretch::run`].
+    pub fn part(
+        &self,
+        input: &[f32],
+        first: usize,
+        count: usize,
+        center: isize,
+    ) -> (Vec<f32>, isize) {
+        let window = Window { samples: input, origin: self.reads(first, count, center).0 };
+        let mut out = Vec::with_capacity(self.span(count));
+        let after = (first..first + count)
+            .fold(center, |center, b| self.block(window, center, b, &mut out));
+        (out, after)
     }
 
     /// The output of a stretch that is done: the stretch of `input`.
@@ -174,16 +235,11 @@ impl Stretch {
         progress.out.truncate(first * self.hop);
     }
 
-    /// The index in the padded input of input sample `n`.
-    fn at(&self, n: isize) -> usize {
-        (n + self.front() as isize) as usize
-    }
-
     /// How much the frame that starts at input sample `start` is like `natural` (the samples after
     /// the frame before), over every `stride`-th sample: their correlation over the root of its
     /// energy. 0 for a frame of silence.
-    fn score(&self, padded: &[f32], natural: &[f32], start: isize, stride: usize) -> f32 {
-        let frame = &padded[self.at(start)..self.at(start) + self.hop];
+    fn score(&self, window: Window, natural: &[f32], start: isize, stride: usize) -> f32 {
+        let frame = window.at(start, self.hop);
         let mut dot = 0.0f32;
         let mut energy = 0.0f32;
         for n in (0..self.hop).step_by(stride) {
@@ -196,13 +252,13 @@ impl Stretch {
     /// The center of the frame after the frame at `center`: the place within the tolerance of
     /// `nominal` that is most like the natural continuation. The nominal place on a tie, then the
     /// place nearest to it.
-    fn search(&self, padded: &[f32], center: isize, nominal: isize) -> isize {
-        let natural = &padded[self.at(center)..self.at(center) + self.hop];
+    fn search(&self, window: Window, center: isize, nominal: isize) -> isize {
+        let natural = window.at(center, self.hop);
         let hop = self.hop as isize;
         let tolerance = self.tolerance as isize;
         let step = self.step as isize;
         let score = |delta: isize, stride: usize| {
-            self.score(padded, natural, nominal + delta - hop, stride)
+            self.score(window, natural, nominal + delta - hop, stride)
         };
         // Coarse: each `step` samples, over each `step`-th sample.
         let mut best = 0isize;

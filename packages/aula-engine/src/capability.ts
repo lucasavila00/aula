@@ -33,6 +33,8 @@ export type Http = (
         readonly headers?: Record<string, string> | null | undefined;
         readonly method?: "GET" | "POST" | "PUT" | null | undefined;
         readonly body?: Uint8Array<ArrayBuffer> | string | null | undefined;
+        /** Stops the request. */
+        readonly signal?: AbortSignal | null | undefined;
       }
     | null
     | undefined,
