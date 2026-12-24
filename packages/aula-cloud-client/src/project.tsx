@@ -4,7 +4,7 @@ import type { Capabilities } from "@beff/diy";
 import { DropdownMenu } from "@cloudflare/kumo";
 import { Link } from "aula-inertia/react";
 import { Playlist, type PlaylistStrings } from "aula-ui/playlist";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import type { ProjectCounts as Counts, ProjectRow, TopBarData, Visibility } from "./generated/contract.ts";
 import { countLine, plural } from "./page-texts.ts";
@@ -200,25 +200,24 @@ export function PlaylistRows({
   );
 }
 
-/** The panel of a project on the home page: a header with its name, its counts, the link of its
- * drafts and its menu, then its playlists. */
-export function ProjectPanel({
+/** A project on a home page: its name, which is the link of its page, and its counts. Then what a signed-in person has
+ * at the right, and the playlists. */
+export function ProjectBox({
   capabilities,
-  app,
-  level,
   codeMode,
-  openDrafts,
-  visibility,
-  ...project
-}: ProjectRow & {
-  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
-  /** The origin of the app. */
-  readonly app: string;
-  /** The level of the signed-in person. */
-  readonly level: TopBarData["level"];
+  project: { address, name, kind, series },
+  actions,
+  children,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
+  readonly project: Pick<ProjectRow, "address" | "name" | "kind"> & {
+    readonly series: readonly { readonly videos: readonly unknown[] }[];
+  };
+  readonly actions?: ReactNode | null | undefined;
+  /** The rows of the playlists. */
+  readonly children: ReactNode;
 }) {
-  const { address, name, kind, series } = project;
   const counts = {
     playlists: kind === "video" ? null : series.length,
     videos: series.flatMap((one) => one.videos).length,
@@ -239,21 +238,51 @@ export function ProjectPanel({
           </h2>
           <ProjectCounts codeMode={codeMode} address={address} counts={counts} />
         </div>
-        <DraftsLink capabilities={capabilities} address={address} openDrafts={openDrafts} />
-        <ProjectMenu
-          capabilities={capabilities}
-          app={app}
-          level={level}
-          address={address}
-          name={name}
-          visibility={visibility}
-        />
+        {actions}
       </div>
-      {series.length > 0 && (
-        <div className="border-t border-kumo-interact">
-          <PlaylistRows capabilities={capabilities} codeMode={codeMode} {...project} headingLevel={3} />
-        </div>
-      )}
+      {series.length > 0 && <div className="border-t border-kumo-interact">{children}</div>}
     </div>
+  );
+}
+
+/** The panel of a project on the home page of a signed-in person: the link of its drafts, its menu and its playlists. */
+export function ProjectPanel({
+  capabilities,
+  app,
+  level,
+  codeMode,
+  openDrafts,
+  visibility,
+  ...project
+}: ProjectRow & {
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
+  /** The origin of the app. */
+  readonly app: string;
+  /** The level of the signed-in person. */
+  readonly level: TopBarData["level"];
+  readonly codeMode: boolean;
+}) {
+  const { address, name } = project;
+  return (
+    <ProjectBox
+      capabilities={capabilities}
+      codeMode={codeMode}
+      project={project}
+      actions={
+        <>
+          <DraftsLink capabilities={capabilities} address={address} openDrafts={openDrafts} />
+          <ProjectMenu
+            capabilities={capabilities}
+            app={app}
+            level={level}
+            address={address}
+            name={name}
+            visibility={visibility}
+          />
+        </>
+      }
+    >
+      <PlaylistRows capabilities={capabilities} codeMode={codeMode} {...project} headingLevel={3} />
+    </ProjectBox>
   );
 }

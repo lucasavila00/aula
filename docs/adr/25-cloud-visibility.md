@@ -17,7 +17,14 @@ The [media origin](../../crates/aula-cloud-server/src/media.rs) serves player pa
 
 ## With no sign-in
 
-A person with no sign-in opens the home page `<app>/` and what a [public project](#a-public-project) opens. The home page has a sentence about aula-cloud and **Sign in**. The server does not read the projects for it, so it is the same page for an empty install, for private projects and for public ones.
+A person with no sign-in opens the home page `<app>/` and what a [public project](#a-public-project) opens. The home page is one of two:
+
+| The install has | The home page |
+| --- | --- |
+| A [listed project](#what-a-listed-project-opens) with a published video | These projects, with their playlists and videos. A search engine can find the page. |
+| No such project | A sentence about aula-cloud, and **Sign in**. It is the same page for an empty install, for private projects and for unlisted ones, and it has `X-Robots-Tag: noindex`. |
+
+The list is [in pages](52-a-long-list-is-in-pages.md). The action that shows another page is the only one that needs no sign-in. It only reads, and with no project to show it gives the sign-in.
 
 ## A public project
 
@@ -27,7 +34,7 @@ A person with no sign-in opens the home page `<app>/` and what a [public project
 | --- | --- |
 | **Private** | Only people who sign in |
 | **Public, unlisted** | Anyone with the link of a published video, with no sign-in. Nothing lists the videos. |
-| **Public, listed** | Anyone, with no sign-in. The page of the project and of each playlist list the published videos, and a search engine can find them. |
+| **Public, listed** | Anyone, with no sign-in. The home page, the page of the project and of each playlist list the published videos, and a search engine can find them. |
 
 No MCP tool changes it: an agent cannot open data to anyone. The server asks its database with each request, so a change works at the next one.
 

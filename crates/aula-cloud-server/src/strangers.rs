@@ -6,7 +6,8 @@
 //!
 //! | URL | What decides |
 //! | --- | --- |
-//! | `<app>/` | Nothing: the page is the same for each install, and never reads the projects |
+//! | `<app>/` | [`Server::listed_projects`]. With none, the page is the same for each install. |
+//! | The action `/actions/projects/show`, the only one | [`Server::listed_projects`]: it shows another page of them |
 //! | `<app>/v/<key>` | [`Server::opens`] |
 //! | `<media>/v/<key>/<site id>/<path>` | [`Server::opens_file`], which first asks [`Server::opens`] |
 //! | `<app>/projects/<address>`, `<app>/projects/<address>/playlists/<playlist>` | [`Server::listed`] |
@@ -21,7 +22,7 @@
 use std::collections::HashMap;
 use std::io::BufReader;
 
-use aula_cloud_contract::Visibility;
+use aula_cloud_contract::{SHOW_PROJECTS, Visibility};
 use aula_contract::{BuildVideo, HOST_FILE, MIX_FOLDER, PLAYER_FOLDER, VideoTimes};
 use percent_encoding::percent_decode_str;
 use sqlx::SqliteConnection;
@@ -117,11 +118,32 @@ impl Server {
         Ok(self.open_project(project)?)
     }
 
+    /// The projects that the home page of a stranger shows: those that are listed, are not archived and have a
+    /// published video. They are in the order of their main addresses.
+    pub async fn listed_projects(&self) -> Result<Vec<Project>, Failure> {
+        let mut listed = Vec::new();
+        for row in self.projects().await? {
+            if row.visibility != Visibility::PublicListed {
+                continue;
+            }
+            let Some(project) = self.open_project(row)? else { continue };
+            let Some((_, files)) = self.published(&project).await? else { continue };
+            let mut videos = files.site.series.iter().flat_map(|series| &series.videos);
+            if videos.any(|id| files.video(id).is_some()) {
+                listed.push(project);
+            }
+        }
+        Ok(listed)
+    }
+
     /// Whether a stranger can ask for `path` of the app. A page then decides again what it shows: with
     /// [`Self::opens`] for `/v/<key>`, and with [`Self::listed`] for a page of a project.
     pub async fn opens_page(&self, path: &str) -> Result<bool, Failure> {
         if path == "/" || path.starts_with(LINKS) {
             return Ok(true);
+        }
+        if path == SHOW_PROJECTS.path() {
+            return Ok(!self.listed_projects().await?.is_empty());
         }
         let parts: Vec<_> = path.split('/').collect();
         let (address, still) = match parts[..] {
@@ -141,12 +163,9 @@ impl Server {
         }))
     }
 
-    /// Whether a search engine can list the page at `path`: not the home page, and not the page of a key, but for a
-    /// video of a listed project.
+    /// Whether a search engine can list the page at `path`: not the page of a key, but for a video of a listed
+    /// project. The home page with no project to show says it itself.
     pub async fn finds(&self, path: &str) -> Result<bool, Failure> {
-        if path == "/" {
-            return Ok(false);
-        }
         let Some(key) = path.strip_prefix(LINKS) else { return Ok(true) };
         let opened = self.opens(key).await?;
         Ok(opened.is_some_and(|opened| opened.project.visibility == Visibility::PublicListed))

@@ -3568,7 +3568,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const shareProject = page.getByRole("dialog", { name: /^Share / });
     await expect(shareProject).toContainText("Public: anyone can find it");
     await expect(shareProject).toContainText(`${APP}/projects/finance`);
-    await stranger.page.goto(`${APP}/projects/finance`);
+    await stranger.page.goto(`${APP}/`);
+    const panel = stranger.page.getByRole("listitem", { name: `Project ${name}`, exact: true });
+    await expect(stranger.page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+    await panel.locator(`a[href="${link}"]`).first().click();
+    await expect(stranger.page).toHaveURL(`${APP}${link}`);
+    await plays(stranger.page);
+    await stranger.page.goto(`${APP}/`);
+    await panel.getByRole("link", { name, exact: true }).click();
+    await expect(stranger.page).toHaveURL(`${APP}/projects/finance`);
     await expect(stranger.page.getByRole("heading", { level: 1, name })).toBeVisible();
     await expect(stranger.page).toHaveTitle(name);
     await expect(stranger.page.getByRole("button", { name: /^More about / })).toHaveCount(0);
