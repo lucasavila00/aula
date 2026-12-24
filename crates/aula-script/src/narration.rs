@@ -77,27 +77,20 @@ impl Default for Pauses {
 }
 
 impl Line {
-    fn new(
-        text: String,
-        words: Vec<String>,
-        kind: Kind,
-        place: Option<String>,
-        pauses: Pauses,
-    ) -> Line {
-        let pause = match kind {
-            Kind::Title => TITLE_PAUSE,
-            Kind::Heading => HEADING_PAUSE,
-            Kind::Paragraph => pauses.paragraphs,
-        };
+    /// The cue with no pauses: [`pace`] sets them.
+    fn new(text: String, words: Vec<String>, kind: Kind, place: Option<String>) -> Line {
         let sentences = crate::sentences::sentence_starts(&aula_stage::words(&text));
-        Line { text, words, kind, place, pause, sentences, sentence_pause: pauses.sentences }
+        Line { text, words, kind, place, pause: 0.0, sentences, sentence_pause: 0.0 }
     }
 
     /// A cue that is spoken as it is written.
     #[cfg(test)]
     fn plain(text: String, kind: Kind, place: Option<String>) -> Line {
         let words = aula_stage::words(&text).into_iter().map(str::to_string).collect();
-        Line::new(text, words, kind, place, Pauses::default())
+        let mut line = [Line::new(text, words, kind, place)];
+        set_pauses(&mut line, Pauses::default());
+        let [line] = line;
+        line
     }
 }
 
@@ -130,30 +123,44 @@ pub fn script(
     let card = |text: &str, spoken: &str, kind, place| {
         let (text, spoken) = with_stop(text, spoken);
         let words = aula_stage::words(&spoken).into_iter().map(str::to_string).collect();
-        Line::new(text, words, kind, place, pauses)
+        Line::new(text, words, kind, place)
     };
     let mut chapters = vec![vec![card(title, title_spoken, Kind::Title, None)]];
     for t in texts {
         let place = |p: &Option<aula_stage::Place>| p.as_ref().map(ToString::to_string);
         let mut lines = vec![card(&t.heading, &t.heading_spoken, Kind::Heading, place(&t.place))];
         for p in &t.paragraphs {
-            lines.push(Line::new(
-                p.text(),
-                p.spoken_words(),
-                Kind::Paragraph,
-                place(&p.place),
-                pauses,
-            ));
+            lines.push(Line::new(p.text(), p.spoken_words(), Kind::Paragraph, place(&p.place)));
         }
         chapters.push(lines);
     }
-    for last in chapters.iter_mut().filter_map(|c| c.last_mut()) {
-        last.pause = last.pause.max(CHAPTER_GAP);
+    pace(&mut chapters, pauses);
+    chapters
+}
+
+/// Sets the pauses of each cue of the script `chapters` from the pauses `pauses` of the theme or of the viewer.
+pub fn pace(chapters: &mut [Vec<Line>], pauses: Pauses) {
+    for lines in chapters.iter_mut() {
+        set_pauses(lines, pauses);
+        if let Some(last) = lines.last_mut() {
+            last.pause = last.pause.max(CHAPTER_GAP);
+        }
     }
     if let Some(last) = chapters.last_mut().and_then(|c| c.last_mut()) {
         last.pause = 0.0;
     }
-    chapters
+}
+
+/// Sets the pauses of each of `lines`, as if a cue came after it in its chapter.
+fn set_pauses(lines: &mut [Line], pauses: Pauses) {
+    for line in lines {
+        line.pause = match line.kind {
+            Kind::Title => TITLE_PAUSE,
+            Kind::Heading => HEADING_PAUSE,
+            Kind::Paragraph => pauses.paragraphs,
+        };
+        line.sentence_pause = pauses.sentences;
+    }
 }
 
 /// What the narrator spoke for one cue: the length of the speech and the start of each word, in

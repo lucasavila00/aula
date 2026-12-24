@@ -9,7 +9,9 @@
 //! | Record | Who writes it | Who reads it |
 //! | --- | --- | --- |
 //! | `BuildMetadata`, with its `Snapshot` | `aula build --json-metadata` | The host |
+//! | `VideoScript`, in the bundle of a video | `aula build` | The player |
 //! | `MissingSpeech` | The host | `aula narrate` |
+//! | `VideoTimes`, with the speech of a video | The host, or `aula build --pre-narrate` | The player |
 //! | `HostData` | The host | The player |
 //! | `LiteStart` | The host | The lite player |
 //! | `PlayerMessage` | The player in a frame | The page of the host |
@@ -25,6 +27,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt;
+use std::io::{self, Read};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
@@ -41,7 +44,8 @@ pub const CONTRACT: u64 = 1;
 pub const HOST_FILE: &str = "aula-host.json";
 /// The folder of the player in a site. A path in it is of the player, and no path of a video is in it.
 pub const PLAYER_FOLDER: &str = "aula-npm/";
-/// The folder of the speech in a site: the name of a file is the hash of its sentence.
+/// The folder of the speech in a site. A file is the speech of a sentence, with the name [`speech_hash`], or the
+/// times of a video by a voice, with the name [`VideoTimes::file`].
 pub const SPEECH_FOLDER: &str = "aula-speech/";
 /// The first bytes of the stored speech of a sentence. After them:
 ///
@@ -52,12 +56,97 @@ pub const SPEECH_FOLDER: &str = "aula-speech/";
 pub const SPEECH_START: &[u8; 8] = b"aulaspk1";
 
 /// The clock of a stored speech ([`SPEECH_START`]).
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpeechClock {
     /// The number of its samples.
     pub samples: u32,
     /// The sample where each word of its sentence starts: one for each of `SpokenSentence::words`.
     pub words: Vec<u32>,
+}
+
+impl SpeechClock {
+    /// The clock at the start of the stored speech `file`. After it, `file` is at the samples.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be read, or it is not a stored speech.
+    pub fn read(file: &mut impl Read) -> io::Result<Self> {
+        let mut head = [0; 12];
+        file.read_exact(&mut head)?;
+        let size = head.strip_prefix(SPEECH_START).and_then(|size| size.try_into().ok());
+        let size =
+            size.ok_or_else(|| io::Error::other("the file is not the speech of a sentence"))?;
+        let mut clock = Vec::new();
+        file.take(u32::from_le_bytes(size).into()).read_to_end(&mut clock)?;
+        Ok(serde_json::from_slice(&clock)?)
+    }
+}
+
+/// The finished narration script of a video: a file of its bundle. The player speaks and shows this text. It never
+/// makes the text again from the chapters, because the readings of the words need the G2P.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct VideoScript {
+    /// The cues of each chapter. The first chapter is the title card.
+    pub chapters: Vec<Vec<VideoCue>>,
+}
+
+/// A cue of a [`VideoScript`]. It has no pause: the viewer can change the pauses.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct VideoCue {
+    /// What it is.
+    pub kind: CueKind,
+    /// Its text as written.
+    pub text: String,
+    /// The words to speak: one for each word of `text`. A word with a reading is `[word](/phonemes/)`.
+    pub words: Vec<String>,
+    /// Each word of `words` for a voice that reads text.
+    pub plain: Vec<String>,
+    /// The number of the first word of each sentence. The first word is 0.
+    pub sentences: Vec<u32>,
+}
+
+/// What a cue is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum CueKind {
+    /// The title of the video.
+    Title,
+    /// The heading of a chapter.
+    Heading,
+    /// A paragraph of a chapter.
+    Paragraph,
+}
+
+/// The times of the speech of a video by one voice, from the files of the speech. The player knows from them the
+/// length of the video and the name of each speech before it loads a speech.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct VideoTimes {
+    /// Each sentence of the video, in order: those of the cues of its [`VideoScript`].
+    pub sentences: Vec<SentenceTimes>,
+}
+
+/// The times of the speech of one sentence. There are 24,000 samples in a second.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SentenceTimes {
+    /// The name of the speech ([`speech_hash`]).
+    pub speech: String,
+    /// The number of its samples.
+    pub samples: u32,
+    /// The sample where each word starts.
+    pub words: Vec<u32>,
+}
+
+impl VideoTimes {
+    /// The name of the file of these times in [`SPEECH_FOLDER`], and its text. The name is the SHA-256 of the text,
+    /// in lowercase hex.
+    ///
+    /// # Panics
+    ///
+    /// Never: the times are always JSON.
+    pub fn file(&self) -> (String, String) {
+        let text = serde_json::to_string(self).expect("the times are JSON");
+        (format!("{:x}", Sha256::digest(&text)), text)
+    }
 }
 
 /// The metadata file of `aula build --json-metadata`.
@@ -341,11 +430,51 @@ pub fn site_speech<'a>(
     Ok(speech)
 }
 
+/// The times of the speech of a site: for each video, by its id, the times of each of its pre-narrators, by its id.
+/// `clock` gives the clock of the speech of a name. The other arguments are those of [`site_speech`].
+///
+/// # Errors
+///
+/// Those of [`site_speech`], and those of `clock`.
+pub fn site_times<'a>(
+    language: SpeechLanguage,
+    cache_numbers: &BTreeMap<String, u32>,
+    pre_narrators: &BTreeMap<&str, &[String]>,
+    cues: impl IntoIterator<Item = (&'a str, &'a [SpokenSentence])>,
+    mut clock: impl FnMut(&str) -> Result<SpeechClock, String>,
+) -> Result<BTreeMap<String, BTreeMap<String, VideoTimes>>, String> {
+    let mut times: BTreeMap<String, BTreeMap<String, VideoTimes>> = BTreeMap::new();
+    for (video, sentences) in cues {
+        let voices = pre_narrators.get(video).ok_or_else(|| format!("invalid cue of {video}"))?;
+        let video = times.entry(video.to_owned()).or_default();
+        for voice in *voices {
+            let own =
+                video.entry(voice.clone()).or_insert_with(|| VideoTimes { sentences: Vec::new() });
+            for sentence in sentences {
+                let speech = MissingSpeech::of(language, cache_numbers, voice, sentence)
+                    .ok_or_else(|| format!("the build has no cache number of {voice}"))?
+                    .hash;
+                let SpeechClock { samples, words } = clock(&speech)?;
+                own.sentences.push(SentenceTimes { speech, samples, words });
+            }
+        }
+    }
+    Ok(times)
+}
+
 impl BuildBuilt {
-    /// The name of the speech of `sentence` by `voice`, and its key. None when the build has no cache number of
-    /// the voice.
-    pub fn speech(&self, voice: &str, sentence: &SpokenSentence) -> Option<MissingSpeech> {
-        MissingSpeech::of(self.language, &self.cache_numbers, voice, sentence)
+    /// The times of the speech of the site ([`site_times`]).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`site_times`].
+    pub fn times(
+        &self,
+        clock: impl FnMut(&str) -> Result<SpeechClock, String>,
+    ) -> Result<BTreeMap<String, BTreeMap<String, VideoTimes>>, String> {
+        let voices = self.videos.iter().map(|video| (&*video.id, &*video.pre_narrators)).collect();
+        let cues = self.cues.iter().map(|cue| (&*cue.video, &*cue.sentences));
+        site_times(self.language, &self.cache_numbers, &voices, cues, clock)
     }
 }
 
@@ -489,6 +618,9 @@ pub struct NarratorPick {
     pub narrator: String,
     /// The ids of the voices whose speech the host prepared.
     pub pre_narrators: Vec<String>,
+    /// The name of the file of the times ([`VideoTimes`]) of each of these voices, by its id. The file is in the
+    /// folder of the speech.
+    pub times: BTreeMap<String, String>,
 }
 
 /// The host data, `aula-host.json`. A URL is absolute, or relative to the URL of the file.
@@ -510,7 +642,7 @@ pub struct HostData {
 pub struct HostNarration {
     /// The voices of each video, by its id.
     pub videos: BTreeMap<String, NarratorPick>,
-    /// The base URL of the speech: the hash of a sentence comes after it. It ends with `/`.
+    /// The base URL of the speech: the name of a speech or of a file of times comes after it. It ends with `/`.
     pub speech_folder: String,
 }
 

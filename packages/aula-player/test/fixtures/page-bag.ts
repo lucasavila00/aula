@@ -166,7 +166,7 @@ export function fakePageBag(given: FakePage): PageCapabilities {
       cores: 2,
       memory: null,
     },
-    narrator: { read: unused, speak: unused },
+    narrator: { read: unused, speak: unused, times: unused },
     http: unused,
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     clock: { now: unused, wall: unused, after: unused },

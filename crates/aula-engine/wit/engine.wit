@@ -1344,6 +1344,10 @@ interface engine {
     /// The lexicon of `entries` for a narration in `language`. An
     /// entry with a problem (`problems`) is left out.
     of: static func(language: narration-language, entries: list<lexicon-entry>) -> project-lexicon;
+    /// The lexicon of a chapter that is only drawn: each `say` is its written words, and no reading of a word
+    /// is made. A reading in words needs the G2P, and a player that has the saved script of the video
+    /// (`saved-script`) draws with no G2P. The chapter has no `text`.
+    written: static func() -> project-lexicon;
     /// The problems of the entries, at `place` (the `AulaVideo` call): a key that is not one
     /// word, an empty `say`, and phonemes with a symbol that is not in Kokoro's token table, or
     /// a reading with no phonemes for `aula`, in the language of the lexicon.
@@ -1435,7 +1439,8 @@ interface engine {
     /// `close`). The host calls it when it has read what it needs, also after an error. A later
     /// use of an object of the run is an error of the host.
     close: func();
-    text: func() -> chapter-text;
+    /// What the chapter writes. An error (`written-lexicon`) when it has the lexicon `written`.
+    text: func() -> result<chapter-text, diagnostic>;
     /// Text problems that did not stop the chapter.
     problems: func() -> list<diagnostic>;
     /// The engine errors that did not stop the chapter, after `finish` (`slide-empty`).
@@ -1497,12 +1502,9 @@ interface engine {
   /// `# title`, then each chapter's script with its chapter lines: for people to read.
   script-markdown: func(title: string, texts: list<chapter-text>) -> string;
   /// The text of a video as Markdown (the player's article view makes it): its notice, when it has one, in a YAML
-  /// front matter block, its `#` title, then per chapter its numbered `##` heading and the
-  /// written words of each paragraph.
-  video-markdown: func(title: string, texts: list<chapter-text>, notice: option<string>) -> string;
-  /// The written words of each paragraph of a chapter: the text of its `say` items joined with
-  /// one space, with no notes for the author. The Markdown, the article and the slides read it.
-  paragraph-texts: func(text: chapter-text) -> list<string>;
+  /// front matter block, its `#` title, then per chapter its numbered `##` heading and its paragraphs.
+  /// `chapters` has the heading and the text of each paragraph of each chapter.
+  video-markdown: func(title: string, chapters: list<tuple<string, list<string>>>, notice: option<string>) -> string;
   /// What a cue of the narration script is: it sets the pauses.
   enum cue-kind { title, heading, paragraph }
   /// One cue of the narration script: its text as written, the words that the narrator speaks
@@ -1534,6 +1536,12 @@ interface engine {
   /// project). The rules that read a `say` follow `language`, the language of the narration: the
   /// lexicon of the language and the plain text of a text voice.
   narration-script: func(language: narration-language, title: list<say-part>, lexicon: list<lexicon-entry>, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> result<list<list<script-cue>>, diagnostic>;
+  /// A cue of the saved script of a video (`VideoCue` of the contract): the fields of a `script-cue` that do not
+  /// depend on the pauses.
+  record saved-cue { kind: cue-kind, text: string, words: list<string>, plain: list<string>, sentences: list<u32> }
+  /// The cues of the saved script `chapters` of a video, as `narration-script` gives them for these pauses. A
+  /// cue has no `place` and no `readers`.
+  saved-script: func(chapters: list<list<saved-cue>>, paragraph-pause: f64, sentence-pause: f64) -> list<list<script-cue>>;
   /// The clock of the speech of one cue, in samples from its start: its length, the start of
   /// each word of the cue's `words` (none for a clock with no word times: an estimate), the start
   /// of the samples of each sentence (before its first sound, with its margin), and the number of
@@ -2224,6 +2232,11 @@ interface tts {
   /// The predicted time of a cue from the time of each of its sentences, with the pauses of
   /// `join-speech`.
   join-times: func(times: list<sentence-time>, pause: f64) -> cue-time;
+  /// The clock of a cue (`spoken-cue`), and the samples a second.
+  record cue-clock { samples: u32, sample-rate: f64, words: list<u32>, sentences: list<u32> }
+  /// The clock of a cue from the clock of the speech of each of its sentences, with the pauses of
+  /// `join-speech`: the clock that `join-speech` gives, with no samples.
+  join-clocks: func(sentences: list<speech-clock>, pause: f64) -> cue-clock;
   /// The seconds of silence that `join-speech` puts between the samples of two sentences.
   sentence-gap: func(pause: f64) -> f64;
 
@@ -2238,6 +2251,15 @@ interface tts {
   /// pre-narrator of its video, one time for each name. `pre-narrators` has the voices of each video by its
   /// id, and a cue is the id of its video and its sentences. `voice-unknown` when a voice is not one.
   site-speech: func(language: narration-language, pre-narrators: list<tuple<string, list<string>>>, cues: list<tuple<string, list<sentence>>>) -> result<list<missing-speech>, diagnostic>;
+  /// The clock of the speech of a sentence (`SpeechClock` of the contract).
+  record speech-clock { samples: u32, words: list<u32> }
+  /// The file of the times of a video by a voice (`VideoTimes` of the contract): its name in the folder of
+  /// the speech, and its text.
+  record times-file { video: string, voice: string, name: string, text: string }
+  /// The times of the speech of a site (`site_times` of the contract), for each video and each of its
+  /// pre-narrators. The first arguments are those of `site-speech`. `clocks` has the clock of each speech, by
+  /// its name.
+  site-times: func(language: narration-language, pre-narrators: list<tuple<string, list<string>>>, cues: list<tuple<string, list<sentence>>>, clocks: list<tuple<string, speech-clock>>) -> result<list<times-file>, diagnostic>;
   /// The bytes of a stored speech: its clock and its samples (16-bit).
   speech-bytes: func(speech: sentence-speech) -> list<u8>;
   /// The speech of `bytes` (`speech-bytes`). Other bytes are an error.
@@ -2433,9 +2455,9 @@ interface site {
   /// the site list) and the script of the template that compares it with the server. An error (`site-page`) when the template is not one of this version.
   player-page: func(template: string, options: player-page-options) -> result<string, diagnostic>;
   /// What the player reads of the manifest of a video bundle, with each path from the folder of the
-  /// bundle: the parts that draw a formula, its entry file, and the file of each path that a scene
-  /// imports.
-  record bundle-read { formulas: formulas, entry: string, media: list<tuple<string, string>> }
+  /// bundle: the parts that draw a formula, its narration script (`VideoScript` of the contract), its
+  /// entry file, and the file of each path that a scene imports.
+  record bundle-read { formulas: formulas, script: string, entry: string, media: list<tuple<string, string>> }
   /// The parts of a video that draw a formula: its chapters (with the title card), and its thumbnail. The
   /// player loads MathJax only for these.
   record formulas { chapters: bool, thumbnail: bool }

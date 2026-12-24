@@ -47,6 +47,7 @@ export {
   loadBuiltVideos,
   loadedVideo,
   loadProject,
+  paragraphsOf,
   REPOSITORY_ENTRY,
   bundledRepositoryHost,
 } from "./loaded-repository.ts";

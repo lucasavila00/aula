@@ -7,8 +7,9 @@
 // imported files of the scenes and what the repository gives, calls the crate once, and gives the
 // bytes of each file of the list:
 // - a text: a page (`player-page`: the built page with its slots filled), the site list
-//   (`site-<hash>.json`), the manifest of the bundle of a video (`<video>/aula-bundle-<hash>.json`) and
-//   `llms.txt`;
+//   (`site-<hash>.json`), the manifest of the bundle of a video (`<video>/aula-bundle-<hash>.json`), its
+//   narration script (`<video>/script-<hash>.json`), the times of the speech of a video by a pre-narrator
+//   (`aula-speech/<hash>`, only with `--pre-narrate`) and `llms.txt`;
 // - a copy: a file of the web app (packages/aula-player, built into web/site/, with the license
 //   texts of the packages that its build inlines and the notices of its wasm and data files), or
 //   an imported file of a scene (`<video>/media/<path>-<hash>.<ext>`: clips, pictures and fonts,
@@ -49,6 +50,7 @@ import {
   Problems,
   type ScriptCue,
   type SiteHost,
+  videoScript,
   wrongArgument,
   type AssetsCapability,
   type RunStorageCapability,
@@ -75,7 +77,7 @@ import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/program";
 import { diskTree } from "./disk-tree.ts";
 import { type CheckFinding, checkRepository } from "./commands.ts";
-import { engineSpeech, listCues, siteSpeech, speakEach } from "./cloud-narration.ts";
+import { engineSpeech, listCues, type Listed, narrateSite, type SiteNarration } from "./cloud-narration.ts";
 import { cliVersion, PACKAGE } from "./package.ts";
 import { Parsers, type PlayerFiles, type ProvidedModules } from "./parsers.ts";
 import { tempFolder } from "./temp.ts";
@@ -88,7 +90,7 @@ interface BuildArguments {
   out: string;
   base: string | null | undefined;
   copyCdn?: boolean | null | undefined;
-  speech?: readonly MissingSpeech[] | null | undefined;
+  speech?: Listed | null | undefined;
   /** True when `aula build --json-metadata` writes its site into the current folder, which may be
    * the repository. */
   insideRepository?: boolean | null | undefined;
@@ -132,7 +134,7 @@ interface SiteBuildOptions {
   copyCdn: boolean;
   /** The program that serves the site. */
   host: SiteHost;
-  speech: readonly MissingSpeech[] | null | undefined;
+  speech: SiteNarration | null | undefined;
 }
 
 /** The folder of the built page. */
@@ -234,11 +236,12 @@ async function siteFiles(
       description: series.description,
     })),
   };
-  const formulas = new Map<string, Formulas>();
+  const read = new Map<string, Pick<SiteSourceVideo, "formulas" | "script">>();
   for (const project of projects) {
     const script = project.script();
     if (script._tag === "Left") throw new Problems(script.left);
-    formulas.set(project.id, await formulasOf(capabilities, project, script.right.script));
+    const cues = script.right.script;
+    read.set(project.id, { formulas: await formulasOf(capabilities, project, cues), script: videoScript(cues) });
   }
   const videos: SiteSourceVideo[] = projects.map((project) => {
     return {
@@ -252,7 +255,7 @@ async function siteFiles(
       narrator: project.narrator,
       preNarrators: project.preNarrators,
       music: project.music === false ? null : [project.music.track, project.music.seed],
-      formulas: formulas.get(project.id) ?? fault(`no formulas of ${project.id}`),
+      ...(read.get(project.id) ?? fault(`no script of ${project.id}`)),
       file: project.file,
     };
   });
@@ -285,13 +288,16 @@ async function siteFiles(
       localAssets: options.copyCdn,
       cloud: resolved.cloud,
       host: options.host,
-      speech: options.speech?.map(({ hash }) => hash),
+      speech: options.speech && {
+        names: options.speech.speech.map(({ hash }) => hash),
+        times: options.speech.times,
+      },
       aula,
     },
     [...media],
   );
   if (listed._tag === "Left") throw new Problems([listed.left]);
-  return filesOf(capabilities, listed.right, page, media, options.speech ?? []);
+  return filesOf(capabilities, listed.right, page, media, options.speech?.speech ?? []);
 }
 
 /** The bytes of each file of `listed`: a text and a file of the code are texts of the site crate, a copy
@@ -382,15 +388,14 @@ async function writeSite(
     if (problems !== "") capabilities.log.err(problems.trimEnd());
     return null;
   }
+  // The speech and the bytes of each file, before the old site goes: a sentence that cannot be spoken, or a file
+  // that cannot be read, stops the command with the old site in place.
   const { files, copied, built } = await siteFiles(capabilities, folder, resolved.right, {
     base,
     copyCdn,
     host: options.host ?? { tag: "static-host" },
-    speech: options.speech,
+    speech: options.speech && (await narrateSite(capabilities, options.speech)),
   });
-  // The bytes of each file, before the old site goes: a file that cannot be read, or a sentence that cannot be
-  // spoken, stops the command with the old site in place.
-  await speakEach(capabilities, options.speech ?? [], ({ key }) => engineSpeech(capabilities, key));
   const ready = new Map(
     await Promise.all(
       [...files]
@@ -537,7 +542,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   const listed = options.preNarrate || jsonMetadata != null ? await listCues(capabilities, cwd, options.folder) : null;
   const built = await writeSite(capabilities, {
     ...options,
-    speech: options.preNarrate && listed != null ? await siteSpeech(capabilities, listed) : null,
+    speech: options.preNarrate ? listed : null,
     insideRepository: jsonMetadata != null,
     host: jsonMetadata == null ? null : { tag: "cloud", val: HOST_FILE },
   });

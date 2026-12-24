@@ -2,27 +2,37 @@
 // word times.
 import { readFileSync } from "node:fs";
 
-import { getEngine } from "aula-engine";
+import { fault, getEngine } from "aula-engine";
 import type { BuildBuilt } from "aula-engine/contract";
-import { pageEngine, siteSpeech } from "aula-engine/test";
+import { pageEngine, siteSpeech, siteTimes } from "aula-engine/test";
 
-/** The speech of each sentence of the site of the metadata `file` by `voice`: the bytes of a name, or null for a name
- * that is not of the site. A word is `word` seconds. */
-export async function preparedSpeech(
-  file: string,
-  voice: string,
-  word: number,
-): Promise<(hash: string) => Uint8Array | null | undefined> {
+/** The files of the prepared speech of a site. */
+export interface PreparedSpeech {
+  /** The bytes of a file by its name, or null for a name that is not of the site. */
+  file: (name: string) => Uint8Array | null | undefined;
+  /** The name of the times of each video, by its id. */
+  times: ReadonlyMap<string, string>;
+}
+
+/** The speech of each sentence of the site of the metadata `file` by `voice`, and its times. A word is `word`
+ * seconds. */
+export async function preparedSpeech(file: string, voice: string, word: number): Promise<PreparedSpeech> {
   const built: BuildBuilt = JSON.parse(readFileSync(file, "utf8"));
-  const speech = new Map((await siteSpeech(voice, built)).map(({ hash, key }) => [hash, key.sentence.words]));
+  const spoken = new Map((await siteSpeech(voice, built)).map(({ hash, key }) => [hash, key.sentence.words]));
   const { catalog, tts } = getEngine(await pageEngine());
   const samples = word * catalog.sampleRate;
-  return (hash) => {
-    const words = speech.get(hash);
+  const speech = (name: string): Uint8Array | null | undefined => {
+    const words = spoken.get(name);
     if (words == null) return null;
     return tts.speechBytes({
       samples: new Float32Array(words.length * samples),
       words: Uint32Array.from(words, (_, i) => i * samples),
     });
+  };
+  const times = await siteTimes(voice, built, (name) => speech(name) ?? fault(`no speech ${name}`));
+  const texts = new Map(times.map(({ name, text }) => [name, new TextEncoder().encode(text)]));
+  return {
+    file: (name) => texts.get(name) ?? speech(name),
+    times: new Map(times.map(({ video, name }) => [video, name])),
   };
 }

@@ -187,7 +187,7 @@ const broken = (id: string) =>
   });
 
 describe("localProject", () => {
-  test("chapters that throw: the script and the texts give the diagnostics of every one, each with its prefix", async () => {
+  test("chapters that throw: the script gives the diagnostics of every one, each with its prefix", async () => {
     await using _run = await videoRun(await pageEngine());
     const good = AulaChapter({
       id: "good",
@@ -227,9 +227,6 @@ describe("localProject", () => {
     const script = project.script();
     if (script._tag === "Right") throw new Error("the script did not fail");
     expect(script.left.map((d) => d.message)).toEqual(expected);
-    const texts = project.texts();
-    if (texts._tag === "Right") throw new Error("the texts did not fail");
-    expect(texts.left.map((d) => d.message)).toEqual(expected);
   });
 });
 
@@ -253,9 +250,9 @@ describe("loadProject", () => {
       bundledRepositoryHost(() => []),
     );
     if (loaded._tag !== "Right") throw new Error("the video loads");
-    const texts = loaded.right.texts();
-    if (texts._tag !== "Left") throw new Error("its chapter does not read");
-    expect(texts.left.map((d) => d.message)).toEqual([
+    const script = loaded.right.script();
+    if (script._tag !== "Left") throw new Error("its chapter does not read");
+    expect(script.left.map((d) => d.message)).toEqual([
       "video w, chapter 1: the chapter module has no AulaChapter as its default export",
     ]);
   });

@@ -11,6 +11,7 @@ import {
   getEngine,
   getEngineMemoized,
   getLexiconMemoized,
+  getWrittenLexiconMemoized,
   getTex,
   getTexMemoized,
   type LexiconOf,
@@ -102,6 +103,9 @@ export const runDefaultVoice = (language: NarrationLanguage): string => currentE
 
 /** The project lexicon of `video` in the open run (`getLexiconMemoized`). */
 export const runLexicon = (video: LexiconOf): ProjectLexicon => currentRun().lexicon(video);
+
+/** The lexicon of a chapter that is only drawn (`getWrittenLexiconMemoized`). */
+export const writtenLexicon = (): ProjectLexicon => getWrittenLexiconMemoized(currentRun().capabilities);
 
 /** The MathJax client of the open run, for a formula of the part whose code runs now. */
 export function runTex(): TexClient {

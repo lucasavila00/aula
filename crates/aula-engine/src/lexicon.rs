@@ -475,6 +475,8 @@ pub(crate) struct Project {
     words: Vec<(String, Option<String>, Option<String>)>,
     /// True when a word can have a possessive `'s` ([`FrontEnd::has_possessive`]).
     possessive: bool,
+    /// True when [`say_parts`] keeps the written words and makes no reading.
+    written: bool,
 }
 
 /// The reading of a word of the project lexicon for each reader: the phonemes for `aula` (its phonemes, else its `say`) and the
@@ -496,6 +498,16 @@ fn capital(word: &str) -> String {
 }
 
 impl Project {
+    /// The lexicon of a chapter that is only drawn.
+    pub(crate) fn written() -> Self {
+        Self { written: true, ..Self::default() }
+    }
+
+    /// True for a chapter that is only drawn ([`Project::written`]).
+    pub(crate) fn is_written(&self) -> bool {
+        self.written
+    }
+
     /// The lexicon of `words` (a key and its phonemes). A later key replaces an earlier one, as
     /// in a JavaScript object.
     #[cfg(test)]
@@ -510,7 +522,11 @@ impl Project {
         words: Vec<(String, Option<String>, Option<String>)>,
         front_end: FrontEnd,
     ) -> Project {
-        Project { words: words.into_iter().rev().collect(), possessive: front_end.has_possessive() }
+        Project {
+            words: words.into_iter().rev().collect(),
+            possessive: front_end.has_possessive(),
+            written: false,
+        }
     }
 
     /// The readings of `word`: its key, or the key in lower case of a word with a capital first
@@ -694,12 +710,16 @@ fn reading_phonemes(reading: Pronunciation, front_end: FrontEnd) -> Result<Strin
 /// front end of the narrator ([`reading_phonemes`]). So the spoken text has one inline form for
 /// the written word, and the word times keep the written word as one word. The `say` is the
 /// words of a voice that reads text. Plain text is split at the words of the project lexicon:
-/// each is a `pronounce` word. A reading that the front end cannot read is the error.
+/// each is a `pronounce` word. A reading that the front end cannot read is the error. With a
+/// `written` lexicon, each part is its written text.
 pub(crate) fn say_parts(
     parts: Vec<SayPart>,
     lexicon: &Project,
     front_end: FrontEnd,
 ) -> Result<Vec<aula_stage::SayPart>, Diagnostic> {
+    if lexicon.written {
+        return Ok(parts.into_iter().map(|part| aula_stage::SayPart::Text(part.text)).collect());
+    }
     let mut out = Vec::new();
     for part in parts {
         let Some(reading) = part.reading else {

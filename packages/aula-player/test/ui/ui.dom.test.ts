@@ -859,9 +859,9 @@ test("on a page with prepared speech, a video with one pre-narrator has no Narra
   const narration = {
     speechFolder: "https://media.example/aula-speech/",
     videos: {
-      one: { narrator: zoey, preNarrators: [zoey] },
-      two: { narrator: zoey, preNarrators: [zoey, "aula/george"] },
-      three: { narrator: zoey, preNarrators: [zoey, "aula/george"] },
+      one: { narrator: zoey, preNarrators: [zoey], times: {} },
+      two: { narrator: zoey, preNarrators: [zoey, "aula/george"], times: {} },
+      three: { narrator: zoey, preNarrators: [zoey, "aula/george"], times: {} },
     },
   };
   const store = memory();

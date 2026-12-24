@@ -10,7 +10,10 @@ import {
   type LiteStart,
   type PageMessage,
   type PlayerMessage,
+  type VideoScript,
+  type VideoTimes,
 } from "./generated/contract.ts";
+import { parseJson } from "./errors.ts";
 import { Parsers } from "./parsers.ts";
 
 export * from "./generated/contract.ts";
@@ -36,6 +39,30 @@ export function readHostData(value: unknown): Read<HostData> {
     value,
     Parsers.HostData,
     (error) => `the host data (${HOST_FILE}) is not of the contract: ${error}`,
+  );
+}
+
+/** The JSON text `text` parsed by `parser`; a text that is not JSON is refused as another value is. */
+function parsedText<T>(text: string, parser: Parser<T>, notOfType: (error: string) => string): Read<T> {
+  const json = parseJson(text);
+  return json._tag === "Left" ? { refused: notOfType(json.left.message) } : parsed(json.right, parser, notOfType);
+}
+
+/** The narration script of a video, from the text of its file in the bundle of the video. */
+export function readVideoScript(text: string): Read<VideoScript> {
+  return parsedText<VideoScript>(
+    text,
+    Parsers.VideoScript,
+    (error) => `the script of the video is not of the contract: ${error}`,
+  );
+}
+
+/** The times of a video by a voice, from the text of their file. */
+export function readVideoTimes(text: string): Read<VideoTimes> {
+  return parsedText<VideoTimes>(
+    text,
+    Parsers.VideoTimes,
+    (error) => `the times of the video are not of the contract: ${error}`,
   );
 }
 

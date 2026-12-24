@@ -15,6 +15,7 @@ export const manifestText = (fields: Partial<BundleManifest>): string =>
     music: null,
     chapters: 1,
     formulas: { chapters: false, thumbnail: false },
+    script: "script.json",
     entry: "code/index.js",
     media: {},
     files: [],

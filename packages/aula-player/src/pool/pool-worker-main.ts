@@ -181,6 +181,7 @@ const capabilities: Capabilities<BuildTaskIo | NarratorCapability | PhononCapabi
   voice: {
     speak: async (...request) => getBuildVoiceMemoized(capabilities, await whenOpened()).speak(...request),
     read: async (...request) => getBuildVoiceMemoized(capabilities, await whenOpened()).read(...request),
+    times: async (...request) => getBuildVoiceMemoized(capabilities, await whenOpened()).times(...request),
     workers: (family) => {
       if (openBuild == null) throw new Error("the build has not opened");
       return getBuildVoiceMemoized(capabilities, openBuild).workers(family);

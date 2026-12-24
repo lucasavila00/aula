@@ -6,9 +6,9 @@ use std::collections::HashMap;
 use aula_script::narration;
 use aula_script::storyboard;
 
-use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Note};
+use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Note, Readers};
 use crate::bindings::exports::aula::engine::engine::{
-    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, SayPart, SayReading, ScriptCue,
+    CueKind, ItemClip, ItemKind, LexiconEntry, Narration, SavedCue, SayPart, SayReading, ScriptCue,
     SpokenCue, TimelineEntry, UnclearKind, UnclearWord,
 };
 use crate::convert::{chapter_text, diagnostic, narration_record};
@@ -80,11 +80,6 @@ pub(crate) fn script_markdown(title: String, t: Vec<ChapterText>) -> String {
     aula_stage::markdown::script(&title, &texts(t))
 }
 
-/// The text of a video as Markdown (the player's article view makes it).
-pub(crate) fn video_markdown(title: String, t: Vec<ChapterText>, notice: Option<String>) -> String {
-    aula_stage::markdown::video(&title, &texts(t), notice.as_deref())
-}
-
 /// The engine form of a script cue.
 fn line(c: ScriptCue) -> narration::Line {
     narration::Line {
@@ -99,6 +94,25 @@ fn line(c: ScriptCue) -> narration::Line {
         pause: c.pause,
         sentences: c.sentences.into_iter().map(|i| i as usize).collect(),
         sentence_pause: c.sentence_pause,
+    }
+}
+
+/// The script cue of `line`, with its text `plain` and its `readers`.
+fn script_cue(line: narration::Line, plain: Vec<String>, readers: Vec<Readers>) -> ScriptCue {
+    ScriptCue {
+        text: line.text,
+        words: line.words,
+        kind: match line.kind {
+            narration::Kind::Title => CueKind::Title,
+            narration::Kind::Heading => CueKind::Heading,
+            narration::Kind::Paragraph => CueKind::Paragraph,
+        },
+        place: line.place,
+        pause: line.pause,
+        plain,
+        readers,
+        sentences: line.sentences.iter().map(|&i| i as u32).collect(),
+        sentence_pause: line.sentence_pause,
     }
 }
 
@@ -337,24 +351,54 @@ pub(crate) fn narration_script(
                     }
                     (line, plain, readers)
                 })
-                .map(|(line, plain, readers)| ScriptCue {
-                    text: line.text,
-                    words: line.words,
-                    kind: match line.kind {
-                        narration::Kind::Title => CueKind::Title,
-                        narration::Kind::Heading => CueKind::Heading,
-                        narration::Kind::Paragraph => CueKind::Paragraph,
-                    },
-                    place: line.place,
-                    pause: line.pause,
-                    plain,
-                    readers: readers.iter().map(crate::convert::readers_wit).collect(),
-                    sentences: line.sentences.iter().map(|&i| i as u32).collect(),
-                    sentence_pause: line.sentence_pause,
+                .map(|(line, plain, readers)| {
+                    script_cue(
+                        line,
+                        plain,
+                        readers.iter().map(crate::convert::readers_wit).collect(),
+                    )
                 })
                 .collect()
         })
         .collect())
+}
+
+/// The cues of the saved script `chapters` of a video with the pauses `pauses`. A saved cue has no place and no
+/// readers: only the commands of the author use them.
+pub(crate) fn saved_script(
+    chapters: Vec<Vec<SavedCue>>,
+    pauses: narration::Pauses,
+) -> Vec<Vec<ScriptCue>> {
+    let mut plain = Vec::new();
+    let mut lines: Vec<Vec<narration::Line>> = chapters
+        .into_iter()
+        .map(|chapter| {
+            let cue = |SavedCue { kind, text, words, plain: said, sentences }| {
+                plain.push(said);
+                line(ScriptCue {
+                    text,
+                    words,
+                    kind,
+                    place: None,
+                    pause: 0.0,
+                    plain: Vec::new(),
+                    readers: Vec::new(),
+                    sentences,
+                    sentence_pause: 0.0,
+                })
+            };
+            chapter.into_iter().map(cue).collect()
+        })
+        .collect();
+    narration::pace(&mut lines, pauses);
+    let mut plain = plain.into_iter();
+    lines
+        .into_iter()
+        .map(|chapter| {
+            let cue = |line| script_cue(line, plain.next().unwrap_or_default(), Vec::new());
+            chapter.into_iter().map(cue).collect()
+        })
+        .collect()
 }
 
 /// `aula tokens <chapter>`: what the voices of `aula` read for each `say` of `cues`, the cues of one

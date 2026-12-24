@@ -4,6 +4,7 @@
 import type { Capability } from "@beff/diy";
 
 import type { Diagnostic, Sentence, SentenceSpeech, TimedVideo, VideoChapter } from "aula-engine";
+import type { VideoTimes } from "aula-engine/contract";
 import type { NarrationLanguage, Family, Theme } from "@beff/aula";
 import type { MusicMix } from "aula-music";
 
@@ -78,7 +79,7 @@ export interface BuildState {
    * there for a build that does nothing. */
   place: Place;
   /** The video timeline (`videoTimeline` of the engine): a chapter that was never drawn has the
-   * length of the engine's estimate from its text. */
+   * length of the engine's estimate from its text, or of the times of a prepared voice. */
   video: PlayedVideo;
   /** The chapters, with their start seconds: the titles, and the starts of `video`. */
   timeline: TimelineChapter[];
@@ -107,12 +108,12 @@ export interface BuildState {
    * 1 second or more. */
   warnings: Diagnostic[];
   /** The text of each paragraph of each chapter, by index (the title card first, with none): the
-   * written words of its `say` items (`paragraphTexts` of the engine). There for every chapter as
+   * written words of its `say` items (`paragraphsOf`). There for every chapter as
    * soon as the project is read. The article of the app shows them (#1283): it
    * waits for this, as the player waits for its timeline. */
   paragraphs: string[][];
-  /** The text of the video as Markdown (`videoMarkdown` of the engine), from the same chapter
-   * texts as `paragraphs`: the article view shows it (`#markdown`). Empty before the project is
+  /** The text of the video as Markdown (`videoMarkdown` of the engine), from the same script
+   * as `paragraphs`: the article view shows it (`#markdown`). Empty before the project is
    * read. */
   markdown: string;
   /** Each drawn chapter, by index; undefined before it is drawn. */
@@ -173,11 +174,13 @@ export interface BuildLike {
 }
 
 /** The narrator of the build: the voices in the workers of the page (aula-player's narrator/port.ts), and
- * the speech that the host of the page prepared. A narrator gets one sentence, and no setting of the
+ * the speech that the host of the page prepared, with its times. A narrator gets one sentence, and no setting of the
  * player. A result is null when the build no longer needs it (the viewer chose another voice). */
 export interface VoiceLike {
   /** The speech of `sentence` in `language` with `voice`. */
   speak(sentence: Sentence, language: NarrationLanguage, voice: string): Promise<SentenceSpeech | null | undefined>;
+  /** The times of the prepared speech of `voice` for the video `video`. */
+  times(video: string, voice: string): Promise<VideoTimes | null | undefined>;
   /** The bytes of the prepared speech of `voice` with the name `hash`. */
   read(hash: string, voice: string): Promise<Uint8Array | null | undefined>;
   /** The number of workers that speak a voice of `family` at the same time: the build has at

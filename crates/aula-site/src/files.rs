@@ -7,7 +7,7 @@
 //! (`{{aula:data}}`, the JSON of the page's data element). The page carries the text of each
 //! language, and shows the text of its `lang`: no host gives a string. Another slot is an error.
 
-use aula_contract::{HostNarration, NarratorPick, SPEECH_FOLDER};
+use aula_contract::{HostNarration, NarratorPick, SPEECH_FOLDER, VideoScript};
 use aula_diagnostic::Diagnostic;
 use aula_media::is_asset_file;
 use aula_stage::markdown;
@@ -46,7 +46,8 @@ pub struct CopyFile {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "tag", content = "val", rename_all = "lowercase")]
 pub enum SiteContent {
-    /// This text: a page, the site list, the manifest of a video bundle or `llms.txt`.
+    /// This text: a page, the site list, the manifest or the script of a video bundle, the times of a video or
+    /// `llms.txt`.
     Text(String),
     /// A copy of a file of the page or of the repository.
     Copy(CopyFile),
@@ -112,6 +113,8 @@ struct PageVideo {
     pub music: Option<(String, String)>,
     /// The parts that draw a formula.
     pub formulas: Formulas,
+    /// Its narration script.
+    pub script: VideoScript,
     /// The hosted files of its music: the stems of its bed.
     pub stems: Vec<PinnedFile>,
     /// The module of its `AulaVideo` call, from the repository.
@@ -147,8 +150,32 @@ pub struct SiteSourceVideo {
     pub music: Option<(String, String)>,
     /// The parts that draw a formula.
     pub formulas: Formulas,
+    /// Its narration script.
+    pub script: VideoScript,
     /// The module of its `AulaVideo` call, from the repository.
     pub file: String,
+}
+
+/// The speech of a site (`aula build --pre-narrate`).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
+pub struct SiteSpeech {
+    /// The name of each speech of a sentence.
+    pub names: Vec<String>,
+    /// The times of each video by each of its pre-narrators.
+    pub times: Vec<SiteTimes>,
+}
+
+/// The times of the speech of a video by a voice, as `site-times` of the engine gives them.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
+pub struct SiteTimes {
+    /// The id of the video.
+    pub video: String,
+    /// The id of the voice.
+    pub voice: String,
+    /// The name of the file.
+    pub name: String,
+    /// The text of the file.
+    pub text: String,
 }
 
 /// A series of a site's repository, for `site_files`.
@@ -248,9 +275,9 @@ pub struct SiteFilesOptions {
     pub cloud: Option<String>,
     /// The program that serves the site.
     pub host: SiteHost,
-    /// The names of the speech of the pre-narrators of the videos, which the site has at `aula-speech/`
+    /// The speech of the pre-narrators of the videos, which the site has at `aula-speech/`
     /// (`aula build --pre-narrate`). None: the site has no speech, and the browser speaks.
-    pub speech: Option<Vec<String>>,
+    pub speech: Option<SiteSpeech>,
 }
 
 /// The files of a site, how many of them are copies (its media files and its hosted files), and
@@ -318,6 +345,8 @@ const CODE: &str = "code/";
 const MEDIA: &str = "media/";
 /// The manifest of a video bundle, in its folder, before its hash (`hashed_name`).
 const MANIFEST: &str = "aula-bundle.json";
+/// The narration script in a video bundle, before its hash (`hashed_name`).
+const SCRIPT: &str = "script.json";
 /// The attribute of the root element of a page that plays a video: the player, the article and
 /// the slides of a video, and the root of a site whose root is a video. The script in the head of
 /// the page starts the download of the voice only on such a page (`VIDEO_PAGE_MARK` of aula-site).
@@ -780,6 +809,7 @@ fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
         pre_narrators: project.pre_narrators.clone(),
         music: project.music.clone(),
         formulas: project.formulas,
+        script: project.script.clone(),
         stems,
         file: project.file.clone(),
         chapters: project.chapters.clone(),
@@ -796,11 +826,16 @@ struct HtmlPage<'a> {
     head: String,
 }
 
-/// The voices of `videos`, whose speech the site has.
-fn narration(videos: &[PageVideo]) -> HostNarration {
+/// The voices of `videos`, whose speech and times the site has.
+fn narration(videos: &[PageVideo], times: &[SiteTimes]) -> HostNarration {
     let pick = |video: &PageVideo| NarratorPick {
         narrator: video.narrator.clone(),
         pre_narrators: video.pre_narrators.clone(),
+        times: times
+            .iter()
+            .filter(|one| one.video == video.id)
+            .map(|one| (one.voice.clone(), one.name.clone()))
+            .collect(),
     };
     HostNarration {
         videos: videos.iter().map(|video| (video.id.clone(), pick(video))).collect(),
@@ -900,8 +935,15 @@ pub fn site_files(
             ));
         }
     }
-    for hash in options.speech.iter().flatten() {
-        files.push(file(format!("{SPEECH_FOLDER}{hash}"), SiteContent::Speech(hash.clone())));
+    if let Some(SiteSpeech { names, times }) = &options.speech {
+        for name in names {
+            files.push(file(format!("{SPEECH_FOLDER}{name}"), SiteContent::Speech(name.clone())));
+        }
+        // Two videos with the same sentences have one file.
+        let times: BTreeMap<_, _> = times.iter().map(|one| (&one.name, &one.text)).collect();
+        for (name, text) in times {
+            files.push(file(format!("{SPEECH_FOLDER}{name}"), SiteContent::Text(text.clone())));
+        }
     }
     // The pages: the root, each series and each view of each video. A host that follows the contract of
     // aula-cloud has its own lists: its site has only the pages of the videos. They name the site list,
@@ -959,7 +1001,7 @@ pub fn site_files(
         language,
         voices,
         host: options.host.clone(),
-        narration: options.speech.as_ref().map(|_| narration(videos)),
+        narration: options.speech.as_ref().map(|speech| narration(videos, &speech.times)),
     };
     files.push(file(data.list.as_str(), SiteContent::Text(list)));
     for one in pages {
@@ -1053,7 +1095,7 @@ struct VideoBundle {
     files: Vec<SiteFile>,
 }
 
-/// The bundle of `video` (`<id>/`): its manifest, the files of the code that it loads (`named`:
+/// The bundle of `video` (`<id>/`): its manifest, its narration script, the files of the code that it loads (`named`:
 /// `code` with its names) and their source maps, and the imported files of its scenes in `media/`.
 /// The manifest lists every other file of the folder, and the file of each path that a scene imports.
 fn video_bundle(
@@ -1114,6 +1156,14 @@ fn video_bundle(
         .position(|one| one.path == code.entry)
         .map(|at| format!("{CODE}{}", named.files[at].0.path))
         .ok_or_else(|| site_page(format!("the bundle has no entry file {}", code.entry)))?;
+    let script = json(&video.script);
+    let script_path = hashed_name(SCRIPT, script.as_bytes());
+    in_bundle.push(BundleFile {
+        path: script_path.clone(),
+        sha256: sha256(script.as_bytes()),
+        bytes: script.len() as u64,
+    });
+    files.push(file(format!("{folder}{script_path}"), SiteContent::Text(script)));
     let text = json(&BundleManifest {
         aula: options.aula.clone(),
         id: id.clone(),
@@ -1125,6 +1175,7 @@ fn video_bundle(
         music: video.music.clone().map(|(track, seed)| BundleMusic { track, seed }),
         chapters: video.chapters.len() as u32,
         formulas: video.formulas,
+        script: script_path,
         entry,
         media,
         files: in_bundle,
@@ -1179,6 +1230,8 @@ pub struct BundleManifest {
     pub chapters: u32,
     /// The parts that draw a formula.
     pub formulas: Formulas,
+    /// The narration script (`VideoScript`).
+    pub script: String,
     /// The entry file.
     pub entry: String,
     /// The file of each path that a scene imports, by that path from the repository.
@@ -1189,11 +1242,13 @@ pub struct BundleManifest {
 }
 
 /// What the player reads of the manifest of a video bundle, with each path from the folder of the
-/// bundle: the parts that draw a formula, its entry file, and the file of each path that a scene imports.
+/// bundle: the parts that draw a formula, its narration script, its entry file, and the file of each path that a scene imports.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BundleRead {
     /// The parts that draw a formula.
     pub formulas: Formulas,
+    /// The narration script.
+    pub script: String,
     /// The entry file.
     pub entry: String,
     /// Each path that a scene imports, from the repository, and its file in the bundle.
@@ -1216,12 +1271,12 @@ pub fn read_bundle(id: &str, manifest: &str, aula: &str) -> Result<BundleRead, D
             "aula {made} made the bundle of the video {id}, and this player is aula {aula}"
         )));
     }
-    let BundleManifest { formulas, entry, media, .. } =
+    let BundleManifest { formulas, script, entry, media, .. } =
         serde_json::from_value(json).map_err(|_| not_manifest())?;
-    if !std::iter::once(&entry).chain(media.values()).all(|path| in_site(path)) {
+    if ![&script, &entry].into_iter().chain(media.values()).all(|path| in_site(path)) {
         return Err(not_manifest());
     }
-    Ok(BundleRead { formulas, entry, media: media.into_iter().collect() })
+    Ok(BundleRead { formulas, script, entry, media: media.into_iter().collect() })
 }
 
 /// The scheme of the name by which the code of a bundle imports a package that the player
@@ -1365,6 +1420,7 @@ mod tests {
             pre_narrators: vec!["aula/george".into()],
             music: full.then(|| ("major-125".into(), "seed".into())),
             formulas: Formulas { chapters: full, thumbnail: false },
+            script: VideoScript { chapters: Vec::new() },
             file: format!("{id}/index.ts"),
         }
     }
@@ -1615,6 +1671,7 @@ mod tests {
                 "start-here/code/a/one-<hash>.js | text/javascript | code a/one-<hash>.js\n",
                 "start-here/code/a/one.js-<hash>.map | application/json | code a/one.js-<hash>.map\n",
                 "start-here/media/intro/logo-<hash>.svg | image/svg+xml | copy Repository intro/logo.svg\n",
+                "start-here/script-<hash>.json | application/json | text\n",
                 "next/aula-bundle-<hash>.json | application/json | text\n",
                 "next/code/aula-provide-beff-aula-<hash>.js | text/javascript | code aula-provide-beff-aula-<hash>.js\n",
                 "next/code/index-<hash>.js | text/javascript | code index-<hash>.js\n",
@@ -1623,6 +1680,7 @@ mod tests {
                 "next/code/chunk.js-<hash>.map | application/json | code chunk.js-<hash>.map\n",
                 "next/code/next/one-<hash>.js | text/javascript | code next/one-<hash>.js\n",
                 "next/code/next/one.js-<hash>.map | application/json | code next/one.js-<hash>.map\n",
+                "next/script-<hash>.json | application/json | text\n",
                 "llms.txt | text/plain; charset=utf-8 | text\n",
                 "aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav | audio/wav | hosted <origin>/aula-cdn/aula-ost/stems/major-125-pulse-0-<hash>.wav\n",
                 "aula-cdn/aula-models/g2p/g2p_en-<hash>.safetensors | application/octet-stream | hosted <origin>/aula-cdn/aula-models/g2p/g2p_en-<hash>.safetensors\n",
@@ -1692,9 +1750,9 @@ mod tests {
             assert!(file.path.contains(&format!("-{hash}.")), "{} {hash}", file.path);
             hashed += 1;
         }
-        // The list, two manifests, the package, two files and one chapter with its map for each
-        // video, and the picture.
-        assert_eq!(hashed, 1 + 2 * (1 + 1 + 6) + 1);
+        // The list, two manifests, two scripts, the package, two files and one chapter with its map for
+        // each video, and the picture.
+        assert_eq!(hashed, 1 + 2 * (1 + 1 + 1 + 6) + 1);
         // The page names the list, the list the manifests, and a manifest its files.
         let list = list_of(&site.files);
         // The next build removes each file that the list names.
@@ -1735,13 +1793,15 @@ mod tests {
                 "{\"aula\":\"0.34.0\",\"id\":\"start-here\",\"title\":\"The start-here\",",
                 "\"description\":\"A dot & a \\\"line\\\".\",\"language\":\"en\",\"narrator\":\"aula/george\",\"preNarrators\":[\"aula/george\"],",
                 "\"music\":{\"track\":\"major-125\",\"seed\":\"seed\"},",
-                "\"chapters\":1,\"formulas\":{\"chapters\":true,\"thumbnail\":false},\"entry\":\"code/index-",
+                "\"chapters\":1,\"formulas\":{\"chapters\":true,\"thumbnail\":false},\"script\":\"script-",
             )),
             "{manifest}"
         );
         let read = read_bundle("a", manifest, "0.34.0").unwrap();
         assert_eq!(read.formulas, Formulas { chapters: true, thumbnail: false });
-        assert!(files.iter().any(|file| file.path == format!("start-here/{}", read.entry)));
+        for own in [&read.script, &read.entry] {
+            assert!(files.iter().any(|file| file.path == format!("start-here/{own}")), "{own}");
+        }
         let logo = hashed_name("media/intro/logo.svg", b"<svg/>");
         assert_eq!(read.media, vec![("intro/logo.svg".to_owned(), logo)]);
         let other = read_bundle("a", manifest, "0.35.0").unwrap_err();

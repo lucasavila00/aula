@@ -62,7 +62,7 @@ async function chapterLines(folder: string): Promise<string[][]> {
     Capabilities.create<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability | VoiceCapability>({
       ...capabilities,
       clock: fakeClock(() => 0),
-      voice: { read: unread, speak: (sentence) => Promise.resolve(speak(sentence)), workers: () => 1 },
+      voice: { read: unread, times: unread, speak: (sentence) => Promise.resolve(speak(sentence)), workers: () => 1 },
     }),
     { picked: null },
     () => Promise.resolve(listedOf([local])),
@@ -109,7 +109,7 @@ test(
       Capabilities.create<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability | VoiceCapability>({
         ...capabilities,
         clock: fakeClock(() => 0),
-        voice: { read: unread, speak: (sentence) => Promise.resolve(speak(sentence)), workers: () => 1 },
+        voice: { read: unread, times: unread, speak: (sentence) => Promise.resolve(speak(sentence)), workers: () => 1 },
       }),
       { picked: null },
       () => {

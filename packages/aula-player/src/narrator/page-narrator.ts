@@ -3,11 +3,12 @@
 // own with Phonon's thread build (`speech-threads`), so it plays sooner; the other sentences run on the
 // pool with the one-thread build. A page that is not cross-origin isolated after its one isolation reload
 // shows the error screen and plays nothing (#1315); there is no fallback voice. The speech of a prepared
-// voice is a file of the host or of the site: the page reads it, with no worker, so all the requests of the build go out
+// voice is a file of the host or of the site, and so are the times of a video by the voice: the page reads them, with no worker, so all the requests of the build go out
 // together. The player lite (the card of aula-cloud) plays only prepared voices.
 
 import type { Capabilities } from "@beff/diy";
-import { catalogVoice, type Either, once, type RunStorageCapability, type Voice } from "aula-engine";
+import { catalogVoice, type Either, fault, once, type RunStorageCapability, type Voice } from "aula-engine";
+import type { HostNarration } from "aula-engine/contract";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { RunOptions } from "aula-project";
 import { FileError } from "aula-ui/crash";
@@ -56,15 +57,22 @@ function pageNarrator(capabilities: PoolCapabilities): PageVoice {
       phononJobs[index] = (phononJobs[index] ?? 1) - 1;
     });
   };
+  /** The prepared speech of the host of the page. */
+  const prepared = async (): Promise<HostNarration> =>
+    (await capabilities.files.files()?.narration()) ?? fault("the page has no prepared speech", "report it");
+  /** The bytes of the file `name` of the folder of the speech. */
+  const speechFile = async (name: string): Promise<Uint8Array<ArrayBuffer>> => {
+    const url = new URL(name, (await prepared()).speechFolder).href;
+    const file = await capabilities.http(url);
+    // A new version of a static site does not have the speech of the version before it (ADR 43).
+    if (!file.ok) throw new FileError(url, new Error(`HTTP ${String(file.status)}`));
+    return new Uint8Array(await file.arrayBuffer());
+  };
   return {
-    read: async (hash) => {
-      const narration = await capabilities.files.files()?.narration();
-      if (narration == null) throw new Error("the page has no prepared speech");
-      const url = new URL(hash, narration.speechFolder).href;
-      const file = await capabilities.http(url);
-      // A new version of a static site does not have the speech of the version before it (ADR 43).
-      if (!file.ok) throw new FileError(url, new Error(`HTTP ${String(file.status)}`));
-      return new Uint8Array(await file.arrayBuffer());
+    read: speechFile,
+    times: async (video, voice) => {
+      const { videos } = await prepared();
+      return speechFile(videos[video]?.times[voice] ?? fault(`no times of ${video} by ${voice}`, "report it"));
     },
     speak: async (sentence, language, id, signal) => {
       if (capabilities.page.player === "lite") throw new Error(`no prepared speech of ${id}`);

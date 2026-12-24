@@ -361,8 +361,9 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     let (_, headers, host) = install.get(&format!("{root}aula-host.json"), &cookie).await;
     assert_eq!(headers[header::CACHE_CONTROL], "no-store");
     let host: Value = serde_json::from_slice(&host).unwrap();
+    let times = host["narration"]["videos"]["one"]["times"][VOICE].as_str().unwrap();
     let narration = json!({
-        "videos": { "one": { "narrator": VOICE, "preNarrators": [VOICE] } },
+        "videos": { "one": { "narrator": VOICE, "preNarrators": [VOICE], "times": { VOICE: times } } },
         "speechFolder": "aula-speech/",
     });
     assert_eq!(host["narration"], narration);
@@ -371,6 +372,13 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
         let url = format!("{root}aula-speech/{speech}");
         assert_eq!(install.get(&url, &cookie).await.0, StatusCode::OK);
         assert_eq!(install.get(&url, &[]).await.0, StatusCode::FORBIDDEN);
+    }
+    // The times name the speech of the site.
+    let (_, _, times) = install.get(&format!("{root}aula-speech/{times}"), &cookie).await;
+    let times: Value = serde_json::from_slice(&times).unwrap();
+    for sentence in times["sentences"].as_array().unwrap() {
+        let url = format!("{root}aula-speech/{}", sentence["speech"].as_str().unwrap());
+        assert_eq!(install.get(&url, &cookie).await.0, StatusCode::OK);
     }
     let lite = install.get(&format!("{root}aula-npm/lite.html"), &[]).await;
     assert_eq!((lite.0, &*lite.2), (StatusCode::OK, &b"<p>the lite player</p>"[..]));
@@ -465,13 +473,14 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     let requests = install.fakes.shared.requests.lock().unwrap().clone();
     assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
     let speech = install.server.settings.builds.join("files/aula-speech");
-    assert_eq!(fs::read_dir(speech).unwrap().count(), 4);
     let result = install.server.files.result(&id).unwrap().unwrap();
     let result = serde_json::to_value(result).unwrap();
-    assert_eq!(
-        result["narrators"],
-        json!({ "one": { "narrator": GEORGE, "preNarrators": [GEORGE] } })
-    );
+    let pick = &result["narrators"]["one"];
+    assert_eq!((&pick["narrator"], &pick["preNarrators"]), (&json!(GEORGE), &json!([GEORGE])));
+    let times = fs::read(speech.join(pick["times"][GEORGE].as_str().unwrap())).unwrap();
+    let times: Value = serde_json::from_slice(&times).unwrap();
+    let said = times["sentences"].as_array().unwrap();
+    assert!(said.iter().all(|one| speech.join(one["speech"].as_str().unwrap()).is_file()));
     // The times are of the real speech: near the prediction, and not the same.
     let video = &result["snapshot"]["videos"][0];
     let seconds = |of: &Value| of.as_f64().unwrap();

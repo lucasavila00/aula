@@ -102,16 +102,24 @@ const mediaHeaders = (file: string) => ({
   "Cross-Origin-Resource-Policy": "cross-origin",
 });
 
-/** The prepared speech of a media origin that has none. */
-const NO_SPEECH = () => Promise.resolve(null);
+/** The prepared speech of a media origin: the seconds of a word, and what a request of a speech waits for. */
+interface Spoken {
+  word: number;
+  heard: (name: string) => Promise<void>;
+}
+
+/** The prepared speech of a media origin that has the times of the videos, and no audio. */
+const NO_SPEECH = null;
 
 /** The voice that the media origin prepared. */
 const PREPARED = "phonon/zoey";
 
 /** The media origin: the site of `HOSTED_SITE` as aula-cloud serves it to the web app at `app`. The answer to
- * a grant is a redirect to the same URL with no grant. `speech` gives the prepared speech with a name. */
-const mediaServer = (app: () => string, has: Has, speech: (hash: string) => Promise<Uint8Array | null | undefined>) =>
-  siteServer(HOSTED_SITE, (path, response, request) => {
+ * a grant is a redirect to the same URL with no grant. */
+const mediaServer = async (app: () => string, has: Has, spoken: Spoken | null) => {
+  const speech = await preparedSpeech(HOSTED_METADATA, PREPARED, spoken?.word ?? 1);
+  const times = speech.times.get(VIDEO) ?? "";
+  return siteServer(HOSTED_SITE, (path, response, request) => {
     const { search } = new URL(request.url ?? "/", "http://media.test");
     if (search.startsWith("?grant=")) {
       const rest = search.replace(/^\?grant=\d+&?/, "");
@@ -124,7 +132,7 @@ const mediaServer = (app: () => string, has: Has, speech: (hash: string) => Prom
         app: new URL(app()).origin,
         cdn: "/aula-cdn/",
         narration: {
-          videos: { [VIDEO]: { narrator: PREPARED, preNarrators: [PREPARED] } },
+          videos: { [VIDEO]: { narrator: PREPARED, preNarrators: [PREPARED], times: { [PREPARED]: times } } },
           speechFolder: "aula-speech/",
         },
       };
@@ -133,7 +141,9 @@ const mediaServer = (app: () => string, has: Has, speech: (hash: string) => Prom
       return true;
     }
     if (path.startsWith("/aula-speech/")) {
-      void speech(path.slice("/aula-speech/".length)).then((bytes) => {
+      const name = path.slice("/aula-speech/".length);
+      const bytes = name === times || spoken != null ? speech.file(name) : null;
+      void (name === times ? Promise.resolve() : (spoken?.heard(name) ?? Promise.resolve())).then(() => {
         response.writeHead(bytes == null ? 404 : 200, mediaHeaders(path));
         response.end(bytes);
       });
@@ -158,6 +168,7 @@ const mediaServer = (app: () => string, has: Has, speech: (hash: string) => Prom
     );
     return true;
   });
+};
 
 /** The answer of the server of the web app: the Inertia page of `path`, and what the server is. */
 interface App {
@@ -578,19 +589,20 @@ test("a link to a sentence of a video: each visit loads the player one time, and
 });
 
 test("with a prepared voice, each setting of the player uses the speech that the page has", async ({ page }) => {
-  const speech = await preparedSpeech(HOSTED_METADATA, PREPARED, 0.3);
   let asked = 0;
   let waiting = 0;
   let together = 0;
   await using media = await mediaServer(
     () => "http://localhost",
     () => true,
-    async (hash) => {
-      asked += 1;
-      together = Math.max(together, ++waiting);
-      await setTimeout(50);
-      waiting -= 1;
-      return speech(hash);
+    {
+      word: 0.3,
+      heard: async () => {
+        asked += 1;
+        together = Math.max(together, ++waiting);
+        await setTimeout(50);
+        waiting -= 1;
+      },
     },
   );
   await page.goto(`${media.url}${VIDEO}/`);
@@ -623,13 +635,12 @@ test("a jump to a comment before the narration is there stays at its sentence wh
 }) => {
   const app: App = { version: "1.0.0", visits: [] };
   let appUrl = "";
-  // The prepared speech waits, and is slower than the estimate.
+  // The prepared speech waits. The player has its times.
   const narration = Promise.withResolvers<undefined>();
-  const speech = await preparedSpeech(HOSTED_METADATA, PREPARED, 1);
   await using media = await mediaServer(
     () => appUrl,
     () => true,
-    (hash) => narration.promise.then(() => speech(hash)),
+    { word: 1, heard: () => narration.promise },
   );
   // The sentences of the second chapter of the video. The comment is on the last one.
   const chapter = "a-steady-pace";
@@ -670,16 +681,18 @@ test("a jump to a comment before the narration is there stays at its sentence wh
   const main = player.locator("main");
   const seek = player.getByRole("slider", { name: "Seek" });
   const position = () => seek.inputValue().then(Number);
-  // The title card and the three chapters, on the estimate.
+  const length = () => seek.getAttribute("max").then(Number);
+  // The title card and the three chapters, on the times of the speech.
   await expect(player.locator(".chapters li")).toHaveCount(4);
   // The time is that of the voice that the player sent.
   await page.getByRole("button", { name: "Go to 1:00" }).click();
   await expect.poll(position).toBeGreaterThan(0);
-  const estimate = await position();
+  const before = { position: await position(), length: await length() };
   narration.resolve(undefined);
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-playback", "paused");
-  expect(await position()).toBeGreaterThan(estimate);
+  // No sentence waits for the picture: the video has its length before its audio loads.
+  expect({ position: await position(), length: await length() }).toEqual(before);
   await press(player.getByRole("button", { name: "Comment", exact: true }), player);
   await expect(page.getByRole("dialog", { name: "New comment" })).toContainText("Sentence 4 of the chapter.");
 });

@@ -1,6 +1,6 @@
 // The page's narrator for the build (narrator/port.ts is the build's side): it answers each request
 // of the build on the port, with a speech task on the worker pool (sentence-task.ts of aula-voice) or with
-// the file of a prepared voice, in the order of their answers. A request that fails is posted to the build
+// a file of a prepared voice, in the order of their answers. A request that fails is posted to the build
 // as an error, which stops the app with it; a failure of the pool itself goes up to the page's error
 // handler.
 //
@@ -20,13 +20,16 @@ export interface PageVoice {
   speak(sentence: Sentence, language: NarrationLanguage, voice: string, signal: AbortSignal): Promise<SentenceSpeech>;
   /** The bytes of the prepared speech with the name `hash`, from the host of the page. */
   read(hash: string): Promise<Uint8Array<ArrayBuffer>>;
+  /** The bytes of the file of the times of the video `video` by the prepared voice `voice`, from the host of the
+   * page. */
+  times(video: string, voice: string): Promise<Uint8Array<ArrayBuffer>>;
 }
 
 /** The message of a failed request. */
 const failure = (error: Error): NarratorAnswer => ({ kind: "error", message: error.message, stack: error.stack ?? "" });
 
 /** Answers the requests of the build on `port` with `voice`. `progress` gets `start` with the first
- * request and `ready` with its answer (the splash shows them). */
+ * request of a speech and `ready` with its answer (the splash shows them). */
 export function serveNarrator(port: MessagePort, voice: PageVoice, progress: (report: NarratorProgress) => void): void {
   let first = true;
   const post = (answer: NarratorAnswer, transfer: Transferable[]): void => {
@@ -37,16 +40,17 @@ export function serveNarrator(port: MessagePort, voice: PageVoice, progress: (re
   port.addEventListener("message", (event: MessageEvent<NarratorRequest>) => {
     const request = event.data;
     const { id, voice: spoken } = request;
-    const opening = first;
-    first = false;
+    // The times are no speech: the splash waits for the first speech.
+    const opening = first && request.kind !== "times";
+    if (opening) first = false;
     if (opening) progress({ kind: "start" });
     for (const other of pending.values()) if (other.voice !== spoken) other.stop.abort();
     const stop = new AbortController();
     pending.set(id, { voice: spoken, stop });
     const answer = async (): Promise<void> => {
       try {
-        if (request.kind === "read") {
-          const bytes = await voice.read(request.hash);
+        if (request.kind !== "speak") {
+          const bytes = await (request.kind === "read" ? voice.read(request.hash) : voice.times(request.video, spoken));
           post({ kind: "bytes", id, bytes }, [bytes.buffer]);
         } else {
           const speech = await voice.speak(request.sentence, request.language, spoken, stop.signal);

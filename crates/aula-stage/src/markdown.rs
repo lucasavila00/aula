@@ -52,12 +52,12 @@ impl Document {
     }
 }
 
-/// The Markdown of a video with the title `title` and the chapter texts `chapters` (chapter 1
-/// first): when the video has a notice, a YAML front matter block with its `title` and `notice`
+/// The Markdown of a video with the title `title` and the chapters `chapters` (chapter 1 first), each its
+/// heading and its paragraphs: when the video has a notice, a YAML front matter block with its `title` and `notice`
 /// before its `#` title (no notice, no front matter), then per chapter its `##` heading with its
 /// number and a paragraph for each paragraph of the chapter (its written words). No pictures, no
 /// notes for the author.
-pub fn video(title: &str, chapters: &[ChapterText], notice: Option<&str>) -> String {
+pub fn video(title: &str, chapters: &[(String, Vec<String>)], notice: Option<&str>) -> String {
     let mut doc = Document::default();
     if let Some(notice) = notice {
         doc.push(format!(
@@ -67,10 +67,10 @@ pub fn video(title: &str, chapters: &[ChapterText], notice: Option<&str>) -> Str
         ));
     }
     doc.push(format!("# {}", escape(title)));
-    for (at, chapter) in chapters.iter().enumerate() {
-        doc.push(format!("## {}. {}", at + 1, escape(&chapter.heading)));
-        for paragraph in &chapter.paragraphs {
-            doc.push(escape(&paragraph.text()));
+    for (at, (heading, paragraphs)) in chapters.iter().enumerate() {
+        doc.push(format!("## {}. {}", at + 1, escape(heading)));
+        for paragraph in paragraphs {
+            doc.push(escape(paragraph));
         }
     }
     doc.finish()
@@ -176,6 +176,11 @@ mod tests {
         ChapterText { heading: heading.into(), paragraphs, ..ChapterText::default() }
     }
 
+    /// A chapter of a video with the heading `heading` and the paragraphs `paragraphs`.
+    fn written(heading: &str, paragraphs: &[&str]) -> (String, Vec<String>) {
+        (heading.into(), paragraphs.iter().map(|text| (*text).into()).collect())
+    }
+
     fn video_of(id: &str, title: &str, notice: Option<&str>) -> LlmsVideo {
         LlmsVideo {
             href: format!("{id}/article/"),
@@ -192,11 +197,8 @@ mod tests {
     #[test]
     fn a_video_has_its_title_a_numbered_heading_per_chapter_and_its_paragraphs() {
         let chapters = [
-            chapter(
-                "A dot appears",
-                vec![paragraph(&["A dot", "appears."]), paragraph(&["Then it moves."])],
-            ),
-            chapter("Empty", vec![]),
+            written("A dot appears", &["A dot appears.", "Then it moves."]),
+            written("Empty", &[]),
         ];
         assert_eq!(
             video("Start Here", &chapters, None),
@@ -206,7 +208,7 @@ mod tests {
 
     #[test]
     fn the_notice_of_a_video_is_in_its_front_matter() {
-        let chapters = [chapter("A dot appears", vec![paragraph(&["A dot appears."])])];
+        let chapters = [written("A dot appears", &["A dot appears."])];
         assert_eq!(
             video("A video with a notice", &chapters, Some("Confidential — do not share")),
             "---\ntitle: \"A video with a notice\"\nnotice: \"Confidential — do not share\"\n---\n\n# A video with a notice\n\n## 1. A dot appears\n\nA dot appears.\n"
@@ -265,7 +267,7 @@ mod tests {
         assert_eq!(escape("a - b 1. c"), "a - b 1. c");
         assert_eq!(escape("-1 and 1.5"), "-1 and 1.5");
         assert_eq!(
-            video("T *x*", &[chapter("H [y]", vec![paragraph(&["a_b."])])], None),
+            video("T *x*", &[written("H [y]", &["a_b."])], None),
             "# T \\*x\\*\n\n## 1. H \\[y\\]\n\na\\_b.\n"
         );
     }
@@ -274,7 +276,7 @@ mod tests {
     fn each_mark_is_escaped_in_a_title_and_in_a_paragraph() {
         for mark in ["\\", "`", "*", "_", "[", "]", "#", ">", "|", "~"] {
             let text = format!("a {mark} b");
-            let chapters = [chapter("H", vec![paragraph(&[&text])])];
+            let chapters = [written("H", &[&text])];
             assert_eq!(
                 video(&text, &chapters, None),
                 format!("# a \\{mark} b\n\n## 1. H\n\na \\{mark} b\n"),
@@ -282,7 +284,7 @@ mod tests {
             );
         }
         for start in ["- a", "+ a", "1. a", "1) a"] {
-            let chapters = [chapter("H", vec![paragraph(&[start])])];
+            let chapters = [written("H", &[start])];
             let escaped = escape(start);
             assert_ne!(escaped, start);
             assert_eq!(

@@ -4,12 +4,13 @@
 
 use std::collections::BTreeMap;
 use std::future::IntoFuture as _;
+use std::io::{self, BufReader};
 use std::net::Ipv4Addr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use aula_cloud_build::{Failure, Site};
-use aula_contract::{BuildBuilt, Finding, MissingSpeech, NarratorPick};
+use aula_contract::{BuildBuilt, Finding, MissingSpeech, NarratorPick, SpeechClock};
 use aula_site::catalog;
 use axum::Router;
 use axum::body::Bytes;
@@ -20,18 +21,16 @@ use axum::routing::post;
 use tokio::net::TcpListener;
 
 use crate::answer::text;
-use crate::making::stopped;
+use crate::files::Files;
+use crate::making::{speech_file, stopped};
 use crate::server::Server;
 use crate::session::parameter;
 use crate::settings::Settings;
+use crate::starts::AllTimes;
 
-/// The voices of each video of a build, or why the install does not make their audio. `language` is that of
-/// the install.
-pub fn picks(
-    metadata: &BuildBuilt,
-    language: &str,
-) -> Result<BTreeMap<String, NarratorPick>, String> {
-    let mut picks = BTreeMap::new();
+/// Why the install does not make the audio of a build: a voice of a video is not one that it prepares. `language`
+/// is that of the install.
+pub fn check(metadata: &BuildBuilt, language: &str) -> Result<(), String> {
     for video in &metadata.videos {
         let (id, narrator) = (&video.id, &video.narrator);
         if !video.pre_narrators.contains(narrator) {
@@ -43,11 +42,43 @@ pub fn picks(
             let finding = Finding { video: None, chapter_number: None, message, fix, rule: None };
             return Err(finding.to_string());
         }
-        let pick =
-            NarratorPick { narrator: narrator.clone(), pre_narrators: video.pre_narrators.clone() };
-        picks.insert(id.clone(), pick);
     }
-    Ok(picks)
+    Ok(())
+}
+
+/// The voices of each video of a build, with the file of the times of each voice. It keeps these files with the speech,
+/// which the store has. It blocks its thread.
+pub fn picks(
+    files: &Files,
+    metadata: &BuildBuilt,
+    times: &AllTimes,
+) -> io::Result<BTreeMap<String, NarratorPick>> {
+    let videos = metadata.videos.iter().map(|video| {
+        let mut names = BTreeMap::new();
+        for (voice, times) in times.get(&video.id).into_iter().flatten() {
+            let (name, text) = times.file();
+            files.write(&speech_file(&name), text.as_bytes())?;
+            names.insert(voice.clone(), name);
+        }
+        let pick = NarratorPick {
+            narrator: video.narrator.clone(),
+            pre_narrators: video.pre_narrators.clone(),
+            times: names,
+        };
+        Ok((video.id.clone(), pick))
+    });
+    videos.collect()
+}
+
+/// The times of the speech of a build, whose speech is in the store. It blocks its thread.
+pub fn times(files: &Files, metadata: &BuildBuilt) -> io::Result<AllTimes> {
+    let clock = |hash: &str| {
+        let read = files.read(&speech_file(hash)).and_then(|file| {
+            SpeechClock::read(&mut BufReader::new(file.ok_or(io::ErrorKind::NotFound)?))
+        });
+        read.map_err(|error| format!("the speech {hash} is wrong: {error}"))
+    };
+    metadata.times(clock).map_err(io::Error::other)
 }
 
 /// The speech of the sentence `text` in the voice `voice`, as a WAV file, or why there is none.

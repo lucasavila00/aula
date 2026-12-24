@@ -68,8 +68,9 @@
 //   speech is slow to make and small (#1106). A seek back draws the chapter at once from them, and
 //   asks the narrator for nothing.
 //
-// The build does not measure the chapters outside the window: a chapter has the length of the
-// engine's estimate from the text (`estimateNarration`) until it is drawn. A drawn chapter keeps
+// The build does not measure the chapters outside the window: until it is drawn, a chapter has the length of the
+// engine's estimate from the text (`estimateNarration`), or, with a prepared voice, of the times that the host made
+// from its speech (`VoiceLike.times`). A drawn chapter keeps
 // its timeline, even after its drawing is dropped. The engine makes the video timeline from them
 // with `videoTimeline` (the start and the end of each chapter, cue and clip), and the build
 // publishes it as `BuildState.video`.
@@ -79,7 +80,7 @@
 // the speech when it comes (#764).
 //
 // The build keeps the speech of each sentence of the chosen video by its name (`speechHash` of the
-// engine), which has the voice, the language and the text, and nothing that a viewer can set
+// engine), or, for a prepared voice, by the name that the times of the host give. The name has the voice, the language and the text, and nothing that a viewer can set
 // (docs/adr/59-speech-is-one-sentence.md). After a new setting of the voice, the pauses or the
 // mix, it runs the loop again from the player's position. It draws the chapters of the kept part again, and
 // the narrator gets a request only for a sentence with no speech: none after a new pause. A drawing whose
@@ -107,6 +108,7 @@ import {
   type RunStorageCapability,
   videoMarkdown,
 } from "aula-engine";
+import type { SentenceTimes } from "aula-engine/contract";
 import type { ClockCapability } from "aula-engine/capability";
 import { catalogVoice, type NarrationLanguage, type ResolvedMusic, type Track } from "@beff/aula";
 import {
@@ -141,7 +143,7 @@ import {
   type Tuning,
   type VoiceCapability,
 } from "./video-types.ts";
-import { type LocalVideo, playerTheme } from "./loaded-repository.ts";
+import { type LocalVideo, paragraphsOf, playerTheme } from "./loaded-repository.ts";
 
 /** The build error when the chosen name is not in the list (a rename,
  * a removal, or an empty list). The player shows it and keeps the app running. */
@@ -882,16 +884,29 @@ export function localVideos(
   );
 }
 
-/** The script of `project` with the pauses `pauses`, in the open run. */
-async function scriptOf(project: LocalVideo, pauses: Tuning["pauses"]): Promise<ReturnType<LocalVideo["script"]>> {
-  if (project.readScript != null) return project.readScript(pauses);
-  return project.script(pauses);
+/** The estimate of the narration of the chapter `cues`, with the real clock of each sentence of a prepared voice:
+ * the chapter then has its length before its audio loads. `sentences` has the times of the video, in the order of
+ * the script. */
+function preparedTimes(
+  capabilities: Capabilities<RunStorageCapability>,
+  cues: readonly ScriptCue[],
+  sentences: Iterator<SentenceTimes, undefined>,
+): Narration {
+  const { tts } = getEngine(capabilities);
+  const clocks = cues.map((cue) =>
+    tts.joinClocks(
+      [...cue.sentences].map(() => {
+        const { samples, words } = sentences.next().value ?? fault(TIMES_OF_ANOTHER, "build the site again");
+        return { samples, words: new Uint32Array(words) };
+      }),
+      cue.sentencePause,
+    ),
+  );
+  return timeChapter(capabilities, cues, clocks);
 }
 
-/** The texts of `project`, in the open run. */
-async function textsOf(project: LocalVideo): Promise<ReturnType<LocalVideo["texts"]>> {
-  return project.texts();
-}
+/** The error of the times of a prepared voice that do not have the sentences of the script. */
+const TIMES_OF_ANOTHER = "the times of the voice are not those of the script of the video";
 
 /** The build over the projects that `loadProjects` loads, with the player's setting of the voice
  * `voices` at the start, and the stems of the music that `loadStems` loads. It mixes the sound of
@@ -1007,8 +1022,7 @@ export function videoBuild(
     if (loadedProject._tag === "Left") return loadedProject;
     const project = loadedProject.right;
     const pauses = tuning.pauses;
-    const script = await scriptOf(project, pauses);
-    if (!fresh()) return null;
+    const script = project.script(pauses);
     if (script._tag === "Left") return script;
     return { _tag: "Right", right: [project, script.right.script] };
   };
@@ -1051,6 +1065,12 @@ export function videoBuild(
       });
       return;
     }
+    const times = pre ? await capabilities.voice.times(build.name, voice) : null;
+    // A new setting or a halt during the read: the load is dropped.
+    if (build.loop.kind !== "loading" || build.loop.stale || (pre && times == null)) {
+      send(build, { type: "loaded" });
+      return;
+    }
     build.prepared = pre;
     build.speechRate = catalog.sampleRate;
     build.tuned = tuned;
@@ -1058,25 +1078,37 @@ export function videoBuild(
     build.workers = pre ? READS : Math.max(1, capabilities.voice.workers(catalogVoice(catalog, voice).family));
     build.titles = project.titles;
     build.script = script;
+    // A prepared voice has the names of its speech and its real times in the times of the host. A live voice has the
+    // names that the engine makes, and the estimate from the text.
+    const names = times?.sentences.map(({ speech }) => speech).values();
     build.said = script.map((cues) =>
       cues.map((cue) => ({
         sentences: cueSentences(capabilities, cue).map((sentence) => ({
-          name: engine.tts.speechHash(voice, project.language, sentence),
+          name:
+            names == null
+              ? engine.tts.speechHash(voice, project.language, sentence)
+              : (names.next().value ?? fault(TIMES_OF_ANOTHER, "build the site again")),
           sentence,
         })),
         pause: cue.sentencePause,
       })),
     );
-    build.estimates = script.map((cues) => estimateNarration(capabilities, cues, project.language));
+    if (names?.next().done === false) fault(TIMES_OF_ANOTHER, "build the site again");
+    const clocks = times?.sentences.values();
+    build.estimates = script.map((cues) =>
+      clocks == null
+        ? estimateNarration(capabilities, cues, project.language)
+        : preparedTimes(capabilities, cues, clocks),
+    );
     build.timed = null;
-    // The paragraphs of the article (#1283) and its Markdown, from the same chapter texts as the
-    // script. A script that loaded has its texts (the script reads the same chapters); a Left
-    // here has none to show.
-    const texts = await textsOf(project);
-    build.paragraphs =
-      texts._tag === "Right" ? [[], ...texts.right.map((chapter) => engine.engine.paragraphTexts(chapter))] : [];
-    build.markdown =
-      texts._tag === "Right" ? videoMarkdown(capabilities, project.title, texts.right, project.notice) : "";
+    // The paragraphs of the article (#1283) and its Markdown, from the script.
+    build.paragraphs = paragraphsOf(script);
+    build.markdown = videoMarkdown(
+      capabilities,
+      project.title,
+      project.titles.map((title, index): [string, string[]] => [title, build.paragraphs[index] ?? []]).slice(1),
+      project.notice,
+    );
     if (build.drawings.length !== script.length) {
       build.free();
       build.drawings = Array.from({ length: script.length }, () => undefined);
