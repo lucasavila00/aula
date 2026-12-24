@@ -19,7 +19,8 @@ use crate::answer::Failure;
 use crate::pages::view::Project;
 use crate::projects::ProjectId;
 use crate::server::Server;
-use crate::stored::{time_of, times};
+use crate::starts::Starts;
+use crate::stored::{Said, SaidVideo};
 
 /// A row of `comments`.
 struct Row {
@@ -86,32 +87,45 @@ pub struct Sentence<'a> {
     pub chapter: &'a str,
     /// Its number in the chapter, from 1.
     pub number: usize,
-    /// Its time in the video.
-    pub seconds: Option<f64>,
+    /// Its start with a voice.
+    pub seconds: f64,
     pub text: String,
 }
 
 impl fmt::Display for Sentence<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(seconds) = self.seconds {
-            write!(f, "{seconds:.1} s: ")?;
-        }
-        write!(f, "{:?}", self.text)
+        write!(f, "{:.1} s: {:?}", self.seconds, self.text)
     }
 }
 
-/// The one sentence of `video` that an agent names, or why there is none, with the sentences to choose from.
+/// The voice `narrator` of `video` and its times, or why there are none. No name: its first narrator.
+pub fn voice_of<'a>(
+    video: SaidVideo<'a>,
+    narrator: Option<&'a str>,
+) -> std::result::Result<(&'a str, &'a Starts), String> {
+    let narrator = narrator.unwrap_or(video.narrator);
+    video.voices.get(narrator).map(|starts| (narrator, starts)).ok_or_else(|| {
+        let voices: Vec<_> = video.voices.keys().map(String::as_str).collect();
+        format!(
+            "this build has no times for {narrator}, only for {}: give words of the sentence, and no narrator",
+            voices.join(", ")
+        )
+    })
+}
+
+/// The one sentence of `video` that an agent names, with its time in `starts`, or why there is none, with the
+/// sentences to choose from.
 pub fn sentence<'a>(
     video: &'a SnapshotVideo,
+    starts: &Starts,
     named: &Named<'_>,
 ) -> std::result::Result<Sentence<'a>, String> {
-    let starts = times(video);
     let mut all: Vec<_> = paragraphs(video)
         .into_iter()
-        .map(|(Place { chapter, number, seconds }, text)| Sentence {
+        .map(|(Place { chapter, number, .. }, text)| Sentence {
             chapter: &video.chapters[chapter].id,
             number,
-            seconds: time_of(video, chapter, seconds),
+            seconds: starts.sentences[chapter][number - 1],
             text,
         })
         .collect();
@@ -138,10 +152,9 @@ pub fn sentence<'a>(
             }
         }
         Named::At(at) => {
-            // A page and a card show a start in whole seconds, and the agent gives that time.
-            let started = |one: &Sentence| one.seconds.is_some_and(|start| start.floor() <= *at);
-            let ended = starts.last().copied().flatten().is_some_and(|end| *at > end);
-            match all.iter().rposition(started).filter(|_| !ended) {
+            // A person sees a start in whole seconds, and the agent gives that time.
+            let started = |one: &Sentence| one.seconds.floor() <= *at;
+            match all.iter().rposition(started).filter(|_| *at <= starts.end) {
                 Some(index) => Ok(all.swap_remove(index)),
                 None => choose("the narrator says no sentence at this time", &all),
             }
@@ -159,19 +172,22 @@ pub fn fixed_list(project: &Project, branch: &str) -> Option<&'static str> {
 }
 
 /// The sentences of `video`, in order.
-pub fn sentences_of(video: &SnapshotVideo) -> Vec<VideoSentence> {
+pub fn sentences_of(video: SaidVideo<'_>) -> Vec<VideoSentence> {
     let sentence = |(place, text): (Place, String)| {
-        let chapter = &video.chapters[place.chapter];
+        let chapter = &video.video.chapters[place.chapter];
+        let start = |(voice, starts): (&String, &Starts)| {
+            (voice.clone(), starts.sentences[place.chapter][place.number - 1])
+        };
         VideoSentence {
             chapter: chapter.id.clone(),
             chapter_number: place.chapter + 1,
             title: chapter.heading.clone(),
             number: place.number,
-            seconds: time_of(video, place.chapter, place.seconds),
+            starts: video.voices.iter().map(start).collect(),
             text,
         }
     };
-    paragraphs(video).into_iter().map(sentence).collect()
+    paragraphs(video.video).into_iter().map(sentence).collect()
 }
 
 /// Closes the open comments in the list of the draft that the commit `version` of `main` published.
@@ -204,18 +220,21 @@ impl Server {
         rows.fetch_all(&self.database).await
     }
 
-    /// The open comments of a project, the oldest first, with their places in `snapshot`.
+    /// The open comments of a project, the oldest first, with their places in `said`, and their times with the voice
+    /// `narrator`. No name: the first narrator of each video.
     pub async fn open_comments(
         &self,
         project: &ProjectId,
-        snapshot: Option<&Snapshot>,
+        said: Option<&Said>,
+        narrator: Option<&str>,
     ) -> Result<Vec<OpenComment>> {
         let place = |row: &Row| {
-            let (video, place) = row.find(snapshot?)?;
+            let (video, place) = row.find(&said?.snapshot)?;
+            let times = voice_of(said?.video(&row.video)?, narrator).ok();
             Some(CommentPlace {
                 chapter: video.chapters[place.chapter].id.clone(),
                 number: place.number,
-                seconds: time_of(video, place.chapter, place.seconds),
+                seconds: times.map(|(_, starts)| starts.sentences[place.chapter][place.number - 1]),
             })
         };
         let rows = self.open_rows(project).await?.into_iter();
@@ -223,17 +242,17 @@ impl Server {
     }
 
     /// The open comments of the video `video`, in the order of the video. Those whose sentence is not in
-    /// `snapshot` are first. `draft` is the draft of the page.
+    /// `said` are first. `draft` is the draft of the page.
     pub async fn comments_of_video(
         &self,
         project: &ProjectId,
         video: &str,
-        snapshot: &Snapshot,
+        said: &Said,
         draft: Option<&str>,
     ) -> Result<Vec<VideoComment>> {
-        let mut comments = self.open_comments(project, Some(snapshot)).await?;
+        let mut comments = self.open_comments(project, Some(said), None).await?;
         comments.retain(|one| one.comment.video == video);
-        let video = snapshot.videos.iter().find(|one| one.id == video);
+        let video = said.video(video).map(|said| said.video);
         comments.sort_by_key(|one| {
             let place = one.place.as_ref()?;
             let chapter = video?.chapters.iter().position(|one| one.id == place.chapter);
@@ -257,10 +276,10 @@ impl Server {
         let Some(main) = project.refs.main().filter(|_| !rows.is_empty()) else {
             return Ok(Vec::new());
         };
-        let Some(snapshot) = self.snapshot(&project.id, main.as_str()).await? else {
+        let Some(said) = self.said(&project.id, main.as_str()).await? else {
             return Ok(Vec::new());
         };
-        rows.retain(|row| snapshot.videos.iter().all(|video| video.id != row.video));
+        rows.retain(|row| said.snapshot.videos.iter().all(|video| video.id != row.video));
         Ok(rows.into_iter().map(Comment::from).collect())
     }
 
@@ -309,10 +328,11 @@ impl Server {
         if project.refs.state(branch, head) == DraftState::Published {
             return Ok(Vec::new());
         }
-        let published = self.snapshot(&project.id, main.as_str()).await?;
-        let draft = self.snapshot(&project.id, head.as_str()).await?;
+        let published = self.said(&project.id, main.as_str()).await?;
+        let draft = self.said(&project.id, head.as_str()).await?;
         let Some((published, draft)) = published.zip(draft) else { return Ok(Vec::new()) };
-        rows.retain(|row| row.find(&published).is_some() && row.find(&draft).is_none());
+        let has = |said: &Said, row: &Row| row.find(&said.snapshot).is_some();
+        rows.retain(|row| has(&published, row) && !has(&draft, row));
         Ok(rows.into_iter().map(Comment::from).collect())
     }
 
@@ -325,9 +345,9 @@ impl Server {
     ) -> Result<Option<String>, Failure> {
         let NewComment { commit, video, chapter, number, text, by } = comment;
         let commit = commit.as_str();
-        let snapshot = self.snapshot(&project.id, commit).await?;
-        let found = snapshot.and_then(|snapshot| {
-            let video = snapshot.videos.into_iter().find(|one| one.id == video)?;
+        let said = self.said(&project.id, commit).await?;
+        let found = said.and_then(|said| {
+            let video = said.snapshot.videos.into_iter().find(|one| one.id == video)?;
             Some((paragraph_at(&video, chapter, number)?, video.title))
         });
         let Some((sentence, video_title)) = found else { return Ok(None) };
@@ -399,8 +419,8 @@ impl Server {
         video: &str,
         commit: &str,
     ) -> Result<OnVideo, Failure> {
-        let snapshot = self.snapshot(&project.id, commit).await?;
-        let mut videos = snapshot.into_iter().flat_map(|snapshot| snapshot.videos);
+        let said = self.said(&project.id, commit).await?;
+        let mut videos = said.into_iter().flat_map(|said| said.snapshot.videos);
         let found = videos.find(|one| one.id == video);
         // A commit whose files are gone has no title.
         let title = found.map_or_else(|| video.to_owned(), |found| found.title);

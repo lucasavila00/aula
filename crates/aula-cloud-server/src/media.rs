@@ -170,14 +170,14 @@ async fn host_data(server: &Server, id: &str) -> Result<Response, Failure> {
         Some(build) => server.files.result(&build)?,
         None => None,
     };
-    let Some(End::Passed { narrators, .. }) = result.map(|result| result.end) else {
+    let Some(End::Passed { said, .. }) = result.map(|result| result.end) else {
         return Ok(text(StatusCode::NOT_FOUND, "this site has no passed narration"));
     };
     let data = HostData {
         contract: CONTRACT,
         app: server.settings.app.url.clone(),
         cdn: "/aula-cdn/".to_owned(),
-        narration: HostNarration { videos: narrators, cue_folder: CUE_FOLDER.to_owned() },
+        narration: HostNarration { videos: said.narrators, cue_folder: CUE_FOLDER.to_owned() },
     };
     let mut answer = serde_json::to_string(&data)?.into_response();
     put(

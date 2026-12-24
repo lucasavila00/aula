@@ -414,7 +414,7 @@ pub enum PlayerMessage {
         /// The sentence of the position, as in `AulaComment`.
         at: Sentence,
     },
-    /// The player has this voice now. It sends this for each video, and when the person changes the voice or the
+    /// The player has this voice now. It sends this when a video opens, and when the person changes the voice or the
     /// pauses.
     AulaNarrator {
         /// `CONTRACT`.

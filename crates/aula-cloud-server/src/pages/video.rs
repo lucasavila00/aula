@@ -41,7 +41,7 @@ pub async fn video(
     let video = page.strip_suffix('/').ok_or_else(no_video)?;
     let build = shown_build(&view, &project, commit.as_ref()).await?;
     let result = app.server.result(&build)?.ok_or_else(no_video)?;
-    let End::Passed { videos, snapshot, .. } = result.end else { return Err(no_video()) };
+    let End::Passed { videos, said, .. } = result.end else { return Err(no_video()) };
     let site = app.server.site(&build)?.ok_or_else(no_video)?;
     let known = site.video(video).filter(|_| videos.iter().any(|one| one == video));
     let known = known.ok_or_else(no_video)?;
@@ -55,10 +55,10 @@ pub async fn video(
         })
     });
     let id = build.site.as_deref().unwrap_or_default();
-    let spoken = snapshot.videos.iter().find(|one| one.id == video).ok_or_else(no_video)?;
+    let spoken = said.video(video).ok_or_else(no_video)?;
     let bar = bar_of(&view, &project, &build, commit.as_ref());
     // A place that the video does not have does not count.
-    let start = query.at.and_then(|at| start_of(spoken, &at)).unwrap_or_default();
+    let start = query.at.and_then(|at| start_of(spoken.video, &at)).unwrap_or_default();
     let draft = bar.draft.as_ref().map(|_| build.branch.clone());
     Ok(VideoProps {
         address: address.to_string(),
@@ -68,10 +68,7 @@ pub async fn video(
         frame: frame_url(&app.server, view.sign_in(), id, &known.page).await? + &start,
         playlist,
         sentences: sentences_of(spoken),
-        comments: app
-            .server
-            .comments_of_video(&project.id, video, &snapshot, draft.as_deref())
-            .await?,
+        comments: app.server.comments_of_video(&project.id, video, &said, draft.as_deref()).await?,
         draft,
         bar,
     })

@@ -82,8 +82,8 @@ async fn series_of(
     project: &Project,
     build: &Build,
 ) -> Result<Published, Failure> {
-    let lost = match server.snapshot(&project.id, &build.commit).await? {
-        Some(snapshot) => server.lost_comments(&project.id, &snapshot).await?,
+    let lost = match server.said(&project.id, &build.commit).await? {
+        Some(said) => server.lost_comments(&project.id, &said.snapshot).await?,
         None => HashMap::new(),
     };
     let videos = server.videos(&project.address, Some(build), None)?;

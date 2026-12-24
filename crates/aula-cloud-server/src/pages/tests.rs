@@ -177,6 +177,22 @@ impl Install {
         .await
         .unwrap();
         let count = chapters.as_array().unwrap().len();
+        // The voice dora says each thing in half of the time of nova. The title card of nova is 2.5 s.
+        let starts = |speed: f64| {
+            let lengths = chapters.as_array().unwrap().iter().map(|one| one["seconds"].as_f64());
+            let ends = lengths.scan(2.5, |end, length| {
+                *end += length.unwrap();
+                Some(*end)
+            });
+            let mut chapters: Vec<_> = std::iter::once(2.5).chain(ends).collect();
+            let end = chapters.pop().unwrap();
+            json!({
+                "chapters": chapters.iter().map(|start| start * speed).collect::<Vec<_>>(),
+                "sentences": chapters.iter().map(|start| [(start + 0.5) * speed]).collect::<Vec<_>>(),
+                "end": end * speed,
+            })
+        };
+        let starts = json!({ "bonds": { "nova": starts(1.0), "dora": starts(0.5) } });
         let video = json!({
             "id": "bonds", "title": "Bonds", "description": null, "chapters": count,
             "page": "bonds/", "thumbnail": "bonds-0123456789abcdef.png",
@@ -188,6 +204,7 @@ impl Install {
             "snapshot": { "aula": "1.9.0", "videos": [
                 { "id": "bonds", "title": "Bonds", "head": "h", "titleSeconds": 2.5, "chapters": chapters },
             ] },
+            "starts": starts,
             "warnings": [],
             "steps": [{ "step": "aula check", "ms": 12.5 }],
         });
@@ -633,7 +650,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     let (_, page) = install.page(VIDEO).await;
     assert_eq!((&page["commit"], &page["video"]), (&json!(main), &json!("bonds")));
     let sentence = json!({ "chapter": "two", "chapterNumber": 2, "title": "TWO", "number": 1,
-        "seconds": 7.5, "text": WRONG });
+        "starts": { "dora": 3.75, "nova": 7.5 }, "text": WRONG });
     assert_eq!(
         (page["sentences"].as_array().unwrap().len(), &page["sentences"][1]),
         (3, &sentence)
@@ -1122,8 +1139,8 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     assert_eq!(publish().await, (StatusCode::SEE_OTHER, json!(PAGE)));
 }
 
-/// The agent of Ana writes a comment on a published video for her, by the words of the sentence or by its time,
-/// and archives it. It cannot archive a comment of a person.
+/// The agent of Ana writes a comment on a published video for her, by the words of the sentence or by its time
+/// with the voice that she hears, and archives it. It cannot archive a comment of a person.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_agent_writes_a_comment_and_archives_only_its_own() {
     const VIDEO: &str = "/r/finance/bonds/";
@@ -1181,6 +1198,12 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
         ),
         (json!({ "seconds": 1 }), at.clone()),
         (json!({ "seconds": 12 }), at),
+        (
+            json!({ "seconds": 3, "narrator": "lena" }),
+            no(
+                "this build has no times for lena, only for dora, nova: give words of the sentence, and no narrator",
+            ),
+        ),
     ] {
         assert_eq!(write(more).await, why);
     }
@@ -1190,13 +1213,40 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
     let said = write(json!({ "seconds": 7 })).await;
     let by_time = comments().await[0].clone();
     let mistake = by_time["id"].as_str().unwrap().to_owned();
-    assert_eq!(said, format!("Wrote the comment {mistake} on the sentence at 7.5 s: {AGAIN:?}"));
+    assert_eq!(
+        said,
+        format!(
+            "Wrote the comment {mistake}. With the voice nova, the sentence is at 7.5 s: {AGAIN:?}"
+        )
+    );
     assert_eq!(
         (&by_time["person"], &by_time["platform"], &by_time["text"], &by_time["sentence"]),
         (&json!(ANA), &json!("mcp"), &json!("Too fast."), &json!(AGAIN))
     );
     write(json!({ "sentence": PAYS })).await;
     assert_eq!(comments().await[0]["sentence"], PAYS);
+
+    // The same time is another sentence with another voice, and the same sentence has another time.
+    for (narrator, words, at) in [("nova", PAYS, "3.0"), ("dora", AGAIN, "3.8")] {
+        let said = write(json!({ "seconds": 3, "narrator": narrator })).await;
+        assert!(
+            said.ends_with(&format!(
+                "With the voice {narrator}, the sentence is at {at} s: {words:?}"
+            )),
+            "{said}"
+        );
+        let id = said.split(['.', ' ']).nth(3).unwrap();
+        assert!(call("ana", "archive", json!({ "id": id })).await.starts_with("Archived"));
+    }
+    let times = async |narrator: Value| {
+        let input = json!({ "address": "finance", "narrator": narrator });
+        let open = install.tool("comments", input).await;
+        let open = open["structuredContent"]["comments"]["items"].as_array().unwrap().clone();
+        open.iter().map(|one| one["place"]["seconds"].clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(times(json!(null)).await, [7.5, 3.0]);
+    assert_eq!(times(json!("dora")).await, [3.75, 1.5]);
+    assert_eq!(times(json!("lena")).await, [json!(null), json!(null)]);
 
     // It archives its comment. The agent of Bruno cannot.
     let archive = async |token: &str, id: &str| call(token, "archive", json!({ "id": id })).await;
