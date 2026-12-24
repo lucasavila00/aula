@@ -7,14 +7,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { Bitmap } from "../../aula-cli/test/png.ts";
-import { PROGRAM_TARGET, TARGET_ARGS } from "../program-target.ts";
+import { PROGRAM_TARGET, RUST_TESTS } from "../program-target.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 /** Builds the binary, if it is not there yet, and gives its path. */
 function builtFrame(): string {
   // The build of `pnpm test rust`, so that no crate compiles again: the binary comes with the test `alloc_peak`.
-  const args = ["test", "--workspace", "--locked", "--quiet", ...TARGET_ARGS, "--test", "alloc_peak", "--no-run"];
+  const args = [...RUST_TESTS, "--quiet", "--test", "alloc_peak", "--no-run"];
   const build = spawnSync("cargo", args, { cwd: ROOT, encoding: "utf8" });
   if (build.status !== 0)
     throw new Error(`the build of the binary frame failed: ${build.stderr}`, { cause: build.error });

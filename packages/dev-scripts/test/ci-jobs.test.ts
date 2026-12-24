@@ -9,8 +9,15 @@ import { edges, FOLDERS, testFolders } from "../workspace-graph.ts";
 
 const EDGES = edges();
 const WITH_TESTS = testFolders();
-const NONE: CiJobs = { rust: false, lint: false, pack: false, roots: "", vitest: "", web: "", webJobs: [], cloud: "" };
+const NONE: CiJobs = { rust: false, lint: false, pack: false, roots: "", vitest: "", web: "", webJobs: [] };
 const PLAYER_GROUPS = "player pages site base offline";
+/** The web job of a change of only the aula-cloud tests or their app. */
+const CLOUD_APP_JOB = {
+  browsers: "chromium",
+  shard: 1,
+  shards: 1,
+  select: "--project=cloud-app-chromium --workers=2",
+} as const;
 /** The player groups in the 3 browsers. */
 const PLAYER_JOBS = [
   {
@@ -18,17 +25,16 @@ const PLAYER_JOBS = [
     shard: 1,
     shards: 2,
     select:
-      "--project=player-chromium --project=pages-chromium --project=player-firefox --project=pages-firefox --project=site-firefox --project=offline-firefox --workers=2",
+      "--project=player-chromium --project=pages-chromium --project=base-chromium --project=player-firefox --project=pages-firefox --project=site-firefox --project=offline-firefox --workers=2",
   },
   {
     browsers: "chromium webkit",
     shard: 2,
     shards: 2,
     select:
-      "--project=site-chromium --project=base-chromium --project=offline-chromium --project=player-webkit --project=pages-webkit --project=site-webkit --project=offline-webkit --workers=2",
+      "--project=site-chromium --project=offline-chromium --project=player-webkit --project=pages-webkit --project=site-webkit --project=offline-webkit --workers=2",
   },
 ] as const;
-const CLOUD_ONLY = "--project=cloud-chromium --workers=2";
 const WEB_TEST_JOBS = { ...NONE, lint: true, pack: true, vitest: "packages/dev-scripts/ packages/tts-tests/" } as const;
 
 test.each<[string, string[], CiJobs]>([
@@ -43,7 +49,7 @@ test.each<[string, string[], CiJobs]>([
   [
     "a package of the fixtures",
     ["packages/aula-method/METHOD.md"],
-    { ...ALL_JOBS, rust: false, web: PLAYER_GROUPS, webJobs: [...PLAYER_JOBS], cloud: "" },
+    { ...ALL_JOBS, rust: false, web: PLAYER_GROUPS, webJobs: [...PLAYER_JOBS] },
   ],
   ["a real video", ["projects/es/index.ts"], { ...NONE, lint: true, roots: "projects/es" }],
   [
@@ -75,7 +81,7 @@ test.each<[string, string[], CiJobs]>([
       pack: true,
       vitest: "packages/aula-cloud-client/ packages/aula-storybook/ packages/dev-scripts/ packages/tts-tests/",
       web: "cloud cloud-app",
-      cloud: "--project=cloud-chromium --project=cloud-app-chromium --workers=2",
+      webJobs: [CLOUD_APP_JOB],
     },
   ],
   [
@@ -83,36 +89,21 @@ test.each<[string, string[], CiJobs]>([
     ["packages/aula-storybook/src/cloud/videos.stories.tsx"],
     { ...NONE, lint: true, pack: true, vitest: "packages/aula-storybook/" },
   ],
-  [
-    "a test of aula-cloud",
-    ["packages/web-tests/tests/cloud.spec.ts"],
-    { ...WEB_TEST_JOBS, web: "cloud", cloud: CLOUD_ONLY },
-  ],
-  [
-    "the shared setup of the cloud tests",
-    ["packages/web-tests/cloud-setup.ts"],
-    { ...WEB_TEST_JOBS, web: "cloud", cloud: CLOUD_ONLY },
-  ],
+  ["a test of aula-cloud", ["packages/web-tests/tests/cloud.spec.ts"], { ...WEB_TEST_JOBS, web: "cloud" }],
+  ["the shared setup of the cloud tests", ["packages/web-tests/cloud-setup.ts"], { ...WEB_TEST_JOBS, web: "cloud" }],
   [
     "the Keycloak realms of the cloud tests",
     ["packages/web-tests/keycloak/aula-realm.json"],
-    { ...WEB_TEST_JOBS, web: "cloud", cloud: CLOUD_ONLY },
+    { ...WEB_TEST_JOBS, web: "cloud" },
   ],
   [
     "the player",
     ["packages/aula-player/src/x.ts"],
-    { ...ALL_JOBS, rust: false, web: PLAYER_GROUPS, webJobs: [...PLAYER_JOBS], cloud: "" },
+    { ...ALL_JOBS, rust: false, web: PLAYER_GROUPS, webJobs: [...PLAYER_JOBS] },
   ],
   ["a path with no rule", ["new-folder/x.ts"], ALL_JOBS],
 ])("%s", (_, paths, jobs) => {
   expect(ciJobs(paths, FOLDERS, EDGES, WITH_TESTS)).toEqual(jobs);
-});
-
-test("on main, the job `cloud` also runs two groups that need no image, and no web job runs them", () => {
-  expect(ALL_JOBS.cloud).toBe(
-    "--project=cloud-chromium --project=cloud-app-chromium --project=base-chromium --workers=2",
-  );
-  for (const { select } of ALL_JOBS.webJobs) expect(select).not.toMatch(/=(?:cloud|cloud-app|base)-/u);
 });
 
 test("the cloud group runs one test at a time", () => {
@@ -128,7 +119,7 @@ test("each spec file of web-tests is in a group, and each project of a group in 
   const sharded = WEB_SHARDS.flatMap((shard) =>
     BROWSER_NAMES.flatMap((browser) => (shard[browser] ?? []).map((group) => `${group}-${browser}`)),
   );
-  // Only the job that builds the image of the server can run the group `cloud`.
+  // The group `cloud` runs in the job that builds the image of the server.
   expect([...sharded, "cloud-chromium"].toSorted()).toEqual(projects.toSorted());
 });
 
