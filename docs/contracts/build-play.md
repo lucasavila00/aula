@@ -499,7 +499,7 @@ The frame runs the code of a video, so it can send any message. The receiver ign
 
 For `aula-go`, the full player shows the video at the start of the sentence. If the video does not have the sentence, or the player does not have the video yet, it does not move.
 
-When the web app has a new version, the browser loads its page in full. The video starts at the place in its URL, or at 0:00. When the version is the same, the page and the frame do not change.
+When the web app has a new version, the browser loads its page in full. The video starts from its start. When the version is the same, the page and the frame do not change.
 
 ### The mode of the page
 

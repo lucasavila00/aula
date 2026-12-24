@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
+import { text as readText } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -42,6 +43,8 @@ const {
   commitsMoreWriter,
   storyHttp,
   versionTypicalWriter,
+  videoComments,
+  videoOfOpenDraft,
   videoTypical,
 }: {
   branchChanges: BranchProps;
@@ -50,6 +53,8 @@ const {
   commitsMoreWriter: CommitsProps;
   storyHttp: (input: URL) => Promise<Response>;
   versionTypicalWriter: VersionProps;
+  videoComments: VideoProps;
+  videoOfOpenDraft: VideoProps;
   videoTypical: VideoProps;
 } = await import(FIXTURES);
 
@@ -69,9 +74,17 @@ const mediaHeaders = (file: string) => ({
   "Cross-Origin-Resource-Policy": "cross-origin",
 });
 
-/** The media origin: the site of `PAGES_SITE` as aula-cloud serves it to the web app at `app`. */
+/** The media origin: the site of `PAGES_SITE` as aula-cloud serves it to the web app at `app`. The answer to
+ * a grant is a redirect to the same URL with no grant. */
 const mediaServer = (app: () => string, has: Has) =>
-  siteServer(PAGES_SITE, (path, response) => {
+  siteServer(PAGES_SITE, (path, response, request) => {
+    const { search } = new URL(request.url ?? "/", "http://media.test");
+    if (search.startsWith("?grant=")) {
+      const rest = search.replace(/^\?grant=\d+&?/, "");
+      response.writeHead(302, { ...mediaHeaders(path), Location: rest === "" ? path : `${path}?${rest}` });
+      response.end();
+      return true;
+    }
     if (path === "/aula-host.json") {
       const voice = "phonon/zoey";
       const host: HostData = {
@@ -115,10 +128,11 @@ interface App {
   visits: string[];
 }
 
-/** The page of a path. An action answers with the page of another `url`. */
+/** The page of a path, for the query and the body of its request. An action answers with the page of another
+ * `url`. */
 interface Shown {
   component: string;
-  props: () => object;
+  props: (query: URLSearchParams, body: unknown) => object;
   url?: string | null | undefined;
 }
 
@@ -141,9 +155,9 @@ async function appServer(app: App, pages: Record<string, Shown>, has: Has) {
       sendFile(response, join(CLIENT, has(path) ? `dist${path}` : "none"));
       return true;
     }
-    const html = (text: string): true => {
+    const html = (content: string): true => {
       response.writeHead(200, fileHeaders("index.html"));
-      response.end(`<!doctype html><html>${text}</html>`);
+      response.end(`<!doctype html><html>${content}</html>`);
       return true;
     };
     // A page that is no player and sends the message of one.
@@ -153,27 +167,37 @@ async function appServer(app: App, pages: Record<string, Shown>, has: Has) {
       );
     const shown = pages[path];
     if (shown == null) return false;
-    const page = JSON.stringify({
-      component: shown.component,
-      props: { errors: {}, ...shown.props() },
-      url: shown.url ?? url.pathname + url.search,
-      version: app.version,
+    void readText(request).then((sent) => {
+      const body: unknown = sent === "" ? null : JSON.parse(sent);
+      const props: Record<string, unknown> = { errors: {}, ...shown.props(url.searchParams, body) };
+      const page = {
+        component: shown.component,
+        props,
+        url: shown.url ?? url.pathname + url.search,
+        version: app.version,
+      };
+      const visit = request.headers["x-inertia-version"];
+      if (visit == null) {
+        const data = JSON.stringify(page).replaceAll("<", "\\u003c");
+        html(`<head><script>${MODE_SCRIPT}</script><script type="module" src="/app/${script}"></script></head>
+<body><script data-page="app" type="application/json">${data}</script><div id="app"></div></body>`);
+        return;
+      }
+      app.visits.push(url.pathname + url.search);
+      if (visit !== app.version) {
+        response.writeHead(409, { "X-Inertia-Location": url.href });
+        response.end();
+        return;
+      }
+      // A partial reload gets only the props that it asks for, and the errors.
+      const only = request.headers["x-inertia-partial-data"]?.toString().split(",");
+      if (only != null)
+        page.props = Object.fromEntries(
+          Object.entries(props).filter(([name]) => name === "errors" || only.includes(name)),
+        );
+      response.writeHead(200, { "Content-Type": "application/json", "X-Inertia": "true", Vary: "X-Inertia" });
+      response.end(JSON.stringify(page));
     });
-    const visit = request.headers["x-inertia-version"];
-    if (visit == null) {
-      return html(`<head><script>${MODE_SCRIPT}</script><script type="module" src="/app/${script}"></script></head>
-<body><script data-page="app" type="application/json">${page.replaceAll("<", "\\u003c")}</script><div id="app"></div></body>`);
-    }
-    app.visits.push(url.pathname + url.search);
-    if (visit !== app.version) {
-      response.writeHead(409, { "X-Inertia-Location": url.href });
-      response.end();
-      return true;
-    }
-    response.writeHead(200, { "Content-Type": "application/json", "X-Inertia": "true", Vary: "X-Inertia" });
-    // The partial reload of the question asks for no props but the errors.
-    const only = request.headers["x-inertia-partial-data"] === "errors";
-    response.end(only ? JSON.stringify({ ...JSON.parse(page), props: { errors: {} } }) : page);
     return true;
   };
   return siteServer(join(CLIENT, "dist"), answer);
@@ -182,11 +206,12 @@ async function appServer(app: App, pages: Record<string, Shown>, has: Has) {
 /** The message of a player whose file did not load. */
 const FILE_MISSING = { contract: 2, type: "aula-file-missing", file: "a.js" };
 
-/** Counts the loads of the documents of `page` whose URL starts with `url()`. */
+/** Counts the loads of the documents of `page` whose URL starts with `url()`. A redirect is one load. */
 function countLoads(page: Page, url: () => string): () => number {
   let loads = 0;
   page.on("request", (request) => {
-    if (request.isNavigationRequest() && request.url().startsWith(url())) loads += 1;
+    if (request.isNavigationRequest() && request.redirectedFrom() == null && request.url().startsWith(url()))
+      loads += 1;
   });
   return () => loads;
 }
@@ -388,6 +413,202 @@ test("the player in its frame has the mode of the web app: from the first paint,
   await page.emulateMedia({ colorScheme: "dark" });
   await both("dark");
   expect(await modes(frame())).toEqual(["light", "dark", "light", "dark"]);
+});
+
+/** The props of a page of a video, whose player is at `media`: each request has a new grant, and the place of the
+ * link as the server gives it to the frame. */
+function videoProps(media: string, props: VideoProps): (query: URLSearchParams) => VideoProps {
+  let grant = 0;
+  return (query) => {
+    const number = query.get("at")?.split(".")[1];
+    const place = number == null ? "" : `&chapter=1&sentence=${number}`;
+    return { ...props, frame: `${media}${VIDEO}/?grant=${String(grant++)}${place}` };
+  };
+}
+
+test("a link to a sentence of a video: each visit loads the player one time, and the address bar has no place", async ({
+  page,
+}) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  let appUrl = "";
+  await using media = await mediaServer(
+    () => appUrl,
+    () => true,
+  );
+  const changes = "/projects/demo-videos/drafts/a";
+  let sentences = 0;
+  const branch: BranchProps = JSON.parse(
+    JSON.stringify(branchChanges).replaceAll(
+      '"/r/demo-videos/first-video/"',
+      () => `"${VIDEO_PAGE}?at=a-quiet-arrival.${String(++sentences)}"`,
+    ),
+  );
+  await using server = await appServer(
+    app,
+    {
+      [changes]: { component: "Branch", props: () => branch },
+      [VIDEO_PAGE]: { component: "Video", props: videoProps(media.url, videoTypical) },
+    },
+    () => true,
+  );
+  appUrl = server.url;
+  const documents = countLoads(page, () => server.url);
+  const players = countLoads(page, () => media.url);
+  const player = page.frameLocator("main iframe");
+  const links = page.locator('main a[href*="?at="]').filter({ hasText: /^\d+:\d\d$/, visible: true });
+  /** The player is there, and the URL of its document has the query `place`. */
+  const shows = async (place: string): Promise<void> => {
+    // This host has no audio of the video: the player starts, and shows that.
+    await expect(player.getByRole("alert")).toBeVisible();
+    await expect(page).toHaveURL(new URL(VIDEO_PAGE, server.url).href);
+    expect(await player.locator("html").evaluate((html) => new URL(html.ownerDocument.URL).search)).toBe(place);
+  };
+  const click = async (index: number): Promise<string> => {
+    const number = (await links.nth(index).getAttribute("href"))?.split(".").at(-1) ?? "";
+    await links.nth(index).click();
+    await shows(`?chapter=1&sentence=${number}`);
+    return `${VIDEO_PAGE}?at=a-quiet-arrival.${number}`;
+  };
+  await page.goto(new URL(changes, server.url).href);
+  const first = await click(0);
+  expect([documents(), players(), app.visits]).toEqual([1, 1, [first]]);
+  await page.goBack();
+  const second = await click(1);
+  expect(second).not.toBe(first);
+  expect([documents(), players(), app.visits]).toEqual([1, 2, [first, second]]);
+  // Back and forward: the video starts at its start.
+  await page.goBack();
+  await expect(links.first()).toBeVisible();
+  await page.goForward();
+  await shows("");
+  expect([documents(), players(), app.visits]).toEqual([1, 3, [first, second, VIDEO_PAGE]]);
+  await page.reload();
+  await shows("");
+  expect([documents(), players()]).toEqual([2, 4]);
+  // A link in a new tab is a load of the page, and so is the way back to it from another site.
+  await page.goto(new URL(`${VIDEO_PAGE}?at=a-quiet-arrival.1`, server.url).href);
+  await shows("?chapter=1&sentence=1");
+  expect([documents(), players()]).toEqual([3, 5]);
+  await page.goto("about:blank");
+  await page.goBack();
+  await shows("");
+  expect([documents(), players()]).toEqual([4, 6]);
+  expect(app.visits).toHaveLength(3);
+});
+
+/** The answer to a post: the page, with an error for an empty text. */
+const answer = (props: (query: URLSearchParams) => VideoProps) => (query: URLSearchParams, body: unknown) => {
+  const sent = String(Reflect.get(Object(body), "text"));
+  return { ...props(query), ...(sent.trim() === "" ? { errors: { text: "Write a text." } } : {}) };
+};
+
+test("no action on the page of a video loads the player again", async ({ page }) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  let appUrl = "";
+  await using media = await mediaServer(
+    () => appUrl,
+    () => true,
+  );
+  const draft = `/r/demo-videos/@${"a".repeat(40)}/${VIDEO}/`;
+  const published = videoProps(media.url, videoTypical);
+  const commented = videoProps(media.url, videoComments);
+  const ofDraft = videoProps(media.url, videoOfOpenDraft);
+  await using server = await appServer(
+    app,
+    {
+      [VIDEO_PAGE]: { component: "Video", props: published },
+      [draft]: { component: "Video", props: ofDraft },
+      "/actions/comment/write": { component: "Video", props: answer(commented), url: VIDEO_PAGE },
+      "/actions/comment/close": { component: "Video", props: answer(published), url: VIDEO_PAGE },
+      "/actions/thread/start": { component: "Video", props: answer(ofDraft), url: draft },
+    },
+    () => true,
+  );
+  appUrl = server.url;
+  const documents = countLoads(page, () => server.url);
+  const players = countLoads(page, () => media.url);
+  const player = page.frameLocator("main iframe");
+  const root = player.locator("html");
+  /** Opens the page at `path`, and marks the document of its player. */
+  const open = async (path: string): Promise<void> => {
+    await page.goto(new URL(path, server.url).href);
+    await expect(player.getByRole("alert")).toBeVisible();
+    await root.evaluate((html) => {
+      html.dataset["mark"] = "the first load";
+      window.addEventListener("message", ({ data }) => {
+        html.dataset["last"] = JSON.stringify(data);
+      });
+    });
+  };
+  /** The document of the player is the marked one, and each of the `loads` pages loaded one time. */
+  const same = async (loads: number): Promise<void> => {
+    await expect(root).toHaveAttribute("data-mark", "the first load");
+    expect([documents(), players()]).toEqual([loads, loads]);
+  };
+  const says = (message: object) =>
+    root.evaluate((_, sent) => {
+      parent.postMessage(sent, "*");
+    }, message);
+  const at = { chapter: videoTypical.sentences[0]?.chapterNumber, number: videoTypical.sentences[0]?.number };
+  /** Presses the comment button of the player, and writes in the dialog `name`: first no text. */
+  const write = async (name: string, field: string): Promise<void> => {
+    await says({ contract: 2, type: "aula-comment", at });
+    const dialog = page.getByRole("dialog", { name });
+    await dialog.getByRole("textbox", { name: field }).fill(" ");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toContainText("Write a text.");
+    await dialog.getByRole("textbox", { name: field }).fill("Say it slowly.");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toHaveCount(0);
+  };
+
+  await open(`${VIDEO_PAGE}?at=a-quiet-arrival.1`);
+  await write("New comment", "Comment");
+  await same(1);
+  const comments = page.getByRole("region", { name: "Comments", exact: true });
+  await comments
+    .getByRole("button", { name: /^Go to / })
+    .first()
+    .click();
+  await expect(root).toHaveAttribute("data-last", /"aula-go"/);
+  await same(1);
+  await comments.getByRole("button", { name: "Close", exact: true }).first().click();
+  const closing = page.getByRole("dialog", { name: "Close this comment" });
+  await closing.getByRole("textbox").fill(" ");
+  await closing.getByRole("button", { name: "Close comment" }).click();
+  await expect(closing).toContainText("Write a text.");
+  await closing.getByRole("textbox").fill("The next chapter says it.");
+  await closing.getByRole("button", { name: "Close comment" }).click();
+  await expect(closing).toHaveCount(0);
+  await expect(comments).toContainText("No open comment");
+  await same(1);
+
+  const profile = page.getByRole("button", { name: videoTypical.bar.user ?? "" });
+  for (const [name, mode] of [
+    ["Dark", "dark"],
+    ["Light", "light"],
+  ] as const) {
+    await profile.click();
+    await page.getByRole("menuitemradio", { name }).click();
+    await expect(root).toHaveAttribute("data-mode", mode);
+  }
+  await profile.click();
+  await page.getByRole("menuitem", { name: "About" }).click();
+  await expect(page.getByRole("dialog", { name: "About" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "About" })).toHaveCount(0);
+  await same(1);
+
+  // The question about a new version, when there is none.
+  const visits = app.visits.length;
+  await says(FILE_MISSING);
+  await expect.poll(() => app.visits.length).toBe(visits + 1);
+  await same(1);
+  await expect(page).toHaveURL(new URL(VIDEO_PAGE, server.url).href);
+
+  await open(draft);
+  await write("New thread", "Message");
+  await same(2);
 });
 
 test("the web app ignores the message of a player from another window and from another origin", async ({ page }) => {

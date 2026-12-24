@@ -384,7 +384,7 @@ const videosOf = (commit: string, time: string, linkOf: (id: string) => string):
 
 /** What the draft changes, with the links of `linkOf`. */
 const changesWith = (linkOf: (id: string) => string): Changes => {
-  const chapterOf = (id: string, heading: string, seconds: number): ChapterChange => {
+  const chapterOf = (id: string, heading: string): ChapterChange => {
     const changed = heading === CHANGED_CHAPTER;
     const link = linkOf(VIDEO);
     return {
@@ -444,7 +444,7 @@ const changesWith = (linkOf: (id: string) => string): Changes => {
       head: { changed: false, before: "e2c680078e", after: "e2c680078e" },
       link,
       href: `/projects/${ADDRESS}/changes/${id}/${BRANCH}`,
-      chapters: id === VIDEO ? chapters.map((one) => chapterOf(one.id, one.heading, one.start ?? 0)) : [],
+      chapters: id === VIDEO ? chapters.map((one) => chapterOf(one.id, one.heading)) : [],
     })),
   };
 };
