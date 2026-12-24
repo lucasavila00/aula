@@ -597,7 +597,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     capabilities.page.holdWake(awake(state));
     if (state.kind === "paused" && wants(old)) {
       const at = sentenceAt(current.video.chapters, state.at);
-      if (at != null) capabilities.page.card?.paused(state.at, at);
+      if (at != null) capabilities.page.card?.paused(at);
     }
   };
 

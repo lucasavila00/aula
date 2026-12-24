@@ -19,7 +19,7 @@ A button is in the controls of the player only when a person needs it on the vid
 ## Example: a comment on a video
 
 1. A person presses the comment button in the controls.
-2. The player pauses, leaves full screen, and sends an event with the time and the sentence at that time.
+2. The player pauses, leaves full screen, and sends an event with the sentence at that time.
 3. The web app opens the dialog. It has the text box, the errors and the call to the server.
 4. The web app shows the list of comments under the frame. A click on a comment sends the command to move to its sentence.
 
@@ -27,7 +27,7 @@ The button is the same on a published video and on the video of a draft. The web
 
 The player has no text box, no dialog and no list for this. It does not know what a comment is: it only knows that a person pressed the button, and where.
 
-The event has the sentence too, and not only the time, because the time of a sentence changes with the narrator and the pauses that the viewer picks. Only the player knows them.
+The event has the sentence and no time, because the time of a sentence changes with the narrator and the pauses that the viewer picks. The web app shows the time that is the same for each viewer ([ADR 57](57-a-link-has-the-time-of-the-default-voice.md)).
 
 ## Why
 
