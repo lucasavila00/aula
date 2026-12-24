@@ -7,6 +7,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { screen, userEvent, within } from "storybook/test";
 
+import type { TextErrors } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { Video } from "../../../aula-cloud-client/src/pages.tsx";
 import { markup } from "../../../aula-player/src/markup.ts";
 import { uiStrings } from "../../../aula-player/src/ui-catalog/index.ts";
@@ -104,7 +105,7 @@ export const NewCommentNoText = withComments(video, {
       of={video}
       mode={modeOf(globals)}
       post={async (_action, _body, options) => {
-        options?.onError?.({ text: "Write the comment." });
+        options?.onError?.({ text: "Write the comment." } satisfies TextErrors);
       }}
     />
   ),

@@ -6,7 +6,9 @@ use std::fmt::Write as _;
 
 use ts_rs::TS;
 
-use crate::{Shown, Watched, write_actions, write_components, write_pages};
+use crate::{
+    ProjectErrors, Shown, TextErrors, Watched, write_actions, write_components, write_pages,
+};
 
 /// The TypeScript file: the types, their parsers, and the declaration of the web app.
 #[must_use]
@@ -18,6 +20,8 @@ pub fn typescript() -> String {
     // The view of the cards trusts the answer of `show`.
     file.types.add::<Shown>();
     let watched = file.parser::<Watched>();
+    let project_errors = file.parser::<ProjectErrors>();
+    let text_errors = file.parser::<TextErrors>();
     let checked: String =
         file.checked.iter().fold(String::new(), |all, name| all + &format!("  {name}: {name};\n"));
     format!(
@@ -25,6 +29,10 @@ pub fn typescript() -> String {
          const parsers = parse.buildParsers<{{\n{checked}}}>();\n\n\
          /** The parser of the answer of the tool `watch`. */\n\
          export const watchedParser = {watched};\n\n\
+         /** The parser of the errors of the form of a project. */\n\
+         export const projectErrorsParser = {project_errors};\n\n\
+         /** The parser of the errors of a form with one text. */\n\
+         export const textErrorsParser = {text_errors};\n\n\
          /** The declaration of the web app: the props of each component, each page and each action. */\n\
          export const declaration = {{\n{}}} as const;\n",
         file.types

@@ -642,6 +642,21 @@ data! {
     /// a closed draft again. A published draft takes no more commits.
     pub enum DraftState { Open, Published, Closed }
 
+    // Why the server refuses a form. A field that is there is an error of that field.
+    /// Why the server refused the name or the address of a project.
+    pub struct ProjectErrors {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional = nullable)]
+        pub name: Option<&'static str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional = nullable)]
+        pub address: Option<&'static str>,
+    }
+    /// Why the server refused the text of a comment or of a thread.
+    pub struct TextErrors {
+        pub text: String,
+    }
+
     // What a commit changes.
     /// One paragraph of narration in a change.
     pub struct ParagraphChange {

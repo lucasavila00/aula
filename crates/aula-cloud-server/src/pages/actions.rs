@@ -5,14 +5,13 @@
 
 use aula_cloud_contract::{
     AfterRetry, ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft,
-    CommitPath, CreateProject, PublishDraft, RenameDraft, RenameProject, RetryBuild, SetCodeMode,
-    ShowActivity, ShowCommits, ShowWarnings, StartThread, ThreadChange, WriteComment, WriteMessage,
+    CommitPath, CreateProject, ProjectErrors, PublishDraft, RenameDraft, RenameProject, RetryBuild,
+    SetCodeMode, ShowActivity, ShowCommits, ShowWarnings, StartThread, TextErrors, ThreadChange,
+    WriteComment, WriteMessage,
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing};
 use aula_inertia::{Reply, Request, failure, page_again, page_at, redirect};
 use axum::http::StatusCode;
-use serde::Serialize;
-use serde_json::json;
 
 use super::WebApp;
 use super::activity::activity_page;
@@ -34,39 +33,32 @@ fn bad(message: &str) -> Reply {
     failure(StatusCode::BAD_REQUEST, message)
 }
 
-/// Why the app refused the name or the address of a project. Inertia reads each field that is there as an
-/// error.
-#[derive(Serialize)]
-struct ProjectErrors {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    name: Option<&'static str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    address: Option<&'static str>,
+/// The errors of the name `name`, and of `address` for the project `of` (`None` for a new one).
+async fn project_errors(
+    server: &Server,
+    name: &str,
+    address: Option<&Address>,
+    of: Option<&ProjectId>,
+) -> Result<ProjectErrors, Failure> {
+    let address = match address {
+        None => Some("Type an address with 1 to 63 letters, digits and hyphens."),
+        Some(address) => {
+            let owner = server.project_at(address.as_str()).await?;
+            owner.filter(|owner| Some(&owner.id) != of).map(|owner| {
+                if owner.archived {
+                    "An archived project has this address. Change it."
+                } else {
+                    "Another project has this address. Change it."
+                }
+            })
+        }
+    };
+    Ok(ProjectErrors { name: name.is_empty().then_some("Type a name."), address })
 }
 
-impl ProjectErrors {
-    /// The errors of the name `name`, and of `address` for the project `of` (`None` for a new one).
-    async fn of(
-        server: &Server,
-        name: &str,
-        address: Option<&Address>,
-        of: Option<&ProjectId>,
-    ) -> Result<Self, Failure> {
-        let address = match address {
-            None => Some("Type an address with 1 to 63 letters, digits and hyphens."),
-            Some(address) => {
-                let owner = server.project_at(address.as_str()).await?;
-                owner.filter(|owner| Some(&owner.id) != of).map(|owner| {
-                    if owner.archived {
-                        "An archived project has this address. Change it."
-                    } else {
-                        "Another project has this address. Change it."
-                    }
-                })
-            }
-        };
-        Ok(Self { name: name.is_empty().then_some("Type a name."), address })
-    }
+/// The page `back` again, with why the server refused the text.
+fn text_refused(back: String, text: String) -> Reply {
+    page_again(back, &TextErrors { text })
 }
 
 /// The path and the query of the page `back` of the app.
@@ -100,7 +92,7 @@ pub async fn create(app: WebApp, request: Request, body: CreateProject) -> Resul
     {
         return Ok(redirect(project_href(address)));
     }
-    let errors = ProjectErrors::of(&app.server, &name, address.as_ref(), None).await?;
+    let errors = project_errors(&app.server, &name, address.as_ref(), None).await?;
     Ok(page_again("/", &errors))
 }
 
@@ -117,7 +109,7 @@ pub async fn rename(app: WebApp, request: Request, body: RenameProject) -> Resul
         return Ok(redirect(back));
     }
     let of = Some(&project.id);
-    let errors = ProjectErrors::of(&app.server, &name, address.as_ref(), of).await?;
+    let errors = project_errors(&app.server, &name, address.as_ref(), of).await?;
     Ok(page_again(back, &errors))
 }
 
@@ -250,7 +242,7 @@ pub async fn write_comment(
     let back = page_of(&app, &back)?;
     let text = text.trim();
     if text.is_empty() {
-        return Ok(page_again(back, &json!({ "text": "Write the comment." })));
+        return Ok(text_refused(back, "Write the comment.".to_owned()));
     }
     let versions = project.versions()?;
     let commit = CommitId::parse(&commit).filter(|commit| version_at(&versions, commit).is_some());
@@ -276,7 +268,7 @@ pub async fn close_comment(
     let back = page_of(&app, &body.back)?;
     let text = body.text.trim();
     if text.is_empty() {
-        return Ok(page_again(back, &json!({ "text": "Write why you close the comment." })));
+        return Ok(text_refused(back, "Write why you close the comment.".to_owned()));
     }
     app.server.close_comment(&project, &body.comment, text, view.user()).await?;
     Ok(redirect(back))
@@ -322,7 +314,7 @@ async fn write_in_thread(
     let back = page_of(app, back)?;
     match app.server.write_message(address, branch, write, text, Actor::web(view.user())).await? {
         Ok(_) => Ok(redirect(back)),
-        Err(refused) => Ok(page_again(back, &json!({ "text": refused.why() }))),
+        Err(refused) => Ok(text_refused(back, refused.why())),
     }
 }
 

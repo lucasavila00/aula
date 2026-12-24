@@ -7,6 +7,7 @@ import { useAction } from "aula-inertia/react";
 import { type FormEvent, useId, useRef, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
+import { projectErrorsParser } from "./generated/contract.ts";
 import { AddressField, addressStart, NameField } from "./project-fields.tsx";
 
 /** The address while a person types it: lowercase letters and digits with no accent, joined by `-`. */
@@ -64,11 +65,12 @@ export function NewProjectDialog({
       {
         onSuccess: () => page.querySelector("h1")?.focus(),
         onError: (refused) => {
-          const noName = refused["name"] != null;
-          setNameError(refused["name"]);
+          const errors = projectErrorsParser.parse(refused);
+          const noName = errors.name != null;
+          setNameError(errors.name);
           // With no name there is no address yet: only the name is missing.
-          if (refused["address"] != null && !(noName && typed == null)) {
-            setAddressError(refused["address"]);
+          if (errors.address != null && !(noName && typed == null)) {
+            setAddressError(errors.address);
             setTyped(asked);
           }
           // A field that opens now takes the focus itself.
