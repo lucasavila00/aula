@@ -25,11 +25,10 @@
 // of the player, so it goes in steps of `MIX_STEP` seconds, and the worker takes the messages of
 // the page between two steps.
 //
-// A prebuilt voice has no mixer: the sound of each chapter is one file, which the build of the site mixed
-// (`aula mix`, ADR 63), and its times give its exact timeline before a file loads. The build of the page draws the chapter on
-// the clocks of the times, reads its file (`READS` at the same time, the window first), and changes the sound to the
-// rate and the speed of the player (`savedSound` of aula-music): the speech and the music together. It never
-// reads a sentence or a stem.
+// A prebuilt voice has no mixer: the build of the site mixed the sound of each chapter into one file (`aula mix`, ADR
+// 63), and its times give the exact timeline before a sound loads. The build of the page draws the chapters on the clocks
+// of the times. The sound has a loader of its own (saved-sound.ts), which asks for the parts around the position. The
+// build only gives it the position, the rate and the speed.
 //
 // The mix is at the player's speed (#1151): at speed `k` the engine stretches it to `1 / k` of its
 // length with the same pitch, so the player plays it `k` times faster on its clock. A change of the
@@ -57,7 +56,7 @@
 //   chapter, then the next chapters of the window.
 // - The requests in work (#1172): the fewest that make each chapter of the window that is not
 //   ready before the player gets to it (`workersNeeded` of schedule.ts, `Build.limit`), up to the
-//   workers of the voice (`VoiceLike.workers`), or up to `READS` files of a prebuilt voice. A chapter is a due: its work is the estimated
+//   workers of the voice (`VoiceLike.workers`). A chapter is a due: its work is the estimated
 //   speech seconds of its sentences with no speech, times the measured seconds of work for one second
 //   of speech of the voice; its time left is the time until the player gets to it, at the play
 //   speed, less the lead `FILL_SECONDS`. So the chapter at the position, a chapter less than 20 s
@@ -86,7 +85,7 @@
 // the speech when it comes (#764).
 //
 // The build keeps the speech of each sentence of the chosen video by its name (`speechHash` of the
-// engine), and the file of each chapter of a prebuilt voice by its name. The name of a speech has the voice, the language and the text, and nothing that a viewer can set
+// engine). The name of a speech has the voice, the language and the text, and nothing that a viewer can set
 // (docs/adr/59-speech-is-one-sentence.md). After a new setting of the voice, the pauses or the
 // mix, it runs the loop again from the player's position. It draws the chapters of the kept part again, and
 // the narrator gets a request only for a sentence with no speech: none after a new pause. A drawing whose
@@ -118,13 +117,12 @@ import type { ChapterTimes, SentenceTimes } from "aula-engine/contract";
 import type { ClockCapability } from "aula-engine/capability";
 import { catalogVoice, type NarrationLanguage, type ResolvedMusic, type Track } from "@beff/aula";
 import {
+  type ChapterMixer,
   chapterMixer,
   loadMusicBed,
   type LoadedBed,
   type MusicMix,
   pickBed,
-  savedSound,
-  type SoundSteps,
   type StemFile,
   stemSamples,
 } from "aula-music";
@@ -138,6 +136,7 @@ import {
   type StageCapability,
   type RepositoryCapability,
 } from "./built-repository.ts";
+import { type SavedSound, savedSound } from "./saved-sound.ts";
 import { type Due, workersNeeded } from "./schedule.ts";
 import {
   type BuildLike,
@@ -192,9 +191,6 @@ interface Said {
   pause: number;
 }
 
-/** The most files of a prebuilt voice that the build reads at the same time: the title card is short, so the
- * chapter after it comes with it. */
-const READS = 2;
 /** The lead of the build: a chapter is due this many seconds before the player gets to it. It holds
  * what the estimate of the work does not count: the drawing and the mix of the chapter, a long cue
  * in work, the start of a worker. */
@@ -257,20 +253,19 @@ interface Drawing {
    * keeps the mixer and the audio. */
   heard: string;
   chapter: BuiltChapter;
-  /** Makes the mixer of the chapter at the rate `rate`, in the engine: from its speech and the music, or from the file of
-   * a prebuilt voice. Null while the stems of the music or the file load. */
-  mix: (rate: number) => SoundSteps | null | undefined;
-  /** The mixer of the chapter: none before its first mix, and none when it is stale. */
-  mixer?: SoundSteps | undefined | null;
+  /** The samples of the speech of each cue. */
+  speeches: Float32Array[];
+  /** The timeline of the chapter: the mixer places the speeches and the music by it. */
+  timeline: DrawnTimeline;
+  /** The mixer of the chapter, in the engine: none while the stems of the music load, and none
+   * when it is stale. */
+  mixer?: ChapterMixer | undefined | null;
   /** True for a drawing of a voice that no longer speaks the video (`hold`). */
   stale: boolean;
 }
 
 /** The next thing that the loop makes. */
-type Step =
-  | ({ kind: "speak" } & Said["sentences"][number])
-  | { kind: "read"; name: string; seconds: number }
-  | { kind: "draw"; chapter: number };
+type Step = ({ kind: "speak" } & Said["sentences"][number]) | { kind: "draw"; chapter: number };
 
 /** The seconds of the audio of a chapter that the build resamples before it waits (`Build.scored`):
  * about 10 ms of work in a browser, so a message of the page (a click on another video) does not
@@ -360,12 +355,11 @@ class Build {
   drawn: boolean[] = [];
   /** The speech of each sentence, by its name. The build keeps it also outside the kept part. */
   kept = new Map<string, SentenceSpeech>();
-  /** The file of the sound of each chapter of a prebuilt voice, by its name. The build keeps it also outside the kept
-   * part. */
-  sounds = new Map<string, Uint8Array>();
+  /** The final sound of a prebuilt voice (saved-sound.ts), made with `times`. */
+  saved: SavedSound | null | undefined = null;
   /** The position: the place of the last seek, or of the player at the last new setting. */
   place: Place = { chapter: 0, seconds: 0 };
-  /** The speeches and the reads in progress, by their name. */
+  /** The speeches in progress, by their name. */
   speaking = new Map<string, Promise<void>>();
   /** Resolves at the next seek: the loop stops its wait for a speech in progress. */
   seeked = Promise.withResolvers<void>();
@@ -442,6 +436,7 @@ class Build {
   respeed(capabilities: Capabilities<RunStorageCapability>, speed: number): void {
     if (speed === this.speed) return;
     this.speed = speed;
+    this.saved?.speed(speed);
     this.drawings.forEach((drawing, index) => {
       if (!drawing?.chapter.sound) return;
       this.drawings[index] = { ...drawing, chapter: { ...drawing.chapter, sound: undefined } };
@@ -576,7 +571,6 @@ class Build {
       const span = spans[index];
       if (!span || this.playable(index)) return [];
       let unmade = 0;
-      if (this.unread(index) != null) unmade = span.end - span.start;
       (this.said[index] ?? []).forEach(({ sentences }, i) => {
         const place = span.cues[i];
         const missing = sentences.filter(({ name }) => !this.kept.has(name)).length;
@@ -593,47 +587,27 @@ class Build {
     return workersNeeded(this.dues(capabilities), this.workers);
   }
 
-  /** The name of the file of the sound of chapter `index` of a prebuilt voice, when the build does not have it, else
-   * null. */
-  unread(index: number): string | null | undefined {
-    const name = this.times?.[index]?.sound;
-    return name == null || this.sounds.has(name) ? null : name;
-  }
-
   /** True when chapter `index` plays: it is drawn with the voice of the build, and each of its
-   * cues has its speech, or it has its file. True when the video has no chapter `index`. */
+   * cues has its speech. True when the video has no chapter `index`. */
   playable(index: number): boolean {
     if (index >= this.script.length) return true;
     const drawing = this.drawings[index];
-    return (
-      drawing != null && !drawing.stale && drawing.chapter.cues.every((cue) => cue.spoken) && this.unread(index) == null
-    );
+    return drawing != null && !drawing.stale && drawing.chapter.cues.every((cue) => cue.spoken);
   }
 
-  /** The next thing to make. With a prebuilt voice, first the read of the nearest file of the window, under the limit: the
-   * drawing of a chapter does not wait for its file, and the file comes while the chapter is drawn. Then the drawing of a chapter of the kept part whose cues all have their
-   * speech, then, under the limit of the phase (`limit`), the speech of the nearest sentence with none;
+  /** The next thing to make: the drawing of a chapter of the kept part whose cues all have their
+   * clock, then, under the limit of the phase (`limit`), the speech of the nearest sentence with none;
    * null when no step can start now. */
   next(capabilities: Capabilities<RunStorageCapability>): Step | null | undefined {
     const window = this.window(capabilities);
     const kept = this.keptPart(capabilities);
-    const free = this.speaking.size < this.limit(capabilities);
-    if (free && this.times != null) {
-      const { chapters } = this.played(capabilities);
-      for (const chapter of window) {
-        const name = this.unread(chapter);
-        const span = chapters[chapter];
-        if (name != null && span != null && !this.speaking.has(name))
-          return { kind: "read", name, seconds: span.end.seconds - span.start.seconds };
-      }
-    }
     // A chapter of the window, or a chapter of the kept part that has a drawing from an earlier
     // pass (a new setting draws it again).
     const drawable = [...window, ...[...kept].filter((index) => !window.includes(index) && this.drawings[index])];
     for (const chapter of drawable) {
       if (!this.drawn[chapter] && this.clocked(chapter)) return { kind: "draw", chapter };
     }
-    if (!free || this.times != null) return null;
+    if (this.times != null || this.speaking.size >= this.limit(capabilities)) return null;
     for (const [chapter, index] of this.work(capabilities)) {
       const one = this.said[chapter]?.[index]?.sentences.find(
         ({ name }) => !this.kept.has(name) && !this.speaking.has(name),
@@ -659,47 +633,7 @@ class Build {
     );
   }
 
-  /** The narration of chapter `index` for its drawing, and what makes its mixer: from the speech of its cues, or, with a
-   * prebuilt voice, from the times and the file of the chapter. */
-  heard(
-    capabilities: Capabilities<RunStorageCapability>,
-    index: number,
-  ): { narration: Narration; mix: (timeline: DrawnTimeline) => Drawing["mix"] } {
-    const cues = this.script[index] ?? [];
-    const times = this.times?.[index];
-    if (times != null) {
-      const mix = (rate: number): SoundSteps | null | undefined => {
-        const file = this.sounds.get(times.sound);
-        return file == null ? null : savedSound(capabilities, file, rate);
-      };
-      return { narration: this.estimates[index] ?? fault("no clocks of the chapter", "report it"), mix: () => mix };
-    }
-    const speeches = this.speeches(capabilities, index);
-    const clocks = speeches.map(({ samples, ...clock }) => ({ ...clock, samples: samples.length }));
-    const samples = speeches.map((speech) => speech.samples);
-    const count = this.script.length;
-    return {
-      narration: timeChapter(capabilities, cues, clocks),
-      mix: (timeline) => (rate) => {
-        const state = this.musicBed();
-        if (state._tag === "loading") return null;
-        const bed = state._tag === "ready" ? state.bed : null;
-        const mixer = chapterMixer(capabilities, bed, timeline, samples, index, count, rate);
-        return {
-          start: (speed) => {
-            mixer.start(samples, speed);
-          },
-          step: (seconds) => mixer.step(seconds),
-          finish: () => mixer.finish(),
-          [Symbol.dispose]: () => {
-            mixer[Symbol.dispose]();
-          },
-        };
-      },
-    };
-  }
-
-  /** Draws chapter `index` of `project` on its narration (`heard`), and publishes the drawing when
+  /** Draws chapter `index` of `project` on the clocks of its cues, and publishes the drawing when
    * it differs from the published one. A Left has the diagnostics of the drawing. */
   draw(
     capabilities: Capabilities<RunStorageCapability>,
@@ -707,7 +641,15 @@ class Build {
     index: number,
   ): Either<Diagnostic[], void> {
     const names = (this.said[index] ?? []).map(({ sentences }) => sentences.map(({ name }) => name));
-    const { narration, mix } = this.heard(capabilities, index);
+    const speeches = this.times == null ? this.speeches(capabilities, index) : [];
+    const narration =
+      this.times == null
+        ? timeChapter(
+            capabilities,
+            this.script[index] ?? [],
+            speeches.map(({ samples, ...clock }) => ({ ...clock, samples: samples.length })),
+          )
+        : (this.estimates[index] ?? fault("no clocks of the chapter", "report it"));
     const drawn = project.render(index, narration, this.voice);
     if (drawn._tag === "Left") return drawn;
     const { scene, timeline, background, warnings } = drawn.right;
@@ -741,7 +683,8 @@ class Build {
       made,
       heard,
       chapter,
-      mix: mix(timeline),
+      speeches: speeches.map(({ samples }) => samples),
+      timeline,
       stale: false,
     };
     if (old?.heard === heard && old.mixer) {
@@ -793,11 +736,20 @@ class Build {
         if (!drawing) break;
         // The mixer of the drawing (after a change of the speed) is the drawing's: a drop or a hold of
         // the drawing frees it.
-        const kept = drawing.mixer;
-        const mixer = kept ?? drawing.mix(rate);
-        if (mixer == null) break;
+        const { mixer: kept, speeches } = drawing;
+        const mixer =
+          kept ??
+          chapterMixer(
+            capabilities,
+            bed._tag === "ready" ? bed.bed : null,
+            drawing.timeline,
+            speeches,
+            index,
+            this.script.length,
+            rate,
+          );
         const speed = this.speed;
-        mixer.start(speed);
+        mixer.start(speeches, speed);
         while (!mixer.step(MIX_STEP)) {
           await new Promise((resolve) => setTimeout(resolve, 0));
           if (this.left) {
@@ -833,31 +785,34 @@ class Build {
   }
 
   /** The first drawing with no sound to mix (no mixer, or a mixer with no sound after a change of
-   * the speed) whose file is there with a prebuilt voice: the window first, then the rest. */
+   * the speed): the window first, then the rest. None with a prebuilt voice. */
   unmixed(capabilities: Capabilities<RunStorageCapability>): number | undefined | null {
+    if (this.times != null) return null;
     const window = this.window(capabilities);
     const rest = [...this.drawings.keys()].filter((index) => !window.includes(index));
     return [...window, ...rest].find((index) => {
       const drawing = this.drawings[index];
-      return (
-        drawing != null && (!drawing.mixer || !drawing.chapter.sound) && !drawing.stale && this.unread(index) == null
-      );
+      return drawing != null && (!drawing.mixer || !drawing.chapter.sound) && !drawing.stale;
     });
   }
 
-  /** Drops the speech and the files that the script and the voice no longer have. */
+  /** Drops the speech that the script and the voice no longer have. */
   forget(): void {
     const live = new Set(this.said.flat().flatMap(({ sentences }) => sentences.map(({ name }) => name)));
     for (const name of this.kept.keys()) if (!live.has(name)) this.kept.delete(name);
-    const files = new Set(this.times?.map(({ sound }) => sound));
-    for (const name of this.sounds.keys()) if (!files.has(name)) this.sounds.delete(name);
+  }
+
+  /** The final sound of a prebuilt voice is now `saved`: the one before it goes. */
+  save(saved: SavedSound | null | undefined): void {
+    this.saved?.[Symbol.dispose]();
+    this.saved = saved;
   }
 
   state(capabilities: Capabilities<RunStorageCapability>): BuildState {
     const video = this.played(capabilities);
     const { soundRate, speed } = this;
     return {
-      building: building(this.loop) || this.mixing,
+      building: building(this.loop) || this.mixing || this.saved?.working() === true,
       place: { ...this.place },
       video,
       timeline: video.chapters.map(({ start }, i) => ({ title: this.titles[i] ?? "", start: start.seconds })),
@@ -876,6 +831,7 @@ class Build {
       paragraphs: this.paragraphs,
       markdown: this.markdown,
       chapters: this.drawings.map((drawing) => drawing?.chapter),
+      pieces: this.saved?.pieces(),
       speeches: this.said.map((cues, index) => {
         const drawing = this.drawings[index];
         if ((drawing && !drawing.stale) || this.times != null) return null;
@@ -1160,11 +1116,15 @@ export function videoBuild(
       send(build, { type: "loaded" });
       return;
     }
+    // The load of a new setting with the same voice keeps the sound.
+    if (times == null || JSON.stringify(times.chapters) !== JSON.stringify(build.times)) {
+      build.save(times && loaderOf(build, times.chapters, voice));
+    }
     build.times = times?.chapters;
     build.speechRate = catalog.sampleRate;
     build.tuned = tuned;
     build.mix = mix;
-    build.workers = prebuilt ? READS : Math.max(1, capabilities.voice.workers(catalogVoice(catalog, voice).family));
+    build.workers = Math.max(1, capabilities.voice.workers(catalogVoice(catalog, voice).family));
     build.titles = project.titles;
     build.script = script;
     build.said = script.map((cues) =>
@@ -1204,6 +1164,7 @@ export function videoBuild(
       timeline?.cues.length === script[index]?.length ? timeline : undefined,
     );
     if (times != null) build.timelines = times.chapters.map((chapter) => savedTimeline(chapter, catalog.sampleRate));
+    build.saved?.place(build.position(capabilities).at);
     build.warnings = Array.from({ length: script.length }, () => []);
     build.drawn = Array.from({ length: script.length }, () => false);
     build.prune(capabilities);
@@ -1223,6 +1184,21 @@ export function videoBuild(
     if (project.music !== false && times == null) score(build, project.music.track, project.music.seed);
     send(build, { type: "loaded" });
     build.changed(capabilities);
+  };
+
+  /** The loader of the final sound of `build` by the prebuilt voice `voice`, at the position of the build. */
+  const loaderOf = (build: Build, chapters: readonly ChapterTimes[], voice: string): SavedSound => {
+    const saved = savedSound(
+      capabilities,
+      chapters,
+      (request, signal, take) => capabilities.voice.read(voice, request, signal, take),
+      () => {
+        if (current === build && build.saved === saved) build.changed(capabilities);
+      },
+    );
+    if (build.speed !== 1) saved.speed(build.speed);
+    if (build.soundRate != null) saved.rate(build.soundRate);
+    return saved;
   };
 
   /** The effect of `working`: makes the next step of the loop (the drawing of a chapter, or the
@@ -1249,33 +1225,19 @@ export function videoBuild(
     }
     const { voice } = build;
     const { name } = made;
-    /** Keeps the speech of the voice, or the file of the host, and gives its seconds. Null when the viewer chose another
-     * voice. */
-    const get = async (): Promise<number | null | undefined> => {
-      if (made.kind === "read") {
-        const bytes = await capabilities.voice.read(name, voice);
-        if (bytes == null) return null;
-        build.sounds.set(name, bytes);
-        return made.seconds;
-      }
-      const said = await capabilities.voice.speak(made.sentence, build.language(), voice);
-      if (said == null) return null;
-      build.kept.set(name, said);
-      return said.samples.length / build.speechRate;
-    };
     // The build keeps the speech until the video or the voice changes, also when the sentence is no
     // longer in the kept part: a seek back needs it (#1106).
     const asked = capabilities.clock.now();
-    const speaking = get()
-      .then((seconds) => {
-        if (seconds == null) return;
+    const speaking = capabilities.voice
+      .speak(made.sentence, build.language(), voice)
+      .then((said) => {
+        if (said == null) return;
+        build.kept.set(name, said);
         // The work for one second of speech of this voice (`Build.dues`).
         if (voice === build.voice) {
           build.totals.spent += (capabilities.clock.now() - asked) / 1000;
-          build.totals.spoken += seconds;
+          build.totals.spoken += said.samples.length / build.speechRate;
         }
-        // The drawing of the file is there already, or it comes: each one mixes when it has both.
-        if (made.kind === "read") void build.scored(capabilities);
         // The player counts the sentences of the chapter that have their speech (`speeches`).
         if (current === build) build.changed(capabilities);
       })
@@ -1350,6 +1312,7 @@ export function videoBuild(
       if (!current) return;
       current.watcher = null;
       current.left = true;
+      current.save(null);
       send(current, { type: "halt" });
     },
     idle: async () => {
@@ -1371,6 +1334,7 @@ export function videoBuild(
       const build = current;
       if (!build) return;
       build.soundRate = value;
+      build.saved?.rate(value);
       void build.scored(capabilities);
     },
     speed: (value) => {
@@ -1393,6 +1357,7 @@ export function videoBuild(
           if (current) {
             current.watcher = null;
             current.left = true;
+            current.save(null);
             send(current, { type: "halt" });
           }
           current = new Build(name, soundRate, speed);
@@ -1405,6 +1370,7 @@ export function videoBuild(
       seek: (name, place) => {
         if (current?.name !== name) return;
         current.place = place;
+        current.saved?.place(current.position(capabilities).at);
         current.seeked.resolve();
         current.seeked = Promise.withResolvers();
         const pruned = current.prune(capabilities);

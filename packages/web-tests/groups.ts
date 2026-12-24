@@ -11,7 +11,7 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 // aula. The player from click to sound with the audio interruptions (pages), the embed clips
 // (landing), the pool worker and Cache Storage (workers),
 // the full load of a new version of the site (new-version), the real
-// narrator in WebAssembly (offline), the audio processor at each sample rate (audio-render), and
+// narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the audio processor at each sample rate (audio-render), and
 // in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
 // menus, requests and bundles are the same React and engine code in each browser: a file that is
 // not here runs only in the `*-chromium` projects. In a file that is here, a test with the tag `@chromium` also
@@ -23,6 +23,7 @@ const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
   "workers.spec.ts": ["chromium", "firefox", "webkit"],
   "new-version.spec.ts": ["chromium", "firefox", "webkit"],
   "offline.spec.ts": ["chromium", "firefox", "webkit"],
+  "sound-stream.spec.ts": ["chromium", "firefox", "webkit"],
   "audio-render.spec.ts": ["chromium", "firefox", "webkit"],
   "golden.spec.ts": ["chromium", "webkit"],
   "no-dispose.spec.ts": ["webkit"],
@@ -107,7 +108,7 @@ export const GROUPS: readonly Group[] = [
     ],
   },
   { name: "base", packages: PLAYER, testMatch: ["routes.spec.ts", "deep-links.spec.ts"] },
-  { name: "offline", packages: PLAYER, testMatch: ["offline.spec.ts", "prebuilt.spec.ts"] },
+  { name: "offline", packages: PLAYER, testMatch: ["offline.spec.ts", "prebuilt.spec.ts", "sound-stream.spec.ts"] },
 ];
 
 /** The groups that a change of `file` (a path in packages/web-tests) runs: a spec file (and its

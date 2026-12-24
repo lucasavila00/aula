@@ -41,6 +41,8 @@
 export const FADE = 0.01;
 /** Seconds of the cross-fade from one generation of the timeline to the next one (a new setting). */
 export const CROSS = 0.05;
+/** The samples of a look at the chapters (`Timeline.sample`). */
+const NEAR = 4096;
 /** The name of the processor. */
 export const PROCESSOR = "aula-player";
 
@@ -107,7 +109,10 @@ interface Part {
 /** The chapters of one generation, in chapter order, at `rate` samples per second and at speed
  * `speed`: `perSecond` samples of the timeline for each video second. */
 class Timeline {
-  chapters: Part[] = [];
+  private parts = new Map<number, Part>();
+  /** The chapters that have a sample from `from` to `from + NEAR`, in chapter order. A video can have some hundred parts (the
+   * pieces of a final sound), so a sample does not look at each one. */
+  private near: { from: number; chapters: Part[] } | null | undefined = null;
   readonly generation: number;
   readonly speed: number;
   readonly perSecond: number;
@@ -121,8 +126,16 @@ class Timeline {
 
   /** Sample `i` of the video: the sum of the chapters that have it, in chapter order (`join`). */
   sample(i: number): number {
+    let near = this.near;
+    if (near == null || i < near.from || i >= near.from + NEAR) {
+      const chapters = [...this.parts.values()].filter(
+        ({ start, samples }) => start < i + NEAR && start + samples.length > i,
+      );
+      near = { from: i, chapters: chapters.toSorted((a, b) => a.index - b.index) };
+      this.near = near;
+    }
     let sum = 0;
-    for (const chapter of this.chapters) {
+    for (const chapter of near.chapters) {
       const k = i - chapter.start;
       if (k >= 0 && k < chapter.samples.length) sum += chapter.samples[k] ?? 0;
     }
@@ -131,7 +144,7 @@ class Timeline {
 
   /** Puts `patch` into its chapter. */
   patch({ index, start, from, samples }: Patch): void {
-    const old = this.chapters.find((chapter) => chapter.index === index);
+    const old = this.parts.get(index);
     if (old && from > 0 && old.start === start && from + samples.length === old.samples.length) {
       // The same chapter with new samples from `from`: in place, with no new array.
       old.samples.set(samples, from);
@@ -144,8 +157,24 @@ class Timeline {
       if (old) whole.set(old.samples.subarray(0, from));
       whole.set(samples, from);
     }
-    const chapter = { index, start, samples: whole, dropped: false };
-    this.chapters = [...this.chapters.filter((c) => c.index !== index), chapter].toSorted((a, b) => a.index - b.index);
+    this.parts.set(index, { index, start, samples: whole, dropped: false });
+    this.near = null;
+  }
+
+  /** Marks chapter `index`: it goes when it cannot play any more (`clean`). */
+  drop(index: number): void {
+    const chapter = this.parts.get(index);
+    if (chapter) chapter.dropped = true;
+  }
+
+  /** Drops the dropped chapters that cannot play: before the position `pos`, or after the limit `limit` and the
+   * position. */
+  clean(pos: number, limit: number): void {
+    for (const { index, start, samples, dropped } of this.parts.values()) {
+      if (!dropped || (start + samples.length > pos && (start < limit || start <= pos))) continue;
+      this.parts.delete(index);
+      this.near = null;
+    }
   }
 }
 
@@ -255,10 +284,7 @@ export class Transport {
       );
     }
     for (const patch of message.chapters) this.timeline.patch(patch);
-    for (const index of message.drop) {
-      const chapter = this.timeline.chapters.find((c) => c.index === index);
-      if (chapter) chapter.dropped = true;
-    }
+    for (const index of message.drop) this.timeline.drop(index);
     // A limit for the place of a play that waits applies there.
     if (this.jump) this.jump = { ...this.jump, limit: message.limit };
     else this.setLimit(message.limit);
@@ -277,16 +303,6 @@ export class Transport {
     this.stalled = false;
   }
 
-  /** Drops the dropped chapters that cannot play: before the position, or after the limit and
-   * the position. */
-  private clean(): void {
-    const { chapters } = this.timeline;
-    if (!chapters.some((c) => c.dropped)) return;
-    this.timeline.chapters = chapters.filter(
-      (c) => !c.dropped || (c.start + c.samples.length > this.pos && (c.start < this.limit || c.start <= this.pos)),
-    );
-  }
-
   /** Sends `message` to the page. */
   private post(message: FromProcessor): void {
     // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a port's postMessage has no target origin
@@ -295,7 +311,7 @@ export class Transport {
 
   /** Fills `output` with the next samples, whose first sample is at sample frame `frame`. */
   render(output: Float32Array, frame: number): void {
-    this.clean();
+    this.timeline.clean(this.pos, this.limit);
     for (let i = 0; i < output.length; i++) {
       if (this.jump && this.level === 0) {
         const { at, limit, id } = this.jump;

@@ -256,6 +256,7 @@ function setup() {
       stems,
       warnings: [],
       chapters: lengths.map((_, index) => chapterOf(index, parts[index], speed)),
+      pieces: null,
       speeches: lengths.map(() => null),
       paragraphs: lengths.map(() => []),
       markdown: "",
@@ -354,6 +355,7 @@ function setup() {
       watch,
       state: { ...rest, errors: diagnostics.map((diagnostic) => ({ ...diagnostic, text: diagnostic.message })) },
       count: chapters.length,
+      pieces: null,
       chapters: changed,
     };
     buildPort?.postMessage(message, []);
