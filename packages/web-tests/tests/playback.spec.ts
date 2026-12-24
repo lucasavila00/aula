@@ -36,18 +36,14 @@ const release = (): void => {
   gate = null;
 };
 
-/** The count of the speeches that the page asked for since it loaded. */
-let asked = 0;
-
 /** While set, the narrator fails each speech with this error. */
 let failure: string | null | undefined = null;
 
 /** Sets up `target`: the fake narrator answers from the state of this module. */
 const open = async (target: Page): Promise<void> => {
   await target.exposeFunction("narrate", async (words: string[]) => {
-    // The first speech of a page is never held: the splash ends when the first video is drawn,
-    // and the clock of a cue is its speech. It is the title of `VIDEO`, the first video of the list.
-    const held = asked++ === 0 ? null : gate;
+    // The title of `VIDEO`, the first video of the list, is never held: the splash ends when it has its speech.
+    const held = words.join(" ").startsWith(VIDEO) ? null : gate;
     if (held) await held.released;
     if (failure != null) return { error: failure };
     const times = words.map((_, i) => Math.round(24_000 * 0.3 * i));
@@ -59,7 +55,7 @@ const open = async (target: Page): Promise<void> => {
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
   await open(page);
-  // The narrator holds every speech but the first (the title) from the start, so only the title
+  // The narrator holds every speech but the title from the start, so only the title
   // card is ready before the first play, however long the page takes to load.
   hold();
   await page.goto("/bank-funding-and-solvency/");
@@ -160,9 +156,8 @@ test("the first play from the start: no indicator while paused; the title card p
 });
 
 test("a reload: the page opens paused with no indicator, and plays again", async () => {
-  // The narrator holds each speech of the new page but its first (the title).
+  // The narrator holds each speech of the new page but the title.
   hold();
-  asked = 0;
   await page.reload();
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
   await expect(main()).not.toHaveAttribute("data-playback", /playing|starting/);
@@ -211,7 +206,6 @@ test("an error of the narrator during a wait: the error screen shows, with no in
   await block.getByRole("button").click();
   await expect(block.locator("pre")).toContainText("The narrator failed.");
   failure = null;
-  asked = 0;
   await screen.getByRole("button", { name: "Reload" }).click();
   await expect(page.locator("#splash")).toBeHidden({ timeout: 60_000 });
   await expect(main()).toBeVisible();
