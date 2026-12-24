@@ -138,10 +138,10 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`o site do aula build e o arquivo do aula export usam o mesmo narrador, então têm os mesmos tempos.`({
+      paragraph`o vídeo no navegador e o vídeo em arquivo usam o mesmo narrador, então os dois têm os mesmos tempos.`({
         sources: [SHARE, METHOD],
       }),
-      say`O site do aula build e o arquivo do aula export usam o mesmo narrador.`,
+      say`O vídeo no navegador e o vídeo em arquivo usam o mesmo narrador.`,
       show`a linha de tempo encolhe até virar a barra de reprodução de um quadro de vídeo dentro da janela azul do navegador, e o cursor corre por ela``60%`(
         (s) => {
           const parts = web.group.submobjects;
@@ -153,7 +153,7 @@ export default AulaChapter({
           s.play(web.progress(1), m.Create(web.played), { runTime: 2 });
         },
       ),
-      say`Assim, a página no navegador e o arquivo exportado têm os mesmos tempos.`,
+      say`Assim, os dois têm os mesmos tempos.`,
     ];
   },
 });

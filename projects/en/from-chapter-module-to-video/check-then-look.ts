@@ -119,7 +119,6 @@ export default AulaChapter({
     const halfTicks = [...HALF].map((i) =>
       m.Line([x(i), ROW_Y + 0.4], [x(i), ROW_Y + 0.7]).setStroke(INK, { width: 3 }),
     );
-    const halfName = label("0.5 s").moveTo([(x(0) + x(6)) / 2, ROW_Y + 0.6]);
 
     // Paragraph 5: the two contact sheets, and the agent that opens them.
     const sheetAt = (cx: number, cols: number, rows: number): m.Mobject =>
@@ -236,11 +235,7 @@ export default AulaChapter({
         (s) => {
           s.play(...[program.group, engine.group, renderer.group, scene, ...cores].map((o) => m.FadeOut(o)));
           s.play(m.LaggedStart(...frames.map((f) => m.FadeIn(f)), { lagRatio: 0.1 }));
-          s.play(
-            ...plays.map((b) => m.GrowFromEdge(b, m.LEFT)),
-            ...halfTicks.map((t) => m.Create(t)),
-            m.FadeIn(halfName),
-          );
+          s.play(...plays.map((b) => m.GrowFromEdge(b, m.LEFT)), ...halfTicks.map((t) => m.Create(t)));
           s.play(
             ...kept.map((f) => f.animate.setFill(INK, { opacity: 0.7 })),
             ...dropped.map((f) => f.animate.setStroke(GREY, { width: 1.5, opacity: 0.35 })),
@@ -248,16 +243,18 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`the pictures are tiled into contact sheets, and the agent opens them to find what no rule can see.`({
-        sources: [DRAW, CLI, REVIEW],
-      }),
+      paragraph`the pictures are tiled into contact sheets, and the AI agent that writes the chapters opens them to find what no rule can see.`(
+        {
+          sources: [DRAW, CLI, REVIEW],
+        },
+      ),
       say`The renderer tiles them into contact sheets, one kind for the stills and one for the motion.`,
       show`the kept frames gather into two grid sheets, stills and motion``50%`((s) => {
-        s.play(...[...dropped, ...plays, ...halfTicks, halfName].map((o) => m.FadeOut(o)));
+        s.play(...[...dropped, ...plays, ...halfTicks].map((o) => m.FadeOut(o)));
         s.play(m.FadeTransform(m.VGroup(...kept), m.VGroup(...sheets)));
         s.play(...sheetNames.map((n) => m.FadeIn(n)));
       }),
-      say`The agent opens these sheets as pictures, and looks for the defects that no rule can find.`,
+      say`An AI agent writes the chapters. It opens these sheets as pictures, and looks for the defects that no rule can find.`,
       show`a white agent figure appears between the sheets, a thin line runs from it to each sheet, and a red mark appears on one frame``50%`(
         (s) => {
           s.play(m.FadeIn(reader.group));

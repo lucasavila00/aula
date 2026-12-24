@@ -119,7 +119,7 @@ export default AulaChapter({
           s.play(m.LaggedStart(...given.map((p, i) => p.animate.moveTo(finals[3 + i] ?? [0, 0])), { lagRatio: 0.35 }));
         },
       ),
-      say`El agente investiga primero si solo hay un tema, y guarda extractos textuales en la carpeta de notas.`,
+      say`Con solo un tema, el agente investiga primero, y guarda extractos textuales en la carpeta de notas.`,
       show`la figura del agente trae dos páginas desde el borde derecho, corta unas líneas grises de cada una y las deja en la pila como páginas nuevas y cortas; el resto de cada página sale del cuadro``100%`(
         (s) => {
           const left = m.mul(m.LEFT, 5.2);
@@ -162,7 +162,7 @@ export default AulaChapter({
           s.play(m.LaggedStart(...threads.map((t) => m.Create(t)), { lagRatio: 0.3 }));
         },
       ),
-      say`Una oración sin fuente no tiene hilo, y el agente la elimina.`,
+      say`Una oración sin fuente no tiene hilo, así que el agente la elimina.`,
       show`una línea corta verde azulada de oración, sin hilo, aparece bajo las tres barras, y el agente la empuja fuera del cuadro``40%`(
         (s) => {
           s.play(m.FadeIn(sentence));

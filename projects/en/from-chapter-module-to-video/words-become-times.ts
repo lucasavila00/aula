@@ -188,7 +188,7 @@ export default AulaChapter({
     frontEnd.group.moveTo([5.0, ROW1]);
     const voice = box("model", GREY, { width: 1.6, height: 1.5, fill: 0.16 });
     voice.group.moveTo(MODEL);
-    const top = lane("CLI", 1.7);
+    const top = lane("aula program", 1.7);
     const bottom = lane("browser", 0.4);
     const lanesEnd: m.Point = [(SPREAD[SPOKEN] ?? 0) - 0.05, WAVE_Y];
     const old = folder("run 1", [-3.3, 0.65]);
@@ -232,7 +232,7 @@ export default AulaChapter({
         );
       }),
 
-      paragraph`the CLI and the web page run one narration pipeline, with the same model.`({
+      paragraph`the aula program and the web page run one narration pipeline, with the same model.`({
         sources: [CLI_AULA_VOICE, AULA_VOICE, TTS, NARRATOR, NARRATION],
       }),
       say`The narrator loads a voice model, and asks it for one sentence at a time.`,
@@ -242,7 +242,7 @@ export default AulaChapter({
           s.play(m.FadeIn(panel, { shift: m.DOWN }), ...names.map((n) => m.FadeOut(n)));
         },
       ),
-      say`The command line tool and the web page both run this code, with the same model.`,
+      say`The aula program and the web page both run this code, with the same model.`,
       show`the line of the code panel that loads the model is boxed in amber, and a blue box with the name web page slides in under the panel, with a copy of the same amber line inside``35%`(
         (s) => {
           highlight = m.SurroundingRectangle(inferLines, { buff: 0.1 }).setStroke(CODE, { width: 3 });
@@ -295,7 +295,7 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`one model call for each sentence gives the audio and the length of each phoneme, on the same engine in the CLI and in the browser.`(
+      paragraph`one model call for each sentence gives the audio and the length of each phoneme, on the same engine in the aula program and in the browser.`(
         {
           sources: [AULA_VOICE, TTS, CLI_AULA_VOICE, NARRATOR, NARRATION],
         },
@@ -311,8 +311,8 @@ export default AulaChapter({
           });
         },
       ),
-      say`The command line tool and the browser run this model on aula's own engine, in WebAssembly.`,
-      show`the grey model box splits in two: a violet engine box for the CLI on top and a violet engine box for the browser below, each with the model inside, and both end in the same waveform``35%`(
+      say`The aula program and the browser run this model on aula's own engine, in WebAssembly.`,
+      show`the grey model box splits in two: a violet engine box for the aula program on top and a violet engine box for the browser below, each with the model inside, and both end in the same waveform``35%`(
         (s) => {
           lower = voice.frame.copy();
           s.add(lower);
