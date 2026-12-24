@@ -8,7 +8,7 @@ import type { BuildBuilt, SiteMix, VideoTimes } from "aula-engine/contract";
 import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
-import { aula, newCache, NO_PROGRAMS, repositoryIn, temporary } from "./run.ts";
+import { aula, newCache, NO_PROGRAMS, repositoryIn, ROOT, temporary } from "./run.ts";
 
 const MIX = "site/aula-mix/";
 
@@ -115,7 +115,7 @@ test(
 );
 
 test(
-  "a prebuilt voice needs no copy of its model, the site has no stem, and a host takes no such site",
+  "a prebuilt site has no file that makes speech and no music, and a host takes no such site",
   { tags: ["program"], timeout: 240_000 },
   async () => {
     await using made = await narrating();
@@ -128,7 +128,17 @@ test(
     // The Phonon library writes lines of its own to stderr.
     expect([copied.code, copied.stderr]).toEqual([0, expect.stringMatching(/^(\[phonon\] .*\n)*$/)]);
     expect([...copied.files.keys()].filter((file) => file.startsWith(MIX))).toHaveLength(3);
-    expect([...copied.files.keys()].filter((file) => file.includes("/stems/"))).toEqual([]);
+    // With `--copy-cdn` too, the site has no model and no stem.
+    const files = [...copied.files.keys()].map((file) => file.slice("site/".length));
+    expect(files.filter((file) => file.startsWith("aula-cdn/"))).toEqual([]);
+    const { voices }: { voices: string[] } = JSON.parse(
+      await fs.readFile(path.join(ROOT, "packages/aula-cli/web/site/.player.json"), "utf8"),
+    );
+    expect(voices.length).toBeGreaterThan(0);
+    expect(files.filter((file) => voices.includes(file))).toEqual([]);
+    const page = String(copied.files.get("site/index.html"));
+    expect(page).not.toContain("data-aula-voice");
+    expect(page).not.toContain('"live":');
     const both = await made.run("build", site, "--prebuilt", "--json-metadata", made.at("aula-build.json"));
     expect([both.code, both.files.size]).toEqual([1, 0]);
     expect(both.stderr).toContain("error[wrong-argument]: --prebuilt and --json-metadata cannot be together");

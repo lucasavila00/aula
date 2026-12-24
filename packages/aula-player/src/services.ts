@@ -15,9 +15,9 @@ import { crashOf, ForeignError, placeStack, placeText } from "aula-ui/crash";
 import { type App, pageApp } from "./app.ts";
 import type { FilesModule, PageCapabilities, PageIo } from "./capabilities.ts";
 import { RELOAD_MARK } from "./isolation/register.ts";
-import { getPageNarratorMemoized } from "./narrator/page-narrator.ts";
+import { liveVoices } from "./narrator/live.ts";
+import { pageNarrator } from "./narrator/page-narrator.ts";
 import { pageData, readSite } from "./page-data.ts";
-import type { PageData } from "aula-engine/site";
 import type { Card, WebApp } from "./frame-host.ts";
 import type { PageModeSource } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
@@ -70,6 +70,9 @@ export interface Platform {
   ): Promise<Response>;
   /** SubtleCrypto (src/asset-cache.ts): undefined when the page is not a secure context. */
   crypto: { readonly subtle?: SubtleCrypto | null | undefined };
+  /** The request for the weight file of aula-voice, from the script in the head of a page whose browser
+   * speaks (`voiceScript` of early.ts). */
+  readonly aulaVoice?: (() => Promise<Response>) | null | undefined;
   /** The URLs of the pictures of the stills of an article (#1265). */
   URL: { createObjectURL(blob: Blob): string; revokeObjectURL(url: string): void };
 }
@@ -80,19 +83,12 @@ declare global {
   }
 }
 
-/** The read of aula-voice's weight file `file` (`readWeights` of src/narrator/weights.ts), with
- * the bag of the page. */
-type ReadWeights = (capabilities: PageCapabilities, file: PageData["weights"]) => Promise<Uint8Array<ArrayBuffer>>;
-
 /** What an entry file gives the app besides the platform: the parts of the page that differ
- * between the player full (src/main.ts) and the player lite (src/main-lite.ts). Only the player
- * full reads aula-voice's weight file: its `weights` imports src/narrator/weights.ts on its first
- * call, so the player lite has no copy of that code. */
+ * between the player full (src/main.ts) and the player lite (src/main-lite.ts). */
 export type PageEntry = EntryParts &
   (
     | {
         page: "full";
-        weights: ReadWeights;
         /** The web app of aula-cloud around the page: null on a static site. */
         webApp: WebApp | null | undefined;
       }
@@ -139,9 +135,6 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
   // The values of the page: they live as long as the page.
   const runStorage = memoryStorage();
   const cache = { caches: entry.caches, subtle: platform.crypto.subtle };
-  /** The weights of the language of the repository: the page's data has their URL, their length
-   * and their SHA-256. */
-  const pageWeights = data.weights;
   const capabilities: PageCapabilities = Capabilities.create<PageIo>({
     runStorage,
     http: (url, init) => platform.fetch(url, init),
@@ -159,20 +152,14 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
     assets: {
       wasm: (url) => compileWasm(url.href, (at) => platform.fetch(at)),
       // The page reads only aula-voice's weight file, one time: a worker asks for the other hosted
-      // files. The player lite downloads no voice.
+      // files.
       hosted: async (file) => {
-        if (file.sha256 !== pageWeights.sha256)
+        const weights = data.live?.weights;
+        if (file.sha256 !== weights?.sha256)
           return { _tag: "Left" as const, left: `the page reads no hosted file (${file.name}): a worker asks for it` };
-        if (entry.page === "lite")
-          return {
-            _tag: "Left" as const,
-            left: `the player lite downloads no voice (${file.name}): it plays only prebuilt voices`,
-          };
-        const { weights } = entry;
-        return {
-          _tag: "Right" as const,
-          right: await once(capabilities, "voice-weights", () => weights(capabilities, pageWeights)),
-        };
+        const read = async () =>
+          (await liveVoices(capabilities)).readWeights(capabilities, weights, platform.aulaVoice);
+        return { _tag: "Right" as const, right: await once(capabilities, "voice-weights", read) };
       },
       cache,
     },
@@ -206,9 +193,9 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
     // The first request comes after the build's first project load (and the engine's): so the
     // workers of the speech start then, and the engine's first load has the network and the CPU.
     narrator: {
-      speak: (...request) => getPageNarratorMemoized(capabilities).speak(...request),
-      read: (...request) => getPageNarratorMemoized(capabilities).read(...request),
-      times: (...request) => getPageNarratorMemoized(capabilities).times(...request),
+      speak: (...request) => pageNarrator(capabilities).speak(...request),
+      read: (...request) => pageNarrator(capabilities).read(...request),
+      times: (...request) => pageNarrator(capabilities).times(...request),
     },
     page: {
       frame: (callback) => {

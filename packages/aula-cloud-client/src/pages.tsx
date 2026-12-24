@@ -579,7 +579,7 @@ function VideoFrame({
       src={src}
       onLoad={(event) => sendMode(event.currentTarget, mode())}
       // The frame is on the media origin: `*`, as the default allowlist is the origin of the link.
-      allow="cross-origin-isolated *; autoplay *; fullscreen *; screen-wake-lock *"
+      allow="autoplay *; fullscreen *; screen-wake-lock *"
       className={full ? "block h-full w-full border-0" : "w-full rounded-lg border border-kumo-hairline"}
       {...(full ? {} : { style: { height: 480 } })}
     />

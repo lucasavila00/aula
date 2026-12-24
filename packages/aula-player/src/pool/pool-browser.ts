@@ -20,8 +20,8 @@
 //   (`workersToStart` of the core).
 // - `run` in a worker of the pool throws `task-in-task`: a task never waits for another task.
 
-import type { Capabilities, Capability } from "@beff/diy";
-import type { Narrators } from "aula-voice";
+import type { Capabilities } from "@beff/diy";
+import type { PhononCapability } from "aula-voice";
 import { Lazy } from "aula-engine";
 import { createPool, type Pool, type WorkerMessage } from "aula-project";
 import { type Crash, crashOf, FileError, ForeignError, placeStack } from "aula-ui/crash";
@@ -30,12 +30,9 @@ import type { BuildTaskIo } from "../build/build-task.ts";
 import type { FromWorker, ToWorker } from "./messages.ts";
 import { transferables } from "./transfer.ts";
 
-/** The narrators of the worker of a task: one for each voice, loaded on its first cue. */
-export type NarratorCapability = Capability<"narrator", Pick<Narrators, "of">>;
-
-/** What a task of the player may use: the engine, MathJax, the sampler, the narrator and the
+/** What a task of the player may use: the engine, MathJax, the sampler, the runtime of Phonon and the
  * build's capabilities of its worker. It has no pool. */
-export type BrowserTaskCapabilities = Capabilities<BuildTaskIo | NarratorCapability>;
+export type BrowserTaskCapabilities = Capabilities<BuildTaskIo | PhononCapability>;
 
 /** True in a worker of the pool (`markWorker`): `run` throws `task-in-task`. */
 let inWorker = false;

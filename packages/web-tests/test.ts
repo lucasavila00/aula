@@ -4,7 +4,7 @@ import { type Locator, type Page, test as base } from "@playwright/test";
 
 /** Playwright's `test`, where WebKit does not lose the first load of a page.
  *
- * Every page of aula has `Cross-Origin-Opener-Policy: same-origin`, so WebKit moves its first load
+ * A page whose browser speaks has `Cross-Origin-Opener-Policy: same-origin`, so WebKit moves its first load
  * to a new web process when the answer arrives. The old process also reports that the load started.
  * When this report is later than the answer, WebKit takes it for another load and cancels the move:
  * the page stays blank, and `goto` waits for ever (https://bugs.webkit.org/show_bug.cgi?id=325840).

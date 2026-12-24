@@ -26,7 +26,7 @@ import { clockOf } from "../../aula-cloud-client/src/clock.ts";
 import { pickSetting, press, twiceSpeed } from "../controls.ts";
 import { isG2pFile } from "../hosts.ts";
 import { playerChunk } from "../site-names.ts";
-import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
+import { plainHeaders, sendFile, siteServer } from "../site-server.ts";
 import { HOSTED_MIX, HOSTED_SITE } from "../sites.ts";
 
 // The web app and the card of aula-cloud when a file is missing (ADR 43). The server here is only
@@ -96,7 +96,7 @@ type Has = (path: string) => boolean;
 /** The headers of a file of the media origin: the card reads it from an opaque origin, and the web
  * app shows a page in a frame. */
 const mediaHeaders = (file: string) => ({
-  ...fileHeaders(file),
+  ...plainHeaders(file),
   "Access-Control-Allow-Origin": "*",
   "Cross-Origin-Resource-Policy": "cross-origin",
 });
@@ -126,7 +126,6 @@ const mediaServer = async (app: () => string, has: Has, heard: Heard | null | un
     if (path === "/aula-host.json") {
       const host: HostData = {
         app: new URL(app()).origin,
-        cdn: "/aula-cdn/",
         prebuilt: {
           videos: { [VIDEO]: { narrator: PREBUILT, prebuiltVoices: [PREBUILT], times: { [PREBUILT]: times } } },
           mixFolder: "aula-mix/",
@@ -202,11 +201,11 @@ async function appServer(app: App, pages: Record<string, Shown>, has: Has) {
       return true;
     }
     if (path.startsWith("/app/")) {
-      sendFile(response, join(CLIENT, has(path) ? `dist${path}` : "none"));
+      sendFile(response, join(CLIENT, has(path) ? `dist${path}` : "none"), plainHeaders);
       return true;
     }
     const html = (content: string): true => {
-      response.writeHead(200, fileHeaders("index.html"));
+      response.writeHead(200, plainHeaders("index.html"));
       response.end(`<!doctype html><html>${content}</html>`);
       return true;
     };
@@ -250,7 +249,7 @@ async function appServer(app: App, pages: Record<string, Shown>, has: Has) {
     });
     return true;
   };
-  return siteServer(join(CLIENT, "dist"), answer);
+  return siteServer(join(CLIENT, "dist"), answer, plainHeaders);
 }
 
 /** The message of a player whose file did not load. */
@@ -958,6 +957,40 @@ test("the card: a video plays its final sounds, and its player asks for no G2P, 
   expect(asked.some((path) => /\/script-[0-9a-f]+\.json$/.test(path))).toBe(true);
   expect(asked.filter(isG2pFile)).toEqual([]);
   // The voices and the stems are hosted files.
+  expect(asked.filter((path) => path.startsWith("/aula-cdn/") || path.startsWith("/aula-speech/"))).toEqual([]);
+});
+
+test("the full player plays the final sounds with no isolation headers, and asks for no voice file, no G2P and no stem", async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  let appUrl = "";
+  await using media = await mediaServer(
+    () => appUrl,
+    (path) => {
+      asked.push(path);
+      return true;
+    },
+    () => Promise.resolve(),
+  );
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [VIDEO_PAGE]: { component: "Video", props: videoProps(media.url, videoTypical) } },
+    () => true,
+  );
+  appUrl = server.url;
+  await page.goto(new URL(VIDEO_PAGE, server.url).href);
+  const player = page.frameLocator("iframe");
+  const main = player.locator("main");
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await press(main.locator(".play"), player);
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await expect(player.getByRole("alert")).toBeHidden();
+  expect(await player.locator("html").evaluate(() => crossOriginIsolated)).toBe(false);
+  const { voices }: { voices: string[] } = JSON.parse(
+    readFileSync(join(CLIENT, "../aula-cli/web/site/.player.json"), "utf8"),
+  );
+  expect(asked.filter((path) => voices.includes(path.slice(1)))).toEqual([]);
   expect(asked.filter((path) => path.startsWith("/aula-cdn/") || path.startsWith("/aula-speech/"))).toEqual([]);
 });
 

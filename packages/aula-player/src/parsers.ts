@@ -8,7 +8,7 @@ import type { Captions } from "@beff/aula";
 import parse from "../generated/parser.js";
 
 /** The kept narrator: the id of a voice (#1040). An id that is not a voice of the site in its
- * language (`PageData.voices`) is not valid here (src/settings.ts). */
+ * language (`PageData.live`) is not valid here (src/settings.ts). */
 export interface KeptNarrator {
   narrator: string;
 }

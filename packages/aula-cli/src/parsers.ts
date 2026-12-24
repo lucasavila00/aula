@@ -22,11 +22,12 @@ export interface CliPackageJson {
 export type ProvidedModules = Record<string, { file: string; exports: string[] }>;
 
 /** `.player.json` of the page (written by its Vite build): the paths in `aula-npm/` of the page of
- * the lite player and of the list of the modules that the player provides. Each has the hash of its
- * content. */
+ * the lite player and of the list of the modules that the player provides, and the paths in the folder of the
+ * page of the files that only a page whose browser speaks loads (`voices`). Each has the hash of its content. */
 export interface PlayerFiles {
   lite: string;
   provided: string;
+  voices: string[];
 }
 
 export const Parsers = parse.buildParsers<{

@@ -96,10 +96,10 @@ export function getBuildClientMemoized(
     const narrator = narratorPort(capabilities, (report) => {
       splash.voice(report.kind === "ready" ? "done" : "start", 0, null);
     });
-    const data = pageData(capabilities.document);
-    const voices = choiceOf(readSettings(capabilities.settings, data.voices).narrator, null);
+    const liveVoices = pageData(capabilities.document).live?.voices ?? [];
+    const voices = choiceOf(readSettings(capabilities.settings, liveVoices).narrator, null);
     return buildClient(
-      openBuild(capabilities, narrator, { ...voices, liveVoices: data.voices }),
+      openBuild(capabilities, narrator, { ...voices, liveVoices }),
       () => capabilities.files.files(),
       (stage) => {
         splash.engine(stage === "engine" ? "project" : "done");

@@ -17,7 +17,7 @@ use sqlx::SqlitePool;
 use tokio::sync::{Mutex, Notify, Semaphore};
 use tower::ServiceExt as _;
 
-use crate::answer::{Failure, ISOLATION, text};
+use crate::answer::{Failure, SAME_ORIGIN, text};
 use crate::files::Files;
 use crate::issuer::Discovery;
 use crate::settings::Settings;
@@ -108,7 +108,7 @@ pub fn router(server: &Arc<Server>) -> io::Result<Router> {
         .route("/authorize", any(oauth::authorize))
         .route("/api/artifacts/{*path}", any(artifacts::answer))
         .fallback(pages::page)
-        .layer(middleware::map_response(isolated))
+        .layer(middleware::map_response(same_origin))
         .with_state(server.clone());
     let app = pages.merge(oauth::router(server)).merge(git::router(server)?);
     let media = Router::new().fallback(media::answer).with_state(server.clone());
@@ -142,9 +142,9 @@ async fn health(State(server): State<Arc<Server>>) -> Response {
     }
 }
 
-/// The headers that isolate the pages of the app, so that the players in their frames are too.
-async fn isolated(mut answer: Response) -> Response {
-    answer.headers_mut().extend(ISOLATION);
+/// Each page of the app has `SAME_ORIGIN`.
+async fn same_origin(mut answer: Response) -> Response {
+    answer.headers_mut().extend([SAME_ORIGIN]);
     answer
 }
 

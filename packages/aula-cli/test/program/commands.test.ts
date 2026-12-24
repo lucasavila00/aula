@@ -142,7 +142,6 @@ test("build writes the site, its metadata and the thumbnails", { tags: ["program
   expect([...names].filter((file) => !file.startsWith("site/aula-npm/")).toSorted()).toMatchInlineSnapshot(`
     [
       "aula-build.json",
-      "site/isolation-<hash>.js",
       "site/llms.txt",
       "site/site-<hash>.json",
       "site/two-columns/article/index.html",

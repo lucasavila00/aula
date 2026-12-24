@@ -184,8 +184,8 @@ async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<Map<
 async function providedModules(
   capabilities: Capabilities<FsCapability>,
   page: ReadonlyMap<string, URL>,
+  { provided }: PlayerFiles,
 ): Promise<ProvidedModules> {
-  const { provided } = await playerNames(capabilities);
   const at =
     page.get(`${PLAYER_FOLDER}${provided}`) ??
     fault(`the site page has no ${provided}`, "run `pnpm --filter @beff/aula-player build`");
@@ -264,9 +264,8 @@ async function siteFiles(
       file: project.file,
     };
   });
-  // A site with copies of the hosted files, or with a host, has only the voices of `bundle.voices`.
-  const bundled =
-    (options.copyCdn || options.host.tag === "cloud") && resolved.bundled !== "all" ? resolved.bundled : null;
+  // A site with copies of the hosted files has only the voices of `bundle.voices`.
+  const bundled = options.copyCdn && resolved.bundled !== "all" ? resolved.bundled : null;
   // The files that the scenes import. A file of a package out of the folder
   // (`node_modules/<name>/…`) is read where the tree finds the package.
   const media = new Map(
@@ -279,7 +278,8 @@ async function siteFiles(
         ]),
     ),
   );
-  const code = siteCode(bundle, await providedModules(capabilities, page));
+  const player = await playerNames(capabilities);
+  const code = siteCode(bundle, await providedModules(capabilities, page, player));
   const aula = await cliVersion(capabilities);
   const listed = capabilities.site.siteFiles(
     videos,
@@ -294,6 +294,7 @@ async function siteFiles(
       cloud: resolved.cloud,
       host: options.host,
       mixed: options.mixed && { files: options.mixed.files, mix: options.mixed.mix },
+      voiceFiles: player.voices,
       aula,
     },
     [...media],
@@ -620,7 +621,6 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
         ...(picks.get(id) ?? fault(`no narrator of ${id}`)),
         thumbnail: thumbnailPaths.get(id) == null ? null : thumbnailPaths.get(id),
       })),
-      cdn: built.hosted.map(({ key, sha256, bytes }) => ({ key, sha256, bytes })),
       language,
       cacheNumbers,
       cues,
