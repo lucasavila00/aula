@@ -1680,7 +1680,7 @@ interface engine {
   export-path: func(cwd: string, out: string) -> result<string, diagnostic>;
   /// The plan of `aula export` of `video`. An error when `options.out` does not end with `.mp4`.
   export-plan: func(video: timed-video, options: export-options) -> result<export-steps, diagnostic>;
-  /// The hash of the chapter video `chapter` that is drawn from the bytes `scene` (contract 2): the
+  /// The hash of the chapter video `chapter` that is drawn from the bytes `scene`: the
   /// SHA-256 of all that makes its file. That is the scene, the frames, the captions in the picture,
   /// the arguments of ffmpeg without the path of the file, the bytes of the module of the renderer
   /// (`renderer`) and the text of `ffmpeg -version` (`ffmpeg`).
@@ -2227,7 +2227,7 @@ interface tts {
   sentence-gap: func(pause: f64) -> f64;
 
   /// The name of the speech of `sentence` by `voice` in `language`, in each store (`speech_hash` of
-  /// contract 2). It has the cache number of the voice. `voice-unknown` when `voice` is not a voice.
+  /// the contract). It has the cache number of the voice. `voice-unknown` when `voice` is not a voice.
   speech-hash: func(voice: string, language: narration-language, sentence: sentence) -> result<string, diagnostic>;
   /// The bytes of a stored speech: its clock and its samples (16-bit).
   speech-bytes: func(speech: sentence-speech) -> list<u8>;

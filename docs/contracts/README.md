@@ -1,6 +1,6 @@
 # Contracts
 
-A contract says what two programs exchange, or what a program stores for a later release.
+A contract says what two programs exchange, or what a program stores.
 
 | Contract | What it covers |
 | --- | --- |
@@ -19,9 +19,7 @@ A contract says what two programs exchange, or what a program stores for a later
 4. **No value has one meaning.** `null`, `undefined` and a missing field are the same: `Option<T>` in Rust, and `T | null | undefined` in TypeScript. A reader takes all of them, and no format gives them different meanings. A reader ignores a field that it does not know. In a settings file, such a field is an error.
 5. **A union** has one field that says which case it is. A new union uses `kind`.
 6. **A date** is ISO 8601 text in UTC, with milliseconds. **A length of time** is in seconds. A field with another unit has the unit in its name or in the comment of its type.
-7. **The contract number** (`CONTRACT` in [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs)) goes up by 1 in the release whose formats changed.
-
-Before aula v1, a change can break each format. The new release has no code for the old format.
+7. **The contract number** (`CONTRACT` in [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs)) is 1 until aula v1: before it, a format changes in place ([ADR 27](../adr/27-cloud-reset-before-v1.md)).
 
 ## The formats that are not JSON
 

@@ -9,7 +9,7 @@ The host runs the CLI that the repository pins and serves the site it builds. Th
 
 Both releases must use the same contract number and support the features the video needs. For example, the host must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
 
-Each reader accepts only its own contract number (`CONTRACT`, currently `3`). The Rust types of [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs) define the data below: their comments give the meaning, the unit and the range of each field. The TypeScript of aula comes from them. [The rules of the contracts](README.md) are for this data too.
+Each reader accepts only its own contract number (`CONTRACT`). The number is `1` until aula v1: before it, a format changes in place ([ADR 27](../adr/27-cloud-reset-before-v1.md)). The Rust types of [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs) define the data below: their comments give the meaning, the unit and the range of each field. The TypeScript of aula comes from them. [The rules of the contracts](README.md) are for this data too.
 
 ## Terms
 
@@ -185,7 +185,7 @@ A build that passed (`BuildBuilt`):
 
 ```json
 {
-  "contract": 3,
+  "contract": 1,
   "result": "built",
   "aula": "0.53.0",
   "warnings": [
@@ -252,7 +252,7 @@ A build that failed (`BuildFailed`):
 
 ```json
 {
-  "contract": 3,
+  "contract": 1,
   "result": "failed",
   "aula": "0.53.0",
   "errors": [
@@ -343,7 +343,7 @@ The file is a [`HostData`](../../crates/aula-contract/src/lib.rs):
 
 ```json
 {
-  "contract": 3,
+  "contract": 1,
   "app": "https://videos.example.com",
   "cdn": "/aula-cdn/",
   "narration": {
@@ -363,7 +363,7 @@ The type is [`LiteStart`](../../crates/aula-contract/src/lib.rs).
 
 ```json
 {
-  "contract": 3,
+  "contract": 1,
   "site": "https://media.example.com/s/k3j…/",
   "video": "first-week",
   "page": "first-week/",
@@ -389,12 +389,12 @@ A message of a player is a [`PlayerMessage`](../../crates/aula-contract/src/lib.
 Examples:
 
 ```json
-{ "contract": 3, "type": "aula-file-missing", "file": "pool-worker-3f9a1c2b.js" }
-{ "contract": 3, "type": "aula-comment", "at": { "chapterNumber": 2, "number": 3 } }
-{ "contract": 3, "type": "aula-paused", "at": { "chapterNumber": 2, "number": 3 } }
-{ "contract": 3, "type": "aula-narrator", "narrator": "aula/george" }
-{ "contract": 3, "type": "aula-go", "at": { "chapterNumber": 2, "number": 3 } }
-{ "contract": 3, "type": "aula-mode", "mode": "dark" }
+{ "contract": 1, "type": "aula-file-missing", "file": "pool-worker-3f9a1c2b.js" }
+{ "contract": 1, "type": "aula-comment", "at": { "chapterNumber": 2, "number": 3 } }
+{ "contract": 1, "type": "aula-paused", "at": { "chapterNumber": 2, "number": 3 } }
+{ "contract": 1, "type": "aula-narrator", "narrator": "aula/george" }
+{ "contract": 1, "type": "aula-go", "at": { "chapterNumber": 2, "number": 3 } }
+{ "contract": 1, "type": "aula-mode", "mode": "dark" }
 ```
 
 #### Who sends it

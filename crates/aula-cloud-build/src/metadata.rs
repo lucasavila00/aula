@@ -20,7 +20,7 @@ impl Read {
     /// The failure of a metadata file that is not one.
     pub fn none(why: impl fmt::Display) -> Failure {
         Failure::failed(format!(
-            "aula build wrote no metadata file of contract {CONTRACT} (aula-build.json): {why}"
+            "aula build wrote no metadata file of the contract (aula-build.json): {why}"
         ))
     }
 
@@ -144,11 +144,11 @@ mod tests {
         };
         assert_eq!(
             refused(CONTRACT - 1),
-            "aula 1.9.0 writes contract 2: this install reads contract 3: update @beff/aula-cli in the repository"
+            "aula 1.9.0 writes contract 0: this install reads contract 1: update @beff/aula-cli in the repository"
         );
         assert_eq!(
             refused(CONTRACT + 1),
-            "aula 1.9.0 writes contract 4: this install reads contract 3: update aula-cloud"
+            "aula 1.9.0 writes contract 2: this install reads contract 1: update aula-cloud"
         );
     }
 }
