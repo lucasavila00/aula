@@ -220,9 +220,7 @@ async function formulasOf(
  * page for each video, the site list (`site-<hash>.json`), the bundle of each video and, with the
  * hosted files in the site (`copyCdn`), their copies. */
 async function siteFiles(
-  capabilities: Capabilities<
-    AssetsCapability | FsCapability | HostedFilesCapability | NarratorCapability | RunStorageCapability | SiteCapability
-  >,
+  capabilities: Capabilities<FsCapability | HostedFilesCapability | RunStorageCapability | SiteCapability>,
   folder: string,
   resolved: Resolved,
   options: SiteBuildOptions,
