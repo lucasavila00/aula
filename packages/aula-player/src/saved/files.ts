@@ -7,6 +7,11 @@ import type { HttpCapability } from "aula-engine/capability";
 import { readVideoTimes, type SavedScene, type VideoTimes } from "aula-engine/contract";
 import { FileError } from "aula-ui/crash";
 
+/** The request of the bytes `first` to `last` of a file. It does not use the HTTP cache: when the cache has some parts of
+ * a file, and the player asks for two parts at one time, Chromium can end an answer too soon, with no error. */
+const partRequest = (first: number, last: number) =>
+  ({ headers: { Range: `bytes=${String(first)}-${String(last)}` }, cache: "no-store" }) as const;
+
 /** Reads the file at `url`: the bytes `first` to `last` of a part, or all its `last + 1` bytes with `first` null. `take`
  * gets the bytes as they come. The host answers a range with only these bytes: no other answer is taken, so a host that
  * gives the full file is an error. It ends also when `signal` stopped it. */
@@ -18,8 +23,7 @@ export async function readFile(
   take: (bytes: Uint8Array<ArrayBuffer>) => void,
 ): Promise<void> {
   const read = async (): Promise<void> => {
-    const headers = first == null ? null : { Range: `bytes=${String(first)}-${String(last)}` };
-    const answer = await capabilities.http(url, { headers, signal });
+    const answer = await capabilities.http(url, { ...(first == null ? null : partRequest(first, last)), signal });
     if (answer.status !== (first == null ? 200 : 206) || answer.body == null) {
       await answer.body?.cancel();
       const status = `HTTP ${String(answer.status)}`;

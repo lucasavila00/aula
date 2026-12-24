@@ -91,7 +91,9 @@ export const mediaServer = async (app: () => string, has: Has, heard: Heard | nu
         response.end();
         return true;
       }
-      response.writeHead(206, { ...mediaHeaders(path), ...part.headers });
+      // The headers of aula-cloud: the browser can keep a part in its HTTP cache.
+      const kept = { "Cache-Control": "public, max-age=31536000, immutable", ETag: JSON.stringify(name) };
+      response.writeHead(206, { ...mediaHeaders(path), ...kept, ...part.headers });
       if (heard.head > 0) response.write(part.bytes.subarray(0, heard.head));
       void heard.rest({ file: name, first: part.first, last: part.last }).then(() => {
         response.end(part.bytes.subarray(heard.head));

@@ -55,3 +55,25 @@ test(`the player of ${PREBUILT} starts with the first seconds of an answer, and 
   await expect(page.getByRole("alert")).toBeHidden();
   for (const { first, last } of asked) expect(last - first + 1).toBeLessThanOrEqual(480_000);
 });
+
+test("a video plays when the HTTP cache has the second part of a sound and not the first", async ({ page }) => {
+  /** The bytes of a request: 10 seconds. */
+  const part = 480_000;
+  const sound = videoTimes().chapters.find(({ samples }) => samples > part)?.sound ?? "";
+  expect(sound).not.toBe("");
+  await using media = await mediaServer(
+    () => "http://localhost",
+    () => true,
+    // The answers take longer than Chromium keeps a request of the same file waiting.
+    { head: 0, rest: () => new Promise((resolve) => void setTimeout(resolve, 60)) },
+  );
+  await page.goto(`${media.url}aula-host.json`);
+  const size = await page.evaluate(
+    async ({ url, range }) => (await (await fetch(url, { headers: { Range: range } })).arrayBuffer()).byteLength,
+    { url: `${media.url}aula-mix/${sound}`, range: `bytes=${String(part)}-${String(2 * part - 1)}` },
+  );
+  expect(size).toBe(part);
+  await page.goto(`${media.url}${VIDEO}/`);
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 30_000 });
+  await expect(page.getByRole("alert")).toBeHidden();
+});
