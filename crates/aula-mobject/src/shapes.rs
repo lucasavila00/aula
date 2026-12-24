@@ -114,6 +114,11 @@ fn reversed(start: P, curves: &[[P; 3]]) -> (P, Vec<[P; 3]>) {
 
 /// A rectangle with rounded corners of `radius`, centred on the origin.
 pub fn rounded_rectangle(width: f64, height: f64, radius: f64) -> Mob {
+    shape(rounded_path(width, height, radius)).named("RoundedRectangle")
+}
+
+/// The outline of [`rounded_rectangle`].
+pub fn rounded_path(width: f64, height: f64, radius: f64) -> Path {
     let (w, h) = (width / 2.0, height / 2.0);
     let r = radius.min(w).min(h);
     let corners = [
@@ -137,7 +142,7 @@ pub fn rounded_rectangle(width: f64, height: f64, radius: f64) -> Mob {
     }
     let s0 = start.unwrap();
     curves.push(straight(last.unwrap(), s0));
-    shape(Path::single(Subpath { start: s0, curves, closed: true })).named("RoundedRectangle")
+    Path::single(Subpath { start: s0, curves, closed: true })
 }
 
 /// A circular arc (Manim `Arc`), counter-clockwise from `start_angle` by `angle`, of

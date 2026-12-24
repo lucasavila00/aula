@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import { text as readText } from "node:stream/consumers";
@@ -7,8 +7,6 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { expect, type Frame, type Page, test } from "@playwright/test";
-
-import { type HostData, MIX_FILE, type SiteMix } from "aula-engine/contract";
 
 import type {
   ActivityProps,
@@ -24,10 +22,11 @@ import type {
 import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
 import { clockOf } from "../../aula-cloud-client/src/clock.ts";
 import { pickSetting, press, twiceSpeed } from "../controls.ts";
+import { type Has, mediaServer, NO_SOUND, PREBUILT, VIDEO } from "../hosted-media.ts";
 import { isG2pFile } from "../hosts.ts";
 import { playerChunk } from "../site-names.ts";
 import { plainHeaders, sendFile, siteServer } from "../site-server.ts";
-import { HOSTED_MIX, HOSTED_SITE } from "../sites.ts";
+import { HOSTED_SITE } from "../sites.ts";
 
 // The web app and the card of aula-cloud when a file is missing (ADR 43). The server here is only
 // the Inertia protocol, the files of the web app and the host of a chat, with the pages of the
@@ -36,7 +35,6 @@ import { HOSTED_MIX, HOSTED_SITE } from "../sites.ts";
 
 const CLIENT = fileURLToPath(new URL("../../aula-cloud-client/", import.meta.url));
 const CODE = "/projects/demo-videos/code";
-const VIDEO = "a-late-video";
 const VIDEO_PAGE = `/r/demo-videos/${VIDEO}/`;
 /** The pages of the Storybook. The URL is not a literal: TypeScript does not check the React files
  * of that package with the options of this one. */
@@ -89,83 +87,6 @@ test.beforeAll(async () => {
   test.setTimeout(120_000);
   await promisify(execFile)("pnpm", ["--dir", CLIENT, "build"]);
 });
-
-/** Whether the server has the file at `path` now. */
-type Has = (path: string) => boolean;
-
-/** The headers of a file of the media origin: the card reads it from an opaque origin, and the web
- * app shows a page in a frame. */
-const mediaHeaders = (file: string) => ({
-  ...plainHeaders(file),
-  "Access-Control-Allow-Origin": "*",
-  "Cross-Origin-Resource-Policy": "cross-origin",
-});
-
-/** What the answer to the request of a final sound waits for, on a media origin that has them. */
-type Heard = () => Promise<void>;
-
-/** A media origin that has the times of the videos, and no sound. */
-const NO_SOUND = null;
-
-/** The prebuilt voice of the media origin. */
-const PREBUILT = "aula/george";
-
-/** The media origin: the site of `HOSTED_SITE` as aula-cloud serves it to the web app at `app`. The answer to
- * a grant is a redirect to the same URL with no grant. */
-const mediaServer = async (app: () => string, has: Has, heard: Heard | null | undefined) => {
-  const mix: SiteMix = JSON.parse(readFileSync(join(HOSTED_MIX, MIX_FILE), "utf8"));
-  const times = mix.videos[VIDEO]?.[PREBUILT] ?? "";
-  return siteServer(HOSTED_SITE, (path, response, request) => {
-    const { search } = new URL(request.url ?? "/", "http://media.test");
-    if (search.startsWith("?grant=")) {
-      const rest = search.replace(/^\?grant=\d+&?/, "");
-      response.writeHead(302, { ...mediaHeaders(path), Location: rest === "" ? path : `${path}?${rest}` });
-      response.end();
-      return true;
-    }
-    if (path === "/aula-host.json") {
-      const host: HostData = {
-        app: new URL(app()).origin,
-        prebuilt: {
-          videos: { [VIDEO]: { narrator: PREBUILT, prebuiltVoices: [PREBUILT], times: { [PREBUILT]: times } } },
-          mixFolder: "aula-mix/",
-        },
-        comment: true,
-      };
-      response.writeHead(200, mediaHeaders(path));
-      response.end(JSON.stringify(host));
-      return true;
-    }
-    if (path.startsWith("/aula-mix/")) {
-      const name = path.slice("/aula-mix/".length);
-      const isTimes = name === times;
-      const found = isTimes || (heard != null && existsSync(join(HOSTED_MIX, name)));
-      void (isTimes || heard == null ? Promise.resolve() : heard()).then(() => {
-        response.writeHead(found ? 200 : 404, mediaHeaders(path));
-        response.end(found ? readFileSync(join(HOSTED_MIX, name)) : null);
-      });
-      return true;
-    }
-    const file = join(HOSTED_SITE, path.endsWith("/") ? `${path}index.html` : path);
-    if (!has(path) || !existsSync(file)) {
-      response.writeHead(404, mediaHeaders(path));
-      response.end();
-      return true;
-    }
-    response.writeHead(200, mediaHeaders(file));
-    response.end(
-      path.endsWith("/")
-        ? readFileSync(file, "utf8")
-            .replace(/<script data-aula-host="static">.*?<\/script>/s, "")
-            .replace(
-              /"host":\{"kind":"static"[^}]*\}/,
-              `"host":{"kind":"cloud","data":"aula-host.json","video":${JSON.stringify(path.split("/")[1])}}`,
-            )
-        : readFileSync(file),
-    );
-    return true;
-  });
-};
 
 /** The answer of the server of the web app: the Inertia page of `path`, and what the server is. */
 interface App {
@@ -590,19 +511,22 @@ test("with a prebuilt voice, each setting of the player uses the sounds that the
   await using media = await mediaServer(
     () => "http://localhost",
     () => true,
-    () => {
-      asked += 1;
-      return Promise.resolve();
+    {
+      head: 0,
+      rest: () => {
+        asked += 1;
+        return Promise.resolve();
+      },
     },
   );
   await page.goto(`${media.url}${VIDEO}/`);
   const main = page.locator("main");
   const done = () => expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await done();
-  // One request for each chapter that the build of the page makes.
+  // One request for each 10 seconds of the first minute, and one more where a chapter ends.
   const before = asked;
   expect(before).toBeGreaterThan(0);
-  expect(before).toBeLessThanOrEqual(await page.locator(".chapters li").count());
+  expect(before).toBeLessThan(12);
 
   await twiceSpeed(page);
   await pickSetting(page, [/^Captions/], "Large");
@@ -625,7 +549,7 @@ test("a jump to a comment before the narration is there stays at its sentence wh
   await using media = await mediaServer(
     () => appUrl,
     () => true,
-    () => narration.promise,
+    { head: 0, rest: () => narration.promise },
   );
   // The sentences of the second chapter of the video. The comment is on the last one.
   const chapter = "a-steady-pace";
@@ -942,9 +866,12 @@ test("the card: a video plays its final sounds, and its player asks for no G2P, 
       asked.push(path);
       return true;
     },
-    () => {
-      sounds += 1;
-      return Promise.resolve();
+    {
+      head: 0,
+      rest: () => {
+        sounds += 1;
+        return Promise.resolve();
+      },
     },
   );
   const { card } = await openChat(page, media.url, () => watched(media.url));
@@ -971,7 +898,7 @@ test("the full player plays the final sounds with no isolation headers, and asks
       asked.push(path);
       return true;
     },
-    () => Promise.resolve(),
+    { head: 0, rest: () => Promise.resolve() },
   );
   await using server = await appServer(
     { version: "1.0.0", visits: [] },

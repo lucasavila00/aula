@@ -138,7 +138,7 @@ test("the player's texture task fails with the decode message, and fails again i
   await scenePort(taskCapabilities, { port: channel.port2 });
   await take(taskCapabilities, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
   channel.port1.postMessage({ id: 1, scene: copyScene(bad) });
-  await take(taskCapabilities, { kind: "add", index: 0, id: 1, captions: [] });
+  await take(taskCapabilities, { kind: "add", index: 0, id: 1, captions: { outlines: new Int32Array(), blocks: [] } });
   await expect(take(taskCapabilities, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);
   // No `serves` of Infinity: the next texture task meets the same fault, not silence.
   await expect(take(taskCapabilities, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);

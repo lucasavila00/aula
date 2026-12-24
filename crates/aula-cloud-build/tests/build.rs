@@ -84,7 +84,7 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
         assert!(mixed.files.contains(name));
         for chapter in &times.chapters {
             let sound = fs::metadata(mixed.folder.join(&chapter.sound)).unwrap().len();
-            assert_eq!(sound, 2 * u64::from(chapter.timeline.samples));
+            assert_eq!(sound, 2 * u64::from(chapter.timeline.samples + chapter.tail));
         }
     }
     let requests = server.shared.requests.lock().unwrap().clone();

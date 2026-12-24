@@ -11,6 +11,7 @@ license.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+aula-caption.workspace = true
 aula-scene.workspace = true
 aula-stage.workspace = true
 aula-texture.workspace = true

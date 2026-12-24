@@ -603,6 +603,7 @@ const captionBlock = (at: number, text: string) => ({
   from: at * 60,
   to: at * 60 + 60,
   lines: [text],
+  shape: new Int32Array(),
   words: text.split(" ").map((word) => ({ text: word })),
 });
 

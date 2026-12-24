@@ -35,7 +35,7 @@ function setup() {
     const state = {
       building: true,
       place: { chapter: 0, seconds: 0 },
-      video: { sampleRate: 10, end: { sample: 0, seconds: 0 }, chapters: [] },
+      video: { sampleRate: 10, end: { sample: 0, seconds: 0 }, chapters: [], outlines: new Int32Array() },
       timeline: [],
       duration: 0,
       soundStarts: [],
@@ -49,7 +49,7 @@ function setup() {
       paragraphs: [],
       markdown: "",
     };
-    const data: FromBuild = { kind: "state", watch: 1, state, count: 1, chapters };
+    const data: FromBuild = { kind: "state", watch: 1, state, count: 1, pieces: null, chapters };
     for (const listener of listeners) listener({ data });
     for (let i = 0; i < 20; i++) await Promise.resolve();
     return states.at(-1);

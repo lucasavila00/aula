@@ -106,8 +106,10 @@ export async function mixSite(
         const { timeline } = drawn.right;
         const samples = speeches.map((one) => one.samples);
         using mixer = chapterMixer(capabilities, bed, timeline, samples, index, project.chapters, timeline.sampleRate);
+        const sound = mixer.mix(samples, 1);
         chapters.push({
-          sound: await write(music.soundFile(mixer.mix(samples, 1))),
+          sound: await write(music.soundFile(sound)),
+          tail: sound.length - timeline.samples,
           sentences: spoken.flat().map((one) => ({ samples: one.samples.length, words: [...one.words] })),
           timeline: savedTimeline(timeline),
         });

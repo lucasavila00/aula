@@ -1949,6 +1949,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("tablist", { name: "Home tabs" }).getByRole("tab")).toHaveText([
       "Projects",
       "Activity",
+      "People",
     ]);
     await section("finance")
       .getByRole("link", { name: /^finance/ })
@@ -2209,7 +2210,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL(`${APP}/`);
     const homeTabs = page.getByRole("tablist", { name: "Home tabs" });
     await expect(homeTabs.getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true");
-    await expect(homeTabs.getByRole("tab")).toHaveText(["Projects", "Activity", "Builds"]);
+    await expect(homeTabs.getByRole("tab")).toHaveText(["Projects", "Activity", "People", "Builds"]);
     expect(loads).toBe(loaded);
   });
 

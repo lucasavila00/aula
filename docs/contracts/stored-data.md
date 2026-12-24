@@ -270,7 +270,8 @@ From aula v1, the type of a JSON file gets only new fields that can be absent ([
 | `npm/<aula version>.json` | The record of that player, written after all its files. If it exists, the complete player is there. | A JSON object with one field, `lite`: the `<path>` of the page of the lite player |
 | `cdn/<key>` | A copy of a CDN file. | The bytes |
 | `aula-speech/<hash>` | The speech of one sentence by one voice. | [The stored speech](build-play.md#the-narration-step) |
-| `aula-speech/<hash>` | The times of one video by one voice. The hash is that of its bytes. The result of the build names it (`narrators`). | [`VideoTimes`](build-play.md#the-times-of-a-video) |
+| `aula-mix/<hash>` | The final sound of one chapter by one voice. The hash is that of its bytes. | [The mix step](build-play.md#the-mix-step) |
+| `aula-mix/<hash>` | The times of one video by one voice. The hash is that of its bytes. The result of the build names it (`narrators`). | [`VideoTimes`](build-play.md#the-times-of-a-video) |
 
 - The files of a site are 500 MB or less, without `aula-npm/`. The package of a player is 200 MB or less with no compression. A build over a limit fails.
 - Each build that makes a site gives it a new id. A publish of the same tree has the site of its draft.

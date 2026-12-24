@@ -38,6 +38,10 @@ impl Install {
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from("{}"))
             .unwrap();
+        self.answered(request).await
+    }
+
+    async fn answered(&self, request: Request<Body>) -> Answer {
         let answer = router(&self.server).unwrap().oneshot(request).await.unwrap();
         let (parts, body) = answer.into_parts();
         let body = to_bytes(body, usize::MAX).await.unwrap();
@@ -51,6 +55,15 @@ impl Install {
 
     async fn media(&self, path: &str) -> Answer {
         self.stranger(Method::GET, MEDIA, path).await
+    }
+
+    /// The answer to a request for the bytes `range` of a file, as the player asks for a sound.
+    async fn part(&self, path: &str, range: &str) -> Answer {
+        let request = Request::builder()
+            .uri(path)
+            .header(header::HOST, MEDIA)
+            .header(header::RANGE, format!("bytes={range}"));
+        self.answered(request.body(Body::empty()).unwrap()).await
     }
 
     /// Requires that the request signs in and comes back, as for a project that does not exist.
@@ -124,7 +137,7 @@ impl Finance {
             files.write(&format!("stills/{project}/{still}"), b"png").unwrap();
         }
         for (times, sound) in [("a1", "a1-sound"), ("b2", "b2-sound"), ("c3", "c3-sound")] {
-            let times_of = json!({ "chapters": [{ "sound": sound, "sentences": [], "timeline": {
+            let times_of = json!({ "chapters": [{ "sound": sound, "tail": 0, "sentences": [], "timeline": {
                 "samples": 0, "frames": 0, "narration": { "endFrame": 0, "cues": [] }, "cues": [], "clips": [],
             } }] });
             files.write(&format!("aula-mix/{times}"), times_of.to_string().as_bytes()).unwrap();
@@ -409,6 +422,20 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
             (StatusCode::OK, Some(kept)),
             "{path}"
         );
+    }
+    // The player asks for a sound in parts.
+    let sound = format!("/v/{key}/{main}/aula-mix/a1-sound");
+    let part = install.part(&sound, "1-3").await;
+    assert_eq!((part.status, &*part.body), (StatusCode::PARTIAL_CONTENT, "oun"));
+    assert_eq!(part.header("content-range"), Some("bytes 1-3/5"));
+    let past = install.part(&sound, "5-9").await;
+    assert_eq!(past.status, StatusCode::RANGE_NOT_SATISFIABLE);
+    for answer in [part, past] {
+        assert_eq!(answer.header("x-robots-tag"), Some("noindex"));
+    }
+    for name in ["c3-sound", "none"] {
+        let path = format!("/v/{key}/{main}/aula-mix/{name}");
+        assert_eq!(install.part(&path, "1-3").await, install.media(&path).await, "{name}");
     }
     let host = install.media(&format!("/v/{key}/{main}/aula-host.json")).await;
     let host: Value = serde_json::from_str(&host.body).unwrap();

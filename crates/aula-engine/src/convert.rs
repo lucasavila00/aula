@@ -517,10 +517,12 @@ pub(crate) fn time(x: tl::Time) -> w::Time {
 pub(crate) fn video_record(
     x: tl::Video,
     captions: Vec<Vec<crate::caption::Block>>,
+    outlines: Vec<i32>,
 ) -> w::TimedVideo {
     w::TimedVideo {
         sample_rate: x.clock.rate,
         end: time(x.end),
+        outlines,
         chapters: x
             .chapters
             .into_iter()
@@ -559,6 +561,7 @@ fn caption_record(b: crate::caption::Block) -> w::CaptionBlock {
         from: b.from,
         to: b.to,
         lines: b.lines,
+        shape: b.shape,
         words: b
             .words
             .into_iter()
@@ -576,6 +579,7 @@ pub(crate) fn caption_block(b: w::CaptionBlock) -> crate::caption::Block {
         from: b.from,
         to: b.to,
         lines: b.lines,
+        shape: b.shape,
         words: b.words.into_iter().map(|w| (w.text, w.start.map(at))).collect(),
     }
 }

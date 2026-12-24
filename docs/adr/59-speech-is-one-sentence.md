@@ -11,7 +11,7 @@ A voice makes the sound of one sentence. The key of that sound has only what the
 | The pauses in a cue | `pace_cue` of `crates/aula-script/src/pace.rs`: the only code where a pause meets samples |
 | The cache number | `cache` of the voice in the [catalogue](../../crates/aula-site/src/catalog.rs) |
 
-aula-cloud, the asset cache of the CLI and the memory of the player have the same speech with the same names.
+aula-cloud, the asset cache of the CLI and the memory of a dynamic player have the same speech with the same names. A prebuilt player has [the final sound of each chapter](64-a-player-is-dynamic-or-prebuilt.md), and no speech of a sentence.
 
 ## The cache number
 

@@ -36,6 +36,7 @@ test("the host data gives the app and the folder of the final sounds, each URL a
   expect(await pageHost(host.download, "aula-host.json", ROOT)).toEqual({
     app: "https://videos.example",
     prebuilt: { ...HOST.prebuilt, mixFolder: "https://media.example/s/abc/aula-mix/" },
+    comment: false,
   });
   expect(host.asked).toEqual(["https://media.example/s/abc/aula-host.json"]);
 });

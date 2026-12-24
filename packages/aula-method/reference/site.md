@@ -2,7 +2,7 @@
 
 The web app builds and plays the videos of a repository in the browser. For the viewer, refer to [Watch and change](https://lucasavila00.github.io/aula/docs/watch/).
 
-`aula build <out>` writes the app and the videos as static files ([A site](#a-site)). Any static file server serves them, on a computer or on a host. The page narrates in the browser, or plays the speech that `aula build --prebuilt` put in the site.
+`aula build <out>` writes the app and the videos as static files ([A site](#a-site)). Any static file server serves them, on a computer or on a host. The page narrates in the browser, or plays the final sound that `aula build --prebuilt` put in the site. The host of a site of `--prebuilt` must answer range requests (`206`).
 
 ## The page
 

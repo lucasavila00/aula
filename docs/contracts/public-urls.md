@@ -89,7 +89,7 @@ The access of a signed-in person stops when the person signs out in that browser
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | `<media>/s/<site id>/<path>`              | A file of the user content of the site. A path that is empty or ends with `/` gives its `index.html`. | A browser with access to this site. |
 | `<media>/s/<site id>/aula-host.json`      | The host data of the site (`HostData`, `docs/contracts/build-play.md`).                               | A browser with access to this site. |
-| `<media>/s/<site id>/aula-speech/<hash>`  | The speech of one sentence.                                                                           | A browser with access to this site. |
+| `<media>/s/<site id>/aula-mix/<hash>`     | The final sound of one chapter, or the times of one video, by one voice.                              | A browser with access to this site. |
 | `<media>/s/<site id>/aula-npm/<path>`     | A file of the player of the site.                                                                     | Anyone.                             |
 | `<media>/card/<token>/s/<site id>/<path>` | The same site files for the card of `watch`. No cookie is sent or needed.                             | Anyone with the token, for 1 hour, while the MCP client is signed in. |
 | `<media>/v/<key>/<site id>/<path>`        | The files of one video of the site, for the page `<app>/v/<key>`.                                     | Anyone with the key.                |

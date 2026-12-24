@@ -67,6 +67,22 @@ export function readyParts(
   return parts;
 }
 
+/** The parts of the video that are both in `parts` and in the sound of `pieces` (a prebuilt voice). The pieces are in
+ * order. */
+export function soundParts(parts: readonly Span[], pieces: readonly { part: Span }[]): Span[] {
+  const spans: Span[] = [];
+  for (const { part } of pieces) {
+    const last = spans.at(-1);
+    if (last?.end === part.start) last.end = part.end;
+    else spans.push({ ...part });
+  }
+  return parts.flatMap((one) =>
+    spans
+      .map(({ start, end }) => ({ start: Math.max(start, one.start), end: Math.min(end, one.end) }))
+      .filter(({ start, end }) => start < end),
+  );
+}
+
 /** Where the ready part from video second `from` ends: the end of the ready part that has it, or
  * `from` when it is not in a ready part. */
 export function readyEnd(parts: readonly Span[], from: number): number {

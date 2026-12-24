@@ -27,6 +27,7 @@ pub mod camera;
 pub mod chapter;
 pub mod clock;
 pub mod facts;
+pub mod loader;
 pub mod loudness;
 pub mod markdown;
 pub mod mix;
