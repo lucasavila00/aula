@@ -26,5 +26,6 @@ uses the types of this crate, and its program writes them as TypeScript for the 
 2. Run `pnpm install`. `cargo check` and `pnpm check:static` then give an error for each place that does
    not agree with the change.
 3. Write the change in `docs/contracts/build-play.md`.
+4. If the last release has the same number as `CONTRACT`, add 1 to it.
 
 <!-- cargo-rdme end -->
