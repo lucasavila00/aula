@@ -2960,7 +2960,7 @@ impl Guest for Component {
         check::timeline_text(&v)
     }
     fn timeline_json(v: bindings::exports::aula::engine::engine::CheckedVideo) -> String {
-        check::timeline_json(&v)
+        check::timeline_json(v)
     }
     fn count_line(name: String, errors: u32, warnings: u32, open_moves: u32, notes: u32) -> String {
         check::count_line(&name, errors, warnings, open_moves, notes)

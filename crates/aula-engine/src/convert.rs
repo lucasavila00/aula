@@ -44,56 +44,58 @@ pub(crate) fn breach(b: aula_mobject::limits::Breach) -> Diagnostic {
 }
 
 pub(crate) fn location(l: &d::Location) -> Location {
-    Location { file: l.file.clone(), line: l.line, col: l.col }
+    let d::Location { file, line, col } = l.clone();
+    Location { file, line, col }
 }
 
 pub(crate) fn place(l: &Location) -> d::Location {
-    d::Location::new(l.file.clone(), l.line, l.col)
+    let Location { file, line, col } = l.clone();
+    d::Location { file, line, col }
 }
 
-/// The WIT form of a diagnostic.
+/// The WIT form of a diagnostic. It takes each field by name: a new field of one side is an error of the
+/// compiler here or in `from_wit`.
 pub(crate) fn diagnostic(x: &d::Diagnostic) -> Diagnostic {
+    let d::Diagnostic { severity, code, message, location: at, source, stack, hint, related } =
+        x.clone();
+    let frame = |d::Frame { function, location: at }| Frame { function, location: location(&at) };
     Diagnostic {
-        severity: match x.severity {
+        severity: match severity {
             d::Severity::Error => Severity::Error,
             d::Severity::Warning => Severity::Warning,
         },
-        code: x.code.clone(),
-        message: x.message.clone(),
-        location: x.location.as_ref().map(location),
-        source: x.source.clone(),
-        stack: x
-            .stack
-            .iter()
-            .map(|f| Frame { function: f.function.clone(), location: location(&f.location) })
-            .collect(),
-        hint: x.hint.clone(),
-        related: x
-            .related
-            .iter()
-            .map(|(label, at)| Related { label: label.clone(), location: location(at) })
+        code,
+        message,
+        location: at.as_ref().map(location),
+        source,
+        stack: stack.into_iter().map(frame).collect(),
+        hint,
+        related: related
+            .into_iter()
+            .map(|(label, at)| Related { label, location: location(&at) })
             .collect(),
     }
 }
 
 /// The Rust form of a WIT diagnostic.
 pub(crate) fn from_wit(x: Diagnostic) -> d::Diagnostic {
+    let Diagnostic { severity, code, message, location, source, stack, hint, related } = x;
+    let frame = |Frame { function, location }| d::Frame { function, location: place(&location) };
     d::Diagnostic {
-        severity: match x.severity {
+        severity: match severity {
             Severity::Error => d::Severity::Error,
             Severity::Warning => d::Severity::Warning,
         },
-        code: x.code,
-        message: x.message,
-        location: x.location.as_ref().map(place),
-        source: x.source,
-        stack: x
-            .stack
-            .iter()
-            .map(|f| d::Frame { function: f.function.clone(), location: place(&f.location) })
+        code,
+        message,
+        location: location.as_ref().map(place),
+        source,
+        stack: stack.into_iter().map(frame).collect(),
+        hint,
+        related: related
+            .into_iter()
+            .map(|Related { label, location }| (label, place(&location)))
             .collect(),
-        hint: x.hint,
-        related: x.related.iter().map(|r| (r.label.clone(), place(&r.location))).collect(),
     }
 }
 

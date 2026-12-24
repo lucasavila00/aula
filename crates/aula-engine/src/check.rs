@@ -21,6 +21,10 @@ use aula_contract as contract;
 use aula_diagnostic as d;
 use aula_scene::{SceneView, binary};
 
+mod json;
+
+use json::{CheckJson, TimelineJson};
+
 // --- the findings ---------------------------------------------------------------------------
 
 /// The findings of the passes of one chapter in one list: the order pass (else the read), the
@@ -1341,275 +1345,27 @@ impl GuestCheckRun for CheckRunRes {
 
 // --- the JSON -------------------------------------------------------------------------------
 
-/// A JSON value with its keys in order, written as `JSON.stringify(value, null, 2)` writes it.
-enum J {
-    Null,
-    Num(f64),
-    Str(String),
-    Arr(Vec<J>),
-    Obj(Vec<(&'static str, J)>),
-}
-
-impl J {
-    fn write(&self, out: &mut String, depth: usize) {
-        let pad = |out: &mut String, depth: usize| {
-            out.push('\n');
-            out.push_str(&"  ".repeat(depth));
-        };
-        match self {
-            J::Null => out.push_str("null"),
-            J::Num(x) if x.is_finite() => out.push_str(&js_number(*x)),
-            J::Num(_) => out.push_str("null"),
-            J::Str(s) => out.push_str(&quoted(s)),
-            J::Arr(items) if items.is_empty() => out.push_str("[]"),
-            J::Arr(items) => {
-                out.push('[');
-                for (i, item) in items.iter().enumerate() {
-                    if i > 0 {
-                        out.push(',');
-                    }
-                    pad(out, depth + 1);
-                    item.write(out, depth + 1);
-                }
-                pad(out, depth);
-                out.push(']');
-            }
-            J::Obj(fields) if fields.is_empty() => out.push_str("{}"),
-            J::Obj(fields) => {
-                out.push('{');
-                for (i, (key, value)) in fields.iter().enumerate() {
-                    if i > 0 {
-                        out.push(',');
-                    }
-                    pad(out, depth + 1);
-                    out.push_str(&quoted(key));
-                    out.push_str(": ");
-                    value.write(out, depth + 1);
-                }
-                pad(out, depth);
-                out.push('}');
-            }
-        }
-    }
-
-    fn text(&self) -> String {
-        let mut out = String::new();
-        self.write(&mut out, 0);
-        out.push('\n');
-        out
-    }
-}
-
-/// An object with the fields of `fields` that are there (an optional field that is none is left
-/// out, as `JSON.stringify` leaves out `undefined`).
-fn obj(fields: Vec<(&'static str, Option<J>)>) -> J {
-    J::Obj(fields.into_iter().filter_map(|(k, v)| v.map(|v| (k, v))).collect())
-}
-
-fn s(x: &str) -> J {
-    J::Str(x.to_string())
-}
-
-fn n(x: impl Into<f64>) -> J {
-    J::Num(x.into())
-}
-
-fn location_json(l: &Location) -> J {
-    obj(vec![("file", Some(s(&l.file))), ("line", Some(n(l.line))), ("col", Some(n(l.col)))])
-}
-
-fn diagnostic_json(d: &Diagnostic) -> J {
-    let severity = match d.severity {
-        Severity::Error => "error",
-        Severity::Warning => "warning",
-    };
-    obj(vec![
-        ("severity", Some(s(severity))),
-        ("code", d.code.as_deref().map(s)),
-        ("message", Some(s(&d.message))),
-        ("location", d.location.as_ref().map(location_json)),
-        ("source", d.source.as_deref().map(s)),
-        (
-            "stack",
-            Some(J::Arr(
-                d.stack
-                    .iter()
-                    .map(|f| {
-                        obj(vec![
-                            ("function", Some(s(&f.function))),
-                            ("location", Some(location_json(&f.location))),
-                        ])
-                    })
-                    .collect(),
-            )),
-        ),
-        ("hint", d.hint.as_deref().map(s)),
-        (
-            "related",
-            Some(J::Arr(
-                d.related
-                    .iter()
-                    .map(|r| {
-                        obj(vec![
-                            ("label", Some(s(&r.label))),
-                            ("location", Some(location_json(&r.location))),
-                        ])
-                    })
-                    .collect(),
-            )),
-        ),
-    ])
-}
-
-fn diagnostics_json(list: &[Diagnostic]) -> J {
-    J::Arr(list.iter().map(diagnostic_json).collect())
-}
-
-fn note_json(note: &WordNote) -> J {
-    obj(vec![
-        ("word", Some(s(&note.word))),
-        ("kind", Some(s(note_kind_name(note.kind)))),
-        ("reading", Some(s(&note.reading))),
-        ("uses", Some(n(note.uses))),
-        ("place", Some(note.place.as_deref().map_or(J::Null, s))),
-    ])
-}
-
-fn notes_json(list: &[WordNote]) -> J {
-    J::Arr(list.iter().map(note_json).collect())
-}
-
-fn stretch_json(x: &PaceStretch) -> J {
-    obj(vec![
-        ("seconds", Some(n(x.seconds))),
-        ("at", Some(n(x.at))),
-        ("place", x.place.as_ref().map(location_json)),
-    ])
-}
-
-fn pace_json(p: Option<&Pace>) -> J {
-    let Some(p) = p else { return J::Null };
-    obj(vec![
-        ("seconds", Some(n(p.seconds))),
-        ("words", Some(n(p.words))),
-        ("wordsAMinute", Some(n(p.words_a_minute))),
-        ("silence", Some(n(p.silence))),
-        ("silenceShare", Some(n(p.silence_share))),
-        (
-            "longestParagraph",
-            p.longest_paragraph.as_ref().map(|l| {
-                obj(vec![
-                    ("words", Some(n(l.words))),
-                    ("seconds", Some(n(l.seconds))),
-                    ("place", l.place.as_ref().map(location_json)),
-                ])
-            }),
-        ),
-        ("longestSilence", p.longest_silence.as_ref().map(stretch_json)),
-        ("longestStill", p.longest_still.as_ref().map(stretch_json)),
-        ("shots", Some(n(p.shots))),
-        ("shotSeconds", Some(n(p.shot_seconds))),
-        ("meanShot", p.mean_shot.map(n)),
-        ("waits", Some(n(p.waits))),
-        ("waitSeconds", Some(n(p.wait_seconds))),
-    ])
-}
-
-fn item_json(item: &CheckedItem) -> J {
-    let kind = match item.kind {
-        ItemKind::Paragraph => "paragraph",
-        ItemKind::Say => "say",
-        ItemKind::Show => "show",
-        ItemKind::Open => "open",
-        ItemKind::Embed => "embed",
-    };
-    obj(vec![
-        ("kind", Some(s(kind))),
-        ("line", Some(n(item.line))),
-        ("col", Some(n(item.col))),
-        ("seconds", Some(item.seconds.map_or(J::Null, n))),
-        ("text", Some(s(&item.text))),
-        ("timing", item.timing.as_deref().map(s)),
-        (
-            "notes",
-            item.notes.as_ref().map(|notes| {
-                J::Arr(
-                    notes
-                        .iter()
-                        .map(|note| {
-                            J::Arr(vec![
-                                s(&note.key),
-                                J::Arr(note.values.iter().map(|v| s(v)).collect()),
-                            ])
-                        })
-                        .collect(),
-                )
-            }),
-        ),
-        (
-            "clip",
-            item.clip
-                .as_ref()
-                .map(|c| obj(vec![("path", Some(s(&c.path))), ("length", Some(s(&c.length)))])),
-        ),
-        ("still", item.still.as_deref().map(s)),
-        ("findings", Some(diagnostics_json(&item.findings))),
-        ("unclear", Some(notes_json(&item.unclear))),
-    ])
-}
-
-fn chapter_json(c: &ChapterCheck) -> J {
-    obj(vec![
-        ("name", Some(s(&c.name))),
-        ("heading", Some(s(&c.heading))),
-        ("file", Some(s(&c.file))),
-        ("metaphor", Some(s(&c.metaphor))),
-        ("camera", Some(s(&c.camera))),
-        ("start", Some(c.start.map_or(J::Null, n))),
-        ("seconds", Some(c.seconds.map_or(J::Null, n))),
-        ("findings", Some(diagnostics_json(&c.findings))),
-        ("notes", Some(notes_json(&c.notes))),
-        ("items", Some(J::Arr(c.items.iter().map(item_json).collect()))),
-        ("pace", Some(pace_json(c.pace.as_ref()))),
-        ("line", c.line.map(n)),
-    ])
-}
-
 /// `aula check --json`: the counts, the findings and the notes.
-pub(crate) fn check_json(v: &CheckedVideo) -> String {
-    obj(vec![
-        ("name", Some(s(&v.name))),
-        ("errors", Some(n(v.errors))),
-        ("warnings", Some(n(v.warnings))),
-        ("openMoves", Some(n(v.open_moves))),
-        ("findings", Some(diagnostics_json(&findings(v)))),
-        ("notes", Some(J::Arr(notes(v).into_iter().map(note_json).collect()))),
-    ])
-    .text()
+fn check_json(v: &CheckedVideo) -> String {
+    json_text(&CheckJson {
+        name: v.name.clone(),
+        errors: v.errors,
+        warnings: v.warnings,
+        open_moves: v.open_moves,
+        findings: json::findings(findings(v)),
+        notes: notes(v).into_iter().cloned().map(Into::into).collect(),
+    })
 }
 
 /// `aula timeline --json`: the model.
-pub(crate) fn timeline_json(v: &CheckedVideo) -> String {
-    obj(vec![
-        ("name", Some(s(&v.name))),
-        ("title", Some(s(&v.title))),
-        ("storyboard", Some(s(&v.storyboard))),
-        ("voice", Some(s(&v.voice))),
-        ("errors", Some(n(v.errors))),
-        ("warnings", Some(n(v.warnings))),
-        ("openMoves", Some(n(v.open_moves))),
-        ("findings", Some(diagnostics_json(&v.findings))),
-        ("notes", Some(notes_json(&v.notes))),
-        ("chapters", Some(J::Arr(v.chapters.iter().map(chapter_json).collect()))),
-        ("video", Some(pace_json(v.video.as_ref()))),
-        (
-            "length",
-            Some(v.length.as_ref().map_or(J::Null, |l| {
-                obj(vec![("seconds", Some(n(l.seconds))), ("titleCard", Some(n(l.title_card)))])
-            })),
-        ),
-    ])
-    .text()
+pub(crate) fn timeline_json(v: CheckedVideo) -> String {
+    json_text(&TimelineJson::from(v))
+}
+
+/// `value` as JSON, with a last newline.
+fn json_text(value: &impl serde::Serialize) -> String {
+    let text = serde_json::to_string_pretty(value).expect("the value is JSON");
+    format!("{text}\n")
 }
 
 /// `s` as a JSON string (`JSON.stringify`).
@@ -1904,12 +1660,6 @@ pub(crate) fn diff_snapshots(base: Option<&str>, head: &str) -> Result<String, d
     let base = base.map(|text| parse_snapshot(text, "base")).transpose()?;
     let diff = diff_snapshots(base.as_ref(), &parse_snapshot(head, "head")?);
     Ok(json_text(&diff))
-}
-
-/// `value` as JSON, with a last newline.
-fn json_text(value: &impl serde::Serialize) -> String {
-    let text = serde_json::to_string_pretty(value).expect("the value is JSON");
-    format!("{text}\n")
 }
 
 /// `aula check --snapshot`: the JSON of `videos`, made by aula version `aula`.
