@@ -287,8 +287,8 @@ pub async fn install(issuer: &Provider) -> Install {
 
 /// The bytes of the database. Each change adds to its log.
 fn database(server: &Server) -> [Vec<u8>; 2] {
-    ["aula-cloud.sqlite", "aula-cloud.sqlite-wal"]
-        .map(|name| fs::read(server.settings.data.join(name)).unwrap())
+    let file = &server.settings.database;
+    [file.clone(), file.with_extension("sqlite-wal")].map(|file| fs::read(file).unwrap())
 }
 
 pub async fn count(server: &Server, table: &'static str) -> i64 {

@@ -202,6 +202,8 @@ export async function installImage(
         clientId: CLIENT_ID,
         language: "en",
         data: "/data",
+        databaseFileName: "aula-cloud.sqlite",
+        repositoriesFolderName: "repositories",
         builds: "/builds",
         speech: fakes?.speech ?? "http://127.0.0.1:9",
         limits,

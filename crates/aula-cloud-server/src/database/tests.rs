@@ -1,17 +1,20 @@
 use super::open;
 
 #[tokio::test]
-async fn a_database_with_the_tables_of_another_version_says_to_start_with_empty_volumes() {
+async fn a_database_with_the_tables_of_another_version_says_to_write_new_names() {
     let folder = tempfile::tempdir().unwrap();
-    open(folder.path()).await.unwrap().close().await;
+    let file = folder.path().join("aula-cloud.sqlite");
+    open(&file).await.unwrap().close().await;
     // The same text.
-    let database = open(folder.path()).await.unwrap();
+    let database = open(&file).await.unwrap();
     // Another text of the file.
     sqlx::raw_sql("UPDATE _sqlx_migrations SET checksum = x'00'").execute(&database).await.unwrap();
     database.close().await;
-    let error = open(folder.path()).await.unwrap_err().to_string();
+    let error = open(&file).await.unwrap_err().to_string();
     assert!(
-        error.contains("start the server with new, empty volumes `data` and `builds`"),
+        error.contains(
+            "write new names in the settings `databaseFileName` and `repositoriesFolderName`"
+        ),
         "{error}"
     );
 }

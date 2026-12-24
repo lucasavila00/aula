@@ -61,11 +61,10 @@ impl Server {
     /// whose files are gone, are stopped.
     pub async fn open(settings: Settings, web_app: WebApp) -> Result<Arc<Self>, Failure> {
         fs::create_dir_all(&settings.data)?;
-        let database = database::open(&settings.data).await?;
+        let database = database::open(&settings.database).await?;
         let files = Files::open(&settings.builds)?;
-        let folder = settings.data.join("repositories");
-        fs::create_dir_all(&folder)?;
-        let repositories = Repositories::open(&folder, settings.app.root.clone())?;
+        fs::create_dir_all(&settings.repositories)?;
+        let repositories = Repositories::open(&settings.repositories, settings.app.root.clone())?;
         let programs = settings.builds.join("programs");
         fs::create_dir_all(&programs)?;
         let http = aula_cloud_build::client().redirect(Policy::none()).build()?;

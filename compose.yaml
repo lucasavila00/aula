@@ -64,6 +64,8 @@ configs:
           "toolCallsPerPersonPerHour": 600,
         },
         "data": "/data",
+        "databaseFileName": "aula-cloud.sqlite",
+        "repositoriesFolderName": "repositories",
         "builds": "/builds",
       }
 

@@ -31,12 +31,13 @@ header.
 ## The two volumes
 
 `data` has what nobody can make again: back it up. `builds` has what a build can make again: it
-needs no backup.
+needs no backup. `<databaseFileName>` and `<repositoriesFolderName>` are settings: with new names and an
+empty `builds`, the server starts with no data, and the old data stays in `data`.
 
 | Volume | Path | What it is |
 | --- | --- | --- |
-| `data` | `aula-cloud.sqlite` | The database. |
-| `data` | `repositories/<id>.git` | The git repository of each project. |
+| `data` | `<databaseFileName>` | The database. |
+| `data` | `<repositoriesFolderName>/<id>.git` | The git repository of each project. |
 | `builds` | `files/<key>` | The files that never change. The keys are those of `docs/contracts/stored-data.md`. |
 | `builds` | `programs/aula-<version>` | The aula program of each version that a repository pins. |
 | `builds` | `tmp/` | The files that are being written, and the work folder of each build. |
