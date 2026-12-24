@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO sign_ins (person, upstream, confirmed_at, cookie) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "043b8ae6bea9c3c7ac4da7f3ef148e48516d61e0451a4c22ace9deee8f523450"
+}

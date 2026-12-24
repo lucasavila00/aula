@@ -4,17 +4,18 @@
 use crate::activity::{Action, Actor, Draft, OnDraft, record};
 use crate::answer::Failure;
 use crate::pages::view::Project;
+use crate::people::PersonId;
 use crate::server::Server;
 
 /// Who wrote a text: the columns `person` and `platform`.
 struct Author {
-    person: String,
+    person: PersonId,
     platform: String,
 }
 
 /// Whether the agent of `person` wrote each text.
-fn is_own(person: &str, texts: &[Author]) -> bool {
-    texts.iter().all(|text| text.person == person && text.platform == "mcp")
+fn is_own(person: &PersonId, texts: &[Author]) -> bool {
+    texts.iter().all(|text| text.person == *person && text.platform == "mcp")
 }
 
 /// What an id names: a comment on a video, or a thread of a draft.
@@ -33,7 +34,7 @@ impl Server {
         &self,
         project: &Project,
         id: &str,
-        person: &str,
+        person: &PersonId,
     ) -> Result<Result<&'static str, String>, Failure> {
         // An answer of a person has the same lock: it is read here, or it finds an archived thread.
         let _turn = self.threads.lock().await;
@@ -73,7 +74,7 @@ impl Server {
     /// The comment or the thread `id` of a project.
     async fn written(&self, project: &Project, id: &str) -> Result<Option<Written>, Failure> {
         let comment = sqlx::query!(
-            r#"SELECT video, "commit", created_by, platform, archived_at FROM comments
+            r#"SELECT video, "commit", created_by AS "created_by: PersonId", platform, archived_at FROM comments
                WHERE id = ? AND project = ?"#,
             id,
             project.id,
@@ -95,7 +96,7 @@ impl Server {
         let Some(thread) = thread.fetch_optional(&self.database).await? else { return Ok(None) };
         let texts = sqlx::query_as!(
             Author,
-            "SELECT person, platform FROM draft_messages WHERE thread = ?",
+            r#"SELECT person AS "person: PersonId", platform FROM draft_messages WHERE thread = ?"#,
             id
         )
         .fetch_all(&self.database)

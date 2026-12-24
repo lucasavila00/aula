@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT thread, open AND archived_at IS NULL AS \"open!: bool\",\n                 archived_at IS NOT NULL AS \"archived!: bool\", person, platform, at, text, \"commit\", did\n               FROM draft_messages JOIN draft_threads ON draft_threads.id = thread\n               WHERE project = ? AND branch = ? ORDER BY draft_messages.id",
+  "query": "SELECT thread, open AND archived_at IS NULL AS \"open!: bool\",\n                 archived_at IS NOT NULL AS \"archived!: bool\", people.email, platform, at, text, \"commit\", did\n               FROM draft_messages JOIN draft_threads ON draft_threads.id = thread\n                 JOIN people ON people.id = person\n               WHERE project = ? AND branch = ? ORDER BY draft_messages.id",
   "describe": {
     "columns": [
       {
@@ -27,13 +27,13 @@
         "origin": "Expression"
       },
       {
-        "name": "person",
+        "name": "email",
         "ordinal": 3,
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "draft_messages",
-            "name": "person"
+            "table": "people",
+            "name": "email"
           }
         }
       },
@@ -108,5 +108,5 @@
       true
     ]
   },
-  "hash": "c90c1198d3c1a8f05e4e88995caf285aed70a2abb6d19820276d720e3a808191"
+  "hash": "382d9a3f6527e46323fb2a2574ff0ab00535e4538f2bcdc3723e3a72ec105b50"
 }

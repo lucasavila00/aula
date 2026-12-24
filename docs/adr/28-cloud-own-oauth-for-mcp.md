@@ -42,6 +42,8 @@ A registration has at most 16 KiB, and its name and redirect URIs at most 2 KiB.
 
 ## A sign-in and its keys
 
+The access token of the issuer has the email of the person in its claim `email`. With no email, there is no sign-in: the pages and the [levels](65-two-access-levels.md) need it.
+
 A sign-in is one row of the table `sign_ins`: a person, and the refresh token that the issuer gave for that person. A browser has one, and each MCP client has one. Each thing that gives access is a key of one sign-in.
 
 One rule gives all access: **aula-cloud believes a yes of the issuer for one hour.** A request with a key gets its answer only when the last yes for its sign-in is less than one hour old. If not, the server first asks the issuer, with the refresh token. One function does this for each key: `Server::renew`.

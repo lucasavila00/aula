@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT video, \"commit\", created_by, platform, archived_at FROM comments\n               WHERE id = ? AND project = ?",
+  "query": "SELECT video, \"commit\", created_by AS \"created_by: PersonId\", platform, archived_at FROM comments\n               WHERE id = ? AND project = ?",
   "describe": {
     "columns": [
       {
@@ -26,7 +26,7 @@
         }
       },
       {
-        "name": "created_by",
+        "name": "created_by: PersonId",
         "ordinal": 2,
         "type_info": "Text",
         "origin": {
@@ -70,5 +70,5 @@
       true
     ]
   },
-  "hash": "ecafd24281e5c2b53da239f396057e43d6f4b5294bf7abdd63ced5722ec8294d"
+  "hash": "2b333ba16b7d35523db7bd0bded2dfb5c4b1a1d0cc525d83752ceaa11122b3ea"
 }

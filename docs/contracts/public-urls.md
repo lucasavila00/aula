@@ -47,6 +47,7 @@ Sign in to open these links. All paths below start at `<app>`. In this table, `P
 | `P/history`, `P/history/<version>`, `P/history/<version>/changes/<video>` | Published versions, one version and its changes to a video                |
 | `P/tree`, `P/tree/<ref>/<path>`, `P/blob/<ref>/<path>`                    | Source tree, folder and file. Omit the folder path for the root of a ref. |
 | `/activity`                                                               | The actions in all projects.                                              |
+| `/people`                                                                 | Each person who signed in, and their level.                               |
 | `/builds`, `P/builds`                                                     | Lists for all projects or one project.                                    |
 | `/projects/<address>/builds/<commit>/<n>`                                 | One build of a commit                                                     |
 

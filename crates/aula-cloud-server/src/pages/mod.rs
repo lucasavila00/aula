@@ -10,6 +10,7 @@ pub mod changes;
 mod code;
 pub mod drafts;
 mod history;
+mod people;
 mod playlist;
 mod projects;
 #[cfg(test)]
@@ -30,7 +31,7 @@ use axum::response::{IntoResponse as _, Response};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use url::Url;
 
-use self::view::{View, reading};
+use self::view::{bar_below_projects, reading};
 use crate::answer::{Failure, text};
 use crate::projects::Address;
 use crate::server::Server;
@@ -97,6 +98,7 @@ pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
         PROJECT_BUILDS: page_handler(builds::project_builds),
         BUILDS: page_handler(builds::builds),
         ACTIVITY: page_handler(activity::activity),
+        PEOPLE: page_handler(people::people),
         BUILD: page_handler(builds::build),
         VIDEO: page_handler(video::video),
     };
@@ -114,6 +116,8 @@ pub static PAGES: LazyLock<Inertia<WebApp>> = LazyLock::new(|| {
         SHOW_COMMITS: action_handler(actions::show_commits),
         SHOW_WARNINGS: action_handler(actions::show_warnings),
         SHOW_ACTIVITY: action_handler(actions::show_activity),
+        SHOW_PEOPLE: action_handler(actions::show_people),
+        SET_LEVEL: action_handler(actions::set_level),
         RETRY_BUILD: action_handler(actions::retry),
         SET_CODE_MODE: action_handler(actions::code_mode),
         SIGN_OUT: action_handler(session::sign_out),
@@ -151,8 +155,8 @@ impl App for WebApp {
             Ok(Renewed::Signed(person)) => Some(person),
             _ => None,
         };
-        let view = View::with(self, person).await.map_err(|failure| failure.0)?;
-        Ok(ErrorProps { bar: view.bar_of_project(), status: status.as_u16(), message })
+        let bar = bar_below_projects(&self.server, person.as_ref());
+        Ok(ErrorProps { bar, status: status.as_u16(), message })
     }
 }
 
@@ -218,8 +222,8 @@ pub async fn page(
 
 /// Whether `path` is in the web app: a page, an action or a picture, also one that does not exist.
 fn in_web_app(path: &str) -> bool {
-    const PREFIXES: [&str; 6] =
-        ["/projects/", "/activity", "/builds", "/r/", "/actions/", "/stills/"];
+    const PREFIXES: [&str; 7] =
+        ["/projects/", "/activity", "/people", "/builds", "/r/", "/actions/", "/stills/"];
     path == "/" || path == "/projects" || PREFIXES.iter().any(|prefix| path.starts_with(prefix))
 }
 

@@ -231,7 +231,7 @@ const page = (up: TopBarData["up"]): { readonly bar: TopBarData } => ({
     up,
     draft: null,
     user: ANA,
-    email: ANA,
+    level: "admin",
     codeMode: false,
     about: {
       name: "aula-cloud",

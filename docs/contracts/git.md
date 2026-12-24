@@ -120,7 +120,7 @@ Squashed: <commit> <subject>
 | `Draft:` | The draft that was published. | 1 |
 | `Source:` | The commit of the draft that was built and reviewed. | 1 |
 | `Base:` | The other side of the reviewed diff. The first version has `none`. Each later version has the previous commit of `main`. | 1 |
-| `Published-by:` | The signed-in publisher’s email, or the subject from the identity provider if there is no email. | 1 |
+| `Published-by:` | The signed-in publisher’s email at the time of the publish. | 1 |
 | `Aula:` | The version of aula that built `Source`. | 1 |
 | `Squashed:` | One commit of the draft, and its subject. The subject can be empty. Oldest first. | 1 or more |
 

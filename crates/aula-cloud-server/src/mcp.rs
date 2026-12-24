@@ -534,7 +534,7 @@ impl Tools {
             Ok(known) => known,
             Err(reason) => return refused(reason),
         };
-        let by = Actor::agent(&person.user);
+        let by = Actor::agent(&person.id);
         let id = match builds::retry(server, &project, &build.commit, by).await? {
             Ok(id) => id,
             Err(reason) => return refused(reason),
@@ -671,8 +671,7 @@ impl Tools {
             Some(commit) => Write::CloseWith { thread, commit },
         };
         let server = &self.server;
-        let written =
-            server.write_message(address, branch, write, text, Actor::agent(&person.user));
+        let written = server.write_message(address, branch, write, text, Actor::agent(&person.id));
         if let Err(refused) = written.await? {
             return Ok(Err(format!("answer refused: {}", refused.why())));
         }
@@ -686,7 +685,7 @@ impl Tools {
     /// Starts a thread on a draft for the person.
     async fn start_thread(&self, person: &Person, input: StartInput) -> Answer {
         let StartInput { address, branch, text } = &input;
-        let by = Actor::agent(&person.user);
+        let by = Actor::agent(&person.id);
         Ok(match self.server.write_message(address, branch, Write::Start, text, by).await? {
             Ok(id) => {
                 let open = self.open_threads(address, branch).await?;
@@ -728,7 +727,7 @@ impl Tools {
             Ok(said) => said,
             Err(why) => return refused(&why),
         };
-        let (chapter, number, by) = (said.chapter, said.number, Actor::agent(&person.user));
+        let (chapter, number, by) = (said.chapter, said.number, Actor::agent(&person.id));
         let comment = NewComment { commit, video, chapter, number, text, by };
         let id = self.server.write_comment(&project, comment).await?;
         let id = id.ok_or("the published version changed")?;
@@ -739,7 +738,7 @@ impl Tools {
     async fn archive(&self, person: &Person, input: ArchiveInput) -> Answer {
         let ArchiveInput { address, id } = &input;
         let done = match self.project(address).await? {
-            Ok(project) => self.server.undo(&project, id, &person.user).await?,
+            Ok(project) => self.server.undo(&project, id, &person.id).await?,
             Err(reason) => Err(reason),
         };
         Ok(match done {
@@ -803,7 +802,7 @@ impl Tools {
         // Two calls can ask for the same address at the same time: one makes the project.
         let new_name = name.as_deref().unwrap_or(address.as_str());
         let made = server.project_at(address.as_str()).await?.is_none()
-            && server.create_project(&address, new_name, Actor::agent(&person.user)).await?;
+            && server.create_project(&address, new_name, Actor::agent(&person.id)).await?;
         let project = server.project_at(address.as_str()).await?;
         let project = project.ok_or_else(|| format!("the address {address} has no project"))?;
         if project.archived {
@@ -821,11 +820,12 @@ impl Tools {
         let empty = project.is_none_or(|project| project.refs.branches().next().is_none());
         let header = format!("http.{app}/git/.extraHeader");
         let authorization = double_quote(&format!("Authorization: Bearer {token}"));
-        let (name, email) = (double_quote(&person.name), double_quote(&person.user));
+        // A person has no name here: git needs one, so it gets the email.
+        let email = double_quote(&person.email);
         let mut text = format!(
             "Git URL: {url}\n\
              Clone it with the write token in the Authorization header for the app's /git/ paths only (the token works for one hour):\n\
-             git clone -c {header}={authorization} -c user.name={name} -c user.email={email} {url}\n"
+             git clone -c {header}={authorization} -c user.name={email} -c user.email={email} {url}\n"
         );
         if empty {
             write!(
@@ -834,7 +834,7 @@ impl Tools {
                  git init -b <branch>\n\
                  git remote add origin {url}\n\
                  git config {header} {authorization}\n\
-                 git config user.name {name}\n\
+                 git config user.name {email}\n\
                  git config user.email {email}\n\
                  git add .\n\
                  git commit -m \"<the name of the draft>\"\n\
@@ -843,7 +843,7 @@ impl Tools {
         }
         write!(
             text,
-            "The clone command sets git user.name and user.email to the signed-in person. Each commit must have this email as its committer: a push with another committer email is refused before it changes the repository, and the refusal gives the command to amend it. The author may be another person or the agent.\n\
+            "The clone command sets git user.name and user.email to the email of the signed-in person. Each commit must have this email as its committer: a push with another committer email is refused before it changes the repository, and the refusal gives the command to amend it. The author may be another person or the agent.\n\
              Work on a draft (git switch -c <person>-<what>-<MMDD>, for example lucas-video-01-edit-1219) and push it. Push one draft at a time. A push to main is refused: when the video is ready, give the person the link of the draft page (list gives it), where they can publish it. Merge main into a draft, never rebase: a force push is refused.\n\
              When the token expires: call remote again, then run git config {header} \"Authorization: Bearer <the new token>\".\n\
              One token per clone: in a clone that already has a token, use git config (it replaces the token), not git -c (git then sends two tokens, and the app refuses the request).\n\

@@ -17,6 +17,7 @@ use uuid::Uuid;
 use crate::activity::{Action, Actor, OnVideo, platform, record};
 use crate::answer::Failure;
 use crate::pages::view::Project;
+use crate::people::PersonId;
 use crate::projects::ProjectId;
 use crate::server::Server;
 use crate::starts::Starts;
@@ -30,7 +31,8 @@ struct Row {
     number: i64,
     sentence: String,
     text: String,
-    created_by: String,
+    /// The email of the person who wrote it.
+    person: String,
     platform: String,
     created_at: String,
 }
@@ -46,9 +48,9 @@ impl Row {
 
 impl From<Row> for Comment {
     fn from(row: Row) -> Self {
-        let Row { id, video, chapter, sentence, text, created_by, created_at, .. } = row;
+        let Row { id, video, chapter, sentence, text, person, created_at, .. } = row;
         let platform = platform(&row.platform);
-        Self { id, video, chapter, sentence, text, person: created_by, platform, time: created_at }
+        Self { id, video, chapter, sentence, text, person, platform, time: created_at }
     }
 }
 
@@ -57,7 +59,9 @@ macro_rules! comments {
     ($end:literal, $($value:expr),+ $(,)?) => {
         sqlx::query_as!(
             Row,
-            "SELECT id, video, chapter, number, sentence, text, created_by, platform, created_at FROM comments "
+            r#"SELECT id, video, chapter, number, sentence, text,
+                 (SELECT email FROM people WHERE people.id = created_by) AS "person!: String",
+                 platform, created_at FROM comments "#
                 + $end,
             $($value),+
         )
@@ -383,7 +387,7 @@ impl Server {
         project: &Project,
         id: &str,
         text: &str,
-        person: &str,
+        person: &PersonId,
     ) -> Result<(), Failure> {
         let comment = sqlx::query!(
             r#"SELECT video, "commit" FROM comments WHERE id = ? AND project = ?"#,

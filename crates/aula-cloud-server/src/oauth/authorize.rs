@@ -321,7 +321,7 @@ async fn signed_in(
     // A new sign-in of a client ends the one before it.
     sqlx::query!(
         "DELETE FROM sign_ins
-           WHERE subject = ? AND id IN (SELECT id FROM oauth_grants WHERE client = ?)",
+           WHERE person IN (SELECT id FROM people WHERE subject = ?) AND id IN (SELECT id FROM oauth_grants WHERE client = ?)",
         started.subject,
         asked.client,
     )

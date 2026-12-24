@@ -142,6 +142,9 @@ const actionAs = (session: string | null | undefined, path: string, method: stri
     ...(body == null ? {} : { body: JSON.stringify(body) }),
   });
 
+/** The select of the level of a person, on the page **People**. */
+const levelOf = (at: Page, email: string) => at.getByRole("combobox", { name: `Level of ${email}` });
+
 /** Publishes a draft as the button **Publish** of its page does, with the session cookie `session`.
  * Gives why the page refused it, or null. */
 async function publishAs(
@@ -617,7 +620,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     "an MCP client registers, signs in, calls a tool, refreshes its token and calls a tool again",
     async () => {
       const signed = await signIn(clientBrowser);
-      session = await webSession(clientBrowser);
+      session = await webSession(clientBrowser, "alice");
       expect(signed.expiresIn).toBe(3600);
       expect((await tool(signed.access, "list", {})).refused).toBe(false);
       const refreshed = await appToken({
@@ -793,6 +796,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const rows = await local.rows(`SELECT project FROM project_addresses WHERE address = '${address}'`);
     return String(rows[0]?.["project"]);
   };
+  const personId = async (email: string): Promise<string> =>
+    String((await local.rows(`SELECT id FROM people WHERE email = '${email}'`))[0]?.["id"]);
 
   await step("with no project, the home page says what a project is, and New project asks for a name", async () => {
     const first = await clientBrowser.newPage();
@@ -826,12 +831,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const remote = await remoteGit(bearer, "finance");
       financeId = await idOf("finance");
       expect(financeId).toMatch(/^[0-9a-f]{8}-[0-9a-f-]{27}$/);
-      expect(remote.command).toContain('-c user.name="Alice Example"');
+      expect(remote.command).toContain('-c user.name="alice@example.com"');
       expect(remote.command).toContain('-c user.email="alice@example.com"');
       gitShellOk(temp.path, remote.command);
       expect(gitOk(work, "remote", "get-url", "origin")).toBe(remote.url);
       expect(gitOk(work, "remote", "get-url", "origin")).not.toContain(remote.token);
-      expect(gitOk(work, "config", "user.name")).toBe("Alice Example");
+      expect(gitOk(work, "config", "user.name")).toBe("alice@example.com");
       expect(gitOk(work, "config", "user.email")).toBe("alice@example.com");
       // The repository with recording.bin (2 MiB): over 1 MiB, git sends a
       // probe request first (its body is only a flush, 0000).
@@ -1512,7 +1517,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const last = sentences.at(-1);
     if (last == null || sentences.length < 2) throw new Error("the video has no second sentence");
     await local.run(`INSERT INTO comments (id, project, video, chapter, number, sentence, "commit", text, created_by, platform, created_at)
-       VALUES ('voices', '${financeId}', '${video}', '${last.chapter}', ${String(last.number)}, '${last.text.replaceAll("'", "''")}', '${base}', 'Voices', 'alice@example.com', 'web', '2026-01-01T00:00:00Z')`);
+       VALUES ('voices', '${financeId}', '${video}', '${last.chapter}', ${String(last.number)}, '${last.text.replaceAll("'", "''")}', '${base}', 'Voices', (SELECT id FROM people WHERE email = 'alice@example.com'), 'web', '2026-01-01T00:00:00Z')`);
     await page.reload();
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     const go = page.getByRole("region", { name: "Comments", exact: true }).getByRole("button", { name: /^Go to / });
@@ -3432,9 +3437,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(section("onboarding")).toBeHidden();
     await expect(section("finance")).toBeVisible();
     expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
-    const archived = await local.rows(`SELECT archived_by, archived_at FROM projects WHERE id = '${onboardingId}'`);
+    const archived = await local.rows(
+      `SELECT email, archived_at FROM projects JOIN people ON people.id = archived_by WHERE projects.id = '${onboardingId}'`,
+    );
     expect(archived).toHaveLength(1);
-    expect(archived[0]?.["archived_by"]).toBe("alice@example.com");
+    expect(archived[0]?.["email"]).toBe("alice@example.com");
     expect(String(archived[0]?.["archived_at"])).not.toBe("");
 
     // Its pages and links give 404, and the MCP tools show and remote and Publish refuse it.
@@ -3505,17 +3512,78 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("heading", { level: 1, name: "Bob's title", exact: true })).toBeVisible();
   });
 
+  await step("an admin makes a person an admin, who archives a project, and takes the level back", async () => {
+    // Bob signs in before he is an admin, and his browser stays open.
+    const other = await browser.newContext();
+    await using _closeOther = { [Symbol.asyncDispose]: () => other.close() };
+    const bobSession = await webSession(other, "bob");
+    const [alice, bob] = [await personId("alice@example.com"), await personId("bob@example.com")];
+    const project = { address: "first-tries", name: "First tries" };
+    expect((await actionAs(bobSession, "/actions/project/create", "POST", project)).status).toBe(303);
+    const bobPage = await other.newPage();
+
+    // With the level write, he sees the controls and why he cannot use them, and the server refuses him.
+    await bobPage.goto(`${APP}/people`);
+    await expect(bobPage.getByText("Only an admin can change a level.")).toBeVisible();
+    await expect(levelOf(bobPage, "bob@example.com")).toHaveText("Write");
+    await expect(levelOf(bobPage, "bob@example.com")).toBeDisabled();
+    await expect(levelOf(bobPage, "alice@example.com")).toBeDisabled();
+    await bobPage.goto(`${APP}/`);
+    const archive = bobPage.getByRole("menuitem", { name: "Archive" });
+    await bobPage.getByRole("button", { name: "More about First tries" }).click();
+    await expect(archive).toHaveAttribute("aria-disabled", "true");
+    await expect(archive).toContainText("Only an admin can archive a project.");
+    const setLevel = (as: string, person: string, level: string) =>
+      actionAs(as, "/actions/people/level", "POST", { person, level });
+    const refusedArchive = async () => {
+      const answer = await actionAs(bobSession, "/actions/project/archive", "POST", { address: "finance" });
+      expect(answer.status).toBe(403);
+      expect(await answer.text()).toContain("Only an admin can archive a project.");
+    };
+    await refusedArchive();
+    const refusedLevel = await setLevel(bobSession, bob, "admin");
+    expect(refusedLevel.status).toBe(403);
+    expect(await refusedLevel.text()).toContain("Only an admin can change the level of a person.");
+
+    // Alice is the forced admin: nobody changes her level. She makes Bob an admin.
+    await page.goto(`${APP}/`);
+    await page.getByRole("tab", { name: "People", exact: true }).click();
+    await page.waitForURL(`${APP}/people`);
+    await expect(levelOf(page, "alice@example.com")).toHaveText("Admin");
+    await expect(levelOf(page, "alice@example.com")).toBeDisabled();
+    await expect(page.getByText("Set by the server")).toHaveCount(1);
+    expect((await setLevel(session, alice, "write")).status).toBe(403);
+    await levelOf(page, "bob@example.com").click();
+    await page.getByRole("option", { name: "Admin", exact: true }).click();
+    await expect(levelOf(page, "bob@example.com")).toHaveText("Admin");
+
+    // The browser of Bob archives a project with no new sign-in.
+    await bobPage.goto(`${APP}/`);
+    await bobPage.getByRole("button", { name: "More about First tries" }).click();
+    await archive.click();
+    const dialog = bobPage.getByRole("alertdialog");
+    await dialog.getByRole("textbox").fill("First tries");
+    await dialog.getByRole("button", { name: "Archive project" }).click();
+    await expect(bobPage.getByRole("button", { name: "More about First tries" })).toHaveCount(0);
+
+    await levelOf(page, "bob@example.com").click();
+    await page.getByRole("option", { name: "Write", exact: true }).click();
+    await expect(levelOf(page, "bob@example.com")).toHaveText("Write");
+    await refusedArchive();
+  });
+
   await step(
     "limits: a build over the limit is refused, a new commit under it builds, and a token over the limit gets HTTP 429",
     async () => {
       const email = "alice@example.com";
+      const alice = await personId(email);
       const limit = HIGH_LIMITS.buildsPerPersonPerHour;
       // Fill the database up to buildsPerPersonPerHour with builds of alice in the last hour, in a repository
       // that git does not have: a restart of the server with low limits stops the builds that run.
       const now = new Date().toISOString();
       await local.run(`INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, created_at, queued_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(limit)})
-       SELECT 'limits-fill@' || i || '/1', 'limits-fill', 'main', 'fill' || i, 1, 'passed', '${email}', '${now}', '${now}' FROM k`);
+       SELECT 'limits-fill@' || i || '/1', 'limits-fill', 'main', 'fill' || i, 1, 'passed', '${alice}', '${now}', '${now}' FROM k`);
       const reached = `Build limit reached: ${String(limit)} builds in one hour (buildsPerPersonPerHour) for ${email}.`;
       // A new push over the limit is refused. From the commit of portuguese: under the limit, its
       // build runs and fails at once.
@@ -3567,7 +3635,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         (await local.rows(`SELECT state, pushed_by FROM builds WHERE id = '${financeId}@${refusedCommit}/2'`))[0],
       ).toEqual({
         state: "refused",
-        pushed_by: email,
+        pushed_by: alice,
       });
 
       // Under the limit again (as after the hour), an empty commit builds: its build runs (and fails
@@ -3593,7 +3661,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const tokens = HIGH_LIMITS.tokensPerPersonPerHour;
       await local.run(`INSERT INTO starts (kind, person, at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ${String(tokens)})
-       SELECT 'token', '${email}', ${String(Date.now())} FROM k`);
+       SELECT 'token', '${alice}', ${String(Date.now())} FROM k`);
       const refusedToken = await mcp(bearer, "tools/call", { name: "remote", arguments: { address: "finance" } });
       expect(refusedToken.status).toBe(429);
       const tokenRefused = await refusedToken.text();

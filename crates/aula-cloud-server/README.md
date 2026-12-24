@@ -11,11 +11,12 @@ version that a repository pins.
 ## Run it
 
 `aula-cloud-server <settings file>`, with the secret of the client at the issuer in
-`OIDC_CLIENT_SECRET`. It listens on the port 8787. It ships only as a Docker image:
+`OIDC_CLIENT_SECRET`, and the email of the person who is always an admin in `FORCED_ADMIN_EMAIL`.
+It listens on the port 8787. It ships only as a Docker image:
 
 ```sh
 pnpm build:cloud-image
-docker run -p 8787:8787 -e OIDC_CLIENT_SECRET \
+docker run -p 8787:8787 -e OIDC_CLIENT_SECRET -e FORCED_ADMIN_EMAIL \
   -v ./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro \
   -v aula-cloud-data:/data -v aula-cloud-builds:/builds aula-cloud
 ```
@@ -51,6 +52,8 @@ server that speaks the voices of Phonon is another program: `speech` of the sett
 
 `src/projects.rs` has the projects and their addresses. `src/pages/actions.rs` has the actions of the web app: a project, a draft, Publish and Retry. Publish
 makes no build: the new commit of `main` has the files of the draft, so it takes the build of the draft.
+
+`src/people.rs` has the persons who signed in, and `src/levels.rs` what the level of a person lets them do.
 
 `src/comments.rs` has the comments on the videos, and the list of the comments that a draft fixes.
 

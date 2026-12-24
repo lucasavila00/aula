@@ -1,9 +1,9 @@
-//! The settings of an install: the file `aula-cloud.jsonc`, and the secret from the environment.
+//! The settings of an install: the file `aula-cloud.jsonc`, and two variables of the environment.
 
 use std::ffi::OsStr;
+use std::fs;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
-use std::{env, fs};
 
 use aula_site::catalog::NarrationLanguage;
 use jsonc_parser::ParseOptions;
@@ -13,6 +13,7 @@ use url::Url;
 use crate::answer::Failure;
 
 const SECRET: &str = "OIDC_CLIENT_SECRET";
+const FORCED_ADMIN: &str = "FORCED_ADMIN_EMAIL";
 
 /// `aula-cloud.jsonc`. The example of the image has each field.
 #[derive(Deserialize)]
@@ -106,6 +107,8 @@ pub struct Settings {
     pub client_id: String,
     /// The secret of that client.
     pub client_secret: String,
+    /// The email of the person who is always an admin, in lower case.
+    pub forced_admin: String,
     /// The language of the repositories that the app builds: a tag of `aula.json`.
     pub language: String,
     /// The volume of what nobody can make again: the database and the git repositories.
@@ -123,8 +126,8 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// The settings of the file at `path`.
-    pub fn read(path: &Path) -> Result<Self, Failure> {
+    /// The settings of the file at `path`, and of the variables that `variable` gives.
+    pub fn read(path: &Path, variable: impl Fn(&str) -> Option<String>) -> Result<Self, Failure> {
         let text = fs::read_to_string(path).map_err(|error| wrong(path, error))?;
         let file: File = jsonc_parser::parse_to_serde_value(&text, &ParseOptions::default())
             .map_err(|error| wrong(path, error))?;
@@ -151,16 +154,19 @@ impl Settings {
         };
         let database = in_data("databaseFileName", &file.database_file_name)?;
         let repositories = in_data("repositoriesFolderName", &file.repositories_folder_name)?;
-        let client_secret = env::var(SECRET).unwrap_or_default();
-        if client_secret.is_empty() {
-            return Err(format!("the environment variable {SECRET} is not set").into());
-        }
+        let necessary = |name: &str| {
+            let value = variable(name).filter(|value| !value.is_empty());
+            value.ok_or_else(|| format!("the environment variable {name} is not set"))
+        };
+        let client_secret = necessary(SECRET)?;
+        let forced_admin = necessary(FORCED_ADMIN)?.to_lowercase();
         Ok(Self {
             app,
             media,
             issuer: file.issuer,
             client_id: file.client_id,
             client_secret,
+            forced_admin,
             language: file.language,
             data: file.data,
             database,
@@ -188,10 +194,10 @@ mod tests {
         let path = folder.path().join("aula-cloud.jsonc");
         let refused = |text: &str| {
             fs::write(&path, text).unwrap();
-            Settings::read(&path).err().map(|error| error.to_string())
+            let set = |_: &str| Some("set".to_owned());
+            Settings::read(&path, set).err().map(|error| error.to_string())
         };
-        // The example has no error, except that the tests have no secret.
-        assert!(refused(example).is_none_or(|error| error.contains(SECRET)));
+        assert_eq!(refused(example), None);
         for (setting, name) in [
             ("databaseFileName", "aula-cloud-053.sqlite"),
             ("repositoriesFolderName", "repositories-053"),
@@ -204,5 +210,21 @@ mod tests {
                 assert!(error.contains(&says), "{error}");
             }
         }
+    }
+
+    #[test]
+    fn the_two_variables_are_necessary() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("example/aula-cloud.jsonc");
+        for missing in [SECRET, FORCED_ADMIN] {
+            for value in [None, Some(String::new())] {
+                let variable = |name: &str| {
+                    if name == missing { value.clone() } else { Some("set".to_owned()) }
+                };
+                let error = Settings::read(&path, variable).err().unwrap().to_string();
+                assert_eq!(error, format!("the environment variable {missing} is not set"));
+            }
+        }
+        let settings = Settings::read(&path, |_| Some("Ana@Example.com".to_owned()));
+        assert_eq!(settings.ok().unwrap().forced_admin, "ana@example.com");
     }
 }

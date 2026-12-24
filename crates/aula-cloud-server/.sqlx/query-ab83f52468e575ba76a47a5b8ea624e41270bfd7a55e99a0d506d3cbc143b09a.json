@@ -1,10 +1,10 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT person, platform FROM draft_messages WHERE thread = ?",
+  "query": "SELECT person AS \"person: PersonId\", platform FROM draft_messages WHERE thread = ?",
   "describe": {
     "columns": [
       {
-        "name": "person",
+        "name": "person: PersonId",
         "ordinal": 0,
         "type_info": "Text",
         "origin": {
@@ -34,5 +34,5 @@
       false
     ]
   },
-  "hash": "1249b839caf650e168377e61d545f94bb5dfb2587596b17187f370135c458e23"
+  "hash": "ab83f52468e575ba76a47a5b8ea624e41270bfd7a55e99a0d506d3cbc143b09a"
 }

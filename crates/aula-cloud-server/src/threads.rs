@@ -53,8 +53,9 @@ impl Server {
     pub async fn threads(&self, project: &ProjectId, branch: &str) -> Result<Vec<Thread>> {
         let rows = sqlx::query!(
             r#"SELECT thread, open AND archived_at IS NULL AS "open!: bool",
-                 archived_at IS NOT NULL AS "archived!: bool", person, platform, at, text, "commit", did
+                 archived_at IS NOT NULL AS "archived!: bool", people.email, platform, at, text, "commit", did
                FROM draft_messages JOIN draft_threads ON draft_threads.id = thread
+                 JOIN people ON people.id = person
                WHERE project = ? AND branch = ? ORDER BY draft_messages.id"#,
             project,
             branch,
@@ -64,7 +65,7 @@ impl Server {
         let mut threads: Vec<Thread> = Vec::new();
         for row in rows {
             let message = Message {
-                person: row.person,
+                person: row.email,
                 platform: platform(&row.platform),
                 time: row.at,
                 text: row.text,

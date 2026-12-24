@@ -8,6 +8,7 @@ use crate::answer::Failure;
 use crate::pages::drafts::draft_href;
 use crate::pages::view::project_href;
 use crate::paging::page;
+use crate::people::PersonId;
 use crate::projects::{ProjectId, ProjectRow};
 use crate::server::Server;
 
@@ -17,18 +18,18 @@ const ROWS_OF_PAGE: usize = 10;
 /// Who does an action: a person on a page, or the agent of the person.
 #[derive(Clone, Copy)]
 pub struct Actor<'a> {
-    pub person: &'a str,
+    pub person: &'a PersonId,
     pub platform: Platform,
 }
 
 impl<'a> Actor<'a> {
     /// The person, on a page.
-    pub fn web(person: &'a str) -> Self {
+    pub fn web(person: &'a PersonId) -> Self {
         Self { person, platform: Platform::Web }
     }
 
     /// The agent of the person, with a tool.
-    pub fn agent(person: &'a str) -> Self {
+    pub fn agent(person: &'a PersonId) -> Self {
         Self { person, platform: Platform::Mcp }
     }
 
@@ -279,10 +280,11 @@ impl Server {
         // `run` is the number of the row of an action. The other columns are of the action of `MAX(id)`.
         let rows = sqlx::query!(
             r#"WITH actions AS (
-               SELECT *, substr(at, 1, 10) || platform || person || action AS same FROM activity
+               SELECT *, (SELECT email FROM people WHERE people.id = person) AS email,
+                 substr(at, 1, 10) || platform || person || action AS same FROM activity
              ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions),
              runs AS (SELECT *, SUM(same IS NOT before) OVER (ORDER BY id) AS run FROM pairs)
-             SELECT MAX(id) AS "id!: i64", at AS "at!: String", person AS "person!: String",
+             SELECT MAX(id) AS "id!: i64", at AS "at!: String", email AS "email!: String",
                platform AS "platform!: String", action AS "action!: String", COUNT(*) AS "times!: i64"
              FROM runs GROUP BY run ORDER BY run DESC LIMIT ? OFFSET ?"#,
             count,
@@ -296,7 +298,7 @@ impl Server {
             let action: Action = serde_json::from_str(&row.action)?;
             items.push(ActivityRow {
                 href: self.href_of(&action, &projects).await?,
-                person: row.person,
+                person: row.email,
                 platform: platform(&row.platform),
                 text: action.text(),
                 times: usize::try_from(row.times)?,

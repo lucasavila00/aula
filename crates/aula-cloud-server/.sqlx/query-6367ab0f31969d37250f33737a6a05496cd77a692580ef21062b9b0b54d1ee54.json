@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "WITH actions AS (\n               SELECT *, substr(at, 1, 10) || platform || person || action AS same FROM activity\n             ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions),\n             runs AS (SELECT *, SUM(same IS NOT before) OVER (ORDER BY id) AS run FROM pairs)\n             SELECT MAX(id) AS \"id!: i64\", at AS \"at!: String\", person AS \"person!: String\",\n               platform AS \"platform!: String\", action AS \"action!: String\", COUNT(*) AS \"times!: i64\"\n             FROM runs GROUP BY run ORDER BY run DESC LIMIT ? OFFSET ?",
+  "query": "WITH actions AS (\n               SELECT *, (SELECT email FROM people WHERE people.id = person) AS email,\n                 substr(at, 1, 10) || platform || person || action AS same FROM activity\n             ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions),\n             runs AS (SELECT *, SUM(same IS NOT before) OVER (ORDER BY id) AS run FROM pairs)\n             SELECT MAX(id) AS \"id!: i64\", at AS \"at!: String\", email AS \"email!: String\",\n               platform AS \"platform!: String\", action AS \"action!: String\", COUNT(*) AS \"times!: i64\"\n             FROM runs GROUP BY run ORDER BY run DESC LIMIT ? OFFSET ?",
   "describe": {
     "columns": [
       {
@@ -21,13 +21,13 @@
         }
       },
       {
-        "name": "person!: String",
+        "name": "email!: String",
         "ordinal": 2,
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "activity",
-            "name": "person"
+            "table": "people",
+            "name": "email"
           }
         }
       },
@@ -72,5 +72,5 @@
       false
     ]
   },
-  "hash": "7d2b792074cf311aaea15250236ff30b9e0b5cb81999ba03e35993db11f88dac"
+  "hash": "6367ab0f31969d37250f33737a6a05496cd77a692580ef21062b9b0b54d1ee54"
 }

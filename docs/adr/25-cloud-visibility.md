@@ -1,6 +1,6 @@
 # ADR 25: Private projects and a separate media origin
 
-Signing in to an install gives a person access to all its projects. A normal project or video link requires sign-in. Code mode changes which controls the app shows. It grants no permissions.
+Signing in to an install gives a person access to all its projects. A normal project or video link requires sign-in. Code mode changes which controls the app shows. It grants no permissions: the [level of the person](65-two-access-levels.md) does.
 
 ## Two origins
 
@@ -17,4 +17,4 @@ The [media origin](../../crates/aula-cloud-server/src/media.rs) serves player pa
 
 ## Archive
 
-Only a person in the web app can archive a project. The confirmation names the project so an agent cannot close it through MCP by mistake. Archiving hides it and blocks pushes and publication. Its Git history and [stored sites](46-cloud-server.md#a-file-never-changes) remain available for [restoration by the operator](../cloud/install.md#restore-an-archived-project).
+Only an [admin](65-two-access-levels.md) in the web app can archive a project. The confirmation names the project so an agent cannot close it through MCP by mistake. Archiving hides it and blocks pushes and publication. Its Git history and [stored sites](46-cloud-server.md#a-file-never-changes) remain available for [restoration by the operator](../cloud/install.md#restore-an-archived-project).

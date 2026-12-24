@@ -15,7 +15,7 @@ const data: TopBarProps["data"] = {
   up: { project: null, href: "/" },
   draft: null,
   user: "alice@acme.test",
-  email: "alice@acme.test",
+  level: "admin",
   codeMode: false,
   about: {
     name: "aula-cloud",

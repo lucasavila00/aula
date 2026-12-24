@@ -46,6 +46,8 @@ pub struct Provider {
     /// The requests with a refresh token.
     pub refreshes: Mutex<usize>,
     pub says: Mutex<Says>,
+    /// The claim `email` of its access tokens.
+    pub email: Mutex<Option<&'static str>>,
 }
 
 pub fn new_key(id: &str) -> (String, EcdsaKeyPair) {
@@ -86,6 +88,7 @@ impl Provider {
             live: Mutex::default(),
             refreshes: Mutex::default(),
             says: Mutex::default(),
+            email: Mutex::new(Some("ana@example.com")),
         });
         let app = Router::new()
             .route("/.well-known/openid-configuration", get(Self::discovery))
@@ -165,6 +168,7 @@ impl Provider {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
         let claims = json!({
             "iss": issuer.url, "sub": "ana", "aud": [client], "iat": now, "exp": now + 900,
+            "email": *issuer.email.lock().unwrap(),
         });
         let key = issuer.key.lock().unwrap();
         let header = json!({ "alg": "ES256", "kid": key.0 });

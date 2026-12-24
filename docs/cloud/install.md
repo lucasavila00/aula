@@ -1,6 +1,6 @@
 # Install aula-cloud with Docker
 
-This page is for the person who runs the server of aula-cloud. An install is one Docker image, one settings file, one secret and two volumes.
+This page is for the person who runs the server of aula-cloud. An install is one Docker image, one settings file, two environment variables and two volumes.
 
 To try it on your own computer first, with one command, refer to [Test aula-cloud on one computer](compose.md).
 
@@ -30,12 +30,12 @@ The server must reach these addresses:
 1. Make a client for the app at your issuer. [The OIDC issuer](#the-oidc-issuer) has its settings.
 2. Make the network with `docker network create aula-cloud`, and start the [speech server](#the-speech-server) in it.
 3. Copy [`aula-cloud.jsonc`](../../crates/aula-cloud-server/example/aula-cloud.jsonc), and change [the settings](#the-settings).
-4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`.
+4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`, and your email in `FORCED_ADMIN_EMAIL` ([the levels](#the-levels)).
 5. Start the server. Use the version of [a release](https://github.com/lucasavila00/aula/releases), without its `v`:
 
    ```bash
    docker run --detach --name aula-cloud --restart unless-stopped \
-     --network aula-cloud --publish 127.0.0.1:8787:8787 --env OIDC_CLIENT_SECRET \
+     --network aula-cloud --publish 127.0.0.1:8787:8787 --env OIDC_CLIENT_SECRET --env FORCED_ADMIN_EMAIL \
      --volume ./aula-cloud.jsonc:/etc/aula-cloud/aula-cloud.jsonc:ro \
      --volume aula-cloud-data:/data --volume aula-cloud-builds:/builds \
      ghcr.io/lucasavila00/aula-cloud:<version>
@@ -60,7 +60,7 @@ claude mcp add --transport http aula-cloud https://videos.example.com/mcp
 
 ## The OIDC issuer
 
-The issuer is only the sign-in. The web app and the MCP clients sign in with one client at the issuer. The issuer decides who can sign in. There are no roles: each person who signs in can use each page and each tool.
+The issuer is only the sign-in. The web app and the MCP clients sign in with one client at the issuer. The issuer decides who can sign in. [The levels](#the-levels) decide what a person can do.
 
 | Setting of the client | Value |
 | --- | --- |
@@ -70,7 +70,7 @@ The issuer is only the sign-in. The web app and the MCP clients sign in with one
 | Redirect URI | `<app>/callback` |
 | Scopes | `openid` and `offline_access` |
 | Refresh tokens | On, for the scope `offline_access`. With no refresh token, nobody can sign in. |
-| Access token | A JWT that is for the app: its `aud` is `<app>` or the id of the client, or its `client_id` is the id of the client. |
+| Access token | A JWT that is for the app: its `aud` is `<app>` or the id of the client, or its `client_id` is the id of the client. Its claim `email` has the email of the person: with no email, the person cannot sign in. |
 
 aula-cloud asks the issuer one time each hour if a person still has access, with the refresh token. A person stays signed in while this token works. If you remove a person at the issuer, the person loses the access in one hour at most.
 
@@ -95,6 +95,19 @@ In Keycloak, make one client in the realm of `issuer`:
 | Mapper | A mapper of the type _Audience_ with `<app>` as its _Included Custom Audience_, added to the access token |
 
 Each person must have the role `offline_access` of the realm: with no such role, Keycloak gives no refresh token.
+
+## The levels
+
+Each person who signs in can use each page and each tool. A level decides the rest:
+
+| Level | Archive a project | Change the level of a person |
+| --- | --- | --- |
+| `Write` | No | No |
+| `Admin` | Yes | Yes |
+
+A new person has the level `Write`. An admin changes a level on the page **People**. The change works at the next request of the person: they do not sign in again.
+
+The person with the email of `FORCED_ADMIN_EMAIL` is always an admin, and nobody can change that. So an install has an admin from its first sign-in. Capital letters make no difference. To change this person, start the server with another email.
 
 ## The settings
 
@@ -121,7 +134,7 @@ Each limit is a whole number of 1 or more.
 
 `databaseFileName` and `repositoriesFolderName` are each one name, with no `/`, and not `..`. The server makes the file and the folder when they do not exist. Change the two names together: they belong to [one set of data](#start-with-no-data).
 
-The secret is not in the file. The server reads it from the environment variable `OIDC_CLIENT_SECRET`, and does not start without it. After a change of the secret, each person signs in again, in the web app and in their MCP clients.
+The secret is not in the file. The server reads it from the environment variable `OIDC_CLIENT_SECRET`, and does not start without it. The server also does not start without `FORCED_ADMIN_EMAIL`. After a change of the secret, each person signs in again, in the web app and in their MCP clients.
 
 ## The two origins and the proxy
 

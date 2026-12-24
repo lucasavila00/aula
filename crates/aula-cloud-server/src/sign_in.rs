@@ -13,6 +13,8 @@ use tokio::time::Instant;
 
 use crate::answer::Failure;
 use crate::issuer::{Answer, Issuer, Refreshed, Refused};
+use crate::levels::{Level, level_of};
+use crate::people::PersonId;
 use crate::sealed::{self, Use};
 use crate::server::Server;
 use crate::session::now;
@@ -30,10 +32,12 @@ const AGAIN: Duration = Duration::from_secs(5);
 pub struct Person {
     /// The id of the sign-in.
     pub sign_in: i64,
-    /// The key of the person's data: the email, or the subject of the issuer when it gives no email.
-    pub user: String,
-    pub email: Option<String>,
-    pub name: String,
+    pub id: PersonId,
+    /// In lower case.
+    pub email: String,
+    pub level: Level,
+    /// Whether the person turned on code mode.
+    pub code_mode: bool,
 }
 
 /// What a key of a sign-in gives.
@@ -55,13 +59,12 @@ pub struct Unknown {
 /// A person who signed in at the issuer, before the row.
 pub struct Started {
     pub subject: String,
-    user: String,
-    email: Option<String>,
-    name: String,
+    /// In lower case.
+    email: String,
     upstream: Vec<u8>,
 }
 
-/// A row of `sign_ins`.
+/// A row of `sign_ins`, with its person.
 struct Row {
     person: Person,
     subject: String,
@@ -151,13 +154,21 @@ impl Server {
     async fn sign_in(&self, id: i64) -> Result<Option<Row>, Failure> {
         let now = now()?;
         let row = sqlx::query!(
-            r#"SELECT subject, "user", email, name, upstream, confirmed_at FROM sign_ins WHERE id = ?"#,
+            r#"SELECT person AS "person: PersonId", subject, email, level, code_mode AS "code_mode: bool",
+                 upstream, confirmed_at
+               FROM sign_ins JOIN people ON people.id = person WHERE sign_ins.id = ?"#,
             id,
         )
         .fetch_optional(&self.database)
         .await?;
         let row = row.map(|row| Row {
-            person: Person { sign_in: id, user: row.user, email: row.email, name: row.name },
+            person: Person {
+                sign_in: id,
+                id: row.person,
+                level: level_of(&self.settings, &row.email, &row.level),
+                email: row.email,
+                code_mode: row.code_mode,
+            },
             subject: row.subject,
             upstream: row.upstream,
             age: now - row.confirmed_at,
@@ -186,14 +197,17 @@ impl Server {
             ))));
         };
         let person = tokens.person;
-        let user = person.email.clone().unwrap_or_else(|| person.subject.clone());
+        let Some(email) = person.email else {
+            return Ok(Err(Refused(format!(
+                "{} gave no email for this person: aula-cloud needs the claim email in the access token of the client {}",
+                settings.issuer, settings.client_id
+            ))));
+        };
         let secret = &settings.client_secret;
         Ok(Ok(Started {
             upstream: sealed::seal(secret, Use::Refresh, &person.subject, upstream.as_bytes())?,
             subject: person.subject,
-            name: person.name.unwrap_or_else(|| user.clone()),
-            user,
-            email: person.email,
+            email: email.to_lowercase(),
         }))
     }
 
@@ -210,7 +224,7 @@ impl Server {
 }
 
 impl Started {
-    /// Writes the row: its id. `cookie` is the SHA-256 of the cookie of a browser. This deletes the sign-ins
+    /// Writes the row, and that of the person: the id of the sign-in. `cookie` is the SHA-256 of the cookie of a browser. This deletes the sign-ins
     /// that nobody uses.
     pub async fn write(
         &self,
@@ -227,13 +241,20 @@ impl Started {
         )
         .execute(&mut *database)
         .await?;
-        let row = sqlx::query!(
-            r#"INSERT INTO sign_ins (subject, "user", email, name, upstream, confirmed_at, cookie)
-                 VALUES (?, ?, ?, ?, ?, ?, ?)"#,
+        let new = PersonId::new();
+        let person = sqlx::query_scalar!(
+            r#"INSERT INTO people (id, subject, email) VALUES (?, ?, ?)
+               ON CONFLICT (subject) DO UPDATE SET email = excluded.email
+               RETURNING id AS "id: PersonId""#,
+            new,
             self.subject,
-            self.user,
             self.email,
-            self.name,
+        )
+        .fetch_one(&mut *database)
+        .await?;
+        let row = sqlx::query!(
+            "INSERT INTO sign_ins (person, upstream, confirmed_at, cookie) VALUES (?, ?, ?, ?)",
+            person,
             self.upstream,
             now,
             cookie,

@@ -102,7 +102,7 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
     const cookies = await page.context().cookies(APP);
     expect(cookies.map(({ name }) => name)).toEqual(["aula-session"]);
     expect(cookies[0]).toMatchObject({ path: "/", httpOnly: true, sameSite: "Lax", secure: false });
-    session = await webSession(page.context());
+    session = await webSession(page.context(), "alice");
 
     // The browser renders a page of the web app.
     await page.goto(`${APP}/`);
@@ -152,6 +152,7 @@ async function plainIssuer(
     const claims = {
       iss: issuer,
       sub: "alice",
+      email: "alice@example.com",
       aud: [`${APP}/callback`],
       client_id: client,
       iat: now,
@@ -746,7 +747,8 @@ test("an old refresh token ends the sign-in, and the database keeps no token tha
     const stranger = await mcpClient("s");
     const moved = await stranger.newTokens();
     await state.run(OLD_YES);
-    await state.run("UPDATE sign_ins SET subject = 'bob' WHERE id = (SELECT MAX(id) FROM sign_ins)");
+    await state.run(`INSERT INTO people (id, subject, email) VALUES ('bob', 'bob', 'bob@example.com');
+      UPDATE sign_ins SET person = 'bob' WHERE id = (SELECT MAX(id) FROM sign_ins)`);
     expect(await stranger.refresh(moved.refresh)).toMatchObject(ended);
     kept = { client, refresh: (await ownTokens()).refresh };
   }

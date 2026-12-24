@@ -37,6 +37,9 @@ Open the link of a video, and sign in:
 | User | Password |
 | --- | --- |
 | `alice` | `alice` |
+| `bob` | `bob` |
+
+`alice` is an admin of the app, and `bob` is not ([the levels](install.md#the-levels)).
 
 All the projects are at `http://localhost:8787`.
 

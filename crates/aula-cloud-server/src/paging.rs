@@ -4,6 +4,11 @@ use std::ops::Range;
 
 use aula_cloud_contract::Page;
 
+/// The cursor of the page that has the item at `index`.
+pub fn cursor_of(index: usize, size: usize) -> String {
+    (index / size * size).to_string()
+}
+
 /// The page at `cursor` of a list of `total` items. No cursor is the first page. `read` gives the items of
 /// a range of the list. `Err` says why the cursor is not one of this list.
 pub fn page<T>(
@@ -30,7 +35,7 @@ pub fn page<T>(
         total,
         start,
         size,
-        previous_cursor: start.checked_sub(size).map(|previous| previous.to_string()),
-        next_cursor: (end < total).then(|| end.to_string()),
+        previous_cursor: start.checked_sub(size).map(|previous| cursor_of(previous, size)),
+        next_cursor: (end < total).then(|| cursor_of(end, size)),
     })
 }

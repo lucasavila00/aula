@@ -8,7 +8,7 @@
     },
     "draft": null,
     "user": "lucas@example.com",
-    "email": "lucas@example.com",
+    "level": "admin",
     "codeMode": false,
     "about": {
       "name": "aula-cloud",

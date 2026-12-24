@@ -24,6 +24,7 @@ use crate::comments::close_fixed;
 use crate::making::make;
 use crate::pages::view::reading;
 use crate::paging::page;
+use crate::people::PersonId;
 use crate::projects::{ProjectId, ProjectRow};
 use crate::records::{Build, BuildId, current, newest};
 use crate::server::Server;
@@ -41,8 +42,8 @@ pub struct Pushed {
     /// The draft, with no `refs/heads/`.
     pub branch: String,
     pub commit: CommitId,
-    /// The email of the person who pushed.
-    pub person: String,
+    /// The person who pushed.
+    pub person: PersonId,
     /// Whether it is the first push of the draft.
     pub first: bool,
 }
@@ -166,7 +167,7 @@ pub async fn copy_to_main(
     source: &CommitId,
     main: &CommitId,
     draft: &str,
-    person: &str,
+    person: &PersonId,
 ) -> Result<(), Failure> {
     let builds = server.builds_of(project, source.as_str()).await?;
     let build = current(&builds).ok_or_else(|| format!("{source} has no build that passed"))?;
@@ -247,7 +248,7 @@ async fn start(
     }
     record(&mut change, by, action).await?;
     change.commit().await?;
-    tokio::spawn(run(server.clone(), order, by.person.to_owned()));
+    tokio::spawn(run(server.clone(), order, by.person.clone()));
     Ok(true)
 }
 
@@ -284,7 +285,7 @@ pub async fn stop_unfinished(server: &Server) -> Result<(), Failure> {
 }
 
 /// Runs an accepted build to its end.
-async fn run(server: Arc<Server>, order: Order, person: String) {
+async fn run(server: Arc<Server>, order: Order, person: PersonId) {
     let id = order.id();
     let mut steps = Steps::start("wait");
     let mut warnings = Vec::new();
@@ -303,7 +304,7 @@ async fn run(server: Arc<Server>, order: Order, person: String) {
 async fn slot(
     server: &Server,
     order: &Order,
-    person: &str,
+    person: &PersonId,
 ) -> Result<Result<OwnedSemaphorePermit, End>, Failure> {
     let id = order.id();
     let most = server.settings.limits.builds_per_person_per_hour.get();
@@ -327,9 +328,10 @@ async fn slot(
         .await?;
         let builds = if most == 1 { "build" } else { "builds" };
         let errors = format!(
-            "Build limit reached: {most} {builds} in one hour (buildsPerPersonPerHour) for {person}.\n\
+            "Build limit reached: {most} {builds} in one hour (buildsPerPersonPerHour) for {}.\n\
              The commit {} was not built. After {}, push a new commit to build it:\n\
              git commit --allow-empty -m \"Build again\" && git push",
+            server.email_of(person).await?,
             &order.commit.as_str()[..7],
             after.unwrap_or_default(),
         );

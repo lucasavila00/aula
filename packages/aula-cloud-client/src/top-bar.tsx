@@ -136,12 +136,7 @@ function Profile({
         <DropdownMenu.Positioner align="end" sideOffset={6}>
           <DropdownMenu.Popup aria-label="Profile" className="min-w-[220px] font-app">
             <DropdownMenu.Group>
-              <DropdownMenu.Label className="flex flex-col gap-0.5">
-                <span className="wrap-anywhere text-kumo-strong">{data.user}</span>
-                {data.email != null && data.email !== "" && data.email !== data.user && (
-                  <span className="wrap-anywhere font-normal text-kumo-subtle">{data.email}</span>
-                )}
-              </DropdownMenu.Label>
+              <DropdownMenu.Label className="wrap-anywhere text-kumo-strong">{data.user}</DropdownMenu.Label>
             </DropdownMenu.Group>
             <DropdownMenu.Separator />
             <AppearanceItems capabilities={capabilities} />
