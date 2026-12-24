@@ -9,8 +9,15 @@ import { type MouseEvent, type ReactNode, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { FactsLine } from "./facts-line.tsx";
-import type { BranchProps, Comment, CommentPlace, VideoComment, VideoProps } from "./generated/contract.ts";
-import { clockOf } from "./clock.ts";
+import type {
+  BranchProps,
+  Comment,
+  CommentPlace,
+  VideoComment,
+  VideoProps,
+  VideoSentence,
+} from "./generated/contract.ts";
+import { startOf } from "./clock.ts";
 import { actorOf, day, plural, shortTime } from "./page-texts.ts";
 import { goTo } from "./player-messages.ts";
 import { AskAgent } from "./prompt-dialog.tsx";
@@ -206,14 +213,18 @@ export function VideoComments({
   address,
   sentences,
   comments,
+  narrator,
 }: Pick<VideoProps, "address" | "sentences" | "comments"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  /** The voice of the times. Null: the page does not know them, and shows the chapter. */
+  readonly narrator: string | null;
 }) {
   const { close, dialog } = useClosing(capabilities, address);
-  const go = ({ currentTarget }: MouseEvent, { chapter, number }: CommentPlace): void => {
-    const at = sentences.find((one) => one.chapter === chapter && one.number === number);
+  const sentenceAt = ({ chapter, number }: CommentPlace): VideoSentence | null | undefined =>
+    sentences.find((one) => one.chapter === chapter && one.number === number);
+  const go = ({ currentTarget }: MouseEvent, at: VideoSentence): void => {
     const document = currentTarget.ownerDocument;
-    if (at != null) goTo(document, { chapter: at.chapterNumber, number });
+    goTo(document, { chapter: at.chapterNumber, number: at.number });
     document.defaultView?.scrollTo({ top: 0 });
   };
   return (
@@ -231,16 +242,17 @@ export function VideoComments({
           <ul className={LIST}>
             {comments.map((comment) => {
               const { place } = comment;
-              const time = clockOf(place?.seconds);
+              const at = place == null ? null : sentenceAt(place);
+              const time = at == null ? null : (startOf(at, narrator) ?? `Ch. ${String(at.chapterNumber)}`);
               return (
                 <li key={comment.id} className={ITEM}>
                   <span className="w-11 flex-none">
-                    {place != null && (
+                    {at != null && (
                       <button
                         type="button"
-                        aria-label={`Go to ${time}`}
+                        aria-label={`Go to ${String(time)}`}
                         className="cursor-pointer border-0 bg-transparent p-0 text-accent tabular-nums hover:underline"
-                        onClick={(event) => go(event, place)}
+                        onClick={(event) => go(event, at)}
                       >
                         {time}
                       </button>

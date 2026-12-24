@@ -8,7 +8,7 @@
 import type { PlayerMessage, Sentence } from "aula-engine/contract";
 import { iconHtml } from "aula-ui/icon";
 
-import { clockOf } from "./clock.ts";
+import { startOf } from "./clock.ts";
 import type { Card, VideoSentence } from "./generated/contract.ts";
 
 /** The state of a cloud video in the player box of a card: the build still runs, or it failed. */
@@ -63,20 +63,35 @@ function whatOf(card: Card): string {
 export const buttonOf = (card: Card): string =>
   card.kind === "commit" && card.draft?.state === "open" ? "Review and publish" : "Full player";
 
-/** The message of the person that asks the agent to write the comment `text`. */
-function commentMessage(card: Card, sentence: VideoSentence, text: string): string {
-  const place = `"${card.title}", at ${clockOf(sentence.seconds)} ("${sentence.text}"):`;
+/** A sentence of the video, and the voice that the player has. Null: the card does not know its times. */
+interface Heard {
+  readonly sentence: VideoSentence;
+  readonly narrator: string | null;
+}
+
+/** The time of a sentence and its voice, for the agent (ADR 57). With no time, the title of the chapter. */
+function timeOf({ sentence, narrator }: Heard): string {
+  const time = startOf(sentence, narrator);
+  return time == null ? `in the chapter "${sentence.title}"` : `at ${time} with the voice ${String(narrator)}`;
+}
+
+/** The message of the person that asks the agent to write the comment `text`. A thread stores its line, so its
+ * place has no time. */
+function commentMessage(card: Card, heard: Heard, text: string): string {
+  const { sentence } = heard;
+  const thread = card.kind === "commit" && card.draft != null ? card.draft.name : null;
+  const place = `"${card.title}", ${thread == null ? timeOf(heard) : `chapter "${sentence.title}"`} ("${sentence.text}"):`;
   const start =
-    card.kind === "commit" && card.draft != null
-      ? `Start a thread on the draft "${card.draft.name}" with this comment on ${place}`
-      : `Write this comment on ${place}`;
+    thread == null
+      ? `Write this comment on ${place}`
+      : `Start a thread on the draft "${thread}" with this comment on ${place}`;
   return `${start}\n\n${text}\n\n${card.link}`;
 }
 
 /** The line that tells the agent where the video of `card` paused. */
-function pauseLine(card: Card, sentence: VideoSentence): string {
+function pauseLine(card: Card, heard: Heard): string {
   const draft = card.kind === "commit" && card.draft != null ? ` (draft "${card.draft.name}")` : "";
-  return `paused "${card.title}"${draft} at ${clockOf(sentence.seconds)}: "${sentence.text}" ${card.link}`;
+  return `paused "${card.title}"${draft} ${timeOf(heard)}: "${heard.sentence.text}" ${card.link}`;
 }
 
 /** The classes of the root of the card view: the host's style variables, with a fallback for
@@ -101,7 +116,7 @@ const stateText = (state: CardVideoState): string => (state === "loading" ? "Loa
  * the box makes the player again, one time for each click on Play (ADR 43). `comment` gets each press of the
  * comment button. The frame runs the code of the video: its messages have the numbers of a sentence, and the
  * words come from the server. */
-function playerBox(card: Card, actions: CardActions, comment: (at: VideoSentence) => void): HTMLElement {
+function playerBox(card: Card, actions: CardActions, comment: (heard: Heard) => void): HTMLElement {
   const box = element(
     "div",
     "player flex aspect-video w-full items-center justify-center overflow-hidden bg-black",
@@ -152,6 +167,7 @@ function playerBox(card: Card, actions: CardActions, comment: (at: VideoSentence
         const sentenceAt = ({ chapter, number }: Sentence): VideoSentence | null | undefined =>
           answer.sentences.find((one) => one.chapterNumber === chapter && one.number === number);
         let missing = false;
+        let narrator: string | null = null;
         actions.listen(frame, (message) => {
           if (message.type === "aula-file-missing") {
             if (missing) return;
@@ -161,10 +177,14 @@ function playerBox(card: Card, actions: CardActions, comment: (at: VideoSentence
             again = false;
             return;
           }
-          const at = sentenceAt(message.at);
-          if (at == null) return;
-          if (message.type === "aula-paused") actions.tell(pauseLine(card, at));
-          else comment(at);
+          if (message.type === "aula-narrator") {
+            narrator = message.narrator ?? null;
+            return;
+          }
+          const sentence = sentenceAt(message.at);
+          if (sentence == null) return;
+          if (message.type === "aula-paused") actions.tell(pauseLine(card, { sentence, narrator }));
+          else comment({ sentence, narrator });
         });
         box.replaceChildren(frame);
       });
@@ -227,8 +247,8 @@ function commentBox(
   card: Card,
   actions: CardActions,
   close: () => void,
-): { readonly root: HTMLElement; readonly move: (at: VideoSentence) => void } {
-  let place: VideoSentence | null | undefined = null;
+): { readonly root: HTMLElement; readonly move: (heard: Heard) => void } {
+  let place: Heard | null | undefined = null;
   const root = element("div", "comment flex flex-col gap-1 px-2.5 pt-1.5", "");
   const line = element(
     "p",
@@ -289,8 +309,9 @@ function commentBox(
     root,
     move: (at) => {
       place = at;
-      line.textContent = `${clockOf(at.seconds)} · “${at.text}”`;
-      line.title = at.text;
+      const { sentence, narrator } = at;
+      line.textContent = `${startOf(sentence, narrator) ?? sentence.title} · “${sentence.text}”`;
+      line.title = sentence.text;
       text.focus();
     },
   };
@@ -301,7 +322,7 @@ export function cardView(card: Card, actions: CardActions): HTMLElement {
   const root = element("article", CARD_BOX, "");
   const row = rowOf(card, actions);
   let box: ReturnType<typeof commentBox> | null | undefined = null;
-  const comment = (at: VideoSentence): void => {
+  const comment = (at: Heard): void => {
     if (box == null) {
       const opened = commentBox(card, actions, () => {
         opened.root.replaceWith(row);

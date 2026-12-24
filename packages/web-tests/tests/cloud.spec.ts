@@ -1437,14 +1437,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await opened().evaluate(() => {
       localStorage.removeItem("aula.narrator");
     });
-    // The draft page shows the length of the player, with the title card.
-    const length = / \/ (\d+:\d\d)$/.exec(await full.locator("main .time").innerText())?.[1] ?? "";
-    expect(length).not.toBe("");
-    await using draft = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => draft.page.close() };
-    await draft.page.goto(`${APP}/projects/finance/drafts/george`);
-    await draft.page.getByRole("tab", { name: "Videos", exact: true }).click();
-    const watch = draft.page.getByRole("link", { name: "Watch Two Columns", exact: true });
-    await expect(watch).toHaveText(length);
     await full.locator("main .play").click();
     await expect(full.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
@@ -1506,6 +1498,39 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expectPlayingVoice(page, `voice ${VOICE.name}`, full, 120_000);
     // A change of the narrator does not load the player again.
     await expect(full.locator("html")).toHaveAttribute("data-mark", "the first load");
+    // The time of a comment is that of the voice, and a click on it moves the player to that time (ADR 57).
+    await local.run(`INSERT INTO comments (id, project, video, chapter, number, sentence, "commit", text, created_by, platform, created_at)
+       VALUES ('voices', 'finance', 'two-columns', 'a-bank-in-two-columns', 2, 'So the gap between them is the equity.', 'none', 'Voices', 'alice@example.com', 'web', '2026-01-01T00:00:00Z')`);
+    await page.reload();
+    await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    const go = page.getByRole("region", { name: "Comments", exact: true }).getByRole("button", { name: /^Go to / });
+    const secondsOf = (clock: string): number => {
+      const [, minutes, seconds] = /^(\d+):(\d\d)/.exec(clock) ?? [];
+      return Number(minutes) * 60 + Number(seconds);
+    };
+    for (const voice of [VOICE, GEORGE]) {
+      await openVoices(full);
+      await pick(voice.id);
+      await expectPlayingVoice(page, `voice ${voice.name}`, full, 120_000);
+      await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+      await press(full.getByRole("button", { name: "Play", exact: true }), full);
+      await page.keyboard.press("Home");
+      await expect(go).toHaveText(/^\d+:\d\d$/);
+      await go.click();
+      const shown = secondsOf(await go.innerText());
+      // Each clock shows whole seconds: the two can differ by one.
+      await expect
+        .poll(async () => Math.abs(secondsOf(await player.locator(".time").innerText()) - shown))
+        .toBeLessThanOrEqual(1);
+    }
+    // The server does not have the times of a voice that the browser speaks.
+    await openVoices(full);
+    await pick("phonon/maeve");
+    await expect(go).toHaveText("Ch. 1");
+    await openVoices(full);
+    await pick("");
+    await expectPlayingVoice(page, `voice ${VOICE.name}`, full, 120_000);
+    await local.run("DELETE FROM comments WHERE id = 'voices'");
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view } = await showInHost(chat.page, bearer, [link]);
     const card = view.getByRole("article");
@@ -2656,8 +2681,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect((await tool(bearer, "comments", { address: "finance" })).text).toContain("Say what equity is.");
     await expect(comments).toContainText("“So the gap between them is the equity.”");
     await expect(comments).toContainText("Say what equity is.");
-    // The time moves the video to the sentence: the comment button then has it. The clock of the player can
-    // show another time (ADR 57).
+    // The time moves the video to the sentence: the comment button then has it.
     const before = await controls.locator(".time").innerText();
     await comments.getByRole("button", { name: /^Go to / }).click();
     await expect(controls.locator(".time")).not.toHaveText(before);
@@ -3090,8 +3114,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const started = page.getByRole("dialog", { name: "New thread" });
     const text = started.getByRole("textbox", { name: "Message" });
     await expect(text).toBeFocused();
-    // The player is at 0:00, and the text has the start of the sentence.
-    await expect(text).toHaveValue(/^Video "Two Columns by Bob", 0:0[1-9]: "A bank owns loans\..*"\n$/);
+    // The player is at 0:00, and the text has the chapter and no time: each reader can hear another voice.
+    await expect(text).toHaveValue(
+      /^Video "Two Columns by Bob", chapter "A bank in two columns": "A bank owns loans\..*"\n$/,
+    );
     await page.keyboard.type("Say what a loan is.");
     await started.getByRole("button", { name: "Save" }).click();
     await expect(started).toHaveCount(0);

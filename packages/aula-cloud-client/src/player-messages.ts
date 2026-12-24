@@ -72,7 +72,7 @@ export function onPlayer(frame: HTMLIFrameElement, page: PlayerHeard): () => voi
   const heard = (event: MessageEvent): void => {
     const message = messageOf(frame, event);
     if (message?.type === "aula-comment") page.onComment(message.at);
-    if (message?.type === "aula-narrator") page.onNarrator(message.narrator);
+    if (message?.type === "aula-narrator") page.onNarrator(message.narrator ?? null);
   };
   window?.addEventListener("message", heard);
   return () => window?.removeEventListener("message", heard);

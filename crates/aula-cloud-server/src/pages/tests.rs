@@ -407,7 +407,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!((&props["base"], &props["author"]), (&base, &json!("Ana")));
     assert_eq!(props["commits"], json!([{ "commit": second, "subject": "second" }]));
     assert_eq!(props["videos"][0]["main"], "http://app.test/r/finance/bonds/");
-    // The title card is in the times, as in the player.
+    // The title card is in the times.
     assert_eq!(props["current"]["videos"][0]["seconds"], 11.5);
     assert_eq!(props["current"]["videos"][0]["chapters"][0]["start"], 2.5);
     assert_eq!(props["current"]["videos"][0]["chapters"][1]["start"], 7.0);

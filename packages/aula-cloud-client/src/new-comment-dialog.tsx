@@ -8,12 +8,13 @@ import { Icon } from "aula-ui/icon";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { VideoProps } from "./generated/contract.ts";
-import { clockOf } from "./clock.ts";
+import { startOf } from "./clock.ts";
 import { ONLY_COMMENTS, ReasonDialog } from "./reason-dialog.tsx";
 
 export function NewCommentDialog({
   capabilities,
   video: { address, commit, video, sentences },
+  narrator,
   at,
   onAt,
   open,
@@ -21,6 +22,8 @@ export function NewCommentDialog({
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly video: Pick<VideoProps, "address" | "commit" | "video" | "sentences">;
+  /** The voice of the time. Null: the page does not know the time, and shows only the chapter. */
+  readonly narrator: string | null;
   /** The index of the selected sentence in `sentences`. */
   readonly at: number;
   readonly onAt: (at: number) => void;
@@ -33,7 +36,7 @@ export function NewCommentDialog({
   return (
     <ReasonDialog
       title="New comment"
-      description="The comment goes on the sentence at this time."
+      description="The comment goes on this sentence."
       label="Comment"
       action="Save"
       pending={write.pending}
@@ -47,9 +50,9 @@ export function NewCommentDialog({
       }}
     >
       {sentence != null && (
-        <div role="group" aria-label="Time" className="flex flex-col gap-2">
+        <div role="group" aria-label="Sentence" className="flex flex-col gap-2">
           <span aria-hidden="true" className="font-medium">
-            Time
+            Sentence
           </span>
           <div className="flex items-center gap-3">
             <Button
@@ -60,7 +63,7 @@ export function NewCommentDialog({
               onClick={() => onAt(at - 1)}
               icon={<Icon name="caret-left" />}
             />
-            <span className="tabular-nums">{clockOf(sentence.seconds)}</span>
+            <span className="tabular-nums">{startOf(sentence, narrator)}</span>
             <Button
               shape="square"
               variant="secondary"

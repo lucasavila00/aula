@@ -20,6 +20,7 @@ import type {
   Watched,
 } from "../../aula-cloud-client/src/generated/contract.ts";
 import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
+import { clockOf } from "../../aula-cloud-client/src/clock.ts";
 import { playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 import { PAGES_SITE } from "../sites.ts";
@@ -42,7 +43,6 @@ const {
   commitsMoreWriter,
   storyHttp,
   versionTypicalWriter,
-  videoComments,
   videoOfOpenDraft,
   videoTypical,
 }: {
@@ -51,13 +51,32 @@ const {
   commitsMoreWriter: CommitsProps;
   storyHttp: (input: URL) => Promise<Response>;
   versionTypicalWriter: VersionProps;
-  videoComments: VideoProps;
   videoOfOpenDraft: VideoProps;
   videoTypical: VideoProps;
 } = await import(FIXTURES);
 const { card: publishedCard }: { card: Card } = await import(
   new URL("../../aula-storybook/src/happy-path/cards.ts", import.meta.url).href
 );
+
+/** The page with a comment on the last sentence of the second chapter. */
+const COMMENTED = videoTypical.sentences.findLast((one) => one.chapterNumber === 2);
+const videoComments: VideoProps = {
+  ...videoTypical,
+  comments: [
+    {
+      id: "a4c81f37-6b1d-4e8a-a3f7-2c90d5e41b86",
+      video: videoTypical.video,
+      chapter: COMMENTED?.chapter ?? "",
+      sentence: COMMENTED?.text ?? "",
+      text: "Say it slowly.",
+      person: "ben@example.com",
+      platform: "web",
+      time: "2026-12-18T09:20:00.000Z",
+      place: { chapter: COMMENTED?.chapter ?? "", number: COMMENTED?.number ?? 0, seconds: null },
+      fixed: false,
+    },
+  ],
+};
 
 test.beforeAll(async () => {
   test.setTimeout(120_000);
@@ -572,6 +591,21 @@ test("no action on the page of a video loads the player again", async ({ page })
     .first()
     .click();
   await expect(root).toHaveAttribute("data-last", /"aula-go"/);
+  await same(1);
+  // The times are those of the voice that the player has. The host of the test prepared phonon/zoey.
+  const timed = comments.getByRole("button", { name: /^Go to / }).first();
+  const timeWith = (voice: string): string => clockOf(COMMENTED?.starts[voice]);
+  expect(timeWith("aula/george")).not.toBe(timeWith("phonon/zoey"));
+  await expect(timed).toHaveText(timeWith("phonon/zoey"));
+  for (const [narrator, text] of [
+    ["aula/george", timeWith("aula/george")],
+    [null, "Ch. 2"],
+    ["phonon/maeve", "Ch. 2"],
+    ["phonon/zoey", timeWith("phonon/zoey")],
+  ] as const) {
+    await says({ contract: 2, type: "aula-narrator", narrator });
+    await expect(timed).toHaveText(text);
+  }
   await same(1);
   await comments.getByRole("button", { name: "Close", exact: true }).first().click();
   const closing = page.getByRole("dialog", { name: "Close this comment" });
