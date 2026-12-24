@@ -937,7 +937,7 @@ data! {
             address: String,
             /// The name of the project: what people read.
             project_name: String,
-            /// The draft at the commit, or null. Of more than one: the first open one, else the first.
+            /// The draft of the commit, or null.
             draft: Option<CardDraft>,
             /// The number of the version that the commit is, or null.
             version: Option<usize>,

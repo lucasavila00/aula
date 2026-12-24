@@ -36,8 +36,11 @@
 //! # How a push is refused
 //!
 //! The hook checks the push while git keeps its new objects apart, so a push that it refuses leaves
-//! nothing. When two pushes of one draft pass the hook at the same time, git moves the ref for one. The
-//! objects of the other stay with no ref until the garbage collection of git deletes them.
+//! nothing.
+//!
+//! The pushes of one repository run one at a time, from the hook to the end of `Host::pushed`. So the
+//! hook sees each push before it, and a commit is the head of one draft only. The server reads the
+//! whole request before the turn of the push: a slow client does not stop the others.
 //!
 //! A person can publish a draft after the hook accepts a push to it and before git moves the ref. The
 //! draft then has the commits of that push, and the version does not. The draft stays published, and
@@ -55,7 +58,7 @@ mod publish;
 mod read;
 mod repositories;
 
-pub use hook::pre_receive;
+pub use hook::{Head, pre_receive};
 pub use http::{Access, Host, Permission, Push, router};
 pub use ids::{CommitId, RepositoryId, is_name};
 pub use publish::{Publish, Published};

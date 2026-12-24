@@ -50,6 +50,7 @@ The server reports a refused ref with `ng` and a token error with `ERR`. The tab
 | No delete | The push gives the draft a new commit. | The push deletes the draft. | `a draft is never deleted: close it in the app` |
 | Not published | The draft has no ref `refs/archive/<draft>/published-<version>`. | The draft is published. | `the draft <draft> is published as version <version>, so it takes no more commits. Put your new commits in a new draft: …` and the [commands](#a-push-to-a-published-draft) |
 | Forward only | The new commit has the old head of the draft in its history. | The new commit does not have the old head. This is a force push, or a new draft with a name that is already used. | `the draft <draft> has commits that this push does not have: merge them (git pull --no-rebase) and push again, or push to a new name, for example <draft>-2` |
+| Its own commit ([ADR 56](../adr/56-a-commit-has-one-draft-or-one-version.md)) | The new commit is not in a version, and it was never the newest commit of a push to another draft. | The new commit is or was the newest commit of another draft, or is the commit of a version. | `This commit is already in the draft "<name>" (<draft>).` or `This commit is already published as version <version>.`, then `Make a commit first, then push the new draft.` |
 | Free name | No draft is a folder of the name, and the name is not a folder of a draft. | For example, the push is of `maria/two-columns`, and the draft `maria` exists. | `git cannot have the draft <draft> and the draft <other>: push to a new name, for example <name>` |
 | Committer | The committer email of each new commit is the email of the token. The author is not checked. | A new commit has another committer email. | `commit <commit> has the committer <other>, but this token is for <email>. Run: git config user.email <email>, then amend the commit and push again.` |
 | Not archived | The repository is not archived. A clone and a fetch have this check too. | The repository is archived. | `the repository <address> is archived` |
@@ -57,6 +58,8 @@ The server reports a refused ref with `ng` and a token error with `ERR`. The tab
 | One token | The request has one `Authorization` header. | The request has two `Authorization` headers. | `this request has two Authorization headers. A clone keeps one token: …` |
 | Token | The token is valid. | The token is expired or wrong. | `the aula-cloud token of this clone expired. Call the tool remote of aula-cloud …` |
 | Sign-in | aula-cloud can ask the identity provider if the person still has access. | The provider is down. Push again later with the same token. | `<issuer> is down: try again` |
+
+The pushes to one repository run one at a time.
 
 A push that started continues to its end, also when the token expires.
 

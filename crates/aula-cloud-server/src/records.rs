@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 
 use aula_cloud_contract::BuildState;
+use aula_git_server::{CommitId, Head};
 use serde::Deserialize as _;
 use serde::de::IntoDeserializer as _;
 use serde::de::value::{Error as WrongState, StrDeserializer};
@@ -122,6 +123,26 @@ impl Server {
         )
         .fetch_all(&self.database)
         .await
+    }
+
+    /// The commits of a project that were the newest one of a push, each with its draft. Git keeps only the
+    /// head that a draft has now, and each push has a build.
+    pub async fn heads(&self, project: &ProjectId) -> Result<Vec<Head>> {
+        let rows = sqlx::query!(
+            r#"SELECT DISTINCT builds."commit", builds.branch, drafts.name AS "name?"
+               FROM builds LEFT JOIN drafts
+                 ON drafts.project = builds.project AND drafts.branch = builds.branch
+               WHERE builds.project = ? AND builds.branch <> 'main'"#,
+            project,
+        )
+        .fetch_all(&self.database)
+        .await?;
+        let heads = rows.into_iter().filter_map(|row| {
+            let name = row.name.filter(|name| !name.is_empty());
+            let name = name.unwrap_or_else(|| row.branch.clone());
+            Some(Head { commit: CommitId::parse(&row.commit)?, draft: row.branch, name })
+        });
+        Ok(heads.collect())
     }
 
     /// The newest build of a draft that passed, of any of its commits.

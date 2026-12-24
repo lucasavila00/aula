@@ -15,7 +15,7 @@ The history of a project is the first-parent history of `main`.
 
 Only Publish writes `main`. Each version has the previous tip as its only parent. The [version writer](../../crates/aula-git-server/src/publish.rs) keeps the draft id, source commit, reviewed base and publisher in Git trailers. A new draft can start from the source commit of a version because the source and its squash have the same tree.
 
-Pushes can only advance a draft. Publish and Close retain its ref and record the head under an archive ref. A published draft is finished, as a merged branch: its work is in `main`, and a push to it is refused with the commands for a new draft. The work of a closed draft is not in `main`, so a push opens it again. The branch id stays taken even when the display name changes. This makes commit links stable for reviews.
+Pushes can only advance a draft. Publish and Close retain its ref and record the head under an archive ref. A published draft is finished, as a merged branch: its work is in `main`, and a push to it is refused with the commands for a new draft. The work of a closed draft is not in `main`, so a push opens it again. The branch id stays taken even when the display name changes. This makes commit links stable for reviews. A commit is the newest one of only one draft or one version ([ADR 56](56-a-commit-has-one-draft-or-one-version.md)).
 
 Each page reads Git. A separate history table could disagree with the repository. The database holds data outside Git work, including draft names, preferences and [builds](39-cloud-build-states.md).
 
