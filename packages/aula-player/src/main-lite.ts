@@ -7,6 +7,9 @@
 // of its own: the files of the player resolve from the URL of each module, and those of the site
 // from the `site` of the lite start data.
 //
+// The embed page of aula-cloud (`<media>/embed/<key>`, docs/contracts/public-urls.md) is this page too: the server adds
+// the `aula-lite` element and a `<base>`, and a header gives it its sandbox.
+//
 // It is the app of src/main.ts with other capabilities. The page has an opaque origin and is not
 // cross-origin isolated: it registers no service worker, reads no `localStorage`, no
 // `sessionStorage` and no Cache Storage, and has no history. So:
@@ -92,6 +95,8 @@ addEventListener("unhandledrejection", earlyRejection);
 /** The lite start data of the card: the site root, the video and its page. */
 const start = liteStart(document);
 const root = new URL(start.site);
+// The variant `filled` of the stylesheet: the player has no margin and no round corners.
+document.documentElement.toggleAttribute("data-fills", start.fills);
 /** The file at `url`: one that does not load is a `FileError` (the link of the site expired). */
 const download = async (url: URL): Promise<Response> => {
   const got = await settled(fetch(url));

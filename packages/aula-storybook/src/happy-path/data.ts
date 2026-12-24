@@ -588,7 +588,7 @@ export const video = (frame: string): VideoProps => ({
     position: 1,
     count: playlistOf.videos.length,
   },
-  share: { link: `${APP}${videoLink(VIDEO)}`, visibility: "private" },
+  share: { link: `${APP}${videoLink(VIDEO)}`, embed: null, visibility: "private" },
   sentences: SENTENCES,
   comments,
   threads: [],

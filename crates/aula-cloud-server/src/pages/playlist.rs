@@ -138,7 +138,7 @@ pub fn playlist_of<'a>(
 pub fn share_of_page(server: &Server, project: &Project, href: &str) -> Option<Share> {
     let visibility = project.visibility;
     let link = format!("{}{href}", server.settings.app.url);
-    (visibility == Visibility::PublicListed).then_some(Share { link, visibility })
+    (visibility == Visibility::PublicListed).then_some(Share { link, embed: None, visibility })
 }
 
 /// The build whose videos a page shows: the newest one of `commit` that passed, or the published one when

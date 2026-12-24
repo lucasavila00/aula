@@ -16,6 +16,7 @@ use tokio::io::AsyncReadExt as _;
 use tokio_util::io::ReaderStream;
 
 use crate::answer::{Failure, SAME_ORIGIN, text};
+use crate::embed;
 use crate::files::Files;
 use crate::grants::{self, Access};
 use crate::making::mix_file;
@@ -45,7 +46,17 @@ pub async fn answer(
     uri: Uri,
     headers: HeaderMap,
 ) -> Result<Response, Failure> {
+    if let Some(key) = uri.path().strip_prefix(strangers::EMBED) {
+        let mut answer = embed::page(&server, key).await?.unwrap_or_else(not_found);
+        put(&mut answer, [UNLISTED]);
+        return Ok(answer);
+    }
     if let Some(link) = uri.path().strip_prefix(strangers::LINKS) {
+        if method == Method::OPTIONS {
+            let mut answer = may_ask_range();
+            put(&mut answer, [UNLISTED]);
+            return Ok(answer);
+        }
         let mut answer = watched(&server, &headers, link).await?.unwrap_or_else(not_found);
         put(&mut answer, [UNLISTED]);
         return Ok(answer);
@@ -63,13 +74,7 @@ pub async fn answer(
         None => (None, path),
     };
     if card.is_some() && method == Method::OPTIONS {
-        // The player of a card is on another origin, and it asks for a range: some browsers ask for the permission first.
-        // The answer is the same for each token: it says nothing of the token, and the request after it is refused.
-        let mut answer = StatusCode::NO_CONTENT.into_response();
-        let range = (header::ACCESS_CONTROL_ALLOW_HEADERS, HeaderValue::from_static("range"));
-        let day = (header::ACCESS_CONTROL_MAX_AGE, HeaderValue::from_static("86400"));
-        put(&mut answer, OPEN.into_iter().chain([range, day]));
-        return Ok(answer);
+        return Ok(may_ask_range());
     }
     let Some((id, file)) = path.strip_prefix("s/").and_then(|rest| rest.split_once('/')) else {
         return Ok(not_found());
@@ -103,6 +108,17 @@ pub async fn answer(
     Ok(answer)
 }
 
+/// The answer to `OPTIONS`. The origin of the lite player is opaque, and it asks for a range: some browsers ask for the
+/// permission first. The answer is the same for each token and each key: it says nothing of them, and the request after
+/// it is refused.
+fn may_ask_range() -> Response {
+    let mut answer = StatusCode::NO_CONTENT.into_response();
+    let range = (header::ACCESS_CONTROL_ALLOW_HEADERS, HeaderValue::from_static("range"));
+    let day = (header::ACCESS_CONTROL_MAX_AGE, HeaderValue::from_static("86400"));
+    put(&mut answer, OPEN.into_iter().chain([range, day]));
+    answer
+}
+
 fn not_found() -> Response {
     text(StatusCode::NOT_FOUND, "not found")
 }
@@ -123,7 +139,13 @@ async fn watched(
         let Some(site) = server.files.site(id)? else { return Ok(None) };
         return player(server, headers, &site.aula, file).map(Some);
     }
-    site(server, headers, id, path, Some(&video)).await.map(Some)
+    let mut answer = site(server, headers, id, path, Some(&video)).await?;
+    // The player of `/embed/<key>` loads these files, and its origin is opaque. A request has no cookie.
+    // A file that the video does not have gets the answer of a closed one.
+    if answer.status() != StatusCode::NOT_FOUND {
+        put(&mut answer, OPEN);
+    }
+    Ok(Some(answer))
 }
 
 fn no_site() -> Response {

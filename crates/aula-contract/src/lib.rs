@@ -810,6 +810,8 @@ pub struct LiteStart {
     /// The card takes a comment on the video: the player shows the comment button, and says where the video
     /// pauses.
     pub comment: bool,
+    /// The player fills its frame. When it is false, the player has the layout of a page, with a margin around it.
+    pub fills: bool,
 }
 
 /// A message of a player to the page that shows it in a frame.

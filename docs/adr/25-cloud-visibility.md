@@ -49,10 +49,13 @@ In an unlisted project, a person with one key does not learn that another video 
 | What | Limit |
 | --- | --- |
 | The page `<app>/v/<key>` | The title, the description and the player of the video in the published version |
+| The page `<media>/embed/<key>` | The player of the same video, for a page of another site |
 | The files `<media>/v/<key>/<site id>/…` | The folder of the video, its sounds, its host data and the files of the player |
 
-- [`strangers.rs`](../../crates/aula-cloud-server/src/strangers.rs) decides it: `Server::opens` for the page and `Server::opens_file` for a file. What `strangers.rs` does not name is closed.
+- [`strangers.rs`](../../crates/aula-cloud-server/src/strangers.rs) decides it: `Server::opens` for the two pages and `Server::opens_file` for a file. What `strangers.rs` does not name is closed.
 - `aula build` writes a site list for each video, because the site list of the repository names all videos.
+- Each site can show the embed page, so [its header has a sandbox](../contracts/public-urls.md#the-player-in-a-page-of-another-site) with an opaque origin. A page of another site then gets no access to the cookies and the storage of the media origin.
+- A page of any site can read the files of a key, with `Access-Control-Allow-Origin: *`. A person with the key can read them too, so this opens no more.
 - The id of the site is in the URL of a file, so a person who watches during a publish continues in the same version. The id opens nothing with no key.
 - An unknown key, a private project, an archived project and a video that is not in the published version get the same `404`.
 - The page has no comment, thread, draft, commit or person. A request with a key writes nothing and starts no build.

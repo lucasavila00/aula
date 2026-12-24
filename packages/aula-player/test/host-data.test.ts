@@ -63,6 +63,7 @@ test("the lite player reads its site, its video and its page from the aula-lite 
     video: "first-week",
     page: "first-week/",
     comment: true,
+    fills: false,
   };
   expect(liteStart(litePage(JSON.stringify(start)))).toEqual(start);
   expect(() => liteStart(litePage(null))).toThrow("the lite page has no element #aula-lite");
