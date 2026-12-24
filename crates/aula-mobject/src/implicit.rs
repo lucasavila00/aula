@@ -165,8 +165,7 @@ fn edge_index(
 }
 
 /// The curves where a function is 0 for `ImplicitFunction`: a positive corner is outside and
-/// the cell centres choose the pairs of a cell with four crossings. Its graph walk gives the
-/// same curves and order as the TypeScript it replaced.
+/// the cell centres choose the pairs of a cell with four crossings.
 fn implicit_function_curves(
     values: &[f64],
     side: usize,
@@ -348,7 +347,7 @@ mod tests {
         assert_eq!(curves.len(), 1);
         let c = &curves[0];
         assert_eq!(key(c[0]), key(c[c.len() - 1]));
-        // The points of the TypeScript marching squares that this replaces.
+        // The first points, digit for digit.
         assert_eq!(
             c[..3],
             [

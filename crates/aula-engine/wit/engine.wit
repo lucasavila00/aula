@@ -2108,10 +2108,10 @@ interface engine {
   // the update check of the CLI (#1755)
   /// The line that says that aula is out of date: when the command `command` prints a notice,
   /// the cache file `file` has a latest version higher than `installed`, the version of the
-  /// running CLI. Else nothing. An error when the file is not JSON (with its path).
+  /// running CLI. Else nothing.
   update-notice: func(command: command-name, file: string, installed: string) -> result<option<string>, diagnostic>;
-  /// True when the cache file `file` is missing, has the shape of another aula, or was checked
-  /// more than 24 hours before `now` (milliseconds since 1970).
+  /// True when the cache file `file` is missing, does not parse, or was checked more
+  /// than 24 hours before `now` (milliseconds since 1970).
   update-due: func(file: string, now: f64) -> bool;
   /// Writes the cache file `file` with the time `now` and the version `latest`, atomically.
   keep-latest: func(file: string, now: f64, latest: string) -> result<_, diagnostic>;
@@ -2430,8 +2430,7 @@ interface site {
   record bundle-read { entry: string, media: list<tuple<string, string>> }
   /// The manifest `manifest` (the text of an `aula-bundle-<hash>.json`) of the bundle of the video `id`,
   /// as a player of the version `aula` reads it. An error (`bundle-version`) when it is not a
-  /// manifest, when its `format` is not one that this engine reads, or when another version of
-  /// aula made it.
+  /// manifest, or when another version of aula made it.
   read-bundle: func(id: string, manifest: string, aula: string) -> result<bundle-read, diagnostic>;
   /// The message and hint of a failed download of `url`: `cannot download <file> from <url>:
   /// <reason>`, where `<file>` is the last part of the URL path.

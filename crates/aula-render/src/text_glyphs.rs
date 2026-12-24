@@ -1,7 +1,7 @@
 //! A golden picture of text that needs the fallback face (#551): the IPA letters of
 //! phonemes (`ʃ ɹ ɛ ɒ ː`), the arrows and a Greek letter, in regular, semibold and slanted
-//! text. The test draws the frame and compares it with `fixtures/text-glyphs.png`. Before the
-//! fallback face, every one of these characters was the box of a missing glyph.
+//! text. The test draws the frame and compares it with `fixtures/text-glyphs.png`. The
+//! body face has none of these characters: without the fallback face, each is the box of a missing glyph.
 //!
 //! The comparison is pixel by pixel with a channel delta of at most [`LIMIT`]: the renderer
 //! draws the same pixels on a machine on every run, and the limit keeps the test from failing

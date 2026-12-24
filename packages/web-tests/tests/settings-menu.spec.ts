@@ -142,7 +142,7 @@ test("each row of the settings menu is one line at each width, and a value too l
     await oneLine(page, menu, "main");
   });
   // A kept voice: its name.
-  await page.evaluate(() => localStorage.setItem("aula.narrator", '{"_tag":"picked","narrator":"phonon/elodie-rose"}'));
+  await page.evaluate(() => localStorage.setItem("aula.narrator", '{"narrator":"phonon/elodie-rose"}'));
   await page.reload();
   await ready(page);
   await eachWidth(page, "Elodie-Rose");

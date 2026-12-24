@@ -57,15 +57,14 @@ const readIn = <T>(
 /** `readIn` on an English repository. */
 const read = <T>(setting: Setting<T>, text: string): { value: Choice<T>; kept: boolean } => readIn(setting, text, "en");
 
-test("the narrator parser takes each voice of the site in the language of the repository (PageData.voices), and ignores the fields that it does not know; 'recommended' is the video's value", () => {
-  expect(read(SETTINGS.narrator, '{"_tag":"recommended"}')).toEqual({ value: VIDEO, kept: true });
+test("the narrator parser takes each voice of the site in the language of the repository (PageData.voices), and ignores the fields that it does not know", () => {
   for (const language of LANGUAGES)
     for (const narrator of pageVoices(language))
-      expect(readIn(SETTINGS.narrator, JSON.stringify({ _tag: "picked", narrator }), language)).toEqual({
+      expect(readIn(SETTINGS.narrator, JSON.stringify({ narrator }), language)).toEqual({
         value: viewer(narrator),
         kept: true,
       });
-  expect(read(SETTINGS.narrator, '{"_tag":"picked","narrator":"phonon/hugh","speed":2}').value).toEqual(
+  expect(read(SETTINGS.narrator, '{"narrator":"phonon/hugh","speed":2}').value).toEqual(
     viewer("phonon/hugh"),
   );
 });
@@ -75,15 +74,10 @@ test("a narrator value that does not parse here, or an id that is not a voice of
     "{bad",
     "42",
     '"phonon/hugh"',
-    '{"narrator":"phonon/hugh"}',
-    '{"_tag":"picked"}',
-    '{"_tag":"picked","narrator":1}',
-    // An id that this player does not know: a voice of a newer version, or a retired id.
-    '{"_tag":"picked","narrator":"phonon/nobody"}',
-    '{"_tag":"picked","narrator":"aula/retired"}',
-    '{"_tag":"picked","narrator":"kokoro/af"}',
-    // A `_tag` of a newer version.
-    '{"_tag":"mixed","voices":["hugh"]}',
+    "{}",
+    '{"narrator":1}',
+    // An id that is not a voice of the catalog.
+    '{"narrator":"phonon/nobody"}',
   ])
     expect({ text, ...read(SETTINGS.narrator, text) }).toEqual({ text, value: VIDEO, kept: true });
 });
@@ -92,7 +86,7 @@ test("a kept voice that does not speak the language of the repository is the vid
   // The site of another language on the same origin kept it.
   for (const language of LANGUAGES)
     for (const narrator of CATALOG.voices.map((voice) => voice.id).filter((id) => !pageVoices(language).includes(id))) {
-      const text = JSON.stringify({ _tag: "picked", narrator });
+      const text = JSON.stringify({ narrator });
       expect({ language, ...readIn(SETTINGS.narrator, text, language) }).toEqual({
         language,
         value: VIDEO,
@@ -247,7 +241,7 @@ test("a setting with no key is the video's value; a pick keeps the viewer's valu
   writeSetting(store, SETTINGS.speed, viewer(1));
   expect(store.getItem(SETTINGS.speed.key)).toBe('{"speed":1}');
   writeSetting(store, SETTINGS.narrator, viewer("phonon/hugh"));
-  expect(store.getItem(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"phonon/hugh"}');
+  expect(store.getItem(SETTINGS.narrator.key)).toBe('{"narrator":"phonon/hugh"}');
   writeSetting(store, SETTINGS.captionWords, viewer(true));
   expect(store.getItem(SETTINGS.captionWords.key)).toBe('{"on":true}');
   writeSetting(store, SETTINGS.mode, viewer("dark"));

@@ -16,7 +16,7 @@ The package has no model file and no music file: the first command that narrates
 
 ## Upgrading
 
-Read [CHANGELOG.md](CHANGELOG.md) in this package for each release: it lists the breaking changes and the steps to migrate.
+Read [CHANGELOG.md](CHANGELOG.md) in this package: it lists the changes of each release.
 
 ## Licenses
 

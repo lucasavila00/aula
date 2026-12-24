@@ -1432,7 +1432,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       if (player == null) throw new Error("the page has no frame of the video");
       return player;
     };
-    const maeve = '{"_tag":"picked","narrator":"phonon/maeve"}';
+    const maeve = '{"narrator":"phonon/maeve"}';
     await opened().evaluate((value) => {
       localStorage.setItem("aula.narrator", value);
     }, maeve);

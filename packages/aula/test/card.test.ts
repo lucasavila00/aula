@@ -106,9 +106,9 @@ function secondHalf(t: number): number {
   return m.smooth(Math.max(2 * t - 1, 0));
 }
 
-/** The card before #333: the number fades in at its docked place, while the heading still
+/** A card with the defect of #333: the number fades in at its docked place, while the heading still
  * shrinks. Only the dock: the big card shows at once. */
-const before: Card = (s: m.Scene, heading: Heading) => {
+const defect: Card = (s: m.Scene, heading: Heading) => {
   const number = `${String(heading.chapter).padStart(2, "0")} / ${String(heading.count).padStart(2, "0")}`;
   const big = chapterCard(heading.title, number, heading.theme);
   s.wait(Math.max(0, heading.end + 0.3 - s.time));
@@ -123,8 +123,8 @@ const before: Card = (s: m.Scene, heading: Heading) => {
   });
 };
 
-test("the test sees a number that fades in at its docked place (the card before #333)", async () => {
+test("the test sees a number that fades in at its docked place (the defect of #333)", async () => {
   await using _run = await videoRun(await pageEngine());
-  const gaps = (await frames(before)).map((f) => f.gap);
+  const gaps = (await frames(defect)).map((f) => f.gap);
   expect(Math.min(...gaps)).toBeLessThan(NUMBER_GAP - 0.05);
 });
