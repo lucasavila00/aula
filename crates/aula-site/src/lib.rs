@@ -42,7 +42,7 @@ mod voices;
 
 pub use code::{BundledContent, BundledFile, NamedFile, named_files};
 pub use files::{
-    BundleManifest, BundleRead, CodeOutput, CopyFile, FileRepository, PROVIDE, PageData,
+    BundleManifest, BundleRead, CodeOutput, CopyFile, FileRepository, Formulas, PROVIDE, PageData,
     PlayerPage, PlayerPageData, SiteCode, SiteContent, SiteFile, SiteFiles, SiteFilesOptions,
     SiteHost, SiteRoot, SiteSource, SiteSourceSeries, SiteSourceVideo, VIDEO_PAGE_MARK, View,
     content_type, earlier_files, escape_html, link_bundle, player_page, read_bundle, site_files,

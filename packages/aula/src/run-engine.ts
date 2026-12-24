@@ -11,8 +11,9 @@ import {
   getEngine,
   getEngineMemoized,
   getLexiconMemoized,
+  getTex,
+  getTexMemoized,
   type LexiconOf,
-  once,
   type ProjectLexicon,
   type RunStorageCapability,
   type TexCapability,
@@ -22,13 +23,23 @@ import {
 /** The capabilities of the entry that opens an aula run. */
 export type RunCapabilities = Capabilities<AssetsCapability | RunStorageCapability | TexCapability>;
 
-/** The open run: its bag, its engine, its MathJax, its project lexicons, how many `videoRun`
- * calls hold it, and the numbers of `randomColor` (seed 0). */
+/** The parts of a video whose code a run runs: its chapters (with the title card), and its thumbnail. */
+export type VideoPart = "chapters" | "thumbnail";
+
+/** The key of `part` of the video `id` in `OpenRun.formulas`. */
+const partKey = (id: string, part: VideoPart): string => `${part}:${id}`;
+
+/** The key of a formula that no part drew: a module made it when it loaded. */
+const MODULE = "module";
+
+/** The open run: its bag, its engine, its project lexicons, the part whose code runs now, the parts
+ * that drew a formula, how many `videoRun` calls hold it, and the numbers of `randomColor` (seed 0). */
 interface OpenRun {
   readonly capabilities: RunCapabilities;
   readonly engine: ReturnType<typeof getEngine>;
-  readonly tex: TexClient;
   readonly lexicon: (video: LexiconOf) => ProjectLexicon;
+  part: string | undefined | null;
+  readonly formulas: Set<string>;
   open: number;
   readonly random: () => number;
 }
@@ -38,22 +49,27 @@ let run: OpenRun | undefined | null;
 const OUTSIDE_HINT = "call it in the code of a chapter, which aula runs";
 
 /** Opens an aula run on the engine and the MathJax of `capabilities` (it awaits
- * both before it opens): the authoring API (`m.*`) and the run functions (`readChapter`,
+ * both before it opens; with `mathjax` "later", the caller loads MathJax with `getTexMemoized` before a
+ * part that draws a formula): the authoring API (`m.*`) and the run functions (`readChapter`,
  * `checkChapter`, `renderChapter`, …) work only while it is open. Close it with
  * `await using run = await videoRun(capabilities)`. A run inside a run of the same engine is
  * permitted; a run of another engine while one is open is a fault. */
-export async function videoRun(capabilities: RunCapabilities): Promise<AsyncDisposable> {
+export async function videoRun(
+  capabilities: RunCapabilities,
+  mathjax?: "later" | null | undefined,
+): Promise<AsyncDisposable> {
   const given = await getEngineMemoized(capabilities);
   if (run != null && run.engine !== given) {
     fault("an aula run started with a second engine while a run of another engine is open", "report it");
   }
-  const tex = await once(capabilities, "tex", () => capabilities.tex(capabilities));
+  if (mathjax !== "later") await getTexMemoized(capabilities);
   run ??= {
     // diy-ignore-next-line -- the open run stores the bag of its entry for the authoring API
     capabilities,
     engine: given,
-    tex,
     lexicon: (video) => getLexiconMemoized(capabilities, video),
+    part: null,
+    formulas: new Set(),
     open: 0,
     random: seededRandom(0),
   };
@@ -87,8 +103,30 @@ export const runDefaultVoice = (language: NarrationLanguage): string => currentE
 /** The project lexicon of `video` in the open run (`getLexiconMemoized`). */
 export const runLexicon = (video: LexiconOf): ProjectLexicon => currentRun().lexicon(video);
 
-/** The MathJax client of the open run. */
-export const runTex = (): TexClient => currentRun().tex;
+/** The MathJax client of the open run, for a formula of the part whose code runs now. */
+export function runTex(): TexClient {
+  const { capabilities, formulas, part } = currentRun();
+  formulas.add(part ?? MODULE);
+  return getTex(capabilities);
+}
+
+/** Marks the code that runs until the end of the scope (`using`) as the code of `part` of the video `id`. */
+export function runPart(id: string, part: VideoPart): Disposable {
+  const open = currentRun();
+  open.part = partKey(id, part);
+  return {
+    [Symbol.dispose]: () => {
+      open.part = null;
+    },
+  };
+}
+
+/** True when the code of `part` of the video `id` drew a formula in the open run (`m.MathTex`, `m.Tex` and
+ * what uses them). A formula that a module made when it loaded counts for each video. */
+export function drewFormula(id: string, part: VideoPart): boolean {
+  const { formulas } = currentRun();
+  return formulas.has(partKey(id, part)) || formulas.has(MODULE);
+}
 
 /** The next number of `randomColor` in the open run, from 0 to 1. */
 export const runRandom = (): number => currentRun().random();

@@ -170,7 +170,8 @@ const isG2pFile = (path: string): boolean => /\/g2p_en-[0-9a-f]{8}\.safetensors$
 // no read pass, no narration script and no G2P. A read pass or a script runs the chapters (their
 // files) and reads the words of the language (the G2P, whose file the page reads
 // for the worker): the test counts both, on the landing page and on the page of a series, after
-// every thumbnail is drawn, and expects none. The fixtures are in English.
+// every thumbnail is drawn, and expects none. The fixtures are in English. MathJax loads only for the
+// thumbnail of the formula video, which is not on the page of the series.
 test("the landing page and the page of a series draw every thumbnail with no chapter file and no G2P", async ({
   page,
 }) => {
@@ -179,8 +180,8 @@ test("the landing page and the page of a series draw every thumbnail with no cha
     requests.push(new URL(request.url()).pathname);
   });
   for (const [path, boxes] of [
-    ["", ".landing .thumbnail"],
     ["basics/", ".playlist-page .thumbnail"],
+    ["", ".landing .thumbnail"],
   ] as const) {
     await page.goto(path);
     const thumbnails = page.locator(boxes);
@@ -199,6 +200,10 @@ test("the landing page and the page of a series draw every thumbnail with no cha
     for (const file of loaded) if (isChapter(await codeText(page, file))) chapters.push(file);
     expect(chapters, path).toEqual([]);
     expect(requests.filter(isG2pFile), path).toEqual([]);
+    expect(
+      requests.some((one) => /tex-mathjax/i.test(one)),
+      path,
+    ).toBe(path === "");
   }
 });
 

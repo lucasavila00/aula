@@ -184,6 +184,8 @@ On a site with a host, a video with one pre-narrator always plays with it, and t
 
 The player takes the name and the description of each voice from the catalogue of its site. Both players fetch the speech of the pre-narrators from `speechFolder` followed by the hash, even if the full player could run the same voice live. A site without a host has only live voices and uses the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
 
+The manifest of each video (`aula-bundle-<hash>.json`) says in `formulas` if its chapters and if its thumbnail draw a formula. A player loads MathJax (1.7 MB) only for a part that draws one.
+
 ### What can change
 
 A built video plays with the player that was built with it, and that player never changes. So from aula v1, this is the rule for `HostData`, `LiteStart`, `PlayerMessage` and `PageMessage`:
