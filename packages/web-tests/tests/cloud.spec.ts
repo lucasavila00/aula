@@ -3331,16 +3331,22 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${APP}/`);
     await page.getByRole("tab", { name: "Activity", exact: true }).click();
     await page.waitForURL(`${APP}/activity`);
-    const list = page.getByRole("list", { name: "Activity", exact: true });
-    const rows = list.getByRole("listitem");
+    // One list for each day.
+    const rows = page.getByRole("list", { name: /^Activity of \d+ [A-Z][a-z]{2}$/ }).getByRole("listitem");
     await expect(rows).toHaveCount(10);
     await expect(rows.first()).toContainText("alice@example.com archived the project onboarding");
-    await expect(rows.filter({ hasText: "published the draft Bob's title in finance" })).toHaveCount(1);
-    await expect(list.getByRole("link")).toHaveCount(0);
+    // An archived project has no page to go to.
+    await expect(rows.first().getByRole("link")).toHaveCount(0);
+    const published = rows.filter({ hasText: "published the draft Bob's title in finance" });
+    await expect(published).toHaveCount(1);
     await page.getByRole("button", { name: "Next page" }).click();
-    await expect(page.getByText(/^11–20 of \d+$/)).toBeVisible();
+    await expect(page.getByText(/^11–\d+ of \d+$/)).toBeVisible();
     await expect(rows.filter({ hasText: "archived the project onboarding" })).toHaveCount(0);
     await expect(page).toHaveURL(`${APP}/activity`);
+    await page.getByRole("button", { name: "Previous page" }).click();
+    await published.getByRole("link").click();
+    await page.waitForURL(`${APP}/projects/finance/drafts/**`);
+    await expect(page.getByRole("heading", { level: 1, name: "Bob's title", exact: true })).toBeVisible();
   });
 
   await step(

@@ -1208,6 +1208,8 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
             ("mcp", commented),
         ]
     );
+    let href = props["activity"]["items"][0]["href"].as_str().unwrap();
+    assert!(href.ends_with(VIDEO), "{href}");
 }
 
 /// Only an open draft counts, the same on the home page and on each tab of the project.
@@ -1495,11 +1497,11 @@ async fn the_activity_of_all_projects() {
         assert_eq!(install.act("project/rename", to).await, (SEE, json!("/")));
     }
 
-    // Two pushes, and what follows each one.
+    // Three pushes, and what follows each one.
     install.clone_of("course").await;
     let project = install.id("course").await;
     let mut commit = String::new();
-    for text in ["Intro", "second"] {
+    for text in ["Intro", "second", "third"] {
         commit = install.commit("intro", text);
         install.server.take_lost_pushes().await.unwrap();
         let build = BuildId::of(&project, &commit, 1);
@@ -1511,20 +1513,20 @@ async fn the_activity_of_all_projects() {
     }
     let again = json!({ "address": "course", "commit": commit, "n": 1, "redirect": "build" });
     assert_eq!(install.act("build/retry", again).await.0, SEE);
-    let ready = install.commit("intro", "third");
+    let ready = install.commit("intro", "fourth");
     let chapters = json!([chapter("one", "a")]);
     install.passed("intro", &ready, "2026-12-01T10:00:00.000Z", chapters).await;
     let publish =
         json!({ "address": "course", "branch": "intro", "commit": ready, "base": "none" });
     assert_eq!(install.act("draft/publish", publish).await.0, SEE);
-    let closed = install.commit("old", "fourth");
+    let closed = install.commit("old", "fifth");
     let close = json!({ "address": "course", "branch": "old", "commit": closed });
     assert_eq!(install.act("draft/close", close).await.0, SEE);
     assert_eq!(install.act("project/archive", json!({ "address": "other" })).await.0, SEE);
 
     let texts = |props: &Value| -> Vec<String> {
         let items = props["activity"]["items"].as_array().unwrap();
-        assert!(items.iter().all(|item| item["person"] == ANA && item["time"] == "just now"));
+        assert!(items.iter().all(|item| item["person"] == ANA));
         // Only a push is of the agent here.
         for item in items {
             let text = item["text"].as_str().unwrap();
@@ -1547,6 +1549,26 @@ async fn the_activity_of_all_projects() {
         "created the project Other",
     ];
     assert_eq!(texts(&props), first);
+    // The two pushes after the first one are one row. An archived project has no link, and the other links
+    // are of the address that the project has now.
+    let (project, draft) = ("/projects/course", "/projects/course/drafts/intro");
+    let old = "/projects/course/drafts/old";
+    let rows = [
+        (1, None),
+        (1, Some(old)),
+        (1, Some(draft)),
+        (1, Some(draft)),
+        (1, Some(draft)),
+        (2, Some(draft)),
+        (1, Some(draft)),
+        (1, Some(project)),
+        (1, Some(project)),
+        (1, None),
+    ];
+    let items = props["activity"]["items"].as_array().unwrap();
+    let shown: Vec<_> =
+        items.iter().map(|item| (item["times"].as_u64().unwrap(), item["href"].as_str())).collect();
+    assert_eq!(shown, rows);
     let next = json!({ "cursor": props["activity"]["nextCursor"] });
     let (status, page) = install.act("activity/show", next).await;
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!("/activity")));

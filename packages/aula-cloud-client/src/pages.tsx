@@ -40,6 +40,7 @@ import { cloudApp, type CloudDecl } from "./app.ts";
 import { appArtifactsUrl, ARTIFACTS_API } from "./artifacts.ts";
 import type {
   ActivityProps,
+  ActivityRow,
   AuthorizeProps,
   BranchProps,
   BranchesProps,
@@ -67,7 +68,7 @@ import type {
   VideosProps,
 } from "./generated/contract.ts";
 import { clockOf } from "./clock.ts";
-import { actorOf, codeUrl, dayTime, plural, shortTime, videoChangesLine } from "./page-texts.ts";
+import { actorOf, codeUrl, day, dayTime, hour, plural, shortTime, videoChangesLine } from "./page-texts.ts";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
 import {
@@ -1629,13 +1630,56 @@ function BuildsTable({
   );
 }
 
-/** The page of the activity: what each person or agent did in the projects, newest first. */
+/** One action of the activity: the hour, who did what, and how many times in a row. The row opens what the
+ * action names. */
+function ActivityItem({
+  capabilities,
+  row,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly row: ActivityRow;
+}) {
+  const box = "block px-4 py-3 wrap-anywhere";
+  const content = (
+    <>
+      <time className="mr-2 text-kumo-subtle tabular-nums" dateTime={row.time} title={shortTime(row.time)}>
+        {hour(row.time)}
+      </time>{" "}
+      <strong className="font-semibold text-kumo-strong">{actorOf(row)}</strong> {row.text}
+      {row.times > 1 && (
+        <>
+          {" "}
+          <span className="whitespace-nowrap text-kumo-subtle">· {String(row.times)} times</span>
+        </>
+      )}
+    </>
+  );
+  return (
+    <li className="border-b border-kumo-hairline last:border-b-0">
+      {row.href == null ? (
+        <div className={box}>{content}</div>
+      ) : (
+        <Link
+          capabilities={capabilities}
+          {...pageLink(row.href)}
+          className={`${box} hover:bg-kumo-tint ${FOCUS_INSIDE}`}
+        >
+          {content}
+        </Link>
+      )}
+    </li>
+  );
+}
+
+/** The page of the activity: what each person or agent did in the projects, newest first, with a list for each
+ * day. */
 export function Activity({
   capabilities,
   bar,
   activity,
 }: ActivityProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const { items, start } = activity;
+  const { items } = activity;
+  const dates = [...new Set(items.map(({ time }) => time.slice(0, 10)))];
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <PageHeader title="Activity" />
@@ -1643,19 +1687,23 @@ export function Activity({
       {items.length === 0 ? (
         <Empty title="No activity yet" description="Each action in a project shows here." />
       ) : (
-        <ul aria-label="Activity" className={`flex flex-col rounded-lg ${SURFACE}`}>
-          {items.map((row, at) => (
-            <li
-              key={start + at}
-              className="flex items-baseline justify-between gap-4 border-b border-kumo-hairline px-4 py-3 last:border-b-0"
+        dates.map((date) => (
+          <section key={date} className="flex flex-col gap-2">
+            <Text variant="heading" as="h2">
+              {day(date)}
+            </Text>
+            <ul
+              aria-label={`Activity of ${day(date)}`}
+              className={`flex flex-col overflow-hidden rounded-lg ${SURFACE}`}
             >
-              <span className="min-w-0 wrap-anywhere">
-                <strong className="font-semibold text-kumo-strong">{actorOf(row)}</strong> {row.text}
-              </span>
-              <span className="whitespace-nowrap text-kumo-subtle">{row.time}</span>
-            </li>
-          ))}
-        </ul>
+              {items
+                .filter(({ time }) => time.startsWith(date))
+                .map((row, at) => (
+                  <ActivityItem key={at} capabilities={capabilities} row={row} />
+                ))}
+            </ul>
+          </section>
+        ))
       )}
       <PageControls
         page={activity}

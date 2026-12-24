@@ -47,8 +47,11 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export const day = (time: string): string =>
   `${String(Number(time.slice(8, 10)))} ${MONTHS[Number(time.slice(5, 7)) - 1] ?? ""}`;
 
+/** The hour of a time (ISO 8601, UTC) as `14:05`. */
+export const hour = (time: string): string => time.slice(11, 16);
+
 /** A time (ISO 8601, UTC) as `18 Dec, 14:05`. */
-export const dayTime = (time: string): string => `${day(time)}, ${time.slice(11, 16)}`;
+export const dayTime = (time: string): string => `${day(time)}, ${hour(time)}`;
 
 /** A time of git (ISO 8601, UTC) as `2026-12-18 14:05 UTC`. */
 export const shortTime = (time: string): string => `${time.slice(0, 16).replace("T", " ")} UTC`;
