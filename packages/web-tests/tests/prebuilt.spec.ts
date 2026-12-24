@@ -166,9 +166,11 @@ test("the first picture waits for no file of React, and the files before it keep
     sum(FIRST_LOAD) * 1.05,
   );
 
-  // The controls work before React. The menu that the viewer opens shows when React comes, with the focus on its first row.
-  await press(page.getByRole("button", { name: "Settings" }));
-  await expect(page.getByRole("menuitem", { name: /^Captions/ })).toHaveCount(0);
+  // The controls work before React. The menu that the viewer opens takes the keys at once, and shows when React comes, with
+  // the focus where the keys put it: Advanced opens, and its second row has the focus.
+  await page.getByRole("button", { name: "Settings" }).focus();
+  for (const key of ["Enter", "ArrowDown", "ArrowDown", "Enter", "ArrowDown"]) await page.keyboard.press(key);
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
   for (const answer of held) answer();
-  await expect(page.getByRole("menuitem", { name: /^Captions/ })).toBeFocused();
+  await expect(page.getByRole("menuitem", { name: /^Caption colours/ })).toBeFocused();
 });

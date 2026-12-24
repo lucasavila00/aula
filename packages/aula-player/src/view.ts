@@ -42,6 +42,8 @@ import { find, listen, uiDom } from "./ui/render.ts";
 import {
   controlsShown,
   type FocusTarget,
+  isMenuKey,
+  type ItemId,
   defaultVoice,
   level,
   setting,
@@ -298,7 +300,7 @@ export class Page implements View {
   /** The React part of the page: null until it shows. */
   private react: ReactPart | null | undefined = null;
   /** The item of the menu that gets the focus when React shows the menu. */
-  private unfocused: FocusTarget | null | undefined = null;
+  private unfocused: ItemId | null | undefined = null;
   readonly document: Document;
   /** The strings of the player in the language of its repository (#1459), resolved by the app from
    * the page's hosts; English for a page made without one (the tests). */
@@ -366,12 +368,24 @@ export class Page implements View {
 
   /** Moves the focus to `target`. An item of the menu gets it when React shows the menu (`mounted`). */
   private focus(target: FocusTarget): void {
-    const inMenu = target !== "settings" && target !== "context";
-    this.unfocused = this.react == null && inMenu ? target : null;
+    this.unfocused = this.react == null && target !== "settings" && target !== "context" ? target : null;
     if (this.unfocused != null) return;
     focusPlayer(this.box, target, () => {
       this.react?.commit();
     });
+  }
+
+  /** A key for the open menu before React shows it: the menu takes the key as if its item had the focus, so the key is not
+   * lost, and no control of the player takes it. */
+  private earlyKey(event: KeyboardEvent): void {
+    const { key } = event;
+    const at = this.unfocused;
+    if (at == null || !this.ui.state.menu.open) return;
+    if (key === "Enter" || key === " ") this.send({ type: "menu click", item: at });
+    else if (isMenuKey(key)) this.send({ type: "menu key", key, at });
+    else return;
+    event.stopImmediatePropagation();
+    if (key !== "Tab") event.preventDefault();
   }
 
   /** True when the viewer wants playback now. */
@@ -464,6 +478,13 @@ export class Page implements View {
     mode.watch((shown) => {
       this.send({ type: "scheme", mode: shown });
     });
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        this.earlyKey(event);
+      },
+      { capture: true },
+    );
     listen(
       dom,
       (event) => {

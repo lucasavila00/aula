@@ -65,7 +65,8 @@ type PageCapabilities = Capabilities<PageIo>;
 interface Opening {
   /** The video and the view of the URL. */
   place: Place;
-  /** The page plays a video. Else it shows a list, or another view, which React renders: React loads at once. */
+  /** The page plays a video: on a prebuilt page, React then loads after the first picture. Else it shows a list, or another
+   * view, which React renders: React loads at once. */
   player: boolean;
   /** The first video plays. */
   plays: boolean;
@@ -418,7 +419,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
       firstAt = first;
       shown = place;
       placed(shown);
-      if (!plain) void react();
+      // The first picture of a page whose browser speaks waits for the engine: React shows the rest of the page before it.
+      if (!plain || site.narration.mode === "dynamic") void react();
       webApp?.onGo((at) => {
         player.go(at);
         // The article and the slides hide the player.

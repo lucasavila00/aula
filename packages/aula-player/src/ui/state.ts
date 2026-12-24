@@ -342,8 +342,10 @@ export const ITEMS: readonly ItemId[] = [
 export const isItem = (id: string): id is ItemId => ITEMS.some((item) => item === id);
 
 /** The keys of the open menu that the state handles. Enter and Space click the item. */
-export const MENU_KEYS = ["ArrowDown", "ArrowUp", "Home", "End", "ArrowRight", "ArrowLeft", "Escape", "Tab"] as const;
+const MENU_KEYS = ["ArrowDown", "ArrowUp", "Home", "End", "ArrowRight", "ArrowLeft", "Escape", "Tab"] as const;
 export type MenuKey = (typeof MENU_KEYS)[number];
+/** True when `key` is a key of the open menu that the state handles. */
+export const isMenuKey = (key: string): key is MenuKey => MENU_KEYS.some((known) => known === key);
 
 export type UiEvent =
   // The viewer. An event carries the DOM facts that the rule needs (`at`: the item with the focus).

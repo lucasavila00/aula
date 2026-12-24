@@ -27,9 +27,8 @@ import {
   fieldValue,
   isField,
   isItem,
+  isMenuKey,
   type ItemId,
-  MENU_KEYS,
-  type MenuKey,
   opensPart,
   type Panel,
   rowShown,
@@ -86,9 +85,6 @@ function valueLabel<T>(strings: UiStrings, options: readonly MenuOption<T>[], va
   const found = options.find((option) => option.value === value);
   return found == null ? String(value) : optionLabel(strings, found);
 }
-
-/** True when `key` is a key of the open menu that the state handles. */
-const isMenuKey = (key: string): key is MenuKey => MENU_KEYS.some((known) => known === key);
 
 /** The id of the item `element` is in, or null. */
 const itemOf = (element: Element | null | undefined): ItemId | null | undefined => {
