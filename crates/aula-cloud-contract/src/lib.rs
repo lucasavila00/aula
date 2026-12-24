@@ -668,6 +668,7 @@ data! {
         pub id: String,
         pub heading: String,
         pub state: ChangeState,
+        /// Its length.
         pub seconds: Option<f64>,
         pub narration: bool,
         pub picture: bool,

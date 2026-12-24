@@ -66,7 +66,7 @@ export interface App {
   shell: Shell;
   /** Opens the video and the view of the URL of `router`, and follows its changes. That video starts
    * at `at` (null: at 0:00). With `plays`, the first video plays. */
-  start(router: Router, plays: boolean, at: Start | null | undefined): void;
+  start(router: Router, plays: boolean, at?: Start | null | undefined): void;
 }
 
 /** The list of a page with no files. */

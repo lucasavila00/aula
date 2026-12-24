@@ -320,7 +320,7 @@ const transcriptOf = (current: Video): Transcribed[] =>
 interface Video {
   name: string;
   /** Where the video starts, until its sound plays or the viewer seeks. Null after that. */
-  start: Start | null | undefined;
+  start?: Start | null | undefined;
   /** The build's video timeline: the times of the chapters, of their cues and of their clips. */
   video: PlayedVideo;
   /** The build's `soundStarts`: the sample of the sound where each chapter starts. */
@@ -369,7 +369,7 @@ const refresh = (current: Video, speed: number): void => {
 export interface Player {
   /** Starts watching `name` at `start` (null: at 0:00). With `play`, it plays: call it inside the click,
    * which unlocks the sound. Without, it stays paused and shows the frame there when it is built. */
-  choose(name: string, play: boolean, start: Start | null | undefined): void;
+  choose(name: string, play: boolean, start?: Start | null | undefined): void;
   toggle(): void;
   play(): void;
   pause(): void;

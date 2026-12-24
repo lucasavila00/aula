@@ -626,6 +626,12 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     );
     // The title card is 2.5 s, and the chapter before is 4.5 s.
     assert_eq!(shown[0]["place"], json!({ "chapter": "two", "number": 1, "seconds": 7.5 }));
+    // The changes have the same time for the sentence, and its link goes there.
+    let (_, page) = install.page("/projects/finance/history/1").await;
+    let changed = &page["changes"]["videos"][0]["chapters"][1]["paragraphs"][0];
+    assert_eq!(changed["seconds"], shown[0]["place"]["seconds"]);
+    let link = changed["link"].as_str().unwrap();
+    assert!(link.ends_with("/bonds/?t=7.5"), "{link}");
     // The page has the sentences of the video, for the dialog of a new comment.
     let (_, page) = install.page(VIDEO).await;
     assert_eq!((&page["commit"], &page["video"]), (&json!(main), &json!("bonds")));

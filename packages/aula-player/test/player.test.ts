@@ -891,6 +891,39 @@ describe("the player", () => {
     expect(player.tick()?.playback).toBe("playing");
   });
 
+  test("a video with a start stays at its sentence when the timeline moves, until the viewer seeks", async () => {
+    await using _run = await videoRun(await pageEngine());
+    const { player, publish, timeline, seeks } = setup();
+    player.choose("a", false, { chapter: 1, number: 1 });
+    // Only the estimates of the chapters.
+    publish(timeline([4, 6], [null, null], true, null, 1));
+    expect(player.tick()).toMatchObject({ now: 4, playback: "paused" });
+    expect(seeks.at(-1)).toEqual({ chapter: 1, seconds: 0 });
+    // The narration of the chapter, then of the chapter before it, then with another voice.
+    publish(timeline([4, 6], [null, moved(3)], true, null, 1));
+    expect(player.tick()).toMatchObject({ now: 7, playback: "paused" });
+    publish(timeline([3.5, 6], [done(3.5, 0), moved(3)], false, null, 1));
+    expect(player.tick()).toMatchObject({ now: 6.5, playback: "paused" });
+    publish(timeline([3.5, 6], [done(3.5, 0), moved(2)], true, null, 1));
+    expect(player.tick()).toMatchObject({ now: 5.5, playback: "paused" });
+    // The place of a seek is in its chapter: it moves only with the chapter.
+    player.seek(6);
+    publish(timeline([4, 6], [done(4, 1), moved(3)], true, null, 1));
+    expect(player.tick()).toMatchObject({ now: 6.5, playback: "paused" });
+  });
+
+  test("a video with a start plays from its sentence, and then the timeline does not move it back", async () => {
+    await using _run = await videoRun(await pageEngine());
+    const { player, publish, timeline, plays } = setup();
+    player.choose("a", true, { chapter: 1, number: 1 });
+    publish(timeline([4, 6], [null, null], true, null, 1));
+    publish(timeline([4, 6], [done(4, 0), moved(2)], true, null, 1));
+    expect(plays()).toEqual([6]);
+    publish(timeline([4.5, 6], [done(4.5, 1), moved(2)], true, null, 1));
+    expect(player.tick()).toMatchObject({ now: 6.5, playback: "playing" });
+    expect(plays()).toEqual([6]);
+  });
+
   test("a chosen video is starting until its first sound, then playing; a later wait stays playing", async () => {
     await using _run = await videoRun(await pageEngine());
     const { player, publish, timeline, plays } = setup();

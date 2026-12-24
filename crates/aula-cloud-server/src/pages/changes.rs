@@ -15,7 +15,7 @@ use crate::answer::Failure;
 use crate::projects::ProjectId;
 use crate::records::current;
 use crate::server::Server;
-use crate::stored::{End, seconds, times};
+use crate::stored::{End, seconds, time_of, times};
 
 /// The output of `aula diff`.
 #[derive(Deserialize)]
@@ -155,7 +155,6 @@ fn video_change(
     let find = |snapshot: &Snapshot| snapshot.videos.iter().position(|one| one.id == video.id);
     let before = base.and_then(|base| Some(&base.videos[find(base)?]));
     let after = find(head).map(|at| &head.videos[at]);
-    let (old_starts, new_starts) = (before.map(times), after.map(times));
     let chapters = video.chapters.into_iter().map(|chapter| {
         let find =
             |chapters: &[SnapshotChapter]| chapters.iter().position(|one| one.id == chapter.id);
@@ -163,8 +162,8 @@ fn video_change(
         let new_at = after.and_then(|video| find(&video.chapters));
         let old = before.zip(old_at).map(|(video, at)| &video.chapters[at]);
         let new = after.zip(new_at).map(|(video, at)| &video.chapters[at]);
-        let old_start = old_starts.as_ref().zip(old_at).and_then(|(starts, at)| starts[at]);
-        let new_start = new_starts.as_ref().zip(new_at).and_then(|(starts, at)| starts[at]);
+        let (in_old, in_new) = (before.zip(old_at), after.zip(new_at));
+        let start = in_new.and_then(|(video, at)| times(video)[at]);
         let seconds = chapter
             .seconds
             .or_else(|| new.and_then(|chapter| chapter.seconds))
@@ -172,8 +171,8 @@ fn video_change(
         let paragraphs = chapter.paragraphs.into_iter().map(|paragraph| {
             // The video of the link does not have a removed paragraph: its time is of the base.
             let removed = paragraph.state == ChangeState::Removed;
-            let start = if removed { old_start } else { new_start };
-            let seconds = start.zip(paragraph.seconds).map(|(start, at)| start + at);
+            let seconds = if removed { in_old } else { in_new }
+                .and_then(|(video, at)| time_of(video, at, paragraph.seconds));
             ParagraphChange {
                 state: paragraph.state,
                 seconds,
@@ -193,7 +192,7 @@ fn video_change(
                 after: new.map(|chapter| chapter.fingerprint.clone()),
             },
             link: matches!(chapter.state, ChangeState::New | ChangeState::Changed)
-                .then(|| video_at(&link, new_start)),
+                .then(|| video_at(&link, start)),
             id: chapter.id,
         }
     });
