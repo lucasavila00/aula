@@ -131,6 +131,7 @@ const mediaServer = async (app: () => string, has: Has, heard: Heard | null | un
           videos: { [VIDEO]: { narrator: PREBUILT, prebuiltVoices: [PREBUILT], times: { [PREBUILT]: times } } },
           mixFolder: "aula-mix/",
         },
+        comment: true,
       };
       response.writeHead(200, mediaHeaders(path));
       response.end(JSON.stringify(host));

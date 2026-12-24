@@ -33,7 +33,7 @@ import { listedVideos } from "./library.ts";
 import { uiStrings, type UiStrings } from "./ui-catalog/index.ts";
 import { markup } from "./markup.ts";
 import type { Shell } from "./shell.ts";
-import type { Card, WebApp } from "./frame-host.ts";
+import type { Sentence } from "aula-engine/contract";
 import { bugReport } from "./report.ts";
 import type { Place, Router } from "./route.ts";
 import { getPoolMemoized, getVoiceLoadsMemoized } from "./pool/page-pool.ts";
@@ -277,9 +277,12 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   const { webApp, card } = capabilities.page;
   const around = webApp ?? card;
   if (around != null) {
-    page.onComment = () => {
-      void comment(around);
-    };
+    const { commented } = around;
+    if (commented != null) {
+      page.onComment = () => {
+        void comment(commented);
+      };
+    }
     /** The voice of the last message. */
     let told: string | null | undefined;
     page.ui.store.subscribe((shown: UiState) => {
@@ -291,11 +294,11 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     });
   }
   /** The comment button: the player pauses and leaves full screen, then the web app or the card gets the place. */
-  const comment = async (to: WebApp | Card): Promise<void> => {
+  const comment = async (commented: (at: Sentence) => void): Promise<void> => {
     const at = player.sentence();
     player.pause();
     if (capabilities.document.fullscreenElement != null) await capabilities.document.exitFullscreen();
-    if (at != null) to.commented(at);
+    if (at != null) commented(at);
   };
   page.wire(player, (level) => {
     capabilities.audio.volume(level);

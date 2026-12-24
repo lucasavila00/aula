@@ -20,7 +20,9 @@ CREATE TABLE projects (
   name TEXT NOT NULL,
   -- NULL for a project that is not archived.
   archived_by TEXT REFERENCES people (id),
-  archived_at TEXT
+  archived_at TEXT,
+  -- 1: a person with no sign-in can watch the published videos (src/readers.rs).
+  public INTEGER NOT NULL DEFAULT 0 CHECK (public IN (0, 1))
 );
 
 CREATE TABLE project_addresses (

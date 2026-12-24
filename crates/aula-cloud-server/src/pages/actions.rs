@@ -6,8 +6,8 @@
 use aula_cloud_contract::{
     AfterRetry, ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft,
     CommitPath, CreateProject, ProjectErrors, PublishDraft, RenameDraft, RenameProject, RetryBuild,
-    SetCodeMode, SetLevel, ShowActivity, ShowCommits, ShowPeople, ShowWarnings, StartThread,
-    TextErrors, ThreadChange, WriteComment, WriteMessage,
+    SetCodeMode, SetLevel, SetVisibility, ShowActivity, ShowCommits, ShowPeople, ShowWarnings,
+    StartThread, TextErrors, ThreadChange, WriteComment, WriteMessage,
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing};
 use aula_inertia::{Reply, Request, failure, page_again, page_at, redirect};
@@ -122,6 +122,20 @@ pub async fn archive(app: WebApp, request: Request, body: ArchiveProject) -> Res
     let project = view.project(&body.address).await?;
     app.server.archive(&project.id, &allowed).await?;
     Ok(redirect("/"))
+}
+
+/// Makes a project public, or not public. The page `back` shows the new value.
+pub async fn set_visibility(
+    app: WebApp,
+    request: Request,
+    body: SetVisibility,
+) -> Result<Reply, Reply> {
+    let view = View::of(&app, &request).await?;
+    let allowed = view.person.allow(Right::ChangeVisibility)?;
+    let project = view.project(&body.address).await?;
+    let back = page_of(&app, &body.back)?;
+    app.server.set_public(&project.id, body.public, &allowed).await?;
+    Ok(redirect(back))
 }
 
 pub async fn rename_draft(

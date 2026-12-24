@@ -73,6 +73,7 @@ const host: HostData = {
     ),
     mixFolder: "../mix/",
   },
+  comment: true,
 };
 writeFileSync(path.join(SITE, HOST_FILE), JSON.stringify(host));
 console.log(`The player site has ${String(videos.length)} videos and ${String(missing.length)} new sentences.`);

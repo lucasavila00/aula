@@ -107,6 +107,7 @@ const HOST_DATA = {
     }),
     mixFolder: "aula-mix/",
   },
+  comment: true,
 };
 
 /** The limits of the install of the long test: the test makes many builds and MCP calls. The step

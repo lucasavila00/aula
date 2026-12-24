@@ -49,7 +49,7 @@ pub async fn project_builds(
     let project = view.project(&path.address).await?;
     let builds = view.server.builds(Some(&project.id)).await?;
     Ok(ProjectBuildsProps {
-        bar: view.bar_of_project(),
+        bar: view.bar_of_project(&project),
         project: view.head_of(&project).await?,
         builds: View::rows_of(&project, &builds, &project.versions()?),
     })
