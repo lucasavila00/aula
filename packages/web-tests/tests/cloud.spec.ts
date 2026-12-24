@@ -1639,9 +1639,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const row = card.getByRole("link", { name: "Review and publish", exact: true });
     await expect(row).toHaveCount(0);
     const sentence = "A bank owns loans. On the other side, it owes deposits.";
-    const place = await card.getByText(`“${sentence}”`).innerText();
-    const time = /^\d+:\d\d/.exec(place)?.[0] ?? "";
-    expect(place).toBe(`${time} · “${sentence}”`);
+    const place = card.getByRole("button", { name: "show the sentence" });
+    const time = await place.innerText();
+    expect(time).toMatch(/^\d+:\d\d$/);
+    await place.click();
+    await expect(card.getByText(`“${sentence}”`)).toBeVisible();
     const send = card.getByRole("button", { name: "Send to the chat" });
     await expect(send).toBeDisabled();
     await card.getByRole("textbox", { name: "Comment" }).fill("Say what equity is.");

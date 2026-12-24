@@ -12,7 +12,7 @@ import { PLAYING, pressedAt } from "../happy-path/video-page.tsx";
 /** The style variables that a chat gives the card (`applyContext` of card.ts), from the page tokens:
  * the card then follows the mode of the toolbar. */
 const HOST_STYLE =
-  "[--color-background-primary:var(--aula-page-bg)] [--color-border-primary:var(--aula-page-line)] [--color-text-link:var(--aula-accent)] [--color-text-primary:var(--aula-page-fg)] [--color-text-secondary:var(--aula-page-fg-2)]";
+  "[--color-background-primary:var(--aula-page-bg)] [--color-border-primary:var(--aula-page-line)] [--color-text-danger:light-dark(#c62828,#ff8a80)] [--color-text-link:var(--aula-accent)] [--color-text-primary:var(--aula-page-fg)] [--color-text-secondary:var(--aula-page-fg-2)]";
 
 /** What plays in the card: the picture of the video. The frame of a card has no origin, so its page has the bytes of
  * the picture. */
@@ -29,8 +29,9 @@ async function picturePage(): Promise<string> {
 }
 
 /** What the chat does with the message of a comment. */
-const CHAT: Record<"refuses" | "waits", CardActions["say"]> = {
+const CHAT: Record<"refuses" | "takes" | "waits", CardActions["say"]> = {
   refuses: async () => false,
+  takes: async () => true,
   waits: () => new Promise(() => undefined),
 };
 
