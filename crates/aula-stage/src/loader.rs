@@ -6,7 +6,7 @@
 //! - The player loads each part from its position to [`AHEAD`] seconds after it, also over the end of a file.
 //! - A [`Request`] is a run of parts of one file that follow each other, of at most [`REQUEST`] bytes. Its answer comes in
 //!   pieces, and a part is there with its last byte: a player does not wait for the end of the answer.
-//! - At most [`REQUESTS`] requests are in work. The part at the position is first, then the parts in the order of the
+//! - At most 2 requests are in work. The part at the position is first, then the parts in the order of the
 //!   video. A request in work that has none of the first missing parts stops: after a seek, it is of the old place.
 //! - The parts from [`BEHIND`] seconds before the position stay, so a short seek back asks for nothing. The other parts
 //!   go.

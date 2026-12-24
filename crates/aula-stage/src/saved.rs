@@ -4,11 +4,11 @@
 //! is nothing to mix.
 //!
 //! A file has the samples of the mix at the rate of the narration and at speed 1, as signed 16-bit PCM: the chapter,
-//! then the tail of its music, which goes into the next chapter. A part is [`LENGTH`] samples of one file.
+//! then the tail of its music, which goes into the next chapter. A part is a quarter of a second of one file.
 //!
 //! The files are one sound on the timeline of the video: each tail is added to the start of the next chapter. The sound
 //! of the player is this sound at the rate of the device ([`crate::resample`]) and at the speed
-//! ([`crate::stretch`]). It is made in pieces of [`BLOCKS`] blocks of the stretch. A piece reads a few milliseconds of the
+//! ([`crate::stretch`]). It is made in pieces of 16 blocks of the stretch. A piece reads a few milliseconds of the
 //! pieces next to it, so it needs the parts of these too, and it goes on from the frame where the piece before it
 //! ended. So the pieces have the same bits as the sound made at one time: no edge of a part, of a request or of a chapter is in it.
 //! After a seek to a place with no piece before it, the stretch starts there. When a later seek makes the piece before
