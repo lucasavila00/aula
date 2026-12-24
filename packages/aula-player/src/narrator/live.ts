@@ -14,5 +14,5 @@ export async function liveVoices(
 ): Promise<typeof import("./live-voices.ts")> {
   if ((await capabilities.files.files()?.prebuilt()) != null)
     fault("the page is prebuilt, but the player asked the browser for speech", "report it");
-  return import("./live-voices.ts");
+  return capabilities.files.voices();
 }

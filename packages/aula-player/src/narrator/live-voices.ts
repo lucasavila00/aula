@@ -1,6 +1,6 @@
 // The voices that the browser speaks, on the page: the speech tasks, the runtime of Phonon and the hosted
 // files (the weight file of the default voice, the voices, the G2P models and the stems of the music). Only `liveVoices` (live.ts) loads this
-// module, with a dynamic `import()`: a prebuilt page has no copy of it.
+// module (`files.voices` of the bag): a prebuilt page has no copy of it.
 //
 // Each sentence is a task on the worker pool (src/pool/page-pool.ts). The voices (#934): the first sentence
 // of a Phonon voice runs on a worker of its own with Phonon's thread build (`speech-threads`), so it plays

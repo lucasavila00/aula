@@ -13,7 +13,7 @@
 #   Skia PathOps and the Rust crates of its wasm, and its
 #   third-party licenses; each tarball has LICENSE, and each manifest has keywords;
 # - the CLI from its tarball runs `aula check`, `aula timeline` and `aula build` on an example with its kit,
-#   in an empty folder without the workspace; the player of the built site is the player of the package; and `aula --help` in a new folder;
+#   in an empty folder without the workspace; the player of the built site is the player of the package with the files of the voices; and `aula --help` in a new folder;
 # - consumer-pack-check.ts: no aula-engine import in the files, `tsc` passes on a chapter,
 #   and `aula check` works, also under version skew;
 # - types-pack-check.ts: the types of the tarball are those of the source, and their comments have no issue
@@ -103,16 +103,26 @@ cp -r examples/package.json examples/example-kit "$install/kit/"
   cd fixtures/first-video
   npx aula check
   npx aula timeline
-  # aula-cloud serves the player of @beff/aula-cli to the pages that the program builds: the two are the
-  # same files.
+  # aula-cloud serves the player of @beff/aula-cli to the pages that the program builds. A site of a plain `aula build`
+  # has the files of the package, and the files that make speech in the browser (`voices` of .player.json), each with
+  # the bytes of the build of this commit.
   npx aula build ../../site
-  node -e '
-    const { readdirSync, readFileSync } = require("fs");
-    const { files } = JSON.parse(readFileSync("../../node_modules/@beff/aula-cli/package.json", "utf8")).aulaPlayer;
+  PLAYER="$root/packages/aula-cli/web/site" node -e '
+    const { existsSync, readdirSync, readFileSync } = require("fs");
+    const package = "../../node_modules/@beff/aula-cli";
+    const { files } = JSON.parse(readFileSync(`${package}/package.json`, "utf8")).aulaPlayer;
+    const { voices } = JSON.parse(readFileSync(`${package}/dist/web/site/.player.json`, "utf8"));
+    const expected = new Map(Object.entries(files).map(([path, { file }]) => [`aula-npm/${path}`, `${package}/${file}`]));
+    for (const file of voices) {
+      if (expected.has(file)) throw new Error(`the package has a file that makes speech in the browser: ${file}`);
+      expected.set(file, `${process.env.PLAYER}/${file}`);
+    }
     const built = readdirSync("../../site/aula-npm", { recursive: true, withFileTypes: true }).filter((e) => e.isFile());
-    const names = new Set(built.map((e) => `${e.parentPath}/${e.name}`.slice("../../site/aula-npm/".length)));
-    const other = [...names].filter((n) => !(n in files)).concat(Object.keys(files).filter((n) => !names.has(n)));
-    if (other.length > 0) throw new Error(`the player of the program is not the player of the package: ${other.join(", ")}`);
+    const other = built.map((e) => `${e.parentPath}/${e.name}`.slice("../../site/".length)).filter((n) => !expected.has(n));
+    for (const [name, file] of expected)
+      if (!existsSync(`../../site/${name}`) || !readFileSync(`../../site/${name}`).equals(readFileSync(file))) other.push(name);
+    if (other.length > 0)
+      throw new Error(`the player of the program is not the player of the package with the voices: ${other.join(", ")}`);
   '
 )
 rm -rf "$install"

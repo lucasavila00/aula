@@ -60,6 +60,11 @@ export interface FilesLike {
 export interface FilesModule {
   /** The repository's source; null while there is none. */
   files(): FilesLike | null | undefined;
+  /** Loads the code of the voices that the browser speaks. Only `liveVoices` (src/narrator/live.ts) calls it. The
+   * entry has the `import()`: that code imports the code that the entries share, and with the `import()` in the shared
+   * code, the two files name each other. A prebuilt site has only one of them, so its name does not agree with the
+   * files of the site (ADR 44). */
+  voices(): Promise<typeof import("./narrator/live-voices.ts")>;
 }
 
 /** Sound on one audio clock (Web Audio). */
