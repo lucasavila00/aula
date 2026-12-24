@@ -127,9 +127,11 @@ function ClosedThread({
           last != null && <span className="flex-none text-kumo-subtle upto640:hidden">by {actorOf(last)}</span>
         )}
       </Collapsible.Trigger>
-      <Collapsible.Panel className="flex flex-col items-start gap-3 pr-4 pb-3 pl-10">
-        <Messages capabilities={capabilities} address={address} thread={thread} />
-        {children}
+      <Collapsible.Panel>
+        <div className="flex flex-col items-start gap-3 pr-4 pb-4 pl-10">
+          <Messages capabilities={capabilities} address={address} thread={thread} />
+          {children}
+        </div>
       </Collapsible.Panel>
     </Collapsible.Root>
   );
@@ -217,7 +219,7 @@ export function Threads({
         )}
       </div>
       {open.length === 0 ? (
-        <Empty title="No open thread" description={writable ? `To start one, ${how}.` : "The draft takes no thread."} />
+        <Empty title="No open thread" {...(writable ? { description: `To start one, ${how}.` } : {})} />
       ) : (
         <ul className={LIST}>
           {open.map((thread) => (
