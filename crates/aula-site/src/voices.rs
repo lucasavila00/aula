@@ -87,7 +87,7 @@ pub(crate) const VOICES: [Voice; 65] = [
         license: "Apache-2.0",
         files: &[hosted("d9f4c5959bc2b885628c0ce332fbd44e6da23c56110f6796ad091b247c73654b")],
         cloud: Some(CloudSpeech::Engine),
-        cache: 2,
+        cache: 3,
     },
     Voice {
         id: "aula/dora-pt",

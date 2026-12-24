@@ -41,7 +41,7 @@ Do not edit pnpm-lock.yaml by hand.	du nˈɒt ˈɛdɪt pˌiːˌɛnpˌiːˈɛm l�
 Cargo.toml names each crate.	kˈɑːɡˌəʊ dˈɒt tˈɒməl nˈeɪmz ˈiːʧ kɹˈeɪt.	
 Commit Cargo.lock with the change.	kəmˈɪt kˈɑːɡˌəʊ dˈɒt lˈɒk wɪð ðə ʧˈeɪnʤ.	
 The styles are in theme.css.	ðə stˈaɪlz ɑː ɪn θˈiːm dˈɒt sˌiːˌɛsˈɛs.	
-Save the report as notes.md and close the window.	sˈeɪv ðə ɹɪpˈɔːt əz nˈəʊts dˈɒt ˈɛmdˈiː ənd klˈəʊz ðə wˈɪndəʊ.	unsure M ˈɛmdˈiː|unsure D ˈɛmdˈiː
+Save the report as notes.md and close the window.	sˈeɪv ðə ɹɪpˈɔːt əz nˈəʊts dˈɒt ˌɛmdˈiː ənd klˈəʊz ðə wˈɪndəʊ.	
 The export wrote lesson.mp4 to the folder.	ði ˈɛkspˌɔːt ɹˈəʊt lˈɛsən dˈɒt ˌɛmpˈiː fˈɔː tə ðə fˈəʊldə.	
 The narrator reads from script.txt.	ðə nəɹˈeɪtə ɹˈiːdz fɹəm skɹˈɪpt dˈɒt tˌiːˌɛkstˈiː.	
 Send me final.pdf by noon.	sˈɛnd mi fˈaɪnəl dˈɒt pˌiːdˌiːˈɛf baɪ nˈuːn.	
@@ -51,7 +51,8 @@ The test loads frame.png and compares each pixel.	ðə tˈɛst lˈəʊdz fɹˈe�
 Drop logo.svg into the public folder.	dɹˈɒp lˈəʊɡəʊ dˈɒt ˌɛsvˌiːʤˈiː ˈɪntə ðə pˈʌblɪk fˈəʊldə.	
 A wrong path in tsconfig.json breaks the build.	ə ɹˈɒŋ pˈɑːθ ɪn tˌiːˌɛskˈɒnfɪɡ dˈɒt ʤˈeɪsən bɹˈeɪks ðə bˈɪld.	
 The clip is in voice.wav, next to music.mp3.	ðə klˈɪp ɪz ɪn vˈɔɪs dˈɒt wˈæv, nˈɛkst tə mjˈuːzɪk dˈɒt ˌɛmpˈiː θɹˈiː.	
-Vite reads vite.config.ts at the start.	vˈiːt ɹˈiːdz vˈaɪt dˈɒt kˈɒnfɪɡ dˈɒt tˌiːˈɛs ət ðə stˈɑːt.	
+Type the types into index.d.ts.	tˈaɪp ðə tˈaɪps ˈɪntə ˈɪndɛks dˈɒt dˈiː dˈɒt tˌiːˈɛs.	
+Vite reads vite.config.ts at the start.	vˈiːt ɹˈiːdz vˈiːt dˈɒt kˈɒnfɪɡ dˈɒt tˌiːˈɛs ət ðə stˈɑːt.	
 The secret is in local.env, not in Git.	ðə sˈiːkɹɪt ɪz ɪn lˈəʊkəl dˈɒt ˈɛnv, nˈɒt ɪn ɡˈɪt.	
 The rows are in train.jsonl, one on each line.	ðə ɹˈəʊz ɑː ɪn tɹˈeɪn dˈɒt ʤˌeɪsənˈɛl, wˈʌn ɒn ˈiːʧ lˈaɪn.	
 Unpack photos.zip in a new folder.	ʌnpˈæk fˈəʊtˌəʊz dˈɒt zˈɪp ɪn ə njˈuː fˈəʊldə.	
@@ -61,9 +62,9 @@ Visit example.com for the full guide.	vˈɪzɪt ɪɡzˈɑːmpəl dˈɒt kˈɒm f
 The docs are on github.com.	ðə dˈɒks ɑː ɒn ɡˈɪthʌb dˈɒt kˈɒm.	
 You can find the package on npmjs.com.	ju kən fˈaɪnd ðə pˈækɪʤ ɒn ˌɛnpˌiːˌɛmʤˌeɪˈɛs dˈɒt kˈɒm.	
 The tutorial is at nodejs.org.	ðə ʧuːtˈɔːɹiəl ɪz ət nˌəʊdʤˌeɪˈɛs dˈɒt ˈɔːɡ.	
-Ask your question on stackoverflow.com.	ˈɑːsk jɔː kwˈɛsʧən ɒn stˈækˌəʊvəflˌəʊ dˈɒt kˈɒm.	new stackoverflow stˈækˌəʊvəflˌəʊ
+Ask your question on stackoverflow.com.	ˈɑːsk jɔː kwˈɛsʧən ɒn stˌækˈəʊvəflˌəʊ dˈɒt kˈɒm.	
 The demo runs at demo.example.dev.	ðə dˈɛməʊ ɹˈʌnz ət dˈɛməʊ dˈɒt ɪɡzˈɑːmpəl dˈɒt dˈɛv.	
-Write to the team at openai.com.	ɹˈaɪt tə ðə tˈiːm ət ˈɒpənˌeɪ dˈɒt kˈɒm.	
+Write to the team at openai.com.	ɹˈaɪt tə ðə tˈiːm ət ˌəʊpənˌeɪˈaɪ dˈɒt kˈɒm.	
 The page moved from example.org to example.net.	ðə pˈeɪʤ mˈuːvd fɹəm ɪɡzˈɑːmpəl dˈɒt ˈɔːɡ tu ɪɡzˈɑːmpəl dˈɒt nˈɛt.	
 Our mail comes from example.co.uk.	aʊə mˈeɪl kˈʌmz fɹəm ɪɡzˈɑːmpəl dˈɒt kˈəʊ dˈɒt jˌuːkˈeɪ.	
 Search wikipedia.org for the word.	sˈɜːʧ wˌɪkɪpˈiːdiə dˈɒt ˈɔːɡ fə ðə wˈɜːd.	
@@ -160,7 +161,7 @@ Read the config before you change it.	ɹˈiːd ðə kˈɒnfɪɡ bɪfˈɔː ju ʧ
 The repo has two packages.	ðə ɹˈiːpəʊ hˈæz tˈuː pˈækɪʤɪz.	
 The callback runs after the last frame.	ðə kˈɔːlbæk ɹˈʌnz ˈɑːftə ðə lˈɑːst fɹˈeɪm.	
 An async function returns at once.	ən ˈeɪsɪŋk fˈʌŋkʃən ɹɪtˈɜːnz ət wˈʌns.	
-The regex matches a digit and a point.	ðə ɹˈiːʤɛks mˈæʧɪz ə dˈɪʤɪt ənd ə pˈɔɪnt.	
+The regex matches a digit and a point.	ðə ɹˈɛʤɛks mˈæʧɪz ə dˈɪʤɪt ənd ə pˈɔɪnt.	
 The renderer reads the scene in place.	ðə ɹˈɛndəɹə ɹˈiːdz ðə sˈiːn ɪn plˈeɪs.	
 The storyboard says what each picture does.	ðə stˈɔːɹibɔːd sˈɛz wˈɒt ˈiːʧ pˈɪkʧə dˈʌz.	
 The playhead stops at the end of the chapter.	ðə plˈeɪhɛd stˈɒps ət ði ˈɛnd əv ðə ʧˈæptə.	
@@ -178,8 +179,8 @@ Nobody reads the log until it breaks.	nˈəʊbədi ɹˈiːdz ðə lˈɒɡ ʌntˈ
 Our data has two holes in it.	aʊə dˈeɪtə hˈæz tˈuː hˈəʊlz ɪn ɪt.	
 The tilde points to your home folder.	ðə tˈɪldə pˈɔɪnts tə jɔː hˈəʊm fˈəʊldə.	
 The rhythm of the voice follows the commas.	ðə ɹˈɪðəm əv ðə vˈɔɪs fˈɒləʊz ðə kˈɒməz.	
-Two threads read the same buffer.	tˈuː θɹˈɛdz ɹˈɛd ðə sˈeɪm bˈʌfə.	
-The script read the wrong file last night.	ðə skɹˈɪpt ɹˈiːd ðə ɹˈɒŋ fˈaɪl lˈɑːst nˈaɪt.	
+Two threads read the same buffer.	tˈuː θɹˈɛdz ɹˈiːd ðə sˈeɪm bˈʌfə.	
+The script read the wrong file last night.	ðə skɹˈɪpt ɹˈɛd ðə ɹˈɒŋ fˈaɪl lˈɑːst nˈaɪt.	
 The cache holds the last ten answers.	ðə kˈæʃ hˈəʊldz ðə lˈɑːst tˈɛn ˈɑːnsəz.	
 A semaphore lets two workers in.	ə sˈɛməfˌɔː lˈɛts tˈuː wˈɜːkəz ɪn.	
 The daemon wakes up each minute.	ðə dˈiːmən wˈeɪks ˈʌp ˈiːʧ mˈɪnɪt.	
@@ -202,7 +203,7 @@ What? You sold it?	wˈɒt? ju sˈəʊld ɪt?
 And?	ˈænd?	
 Who?	hˈuː?	
 Why not?	wˈaɪ nˈɒt?	
-I read it every morning.	aɪ ɹˈɛd ɪt ˈɛvəɹi mˈɔːnɪŋ.	
+I read it every morning.	aɪ ɹˈiːd ɪt ˈɛvəɹi mˈɔːnɪŋ.	
 I read it yesterday.	aɪ ɹˈɛd ɪt jˈɛstədˌeɪ.	
 She has read the report twice.	ʃi həz ɹˈɛd ðə ɹɪpˈɔːt twˈaɪs.	
 Have you read this chapter?	həv ju ɹˈɛd ðˈɪs ʧˈæptə?	
@@ -474,7 +475,7 @@ Trail H goes through the forest.	tɹˈeɪl ˈeɪʧ ɡˈəʊz θɹˈuː ðə fˈ�
 We walked along trail H	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈeɪʧ	
 We met at kiosk H this morning.	wi mˈɛt ət kˈiːɒsk ˈeɪʧ ðˈɪs mˈɔːnɪŋ.	
 Kiosk H	kˈiːɒsk ˈeɪʧ	
-The books on shelf I are old.	ðə bˈʊks ɒn ʃˈɛlf aɪ ɑː ˈəʊld.	
+The books on shelf I are old.	ðə bˈʊks ɒn ʃˈɛlf ˈaɪ ɑː ˈəʊld.	
 Shelf I	ʃˈɛlf ˈaɪ	
 Put the cups on tray I now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ aɪ nˈaʊ.	
 Put the cups on tray I	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈaɪ	
@@ -490,7 +491,7 @@ My coat is in locker I near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə aɪ nˈɪə
 My coat is in locker I	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈaɪ	
 Barrel I holds more water.	bˈæɹəl ˈaɪ hˈəʊldz mˈɔː wˈɔːtə.	
 Barrel I	bˈæɹəl ˈaɪ	
-Trail I goes through the forest.	tɹˈeɪl aɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+Trail I goes through the forest.	tɹˈeɪl ˈaɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
 We walked along trail I	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈaɪ	
 We met at kiosk I this morning.	wi mˈɛt ət kˈiːɒsk aɪ ðˈɪs mˈɔːnɪŋ.	
 Kiosk I	kˈiːɒsk ˈaɪ	
@@ -1077,7 +1078,7 @@ A VPN hides the address.	ə vˌiːpˌiːˈɛn hˈaɪdz ði ədɹˈɛs.
 She bought a USB cable.	ʃi bˈɔːt ə jˌuːˌɛsbˈiː kˈeɪbəl.	
 He found a CSV file under the bed.	hi fˈaʊnd ə sˌiːˌɛsvˈiː fˈaɪl ˈʌndə ðə bˈɛd.	
 It is a PNG file.	ɪt ɪz ə pˌiːˌɛnʤˈiː fˈaɪl.	
-We saw a UFO.	wi sˈɔː ə jˌuːɛfˈəʊ.	
+We saw a UFO.	wi sˈɔː ə jˌuːˌɛfˈəʊ.	
 They made a TV film.	ðeɪ mˈeɪd ə tˌiːvˈiː fˈɪlm.	
 Send me a PDF.	sˈɛnd mi ə pˌiːdˌiːˈɛf.	
 The shop sells a DVD player.	ðə ʃˈɒp sˈɛlz ə dˌiːvˌiːdˈiː plˈeɪə.	
@@ -1088,7 +1089,7 @@ It is a 'quoted' word, not the 'end of "it"'.	ɪt ɪz ə "kwˈəʊtɪd" wˈɜːd
 Wait... what? Yes -- that is it--really.	wˈeɪt… wˈɒt? jˈɛs — ðˈæt ɪz ɪt — ɹˈɪəli.	
 Mr. Smith and Mrs. Jones met Ms. Lee. (Mr. Brown was late.)	mˈɪstə smˈɪθ ənd mˈɪsɪz ʤˈəʊnz mˈɛt mˈɪz lˈiː. (mˈɪstə bɹˈaʊn wəz lˈeɪt.)	
 The range is 10–20, or 10 – 20, or 10 - 20.	ðə ɹˈeɪnʤ ɪz tˈɛn — twˈɛnti, ɔː tˈɛn — twˈɛnti, ɔː tˈɛn — twˈɛnti.	
-A - - b --- c ---- d.	ˌeɪˈaɪnmwnpbˈiːpnsˈiːn dˈiː.	unsure A ˌeɪˈaɪnmwnpbˈiːpnsˈiːn|unsure b ˌeɪˈaɪnmwnpbˈiːpnsˈiːn|unsure c ˌeɪˈaɪnmwnpbˈiːpnsˈiːn
+A - - b --- c ---- d.	ˈeɪ ˈaɪ— pbˈiː—sˈiː — dˈiː.	unsure A ˈeɪ|unsure b pbˈiː—sˈiː|unsure c pbˈiː—sˈiː
 He said "Stop!" Then he left. "Why?" she asked. e.g. this one.	hi sˈɛd "stˈɒp!" ðˈɛn hi lˈɛft. "wˈaɪ?" ʃi ˈɑːskt. fə ɪɡzˈɑːmpəl ðˈɪs wˈʌn.	
 “Curly quotes,” he said, “are common.”	“kˈɜːli kwˈəʊts,” hi sˈɛd, “ɑː kˈɒmən.”	
 A soft­hyphen and a zero​width space.	ə sˈɒfθˌaɪfən ənd ə zˈɪəɹəʊɪdθ spˈeɪs.	new softhyphen sˈɒfθˌaɪfən|new zerowidth zˈɪəɹəʊɪdθ
@@ -1096,12 +1097,12 @@ Café, naïve, über, façade, jalapeño and Zürich.	kˈæfeɪ, nˌaɪˈiːv, �
 What is x² + y³? It is 5°C, ½ of £3.50 or €20, about 50%.	wˈɒt ɪz ˈɛks skwˈɛəd plˈʌs wˈaɪ kjˈuːbd? ɪt ɪz fˈaɪv dɪɡɹˈiːz sˈɛlsiəs, ə hˈɑːf əv θɹˈiː pˈaʊndz ənd fˈɪfti pˈɛns ɔː twˈɛnti jˈʊəɹəʊz, əbˈaʊt fˈɪfti pəsˈɛnt.	
 Tabs and   many    spaces .	tˈæbz ənd mˈɛni spˈeɪsɪz .	
 “Is it?” “It is!” … “Good.”	“ɪz ɪt?” “ɪt ˈɪz!” … “ɡˈʊd.”	
-I like 日本語 and Привет, and emoji 🙂 too.	aɪ lˈaɪk tˈaɪn ənd lnˌaɪˌiːpˈʌ,n ənd ɪmˈəʊʤi ˈaɪ tˈuː.	new 日本語 tˈaɪn|new Привет lnˌaɪˌiːpˈʌ,n|unsure too tˈuː
+I like 日本語 and Привет, and emoji 🙂 too.	aɪ lˈaɪk ˈaɪˈəʊˈɑː ənd ˌɛ, ənd ɪmˈəʊʤi  tˈuː.	new 日本語 ˈaɪˈəʊˈɑː|new Привет ˌɛ
 Rock 'n' roll in the '90s, and the dogs' owner's.	ɹˈɒk "ˈɛn" ɹˈəʊl ɪn ðə "nˈaɪntiz, ənd ðə dˈɒɡz" ˈəʊnəz.	
 'Twas the night. The cat's 'meow'!	"twəz ðə nˈaɪt. ðə kˈæts mɪˈaʊ"!	
 no capital here. and here. But here.	nˈəʊ kˈæpɪtəl hˈɪə. ənd hˈɪə. bət hˈɪə.	
-The router, the lead pipe, and the lead singer read the record.	ðə ɹˈuːtə, ðə lˈiːd pˈaɪp, ənd ðə lˈiːd sˈɪŋə ɹˈɛd ðə ɹˈɛkɔːd.	
-Bass's record; Reading's wound; the "minute" details; LEAD; US; us.	bˈæsɪz ɹˈɛkɔːd; ɹˈiːdɪŋz wˈuːnd; ðə "mˈɪnɪt" dˈiːteɪlz; lˈɛd; jˌuːˈɛs; ʌs.	
+The router, the lead pipe, and the lead singer read the record.	ðə ɹˈuːtə, ðə lˈɛd pˈaɪp, ənd ðə lˈiːd sˈɪŋə ɹˈɛd ðə ɹˈɛkɔːd.	
+Bass's record; Reading's wound; the "minute" details; LEAD; US; us.	bˈæsɪz ɹˈɛkɔːd; ɹˈiːdɪŋz wˈuːnd; ðə "mˈɪnɪt" dˈiːteɪlz; lˈiːd; jˌuːˈɛs; ʌs.	
 I will present the present, and object to the object.	aɪ wɪl pɹɪzˈɛnt ðə pɹˈɛzənt, ənd əbʤˈɛkt tə ði ˈɒbʤɛkt.	unsure object əbʤˈɛkt
 ...		
 —		
@@ -1119,7 +1120,7 @@ Research stops when each question of the video has a source. A question with no 
 The narrator speaks every say, and its voice is the clock of the chapter. aula knows when each word starts.	ðə nəɹˈeɪtə spˈiːks ˈɛvəɹi sˈeɪ, ənd ɪts vˈɔɪs ɪz ðə klˈɒk əv ðə ʧˈæptə. ˈɔːlə nˈəʊz wɛn ˈiːʧ wˈɜːd stˈɑːts.	
 Each move starts with its say, a tenth of a second before the first word. To start a move on a later word, the agent splits the say at that word.	ˈiːʧ mˈuːv stˈɑːts wɪð ɪts sˈeɪ, ə tˈɛnθ əv ə sˈɛkənd bɪfˈɔː ðə fˈɜːst wˈɜːd. tə stˈɑːt ə mˈuːv ɒn ə lˈeɪtə wˈɜːd, ði ˈeɪʤənt splˈɪts ðə sˈeɪ ət ðˈæt wˈɜːd.	
 A move longer than its say makes the narration wait. aula warns at a wait of one second or more, and the agent shortens the move.	ə mˈuːv lˈɒŋɡə ðən ɪts sˈeɪ mˈeɪks ðə nəɹˈeɪʃən wˈeɪt. ˈɔːlə wˈɔːnz ət ə wˈeɪt əv wˈʌn sˈɛkənd ɔː mˈɔː, ənd ði ˈeɪʤənt ʃˈɔːtənz ðə mˈuːv.	
-aula web and aula export run the same narrator. So the page in the browser and the exported file have the same times.	ˈɔːlə wˈɛb ənd ˈɔːlə ˈɛkspˌɔːt ɹˈʌn ðə sˈeɪm nəɹˈeɪtə. sˈəʊ ðə pˈeɪʤ ɪn ðə bɹˈaʊzə ənd ði ɪkspˈɔːtɪd fˈaɪl hˈæv ðə sˈeɪm tˈaɪmz.	
+aula web and aula export run the same narrator. So the page in the browser and the exported file have the same times.	ˈɔːlə wˈɛb ənd ˈɔːlə ɪkspˈɔːt ɹˈʌn ðə sˈeɪm nəɹˈeɪtə. sˈəʊ ðə pˈeɪʤ ɪn ðə bɹˈaʊzə ənd ði ɪkspˈɔːtɪd fˈaɪl hˈæv ðə sˈeɪm tˈaɪmz.	
 When the checks pass, the agent starts aula web and gives the person its address. The person watches the video there, and asks for changes in plain words.	wɛn ðə ʧˈɛks pˈɑːs, ði ˈeɪʤənt stˈɑːts ˈɔːlə wˈɛb ənd ɡˈɪvz ðə pˈɜːsən ɪts ədɹˈɛs. ðə pˈɜːsən wˈɒʧɪz ðə vˈɪdiəʊ ðˈɛə, ənd ˈɑːsks fə ʧˈeɪnʤɪz ɪn plˈeɪn wˈɜːdz.	
 A request for a change goes back to the latest asset that is wrong. For new pictures, the agent makes the storyboard and the animation again, and keeps the script.	ə ɹɪkwˈɛst fə ə ʧˈeɪnʤ ɡˈəʊz bˈæk tə ðə lˈeɪtɪst ˈæsˌɛt ðət ɪz ɹˈɒŋ. fə njˈuː pˈɪkʧəz, ði ˈeɪʤənt mˈeɪks ðə stˈɔːɹibɔːd ənd ði ˌænɪmˈeɪʃən əɡˈɛn, ənd kˈiːps ðə skɹˈɪpt.	
 The page builds the changed chapter again, and the playhead keeps its place. The person sees the change at once, with no reload.	ðə pˈeɪʤ bˈɪldz ðə ʧˈeɪnʤd ʧˈæptə əɡˈɛn, ənd ðə plˈeɪhɛd kˈiːps ɪts plˈeɪs. ðə pˈɜːsən sˈiːz ðə ʧˈeɪnʤ ət wˈʌns, wɪð nˈəʊ ɹˈiːləʊd.	
@@ -1137,14 +1138,14 @@ aula check runs the moves in order with every rule. It needs no word times, and 
 A move can also give its length in seconds. A move longer than its say makes the narration wait. Preview warns when the narration waits for one second or more.	ə mˈuːv kən ˈɔːlsəʊ ɡˈɪv ɪts lˈɛŋθ ɪn sˈɛkəndz. ə mˈuːv lˈɒŋɡə ðən ɪts sˈeɪ mˈeɪks ðə nəɹˈeɪʃən wˈeɪt. pɹˈiːvjˌuː wˈɔːnz wɛn ðə nəɹˈeɪʃən wˈeɪts fə wˈʌn sˈɛkənd ɔː mˈɔː.	
 Preview draws the frames with a second WebAssembly component, the renderer. The renderer makes each frame a PNG image.	pɹˈiːvjˌuː dɹˈɔːz ðə fɹˈeɪmz wɪð ə sˈɛkənd wˈɛbəsˌɛmbli kəmpˈəʊnənt, ðə ɹˈɛndəɹə. ðə ɹˈɛndəɹə mˈeɪks ˈiːʧ fɹˈeɪm ə pˌiːˌɛnʤˈiː ˈɪmɪʤ.	
 Each chapter draws in its own Node child process. That process saves each image as a file.	ˈiːʧ ʧˈæptə dɹˈɔːz ɪn ɪts ˈəʊn nˈəʊd ʧˈaɪld pɹˈəʊsˌɛs. ðˈæt pɹˈəʊsˌɛs sˈeɪvz ˈiːʧ ˈɪmɪʤ əz ə fˈaɪl.	
-Preview draws only the frames that a review needs, one at each move and one each half second.	pɹˈiːvjˌuː dɹˈɔːz ˈəʊnli ðə fɹˈeɪmz ðət ə ɹɪvjˈuː nˈiːdz, wˈʌn ət ˈiːʧ mˈuːv ənd wˈʌn ˈiːʧ hˈɑːf sˈɛkənd.	
+Preview draws only the frames that a review needs, one at each move and one each half second.	pɹˈiːvjˌuː dɹˈɔːz ˈəʊnli ðə fɹˈeɪmz ðət ə ɹɪvjˈuː nˈiːdz, wˈʌn ət ˈiːʧ mˈuːv ənd wˈʌn ˈiːʧ hˈɑːf sˈɛkənd.	unsure one wˈʌn
 The renderer then tiles these pictures into contact sheets for the reviewer.	ðə ɹˈɛndəɹə ðˈɛn tˈaɪlz ðˈiːz pˈɪkʧəz ˈɪntə kˈɒntˌækt ʃˈiːts fə ðə ɹɪvjˈuːə.	
 To read a chapter, aula calls its timeline function and hands each item in turn to the engine. It never calls a move function.	tə ɹˈiːd ə ʧˈæptə, ˈɔːlə kˈɔːlz ɪts tˈaɪmlaɪn fˈʌŋkʃən ənd hˈændz ˈiːʧ ˈaɪtəm ɪn tˈɜːn tə ði ˈɛnʤɪn. ɪt nˈɛvə kˈɔːlz ə mˈuːv fˈʌŋkʃən.	
 The engine gives back the chapter text, which holds each paragraph with its words and its notes. Each of them still knows its file and its line.	ði ˈɛnʤɪn ɡˈɪvz bˈæk ðə ʧˈæptə tˈɛkst, wɪʧ hˈəʊldz ˈiːʧ pˈæɹəɡɹˌɑːf wɪð ɪts wˈɜːdz ənd ɪts nˈəʊts. ˈiːʧ əv ðəm stˈɪl nˈəʊz ɪts fˈaɪl ənd ɪts lˈaɪn.	
 The script and timeline commands print this text. aula check runs its text rules on the same text, and the narration starts from it. None of these needs animation code, so you can finish and narrate the script before any move exists.	ðə skɹˈɪpt ənd tˈaɪmlaɪn kəmˈɑːndz pɹˈɪnt ðˈɪs tˈɛkst. ˈɔːlə ʧˈɛk ɹˈʌnz ɪts tˈɛkst ɹˈuːlz ɒn ðə sˈeɪm tˈɛkst, ənd ðə nəɹˈeɪʃən stˈɑːts fɹəm ɪt. nˈʌn əv ðˈiːz nˈiːdz ˌænɪmˈeɪʃən kˈəʊd, sˈəʊ ju kən fˈɪnɪʃ ənd nəɹˈeɪt ðə skɹˈɪpt bɪfˈɔː ˈɛni mˈuːv ɪɡzˈɪsts.	
 aula web starts a small local server. The build runs in the page. The server sends the files of the folder, and tells the page when one changes. It also sends the narrator's model file.	ˈɔːlə wˈɛb stˈɑːts ə smˈɔːl lˈəʊkəl sˈɜːvə. ðə bˈɪld ɹˈʌnz ɪn ðə pˈeɪʤ. ðə sˈɜːvə sˈɛndz ðə fˈaɪlz əv ðə fˈəʊldə, ənd tˈɛlz ðə pˈeɪʤ wɛn wˈʌn ʧˈeɪnʤɪz. ɪt ˈɔːlsəʊ sˈɛndz ðə nəɹˈeɪtəz mˈɒdəl fˈaɪl.	
 The page bundles the chapter modules with a WebAssembly build of esbuild.	ðə pˈeɪʤ bˈʌndəlz ðə ʧˈæptə mˈɒʤuːlz wɪð ə wˈɛbəsˌɛmbli bˈɪld əv ˌiːˌɛsbˈɪld.	
-Then the page runs the same read and render functions as the command line tool, on the same engine.	ðˈɛn ðə pˈeɪʤ ɹˈʌnz ðə sˈeɪm ɹˈɛd ənd ɹˈɛndə fˈʌŋkʃənz əz ðə kəmˈɑːnd lˈaɪn tˈuːl, ɒn ðə sˈeɪm ˈɛnʤɪn.	
+Then the page runs the same read and render functions as the command line tool, on the same engine.	ðˈɛn ðə pˈeɪʤ ɹˈʌnz ðə sˈeɪm ɹˈiːd ənd ɹˈɛndə fˈʌŋkʃənz əz ðə kəmˈɑːnd lˈaɪn tˈuːl, ɒn ðə sˈeɪm ˈɛnʤɪn.	
 The page narrates one cue at a time. It draws each chapter after its last cue.	ðə pˈeɪʤ nəɹˈeɪts wˈʌn kjˈuː ət ə tˈaɪm. ɪt dɹˈɔːz ˈiːʧ ʧˈæptə ˈɑːftə ɪts lˈɑːst kjˈuː.	
 A render worker paints each built chapter with Canvas 2D, in time with its audio.	ə ɹˈɛndə wˈɜːkə pˈeɪnts ˈiːʧ bˈɪlt ʧˈæptə wɪð kˈænvəs tˈuː dˈiː, ɪn tˈaɪm wɪð ɪts ˈɔːdɪˌəʊ.	
 Save a file, and the page builds again. It keeps your place. The page replaces only a chapter whose sound or picture changed.	sˈeɪv ə fˈaɪl, ənd ðə pˈeɪʤ bˈɪldz əɡˈɛn. ɪt kˈiːps jɔː plˈeɪs. ðə pˈeɪʤ ɹɪplˈeɪsɪz ˈəʊnli ə ʧˈæptə huːz sˈaʊnd ɔː pˈɪkʧə ʧˈeɪnʤd.	
