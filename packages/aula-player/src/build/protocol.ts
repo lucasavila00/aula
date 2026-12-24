@@ -7,7 +7,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import { type Diagnostic, getEngine, type RunStorageCapability, type SceneFile } from "aula-engine";
-import type { BuildState, BuiltChapter, Place, SiteBundles, SoundPiece, Tuning } from "aula-project";
+import type { BuildState, BuiltChapter, Place, SiteBundles, HeardPiece, Tuning } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 
 /** A diagnostic with its text, as `renderDiagnostics` of `aula-engine` writes it. The text
@@ -143,7 +143,7 @@ export type FromBuild =
       count: number;
       /** The pieces of the final sound of a prebuilt voice, in order: a new one (transferred), or the index of one that
        * the page has. Null for a voice that speaks in the browser. */
-      pieces: (SoundPiece | number)[] | null | undefined;
+      pieces: (HeardPiece | number)[] | null | undefined;
       chapters: [number, ChapterMessage | undefined | null][];
     }
   | { kind: "files"; id: number; question: FilesQuestion }

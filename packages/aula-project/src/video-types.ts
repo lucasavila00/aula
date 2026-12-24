@@ -8,7 +8,7 @@ import type { VideoTimes } from "aula-engine/contract";
 import type { NarrationLanguage, Family, Theme } from "@beff/aula";
 import type { MusicMix } from "aula-music";
 
-import type { ReadRequest, SoundPiece } from "./saved-sound.ts";
+import type { ReadRequest, HeardPiece } from "./saved-sound.ts";
 
 /** One chapter of the player's timeline: the title card or a chapter. */
 export interface TimelineChapter {
@@ -122,7 +122,7 @@ export interface BuildState {
   chapters: (BuiltChapter | undefined | null)[];
   /** The final sound of a prebuilt voice around the position, at `speed` and at the rate of the player: the pieces that
    * are made, in order. Null for a voice that speaks in the browser: its sound is in `chapters`. */
-  pieces: SoundPiece[] | null | undefined;
+  pieces: HeardPiece[] | null | undefined;
   /** Each chapter that is not drawn (or drawn with the voice before a change), by index: `done` of
    * its `total` sentences have their speech. The clock of a cue is its speech, so the drawing of the
    * chapter waits for every one, and the player names this wait: the speech, not the drawing. Null
