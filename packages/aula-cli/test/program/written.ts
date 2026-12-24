@@ -57,3 +57,24 @@ export async function writtenRepository(files: Readonly<Record<string, string>>)
     [Symbol.asyncDispose]: temp[Symbol.asyncDispose],
   };
 }
+
+/** The fields of a video whose one chapter is `chapter.ts`. */
+export const ONE_CHAPTER = { head: "", fields: "", chapters: '() => import("./chapter.ts")' };
+
+/** A chapter with one say, one move and one warning. */
+export const CHAPTER = `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
+export default AulaChapter({
+  id: "one",
+  heading: say\`One\`,
+  metaphor: "a square",
+  camera: "off",
+  timeline: () => [
+    paragraph({}, {}),
+    say\`Vello draws a square.\`,
+    show\`a square fades in\`\`25%\`((s) => {
+      s.warn("test-warning", "a warning of a move");
+      s.play(m.FadeIn(m.Square()));
+    }),
+  ],
+});
+`;

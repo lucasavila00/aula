@@ -15,7 +15,7 @@ import {
   loadedInputs,
   PROVIDED_IMPORTS,
   resolvePackage,
-  type Tree,
+  type RepositoryTree,
 } from "../src/bundle.ts";
 import { bundled, bundling, chapter, thumbnail, video } from "./repository-tree.ts";
 
@@ -63,7 +63,10 @@ test("bundleGraph gives each part with what loads with it, and the import statem
 });
 
 /** A checkout in memory. */
-const tree = (files: Record<string, string>): Tree => ({ read: (path) => Promise.resolve(files[path]) });
+const tree = (files: Record<string, string>): RepositoryTree => ({
+  folder: "",
+  read: (path) => Promise.resolve(files[path]),
+});
 
 const files = {
   "videos/index.ts": [
@@ -84,7 +87,7 @@ const files = {
 };
 
 /** The bundle of `entry`; a Left fails the test. */
-async function bundledTree(t: Tree, entry: string): Promise<Bundle> {
+async function bundledTree(t: RepositoryTree, entry: string): Promise<Bundle> {
   const out = await bundle(bundling, t, entry, imports);
   expect(out._tag).toBe("Right");
   return out._tag === "Right"
@@ -188,26 +191,6 @@ describe("resolvePackage", () => {
     await expect(resolvePackage(t, "broken", "index.ts")).rejects.toThrow(
       /node_modules\/broken\/package\.json: exports:/,
     );
-  });
-});
-
-describe("a module out of the folder of the tree", () => {
-  test("a kit next to the repository, with its picture and a package of its own folder", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const t = tree({
-      "videos/index.ts": `import { kit } from "../../../kits/mine/index.ts";\nexport default kit;\n`,
-      "../../kits/mine/index.ts": `import logo from "./logo.svg";\nimport { x } from "lib";\nexport const kit = [logo, x];\n`,
-      "../../kits/mine/logo.svg": "<svg/>",
-      "../../node_modules/lib/package.json": JSON.stringify({ name: "lib", main: "lib.js" }),
-      "../../node_modules/lib/lib.js": "export const x = 42;\n",
-    });
-    const out = await bundledTree(t, "videos/index.ts");
-    expect(out.inputs.toSorted()).toEqual([
-      "../../kits/mine/index.ts",
-      "../../kits/mine/logo.svg",
-      "../../node_modules/lib/lib.js",
-      "videos/index.ts",
-    ]);
   });
 });
 

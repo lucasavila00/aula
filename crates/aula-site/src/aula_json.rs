@@ -594,6 +594,18 @@ pub fn missing_module(shown: &str, kind: ModuleKind, written: &str, module: &str
         .hint(format!("create the {kind} module, or fix the {kind} field of aula.json"))
 }
 
+/// The `bad-entry` diagnostic of the module `written` that `aula.json` `shown` names as `kind`:
+/// it is not in the folder of `aula.json`, or below it.
+pub fn outside_module(shown: &str, kind: ModuleKind, written: &str) -> Diagnostic {
+    let kind = kind.name();
+    Diagnostic::error(format!(
+        "{shown} declares {kind} \"{written}\", which is not in the folder of aula.json"
+    ))
+    .code("bad-entry")
+    .at(Location::new(shown, 1, 0))
+    .hint(format!("move the {kind} module into the folder of aula.json"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

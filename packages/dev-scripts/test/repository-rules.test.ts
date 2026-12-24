@@ -2,11 +2,8 @@
 // from the theme of a kit.
 import { expect, test } from "vitest";
 
-import type { Ran } from "../../aula-cli/test/program/run.ts";
+import { said } from "../../aula-cli/test/program/run.ts";
 import { aulaJson, videoModule, writtenRepository } from "../../aula-cli/test/program/written.ts";
-
-/** The exit code of a command and all its text. */
-const said = ({ code, stdout, stderr }: Ran): string => `${stdout}${stderr}exit ${String(code)}\n`;
 
 /** The theme of the method with the settings `rules`. */
 const methodTheme = (rules: string): string => `import { m } from "@beff/aula";
@@ -32,9 +29,10 @@ export default AulaSeries({ id: "all", title: "All", videos: [one, two] });
       "one/index.ts": noChapters("one", 'import { a } from "../helpers.ts";\nexport const b = a;'),
       "second/index.ts": noChapters("two", 'import { c } from "../shared/words.ts";\nexport const d = c;'),
       "shared/words.ts": 'import { b } from "../one/index.ts";\nexport const c = b;\n',
-      "helpers.ts": 'export { a } from "../kit/index.ts";\n',
+      "helpers.ts": 'export { a } from "a-kit";\n',
       // Not a module of the repository: no finding.
-      "../kit/index.ts": "export const a = 1;\n",
+      "node_modules/a-kit/package.json": '{ "name": "a-kit", "type": "module", "exports": "./index.ts" }',
+      "node_modules/a-kit/index.ts": "export const a = 1;\n",
       // No module imports these. Only the names of the code files have a check.
       "README.md": "",
       Dockerfile: "",

@@ -184,7 +184,7 @@ async fn the_code_of_a_video_reaches_only_its_build() {
     let elsewhere = serve(Arc::clone(&other)).await;
     let secret = "work/secret.ts";
     for (what, code, expected) in [
-        ("a file", "import \"../secret.ts\";".to_owned(), "secret.ts"),
+        ("a file", "import \"./link.ts\";".to_owned(), "no file \"./link.ts\""),
         ("a package", "import \"a-package\";".to_owned(), "cannot find the package \"a-package\""),
         ("a process", "import \"node:child_process\";".to_owned(), "node:child_process"),
         (
@@ -196,8 +196,9 @@ async fn the_code_of_a_video_reaches_only_its_build() {
         let mut server = Server::start().await;
         server.keep_program();
         server.files.insert("index.ts".into(), video(&code));
-        let commit = server.commit(|_| ());
-        // The file is next to the folder of the repository.
+        // The file is next to the folder of the repository, and a link in the folder points to it.
+        let commit =
+            server.commit(|folder| symlink("../secret.ts", folder.join("link.ts")).unwrap());
         let (built, ()) = tokio::join!(server.build(&commit, "work"), async {
             while fs::write(server.at(secret), "export {};").is_err() {
                 tokio::task::yield_now().await;

@@ -93,6 +93,9 @@ export async function newCache(folder: string): Promise<string> {
   return folder;
 }
 
+/** The exit code of a command and all its text. */
+export const said = ({ code, stdout, stderr }: Ran): string => `${stdout}${stderr}exit ${String(code)}\n`;
+
 /** Runs `aula <args>` in `cwd` with `input` on its stdin. It writes its files in `out`, which is not there
  * before the call and after it. */
 export async function aula(

@@ -41,7 +41,7 @@ jobs:
       - uses: ./.github/actions/playwright
         timeout-minutes: 12
         with:
-          browser: ${{ matrix.browser }}
+          browsers: ${{ matrix.browser }}
       # Each baseline of this browser, made again. The test still compares the player with the
       # export's golden frames, so a run that fails here made no baseline to keep.
       - run: pnpm --filter web-tests sites

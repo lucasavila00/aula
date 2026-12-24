@@ -13,6 +13,7 @@ export {
   isModuleFile,
   missingFile,
   notAsset,
+  outsideFile,
   ownModule,
   resolveAsset,
   unknownFile,

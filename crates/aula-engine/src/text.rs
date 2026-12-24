@@ -18,7 +18,7 @@ fn texts(t: Vec<ChapterText>) -> Vec<aula_stage::ChapterText> {
 
 use crate::lexicon::FrontEnd;
 use crate::speech::{self, Readings};
-use aula_voice_g2p::neural::{Doubt, NeuralG2p, Reading, clean};
+use aula_voice_g2p::neural::{Doubt, NeuralG2p, Reading, clean, has_words};
 use aula_voice_tts::tokens::MAX_CALL_PHONEMES;
 
 impl FrontEnd {
@@ -548,7 +548,7 @@ pub(crate) fn load_g2p(front_end: FrontEnd, model: &[u8]) -> Result<(), Diagnost
 /// What the neural G2P of `front_end` reads for `text`: its phonemes, and the words that
 /// it guesses. A text with no letter and no digit has only its marks: the model can give a sound for it.
 fn read_neural(text: &str, front_end: FrontEnd) -> Result<Reading, Diagnostic> {
-    if !text.contains(char::is_alphanumeric) {
+    if !has_words(text) {
         let mut marks = clean(text);
         marks.retain(|c| front_end.symbols().has(c));
         return Ok(Reading { phonemes: marks, guesses: Vec::new() });

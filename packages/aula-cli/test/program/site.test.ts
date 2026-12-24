@@ -46,14 +46,13 @@ export default AulaLibrary({
 `,
       "one/index.ts": videoModule("one", withLogo("../kit")),
       "one/notes.md": "# Notes\n",
-      "two/index.ts": videoModule("two", withLogo("../../other-kit")),
+      "two/index.ts": videoModule("two", withLogo("../other-kit")),
       "unlisted/index.ts": videoModule("unlisted", NONE),
       "kit/index.ts": 'export { default } from "./brand/logo.svg";\n',
       "kit/brand/logo.svg": LOGO,
       "kit/brand/unused.svg": LOGO,
-      // A kit next to the repository.
-      "../other-kit/index.ts": 'export { default } from "./logo.svg";\n',
-      "../other-kit/logo.svg": LOGO,
+      "other-kit/index.ts": 'export { default } from "./logo.svg";\n',
+      "other-kit/logo.svg": LOGO,
     });
     const out = written.at("site");
     /** Builds the site: the exit code, the files that are not of the player, and all of them with their bytes. */
@@ -82,15 +81,15 @@ export default AulaLibrary({
         "one/article/index.html",
         "one/aula-bundle.json",
         "one/index.html",
-        "one/media/_/other-kit/logo.svg",
         "one/media/kit/brand/logo.svg",
+        "one/media/other-kit/logo.svg",
         "one/slides/index.html",
         "site.json",
         "two/article/index.html",
         "two/aula-bundle.json",
         "two/index.html",
-        "two/media/_/other-kit/logo.svg",
         "two/media/kit/brand/logo.svg",
+        "two/media/other-kit/logo.svg",
         "two/slides/index.html",
       ]
     `);

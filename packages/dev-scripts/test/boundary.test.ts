@@ -4,8 +4,7 @@
 //   `@beff/*` and other workspace dependencies of its package.json and from the import lines of
 //   its sources. A relative import that leaves its package counts as an import of the package
 //   where it lands. Tooling may import any package, and no other package imports tooling;
-// - only tooling reaches into another package by a relative path: the others import its entry. A kit in
-//   examples/ is a module, so each video imports it by its path;
+// - only tooling reaches into another package by a relative path: the others import its entry;
 // - an import of a package names an entry of its `exports` (`.`, `./program`): no other subpath;
 // - `@beff/aula` holds the global of the open run, private to it: no source of another package
 //   reads it. Every other package gets the engine from the bag (`getEngineMemoized` or `getEngine`),
@@ -131,10 +130,9 @@ function specOf(where: string): string | null | undefined {
   return at < 0 ? null : where.slice(at + 2);
 }
 
-test("only tooling reaches into another package by a relative path, but for a kit", () => {
+test("only tooling reaches into another package by a relative path", () => {
   const bad = EDGES.filter(
-    ({ from, to, where }) =>
-      LAYERS[from] !== "tooling" && to !== OUTSIDE && to !== "examples" && (specOf(where)?.startsWith(".") ?? false),
+    ({ from, to, where }) => LAYERS[from] !== "tooling" && to !== OUTSIDE && (specOf(where)?.startsWith(".") ?? false),
   );
   expect(bad.map(({ where }) => where)).toEqual([]);
 });

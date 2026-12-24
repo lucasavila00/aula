@@ -3,42 +3,32 @@ import { readdirSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { CHROMIUM_SHARDS, GROUPS, selectedGroups } from "../../web-tests/groups.ts";
+import { BROWSER_NAMES, GROUPS, runsIn, selectedGroups, WEB_SHARDS } from "../../web-tests/groups.ts";
 import { ALL_JOBS, ciJobs, type CiJobs } from "../ci-jobs.ts";
 import { edges, FOLDERS, testFolders } from "../workspace-graph.ts";
 
 const EDGES = edges();
 const WITH_TESTS = testFolders();
-const NONE: CiJobs = { rust: false, lint: false, pack: false, roots: "", vitest: "", web: "", webJobs: [] };
+const NONE: CiJobs = { rust: false, lint: false, pack: false, roots: "", vitest: "", web: "", webJobs: [], cloud: "" };
 const PLAYER_GROUPS = "player pages site base offline";
-/** The player groups in the 3 browsers: all the web jobs but the aula-cloud tests. */
+/** The player groups in the 3 browsers. */
 const PLAYER_JOBS = [
   {
-    browser: "chromium",
+    browsers: "chromium firefox",
     shard: 1,
     shards: 2,
-    select: "--project=player-chromium --project=pages-chromium --workers=2",
+    select:
+      "--project=player-chromium --project=pages-chromium --project=player-firefox --project=pages-firefox --project=site-firefox --project=offline-firefox --workers=2",
   },
   {
-    browser: "chromium",
+    browsers: "chromium webkit",
     shard: 2,
     shards: 2,
-    select: "--project=site-chromium --project=base-chromium --project=offline-chromium --workers=2",
-  },
-  {
-    browser: "firefox",
-    shard: 1,
-    shards: 1,
     select:
-      "--project=player-firefox --project=pages-firefox --project=site-firefox --project=offline-firefox --workers=2",
-  },
-  {
-    browser: "webkit",
-    shard: 1,
-    shards: 1,
-    select: "--project=player-webkit --project=pages-webkit --project=site-webkit --project=offline-webkit --workers=1",
+      "--project=site-chromium --project=base-chromium --project=offline-chromium --project=player-webkit --project=pages-webkit --project=site-webkit --project=offline-webkit --workers=2",
   },
 ] as const;
+const CLOUD_ONLY = "--project=cloud-chromium --workers=2";
 const WEB_TEST_JOBS = { ...NONE, lint: true, pack: true, vitest: "packages/dev-scripts/ packages/tts-tests/" } as const;
 
 test.each<[string, string[], CiJobs]>([
@@ -53,7 +43,7 @@ test.each<[string, string[], CiJobs]>([
   [
     "a package of the fixtures",
     ["packages/aula-method/METHOD.md"],
-    { ...ALL_JOBS, rust: false, web: PLAYER_GROUPS, webJobs: [...PLAYER_JOBS] },
+    { ...ALL_JOBS, rust: false, web: PLAYER_GROUPS, webJobs: [...PLAYER_JOBS], cloud: "" },
   ],
   ["a real video", ["projects/es/index.ts"], { ...NONE, lint: true, roots: "projects/es" }],
   [
@@ -66,9 +56,13 @@ test.each<[string, string[], CiJobs]>([
       vitest: "packages/dev-scripts/ packages/tts-tests/",
       web: "pages",
       webJobs: [
-        { browser: "chromium", shard: 1, shards: 1, select: "--project=pages-chromium --workers=2" },
-        { browser: "firefox", shard: 1, shards: 1, select: "--project=pages-firefox --workers=2" },
-        { browser: "webkit", shard: 1, shards: 1, select: "--project=pages-webkit --workers=1" },
+        {
+          browsers: "chromium firefox",
+          shard: 1,
+          shards: 2,
+          select: "--project=pages-chromium --project=pages-firefox --workers=2",
+        },
+        { browsers: "webkit", shard: 2, shards: 2, select: "--project=pages-webkit --workers=2" },
       ],
     },
   ],
@@ -80,7 +74,8 @@ test.each<[string, string[], CiJobs]>([
       lint: true,
       pack: true,
       vitest: "packages/aula-cloud-client/ packages/aula-storybook/ packages/dev-scripts/ packages/tts-tests/",
-      web: "cloud",
+      web: "cloud cloud-app",
+      cloud: "--project=cloud-chromium --project=cloud-app-chromium --workers=2",
     },
   ],
   [
@@ -88,41 +83,53 @@ test.each<[string, string[], CiJobs]>([
     ["packages/aula-storybook/src/cloud/videos.stories.tsx"],
     { ...NONE, lint: true, pack: true, vitest: "packages/aula-storybook/" },
   ],
-  ["a test of aula-cloud", ["packages/web-tests/tests/cloud.spec.ts"], { ...WEB_TEST_JOBS, web: "cloud" }],
-  ["the shared setup of the cloud tests", ["packages/web-tests/cloud-setup.ts"], { ...WEB_TEST_JOBS, web: "cloud" }],
+  [
+    "a test of aula-cloud",
+    ["packages/web-tests/tests/cloud.spec.ts"],
+    { ...WEB_TEST_JOBS, web: "cloud", cloud: CLOUD_ONLY },
+  ],
+  [
+    "the shared setup of the cloud tests",
+    ["packages/web-tests/cloud-setup.ts"],
+    { ...WEB_TEST_JOBS, web: "cloud", cloud: CLOUD_ONLY },
+  ],
   [
     "the Keycloak realms of the cloud tests",
     ["packages/web-tests/keycloak/aula-realm.json"],
-    { ...WEB_TEST_JOBS, web: "cloud" },
+    { ...WEB_TEST_JOBS, web: "cloud", cloud: CLOUD_ONLY },
   ],
   [
     "the player",
     ["packages/aula-player/src/x.ts"],
-    { ...ALL_JOBS, rust: false, web: PLAYER_GROUPS, webJobs: [...PLAYER_JOBS] },
+    { ...ALL_JOBS, rust: false, web: PLAYER_GROUPS, webJobs: [...PLAYER_JOBS], cloud: "" },
   ],
   ["a path with no rule", ["new-folder/x.ts"], ALL_JOBS],
 ])("%s", (_, paths, jobs) => {
   expect(ciJobs(paths, FOLDERS, EDGES, WITH_TESTS)).toEqual(jobs);
 });
 
-test("on main, the web matrix has 2 Chromium shards, Firefox and WebKit", () => {
-  expect(ALL_JOBS.webJobs.map((j) => `${j.browser} ${String(j.shard)}/${String(j.shards)}`)).toEqual([
-    "chromium 1/2",
-    "chromium 2/2",
-    "firefox 1/1",
-    "webkit 1/1",
-  ]);
+test("on main, the job `cloud` also runs two groups that need no image, and no web job runs them", () => {
+  expect(ALL_JOBS.cloud).toBe(
+    "--project=cloud-chromium --project=cloud-app-chromium --project=base-chromium --workers=2",
+  );
+  for (const { select } of ALL_JOBS.webJobs) expect(select).not.toMatch(/=(?:cloud|cloud-app|base)-/u);
 });
 
 test("the cloud group runs one test at a time", () => {
   expect(GROUPS.find((g) => g.name === "cloud")?.workers).toBe(1);
 });
 
-test("each spec file of web-tests is in a group, and each group in one Chromium shard", () => {
+test("each spec file of web-tests is in a group, and each project of a group in one web job", () => {
   const specs = readdirSync(new URL("../../web-tests/tests", import.meta.url)).filter((f) => f.endsWith(".spec.ts"));
   expect(GROUPS.flatMap((g) => g.testMatch).toSorted()).toEqual(specs.toSorted());
-  // The group `cloud` runs in the job that builds its image.
-  expect([...CHROMIUM_SHARDS.flat(), "cloud"].toSorted()).toEqual(GROUPS.map((g) => g.name).toSorted());
+  const projects = BROWSER_NAMES.flatMap((browser) =>
+    GROUPS.filter((g) => g.testMatch.some((file) => runsIn(file, browser))).map((g) => `${g.name}-${browser}`),
+  );
+  const sharded = WEB_SHARDS.flatMap((shard) =>
+    BROWSER_NAMES.flatMap((browser) => (shard[browser] ?? []).map((group) => `${group}-${browser}`)),
+  );
+  // Only the job that builds the image of the server can run the group `cloud`.
+  expect([...sharded, "cloud-chromium"].toSorted()).toEqual(projects.toSorted());
 });
 
 test("selectedGroups reads the groups of --project, or null for all groups", () => {

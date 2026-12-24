@@ -18,6 +18,7 @@ import {
   isModuleFile,
   type Location,
   missingFile,
+  outsideFile,
   unknownFile,
   type Either,
   type Diagnostic,
@@ -35,11 +36,16 @@ import { type PackageExports, type PackageJson, Parsers } from "./parsers.ts";
 import { BROWSER_TARGETS } from "./browsers.ts";
 import { type EsbuildCapability, getBundlerMemoized } from "./bundler.ts";
 
-/** The files that a bundle reads, by paths from a folder (`/`-separated, no leading `/`). A file out of
- * the folder has a path that starts with `../`. */
+/** The files that a bundle reads, by paths from a folder (`/`-separated, no leading `/`). */
 export interface Tree {
   /** The text of `path`, or null when there is no such file. */
   read(path: string): Promise<string | null | undefined>;
+}
+
+/** The tree of a repository. */
+export interface RepositoryTree extends Tree {
+  /** The folder of `aula.json`, from the root of the tree: `""` for the root. */
+  readonly folder: string;
 }
 
 /** One output file of a bundle: its path from the folder of the bundle, its code (its
@@ -110,7 +116,7 @@ export interface BundledRepository {
 export const SOURCE_PREFIX = "tree:";
 
 /** The folder of a path from the root. */
-function dirname(path: string): string {
+export function dirname(path: string): string {
   const at = path.lastIndexOf("/");
   return at < 0 ? "" : path.slice(0, at);
 }
@@ -125,6 +131,33 @@ function join(from: string, relative: string): string {
   }
   return parts.join("/");
 }
+
+/** True for a path in a package: `node_modules/<name>/…`. */
+const inPackage = (path: string): boolean => !path.startsWith("../") && /(?:^|\/)node_modules\//.test(path);
+
+/** The path of `file` from `folder` (paths from the root), or null when it is not in it. */
+function pathIn(folder: string, file: string): string | null | undefined {
+  if (file === ".." || file.startsWith("../")) return null;
+  if (folder === "") return file;
+  return file.startsWith(`${folder}/`) ? file.slice(folder.length + 1) : null;
+}
+
+/** True when `file` (a path from the root) is in the folder `folder` of `aula.json`, or below it. */
+export const inFolder = (folder: string, file: string): boolean => pathIn(folder, file) != null;
+
+/** The error of the import of `specifier` in the module `importer` (a path from the root), when it is a path that
+ * leaves the folder `folder` of `aula.json` (ADR 58). It reads the path as written: a symbolic link in the folder is
+ * a file of the folder. A module of a package and the name of a package give none: `resolved` checks the file that
+ * they find. */
+export function outsideProblem(folder: string, importer: string, specifier: string): ImportProblem | null | undefined {
+  if (specifier.startsWith("/")) return outsideFile(specifier);
+  if (!isRelative(specifier)) return null;
+  const own = pathIn(folder, importer);
+  return own == null || inFolder("", join(dirname(own), specifier)) ? null : outsideFile(specifier);
+}
+
+/** True when `specifier` is a relative path, and not the name of a package. */
+const isRelative = (specifier: string): boolean => /^\.\.?(?:\/|$)/.test(specifier);
 
 /** The place of the `import` statement of `specifier` in `source`: the first line and column
  * that has `specifier` in quotes and that `used` has not taken (line and column from 1). */
@@ -199,17 +232,19 @@ const failed = ({ code, message, hint }: ImportProblem) => ({
   errors: [{ detail: code, text: message, notes: [{ text: hint }] }],
 });
 
-/** The tree path `path` that `specifier` names: an error when it is neither a module nor a file
- * that a scene loads. */
-const resolved = (specifier: string, path: string) =>
-  isAssetFile(path) || isModuleFile(path) ? { path, namespace: "tree" } : failed(unknownFile(specifier));
+/** The tree path `path` that `specifier` names: an error when it is not in the folder `folder` of `aula.json` or in
+ * a package, and when it is neither a module nor a file that a scene loads. */
+const resolved = (folder: string, specifier: string, path: string) => {
+  if (!inFolder(folder, path) && !inPackage(path)) return failed(outsideFile(specifier));
+  return isAssetFile(path) || isModuleFile(path) ? { path, namespace: "tree" } : failed(unknownFile(specifier));
+};
 
 /** The plugin that reads modules from `tree` and keeps the `imports` external. An import of a file
  * that a scene loads (`import logo from "./logo.svg"`) is its asset module (`assetModule`, the rule
  * of every module loader of aula), named by its path from the root of the tree. A module of
  * `broken` is a module that throws its diagnostic (`throwing`). */
 function treePlugin(
-  tree: Tree,
+  tree: RepositoryTree,
   imports: ImportMap,
   broken: ReadonlyMap<string, Diagnostic>,
   sources: Map<string, string>,
@@ -222,16 +257,18 @@ function treePlugin(
         if (url != null) return { path: url, external: true };
         // esbuild names some entry points with a leading "./".
         if (args.kind === "entry-point") return { path: join("", args.path), namespace: "tree" };
-        if (!args.path.startsWith("./") && !args.path.startsWith("../")) {
+        const outside = outsideProblem(tree.folder, args.importer, args.path);
+        if (outside != null) return failed(outside);
+        if (!isRelative(args.path)) {
           const file = await resolvePackage(tree, args.path, args.importer);
-          if (file != null) return resolved(args.path, file);
+          if (file != null) return resolved(tree.folder, args.path, file);
           return {
             errors: [{ text: `cannot find the package "${args.path}" in node_modules` }],
           };
         }
         const path = join(dirname(args.importer), args.path);
         for (const candidate of [path, `${path}.ts`]) {
-          if ((await tree.read(candidate)) != null) return resolved(args.path, candidate);
+          if ((await tree.read(candidate)) != null) return resolved(tree.folder, args.path, candidate);
         }
         return failed(missingFile(args.path, path));
       });
@@ -303,13 +340,16 @@ function brokenModules(errors: readonly Diagnostic[]): Map<string, Diagnostic> |
   return broken;
 }
 
+/** The code of `outsideFile`. */
+const OUTSIDE: ImportProblem["code"] = "import-outside";
+
 type Built = BuildResult<BuildOptions & { write: false }>;
 
 /** Builds the module `entry` of `tree`, split at each `import()`, with each module of `broken` a
  * module that throws its diagnostic; a Left has esbuild's messages as diagnostics. */
 async function esbuildOnce(
   capabilities: Capabilities<EsbuildCapability | RunStorageCapability>,
-  tree: Tree,
+  tree: RepositoryTree,
   entry: string,
   imports: ImportMap,
   broken: ReadonlyMap<string, Diagnostic>,
@@ -346,10 +386,11 @@ async function esbuildOnce(
  * has esbuild's messages (an error of the user's code) as diagnostics. When a module does not
  * build, it bundles again one time with that module a module that throws its error: a lazy part
  * (ADR 16) with an error is then an error of that part only. An error in a module that loads with
- * the entry, or with no module, stays a Left. */
+ * the entry, or with no module, stays a Left. So does the error of an import that leaves the folder of
+ * `aula.json`: it is an error of the repository, one time for each import. */
 export async function bundle(
   capabilities: Capabilities<EsbuildCapability | RunStorageCapability>,
-  tree: Tree,
+  tree: RepositoryTree,
   entry: string,
   imports: ImportMap,
 ): Promise<Either<Diagnostic[], Bundle>> {
@@ -357,6 +398,7 @@ export async function bundle(
   const first = await esbuildOnce(capabilities, tree, entry, imports, new Map(), firstSources);
   if (first._tag === "Right")
     return { _tag: "Right", right: { ...written(first.right, entry, firstSources), broken: [] } };
+  if (first.left.some((one) => one.code === OUTSIDE)) return first;
   const broken = brokenModules(first.left);
   if (broken == null) return first;
   const againSources = new Map<string, string>();
@@ -483,37 +525,16 @@ export function bundleGraph(
   statements?: Bundle["imports"] | null | undefined,
 ): BundleGraph {
   const imported = new Map((statements ?? []).map((module) => [module.module, module.imports]));
-  const treeImports = new Map<string, { target: string; original: string | null | undefined }[]>();
+  const treeImports = new Map<string, string[]>();
   for (const [input, { imports }] of Object.entries(metafile.inputs)) {
     const module = treePath(input);
     if (module == null) continue;
     const list = imports.flatMap((one) => {
       if (one.kind !== "import-statement") return [];
       const target = treePath(one.path);
-      return target == null ? [] : [{ target, original: one.original }];
+      return target == null ? [] : [target];
     });
     treeImports.set(module, list);
-  }
-  const packageModules = new Set<string>();
-  for (const imports of treeImports.values()) {
-    for (const one of imports) {
-      if (one.original != null && !one.original.startsWith(".") && !one.original.startsWith("/")) {
-        packageModules.add(one.target);
-      }
-    }
-  }
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const [module, imports] of treeImports) {
-      if (!packageModules.has(module)) continue;
-      for (const one of imports) {
-        if (!packageModules.has(one.target)) {
-          packageModules.add(one.target);
-          grew = true;
-        }
-      }
-    }
   }
   return {
     parts: [
@@ -527,9 +548,9 @@ export function bundleGraph(
       const given = imported.get(module);
       return {
         module,
-        packageModule: packageModules.has(module),
-        imports: imports.map((one, index) => ({
-          module: one.target,
+        packageModule: inPackage(module),
+        imports: imports.map((target, index) => ({
+          module: target,
           place: given?.[index]?.place ?? { file: module, line: 1, col: 1 },
         })),
       };
@@ -635,7 +656,7 @@ export const ENTRY_HINT =
  * `entry` module. */
 export async function bundleRepository(
   capabilities: Capabilities<EsbuildCapability | RunStorageCapability>,
-  tree: Tree,
+  tree: RepositoryTree,
   name: string,
   entry: string,
 ): Promise<Either<Diagnostic[], BundledRepository>> {

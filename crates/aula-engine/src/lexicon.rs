@@ -341,59 +341,29 @@ impl FrontEnd {
     }
 }
 
-/// The words of a cue as aula-voice says them: the spoken step of the language of
-/// `front_end`, for each written word. An English word of the tables with a digit in it (`ipv4`)
-/// gets its inline form first, so the step does not read its digit.
-fn step<S: AsRef<str>>(words: &[S], front_end: FrontEnd) -> Vec<String> {
-    let words: Vec<String> = words
-        .iter()
-        .map(|w| {
-            let w = w.as_ref();
-            let (lead, core, trail) = marks(w);
-            let digit = front_end == FrontEnd::British
-                && !aula_stage::has_inline_form(w)
-                && core.contains(|c: char| c.is_ascii_digit());
-            match entry(core).filter(|_| digit) {
-                Some(p) => format!("{lead}[{core}](/{p}/){trail}"),
-                None => w.to_string(),
-            }
-        })
-        .collect();
-    let refs: Vec<&str> = words.iter().map(String::as_str).collect();
-    spoken::spoken(&refs, front_end.language())
-}
-
 /// The text as the narrator of `front_end` reads it: the words of the spoken step, then, in
-/// English, each word of the tables in the inline form. A word that has the inline form
-/// already (a `pronounce` word of a `say`, whose phonemes can have spaces) stays as it is.
+/// English, each word of the tables in the inline form. An English word of the tables with a digit
+/// in it (`ipv4`) gets its inline form first, so the step does not read its digit. A word that has
+/// the inline form already (a `pronounce` word of a `say`, whose phonemes can have spaces) stays as
+/// it is.
 pub(crate) fn say(text: &str, front_end: FrontEnd) -> String {
-    // The inline form has square brackets: a square bracket of the text would take a part
-    // of the text into the inline form. So a changed text has round brackets.
-    let words: Vec<String> = aula_stage::words(text)
-        .into_iter()
-        .map(|w| {
-            if aula_stage::has_inline_form(w) {
-                w.to_string()
-            } else {
-                w.replace('[', "(").replace(']', ")")
-            }
-        })
-        .collect();
-    let said: Vec<String> = step(&words, front_end)
-        .into_iter()
-        .filter(|w| !w.is_empty())
-        .map(|w| {
-            if aula_stage::has_inline_form(&w) || front_end != FrontEnd::British {
-                w
-            } else {
-                w.split_whitespace().map(hyphens).collect::<Vec<_>>().join(" ")
-            }
-        })
-        .collect();
-    if said == words {
-        return text.to_string();
-    }
-    said.join(" ")
+    let english = front_end == FrontEnd::British;
+    let with_digit = |w: &str| {
+        let (lead, core, trail) = marks(w);
+        let digit = english && core.contains(|c: char| c.is_ascii_digit());
+        match entry(core).filter(|_| digit) {
+            Some(p) => format!("{lead}[{core}](/{p}/){trail}"),
+            None => w.to_string(),
+        }
+    };
+    let in_tables = |w: &str| {
+        if english {
+            w.split_whitespace().map(hyphens).collect::<Vec<_>>().join(" ")
+        } else {
+            w.to_string()
+        }
+    };
+    spoken::say_text(text, &aula_stage::words(text), front_end.language(), with_digit, in_tables)
 }
 
 /// `text` with each inline form `[word](/phonemes/)` replaced by its word.

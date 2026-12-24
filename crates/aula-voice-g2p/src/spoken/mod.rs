@@ -49,6 +49,39 @@ pub fn spoken(words: &[&str], language: Language) -> Vec<String> {
     }
 }
 
+/// `text` as the G2P of `language` reads it: `words`, its written words, after the spoken step.
+/// `before` and `after` are the lexicon of the caller: they change each word before the step and
+/// what the step gives for it. A word in the inline form does not go through them.
+pub fn say_text(
+    text: &str,
+    words: &[&str],
+    language: Language,
+    before: impl Fn(&str) -> String,
+    after: impl Fn(&str) -> String,
+) -> String {
+    // The inline form has square brackets: a square bracket of the text would take a part
+    // of the text into the inline form. So a changed text has round brackets.
+    let words: Vec<String> =
+        words
+            .iter()
+            .map(|w| {
+                if has_inline_form(w) {
+                    w.to_string()
+                } else {
+                    w.replace('[', "(").replace(']', ")")
+                }
+            })
+            .collect();
+    let given: Vec<String> =
+        words.iter().map(|w| if has_inline_form(w) { w.clone() } else { before(w) }).collect();
+    let said: Vec<String> = spoken(&given.iter().map(String::as_str).collect::<Vec<_>>(), language)
+        .into_iter()
+        .filter(|w| !w.is_empty())
+        .map(|w| if has_inline_form(&w) { w } else { after(&w) })
+        .collect();
+    if said == words { text.to_string() } else { said.join(" ") }
+}
+
 /// A unit after a number: its symbol, its words for one and for more, the gender of its noun, and
 /// true when it is said as words alone too. A unit that can be another word alone (`s`, `min`,
 /// `%`, `h`) is said as words only after a number.

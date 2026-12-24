@@ -15,6 +15,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 // The suite `rust` runs every crate's parallel suite and aula-bench's serial
 // alloc-peak target (`tests/alloc_peak.rs`, harness = false; #616). Do not move peak
 // asserts into unit tests.
+// All the suites have the target of the aula program, so that they compile each crate one time.
 const all: {
   id: string;
   name: string;
@@ -35,6 +36,7 @@ const all: {
       "--workspace",
       ...["aula-build", "aula-cli", "aula-cloud-build", "aula-cloud-server"].flatMap((crate) => ["--exclude", crate]),
       "--locked",
+      ...TARGET_ARGS,
     ],
     cwd: root,
   },
@@ -51,7 +53,7 @@ const all: {
     id: "cloud-build",
     name: "Build runner and cloud server",
     command: "cargo",
-    args: ["test", "-p", "aula-cloud-build", "-p", "aula-cloud-server", "--locked"],
+    args: ["test", "-p", "aula-cloud-build", "-p", "aula-cloud-server", "--locked", ...TARGET_ARGS],
     cwd: root,
   },
   {

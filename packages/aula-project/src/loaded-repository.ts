@@ -31,7 +31,7 @@ import {
   type RunStorageCapability,
 } from "aula-engine";
 import { withProjectFonts } from "@beff/aula";
-import { ENTRY_HINT, type Tree, type RepositoryBundle } from "./bundle.ts";
+import { dirname, ENTRY_HINT, type RepositoryTree, type Tree, type RepositoryBundle } from "./bundle.ts";
 
 import type { Pauses, PlayerTheme } from "./video-types.ts";
 import { Parsers } from "./parsers.ts";
@@ -202,7 +202,7 @@ export const REPOSITORY_ENTRY = "aula-entry.ts";
  * and `loadBuiltVideos` applies the theme under the entry's parts. The synthetic entry stands
  * at the root of the tree. It reads each `default` from the namespace of its module: a module with no
  * default export gives undefined, which `entryVideos` reports. */
-export function declaredEntryTree(tree: Tree, declared: DeclaredModules): Tree {
+export function declaredEntryTree(tree: Tree, declared: DeclaredModules): RepositoryTree {
   const { entryWritten, themeWritten, ...rest } = declared;
   const text = [
     `import * as theme from ${JSON.stringify(`./${declared.themePath}`)};`,
@@ -212,7 +212,10 @@ export function declaredEntryTree(tree: Tree, declared: DeclaredModules): Tree {
     `export const __aulaTheme = theme.default;`,
     "",
   ].join("\n");
-  return { ...tree, read: (file: string) => (file === REPOSITORY_ENTRY ? Promise.resolve(text) : tree.read(file)) };
+  return {
+    folder: dirname(declared.file),
+    read: (file) => (file === REPOSITORY_ENTRY ? Promise.resolve(text) : tree.read(file)),
+  };
 }
 
 /** The theme part of a theme module's default export (#1433), validated as a part of a theme.

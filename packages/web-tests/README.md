@@ -2,13 +2,13 @@
 
 Playwright tests of aula's web player in Chromium, Firefox and WebKit (the engine of Safari), on the fixtures of this repository.
 
-It is a separate package because these tests need a browser and a running server. CI runs them in their own jobs, one for each browser, apart from the unit tests.
+It is a separate package because these tests need a browser and a running server. CI runs them in their own jobs, apart from the unit tests.
 
 Each Playwright project is a group of tests in one browser: `<group>-<browser>`, for example `site-webkit`. Run all the tests in one browser with `pnpm test:web --project '*-firefox'`.
 
 `groups.ts` lists the groups: their spec files, their browsers and the workspace packages that each group tests. Firefox and WebKit run only the files where the browser engine changes the result (`BROWSERS_OF`); every other file runs only in Chromium.
 
-On a pull request, CI runs only the groups that the change can affect (`packages/dev-scripts/ci-jobs.ts`): a group runs when a change reaches one of its packages, or a package that they use. On main, all the groups run: Chromium in 2 shards of groups (`CHROMIUM_SHARDS`), Firefox and WebKit in 1 job each. A browser with no selected group has no job. The group `cloud` runs in the job `cloud`, which builds the Docker image of the server.
+On a pull request, CI runs only the groups that the change can affect (`packages/dev-scripts/ci-jobs.ts`): a group runs when a change reaches one of its packages, or a package that they use. On main, all the groups run, in 2 jobs (`WEB_SHARDS`): one also has Firefox, and the other one WebKit. A job with no selected group does not run. The group `cloud` and two more groups of Chromium run in the job `cloud` (`CLOUD_JOB`), which builds the Docker image of the server.
 
 The tests build their sites with `target/aula`: run `pnpm build:aula` first.
 
@@ -34,7 +34,7 @@ pnpm --filter web-tests exec playwright test --project=cloud-chromium
 | `packages/dev-scripts/test/golden-frames.test.ts` | The export's frames, exactly.                                                                                 |
 | `tests/golden.spec.ts`                         | The player's canvas with the baseline of each browser, exactly, and with the export within a small tolerance. |
 
-A failure writes the actual picture, the expected one and a diff. CI keeps them as artifacts (`golden-frames-export`, `web-results-<browser>-<shard>`). Look at them before you update.
+A failure writes the actual picture, the expected one and a diff. CI keeps them as artifacts (`golden-frames-export`, `web-results-<shard>`). Look at them before you update.
 
 To update after an intended change:
 

@@ -833,52 +833,68 @@ const playAfterTheBackground = async (mode: FakeAudio["mode"]): Promise<void> =>
   await expect(main).toHaveAttribute("data-playback", "paused");
 };
 
-test("after a pause and the background, play starts the sound again (resume() pending while interrupted)", async () => {
-  await playAfterTheBackground("pending");
-});
+test(
+  "after a pause and the background, play starts the sound again (resume() pending while interrupted)",
+  { tag: "@safari" },
+  async () => {
+    await playAfterTheBackground("pending");
+  },
+);
 
-test("after a pause and the background, play starts the sound again (resume() rejected while interrupted)", async () => {
-  await playAfterTheBackground("reject");
-});
+test(
+  "after a pause and the background, play starts the sound again (resume() rejected while interrupted)",
+  { tag: "@safari" },
+  async () => {
+    await playAfterTheBackground("reject");
+  },
+);
 
-test("after a pause and the background, play starts the sound again (the end of the interruption sends no event)", async () => {
-  await playAfterTheBackground("silent");
-});
+test(
+  "after a pause and the background, play starts the sound again (the end of the interruption sends no event)",
+  { tag: "@safari" },
+  async () => {
+    await playAfterTheBackground("silent");
+  },
+);
 
-test("while playing, after the background, playback continues when the interruption ends (no click)", async () => {
-  await page.evaluate(() => {
-    window.fakeAudio.mode = "pending";
-    window.fakeAudio.resumesWhileInterrupted = 0;
-  });
-  await playFromTheStart();
-  const main = page.locator("main");
-  const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
-  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
-  // Tab away while it plays: the system interrupts the audio. No pause click.
-  await page.evaluate(() => window.fakeAudio.hide());
-  // The page sees the interruption at its next frame, and holds: the position of the frame after it
-  // is the position until the interruption ends.
-  await page.evaluate(
-    () =>
-      new Promise((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(resolve));
-      }),
-  );
-  const at = await position();
-  await page.evaluate(() => {
-    window.fakeAudio.show();
-  });
-  await expect(main).toHaveAttribute("data-playback", "playing");
-  // The player asked to resume while interrupted, and the position stays until the clock runs.
-  expect(await page.evaluate(() => window.fakeAudio.resumesWhileInterrupted)).toBeGreaterThan(0);
-  expect(await position()).toBe(at);
-  await page.evaluate(() => {
-    window.fakeAudio.end();
-  });
-  await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(at + 1);
-  await expect(page.getByRole("alert")).toBeHidden();
-});
+test(
+  "while playing, after the background, playback continues when the interruption ends (no click)",
+  { tag: "@safari" },
+  async () => {
+    await page.evaluate(() => {
+      window.fakeAudio.mode = "pending";
+      window.fakeAudio.resumesWhileInterrupted = 0;
+    });
+    await playFromTheStart();
+    const main = page.locator("main");
+    const position = () => page.getByRole("slider", { name: "Seek" }).inputValue().then(Number);
+    await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+    await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(1);
+    // Tab away while it plays: the system interrupts the audio. No pause click.
+    await page.evaluate(() => window.fakeAudio.hide());
+    // The page sees the interruption at its next frame, and holds: the position of the frame after it
+    // is the position until the interruption ends.
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(resolve));
+        }),
+    );
+    const at = await position();
+    await page.evaluate(() => {
+      window.fakeAudio.show();
+    });
+    await expect(main).toHaveAttribute("data-playback", "playing");
+    // The player asked to resume while interrupted, and the position stays until the clock runs.
+    expect(await page.evaluate(() => window.fakeAudio.resumesWhileInterrupted)).toBeGreaterThan(0);
+    expect(await position()).toBe(at);
+    await page.evaluate(() => {
+      window.fakeAudio.end();
+    });
+    await expect.poll(position, { timeout: 10_000 }).toBeGreaterThan(at + 1);
+    await expect(page.getByRole("alert")).toBeHidden();
+  },
+);
 
 test("an error in the narrator worker stops the app with the error screen", async () => {
   failure = "the GPU device was lost";
@@ -916,25 +932,29 @@ test("a sound that does not start stops the app with the error screen", async ()
   await expect(page.locator("main")).toHaveCount(0);
 });
 
-test("a page opened with a src parameter downloads nothing from it and shows the site", async () => {
-  // aula once opened the zip at the URL of a `src` parameter (#905): the page now does not read it.
-  const asked: string[] = [];
-  const listen = (request: Request): void => {
-    // The path of the request: the page's own URL has the zip's URL only in its query.
-    if (new URL(request.url()).pathname.includes("linked")) asked.push(request.url());
-  };
-  page.on("request", listen);
-  await page.goto("/a-long-music-video/?src=linked/equity-formula.zip");
-  await expectListed();
-  await page.goBack();
-  await expect(page.locator(".video-title")).toHaveText("A Long Music Video");
-  // The first video builds: its title card shows.
-  await expect(picture()).toHaveCount(1, { timeout: 60_000 });
-  page.off("request", listen);
-  expect(asked).toEqual([]);
-  await expect(page.locator("nav button", { hasText: "Open the video from" })).toHaveCount(0);
-  await expect(page.getByRole("alert")).toBeHidden();
-});
+test(
+  "a page opened with a src parameter downloads nothing from it and shows the site",
+  { tag: "@chromium" },
+  async () => {
+    // aula once opened the zip at the URL of a `src` parameter (#905): the page now does not read it.
+    const asked: string[] = [];
+    const listen = (request: Request): void => {
+      // The path of the request: the page's own URL has the zip's URL only in its query.
+      if (new URL(request.url()).pathname.includes("linked")) asked.push(request.url());
+    };
+    page.on("request", listen);
+    await page.goto("/a-long-music-video/?src=linked/equity-formula.zip");
+    await expectListed();
+    await page.goBack();
+    await expect(page.locator(".video-title")).toHaveText("A Long Music Video");
+    // The first video builds: its title card shows.
+    await expect(picture()).toHaveCount(1, { timeout: 60_000 });
+    page.off("request", listen);
+    expect(asked).toEqual([]);
+    await expect(page.locator("nav button", { hasText: "Open the video from" })).toHaveCount(0);
+    await expect(page.getByRole("alert")).toBeHidden();
+  },
+);
 
 // After a deploy, a browser can have an old index.html in its cache (GitHub Pages lets it keep a
 // file for 10 minutes), which names the files of the old build (#504). The inline script of the
@@ -1140,7 +1160,7 @@ test("one held load: the splash paints before any script, the voice downloads fr
 });
 
 test("the Markdown button of the view switch shows the Markdown of the video, made in the browser, in the article at 360px", async () => {
-  // The shared page already shows the first video, chosen and paused: only the width changes.
+  await page.goto("/a-long-music-video/");
   await page.setViewportSize({ width: 360, height: 640 });
   const markdown = views(page).getByRole("tab", { name: "Markdown" });
   await expect(markdown).toBeVisible({ timeout: 60_000 });

@@ -3,12 +3,16 @@
   "private": true,
   "type": "module",
   "description": "The fixtures and test fixtures of aula: index.ts lists every video.",
+  "exports": {
+    "./bank-funding-and-solvency": "./bank-funding-and-solvency/index.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
     "@beff/aula-method": "workspace:*",
     "@beff/aula": "workspace:*",
-    "aula-engine": "workspace:*"
+    "aula-engine": "workspace:*",
+    "example-kit": "workspace:*"
   }
 }

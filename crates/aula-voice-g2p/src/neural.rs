@@ -25,7 +25,7 @@ use aula_kernels::transformer::{
 use aula_kernels::{Arena, decode_f16_le, decode_f32_le, pack, safetensors};
 use fancy_regex::Regex;
 
-use crate::spoken::{FINAL, Language, inline_form, is_number_sign};
+use crate::spoken::{FINAL, Language, inline_form, is_number_sign, say_text};
 
 /// The output "nothing"; the input "a character that the model does not know".
 const BLANK: usize = 0;
@@ -125,6 +125,67 @@ fn sentences(text: &str) -> Vec<&str> {
     }
     out.push(&text[start..]);
     out
+}
+
+/// The phonemes that the text gives for a word: its characters `[first, last)`, and the phonemes.
+type Given = (usize, usize, String);
+
+/// The sentences of `text`, as the model reads them: the characters of each one, and its words with
+/// given phonemes.
+fn cut(text: &str, language: Language) -> Vec<(Vec<char>, Vec<Given>)> {
+    // The given words between marks, which stay on their word when the text changes around it.
+    let mut marked = String::with_capacity(text.len());
+    let mut given = Vec::new();
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        if let Some((word, phonemes, length)) = inline_form(rest) {
+            marked.extend([OPEN].into_iter().chain(word.chars()).chain([CLOSE]));
+            given.push(phonemes.to_string());
+            rest = &rest[length..];
+        } else {
+            if c != OPEN && c != CLOSE {
+                marked.push(c);
+            }
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    let mut given = given.into_iter();
+    let mut text = clean(&marked);
+    if language == Language::English {
+        text = titles(&text);
+    }
+    let cut = sentences(&text).into_iter().map(|sentence| {
+        let mut chars = Vec::with_capacity(sentence.len());
+        let mut places = Vec::new();
+        let mut start = 0;
+        for c in sentence.chars() {
+            match c {
+                OPEN => start = chars.len(),
+                CLOSE => places.push((start, chars.len(), given.next().unwrap_or_default())),
+                c => chars.push(c),
+            }
+        }
+        (chars, places)
+    });
+    cut.filter(|(chars, _)| !chars.is_empty()).collect()
+}
+
+/// True when `text` has a letter or a digit. The model does not read a text that has only marks: it can
+/// give a sound for it.
+pub fn has_words(text: &str) -> bool {
+    text.contains(char::is_alphanumeric)
+}
+
+/// The texts that the model of `language` gets for the narration text `text`, with no lexicon: the
+/// spoken step, the marks and the cut into sentences. The training of aula-voice reads its texts
+/// here, so it has the same texts as the narrator.
+pub fn inputs(text: &str, language: Language) -> Vec<String> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let said = say_text(text, &words, language, str::to_string, str::to_string);
+    if !has_words(&said) {
+        return Vec::new();
+    }
+    cut(&said, language).into_iter().map(|(chars, _)| chars.into_iter().collect()).collect()
 }
 
 /// A word with a choice of phonemes: its characters, and the pronunciations that it can have.
@@ -281,9 +342,6 @@ pub struct NeuralG2p {
     kept: HashMap<(Vec<char>, Vec<Given>), Reading>,
 }
 
-/// The phonemes that the text gives for a word: its characters `[first, last)`, and the phonemes.
-type Given = (usize, usize, String);
-
 impl NeuralG2p {
     /// The G2P of `language` from its model file (`g2p.safetensors` of aula-voice): its weights and
     /// the words of its training, and its sizes, its characters, its symbols and its list of
@@ -401,40 +459,8 @@ impl NeuralG2p {
     /// The phonemes of `text`, and its words whose phonemes can be wrong. A word in the inline form
     /// `[word](/phonemes/)` has its phonemes.
     pub fn read(&mut self, text: &str) -> Result<Reading, String> {
-        // The given words between marks, which stay on their word when the text changes around it.
-        let mut marked = String::with_capacity(text.len());
-        let mut given = Vec::new();
-        let mut rest = text;
-        while let Some(c) = rest.chars().next() {
-            if let Some((word, phonemes, length)) = inline_form(rest) {
-                marked.extend([OPEN].into_iter().chain(word.chars()).chain([CLOSE]));
-                given.push(phonemes.to_string());
-                rest = &rest[length..];
-            } else {
-                if c != OPEN && c != CLOSE {
-                    marked.push(c);
-                }
-                rest = &rest[c.len_utf8()..];
-            }
-        }
-        let mut given = given.into_iter();
         let mut out = Reading::default();
-        let mut text = clean(&marked);
-        if self.language == Language::English {
-            text = titles(&text);
-        }
-        for sentence in sentences(&text) {
-            let mut chars = Vec::with_capacity(sentence.len());
-            let mut places = Vec::new();
-            let mut start = 0;
-            for c in sentence.chars() {
-                match c {
-                    OPEN => start = chars.len(),
-                    CLOSE => places.push((start, chars.len(), given.next().unwrap_or_default())),
-                    c => chars.push(c),
-                }
-            }
-            let key = (chars, places);
+        for key in cut(text, self.language) {
             let reading = if let Some(kept) = self.kept.get(&key) {
                 kept.clone()
             } else {

@@ -1,5 +1,5 @@
 import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
-import { kit } from "../../examples/example-kit/index.ts";
+import { kit } from "example-kit";
 
 export default AulaChapter({
   id: "a-bank-in-two-columns",
