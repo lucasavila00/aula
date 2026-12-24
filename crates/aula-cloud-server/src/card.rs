@@ -8,7 +8,7 @@
 use aula_cloud_contract::{
     Base, Card, CardDraft, DraftState, Shown, TopBarDraft, VideoSentence, Watched,
 };
-use aula_contract::{CONTRACT, LiteStart, PLAYER_FOLDER};
+use aula_contract::{LiteStart, PLAYER_FOLDER};
 use aula_git_server::CommitId;
 use serde_json::Value;
 use url::Url;
@@ -107,7 +107,7 @@ pub async fn watch(
     let player = format!("{origin}/{PLAYER_FOLDER}{}/{player}", site.aula);
     let (site, page) = (card_url(server, person.sign_in, &id, "")?, video.page.clone());
     let text = format!("{site}{page}\n{player}");
-    let start = LiteStart { contract: CONTRACT, site, video: video.id.clone(), page, comment };
+    let start = LiteStart { site, video: video.id.clone(), page, comment };
     Ok(Ok(Told { text, data: serde_json::to_value(Watched::Ready { player, start, sentences })? }))
 }
 

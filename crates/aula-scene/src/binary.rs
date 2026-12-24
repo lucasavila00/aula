@@ -5,7 +5,7 @@
 //!
 //! | Section | Record |
 //! | --- | --- |
-//! | header | 30 `u32`: the magic `AULS`, [`FORMAT`], the width, height and frames, the background (3 `f32`), the counts of layers, camera keys, pictures, keys, words, bytes, segments, clocks, outlines, index words and rate tables, then the offset of each section |
+//! | header | 29 `u32`: the magic `AULS`, the width, height and frames, the background (3 `f32`), the counts of layers, camera keys, pictures, keys, words, bytes, segments, clocks, outlines, index words and rate tables, then the offset of each section |
 //! | layers | 6 `u32` each: `start`, `stop`, the flags ([`CHROME`], [`NOTICE`], [`PICTURE`]), the cap and join (`cap + (join << 8)`) or the picture, the first segment and the number of segments |
 //! | camera | 8 `f64` each: the frame, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
 //! | pictures | 6 `u32` each: the kind ([`PictureKind`]), the width, the height, the offset and the length of the file in the bytes section, and 0 |
@@ -47,12 +47,8 @@ use crate::scene::{
 };
 use aula_mobject::declare::Window;
 
-/// The version of the binary form. The reader takes only this version: the engine and the
-/// sampler of one build agree.
-pub const FORMAT: u32 = 4;
-
 const MAGIC: u32 = u32::from_le_bytes(*b"AULS");
-const HEADER_WORDS: usize = 30;
+const HEADER_WORDS: usize = 29;
 const HEADER: usize = HEADER_WORDS * 4;
 const LAYER: usize = 6 * 4;
 /// The tracks of a `raw` segment.
@@ -490,7 +486,6 @@ pub(crate) fn bytes_of<'a>(
     }
     let header = [
         MAGIC,
-        FORMAT,
         head.width,
         head.height,
         head.frames,
@@ -650,37 +645,27 @@ fn f64_at(bytes: &[u8], at: usize) -> f64 {
 
 /// The places in the header of the offsets of the sections.
 mod at {
-    pub(super) const LAYERS: usize = 19;
-    pub(super) const CAMERA: usize = 20;
-    pub(super) const PICTURES: usize = 21;
-    pub(super) const KEYS: usize = 22;
-    pub(super) const WORDS: usize = 23;
-    pub(super) const BYTES: usize = 24;
-    pub(super) const SEGMENTS: usize = 25;
-    pub(super) const CLOCKS: usize = 26;
-    pub(super) const OUTLINES: usize = 27;
-    pub(super) const INDEX: usize = 28;
-    pub(super) const RATES: usize = 29;
+    pub(super) const LAYERS: usize = 18;
+    pub(super) const CAMERA: usize = 19;
+    pub(super) const PICTURES: usize = 20;
+    pub(super) const KEYS: usize = 21;
+    pub(super) const WORDS: usize = 22;
+    pub(super) const BYTES: usize = 23;
+    pub(super) const SEGMENTS: usize = 24;
+    pub(super) const CLOCKS: usize = 25;
+    pub(super) const OUTLINES: usize = 26;
+    pub(super) const INDEX: usize = 27;
+    pub(super) const RATES: usize = 28;
 }
 
 impl<'a> SceneView<'a> {
     /// A view of `bytes`, or why it is not a scene of this build.
     pub fn new(bytes: &'a [u8]) -> Result<SceneView<'a>, String> {
-        if bytes.len() < 8 {
+        if bytes.len() < HEADER {
             return Err("the scene is shorter than its header".into());
         }
         if u32_at(bytes, 0) != MAGIC {
             return Err("the bytes are not an aula scene".into());
-        }
-        let format = u32_at(bytes, 4);
-        if format != FORMAT {
-            return Err(format!(
-                "the scene has format {format}, and this build reads format {FORMAT}: build the \
-                 scene and the sampler from the same aula"
-            ));
-        }
-        if bytes.len() < HEADER {
-            return Err("the scene is shorter than its header".into());
         }
         let mut head = [0u32; HEADER_WORDS];
         for (k, h) in head.iter_mut().enumerate() {
@@ -688,17 +673,17 @@ impl<'a> SceneView<'a> {
         }
         let n = |k: usize| head[k] as usize;
         let sizes = [
-            n(8) * LAYER,
-            n(9) * CAMERA,
-            n(10) * PICTURE_SIZE,
-            n(11) * KEY,
-            n(12) * 4,
-            n(13),
-            n(14) * SEGMENT,
-            n(15) * CLOCK,
-            (n(16) + 1) * 4,
+            n(7) * LAYER,
+            n(8) * CAMERA,
+            n(9) * PICTURE_SIZE,
+            n(10) * KEY,
+            n(11) * 4,
+            n(12),
+            n(13) * SEGMENT,
+            n(14) * CLOCK,
+            (n(15) + 1) * 4,
+            n(16) * 4,
             n(17) * 4,
-            n(18) * 4,
         ];
         for (k, size) in sizes.iter().enumerate() {
             let at = head[at::LAYERS + k] as usize;
@@ -711,52 +696,52 @@ impl<'a> SceneView<'a> {
 
     /// The width of the frame in pixels.
     pub fn width(&self) -> u32 {
-        self.head[2]
+        self.head[1]
     }
 
     /// The height of the frame in pixels.
     pub fn height(&self) -> u32 {
-        self.head[3]
+        self.head[2]
     }
 
     /// Output frames: one more than the last.
     pub fn frames(&self) -> u32 {
-        self.head[4]
+        self.head[3]
     }
 
     /// The colour behind everything.
     pub fn background(&self) -> [f32; 3] {
-        [5, 6, 7].map(|k| f32::from_bits(self.head[k]))
+        [4, 5, 6].map(|k| f32::from_bits(self.head[k]))
     }
 
     /// The number of layers.
     pub fn layers(&self) -> usize {
-        self.head[8] as usize
+        self.head[7] as usize
     }
 
     /// The number of camera keys.
     pub fn camera_keys(&self) -> usize {
-        self.head[9] as usize
+        self.head[8] as usize
     }
 
     /// The number of pictures.
     pub fn pictures(&self) -> usize {
-        self.head[10] as usize
+        self.head[9] as usize
     }
 
     /// The number of words.
     pub fn words(&self) -> usize {
-        self.head[12] as usize
+        self.head[11] as usize
     }
 
     /// The number of outlines.
     pub fn outlines(&self) -> u32 {
-        self.head[16]
+        self.head[15]
     }
 
     /// The number of clocks.
     pub fn clocks(&self) -> usize {
-        self.head[15] as usize
+        self.head[14] as usize
     }
 
     /// Layer `i`, from the bottom.

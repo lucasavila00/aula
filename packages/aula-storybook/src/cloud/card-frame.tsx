@@ -2,8 +2,6 @@
 // of the one Tailwind build of the repository (#2156). A chat gives the card its width: the viewports "Card in a
 // chat" of the toolbar have a card of 320, 480 and 720 px.
 
-import { CONTRACT } from "aula-engine/contract";
-
 import type { Card } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { type CardActions, CARD_CLASS, cardView } from "../../../aula-cloud-client/src/card-view.ts";
 import { playerFile } from "../happy-path/data.ts";
@@ -54,7 +52,7 @@ export function CardFrame({
     const actions: CardActions = {
       open: () => undefined,
       listen: (_, heard) => {
-        heard({ contract: CONTRACT, type: "aula-narrator", narrator: NARRATOR });
+        heard({ type: "aula-narrator", narrator: NARRATOR });
         heard(pressedAt(second ?? PLAYING));
       },
       say: CHAT[chat ?? "refuses"],

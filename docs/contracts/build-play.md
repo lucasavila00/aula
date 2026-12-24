@@ -4,7 +4,7 @@ The host runs the CLI that the repository pins and serves the site it builds. Th
 
 The host must support the features the video needs. For example, it must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
 
-Each reader accepts only its own contract number (`CONTRACT`). The number is `1` until aula v1: before it, a format changes in place ([ADR 27](../adr/27-cloud-reset-before-v1.md)). The Rust types of [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs) define the data below. Each record is [serde JSON](README.md#the-rules). The TypeScript of aula comes from them.
+The metadata of a build has the contract number (`CONTRACT`), and a host accepts only its own number. The number is `1` until aula v1: before it, a format changes in place ([ADR 27](../adr/27-cloud-reset-before-v1.md)). What a player and its host exchange [has no number](#what-can-change). The Rust types of [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs) define the data below. Each record is [serde JSON](README.md#the-rules). The TypeScript of aula comes from them.
 
 ## Terms
 
@@ -184,6 +184,15 @@ On a site with a host, a video with one pre-narrator always plays with it, and t
 
 The player takes the name and the description of each voice from the catalogue of its site. Both players fetch the speech of the pre-narrators from `speechFolder` followed by the hash, even if the full player could run the same voice live. A site without a host has only live voices and uses the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
 
+### What can change
+
+A built video plays with the player that was built with it, and that player never changes. So from aula v1, this is the rule for `HostData`, `LiteStart`, `PlayerMessage` and `PageMessage`:
+
+- A field or a message can be added. A reader ignores a field and a message that it does not know.
+- No field and no message is removed or gets another meaning.
+
+The rule is also for [what the player needs of its page](#what-the-player-needs-of-its-page). The form of [the stored speech](#the-narration-step) never changes: its name does not say its form, and players of different versions share it.
+
 ### What the host serves
 
 | URL                                                       | What it gives                                                                                                    |
@@ -207,17 +216,28 @@ The host can add a start to the URL of the page of a video:
 
 The web app of aula-cloud makes this start from the `?at=` of a [video link](public-urls.md#video-links). [ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md) has the reason.
 
+### What the player needs of its page
+
+| Player | What it needs | Value |
+| --- | --- | --- |
+| Full | The headers of each page of the site and of each file of the player. Without them, the player shows an error in place of the video. | `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`, and a `Cross-Origin-Resource-Policy`: `cross-origin` for a page, because the web app shows it in a frame |
+| Full | The headers of the page of the web app around it | The same `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` |
+| Full | The `allow` of its frame | `cross-origin-isolated`, `autoplay`, `fullscreen` and `screen-wake-lock`, each with `*` |
+| Lite | Its page, from [the package](#the-player-on-npm) | The card makes each `src` and `href` absolute, from the URL of the page. It puts [`aula-lite`](#the-lite-start-data-the-aula-lite-element) first in the head. |
+| Lite | Its frame | `sandbox="allow-scripts"`, on a `blob:` document |
+| Lite | The files of the site, of the player and of the CDN, and the speech | `Access-Control-Allow-Origin: *`: the origin of the frame is opaque |
+
 ### The host data: `aula-host.json`
 
 The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's pre-narrators. The player requests each speech by the hash defined in [the narration step](#the-narration-step).
 
-The file is a [`HostData`](../../crates/aula-contract/src/lib.rs), serde JSON. The player refuses host data of another contract.
+The file is a [`HostData`](../../crates/aula-contract/src/lib.rs), serde JSON.
 
 A URL in the host data is absolute, or relative to the URL of `aula-host.json`.
 
 ### The lite start data: the `aula-lite` element
 
-The host supplies the lite player with a [`LiteStart`](../../crates/aula-contract/src/lib.rs), serde JSON, in `<script id="aula-lite" type="application/json">`. The player refuses start data of another contract.
+The host supplies the lite player with a [`LiteStart`](../../crates/aula-contract/src/lib.rs), serde JSON, in `<script id="aula-lite" type="application/json">`.
 
 ### The messages of a player in a frame
 
@@ -258,7 +278,7 @@ The frame runs the code of a video, so it can send any message. The receiver ign
 | -------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------- |
 | `event.source` | The window of the frame of the player. | The window of the frame of the player that it shows now. It never reads such a message as one of the chat. | Its parent window.                    |
 | `event.origin` | The origin of the URL of that frame.   | No check: the origin of the frame is opaque.                                                               | The `app` of the host data.           |
-| `event.data`   | A `PlayerMessage` of its own contract. | The same.                                                                                                  | A `PageMessage` of its own contract.  |
+| `event.data`   | A `PlayerMessage`. | The same.                                                                                                  | A `PageMessage`.  |
 
 #### What the receiver does
 
@@ -268,7 +288,7 @@ The frame runs the code of a video, so it can send any message. The receiver ign
 | `aula-comment`                   | It opens the dialog of a comment on that sentence, or of a new thread on the video of a draft. It ignores a sentence that is not in its own list of the sentences of the video. | It opens its text box for that sentence. It takes the words of the sentence from the answer of `watch`, never from the frame, and ignores a sentence that is not there. |
 | `aula-narrator` | It shows the times of that voice. For a voice that has no times, it shows the chapter. | The same. It also gives the voice to the agent with each time. |
 | `aula-paused` | Nothing. | It tells the agent the place, with the words from the answer of `watch`. It ignores a sentence that is not there. |
-| Another type or another contract | Nothing.                                                                                                                         | Nothing.                                                                                                                                                                                                 |
+| Another type | Nothing.                                                                                                                         | Nothing.                                                                                                                                                                                                 |
 
 For `aula-go`, the full player shows the video at the start of the sentence. If the video does not have the sentence, or the player does not have the video yet, it does not move.
 

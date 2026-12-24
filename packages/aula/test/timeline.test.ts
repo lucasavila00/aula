@@ -311,7 +311,7 @@ test("a lead below 0 or not a number is an error at its paragraph", async () => 
   }
 });
 
-test("paragraph with no argument, and with only its notes, is paragraph with the former defaults passed explicitly", async () => {
+test("paragraph with no argument, and with only its notes, is paragraph with the defaults passed explicitly", async () => {
   await using _run = await videoRun(await pageEngine());
   const omitted = await read(() => [paragraph(), say`A square.`]);
   const empty = await read(() => [paragraph({}), say`A square.`]);

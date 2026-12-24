@@ -6,4 +6,6 @@ The [build and play contract](../contracts/build-play.md) covers the exchanges b
 
 The contract is of aula, and a host follows it. Its records are Rust types in [`crates/aula-contract`](../../crates/aula-contract), the one source of both sides: `pnpm install` writes them as TypeScript, with their parsers, for the CLI and the player.
 
-Each [reader](../../packages/aula-engine/src/contract.ts) checks the contract number before interpreting the record. A mismatch fails with a diagnostic and a fix.
+The metadata of a build has a contract number. The [host](../../crates/aula-cloud-build/src/metadata.rs) checks it first: a mismatch fails the build with a diagnostic and a fix.
+
+What a player and its host exchange has no number. A built player cannot change, so a mismatch has no fix. The [rule for a change](../contracts/build-play.md#what-can-change) takes the place of the number.

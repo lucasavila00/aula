@@ -3,7 +3,7 @@
 //! (the network is a capability of the entry).
 
 use aula_diagnostic as d;
-use serde_json::Value;
+use serde::{Deserialize, Serialize};
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::CommandName;
@@ -17,29 +17,18 @@ fn failure(message: String) -> Diagnostic {
 }
 
 /// One kept check of the cache file: when the registry was asked and the version it gave.
+#[derive(Serialize, Deserialize)]
 struct Check {
+    /// In milliseconds since 1970.
     checked: f64,
     latest: String,
 }
 
-/// The cache file `file`, or nothing when it is missing or has the shape of another aula. A file
-/// that is not JSON is the error `read <file> failed: <error>`.
+/// The check in the cache file `file`, or nothing when it is missing or does not parse: the CLI
+/// then asks npm again.
 fn kept(file: &str) -> Result<Option<Check>, Diagnostic> {
-    let Some(bytes) = crate::files::read(file).map_err(failure)? else {
-        return Ok(None);
-    };
-    let value: Value = serde_json::from_slice(&bytes)
-        .map_err(|error| failure(format!("read {file} failed: {error}")))?;
-    let Some(map) = value.as_object() else {
-        return Ok(None);
-    };
-    let Some(checked) = map.get("checked").and_then(Value::as_f64) else {
-        return Ok(None);
-    };
-    let Some(latest) = map.get("latest").and_then(Value::as_str) else {
-        return Ok(None);
-    };
-    Ok(Some(Check { checked, latest: latest.to_string() }))
+    let bytes = crate::files::read(file).map_err(failure)?;
+    Ok(bytes.and_then(|bytes| serde_json::from_slice(&bytes).ok()))
 }
 
 /// `text` as three numbers (`0.33.0`), or none for a version of another form.
@@ -92,8 +81,7 @@ pub(crate) fn notice(
     )))
 }
 
-/// True when `file` is missing, has the shape of another aula, or was checked more than 24 hours
-/// before `now`.
+/// True when `file` is missing, does not parse, or was checked more than 24 hours before `now`.
 pub(crate) fn due(file: &str, now: f64) -> bool {
     match kept(file) {
         Ok(Some(check)) => now - check.checked >= CHECK_EVERY,
@@ -103,7 +91,7 @@ pub(crate) fn due(file: &str, now: f64) -> bool {
 
 /// Writes `file` with the check at `now` and the version `latest`, as JSON and a newline.
 pub(crate) fn keep_latest(file: &str, now: f64, latest: &str) -> Result<(), Diagnostic> {
-    let latest = serde_json::to_string(latest).map_err(|error| failure(error.to_string()))?;
-    let text = format!("{{\"checked\":{},\"latest\":{latest}}}\n", crate::js_number(now));
-    crate::files::write_atomic(file, text.as_bytes()).map_err(failure)
+    let check = Check { checked: now, latest: latest.to_owned() };
+    let text = serde_json::to_string(&check).map_err(|error| failure(error.to_string()))?;
+    crate::files::write_atomic(file, format!("{text}\n").as_bytes()).map_err(failure)
 }

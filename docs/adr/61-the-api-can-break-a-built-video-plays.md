@@ -1,0 +1,29 @@
+# ADR 61: The API can break after v1, but a built video always plays
+
+## Decision
+
+After aula v1, a release can still break the source of a video. It can never break a video that is already built.
+
+| What | After v1 |
+| --- | --- |
+| The API that a video is written with: the Manim API, `m`, the kits, `aula.json` | A release can change or remove any part of it |
+| The formats that one release writes and reads itself: the video bundle, the scene | A release can change them |
+| A built video | It plays as it is, with no new build and no work of an agent |
+
+## Why
+
+**The API must be able to change.** We will find bugs in it, and we correct them, also when a video needs the wrong behaviour. An agent writes the videos. When an agent upgrades a project to a new aula, it reads the errors of `aula check`, looks at the pictures and repairs the source in the same work. So a break costs little, and an API that keeps its old mistakes costs more.
+
+**A built video must not change.** Nobody works on it: a person only opens its link. An agent repairs source, but it cannot repair a compiled `.wasm`.
+
+## How a built video keeps playing
+
+- A built video plays with the player and the engine of the release that built it. An upgrade of aula in the project, or of the host, does not replace them.
+- The files that it loads never change and are never deleted: [the CDN files](38-asset-host.md) and [the files of a site](44-each-name-has-a-hash.md).
+- So after v1, what an old player exchanges with a newer host must continue to work: [the host data, the start and the messages](../contracts/build-play.md), and the [stored speech](59-speech-is-one-sentence.md).
+
+## Consequences
+
+- A project gets a new API only when someone upgrades its aula. Its new builds then use it, and its older builds stay as they are.
+- The changelog of a release says what breaks in the source, so that an agent can repair it.
+- Before v1, [ADR 27](27-cloud-reset-before-v1.md) applies: a reset of an install deletes its built videos too.

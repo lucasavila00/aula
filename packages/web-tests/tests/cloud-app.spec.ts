@@ -121,7 +121,6 @@ const mediaServer = (app: () => string, has: Has, speech: (hash: string) => Prom
     }
     if (path === "/aula-host.json") {
       const host: HostData = {
-        contract: 1,
         app: new URL(app()).origin,
         cdn: "/aula-cdn/",
         narration: {
@@ -246,7 +245,7 @@ async function appServer(app: App, pages: Record<string, Shown>, has: Has) {
 }
 
 /** The message of a player whose file did not load. */
-const FILE_MISSING = { contract: 1, type: "aula-file-missing", file: "a.js" };
+const FILE_MISSING = { type: "aula-file-missing", file: "a.js" };
 
 /** Counts the loads of the documents of `page` whose URL starts with `url()`. A redirect is one load. */
 function countLoads(page: Page, url: () => string): () => number {
@@ -488,7 +487,7 @@ test("the player in its frame has the mode of the web app: from the first paint,
 
   // The code of a video cannot change the mode: a message counts only from the page of the app.
   await frame().evaluate(() => {
-    window.postMessage({ contract: 1, type: "aula-mode", mode: "dark" }, "*");
+    window.postMessage({ type: "aula-mode", mode: "dark" }, "*");
   });
   expect(await modes(frame())).toEqual(["light", "dark", "light"]);
   await page.emulateMedia({ colorScheme: "dark" });
@@ -743,7 +742,7 @@ test("no action on the page of a video loads the player again", async ({ page })
   /** Presses the comment button of the player, and writes in the dialog `name` with the button `action`: first no
    * text. */
   const write = async (name: string, field: string, action: string): Promise<void> => {
-    await says({ contract: 1, type: "aula-comment", at });
+    await says({ type: "aula-comment", at });
     const dialog = page.getByRole("dialog", { name });
     await dialog.getByRole("textbox", { name: field }).fill(" ");
     await dialog.getByRole("button", { name: action }).click();
@@ -769,7 +768,7 @@ test("no action on the page of a video loads the player again", async ({ page })
   await expect(timed).toHaveAccessibleName(`Go to ${timeWith("phonon/zoey")}`);
   // The dialog of a new comment is beside the list, and its time changes too.
   const place = { chapterNumber: COMMENTED?.chapterNumber, number: COMMENTED?.number };
-  await says({ contract: 1, type: "aula-comment", at: place });
+  await says({ type: "aula-comment", at: place });
   const writing = page.getByRole("dialog", { name: "New comment" }).getByRole("group", { name: "Sentence" });
   for (const [narrator, text] of [
     ["aula/george", timeWith("aula/george")],
@@ -777,7 +776,7 @@ test("no action on the page of a video loads the player again", async ({ page })
     ["phonon/maeve", "Ch. 2"],
     ["phonon/zoey", timeWith("phonon/zoey")],
   ] as const) {
-    await says({ contract: 1, type: "aula-narrator", narrator });
+    await says({ type: "aula-narrator", narrator });
     await expect(timed).toHaveAccessibleName(`Go to ${text}`);
     await expect(writing.getByText(text, { exact: true })).toBeVisible();
   }
@@ -905,7 +904,7 @@ const watched = (media: string): Watched => {
   return {
     state: "ready",
     player: `${media}aula-npm/${lite}`,
-    start: { contract: 1, site: media, video: VIDEO, page: `${VIDEO}/`, comment: false },
+    start: { site: media, video: VIDEO, page: `${VIDEO}/`, comment: false },
     sentences: [],
   };
 };
@@ -995,8 +994,8 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
       .frameLocator("article iframe")
       .locator("html")
       .evaluate(() => {
-        parent.postMessage({ contract: 1, type: "aula-narrator", narrator: "aula/george" }, "*");
-        parent.postMessage({ contract: 1, type: "aula-comment", at: { chapterNumber: 1, number: 1 } }, "*");
+        parent.postMessage({ type: "aula-narrator", narrator: "aula/george" }, "*");
+        parent.postMessage({ type: "aula-comment", at: { chapterNumber: 1, number: 1 } }, "*");
       });
     await expect(card.getByRole("button", { name: "0:03, show the sentence" })).toBeVisible();
   };
@@ -1035,8 +1034,8 @@ test("the card: the text box is as high as the row, shows the sentence on a pres
     .frameLocator("article iframe")
     .locator("html")
     .evaluate(() => {
-      parent.postMessage({ contract: 1, type: "aula-narrator", narrator: "aula/george" }, "*");
-      parent.postMessage({ contract: 1, type: "aula-comment", at: { chapterNumber: 1, number: 1 } }, "*");
+      parent.postMessage({ type: "aula-narrator", narrator: "aula/george" }, "*");
+      parent.postMessage({ type: "aula-comment", at: { chapterNumber: 1, number: 1 } }, "*");
     });
   const text = card.getByRole("textbox", { name: "Comment" });
   await expect(text).toBeFocused();

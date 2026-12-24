@@ -11,7 +11,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 
 // Each video of a site is a bundle folder (`<video>/`: its manifest, `code/`, `media/`).
 // A server of the test serves the site of the fixtures with a change: the bundle of two-columns is
-// at another folder, or its manifest is of another format or another version of aula.
+// at another folder, or its manifest is of another version of aula.
 
 /** The video of the tests. */
 const VIDEO = "two-columns";
@@ -68,7 +68,6 @@ test("a copy of the bundle folder of a video at another depth plays, with the sa
 });
 
 for (const [change, message] of [
-  [{ format: 1 }, `the bundle of the video ${VIDEO} has the format 1, and this player reads the format 2`],
   [{ aula: "0.0.1" }, `aula 0.0.1 made the bundle of the video ${VIDEO}, and this player is aula`],
 ] as const) {
   test(`the player refuses a manifest with ${JSON.stringify(change)}`, async ({ page }) => {

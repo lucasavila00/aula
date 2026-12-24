@@ -18,7 +18,11 @@ fn main() {
     file.add::<PageMessage>();
     file.add::<AulaProgram>();
     file.add::<AulaPlayer>();
-    file.constant("CONTRACT", "The number of the contract that this source follows. A reader accepts only its own number.", &CONTRACT);
+    file.constant(
+        "CONTRACT",
+        "The number of the contract of a build. A host accepts only its own number.",
+        &CONTRACT,
+    );
     file.constant("HOST_FILE", "The file of the host data, at the root of a site.", &HOST_FILE);
     file.constant("PLAYER_FOLDER", "The folder of the player in a site.", &PLAYER_FOLDER);
     file.constant("SPEECH_FOLDER", "The folder of the speech in a site.", &SPEECH_FOLDER);

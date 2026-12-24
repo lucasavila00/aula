@@ -35,7 +35,7 @@ test("the Portuguese rules of the lexicon are said as words, then read by the G2
     ["∑ de tudo", "soma de tudo"],
     ["x ∈ A", "x pertence a A"],
     ["package.json", "package ponto json"],
-    [".ts", "ponto ts"],
+    [".ts", "ponto T S"],
     ["x²", "x ao quadrado"],
     ["10⁻³", "10 elevado a menos 3"],
     ["custa R$ 3,5 milhões", "custa 3,5 milhões de reais"],

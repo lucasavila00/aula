@@ -5,7 +5,6 @@
 // knows, and choose the voice whose times the page shows.
 
 import {
-  CONTRACT,
   type PageMessage,
   type PageMode,
   type PlayerMessage,
@@ -27,13 +26,12 @@ const send = (frame: HTMLIFrameElement, message: PageMessage): void =>
   frame.contentWindow?.postMessage(message, new URL(frame.src).origin);
 
 /** Tells the player in `frame` the mode of the page. */
-export const sendMode = (frame: HTMLIFrameElement, mode: PageMode): void =>
-  send(frame, { contract: CONTRACT, type: "aula-mode", mode });
+export const sendMode = (frame: HTMLIFrameElement, mode: PageMode): void => send(frame, { type: "aula-mode", mode });
 
 /** Moves the player of `document` to the sentence `at`. */
 export function goTo(document: Document, at: Sentence): void {
   const frame = playerFrame(document);
-  if (frame != null) send(frame, { contract: CONTRACT, type: "aula-go", at });
+  if (frame != null) send(frame, { type: "aula-go", at });
 }
 
 /** The message `event` of the player in `frame`: only one of the window of the frame, from the origin of
