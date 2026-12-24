@@ -702,7 +702,7 @@ async function previewThumbnail(
  * `runVoice` of `Site`. Its notice, and the notice of the video, are `run-notice`: the log prints the
  * notice of the voice when its licence needs one. The engine's `exportPlan` gives the files and
  * the ffmpeg arguments; the file has the notice in its `comment` and `copyright` tags. With
- * `hostUrl` (`--host-url`), the speech of each cue is the finished cue of the host, and the host
+ * `hostUrl` (`--host-url`), the speech is that of the host, and the host
  * keeps the video of each chapter by its hash: a chapter that it has is not drawn. */
 export async function exportVideo(
   capabilities: Capabilities<Draw | DrawCapability | FfmpegCapability | HttpCapability | SiteCapability>,

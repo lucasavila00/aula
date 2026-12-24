@@ -12,7 +12,9 @@
 // their gender, their description, the license of their model, their files and how an install of aula-cloud prepares them. It names each file
 // by its SHA-256 (`hosted("…")`); the manifest has the rest. The engine gives it through WIT
 // (`catalog` of the `site` interface); TypeScript has no copy.
-// Do not edit the Rust file. To add a file: add its row to the manifest, upload it
+// The script keeps the cache number of each voice that the Rust file has (`Voice::cache`, which a person
+// changes there by hand), and gives 1 to a new voice.
+// Do not edit the rest of the Rust file. To add a file: add its row to the manifest, upload it
 // (docs/adr/38-asset-host.md), and run this script.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -203,6 +205,12 @@ const model = (name: string, repo: string, doc: string): string =>
     .map((file) => `    ${pinned(row(file, repo))},`)
     .join("\n")}\n];`;
 
+const out = `${ROOT}/crates/aula-site/src/voices.rs`;
+/** The cache number of each voice of the Rust file. */
+const cacheNumbers = new Map(
+  Array.from(readFileSync(out, "utf8").matchAll(/ id: "([^"]+\/[^"]+)",[^}]*? cache: (\d+),/g), (m) => [m[1], m[2]]),
+);
+
 /** A row of `VOICES`, as Rust. */
 const voice = (fields: {
   id: string;
@@ -225,12 +233,12 @@ const voice = (fields: {
         license: ${JSON.stringify(fields.license)},
         files: ${fields.files},
         prepare: ${fields.prepare},
+        cache: ${cacheNumbers.get(fields.id) ?? "1"},
     },`;
 
-const out = `${ROOT}/crates/aula-site/src/voices.rs`;
 writeFileSync(
   out,
-  `// Written by packages/dev-scripts/phonon-voices.ts from the pinned catalogue. Do not edit.
+  `// Written by packages/dev-scripts/phonon-voices.ts from the pinned catalogue. Do not edit, except a cache number.
 //! The one registry of the narration languages and of the voices: the ids, the tags and the
 //! locales of the languages, the default voice of each language, the files of the Phonon models,
 //! and the facts and the files of each voice. The rules that read it are in

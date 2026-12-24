@@ -45,7 +45,7 @@ test("a shared value is made one time and copied to each worker that asks, never
     crashed: () => undefined,
     log: () => undefined,
   });
-  const task = { module: "cue", name: "speak" };
+  const task = { module: "speech", name: "speak" };
   // Two workers: one for the tasks with no affinity, one for the affinity. The workers never say
   // that they are ready: the tasks wait.
   const runs = [pool.run(task, 1, {}), pool.run(task, 2, { affinity: "build" })];
@@ -83,7 +83,7 @@ test("a shared value is made one time for the asks of two workers, also after it
     crashed: () => undefined,
     log: () => undefined,
   });
-  const task = { module: "cue", name: "speak" };
+  const task = { module: "speech", name: "speak" };
   const runs = [pool.run(task, 1, {}), pool.run(task, 2, { affinity: "build" })];
   const [first, second] = fakes;
   if (first == null || second == null) throw new Error("two workers");

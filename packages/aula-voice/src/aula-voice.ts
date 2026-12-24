@@ -1,20 +1,10 @@
 // The aula-voice narrator (https://github.com/lucasavila00/aula-voice): the British voice
 // UK_George of Ming-3.0-tts, distilled into a small model (about 8.5M parameters, v0.0.4-george,
 // head convnext-src) that gives a duration for each token, with one model for each narration
-// language. The engine speaks a cue in one call (`speakCue` and `timeCue` of `aula-voice-tts.ts`):
-// the G2P of the language, the token ids, the model, the word times from the frames of the
-// tokens, and the pace. This module has the raw files of each release and the clock of a cue. The
-// weight file of each aula voice is pinned in the registry of the engine (`Voice.files` of the
-// catalog).
-
-import type { KeptClock, KeptTiming as GeneratedTiming, NoSpeech } from "aula-engine";
-
-/** The clock of one cue with no audio, as the engine keeps it (`KeptClock`). */
-export type Timing = KeptClock;
-/** The clock of one cue, or `no-speech` when it has no phonemes or no spoken sound. */
-export type SpeechTiming = GeneratedTiming;
-/** Why the engine has no speech for a cue: no phonemes, or phonemes with no sound. */
-export type NoSpokenKind = NoSpeech;
+// language. The engine speaks a sentence in one call (`speakSentence` and `timeSentence` of its model):
+// the G2P of the language, the token ids, the model, and the word times from the frames of the
+// tokens. This module has the raw files of each release. The weight file of each aula voice is pinned in
+// the registry of the engine (`Voice.files` of the catalog).
 
 /** A file of a release of aula-voice: its name in the release, its size and its SHA-256. */
 export interface ModelFile {

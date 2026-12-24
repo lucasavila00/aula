@@ -1,11 +1,11 @@
 // The fake narrators of the tests take the place of the page's narrator on the port of the build.
 // The page starts the build as a task of its worker pool (aula-player's services.ts): the task's
-// argument has the port to the page's narrator, which runs each cue as a task on the pool. The init
+// argument has the port to the page's narrator, which runs each speech as a task on the pool. The init
 // script `narratorSwap` changes that argument: the build gets a port to `window.aulaNarrator` (a
 // fake that a second init script sets), and the page's narrator gets no request. So the workers
-// of the cues never start, and CI downloads no model. The build and the render are real.
+// of the speech never start, and CI downloads no model. The build and the render are real.
 //
-// The fake gets the port of the build (the requests `{ id, words }`, and it answers `speech` or
+// The fake gets the port of the build (the requests `NarratorRequest` of narrator/protocol.ts, and it answers `speech` or
 // `error`), and the page's own narrator port (`real`), which a
 // relay can use.
 //

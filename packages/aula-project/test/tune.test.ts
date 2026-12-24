@@ -8,14 +8,20 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/program";
 import type { EsbuildCapability } from "../src/bundler.ts";
 import { loadFixture } from "./bundled-repository.ts";
 import type { BuildState, Tuning, VoiceCapability } from "../src/video-types.ts";
-import { getEngine, type TexCapability, type AssetsCapability, type RunStorageCapability } from "aula-engine";
+import {
+  getEngine,
+  type TexCapability,
+  type AssetsCapability,
+  type RunStorageCapability,
+  type Sentence,
+  type SentenceSpeech,
+} from "aula-engine";
 import { videoBuild } from "../src/videos.ts";
 import { localProject } from "../src/loaded-repository.ts";
 import { listedOf } from "./listed.ts";
@@ -47,14 +53,14 @@ const capabilities = Capabilities.create<
   fs: { ...fs, existsSync, statSync, readFileSync, realpathSync },
 });
 
+/** The videos have no prepared voice. */
+const unread = () => Promise.reject(new Error("the voices are not prepared"));
+
 /** The fake narrator: 0.3 s of a constant for each word. */
-const speak = (words: readonly string[]): Speech => {
+const speak = ({ words }: Sentence): SentenceSpeech => {
   const each = Math.round(0.3 * RATE);
   return {
     samples: new Float32Array(each * words.length).fill(0.1),
-    sampleRate: RATE,
-    seconds: (each * words.length) / RATE,
-    sentences: undefined,
     words: Uint32Array.from({ length: words.length }, (_, i) => i * each),
   };
 };
@@ -62,7 +68,7 @@ const speak = (words: readonly string[]): Speech => {
 /** Fake stems: one loop of 1 s for each instrument, each a different constant. */
 const stems = trackOf("major-125").instruments.map((_, i) => new Int16Array(RATE).fill(1000 * (i + 1)));
 
-/** The build of fixtures/two-columns with music, and each cue that the narrator was asked for. */
+/** The build of fixtures/two-columns with music, and each sentence that the narrator was asked for. */
 async function build() {
   const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), "two-columns");
   const local = localProject(
@@ -70,16 +76,17 @@ async function build() {
     { ...loaded.project, music: { seed: "tune", track: "major-125" } },
     loaded.host,
   );
-  /** The pause between the sentences of each cue that the narrator was asked for. */
-  const asked: { sentencePause: number }[] = [];
+  /** The text of each sentence that the narrator was asked for. */
+  const asked: string[] = [];
   const built = videoBuild(
     Capabilities.create<AssetsCapability | RunStorageCapability | ClockCapability | TexCapability | VoiceCapability>({
       ...tested,
       clock: fakeClock(() => 0),
       voice: {
-        speak: (cue) => {
-          asked.push(cue);
-          return Promise.resolve(speak(cue.words));
+        read: unread,
+        speak: (sentence) => {
+          asked.push(sentence.plain);
+          return Promise.resolve(speak(sentence));
         },
         workers: () => 1,
       },
@@ -127,13 +134,10 @@ test("a new pause gives a narration with that pause, from the place that plays",
   const { local, asked, chapter, tune } = await build();
   expect(local.pauses).toEqual({ paragraphPauseSeconds: 2, sentencePauseSeconds: 1 });
   const before = await chapter();
-  expect(asked.every((cue) => cue.sentencePause === 1)).toBe(true);
+  expect(asked.length).toBeGreaterThan(0);
   asked.length = 0;
   tune({ pauses: { paragraphPauseSeconds: 0.5, sentencePauseSeconds: 0.25 }, mix: MIX });
   const after = await chapter();
-  // The narrator speaks each cue again with the new pause between its sentences.
-  expect(asked.length).toBeGreaterThan(0);
-  expect(asked.every((cue) => cue.sentencePause === 0.25)).toBe(true);
   // The pause after each paragraph is 1.5 s shorter; the other pauses (after the heading) stay.
   const shorter = gaps(before.cues).map((gap, i) => gap - (gaps(after.cues)[i] ?? 0));
   expect(shorter).toContain(1.5 * RATE);
@@ -141,6 +145,8 @@ test("a new pause gives a narration with that pause, from the place that plays",
   // The video's pauses again: the same narration as before.
   tune({ pauses: null, mix: MIX });
   expect((await chapter()).cues).toEqual(before.cues);
+  // The build puts the sentences that it has together again: nothing is spoken again.
+  expect(asked).toEqual([]);
 });
 
 test("a new mix gives other music; aula's mix again gives the same samples", { timeout: 60_000 }, async () => {

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-use aula_contract::MissingCue;
+use aula_contract::MissingSpeech;
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use tokio::io::AsyncReadExt as _;
@@ -66,7 +66,7 @@ pub async fn narrate(
     install: &Install,
     program: &Path,
     work: &Path,
-    missing: &[MissingCue],
+    missing: &[MissingSpeech],
     speech: &Url,
 ) -> Result<PathBuf, Failure> {
     let cache = cache(work);
@@ -76,7 +76,7 @@ pub async fn narrate(
     fs::create_dir(&folder)?;
     let list = folder.join("missing.json");
     fs::write(&list, serde_json::to_vec(missing).map_err(io::Error::from)?)?;
-    let out = folder.join("cues");
+    let out = folder.join("speech");
     let args = [
         "narrate".as_ref(),
         list.as_os_str(),
@@ -87,9 +87,9 @@ pub async fn narrate(
     let run = Run { program, folder: &folder, temp: &folder, cache: &cache, origin: speech };
     let failed = |error| Failure::of("aula narrate", error);
     run.aula(install, args).await.map_err(failed)?;
-    for MissingCue { hash, .. } in missing {
+    for MissingSpeech { hash, .. } in missing {
         if !fs::metadata(out.join(hash)).is_ok_and(|file| file.len() > 0) {
-            return Err(Failure::failed(format!("missing narration cue {hash}")));
+            return Err(Failure::failed(format!("missing speech {hash}")));
         }
     }
     Ok(out)
@@ -101,11 +101,14 @@ fn cache(work: &Path) -> PathBuf {
 }
 
 /// Checks each file of the asset cache (`<sha256>/<file>`) after a build. The code of a video can write
-/// there, and the server keeps the audio of a cue for all its projects.
+/// there, and the server keeps the speech of a sentence for all its projects: the speech and the times that a
+/// build left in the cache are deleted.
 fn check_cache(cache: &Path) -> Result<(), Failure> {
-    let times = cache.join("cues");
-    if times.exists() {
-        fs::remove_dir_all(times)?;
+    for kept in ["aula-speech", "aula-times"] {
+        let kept = cache.join(kept);
+        if kept.exists() {
+            fs::remove_dir_all(kept)?;
+        }
     }
     only_files(cache)?;
     for folder in fs::read_dir(cache)? {

@@ -4,8 +4,8 @@ Each language has a default aula voice in the [registry](../../crates/aula-site/
 
 ## Timing
 
-Give each voice one complete sentence per call. Splitting inside a sentence can change the reading. With one sentence per call, aula can apply the sentence pause and align the start of each sentence independently.
+Give each voice one complete sentence per call. Splitting inside a sentence can change the reading. [The stored unit of speech is the same sentence](59-speech-is-one-sentence.md): the engine adds the pauses later, so a pause cannot change a sound or the time of a word in its sentence.
 
 Use the durations of aula-voice to place each word. For a voice that gives only audio, [align its sound](../../packages/aula-voice/src/warped.ts) with the sound of the same sentence from aula-voice by dynamic time warping. Each sentence has its own anchors and normalization. A long pause or an alignment error in one sentence cannot move the words of the next. This costs a reference reading but needs no alignment model.
 
-The engine uses fixed settings and seeds. A speech server can return different samples on two calls. The host [keeps the samples and word times together](32-cloud-narration-made-once-kept-by-cue.md).
+The engine uses fixed settings and seeds. A speech server can return different samples on two calls. The host [keeps the samples and word times together](32-the-host-makes-the-speech-once.md).

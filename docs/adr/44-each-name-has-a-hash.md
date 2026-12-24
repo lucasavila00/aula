@@ -34,7 +34,7 @@ A file has a fixed name only if something outside aula must know the name.
 
 `aula-host.json` and the tokens of OAuth are `no-store`.
 
-`aula-cue/<hash>`, the speech of one cue, is the one exception. Its hash is of the text and the voice, because the player calculates the path before the speech exists. aula-cloud stores each path one time and never changes it ([ADR 46](46-cloud-server.md#a-file-never-changes)), so it is immutable.
+`aula-speech/<hash>`, the speech of one sentence, is the one exception. Its hash is of the text and the voice ([ADR 59](59-speech-is-one-sentence.md)), because the player calculates the path before the speech exists. aula-cloud stores each path one time and never changes it ([ADR 46](46-cloud-server.md#a-file-never-changes)), so it is immutable.
 
 ## Why
 

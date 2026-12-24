@@ -7,6 +7,8 @@ import path from "node:path";
 import * as consumers from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
+import { assetCache } from "aula-voice/program";
+
 import { copiedFixture } from "../copied-fixture.ts";
 import { AULA } from "../program.ts";
 
@@ -79,6 +81,16 @@ async function filesOf(folder: string): Promise<Map<string, Buffer>> {
     found.set(path.relative(folder, at), await fs.readFile(at));
   }
   return found;
+}
+
+/** Makes the asset cache `folder` with the files of the cache of this machine, and with no speech and no times. */
+export async function newCache(folder: string): Promise<string> {
+  const kept = assetCache(process.env, os.homedir());
+  await fs.mkdir(folder);
+  for (const name of await fs.readdir(kept))
+    if (name !== "aula-speech" && name !== "aula-times")
+      await fs.symlink(path.join(kept, name), path.join(folder, name));
+  return folder;
 }
 
 /** Runs `aula <args>` in `cwd` with `input` on its stdin. It writes its files in `out`, which is not there

@@ -5,7 +5,6 @@
 // It is an entry: it makes the bag of the run from what the host gives, and runs the
 // same code (program.ts). The bundler is the browser build of esbuild-wasm.
 
-import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
@@ -108,8 +107,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
   const http = hostHttp(host);
   const cache = assetCache(variables, home);
   /** The files of aula's packages, and their compiled modules. */
-  const own: Pick<Assets, "packaged" | "wasm"> = {
-    packaged: (url) => fs.readFile(new URL(url.href)),
+  const own: Pick<Assets, "wasm"> = {
     wasm: async (url) => WebAssembly.compile(await fs.readFile(new URL(url.href))),
   };
   const source = (url: string): string => {
@@ -118,7 +116,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
     return providedModule(name, Object.keys(provided[name] ?? fault(`aula provides no ${name}`, "report it")));
   };
   const getNarratorsMemoized = (): Narrators =>
-    once(capabilities, "narrators", () => keptNarrators(capabilities, cache, path.join(cache, "cues")));
+    once(capabilities, "narrators", () => keptNarrators(capabilities, cache));
 
   const capabilities: Capabilities<HostCapability> = Capabilities.create<HostCapability>({
     runStorage,

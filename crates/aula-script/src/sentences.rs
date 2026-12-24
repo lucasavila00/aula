@@ -85,20 +85,41 @@ pub fn sentence_ranges(starts: &[u32], count: usize) -> Result<Vec<(usize, usize
         .collect())
 }
 
-/// The text of each sentence of a cue, for a voice that reads text: its words that are not empty
-/// (a sign whose number has its words has no words of its own), with one space.
-pub fn sentence_texts(words: &[String], starts: &[u32]) -> Result<Vec<String>, String> {
-    let text = |(first, end): (usize, usize)| {
+/// What a voice reads for one sentence, and nothing else: no pause and no place.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sentence {
+    /// Its words with their readings, for a voice that reads phonemes.
+    pub words: Vec<String>,
+    /// Its text for a voice that reads text: its plain words that are not empty (a sign whose number has
+    /// its words has no words of its own), with one space.
+    pub plain: String,
+}
+
+/// The sentences of a cue: `words` are its words with their readings, `plain` the plain text of each word,
+/// and `starts` the first word of each sentence. An error when they do not fit. A cue with no words has
+/// none.
+pub fn cue_sentences(
+    words: &[String],
+    plain: &[String],
+    starts: &[u32],
+) -> Result<Vec<Sentence>, String> {
+    if words.len() != plain.len() {
+        return Err(format!("a cue of {} words has {} plain words", words.len(), plain.len()));
+    }
+    if words.is_empty() {
+        return Ok(vec![]);
+    }
+    let sentence = |(first, end): (usize, usize)| {
         let said: Vec<&str> =
-            words[first..end].iter().map(String::as_str).filter(|w| !w.is_empty()).collect();
-        said.join(" ")
+            plain[first..end].iter().map(String::as_str).filter(|w| !w.is_empty()).collect();
+        Sentence { words: words[first..end].to_vec(), plain: said.join(" ") }
     };
-    Ok(sentence_ranges(starts, words.len())?.into_iter().map(text).collect())
+    Ok(sentence_ranges(starts, words.len())?.into_iter().map(sentence).collect())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{ends_sentence, sentence_starts, sentence_texts};
+    use super::{cue_sentences, ends_sentence, sentence_starts};
 
     fn split(text: &str) -> Vec<usize> {
         sentence_starts(&text.split_whitespace().collect::<Vec<_>>())
@@ -146,10 +167,17 @@ mod tests {
     }
 
     #[test]
-    fn the_text_of_a_sentence_has_no_empty_words() {
-        let words = ["a", "", "b.", "c"].map(String::from);
-        assert_eq!(sentence_texts(&words, &[0, 3]).unwrap(), ["a b.", "c"]);
-        assert!(sentence_texts(&words, &[1]).is_err());
-        assert!(sentence_texts(&words, &[0, 4]).is_err());
+    fn a_cue_has_the_words_and_the_text_of_each_sentence() {
+        let [words, plain] = [["a", "[b](/bˈiː/)", "c.", "d"], ["a", "", "c.", "d"]]
+            .map(|list| list.map(String::from));
+        let sentences = cue_sentences(&words, &plain, &[0, 3]).unwrap();
+        let [first, second] = &sentences[..] else { panic!("{sentences:?}") };
+        assert_eq!((&first.words[..], &*first.plain), (&words[..3], "a c."));
+        assert_eq!((&second.words[..], &*second.plain), (&words[3..], "d"));
+        for starts in [&[1][..], &[0, 4], &[]] {
+            let error = cue_sentences(&words, &plain, starts).unwrap_err();
+            assert!(error.contains("do not fit a cue of 4 words"), "{error}");
+        }
+        assert!(cue_sentences(&words, &plain[..3], &[0]).is_err());
     }
 }

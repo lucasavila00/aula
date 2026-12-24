@@ -14,15 +14,15 @@ the server and the program is [`docs/contracts/build-play.md`](../../docs/contra
 | Function | What it gives |
 | --- | --- |
 | `build` | The site of a commit and its metadata, or why there is none |
-| `Site::cues` | Each narration cue that the site needs, with its hash |
-| `narrate` | The audio of the cues that the server does not have |
+| `Site::speech` | The speech of each sentence that the site needs, with its name |
+| `narrate` | The speech that the server does not have |
 
 ```rust
 use aula_cloud_build::{Commit, Install, build, narrate};
 let work = tempfile::tempdir()?;
 let report = build(&install, commit, work.path(), |step| println!("{}", step.name())).await;
 let site = report.result?;
-let missing: Vec<_> = site.cues()?.into_iter().filter(|cue| !stored(&cue.hash)).collect();
+let missing: Vec<_> = site.speech()?.into_iter().filter(|one| !stored(&one.hash)).collect();
 let speech = "http://127.0.0.1:9000".parse().expect("a URL");
 let folder = narrate(&install, &site, &missing, &speech).await.result?;
 ```

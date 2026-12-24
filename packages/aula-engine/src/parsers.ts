@@ -1,12 +1,12 @@
 // The validators of the data that crates/aula-contract and crates/aula-site declare (Beff, generated
 // from their types into generated/parsers by scripts/engine-build.ts).
 
-import type { HostData, LiteStart, MissingCue, PageMessage, PlayerMessage, Snapshot } from "./generated/contract.ts";
+import type { HostData, LiteStart, MissingSpeech, PageMessage, PlayerMessage, Snapshot } from "./generated/contract.ts";
 import type { BundleManifest, PageData } from "./generated/site.ts";
 import parse from "./generated/parsers/parser.js";
 
 export const Parsers = parse.buildParsers<{
-  MissingCues: ReadonlyArray<MissingCue>;
+  MissingSpeech: ReadonlyArray<MissingSpeech>;
   HostData: HostData;
   LiteStart: LiteStart;
   PlayerMessage: PlayerMessage;

@@ -10,8 +10,8 @@
 //! | Function | What it gives |
 //! | --- | --- |
 //! | `build` | The site of a commit and its metadata, or why there is none |
-//! | `Site::cues` | Each narration cue that the site needs, with its hash |
-//! | `narrate` | The audio of the cues that the server does not have |
+//! | `Site::speech` | The speech of each sentence that the site needs, with its name |
+//! | `narrate` | The speech that the server does not have |
 //!
 //! ```no_run
 //! use aula_cloud_build::{Commit, Install, build, narrate};
@@ -20,7 +20,7 @@
 //! let work = tempfile::tempdir()?;
 //! let report = build(&install, commit, work.path(), |step| println!("{}", step.name())).await;
 //! let site = report.result?;
-//! let missing: Vec<_> = site.cues()?.into_iter().filter(|cue| !stored(&cue.hash)).collect();
+//! let missing: Vec<_> = site.speech()?.into_iter().filter(|one| !stored(&one.hash)).collect();
 //! let speech = "http://127.0.0.1:9000".parse().expect("a URL");
 //! let folder = narrate(&install, &site, &missing, &speech).await.result?;
 //! # Ok(())
@@ -79,7 +79,7 @@ mod steps;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use aula_contract::{BuildBuilt, MissingCue};
+use aula_contract::{BuildBuilt, MissingSpeech};
 use reqwest::Client;
 use url::Url;
 
@@ -147,8 +147,8 @@ impl Site {
     /// # Errors
     ///
     /// The metadata has a cue of a video that is not there.
-    pub fn cues(&self) -> Result<Vec<MissingCue>, Failure> {
-        metadata::cues(&self.metadata)
+    pub fn speech(&self) -> Result<Vec<MissingSpeech>, Failure> {
+        metadata::speech(&self.metadata)
     }
 }
 
@@ -191,14 +191,14 @@ async fn site(
     Ok(Site { folder, metadata, program, work })
 }
 
-/// Makes the cues `missing` of `site` with the speech service at `speech`: the folder that has the audio of
+/// Makes the speech `missing` of `site` with the speech service at `speech`: the folder that has the audio of
 /// each one, in a file with the name of its hash. Call it one time for a site.
 ///
 /// The program asks `POST <speech>/speech?voice=<id>` for each sentence.
 pub async fn narrate(
     install: &Install,
     site: &Site,
-    missing: &[MissingCue],
+    missing: &[MissingSpeech],
     speech: &Url,
 ) -> Report<PathBuf> {
     let mut steps = Steps::new(|_| ());

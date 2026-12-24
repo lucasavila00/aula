@@ -1,4 +1,4 @@
-// The code that a test of the build host (crates/aula-build) runs in V8: the speech of one cue with
+// The code that a test of the build host (crates/aula-build) runs in V8: the speech of one sentence with
 // two voices. speech-fixture.ts bundles it and writes the files that it reads: the WebAssembly modules
 // and the data files by their name, and the files of the voices by their SHA-256.
 
@@ -15,7 +15,7 @@ import {
 } from "aula-engine";
 import { type PhononCapability, voiceNarrator } from "aula-voice";
 
-import { CUE, VOICES } from "./cue.ts";
+import { SENTENCE, VOICES } from "./cue.ts";
 
 /** The part of the WebAssembly API that this file uses. */
 declare const WebAssembly: { compile(bytes: Uint8Array): Promise<object> };
@@ -36,7 +36,6 @@ export async function run([from, to]: readonly string[], { fs }: Host): Promise<
   const capabilities = Capabilities.create<AssetsCapability | PhononCapability | RunStorageCapability | TexCapability>({
     runStorage,
     assets: {
-      packaged: async (url) => read(nameOf(url)),
       wasm: async (url) => WebAssembly.compile(read(nameOf(url))),
       hosted: async (file) => ({ _tag: "Right", right: read(file.sha256) }),
     },
@@ -50,10 +49,9 @@ export async function run([from, to]: readonly string[], { fs }: Host): Promise<
   await using _run = await videoRun(capabilities);
 
   for (const [name, voice] of Object.entries(VOICES)) {
-    const speech = await voiceNarrator(capabilities, voice, "en").speak(CUE.plain, CUE);
-    const words = speech.words ?? fault("the speech has no word times");
+    const speech = await voiceNarrator(capabilities, voice, "en").speak(SENTENCE);
     fs.writeFile(`${to}/${name}.f32`, new Uint8Array(speech.samples.buffer));
-    fs.writeFile(`${to}/${name}.u32`, new Uint8Array(words.buffer));
+    fs.writeFile(`${to}/${name}.u32`, new Uint8Array(speech.words.buffer));
   }
   return 0;
 }

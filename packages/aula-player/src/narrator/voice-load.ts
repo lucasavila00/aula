@@ -1,8 +1,8 @@
 // The load of a voice that is not aula-voice in the page (#934): the player shows it with a
-// loading indicator and a "Cancel" button. A load starts with the first cue of the voice, or with
+// loading indicator and a "Cancel" button. A load starts with the first sentence of the voice, or with
 // a pick of the voice in the menu. It has two steps, and the indicator names each one: `download`,
 // while the bytes of its files arrive; then `start`, while a worker loads the runtime and the
-// model and makes the first answer. It ends with the answer to the first cue of the voice.
+// model and makes the first answer. It ends with the answer to the first sentence of the voice.
 
 import type { PinnedFile, Voice } from "aula-engine";
 
@@ -17,9 +17,9 @@ export type VoiceLoad =
 export function voiceLoads(report: (load: VoiceLoad | null | undefined) => void) {
   /** The bytes that arrived of each file, by its SHA-256. */
   const received = new Map<string, number>();
-  /** The voices that answered a cue, by id: they do not load again. */
+  /** The voices that answered a sentence, by id: they do not load again. */
   const ready = new Set<string>();
-  /** The cues of each voice that run now, by id. */
+  /** The sentences of each voice that run now, by id. */
   const running = new Map<string, number>();
   /** The voice that loads now. */
   let loading: Voice | null | undefined = null;
@@ -39,7 +39,7 @@ export function voiceLoads(report: (load: VoiceLoad | null | undefined) => void)
     shown = text;
     report(load);
   };
-  /** Starts the load of `voice`, if it is a Phonon voice that did not answer a cue yet: aula-voice
+  /** Starts the load of `voice`, if it is a Phonon voice that did not answer a sentence yet: aula-voice
    * and the prepared voices have no load to show. */
   const load = (voice: Voice): void => {
     if (voice.family !== "phonon" || ready.has(voice.id) || loading?.id === voice.id) return;
@@ -47,9 +47,9 @@ export function voiceLoads(report: (load: VoiceLoad | null | undefined) => void)
     show();
   };
   return {
-    /** The viewer picked `voice` in the menu: its load shows from now, before its first cue. */
+    /** The viewer picked `voice` in the menu: its load shows from now, before its first sentence. */
     pick: load,
-    /** A cue of `voice` was asked. */
+    /** A sentence of `voice` was asked. */
     asked(voice: Voice): void {
       running.set(voice.id, (running.get(voice.id) ?? 0) + 1);
       load(voice);
@@ -59,14 +59,14 @@ export function voiceLoads(report: (load: VoiceLoad | null | undefined) => void)
       received.set(file.sha256, bytes);
       show();
     },
-    /** A cue of `voice` was answered. */
+    /** A sentence of `voice` was answered. */
     answered(voice: Voice): void {
       ready.add(voice.id);
       if (loading?.id !== voice.id) return;
       loading = null;
       show();
     },
-    /** A cue of `voice` ended, with an answer or with none (the build dropped it). When no cue of
+    /** A sentence of `voice` ended, with an answer or with none (the build dropped it). When no sentence of
      * the voice runs and none was answered, its load no longer shows. */
     ended(voice: Voice): void {
       const left = Math.max((running.get(voice.id) ?? 0) - 1, 0);

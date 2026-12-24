@@ -8,7 +8,7 @@ use crate::bindings::exports::aula::engine::site::{
     BedDucks, BedMix, BundleRead, BundledContent, BundledFile, DownloadFailure, Family, Gender,
     Guest, HostedFile, LanguageFiles, LanguageInfo, MusicInstrument, MusicTrack, NamedFile,
     NarrationCatalog, PagePath, Paths, PinnedFile, PlayerPageData, PlayerPageOptions, Prepare,
-    SeriesPaths, SiteHost, SiteOptions, SiteVideo, VideoPaths, Voice, VoicePins,
+    SeriesPaths, SiteHost, SiteOptions, SiteVideo, VideoPaths, Voice,
 };
 use aula_site::catalog;
 
@@ -46,6 +46,7 @@ fn voice(voice: &catalog::Voice) -> Voice {
             catalog::Prepare::Engine => Prepare::Engine,
             catalog::Prepare::Server => Prepare::Server,
         }),
+        cache: voice.cache,
     }
 }
 
@@ -239,10 +240,13 @@ impl Guest for Component {
         catalog::default_voice(language.into()).to_string()
     }
 
-    fn voice_files(voice: String, language: NarrationLanguage) -> Result<VoicePins, Diagnostic> {
+    fn voice_files(
+        voice: String,
+        language: NarrationLanguage,
+    ) -> Result<Vec<PinnedFile>, Diagnostic> {
         let files = catalog::voice_files(&voice, language.into())
             .map_err(|error| crate::convert::diagnostic(&error))?;
-        Ok(VoicePins { files: files.files.into_iter().map(wit_pinned).collect(), key: files.key })
+        Ok(files.into_iter().map(wit_pinned).collect())
     }
 
     fn run_notice(voice: String, video: Option<String>) -> Option<String> {

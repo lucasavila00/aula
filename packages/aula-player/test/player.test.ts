@@ -387,11 +387,11 @@ function setup() {
     files: { files: () => null },
     settings: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
     thread: { start: silentWorker, script: "https://host.example/site/assets/pool-worker.js", cores: 2, memory: null },
-    narrator: { speak: unused },
+    narrator: { read: unused, speak: unused },
     http: unused,
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     clock: { now: unused, wall: unused, after: unused },
-    assets: { packaged: unused, wasm: unused, hosted: unused, cache: { caches: null, subtle: null } },
+    assets: { wasm: unused, hosted: unused, cache: { caches: null, subtle: null } },
     page: {
       channel,
       holdWake: (on) => {

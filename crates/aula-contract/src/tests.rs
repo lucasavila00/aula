@@ -1,80 +1,45 @@
 use super::*;
 
-/// The expected values are of Node: the SHA-256 of `JSON.stringify({ key, voice })`.
+/// The expected values are of `JSON.stringify` in JavaScript. A new value here gives each sentence of each
+/// store a new name: all speech is made again.
 #[test]
-fn the_hash_of_a_cue_is_that_of_its_json_in_javascript() {
-    for (language, voice, pause, hash) in [
+fn the_name_of_speech_is_the_hash_of_its_json_in_javascript() {
+    for (language, voice, cache, hash) in [
         (
             "en",
-            Some("aula/george"),
-            "0.5",
-            "8fae9df720bfaa29e143d75a893b82647a16a14d60aa083efa577e24a2c53d21",
+            "aula/george",
+            1,
+            "084e93cc6cf15b3e0ec4a949e075c11c7608bdd3cf4a2d84db1b71b33b885a1d",
         ),
         (
             "en",
-            Some("aula/george"),
-            "1",
-            "dcdef9ff059a3ac89db3f6e4351e878f1e841709c812bc6f6d86f8adaf2cc80a",
+            "aula/george",
+            2,
+            "8137a99ed194a70df98f972fa96d99298c18b5a92e0898f7289bf400f51615d1",
         ),
         (
             "en",
-            Some("aula/george"),
-            "0",
-            "15ca7705687df2604d2af302b0c3d7aec94bb423d2bb6579dc3c6590a2680bb6",
-        ),
-        (
-            "en",
-            Some("aula/george"),
-            "0.000001",
-            "96d3581f2cdb38f9db6070a63e88921f429bf7bc8b5d7f8435be66dfc85be568",
-        ),
-        (
-            "en",
-            Some("aula/george"),
-            "1.0",
-            "dcdef9ff059a3ac89db3f6e4351e878f1e841709c812bc6f6d86f8adaf2cc80a",
-        ),
-        (
-            "en",
-            Some("aula/george"),
-            "-0",
-            "15ca7705687df2604d2af302b0c3d7aec94bb423d2bb6579dc3c6590a2680bb6",
-        ),
-        (
-            "en",
-            Some("aula/george"),
-            "100000000000000000000",
-            "2fb30285691d0d67d90256ec683e4d2487b2a0697e9094284834347e1f606554",
-        ),
-        (
-            "en",
-            Some("aula/george"),
-            "1e21",
-            "e1fc29757cab35315913888cf90e273c055979a4a108e7118859d37262ddb086",
-        ),
-        (
-            "en",
-            Some("aula/george"),
-            "0.10001370000000001",
-            "4b0b338f2c5c3ac40546e9ebac1444be8f5e674c609682e81452a7e44f90b21c",
+            "phonon/zoey",
+            1,
+            "cf18c25295fb468186056e54699273fd0e0789d131f38c7fc1a9df874b3efcc0",
         ),
         (
             "es",
-            Some("aula/dora"),
-            "0.5",
-            "a571c2e23948af3db09539e5f9219842bfd1061ca97d6d767a1e1221fe58a04b",
+            "aula/dora-es",
+            1,
+            "f32be9dc1059204aebea49875e07dddfaeeeee87f703509b1bc1668a47ef0ae2",
         ),
         (
             "pt-br",
-            Some("aula/dora"),
-            "0.5",
-            "27324288bae36f0f5cc68ec497e31e193a5943ca64681a0c8c38c9b424a23b86",
+            "aula/dora-pt",
+            1,
+            "aa66e31260cfefa4545db4defe25bc54e997ef6057c843948a75fa6815f605a5",
         ),
-        ("en", None, "0.5", "2421b1ec88e47a9096b9f4195ab67eeebadf43548cc696c87fb6d285d01e725e"),
     ] {
-        let text = r#"{"build":"b1","language":"LANGUAGE","plain":["ação 日本 😀","\"a\\b\"\t"],"sentencePause":PAUSE,"sentences":[0,1],"words":["ação 日本 😀","ab"]}"#;
-        let text = text.replace("LANGUAGE", language).replace("PAUSE", pause);
-        let key: BuildCueKey = serde_json::from_str(&text).unwrap();
-        assert_eq!(cue_hash(&key, voice), hash, "{language} {voice:?} {pause}");
+        let text = r#"{"cache":CACHE,"language":"LANGUAGE","sentence":{"plain":"ação 日本 😀 \"a\\b\"\t","words":["ação","[日本](/aˈb/)","😀"]},"voice":"VOICE"}"#;
+        let text = text.replace("LANGUAGE", language).replace("VOICE", voice);
+        let key: SpeechKey =
+            serde_json::from_str(&text.replace("CACHE", &format!("{cache}"))).unwrap();
+        assert_eq!(speech_hash(&key), hash, "{language} {voice} {cache}");
     }
 }

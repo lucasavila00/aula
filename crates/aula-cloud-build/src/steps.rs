@@ -26,7 +26,7 @@ pub enum Step {
     /// The command `aula build`.
     #[serde(rename = "aula build")]
     AulaBuild,
-    /// The audio of the cues.
+    /// The speech of the sentences.
     #[serde(rename = "narration")]
     Narration,
 }

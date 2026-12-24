@@ -7,8 +7,7 @@ use std::mem;
 use std::path::Path;
 
 use aula_contract::{
-    BuildBuilt, BuildCue, BuildFailed, BuildMetadata, BuildVideo, CONTRACT, Finding, MissingCue,
-    cue_hash,
+    BuildBuilt, BuildCue, BuildFailed, BuildMetadata, BuildVideo, CONTRACT, Finding, MissingSpeech,
 };
 use serde_json::Value;
 
@@ -106,25 +105,31 @@ impl Read {
     }
 }
 
-/// The cues of the build, each one time. The voices of a cue are next to each other: `aula narrate`
-/// keeps its last speeches, so it speaks a cue one time for a voice of aula and for the times of the
+/// The speech of the build, each one time. The voices of a sentence are next to each other: `aula narrate`
+/// keeps its last speeches, so it speaks a sentence one time for a voice of aula and for the times of the
 /// others.
-pub fn cues(metadata: &BuildBuilt) -> Result<Vec<MissingCue>, Failure> {
+pub fn speech(metadata: &BuildBuilt) -> Result<Vec<MissingSpeech>, Failure> {
     let voices: HashMap<&str, &Vec<String>> =
         metadata.videos.iter().map(|video| (&*video.id, &video.pre_narrators)).collect();
-    let (mut hashes, mut cues) = (HashSet::new(), Vec::new());
-    for BuildCue { video, key, .. } in &metadata.cues {
+    let (mut hashes, mut speech) = (HashSet::new(), Vec::new());
+    for BuildCue { video, sentences, .. } in &metadata.cues {
         let Some(voices) = voices.get(&**video) else {
             return Err(Failure::failed(format!("invalid cue of {video}")));
         };
-        for voice in *voices {
-            let hash = cue_hash(key, Some(voice));
-            if hashes.insert(hash.clone()) {
-                cues.push(MissingCue { hash, key: key.clone(), voice: voice.clone() });
+        for sentence in sentences {
+            for voice in *voices {
+                let Some(one) = metadata.speech(voice, sentence) else {
+                    return Err(Failure::failed(format!(
+                        "the build has no cache number of {voice}"
+                    )));
+                };
+                if hashes.insert(one.hash.clone()) {
+                    speech.push(one);
+                }
             }
         }
     }
-    Ok(cues)
+    Ok(speech)
 }
 
 #[cfg(test)]

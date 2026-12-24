@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { CATALOG, ENGLISH_G2P, ENGLISH_WEIGHTS, siteUrl } from "../hosts.ts";
 import { hostedFileName } from "../../aula-player/src/pool/voice-files.ts";
 import { PHONON_WASM } from "../../aula-player/src/pool/phonon-wasm.ts";
-import { catalogVoice, memoryStorage } from "aula-engine";
+import { catalogVoice, memoryStorage, type Sentence } from "aula-engine";
 import { voiceNarrator } from "aula-voice";
 import { voiceBag } from "../../dev-scripts/assets.ts";
 import { playerChunk } from "../site-names.ts";
@@ -13,12 +13,11 @@ import { waitForPage } from "../test.ts";
 
 // The browser transport of the worker pool (#939), in Chromium, on the site of the
 // fixtures (it has aula-voice's weight file). The harness (pool-harness/) puts the
-// transport of aula-player in a page; the cue test runs the player's own worker of the pool.
+// transport of aula-player in a page; the speech test runs the player's own worker of the pool.
 
 declare global {
   interface Window {
     poolHarness: {
-      cue(url: string, files: Record<string, string>, words: string[]): Promise<Hashed>;
       nested(url: string): Promise<string>;
       dies(
         url: string,
@@ -28,7 +27,7 @@ declare global {
         url: string,
         files: Record<string, string>,
         voice: string,
-        words: string[],
+        sentence: Sentence,
       ): Promise<{
         single: Hashed;
         second: Hashed;
@@ -45,25 +44,23 @@ declare global {
 interface Hashed {
   sha256: string;
   count: number;
-  sampleRate: number;
   words: unknown;
 }
 
 /** The worker of the pool of the app of the site. */
 const appWorker = (): string => `/${playerChunk("pool-worker")}`;
 
-const WORDS = ["The", "same", "cue,", "in", "Node", "and", "in", "the", "browser."];
+const TEXT = "The same sentence, in Node and in the browser.";
+const SENTENCE = { words: TEXT.split(" "), plain: TEXT };
 
-/** The same cue in this process, with `voice`. */
+/** The same sentence in this process, with `voice`. */
 async function nodeSpeech(voice: "aula/george" | "phonon/maeve"): Promise<Hashed> {
   await using runStorage = memoryStorage();
-  const text = { plain: WORDS, sentences: [0], sentencePause: 1 };
-  const speech = await voiceNarrator(voiceBag(runStorage), voice, "en").speak(WORDS, text);
+  const speech = await voiceNarrator(voiceBag(runStorage), voice, "en").speak(SENTENCE);
   const bytes = new Uint8Array(speech.samples.buffer, speech.samples.byteOffset, speech.samples.byteLength);
   return {
     sha256: createHash("sha256").update(bytes).digest("hex"),
     count: speech.samples.length,
-    sampleRate: speech.sampleRate,
     words: speech.words,
   };
 }
@@ -90,11 +87,11 @@ test("a sentence of Phonon gives the same bytes in Node, and with the one-thread
   });
   const [inNode, inBrowser] = await Promise.all([
     nodeSpeech(voice),
-    page.evaluate(async (given) => window.poolHarness.phonon(given.url, given.files, given.voice, given.words), {
+    page.evaluate(async (given) => window.poolHarness.phonon(given.url, given.files, given.voice, given.sentence), {
       url: appWorker(),
       files,
       voice,
-      words: WORDS,
+      sentence: SENTENCE,
     }),
   ]);
   expect(inBrowser.isolated).toBe(true);

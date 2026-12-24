@@ -101,7 +101,7 @@ const HOST_DATA = {
   cdn: "/aula-cdn/",
   narration: {
     videos: expect.objectContaining({ "two-columns": { narrator: VOICE.id, preNarrators: [VOICE.id] } }),
-    cueFolder: "aula-cue/",
+    speechFolder: "aula-speech/",
   },
 };
 
@@ -1301,7 +1301,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(target.status).toBe(200);
     // No kept setting: the player full of aula-cloud starts with the voice of the build (the
     // narrator of the page data), speaks its cues at once and downloads no voice model.
-    const cueRequest = page.waitForRequest(/\/aula-cue\/[0-9a-f]{64}$/, { timeout: 120_000 });
+    const speechRequest = page.waitForRequest(/\/aula-speech\/[0-9a-f]{64}$/, { timeout: 120_000 });
     const pageRequests: string[] = [];
     const ask = (request: { url(): string }) => {
       pageRequests.push(request.url());
@@ -1342,7 +1342,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(width - profile.x - profile.width, String(width)).toBe(home.x);
     }
     if (size != null) await page.setViewportSize(size);
-    cue = (await cueRequest).url().split("/").pop() ?? "";
+    cue = (await speechRequest).url().split("/").pop() ?? "";
     page.off("request", ask);
     expect(pageRequests.filter((url) => url.endsWith(`/${hostedName}`))).toEqual([]);
     // The video plays with no request to aula's host.
@@ -1363,7 +1363,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(Buffer.from(await ranged.arrayBuffer()).equals(full.subarray(0, 100))).toBe(true);
     expect((await fetch(`${MEDIA}/s/${id}/not-in-the-site`, { headers })).status).toBe(404);
     // The build made every cue that its player asks for: a cue of no build is a 404.
-    expect((await fetch(`${MEDIA}/s/${id}/aula-cue/${"0".repeat(64)}`, { headers })).status).toBe(404);
+    expect((await fetch(`${MEDIA}/s/${id}/aula-speech/${"0".repeat(64)}`, { headers })).status).toBe(404);
     // The host data of contract 2: the hosted files at the root, the cues in the site.
     const host = await fetch(`${MEDIA}/s/${id}/aula-host.json`, { headers });
     expect(host.status).toBe(200);
@@ -1461,7 +1461,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const link = preview("two-voices", "two-columns");
     const cues: string[] = [];
     const ask = (request: { url(): string }) => {
-      if (/\/aula-cue\/[0-9a-f]{64}$/.test(request.url())) cues.push(request.url());
+      if (/\/aula-speech\/[0-9a-f]{64}$/.test(request.url())) cues.push(request.url());
     };
     await page.goto(link);
     const full = page.frameLocator("iframe");
@@ -1592,7 +1592,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-host.json`)).json()).toEqual(HOST_DATA);
       expect(cue).toMatch(/^[0-9a-f]{64}$/);
       expect(
-        (await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-cue/${cue}`)).arrayBuffer()).byteLength,
+        (await (await openFile(`${MEDIA}/card/${token}/s/${site}/aula-speech/${cue}`)).arrayBuffer()).byteLength,
       ).toBeGreaterThan(0);
       // The player of the aula version, with no token: the same bytes, for every card.
       const npmPath = assetUrl.slice(`${MEDIA}/card/${token}/s/${site}/aula-npm/`.length);
@@ -1867,7 +1867,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The card and its player made requests to the media origin only, with the cues of the build
       // and the music stems.
       expect(log.requests.filter((url) => !url.startsWith(`${MEDIA}/`))).toEqual([]);
-      expect(log.requests.some((url) => /\/aula-cue\/[0-9a-f]{64}$/.test(url))).toBe(true);
+      expect(log.requests.some((url) => /\/aula-speech\/[0-9a-f]{64}$/.test(url))).toBe(true);
       expect(log.requests.filter((url) => /\/[\w-]+-[0-9a-f]{8}\.wav$/.test(url)).length).toBeGreaterThan(0);
       // No voice model file, and no chunk of the code that reads it.
       expect(

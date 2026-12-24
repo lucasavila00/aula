@@ -6,6 +6,7 @@
 mod support;
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
@@ -36,6 +37,29 @@ const BROWSER: i64 = 1;
 const CHAT: i64 = 2;
 const VOICE: &str = "phonon/zoey";
 
+/// The lite player of the package of aula.
+const LITE: &[u8] = b"<p>the lite player</p>";
+
+/// Makes the package `version` of aula the one package of the repository, and gives it to the registry.
+fn lock_aula(fakes: &mut support::Server, version: &str) {
+    let program = json!({ "version": version, "aulaProgram": { "commit": "" } }).to_string();
+    let archive = support::tarball(&[
+        ("package/package.json", program.as_bytes()),
+        ("package/dist/lite.html", LITE),
+    ]);
+    fakes.lock("@beff/aula-cli", &archive, |_| ());
+    let sha256 = format!("{:x}", Sha256::digest(LITE));
+    let about = json!({
+        "dist": { "tarball": "https://registry.npmjs.org/@beff/aula-cli/-/package-1.0.0.tgz" },
+        "aulaPlayer": {
+            "lite": "lite.html",
+            "files": { "lite.html": { "file": "dist/lite.html", "sha256": sha256 } },
+        },
+    });
+    let path = format!("/registry/@beff/aula-cli/{version}");
+    fakes.shared.files.lock().unwrap().insert(path, about.to_string().into_bytes());
+}
+
 struct Install {
     server: Arc<Server>,
     fakes: support::Server,
@@ -48,24 +72,7 @@ impl Install {
     async fn new(hourly: u32) -> Self {
         let mut fakes = support::Server::start().await;
         fakes.keep_program();
-        let page = b"<p>the lite player</p>";
-        let version = support::version();
-        let program = json!({ "version": version, "aulaProgram": { "commit": "" } }).to_string();
-        let archive = support::tarball(&[
-            ("package/package.json", program.as_bytes()),
-            ("package/dist/lite.html", page),
-        ]);
-        fakes.lock("@beff/aula-cli", &archive, |_| ());
-        let sha256 = format!("{:x}", Sha256::digest(page));
-        let about = json!({
-            "dist": { "tarball": "https://registry.npmjs.org/@beff/aula-cli/-/package-1.0.0.tgz" },
-            "aulaPlayer": {
-                "lite": "lite.html",
-                "files": { "lite.html": { "file": "dist/lite.html", "sha256": sha256 } },
-            },
-        });
-        let path = format!("/registry/@beff/aula-cli/{version}");
-        fakes.shared.files.lock().unwrap().insert(path, about.to_string().into_bytes());
+        lock_aula(&mut fakes, &support::version());
         let (server, listens) = Self::serve(&fakes, hourly, 0).await;
         assert!(
             server.create_project(&address("finance"), "finance", Actor::web(ANA)).await.unwrap()
@@ -171,6 +178,22 @@ impl Install {
         assert!(pushed.unwrap().success());
         self.accept(&commit).await;
         commit
+    }
+
+    /// Pushes the files of the repository, and waits until their build passes: the requests for speech.
+    async fn spoken(&self) -> Vec<String> {
+        self.fakes.shared.requests.lock().unwrap().clear();
+        let id = self.build(&self.push().await, 1).await;
+        let (state, error) = self.ended(&id).await;
+        assert_eq!(state, "Passed", "{error}");
+        let requests = self.fakes.shared.requests.lock().unwrap();
+        let mut speech: Vec<_> = requests
+            .iter()
+            .filter_map(|request| request.strip_prefix("POST /speech?voice=phonon%2Fzoey "))
+            .map(str::to_owned)
+            .collect();
+        speech.sort();
+        speech
     }
 
     async fn accept(&self, commit: &str) {
@@ -332,12 +355,12 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     let host: Value = serde_json::from_slice(&host).unwrap();
     let narration = json!({
         "videos": { "one": { "narrator": VOICE, "preNarrators": [VOICE] } },
-        "cueFolder": "aula-cue/",
+        "speechFolder": "aula-speech/",
     });
     assert_eq!(host["narration"], narration);
-    for cue in fs::read_dir(install.server.settings.builds.join("files/aula-cue")).unwrap() {
-        let cue = cue.unwrap().file_name().into_string().unwrap();
-        let url = format!("{root}aula-cue/{cue}");
+    for speech in fs::read_dir(install.server.settings.builds.join("files/aula-speech")).unwrap() {
+        let speech = speech.unwrap().file_name().into_string().unwrap();
+        let url = format!("{root}aula-speech/{speech}");
         assert_eq!(install.get(&url, &cookie).await.0, StatusCode::OK);
         assert_eq!(install.get(&url, &[]).await.0, StatusCode::FORBIDDEN);
     }
@@ -364,6 +387,51 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn only_a_new_sentence_is_spoken() {
+    let mut install = Install::new(10).await;
+    let square = install.fakes.files["chapter.ts"].clone();
+    let circle = square.replace("square", "circle").replace("m.Square", "m.Circle");
+    install.fakes.files.insert("circle.ts".to_owned(), circle);
+    let video = install.fakes.files["index.ts"].clone();
+    let one = r#"() => import("./chapter.ts")"#;
+    let two = r#"() => import("./circle.ts")"#;
+    install.fakes.files.insert("index.ts".to_owned(), video.replace(one, &format!("{one}, {two}")));
+    let all = [
+        "A circle.",
+        "A square.",
+        "The first video.",
+        "Vello draws a circle.",
+        "Vello draws a square.",
+    ];
+    assert_eq!(install.spoken().await, all);
+
+    // New pauses, the chapters in another order and one new sentence.
+    let pauses = "narration: { sentencePauseSeconds: 0.7, paragraphPauseSeconds: 1.2,";
+    let theme = install.fakes.files["theme.ts"].replace("narration: {", pauses);
+    install.fakes.files.insert("theme.ts".to_owned(), theme);
+    install.fakes.files.insert("index.ts".to_owned(), video.replace(one, &format!("{two}, {one}")));
+    let square = square.replace("draws a square.", "draws a blue square.");
+    install.fakes.files.insert("chapter.ts".to_owned(), square);
+    assert_eq!(install.spoken().await, ["Vello draws a blue square."]);
+
+    // Another version of aula: this program with another number.
+    let version = support::version();
+    let (rest, last) = version.split_at(version.len() - 1);
+    let next = format!("{rest}{}", if last == "9" { "8" } else { "9" });
+    let kept = install.server.install.programs.join(format!("aula-{next}"));
+    let renamed = Command::new("sed")
+        .env("LC_ALL", "C")
+        .arg(format!("s/{}/{next}/g", version.replace('.', r"\.")))
+        .arg(support::aula())
+        .stdout(fs::File::create(&kept).unwrap())
+        .status();
+    assert!(renamed.unwrap().success());
+    fs::set_permissions(&kept, fs::Permissions::from_mode(0o755)).unwrap();
+    lock_aula(&mut install.fakes, &next);
+    assert_eq!(install.spoken().await, [""; 0]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     const GEORGE: &str = "aula/george";
     let mut install = Install::new(10).await;
@@ -377,15 +445,19 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     });
     assert_eq!((of(GEORGE), of(VOICE).len()), (vec![&george], 1));
 
-    install.fakes.files.insert("theme.ts".to_owned(), "export default {};".to_owned());
+    // The pause between two sentences is a part of the times, and not of the speech.
+    let theme = "export default { narration: { sentencePauseSeconds: 5 } };";
+    install.fakes.files.insert("theme.ts".to_owned(), theme.to_owned());
+    let chapter = install.fakes.files["chapter.ts"].replace("a square.`", "a square. It is new.`");
+    install.fakes.files.insert("chapter.ts".to_owned(), chapter);
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
     let (state, error) = install.ended(&id).await;
     assert_eq!(state, "Passed", "{error}");
     let requests = install.fakes.shared.requests.lock().unwrap().clone();
     assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
-    let cues = install.server.settings.builds.join("files/aula-cue");
-    assert_eq!(fs::read_dir(cues).unwrap().count(), 3);
+    let speech = install.server.settings.builds.join("files/aula-speech");
+    assert_eq!(fs::read_dir(speech).unwrap().count(), 4);
     let result = install.server.files.result(&id).unwrap().unwrap();
     let result = serde_json::to_value(result).unwrap();
     assert_eq!(
@@ -693,7 +765,11 @@ async fn git_and_the_tools_take_an_old_address() {
 async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
-    install.fakes.files.insert("theme.ts".to_owned(), "export default {};".to_owned());
+    // The pause between two sentences is a part of the times, and not of the speech.
+    let theme = "export default { narration: { sentencePauseSeconds: 5 } };";
+    install.fakes.files.insert("theme.ts".to_owned(), theme.to_owned());
+    let chapter = install.fakes.files["chapter.ts"].replace("a square.`", "a square. It is new.`");
+    install.fakes.files.insert("chapter.ts".to_owned(), chapter);
     let commit = install.push().await;
     let (key, id) = (install.build(&commit, 1).await, format!("finance@{commit}/1"));
     assert_eq!(install.ended(&key).await.0, "Passed");

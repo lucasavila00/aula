@@ -71,7 +71,7 @@ finance/
 - An open move (a `show` with no function) is a hold. It is not a finding.
 - The core has only error rules. The style warnings come from the rules of the theme (`method` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
 - `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. Assert on `code`, never on `message`.
-- The cue clocks are kept in the `cues/` folder of the asset cache. If an entry does not parse, delete that folder.
+- The predicted times of the sentences are kept in the `aula-times/` folder of the asset cache. If an entry does not parse, delete that folder.
 
 ## timeline
 
@@ -102,7 +102,7 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 - Export when the person asks for a file, or as the watch gate when the person cannot open an address of your machine (Claude chat, a cloud session). Then export again after each change.
 - It runs `check` first. An error or an open move stops it.
 - It prints the report of `check`, then one line: `<file.mp4>: 4 min 12 s, music major-125`. The music part is there only when the video has a music bed.
-- It narrates the video in the run, with `--voice` or the initial narrator.
+- It narrates the video in the run, with `--voice` or the initial narrator. The speech of each sentence is kept in the `aula-speech/` folder of the asset cache: the next export speaks only the new sentences.
 - It writes the captions as a soft subtitle track in the MP4, on by default in the language of the video, and a clean picture: the player turns them on or off. `--captions picture` draws them in the picture, as the player shows them, with the size and colours of `theme.captions`; `--captions srt` gives a clean picture and `<file>.srt` next to the MP4, and `--captions off` no captions.
 - The notice band is at the bottom of every frame, with or without a notice. The file shows the [notice](./kits.md#the-notice) of the video, and the notice of a non-commercial voice before it.
 - It needs `ffmpeg` on the `PATH`.
@@ -118,11 +118,11 @@ Open each contact sheet with your image tool. Refer to the picture review of [RE
 - It writes one bundle folder for each video: its manifest, its code and its media files.
 - Refer to [A site](./site.md#a-site) for the pages and the files.
 
-With `--json-metadata <file>`, the command also writes a metadata file. The file lists the cue keys and each video's initial narrator and pre-narrators. With `--thumbnails <folder>`, it writes a PNG for each video. The site has no audio.
+With `--json-metadata <file>`, the command also writes a metadata file. The file lists the text of each sentence and each video's initial narrator and pre-narrators. With `--thumbnails <folder>`, it writes a PNG for each video. The site has no audio.
 
 ## narrate
 
-A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the same version of aula that made the site. Each entry gives the voice id, cue key and hash. The command checks all hashes before it writes a finished cue at `<folder>/<hash>`. It speaks the voices of aula itself. It asks the server at `<url>` for the speech of the English voices of Phonon. No host prepares another voice: it is an error. It needs no repository.
+A host runs `aula narrate <list.json> <folder> --narrator-url <url>` with the same version of aula that made the site. Each entry gives the voice id, the text of one sentence and its hash. The command checks all hashes before it writes the speech of a sentence at `<folder>/<hash>`. It speaks the voices of aula itself. It asks the server at `<url>` for the speech of the English voices of Phonon. No host prepares another voice: it is an error. It needs no repository.
 
 ## tokens
 

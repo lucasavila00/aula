@@ -31,7 +31,7 @@ import {
 import * as runtime from "phonon-tts/raw";
 import { beforeAll, expect, test } from "vitest";
 
-import { voiceNarrator } from "aula-voice";
+import { cueSpeech, voiceNarrator } from "aula-voice";
 import { PHONON_SECOND_VOICE, PHONON_TEST_VOICE, sharedStorage, voiceBag } from "../assets.ts";
 import { lazy, resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
@@ -97,12 +97,9 @@ test(
   async () => {
     await using _run = await videoRun(await pageEngine());
     const words = LONG.split(" ");
-    const sentences = [0, 19, 30];
-    const speech = await voiceNarrator(voiceBag(sharedStorage), PHONON_TEST_VOICE, "en").speak(words, {
-      plain: words,
-      sentences,
-      sentencePause: 1,
-    });
+    const narrator = voiceNarrator(voiceBag(sharedStorage), PHONON_TEST_VOICE, "en");
+    const cue = { words, plain: words, sentences: Uint32Array.from([0, 19, 30]), sentencePause: 1 };
+    const speech = await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence));
     expect(speech.words).toHaveLength(words.length);
     const starts = speech.words ?? new Uint32Array();
     const off = Array.from(starts, (word, i) => Math.abs(word / speech.sampleRate - (ALIGNED[i] ?? 0)));
@@ -145,8 +142,10 @@ test("each voice speaks the reading of the lexicon for its family", { timeout: 6
   const written = await cueOf(say`Felix runs.`, {});
   const aulaOnly = await cueOf(say`${pronounce("Felix", { phonemes: { aula: "fˈilɪks" } })} runs.`, {});
   const phononOnly = await cueOf(say`Fee-lix runs.`, {});
-  const speak = async (voice: "aula/george" | typeof PHONON_TEST_VOICE, cue: typeof both) =>
-    hash((await voiceNarrator(voiceBag(sharedStorage), voice, "en").speak(cue.words, cue)).samples);
+  const speak = async (voice: "aula/george" | typeof PHONON_TEST_VOICE, cue: typeof both) => {
+    const narrator = voiceNarrator(voiceBag(sharedStorage), voice, "en");
+    return hash((await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence))).samples);
+  };
   const aula = await Promise.all([both, aulaOnly, written].map((cue) => speak("aula/george", cue)));
   expect(aula[0]).toBe(aula[1]);
   expect(aula[0]).not.toBe(aula[2]);
@@ -155,7 +154,7 @@ test("each voice speaks the reading of the lexicon for its family", { timeout: 6
   expect(phonon[0]).not.toBe(phonon[2]);
 });
 
-// A worker of the page's pool runs each cue of the Phonon voices with `voiceNarrator`: a
+// A worker of the page's pool runs each sentence of the Phonon voices with `voiceNarrator`: a
 // pick of a second Phonon voice uses the runtime and the model that the first voice loaded, and
 // reads only its own voice file.
 test(
@@ -184,10 +183,9 @@ test(
         return base.phonon();
       },
     };
-    const words = ["It", "runs."];
-    const text = { plain: words, sentences: [0], sentencePause: 1 };
-    const maeve = await voiceNarrator(worker, PHONON_TEST_VOICE, "en").speak(words, text);
-    const hugh = await voiceNarrator(worker, PHONON_SECOND_VOICE, "en").speak(words, text);
+    const sentence = { words: ["It", "runs."], plain: "It runs." };
+    const maeve = await voiceNarrator(worker, PHONON_TEST_VOICE, "en").speak(sentence);
+    const hugh = await voiceNarrator(worker, PHONON_SECOND_VOICE, "en").speak(sentence);
     expect(hash(hugh.samples)).not.toBe(hash(maeve.samples));
     expect(runtimes).toBe(1);
     const model = filesOf(PHONON_TEST_VOICE).slice(0, 3);

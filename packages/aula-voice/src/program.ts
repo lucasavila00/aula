@@ -7,8 +7,8 @@
 // - The token path of `aula tokens` (`tokenBatches` of the engine).
 // - The checks of the files of a voice (`checkVoiceFiles`): `aula` reports a file that cannot be had
 //   as `voice-download`.
-// - The kept cue times (`getCueTimeMemoized`): the result of timing a cue, a file in
-//   `<cache>/cues/`, kept between runs of one build of aula (`getCueBuildMemoized`).
+// - The kept speech and predicted times of the sentences (`keptSpeech`, `keptTime`): files in the
+//   asset cache.
 
 import type { existsSync, readFileSync, statSync } from "node:fs";
 import type * as fsPromises from "node:fs/promises";
@@ -17,7 +17,6 @@ import path from "node:path";
 import type { Capabilities, Capability } from "@beff/diy";
 import type { Lexicon, NarrationLanguage } from "@beff/aula";
 import {
-  type CueKey,
   type Either,
   fault,
   type RunStorageCapability,
@@ -29,12 +28,13 @@ import {
   textEngine,
   type AssetsCapability,
   once,
+  type Sentence,
+  type SentenceSpeech,
+  type SentenceTime,
 } from "aula-engine";
-import { getCueBuildMemoized } from "./cloud.ts";
 import type { HttpCapability } from "aula-engine/capability";
 
-import type { SpeechTiming } from "./aula-voice.ts";
-import { cueKeyOf, type TextCue, type VoiceDownload } from "./narrator.ts";
+import type { VoiceDownload } from "./narrator.ts";
 
 export type { Narrator, Narrators } from "./narrator.ts";
 
@@ -271,87 +271,50 @@ export async function checkVoiceFiles(
   language: NarrationLanguage,
 ): Promise<Either<VoiceDownload, void>> {
   const { site } = await getEngineMemoized(capabilities);
-  const files = site.voiceFiles(voice, language).files;
+  const files = site.voiceFiles(voice, language);
   for (const got of await Promise.all(files.map((file) => getVoiceFileMemoized(capabilities, cache, cloud, file)))) {
     if (got._tag === "Left") return got;
   }
   return { _tag: "Right", right: undefined };
 }
 
-/** What the kept cue times use: aula's files (the build) and the values of the run. The file cache
- * of the cues is read and written by the engine, with the `fs` of the bag when it has one. */
-type CueCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
+/** What the kept speech and times use: aula's files and the values of the run. The engine reads and
+ * writes the files, atomically, so several aula processes at once are safe. A file that does not parse is
+ * an error with its path. Nothing deletes old files. */
+type KeptCapabilities = Capabilities<AssetsCapability | RunStorageCapability>;
 
-/** The `runStorage` key of the cue with the key `key`, kept in the folder `cues`. */
-const cueKey = (cues: string, key: CueKey): string =>
-  `cue:${JSON.stringify([cues, { ...key, sentences: Array.from(key.sentences) }])}`;
-
-/** The result of timing the cue with the key `key` (`Narrator.tryTime` or `Narrator.predict`),
- * kept in `runStorage` and in the folder `cues` (`<cache>/cues`): the engine reads the file of the
- * cue when it is there, else this calls `make`, and the engine writes the result to its file
- * atomically (`keep-cue`), so several aula processes at once are safe. The name of the file is the
- * SHA-256 of the build (`getCueBuildMemoized`) and the key. A file that does not parse is an error
- * with its path. Nothing deletes old files. */
-function getCueTimeMemoized(
-  capabilities: CueCapabilities,
-  cues: string,
-  key: CueKey,
-  make: () => Promise<SpeechTiming>,
-): Promise<SpeechTiming> {
-  return once(capabilities, cueKey(cues, key), async () => {
-    const build = await getCueBuildMemoized(capabilities);
-    const { tts } = await getEngineMemoized(capabilities);
-    const kept = tts.keptCue(cues, build, key);
-    if (kept != null) return kept;
-    const made = await make();
-    tts.keepCue(cues, build, key, made);
-    return made;
-  });
-}
-
-/** The `tryTime` of the cue `words` (`text`) of `voice` in `language`, kept in the folder `cues`
- * (`getCueTimeMemoized`): the kept result, or the result of `make`. The key is the input of the
- * cue: its voice, its words, and its text with its pauses (`TextCue`). A `tryTime` of a voice that
- * is not aula-voice also keeps its aula clock (the `reference` of its result, or its `no-speech`,
- * which is the reference's `no-speech`) in `runStorage` under the aula-voice key of the cue, when
- * it starts: the aula clock of the same cue later returns that value and enqueues no cue. A kept
- * file serves both sound clocks from the Phonon file, which stores the `reference` too. */
-export async function keptTryTime(
-  capabilities: CueCapabilities,
-  cues: string,
+/** The speech of `sentence` by `voice` in `language` in the cache `cache`
+ * (`<cache>/aula-speech/<name>`): the kept file, or the speech of `make`, which it then keeps. The first run
+ * and the next runs give the same samples: those of the file. */
+export async function keptSpeech(
+  capabilities: KeptCapabilities,
+  cache: string,
   voice: string,
   language: NarrationLanguage,
-  words: readonly string[],
-  text: TextCue,
-  make: () => Promise<SpeechTiming>,
-): Promise<SpeechTiming> {
-  const result = getCueTimeMemoized(capabilities, cues, cueKeyOf(voice, language, words, text), make);
-  const { site } = await getEngineMemoized(capabilities);
-  const defaultVoice = site.defaultVoice(language);
-  if (voice === defaultVoice) return result;
-  const referenceKey = cueKeyOf(defaultVoice, language, words, text);
-  void once(capabilities, cueKey(cues, referenceKey), () =>
-    result.then((timed) => {
-      if (timed.tag === "no-speech") return timed;
-      const reference = timed.val.reference;
-      if (reference == null)
-        fault("a timing of a voice that is not aula-voice has no aula-voice reference", "report it");
-      return { tag: "timing" as const, val: reference };
-    }),
-  );
-  return result;
+  sentence: Sentence,
+  make: () => Promise<SentenceSpeech>,
+): Promise<SentenceSpeech> {
+  const { tts } = await getEngineMemoized(capabilities);
+  const hash = tts.speechHash(voice, language, sentence);
+  return tts.keptSpeech(cache, hash) ?? tts.keepSpeech(cache, hash, await make());
 }
 
-/** The `predict` of the cue `words` (`text`) in `language`, kept in the folder `cues`
- * (`getCueTimeMemoized`): the kept result, or the result of `make`. The predicted clock has no
- * voice in its key: it is the same for each voice. */
-export function keptPredict(
-  capabilities: CueCapabilities,
-  cues: string,
+/** The predicted time of `sentence` in `language` in the cache `cache`
+ * (`<cache>/aula-times/<name>.json`): the kept file, or the time of `make`, which it then keeps. It is the
+ * time of the default voice of the language for each voice, so its name is the one of the speech of that
+ * voice. */
+export async function keptTime(
+  capabilities: KeptCapabilities,
+  cache: string,
   language: NarrationLanguage,
-  words: readonly string[],
-  text: TextCue,
-  make: () => Promise<SpeechTiming>,
-): Promise<SpeechTiming> {
-  return getCueTimeMemoized(capabilities, cues, cueKeyOf(null, language, words, text), make);
+  sentence: Sentence,
+  make: () => Promise<SentenceTime>,
+): Promise<SentenceTime> {
+  const { site, tts } = await getEngineMemoized(capabilities);
+  const hash = tts.speechHash(site.defaultVoice(language), language, sentence);
+  const kept = tts.keptTime(cache, hash);
+  if (kept != null) return kept;
+  const made = await make();
+  tts.keepTime(cache, hash, made);
+  return made;
 }

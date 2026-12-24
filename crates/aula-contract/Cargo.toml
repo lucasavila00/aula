@@ -13,7 +13,6 @@ serde = { version = "1", features = ["derive"] }
 # `float_roundtrip`: a number of a JSON file is the same `f64` that JavaScript reads.
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 sha2.workspace = true
-ryu-js = "1.0.4"
 ts-rs = "12"
 
 [lints]

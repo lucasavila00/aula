@@ -873,7 +873,7 @@ test("on aula-cloud, a video with one pre-narrator has no Narrator row and plays
     app: "https://videos.example",
     cdn: "https://media.example/aula-cdn/",
     narration: {
-      cueFolder: "https://media.example/aula-cue/",
+      speechFolder: "https://media.example/aula-speech/",
       videos: {
         one: { narrator: zoey, preNarrators: [zoey] },
         two: { narrator: zoey, preNarrators: [zoey, "aula/george"] },

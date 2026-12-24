@@ -13,7 +13,7 @@ uses the types of this crate, and its program writes them as TypeScript for the 
 | Record | Who writes it | Who reads it |
 | --- | --- | --- |
 | `BuildMetadata`, with its `Snapshot` | `aula build --json-metadata` | The host |
-| `MissingCue` | The host | `aula narrate` |
+| `MissingSpeech` | The host | `aula narrate` |
 | `HostData` | The host | The player |
 | `LiteStart` | The host | The lite player |
 | `PlayerMessage` | The player in a frame | The page of the host |

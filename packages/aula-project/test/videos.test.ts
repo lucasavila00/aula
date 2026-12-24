@@ -64,7 +64,10 @@ const broke = (index: number): Diagnostic => ({
   related: [],
 });
 
-/** The narrator's clock of each cue, in samples at 10 a second: the chapters are 2, 6, 300 and
+/** The samples of a second of the voices. */
+const RATE = catalog.sampleRate;
+
+/** The narrator's clock of each cue, in tenths of a second: the chapters are 2, 6, 300 and
  * 10 s (they start at 0, 2, 8 and 308 s), and the title of the other project is 2 s. A cue with no
  * entry is 1 s. */
 const CLOCK: Readonly<Record<string, number>> = {
@@ -78,14 +81,6 @@ const CLOCK: Readonly<Record<string, number>> = {
   "B two.": 40,
   "Other.": 20,
 };
-
-/** The clock of `words` at `rate` samples a second: its samples, and word i at i tenths of a
- * second. */
-const clockOf = (words: readonly string[], rate: number, clocks: Readonly<Record<string, number>>) => ({
-  samples: ((clocks[words.join(" ")] ?? 10) * rate) / 10,
-  sampleRate: rate,
-  words: Uint32Array.from({ length: words.length }, (_, i) => (i * rate) / 10),
-});
 
 /** The timeline of a chapter drawn on `narration`, as the engine makes it, with a wait of `wait`
  * samples at its start (before its first cue) and the clips `clips`: the fake drawing of the
@@ -136,15 +131,13 @@ function setup(options: {
       }
     | null
     | undefined;
-  /** The rate of the narrator: 10 samples a second, or the rate of the music library. */
-  rate?: number | null | undefined;
   /** The workers of the voice: 1 by default, so the requests come one at a time. */
   workers?: number | null | undefined;
   liveVoices?: readonly string[] | null | undefined;
   initial?: string | null | undefined;
   /** The rate of the player's sound: 24 kHz by default; null: the player gives none. */
   soundRate?: number | null | undefined;
-  /** The chapters of "demo", and the clock of each cue in samples at 10 a second. */
+  /** The chapters of "demo", and the clock of each cue in tenths of a second. */
   video?: { script: ScriptCue[][]; clocks: Readonly<Record<string, number>> } | null | undefined;
 }) {
   const rendered: [number, number][] = [];
@@ -248,9 +241,9 @@ function setup(options: {
     clock: fakeClock(() => time.ms),
     voice: {
       workers: () => options.workers ?? 1,
-      speak: async ({ words }, voice) => {
+      read: () => Promise.reject(new Error("the voices are not prepared")),
+      speak: async ({ words, plain: text }, _language, voice) => {
         voices.push(`speak ${voice}`);
-        const text = words.join(" ");
         events.push(`speak ${text}`);
         asked.push(text);
         started.set(text, time.ms);
@@ -260,13 +253,10 @@ function setup(options: {
         await held.get(text);
         work.now--;
         spoken.push(text);
-        const clock = clockOf(words, options.rate ?? 10, options.video?.clocks ?? CLOCK);
+        const tenths = (options.video?.clocks ?? CLOCK)[text] ?? 10;
         return {
-          samples: new Float32Array(clock.samples).fill(0.1),
-          sampleRate: clock.sampleRate,
-          seconds: clock.samples / clock.sampleRate,
-          sentences: undefined,
-          words: clock.words,
+          samples: new Float32Array((tenths * RATE) / 10).fill(0.1),
+          words: Uint32Array.from(words, (_, i) => (i * RATE) / 10),
         };
       },
     },
@@ -388,10 +378,10 @@ const heard = (state: BuildState, index: number): boolean[] => {
   });
 };
 
-/** The engine's estimate of chapter `i`, in samples at 10 a second. */
+/** The engine's estimate of chapter `i`, in seconds. */
 const estimate = (i: number): number => {
   const e = estimateNarration(tested, SCRIPT[i] ?? [], "en");
-  return Math.round((e.endFrame * 10) / e.sampleRate);
+  return e.endFrame / e.sampleRate;
 };
 
 /** The texts of the first three chapters: the window at 0:00 (chapter 3 starts at 308 s). */
@@ -515,8 +505,8 @@ describe("the app's build", () => {
     await settle();
     const title = state("demo").chapters[0];
     expect(title).toMatchObject({ cues: [{ spoken: true, sentences: 1 }] });
-    expect(lengthOf(state("demo"), 0)).toBe(20);
-    expect(places(state("demo"), 0)).toEqual([[0, 20]]);
+    expect(lengthOf(state("demo"), 0)).toBe(2 * RATE);
+    expect(places(state("demo"), 0)).toEqual([[0, 2 * RATE]]);
     expect(new TextDecoder().decode(title?.scene)).toBe("scene ");
     // Chapter 1 waits for the clock of its last cue.
     expect(state("demo").chapters[1]).toBeUndefined();
@@ -529,13 +519,13 @@ describe("the app's build", () => {
     await settle();
     const done = state("demo");
     expect(places(done, 1)).toEqual([
-      [0, 10],
-      [10, 20],
-      [30, 30],
+      [0, RATE],
+      [RATE, 2 * RATE],
+      [3 * RATE, 3 * RATE],
     ]);
     expect(done.chapters[1]?.cues.map((c) => c.spoken)).toEqual([true, true, true]);
     // One audio for the chapter, mixed by the engine: each speech at its place.
-    expect(done.chapters[1]?.sound?.length).toBe(60);
+    expect(done.chapters[1]?.sound?.length).toBe(6 * RATE);
     expect(heard(done, 1)).toEqual([true, true, true]);
     expect(done.building).toBe(false);
   });
@@ -610,7 +600,7 @@ describe("the app's build", () => {
     expect(asked).toEqual(START);
     expect(rendered.map(([index]) => index)).toEqual([0, 1, 2]);
     expect(state("demo").timeline.map((c) => c.start)).toEqual([0, 2, 8, 308]);
-    expect(state("demo").duration).toBe(308 + estimate(3) / 10);
+    expect(state("demo").duration).toBe(308 + estimate(3));
     expect(state("demo").chapters.map((c) => c != null)).toEqual([true, true, true, false]);
     // A seek to chapter 3 drops chapters 0 and 1 (they end more than 30 s before), draws 3, and
     // keeps every length.
@@ -743,7 +733,6 @@ describe("the app's build", () => {
   test("a project with music: the chapters have no audio and the assets are not loaded until its stems load", async () => {
     await using _run = await videoRun(await pageEngine());
     const stems = Promise.withResolvers<Either<string, Int16Array[]>>();
-    const rate = catalog.sampleRate;
     const progress: { report?: ((done: number) => void) | null | undefined } = {};
     const { built, watch, state, events, history } = setup({
       music: {
@@ -753,7 +742,6 @@ describe("the app's build", () => {
           progress.report = report;
         },
       },
-      rate,
     });
     watch("demo");
     await Promise.all([built.idle(), settle()]);
@@ -788,7 +776,7 @@ describe("the app's build", () => {
     after.chapters.forEach((chapter, i) => {
       if (!chapter?.sound) return;
       // 2 seconds more than the chapter, for the crossfade, except in the last one.
-      expect(chapter.sound.length).toBe(lengthOf(after, i) + (i === count - 1 ? 0 : 2 * rate));
+      expect(chapter.sound.length).toBe(lengthOf(after, i) + (i === count - 1 ? 0 : 2 * RATE));
       // Music in the pauses: the audio is not only the speech.
       expect(chapter.sound.some((x) => x !== 0 && x !== Math.fround(0.1))).toBe(true);
     });
@@ -802,7 +790,6 @@ describe("the app's build", () => {
         seed: "my-video",
         stems: Promise.resolve({ _tag: "Right", right: trackOf("major-125").instruments.map(() => loop) }),
       },
-      rate: catalog.sampleRate,
     });
     watch("demo");
     await drained();
@@ -854,6 +841,7 @@ describe("the app's build", () => {
         ...tested,
         clock: fakeClock(() => 0),
         voice: {
+          read: () => Promise.reject(new Error("no voice")),
           speak: () => Promise.reject(new Error("no voice")),
           workers: () => 1,
         },
@@ -1029,7 +1017,7 @@ function longVideo(chapters: number, cues: number): { script: ScriptCue[][]; clo
   return { script, clocks: clocksOf(script) };
 }
 
-/** The clock of each cue of `script`, in samples at 10 a second: the length of its speech in the
+/** The clock of each cue of `script`, in tenths of a second: the length of its speech in the
  * estimate of its chapter. */
 function clocksOf(script: ScriptCue[][]): Record<string, number> {
   const clocks: Record<string, number> = {};
@@ -1349,11 +1337,11 @@ describe("the requests in work while the player plays (#1172)", () => {
 
 test("a narration wait of a drawing moves the cue after it, makes the chapter longer, and is a warning", async () => {
   await using _run = await videoRun(await pageEngine());
-  const { watch, state } = setup({ wait: 30 });
+  const { watch, state } = setup({ wait: 3 * RATE });
   watch("demo");
   await settle();
-  expect(lengthOf(state("demo"), 0)).toBe(50);
-  expect(places(state("demo"), 0)).toEqual([[30, 20]]);
+  expect(lengthOf(state("demo"), 0)).toBe(5 * RATE);
+  expect(places(state("demo"), 0)).toEqual([[3 * RATE, 2 * RATE]]);
   expect(state("demo").timeline[1]?.start).toBe(5);
   expect(state("demo").chapters[0]?.background).toBe("#000000");
   expect(state("demo").video.chapters[0]?.clips).toEqual([
@@ -1362,7 +1350,7 @@ test("a narration wait of a drawing moves the cue after it, makes the chapter lo
       image: "01-demo/clips/a.png",
       kind: "sound",
       start: { sample: 0, seconds: 0 },
-      end: { sample: 20, seconds: 2 },
+      end: { sample: 2 * RATE, seconds: 2 },
     },
   ]);
   expect(state("demo").warnings.map((d) => d.message)).toEqual(["the narration waits"]);

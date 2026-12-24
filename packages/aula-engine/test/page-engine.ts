@@ -11,10 +11,11 @@ import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
 
+import type { BuildBuilt, MissingSpeech } from "../src/contract.ts";
+import { catalogVoice } from "../src/index.ts";
 import type { Assets, AssetsCapability } from "../src/files.ts";
-import type { BuildCueKey } from "../src/contract.ts";
 import type { PinnedFile } from "../src/generated/interfaces/aula-engine-site.js";
-import { getEngineMemoized, textEngine } from "../src/load.ts";
+import { getEngine, getEngineMemoized, textEngine } from "../src/load.ts";
 import { memoryStorage, type RunStorageCapability } from "../src/run-storage.ts";
 import { importTex, type TexCapability } from "../src/tex.ts";
 
@@ -22,9 +23,8 @@ import { importTex, type TexCapability } from "../src/tex.ts";
  * types. */
 declare const WebAssembly: { compile(bytes: Uint8Array): Promise<object> };
 
-/** The `packaged` and `wasm` of `assets`, from the disk. */
-export const diskFiles: Pick<Assets, "packaged" | "wasm"> = {
-  packaged: (url) => readFile(new URL(url.href)),
+/** The `wasm` of `assets`, from the disk. */
+export const diskFiles: Pick<Assets, "wasm"> = {
   wasm: async (url) => WebAssembly.compile(await readFile(new URL(url.href))),
 };
 
@@ -59,23 +59,22 @@ const bag: PageBag = Capabilities.create<AssetsCapability | RunStorageCapability
   tex: importTex,
 });
 
-/** The hash of the cue `key` in the voice `voice`, from the engine. */
-export async function cueHash(voice: string, key: BuildCueKey): Promise<string> {
-  const { build, language, plain, sentencePause, sentences, words } = key;
-  const { tts } = await getEngineMemoized(bag);
-  return tts.cueHash(build, {
-    voice,
-    language,
-    words: [...words],
-    plain: [...plain],
-    sentences: Uint32Array.from(sentences),
-    sentencePause,
-  });
-}
-
 /** The bag of a page, with the G2P of each language in its engine: each call of a process or a Vitest worker
  * gives the same bag. */
 export async function pageEngine(): Promise<PageBag> {
   await Promise.all((["en", "pt-br", "es"] as const).map((language) => textEngine(bag, language)));
   return bag;
+}
+
+/** The speech of each sentence of a built site by the voice `voice`, as a host asks `aula narrate` for it. */
+export async function siteSpeech(voice: string, { cues, language }: BuildBuilt): Promise<MissingSpeech[]> {
+  const { site, tts } = getEngine(await pageEngine());
+  const { cache } = catalogVoice(site.catalog(), voice);
+  const speech = cues
+    .flatMap(({ sentences }) => sentences.map(({ plain, words }) => ({ plain, words: [...words] })))
+    .map((sentence) => ({
+      hash: tts.speechHash(voice, language, sentence),
+      key: { cache, language, sentence, voice },
+    }));
+  return [...new Map(speech.map((one) => [one.hash, one])).values()];
 }

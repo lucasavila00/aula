@@ -102,7 +102,7 @@ test.each(["aula/george", PHONON_TEST_VOICE] as const)(
     const narrator = voiceNarrator(voiceBag(sharedStorage), voice, "en");
     const chapters = await narrateScript(
       tested,
-      (words, text) => narrator.speak(words, text),
+      (sentence) => narrator.speak(sentence),
       [cues],
       () => undefined,
     );

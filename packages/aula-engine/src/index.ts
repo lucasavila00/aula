@@ -143,13 +143,12 @@ export type { CoreModule, EngineClient } from "./load.ts";
 export type { Assets, AssetsCapability, EngineFiles, EngineFilesCapability, FileUrl } from "./files.ts";
 export type { BedPick } from "./generated/interfaces/aula-engine-music.js";
 export type {
-  CueKey,
-  CuePhonemes,
-  KeptClock,
-  KeptReference,
-  KeptTiming,
-  NoSpeech,
+  CueSpeech,
+  Sentence,
+  SentenceSpeech,
+  SentenceTime,
   TokenBatch,
+  WordPhonemes,
 } from "./generated/interfaces/aula-engine-tts.js";
 export type {
   BedDucks,
@@ -254,5 +253,4 @@ export type {
   Family,
   Prepare,
   Voice,
-  VoicePins,
 } from "./generated/interfaces/aula-engine-site.js";

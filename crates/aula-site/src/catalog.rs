@@ -45,7 +45,7 @@ pub enum Family {
     Phonon,
 }
 
-/// How an install of aula-cloud makes the finished cues of a voice.
+/// How an install of aula-cloud makes the speech of a voice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Prepare {
     /// `aula narrate` speaks it with the engine. It needs no speech server.
@@ -119,6 +119,12 @@ pub struct Voice {
     pub files: &'static [Pin],
     /// How an install prepares it. None: no install prepares it.
     pub prepare: Option<Prepare>,
+    /// Its cache number, a part of the name of each speech of the voice in each store. Add 1 by hand when
+    /// the voice speaks better than its stored speech (a new model, or a better reading of words): all
+    /// speech of this voice, and only of this voice, is then made again. The number of the default voice
+    /// of a language is also the number of the predicted times of that language: add 1 when its duration
+    /// model changes. Nothing else makes stored speech again.
+    pub cache: u32,
 }
 
 impl NarrationLanguage {
@@ -163,6 +169,11 @@ pub fn unprepared(video: &str, pre_narrators: &[String], tag: &str) -> Option<Di
     )))
 }
 
+/// The voice `id`, or `voice-unknown`.
+pub fn known_voice(id: &str) -> Result<&'static Voice, Diagnostic> {
+    voice(id).ok_or_else(|| unknown(id, false))
+}
+
 /// The default voice of `language`, from its row in the registry.
 pub fn default_voice(language: NarrationLanguage) -> &'static str {
     language.info().default_voice
@@ -205,17 +216,6 @@ impl Voice {
     }
 }
 
-/// The files of a voice that speaks a language, with the files of the default voice in that
-/// language (each file one time), and its key in the key of a kept clock or speech: its id and
-/// the first 12 hex digits of the SHA-256 of each file. A new pin never uses an old sound.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct VoiceFiles {
-    /// The files.
-    pub files: Vec<PinnedFile>,
-    /// The key.
-    pub key: String,
-}
-
 /// The ids of `voices`, joined with `, `.
 fn ids<'a>(voices: impl Iterator<Item = &'a Voice>) -> String {
     voices.map(|voice| voice.id).collect::<Vec<_>>().join(", ")
@@ -254,27 +254,21 @@ fn run_voices(language: NarrationLanguage) -> impl Iterator<Item = &'static Voic
 }
 
 /// The files of the voice `id` speaking `language` and of the default voice in that language,
-/// each one time, in the order of the default voice then the voice; and its key. `voice-unknown`
+/// each one time, in the order of the default voice then the voice. `voice-unknown`
 /// when `id` is not a voice, `voice-language` when it does not speak `language`.
-pub fn voice_files(id: &str, language: NarrationLanguage) -> Result<VoiceFiles, Diagnostic> {
-    let chosen = voice(id).ok_or_else(|| unknown(id, false))?;
+pub fn voice_files(id: &str, language: NarrationLanguage) -> Result<Vec<PinnedFile>, Diagnostic> {
+    let chosen = known_voice(id)?;
     if !chosen.speaks(language) {
         return Err(wrong_language(chosen, language));
     }
-    let default =
-        voice(default_voice(language)).ok_or_else(|| unknown(default_voice(language), false))?;
+    let default = known_voice(default_voice(language))?;
     let mut seen = std::collections::HashSet::new();
-    let files: Vec<PinnedFile> = default
+    Ok(default
         .files_in(language)
         .into_iter()
         .chain(chosen.files_in(language))
         .filter(|file| seen.insert(file.sha256.clone()))
-        .collect();
-    let key = std::iter::once(chosen.id)
-        .chain(files.iter().map(|file| &file.sha256[..12.min(file.sha256.len())]))
-        .collect::<Vec<_>>()
-        .join(":");
-    Ok(VoiceFiles { files, key })
+        .collect())
 }
 
 /// The voice of a run.
@@ -301,7 +295,7 @@ pub fn run_voice(
 }
 
 /// `voice-language` when `voice` does not speak `language`, `voice-not-live` when the engine does
-/// not speak it and no host gives the finished cues of the run (`hosted`).
+/// not speak it and no host gives the speech of the run (`hosted`).
 fn check_run(voice: &Voice, language: NarrationLanguage, hosted: bool) -> Result<(), Diagnostic> {
     if !voice.speaks(language) {
         return Err(wrong_language(voice, language));
@@ -409,15 +403,14 @@ mod tests {
     #[test]
     fn an_aula_voice_speaks_only_its_language_with_its_own_file() {
         let george = voice_files("aula/george", NarrationLanguage::En).unwrap();
-        assert_eq!(george.files.len(), 1);
-        assert_eq!(george.files[0], pinned_file(&voice("aula/george").unwrap().files[0]));
-        assert!(george.key.starts_with("aula/george:"));
+        assert_eq!(george.len(), 1);
+        assert_eq!(george[0], pinned_file(&voice("aula/george").unwrap().files[0]));
         let dora_pt = voice_files("aula/dora-pt", NarrationLanguage::PtBr).unwrap();
         let dora_es = voice_files("aula/dora-es", NarrationLanguage::Es).unwrap();
-        assert_eq!(dora_pt.files.len(), 1);
-        assert_eq!(dora_es.files.len(), 1);
-        assert_ne!(george.key, dora_pt.key);
-        assert_ne!(dora_pt.key, dora_es.key);
+        assert_eq!(dora_pt.len(), 1);
+        assert_eq!(dora_es.len(), 1);
+        assert_ne!(george, dora_pt);
+        assert_ne!(dora_pt, dora_es);
         let wrong = voice_files("aula/george", NarrationLanguage::PtBr).unwrap_err();
         assert_eq!(wrong.code.as_deref(), Some("voice-language"));
         assert_eq!(wrong.message, "--voice aula/george cannot speak a pt-BR video");
@@ -439,13 +432,9 @@ mod tests {
             .count();
         assert_eq!(spanish, 25);
         let files = voice_files("phonon/hugh", NarrationLanguage::En).unwrap();
-        assert_eq!(files.files.len(), 5);
-        assert!(files.files[0].name.starts_with("aula-voice-"));
-        assert_eq!(
-            files.files[0],
-            voice_files("aula/george", NarrationLanguage::En).unwrap().files[0]
-        );
-        assert!(files.key.starts_with("phonon/hugh:"));
+        assert_eq!(files.len(), 5);
+        assert!(files[0].name.starts_with("aula-voice-"));
+        assert_eq!(files[0], voice_files("aula/george", NarrationLanguage::En).unwrap()[0]);
     }
 
     #[test]

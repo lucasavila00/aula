@@ -102,7 +102,7 @@ test("checkVoiceFiles: the files at their places are not read and not downloaded
   const got = counted(() => Promise.reject(fetchFailed("ECONNRESET")));
   const bag = { ...bagOf(got.fetch), runStorage };
   const { site } = getEngine(tested);
-  for (const file of await placed(tested, site.voiceFiles("aula/george", "en").files, null)) {
+  for (const file of await placed(tested, site.voiceFiles("aula/george", "en"), null)) {
     const at = cachedAsset(cacheFolder.path, file);
     await fs.mkdir(path.dirname(at), { recursive: true });
     await fs.writeFile(at, "");

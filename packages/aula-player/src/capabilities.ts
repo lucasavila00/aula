@@ -9,10 +9,9 @@
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
-import type { Assets, Either, FileUrl, Listing, NarrationCatalog, PinnedFile, RunStorageCapability } from "aula-engine";
+import type { Assets, Either, Listing, NarrationCatalog, PinnedFile, RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { SiteBundles } from "aula-project";
-import type { Speech as NarrationSpeech } from "aula-voice";
 import type { Crash } from "aula-ui/crash";
 import type { AssetStore } from "./asset-cache.ts";
 import type { PageHost } from "./host-data.ts";
@@ -26,8 +25,7 @@ import type { FromProcessor, ToProcessor } from "./worklet.ts";
 /** The site for the app (`aula build`): its list, and a prebuilt bundle for each
  * video. */
 export interface FilesLike {
-  /** The URL of the site root: the code of each video bundle and the cues of the voice of
-   * aula-cloud are read from it. */
+  /** The URL of the site root: the code of each video bundle is read from it. */
   root: string;
   /** The videos of the site list, each with the folder of its bundle, and the version of aula of
    * this page: the build worker reads the manifest of a bundle and plays a bundle of this version
@@ -100,9 +98,6 @@ export interface AudioLike {
 }
 export type AudioCapability = Capability<"audio", AudioLike>;
 
-/** Speech of one text: mono samples at `sampleRate`, and each word's time. */
-export type Speech = NarrationSpeech;
-
 /** The page's document. */
 export type DocumentCapability = Capability<"document", Document>;
 
@@ -121,19 +116,18 @@ interface Threads {
 }
 export type ThreadCapability = Capability<"thread", Threads>;
 
-/** The narrator of the page: each cue is a task on the worker pool (src/narrator/page-narrator.ts). */
+/** The narrator of the page (src/narrator/page-narrator.ts). */
 export type PageNarratorCapability = Capability<"narrator", PageVoice>;
 
 /** The source of the files of the site (the entry injects it). */
 export type FilesCapability = Capability<"files", FilesModule>;
 
-/** aula's own files on the page: the files of its packages, aula-voice's weight file of the page
+/** aula's own files on the page: the compiled files of its packages, aula-voice's weight file of the page
  * (`hosted`: a worker asks for the other hosted files), and the page's Cache Storage, with
  * SubtleCrypto to check what it keeps (`cache`, src/asset-cache.ts). */
 export type PageAssetsCapability = Capability<
   "assets",
-  Omit<Assets, "packaged" | "hosted"> & {
-    packaged(url: FileUrl): Promise<Uint8Array<ArrayBuffer>>;
+  Omit<Assets, "hosted"> & {
     hosted(file: PinnedFile): Promise<Either<string, Uint8Array<ArrayBuffer>>>;
     cache: AssetStore;
   }

@@ -15,11 +15,9 @@ export interface FileUrl {
   readonly href: string;
 }
 
-/** aula's own files. `packaged(url)`: the bytes of a file that an aula package ships. `wasm(url)`:
- * its compiled module. `hosted(file)`: the bytes of a pinned file of the asset host, with its
+/** aula's own files. `wasm(url)`: the compiled module of a file that an aula package ships. `hosted(file)`: the bytes of a pinned file of the asset host, with its
  * SHA-256 checked. */
 export interface Assets {
-  packaged(url: FileUrl): Promise<Uint8Array>;
   wasm(url: FileUrl): Promise<CoreModule>;
   hosted(file: PinnedFile): Promise<Either<string, Uint8Array>>;
 }

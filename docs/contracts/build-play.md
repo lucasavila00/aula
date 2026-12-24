@@ -17,7 +17,7 @@ Each reader accepts only its own contract number (`CONTRACT`, currently `2`). Th
 | ---------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
 | The host         | The program that builds the repository and serves the site. aula-cloud is a host.                            |                                               |
 | The player       | The web app in `aula-npm/` of a built site. It plays the videos.                                             |                                               |
-| `<hash>`         | The hash of a narration cue: 64 lowercase hexadecimal characters. The host and the player use the same hash. | `0a7f…`                                       |
+| `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters. The host and the player use the same hash. | `0a7f…`                                       |
 | `<site>`         | The URL of the root of a site. It ends with `/`.                                                             | `https://media.example.com/s/k3j…/`           |
 | `<key>`          | The key of a [CDN file](cdn.md).                                                                             | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<id>`           | The id of a video.                                                                                           | `first-week`                                  |
@@ -30,7 +30,7 @@ Each reader accepts only its own contract number (`CONTRACT`, currently `2`). Th
 
 ### The command
 
-After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. It must be the language of the install. A repository with no `language`, or with another one, is refused before its packages are installed. For Brazilian Portuguese, the configuration uses `pt-BR` and cue keys use `pt-br`. The host also reads the `cloud` URL. A repository without it is refused before `aula build`. Each pre-narrator of a video must be a [voice that the install prepares](voices.md), and the initial voice must be a pre-narrator. The pinned CLI interprets the rest of the repository.
+After installing the locked dependencies, the host reads `version` from `node_modules/@beff/aula-cli/package.json`. The host also reads `language` from the repository's `aula.json`. It must be the language of the install. A repository with no `language`, or with another one, is refused before its packages are installed. For Brazilian Portuguese, the configuration uses `pt-BR` and the metadata uses `pt-br`. The host also reads the `cloud` URL. A repository without it is refused before `aula build`. Each pre-narrator of a video must be a [voice that the install prepares](voices.md), and the initial voice must be a pre-narrator. The pinned CLI interprets the rest of the repository.
 
 The host runs this command in the repository.
 
@@ -105,7 +105,7 @@ A run that goes over a limit ends with an exit code that is not `0`. The host mu
 
 ### The narration step
 
-The CLI gives the host the cues of each video in `BuildBuilt.cues`, in the order of the video. The host pairs each key with the voice ID of each pre-narrator of that video.
+The CLI gives the host the cues of each video in `BuildBuilt.cues`, in the order of the video. The host pairs each sentence of a cue with the voice ID of each pre-narrator of that video.
 
 ```ts
 interface BuildCue {
@@ -114,28 +114,42 @@ interface BuildCue {
   chapter: number;
   /** Its predicted length in seconds, with the default voice of the language. The times of the snapshot have this length. */
   seconds: number;
-  key: BuildCueKey;
+  /** The seconds of silence between two of its sentences: the pause of the theme, less the margins of the speech. */
+  gap: number;
+  sentences: SpokenSentence[];
 }
 
-interface BuildCueKey {
-  build: string;
-  language: "en" | "es" | "pt-br";
-  plain: string[];
-  sentencePause: number;
-  sentences: number[];
+/** The text of one sentence. */
+interface SpokenSentence {
+  /** Its text for a voice that reads text. */
+  plain: string;
+  /** Its words with their readings, for a voice that reads phonemes. */
   words: string[];
 }
 
-interface MissingCue {
+/** One speech that the host lacks. */
+interface MissingSpeech {
   hash: string;
-  key: BuildCueKey;
+  key: SpeechKey;
+}
+
+/** All that the name of a speech is made from. */
+interface SpeechKey {
+  /** The cache number of the voice: `cacheNumbers` of the metadata. */
+  cache: number;
+  /** `language` of the metadata. */
+  language: "en" | "es" | "pt-br";
+  sentence: SpokenSentence;
+  /** The id of the voice. */
   voice: string;
 }
 ```
 
-The hash is SHA-256 in lowercase hex of the UTF-8 bytes of the canonical JSON of `{ key, voice }`. Sort the keys of each object in lexicographic order, as above. Write the numbers and strings as `JSON.stringify` does, with no extra space. The build identifies the engine and weight pins. The voice is only its id.
+The hash is SHA-256 in lowercase hex of the UTF-8 bytes of the canonical JSON of `key`. Sort the keys of each object in lexicographic order, as above. Write the numbers and strings as `JSON.stringify` does, with no extra space. The hash has no pause, position, setting or version of aula ([ADR 59](../adr/59-speech-is-one-sentence.md)).
 
-The host writes a JSON array to `missing.json` with one `MissingCue` for each distinct hash it lacks. If the array has entries, the host runs this command with the CLI that made the site.
+The length of a cue with a voice is the sum of the lengths of its speeches, and `gap` between each two of them.
+
+The host writes a JSON array to `missing.json` with one `MissingSpeech` for each distinct hash it lacks. If the array has entries, the host runs this command with the CLI that made the site.
 
 ```sh
 aula narrate missing.json out --narrator-url http://narration
@@ -145,13 +159,20 @@ The CLI checks every requested hash. The field `prepare` of the voice in the [ca
 
 | `prepare` | What the CLI does |
 | --- | --- |
-| `engine` | It speaks the cue itself. |
+| `engine` | It speaks the sentence itself. |
 | `server` | It asks the host for the speech of each sentence, and adds the word times. |
 | None | It stops with the error `aula narrate cannot prepare <id>`. |
 
-For the speech of a sentence, the CLI sends its UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The voice ID is URL-encoded, with its slash. The CLI sends each sentence of each cue of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its words of `plain` that are not empty, with one space between them. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
+For the speech of a sentence, the CLI sends its UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The voice ID is URL-encoded, with its slash. The CLI sends each sentence of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its `plain`. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
 
-The CLI writes one finished cue to `out/<hash>` for each request. A failed command or a missing output fails the build. The host must store and serve each cue unchanged. The player from the same aula release decodes it.
+The CLI writes one speech to `out/<hash>` for each entry. A failed command or a missing output fails the build. The host must store and serve each speech unchanged. It can read the length of a speech from the start of the file:
+
+| Bytes | What they are |
+| --- | --- |
+| 8 | `aulaspk1` |
+| 4 | The length of the clock in bytes, little-endian |
+| The clock | JSON: `samples` is the length of the speech in samples at 24,000 a second, and `words` is the sample where each word starts |
+| The rest | The samples as 16-bit PCM, little-endian |
 
 ### The MP4
 
@@ -165,11 +186,11 @@ The narrator is the initial narrator of the video. `--voice <id>` gives another 
 
 | Request                       | Answer of the host                                                                                                 |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `GET /aula-cue/<hash>`        | `200` and the finished cue of [the narration step](#the-narration-step), or `404`.                                 |
+| `GET /aula-speech/<hash>`     | `200` and the speech of [the narration step](#the-narration-step), or `404`.                                       |
 | `GET /chapter/<chapter hash>` | `200` and the kept file, or `404`.                                                                                 |
 | `PUT /chapter/<chapter hash>` | A `2xx` status when the host keeps the file: the body is an MP4 file with the picture of one chapter and no sound. |
 
-Any other answer stops the command with an error, and so does a cue that the host does not have. The command makes no speech.
+Any other answer stops the command with an error, and so does a speech that the host does not have. The command makes no speech.
 
 The command asks for the file of each chapter before it draws it. After `200`, it uses the file and does not draw the chapter. After `404`, it draws the chapter and sends the file.
 
@@ -211,6 +232,10 @@ interface BuildBuilt {
   videos: BuildVideo[];
   /** Each CDN file that a player of this site can load. */
   cdn: BuildCdn[];
+  /** The narration language of the repository. */
+  language: "en" | "es" | "pt-br";
+  /** The cache number of each pre-narrator, by its id. */
+  cacheNumbers: Record<string, number>;
   /** The cues of each video: see [the narration step](#the-narration-step). */
   cues: BuildCue[];
   /** The snapshot of the check. */
@@ -253,7 +278,7 @@ interface BuildSeries {
 interface BuildVideo {
   /** The default initial narrator ID. */
   narrator: string;
-  /** The default set of voices for which the host supplies finished cues. */
+  /** The default set of voices whose speech the host prepares. */
   preNarrators: string[];
   id: string;
   title: string;
@@ -323,7 +348,7 @@ interface AulaPlayerFile {
 
 On a site with a host, a video with one pre-narrator always plays with it, and the settings menu has no **Narrator** row.
 
-The player takes the name and the description of each voice from the catalogue of its site. Both players fetch the cues of the pre-narrators from `cueFolder` followed by the hash, even if the full player could run the same voice live. A site without a host has only live voices and uses the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
+The player takes the name and the description of each voice from the catalogue of its site. Both players fetch the speech of the pre-narrators from `speechFolder` followed by the hash, even if the full player could run the same voice live. A site without a host has only live voices and uses the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
 
 ### What the host serves
 
@@ -331,7 +356,7 @@ The player takes the name and the description of each voice from the catalogue o
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `<site><path>`                                            | Each file of `dist/` but `aula-cdn/`, at its path. A path that is empty or ends with `/` gives its `index.html`. |
 | `<site>aula-host.json`                                    | The host data (`HostData`).                                                                                      |
-| The `narration.cueFolder` of the host data, then `<hash>` | One finished cue.                                                                                                |
+| The `narration.speechFolder` of the host data, then `<hash>` | The speech of one sentence.                                                                                   |
 | The `cdn` of the host data, then `<key>`                  | One CDN file.                                                                                                    |
 
 The host can add a start to the URL of the page of a video:
@@ -350,7 +375,7 @@ The web app of aula-cloud makes this start from the `?at=` of a [video link](pub
 
 ### The host data: `aula-host.json`
 
-The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's pre-narrators. The player requests each finished cue by the hash defined in [the narration step](#the-narration-step).
+The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's pre-narrators. The player requests each speech by the hash defined in [the narration step](#the-narration-step).
 
 ```ts
 interface HostData {
@@ -361,10 +386,10 @@ interface HostData {
   /** The base URL of the CDN files. The URL of a file is `cdn` and then its key. Ends with "/". */
   cdn: string;
   narration: {
-    /** For each video ID: the initial narrator, and the voices that have finished cues. */
+    /** For each video ID: the initial narrator, and the voices whose speech the host prepared. */
     videos: Record<string, { narrator: string; preNarrators: string[] }>;
-    /** The base URL of the finished cues. The URL of a cue is `cueFolder` and then its hash. Ends with "/". */
-    cueFolder: string;
+    /** The base URL of the speech. The URL of a speech is `speechFolder` and then its hash. Ends with "/". */
+    speechFolder: string;
   };
 }
 ```

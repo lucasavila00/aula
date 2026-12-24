@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import { text as readText } from "node:stream/consumers";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -23,12 +24,11 @@ import type {
 } from "../../aula-cloud-client/src/generated/contract.ts";
 import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
 import { clockOf } from "../../aula-cloud-client/src/clock.ts";
-import { controlledNarrator } from "../controlled-narrator.ts";
-import { press } from "../controls.ts";
-import { fakeNarrator } from "../narrator-swap.ts";
+import { press, setPauses, twiceSpeed } from "../controls.ts";
+import { preparedSpeech } from "../prepared-speech.ts";
 import { playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
-import { PAGES_SITE } from "../sites.ts";
+import { PAGES_METADATA, PAGES_SITE } from "../sites.ts";
 
 // The web app and the card of aula-cloud when a file is missing (ADR 43). The server here is only
 // the Inertia protocol, the files of the web app and the host of a chat, with the pages of the
@@ -102,9 +102,15 @@ const mediaHeaders = (file: string) => ({
   "Cross-Origin-Resource-Policy": "cross-origin",
 });
 
+/** The prepared speech of a media origin that has none. */
+const NO_SPEECH = () => Promise.resolve(null);
+
+/** The voice that the media origin prepared. */
+const PREPARED = "phonon/zoey";
+
 /** The media origin: the site of `PAGES_SITE` as aula-cloud serves it to the web app at `app`. The answer to
- * a grant is a redirect to the same URL with no grant. */
-const mediaServer = (app: () => string, has: Has) =>
+ * a grant is a redirect to the same URL with no grant. `speech` gives the prepared speech with a name. */
+const mediaServer = (app: () => string, has: Has, speech: (hash: string) => Promise<Uint8Array | null | undefined>) =>
   siteServer(PAGES_SITE, (path, response, request) => {
     const { search } = new URL(request.url ?? "/", "http://media.test");
     if (search.startsWith("?grant=")) {
@@ -114,18 +120,24 @@ const mediaServer = (app: () => string, has: Has) =>
       return true;
     }
     if (path === "/aula-host.json") {
-      const voice = "phonon/zoey";
       const host: HostData = {
         contract: 2,
         app: new URL(app()).origin,
         cdn: "/aula-cdn/",
         narration: {
-          videos: { [VIDEO]: { narrator: voice, preNarrators: [voice] } },
-          cueFolder: "aula-cue/",
+          videos: { [VIDEO]: { narrator: PREPARED, preNarrators: [PREPARED] } },
+          speechFolder: "aula-speech/",
         },
       };
       response.writeHead(200, mediaHeaders(path));
       response.end(JSON.stringify(host));
+      return true;
+    }
+    if (path.startsWith("/aula-speech/")) {
+      void speech(path.slice("/aula-speech/".length)).then((bytes) => {
+        response.writeHead(bytes == null ? 404 : 200, mediaHeaders(path));
+        response.end(bytes);
+      });
       return true;
     }
     const file = join(PAGES_SITE, path.endsWith("/") ? `${path}index.html` : path);
@@ -287,6 +299,7 @@ for (const deploys of [true, false]) {
         if (gone && deploys) app.version = "1.0.1";
         return !gone;
       },
+      NO_SPEECH,
     );
     let grant = 0;
     const props = (): VideoProps => ({
@@ -428,6 +441,7 @@ test("the player in its frame has the mode of the web app: from the first paint,
   await using media = await mediaServer(
     () => appUrl,
     () => true,
+    NO_SPEECH,
   );
   const props = (): VideoProps => ({ ...videoTypical, frame: `${media.url}${VIDEO}/` });
   await using server = await appServer(app, { [VIDEO_PAGE]: { component: "Video", props } }, () => true);
@@ -501,6 +515,7 @@ test("a link to a sentence of a video: each visit loads the player one time, and
   await using media = await mediaServer(
     () => appUrl,
     () => true,
+    NO_SPEECH,
   );
   const changes = "/projects/demo-videos/drafts/a";
   let sentences = 0;
@@ -563,14 +578,59 @@ test("a link to a sentence of a video: each visit loads the player one time, and
   expect(app.visits).toHaveLength(3);
 });
 
+test("with a prepared voice, each setting of the player uses the speech that the page has", async ({ page }) => {
+  const speech = await preparedSpeech(PAGES_METADATA, PREPARED, 0.3);
+  let asked = 0;
+  let waiting = 0;
+  let together = 0;
+  await using media = await mediaServer(
+    () => "http://localhost",
+    () => true,
+    async (hash) => {
+      asked += 1;
+      together = Math.max(together, ++waiting);
+      await setTimeout(50);
+      waiting -= 1;
+      return speech(hash);
+    },
+  );
+  await page.goto(`${media.url}${VIDEO}/`);
+  const main = page.locator("main");
+  const length = () => page.getByRole("slider", { name: "Seek" }).getAttribute("max").then(Number);
+  const done = () => expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await done();
+  // One request for each sentence, and the first ones go out together.
+  const before = { asked, length: await length() };
+  expect(before.asked).toBeGreaterThan(20);
+  expect(together).toBeGreaterThan(4);
+
+  await setPauses(page, { sentences: 1.5, paragraphs: 2.5 });
+  await expect.poll(length).toBeGreaterThan(before.length + 5);
+  await done();
+  await twiceSpeed(page);
+  await expect.poll(() => page.locator("main").getAttribute("data-build")).toBe("done");
+  await press(page.getByRole("button", { name: "Settings" }));
+  await page.getByRole("menuitem", { name: /^Captions/ }).click();
+  await page.getByRole("menuitemradio", { name: "Large" }).click();
+  await page.keyboard.press("Escape");
+  await press(page.getByRole("button", { name: "Play" }).first());
+  await expect(main).toHaveAttribute("data-playback", "playing");
+  await expect(page.getByRole("alert")).toBeHidden();
+  expect(asked).toBe(before.asked);
+});
+
 test("a jump to a comment before the narration is there stays at its sentence when the narration comes", async ({
   page,
 }) => {
   const app: App = { version: "1.0.0", visits: [] };
   let appUrl = "";
+  // The prepared speech waits, and is slower than the estimate.
+  const narration = Promise.withResolvers<undefined>();
+  const speech = await preparedSpeech(PAGES_METADATA, PREPARED, 1);
   await using media = await mediaServer(
     () => appUrl,
     () => true,
+    (hash) => narration.promise.then(() => speech(hash)),
   );
   // The sentences of the second chapter of the video. The comment is on the last one.
   const chapter = "a-steady-pace";
@@ -606,14 +666,6 @@ test("a jump to a comment before the narration is there stays at its sentence wh
     () => true,
   );
   appUrl = server.url;
-  // The narrator waits, then speaks more slowly than the estimate.
-  const narration = Promise.withResolvers<undefined>();
-  await page.exposeFunction("narrate", async (words: string[]) => {
-    await narration.promise;
-    const word = 24_000;
-    return { words: words.map((_, index) => index * word), samples: Math.max(1, words.length) * word };
-  });
-  await fakeNarrator(page, controlledNarrator, 0);
   await page.goto(new URL(VIDEO_PAGE, server.url).href);
   const player = page.frameLocator("main iframe");
   const main = player.locator("main");
@@ -645,6 +697,7 @@ test("no action on the page of a video loads the player again", async ({ page })
   await using media = await mediaServer(
     () => appUrl,
     () => true,
+    NO_SPEECH,
   );
   const draft = `/r/demo-videos/@${"a".repeat(40)}/${VIDEO}/`;
   const published = videoProps(media.url, videoTypical);
@@ -774,6 +827,7 @@ test("the web app ignores the message of a player from another window and from a
   await using media = await mediaServer(
     () => appUrl,
     () => true,
+    NO_SPEECH,
   );
   const props = (): VideoProps => ({ ...videoTypical, frame: `${media.url}${VIDEO}/` });
   await using server = await appServer(app, { [VIDEO_PAGE]: { component: "Video", props } }, () => true);
@@ -863,6 +917,7 @@ for (const again of [false, true]) {
     await using media = await mediaServer(
       () => "http://127.0.0.1/",
       (path) => path !== `/${playerChunk("build-task")}` || (++asked > 1 && !again),
+      NO_SPEECH,
     );
     const { card, watches } = await openChat(page, media.url, () => watched(media.url));
     await expect.poll(watches).toBe(2);
@@ -883,6 +938,7 @@ test("the card: another window cannot ask for the player, and a player cannot sp
   await using media = await mediaServer(
     () => "http://127.0.0.1/",
     () => true,
+    NO_SPEECH,
   );
   const { card, watches } = await openChat(page, media.url, () => watched(media.url));
   await expect(card.locator("iframe")).toHaveCount(1);
@@ -929,6 +985,7 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
   await using media = await mediaServer(
     () => "http://127.0.0.1/",
     () => true,
+    NO_SPEECH,
   );
   const { card } = await openChat(page, media.url, () => ({ ...watched(media.url), sentences: [LATE] }));
   const text = card.getByRole("textbox", { name: "Comment" });
@@ -967,6 +1024,7 @@ test("the card: the text box is as high as the row, shows the sentence on a pres
   await using media = await mediaServer(
     () => "http://127.0.0.1/",
     () => true,
+    NO_SPEECH,
   );
   const { card } = await openChat(page, media.url, () => ({ ...watched(media.url), sentences: [LATE] }));
   await expect(card.locator("article iframe")).toHaveCount(1);
@@ -1006,6 +1064,7 @@ test("the card: an answer of watch that it cannot read shows an error and the li
   await using media = await mediaServer(
     () => "http://127.0.0.1/",
     () => true,
+    NO_SPEECH,
   );
   const { card, watches } = await openChat(page, media.url, () => ({ state: "ready", video: "a new shape" }));
   await expect(card.getByText("This card cannot read the answer of aula-cloud. Press Full player.")).toBeVisible();

@@ -719,7 +719,7 @@ export default defineConfig({
     },
     {
       files: [
-        "packages/aula-voice/src/cue-task.ts",
+        "packages/aula-voice/src/sentence-task.ts",
         "packages/aula-player/src/build/build-task.ts",
         "packages/aula-player/src/render/render-task.ts",
       ],

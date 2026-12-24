@@ -24,7 +24,7 @@ export interface Site {
   readonly aulaJson: (shown: string, text: string | null | undefined) => Either<Diagnostic, AulaJsonFields>;
   readonly planRepository: (input: RepositoryInput) => RepositoryPlan;
   /** The voice of a run: `--voice` (`given`), or the voice of the theme (`recommended`), and its notice
-   * when its licence needs one. Only a run whose host gives the finished cues (`hosted`) can have a voice
+   * when its licence needs one. Only a run whose host gives the speech (`hosted`) can have a voice
    * that the engine does not speak. */
   readonly runVoice: (
     given: string | null | undefined,

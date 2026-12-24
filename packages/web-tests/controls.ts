@@ -19,6 +19,23 @@ export async function twiceSpeed(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
 }
 
+/** Sets the seconds between the sentences and between the paragraphs in the settings menu of `page`, and closes the
+ * menu. */
+export async function setPauses(page: Page, seconds: { sentences: number; paragraphs: number }): Promise<void> {
+  await press(page.getByRole("button", { name: "Settings" }));
+  await page.getByRole("menuitem", { name: "Advanced" }).click();
+  await page.getByRole("menuitem", { name: /^Pauses/ }).click();
+  for (const [name, value] of [
+    ["Between sentences (s)", seconds.sentences],
+    ["Between paragraphs (s)", seconds.paragraphs],
+  ] as const) {
+    const field = page.getByRole("spinbutton", { name });
+    await field.fill(String(value));
+    await field.press("Enter");
+  }
+  await page.keyboard.press("Escape");
+}
+
 /** Checks the voice that speaks the video, as the Info dialog names it: opens Info from the settings menu,
  * waits for the text, and closes it. `frame` is the iframe of the player, when it is in one. */
 export async function expectPlayingVoice(

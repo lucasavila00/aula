@@ -25,8 +25,10 @@ import {
   type Host,
   type AssetsCapability,
   type RunStorageCapability,
+  type Sentence,
+  type SentenceSpeech,
 } from "aula-engine";
-import { narratedChapter, type Speech } from "aula-voice";
+import { narrateScript } from "aula-voice";
 import { loadMusicBed } from "aula-music";
 import { expect, test } from "vitest";
 
@@ -72,15 +74,14 @@ const noise = (text: string, n: number): number => {
   return ((h >>> 0) % 10_000) / 10_000;
 };
 
+/** The videos have no prepared voice. */
+const unread = () => Promise.reject(new Error("the voices are not prepared"));
+
 /** The fake narrator: 0.3 s for each word, and samples from the words. */
-const speak = (words: readonly string[]): Speech => {
-  const text = words.join(" ");
+const speak = ({ words, plain }: Sentence): SentenceSpeech => {
   const each = Math.round(0.3 * RATE);
   return {
-    samples: Float32Array.from({ length: each * words.length }, (_, n) => noise(text, n) - 0.5),
-    sampleRate: RATE,
-    seconds: (each * words.length) / RATE,
-    sentences: undefined,
+    samples: Float32Array.from({ length: each * words.length }, (_, n) => noise(plain, n) - 0.5),
     words: Uint32Array.from({ length: words.length }, (_, i) => i * each),
   };
 };
@@ -99,7 +100,8 @@ async function webAudio(project: Parameters<typeof localProject>[1], files: Host
       ...tested,
       clock: fakeClock(() => 0),
       voice: {
-        speak: ({ words }) => Promise.resolve(speak(words)),
+        read: unread,
+        speak: (sentence) => Promise.resolve(speak(sentence)),
         workers: () => 1,
       },
     }),
@@ -134,14 +136,15 @@ async function webAudio(project: Parameters<typeof localProject>[1], files: Host
 }
 
 /** The audio of each chapter of `aula export`. */
-function exportedAudio(project: Parameters<typeof localProject>[1], hosted: Host): Float32Array[] {
+async function exportedAudio(project: Parameters<typeof localProject>[1], hosted: Host): Promise<Float32Array[]> {
   const script = narrationScript(capabilities, project, texts(project, hosted));
-  const chapters = script.map((cues, index) => {
-    const narrated = narratedChapter(
-      capabilities,
-      cues,
-      cues.map((cue) => speak(cue.words)),
-    );
+  const spoken = await narrateScript(
+    capabilities,
+    (sentence) => Promise.resolve(speak(sentence)),
+    script,
+    () => undefined,
+  );
+  const chapters = spoken.map((narrated, index) => {
     const drawn = renderChapter(project, index, { voice: "aula/george", host: hosted, narration: narrated.narration });
     if (!drawn.ok || !drawn.value) throw new Error(`chapter ${String(index)} did not draw`);
     return { timeline: drawn.value.timeline, speeches: narrated.speeches };
@@ -194,7 +197,7 @@ test.each(FIXTURES)(
       music: { seed: "parity", track: "major-125" as const },
     };
     const web = await webAudio(project, loaded.host);
-    const exported = exportedAudio(project, loaded.host);
+    const exported = await exportedAudio(project, loaded.host);
     expect(web).toHaveLength(exported.length);
     exported.forEach((samples, i) => {
       const other = web[i];

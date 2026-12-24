@@ -2,14 +2,14 @@
 // `pool-worker-main` of the app's build (vite.ts), so the build task shares the modules
 // of `@beff/aula` with the entry chunk `aula`, which the repository's bundles import.
 //
-// It runs the task modules of the player (`TaskModules`): the cues of the narration (cue-task.ts of
+// It runs the task modules of the player (`TaskModules`): the speech of a sentence (sentence-task.ts of
 // aula-voice), the build (build-task.ts) and the frames
 // (render-task.ts). Each task gets the narrators of this worker: aula-voice and each Phonon voice,
-// each loaded on its first cue from the files that the page downloaded (`hostedFileName`). The worker of
-// the module `cue-threads` runs Phonon's thread build; the others its one-thread build. The page
+// each loaded on its first sentence from the files that the page downloaded (`hostedFileName`). The worker of
+// the module `speech-threads` runs Phonon's thread build; the others its one-thread build. The page
 // compiles each build one time and posts the module (phonon-wasm.ts). The worker's `assets` are
-// the page's: each compiled wasm module (the engine's core modules, the sampler) and each file of
-// aula's packages (the core of the engine) that the page shares, and each hosted file (a G2P model, a stem of the music)
+// the page's: each compiled wasm module (the engine's core modules, the sampler) that the page
+// shares, and each hosted file (a G2P model, a stem of the music)
 // that the page downloads, asked for on its first use. MathJax (`tex`) loads when a run of the
 // build first opens, after the engine.
 
@@ -19,7 +19,7 @@ import { Capabilities } from "@beff/diy";
 import { videoRun } from "@beff/aula";
 import { fault, importTex, memoryStorage, once, parseJson, type RunStorageCapability } from "aula-engine";
 import { PROVIDED_IMPORTS, type LoadFile, type VoiceLike, type RepositoryFiles } from "aula-project";
-import { type CloudCues, type CloudCuesCapability, playerNarrator, type PhononCapability } from "aula-voice";
+import { type PhononCapability, voiceNarrator } from "aula-voice";
 
 import type { BuildStart, BuildTaskIo } from "../build/build-task.ts";
 import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "../build/protocol.ts";
@@ -29,16 +29,15 @@ import { workerCrash } from "./worker-crash.ts";
 import type { NarratorCapability } from "./pool-browser.ts";
 import type { TaskModules } from "./tasks.ts";
 import { PAINT_TIMES } from "../render/protocol.ts";
-import { HOST_DATA, hostedFileName, packagedName, SITE_ROOT, wasmName } from "./voice-files.ts";
-import type { PageHost } from "../host-data.ts";
+import { hostedFileName, SITE_ROOT, wasmName } from "./voice-files.ts";
 import { serveWorker } from "./serve.ts";
 import { oneThreadRuntime, THREADS, threadRuntime } from "./phonon-runtime.ts";
 import { PHONON_WASM, sharedModule } from "./phonon-wasm.ts";
 
 /** The task modules, by name: each loads on its first task. */
 const MODULES: { readonly [M in keyof TaskModules]: () => Promise<TaskModules[M]> } = {
-  cue: () => import("aula-voice/cue-task"),
-  "cue-threads": () => import("aula-voice/cue-task"),
+  speech: () => import("aula-voice/sentence-task"),
+  "speech-threads": () => import("aula-voice/sentence-task"),
   build: () => import("../build/build-task.ts"),
   render: () => import("../render/render-task.ts"),
 };
@@ -67,9 +66,6 @@ let openBuild: BuildStart | null | undefined = null;
 /** The values of this worker: they live as long as the worker. */
 const runStorage = memoryStorage();
 
-/** The bytes of the shared value `name` of the page. */
-const sharedBytes = async (name: string): Promise<Uint8Array> => bytesOf(await (await page.promise)(name));
-
 /** The value that the page shared as `name`. */
 const shared = async (name: string): Promise<unknown> => (await page.promise)(name);
 
@@ -77,7 +73,7 @@ const shared = async (name: string): Promise<unknown> => (await page.promise)(na
  * card starts it from a `blob:` URL, and its player files are not in the site). */
 const siteRoot = async (): Promise<URL> => new URL(String(await shared(SITE_ROOT)));
 
-/** True in the worker of the module `cue-threads`: it runs no other task module of the cues. */
+/** True in the worker of the module `speech-threads`: it runs no other task module of the speech. */
 let threads = false;
 
 /** The compiled module of a build of Phonon, from the page. */
@@ -149,98 +145,78 @@ const modules: LoadFile = async (path) => {
   return { url, exports: (await import(/* @vite-ignore */ url)) as unknown };
 };
 
-/** The finished cues of the prepared voices of the page (cloud.ts of aula-voice), from the host
- * data that the page shares (`HOST_DATA`): an error on a page that has none. */
-async function readCloudCues(): Promise<CloudCues> {
-  // The page shares its `PageHost` (src/host-data.ts), or null.
-  const narration: unknown = Reflect.get(Object(await shared(HOST_DATA)), "narration");
-  if (narration == null) throw new Error("only a host has finished cues: the page has no host data");
-  const field = (name: keyof PageHost["narration"]): string => String(Reflect.get(Object(narration), name));
-  return {
-    read: async (hash) => {
-      const cue = await fetch(new URL(hash, field("cueFolder")));
-      if (!cue.ok) throw new Error(`aula-cloud has no cue ${hash} (HTTP ${String(cue.status)})`);
-      return new Uint8Array(await cue.arrayBuffer());
-    },
-  };
-}
-/** The finished cues, read one time for the worker (`readCloudCues`). */
-const getCloudCuesMemoized = (capabilities: Capabilities<RunStorageCapability>): Promise<CloudCues> =>
-  once(capabilities, "cloud-cues", readCloudCues);
-
 /** The narrator of the build, over the port that the page gives in `BuildStart`. */
 const getBuildVoiceMemoized = (capabilities: Capabilities<RunStorageCapability>, build: BuildStart): VoiceLike =>
   once(capabilities, "build-voice", () => portNarrator(build.narrator, build.workers));
 
 /** The root bag of this worker: the page's files, the clock, the values of the run, MathJax, the
- * Phonon runtime, the finished cues of the prepared voices, the narrator of each voice,
- * which loads on its first cue, and the build's
+ * Phonon runtime, the narrator of each voice, which loads on its first sentence, and the build's
  * capabilities over the ports of its `BuildStart` slot. */
-const capabilities: Capabilities<BuildTaskIo | CloudCuesCapability | NarratorCapability | PhononCapability> =
-  Capabilities.create<BuildTaskIo | CloudCuesCapability | NarratorCapability | PhononCapability>({
-    runStorage,
-    assets: {
-      packaged: (url) => sharedBytes(packagedName(url)),
-      wasm: async (url) => sharedModule(await shared(wasmName(url)), url.href),
-      hosted: async (file) => {
-        const value = await shared(hostedFileName(file));
-        if (typeof value === "object" && value != null && "failed" in value)
-          return { _tag: "Left" as const, left: String(value.failed) };
-        return { _tag: "Right" as const, right: bytesOf(value) };
-      },
+const capabilities: Capabilities<BuildTaskIo | NarratorCapability | PhononCapability> = Capabilities.create<
+  BuildTaskIo | NarratorCapability | PhononCapability
+>({
+  runStorage,
+  assets: {
+    wasm: async (url) => sharedModule(await shared(wasmName(url)), url.href),
+    hosted: async (file) => {
+      const value = await shared(hostedFileName(file));
+      if (typeof value === "object" && value != null && "failed" in value)
+        return { _tag: "Left" as const, left: String(value.failed) };
+      return { _tag: "Right" as const, right: bytesOf(value) };
     },
-    clock: {
-      now: () => performance.now(),
-      wall: () => Date.now(),
-      after: (seconds, then) => {
-        const id = setTimeout(then, seconds * 1000);
-        return {
-          [Symbol.dispose]: () => {
-            clearTimeout(id);
-          },
-        };
-      },
-    },
-    tex: importTex,
-    voice: {
-      speak: async (cue, voice) => getBuildVoiceMemoized(capabilities, await whenOpened()).speak(cue, voice),
-      workers: (family) => {
-        if (openBuild == null) throw new Error("the build has not opened");
-        return getBuildVoiceMemoized(capabilities, openBuild).workers(family);
-      },
-    },
-    repository: files,
-    modules,
-    stage: (stage) => {
-      const send = (build: BuildStart): void => {
-        postBuild(build, { kind: "stage", stage }, []);
+  },
+  clock: {
+    now: () => performance.now(),
+    wall: () => Date.now(),
+    after: (seconds, then) => {
+      const id = setTimeout(then, seconds * 1000);
+      return {
+        [Symbol.dispose]: () => {
+          clearTimeout(id);
+        },
       };
-      if (openBuild == null) void buildPorts.promise.then(send);
-      else send(openBuild);
     },
-    ports: (build) => {
-      openBuild = build;
-      build.port.addEventListener("message", (event: MessageEvent<ToBuild>) => {
-        const message = event.data;
-        if (message.kind !== "files") return;
-        const answer = answers.get(message.id);
-        answers.delete(message.id);
-        answer?.(message.answer);
-      });
-      buildPorts.resolve(build);
+  },
+  tex: importTex,
+  voice: {
+    speak: async (...request) => getBuildVoiceMemoized(capabilities, await whenOpened()).speak(...request),
+    read: async (...request) => getBuildVoiceMemoized(capabilities, await whenOpened()).read(...request),
+    workers: (family) => {
+      if (openBuild == null) throw new Error("the build has not opened");
+      return getBuildVoiceMemoized(capabilities, openBuild).workers(family);
     },
-    phonon: () =>
-      threads
-        ? threadRuntime(
-            compiled(PHONON_WASM.threads),
-            navigator.hardwareConcurrency,
-            THREADS,
-            () => import("phonon-tts/raw-threads"),
-          )
-        : oneThreadRuntime(compiled(PHONON_WASM.one)),
-    cloudCues: () => getCloudCuesMemoized(capabilities),
-    narrator: { of: (voice, language) => playerNarrator(capabilities, voice, language) },
-  });
+  },
+  repository: files,
+  modules,
+  stage: (stage) => {
+    const send = (build: BuildStart): void => {
+      postBuild(build, { kind: "stage", stage }, []);
+    };
+    if (openBuild == null) void buildPorts.promise.then(send);
+    else send(openBuild);
+  },
+  ports: (build) => {
+    openBuild = build;
+    build.port.addEventListener("message", (event: MessageEvent<ToBuild>) => {
+      const message = event.data;
+      if (message.kind !== "files") return;
+      const answer = answers.get(message.id);
+      answers.delete(message.id);
+      answer?.(message.answer);
+    });
+    buildPorts.resolve(build);
+  },
+  phonon: () =>
+    threads
+      ? threadRuntime(
+          compiled(PHONON_WASM.threads),
+          navigator.hardwareConcurrency,
+          THREADS,
+          () => import("phonon-tts/raw-threads"),
+        )
+      : oneThreadRuntime(compiled(PHONON_WASM.one)),
+  narrator: { of: (voice, language) => voiceNarrator(capabilities, voice, language) },
+});
 
 // The milliseconds of each paint of the render task, for a benchmark (`pnpm bench:fps`).
 Object.defineProperty(self, "aulaPaintTimes", { get: () => runStorage.get(PAINT_TIMES) });
@@ -274,7 +250,7 @@ export async function start(early: readonly MessageEvent[], ready: () => void): 
       load: async (module) => {
         if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
         await opened.promise;
-        if (module === "cue-threads") threads = true;
+        if (module === "speech-threads") threads = true;
         return { ...(await MODULES[module]()) };
       },
       services: (pageShared) => {

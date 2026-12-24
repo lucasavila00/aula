@@ -1,8 +1,8 @@
-// Contract 2. The site gives the text and build of each cue. Only narrate makes speech.
+// Contract 2. The build gives the text of each sentence. Only narrate makes speech.
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import type { BuildCue, BuildCueKey, NarratorPick } from "aula-engine/contract";
+import type { BuildCue, NarratorPick, SpeechKey } from "aula-engine/contract";
 import { Parsers } from "aula-engine/parsers";
 import { resolveChapters } from "@beff/aula";
 import {
@@ -18,9 +18,12 @@ import {
   Problems,
   wrongArgument,
   type RunStorageCapability,
+  type NarrationLanguage,
+  type Sentence,
+  type SentenceSpeech,
 } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
-import { getCueBuildMemoized, cueKeyOf, type NarratorCapability, type Speech, warpedSpeech } from "aula-voice";
+import { cueSentences, cueTime, type NarratorCapability, warpedSpeech } from "aula-voice";
 import type { EsbuildCapability } from "aula-project";
 import type { SiteCapability } from "aula-project/program";
 import type { FsCapability } from "aula-voice/program";
@@ -29,8 +32,8 @@ import { texts } from "aula-video";
 import type { RepositoryModulesCapability } from "./capabilities.ts";
 import { withRepository } from "./repository-load.ts";
 
-/** The cues that a build makes at the same time. */
-const AT_ONCE = 4;
+/** The sentences that a build makes at the same time. */
+const AT_ONCE = 8;
 
 /** What the narration uses. */
 type NarrateCapabilities = Capabilities<
@@ -38,6 +41,10 @@ type NarrateCapabilities = Capabilities<
 >;
 
 interface Listed {
+  /** The language of the repository. */
+  language: NarrationLanguage;
+  /** The cache number of each voice that needs audio. */
+  cacheNumbers: Record<string, number>;
   cues: BuildCue[];
   picks: Map<string, NarratorPick>;
 }
@@ -77,37 +84,46 @@ export async function listCues(
     folder,
     { rules: false, folderLabel: path.relative(cwd, folder) || ".", command: "build" },
     async (built): Promise<Either<Diagnostic[], Listed>> => {
-      const build = await getCueBuildMemoized(capabilities);
-      const { site } = await getEngineMemoized(capabilities);
+      const { site, tts } = await getEngineMemoized(capabilities);
+      const catalog = await getCatalogMemoized(capabilities);
+      const cacheNumbers: Listed["cacheNumbers"] = {};
+      let language: NarrationLanguage | null | undefined = null;
       const cues: Listed["cues"] = [];
       const picks = new Map<string, NarratorPick>();
       for (const video of built.loaded.videos) {
         const project = await resolveChapters(video, null);
         const { narrator, preNarrators } = project.theme.narration;
-        picks.set(project.id, { narrator, preNarrators: preNarrators ?? [narrator] });
+        const voices = preNarrators ?? [narrator];
+        picks.set(project.id, { narrator, preNarrators: voices });
+        for (const voice of voices) cacheNumbers[voice] = catalogVoice(catalog, voice).cache;
+        language = project.language;
         // The clock of the times of the snapshot. The check kept the time of each cue.
         const reference = capabilities.narrator.of(site.defaultVoice(project.language), project.language);
         const script = narrationScript(capabilities, project, texts(project, built.host));
         for (const [chapter, spoken] of script.entries()) {
           for (const cue of spoken) {
-            const { words, plain, sentences, sentencePause } = cue;
-            const time = await reference.predict(words, cue);
-            if (time.tag === "no-speech") return fault("the check passed a cue with no speech", "report it");
+            const time = await cueTime(capabilities, cue, (sentence) => reference.predict(sentence));
+            if (time == null) return fault("the check passed a cue with no speech", "report it");
             cues.push({
               video: project.id,
               chapter,
-              seconds: time.val.samples / time.val.sampleRate,
-              key: { build, language: project.language, words, plain, sentences: Array.from(sentences), sentencePause },
+              seconds: time.samples / time.sampleRate,
+              gap: tts.sentenceGap(cue.sentencePause),
+              sentences: cueSentences(capabilities, cue),
             });
           }
         }
       }
-      return { _tag: "Right", right: { picks, cues } };
+      if (language == null) return fault("the repository has no video", "add a video");
+      return { _tag: "Right", right: { language, cacheNumbers, picks, cues } };
     },
   );
   if (found._tag === "Left") throw new Problems(found.left);
   return found.right;
 }
+
+/** `sentence` with the lists of the engine's type. */
+const mutable = ({ words, plain }: SpeechKey["sentence"]): Sentence => ({ words: [...words], plain });
 
 export async function narrate(
   capabilities: NarrateCapabilities,
@@ -119,17 +135,16 @@ export async function narrate(
   const service = url.replace(/\/$/, "");
   const json = parseJson(await capabilities.fs.readFile(file, "utf8"));
   if (json._tag === "Left") throw json.left;
-  const parsed = Parsers.MissingCues.safeParse(json.right);
-  if (!parsed.success) return fault("invalid list of missing cues", "give the cue list of contract 2");
+  const parsed = Parsers.MissingSpeech.safeParse(json.right);
+  if (!parsed.success) return fault("invalid list of missing speech", "give the list of contract 2");
   const missing = parsed.data;
   const { site, tts } = await getEngineMemoized(capabilities);
-  const build = await getCueBuildMemoized(capabilities);
   const catalog = await getCatalogMemoized(capabilities);
   const hashes = new Set<string>();
-  for (const { hash, key, voice } of missing) {
-    if (key.build !== build || tts.cueHash(build, cueKeyOf(voice, key.language, key.words, key)) !== hash)
-      return fault(`wrong cue hash ${hash}`, "use the version of aula that made the site");
-    if (hashes.has(hash)) return fault(`duplicate cue ${hash}`);
+  for (const { hash, key } of missing) {
+    if (tts.speechHash(key.voice, key.language, mutable(key.sentence)) !== hash)
+      return fault(`wrong speech hash ${hash}`, "use the version of aula that made the site");
+    if (hashes.has(hash)) return fault(`duplicate speech ${hash}`);
     hashes.add(hash);
   }
   await capabilities.fs.mkdir(folder, { recursive: true });
@@ -149,14 +164,14 @@ export async function narrate(
       );
       return tts.speechWav(new Uint8Array(await spoken.arrayBuffer()));
     };
-  /** The speech of the cue `key` of `voice`, as the catalogue says that a host prepares it. */
-  const speak = (voice: string, key: BuildCueKey): Promise<Speech> => {
+  /** The speech of `key`, as the catalogue says that a host prepares its voice. */
+  const speak = ({ voice, language, sentence }: SpeechKey): Promise<SentenceSpeech> => {
     switch (catalogVoice(catalog, voice).prepare) {
       case "engine":
-        return capabilities.narrator.of(voice, key.language).speak(key.words, key);
+        return capabilities.narrator.of(voice, language).speak(mutable(sentence));
       case "server": {
-        const reference = capabilities.narrator.of(site.defaultVoice(key.language), key.language);
-        return warpedSpeech(capabilities, key.words, key, sound(voice), reference);
+        const reference = capabilities.narrator.of(site.defaultVoice(language), language);
+        return warpedSpeech(capabilities, mutable(sentence), sound(voice), reference);
       }
       default:
         return fault(`aula narrate cannot prepare ${voice}`, "name a voice that the host prepares");
@@ -166,22 +181,12 @@ export async function narrate(
   let done = 0;
   const work = async (): Promise<void> => {
     for (let at = next++; at < missing.length; at = next++) {
-      const { key, voice, hash } = missing[at] ?? fault("no cue");
-      const speech = await speak(voice, key);
-      const bytes = tts.finishedCue({
-        samples: speech.samples,
-        clock: {
-          samples: speech.samples.length,
-          words: speech.words,
-          sentences: speech.sentences,
-          sounds: speech.sounds,
-        },
-      });
-      await capabilities.fs.writeFile(path.join(folder, hash), bytes);
+      const { key, hash } = missing[at] ?? fault("no sentence");
+      await capabilities.fs.writeFile(path.join(folder, hash), tts.speechBytes(await speak(key)));
       done += 1;
-      capabilities.log.progress?.(`narrated ${String(done)}/${String(missing.length)} cues`);
+      capabilities.log.progress?.(`narrated ${String(done)}/${String(missing.length)} sentences`);
     }
   };
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, missing.length) }, work));
-  capabilities.log.out(`aula narrate: ${String(done)} cues`);
+  capabilities.log.out(`aula narrate: ${String(done)} sentences`);
 }

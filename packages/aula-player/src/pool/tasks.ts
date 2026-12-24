@@ -8,10 +8,10 @@ import type { BrowserTaskCapabilities } from "./pool-browser.ts";
 /** The task modules of the player's pool, by the name that a task gives (pool-worker.ts loads
  * them). */
 export interface TaskModules {
-  cue: typeof import("aula-voice/cue-task");
-  /** The cue task on the worker of the thread build of Phonon (phonon-runtime.ts): the first cue
-   * of a Phonon voice on an isolated page. */
-  "cue-threads": typeof import("aula-voice/cue-task");
+  speech: typeof import("aula-voice/sentence-task");
+  /** The speech task on the worker of the thread build of Phonon (phonon-runtime.ts): the first
+   * sentence of a Phonon voice on an isolated page. */
+  "speech-threads": typeof import("aula-voice/sentence-task");
   build: typeof import("../build/build-task.ts");
   render: typeof import("../render/render-task.ts");
 }

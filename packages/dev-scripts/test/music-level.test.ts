@@ -33,7 +33,7 @@ import {
 } from "aula-engine";
 import { expect, test } from "vitest";
 
-import { narratedChapter, type Speech, voiceNarrator } from "aula-voice";
+import { cueSpeech, narratedChapter, type Speech, voiceNarrator } from "aula-voice";
 import { loadMusicBed, pickBed, musicStems } from "aula-music";
 import { type FsCapability } from "aula-voice/program";
 import { sharedStorage, voiceBag } from "../assets.ts";
@@ -116,7 +116,7 @@ test.each(VOICES)(
     }
     const narrator = voiceNarrator(voiceBag(sharedStorage), id, language);
     const spoken: Speech[] = [];
-    for (const cue of cues) spoken.push(await narrator.speak(cue.words, cue));
+    for (const cue of cues) spoken.push(await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence)));
     for (const gain of gains) {
       const speeches = spoken.map((speech) => ({
         ...speech,

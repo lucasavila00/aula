@@ -14,7 +14,7 @@ An aula-cloud install stores its data in two volumes: `data` and `builds`. Befor
 | `<aula version>` | The version of the aula CLI that made a site. It is the id of the player of the site. | `0.46.0` |
 | `<path>` | The path of a player file in `aula-npm/`. | `assets/index-3f9a1c2b.js` |
 | `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
-| `<hash>` | The hash of a narration cue: 64 lowercase hexadecimal characters. | `0a7f…` |
+| `<hash>` | The name of the speech of one sentence: 64 lowercase hexadecimal characters. | `0a7f…` |
 | `<video>` | The id of a video. | `first-week` |
 | `<thumbnail>` | The name of a thumbnail: `<video>-<8 hex digits>.png`. The digits are the first 8 of the SHA-256 of the PNG. | `first-week-3f9a1c2b.png` |
 | `<draft>` | The name of a draft branch (`docs/contracts/git.md`). | `ana-intro-1219` |
@@ -25,7 +25,7 @@ An aula-cloud install stores its data in two volumes: `data` and `builds`. Befor
 | --- | --- | --- | --- |
 | `data` | `aula-cloud.sqlite` | The database. | No. |
 | `data` | `repositories/<project>.git` | The git repository of each project, with the [refs and published commits](git.md). | No. |
-| `builds` | `files/<key>` | [The files](#the-files): the results of the builds, the sites, the players, the copies of CDN files, and the narration cues. | A new build makes them again. Until then, no video plays. |
+| `builds` | `files/<key>` | [The files](#the-files): the results of the builds, the sites, the players, the copies of CDN files, and the speech. | A new build makes them again. Until then, no video plays. |
 | `builds` | `programs/aula-<aula version>` | The aula program of each version that a repository pins. | Yes. A build gets it again. |
 | `builds` | `tmp/` | The files that are being written, and the work folder of each build. | When the server is stopped. |
 
@@ -258,7 +258,7 @@ aula-cloud writes each key one time. It never changes or deletes a key.
 | `npm/<aula version>/<path>` | One file of the player of an aula version, from npm. | The bytes |
 | `npm/<aula version>.json` | The record of that player, written after all its files. If it exists, the complete player is there. | JSON, `Player` |
 | `cdn/<key>` | A copy of a CDN file. | The bytes |
-| `aula-cue/<hash>` | One finished narration cue for one voice. | Audio |
+| `aula-speech/<hash>` | The speech of one sentence by one voice. | Audio |
 
 - Each build that makes a site gives it a new id. A publish of the same tree has the site of its draft.
 - Both players read the narrators of the result through `aula-host.json`.

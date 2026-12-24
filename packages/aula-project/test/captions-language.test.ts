@@ -7,9 +7,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
-import { type AssetsCapability, getEngine, type RunStorageCapability, type TexCapability } from "aula-engine";
+import {
+  type AssetsCapability,
+  getEngine,
+  type RunStorageCapability,
+  type TexCapability,
+  type Sentence,
+  type SentenceSpeech,
+} from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
-import type { Speech } from "aula-voice";
 import { expect, test } from "vitest";
 
 import type { FsCapability } from "aula-voice/program";
@@ -36,14 +42,14 @@ const capabilities = Capabilities.create<
 });
 const RATE = 24_000;
 
+/** The videos have no prepared voice. */
+const unread = () => Promise.reject(new Error("the voices are not prepared"));
+
 /** The fake narrator: 0.3 s of a constant for each word. */
-const speak = (words: readonly string[]): Speech => {
+const speak = ({ words }: Sentence): SentenceSpeech => {
   const each = Math.round(0.3 * RATE);
   return {
     samples: new Float32Array(each * words.length).fill(0.1),
-    sampleRate: RATE,
-    seconds: (each * words.length) / RATE,
-    sentences: undefined,
     words: Uint32Array.from({ length: words.length }, (_, i) => i * each),
   };
 };
@@ -56,7 +62,7 @@ async function chapterLines(folder: string): Promise<string[][]> {
     Capabilities.create<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability | VoiceCapability>({
       ...capabilities,
       clock: fakeClock(() => 0),
-      voice: { speak: (cue) => Promise.resolve(speak(cue.words)), workers: () => 1 },
+      voice: { read: unread, speak: (sentence) => Promise.resolve(speak(sentence)), workers: () => 1 },
     }),
     { picked: null },
     () => Promise.resolve(listedOf([local])),
@@ -103,7 +109,7 @@ test(
       Capabilities.create<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability | VoiceCapability>({
         ...capabilities,
         clock: fakeClock(() => 0),
-        voice: { speak: (cue) => Promise.resolve(speak(cue.words)), workers: () => 1 },
+        voice: { read: unread, speak: (sentence) => Promise.resolve(speak(sentence)), workers: () => 1 },
       }),
       { picked: null },
       () => {

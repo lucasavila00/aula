@@ -3,20 +3,17 @@
 // `phonon-tts` (the raw `Model` of its WebAssembly build), with no platform in it. The CLI's
 // entries give the runtime (`phonon`) and the bytes of the files (`assets.hosted`).
 //
-// - One call of the runtime for each sentence of the cue (the `sentences` of the script cue), with
-//   its `plain` words joined with one space (`sentenceTexts` of the engine). The inputs of the
-//   runtime are constants, so a cue gives the same samples on each run.
-// - Phonon gives no word times: its speech is warped against aula-voice's speech of the same cue
-//   (warped.ts).
-// - `time` is `speak` with no samples, as for each voice (`speechNarrator`).
-// - The predicted clock (`predict`, #1362) is the clock of the reference, aula-voice: Phonon does
+// - One call of the runtime for each sentence, with its `plain` text. The inputs of the runtime are
+//   constants, so a sentence gives the same samples on each run.
+// - Phonon gives no word times: its speech is warped against aula-voice's speech of the same
+//   sentence (warped.ts).
+// - The predicted time (`predict`, #1362) is the time of the reference, aula-voice: Phonon does
 //   not run for it.
 
 import type { NarrationLanguage } from "@beff/aula";
 import type { Capabilities, Capability } from "@beff/diy";
 import {
   type AssetsCapability,
-  catalogLanguage,
   catalogVoice,
   getCatalogMemoized,
   fault,
@@ -28,7 +25,7 @@ import {
 import type * as Raw from "phonon-tts/raw";
 
 import type { Narrator } from "./narrator.ts";
-import { getAulaVoiceNarratorMemoized, speechNarrator } from "./speech-narrator.ts";
+import { getReferenceMemoized, speechNarrator } from "./speech-narrator.ts";
 import { warpedSpeech } from "./warped.ts";
 
 /** The parts of a loaded model of the runtime that aula uses. */
@@ -165,17 +162,6 @@ function getPhononVoiceFilesMemoized(
   });
 }
 
-/** The default aula voice of `language`: the reference of the word times of the Phonon voices. */
-function getPhononReferenceMemoized(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  language: NarrationLanguage,
-): Promise<Narrator> {
-  return once(capabilities, `phonon-reference:${language}`, async () => {
-    const catalog = await getCatalogMemoized(capabilities);
-    return getAulaVoiceNarratorMemoized(capabilities, catalogLanguage(catalog, language).defaultVoice, language);
-  });
-}
-
 /** The index of the voice `voice` in its Phonon model: the voice is added one time. */
 function getPhononVoiceIndexMemoized(capabilities: PhononCapabilities, voice: string): Promise<number> {
   return once(capabilities, `phonon-voice:${voice}`, async () => {
@@ -191,43 +177,24 @@ async function phononSound(capabilities: PhononCapabilities, voice: string, text
 }
 
 /** The narrator of the Phonon voice `voice` speaking `language`, kept in `runStorage`, with
- * aula-voice of `language` as its reference (the reference of the word times). Its `tryTime` (the
- * clock of the sound) runs the reference first: that call makes and keeps the aula-voice speech of
- * the cue, and gives its clock as `Timing.reference`, so the Phonon speech it then makes reuses the
- * kept reference speech (one layout per cue in the worker) and the result carries both clocks. A
- * cue with no spoken sound is the reference's `no-speech` for each voice. Its `predict` is the
- * reference's, as it is. */
+ * aula-voice of `language` as its reference: the word times and the predicted time are from it. */
 export function getPhononNarratorMemoized(
   capabilities: PhononCapabilities,
   voice: string,
   language: NarrationLanguage,
 ): Narrator {
-  return once(capabilities, `phonon-narrator:${voice}:${language}`, (): Narrator => {
-    const base = speechNarrator(
-      async (words, text) => ({
-        _tag: "Right" as const,
-        right: await warpedSpeech(
+  return once(capabilities, `phonon-narrator:${voice}:${language}`, () =>
+    speechNarrator(
+      async (sentence) =>
+        warpedSpeech(
           capabilities,
-          words,
-          text,
-          (sentence) => phononSound(capabilities, voice, sentence),
-          await getPhononReferenceMemoized(capabilities, language),
+          sentence,
+          (text) => phononSound(capabilities, voice, text),
+          await getReferenceMemoized(capabilities, language),
         ),
-      }),
-      // The predicted clock is aula-voice's, whatever the voice: Phonon does not run.
-      async (words, text) => (await getPhononReferenceMemoized(capabilities, language)).predict(words, text),
-    );
-    return {
-      ...base,
-      tryTime: async (words, text) => {
-        const checked = await (await getPhononReferenceMemoized(capabilities, language)).tryTime(words, text);
-        if (checked.tag === "no-speech") return checked;
-        const timed = await base.tryTime(words, text);
-        if (timed.tag === "no-speech") return timed;
-        return { tag: "timing", val: { ...timed.val, reference: checked.val } };
-      },
-    };
-  });
+      async (sentence) => (await getReferenceMemoized(capabilities, language)).predict(sentence),
+    ),
+  );
 }
 
 /** The samples of `frames`, one after the other. */

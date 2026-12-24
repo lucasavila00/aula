@@ -1,5 +1,5 @@
 // A fake narrator (`fakeNarrator(page, fastNarrators, speakMs)`, narrator-swap.ts), so CI
-// downloads no model. It gives the clock of a cue at once, and speaks each cue after `speakMs`
+// downloads no model. It speaks each sentence after `speakMs`
 // milliseconds, as a fast narrator does: the speech is silence with even word times.
 //
 // Playwright serializes the function into the page: it uses nothing from this module.
@@ -14,21 +14,10 @@ export function fastNarrators(speakMs: number): void {
   window.aulaNarrator = (port) => {
     port.addEventListener(
       "message",
-      ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
+      ({ data: { id, sentence } }: MessageEvent<{ id: number; sentence: { words: string[] } }>) => {
         setTimeout(() => {
-          const { words, samples } = speech(given);
-          port.postMessage(
-            {
-              kind: "speech",
-              id,
-              samples,
-              sampleRate: 24_000,
-              seconds: samples.length / 24_000,
-              words,
-              sentences: undefined,
-            },
-            [samples.buffer],
-          );
+          const said = speech(sentence.words);
+          port.postMessage({ kind: "speech", id, speech: said }, [said.samples.buffer]);
         }, speakMs);
       },
     );

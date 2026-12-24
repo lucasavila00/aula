@@ -12,7 +12,7 @@ The engine places the narration: it adds the waits of a chapter and it gives the
 
 3. **TypeScript does no time arithmetic.** It gives the engine the audio and the script, and it writes or plays the result. A time that a shell compares with a clock in seconds crosses WIT as `time { sample, seconds }`: Rust makes `seconds`. The engine includes waits in the timeline. Callers must not add them again.
 
-4. **The pace of a cue is in the engine** (`crates/aula-script/src/pace.rs`): the sound of each sentence, the margins, the fades and the pauses. The pause of a sentence and the pause of a cue have the same samples for the same seconds.
+4. **The pace of a cue is in the engine** (`crates/aula-script/src/pace.rs`). It cuts the sound of each sentence, with its margins and its fades: this is the speech that aula stores. Later it puts the sentences of a cue together with the pauses between them. No pause is in the stored speech ([ADR 59](59-speech-is-one-sentence.md)). The pause of a sentence and the pause of a cue have the same samples for the same seconds.
 
 5. **The play head stays in the player.** The position, the speed, a seek and the samples of the sound device are playback, not the timeline.
 

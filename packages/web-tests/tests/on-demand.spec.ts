@@ -2,7 +2,7 @@ import { openPlaylist, playlistItems } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
-import { press } from "../controls.ts";
+import { press, setPauses } from "../controls.ts";
 
 // The player makes the video on demand (#1033): about 180 s after the position, and more as the
 // position moves. The page is the site of fixtures/pages/ with the real build and a slow fake narrator
@@ -65,4 +65,25 @@ test("the build makes about 180 s after the position, stops while the position d
   // build makes more.
   await seek.fill(String(start + 120));
   await expect.poll(sum, { timeout: 30_000 }).toBeGreaterThan(made + 5);
+});
+
+test("a change of the pauses makes the video again from the speech that the page has", async ({ page }) => {
+  let asked = 0;
+  await page.exposeFunction("narrate", (words: string[]) => {
+    asked += 1;
+    return { words: words.map((_, i) => 7_200 * i), samples: 7_200 * words.length };
+  });
+  await fakeNarrator(page, controlledNarrator, 0);
+  // A video that is all in the part that the build makes.
+  await page.goto("/a-late-video/");
+  const main = page.locator("main");
+  const length = () => page.getByRole("slider", { name: "Seek" }).getAttribute("max").then(Number);
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  const before = { asked, length: await length() };
+  expect(before.asked).toBeGreaterThan(20);
+  await setPauses(page, { sentences: 1.5, paragraphs: 2.5 });
+  await expect.poll(length).toBeGreaterThan(before.length + 5);
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(page.locator(".chapters li")).toHaveCount(4);
+  expect(asked).toBe(before.asked);
 });

@@ -12,10 +12,6 @@ export function countingAssets(): Assets & { readonly reads: string[] } {
   const reads: string[] = [];
   return {
     reads,
-    packaged: (url) => {
-      reads.push(nameOf(url.href));
-      return diskFiles.packaged(url);
-    },
     wasm: (url) => {
       reads.push(nameOf(url.href));
       return diskFiles.wasm(url);

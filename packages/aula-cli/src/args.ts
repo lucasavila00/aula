@@ -76,7 +76,7 @@ export const OPTIONS = {
   },
   "--host-url": {
     value: "<url>",
-    about: "export: for a host (contract 2), the base URL that gives the finished cues and keeps the chapter videos",
+    about: "export: for a host (contract 2), the base URL that gives the prepared speech and keeps the chapter videos",
   },
   "--base": {
     value: "<path>",
@@ -171,7 +171,7 @@ export const COMMANDS = {
     options: ["--narrator-url"],
     summary: "Make the missing cues of a site.",
     description:
-      "Check each cue hash and write one finished cue per hash. Give --narrator-url <url> for the host speech service. This command needs no repository.",
+      "Check each hash and write the speech of one sentence per hash. Give --narrator-url <url> for the host speech service. This command needs no repository.",
   },
   build: {
     arguments: [{ name: "<out>", about: "the folder of the website" }],

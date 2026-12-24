@@ -3,8 +3,8 @@
 // soft ends with aula-voice and with one Phonon voice, and makes the raw audio of each sentence with
 // the same model. For each sentence, every 10 ms frame of the raw audio above -60 dBFS is inside the
 // kept samples, the samples of the span of sound are not changed, and the speech has exactly
-// `LEAD_MARGIN` before its first sound and `TRAIL_MARGIN` after its last sound. The same cue gives
-// the same samples and word times in a new narrator, and `time` gives the clock of `speak`. A wait
+// `LEAD_MARGIN` before its first sound and `TRAIL_MARGIN` after its last sound. The same sentence gives
+// the same samples and word times in a new narrator. A wait
 // for the first word of a later sentence (#1084) comes before the margin of that sentence, so the
 // silence never splits a soft onset from its word.
 //
@@ -28,7 +28,7 @@ import { videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
 import {
-  aulaVoiceModel,
+  cueSpeech,
   getPhononModelMemoized,
   voiceNarrator,
   narratedChapter,
@@ -106,7 +106,7 @@ async function rawSound(
     if (english == null) throw new Error("the English default voice has no weight file");
     const weights = await capabilities.assets.hosted(english);
     if (weights._tag === "Left") throw new Error(weights.left);
-    const model = aulaVoiceModel(tested, weights.right);
+    const model = getEngine(tested).tts.TtsModel.load(weights.right);
     return async (text) => {
       const calls = getEngine(tested)
         .tts.tokenBatches(text, "en", [])
@@ -161,9 +161,7 @@ test.each(["aula/george", PHONON_TEST_VOICE] as const)(
     const lead = Math.round(LEAD_MARGIN * RATE);
     const trail = Math.round(TRAIL_MARGIN * RATE);
     for (const sentence of SENTENCES) {
-      const words = sentence.split(" ");
-      const text = { plain: words, sentences: [0], sentencePause: 1 };
-      const speech = await narrator.speak(words, text);
+      const speech = await narrator.speak({ words: sentence.split(" "), plain: sentence });
       const audio = await audioOf(sentence);
       const span = soundSpan(audio);
       if (!span) throw new Error(`no sound in ${sentence}`);
@@ -176,32 +174,18 @@ test.each(["aula/george", PHONON_TEST_VOICE] as const)(
       // Every frame above -60 dBFS is inside the kept samples.
       expect(quiet.start).toBeGreaterThanOrEqual(span.start - lead);
       expect(quiet.end).toBeLessThanOrEqual(span.end + trail);
-      // The samples of the one sentence start with the speech.
-      expect(speech.sentences).toEqual(Uint32Array.of(0));
       // No sample of the sound changes.
       expect(hash(speech.samples.slice(lead, lead + span.end - span.start))).toBe(
         hash(audio.slice(span.start, span.end)),
       );
     }
-    // The same cue in a new narrator: the same samples and word times, and the clock of `speak`.
-    const words = "He has a plan. Shapes move.".split(" ");
-    const text = { plain: words, sentences: [0, 4], sentencePause: 1 };
-    const speech = await narrator.speak(words, text);
-    // A new narrator: the values of another run.
+    // The same sentence in a new narrator (the values of another run): the same samples and word times.
+    const sentence = { words: ["Shapes", "move."], plain: "Shapes move." };
+    const speech = await narrator.speak(sentence);
     await using other = memoryStorage();
-    const fresh = voiceNarrator(voiceBag(other), voice, "en");
-    const timing = await fresh.time(words, text);
-    const again = await fresh.speak(words, text);
+    const again = await voiceNarrator(voiceBag(other), voice, "en").speak(sentence);
     expect(hash(again.samples)).toBe(hash(speech.samples));
     expect(again.words).toEqual(speech.words);
-    expect(timing).toEqual({
-      samples: again.samples.length,
-      sampleRate: RATE,
-      words: again.words,
-      sentences: again.sentences,
-      sounds: again.sounds,
-      ...(again.spoken == null ? {} : { spoken: again.spoken }),
-    });
   },
 );
 
@@ -225,7 +209,7 @@ test.each(["aula/george", PHONON_TEST_VOICE] as const)(
         kind: "paragraph",
         pause: 0,
       };
-      const speech = await narrator.speak(words, cue);
+      const speech = await cueSpeech(tested, cue, (sentence) => narrator.speak(sentence));
       const narrated = narratedChapter(tested, [cue], [speech]);
       const { narration } = narrated;
       const samples = spokenSamples(narrated);

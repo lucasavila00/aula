@@ -214,7 +214,7 @@ test("with host data, a hosted file's URL is the cdn of the host data and its ke
     cdn: "https://media.example/aula-cdn/",
     narration: {
       videos: { "two-columns": { narrator: "phonon/zoey", preNarrators: ["phonon/zoey"] } },
-      cueFolder: "https://media.example/s/x/aula-cue/",
+      speechFolder: "https://media.example/s/x/aula-speech/",
     },
   };
   const { files } = site(SITE, Promise.resolve(host));

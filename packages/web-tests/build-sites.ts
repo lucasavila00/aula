@@ -12,7 +12,15 @@ import { fileURLToPath } from "node:url";
 
 import { AULA } from "../aula-cli/test/program.ts";
 import { selectedGroups } from "./groups.ts";
-import { BASE_PATH, BASE_SITE, FIXTURES_SITE, OFFLINE_SITE, PAGES_SITE, SPANISH_SITE } from "./sites.ts";
+import {
+  BASE_PATH,
+  BASE_SITE,
+  FIXTURES_SITE,
+  OFFLINE_SITE,
+  PAGES_METADATA,
+  PAGES_SITE,
+  SPANISH_SITE,
+} from "./sites.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -20,7 +28,7 @@ type Site = "pages" | "fixtures" | "spanish" | "base" | "offline";
 
 /** The repository of each site, and the arguments of `aula build` in it. */
 const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
-  ["pages", "fixtures/pages", [PAGES_SITE, "--copy-cdn"]],
+  ["pages", "fixtures/pages", [PAGES_SITE, "--copy-cdn", "--json-metadata", PAGES_METADATA]],
   ["fixtures", "fixtures", [FIXTURES_SITE, "--copy-cdn"]],
   ["spanish", "fixtures/language-es", [SPANISH_SITE, "--copy-cdn"]],
   ["base", "fixtures/series", [BASE_SITE, "--base", BASE_PATH, "--copy-cdn"]],

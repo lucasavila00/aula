@@ -1,15 +1,15 @@
 // The worker pool of the page (pool-browser.ts), made from the bag of the page on its first use and
 // kept in its `runStorage`. Each worker of the app is on the pool: the build (src/build/build-task.ts:
 // the bundles, the engine, the narration, off the page's thread) and the frames
-// (src/render/render-task.ts) are tasks with an affinity, each on a worker of its own; each cue of
-// the narration is a task (cue-task.ts of aula-voice) on the next free worker.
+// (src/render/render-task.ts) are tasks with an affinity, each on a worker of its own; each sentence
+// that a voice speaks in the browser is a task (sentence-task.ts of aula-voice) on the next free worker.
 //
 // A worker asks the page for a shared value on its first use: the page compiles the engine one
 // time, and reads each G2P data file, the weight file and the files of a voice one time, when a
 // worker first asks for it. A page that is cross-origin isolated shares the bytes with each worker
 // (a SharedArrayBuffer); another page posts a copy to each worker that asks.
 //
-// The page downloads the files of a Phonon voice when a worker asks for them (its first cue),
+// The page downloads the files of a Phonon voice when a worker asks for them (its first sentence),
 // keeps them in Cache Storage, and shares them with the workers; the load of the voice shows its
 // progress (`getVoiceLoadsMemoized`).
 
@@ -36,7 +36,7 @@ import type { NarratorWorkers } from "../narrator/port.ts";
 import { voiceLoads, type VoiceLoad } from "../narrator/voice-load.ts";
 import { compileWasm, PHONON_WASM } from "./phonon-wasm.ts";
 import { browserPool } from "./pool-browser.ts";
-import { HOST_DATA, hostedSha256, packagedName, type SharedFile, SITE_ROOT, wasmName } from "./voice-files.ts";
+import { hostedSha256, type SharedFile, SITE_ROOT, wasmName } from "./voice-files.ts";
 
 /** What the pool of the page is made from. */
 export type PagePoolCapabilities = Capabilities<
@@ -50,8 +50,8 @@ export type PagePoolCapabilities = Capabilities<
   | ThreadCapability
 >;
 
-/** The workers of the pool, and the Phonon workers: the build has at most this many cues of a
- * voice in work (narrator/port.ts). */
+/** The workers of the pool, and the Phonon workers: the build has at most this many sentences
+ * of a voice in work (narrator/port.ts). */
 export const narratorWorkers = (capabilities: Capabilities<ThreadCapability>): NarratorWorkers => ({
   aulaVoice: browserSize(capabilities.thread.cores, capabilities.thread.memory),
   phonon: phononWorkers(capabilities.thread.cores ?? 2),
@@ -133,11 +133,6 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
           if (files == null) throw new Error("the page has no site files: no site root for a worker");
           return files.root;
         },
-        [HOST_DATA]: async () => {
-          const files = capabilities.files.files();
-          if (files == null) throw new Error("the page has no site files: no host data for a worker");
-          return files.host();
-        },
         // Each compiled core module of the engine (compiled one time) and the sampler module.
         ...Object.fromEntries(
           Object.values(CORE).map((url) => [
@@ -146,13 +141,6 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
           ]),
         ),
         [wasmName(SAMPLER)]: () => capabilities.assets.wasm(SAMPLER),
-        // The core bytes for the cue hash, read on first use.
-        ...Object.fromEntries(
-          Object.values(CORE).map((url) => [
-            packagedName(url),
-            async () => share(capabilities, await capabilities.assets.packaged(url)),
-          ]),
-        ),
         // Each build of Phonon's runtime, compiled one time for all the Phonon workers.
         [PHONON_WASM.one]: () => compileWasm(phononOneThread, (url) => capabilities.http(url)),
         [PHONON_WASM.threads]: () => compileWasm(phononThreads, (url) => capabilities.http(url)),

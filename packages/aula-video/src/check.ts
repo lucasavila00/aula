@@ -41,17 +41,12 @@ import {
   Problems,
 } from "aula-engine";
 
-import { inScriptOrder, type SpeechTiming, type TextCue, type Timing, timeChapter } from "aula-voice";
+import { cueTime, inScriptOrder, type Narrator, type Timing, timeChapter } from "aula-voice";
 
 /** The predicted clock of `check`, `timeline` and `preview` (#1362, #1384): the times of the
- * words of a cue from aula-voice's duration predictor alone, whatever the voice of the run, with
- * no sound. `no-speech` when the cue has no phonemes or no spoken sound (no catch). */
-export interface PredictClock {
-  predict(words: readonly string[], text: TextCue): Promise<SpeechTiming>;
-}
-
-/** How one cue is timed: its clock, or null for a cue with no words. */
-type TimeCue = (cue: ScriptCue) => Promise<SpeechTiming | null | undefined>;
+ * words of a sentence from aula-voice's duration predictor alone, whatever the voice of the run, with
+ * no sound. */
+export type PredictClock = Pick<Narrator, "predict">;
 
 /** The timings of the cues of chapters `only` (all when null) of `chapters`, by chapter, and the
  * cue-no-spoken finding of each cue with no spoken words, by chapter, in the order of the script.
@@ -59,7 +54,7 @@ type TimeCue = (cue: ScriptCue) => Promise<SpeechTiming | null | undefined>;
  * in parallel, before the engine (`engine`, which writes the findings) is read. */
 async function timeCues(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  timeCue: TimeCue,
+  source: PredictClock,
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
 ): Promise<{ timings: Map<number, Timing[]>; unspoken: Map<number, Diagnostic[]> }> {
@@ -69,29 +64,23 @@ async function timeCues(
     .flatMap(([index, chapter]) => chapter.map((cue) => ({ index, cue })));
   const timed = await inScriptOrder(
     cues,
-    ({ cue }) => timeCue(cue),
+    ({ cue }) => cueTime(capabilities, cue, (sentence) => source.predict(sentence)),
     () => undefined,
   );
   const timings = new Map<number, Timing[]>();
   const unspoken = new Map<number, Diagnostic[]>();
   for (const [i, { index, cue }] of cues.entries()) {
     const time = timed[i];
-    if (time == null || time.tag === "no-speech") {
+    if (time == null) {
       unspoken.set(index, [...(unspoken.get(index) ?? []), engine.engine.cueNoSpoken(cue, index)]);
       continue;
     }
     const list = timings.get(index) ?? [];
-    list.push(time.val);
+    list.push(time);
     timings.set(index, list);
   }
   return { timings, unspoken };
 }
-
-/** `source.predict` for the cues that have words. */
-const predictOf =
-  (source: PredictClock): TimeCue =>
-  (cue) =>
-    cue.words.length ? source.predict(cue.words, cue) : Promise.resolve(null);
 
 /** The narration of chapters `only` (all when null) of `chapters` (the narration script) on the
  * predicted clock, with no audio. Throws Problems at the cue's line when a cue has no spoken
@@ -102,7 +91,7 @@ export async function clock(
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
 ): Promise<ReadonlyMap<number, Narration>> {
-  const { timings, unspoken } = await timeCues(capabilities, predictOf(source), chapters, only);
+  const { timings, unspoken } = await timeCues(capabilities, source, chapters, only);
   const first = [...unspoken.values()].flat()[0];
   if (first != null) throw new Problems([first]);
   const narrations = new Map<number, Narration>();
@@ -114,7 +103,7 @@ export async function clock(
 }
 
 /** The result of the predicted clock: the narrations and the unclear words of each cue (one list
- * per chapter, one list per cue). The unclear lists come from the cue phonemes on each `Timing`
+ * per chapter, one list per cue). The unclear lists come from the phonemes on each `Timing`
  * (`predict` builds them once and returns them). `aula check` gives `unclear` to the engine's model of the check. A
  * cue with no spoken words stops the clock: `unspoken` has its finding, by chapter, and there are
  * no narrations. */
@@ -125,40 +114,16 @@ export interface Clocked {
 }
 
 /** The unclear words of one cue in `language` from the phonemes `predict` already returned. When
- * the clock has no `cue` (a fake narrator in a test), fall back to `unclearWords`. */
+ * the clock has no `phonemes` (a fake narrator in a test), fall back to `unclearWords`. */
 function unclearFromTiming(
   capabilities: Capabilities<RunStorageCapability>,
   language: NarrationLanguage,
   words: readonly string[],
   timing: Timing,
 ): UnclearWord[] {
-  const cue = timing.cue;
-  if (cue == null) return unclearWords(capabilities, language, words);
-  return unclearWordsFrom(capabilities, language, words, cue.guesses, cue.alone);
-}
-
-/** The predicted clock with the cue timing `time` (`predict`, #1362). */
-async function clockedWith(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  language: NarrationLanguage,
-  time: TimeCue,
-  chapters: readonly ScriptCue[][],
-  only: readonly number[] | null | undefined,
-): Promise<Clocked> {
-  const { timings, unspoken } = await timeCues(capabilities, time, chapters, only);
-  const narrations = new Map<number, Narration>();
-  const unclear: UnclearWord[][][] = chapters.map((cues) => cues.map(() => []));
-  if (unspoken.size > 0) return { narrations, unclear, unspoken };
-  for (const [index, cues] of chapters.entries()) {
-    if (only != null && !only.includes(index)) continue;
-    const chapterTimings = timings.get(index) ?? [];
-    narrations.set(index, timeChapter(capabilities, cues, chapterTimings));
-    unclear[index] = cues.map((cue, i) => {
-      const timing = chapterTimings[i];
-      return timing == null ? [] : unclearFromTiming(capabilities, language, cue.words, timing);
-    });
-  }
-  return { narrations, unclear, unspoken };
+  const { phonemes } = timing;
+  if (phonemes == null) return unclearWords(capabilities, language, words);
+  return unclearWordsFrom(capabilities, language, words, phonemes.guesses, phonemes.alone);
 }
 
 /** Like `clock`, on the predicted clock (#1362, #1384), and also the unclear words of each cue
@@ -172,7 +137,20 @@ export async function clockPredicted(
   chapters: readonly ScriptCue[][],
   only: readonly number[] | null | undefined,
 ): Promise<Clocked> {
-  return clockedWith(capabilities, language, predictOf(source), chapters, only);
+  const { timings, unspoken } = await timeCues(capabilities, source, chapters, only);
+  const narrations = new Map<number, Narration>();
+  const unclear: UnclearWord[][][] = chapters.map((cues) => cues.map(() => []));
+  if (unspoken.size > 0) return { narrations, unclear, unspoken };
+  for (const [index, cues] of chapters.entries()) {
+    if (only != null && !only.includes(index)) continue;
+    const chapterTimings = timings.get(index) ?? [];
+    narrations.set(index, timeChapter(capabilities, cues, chapterTimings));
+    unclear[index] = cues.map((cue, i) => {
+      const timing = chapterTimings[i];
+      return timing == null ? [] : unclearFromTiming(capabilities, language, cue.words, timing);
+    });
+  }
+  return { narrations, unclear, unspoken };
 }
 
 /** The narration of chapter `index`. */

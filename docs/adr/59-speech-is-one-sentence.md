@@ -1,0 +1,31 @@
+# ADR 59: Speech is one sentence, and the timeline places it
+
+## Decision
+
+A voice makes the sound of one sentence. The key of that sound has only what the voice reads: the voice with its cache number, the language and the text. The engine adds each silence between two sounds when it puts a cue or a chapter together. No pause, position, setting or version of aula is a part of speech or of its key. Speech that is stored is not made again, until a person changes the cache number of the voice.
+
+| Part | Where it is |
+| --- | --- |
+| The stored speech | One file for each sentence: its samples, and the sample where each word starts ([the form](../../crates/aula-contract/src/lib.rs)) |
+| Its name | `speech_hash` of `crates/aula-contract`, for each voice and each store |
+| The pauses in a cue | `pace_cue` of `crates/aula-script/src/pace.rs`: the only code where a pause meets samples |
+| The cache number | `cache` of the voice in the [catalogue](../../crates/aula-site/src/catalog.rs) |
+
+aula-cloud, the asset cache of the CLI and the memory of the player have the same speech with the same names.
+
+## The cache number
+
+Each voice starts at 1. A person adds 1 when all the speech of the voice must be made again, for example because the voice became better. Nothing changes the number automatically. The speech of the other voices stays.
+
+The predicted times of `aula check` are those of the default voice of the language. They have the name of the speech of that voice, so its cache number makes them again too.
+
+## Why
+
+A name that has a setting or a version makes the same sound again when only the setting or the version changes. A speech server can then also give other samples for the same text. With one sentence as the unit, a change of one sentence makes one sentence, and a new pause makes none.
+
+The language is in the name because one voice can have a different model for each language.
+
+## Consequences
+
+- There are more files, and each one is smaller: it has no silence of a pause.
+- When a new aula reads a word in another way, the stored speech keeps the old reading until the cache number of the voice changes.

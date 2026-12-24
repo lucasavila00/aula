@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::{fs, io};
 
 use aula_cloud_build::{Commit, Failure, Site, State, build};
-use aula_contract::{BuildBuilt, CUE_FOLDER, Finding, MissingCue};
+use aula_contract::{BuildBuilt, Finding, MissingSpeech, SPEECH_FOLDER};
 use futures_util::future::try_join_all;
 use sha2::{Digest as _, Sha256};
 use tokio::task::spawn_blocking;
@@ -36,7 +36,7 @@ pub async fn make(
     *warnings = report.warnings;
     let site = report.result?;
     let narrators = speech::picks(&site.metadata, &server.settings.language).map_err(failed)?;
-    let cues = site.cues()?;
+    let speech = site.speech()?;
 
     steps.next("hosted files");
     let files = site.metadata.cdn.iter();
@@ -60,7 +60,7 @@ pub async fn make(
 
     steps.next("narration");
     let missing: Vec<_> =
-        cues.into_iter().filter(|cue| !server.files.has(&cue_key(&cue.hash))).collect();
+        speech.into_iter().filter(|one| !server.files.has(&speech_file(&one.hash))).collect();
     if !missing.is_empty() {
         narrate(server, &site, missing).await?;
     }
@@ -74,9 +74,9 @@ pub async fn make(
     Ok(End::Passed { site: id, videos, said })
 }
 
-/// The key of the audio of a cue.
-pub fn cue_key(hash: &str) -> String {
-    format!("{CUE_FOLDER}{hash}")
+/// The key of the file of the speech `hash`.
+pub fn speech_file(hash: &str) -> String {
+    format!("{SPEECH_FOLDER}{hash}")
 }
 
 /// Keeps the pictures and the site of a build. It blocks its thread.
@@ -99,17 +99,17 @@ fn store(
     sites::store(files, id, folder, metadata)
 }
 
-/// Makes the audio of the cues `missing` and keeps it.
+/// Makes the speech `missing` and keeps it.
 async fn narrate(
     server: &Arc<Server>,
     site: &Site,
-    missing: Vec<MissingCue>,
+    missing: Vec<MissingSpeech>,
 ) -> Result<(), Failure> {
     let folder = speech::narrate(server, site, &missing).await?;
     let files = server.files.clone();
     let kept = spawn_blocking(move || {
-        missing.iter().try_for_each(|MissingCue { hash, .. }| {
-            files.write(&cue_key(hash), &fs::read(folder.join(hash))?)
+        missing.iter().try_for_each(|MissingSpeech { hash, .. }| {
+            files.write(&speech_file(hash), &fs::read(folder.join(hash))?)
         })
     });
     let kept: io::Result<()> = kept.await.map_err(stopped)?;

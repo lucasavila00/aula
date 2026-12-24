@@ -21,7 +21,6 @@ import type { PageData } from "aula-engine/site";
 import type { Card, WebApp } from "./frame-host.ts";
 import type { PageModeSource } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
-import { fetchPlayerFile } from "./player-file.ts";
 import { compileWasm } from "./pool/phonon-wasm.ts";
 import type { SettingStore } from "./settings.ts";
 import { screenWake } from "./wake.ts";
@@ -158,10 +157,6 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
       },
     },
     assets: {
-      packaged: async (url) => {
-        const response = await fetchPlayerFile(url.href, (at) => platform.fetch(at));
-        return new Uint8Array(await response.arrayBuffer());
-      },
       wasm: (url) => compileWasm(url.href, (at) => platform.fetch(at)),
       // The page reads only aula-voice's weight file, one time: a worker asks for the other hosted
       // files. The player lite downloads no voice.
@@ -171,7 +166,7 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
         if (entry.page === "lite")
           return {
             _tag: "Left" as const,
-            left: `the player lite downloads no voice (${file.name}): it plays the cues of its build`,
+            left: `the player lite downloads no voice (${file.name}): it plays the prepared speech of its build`,
           };
         const { weights } = entry;
         return {
@@ -208,10 +203,11 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
       cores: platform.navigator.hardwareConcurrency,
       memory: platform.navigator.deviceMemory,
     },
-    // The first cue comes after the build's first project load (and the engine's): so the workers
-    // of the cues start then, and the engine's first load has the network and the CPU.
+    // The first request comes after the build's first project load (and the engine's): so the
+    // workers of the speech start then, and the engine's first load has the network and the CPU.
     narrator: {
-      speak: (...cue) => getPageNarratorMemoized(capabilities).speak(...cue),
+      speak: (...request) => getPageNarratorMemoized(capabilities).speak(...request),
+      read: (...request) => getPageNarratorMemoized(capabilities).read(...request),
     },
     page: {
       frame: (callback) => {

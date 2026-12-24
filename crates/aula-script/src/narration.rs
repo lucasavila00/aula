@@ -170,8 +170,6 @@ pub struct Spoken {
     /// before the first sound of the sentence, with its [`LEAD_MARGIN`]. None in an estimate: its
     /// first sentence starts with its speech.
     pub sentences: Option<Vec<i64>>,
-    /// The first sound of each sentence, in order ([`crate::pace`]). None in an estimate.
-    pub sounds: Option<Vec<i64>>,
     /// The number of words that the narrator spoke, after its text normalization (a number is
     /// its words: "1,024" is four). None when the narrator did not count them (an estimate).
     pub spoken: Option<usize>,
@@ -182,7 +180,7 @@ pub struct Spoken {
 /// word i ([`aula_stage::words`] of the text). Each cue is its speech and its pause, one
 /// after the other from sample 0; the audio ends after the pause of the last cue. The pause is
 /// from the last sound of a speech to the first sound of the next. A speech with sentence starts
-/// ([`Spoken::sentences`]: a voice of `pacedSpeech`) has its margins: [`LEAD_MARGIN`] before its
+/// ([`Spoken::sentences`]: a voice) has its margins: [`LEAD_MARGIN`] before its
 /// first sound and [`TRAIL_MARGIN`] after its last sound. So the silence after the samples of a
 /// speech is the pause less the margins on each side of it, and never less than none. A speech
 /// with no sentence starts (an estimate, a fake narrator) has no margins. After the last cue, the
@@ -305,7 +303,6 @@ pub fn estimate_with(lines: &[Line], chars_per_second: f64) -> Narration {
                     .samples(seconds),
                 words: None,
                 sentences: None,
-                sounds: None,
                 spoken: None,
             }
         })
@@ -444,19 +441,12 @@ mod tests {
     fn a_narration_puts_each_speech_after_the_pause_of_the_cue_before() {
         let lines = [line("Next.", Kind::Heading), line("A line.", Kind::Paragraph)];
         let spoken = [
-            Spoken {
-                samples: 1000,
-                spoken: None,
-                words: Some(vec![0]),
-                sentences: Some(vec![0]),
-                sounds: None,
-            },
+            Spoken { samples: 1000, spoken: None, words: Some(vec![0]), sentences: Some(vec![0]) },
             Spoken {
                 samples: 2000,
                 spoken: None,
                 words: Some(vec![0, 500]),
                 sentences: Some(vec![0]),
-                sounds: None,
             },
         ];
         let n = narration(&lines, &spoken, 1000.0).unwrap();
@@ -486,7 +476,6 @@ mod tests {
             spoken: None,
             words: Some(vec![150, 400]),
             sentences: Some(vec![0]),
-            sounds: None,
         };
         for (pause, heard) in [(2.0, 2.0), (1.0, 1.0), (0.35, 0.35), (0.25, 0.35), (0.0, 0.35)] {
             let mut first = line("A line.", Kind::Paragraph);
@@ -529,13 +518,7 @@ mod tests {
         // The word time of the heading is on its written word.
         let heading = narration(
             std::slice::from_ref(&chapters[1][0]),
-            &[Spoken {
-                samples: 900,
-                words: Some(vec![250]),
-                sentences: None,
-                sounds: None,
-                spoken: None,
-            }],
+            &[Spoken { samples: 900, words: Some(vec![250]), sentences: None, spoken: None }],
             1000.0,
         )
         .unwrap();
@@ -545,13 +528,7 @@ mod tests {
         let starts = (0..cue.words.len() as i64).map(|i| i * 1000).collect();
         let n = narration(
             std::slice::from_ref(&cue),
-            &[Spoken {
-                samples: 20000,
-                words: Some(starts),
-                sentences: None,
-                sounds: None,
-                spoken: None,
-            }],
+            &[Spoken { samples: 20000, words: Some(starts), sentences: None, spoken: None }],
             1000.0,
         )
         .unwrap();

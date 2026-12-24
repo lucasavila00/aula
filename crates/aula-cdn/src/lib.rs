@@ -63,7 +63,7 @@ pub const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 /// The `Cache-Control` of the answer at `path` of a server of aula (ADR 44): the one place of the
 /// two rules. A file whose name has a hash of its content never changes, so each cache keeps it:
 /// `private` when a person must sign in to get it (`signed_in`). The browser asks the server each
-/// time for a path with a fixed name. The speech of a cue, whose name is a full SHA-256, never
+/// time for a path with a fixed name. The speech of a sentence, whose name is a full SHA-256, never
 /// changes too.
 pub fn cache_control(path: &str, signed_in: bool) -> &'static str {
     let name = path.rsplit('/').next().unwrap_or(path);
@@ -105,7 +105,7 @@ mod tests {
             "aula-npm/assets/index-0a1b2c3d.js",
             "v/code/index.js-0a1b2c3d.map",
             "LICENSE-0a1b2c3d",
-            &format!("aula-cue/{}", "0a".repeat(32)),
+            &format!("aula-speech/{}", "0a".repeat(32)),
         ] {
             assert_eq!(cache_control(path, false), IMMUTABLE, "{path}");
             assert_eq!(cache_control(path, true), "private, max-age=31536000, immutable", "{path}");

@@ -96,7 +96,6 @@ function host(answers: Map<string, () => Response>) {
   const progress: [string, number][] = [];
   const capabilities = Capabilities.create<ClockCapability | HttpCapability | PageAssetsCapability | PageCapability>({
     assets: {
-      packaged: unused,
       wasm: unused,
       hosted: unused,
       cache: {

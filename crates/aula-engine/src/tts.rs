@@ -1,8 +1,10 @@
 //! The `tts` interface: the narrator's inference engine (crates/aula-voice-tts) as a resource, and
-//! the speech of a cue (`speech.rs`). This file only converts types.
+//! the speech of a sentence (`speech.rs`). This file only converts types.
 
 use std::cell::RefCell;
 
+use aula_script::pace::{self, SentenceClock};
+use aula_script::sentences;
 use aula_stage::Clock;
 use aula_stage::chapter::FPS;
 use aula_voice_tts::{Engine, G2p, Options, SAMPLE_RATE};
@@ -10,12 +12,12 @@ use aula_voice_tts::{Engine, G2p, Options, SAMPLE_RATE};
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::engine::LexiconEntry;
 use crate::bindings::exports::aula::engine::tts::{
-    CueKey, CuePhonemes, CueSpeech, CueText, CueTiming, Encoding, Guest, GuestTtsModel, KeptTiming,
-    MadeSpeech, NoSpeech, SpeakOptions, TokenBatch, TtsModel, TtsOutput,
+    CueSpeech, CueTime, CueTiming, Encoding, Guest, GuestTtsModel, NoSpeech, Sentence,
+    SentenceSpeech, SentenceTime, SpeakOptions, SpokenTime, TokenBatch, TtsModel, TtsOutput,
+    WordPhonemes,
 };
 use crate::lexicon::FrontEnd;
 use crate::speech::{self, Readings};
-use crate::text::{spoken_cue, spoken_record};
 use crate::{Component, run};
 
 /// A loaded model.
@@ -30,7 +32,7 @@ fn with_options<T>(o: &SpeakOptions, f: impl FnOnce(&Options) -> T) -> T {
     f(&Options { voice: o.voice, durations: o.durations.as_deref() })
 }
 
-/// The model of the speech of a cue: the first voice, with the predicted durations.
+/// The model of the speech of a sentence: the first voice, with the predicted durations.
 struct Model<'a>(&'a mut Engine);
 
 impl<'a> Model<'a> {
@@ -69,15 +71,20 @@ impl speech::Voice for Model<'_> {
     }
 }
 
-fn cue(c: CueText) -> speech::Cue {
-    speech::Cue { words: c.words, sentences: c.sentences, pause: c.sentence_pause }
+/// Samples a second of the speech.
+const RATE: f64 = SAMPLE_RATE as f64;
+
+fn sentence(sentence: Sentence) -> sentences::Sentence {
+    sentences::Sentence { words: sentence.words, plain: sentence.plain }
 }
 
-/// `speech` with its length in seconds.
-fn made(speech: CueSpeech) -> MadeSpeech {
-    let CueSpeech { samples, clock } = speech;
-    let seconds = Clock { rate: f64::from(SAMPLE_RATE), fps: FPS }.seconds(samples.len() as i64);
-    MadeSpeech { samples, seconds, clock }
+/// Samples as WIT has them.
+fn places(samples: Option<Vec<i64>>) -> Vec<u32> {
+    samples.into_iter().flatten().map(|at| at as u32).collect()
+}
+
+fn clock(samples: usize, words: &[u32]) -> SentenceClock {
+    SentenceClock { samples: samples as i64, words: words.iter().map(|&w| i64::from(w)).collect() }
 }
 
 fn no_speech(n: speech::NoSpeech) -> NoSpeech {
@@ -90,19 +97,69 @@ fn no_speech(n: speech::NoSpeech) -> NoSpeech {
 impl Guest for Component {
     type TtsModel = TtsModelRes;
 
-    fn warped_speech(
-        sounds: Vec<Vec<f32>>,
-        c: CueText,
-        reference: CueSpeech,
-    ) -> Result<MadeSpeech, Diagnostic> {
-        run(|| {
-            let clock = spoken_cue(reference.clock);
-            let (samples, clock) = speech::warped(&sounds, &cue(c), &reference.samples, &clock)?;
-            Ok(made(CueSpeech { samples, clock: spoken_record(clock) }))
+    fn cue_sentences(
+        words: Vec<String>,
+        plain: Vec<String>,
+        starts: Vec<u32>,
+    ) -> Result<Vec<Sentence>, Diagnostic> {
+        let sentences = sentences::cue_sentences(&words, &plain, &starts)
+            .map_err(|message| crate::convert::err_code(message, None, "speech-sentences"))?;
+        Ok(sentences.into_iter().map(|s| Sentence { words: s.words, plain: s.plain }).collect())
+    }
+    fn join_speech(sentences: Vec<SentenceSpeech>, pause: f64) -> CueSpeech {
+        let clocks: Vec<_> = sentences.iter().map(|s| clock(s.samples.len(), &s.words)).collect();
+        let sounds: Vec<_> = sentences.into_iter().map(|s| s.samples).collect();
+        let samples = pace::join_sentences(&sounds, pause, RATE);
+        let seconds = Clock { rate: RATE, fps: FPS }.seconds(samples.len() as i64);
+        let clock = pace::pace_cue(&clocks, pause, RATE);
+        CueSpeech {
+            samples,
+            sample_rate: RATE,
+            seconds,
+            words: places(clock.words),
+            sentences: places(clock.sentences),
+        }
+    }
+    fn join_times(times: Vec<SentenceTime>, pause: f64) -> CueTime {
+        if times.is_empty() {
+            return CueTime::NoSpeech(NoSpeech::NoPhonemes);
+        }
+        let (mut clocks, mut spoken) = (vec![], 0);
+        let mut notes = WordPhonemes { phonemes: String::new(), alone: vec![], guesses: vec![] };
+        for time in times {
+            match time {
+                SentenceTime::NoSpeech(no) => return CueTime::NoSpeech(no),
+                SentenceTime::Time(time) => {
+                    clocks.push(clock(time.samples as usize, &time.words));
+                    spoken += time.spoken;
+                    if !notes.phonemes.is_empty() {
+                        notes.phonemes.push(' ');
+                    }
+                    notes.phonemes.push_str(&time.phonemes.phonemes);
+                    notes.alone.extend(time.phonemes.alone);
+                    notes.guesses.extend(time.phonemes.guesses);
+                }
+            }
+        }
+        let clock = pace::pace_cue(&clocks, pause, RATE);
+        CueTime::Timing(CueTiming {
+            samples: clock.samples as u32,
+            sample_rate: RATE,
+            words: places(clock.words),
+            sentences: places(clock.sentences),
+            spoken,
+            phonemes: notes,
         })
     }
-    fn sentence_texts(c: CueText) -> Result<Vec<String>, Diagnostic> {
-        run(|| speech::sentence_texts(&cue(c)))
+    fn sentence_gap(pause: f64) -> f64 {
+        pace::sentence_gap(pause, RATE) as f64 / RATE
+    }
+    fn warped_speech(
+        audio: Vec<f32>,
+        text: String,
+        reference: SentenceSpeech,
+    ) -> Result<SentenceSpeech, Diagnostic> {
+        run(|| speech::warped(&audio, &text, &reference.into()).map(Into::into))
     }
     fn token_batches(
         text: String,
@@ -118,35 +175,39 @@ impl Guest for Component {
     fn weight_file(model: Vec<u8>, config: Vec<u8>) -> Result<Vec<u8>, Diagnostic> {
         run(|| aula_voice_tts::weight_file(&model, &config).map_err(fail))
     }
-    fn cue_build(core: Vec<Vec<u8>>) -> String {
-        crate::cues::build(&core)
+    fn speech_hash(
+        voice: String,
+        language: crate::bindings::aula::engine::types::NarrationLanguage,
+        sentence: Sentence,
+    ) -> Result<String, Diagnostic> {
+        let sentence =
+            aula_contract::SpokenSentence { plain: sentence.plain, words: sentence.words };
+        run(|| crate::stored::hash(&voice, language, sentence))
     }
-    fn kept_cue(
-        cues: String,
-        build: String,
-        key: CueKey,
-    ) -> Result<Option<KeptTiming>, Diagnostic> {
-        run(|| crate::cues::kept(&cues, &build, &key))
+    fn speech_bytes(speech: SentenceSpeech) -> Vec<u8> {
+        crate::stored::bytes(&speech)
     }
-    fn keep_cue(
-        cues: String,
-        build: String,
-        key: CueKey,
-        timing: KeptTiming,
-    ) -> Result<(), Diagnostic> {
-        run(|| crate::cues::keep(&cues, &build, &key, &timing))
+    fn read_speech(bytes: Vec<u8>) -> Result<SentenceSpeech, Diagnostic> {
+        run(|| crate::stored::read(&bytes))
     }
-    fn cue_hash(build: String, key: CueKey) -> String {
-        crate::cues::hash(&build, &key)
+    fn kept_speech(cache: String, hash: String) -> Result<Option<SentenceSpeech>, Diagnostic> {
+        run(|| crate::stored::kept_speech(&cache, &hash))
     }
-    fn finished_cue(speech: CueSpeech) -> Vec<u8> {
-        crate::cues::finished(&speech)
+    fn keep_speech(
+        cache: String,
+        hash: String,
+        speech: SentenceSpeech,
+    ) -> Result<SentenceSpeech, Diagnostic> {
+        run(|| crate::stored::keep_speech(&cache, &hash, &speech))
     }
-    fn read_finished_cue(bytes: Vec<u8>) -> Result<MadeSpeech, Diagnostic> {
-        run(|| crate::cues::read_finished(&bytes).map(made))
+    fn kept_time(cache: String, hash: String) -> Result<Option<SentenceTime>, Diagnostic> {
+        run(|| crate::stored::kept_time(&cache, &hash))
+    }
+    fn keep_time(cache: String, hash: String, time: SentenceTime) -> Result<(), Diagnostic> {
+        run(|| crate::stored::keep_time(&cache, &hash, time))
     }
     fn speech_wav(wav: Vec<u8>) -> Result<Vec<f32>, Diagnostic> {
-        run(|| crate::cues::speech_wav(&wav))
+        run(|| crate::stored::speech_wav(&wav))
     }
 }
 
@@ -189,43 +250,41 @@ impl GuestTtsModel for TtsModelRes {
             Ok(Encoding { encoder: e.encoder, logits: e.logits })
         })
     }
-    fn speak_cue(
+    fn speak_sentence(
         &self,
-        c: CueText,
+        text: Sentence,
         language: crate::bindings::aula::engine::types::NarrationLanguage,
-        lexicon: Vec<LexiconEntry>,
-    ) -> Result<Result<MadeSpeech, NoSpeech>, Diagnostic> {
+    ) -> Result<Result<SentenceSpeech, NoSpeech>, Diagnostic> {
         run(|| {
             let mut engine = self.0.borrow_mut();
             let front_end = FrontEnd::of(language.into());
             let mut model = Model::of(&mut engine, front_end)?;
-            let mut reader = Readings::new(lexicon, front_end);
-            let spoken = speech::speak(&mut model, &mut reader, &cue(c))?;
-            Ok(spoken
-                .map(|(samples, clock)| made(CueSpeech { samples, clock: spoken_record(clock) }))
-                .map_err(no_speech))
+            let mut reader = Readings::new(Vec::new(), front_end);
+            let spoken = speech::speak(&mut model, &mut reader, &sentence(text))?;
+            Ok(spoken.map(Into::into).map_err(no_speech))
         })
     }
-    fn time_cue(
+    fn time_sentence(
         &self,
-        c: CueText,
+        text: Sentence,
         language: crate::bindings::aula::engine::types::NarrationLanguage,
-        lexicon: Vec<LexiconEntry>,
-    ) -> Result<Result<CueTiming, NoSpeech>, Diagnostic> {
+    ) -> Result<SentenceTime, Diagnostic> {
         run(|| {
             let mut engine = self.0.borrow_mut();
             let front_end = FrontEnd::of(language.into());
             let mut model = Model::of(&mut engine, front_end)?;
-            let mut reader = Readings::new(lexicon, front_end);
-            let c = cue(c);
-            let clock = match speech::time(&mut model, &mut reader, &c)? {
-                Ok(clock) => clock,
-                Err(no) => return Ok(Err(no_speech(no))),
+            let mut reader = Readings::new(Vec::new(), front_end);
+            let text = sentence(text);
+            let (clock, spoken) = match speech::time(&mut model, &mut reader, &text)? {
+                Ok(timed) => timed,
+                Err(no) => return Ok(SentenceTime::NoSpeech(no_speech(no))),
             };
-            let (phonemes, alone, guesses) = speech::cue_phonemes(&mut reader, &c.words)?;
-            Ok(Ok(CueTiming {
-                clock: spoken_record(clock),
-                phonemes: CuePhonemes { phonemes, alone, guesses },
+            let (phonemes, alone, guesses) = speech::word_notes(&mut reader, &text.words)?;
+            Ok(SentenceTime::Time(SpokenTime {
+                samples: clock.samples as u32,
+                words: clock.words.into_iter().map(|word| word as u32).collect(),
+                spoken: spoken as u32,
+                phonemes: WordPhonemes { phonemes, alone, guesses },
             }))
         })
     }

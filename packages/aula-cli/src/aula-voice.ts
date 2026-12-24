@@ -1,12 +1,12 @@
-// The narrators of the CLI: the voices of aula-voice, with their files in the asset cache and the cue
-// times kept from run to run.
+// The narrators of the CLI: the voices of aula-voice. Their files, their speech and the predicted times
+// are in the asset cache, from run to run.
 
 import type { HttpCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
 import { type AssetsCapability, fault, getEngineMemoized, type RunStorageCapability } from "aula-engine";
 import { type Narrator, type Narrators, type PhononCapability, voiceNarrator } from "aula-voice";
-import { checkVoiceFiles, keptPredict, keptTryTime, type FsCapability } from "aula-voice/program";
+import { checkVoiceFiles, keptSpeech, keptTime, type FsCapability } from "aula-voice/program";
 
 import { getCloud } from "./cloud.ts";
 
@@ -16,9 +16,10 @@ type NarratingCapabilities = Capabilities<
 >;
 
 /** The `narrator` of the CLI: the files of the voices are in the asset cache `cache` (from their
- * hosts, or from the aula-cloud install of the run: `getCloud`), and the cue times are kept in the
- * folder `cues`, so a kept cue is not timed again. A narrator checks its files before its first cue. */
-export function keptNarrators(capabilities: NarratingCapabilities, cache: string, cues: string): Narrators {
+ * hosts, or from the aula-cloud install of the run: `getCloud`), and so are the speech and the predicted
+ * time of each sentence: a kept sentence is not made again. A narrator checks its files before its first
+ * sentence. */
+export function keptNarrators(capabilities: NarratingCapabilities, cache: string): Narrators {
   const files = async (voice: string, language: NarrationLanguage) =>
     checkVoiceFiles(capabilities, cache, await getCloud(capabilities), voice, language);
   const ready = async (voice: string, language: NarrationLanguage): Promise<Narrator> => {
@@ -32,18 +33,16 @@ export function keptNarrators(capabilities: NarratingCapabilities, cache: string
   };
   return {
     of: (voice, language) => ({
-      speak: async (words, text) => (await ready(voice, language)).speak(words, text),
-      time: async (words, text) => (await ready(voice, language)).time(words, text),
-      tryTime: (words, text) =>
-        keptTryTime(capabilities, cues, voice, language, words, text, async () =>
-          (await ready(voice, language)).tryTime(words, text),
+      speak: (sentence) =>
+        keptSpeech(capabilities, cache, voice, language, sentence, async () =>
+          (await ready(voice, language)).speak(sentence),
         ),
-      // The predicted clock is aula-voice's, whatever the voice: it needs only the weight file of the
+      // The predicted time is aula-voice's, whatever the voice: it needs only the weight file of the
       // language.
-      predict: (words, text) =>
-        keptPredict(capabilities, cues, language, words, text, async () => {
+      predict: (sentence) =>
+        keptTime(capabilities, cache, language, sentence, async () => {
           const { site } = await getEngineMemoized(capabilities);
-          return (await ready(site.defaultVoice(language), language)).predict(words, text);
+          return (await ready(site.defaultVoice(language), language)).predict(sentence);
         }),
     }),
     files,

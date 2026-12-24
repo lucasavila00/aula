@@ -59,7 +59,6 @@ import {
   AULA_VOICE_RELEASE_PT,
   AULA_VOICE_RELEASE,
   type ModelFile,
-  speakCue,
 } from "aula-voice";
 import { hostedBytes, hostedFiles } from "aula-voice/program";
 import * as ort from "onnxruntime-web";
@@ -107,8 +106,6 @@ const CUES_ES: string[] = ["¿Por qué espera la jugada? ¡Empieza en la primera
 
 /** The samples of one frame of the model (its hop). */
 const HOP = 300;
-/** The sample rate of the model. */
-const RATE = 24000;
 /** A frame is silent when its reference energy is less than this part of the mean frame energy of
  * the call (-60 dB). The SNR of a silent frame is noise, so the median does not use it. */
 const SILENT = 1e-6;
@@ -144,10 +141,8 @@ const LEVEL_P99 = 0.01;
 /** The quality gates of the hosted (quantized) file against the float32 file of the same release. */
 const GATES = { medianFrameSnr: 30, wholeSnr: 25, logMelMean: LOG_MEL_GATES.mean, logMelP99: LOG_MEL_GATES.p99 };
 
-/** The first word of each sentence of the words of `text`. */
-function sentenceStarts(words: readonly string[]): number[] {
-  return words.flatMap((_, i) => (i === 0 || /[.?!]$/.test(words[i - 1] ?? "") ? [i] : []));
-}
+/** The sentences of `text`. */
+const sentencesOf = (text: string) => text.split(/(?<=[.?!]) /).map((plain) => ({ words: plain.split(" "), plain }));
 
 /** The bag of the tests: the hosted files in the asset cache, as the CLI gets them. The values
  * of the run live as long as the test file. */
@@ -319,17 +314,15 @@ test(
         }).toEqual({ equalDurations: true, medianFrameSnr: true, wholeSnr: true, logMelMean: true, logMelP99: true });
       }
       for (const text of kase.cues) {
-        const words = text.split(" ");
-        const pace = { sentences: sentenceStarts(words), sentencePause: 0.4 };
-        // The word times and the sounds of the sentences. The length of the speech may differ
+        // The word times of the sentences. The length of the speech may differ
         // by one 10 ms frame: its last sound ends at a level threshold (`sound_span` of
         // aula-script), and the quiet decay of the last sound can cross it.
-        const clock = (m: typeof model) => {
-          const spoken = speakCue(m, RATE, kase.language, words, pace);
-          if (spoken._tag === "Left") throw new Error(`no speech for "${text}": ${spoken.left}`);
-          const { words: times, sentences, sounds } = spoken.right;
-          return { words: times, sentences, sounds };
-        };
+        const clock = (m: typeof model) =>
+          sentencesOf(text).map((sentence) => {
+            const spoken = m.speakSentence(sentence, kase.language);
+            if (spoken.tag === "err") throw new Error(`no speech for "${sentence.plain}": ${spoken.val}`);
+            return spoken.val.words;
+          });
         expect(clock(hosted)).toEqual(clock(model));
       }
       for (const { build, tokens, ...gates } of results) {

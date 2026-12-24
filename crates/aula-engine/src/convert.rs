@@ -599,7 +599,9 @@ impl From<crate::bindings::aula::engine::types::NarrationLanguage>
     }
 }
 
-impl From<crate::bindings::aula::engine::types::NarrationLanguage> for aula_contract::CueLanguage {
+impl From<crate::bindings::aula::engine::types::NarrationLanguage>
+    for aula_contract::SpeechLanguage
+{
     fn from(language: crate::bindings::aula::engine::types::NarrationLanguage) -> Self {
         use crate::bindings::aula::engine::types::NarrationLanguage as Wit;
         match language {

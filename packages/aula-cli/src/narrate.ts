@@ -2,7 +2,7 @@
 // `aula export`: aula-voice narrates it with the CLI's narrator, and this
 // module prints each cue. It gives the audio and the narration of each chapter; the caller puts
 // the waits of the drawing into the audio and writes it. It is the narration of the player: each
-// cue is spoken alone, and `joinChapter` places it.
+// sentence is spoken alone, and the engine places it.
 
 import type { LogCapability } from "aula-engine/capability";
 import type { Capabilities } from "@beff/diy";
@@ -18,7 +18,7 @@ export async function narrate(
   const engine = await getEngineMemoized(capabilities);
   return await narrateScript(
     capabilities,
-    (words, text) => narrator.speak(words, text),
+    (sentence) => narrator.speak(sentence),
     chapters,
     (spoken, count, cue) => {
       const line = engine.engine.exportLine({ tag: "narrating", val: { spoken, count, text: cue.text } });

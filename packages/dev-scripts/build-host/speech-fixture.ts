@@ -14,7 +14,7 @@ import { CORE } from "aula-engine/capability";
 import { voiceNarrator } from "aula-voice";
 
 import { sharedStorage, voiceBag } from "../assets.ts";
-import { CUE, VOICES } from "./cue.ts";
+import { SENTENCE, VOICES } from "./cue.ts";
 
 const out = path.resolve(process.argv[2] ?? fault("give the output folder"));
 const at = (file: string): string => fileURLToPath(new URL(file, import.meta.url));
@@ -49,8 +49,7 @@ for (const file of [
   await writeFile(path.join(out, "files", file.sha256), bytes.right);
 }
 for (const [name, voice] of Object.entries(VOICES)) {
-  const speech = await voiceNarrator(bag, voice, "en").speak(CUE.plain, CUE);
-  const words = speech.words ?? fault("the speech has no word times");
+  const speech = await voiceNarrator(bag, voice, "en").speak(SENTENCE);
   await writeFile(path.join(out, "node", `${name}.f32`), new Uint8Array(speech.samples.buffer));
-  await writeFile(path.join(out, "node", `${name}.u32`), new Uint8Array(words.buffer));
+  await writeFile(path.join(out, "node", `${name}.u32`), new Uint8Array(speech.words.buffer));
 }
