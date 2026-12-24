@@ -49,7 +49,7 @@ export function readHostData(value: unknown): Read<HostData> {
   return parsed<HostData>(
     value,
     Parsers.HostData,
-    (error) => `the host data (${HOST_FILE}) is not of contract ${String(CONTRACT)}: ${error}`,
+    (error) => `the host data (${HOST_FILE}) is not of the contract: ${error}`,
   );
 }
 
@@ -61,7 +61,7 @@ export function readLiteStart(value: unknown): Read<LiteStart> {
   return parsed<LiteStart>(
     value,
     Parsers.LiteStart,
-    (error) => `the lite start data (aula-lite) is not of contract ${String(CONTRACT)}: ${error}`,
+    (error) => `the lite start data (aula-lite) is not of the contract: ${error}`,
   );
 }
 

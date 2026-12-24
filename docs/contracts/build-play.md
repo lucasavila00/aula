@@ -9,7 +9,7 @@ The host runs the CLI that the repository pins and serves the site it builds. Th
 
 Both releases must use the same contract number and support the features the video needs. For example, the host must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
 
-Each reader accepts only its own contract number (`CONTRACT`, currently `3`). The Rust types of [`crates/aula-contract`](../../crates/aula-contract) define the data below. The TypeScript of aula comes from them.
+Each reader accepts only its own contract number (`CONTRACT`). The number is `1` until aula v1: before it, a format changes in place ([ADR 27](../adr/27-cloud-reset-before-v1.md)). The Rust types of [`crates/aula-contract`](../../crates/aula-contract) define the data below. The TypeScript of aula comes from them.
 
 ## Terms
 
@@ -204,7 +204,7 @@ type BuildMetadata = BuildBuilt | BuildFailed;
 
 /** The check found errors, or a thumbnail cannot be drawn. `dist/` can have files: ignore them. */
 interface BuildFailed {
-  contract: 3;
+  contract: 1;
   /** The version of the aula CLI that wrote the file. */
   aula: string;
   result: "failed";
@@ -218,7 +218,7 @@ interface BuildFailed {
 
 /** The check passed. The site is in dist/. */
 interface BuildBuilt {
-  contract: 3;
+  contract: 1;
   /** The version of the aula CLI that wrote the file. */
   aula: string;
   result: "built";
@@ -380,7 +380,7 @@ The host gives the player the voices of each video ID. The initial `narrator` mu
 ```ts
 interface HostData {
   /** The contract that the host follows. */
-  contract: 3;
+  contract: 1;
   /** The app origin: the origin of the page that shows the full player in a frame. */
   app: string;
   /** The base URL of the CDN files. The URL of a file is `cdn` and then its key. Ends with "/". */
@@ -403,7 +403,7 @@ The host supplies the lite player with `LiteStart` as JSON in `<script id="aula-
 ```ts
 interface LiteStart {
   /** The contract that the host follows. */
-  contract: 3;
+  contract: 1;
   /** The root of the site: an absolute URL that ends with "/". */
   site: string;
   /** The id of the video. */
@@ -435,7 +435,7 @@ type PlayerMessage = PlayerFileMissing | PlayerComment | PlayerPaused | PlayerNa
 /** A file of the player or of the video did not load. */
 interface PlayerFileMissing {
   /** The contract that the player follows. */
-  contract: 3;
+  contract: 1;
   type: "aula-file-missing";
   /** The name of the file, with no folder. The URL of a file can have a token, so it is not in the message. */
   file: string;
@@ -444,7 +444,7 @@ interface PlayerFileMissing {
 /** A person pressed the comment button. */
 interface PlayerComment {
   /** The contract that the player follows. */
-  contract: 3;
+  contract: 1;
   type: "aula-comment";
   /** The sentence of the position: the last one that starts at or before it. Before the first sentence of the video, it is the first one. */
   at: Sentence;
@@ -453,7 +453,7 @@ interface PlayerComment {
 /** The video paused. */
 interface PlayerPaused {
   /** The contract that the player follows. */
-  contract: 3;
+  contract: 1;
   type: "aula-paused";
   /** The sentence of the position, as in `PlayerComment`. */
   at: Sentence;
@@ -462,7 +462,7 @@ interface PlayerPaused {
 /** The player has this voice now. It sends this when a video opens, and when the person changes the voice or the pauses. */
 interface PlayerNarrator {
   /** The contract that the player follows. */
-  contract: 3;
+  contract: 1;
   type: "aula-narrator";
   /** The voice ID. Null: the host does not know the times of the player, because it did not prepare the voice or the person changed the pauses. */
   narrator: string | null;
@@ -474,7 +474,7 @@ type PageMessage = PageGo | PageMode;
 /** Move to the start of a sentence. */
 interface PageGo {
   /** The contract that the web app follows. */
-  contract: 3;
+  contract: 1;
   type: "aula-go";
   /** The sentence to move to. */
   at: Sentence;
@@ -483,7 +483,7 @@ interface PageGo {
 /** The page is in this mode: the player shows in it too. */
 interface PageMode {
   /** The contract that the web app follows. */
-  contract: 3;
+  contract: 1;
   type: "aula-mode";
   mode: "light" | "dark";
 }
@@ -500,12 +500,12 @@ interface Sentence {
 Examples:
 
 ```json
-{ "contract": 3, "type": "aula-file-missing", "file": "pool-worker-3f9a1c2b.js" }
-{ "contract": 3, "type": "aula-comment", "at": { "chapterNumber": 2, "number": 3 } }
-{ "contract": 3, "type": "aula-paused", "at": { "chapterNumber": 2, "number": 3 } }
-{ "contract": 3, "type": "aula-narrator", "narrator": "aula/george" }
-{ "contract": 3, "type": "aula-go", "at": { "chapterNumber": 2, "number": 3 } }
-{ "contract": 3, "type": "aula-mode", "mode": "dark" }
+{ "contract": 1, "type": "aula-file-missing", "file": "pool-worker-3f9a1c2b.js" }
+{ "contract": 1, "type": "aula-comment", "at": { "chapterNumber": 2, "number": 3 } }
+{ "contract": 1, "type": "aula-paused", "at": { "chapterNumber": 2, "number": 3 } }
+{ "contract": 1, "type": "aula-narrator", "narrator": "aula/george" }
+{ "contract": 1, "type": "aula-go", "at": { "chapterNumber": 2, "number": 3 } }
+{ "contract": 1, "type": "aula-mode", "mode": "dark" }
 ```
 
 #### Who sends it

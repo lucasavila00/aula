@@ -22,7 +22,6 @@
 //! 2. Run `pnpm install`. `cargo check` and `pnpm check:static` then give an error for each place that does
 //!    not agree with the change.
 //! 3. Write the change in `docs/contracts/build-play.md`.
-//! 4. If the last release has the same number as `CONTRACT`, add 1 to it.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -33,9 +32,10 @@ use ts_rs::TS;
 
 /// The number of the contract that this source follows. A reader accepts only its own number.
 ///
-/// It goes up by 1 in the release whose formats changed: the records of this crate, the stored speech or
-/// its name. More changes before that release do not change it again.
-pub const CONTRACT: u64 = 3;
+/// It is 1 until aula v1: before it, a format changes in place ([ADR 27]).
+///
+/// [ADR 27]: ../../docs/adr/27-cloud-reset-before-v1.md
+pub const CONTRACT: u64 = 1;
 /// The file of the host data, at the root of a site.
 pub const HOST_FILE: &str = "aula-host.json";
 /// The folder of the player in a site. A path in it is of the player, and no path of a video is in it.
