@@ -67,13 +67,34 @@ pub fn letters(readings: &str, known: &[u8]) -> Vec<u8> {
         serde_json::json!({ "config": config.to_string(), "readings": readings }),
     );
     let mut data = Vec::new();
-    for (name, shape, values) in tensors {
-        let start = data.len();
-        data.extend(values.iter().flat_map(|v| v.to_le_bytes()));
+    let mut add = |name: String, dtype: &str, shape: &[usize], bytes: Vec<u8>| {
+        let offsets = [data.len(), data.len() + bytes.len()];
+        data.extend(bytes);
         header.insert(
             name,
-            serde_json::json!({ "dtype": "F32", "shape": shape, "data_offsets": [start, data.len()] }),
+            serde_json::json!({ "dtype": dtype, "shape": shape, "data_offsets": offsets }),
         );
+    };
+    for (name, shape, values) in tensors {
+        if shape.len() == 1 {
+            // The half floats of the values that the vectors have.
+            let half = |v: f32| match v {
+                0.0 => 0u16,
+                1.0 => 0x3c00,
+                -100.0 => 0xd640,
+                _ => panic!("{v}"),
+            };
+            let bytes = values.iter().flat_map(|&v| half(v).to_le_bytes()).collect();
+            add(name, "F16", &shape, bytes);
+            continue;
+        }
+        // Each value is a whole number, so each scale is 1. The channels are the last axis of a table and the
+        // first axis of the other weights.
+        let table = name == "characters.weight" || name == "slots.weight";
+        let channels = if table { shape[1] } else { shape[0] };
+        let scales = std::iter::repeat_n(1f32.to_le_bytes(), channels).flatten().collect();
+        add(format!("{name}.scale"), "F32", &[channels], scales);
+        add(name, "I8", &shape, values.iter().map(|&v| v as i8 as u8).collect());
     }
     let start = data.len();
     data.extend(known);

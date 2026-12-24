@@ -76,7 +76,7 @@ The weights, the tokenizer and the config of Phonon 31M (English, Apache-2.0) an
 
 #### The G2P models (`aula-models/g2p/`)
 
-The model file `g2p_<language>-<hash>.safetensors` of English (`en`), Portuguese (`pt`) and Spanish (`es`): about 6 MB each, fp16, CC BY-SA 4.0. Each is an asset of its G2P release of [aula-voice](https://github.com/lucasavila00/aula-voice) with the same bytes. Its `NOTICE` is `crates/aula-voice-g2p/NOTICE-g2p_<language>`. Its license text is that of the pt-BR tagger, which is the same file.
+The model file `g2p_<language>-<hash>.safetensors` of English (`en`), Portuguese (`pt`) and Spanish (`es`): about 3 MB each, int8, CC BY-SA 4.0. Each is an asset of its G2P release of [aula-voice](https://github.com/lucasavila00/aula-voice) with the same bytes. Its `NOTICE` is `crates/aula-voice-g2p/NOTICE-g2p_<language>`. Its license text is that of the pt-BR tagger, which is the same file.
 
 #### The taggers (`aula-models/spacy/<model>-3.8.0/`)
 

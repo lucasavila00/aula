@@ -22,7 +22,7 @@ use aula_kernels::json::{self, Value};
 use aula_kernels::transformer::{
     BLOCK_TENSORS, CHANNELS, HEADS, Shape, StackWork, fill, linear, stack,
 };
-use aula_kernels::{Arena, decode_f16_le, decode_f32_le, pack, safetensors};
+use aula_kernels::{Arena, decode_f16_le, decode_f32_le, decode_i8, pack, safetensors};
 use fancy_regex::Regex;
 
 use crate::spoken::{FINAL, Language, inline_form, is_short_word, say_text};
@@ -423,11 +423,20 @@ impl NeuralG2p {
                     "has a tensor {name:?} of the shape {got:?}, not {shape:?}"
                 )));
             }
-            let values = match tensor.dtype {
-                safetensors::Dtype::F32 => decode_f32_le(&bytes).map_err(|e| bad(e.into()))?,
-                safetensors::Dtype::F16 => decode_f16_le(&bytes),
-                safetensors::Dtype::U8 => {
-                    return Err(bad(format!("has a tensor {name:?} of the type U8")));
+            // A weight is int8, and the bias and the weight of a norm are fp16.
+            let values = match (tensor.dtype, &shape[..]) {
+                (safetensors::Dtype::F16, [_]) => decode_f16_le(&bytes),
+                (safetensors::Dtype::I8, [_, channels]) => {
+                    let scale = format!("{name}{}", safetensors::SCALE);
+                    let scales = file.tensors.iter().find(|t| t.name == scale);
+                    let scales = scales
+                        .filter(|t| t.dtype == safetensors::Dtype::F32 && t.shape == [*channels])
+                        .ok_or_else(|| bad(format!("has no valid tensor {scale:?}")))?;
+                    let scales = decode_f32_le(scales.bytes).map_err(|e| bad(e.into()))?;
+                    decode_i8(&bytes, &scales)
+                }
+                (dtype, _) => {
+                    return Err(bad(format!("has a tensor {name:?} of the type {dtype:?}")));
                 }
             };
             let matrix = shape.len() == 2 && !table && !name.contains("depthwise");
