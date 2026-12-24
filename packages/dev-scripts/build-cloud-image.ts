@@ -1,7 +1,8 @@
 // `pnpm build:cloud-image`: makes the Docker image `aula-cloud` of this checkout
-// (crates/aula-cloud-server/Dockerfile). It builds the web app and the static server, puts the two in
-// target/cloud-image/, and builds the image from that folder. app.json has what the server says of the web
-// app: its version, its commit, the HTML document of its pages and of its messages, and the HTML of the cards
+// (crates/aula-cloud-server/Dockerfile). `pnpm build:cloud-server` builds the static server first (in CI, the
+// job `program` does). Then this file builds the web app, puts the two in target/cloud-image/, and builds the
+// image from that folder. app.json has what the server says of the web app: its version, its commit, the HTML
+// document of its pages and of its messages, and the HTML of the cards
 // (crates/aula-cloud-server/src/web_app.rs).
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -66,7 +67,6 @@ const messageDocument = (): string =>
   htmlDocument("", `<p class="p-6 text-[14px] leading-5 wrap-anywhere text-kumo-default"><!--message--></p>`);
 
 run("pnpm", ["--filter", "aula-cloud-client", "build"]);
-run("cargo", ["build", "--release", "--locked", "-p", "aula-cloud-server", "--target", SERVER_TARGET]);
 rmSync(context, { recursive: true, force: true });
 mkdirSync(context, { recursive: true });
 copyFileSync(

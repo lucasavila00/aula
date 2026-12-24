@@ -6,7 +6,7 @@
 import path from "node:path";
 
 import { COMPONENT_INPUTS } from "../aula-engine/scripts/components.ts";
-import { BROWSER_NAMES, type Browser, CHROMIUM_SHARDS, GROUPS, groupsOfFile, runsIn } from "../web-tests/groups.ts";
+import { BROWSER_NAMES, GROUPS, groupsOfFile, WEB_SHARDS } from "../web-tests/groups.ts";
 import { type Edge, folderOf } from "./workspace-graph.ts";
 
 /** The uses of a package that no import shows: `from` runs or bundles `to` by its path. */
@@ -22,34 +22,23 @@ const USES_BY_PATH: readonly Omit<Edge, "where">[] = [
 
 const WEB_TESTS = "packages/web-tests";
 
-/** One job of the web matrix of CI: the projects of the selected groups in one browser. */
-type WebJob = { browser: Browser; shard: number; shards: number; select: string };
+/** One job of the web matrix of CI: its browsers, separated by spaces, and the Playwright options of its projects. */
+type WebJob = { browsers: string; shard: number; shards: number; select: string };
 
-/** Whether `group` has a project in `browser`: one of its spec files runs there. */
-function hasProject(group: string, browser: Browser): boolean {
-  return GROUPS.some((g) => g.name === group && g.testMatch.some((file) => runsIn(file, browser)));
-}
-
-/** The Playwright options of one job: the projects of `names` in `browser`, and its workers. A
- * group with one worker runs one test at a time. Chromium and Firefox run 2 tests at a time:
- * most of a test's time waits on builds and playback, so the runner's cores are idle then.
- * WebKit runs 1 (a timing test flaked at two). */
-function select(browser: Browser, names: readonly string[]): string {
-  const one = names.some((name) => GROUPS.find((group) => group.name === name)?.workers === 1);
-  const workers = browser === "webkit" || one ? 1 : 2;
-  return [...names.map((n) => `--project=${n}-${browser}`), `--workers=${String(workers)}`].join(" ");
-}
-
-/** The jobs of the web matrix for the groups `groups`. Chromium runs its groups in the shards of
- * CHROMIUM_SHARDS, and Firefox and WebKit in 1 job each. A shard or a browser with no group has no
- * job. */
+/** The jobs of the web matrix for the groups `groups`: the shards of WEB_SHARDS with only these groups. A shard
+ * with no group has no job. Each job runs 2 tests at a time: most of a test's time waits on builds and playback,
+ * so the runner's cores are idle then. */
 function webJobs(groups: readonly string[]): WebJob[] {
-  return BROWSER_NAMES.flatMap((browser) => {
-    const shards = (browser === "chromium" ? CHROMIUM_SHARDS : [GROUPS.map((g) => g.name)])
-      .map((shard) => shard.filter((g) => groups.includes(g) && hasProject(g, browser)))
-      .filter((shard) => shard.length > 0);
-    return shards.map((names, i) => ({ browser, shard: i + 1, shards: shards.length, select: select(browser, names) }));
+  const jobs = WEB_SHARDS.flatMap((shard) => {
+    const projects = BROWSER_NAMES.flatMap((browser) =>
+      (shard[browser] ?? []).filter((g) => groups.includes(g)).map((group) => ({ browser, group })),
+    );
+    if (projects.length === 0) return [];
+    const browsers = BROWSER_NAMES.filter((browser) => projects.some((one) => one.browser === browser)).join(" ");
+    const select = projects.map(({ browser, group }) => `--project=${group}-${browser}`);
+    return [{ browsers, select: [...select, "--workers=2"].join(" ") }];
   });
+  return jobs.map((job, i) => ({ ...job, shard: i + 1, shards: jobs.length }));
 }
 
 /** The roots that `aula check` of the job `lint` checks. */

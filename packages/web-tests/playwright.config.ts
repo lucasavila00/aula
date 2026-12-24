@@ -45,8 +45,9 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 //   which starts Keycloak in Docker one time (cloud-setup.ts). cloud.spec.ts runs the Docker image of the
 //   server (`pnpm build:cloud-image`) with the speech server phonon-native-en, pushes a repository in git,
 //   which the server builds, plays the links and publishes it. cloud-sign-in.spec.ts: the sign-in of the
-//   server. cloud-conformance.spec.ts: the official MCP tests against the server. cloud-app.spec.ts: the web
-//   app and the card when a file is missing.
+//   server. cloud-conformance.spec.ts: the official MCP tests against the server.
+// - "cloud-app": the web app and the card of aula-cloud with a server of the test (cloud-app.spec.ts). It needs no
+//   image and no Keycloak, so it is not in the group "cloud".
 // - "base": the site of fixtures/series, served under a base path (`--base`). routes.spec.ts
 //   opens the URL of each video, and moves back and forward between the list and the videos;
 //   deep-links.spec.ts opens the links to a chapter and a time.
@@ -65,15 +66,18 @@ const previewConfig = fileURLToPath(new URL("vite-preview.config.ts", import.met
 // file, and the packages that each group tests: CI runs only the groups that a change affects.
 // Chromium's headless shell, like Safari, refuses unmuted play() without a user gesture, so the
 // autoplay test means something there too.
+// A run starts its projects in this order. WebKit is first: a group runs one test at a time there (a timing test
+// flaked at two), so its long groups run next to the others and not alone at the end.
 const BROWSERS: readonly [Browser, (typeof devices)[string]][] = [
-  ["chromium", devices["Desktop Chrome"]],
-  ["firefox", devices["Desktop Firefox"]],
   ["webkit", devices["Desktop Safari"]],
+  ["firefox", devices["Desktop Firefox"]],
+  ["chromium", devices["Desktop Chrome"]],
 ];
 
 /** The server of each group (groups.ts has its files, its browsers and the packages it tests). */
 const SERVERS: Readonly<Record<string, { port: number | string; path?: string | null | undefined }>> = {
   cloud: { port: site },
+  "cloud-app": { port: pages },
   player: { port: site },
   pages: { port: pages },
   site: { port: site },
@@ -94,7 +98,7 @@ export default defineConfig({
   // A stuck test fails after 1 minute. The slowest test with no limit of its own takes about 40 s
   // in CI; a test that needs more (a build from scratch, a long playback) sets its own limit.
   timeout: 60_000,
-  // In CI, the job of one shard of one browser, setup included, fails after 10 minutes (#966). A
+  // In CI, the job of one shard, setup included, fails after 10 minutes (#966). A
   // run that hangs stops here first, with the names of its tests. A local run of every browser
   // takes longer: no limit there.
   globalTimeout: process.env.CI ? 8.5 * 60_000 : 0,
@@ -107,12 +111,13 @@ export default defineConfig({
   // isolated with the service workers blocked.
   use: { trace: "retain-on-failure", serviceWorkers: "block" },
   projects: BROWSERS.flatMap(([browser, device]) =>
-    GROUPS.flatMap(({ name, testMatch, workers }) => {
+    GROUPS.flatMap(({ name, testMatch, workers: limit }) => {
       const server = SERVERS[name];
       if (server == null) throw new Error(`playwright.config.ts: the group ${name} of groups.ts has no server here`);
       const { port, path } = server;
       const files = testMatch.filter((file) => runsIn(file, browser));
       if (files.length === 0) return [];
+      const workers = browser === "webkit" ? 1 : limit;
       return [
         {
           name: `${name}-${browser}`,

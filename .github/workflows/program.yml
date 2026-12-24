@@ -7,6 +7,8 @@ name: aula program
 # linked correctly. All the other tests of the program run on Linux x64 (ci.yml). The jobs of a
 # workflow that calls this one get the program with .github/actions/program. publish.yml puts the programs
 # in the release.
+# With `server`, the job of Linux x64 then builds the server of aula-cloud, for the job `cloud` of ci.yml: the two
+# programs have most of their crates in common, and one job compiles these one time.
 on:
   workflow_call:
     inputs:
@@ -14,6 +16,10 @@ on:
         description: The systems, as a JSON list.
         type: string
         default: '["linux-x64"]'
+      server:
+        description: Also gives the artifact `cloud-server`, the server of aula-cloud.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,6 +40,15 @@ jobs:
           rust: "true"
       - uses: ./.github/actions/v8
       - run: bash packages/dev-scripts/pack-program.sh ${{ matrix.system }} "$RUNNER_TEMP/program"
+      - if: inputs.server
+        run: pnpm build:cloud-server
+      - if: inputs.server
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cloud-server
+          path: target/x86_64-unknown-linux-musl/release/aula-cloud-server
+          if-no-files-found: error
+          retention-days: 1
       - if: matrix.system != 'linux-x64'
         uses: ./.github/actions/asset-cache
         with:

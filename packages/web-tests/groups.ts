@@ -35,7 +35,7 @@ export const runsIn = (file: string, browser: Browser): boolean =>
  * bundles the player. */
 const PLAYER = ["packages/aula-cli", "fixtures"];
 
-/** The packages of the cloud group: the web app of the server. A crate runs all the groups. */
+/** The packages of the cloud groups: the web app of the server. A crate runs all the groups. */
 const CLOUD = ["packages/aula-cloud-client"];
 
 export type Group = {
@@ -43,6 +43,7 @@ export type Group = {
   /** The workspace package folders that the group tests. A change of one of them, or of a package
    * that they use (to any depth), runs the group. */
   packages: readonly string[];
+  /** The number of tests of the group that run at the same time, when it has a limit. */
   workers?: number | null | undefined;
   testMatch: readonly string[];
 };
@@ -53,8 +54,9 @@ export const GROUPS: readonly Group[] = [
     name: "cloud",
     packages: CLOUD,
     workers: 1,
-    testMatch: ["cloud.spec.ts", "cloud-app.spec.ts", "cloud-sign-in.spec.ts", "cloud-conformance.spec.ts"],
+    testMatch: ["cloud.spec.ts", "cloud-sign-in.spec.ts", "cloud-conformance.spec.ts"],
   },
+  { name: "cloud-app", packages: CLOUD, testMatch: ["cloud-app.spec.ts"] },
   {
     name: "player",
     packages: PLAYER,
@@ -117,11 +119,11 @@ export function groupsOfFile(file: string): readonly string[] {
   return own.length > 0 ? own : GROUPS.map((group) => group.name);
 }
 
-/** The CI jobs of the web tests in Chromium: 2 shards of these groups, which take about the same time. The
- * group `cloud` is in none: the job `cloud` of CI builds the image of the server and runs it. */
-export const CHROMIUM_SHARDS: readonly (readonly string[])[] = [
-  ["player", "pages"],
-  ["site", "base", "offline"],
+/** The CI jobs of the web tests: 2 jobs of about the same time, each with the groups that it runs in each
+ * browser. The group `cloud` is in none: the job `cloud` of CI builds the image of the server and runs it. */
+export const WEB_SHARDS: readonly Readonly<Partial<Record<Browser, readonly string[]>>>[] = [
+  { chromium: ["player", "pages"], firefox: ["player", "pages", "site", "offline"] },
+  { chromium: ["site", "base", "offline", "cloud-app"], webkit: ["player", "pages", "site", "offline"] },
 ];
 
 /** The groups of the `--project=<group>-<browser>` options in `args`, or null for all groups
