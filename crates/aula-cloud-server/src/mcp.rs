@@ -228,7 +228,7 @@ impl ServerHandler for Tools {
         Ok(ListToolsResult::with_all_items(vec![
             tool::<NoInput>(
                 "voices",
-                "List the voices that this install prepares: the id, the name, the description and the languages of each. A video names them in theme.narration.narrator and preNarrators.",
+                "List the voices that this install makes: the id, the name, the description and the languages of each. A video names them in theme.narration.narrator and prebuiltVoices.",
             ),
             tool::<NoInput>("list", include_str!("mcp/list.txt")),
             tool::<RemoteInput>("remote", include_str!("mcp/remote.txt")),
@@ -391,7 +391,7 @@ fn read<T: DeserializeOwned>(input: Map<String, Value>) -> Result<T, String> {
 }
 
 impl Tools {
-    /// The voices that the install prepares.
+    /// The voices that the install makes.
     fn voices(&self) -> Answer {
         #[derive(Serialize)]
         struct Offered<'a> {
@@ -401,7 +401,7 @@ impl Tools {
             languages: [&'a str; 1],
         }
         let language = &*self.server.settings.language;
-        let voices = catalog::prepared_voices(language).map(|voice| Offered {
+        let voices = catalog::cloud_voices(language).map(|voice| Offered {
             id: voice.id,
             name: voice.name,
             description: voice.description,

@@ -8,7 +8,7 @@ use aula_cdn::{Pin, hosted};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::catalog::{Family, Gender, Language, Prepare, Voice};
+use crate::catalog::{CloudSpeech, Family, Gender, Language, Voice};
 
 /// A narration language: the required `language` of a repository's `aula.json`. `En` narrates in
 /// English (its voices are British and American English), `PtBr` in Brazilian Portuguese and
@@ -86,7 +86,7 @@ pub(crate) const VOICES: [Voice; 65] = [
         description: "aula's own voice.",
         license: "Apache-2.0",
         files: &[hosted("d9f4c5959bc2b885628c0ce332fbd44e6da23c56110f6796ad091b247c73654b")],
-        prepare: Some(Prepare::Engine),
+        cloud: Some(CloudSpeech::Engine),
         cache: 3,
     },
     Voice {
@@ -98,7 +98,7 @@ pub(crate) const VOICES: [Voice; 65] = [
         description: "aula's own voice.",
         license: "Apache-2.0",
         files: &[hosted("82d21584893796a671d6c31606de290f2c7e35f17b0972124cf6773ea9df5fd5")],
-        prepare: Some(Prepare::Engine),
+        cloud: Some(CloudSpeech::Engine),
         cache: 1,
     },
     Voice {
@@ -110,7 +110,7 @@ pub(crate) const VOICES: [Voice; 65] = [
         description: "aula's own voice.",
         license: "Apache-2.0",
         files: &[hosted("389f62a085039d8e2fb097d63382f5796fc12bb64b9ee0838642b3705e9170f8")],
-        prepare: Some(Prepare::Engine),
+        cloud: Some(CloudSpeech::Engine),
         cache: 1,
     },
     Voice {
@@ -127,7 +127,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("97c7f8c253413574406ab80dd23f49c3ebb2517163b00a9bf86b9c4cf43e7e23"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -144,7 +144,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("444378eb06b7c492b86e8fc7d13e4db1a3c0cf3e68891a960bf6f0a41a13ef35"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -161,7 +161,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("958ea94da14f46dd48c7f64adac11ed2ad2aa45f7ccd165dfebab5272664402e"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -178,7 +178,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("6b3da6e2d796a20c51af892c482bd6509fb88267a221aff83c870843dee2a123"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -195,7 +195,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("a879938aa9a2df0a8220bdadef88137929f71e887bd91e7db205bd5fa11661d2"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -212,7 +212,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("a0c3dcb91b2247eca56536be9ae8e8becc1c807b1136c5fe101552d6a155b24a"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -229,7 +229,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("45c582673cb20edb04ddcca2b5a8865ddfb0a82599efadb269021e87d20fbdd4"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -246,7 +246,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("0de1098d1051686a138d068e83ff09deb5053328bc74ec9541a1fdb90bfc24da"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -263,7 +263,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("dc1341c8937af5534e6bbcc5c0fc5e7c10312229b59061228074f93683fe2261"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -280,7 +280,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("beae9e4030efce0a935fcb0f807dc0784d598bcaa87ad4aacb047436b1eaa411"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -297,7 +297,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("6e04b84d3ae8751b22bca0a4f63936f9cb648f4f2182b2d0788071ea1c0b68a1"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -314,7 +314,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("eab20e4f159b48cfbc01b1885804e24f681f80e7a64f909182763a4e3361bee8"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -331,7 +331,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("56494ee67d533ad227ff0dfd0b1c13ff5aa91f1ad6e596e66c2986ba3005e844"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -348,7 +348,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("eb3cd47418349e618408c16bea7153988b3ad04b41a6033039dd474a9a4dcd23"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -365,7 +365,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("d41a8f01d6e33450f1ce062d332914da10beee99e585dab531750706f187c48a"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -382,7 +382,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("21eade9d83b2e66b9364e1b6cd999a3a6704c000a71f27f34e05ace5cdfd58bb"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -399,7 +399,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("1980ab3c35fa98a25b5f3b5e643fd852e14ca8a12a4a26b06aaf1abf2a8c68b1"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -416,7 +416,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("a906ebf17e43fded12b3d6bd077abb2df33bc86eff51c1beeb82e5d416527db3"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -433,7 +433,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("4de75497fff3030168e8aa6dca23ffeb332b1bc8c25d0bf3507ceadac953ae9c"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -450,7 +450,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("3169d74b47a54d1eb15e4c243f56393abe9fe90c7e1c308ecf96ee67618b152a"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -467,7 +467,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("ff1d0735b8b45710462b1d1f846da040f970c6eb62c7c2f36dbfb8e5bde74f1e"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -484,7 +484,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("cc9ac1107b0ffce282374a19beb7bfa95847724e6b7afbac991b4ae4277d5e6d"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -501,7 +501,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("09ab315c7f4b72b4d71e66cb756184cedfb1f14d222d096e115bf95bfe7b29dc"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -518,7 +518,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("baea0ea9506f3237a5ebfc61afb7c72dbd189c5603b199ef42fbb00dbda379e0"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -535,7 +535,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("0bc37938a306a35f6c9f8ea53ccca14c5fc8b5575850f0cd15b352f4c3ce826e"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -552,7 +552,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("275928c11b3c8b02e51c72653d060433e1d73a01458ef21b18e9a7f5cbd5205c"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -569,7 +569,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("4857d013c7502e4d074778b17122e85919bffa52741a0072e412dd3926853dcb"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -586,7 +586,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("6ed37f47fe59674b0c9f2c099ab983d4a847ca14d09aedf80f1608a11148c757"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -603,7 +603,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("edd14cc89944ec7a9b1a87cc6be6f371f1a56791d344d921f850e2106e6dee9e"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -620,7 +620,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("74c6bf732b76478e77072d21feca13b0bf0c664eccd2186902a63ba0d9effe59"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -637,7 +637,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("be8c5f329070f40c39007bea13cee9503fe71599704cfe55c67d6eb51f5e6eb2"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -654,7 +654,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("fc8828dcdad4a09b7066b9008b108b77976ec4880d531da7761ded9a431bd208"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -671,7 +671,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("25c6df91a261bcb96d9e5152c9b0988398859c0e6f4ee5f08dd577fd3bd0300d"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -688,7 +688,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("60656e9cd518454850a7e6ecacb953572a4a23f0a358fe3b4fb946b67f6bf934"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -705,7 +705,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("471332253b2f76c406e395230453a7a737708cca18461237cfce0239430cb071"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -722,7 +722,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("31a3837cc6705f37f95c27282ebeba71609b32204622245a6436258cd3d3497d"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -739,7 +739,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("8756dddf95fa449d0e5a8649c6a242a460329c53e2f870bbe6ed744d0573a251"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -756,7 +756,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("ab923d4fd9ed09954e3a91c61780bcd536f5bb5787e1d0541cb6ff56dd7ff531"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -773,7 +773,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("549f2a8dec851b967edbbd67b29d2da0799eec9ec2fefb5b0ec8aa99436d3eea"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -790,7 +790,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("b5bcbbce39a6332b2f79067be19688753c28c1fc4053bf41fd4608d54c24e1ee"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -807,7 +807,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("3d5590357dbd87b697a14573bbdc1f29e2abc5b6cd8a5e9ed3c98e325dede435"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -824,7 +824,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("ccb1b88e3899db1cb7ba71007d08ed56dd743882214f0495b67feab89850ffe0"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -841,7 +841,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("08159aad0d92cb391361abaf8c4bf6ac0d8358ab1514cce8cf5c89b448395ce5"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -858,7 +858,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("128eeba9b5f5c6d336e1246ae20a40765fba8e5ac268aafa691b98bce1e0acfd"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -875,7 +875,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("f4ebe6b59ebfa09339cb4c15c9c8f0af72fb6cecd9feb1f550dee0d95c8092c1"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -892,7 +892,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("fba1a4349c3c86aabc58d6570a82fac0ed643e5e7aa97b52a3ede6b792e6d420"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -909,7 +909,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("d32ad93e71b8c726a8f1aac62f276db82346fc1a74a02cfc18ce2b867cf20a07"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -926,7 +926,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("91af1c0e9233b3069fab26eabd191e6be4d7825eff5d5e1ce3034fbd8f7fcf24"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -943,7 +943,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_PT[2],
             hosted("f6b455eec3ad536c2c8b7b2f18a5620cb46ebf7576a040299fce4de6376ad3a3"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -960,7 +960,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_PT[2],
             hosted("ad6f5ca7df38abbb15b85a09613b14ebd76d70108d5420e6f21486a6a10154c9"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -977,7 +977,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_PT[2],
             hosted("00d4323db427bb68d8b6eed15b1294840e2037bcabc1d6fe6385191efae414b0"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -994,7 +994,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_PT[2],
             hosted("96ca40ceb24b3cbbff9868c6a920f6c7ff3d471b76698d8cd8b7c542c38d814f"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -1011,7 +1011,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_PT[2],
             hosted("edbfd1498e78dab5a1f707c4ff5a169e887741abf4e78d2e9759d242cd32b25c"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -1028,7 +1028,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_PT[2],
             hosted("f6e911481dd0bd60a36d77c1883f2f237b5b78275615498764a07456e8685c7c"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -1045,7 +1045,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_PT[2],
             hosted("593c8c56619008116b30d7ad1bae5433d6834060b5b757e51799574601badd99"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -1062,7 +1062,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_PT[2],
             hosted("044d37978b68c5363e0fda99873c9f657323c350d8351b4d266bf03b2f839c30"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -1079,7 +1079,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_PT[2],
             hosted("b0c3223c6de2597e3eef285e9def7998e9861b2056ee4784cddb29174bfc4dc4"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -1096,7 +1096,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_PT[2],
             hosted("8732e9ed54a3380cf864152d3adfd0ed056af85f5e2f468395244a51a923842e"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -1113,7 +1113,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_PT[2],
             hosted("2450c247061a20c202f63caabe4594379a8fc8599f9fcbb28642a2dd3d247ad1"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -1130,7 +1130,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_PT[2],
             hosted("842930df459e1d636cdd3414cd60ab2631ebfdff29460a922415e506b1cc5ed1"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
     Voice {
@@ -1147,7 +1147,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_31M_EN[2],
             hosted("bcc207a73b7885e45b49ab633d3377a10158292e3a7cef9cd6764ad107f1cb9b"),
         ],
-        prepare: Some(Prepare::Server),
+        cloud: Some(CloudSpeech::Server),
         cache: 1,
     },
     Voice {
@@ -1164,7 +1164,7 @@ pub(crate) const VOICES: [Voice; 65] = [
             PHONON_40M_ES[2],
             hosted("c419a49606182c98e06c369d0cfb9b66cc0f16bfdbc70490fa7daf2289144986"),
         ],
-        prepare: None,
+        cloud: None,
         cache: 1,
     },
 ];

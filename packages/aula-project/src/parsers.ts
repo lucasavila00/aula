@@ -25,7 +25,7 @@ export type PackageExports = string | null | PackageExports[] | { [key: string]:
 /** The `aula.json` a bundle was built from, as its synthetic entry exports it
  * (`__aulaJson`, `declaredEntryTree`): the file's display path, the `entry` and `theme` fields as
  * written, the display paths of both modules, the
- * language and the warnings-are-errors mode. A bundle may also be prebuilt or served, so its
+ * language and the warnings-are-errors mode. A bundle can also come from an earlier build or from a server, so its
  * record is parsed here, not read by hand. */
 export interface BundledAulaJson {
   file: string;

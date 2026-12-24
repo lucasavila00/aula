@@ -107,7 +107,7 @@ The docs: [Timing on spoken words](reference/chapters.md#timing-on-spoken-words)
 
 The look is the theme, the initial voice, the music and the title, in the video module. A change of the look writes no script and no note, but each picture is drawn again.
 
-**The narrators** are the initial narrator and the [pre-narrators](reference/narration.md#voices). The theme sets both.
+**The narrators** are the initial narrator and the [prebuilt voices](reference/narration.md#voices). The theme sets both.
 
 **Check**: `aula check` has no error; a preview of each chapter when a colour or a font changed. The person listens for the voice and the music on the page of `aula build`, or in the MP4 of `aula export`.
 

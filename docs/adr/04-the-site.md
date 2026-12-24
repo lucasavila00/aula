@@ -14,4 +14,4 @@ Each video bundle contains a manifest, code and imported media. The browser runs
 
 - A static host cannot send the headers of cross-origin isolation, which the voices need. The service worker of the site adds them.
 - `aula build` [checks the publication](10-the-command-catches-the-browser-reports.md). Its base path and copies of [CDN files](38-asset-host.md) depend on the target host.
-- A host can request metadata and thumbnail PNGs alongside the site. These are separate outputs of the [build contract](36-cloud-v1-build-contract.md). aula-cloud keeps results for each [build](39-cloud-build-states.md) and prepares narration ahead of playback.
+- A host can request metadata and thumbnail PNGs alongside the site. These are separate outputs of the [build contract](36-cloud-v1-build-contract.md). aula-cloud keeps results for each [build](39-cloud-build-states.md) and makes the narration before playback.

@@ -43,11 +43,11 @@ pub(crate) fn hash(
     }))
 }
 
-/// The cache number of each voice of `pre_narrators`, from the catalogue.
+/// The cache number of each voice of `prebuilt_voices`, from the catalogue.
 fn cache_numbers(
-    pre_narrators: &[(String, Vec<String>)],
+    prebuilt_voices: &[(String, Vec<String>)],
 ) -> Result<BTreeMap<String, u32>, Diagnostic> {
-    let voices = pre_narrators.iter().flat_map(|(_, voices)| voices);
+    let voices = prebuilt_voices.iter().flat_map(|(_, voices)| voices);
     let number = |id: &String| {
         let voice = aula_site::catalog::known_voice(id)
             .map_err(|error| crate::convert::diagnostic(&error))?;
@@ -57,8 +57,8 @@ fn cache_numbers(
 }
 
 /// The voices of each video, as the contract takes them.
-fn voices(pre_narrators: &[(String, Vec<String>)]) -> BTreeMap<&str, &[String]> {
-    pre_narrators.iter().map(|(video, voices)| (&**video, &**voices)).collect()
+fn voices(prebuilt_voices: &[(String, Vec<String>)]) -> BTreeMap<&str, &[String]> {
+    prebuilt_voices.iter().map(|(video, voices)| (&**video, &**voices)).collect()
 }
 
 /// The sentences of each cue, as the contract takes them.
@@ -72,14 +72,14 @@ fn spoken_cues(cues: Vec<(String, Vec<Sentence>)>) -> Vec<(String, Vec<SpokenSen
 /// The speech that a site needs, with the cache numbers of the catalogue ([`aula_contract::site_speech`]).
 pub(crate) fn site_speech(
     language: NarrationLanguage,
-    pre_narrators: &[(String, Vec<String>)],
+    prebuilt_voices: &[(String, Vec<String>)],
     cues: Vec<(String, Vec<Sentence>)>,
 ) -> Result<Vec<MissingSpeech>, Diagnostic> {
-    let numbers = cache_numbers(pre_narrators)?;
+    let numbers = cache_numbers(prebuilt_voices)?;
     let cues = spoken_cues(cues);
     let cues = cues.iter().map(|(video, sentences)| (&**video, &**sentences));
     let speech =
-        aula_contract::site_speech(language.into(), &numbers, &voices(pre_narrators), cues)
+        aula_contract::site_speech(language.into(), &numbers, &voices(prebuilt_voices), cues)
             .map_err(failure)?;
     Ok(speech
         .into_iter()
@@ -93,11 +93,11 @@ pub(crate) fn site_speech(
 /// The files of the times of a site ([`aula_contract::site_times`]), from the clock of each speech.
 pub(crate) fn site_times(
     language: NarrationLanguage,
-    pre_narrators: &[(String, Vec<String>)],
+    prebuilt_voices: &[(String, Vec<String>)],
     cues: Vec<(String, Vec<Sentence>)>,
     clocks: Vec<(String, WitClock)>,
 ) -> Result<Vec<TimesFile>, Diagnostic> {
-    let numbers = cache_numbers(pre_narrators)?;
+    let numbers = cache_numbers(prebuilt_voices)?;
     let cues = spoken_cues(cues);
     let cues = cues.iter().map(|(video, sentences)| (&**video, &**sentences));
     let clocks: BTreeMap<String, WitClock> = clocks.into_iter().collect();
@@ -107,7 +107,7 @@ pub(crate) fn site_times(
         Ok(SpeechClock { samples, words })
     };
     let times =
-        aula_contract::site_times(language.into(), &numbers, &voices(pre_narrators), cues, clock)
+        aula_contract::site_times(language.into(), &numbers, &voices(prebuilt_voices), cues, clock)
             .map_err(failure)?;
     let files = times.into_iter().flat_map(|(video, voices)| {
         voices.into_iter().map(move |(voice, times)| {

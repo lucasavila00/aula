@@ -7,7 +7,7 @@ use aula_stage::music::{Ducks, Mix};
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::catalog::{self, Family, Gender, NarrationLanguage, Prepare, pinned_file};
+use crate::catalog::{self, CloudSpeech, Family, Gender, NarrationLanguage, pinned_file};
 use crate::{HostedFile, PinnedFile, SiteRoot, stems, text_models};
 
 /// A video in the site list.
@@ -96,12 +96,12 @@ pub struct CatalogVoice {
     pub description: &'static str,
     /// The license of its model: a `CC-BY-NC-4.0` voice is non-commercial.
     pub license: &'static str,
-    /// The files with which the engine speaks it. Empty: only a host that prepared it plays it.
+    /// The files with which the engine speaks it. Empty: only a host that makes its speech plays it.
     pub files: Vec<PinnedFile>,
     /// Its notice, when its license needs one.
     pub notice: Option<&'static str>,
-    /// How an install of aula-cloud prepares it. None: no install prepares it.
-    pub prepare: Option<Prepare>,
+    /// How an install of aula-cloud makes its speech. None: no install makes it.
+    pub cloud: Option<CloudSpeech>,
     /// Its cache number, a part of the name of its speech.
     pub cache: u32,
 }
@@ -119,7 +119,7 @@ impl From<&catalog::Voice> for CatalogVoice {
             description,
             license,
             files: _,
-            prepare,
+            cloud,
             cache,
         } = *voice;
         Self {
@@ -132,7 +132,7 @@ impl From<&catalog::Voice> for CatalogVoice {
             license,
             files: voice.all_files(),
             notice: voice.notice(),
-            prepare,
+            cloud,
             cache,
         }
     }

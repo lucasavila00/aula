@@ -464,30 +464,30 @@ const onZoey = (page: "full" | "lite"): UiState =>
 
 test("the narrator of the host starts the player and is 'Use initial' for every video; a kept voice wins; with none, the video's voice", () => {
   const voices = ["phonon/zoey", "aula/george", "phonon/maeve"];
-  const prepared = ["phonon/zoey", "aula/george"];
+  const prebuilt = ["phonon/zoey", "aula/george"];
   const cloud = (narrator: Choice<string>, hostNarrator: string | null | undefined): UiState =>
     after(
       startOn("en", voices, "full", CATALOG, null, false),
       kept(narrator, VIDEO),
       ...(hostNarrator == null
         ? []
-        : [{ type: "offer narrators" as const, initial: hostNarrator, prepared, narrator }]),
+        : [{ type: "offer narrators" as const, initial: hostNarrator, prebuilt, narrator }]),
       { type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") },
     ).state;
   const first = cloud(VIDEO, "phonon/zoey");
   expect(first.videoValues.narrator).toBe("phonon/zoey");
-  expect(voiceChoice(first)).toEqual({ picked: "phonon/zoey", preNarrators: prepared });
-  // "Use initial" changes at once: the host prepared the voice.
+  expect(voiceChoice(first)).toEqual({ picked: "phonon/zoey", prebuiltVoices: prebuilt });
+  // "Use initial" changes at once: it is a prebuilt voice.
   const used = after(cloud(viewer("aula/george"), "phonon/zoey"), { type: "voice click", picked: null });
   expect(used.effects[0]).toContainEqual({ kind: "expect", voice: "phonon/zoey" });
   expect(used.effects[0]).toContainEqual({
     kind: "use voice",
-    choice: { picked: "phonon/zoey", preNarrators: prepared },
+    choice: { picked: "phonon/zoey", prebuiltVoices: prebuilt },
   });
   expect(used.state.settings.narrator).toEqual(VIDEO);
   // The kept voice of a viewer wins.
   const george = cloud(viewer("aula/george"), "phonon/zoey");
-  expect(voiceChoice(george)).toEqual({ picked: "aula/george", preNarrators: prepared });
+  expect(voiceChoice(george)).toEqual({ picked: "aula/george", prebuiltVoices: prebuilt });
   // A Phonon voice that the browser speaks downloads its files first.
   const live = after(cloud(VIDEO, null), { type: "voice click", picked: "phonon/maeve" });
   expect(live.effects[0]).toContainEqual({ kind: "prepare", id: pickId(live.state), voice: "phonon/maeve" });

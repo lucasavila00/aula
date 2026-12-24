@@ -11,7 +11,7 @@ import type { Capabilities, Capability } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
 import type { Assets, Either, Listing, NarrationCatalog, PinnedFile, RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
-import type { HostNarration } from "aula-engine/contract";
+import type { PrebuiltSite } from "aula-engine/contract";
 import type { SiteBundles } from "aula-project";
 import type { Crash } from "aula-ui/crash";
 import type { AssetStore } from "./asset-cache.ts";
@@ -22,7 +22,7 @@ import type { PlayerEventHandler } from "./player-events.ts";
 import type { SettingStore } from "./settings.ts";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
 
-/** The site for the app (`aula build`): its list, and a prebuilt bundle for each
+/** The site for the app (`aula build`): its list, and a built bundle for each
  * video. */
 export interface FilesLike {
   /** The URL of the site root: the code of each video bundle is read from it. */
@@ -43,10 +43,10 @@ export interface FilesLike {
   /** What the site lists (its title, its series and their videos), from the site list, so the
    * list shows before the engine loads. */
   listing(): Promise<Listing>;
-  /** The speech that the page has (`pageNarration` of src/host-data.ts): of its host data, or of its own site
-   * (`aula build --pre-narrate`); null when only the browser speaks. Host data that is not of the type rejects
+  /** The speech that the page has (`prebuiltSite` of src/host-data.ts): of its host data, or of its own site
+   * (`aula build --prebuilt`); null when only the browser speaks. Host data that is not of the type rejects
    * with its one line. */
-  narration(): Promise<HostNarration | null | undefined>;
+  prebuilt(): Promise<PrebuiltSite | null | undefined>;
   /** The absolute URL of the hosted file `file`, found by its SHA-256 in the hosted files of the
    * paths (at the `cdn` of the host data when the page has it). A file that the site does not
    * list rejects with an error that names it. */
@@ -136,7 +136,7 @@ export type PageAssetsCapability = Capability<
 
 /** The two pages of the player, from one code (packages/aula-player/README.md): the player full
  * is the page of a site (`index.html`, every feature); the player lite is the page of the card of
- * aula-cloud (`lite-<hash>.html`): only the pre-narrators of the video, no voice model, no isolation
+ * aula-cloud (`lite-<hash>.html`): only the prebuilt voices of the video, no voice model, no isolation
  * and no service worker. */
 export type PlayerPage = "full" | "lite";
 
@@ -206,7 +206,7 @@ export interface Site {
   /** The voices of the site that speak its language (`PageData.voices`): the dialog of the voices
    * lists only these, and a kept narrator is one of them. */
   voices: readonly string[];
-  narration: { mode: "onlyLive" } | { mode: "withPrebuilt"; narration: HostNarration };
+  narration: { mode: "dynamic" } | { mode: "prebuilt"; prebuilt: PrebuiltSite };
   /** The weight file of aula-voice in the language of the repository (`PageData.weights`): the app
    * reads
    * it when it opens a video. */

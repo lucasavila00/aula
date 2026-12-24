@@ -113,14 +113,14 @@ test("a voice that is not in the list stays the recommendation of the video, for
   expect(resolved.theme.narration.narrator).toBe("nope");
 });
 
-const makeNarratorVideo = (narrator: string, preNarrators?: string[] | null | undefined): AulaVideo =>
+const makeNarratorVideo = (narrator: string, prebuiltVoices?: string[] | null | undefined): AulaVideo =>
   AulaVideo({
     thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
     id: "narrator",
     title: say`Narrator`,
     music: false,
     chapters: [],
-    theme: { narration: preNarrators == null ? { narrator } : { narrator, preNarrators } },
+    theme: { narration: prebuiltVoices == null ? { narrator } : { narrator, prebuiltVoices } },
   });
 
 test("checkNarrator reports voice-unknown and voice-language at the AulaVideo call", async () => {
@@ -133,7 +133,7 @@ test("checkNarrator reports voice-unknown and voice-language at the AulaVideo ca
   const zoey = "phonon/zoey";
   const check = async (ids: string[]) => checkNarrator(await resolvedVideo(makeNarratorVideo(zoey, ids)), { host });
   expect(await check([zoey, "aula/george"])).toEqual([]);
-  expect(await check(["aula/george"])).toMatchObject([{ code: "narrator-not-pre-narrated" }]);
+  expect(await check(["aula/george"])).toMatchObject([{ code: "narrator-not-prebuilt" }]);
   expect(await check([zoey, "zoey", "phonon/debora"])).toMatchObject([
     { code: "voice-unknown" },
     { code: "voice-language" },

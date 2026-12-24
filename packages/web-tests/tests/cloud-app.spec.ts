@@ -26,7 +26,7 @@ import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
 import { clockOf } from "../../aula-cloud-client/src/clock.ts";
 import { LONG_PAUSES, pickSetting, press, setNumbers, twiceSpeed } from "../controls.ts";
 import { isG2pFile } from "../hosts.ts";
-import { preparedSpeech } from "../prepared-speech.ts";
+import { prebuiltSpeech } from "../prebuilt-speech.ts";
 import { playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 import { HOSTED_METADATA, HOSTED_SITE } from "../sites.ts";
@@ -103,22 +103,22 @@ const mediaHeaders = (file: string) => ({
   "Cross-Origin-Resource-Policy": "cross-origin",
 });
 
-/** The prepared speech of a media origin: the seconds of a word, and what a request of a speech waits for. */
+/** The speech of a media origin: the seconds of a word, and what a request of a speech waits for. */
 interface Spoken {
   word: number;
   heard: (name: string) => Promise<void>;
 }
 
-/** The prepared speech of a media origin that has the times of the videos, and no audio. */
+/** The speech of a media origin that has the times of the videos, and no audio. */
 const NO_SPEECH = null;
 
-/** The voice that the media origin prepared. */
-const PREPARED = "phonon/zoey";
+/** The prebuilt voice of the media origin. */
+const PREBUILT = "phonon/zoey";
 
 /** The media origin: the site of `HOSTED_SITE` as aula-cloud serves it to the web app at `app`. The answer to
  * a grant is a redirect to the same URL with no grant. */
 const mediaServer = async (app: () => string, has: Has, spoken: Spoken | null | undefined) => {
-  const speech = await preparedSpeech(HOSTED_METADATA, PREPARED, spoken?.word ?? 1);
+  const speech = await prebuiltSpeech(HOSTED_METADATA, PREBUILT, spoken?.word ?? 1);
   const times = speech.times.get(VIDEO) ?? "";
   return siteServer(HOSTED_SITE, (path, response, request) => {
     const { search } = new URL(request.url ?? "/", "http://media.test");
@@ -132,8 +132,8 @@ const mediaServer = async (app: () => string, has: Has, spoken: Spoken | null | 
       const host: HostData = {
         app: new URL(app()).origin,
         cdn: "/aula-cdn/",
-        narration: {
-          videos: { [VIDEO]: { narrator: PREPARED, preNarrators: [PREPARED], times: { [PREPARED]: times } } },
+        prebuilt: {
+          videos: { [VIDEO]: { narrator: PREBUILT, prebuiltVoices: [PREBUILT], times: { [PREBUILT]: times } } },
           speechFolder: "aula-speech/",
         },
       };
@@ -589,7 +589,7 @@ test("a link to a sentence of a video: each visit loads the player one time, and
   expect(app.visits).toHaveLength(3);
 });
 
-test("with a prepared voice, each setting of the player uses the speech that the page has", async ({ page }) => {
+test("with a prebuilt voice, each setting of the player uses the speech that the page has", async ({ page }) => {
   let asked = 0;
   let waiting = 0;
   let together = 0;
@@ -636,7 +636,7 @@ test("a jump to a comment before the narration is there stays at its sentence wh
 }) => {
   const app: App = { version: "1.0.0", visits: [] };
   let appUrl = "";
-  // The prepared speech waits. The player has its times.
+  // The speech waits. The player has its times.
   const narration = Promise.withResolvers<undefined>();
   await using media = await mediaServer(
     () => appUrl,
@@ -776,7 +776,7 @@ test("no action on the page of a video loads the player again", async ({ page })
     .click();
   await expect(root).toHaveAttribute("data-last", /"aula-go"/);
   await same(1);
-  // The times are those of the voice that the player has. The host of the test prepared phonon/zoey.
+  // The times are those of the voice that the player has. The prebuilt voice of the test is phonon/zoey.
   const timed = comments.getByRole("button", { name: /^Go to / }).first();
   expect(timeWith("aula/george")).not.toBe(timeWith("phonon/zoey"));
   await expect(timed).toHaveAccessibleName(`Go to ${timeWith("phonon/zoey")}`);

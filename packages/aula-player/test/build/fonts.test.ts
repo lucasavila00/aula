@@ -105,7 +105,7 @@ function exampleOf(name: string) {
   });
 
   /** The page's files: the site list with the one video of the example, its bundle at the site
-   * root (its manifest names the entry file of the prebuilt bundle, the script and each imported file,
+   * root (its manifest names the entry file of the built bundle, the script and each imported file,
    * as `aula build` writes it), and the bytes of a media file from the disk. `asked` gets the path of
    * each media file read. */
   const pageFiles = (
@@ -140,7 +140,7 @@ const speechOf = ({ words }: Sentence): SentenceSpeech => {
 function fakeNarrator(port: MessagePort): void {
   port.addEventListener("message", (event: MessageEvent<NarratorRequest>) => {
     const request = event.data;
-    if (request.kind !== "speak") throw new Error("the video has no prepared voice");
+    if (request.kind !== "speak") throw new Error("the video has no prebuilt voice");
     const reply: NarratorAnswer = { kind: "speech", id: request.id, speech: speechOf(request.sentence) };
     port.postMessage(reply);
   });

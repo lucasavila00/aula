@@ -1,4 +1,4 @@
-//! When each sentence of a video starts, for each voice that the build prepared (ADR 57).
+//! When each sentence of a video starts, for each of its prebuilt voices (ADR 57).
 //!
 //! The snapshot has the predicted times, and the times of the speech ([`VideoTimes`]) have the length of the real speech
 //! of each sentence. The real

@@ -62,7 +62,7 @@ export interface LocalVideo {
   music: Engine.ResolvedMusic;
   /** The initial narrator. */
   narrator: string;
-  preNarrators: readonly string[];
+  prebuiltVoices: readonly string[];
   /** The language of the narration of the video: the `language` of its repository's `aula.json`. */
   language: Engine.NarrationLanguage;
   /** The captions of the theme of the video: the video's value of the player's captions setting. */
@@ -173,8 +173,8 @@ export interface DeclaredModules {
   warningsAreErrors: boolean;
 }
 
-/** The declared modules of a bundled module's exports (`__aulaJson`). A bundle may be prebuilt
- * or served, so a record that is missing or does not parse throws naming `__aulaJson` and each
+/** The declared modules of a bundled module's exports (`__aulaJson`). A bundle can come from an earlier
+ * build or from a server, so a record that is missing or does not parse throws naming `__aulaJson` and each
  * failure: a missing field is never read as another value or another language. */
 export function declaredModulesOf(exports: unknown): DeclaredModules {
   const value: unknown = propertyOf(exports, "__aulaJson");
@@ -333,10 +333,10 @@ export function firstParagraph(project: Pick<LocalVideo, "script">): string | nu
 /** The fields of the theme of `project` that the player reads (`BuildState.theme`, #1158): the
  * build sends them when it loads the video, and the article has them in its data. */
 export const playerTheme = (
-  project: Pick<LocalVideo, "narrator" | "preNarrators" | "language" | "captions" | "pauses" | "notice">,
+  project: Pick<LocalVideo, "narrator" | "prebuiltVoices" | "language" | "captions" | "pauses" | "notice">,
 ): PlayerTheme => ({
   narrator: project.narrator,
-  preNarrators: project.preNarrators,
+  prebuiltVoices: project.prebuiltVoices,
   language: project.language,
   captions: project.captions,
   pauses: project.pauses,
@@ -419,7 +419,7 @@ export function localProject(
     title: definition.title,
     music: definition.music,
     narrator: definition.theme.narration.narrator,
-    preNarrators: definition.theme.narration.preNarrators ?? [definition.theme.narration.narrator],
+    prebuiltVoices: definition.theme.narration.prebuiltVoices ?? [definition.theme.narration.narrator],
     language: definition.language,
     captions: definition.theme.captions,
     pauses: {

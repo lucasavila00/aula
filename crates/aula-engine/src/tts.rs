@@ -197,18 +197,18 @@ impl Guest for Component {
     }
     fn site_speech(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
-        pre_narrators: Vec<(String, Vec<String>)>,
+        prebuilt_voices: Vec<(String, Vec<String>)>,
         cues: Vec<(String, Vec<Sentence>)>,
     ) -> Result<Vec<MissingSpeech>, Diagnostic> {
-        run(|| crate::stored::site_speech(language, &pre_narrators, cues))
+        run(|| crate::stored::site_speech(language, &prebuilt_voices, cues))
     }
     fn site_times(
         language: crate::bindings::aula::engine::types::NarrationLanguage,
-        pre_narrators: Vec<(String, Vec<String>)>,
+        prebuilt_voices: Vec<(String, Vec<String>)>,
         cues: Vec<(String, Vec<Sentence>)>,
         clocks: Vec<(String, SpeechClock)>,
     ) -> Result<Vec<TimesFile>, Diagnostic> {
-        run(|| crate::stored::site_times(language, &pre_narrators, cues, clocks))
+        run(|| crate::stored::site_times(language, &prebuilt_voices, cues, clocks))
     }
     fn speech_bytes(speech: SentenceSpeech) -> Vec<u8> {
         crate::stored::bytes(&speech)

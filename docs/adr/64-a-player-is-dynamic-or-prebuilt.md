@@ -6,10 +6,10 @@ A player gets its sound in one of two modes. The mode is of the whole site, and 
 
 | | Dynamic | Prebuilt |
 | --- | --- | --- |
-| Where | A site of a plain `aula build` | A site of `aula build --pre-narrate`, and each page of aula-cloud: the video page and the card in a chat |
+| Where | A site of a plain `aula build` | A site of `aula build --prebuilt`, and each page of aula-cloud: the video page and the card in a chat |
 | The voice | The browser speaks | The build made the speech |
 | The final sound | The browser mixes the voice and the music | The build mixed them |
-| The voices to choose | The live voices of the page | The pre-narrators of the video |
+| The voices to choose | The live voices of the page | The prebuilt voices of the video |
 | Speed | Only the voice goes faster | The whole sound goes faster, the music too, with the same pitch |
 | Pauses and music mix | The viewer can change them | There is no such setting |
 | The picture | The engine runs the code of each chapter in the page | The build saved the scene of each chapter, and the page draws its frames. There is no engine and no chapter code |

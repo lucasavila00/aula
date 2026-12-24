@@ -694,13 +694,13 @@ test("'Use George' shows under the indicator while the player waits for a slow v
   slow?.click();
   expect(JSON.parse(store.entries.get(SETTINGS.narrator.key) ?? "null")).toEqual({ narrator: "aula/george" });
   // The player gets no voice for the button when George is not a voice of the video: one
-  // pre-narrator, or two others.
+  // prebuilt voice, or two others.
   expect(page.defaultVoice()).toBe("aula/george");
   for (const voices of [["phonon/zoey"], ["phonon/zoey", "phonon/hugh"]]) {
     page.send({
       type: "offer narrators",
       initial: "phonon/zoey",
-      prepared: voices,
+      prebuilt: voices,
       narrator: { _tag: "video" },
     });
     expect(page.defaultVoice()).toBeNull();
@@ -827,12 +827,12 @@ test("a site of aula build --copy-cdn lists only the voices it bundles in the di
   settingsButton().click();
   menuItem("narrator").click();
   expect(rows()).toEqual(["", "aula/george", "phonon/hugh"]);
-  // With prepared speech, the dialog has only the prepared voices, each in its group.
+  // On a prebuilt page, the dialog has only the prebuilt voices, each in its group.
   const ui = open(fakeEdge(memory()), null, ["aula/george", "phonon/hugh"]);
   ui.send({
     type: "offer narrators",
     initial: "phonon/zoey",
-    prepared: ["phonon/zoey", "aula/george"],
+    prebuilt: ["phonon/zoey", "aula/george"],
     narrator: { _tag: "video" },
   });
   settingsButton().click();
@@ -854,14 +854,14 @@ const rowShows = (): boolean => {
   return row != null && !row.hidden;
 };
 
-test("on a page with prepared speech, a video with one pre-narrator has no Narrator row and plays with that voice, not with the voice that the browser kept; with two pre-narrators the row shows", () => {
+test("on a prebuilt page, a video with one prebuilt voice has no Narrator row and plays with that voice, not with the voice that the browser kept; with two prebuilt voices the row shows", () => {
   const zoey = "phonon/zoey";
-  const narration = {
+  const prebuilt = {
     speechFolder: "https://media.example/aula-speech/",
     videos: {
-      one: { narrator: zoey, preNarrators: [zoey], times: {} },
-      two: { narrator: zoey, preNarrators: [zoey, "aula/george"], times: {} },
-      three: { narrator: zoey, preNarrators: [zoey, "aula/george"], times: {} },
+      one: { narrator: zoey, prebuiltVoices: [zoey], times: {} },
+      two: { narrator: zoey, prebuiltVoices: [zoey, "aula/george"], times: {} },
+      three: { narrator: zoey, prebuiltVoices: [zoey, "aula/george"], times: {} },
     },
   };
   const store = memory();
@@ -869,8 +869,8 @@ test("on a page with prepared speech, a video with one pre-narrator has no Narra
   const ui = open(fake, null);
   /** Opens `video`, as the app does. */
   const choose = (video: string): void => {
-    const offered = offeredNarrators(narration, video);
-    ui.send({ type: "offer narrators", ...offered, narrator: readSettings(store, offered.prepared).narrator });
+    const offered = offeredNarrators(prebuilt, video);
+    ui.send({ type: "offer narrators", ...offered, narrator: readSettings(store, offered.prebuilt).narrator });
     ui.send({ type: "video", name: video, theme: themeOf(zoey) });
   };
   choose("two");
@@ -882,7 +882,7 @@ test("on a page with prepared speech, a video with one pre-narrator has no Narra
   choose("one");
   expect(fake.downloads).toEqual([]);
   expect(rowShows()).toBe(false);
-  expect(voiceChoice(ui.state)).toEqual({ picked: zoey, preNarrators: [zoey] });
+  expect(voiceChoice(ui.state)).toEqual({ picked: zoey, prebuiltVoices: [zoey] });
   expect(store.entries.get(SETTINGS.narrator.key)).toBe(kept);
   // The kept voice is the setting again on a video that offers it.
   choose("three");

@@ -1,4 +1,4 @@
-// The prepared speech of a site as a host gives it, with no model: the speech of a sentence is silence with even
+// The speech of the prebuilt voices of a site as a host gives it, with no model: the speech of a sentence is silence with even
 // word times.
 import { readFileSync } from "node:fs";
 
@@ -6,8 +6,8 @@ import { fault, getEngine } from "aula-engine";
 import type { BuildBuilt } from "aula-engine/contract";
 import { pageEngine, siteSpeech, siteTimes } from "aula-engine/test";
 
-/** The files of the prepared speech of a site. */
-export interface PreparedSpeech {
+/** The files of the speech of a prebuilt site. */
+export interface PrebuiltSpeech {
   /** The bytes of a file by its name, or null for a name that is not of the site. */
   file: (name: string) => Uint8Array | null | undefined;
   /** The name of the times of each video, by its id. */
@@ -16,7 +16,7 @@ export interface PreparedSpeech {
 
 /** The speech of each sentence of the site of the metadata `file` by `voice`, and its times. A word is `word`
  * seconds. */
-export async function preparedSpeech(file: string, voice: string, word: number): Promise<PreparedSpeech> {
+export async function prebuiltSpeech(file: string, voice: string, word: number): Promise<PrebuiltSpeech> {
   const built: BuildBuilt = JSON.parse(readFileSync(file, "utf8"));
   const spoken = new Map((await siteSpeech(voice, built)).map(({ hash, key }) => [hash, key.sentence.words]));
   const { catalog, tts } = getEngine(await pageEngine());

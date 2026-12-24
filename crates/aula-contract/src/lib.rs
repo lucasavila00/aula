@@ -11,7 +11,7 @@
 //! | `BuildMetadata`, with its `Snapshot` | `aula build --json-metadata` | The host |
 //! | `VideoScript`, in the bundle of a video | `aula build` | The player |
 //! | `MissingSpeech` | The host | `aula narrate` |
-//! | `VideoTimes`, with the speech of a video | The host, or `aula build --pre-narrate` | The player |
+//! | `VideoTimes`, with the speech of a video | The host, or `aula build --prebuilt` | The player |
 //! | `HostData` | The host | The player |
 //! | `LiteStart` | The host | The lite player |
 //! | `PlayerMessage` | The player in a frame | The page of the host |
@@ -180,7 +180,7 @@ pub struct BuildBuilt {
     pub cdn: Vec<BuildCdn>,
     /// The narration language of the repository.
     pub language: SpeechLanguage,
-    /// The cache number of each pre-narrator, by its id.
+    /// The cache number of each prebuilt voice, by its id.
     pub cache_numbers: BTreeMap<String, u32>,
     /// The cues of each video, in the order of the video.
     pub cues: Vec<BuildCue>,
@@ -305,10 +305,10 @@ pub struct BuildVideo {
     pub page: String,
     /// The path of the PNG file of its thumbnail: `<folder>/<id>.png`. `null`: the command has no `--thumbnails`.
     pub thumbnail: Option<String>,
-    /// The id of its initial narrator. It is one of `preNarrators`.
+    /// The id of its initial narrator. It is one of `prebuiltVoices`.
     pub narrator: String,
-    /// The ids of the voices whose speech the host prepares.
-    pub pre_narrators: Vec<String>,
+    /// The ids of its prebuilt voices: the host makes their speech.
+    pub prebuilt_voices: Vec<String>,
 }
 
 /// A file of aula's CDN that a player of a site can load.
@@ -398,8 +398,8 @@ impl MissingSpeech {
     }
 }
 
-/// The speech that a site needs: each sentence of `cues` by each pre-narrator of its video, one time for each
-/// name. `pre_narrators` has the voices of each video by its id, and a cue is the id of its video and its
+/// The speech that a site needs: each sentence of `cues` by each prebuilt voice of its video, one time for each
+/// name. `prebuilt_voices` has the voices of each video by its id, and a cue is the id of its video and its
 /// sentences.
 ///
 /// The voices of a sentence are next to each other: the CLI keeps its last speeches, so it speaks a sentence
@@ -411,12 +411,12 @@ impl MissingSpeech {
 pub fn site_speech<'a>(
     language: SpeechLanguage,
     cache_numbers: &BTreeMap<String, u32>,
-    pre_narrators: &BTreeMap<&str, &[String]>,
+    prebuilt_voices: &BTreeMap<&str, &[String]>,
     cues: impl IntoIterator<Item = (&'a str, &'a [SpokenSentence])>,
 ) -> Result<Vec<MissingSpeech>, String> {
     let (mut hashes, mut speech) = (HashSet::new(), Vec::new());
     for (video, sentences) in cues {
-        let voices = pre_narrators.get(video).ok_or_else(|| format!("invalid cue of {video}"))?;
+        let voices = prebuilt_voices.get(video).ok_or_else(|| format!("invalid cue of {video}"))?;
         for sentence in sentences {
             for voice in *voices {
                 let one = MissingSpeech::of(language, cache_numbers, voice, sentence)
@@ -430,7 +430,7 @@ pub fn site_speech<'a>(
     Ok(speech)
 }
 
-/// The times of the speech of a site: for each video, by its id, the times of each of its pre-narrators, by its id.
+/// The times of the speech of a site: for each video, by its id, the times of each of its prebuilt voices, by its id.
 /// `clock` gives the clock of the speech of a name. The other arguments are those of [`site_speech`].
 ///
 /// # Errors
@@ -439,13 +439,13 @@ pub fn site_speech<'a>(
 pub fn site_times<'a>(
     language: SpeechLanguage,
     cache_numbers: &BTreeMap<String, u32>,
-    pre_narrators: &BTreeMap<&str, &[String]>,
+    prebuilt_voices: &BTreeMap<&str, &[String]>,
     cues: impl IntoIterator<Item = (&'a str, &'a [SpokenSentence])>,
     mut clock: impl FnMut(&str) -> Result<SpeechClock, String>,
 ) -> Result<BTreeMap<String, BTreeMap<String, VideoTimes>>, String> {
     let mut times: BTreeMap<String, BTreeMap<String, VideoTimes>> = BTreeMap::new();
     for (video, sentences) in cues {
-        let voices = pre_narrators.get(video).ok_or_else(|| format!("invalid cue of {video}"))?;
+        let voices = prebuilt_voices.get(video).ok_or_else(|| format!("invalid cue of {video}"))?;
         let video = times.entry(video.to_owned()).or_default();
         for voice in *voices {
             let own =
@@ -472,7 +472,8 @@ impl BuildBuilt {
         &self,
         clock: impl FnMut(&str) -> Result<SpeechClock, String>,
     ) -> Result<BTreeMap<String, BTreeMap<String, VideoTimes>>, String> {
-        let voices = self.videos.iter().map(|video| (&*video.id, &*video.pre_narrators)).collect();
+        let voices =
+            self.videos.iter().map(|video| (&*video.id, &*video.prebuilt_voices)).collect();
         let cues = self.cues.iter().map(|cue| (&*cue.video, &*cue.sentences));
         site_times(self.language, &self.cache_numbers, &voices, cues, clock)
     }
@@ -610,14 +611,14 @@ pub enum SpanChange {
     Removed,
 }
 
-/// The initial narrator of a video, and the voices whose speech the host prepared.
+/// The initial narrator and the prebuilt voices of a video.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct NarratorPick {
-    /// The id of the initial narrator. It is one of `preNarrators`.
+pub struct PrebuiltVideo {
+    /// The id of the initial narrator. It is one of `prebuiltVoices`.
     pub narrator: String,
-    /// The ids of the voices whose speech the host prepared.
-    pub pre_narrators: Vec<String>,
+    /// The ids of the prebuilt voices: the player offers only these.
+    pub prebuilt_voices: Vec<String>,
     /// The name of the file of the times ([`VideoTimes`]) of each of these voices, by its id. The file is in the
     /// folder of the speech.
     pub times: BTreeMap<String, String>,
@@ -632,16 +633,16 @@ pub struct HostData {
     /// The base URL of the files of the CDN: the key of a file comes after it. It ends with `/`.
     pub cdn: String,
     /// The audio of the videos.
-    pub narration: HostNarration,
+    pub prebuilt: PrebuiltSite,
 }
 
-/// The audio that a host has, or that a site of `aula build --pre-narrate` has: the player reads it in the host
-/// data, or in the data of the page.
+/// The data that makes a page prebuilt: the audio that a host has, or that a site of `aula build --prebuilt` has.
+/// The player reads it in the host data, or in the data of the page.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct HostNarration {
+pub struct PrebuiltSite {
     /// The voices of each video, by its id.
-    pub videos: BTreeMap<String, NarratorPick>,
+    pub videos: BTreeMap<String, PrebuiltVideo>,
     /// The base URL of the speech: the name of a speech or of a file of times comes after it. It ends with `/`.
     pub speech_folder: String,
 }
@@ -683,7 +684,7 @@ pub enum PlayerMessage {
     /// The player has this voice now. It sends this when a video opens, and when the person changes the voice or the
     /// pauses.
     AulaNarrator {
-        /// The id of a pre-narrator. `null`: the host does not know the times of what the person hears, because the
+        /// The id of a prebuilt voice. `null`: the host does not know the times of what the person hears, because the
         /// person changed the pauses.
         narrator: Option<String>,
     },

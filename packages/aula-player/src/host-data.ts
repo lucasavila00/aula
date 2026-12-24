@@ -6,7 +6,7 @@
 // The lite start data (the `aula-lite` element of the card) is read here too: the lite player
 // learns its site, its video and its page from it.
 
-import { type HostNarration, type LiteStart, readHostData, readLiteStart } from "aula-engine/contract";
+import { type PrebuiltSite, type LiteStart, readHostData, readLiteStart } from "aula-engine/contract";
 import type { PageHost as PageDataHost } from "aula-engine/site";
 import { parseJson } from "aula-engine";
 
@@ -14,26 +14,26 @@ import { parseJson } from "aula-engine";
 export interface PageHost {
   /** The base URL of the CDN files: the URL of a file is this and then its key. */
   readonly cdn: string;
-  readonly narration: HostNarration;
+  readonly prebuilt: PrebuiltSite;
   /** The origin of the page that shows the player in a frame and gets its messages. */
   readonly app: string;
 }
 
-/** `narration` with the URL of its folder absolute: it is absolute, or relative to `base`. */
-const absolute = (narration: HostNarration, base: URL): HostNarration => ({
-  ...narration,
-  speechFolder: new URL(narration.speechFolder, base).href,
+/** `prebuilt` with the URL of its folder absolute: it is absolute, or relative to `base`. */
+const absolute = (prebuilt: PrebuiltSite, base: URL): PrebuiltSite => ({
+  ...prebuilt,
+  speechFolder: new URL(prebuilt.speechFolder, base).href,
 });
 
-/** The speech that the page at `siteRoot` has: of its host data `host`, or of the data of a page of a static host
- * (`aula build --pre-narrate`), `data`. Null: the browser speaks. */
-export async function pageNarration(
+/** The data that makes the page at `siteRoot` prebuilt: of its host data `host`, or of the data of a page of a static host
+ * (`aula build --prebuilt`), `data`. Null: the browser speaks. */
+export async function prebuiltSite(
   data: PageDataHost,
   host: Promise<PageHost> | null | undefined,
   siteRoot: URL,
-): Promise<HostNarration | null | undefined> {
-  if (host != null) return (await host).narration;
-  return data.kind === "static" && data.narration != null ? absolute(data.narration, siteRoot) : null;
+): Promise<PrebuiltSite | null | undefined> {
+  if (host != null) return (await host).prebuilt;
+  return data.kind === "static" && data.prebuilt != null ? absolute(data.prebuilt, siteRoot) : null;
 }
 
 /** The host data at `host` from `siteRoot` (`PageData.host`), with `download` the text at a URL.
@@ -47,12 +47,12 @@ export async function pageHost(
   const json = parseJson(await download(url));
   const read = readHostData(json._tag === "Left" ? null : json.right);
   if ("refused" in read) throw new Error(read.refused);
-  const { app, cdn, narration } = read.value;
+  const { app, cdn, prebuilt } = read.value;
   // A URL of the host data is absolute, or relative to the URL of the host data.
   return {
     app,
     cdn: new URL(cdn, url).href,
-    narration: absolute(narration, url),
+    prebuilt: absolute(prebuilt, url),
   };
 }
 
@@ -69,18 +69,18 @@ export function liteStart(document: {
   return read.value;
 }
 
-/** The voices of a video on a page that has speech: the player offers only these, and the browser speaks none. */
+/** The voices of a video on a prebuilt page: the player offers only these, and the browser speaks none. */
 export interface Offered {
   /** The initial narrator of the video on this page. */
   readonly initial: string;
-  /** The voices whose speech is prepared, each one time: the player downloads it. */
-  readonly prepared: readonly string[];
+  /** The prebuilt voices, each one time: the player downloads their speech. */
+  readonly prebuilt: readonly string[];
 }
 
-/** The voices of `video` in `narration`. */
-export function offeredNarrators({ videos }: HostNarration, video: string): Offered {
+/** The voices of `video` in the data `site` of a prebuilt page. */
+export function offeredNarrators({ videos }: PrebuiltSite, video: string): Offered {
   const pick = Object.hasOwn(videos, video) ? videos[video] : null;
-  if (pick == null || !pick.preNarrators.includes(pick.narrator))
-    throw new Error(`the page has no initial pre-narrator of ${video}`);
-  return { initial: pick.narrator, prepared: Array.from(new Set(pick.preNarrators)) };
+  if (pick == null || !pick.prebuiltVoices.includes(pick.narrator))
+    throw new Error(`the page has no initial prebuilt voice of ${video}`);
+  return { initial: pick.narrator, prebuilt: Array.from(new Set(pick.prebuiltVoices)) };
 }

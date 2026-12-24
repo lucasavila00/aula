@@ -36,7 +36,7 @@ export interface Card {
   commented(at: Sentence): void;
   /** Tells the card that the video paused there. */
   paused(at: Sentence): void;
-  /** Tells the card the voice of the viewer (`preparedVoice` of ui/state.ts). */
+  /** Tells the card the voice of the viewer (`prebuiltVoice` of ui/state.ts). */
   narrated(narrator: string | null | undefined): void;
 }
 
@@ -57,7 +57,7 @@ export interface WebApp {
   readonly mode: PageModeSource;
   /** Tells the web app that a person pressed the comment button in the sentence `at`. */
   commented(at: Sentence): void;
-  /** Tells the web app the voice of the viewer (`preparedVoice` of ui/state.ts). */
+  /** Tells the web app the voice of the viewer (`prebuiltVoice` of ui/state.ts). */
   narrated(narrator: string | null | undefined): void;
   /** Calls `go` with each sentence that the web app moves to. */
   onGo(go: (at: Sentence) => void): void;

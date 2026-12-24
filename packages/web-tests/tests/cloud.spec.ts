@@ -101,9 +101,9 @@ const NAME = expect.stringMatching(/^[0-9a-f]{64}$/);
 const HOST_DATA = {
   app: APP,
   cdn: "/aula-cdn/",
-  narration: {
+  prebuilt: {
     videos: expect.objectContaining({
-      "two-columns": { narrator: VOICE.id, preNarrators: [VOICE.id], times: { [VOICE.id]: NAME } },
+      "two-columns": { narrator: VOICE.id, prebuiltVoices: [VOICE.id], times: { [VOICE.id]: NAME } },
     }),
     speechFolder: "aula-speech/",
   },
@@ -452,7 +452,7 @@ const videoCard = (video: string) => new RegExp(`^\\d+\\. ${video} \\d+ chapters
 const voices = (player: FrameLocator) =>
   player.locator(".voices-list [data-voice]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-voice")));
 
-/** Checks that the settings menu of `player` has no Narrator row: its video has one pre-narrator. */
+/** Checks that the settings menu of `player` has no Narrator row: its video has one prebuilt voice. */
 const expectNoNarratorRow = async (player: FrameLocator): Promise<void> => {
   await press(player.getByRole("button", { name: "Settings" }), player);
   const captions = player.getByRole("menuitem", { name: /^Captions/ });
@@ -1023,10 +1023,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // A repository that names no voice: its narrator is the voice of aula.
     await branch("george", base, () => writeFile(join(work, "theme.ts"), "export default {};\n"));
     await branch("two-voices", base, () =>
-      edit("theme.ts", `"${VOICE.id}"`, `"${VOICE.id}",preNarrators:["${VOICE.id}","${GEORGE.id}"]`),
+      edit("theme.ts", `"${VOICE.id}"`, `"${VOICE.id}",prebuiltVoices:["${VOICE.id}","${GEORGE.id}"]`),
     );
-    await branch("not-prepared", base, () =>
-      edit("theme.ts", `narrator:"${VOICE.id}"`, 'preNarrators:["phonon/debora"]'),
+    await branch("not-on-cloud", base, () =>
+      edit("theme.ts", `narrator:"${VOICE.id}"`, 'prebuiltVoices:["phonon/debora"]'),
     );
     // aula-cloud builds only a repository whose aula.json sets cloud.
     await branch("no-cloud", base, () => edit("aula.json", `\n  "cloud": "${APP}",`, ""));
@@ -1156,8 +1156,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         })
       ).status,
     ).toBe(404);
-    expect(await listed("finance", "not-prepared")).toMatch(
-      /the video two-columns pre-narrates phonon\/debora, but aula-cloud does not prepare it\s+fix: name only these voices in theme\.narration\.narrator and preNarrators: aula\/george, /,
+    expect(await listed("finance", "not-on-cloud")).toMatch(
+      /the video two-columns has the prebuilt voice phonon\/debora, but aula-cloud does not make this voice\s+fix: name only these voices in theme\.narration\.narrator and prebuiltVoices: aula\/george, /,
     );
     const noCloud = await listed("finance", "no-cloud");
     expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');
@@ -1422,8 +1422,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const { page: videoPage, get } = await sitePage(link, session);
     const host: unknown = JSON.parse(await get(new URL("../aula-host.json", videoPage).href));
     expect(host).toMatchObject({
-      narration: {
-        videos: { "two-columns": { narrator: GEORGE.id, preNarrators: [GEORGE.id], times: { [GEORGE.id]: NAME } } },
+      prebuilt: {
+        videos: { "two-columns": { narrator: GEORGE.id, prebuiltVoices: [GEORGE.id], times: { [GEORGE.id]: NAME } } },
       },
     });
     await page.goto(link);
@@ -1462,7 +1462,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expectNoNarratorRow(lite);
   });
 
-  await step("the dialog has only the prepared voices, each one time, and a pick asks for its cues", async () => {
+  await step("the dialog has only the prebuilt voices, each one time, and a pick asks for its cues", async () => {
     const link = preview("two-voices", "two-columns");
     const cues: string[] = [];
     const ask = (request: { url(): string }) => {
@@ -3326,7 +3326,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await plays(page);
       // The watch page is the top bar and the player: the narrators are in the source.
       await expect(page.getByRole("button", { name: "Update narration for this commit" })).toHaveCount(0);
-      await expect(page.getByText("Pre-narrators")).toHaveCount(0);
+      await expect(page.getByText("Prebuilt voices")).toHaveCount(0);
       const bar = page.locator(".aula-top-bar");
       await expect(up).toHaveAttribute("href", "/projects/finance");
       await expect(bar).not.toContainText("Draft");

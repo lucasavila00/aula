@@ -178,7 +178,7 @@ test.each([
   expect(done.stderr).toMatch(error);
 });
 
-// The host of `--host-url` has the prepared speech, which `aula narrate` writes, and it keeps the chapter videos.
+// The host of `--host-url` has the speech, which `aula narrate` writes, and it keeps the chapter videos.
 test("--host-url reads the speech and keeps the chapters", { tags: ["program"], timeout: 120_000 }, async () => {
   await using made = await exporting();
   const { at } = made;

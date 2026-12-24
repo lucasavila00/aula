@@ -2,7 +2,7 @@
 
 ## Decision
 
-An install has one language: `language` of its settings. All its repositories and all the voices that it prepares have this language.
+An install has one language: `language` of its settings. All its repositories and all the voices that it makes have this language.
 
 The `language` of `aula.json` is still the language of the videos of a repository ([ADR 24](24-one-unit-a-repository.md)). It must be the language of the install.
 

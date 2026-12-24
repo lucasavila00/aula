@@ -893,7 +893,7 @@ data! {
         pub title: String,
         /// Its number in the chapter. The first is 1.
         pub number: usize,
-        /// Its time in the video with each voice that the build prepared, by the id of the voice.
+        /// Its time in the video with each of its prebuilt voices, by the id of the voice.
         pub starts: BTreeMap<String, f64>,
         pub text: String,
     }

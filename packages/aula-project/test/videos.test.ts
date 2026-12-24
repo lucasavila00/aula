@@ -157,7 +157,7 @@ function setup(options: {
     title: name,
     music: name === "demo" && options.music ? { seed: options.music.seed, track: "major-125" } : false,
     narrator: options.initial ?? "aula/george",
-    preNarrators: [options.initial ?? "aula/george"],
+    prebuiltVoices: [options.initial ?? "aula/george"],
     language: "en",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
@@ -239,8 +239,8 @@ function setup(options: {
     clock: fakeClock(() => time.ms),
     voice: {
       workers: () => options.workers ?? 1,
-      read: () => Promise.reject(new Error("the voices are not prepared")),
-      times: () => Promise.reject(new Error("the voices are not prepared")),
+      read: () => Promise.reject(new Error("the voices are not prebuilt")),
+      times: () => Promise.reject(new Error("the voices are not prebuilt")),
       speak: async ({ words, plain: text }, _language, voice) => {
         voices.push(`speak ${voice}`);
         events.push(`speak ${text}`);
@@ -396,7 +396,7 @@ describe("the app's build", () => {
     // The state gives the player the fields of the theme for the video's value of its settings.
     expect(state("demo").theme).toEqual({
       narrator: "aula/george",
-      preNarrators: ["aula/george"],
+      prebuiltVoices: ["aula/george"],
       language: "en",
       captions: { on: true, size: "medium", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },

@@ -165,7 +165,7 @@ impl Install {
 
     fn narrator(&mut self, voice: &str) {
         let theme = format!(
-            "export default {{ narration: {{ narrator: \"{voice}\", preNarrators: [\"{voice}\"] }} }};"
+            "export default {{ narration: {{ narrator: \"{voice}\", prebuiltVoices: [\"{voice}\"] }} }};"
         );
         self.fakes.files.insert("theme.ts".to_owned(), theme);
     }
@@ -361,12 +361,12 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     let (_, headers, host) = install.get(&format!("{root}aula-host.json"), &cookie).await;
     assert_eq!(headers[header::CACHE_CONTROL], "no-store");
     let host: Value = serde_json::from_slice(&host).unwrap();
-    let times = host["narration"]["videos"]["one"]["times"][VOICE].as_str().unwrap();
-    let narration = json!({
-        "videos": { "one": { "narrator": VOICE, "preNarrators": [VOICE], "times": { VOICE: times } } },
+    let times = host["prebuilt"]["videos"]["one"]["times"][VOICE].as_str().unwrap();
+    let prebuilt = json!({
+        "videos": { "one": { "narrator": VOICE, "prebuiltVoices": [VOICE], "times": { VOICE: times } } },
         "speechFolder": "aula-speech/",
     });
-    assert_eq!(host["narration"], narration);
+    assert_eq!(host["prebuilt"], prebuilt);
     for speech in fs::read_dir(install.server.settings.builds.join("files/aula-speech")).unwrap() {
         let speech = speech.unwrap().file_name().into_string().unwrap();
         let url = format!("{root}aula-speech/{speech}");
@@ -476,7 +476,7 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     let result = install.server.files.result(&id).unwrap().unwrap();
     let result = serde_json::to_value(result).unwrap();
     let pick = &result["narrators"]["one"];
-    assert_eq!((&pick["narrator"], &pick["preNarrators"]), (&json!(GEORGE), &json!([GEORGE])));
+    assert_eq!((&pick["narrator"], &pick["prebuiltVoices"]), (&json!(GEORGE), &json!([GEORGE])));
     let times = fs::read(speech.join(pick["times"][GEORGE].as_str().unwrap())).unwrap();
     let times: Value = serde_json::from_slice(&times).unwrap();
     let said = times["sentences"].as_array().unwrap();
@@ -503,7 +503,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert_eq!(install.ended(&id).await.0, "Failed");
     let result = install.server.files.result(&id).unwrap().unwrap();
     let error = result.end.errors().unwrap();
-    let expected = "the video one pre-narrates phonon/debora, but aula-cloud does not prepare it\n  fix: name only these voices";
+    let expected = "the video one has the prebuilt voice phonon/debora, but aula-cloud does not make this voice\n  fix: name only these voices";
     assert!(error.contains(expected), "{error}");
     assert_eq!(install.retry("0").await.unwrap_err(), "finance@0 has no build");
 

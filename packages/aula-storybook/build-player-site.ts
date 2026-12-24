@@ -4,7 +4,7 @@
 // - `site/`: the site of `videos/` as `aula build` writes it, with the built player, and its host
 //   data (`aula-host.json`), as aula-cloud gives it (docs/contracts/build-play.md);
 // - `lists/`: the site of `videos/` for a static host, which also has the pages of the lists;
-// - `speech/`: the prepared speech of its videos, from `aula narrate`. The player then downloads no
+// - `speech/`: the speech of its videos, from `aula narrate`. The player then downloads no
 //   voice. Each sentence is a file named by its hash, so a later run makes only the sentences that changed.
 //   The times of each video are there too;
 // - `thumbnails/`: the thumbnail of each video.
@@ -76,17 +76,17 @@ const times = new Map(
     }),
 );
 
-/** The second pre-narrator of each video, so that the settings menu has the Narrator row. It has no
+/** The second prebuilt voice of each video, so that the settings menu has the Narrator row. It has no
  * speech: no story picks it. */
 const SECOND = "phonon/zoey";
 const host: HostData = {
   app: "http://localhost:6006",
   cdn: "../cdn/",
-  narration: {
+  prebuilt: {
     videos: Object.fromEntries(
       videos.map(({ id, narrator }) => [
         id,
-        { narrator, preNarrators: [narrator, SECOND], times: { [narrator]: times.get(id) ?? "" } },
+        { narrator, prebuiltVoices: [narrator, SECOND], times: { [narrator]: times.get(id) ?? "" } },
       ]),
     ),
     speechFolder: "../speech/",

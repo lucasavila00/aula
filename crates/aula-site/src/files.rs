@@ -7,7 +7,7 @@
 //! (`{{aula:data}}`, the JSON of the page's data element). The page carries the text of each
 //! language, and shows the text of its `lang`: no host gives a string. Another slot is an error.
 
-use aula_contract::{HostNarration, NarratorPick, SPEECH_FOLDER, VideoScript};
+use aula_contract::{PrebuiltSite, PrebuiltVideo, SPEECH_FOLDER, VideoScript};
 use aula_diagnostic::Diagnostic;
 use aula_media::is_asset_file;
 use aula_stage::markdown;
@@ -107,8 +107,8 @@ struct PageVideo {
     pub language: NarrationLanguage,
     /// The initial narrator.
     pub narrator: String,
-    /// The voices that a host prepares before playback.
-    pub pre_narrators: Vec<String>,
+    /// Its prebuilt voices.
+    pub prebuilt_voices: Vec<String>,
     /// The track and the seed of its music, when it has music.
     pub music: Option<(String, String)>,
     /// The parts that draw a formula.
@@ -144,8 +144,8 @@ pub struct SiteSourceVideo {
     pub language: NarrationLanguage,
     /// The initial narrator.
     pub narrator: String,
-    /// The voices that a host prepares before playback.
-    pub pre_narrators: Vec<String>,
+    /// Its prebuilt voices.
+    pub prebuilt_voices: Vec<String>,
     /// The track and the seed of its music, when it has music.
     pub music: Option<(String, String)>,
     /// The parts that draw a formula.
@@ -156,12 +156,12 @@ pub struct SiteSourceVideo {
     pub file: String,
 }
 
-/// The speech of a site (`aula build --pre-narrate`).
+/// The speech of a site (`aula build --prebuilt`).
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
 pub struct SiteSpeech {
     /// The name of each speech of a sentence.
     pub names: Vec<String>,
-    /// The times of each video by each of its pre-narrators.
+    /// The times of each video by each of its prebuilt voices.
     pub times: Vec<SiteTimes>,
 }
 
@@ -275,8 +275,8 @@ pub struct SiteFilesOptions {
     pub cloud: Option<String>,
     /// The program that serves the site.
     pub host: SiteHost,
-    /// The speech of the pre-narrators of the videos, which the site has at `aula-speech/`
-    /// (`aula build --pre-narrate`). None: the site has no speech, and the browser speaks.
+    /// The speech of the prebuilt voices of the videos, which the site has at `aula-speech/`
+    /// (`aula build --prebuilt`). None: the site has no speech, and the browser speaks.
     pub speech: Option<SiteSpeech>,
 }
 
@@ -508,7 +508,7 @@ fn site_voices(options: &SiteFilesOptions, language: NarrationLanguage) -> Vec<&
 /// the default voice of the language of the repository, the files of each voice of the site in the
 /// language of each video, the files of the text model of the language of each video, and the stems
 /// of each video. A voice that a video starts with and that the site does not bundle is an error, but
-/// not when its speech is prepared: by a cloud host, or in the site.
+/// not on a prebuilt site: the speech is on a cloud host, or in the site.
 fn hosted_files(
     videos: &[PageVideo],
     options: &SiteFilesOptions,
@@ -558,11 +558,11 @@ pub enum PageHost {
         /// A hash of the names of the files of the player and of the videos: the open page compares it
         /// with the server.
         version: String,
-        /// The speech that the site has (`aula build --pre-narrate`), with the URL of its folder from
-        /// the site root. None: the browser speaks.
+        /// The voices of each video of a prebuilt site (`aula build --prebuilt`), with the URL of the folder
+        /// of their speech from the site root. None: the browser speaks.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional = nullable)]
-        narration: Option<HostNarration>,
+        prebuilt: Option<PrebuiltSite>,
     },
     /// A host that follows the contract of aula-cloud (`aula build --json-metadata`).
     Cloud {
@@ -620,8 +620,8 @@ pub struct PlayerPageData {
     pub voices: Vec<String>,
     /// The program that serves the site.
     pub host: SiteHost,
-    /// The speech that a site of a static host has.
-    pub narration: Option<HostNarration>,
+    /// The voices of each video, when a site of a static host is prebuilt.
+    pub prebuilt: Option<PrebuiltSite>,
 }
 
 /// The version of the site of a page: a hash of the template `template` of its player, which names
@@ -650,7 +650,7 @@ fn page_data(page: &PlayerPage, template: &str) -> Result<String, Diagnostic> {
     let host_data = match (&data.host, &page.video) {
         (SiteHost::Static, _) => PageHost::Static {
             version: site_version(template, &data.list),
-            narration: data.narration.clone(),
+            prebuilt: data.prebuilt.clone(),
         },
         (SiteHost::Cloud(url), Some(video)) => {
             PageHost::Cloud { data: url.clone(), video: video.clone() }
@@ -806,7 +806,7 @@ fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
         description: project.description.clone(),
         language: project.language,
         narrator: project.narrator.clone(),
-        pre_narrators: project.pre_narrators.clone(),
+        prebuilt_voices: project.prebuilt_voices.clone(),
         music: project.music.clone(),
         formulas: project.formulas,
         script: project.script.clone(),
@@ -827,18 +827,18 @@ struct HtmlPage<'a> {
 }
 
 /// The voices of `videos`, whose speech and times the site has.
-fn narration(videos: &[PageVideo], times: &[SiteTimes]) -> HostNarration {
-    let pick = |video: &PageVideo| NarratorPick {
+fn prebuilt_site(videos: &[PageVideo], times: &[SiteTimes]) -> PrebuiltSite {
+    let voices = |video: &PageVideo| PrebuiltVideo {
         narrator: video.narrator.clone(),
-        pre_narrators: video.pre_narrators.clone(),
+        prebuilt_voices: video.prebuilt_voices.clone(),
         times: times
             .iter()
             .filter(|one| one.video == video.id)
             .map(|one| (one.voice.clone(), one.name.clone()))
             .collect(),
     };
-    HostNarration {
-        videos: videos.iter().map(|video| (video.id.clone(), pick(video))).collect(),
+    PrebuiltSite {
+        videos: videos.iter().map(|video| (video.id.clone(), voices(video))).collect(),
         speech_folder: SPEECH_FOLDER.to_owned(),
     }
 }
@@ -1001,7 +1001,7 @@ pub fn site_files(
         language,
         voices,
         host: options.host.clone(),
-        narration: options.speech.as_ref().map(|speech| narration(videos, &speech.times)),
+        prebuilt: options.speech.as_ref().map(|speech| prebuilt_site(videos, &speech.times)),
     };
     files.push(file(data.list.as_str(), SiteContent::Text(list)));
     for one in pages {
@@ -1171,7 +1171,7 @@ fn video_bundle(
         description: video.description.clone(),
         language: video.language,
         narrator: video.narrator.clone(),
-        pre_narrators: video.pre_narrators.clone(),
+        prebuilt_voices: video.prebuilt_voices.clone(),
         music: video.music.clone().map(|(track, seed)| BundleMusic { track, seed }),
         chapters: video.chapters.len() as u32,
         formulas: video.formulas,
@@ -1222,8 +1222,8 @@ pub struct BundleManifest {
     pub language: NarrationLanguage,
     /// The initial narrator.
     pub narrator: String,
-    /// The voices that a host prepares before playback.
-    pub pre_narrators: Vec<String>,
+    /// Its prebuilt voices.
+    pub prebuilt_voices: Vec<String>,
     /// Its music, when it has music.
     pub music: Option<BundleMusic>,
     /// How many chapters it has.
@@ -1417,7 +1417,7 @@ mod tests {
             notice: None,
             language: NarrationLanguage::En,
             narrator: "aula/george".into(),
-            pre_narrators: vec!["aula/george".into()],
+            prebuilt_voices: vec!["aula/george".into()],
             music: full.then(|| ("major-125".into(), "seed".into())),
             formulas: Formulas { chapters: full, thumbnail: false },
             script: VideoScript { chapters: Vec::new() },
@@ -1791,7 +1791,7 @@ mod tests {
         assert!(
             manifest.starts_with(concat!(
                 "{\"aula\":\"0.34.0\",\"id\":\"start-here\",\"title\":\"The start-here\",",
-                "\"description\":\"A dot & a \\\"line\\\".\",\"language\":\"en\",\"narrator\":\"aula/george\",\"preNarrators\":[\"aula/george\"],",
+                "\"description\":\"A dot & a \\\"line\\\".\",\"language\":\"en\",\"narrator\":\"aula/george\",\"prebuiltVoices\":[\"aula/george\"],",
                 "\"music\":{\"track\":\"major-125\",\"seed\":\"seed\"},",
                 "\"chapters\":1,\"formulas\":{\"chapters\":true,\"thumbnail\":false},\"script\":\"script-",
             )),
@@ -1848,7 +1848,7 @@ mod tests {
                 language: NarrationLanguage::En,
                 voices: vec!["aula/george".into()],
                 host: SiteHost::Static,
-                narration: None,
+                prebuilt: None,
             },
         };
         let html = player_page(PAGE, &page).unwrap();
@@ -1872,7 +1872,7 @@ mod tests {
                 language: NarrationLanguage::En,
                 voices: vec![],
                 host,
-                narration: None,
+                prebuilt: None,
             },
         };
         assert!(player_page(PAGE, &page(SiteHost::Static)).unwrap().contains(script));
@@ -1900,7 +1900,7 @@ mod tests {
                 language: NarrationLanguage::En,
                 voices: vec![],
                 host: SiteHost::Static,
-                narration: None,
+                prebuilt: None,
             },
         };
         let version = |template: &str, list: &str, title: &str| {
