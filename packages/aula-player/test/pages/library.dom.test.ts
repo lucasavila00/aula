@@ -21,12 +21,12 @@ const LIBRARY = library(
       "basics",
       "Basics",
       [
-        video("first", "First", ["video"], { chapters: 3, description: "The text of the first video." }),
-        video("short", "Short", ["video"], { chapters: 1 }),
+        video("first", "First", { chapters: 3, description: "The text of the first video." }),
+        video("short", "Short", { chapters: 1 }),
       ],
       "The first steps.",
     ),
-    series("embeds", "Embeds", [video("clip", "Clip", ["video"])]),
+    series("embeds", "Embeds", [video("clip", "Clip")]),
   ],
   "Small videos that the tests use.",
 );

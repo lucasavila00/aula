@@ -67,18 +67,16 @@ function showInArticle(shell: Pick<Shell, "ui">, document: Document, article: No
   else document.getElementById(`c${String(article.chapter)}`)?.scrollIntoView();
 }
 
-/** The view switch of `video` (#1260): a link for each of its views, then a button for the Markdown of
- * its article (#1263: made in the browser), which has no page of its own. None for a video with one
- * view. The arrow keys move the focus. The path of the URL has the open view, and the UI state has the
- * Markdown. */
+/** The view switch of `video` (#1260): a link for each view, then a button for the Markdown of
+ * its article (#1263: made in the browser), which has no page of its own. The arrow keys move the focus.
+ * The path of the URL has the open view, and the UI state has the Markdown. */
 function ViewSwitch({ shell, video, view }: { shell: Pick<Shell, "strings" | "ui">; video: Video; view: ViewName }) {
   const navigate = useNavigate();
   const asMarkdown = useSelector(shell.ui.state, ({ article }) => article?.video === video.id && article.markdown);
   const markdown = view === "article" && asMarkdown;
-  if (video.views.length < 2) return null;
   const names = shell.strings.views;
   const params = { video: video.id };
-  const tabs = VIEWS.filter(({ name }) => video.views.includes(name)).map(({ name }) => ({
+  const tabs = VIEWS.map(({ name }) => ({
     value: name as string,
     label: names[name],
     className: VIEW_TAB,
@@ -100,26 +98,25 @@ function ViewSwitch({ shell, video, view }: { shell: Pick<Shell, "strings" | "ui
       />
     ),
   }));
-  if (video.views.includes("article"))
-    tabs.push({
-      value: "markdown",
-      label: names.markdown,
-      className: `markdown ${VIEW_TAB}`,
-      nativeButton: true,
-      render: (
-        <button
-          type="button"
-          onClick={(event) => {
-            const article = { video: video.id, markdown: true, chapter: -1 };
-            if (view === "article") showInArticle(shell, event.currentTarget.ownerDocument, article);
-            else {
-              shell.ui.send({ type: "article click", article });
-              void navigate({ to: routeOf("article"), params });
-            }
-          }}
-        />
-      ),
-    });
+  tabs.push({
+    value: "markdown",
+    label: names.markdown,
+    className: `markdown ${VIEW_TAB}`,
+    nativeButton: true,
+    render: (
+      <button
+        type="button"
+        onClick={(event) => {
+          const article = { video: video.id, markdown: true, chapter: -1 };
+          if (view === "article") showInArticle(shell, event.currentTarget.ownerDocument, article);
+          else {
+            shell.ui.send({ type: "article click", article });
+            void navigate({ to: routeOf("article"), params });
+          }
+        }}
+      />
+    ),
+  });
   return (
     <Tabs
       aria-label={shell.strings.side.views}

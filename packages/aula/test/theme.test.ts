@@ -21,7 +21,6 @@ test("m.theme gives every field of every group", async () => {
     lexicon: {},
   });
   expect(m.theme.captions).toEqual({ on: true, size: "medium", colors: "white-on-dark" });
-  expect(m.theme.page).toEqual({ article: true, slides: true });
   expect(m.theme.picture).toMatchObject({
     ink: "#FFFFFF",
     headingFont: "Nunito Sans",
@@ -38,16 +37,14 @@ test("m.theme gives every field of every group", async () => {
 test("the last part that gives a field wins; a part leaves the other fields", async () => {
   await using _run = await videoRun(await pageEngine());
   const kit: m.ThemePart = { picture: { background: "#101010", accent: "#FF0000" }, captions: { size: "large" } };
-  const merged = m.mergeTheme(kit, { picture: { accent: "#00FF00" }, page: { slides: false } });
+  const merged = m.mergeTheme(kit, { picture: { accent: "#00FF00" } });
   expect(merged).toEqual({
     picture: { background: "#101010", accent: "#00FF00" },
     captions: { size: "large" },
-    page: { slides: false },
   });
   const full = m.mergeTheme(m.theme, merged);
   expect(full.picture).toEqual({ ...m.theme.picture, background: "#101010", accent: "#00FF00" });
   expect(full.captions).toEqual({ on: true, size: "large", colors: "white-on-dark" });
-  expect(full.page).toEqual({ article: true, slides: false });
 });
 
 test("the captions of a series give their colours, and a video's part wins over each field; there is no position (#1356)", async () => {
@@ -61,13 +58,6 @@ test("the captions of a series give their colours, and a video's part wins over 
   });
   expect(m.mergeTheme(m.theme, series, video).captions).toMatchObject({ colors: "white-on-dark" });
   expect("position" in m.theme.captions).toBe(false);
-});
-
-test("a series turns the article off, a video of it turns it on again, and the slides of the series stay off", async () => {
-  await using _run = await videoRun(await pageEngine());
-  const series = m.mergeTheme(m.theme, { page: { article: false, slides: false } });
-  expect(series.page).toEqual({ article: false, slides: false });
-  expect(m.mergeTheme(series, { page: { article: true } }).page).toEqual({ article: true, slides: false });
 });
 
 test("the ink of the video wins over the ink of the series, and the series over the kit", async () => {
@@ -130,15 +120,13 @@ test("a group, a field or a value that a theme does not have is an error at the 
   expect(() => videoWith({ captions: { colors: "#FFFF00" } })).toThrow(
     'theme.captions.colors must be "white-on-dark" or "yellow-on-dark"; it is "#FFFF00"',
   );
-  expect(() => videoWith({ page: { article: "no" } })).toThrow('theme.page.article must be true or false; it is "no"');
-  expect(() => videoWith({ page: { slides: "no" } })).toThrow('theme.page.slides must be true or false; it is "no"');
   expect(() => videoWith({ picture: { background: { dark: "#000000" } } })).toThrow(
     'theme.picture.background must be a colour "#RRGGBB"',
   );
   // A part leaves out a field that it does not give: undefined is not a value.
   expect(() => videoWith({ picture: { background: undefined } })).toThrow("theme.picture.background must be a colour");
-  // @ts-expect-error A page has no logo.
-  expect(() => m.mergeTheme({ page: { logo: "x" } })).toThrow("m.mergeTheme: theme.page has no field logo");
+  // @ts-expect-error A picture has no logo.
+  expect(() => m.mergeTheme({ picture: { logo: "x" } })).toThrow("m.mergeTheme: theme.picture has no field logo");
 });
 
 test("the music track of a series wins over the kit, and a video's over the series; a track that aula does not have is track-unknown (#1379)", async () => {

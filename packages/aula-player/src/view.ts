@@ -214,7 +214,7 @@ export class Page implements View {
    * text changes. */
   private tipWidth = { text: "", width: 0 };
   /** The UI state of the controls (src/ui/, #1049): the settings menu, the captions, the sound,
-   * the voice setting and its dialog, the banner and the toast, and the tab of the side column. Its store is the one copy of the state. */
+   * the voice setting and its dialog, the toast, and the tab of the side column. Its store is the one copy of the state. */
   readonly ui: Ui;
   /** The voice that speaks the video, in the Info dialog (pages/dialogs.tsx):
    * null before its first build. */
@@ -893,7 +893,7 @@ export class Page implements View {
     this.writes.hidden(this.voiceSlow, slow == null);
     if (slow != null) {
       const aula = voiceName(this.ui.state, defaultVoice(this.ui.state));
-      this.writes.text(this.voiceSlow, fill(this.strings.banner.use, { name: aula }));
+      this.writes.text(this.voiceSlow, fill(this.strings.slow.use, { name: aula }));
       this.writes.attribute(
         this.voiceSlow,
         "title",

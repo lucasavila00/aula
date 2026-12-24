@@ -46,7 +46,6 @@ const themeOf = (narrator: string): VideoTheme => ({
   narrator,
   captions: { on: true, size: "medium", colors: "white-on-dark" },
   pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-  background: "#0F1318",
 });
 
 /** A download of the files of a voice that the test ends: `done` or `fail`. */
@@ -294,7 +293,6 @@ const voiceRow = (name: string): HTMLElement =>
 const currentVoice = (): string | null | undefined =>
   voicesList().querySelector("[aria-current=true]")?.getAttribute("aria-label");
 const toast = (): string | null | undefined => document.body.querySelector(".voice-toast")?.textContent;
-const banner = (): HTMLElement => document.body.querySelector<HTMLElement>(".recommend") ?? document.body;
 /** The result of a download that the test ended goes to the UI: through its `then`, a
  * few microtasks. */
 const settled = async (): Promise<void> => {
@@ -340,7 +338,6 @@ test("the captions with no key are the video's value: the captions of its theme,
       narrator: "aula/george",
       captions: { on: false, size: "large", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-      background: "#0F1318",
     },
   });
   expect(rowValue()).toBe("Auto · Off");
@@ -356,7 +353,6 @@ test("the captions with no key are the video's value: the captions of its theme,
       narrator: "aula/george",
       captions: { on: false, size: "large", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-      background: "#0F1318",
     },
   });
   expect(setting(again.state, "captions")).toEqual({ on: true, size: "large" });
@@ -375,7 +371,6 @@ test("the caption colours (#1159): the theme's with no key; a pick keeps the vie
       narrator: "aula/george",
       captions: { on: true, size: "medium", colors: "yellow-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-      background: "#0F1318",
     },
   } as const;
   const ui = open(fakeEdge(store), null);
@@ -537,13 +532,13 @@ test("a kept Phonon voice stays: no toast, its key stays, and the menu has a Nar
   expect(currentVoice()).toBe("Hugh (male)");
 });
 
-test("a kept aula voice beside a video that recommends Maeve: no toast, the banner shows, and the key stays", () => {
+test("a kept aula voice beside a video that recommends Maeve: no toast, the kept voice plays, and the key stays", () => {
   const store = memory();
   store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/george"}');
   const ui = open(fakeEdge(store), null);
   ui.send({ type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") });
   expect(toast()).toBe("");
-  expect(document.body.querySelector<HTMLElement>(".recommend")?.hidden).toBe(false);
+  expect(voiceChoice(ui.state).picked).toBe("aula/george");
   expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/george"}');
 });
 
@@ -563,32 +558,9 @@ test("kept values that do not parse here: each setting is its default, with no t
     expect(setting(ui.state, "captions")).toEqual({ on: true, size: "medium" });
     expect(toast()).toBe("");
     expect(currentVoice()).toBe("Use initial (Maeve)");
-    expect(document.body.querySelector<HTMLElement>(".recommend")?.hidden).toBe(true);
     expect(store.entries.get(SETTINGS.narrator.key)).toBe(value);
     expect(store.entries.get(SETTINGS.captions.key)).toBe('{"on":false,"size":"huge"}');
   }
-});
-
-test("the banner: 'Keep' hides it and keeps the setting; a new page shows it again; 'Use' sets 'Use initial'", async () => {
-  const store = memory();
-  store.setItem(SETTINGS.narrator.key, '{"_tag":"picked","narrator":"aula/george"}');
-  const ui = open(fakeEdge(store), null);
-  ui.send({ type: "video", name: "voice-phonon", theme: themeOf("phonon/maeve") });
-  expect(banner().hidden).toBe(false);
-  banner().querySelector<HTMLElement>(".recommend-keep")?.click();
-  expect(banner().hidden).toBe(true);
-  expect(store.entries.get(SETTINGS.narrator.key)).toBe('{"_tag":"picked","narrator":"aula/george"}');
-  const fake = fakeEdge(store);
-  const { calls, downloads } = fake;
-  const again = open(fake, null);
-  again.send({ type: "video", name: "start-here", theme: themeOf("phonon/maeve") });
-  expect(banner().hidden).toBe(false);
-  banner().querySelector<HTMLElement>(".recommend-use")?.click();
-  expect(banner().hidden).toBe(true);
-  downloads[0]?.done();
-  await settled();
-  expect(store.entries.has(SETTINGS.narrator.key)).toBe(false);
-  expect(calls).toEqual(["expect phonon/maeve", "prepare phonon/maeve", "use null"]);
 });
 
 /** The fake edge of a `Page` on the store `settings`, with its settings menu and dialogs. */
@@ -932,13 +904,11 @@ test("on aula-cloud, a video with one pre-narrator has no Narrator row and plays
   choose("one");
   expect(fake.downloads[1]?.signal.aborted).toBe(true);
   expect(rowShows()).toBe(false);
-  expect(banner().hidden).toBe(true);
   expect(voiceChoice(ui.state)).toEqual({ picked: zoey, preNarrators: [zoey] });
   expect(store.entries.get(SETTINGS.narrator.key)).toBe(kept);
   // The kept voice is the setting again on a video that offers it.
   choose("three");
   expect(rowShows()).toBe(true);
-  expect(banner().hidden).toBe(false);
   expect(voiceChoice(ui.state).picked).toBe("phonon/hugh");
 });
 

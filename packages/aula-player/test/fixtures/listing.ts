@@ -1,15 +1,14 @@
 // What a site lists (`Listing` of aula-engine), for the tests: a video, a series, and a site whose
 // root is one series (the shape of a repository that exports an `AulaSeries`) or a library of series.
 
-import type { Listing, Series, Video, ViewName } from "aula-engine";
+import type { Listing, Series, Video } from "aula-engine";
 
-/** The video `id` titled `title`, with `views`, 2 chapters and no description unless given. */
+/** The video `id` titled `title`, with 2 chapters and no description unless given. */
 export const video = (
   id: string,
   title: string,
-  views: ViewName[],
   more?: Partial<Pick<Video, "chapters" | "description">> | null | undefined,
-): Video => ({ id, title, description: null, chapters: 2, views, ...more });
+): Video => ({ id, title, description: null, chapters: 2, ...more });
 
 /** The series `id` titled `title`, with `videos`. */
 export const series = (

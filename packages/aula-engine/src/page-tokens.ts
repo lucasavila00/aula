@@ -15,8 +15,7 @@
 // frame of a dialog around its white box.
 
 /** The player box: the default `theme.picture.background` (`m.theme` of `@beff/aula` reads it), the
- * same in each mode. The UI sets the background of the theme of the video (#1157), so the bars
- * around the picture have its colour. */
+ * same in each mode and for each video, so the bars around the picture are always dark. */
 const STAGE = "#0F1318";
 
 export const PAGE_TOKENS = {
