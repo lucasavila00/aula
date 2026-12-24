@@ -73,7 +73,7 @@ pub fn page_again(href: impl Into<String>, errors: &impl Serialize) -> Reply {
     }
 }
 
-/// The page of `props` at the URL of `request`, for a page that has no path in the declaration.
+/// The page of `props` at the URL of `request`, for a component that is not the one of its path in the declaration.
 #[must_use]
 pub fn page_here<T: Props>(request: &Request, props: &T) -> Reply {
     shown(props, request.path())

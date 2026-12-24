@@ -34,11 +34,12 @@ For example, the main address of a project changes from `finance` to `money`. Th
 
 ## App pages
 
-Sign in to open these links. All paths below start at `<app>`. In this table, `P` stands for `/projects/<address>`. Replace each parameter with its URL-encoded value. Keep the slashes between parts of a draft name such as `maria/two-columns`.
+A person signs in to open these links. [Three of the pages](#with-no-sign-in) also open with no sign-in. All paths below start at `<app>`. In this table, `P` stands for `/projects/<address>`. Replace each parameter with its URL-encoded value. Keep the slashes between parts of a draft name such as `maria/two-columns`.
 
 | Path                                                                      | Page                                                                      |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `/`, `P`                                                                  | Home and project                                                          |
+| `/`                                                                       | Home: the projects. With no sign-in: what aula-cloud is, and **Sign in**. This page is the same for each install, and has `X-Robots-Tag: noindex`. |
+| `P`                                                                       | A project                                                                 |
 | `P/playlists/<playlist>`                                                  | A playlist of the current published `main`                                |
 | `P/commit/<commit>/playlists/<playlist>`                                  | A playlist of the latest passed build of a commit                         |
 | `P/drafts`, `P/drafts/<branch>`                                           | Drafts and one draft                                                      |
@@ -53,7 +54,9 @@ Sign in to open these links. All paths below start at `<app>`. In this table, `P
 
 For example, `/projects/finance/drafts/maria/two-columns` opens a draft.
 
-In a [listed project](../adr/25-cloud-visibility.md#what-a-listed-project-opens), two of the pages need no sign-in: `/projects/<address>` and `/projects/<address>/playlists/<playlist>`. A person with no sign-in sees only the published videos there.
+### With no sign-in
+
+`/` opens for anyone. In a [listed project](../adr/25-cloud-visibility.md#what-a-listed-project-opens), two more pages need no sign-in: `/projects/<address>` and `/projects/<address>/playlists/<playlist>`. A person with no sign-in sees only the published videos there.
 
 ## Video links
 
@@ -122,5 +125,5 @@ A key opens only these paths of a site. The site is the one of a published versi
 | `<app>/.well-known/oauth-protected-resource/mcp`                                                   | OAuth protected resource metadata for MCP clients.                                           |
 | `<app>/mcp`                                                                                        | The MCP server. Its tools are not a contract: a tool can be removed when a better one comes. |
 | `<app>/.well-known/oauth-authorization-server`, `<app>/authorize`, `<app>/token`, `<app>/register` | The OAuth server of the MCP clients.                                                         |
-| `<app>/login`, `<app>/callback`, `<app>/signed-out`                                                | The sign-in of the web app.                                                                  |
+| `<app>/login`, `<app>/callback`                                                                    | The sign-in of the web app.                                                                  |
 | `/health`, on each host                                                                            | For probes, with no sign-in: 200 if the server can read its database, 503 if it cannot.      |

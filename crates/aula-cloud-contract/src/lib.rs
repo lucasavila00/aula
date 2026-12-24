@@ -368,6 +368,7 @@ pub struct SignOut {}
 
 components! {
     "Videos": VideosProps,
+    "Welcome": WelcomeProps,
     "Project": ProjectProps,
     "Code": CodeProps,
     "Branches": BranchesProps,
@@ -1061,6 +1062,11 @@ data! {
         /// The URL of the MCP server of the app, which a person gives to the agent.
         pub connector: String,
         pub projects: Vec<ProjectRow>,
+    }
+    /// The home page of a person with no sign-in. It says nothing of what the install has.
+    pub struct WelcomeProps {
+        /// The link of the button **Sign in**.
+        pub sign_in: &'static str,
     }
     /// The head of each tab of a project.
     pub struct ProjectHead {

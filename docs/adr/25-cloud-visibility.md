@@ -15,6 +15,10 @@ Each one is a key of a sign-in, and stops with it: [ADR 28](28-cloud-own-oauth-f
 
 The [media origin](../../crates/aula-cloud-server/src/media.rs) serves player packages and CDN assets publicly. They contain no project content. The files of a site require authorization even when the caller knows the site id.
 
+## With no sign-in
+
+A person with no sign-in opens the home page `<app>/` and what a [public project](#a-public-project) opens. The home page has a sentence about aula-cloud and **Sign in**. The server does not read the projects for it, so it is the same page for an empty install, for private projects and for public ones.
+
 ## A public project
 
 **Visibility** of a project has three values. An [admin](65-two-access-levels.md) changes it in **⋯ → Settings**.

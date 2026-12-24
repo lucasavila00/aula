@@ -173,19 +173,19 @@ impl Finance {
     }
 
     /// Each path of the app that a stranger cannot open, also when the project is public: each page of the web
-    /// app but the one of a key, and other links.
+    /// app but the home page and the one of a key, and other links.
     fn closed(&self) -> Vec<String> {
         let (main, draft) = (&self.main, &self.draft);
         let contract = typescript();
         let paths =
             contract.lines().filter_map(|line| line.trim().strip_prefix("\"/")?.split_once("\":"));
         let paths: Vec<_> = paths.map(|(path, _)| format!("/{path}")).collect();
-        for path in ["/people", "/v/{key}"] {
+        for path in ["/", "/people", "/v/{key}"] {
             assert!(paths.iter().any(|one| one == path), "{paths:?}");
         }
         let mut closed: Vec<_> = paths
             .iter()
-            .filter(|path| *path != "/v/{key}" && !path.starts_with("/actions/"))
+            .filter(|path| !["/", "/v/{key}"].contains(&&***path) && !path.starts_with("/actions/"))
             .map(|path| {
                 path.replace("{address}", "finance")
                     .replace("{...branch}", "ana/more-bonds")
@@ -482,6 +482,29 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
 
     // The stranger wrote nothing, and started no work.
     assert_eq!(install.rows().await, before);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_home_page_of_a_stranger_is_the_same_for_each_install() {
+    let (empty, finance) = (Install::new().await, Finance::new().await);
+    let install = &finance.install;
+    let expected = empty.read("/").await;
+    assert_eq!(expected.status, StatusCode::OK);
+    assert_eq!(expected.header("x-robots-tag"), Some("noindex"));
+    assert_eq!(expected.header("set-cookie"), None);
+    assert!(expected.body.contains(r#""component":"Welcome""#), "{expected:?}");
+    let before = install.rows().await;
+    assert_eq!(install.read("/").await, expected, "a private project");
+    assert_eq!(install.rows().await, before);
+    finance.set("public-unlisted").await;
+    assert_eq!(install.read("/").await, expected, "a public, unlisted project");
+
+    // A signed-in person has the projects at the same path.
+    let visit = [("x-inertia", "true"), ("x-inertia-version", "1.10.0")];
+    let page = install.send("/", &visit).await.into_body();
+    let page: Value = serde_json::from_slice(&to_bytes(page, usize::MAX).await.unwrap()).unwrap();
+    assert_eq!(page["props"]["signIn"], "/login");
+    assert_eq!(install.page("/").await.0, "Videos");
 }
 
 #[tokio::test(flavor = "multi_thread")]

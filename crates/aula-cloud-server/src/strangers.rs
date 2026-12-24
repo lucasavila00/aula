@@ -1,4 +1,4 @@
-//! What a stranger can read. A stranger is a request with no sign-in.
+//! What a stranger can read. A stranger is a request with no sign-in. It can open the home page.
 //!
 //! Each published video of a project has a key of 128 random bits (`video_keys`). In a public project, the key opens
 //! the one video. A listed project also opens its own page and the pages of its playlists, which have the links with
@@ -6,6 +6,7 @@
 //!
 //! | URL | What decides |
 //! | --- | --- |
+//! | `<app>/` | Nothing: the page is the same for each install, and never reads the projects |
 //! | `<app>/v/<key>` | [`Server::opens`] |
 //! | `<media>/v/<key>/<site id>/<path>` | [`Server::opens_file`], which first asks [`Server::opens`] |
 //! | `<app>/projects/<address>`, `<app>/projects/<address>/playlists/<playlist>` | [`Server::listed`] |
@@ -119,7 +120,7 @@ impl Server {
     /// Whether a stranger can ask for `path` of the app. A page then decides again what it shows: with
     /// [`Self::opens`] for `/v/<key>`, and with [`Self::listed`] for a page of a project.
     pub async fn opens_page(&self, path: &str) -> Result<bool, Failure> {
-        if path.starts_with(LINKS) {
+        if path == "/" || path.starts_with(LINKS) {
             return Ok(true);
         }
         let parts: Vec<_> = path.split('/').collect();
@@ -140,9 +141,12 @@ impl Server {
         }))
     }
 
-    /// Whether a search engine can list the page at `path`: not the page of a key, but for a video of a listed
-    /// project.
+    /// Whether a search engine can list the page at `path`: not the home page, and not the page of a key, but for a
+    /// video of a listed project.
     pub async fn finds(&self, path: &str) -> Result<bool, Failure> {
+        if path == "/" {
+            return Ok(false);
+        }
         let Some(key) = path.strip_prefix(LINKS) else { return Ok(true) };
         let opened = self.opens(key).await?;
         Ok(opened.is_some_and(|opened| opened.project.visibility == Visibility::PublicListed))

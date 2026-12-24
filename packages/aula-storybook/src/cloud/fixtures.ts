@@ -39,6 +39,7 @@ import type {
   VideoLink,
   VideoProps,
   WatchProps,
+  WelcomeProps,
   ListedPlaylistProps,
   ListedProjectProps,
   ListedVideo,
@@ -1609,6 +1610,8 @@ export const videoOfPublic: VideoProps = {
   ...videoTypical,
   share: { link: `${APP}/v/3q2-7wAAECk0NTY3ODkxMg`, visibility: "public-unlisted" },
 };
+/** The home page of a person with no sign-in. */
+export const welcome: WelcomeProps = { signIn: "/login" };
 /** The page of that video for anyone with its link. */
 export const watchTypical: WatchProps = {
   bar: { ...page(null).bar, user: null, level: null, codeMode: false, signIn: "/login" },
