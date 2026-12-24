@@ -1,5 +1,5 @@
 // The button Share of a published video, of a listed project or of its playlist, with its dialog: who can open the link,
-// and the link.
+// the link, and the code of the player of a public video.
 import type { Capabilities } from "@beff/diy";
 import { Button, LayerDialog } from "@cloudflare/kumo";
 import { useState } from "react";
@@ -45,6 +45,12 @@ export function Share({
           <LayerDialog.Description>{WHO[share.visibility]}</LayerDialog.Description>
           <LayerDialog.Body>
             <CopyText capabilities={capabilities} text={share.link} label="Copy the link" />
+            {share.embed != null && (
+              <>
+                <p className="mt-4 mb-2 text-kumo-subtle">Show the video on another site</p>
+                <CopyText capabilities={capabilities} text={share.embed} label="Copy the code of the player" />
+              </>
+            )}
           </LayerDialog.Body>
         </LayerDialog.Content>
       </LayerDialog>

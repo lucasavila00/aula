@@ -107,7 +107,7 @@ pub async fn watch(
     let player = format!("{origin}/{PLAYER_FOLDER}{}/{player}", site.aula);
     let (site, page) = (card_url(server, person.sign_in, &id, "")?, video.page.clone());
     let text = format!("{site}{page}\n{player}");
-    let start = LiteStart { site, video: video.id.clone(), page, comment };
+    let start = LiteStart { site, video: video.id.clone(), page, comment, fills: false };
     Ok(Ok(Told { text, data: serde_json::to_value(Watched::Ready { player, start, sentences })? }))
 }
 

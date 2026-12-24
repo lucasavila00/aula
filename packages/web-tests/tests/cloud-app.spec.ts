@@ -823,7 +823,7 @@ const watched = (media: string): Watched => {
   return {
     state: "ready",
     player: `${media}aula-npm/${lite}`,
-    start: { site: media, video: VIDEO, page: `${VIDEO}/`, comment: false },
+    start: { site: media, video: VIDEO, page: `${VIDEO}/`, comment: false, fills: false },
     sentences: [],
   };
 };

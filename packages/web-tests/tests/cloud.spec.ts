@@ -2,6 +2,7 @@ import { execFile, spawnSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { cp, mkdtempDisposable, readFile, symlink, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -38,6 +39,7 @@ import {
   gitShellOk,
   remoteGit,
   tool,
+  listening,
 } from "../cloud-setup.ts";
 import type { VideoProps } from "../../aula-cloud-client/src/generated/contract.ts";
 import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
@@ -3548,6 +3550,38 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       stranger.page.frameLocator("iframe").getByRole("button", { name: "Comment", exact: true }),
     ).toHaveCount(0);
     expect(await stranger.page.content()).not.toContain("@example.com");
+    expect(await context.cookies()).toEqual([]);
+    expect(failed).toEqual([]);
+
+    // The code of **Share** shows the player in a page of another site.
+    const code = /<iframe .*<\/iframe>/s.exec(await share.innerText())?.[0] ?? "";
+    expect(code).toContain(`src="${MEDIA}/embed/${link.slice("/v/".length)}"`);
+    const another = createServer((_request, response) => {
+      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      response.end(`<!doctype html><title>Another site</title>${code}`);
+    });
+    await using elsewhere = await listening(another);
+    await stranger.page.goto(elsewhere.url);
+    await plays(stranger.page);
+    const embedded = stranger.page.frameLocator("iframe");
+    await expect(embedded.getByRole("button", { name: "Comment", exact: true })).toHaveCount(0);
+    expect(await embedded.locator("html").evaluate(() => window.origin)).toBe("null");
+    await embedded.locator("main .fullscreen").click();
+    await expect.poll(() => embedded.locator("html").evaluate(() => document.fullscreenElement != null)).toBe(true);
+    await stranger.page.evaluate(() => document.exitFullscreen());
+    // The player fills the frame, and its link to aula opens in a new window.
+    const edges = await embedded.locator(".player").evaluate((player) => {
+      const { left, top, right, bottom } = player.getBoundingClientRect();
+      return [left, top, window.innerWidth - right, window.innerHeight - bottom];
+    });
+    expect(edges).toEqual([0, 0, 0, 0]);
+    await context.route("https://lucasavila00.github.io/**", (route) => route.fulfill({ body: "aula" }));
+    const opened = context.waitForEvent("page");
+    await embedded.locator(".player").hover();
+    await embedded.getByRole("link", { name: "aula" }).click();
+    const website = await opened;
+    await expect(website.locator("body")).toHaveText("aula");
+    await website.close();
     expect(await context.cookies()).toEqual([]);
     expect(failed).toEqual([]);
 

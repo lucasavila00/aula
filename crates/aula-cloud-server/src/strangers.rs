@@ -9,6 +9,7 @@
 //! | `<app>/` | [`Server::listed_projects`]. With none, the page is the same for each install. |
 //! | The action `/actions/projects/show`, the only one | [`Server::listed_projects`]: it shows another page of them |
 //! | `<app>/v/<key>` | [`Server::opens`] |
+//! | `<media>/embed/<key>` | [`Server::opens`] |
 //! | `<media>/v/<key>/<site id>/<path>` | [`Server::opens_file`], which first asks [`Server::opens`] |
 //! | `<app>/projects/<address>`, `<app>/projects/<address>/playlists/<playlist>` | [`Server::listed`] |
 //! | `<app>/stills/<address>/<picture>` | [`Server::opens_page`], which first asks [`Server::listed`] |
@@ -16,7 +17,7 @@
 //! All else is closed: each other page, each action, a site by its id, git and MCP. The other pages take a
 //! [`Person`](crate::sign_in::Person), which a stranger cannot make.
 //!
-//! A closed `/v/` gives the same answer, 404, for each reason. Each other closed page gives the sign-in, as for a
+//! A closed `/v/` or `/embed/` gives the same answer, 404, for each reason. Each other closed page gives the sign-in, as for a
 //! project that does not exist.
 
 use std::collections::HashMap;
@@ -40,6 +41,8 @@ use crate::stored::{End, Said, Site};
 
 /// The start of the path of a link with a key, on the two origins.
 pub const LINKS: &str = "/v/";
+/// The start of the path of the player for a page of another site, on the media origin.
+pub const EMBED: &str = "/embed/";
 
 /// The published video of a key.
 pub struct Opened {

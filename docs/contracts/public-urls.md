@@ -67,8 +67,26 @@ A shared video link opens the app. A link to an archived project returns `404` t
 | `<app>/r/<address>/<video>/`              | The video on the current published `main`.                                                 | A person who is signed in. |
 | `<app>/r/<address>/@<commit>/<video>/`    | The video from the latest passed build of this commit.                                     | A person who is signed in. |
 | `<app>/v/<key>`                           | The video on the current published `main` of a public project.                             | Anyone.                    |
+| `<media>/embed/<key>`                     | The player of the same video, for a page of another site.                                  | Anyone.                    |
 
 `<key>` is 22 characters of base64url: 128 random bits. Each video of a project has one key, and it never changes. A key opens nothing when the project is private or archived, or when the published version does not have the video. Then the answer is the `404` of an unknown key. [ADR 25](../adr/25-cloud-visibility.md#a-public-project) has the reasons.
+
+### The player in a page of another site
+
+`<media>/embed/<key>` is the [lite player](build-play.md#what-the-player-needs-of-its-page) with the video of the key, for an `<iframe>` in a page of another site. It fills the frame, and has no comment button. The page is of the version that is published when it loads. **Share** gives the code:
+
+```html
+<iframe src="https://media.example.com/embed/3q2-7wAAECk0NTY3ODkxMg" style="width:100%;aspect-ratio:16/9;border:0" allow="autoplay *; fullscreen *" allowfullscreen title="Bonds"></iframe>
+```
+
+| Header of the page | Value | Why |
+| --- | --- | --- |
+| `Content-Security-Policy` | `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors *` | The origin of the page is opaque, also when a person opens the URL directly: it has no cookie and no storage. Each site can show it. The link to the website of aula opens in a new window. |
+| `Cross-Origin-Resource-Policy` | `cross-origin` | A site with cross-origin isolation can show it. |
+| `Cache-Control` | `no-store` | A new version has another page. |
+| `X-Robots-Tag` | `noindex` | |
+
+The `*` of each `allow` is necessary: with no `*`, a permission is only for the origin of the URL, and the page has another one. A closed key gives the `404` of `/v/`.
 
 ### The place in a link: `?at=`
 
@@ -97,11 +115,11 @@ The access of a signed-in person stops when the person signs out in that browser
 | `<media>/s/<site id>/aula-mix/<hash>`     | The final sound of one chapter, or the times of one video, by one voice.                              | A browser with access to this site. |
 | `<media>/s/<site id>/aula-npm/<path>`     | A file of the player of the site.                                                                     | Anyone.                             |
 | `<media>/card/<token>/s/<site id>/<path>` | The same site files for the card of `watch`. No cookie is sent or needed.                             | Anyone with the token, for 1 hour, while the MCP client is signed in. |
-| `<media>/v/<key>/<site id>/<path>`        | The files of one video of the site, for the page `<app>/v/<key>`.                                     | Anyone with the key.                |
+| `<media>/v/<key>/<site id>/<path>`        | The files of one video of the site, for the pages `<app>/v/<key>` and `<media>/embed/<key>`. | Anyone with the key.                |
 
 Player files under `aula-npm/` are public on the routes `s/` and `card/`. A card token is valid only for the site that it names. Each answer of the card route has `Access-Control-Allow-Origin: *`, because the frame of the card has an opaque origin.
 
-A key opens only these paths of a site. The site is the one of a published version that has the video. Each other path gives `404`. Each answer has `X-Robots-Tag: noindex`, and a shared cache can keep a file with a hash in its name.
+A key opens only these paths of a site. The site is the one of a published version that has the video. Each other path gives `404`. A file has `Access-Control-Allow-Origin: *`, because the player of [`<media>/embed/<key>`](#the-player-in-a-page-of-another-site) has an opaque origin. The answer to `OPTIONS` allows the header `range`, and is the same for each key. Each answer has `X-Robots-Tag: noindex`, and a shared cache can keep a file with a hash in its name.
 
 | Path | What it gives |
 | --- | --- |

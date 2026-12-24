@@ -1,5 +1,7 @@
 //! What a request with no sign-in can read (`src/strangers.rs`), through the router.
 
+use std::collections::HashMap;
+
 use aula_cloud_contract::typescript;
 use axum::http::{HeaderMap, Method};
 
@@ -360,7 +362,14 @@ impl Install {
         let mut database = self.server.database.acquire().await.unwrap();
         make_keys(&mut database, &ProjectId::of(project.clone()), &end).await.unwrap();
         self.server.files.write(&format!("sites/{site}.tar"), tar.as_bytes()).unwrap();
-        self.server.files.write("npm/1.9.0/index-01234567.js", b"player").unwrap();
+        let npm = [
+            ("npm/1.9.0/index-01234567.js", "player"),
+            ("npm/1.9.0.json", r#"{"lite":"lite-01234567.html"}"#),
+            ("npm/1.9.0/lite-01234567.html", "<html><head><title>aula</title></head></html>"),
+        ];
+        for (key, text) in npm {
+            self.server.files.write(key, text.as_bytes()).unwrap();
+        }
     }
 
     /// Requires that the page of `key` and each file of the site `site` with it are closed, as for a key that does not
@@ -380,6 +389,10 @@ impl Install {
         assert_eq!(missing.header("x-robots-tag"), Some("noindex"));
         for path in paths() {
             assert_eq!(self.media(&format!("/v/{key}/{site}/{path}")).await, missing, "{path}");
+        }
+        assert_eq!(missing.header("access-control-allow-origin"), None);
+        for path in [none.as_str(), key, &format!("{key}/"), ""] {
+            assert_eq!(self.media(&format!("/embed/{path}")).await, missing, "{path}");
         }
     }
 }
@@ -445,6 +458,10 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
         assert_eq!(answer.status, status, "{path}: {answer:?}");
         assert_eq!(answer.header("x-robots-tag"), Some("noindex"), "{path}");
         assert_eq!(answer.header("set-cookie"), None, "{path}");
+        // The player of `/embed/<key>` reads them, with no cookie.
+        let open = (status == StatusCode::OK).then_some("*");
+        assert_eq!(answer.header("access-control-allow-origin"), open, "{path}");
+        assert_eq!(answer.header("access-control-allow-credentials"), None, "{path}");
         if status == StatusCode::OK {
             says_no_more(&answer.body);
         }
@@ -481,6 +498,45 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     let host: Value = serde_json::from_str(&host.body).unwrap();
     assert_eq!(host["comment"], json!(false));
     assert_eq!(host["prebuilt"]["videos"].as_object().unwrap().len(), 1);
+
+    // The player for a page of another site: the lite player, in an opaque origin.
+    let embed = install.media(&format!("/embed/{key}")).await;
+    assert_eq!(
+        embed.body,
+        format!(
+            "<html><head><base href=\"http://media.test/aula-npm/1.9.0/\">\
+             <script id=\"aula-lite\" type=\"application/json\">\
+             {{\"site\":\"http://media.test/v/{key}/{main}/\",\"video\":\"bonds\",\"page\":\"bonds/\",\"comment\":false,\"fills\":true}}\
+             </script><title>aula</title></head></html>"
+        )
+    );
+    let headers: HashMap<_, _> = embed
+        .headers
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.to_str().unwrap()))
+        .collect();
+    let size = embed.body.len().to_string();
+    assert_eq!(
+        headers,
+        HashMap::from([
+            ("content-type", "text/html; charset=utf-8"),
+            ("content-length", &*size),
+            (
+                "content-security-policy",
+                "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors *"
+            ),
+            ("cross-origin-resource-policy", "cross-origin"),
+            ("cache-control", "no-store"),
+            ("x-robots-tag", "noindex"),
+        ])
+    );
+    // The app origin has no such page.
+    assert_eq!(install.read(&format!("/embed/{key}")).await.status, StatusCode::NOT_FOUND);
+    // Some browsers ask before a range. The answer is the same for each key.
+    let none = format!("/v/{}/{main}/aula-mix/a1-sound", "A".repeat(22));
+    let asked = install.stranger(Method::OPTIONS, MEDIA, &sound).await;
+    assert_eq!(asked.header("access-control-allow-headers"), Some("range"));
+    assert_eq!(asked, install.stranger(Method::OPTIONS, MEDIA, &none).await);
 
     // The site of a draft or of no build, with no key, and with a grant that does not exist.
     for site in [&finance.draft[..8], "none"] {
@@ -544,7 +600,7 @@ async fn a_key_stays_and_opens_only_a_published_video_of_a_public_project() {
     let install = &finance.install;
     let first = &finance.main[..8];
     let (_, props) = install.page("/r/finance/bonds/").await;
-    let share = json!({ "link": "http://app.test/r/finance/bonds/", "visibility": "private" });
+    let share = json!({ "link": "http://app.test/r/finance/bonds/", "embed": null, "visibility": "private" });
     assert_eq!(props["share"], share);
     let commit = format!("/r/finance/@{}/bonds/", finance.main);
     assert_eq!(install.page(&commit).await.1["share"], json!(null));
@@ -553,6 +609,11 @@ async fn a_key_stays_and_opens_only_a_published_video_of_a_public_project() {
     let key = finance.key("bonds").await;
     let link = format!("/v/{key}");
     let page = format!("/v/{key}/{first}/bonds/");
+    let code = format!(
+        "<iframe src=\"http://media.test/embed/{key}\" style=\"width:100%;aspect-ratio:16/9;border:0\" \
+         allow=\"autoplay *; fullscreen *\" allowfullscreen title=\"Bonds\"></iframe>"
+    );
+    assert_eq!(install.page("/r/finance/bonds/").await.1["share"]["embed"], json!(code));
     assert_eq!(install.read(&link).await.status, StatusCode::OK);
     finance.set("private").await;
     install.requires_no_video(&key, first).await;
@@ -575,7 +636,9 @@ async fn a_key_stays_and_opens_only_a_published_video_of_a_public_project() {
     install.gives_site(&finance.project, &second, true).await;
     assert_eq!(finance.key("bonds").await, key);
     let answer = install.read(&link).await;
-    assert!(answer.body.contains(&format!("/v/{key}/{}/bonds/", &second[..8])), "{answer:?}");
+    let site = format!("/v/{key}/{}/", &second[..8]);
+    assert!(answer.body.contains(&format!("{site}bonds/")), "{answer:?}");
+    assert!(install.media(&format!("/embed/{key}")).await.body.contains(&site));
     for path in ["bonds/", "aula-mix/a1-sound"] {
         assert_eq!(install.media(&format!("/v/{key}/{first}/{path}")).await.status, StatusCode::OK);
     }
@@ -661,12 +724,10 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
 
     // A person who is signed in sees the pages of today, with the link to share.
     let (component, props) = install.page(project).await;
-    let share =
-        json!({ "link": "http://app.test/projects/finance", "visibility": "public-listed" });
+    let share = json!({ "link": "http://app.test/projects/finance", "embed": null, "visibility": "public-listed" });
     assert_eq!((&*component, &props["project"]["share"]), ("Project", &share));
     let (component, props) = install.page(playlist).await;
-    let share =
-        json!({ "link": format!("http://app.test{playlist}"), "visibility": "public-listed" });
+    let share = json!({ "link": format!("http://app.test{playlist}"), "embed": null, "visibility": "public-listed" });
     assert_eq!((&*component, &props["share"]), ("Playlist", &share));
 
     // An old address goes to the main one.
