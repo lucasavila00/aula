@@ -2,13 +2,11 @@
 //! the links.
 
 use aula_cloud_contract::{
-    Base, BeforeAfter, ChangeSpan, ChangeState, Changes, ChapterChange, HeadChange,
-    ParagraphChange, VideoChange,
+    Base, BeforeAfter, Changes, ChapterChange, HeadChange, ParagraphChange, VideoChange,
 };
-use aula_contract::SnapshotChapter;
+use aula_contract::{ChangeState, SnapshotChapter};
 use aula_git_server::{CommitId, Version};
-use serde::Deserialize;
-use serde::de::IgnoredAny;
+use aula_site::snapshot::{SnapshotDiff, VideoDiff, diff_snapshots};
 
 use super::view::{Project, reading, video_at};
 use crate::answer::Failure;
@@ -16,43 +14,6 @@ use crate::projects::ProjectId;
 use crate::records::current;
 use crate::server::Server;
 use crate::stored::{End, Said};
-
-/// The output of `aula diff`.
-#[derive(Deserialize)]
-struct Diff {
-    /// The versions of aula, when they differ.
-    aula: Option<IgnoredAny>,
-    videos: Vec<DiffVideo>,
-}
-
-#[derive(Deserialize)]
-struct DiffVideo {
-    id: String,
-    state: ChangeState,
-    #[serde(default)]
-    whole: bool,
-    head: Option<ChangeState>,
-    #[serde(default)]
-    chapters: Vec<DiffChapter>,
-}
-
-#[derive(Deserialize)]
-struct DiffChapter {
-    id: String,
-    state: ChangeState,
-    #[serde(default)]
-    narration: bool,
-    #[serde(default)]
-    picture: bool,
-    #[serde(default)]
-    paragraphs: Vec<DiffParagraph>,
-}
-
-#[derive(Deserialize)]
-struct DiffParagraph {
-    state: ChangeState,
-    text: Vec<ChangeSpan>,
-}
 
 impl Server {
     /// What the build of `commit` changes from `base`. `None` when the build of one of the two did
@@ -76,14 +37,8 @@ impl Server {
                 before => before,
             },
         };
-        let base_text =
-            before.as_ref().map(|before| serde_json::to_string(&before.snapshot)).transpose()?;
-        let diff = aula_site::snapshot::diff_snapshots(
-            base_text.as_deref(),
-            &serde_json::to_string(&head.snapshot)?,
-        )
-        .map_err(|error| std::io::Error::other(error.to_string()))?;
-        let Diff { aula, videos } = serde_json::from_str(&diff)?;
+        let SnapshotDiff { aula, videos } =
+            diff_snapshots(before.as_ref().map(|before| &before.snapshot), &head.snapshot);
         let videos = videos.into_iter().map(|video| {
             let commit = if video.state == ChangeState::Removed { base } else { Some(commit) };
             let link = self.video_link(&project.address, commit, &video.id);
@@ -141,7 +96,7 @@ pub fn commit_of(base: &Base) -> Option<&str> {
 }
 
 fn video_change(
-    video: DiffVideo,
+    video: VideoDiff,
     base: Option<&Said>,
     head: &Said,
     link: String,
@@ -198,7 +153,7 @@ fn video_change(
         whole: video.whole,
         seconds: shown.map(|shown| shown.starts().end),
         head: HeadChange {
-            changed: video.head == Some(ChangeState::Changed),
+            changed: video.head,
             sides: BeforeAfter {
                 before: before.map(|of| of.video.head.clone()),
                 after: after.map(|of| of.video.head.clone()),

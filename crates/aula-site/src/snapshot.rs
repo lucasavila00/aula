@@ -2,20 +2,78 @@
 //! snapshot to a head snapshot, for each video and chapter, with the narration of each chapter as
 //! paragraphs and the changed words. The engine (`diff-snapshots`) and aula-cloud both give it.
 
-use aula_contract::{Snapshot, SnapshotChapter, SnapshotItem, SnapshotVideo};
+use aula_contract::{
+    ChangeSpan, ChangeState, ItemKind, Snapshot, SnapshotChapter, SnapshotItem, SnapshotVideo,
+    SpanChange,
+};
 use aula_diagnostic::Diagnostic;
-use serde_json::{Value, json};
+use serde::Serialize;
+
+/// What changed from a base snapshot to a head snapshot. `aula diff` prints it as JSON.
+#[derive(Debug, Serialize)]
+pub struct SnapshotDiff {
+    /// The versions of aula. `null`: the two snapshots have the same version, or there is no base.
+    pub aula: Option<VersionDiff>,
+    /// Each video of the head in its order, then the removed videos.
+    pub videos: Vec<VideoDiff>,
+}
+
+/// The versions of aula of two snapshots.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct VersionDiff {
+    /// The version of the base.
+    pub from: String,
+    /// The version of the head.
+    pub to: String,
+}
+
+/// What changed in a video.
+#[derive(Debug, Serialize)]
+pub struct VideoDiff {
+    /// Its id.
+    pub id: String,
+    /// What the change does to it.
+    pub state: ChangeState,
+    /// Its title card, its thumbnail or its settings changed. A new or a removed video has `false`.
+    pub head: bool,
+    /// It changed, and none of its chapters is the same.
+    pub whole: bool,
+    /// Each chapter of the head in its order, then the removed chapters.
+    pub chapters: Vec<ChapterDiff>,
+}
+
+/// What changed in a chapter.
+#[derive(Debug, Serialize)]
+pub struct ChapterDiff {
+    /// Its id.
+    pub id: String,
+    /// What the change does to it.
+    pub state: ChangeState,
+    /// Its length in seconds. `null`: the length is not known.
+    pub seconds: Option<f64>,
+    /// Its narration changed. A new or a removed chapter has `false`.
+    pub narration: bool,
+    /// Its picture changed. A new or a removed chapter has `false`.
+    pub picture: bool,
+    /// Its narration. An unchanged chapter has none.
+    pub paragraphs: Vec<ParagraphDiff>,
+}
+
+/// One paragraph of the narration of a chapter in a diff.
+#[derive(Debug, Serialize)]
+pub struct ParagraphDiff {
+    /// What the change does to it.
+    pub state: ChangeState,
+    /// Its time in the chapter, in seconds. `null`: the time is not known.
+    pub seconds: Option<f64>,
+    /// Its words.
+    pub text: Vec<ChangeSpan>,
+}
 
 /// One paragraph of narration: the `say` items between two `paragraph` items, joined.
 struct Paragraph {
     seconds: Option<f64>,
     text: String,
-}
-
-/// One span of a paragraph: the same words, or the words that one side has.
-struct Span {
-    text: String,
-    change: Option<&'static str>,
 }
 
 /// The error of a snapshot with `message`.
@@ -26,7 +84,7 @@ fn snapshot_error(message: String) -> Diagnostic {
 }
 
 /// The snapshot `text` of the side `side` ("base" or "head").
-fn parse_snapshot(text: &str, side: &str) -> Result<Snapshot, Diagnostic> {
+pub fn parse_snapshot(text: &str, side: &str) -> Result<Snapshot, Diagnostic> {
     serde_json::from_str(text)
         .map_err(|error| snapshot_error(format!("the {side} snapshot is wrong: {error}")))
 }
@@ -44,12 +102,12 @@ fn paragraphs_of(items: &[SnapshotItem]) -> Vec<Paragraph> {
         }
     };
     for item in items {
-        match item.kind.as_str() {
-            "paragraph" => {
+        match item.kind {
+            ItemKind::Paragraph => {
                 flush(&mut current, &mut paragraphs);
                 current = Some(Paragraph { seconds: item.seconds, text: String::new() });
             }
-            "say" => {
+            ItemKind::Say => {
                 let paragraph =
                     current.get_or_insert(Paragraph { seconds: item.seconds, text: String::new() });
                 if paragraph.seconds.is_none() {
@@ -60,7 +118,7 @@ fn paragraphs_of(items: &[SnapshotItem]) -> Vec<Paragraph> {
                 }
                 paragraph.text.push_str(item.text.trim());
             }
-            _ => {}
+            ItemKind::Show | ItemKind::Open | ItemKind::Embed => {}
         }
     }
     flush(&mut current, &mut paragraphs);
@@ -139,7 +197,7 @@ fn words_of(text: &str) -> Vec<&str> {
 }
 
 /// Join neighbour spans that have the same change.
-fn push_span(spans: &mut Vec<Span>, text: &str, change: Option<&'static str>) {
+fn push_span(spans: &mut Vec<ChangeSpan>, text: &str, change: Option<SpanChange>) {
     if text.is_empty() {
         return;
     }
@@ -149,11 +207,11 @@ fn push_span(spans: &mut Vec<Span>, text: &str, change: Option<&'static str>) {
         last.text.push_str(text);
         return;
     }
-    spans.push(Span { text: text.to_string(), change });
+    spans.push(ChangeSpan { text: text.to_string(), change });
 }
 
 /// The spans of `before` and `after`: a longest common subsequence of words.
-fn word_spans(before: &str, after: &str) -> Vec<Span> {
+fn word_spans(before: &str, after: &str) -> Vec<ChangeSpan> {
     let old = words_of(before);
     let new = words_of(after);
     let diff = similar::TextDiff::from_slices(&old, &new);
@@ -161,69 +219,39 @@ fn word_spans(before: &str, after: &str) -> Vec<Span> {
     for change in diff.iter_all_changes() {
         match change.tag() {
             similar::ChangeTag::Equal => push_span(&mut spans, change.value(), None),
-            similar::ChangeTag::Delete => push_span(&mut spans, change.value(), Some("removed")),
-            similar::ChangeTag::Insert => push_span(&mut spans, change.value(), Some("added")),
+            similar::ChangeTag::Delete => {
+                push_span(&mut spans, change.value(), Some(SpanChange::Removed))
+            }
+            similar::ChangeTag::Insert => {
+                push_span(&mut spans, change.value(), Some(SpanChange::Added))
+            }
         }
     }
     spans
 }
 
-/// The JSON of `spans`.
-fn spans_json(spans: &[Span]) -> Value {
-    Value::Array(
-        spans
-            .iter()
-            .map(|span| match span.change {
-                Some(change) => json!({ "text": span.text, "change": change }),
-                None => json!({ "text": span.text }),
-            })
-            .collect(),
-    )
+/// The words of a paragraph that one side has, or that the two sides have (`None`).
+fn plain_spans(text: &str, change: Option<SpanChange>) -> Vec<ChangeSpan> {
+    let mut spans = Vec::new();
+    push_span(&mut spans, text, change);
+    spans
 }
 
-/// The JSON of one paragraph with `state`, `seconds` and `text`.
-fn paragraph_json(state: &str, seconds: Option<f64>, spans: &[Span]) -> Value {
-    json!({ "state": state, "seconds": seconds, "text": spans_json(spans) })
-}
-
-/// The unmarked spans of `text`.
-fn plain_spans(text: &str) -> Vec<Span> {
-    if text.is_empty() { Vec::new() } else { vec![Span { text: text.to_string(), change: None }] }
-}
-
-/// The spans of a removed paragraph: every word is removed.
-fn removed_spans(text: &str) -> Vec<Span> {
-    if text.is_empty() {
-        Vec::new()
-    } else {
-        vec![Span { text: text.to_string(), change: Some("removed") }]
-    }
+/// One paragraph that has one state for all its words.
+fn whole_paragraph(paragraph: &Paragraph, state: ChangeState) -> ParagraphDiff {
+    let change = (state == ChangeState::Removed).then_some(SpanChange::Removed);
+    let text = plain_spans(&paragraph.text, change);
+    ParagraphDiff { state, seconds: paragraph.seconds, text }
 }
 
 /// The paragraphs of a chapter that is new, removed, or whose narration did not change.
-fn whole_paragraphs(paragraphs: &[Paragraph], state: &str) -> Value {
-    Value::Array(
-        paragraphs
-            .iter()
-            .map(|paragraph| {
-                let spans = if state == "removed" {
-                    removed_spans(&paragraph.text)
-                } else {
-                    plain_spans(&paragraph.text)
-                };
-                paragraph_json(
-                    if state == "same" { "same" } else { state },
-                    paragraph.seconds,
-                    &spans,
-                )
-            })
-            .collect(),
-    )
+fn whole_paragraphs(paragraphs: &[Paragraph], state: ChangeState) -> Vec<ParagraphDiff> {
+    paragraphs.iter().map(|paragraph| whole_paragraph(paragraph, state)).collect()
 }
 
 /// The paragraphs of a changed narration: the same, the changed words, a new paragraph or a
 /// removed paragraph.
-fn changed_paragraphs(before: &[Paragraph], after: &[Paragraph]) -> Value {
+fn changed_paragraphs(before: &[Paragraph], after: &[Paragraph]) -> Vec<ParagraphDiff> {
     let old: Vec<&str> = before.iter().map(|paragraph| paragraph.text.as_str()).collect();
     let new: Vec<&str> = after.iter().map(|paragraph| paragraph.text.as_str()).collect();
     let diff = similar::TextDiff::from_slices(&old, &new);
@@ -256,43 +284,22 @@ fn changed_paragraphs(before: &[Paragraph], after: &[Paragraph]) -> Value {
         {
             let old = &before[old_at];
             let new = &after[rows[at + 1].2];
-            paragraphs.push(paragraph_json(
-                "changed",
-                new.seconds.or(old.seconds),
-                &word_spans(&old.text, &new.text),
-            ));
+            paragraphs.push(ParagraphDiff {
+                state: ChangeState::Changed,
+                seconds: new.seconds.or(old.seconds),
+                text: word_spans(&old.text, &new.text),
+            });
             at += 2;
             continue;
         }
-        match tag {
-            similar::ChangeTag::Equal => {
-                let paragraph = &after[new_at];
-                paragraphs.push(paragraph_json(
-                    "same",
-                    paragraph.seconds,
-                    &plain_spans(&paragraph.text),
-                ));
-            }
-            similar::ChangeTag::Delete => {
-                let paragraph = &before[old_at];
-                paragraphs.push(paragraph_json(
-                    "removed",
-                    paragraph.seconds,
-                    &removed_spans(&paragraph.text),
-                ));
-            }
-            similar::ChangeTag::Insert => {
-                let paragraph = &after[new_at];
-                paragraphs.push(paragraph_json(
-                    "new",
-                    paragraph.seconds,
-                    &plain_spans(&paragraph.text),
-                ));
-            }
-        }
+        paragraphs.push(match tag {
+            similar::ChangeTag::Equal => whole_paragraph(&after[new_at], ChangeState::Same),
+            similar::ChangeTag::Delete => whole_paragraph(&before[old_at], ChangeState::Removed),
+            similar::ChangeTag::Insert => whole_paragraph(&after[new_at], ChangeState::New),
+        });
         at += 1;
     }
-    Value::Array(paragraphs)
+    paragraphs
 }
 
 /// True when the narration of `before` and `after` differs.
@@ -305,41 +312,45 @@ fn narration_changed(before: &[SnapshotItem], after: &[SnapshotItem]) -> bool {
 }
 
 /// One chapter that is in the head snapshot only, or in the base snapshot only.
-fn whole_chapter(chapter: &SnapshotChapter, state: &str) -> Value {
-    json!({
-        "id": chapter.id,
-        "state": state,
-        "seconds": chapter.seconds,
-        "paragraphs": whole_paragraphs(&paragraphs_of(&chapter.items), state),
-    })
+fn whole_chapter(chapter: &SnapshotChapter, state: ChangeState) -> ChapterDiff {
+    ChapterDiff {
+        id: chapter.id.clone(),
+        state,
+        seconds: chapter.seconds,
+        narration: false,
+        picture: false,
+        paragraphs: whole_paragraphs(&paragraphs_of(&chapter.items), state),
+    }
 }
 
 /// One chapter of the diff of `base` to `head`, when the version of aula is `version_changed`.
-fn chapter_diff(base: &SnapshotChapter, head: &SnapshotChapter, version_changed: bool) -> Value {
+fn chapter_diff(
+    base: &SnapshotChapter,
+    head: &SnapshotChapter,
+    version_changed: bool,
+) -> ChapterDiff {
     let changed = version_changed || base.fingerprint != head.fingerprint;
-    if !changed {
-        return json!({"id": head.id, "state": "same"});
-    }
-    let narration = narration_changed(&base.items, &head.items);
-    let picture = base.picture != head.picture;
+    let narration = changed && narration_changed(&base.items, &head.items);
     let paragraphs = if narration {
         changed_paragraphs(&paragraphs_of(&base.items), &paragraphs_of(&head.items))
+    } else if changed {
+        whole_paragraphs(&paragraphs_of(&head.items), ChangeState::Same)
     } else {
-        whole_paragraphs(&paragraphs_of(&head.items), "same")
+        Vec::new()
     };
-    json!({
-        "id": head.id,
-        "state": "changed",
-        "seconds": head.seconds,
-        "narration": narration,
-        "picture": picture,
-        "paragraphs": paragraphs,
-    })
+    ChapterDiff {
+        id: head.id.clone(),
+        state: if changed { ChangeState::Changed } else { ChangeState::Same },
+        seconds: head.seconds,
+        narration,
+        picture: changed && base.picture != head.picture,
+        paragraphs,
+    }
 }
 
-/// One video that is in both snapshots: its state, head, whole and chapters.
-fn video_diff(base: &SnapshotVideo, head: &SnapshotVideo, version_changed: bool) -> Value {
-    let head_state = if base.head == head.head { "same" } else { "changed" };
+/// One video that is in both snapshots.
+fn video_diff(base: &SnapshotVideo, head: &SnapshotVideo, version_changed: bool) -> VideoDiff {
+    let head_changed = base.head != head.head;
     let mut chapters = Vec::new();
     let mut seen = vec![false; base.chapters.len()];
     let mut all_same = base.chapters.len() == head.chapters.len();
@@ -358,7 +369,7 @@ fn video_diff(base: &SnapshotVideo, head: &SnapshotVideo, version_changed: bool)
             chapters.push(chapter_diff(old, chapter, version_changed));
         } else {
             all_same = false;
-            chapters.push(whole_chapter(chapter, "new"));
+            chapters.push(whole_chapter(chapter, ChangeState::New));
         }
         if base.chapters.get(index).is_none_or(|old| old.id != chapter.id) {
             all_same = false;
@@ -367,60 +378,57 @@ fn video_diff(base: &SnapshotVideo, head: &SnapshotVideo, version_changed: bool)
     for (index, chapter) in base.chapters.iter().enumerate() {
         if !seen[index] {
             all_same = false;
-            chapters.push(whole_chapter(chapter, "removed"));
+            chapters.push(whole_chapter(chapter, ChangeState::Removed));
         }
     }
-    let same = !version_changed && head_state == "same" && all_same;
-    let state = if same { "same" } else { "changed" };
-    let mut video =
-        json!({"id": head.id, "state": state, "head": head_state, "chapters": chapters});
-    if state == "changed" {
-        video["whole"] = Value::Bool(version_changed || !has_same);
+    let same = !version_changed && !head_changed && all_same;
+    VideoDiff {
+        id: head.id.clone(),
+        state: if same { ChangeState::Same } else { ChangeState::Changed },
+        head: head_changed,
+        whole: !same && (version_changed || !has_same),
+        chapters,
     }
-    video
 }
 
 /// One video that is new or removed: its chapters in the same shape as a changed video.
-fn whole_video(video: &SnapshotVideo, state: &str) -> Value {
-    json!({
-        "id": video.id,
-        "state": state,
-        "chapters": video.chapters.iter().map(|chapter| whole_chapter(chapter, state)).collect::<Vec<_>>(),
-    })
+fn whole_video(video: &SnapshotVideo, state: ChangeState) -> VideoDiff {
+    VideoDiff {
+        id: video.id.clone(),
+        state,
+        head: false,
+        whole: false,
+        chapters: video.chapters.iter().map(|chapter| whole_chapter(chapter, state)).collect(),
+    }
 }
 
-/// `aula diff`: the JSON text of the diff of the snapshots `base` (when given) and `head`.
-pub fn diff_snapshots(base: Option<&str>, head: &str) -> Result<String, Diagnostic> {
-    let base = base.map(|text| parse_snapshot(text, "base")).transpose()?;
-    let head = parse_snapshot(head, "head")?;
-    let version_changed = base.as_ref().is_some_and(|base| base.aula != head.aula);
+/// The diff of the snapshots `base` (when given) and `head`.
+#[must_use]
+pub fn diff_snapshots(base: Option<&Snapshot>, head: &Snapshot) -> SnapshotDiff {
+    let aula = base
+        .filter(|base| base.aula != head.aula)
+        .map(|base| VersionDiff { from: base.aula.clone(), to: head.aula.clone() });
+    let version_changed = aula.is_some();
     let mut videos = Vec::new();
-    let mut seen = vec![false; base.as_ref().map_or(0, |base| base.videos.len())];
+    let mut seen = vec![false; base.map_or(0, |base| base.videos.len())];
     for video in &head.videos {
-        let old =
-            base.as_ref().and_then(|base| base.videos.iter().position(|old| old.id == video.id));
-        match (base.as_ref(), old) {
+        let old = base.and_then(|base| base.videos.iter().position(|old| old.id == video.id));
+        match (base, old) {
             (Some(base), Some(index)) => {
                 seen[index] = true;
                 videos.push(video_diff(&base.videos[index], video, version_changed));
             }
-            _ => videos.push(whole_video(video, "new")),
+            _ => videos.push(whole_video(video, ChangeState::New)),
         }
     }
-    if let Some(base) = &base {
+    if let Some(base) = base {
         for (index, video) in base.videos.iter().enumerate() {
             if !seen[index] {
-                videos.push(whole_video(video, "removed"));
+                videos.push(whole_video(video, ChangeState::Removed));
             }
         }
     }
-    let aula = if version_changed {
-        let base = base.as_ref().map(|base| base.aula.as_str()).unwrap_or("");
-        json!({"from": base, "to": head.aula})
-    } else {
-        Value::Null
-    };
-    Ok(format!("{:#}\n", json!({"aula": aula, "videos": videos})))
+    SnapshotDiff { aula, videos }
 }
 
 #[cfg(test)]
@@ -468,10 +476,11 @@ mod tests {
         serde_json::json!({"aula": aula, "videos": videos}).to_string()
     }
 
-    /// `diff_snapshots` parsed as JSON.
+    /// The JSON of `diff_snapshots`.
     fn diff_of(base: Option<&str>, head: &str) -> serde_json::Value {
-        let text = diff_snapshots(base, head).expect("the diff is JSON");
-        serde_json::from_str(&text).expect("the diff parses")
+        let base = base.map(|text| parse_snapshot(text, "base").expect("a snapshot"));
+        let head = parse_snapshot(head, "head").expect("a snapshot");
+        serde_json::to_value(diff_snapshots(base.as_ref(), &head)).expect("the diff is JSON")
     }
 
     /// One item line of the snapshot, with a `say`.
@@ -527,9 +536,10 @@ mod tests {
         assert_eq!(video["id"], "v");
         assert_eq!(video["state"], "changed");
         assert_eq!(video["whole"], false);
-        assert_eq!(video["head"], "same");
+        assert_eq!(video["head"], false);
         let chapters = video["chapters"].as_array().expect("chapters");
-        assert_eq!(chapters[0], serde_json::json!({"id": "same", "state": "same"}));
+        assert_eq!(chapters[0]["state"], "same");
+        assert_eq!(chapters[0]["paragraphs"], serde_json::json!([]));
         assert_eq!(chapters[1]["id"], "changed");
         assert_eq!(chapters[1]["state"], "changed");
         assert_eq!(chapters[1]["narration"], true);
@@ -752,33 +762,28 @@ mod tests {
         );
         let diff = diff_of(Some(&base), &head);
         let videos = diff["videos"].as_array().expect("videos");
-        assert_eq!(
-            videos[0],
-            serde_json::json!({
-                "id": "untouched",
-                "state": "same",
-                "head": "same",
-                "chapters": [{"id": "a", "state": "same"}],
-            })
-        );
+        assert_eq!(videos[0]["state"], "same");
+        assert_eq!(videos[0]["head"], false);
+        assert_eq!(videos[0]["whole"], false);
+        assert_eq!(videos[0]["chapters"][0]["state"], "same");
         let head_change = &videos[1];
         assert_eq!(head_change["state"], "changed");
-        assert_eq!(head_change["head"], "changed");
+        assert_eq!(head_change["head"], true);
         assert_eq!(head_change["whole"], false);
         let changed = &videos[2];
         assert_eq!(changed["state"], "changed");
-        assert_eq!(changed["head"], "same");
+        assert_eq!(changed["head"], false);
         assert_eq!(changed["whole"], false);
-        assert_eq!(changed["chapters"][0], serde_json::json!({"id": "a", "state": "same"}));
+        assert_eq!(changed["chapters"][0]["state"], "same");
         assert_eq!(changed["chapters"][1]["id"], "b");
         assert_eq!(changed["chapters"][1]["narration"], true);
         let whole = &videos[3];
         assert_eq!(whole["state"], "changed");
-        assert_eq!(whole["head"], "same");
+        assert_eq!(whole["head"], false);
         assert_eq!(whole["whole"], true);
         let order = &videos[4];
         assert_eq!(order["state"], "changed");
-        assert_eq!(order["head"], "same");
+        assert_eq!(order["head"], false);
         assert_eq!(order["whole"], false);
         assert_eq!(videos[5]["id"], "new");
         assert_eq!(videos[5]["state"], "new");
@@ -816,7 +821,7 @@ mod tests {
         assert_eq!(diff["aula"], serde_json::json!({"from": "0.38.0", "to": "0.39.0"}));
         let video = &diff["videos"][0];
         assert_eq!(video["state"], "changed");
-        assert_eq!(video["head"], "same");
+        assert_eq!(video["head"], false);
         assert_eq!(video["whole"], true);
         assert_eq!(video["chapters"][0]["id"], "a");
         assert_eq!(video["chapters"][0]["state"], "changed");
@@ -880,7 +885,6 @@ mod tests {
 
     #[test]
     fn a_malformed_snapshot_is_a_wrong_argument() {
-        let good = snap_text("0.38.0", vec![]);
         let bad_json = "{";
         let no_videos = r#"{"aula":"0.38.0"}"#;
         let no_aula = r#"{"videos":[]}"#;
@@ -888,13 +892,11 @@ mod tests {
             r#"{"aula":"0.38.0","videos":[{"id":"v","title":"T","head":4,"chapters":[]}]}"#;
         let bad_chapter = r#"{"aula":"0.38.0","videos":[{"id":"v","title":"T","head":"h","chapters":[{"id":"a","heading":"H","fingerprint":"f","picture":"p","items":[{"kind":"say","text":"A.","seconds":"x"}]}]}]}"#;
         for text in [bad_json, no_videos, no_aula, bad_video, bad_chapter] {
-            let error = diff_snapshots(Some(&good), text).expect_err("a bad snapshot fails");
+            let error = parse_snapshot(text, "head").expect_err("a bad snapshot fails");
             assert_eq!(error.code.as_deref(), Some("wrong-argument"));
             assert!(
                 error.hint.as_deref().is_some_and(|hint| hint.contains("aula check --snapshot"))
             );
         }
-        let error = diff_snapshots(Some(bad_json), &good).expect_err("a bad base fails");
-        assert_eq!(error.code.as_deref(), Some("wrong-argument"));
     }
 }

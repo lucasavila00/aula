@@ -124,7 +124,7 @@ test(
               false,
             ],
           ],
-          "head": "same",
+          "head": false,
         },
       ]
     `);
@@ -144,7 +144,7 @@ test(
               true,
             ],
           ],
-          "head": "changed",
+          "head": true,
         },
       ]
     `);

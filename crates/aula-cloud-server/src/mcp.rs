@@ -9,10 +9,9 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildState, BuildStep, BuildWarnings, ChangeState, Comment, DraftThreads, ProjectComments,
-    WarningCount,
+    BuildState, BuildStep, BuildWarnings, Comment, DraftThreads, ProjectComments, WarningCount,
 };
-use aula_contract::Finding;
+use aula_contract::{ChangeState, Finding};
 use aula_git_server::{CommitId, DraftState, Version};
 use aula_site::catalog;
 use axum::http::request::Parts;

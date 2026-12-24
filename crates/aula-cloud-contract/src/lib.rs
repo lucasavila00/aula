@@ -28,7 +28,7 @@
 
 use std::collections::BTreeMap;
 
-use aula_contract::LiteStart;
+use aula_contract::{ChangeSpan, ChangeState, LiteStart};
 use aula_inertia::{Action, ActionHandler, App, Inertia, PageHandler, Props};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -643,19 +643,6 @@ data! {
     pub enum DraftState { Open, Published, Closed }
 
     // What a commit changes.
-    /// What a change does to a video, a chapter or a paragraph.
-    #[derive(Copy, Deserialize, PartialEq)]
-    pub enum ChangeState { Same, Changed, New, Removed }
-    /// One span of a paragraph: the same words, or the words that one side has.
-    #[derive(Deserialize)]
-    pub struct ChangeSpan {
-        pub text: String,
-        #[ts(optional = nullable)]
-        pub change: Option<SpanChange>,
-    }
-    /// The side that has the words of a span: `added` is the new one.
-    #[derive(Deserialize)]
-    pub enum SpanChange { Added, Removed }
     /// One paragraph of narration in a change.
     pub struct ParagraphChange {
         pub state: ChangeState,
