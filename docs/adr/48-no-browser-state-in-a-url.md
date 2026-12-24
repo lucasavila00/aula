@@ -12,19 +12,20 @@ This is for the web app of aula-cloud and for the player.
 | The text of a search, a filter of its results | The query |
 | The open tab | The browser |
 | The position in a list | The browser |
-| The time where a link starts a video | The query: `?t=<seconds>`, the only exception |
+| The sentence where a link starts a video | The query: `?at=<chapter>.<number>`, the only exception |
 | The time of the video that plays | The browser |
 | The open slide, the Markdown view and the chapter of an article | The browser |
 
-### The only exception: `?t=`
+### The only exception: `?at=`
 
-A link to a video can have the second where the video starts, for example `?t=250.6`. It is a time of [the link clock](57-a-link-has-the-time-of-the-default-voice.md).
+A link to a video can have the sentence where the video starts, for example `?at=loans.2`: the second sentence of the chapter `loans`. [It is not a time](57-a-link-has-a-sentence-not-a-time.md).
 
-- The page reads `t` one time, when it opens.
-- Nothing writes `t` while the page is open: not the video that plays, and not a person who moves in it.
-- The page of a video has no link with `t` to the same video. Its comments move the player with a message.
+- It is an internal parameter, for the navigation from one page of the app to another. It is not for a person to share, because the place is exact for one build only.
+- The page reads `at` one time, when it opens, and removes it from the address bar at once. This makes no request to the server.
+- Nothing writes `at` again: not the video that plays, and not a person who moves in it.
+- The page of a video has no link with `at` to the same video. Its comments move the player with a message.
 
-So `t` never loads the player again. No other state goes in a URL.
+So `at` never loads the player again. No other state goes in a URL.
 
 ### The parameters of a protocol
 
@@ -37,5 +38,5 @@ The parameters of a protocol, for example OAuth, git and the grant of a video, a
 
 ## Consequences
 
-- A load of the page shows its first tab, the start of its list, the start of its video (or the time in `?t=`), its first slide and the top of its article.
+- A load of the page shows its first tab, the start of its list, the start of its video (or the sentence in `?at=`, when a link of the app opens it), its first slide and the top of its article.
 - A link cannot open a tab, a slide or a chapter. When people need a link to something, it is a page, with its own path.

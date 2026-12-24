@@ -470,7 +470,7 @@ Examples:
 | Lite player | An opaque origin | The card        | `*`. The chat gives the card its origin, and the player cannot know it. The message has no secret. |
 | The web app | The app origin   | The full player | The origin of the URL of the frame, never `*`.                                                     |
 
-A message has the sentence and no time: the time of a sentence depends on the narrator and the pauses of the viewer. The page shows the time of the sentence from the metadata of the build ([ADR 57](../adr/57-a-link-has-the-time-of-the-default-voice.md)).
+A message has the sentence and no time: the time of a sentence depends on the narrator and the pauses of the viewer. The page shows the time of the sentence from the metadata of the build ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
 
 No sender waits for an answer. For a missing file, the player shows its error by itself.
 
