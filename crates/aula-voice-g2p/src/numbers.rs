@@ -1,7 +1,6 @@
 //! English number words. The output is the same as num2words 0.5.14 (`lang="en"`) gives for
-//! `num2words(int(s))`, `num2words(int(s), to="ordinal")`,
-//! `num2words(int(s), to="year")` and `num2words(float(s))`. `None` where num2words raises (a
-//! value of 10^306 or more, or a float that Python cannot convert).
+//! `num2words(int(s))`, `num2words(int(s), to="ordinal")` and
+//! `num2words(int(s), to="year")`. `None` where num2words raises (a value of 10^306 or more).
 //!
 //! The rules (written for this crate from num2words' documented output, not from its code):
 //!
@@ -9,13 +8,6 @@
 //! - Larger: the leading part and its scale word (hundred, thousand, million ... centillion,
 //!   10^303), then the rest: after " and " when the rest is below 100, else after ", "
 //!   ("one thousand, two hundred and three").
-//! - A float that is a whole number is read in Python float arithmetic: its parts come from
-//!   `divmod` by the float nearest to each scale, so a huge float can read differently from
-//!   the exact integer.
-//! - Another float: the whole part, "point", and one word per digit. The number of digits is the
-//!   number of decimals of Python's `repr` of the float.
-
-use std::cmp::Ordering;
 
 const LOW: [&str; 21] = [
     "zero",
@@ -193,207 +185,6 @@ pub fn year(digits: &str) -> Option<String> {
     Some(format!("{} {low}", below_thousand(high)))
 }
 
-/// The exact decimal digits of a finite, whole, non-negative float.
-fn float_digits(f: f64) -> String {
-    let bits = f.to_bits();
-    let exponent = ((bits >> 52) & 0x7ff) as i32;
-    let fraction = bits & ((1u64 << 52) - 1);
-    if exponent == 0 && fraction == 0 {
-        return "0".to_string();
-    }
-    let (mantissa, shift) =
-        if exponent == 0 { (fraction, -1074) } else { (fraction | (1u64 << 52), exponent - 1075) };
-    if shift <= 0 {
-        return (mantissa >> (-shift).min(63)).to_string();
-    }
-    // Base 10^9 limbs, the lowest first, doubled `shift` times.
-    const BASE: u64 = 1_000_000_000;
-    let mut limbs = vec![mantissa % BASE, (mantissa / BASE) % BASE, mantissa / BASE / BASE];
-    let mut left = shift;
-    while left > 0 {
-        let step = left.min(30);
-        let mut carry = 0u64;
-        for limb in &mut limbs {
-            let v = (*limb << step) + carry;
-            *limb = v % BASE;
-            carry = v / BASE;
-        }
-        while carry > 0 {
-            limbs.push(carry % BASE);
-            carry /= BASE;
-        }
-        left -= step;
-    }
-    while limbs.len() > 1 && limbs[limbs.len() - 1] == 0 {
-        limbs.pop();
-    }
-    let mut out = limbs[limbs.len() - 1].to_string();
-    for limb in limbs.iter().rev().skip(1) {
-        out.push_str(&format!("{limb:09}"));
-    }
-    out
-}
-
-/// The float nearest to 10^n (`None` past the largest float).
-fn pow10(n: usize) -> Option<f64> {
-    let f: f64 = format!("1e{n}").parse().ok()?;
-    f.is_finite().then_some(f)
-}
-
-/// A number as num2words carries it: a float, or the exact integer 10^n (a Python int).
-#[derive(Clone, Copy)]
-enum Num {
-    Float(f64),
-    Pow10(usize),
-}
-
-impl Num {
-    fn float(self) -> f64 {
-        match self {
-            Num::Float(f) => f,
-            Num::Pow10(n) => pow10(n).unwrap_or(f64::INFINITY),
-        }
-    }
-
-    /// The exact order of two numbers, as Python compares an int and a float.
-    fn cmp(self, other: Num) -> Ordering {
-        match (self, other) {
-            (Num::Float(a), Num::Float(b)) => a.partial_cmp(&b).unwrap_or(Ordering::Equal),
-            (Num::Pow10(a), Num::Pow10(b)) => a.cmp(&b),
-            (Num::Float(f), Num::Pow10(n)) => cmp_pow10(f, n),
-            (Num::Pow10(n), Num::Float(f)) => cmp_pow10(f, n).reverse(),
-        }
-    }
-}
-
-/// The exact order of a whole float and 10^n.
-fn cmp_pow10(f: f64, n: usize) -> Ordering {
-    let digits = float_digits(f);
-    if digits.len() != n + 1 {
-        return digits.len().cmp(&(n + 1));
-    }
-    let power = format!("1{}", "0".repeat(n));
-    digits.cmp(&power)
-}
-
-/// The scales of num2words, the largest first: 10^303 ... 10^6, 1000, 100, 90 ... 30, 20 ... 0.
-fn cards() -> Vec<(Num, String)> {
-    let mut out = Vec::new();
-    for group in (1..=MAX_GROUP).rev() {
-        let n = 3 * group;
-        let value = if n <= 22 { Num::Float(pow10(n).unwrap_or(0.0)) } else { Num::Pow10(n) };
-        out.push((value, scale(group)));
-    }
-    out.push((Num::Float(100.0), "hundred".to_string()));
-    for tens in (3..10).rev() {
-        out.push((Num::Float(f64::from(tens * 10)), TENS[tens as usize].to_string()));
-    }
-    for low in (0..=20).rev() {
-        out.push((Num::Float(f64::from(low)), LOW[low as usize].to_string()));
-    }
-    out
-}
-
-/// Python's `divmod` of two positive floats.
-fn py_divmod(x: f64, y: f64) -> (f64, f64) {
-    let rest = x % y;
-    let div = (x - rest) / y;
-    let div = if div != 0.0 {
-        let floor = div.floor();
-        if div - floor > 0.5 { floor + 1.0 } else { floor }
-    } else {
-        0.0
-    };
-    (div, rest)
-}
-
-/// Two parts joined, with their value.
-fn merge(left: (String, Num, bool), right: (String, Num, bool)) -> (String, Num, bool) {
-    let (ltext, lnum, lone) = left;
-    let (rtext, rnum, _) = right;
-    let hundred = Num::Float(100.0);
-    let sum = || Num::Float(lnum.float() + rnum.float());
-    if lnum.cmp(Num::Float(1.0)) == Ordering::Equal && rnum.cmp(hundred) == Ordering::Less {
-        return (rtext, rnum, false);
-    }
-    if hundred.cmp(lnum) == Ordering::Greater && lnum.cmp(rnum) == Ordering::Greater {
-        (format!("{ltext}-{rtext}"), sum(), false)
-    } else if lnum.cmp(hundred) != Ordering::Less && hundred.cmp(rnum) == Ordering::Greater {
-        (format!("{ltext} and {rtext}"), sum(), false)
-    } else if rnum.cmp(lnum) == Ordering::Greater {
-        // A Python int times a Python int stays exact: 1 * 10^n.
-        let product = if lone { rnum } else { Num::Float(lnum.float() * rnum.float()) };
-        (format!("{ltext} {rtext}"), product, false)
-    } else {
-        (format!("{ltext}, {rtext}"), sum(), false)
-    }
-}
-
-/// num2words' reading of a whole float, in float arithmetic. The flag is "the Python int 1".
-fn float_words(value: f64, cards: &[(Num, String)]) -> (String, Num, bool) {
-    let Some((elem, word)) =
-        cards.iter().find(|(elem, _)| elem.cmp(Num::Float(value)) != Ordering::Greater)
-    else {
-        return (LOW[0].to_string(), Num::Float(value), false);
-    };
-    let card = (word.clone(), *elem, false);
-    if value == 0.0 {
-        return merge((LOW[1].to_string(), Num::Float(1.0), true), card);
-    }
-    let (div, rest) = py_divmod(value, elem.float());
-    let left = if div == 1.0 {
-        (LOW[1].to_string(), Num::Float(1.0), true)
-    } else {
-        float_words(div, cards)
-    };
-    let head = merge(left, card);
-    if rest != 0.0 { merge(head, float_words(rest, cards)) } else { head }
-}
-
-/// The shortest decimal digits of a positive float and the place of its point: `0.0125` is
-/// ("125", -2): the value is 0.125 * 10^(-2+1)... that is, digits d1 d2 ... with d1 at 10^exp.
-fn shortest(f: f64) -> (String, i32) {
-    let text = format!("{f:e}");
-    let (mantissa, exp) = text.split_once('e').unwrap_or((&text, "0"));
-    (mantissa.replace('.', ""), exp.parse().unwrap_or(0))
-}
-
-/// `num2words(float(text))` for a text of ASCII digits with at most one `.`.
-pub fn float(text: &str) -> Option<String> {
-    let dots = text.bytes().filter(|&b| b == b'.').count();
-    let digits = text.bytes().filter(u8::is_ascii_digit).count();
-    if dots > 1 || digits == 0 || digits + dots != text.len() {
-        return None;
-    }
-    let value: f64 = text.parse().ok()?;
-    if !value.is_finite() {
-        return None;
-    }
-    if value.fract() == 0.0 {
-        if cmp_pow10(value, 3 * MAX_GROUP + 3) != Ordering::Less {
-            return None;
-        }
-        return Some(float_words(value, &cards()).0);
-    }
-    // Not whole, so below 2^52: the whole part is exact.
-    let whole = value.trunc();
-    let (shortest_digits, exp) = shortest(value);
-    let precision = (shortest_digits.len() as i32 - 1 - exp).max(0) as usize;
-    let mut post = (value - whole).abs() * pow10(precision)?;
-    let rounded = post.round_ties_even();
-    post = if (rounded - post).abs() < 0.01 { rounded } else { post.floor() };
-    let post = float_digits(post);
-    let post = format!("{}{post}", "0".repeat(precision.saturating_sub(post.len())));
-    let mut out = vec![group_words(&groups(&float_digits(whole)))];
-    if precision > 0 {
-        out.push("point".to_string());
-    }
-    for b in post.bytes().take(precision) {
-        out.push(LOW[usize::from(b - b'0')].to_string());
-    }
-    Some(out.join(" "))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -459,40 +250,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn floats() {
-        let cases = [
-            ("0.5", "zero point five"),
-            ("3.14", "three point one four"),
-            ("10.0", "ten"),
-            ("5.", "five"),
-            ("0.05", "zero point zero five"),
-            ("1.005", "one point zero zero five"),
-            ("2.675", "two point six seven five"),
-            ("1.10", "one point one"),
-            ("0.00001", "zero point zero zero zero zero one"),
-            // The float is 12345678901234567168.
-            (
-                "12345678901234567890.0",
-                "twelve quintillion, three hundred and forty-five quadrillion, six hundred and seventy-eight trillion, \
-                 nine hundred and one billion, two hundred and thirty-four million, five hundred and sixty-seven \
-                 thousand, one hundred and sixty-eight",
-            ),
-            // In float arithmetic: divmod by the float nearest to 10^27 leaves a remainder.
-            (
-                "123000000000000000000000000000.0",
-                "one hundred and twenty-three octillion, one trillion, three hundred and seventy-four billion, three \
-                 hundred and eighty-nine million, five hundred and thirty-four thousand, seven hundred and twenty",
-            ),
-            ("1000000000000000000000000000000.0", "one nonillion"),
-        ];
-        for (input, words) in cases {
-            assert_eq!(float(input).as_deref(), Some(words), "{input}");
-        }
-        assert!(float(&format!("{}.0", "9".repeat(309))).is_none());
-        assert!(float("1.2.3").is_none());
-    }
-
     /// The long parity run: `AULA_G2P_NUMBERS=cases.jsonl cargo test -p aula-voice-g2p -- --ignored`,
     /// with the cases of num2words 0.5.14 (one JSON object per line: `fn`, `input`, `output`).
     #[test]
@@ -510,8 +267,7 @@ mod tests {
             let got = match name {
                 "cardinal" => cardinal(input),
                 "ordinal" => ordinal(input),
-                "year" => year(input),
-                _ => float(input),
+                _ => year(input),
             };
             total += 1;
             if got.as_deref() != expected {

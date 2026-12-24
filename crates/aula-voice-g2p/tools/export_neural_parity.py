@@ -14,15 +14,13 @@ repository, model_file = map(Path, paths)
 sys.path.insert(0, str(repository / "src"))
 
 import torch  # noqa: E402
-from aula_voice.g2p import sentences as english  # noqa: E402
+from aula_voice.g2p.front import inputs  # noqa: E402
 from aula_voice.g2p.model import Codec, load_model, phonemes  # noqa: E402
-from aula_voice.g2p.read import cut  # noqa: E402
-from aula_voice.g2p.romance import sentences as romance  # noqa: E402
 
-clean, names = {
-    "en": (english.clean, ("technical_en.tsv", "hard_en.tsv", "corrections_en.tsv", "letters_en.tsv")),
-    "pt": (romance.clean, ("technical_pt-BR.tsv", "hard_pt-BR.tsv", "corrections_pt-BR.tsv", "letters_pt-BR.tsv", "numbers_pt-BR.tsv")),
-    "es": (romance.clean, ("technical_es-419.tsv", "hard_es-419.tsv", "corrections_es-419.tsv", "letters_es-419.tsv", "numbers_es-419.tsv")),
+names = {
+    "en": ("technical_en.tsv", "hard_en.tsv", "corrections_en.tsv", "letters_en.tsv"),
+    "pt": ("technical_pt-BR.tsv", "hard_pt-BR.tsv", "corrections_pt-BR.tsv", "letters_pt-BR.tsv", "numbers_pt-BR.tsv"),
+    "es": ("technical_es-419.tsv", "hard_es-419.tsv", "corrections_es-419.tsv", "letters_es-419.tsv", "numbers_es-419.tsv"),
 }[language]
 
 out = Path(__file__).parent.parent / "tests" / "data"
@@ -37,9 +35,10 @@ texts = [
 ]
 texts += (out / f"neural_{language}_texts.txt").read_text(encoding="utf-8").splitlines()
 rows = []
-for text in dict.fromkeys(texts):
-    # One sentence at a time, as the voice was trained (`g2p/read.py`).
-    answers = [phonemes(model, codec, sentence) for sentence in cut(clean(text))]
+texts = list(dict.fromkeys(texts))
+for text, sentences in zip(texts, inputs(texts, language), strict=True):
+    # One sentence at a time, as the voice was trained.
+    answers = [phonemes(model, codec, sentence) for sentence in sentences]
     said = " ".join(answer.ipa for answer in answers if answer.ipa)
     doubts = "|".join(f"{w.doubt} {w.text} {w.ipa}" for answer in answers for w in answer.words if w.doubt)
     rows.append(f"{text}\t{said}\t{doubts}\n")

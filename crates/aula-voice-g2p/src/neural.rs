@@ -25,7 +25,7 @@ use aula_kernels::transformer::{
 use aula_kernels::{Arena, decode_f16_le, decode_f32_le, pack, safetensors};
 use fancy_regex::Regex;
 
-use crate::spoken::{FINAL, Language, inline_form, is_number_sign, say_text};
+use crate::spoken::{FINAL, Language, inline_form, is_short_word, say_text};
 
 /// The output "nothing"; the input "a character that the model does not know".
 const BLANK: usize = 0;
@@ -114,7 +114,7 @@ fn sentences(text: &str) -> Vec<&str> {
         if c == ' '
             && FINAL.contains(before)
             && next.is_some_and(|n| !n.is_lowercase())
-            && !is_number_sign(&text[start..i], &text[i + 1..])
+            && !is_short_word(&text[start..i], &text[i + 1..])
         {
             out.push(&text[start..i]);
             start = i + 1;

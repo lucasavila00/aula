@@ -4,6 +4,12 @@
 
 use super::{Gender, Money, Rules, Unit};
 
+/// Feminine nouns whose plural does not show it.
+const FEMININE: &[&str] = &[
+    "vezes", "partes", "fases", "frases", "classes", "bases", "redes", "chaves", "noites",
+    "tardes", "leis", "luzes", "cores", "ordens", "vozes", "mãos", "mulheres", "séries",
+];
+
 /// The rules of Brazilian Portuguese.
 pub(crate) struct Portuguese;
 
@@ -93,6 +99,19 @@ const MONTHS: [&str; 12] = [
 
 impl Rules for Portuguese {
     const SYMBOLS: &'static [(&'static str, &'static str)] = &[
+        ("%", "por cento"),
+        ("&", "e"),
+        ("+", "mais"),
+        ("/", "barra"),
+        ("=", "igual a"),
+        ("×", "vezes"),
+        ("÷", "dividido por"),
+        ("−", "menos"),
+        ("¼", "um quarto"),
+        ("½", "meio"),
+        ("¾", "três quartos"),
+        ("⅓", "um terço"),
+        ("⅔", "dois terços"),
         ("!=", "diferente de"),
         ("#", "cerquilha"),
         ("->", "seta"),
@@ -108,6 +127,19 @@ impl Rules for Portuguese {
     ];
 
     const UNITS: &'static [Unit] = &[
+        unit("°", "grau", "graus", M, false),
+        unit("Gbps", "gigabit por segundo", "gigabits por segundo", M, false),
+        unit("Mbps", "megabit por segundo", "megabits por segundo", M, false),
+        unit("V", "volt", "volts", M, false),
+        unit("W", "watt", "watts", M, false),
+        unit("fps", "quadro por segundo", "quadros por segundo", M, false),
+        unit("kW", "quilowatt", "quilowatts", M, false),
+        unit("kWh", "quilowatt-hora", "quilowatts-hora", M, false),
+        unit("nm", "nanômetro", "nanômetros", M, false),
+        unit("µm", "micrômetro", "micrômetros", M, false),
+        unit("μm", "micrômetro", "micrômetros", M, false),
+        unit("μs", "microssegundo", "microssegundos", M, false),
+        unit("ºC", "grau Celsius", "graus Celsius", M, false),
         unit("%", "por cento", "por cento", M, false),
         unit("°C", "grau Celsius", "graus Celsius", M, false),
         unit("°F", "grau Fahrenheit", "graus Fahrenheit", M, false),
@@ -127,7 +159,6 @@ impl Rules for Portuguese {
         unit("h", "hora", "horas", F, false),
         unit("kg", "quilograma", "quilogramas", M, true),
         unit("km", "quilômetro", "quilômetros", M, true),
-        unit("km/h", "quilômetro por hora", "quilômetros por hora", M, false),
         unit("kHz", "quilohertz", "quilohertz", M, true),
         unit("m", "metro", "metros", M, false),
         unit("mg", "miligrama", "miligramas", M, true),
@@ -160,6 +191,22 @@ impl Rules for Portuguese {
             cent_more: "centavos",
         },
         Money {
+            sign: "$",
+            one: "dólar",
+            more: "dólares",
+            gender: M,
+            cent_one: "centavo",
+            cent_more: "centavos",
+        },
+        Money {
+            sign: "£",
+            one: "libra",
+            more: "libras",
+            gender: F,
+            cent_one: "pêni",
+            cent_more: "pence",
+        },
+        Money {
             sign: "€",
             one: "euro",
             more: "euros",
@@ -183,9 +230,54 @@ impl Rules for Portuguese {
     const DOT: &'static str = "ponto";
     const POINT: &'static str = "ponto";
     const TIMES: Unit = unit("x", "vez", "vezes", F, false);
-    const ABOUT: &'static str = "cerca de";
+    const SIGNS: &'static [(&'static str, &'static str)] =
+        &[("~", "cerca de"), ("<", "menos de"), (">", "mais de"), ("+", "mais")];
+    const SIZES: &'static [(&'static str, &'static str, &'static str)] = &[
+        ("k", "mil", "mil"),
+        ("mi", "milhão", "milhões"),
+        ("M", "milhão", "milhões"),
+        ("bi", "bilhão", "bilhões"),
+    ];
+    const FRACTIONS: &'static [(&'static str, &'static str)] = &[
+        ("1/2", "um meio"),
+        ("1/3", "um terço"),
+        ("1/4", "um quarto"),
+        ("2/3", "dois terços"),
+        ("3/4", "três quartos"),
+    ];
+    const HALF: [&'static str; 2] = ["meio", "meia"];
+    const BY: &'static str = "por";
+    const AND: &'static str = "e";
+    const SLASH: &'static str = "barra";
+    const SHORT: &'static [(&'static str, &'static str)] = &[
+        ("p. ex.", "por exemplo"),
+        ("etc.", "et cetera"),
+        ("vs.", "versus"),
+        ("Dr.", "doutor"),
+        ("Dra.", "doutora"),
+        ("Sr.", "senhor"),
+        ("Sra.", "senhora"),
+        ("Prof.", "professor"),
+        ("Profa.", "professora"),
+        ("Av.", "avenida"),
+        ("av.", "avenida"),
+    ];
+    const NUMBERED: &'static [&'static str] =
+        &["capítulo", "Capítulo", "parte", "Parte", "volume", "Volume", "século", "Século"];
     const DASH: &'static str = "traço";
     const PLUS: &'static str = "mais";
+    const TO: &'static str = "a";
+    const PER: &'static str = "por";
+    const NUMBER: &'static str = "número";
+    const LABELS: &'static [(&'static str, &'static str)] = &[
+        ("No.", "número"),
+        ("nº", "número"),
+        ("Nº", "número"),
+        ("n.º", "número"),
+        ("N.º", "número"),
+        ("N°", "número"),
+    ];
+    const DECIMAL: char = ',';
 
     fn number_len(t: &str) -> usize {
         localized_number_len(t)
@@ -204,6 +296,19 @@ impl Rules for Portuguese {
 
     fn ends_in_noun(n: &str) -> bool {
         ends_in_scale_noun(n)
+    }
+
+    fn more(words: &str) -> String {
+        format!("mais de {words}")
+    }
+
+    fn power_of_unit(words: &str, cube: bool) -> String {
+        let more = if words.ends_with('s') { "s" } else { "" };
+        format!("{words} {}{more}", if cube { "cúbico" } else { "quadrado" })
+    }
+
+    fn counted(n: &str, word: &str, before: Option<&str>) -> Option<Gender> {
+        counted_gender(n, word, before, FEMININE)
     }
 
     fn rule(core: &str) -> Option<String> {
@@ -242,7 +347,9 @@ pub(crate) fn localized_number_len(t: &str) -> usize {
         }
         end += digits;
         rest = &body[end..];
-        let mark = rest.chars().next().filter(|c| *c == '.' || *c == ',');
+        // One mark for the decimals: `1,2,3` is a list.
+        let comma = body[..end].contains(',');
+        let mark = rest.chars().next().filter(|c| !comma && matches!(c, '.' | ','));
         let after = mark.map_or("", |c| &rest[c.len_utf8()..]);
         if mark.is_none() || !after.starts_with(|c: char| c.is_ascii_digit()) {
             break;
@@ -274,14 +381,7 @@ pub(crate) fn localized_number(
 ) -> String {
     let sign = super::sign_len(n);
     let body = &n[sign..];
-    let (int, frac) = match body.split_once(',') {
-        Some((int, frac)) if !frac.contains(',') => (int, Some(frac)),
-        Some(_) => {
-            let parts: Vec<String> = body.split(',').map(|p| cardinal(p, gender)).collect();
-            return parts.join(&format!(" {comma} "));
-        }
-        None => (body, None),
-    };
+    let (int, frac) = body.split_once(',').map_or((body, None), |(int, frac)| (int, Some(frac)));
     let int_words = if !int.contains('.') || is_grouped(int) {
         cardinal(&int.replace('.', ""), gender)
     } else {
@@ -307,6 +407,62 @@ pub(crate) fn localized_number(
         out = format!("{out} {comma} {}", said.join(" "));
     }
     out
+}
+
+/// The gender of the plural noun `word` that the number `n` of Portuguese or Spanish counts, or None when the number
+/// is a year, or `word` is not a noun. The nouns of `feminine` have no feminine ending. `before` is the word before the
+/// number: after an article or a small word, "1" counts a noun in the singular.
+pub(crate) fn counted_gender(
+    n: &str,
+    word: &str,
+    before: Option<&str>,
+    feminine: &[&str],
+) -> Option<Gender> {
+    const NOT_NOUNS: &[&str] = &[
+        "mais", "más", "menos", "depois", "después", "antes", "entonces", "además", "apenas",
+        "mas", "três", "tres", "seis", "dois", "dos", "es", "nos", "les", "os", "as", "los", "las",
+        "das", "nas", "aos", "às", "eles", "elas", "ellos", "ellas", "esses", "essas", "esos",
+        "esas", "estes", "estas", "estos", "unos", "unas", "uns", "umas", "muitos", "muitas",
+        "muchos", "muchas", "outros", "outras", "otros", "otras", "sus", "seus", "suas",
+    ];
+    const TIMES: &[&str] =
+        &["hora", "minuto", "segundo", "dia", "día", "semana", "mês", "mes", "ano", "año", "vez"];
+    const BEFORE_ONE: &[&str] = &[
+        "de", "em", "en", "com", "con", "por", "só", "solo", "tem", "tiene", "há", "hay", "ou",
+        "cada",
+    ];
+    // "problemas", "programas", "sistemas".
+    const MASCULINE: &[&str] =
+        &["emas", "gramas", "ramas", "días", "dias", "mapas", "idiomas", "sintomas", "planetas"];
+    const ENDINGS: &[&str] = &["as", "ções", "sões", "ciones", "siones", "dades", "agens"];
+    let year = n.len() == 4 && (n.starts_with("19") || n.starts_with("20"));
+    let noun = word.chars().count() > 2
+        && word.chars().all(char::is_lowercase)
+        && !NOT_NOUNS.contains(&word);
+    if year || !noun {
+        return None;
+    }
+    if n == "1" {
+        let small = TIMES.contains(&word)
+            || before.is_none_or(|b| BEFORE_ONE.contains(&b.to_lowercase().as_str()));
+        let gender = match word {
+            "dia" | "día" => M,
+            "vez" => F,
+            _ if ["a", "ção", "são", "ción", "sión", "dade", "dad"]
+                .iter()
+                .any(|e| word.ends_with(e)) =>
+            {
+                F
+            }
+            _ => M,
+        };
+        return small.then_some(gender);
+    }
+    if !word.ends_with('s') {
+        return None;
+    }
+    let ends = |endings: &[&str]| endings.iter().any(|e| word.ends_with(e));
+    Some(if feminine.contains(&word) || (ends(ENDINGS) && !ends(MASCULINE)) { F } else { M })
 }
 
 /// True when the localized number `n` ends in the noun of a scale (`1.000.000`, `2.000.000.000`):
@@ -434,6 +590,7 @@ const ORDINAL_HUNDREDS: [&str; 10] = [
 
 /// An ordinal (`3º`, `3ª`, `21º`): "terceiro", "terceira", "vigésimo primeiro". Up to 999.
 fn ordinal(t: &str) -> Option<String> {
+    let t = &t.replace(".º", "º").replace(".ª", "ª");
     let (digits, gender) = match t.strip_suffix('º') {
         Some(d) => (d, M),
         None => (t.strip_suffix('ª')?, F),
@@ -452,9 +609,9 @@ fn ordinal(t: &str) -> Option<String> {
     })
 }
 
-/// A time (`9:30`, `14:00`): "nove e trinta", "catorze horas", "uma hora".
+/// A time (`9:30`, `10h30`, `14:00`): "nove e trinta", "catorze horas", "uma hora".
 fn time(t: &str) -> Option<String> {
-    let (h, m) = t.split_once(':')?;
+    let (h, m) = t.split_once([':', 'h'])?;
     if h.is_empty()
         || h.len() > 2
         || m.len() != 2
@@ -601,11 +758,11 @@ mod tests {
             ("1:05", "uma e cinco"),
             ("v1.2", "v um ponto dois"),
             ("package.json", "package ponto json"),
-            ("video.mp4", "video ponto mp quatro"),
-            ("R$5/mês", "cinco reais/mês"),
+            ("video.mp4", "video ponto M P quatro"),
+            ("R$5/mês", "cinco reais por mês"),
             ("US$5", "cinco dólares"),
             ("3,14159", "três vírgula um quatro um cinco nove"),
-            (".ts", "ponto ts"),
+            (".ts", "ponto T S"),
             ("a => b", "a seta b"),
         ] {
             assert_eq!(say(text), words, "{text}");

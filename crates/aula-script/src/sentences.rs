@@ -7,7 +7,7 @@
 //! A number is not an abbreviation: "9.5%. npm" is a cut. "No." before a number is not a cut ("No. 5").
 //! The split uses only the text of the cue, so it is the same for each voice.
 
-use aula_voice_g2p::spoken::{CLOSING, FINAL, is_number_sign};
+use aula_voice_g2p::spoken::{CLOSING, FINAL, is_short_word};
 
 /// `word` with no closing marks at its end.
 fn unclosed(word: &str) -> &str {
@@ -62,7 +62,7 @@ pub fn sentence_starts(words: &[&str]) -> Vec<usize> {
         let first = out.last() == Some(&(i - 1));
         if has_final_mark(before)
             && (!is_abbreviation(before, first) || starts_sentence(words[i]))
-            && !is_number_sign(before, words[i])
+            && !is_short_word(before, words[i])
         {
             out.push(i);
         }

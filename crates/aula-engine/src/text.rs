@@ -19,6 +19,7 @@ fn texts(t: Vec<ChapterText>) -> Vec<aula_stage::ChapterText> {
 use crate::lexicon::FrontEnd;
 use crate::speech::{self, Readings};
 use aula_voice_g2p::neural::{Doubt, NeuralG2p, Reading, clean, has_words};
+use aula_voice_g2p::spoken::{self, Sure};
 use aula_voice_tts::tokens::MAX_CALL_PHONEMES;
 
 impl FrontEnd {
@@ -69,15 +70,6 @@ impl FrontEnd {
         match self {
             FrontEnd::Portuguese => Some(narration::PT_CHARS_PER_SECOND),
             FrontEnd::Spanish => Some(narration::ES_CHARS_PER_SECOND),
-            _ => None,
-        }
-    }
-
-    /// The ambiguous-word reading of `word` in this front end's list, when it has one: the
-    /// English list is English data, and no other front end has a list (#1462).
-    pub(crate) fn ambiguous(self, word: &str, before: Option<&str>) -> Option<String> {
-        match self {
-            FrontEnd::British => crate::lexicon::ambiguous(word, before),
             _ => None,
         }
     }
@@ -575,11 +567,13 @@ fn read_neural(text: &str, front_end: FrontEnd) -> Result<Reading, Diagnostic> {
 /// the project lexicon decides has the inline form in it, so it is never in the list. Each
 /// other word is as it is written.
 ///
-/// - Ambiguous: the context decides its reading, and aula's lexicon gives it one reading
-///   (`lexicon::ambiguous`, the English list). Its reading is in words.
+/// - Ambiguous: it has two readings, and the spoken step (`3:00`) or aula's lexicon (`sin`, in English) takes one.
+///   Its reading is in words.
+/// - Unread: it has a digit or a sign, and no rule of the spoken step reads all of it (`Ca2+`). Its reading is in
+///   words.
 /// - Unknown or unsure: the G2P guesses it, or a part of it ([`FrontEnd::guesses`]).
 ///
-/// Every language takes this path. Only English has an ambiguous list.
+/// Every language takes this path.
 pub(crate) fn unclear_words(
     given: &[String],
     front_end: FrontEnd,
@@ -625,14 +619,26 @@ pub(crate) fn unclear_words_from(
             at = found;
         }
     }
+    let read = crate::lexicon::read(&words, front_end);
     let mut out = Vec::new();
     for i in (0..words.len()).filter(|i| open(*i)) {
         let word = crate::lexicon::middle(words[i], front_end).to_string();
-        let before = i.checked_sub(1).map(|j| words[j]);
-        // The ambiguous list is English data: only the British front end has one (#1462).
-        let ambiguous = front_end.ambiguous(words[i], before);
-        if let Some(reading) = ambiguous {
-            out.push(UnclearWord { word, kind: UnclearKind::Ambiguous, reading });
+        let said = &read[i];
+        let kind = match said.sure {
+            Sure::Read => None,
+            Sure::Guess => Some(UnclearKind::Ambiguous),
+            Sure::Unread => Some(UnclearKind::Unread).filter(|_| !broken(words[i])),
+        };
+        let list = Some(words[i]).filter(|_| front_end == FrontEnd::British);
+        if let Some(reading) = list.and_then(crate::lexicon::ambiguous) {
+            out.push(UnclearWord {
+                word,
+                kind: UnclearKind::Ambiguous,
+                reading: reading.to_string(),
+            });
+        } else if let Some(kind) = kind {
+            let reading = spoken::marks(&said.words).1.to_string();
+            out.push(UnclearWord { word, kind, reading });
         } else if let Some(guess) = guessed[i] {
             let reading = if guess.word == clean(&word) {
                 guess.reading.clone()
@@ -724,6 +730,26 @@ mod tests {
     }
 
     #[test]
+    fn a_number_or_a_sign_that_no_rule_reads_is_unclear() {
+        use super::unclear_words_from;
+        use crate::bindings::exports::aula::engine::engine::UnclearKind;
+        let words = "(Ca2+), at 3:00 on 24/7. [x/y](/ks/) ipv4 UTF-8 10 - 3";
+        let words: Vec<String> = words.split(' ').map(str::to_string).collect();
+        let out = unclear_words_from(&words, &[], None, FrontEnd::British).expect("the cue reads");
+        let out: Vec<_> =
+            out.iter().map(|u| (u.word.as_str(), u.kind, u.reading.as_str())).collect();
+        assert_eq!(
+            out,
+            [
+                ("Ca2+", UnclearKind::Unread, "Ca two+"),
+                ("3:00", UnclearKind::Ambiguous, "three o'clock"),
+                ("24/7", UnclearKind::Unread, "twenty four/seven"),
+                ("-", UnclearKind::Unread, "-"),
+            ]
+        );
+    }
+
+    #[test]
     fn a_guess_is_of_the_written_word_that_has_it() {
         use super::unclear_words_from;
         use crate::bindings::exports::aula::engine::engine::{UnclearKind, UnclearWord};
@@ -777,10 +803,6 @@ mod tests {
         assert_eq!(FrontEnd::Portuguese.chars_per_second(), Some(PT_CHARS_PER_SECOND));
         assert_eq!(FrontEnd::Spanish.chars_per_second(), Some(ES_CHARS_PER_SECOND));
         assert_eq!(FrontEnd::British.chars_per_second(), None);
-        // The ambiguous list is English data, read by the British front end only.
-        assert!(FrontEnd::British.ambiguous("GB", None).is_some());
-        assert_eq!(FrontEnd::Portuguese.ambiguous("GB", None), None);
-        assert_eq!(FrontEnd::Spanish.ambiguous("sin", None), None);
         // The plain text of a voice that reads text follows the front end's lexicon rules.
         assert_eq!(
             FrontEnd::Spanish.plain(&["en".to_string(), "ms".to_string()]),

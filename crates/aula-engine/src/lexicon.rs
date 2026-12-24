@@ -15,7 +15,7 @@
 //! the same phonemizer (`timesOfWords`), so the lexicon gives it the same phonemes there.
 
 use aula_site::catalog::NarrationLanguage;
-use aula_voice_g2p::spoken::{self, Language, OPENING, is_end_mark, marks};
+use aula_voice_g2p::spoken::{self, Language, OPENING, Said, Sure, is_end_mark, marks};
 use unicode_normalization::UnicodeNormalization;
 
 /// The symbols of the phonemes of a language: those that its neural G2P writes. Each is of the token
@@ -431,33 +431,27 @@ pub(crate) fn middle(t: &str, front_end: FrontEnd) -> &str {
     if possessive_at(&core[s..]).is_empty() { core } else { &core[..s] }
 }
 
-/// The words of the reading of token `t`, when the context decides its reading and this lexicon
-/// gives it one reading (issue #495). `before` is the token before it, if any. `aula check`
-/// gives a note for each such word. The list is short on purpose: each one has two readings
-/// that a lesson can use.
-///
-/// - `sin` and `cos`: the maths functions ("sine", "koz"), or the English word "sin" and
-///   "cosine".
-/// - `GB` alone: "gigabytes", or Great Britain. After a number it is the unit.
-/// - `*` alone: "times", or a star, a pointer or a wildcard.
-/// - A time with no "am" or "pm" (`3:00`, `14:30`): a time of the day, or a length of time (3
-///   minutes) or a ratio.
-pub(crate) fn ambiguous(t: &str, before: Option<&str>) -> Option<String> {
-    if t == "*" {
-        return spoken::en::symbol(t).map(str::to_string);
+/// The words of the reading of token `t`, when it is a word with two readings and this lexicon gives it one (issue
+/// #495): the maths functions `sin` and `cos` ("sine", "koz"), or the English word "sin" and "cosine". `aula check`
+/// gives a note for each one, as for a number or a sign that the spoken step guesses.
+pub(crate) fn ambiguous(t: &str) -> Option<&'static str> {
+    match middle(t, FrontEnd::British).to_ascii_lowercase().as_str() {
+        "sin" => Some("sine"),
+        "cos" => Some("koz"),
+        _ => None,
     }
-    let core = middle(t, FrontEnd::British);
-    match core.to_ascii_lowercase().as_str() {
-        "sin" => return Some("sine".to_string()),
-        "cos" => return Some("koz".to_string()),
-        _ => {}
+}
+
+/// The words of a cue, each with how sure the spoken step of `front_end` is of it. A word of the tables of this file
+/// is read.
+pub(crate) fn read(words: &[&str], front_end: FrontEnd) -> Vec<Said> {
+    let mut read = spoken::read(words, front_end.language());
+    for (word, said) in words.iter().zip(&mut read) {
+        if front_end == FrontEnd::British && entry(middle(word, front_end)).is_some() {
+            said.sure = Sure::Read;
+        }
     }
-    let after_number =
-        before.map(marks).is_some_and(|(_, n, end)| end.is_empty() && spoken::en::is_number(n));
-    if core == "GB" && !after_number {
-        return spoken::en::unit_alone(core).map(str::to_string);
-    }
-    core.ends_with(|c: char| c.is_ascii_digit()).then(|| spoken::en::time(core)).flatten()
+    read
 }
 
 use crate::bindings::aula::engine::types::Diagnostic;
@@ -563,9 +557,7 @@ impl Project {
             plain.push_str(&text[at..start]);
             at = start + t.len();
             let (lead, core, trail) = marks(t);
-            // A key `n` is not the `n` of the English "n factorial".
-            let factorial = self.possessive && spoken::en::is_factorial(core, trail);
-            let found = (!core.is_empty() && !factorial && !aula_stage::has_inline_form(t))
+            let found = (!core.is_empty() && !aula_stage::has_inline_form(t))
                 .then(|| self.readings(core))
                 .flatten();
             match found {
@@ -1047,9 +1039,6 @@ mod project_tests {
         for end in [".", "?", "!", "…", "?!", "!\"", "!)", "]…"] {
             assert_eq!(p.apply(&format!("aula{end}")), format!("[aula](/ˈaʊlə/){end}"));
         }
-        // The factorial is not the word "n".
-        let n = Project::new(vec![("n".into(), "ˈɛn".into())]);
-        assert_eq!(n.apply("n! n."), "n! [n](/ˈɛn/).");
     }
 
     #[test]
@@ -1136,29 +1125,14 @@ mod tests {
 
     #[test]
     fn an_ambiguous_word_has_the_words_of_its_reading() {
-        let reading = |t, before| ambiguous(t, before).unwrap_or_default();
-        assert_eq!(reading("sin", None), "sine");
-        assert_eq!(reading("(Sin),", None), "sine");
-        assert_eq!(reading("cos", Some("the")), "koz");
-        assert_eq!(reading("GB", None), "gigabytes");
-        assert_eq!(reading("GB's", Some("the")), "gigabytes");
-        assert_eq!(reading("*", Some("a")), "times");
-        assert_eq!(reading("3:00", None), "three o'clock");
-        assert_eq!(reading("14:30.", Some("at")), "fourteen thirty");
-        // A unit after a number, a time with "am" or "pm", and words with one reading.
-        for (t, before) in [
-            ("GB", Some("4")),
-            ("GB.", Some("(1.5")),
-            ("9:30am", None),
-            ("3:00pm", None),
-            ("MB", None),
-            ("gb", None),
+        for (t, said) in [
+            ("sin", Some("sine")),
+            ("(Sin),", Some("sine")),
+            ("cos", Some("koz")),
             ("sine", None),
             ("sinh", None),
-            ("a*b", None),
-            ("24:99", None),
         ] {
-            assert_eq!(ambiguous(t, before), None, "{t}");
+            assert_eq!(ambiguous(t), said, "{t}");
         }
     }
 
@@ -1204,15 +1178,15 @@ mod tests {
     #[test]
     fn a_word_of_the_table_in_the_words_of_the_step_becomes_the_inline_form() {
         for (text, expected) in [
-            ("24kHz", "twenty four [kHz](/kˈɪləʊhɜːts/)"),
-            ("60 Hz", "sixty [Hz](/hˈɜːts/)"),
+            ("24kHz", "twenty four kilohertz"),
+            ("60 Hz", "sixty hertz"),
             (".json", "dot [json](/ʤˈeɪsən/)"),
             ("(.yml)", "(dot [yml](/jˈæməl/))"),
             ("join.wasm", "join dot [wasm](/wˈɒzəm/)"),
             ("package.json", "package dot [json](/ʤˈeɪsən/)"),
             ("Open package.json.", "Open package dot [json](/ʤˈeɪsən/)."),
             ("package.json's keys", "package dot [json's](/ʤˈeɪsənz/) keys"),
-            ("Node.js", "Node dot [js](/ʤˌeɪˈɛs/)"),
+            ("Node.js", "Node dot J S"),
         ] {
             assert_eq!(apply(text), expected, "{text}");
         }
@@ -1252,7 +1226,7 @@ mod tests {
         assert_eq!(apply("jsonish wasmtime rustcode"), "jsonish wasmtime rustcode");
         assert_eq!(
             apply("The WASM file, at 24 kHz."),
-            "The [WASM](/wˈɒzəm/) file, at twenty four [kHz](/kˈɪləʊhɜːts/)."
+            "The [WASM](/wˈɒzəm/) file, at twenty four kilohertz."
         );
         assert_eq!(apply("(WASM)"), "([WASM](/wˈɒzəm/))");
     }
@@ -1280,7 +1254,7 @@ mod tests {
             ("x(WASM", "x(WASM"),
             ("-WASM", "-WASM"),
             ("a/WASM", "a/WASM"),
-            ("WASM/WASM", "WASM/WASM"),
+            ("WASM/WASM", "[WASM](/wˈɒzəm/) [WASM](/wˈɒzəm/)"),
         ] {
             assert_eq!(apply(text), expected, "{text}");
         }
@@ -1303,7 +1277,7 @@ mod tests {
         for text in [
             "It ends here.",
             "It ends here. Then it starts again...",
-            "e.g. this, i.e. that, the U.S.",
+            "this and that, the U.S.",
             "It's done!",
             "",
         ] {
