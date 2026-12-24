@@ -1506,7 +1506,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(full.locator("html")).toHaveAttribute("data-mark", "the first load");
     // The time of a comment is that of the voice, and a click on it moves the player to that time (ADR 57).
     await local.run(`INSERT INTO comments (id, project, video, chapter, number, sentence, "commit", text, created_by, platform, created_at)
-       VALUES ('voices', 'finance', 'two-columns', 'a-bank-in-two-columns', 2, 'So the gap between them is the equity.', 'none', 'Voices', 'alice@example.com', 'web', '2026-01-01T00:00:00Z')`);
+       VALUES ('voices', '${financeId}', 'two-columns', 'a-bank-in-two-columns', 2, 'So the gap between them is the equity.', '${base}', 'Voices', 'alice@example.com', 'web', '2026-01-01T00:00:00Z')`);
     await page.reload();
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     const go = page.getByRole("region", { name: "Comments", exact: true }).getByRole("button", { name: /^Go to / });
@@ -1515,8 +1515,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await pick(voice.id);
       await expectPlayingVoice(page, `voice ${voice.name}`, full, 120_000);
       await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-      await press(full.getByRole("button", { name: "Play", exact: true }), full);
-      await page.keyboard.press("Home");
+      await full.getByRole("slider", { name: "Seek" }).fill("0");
+      await expect(player.locator(".time")).toContainText("0:00 /");
       await expect(go).toHaveText(/^\d+:\d\d$/);
       await go.click();
       const shown = secondsOf(await go.innerText());
@@ -1528,6 +1528,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The server does not have the times of a voice that the browser speaks.
     await openVoices(full);
     await pick("phonon/maeve");
+    await expectPlayingVoice(page, "voice Maeve", full, 120_000);
     await expect(go).toHaveText("Ch. 1");
     await openVoices(full);
     await pick("");

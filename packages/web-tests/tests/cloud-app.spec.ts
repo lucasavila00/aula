@@ -17,6 +17,7 @@ import type {
   CommitsProps,
   VersionProps,
   VideoProps,
+  VideoSentence,
   Watched,
 } from "../../aula-cloud-client/src/generated/contract.ts";
 import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
@@ -800,7 +801,14 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
     () => "http://127.0.0.1/",
     () => true,
   );
-  const sentence = { chapter: "one", chapterNumber: 1, title: "One", number: 1, seconds: 3, text: "It is late." };
+  const sentence: VideoSentence = {
+    chapter: "one",
+    chapterNumber: 1,
+    title: "One",
+    number: 1,
+    starts: { "aula/george": 3 },
+    text: "It is late.",
+  };
   const { card } = await openChat(page, media.url, () => ({ ...watched(media.url), sentences: [sentence] }));
   const text = card.getByRole("textbox", { name: "Comment" });
   const comment = async () => {
@@ -808,6 +816,7 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
       .frameLocator("article iframe")
       .locator("html")
       .evaluate(() => {
+        parent.postMessage({ contract: 2, type: "aula-narrator", narrator: "aula/george" }, "*");
         parent.postMessage({ contract: 2, type: "aula-comment", at: { chapter: 1, number: 1 } }, "*");
       });
     await expect(card.getByText("0:03 · “It is late.”")).toBeVisible();
