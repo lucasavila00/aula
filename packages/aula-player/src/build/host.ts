@@ -273,14 +273,14 @@ export function buildHost(
           }
           // The bytes go straight to the render worker first (#1324), under the page's key;
           // the page then gets only what it shows.
-          const { scene, texts, ...shown } = found;
+          const { scene, texts, ...views } = found;
           const chapter: SlideChapterBytes = { kind: "chapter", key: message.key, scene, texts };
           sendSlides(chapter, transferables(chapter));
           post(
             {
               kind: "slided",
               id: message.id,
-              slides: { key: message.key, ...shown, textFrames: shown.frames.map((_, at) => slideTextFrame(at)) },
+              slides: { key: message.key, ...views, textFrames: views.frames.map((_, at) => slideTextFrame(at)) },
             },
             [],
           );

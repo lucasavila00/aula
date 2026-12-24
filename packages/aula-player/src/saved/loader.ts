@@ -25,7 +25,7 @@ export const SAMPLE_RATE = 24_000;
 
 /** The loaded part of a saved video. */
 export interface VideoLoader extends Disposable {
-  /** The player is at video second `at`. */
+  /** The player is at video second `second`. */
   place(at: number): void;
   /** The player plays at `rate` samples a second. No piece is made before. */
   rate(rate: number): void;
@@ -57,14 +57,14 @@ function filesOf(chapters: readonly ChapterTimes[]): (SavedVideoFile & { name: s
 }
 
 /** The loader of the video with the chapters `chapters`, whose files are in `folder`, for a player at video
- * second `at`. `changed` tells that there is a new
+ * second `second`. `changed` tells that there is a new
  * scene or a new piece, or that the work ended. `module` has one open video: close a loader before the next one. */
 export function videoLoader(
   capabilities: Capabilities<ClockCapability | HttpCapability>,
   module: SamplerModule,
   folder: string,
   chapters: readonly ChapterTimes[],
-  at: number,
+  second: number,
   changed: () => void,
 ): VideoLoader {
   const files = filesOf(chapters);
@@ -75,7 +75,7 @@ export function videoLoader(
   /** The requests in work, by their id. */
   const reads = new Map<number, AbortController>();
   /** The bytes of each kept scene and picture, by the name of its file: null while a scene is unpacked. */
-  const loaded = new Map<string, Uint8Array | null>();
+  const loaded = new Map<string, Uint8Array | null | undefined>();
   const scenes = new Map<number, SceneFile>();
   const pieces = new Map<number, HeardPiece>();
   const player: { rate: number | null | undefined; speed: number } = { rate: null, speed: 1 };
@@ -169,7 +169,7 @@ export function videoLoader(
     load();
     void make(false);
   };
-  video.place(at);
+  video.place(second);
   load();
   return {
     place: (at) => {

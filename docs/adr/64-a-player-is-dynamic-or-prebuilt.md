@@ -28,4 +28,4 @@ The full player and the player lite follow the same rule. There is no option tha
 
 - A viewer of a prebuilt video cannot change the pauses or the music mix.
 - A new player setting that changes the sound is only for the dynamic mode, if it cannot work on the saved final sound.
-- The order of the work is in [#2908](https://github.com/lucasavila00/aula/issues/2908). Until it is complete, a prebuilt player still has some parts of the dynamic one. Remove them; do not build on them.
+- The two modes have two workers: `pool-worker` has the build and the engine, and `saved-worker` has the saved scenes. Code that both pages load does not import the engine or `m`: `aula build --prebuilt` leaves those files out.

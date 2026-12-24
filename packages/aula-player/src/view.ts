@@ -19,7 +19,14 @@ import { copyScene, type Either, FRAME_HEIGHT, type Listing, NOTICE_BAND } from 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
 import type { NarrationCatalog, NarrationLanguage } from "@beff/aula";
-import { type BuildState, type BuiltChapter, type PlayedCaption, readyEnd, type Span, type TimelineChapter } from "aula-project";
+import {
+  type BuildState,
+  type BuiltChapter,
+  type PlayedCaption,
+  readyEnd,
+  type Span,
+  type TimelineChapter,
+} from "aula-project";
 import { fill, plural, type UiStrings } from "./ui-catalog/index.ts";
 import type { PlayerPage } from "./capabilities.ts";
 import type { RenderLike } from "./render/client.ts";

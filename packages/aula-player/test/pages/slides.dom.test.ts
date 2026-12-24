@@ -275,7 +275,7 @@ test("a chapter slide is its card frame with the chrome, and its row in the Chap
   await settled("c2");
   const shownNow = open.slid.shown.at(-1);
   expect(shownNow?.chrome).toBe(true);
-  expect(shownNow?.textKey).toBeNull();
+  expect(shownNow?.textFrame).toBeNull();
   const rows = [...document.querySelectorAll(".slide-chapters .chapters button")].map((row) => [
     row.textContent,
     row.getAttribute("aria-current"),

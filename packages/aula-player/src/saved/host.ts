@@ -7,7 +7,13 @@
 // the position. The article, the slides and the thumbnails read the scenes that they show.
 
 import type { Capabilities } from "@beff/diy";
-import { type AssetsCapability, fault, getSamplerMemoized, type RunStorageCapability, type SceneFile } from "aula-engine";
+import {
+  type AssetsCapability,
+  fault,
+  getSamplerMemoized,
+  type RunStorageCapability,
+  type SceneFile,
+} from "aula-engine";
 import type { ClockCapability, HttpCapability } from "aula-engine/capability";
 import type { ChapterTimes, PrebuiltSite, PrebuiltVideo, VideoTimes } from "aula-engine/contract";
 import type { BuildState, BuiltChapter, Place, PlayedVideo } from "aula-project";
@@ -182,9 +188,7 @@ export function savedHost(
       const before = open;
       held = before.times.chapters.map((_, index) => {
         const chapter = chapterNow(before, index);
-        return (
-          chapter && { ...chapter, stale: true, cues: chapter.cues.map((cue) => ({ ...cue, spoken: false })) }
-        );
+        return chapter && { ...chapter, stale: true, cues: chapter.cues.map((cue) => ({ ...cue, spoken: false })) };
       });
       before.loader[Symbol.dispose]();
     }

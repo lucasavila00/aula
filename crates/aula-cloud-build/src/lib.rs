@@ -12,7 +12,7 @@
 //! | `build` | The site of a commit and its metadata, or why there is none |
 //! | `Site::speech` | The speech of each sentence that the site needs, with its name |
 //! | `narrate` | The speech that the server does not have |
-//! | `mix` | The final sound of each chapter, and the times of each video |
+//! | `mix` | The saved scene and the final sound of each chapter, and the times of each video |
 //!
 //! ```no_run
 //! use std::{fs::File, path::Path};

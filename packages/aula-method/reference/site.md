@@ -87,7 +87,7 @@ The page and the bars around the picture have the same colours for each video.
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `aula-npm/`                                                                  | The player: its scripts and data in `assets/`, `lite-<hash>.html` and the license texts (`third-party-licenses-<hash>.md` and the folder `third-party-licenses/`). The same files for each repository. |
 | `aula-cdn/<key>`                                                             | A copy of a CDN file. Only with `--copy-cdn`, and not with `--prebuilt`. The path is the key of aula's CDN: `<prefix><name>-<hash>.<ext>`.                                                                                        |
-| `aula-mix/<hash>` | The final sound of one chapter by one voice, and the times of the sentences of one video. Only with `--prebuilt`. |
+| `aula-mix/<hash>` | The saved scene and the final sound of one chapter by one voice, a picture of a scene, and the times of one video. Only with `--prebuilt`. |
 | The pages, `site-<hash>.json`, `<video>/`, `llms.txt` | Always. |
 | `isolation-<hash>.js` | The service worker of [cross-origin isolation](#cross-origin-isolation). Not with `--prebuilt`. |
 

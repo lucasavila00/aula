@@ -34,7 +34,13 @@ const capabilities = Capabilities.create<SavedIo>({
     hosted: (file) => Promise.resolve({ _tag: "Left", left: `a prebuilt page reads no hosted file (${file.name})` }),
   },
   clock: workerClock,
-  http: (url, init) => fetch(url, init as RequestInit),
+  http: (url, init) =>
+    fetch(url, {
+      method: init?.method ?? "GET",
+      headers: init?.headers ?? {},
+      ...(init?.body == null ? {} : { body: init.body }),
+      ...(init?.signal == null ? {} : { signal: init.signal }),
+    }),
 });
 
 // The milliseconds of each paint of the render task, for a benchmark (`pnpm bench:fps`).

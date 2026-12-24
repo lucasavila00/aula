@@ -104,17 +104,17 @@ cp -r examples/package.json examples/example-kit "$install/kit/"
   npx aula check
   npx aula timeline
   # aula-cloud serves the player of @beff/aula-cli to the pages that the program builds. A site of a plain `aula build`
-  # has the files of the package, and the files that make speech in the browser (`voices` of .player.json), each with
+  # has the files of the package, and the files that only a dynamic page loads (`dynamic` of .player.json), each with
   # the bytes of the build of this commit.
   npx aula build ../../site
   PLAYER="$root/packages/aula-cli/web/site" node -e '
     const { existsSync, readdirSync, readFileSync } = require("fs");
     const package = "../../node_modules/@beff/aula-cli";
     const { files } = JSON.parse(readFileSync(`${package}/package.json`, "utf8")).aulaPlayer;
-    const { voices } = JSON.parse(readFileSync(`${package}/dist/web/site/.player.json`, "utf8"));
+    const { dynamic } = JSON.parse(readFileSync(`${package}/dist/web/site/.player.json`, "utf8"));
     const expected = new Map(Object.entries(files).map(([path, { file }]) => [`aula-npm/${path}`, `${package}/${file}`]));
-    for (const file of voices) {
-      if (expected.has(file)) throw new Error(`the package has a file that makes speech in the browser: ${file}`);
+    for (const file of dynamic) {
+      if (expected.has(file)) throw new Error(`the package has a file that only a dynamic page loads: ${file}`);
       expected.set(file, `${process.env.PLAYER}/${file}`);
     }
     const built = readdirSync("../../site/aula-npm", { recursive: true, withFileTypes: true }).filter((e) => e.isFile());
@@ -122,7 +122,7 @@ cp -r examples/package.json examples/example-kit "$install/kit/"
     for (const [name, file] of expected)
       if (!existsSync(`../../site/${name}`) || !readFileSync(`../../site/${name}`).equals(readFileSync(file))) other.push(name);
     if (other.length > 0)
-      throw new Error(`the player of the program is not the player of the package with the voices: ${other.join(", ")}`);
+      throw new Error(`the player of the program is not the player of the package with these files: ${other.join(", ")}`);
   '
 )
 rm -rf "$install"

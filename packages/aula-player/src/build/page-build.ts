@@ -32,23 +32,21 @@ import { type BuildClient, type BuildPort, buildClient } from "./client.ts";
 const OPEN_BUILD = browserTask("build", "open");
 const OPEN_SAVED = browserTask("saved", "open");
 
+/** What the page gives the build, or the saved videos. */
+type OpenIo =
+  | ClockCapability
+  | FilesCapability
+  | HttpCapability
+  | LogCapability
+  | PageAssetsCapability
+  | PageCapability
+  | RunStorageCapability
+  | ThreadCapability;
+
 /** Starts the build (build-task.ts) on the worker pool, with the port to the narrator
  * (`narrator`) and the player's setting of the voice at the start: the page's port to it. The
  * build lives in its worker: the task only starts it. An error goes up. */
-function openBuild(
-  capabilities: Capabilities<
-    | ClockCapability
-    | FilesCapability
-    | HttpCapability
-    | LogCapability
-    | PageAssetsCapability
-    | PageCapability
-    | RunStorageCapability
-    | ThreadCapability
-  >,
-  narrator: MessagePort,
-  voices: VoiceChoice,
-): BuildPort {
+function openBuild(capabilities: Capabilities<OpenIo>, narrator: MessagePort, voices: VoiceChoice): BuildPort {
   const channel = capabilities.page.channel();
   void getPoolMemoized(capabilities).run(
     OPEN_BUILD,
@@ -66,7 +64,7 @@ function openBuild(
 
 /** Opens the saved videos of a prebuilt page (saved-task.ts), on the worker of the render task: the page's port to them.
  * They take the place of the build. */
-function openSaved(capabilities: Parameters<typeof openBuild>[0], voices: VoiceChoice): BuildPort {
+function openSaved(capabilities: Capabilities<OpenIo>, voices: VoiceChoice): BuildPort {
   const channel = capabilities.page.channel();
   const open = async (): Promise<void> => {
     const site = (await capabilities.files.files()?.prebuilt()) ?? fault("the page has no saved videos", "report it");

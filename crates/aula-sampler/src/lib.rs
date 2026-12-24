@@ -51,7 +51,7 @@
 //!   pixels with the transform `a b c d` (the pixels of the picture to the pixels of the canvas).
 //!   Its whole part is the level, and the rest is the share of the next level to blend with it.
 //!
-//! The saved video of a prebuilt page ([`aula_stage::saved`]), one at a time:
+//! The saved video of a prebuilt page (`aula_stage::saved`), one at a time:
 //!
 //! - `saved_open() -> status`: opens the staged video, a list of `u32`: the number of its chapters, the samples and the tail
 //!   of each one, then for each scene and picture 0 or 1 (a scene or a picture), its bytes, the number of its chapters and

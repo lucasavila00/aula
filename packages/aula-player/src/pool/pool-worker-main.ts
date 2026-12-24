@@ -211,23 +211,19 @@ Object.defineProperty(self, "aulaPaintTimes", { get: () => runStorage.get(PAINT_
 export async function start(early: readonly MessageEvent[], ready: () => void): Promise<void> {
   /** Resolves when the run of the worker is open: a task loads its module after it. */
   const opened = Promise.withResolvers<void>();
-  serveWorker(
-    capabilities,
-    workerScope(early),
-    {
-      load: async (module) => {
-        if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
-        await opened.promise;
-        if (module === "speech-threads") threads = true;
-        return { ...(await MODULES[module]()) };
-      },
-      services: (pageShared) => {
-        page.resolve(pageShared);
-        return capabilities;
-      },
-      describe: (error) => workerCrash(capabilities, error),
+  serveWorker(capabilities, workerScope(early), {
+    load: async (module) => {
+      if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);
+      await opened.promise;
+      if (module === "speech-threads") threads = true;
+      return { ...(await MODULES[module]()) };
     },
-  );
+    services: (pageShared) => {
+      page.resolve(pageShared);
+      return capabilities;
+    },
+    describe: (error) => workerCrash(capabilities, error),
+  });
   await using _aulaRun = await videoRun(capabilities, "later");
   opened.resolve();
   ready();

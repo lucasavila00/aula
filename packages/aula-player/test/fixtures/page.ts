@@ -150,7 +150,7 @@ export function pageShell(
           windows: paragraphs.map((_, p) => [p, p + 1] as [number, number]),
           alts: paragraphs.map((_, p) => `notes of ${String(chapter)}.${String(p)}`),
           embeds: paragraphs.map(() => false),
-          textKeys: paragraphs.map(() => null),
+          textFrames: paragraphs.map((_, p) => 6 * p),
         };
       },
     },

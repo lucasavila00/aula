@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild-wasm";
 
 import { catalogVoice, fault, getCatalogMemoized } from "aula-engine";
-import { CORE } from "aula-engine/capability";
+import { CORE } from "aula-engine/core-files";
 import { voiceNarrator } from "aula-voice";
 
 import { sharedStorage, voiceBag } from "../assets.ts";

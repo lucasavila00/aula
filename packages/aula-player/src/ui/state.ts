@@ -562,10 +562,7 @@ export const choiceOf = (narrator: Choice<string>, hostNarrator: string | null |
 });
 
 /** The player's setting of the voice in `state`, as the build takes it. */
-export const voiceChoice = (state: UiState): VoiceChoice => ({
-  ...choiceOf(state.settings.narrator, state.hostNarrator),
-  ...(state.prebuilt == null ? {} : { prebuiltVoices: state.prebuilt }),
-});
+export const voiceChoice = (state: UiState): VoiceChoice => choiceOf(state.settings.narrator, state.hostNarrator);
 
 /** The voice of the viewer in `state` on a prebuilt page: the host knows its times (ADR 57). Null on each other page, and
  * before the page has the voices of the video. */

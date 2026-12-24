@@ -412,7 +412,7 @@ test("a new chapter keeps the rows of the drawn chapters: the focused button kee
 });
 
 /** `b` one second later. */
-const later = (b: CaptionBlock): CaptionBlock => ({
+const later = <T extends Pick<CaptionBlock, "start" | "end" | "words">>(b: T): T => ({
   ...b,
   start: videoTime(b.start.seconds + 1),
   end: videoTime(b.end.seconds + 1),

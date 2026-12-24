@@ -20,9 +20,9 @@ The exports, in the order of use:
   it without the chrome (the stills of an article, #1284). Its commands are `words` `u32` at
   `commands_ptr(handle)`; the outlines between keys are `geometry_len(handle)` words at
   `geometry_ptr(handle)`.
-- `slide(handle, text, k, camera, chrome) -> words`: samples frame `k` of `handle` scaled
-  into the frame's top part, with a solid band across its bottom third and the frame of
-  the text scene `text` in the band (a slide, #1262, #1311: the paragraph text with no
+- `slide(handle, text, text_frame, k, camera, chrome) -> words`: samples frame `k` of `handle`
+  scaled into the frame's top part, with a solid band across its bottom third and frame
+  `text_frame` of the text scene `text` in the band (a slide, #1262, #1311: the paragraph text with no
   shadow in the same frame), or without text when `text` is `u32::MAX`. The commands are
   at `commands_ptr(handle)`.
 - `release(handle)`: frees the sampler.
@@ -55,8 +55,24 @@ The textures of the pictures (`aula-texture`, #896), with the same code as the e
   pixels with the transform `a b c d` (the pixels of the picture to the pixels of the canvas).
   Its whole part is the level, and the rest is the share of the next level to blend with it.
 
+The saved video of a prebuilt page (`aula_stage::saved`), one at a time:
+
+- `saved_open() -> status`: opens the staged video, a list of `u32`: the number of its chapters, the samples and the tail
+  of each one, then for each scene and picture 0 or 1 (a scene or a picture), its bytes, the number of its chapters and
+  their indexes. A negative status is an error, here and in the next functions.
+- `saved_rate(rate) -> status` and `saved_speed(speed) -> status`: the sound of the player. `saved_place(at)`: its position in seconds.
+- `saved_starts() -> n`: the first sample of each chapter in that sound. `saved_pieces() -> n`: the pieces that the player keeps. `saved_files() -> n`:
+  the loaded scenes and pictures, by the index of their file. `saved_plan() -> n`: the number of requests to stop, their
+  ids, then the id, the file, the first byte and the last byte of each new request. Each one gives `n` `u32` at
+  `saved_words_ptr()`.
+- `saved_put(id) -> status`: takes the staged bytes of the answer of request `id`.
+- `saved_loading() -> 0 or 1`: whether a request is in work.
+- `saved_take(file) -> len`: the bytes of a loaded scene or picture, at `saved_bytes_ptr()`.
+- `saved_make() -> n`: makes the next piece of the sound: its `n` samples (`f32`) are at `saved_piece_ptr()`, its index is
+  `saved_piece_index()` and its first sample is `saved_piece_start()`. 0 when no piece can be made now.
+
 The pointers are byte addresses in the module's memory. The memory can grow only in `stage`,
-`load`, `plan` and `texture`: after them, the caller makes its views of the memory again.
+`load`, `plan`, `texture` and the `saved` functions: after them, the caller makes its views of the memory again.
 
 The functions are safe Rust. Only the names of the exports need `no_mangle`, which the
 workspace lint `unsafe_code` counts as unsafe.

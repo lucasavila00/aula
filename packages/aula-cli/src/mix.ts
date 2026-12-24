@@ -106,7 +106,7 @@ export async function mixSite(
     if (module._tag === "Left") throw new Problems(module.left);
     const thumbnail = project.thumbnail(module.right);
     if (thumbnail._tag === "Left") throw new Problems(thumbnail.left);
-    const slideTexts: (SavedScene | null)[] = [];
+    const slideTexts: (SavedScene | null | undefined)[] = [];
     for (const own of texts) slideTexts.push(own.length > 0 ? await writeScene(project.slideTexts(own)) : null);
     const markdown = videoMarkdown(
       capabilities,
@@ -167,7 +167,7 @@ export async function mixSite(
       );
       const made: VideoTimes = {
         language: project.language,
-        notice: site.runNotice(voice, project.notice ?? undefined),
+        notice: site.runNotice(voice, project.notice),
         captions: project.captions,
         markdown,
         outlines: [...video.outlines],

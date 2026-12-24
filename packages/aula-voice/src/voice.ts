@@ -40,7 +40,6 @@ export async function projectNarrator(
 export interface VoiceChoice {
   /** The live voices of the page, supplied once when opening the build. */
   liveVoices?: readonly string[] | null | undefined;
-  prebuiltVoices?: readonly string[] | null | undefined;
   /** "Use initial" (null, the default) or the id of the picked voice. */
   picked: string | null | undefined;
 }

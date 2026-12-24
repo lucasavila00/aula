@@ -13,12 +13,12 @@ import { FileError } from "aula-ui/crash";
 export async function readFile(
   capabilities: Capabilities<HttpCapability>,
   url: string,
-  { first, last }: { first: number | null; last: number },
-  signal: AbortSignal | null,
+  { first, last }: { first: number | null | undefined; last: number },
+  signal: AbortSignal | null | undefined,
   take: (bytes: Uint8Array<ArrayBuffer>) => void,
 ): Promise<void> {
   const read = async (): Promise<void> => {
-    const headers = first == null ? {} : { Range: `bytes=${String(first)}-${String(last)}` };
+    const headers = first == null ? null : { Range: `bytes=${String(first)}-${String(last)}` };
     const answer = await capabilities.http(url, { headers, signal });
     if (answer.status !== (first == null ? 200 : 206) || answer.body == null) {
       await answer.body?.cancel();

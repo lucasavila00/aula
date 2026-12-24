@@ -42,9 +42,6 @@ const capabilities = Capabilities.create<
 });
 const RATE = 24_000;
 
-/** The videos have no prebuilt voice. */
-const unread = () => Promise.reject(new Error("the voices are not prebuilt"));
-
 /** The fake narrator: 0.3 s of a constant for each word. */
 const speak = ({ words }: Sentence): SentenceSpeech => {
   const each = Math.round(0.3 * RATE);
@@ -62,7 +59,7 @@ async function chapterLines(folder: string): Promise<string[][]> {
     Capabilities.create<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability | VoiceCapability>({
       ...capabilities,
       clock: fakeClock(() => 0),
-      voice: { read: unread, times: unread, speak: (sentence) => Promise.resolve(speak(sentence)), workers: () => 1 },
+      voice: { speak: (sentence) => Promise.resolve(speak(sentence)), workers: () => 1 },
     }),
     { picked: null },
     () => Promise.resolve(listedOf([local])),
@@ -109,7 +106,7 @@ test(
       Capabilities.create<AssetsCapability | ClockCapability | RunStorageCapability | TexCapability | VoiceCapability>({
         ...capabilities,
         clock: fakeClock(() => 0),
-        voice: { read: unread, times: unread, speak: (sentence) => Promise.resolve(speak(sentence)), workers: () => 1 },
+        voice: { speak: (sentence) => Promise.resolve(speak(sentence)), workers: () => 1 },
       }),
       { picked: null },
       () => {

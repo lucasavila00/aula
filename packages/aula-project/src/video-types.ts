@@ -3,7 +3,15 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { CaptionBlock, Diagnostic, Sentence, SentenceSpeech, TimedVideo, VideoChapter, SceneFile } from "aula-engine";
+import type {
+  CaptionBlock,
+  Diagnostic,
+  Sentence,
+  SentenceSpeech,
+  TimedVideo,
+  VideoChapter,
+  SceneFile,
+} from "aula-engine";
 import type { NarrationLanguage, Family, Theme } from "@beff/aula";
 import type { MusicMix } from "aula-music";
 

@@ -397,7 +397,7 @@ function setup() {
     files: { files: () => null, voices: unused },
     settings: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
     thread: { start: silentWorker, script: "https://host.example/site/assets/pool-worker.js", cores: 2, memory: null },
-    narrator: { read: unused, speak: unused, times: unused },
+    narrator: { speak: unused },
     http: unused,
     log: { out: () => undefined, write: () => undefined, err: () => undefined },
     clock: { now: unused, wall: unused, after: unused },

@@ -93,9 +93,7 @@ export function getPoolMemoized(capabilities: PagePoolCapabilities): Pool {
         const sha256 = hostedSha256(name);
         return async () => {
           const live = await liveVoices(capabilities);
-          return sha256 == null
-            ? live.engineModule(capabilities, name)
-            : live.sharedHostedFile(capabilities, sha256);
+          return sha256 == null ? live.engineModule(capabilities, name) : live.sharedHostedFile(capabilities, sha256);
         };
       },
       crashed: (crash) => {

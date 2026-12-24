@@ -19,7 +19,7 @@ import { readyEnd, readyParts } from "../src/ready.ts";
 import { KEEP_SECONDS, type LoadStems, videoBuild, windowChapters, type WindowSpan } from "../src/videos.ts";
 import type { LocalVideo } from "../src/loaded-repository.ts";
 import { listedOf } from "./listed.ts";
-import { m, videoRun } from "@beff/aula";
+import { videoRun } from "@beff/aula";
 import { pageEngine } from "aula-engine/test";
 
 import { fakeClock } from "./clock.ts";
@@ -162,8 +162,7 @@ function setup(options: {
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
     notice: null,
-    theme: m.theme,
-    withFonts: <T>(make: () => T): T => make(),
+    slideTexts: () => ({ bytes: new Uint8Array(), pictures: [] }),
     chapters: cues().length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
     names: cues().map((_, i) => (i === 0 ? "title" : `0${String(i)}-chapter`)),
@@ -239,8 +238,6 @@ function setup(options: {
     clock: fakeClock(() => time.ms),
     voice: {
       workers: () => options.workers ?? 1,
-      read: () => Promise.reject(new Error("the voices are not prebuilt")),
-      times: () => Promise.reject(new Error("the voices are not prebuilt")),
       speak: async ({ words, plain: text }, _language, voice) => {
         voices.push(`speak ${voice}`);
         events.push(`speak ${text}`);
@@ -841,8 +838,6 @@ describe("the app's build", () => {
         ...tested,
         clock: fakeClock(() => 0),
         voice: {
-          read: () => Promise.reject(new Error("no voice")),
-          times: () => Promise.reject(new Error("no voice")),
           speak: () => Promise.reject(new Error("no voice")),
           workers: () => 1,
         },

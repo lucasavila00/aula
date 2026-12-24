@@ -102,7 +102,7 @@ A key opens only these paths of a site. The site is the one of a published versi
 | --- | --- |
 | `<video>/…` | The folder of the video |
 | `aula-host.json` | The host data, with only this video |
-| `aula-mix/<name>` | The times and the sounds of this video |
+| `aula-mix/<name>` | The times, the saved scenes with their pictures, and the sounds of this video |
 | `aula-npm/…` | The player |
 
 ## Files for anyone

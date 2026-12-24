@@ -119,7 +119,7 @@ export class SavedVideo {
   }
 
   /** Makes the next piece after the position: null when no piece can be made now. */
-  make(): VideoPiece | null {
+  make(): VideoPiece | null | undefined {
     const e = this.#exports;
     const length = e.saved_make();
     if (length === 0) return null;
