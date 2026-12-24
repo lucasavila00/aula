@@ -10,6 +10,7 @@ import { library, series as seriesOf, seriesListing, video } from "./fixtures/li
 import { openPage, shown, type TestPage } from "./fixtures/page.ts";
 import type { WaitReason } from "../src/playback.ts";
 import type { Clip, Moment, Transcribed } from "../src/player.ts";
+import { commit } from "../src/pages/mount.tsx";
 import { focusPlayer, type Page } from "../src/view.ts";
 
 // The render of the page from the state of the player (#1049): `Page.render(moment)` at each
@@ -950,15 +951,15 @@ test("the shell moves the focus in the player after React commits the new state 
   );
   // The state changes, and the shell moves the focus in the same event, before React renders.
   store.setState(() => true);
-  focusPlayer(box, "speed");
+  focusPlayer(box, "speed", commit);
   expect(document.activeElement?.getAttribute("data-item")).toBe("speed");
-  focusPlayer(box, "context");
+  focusPlayer(box, "context", commit);
   expect(document.activeElement?.getAttribute("data-item")).toBe("info");
-  focusPlayer(box, "settings");
+  focusPlayer(box, "settings", commit);
   expect(document.activeElement?.className).toBe("settings-button");
   store.setState(() => false);
   expect(() => {
-    focusPlayer(box, "speed");
+    focusPlayer(box, "speed", commit);
   }).toThrow("the page has no element for the focus target speed");
   root.unmount();
 });

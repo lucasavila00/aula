@@ -34,12 +34,9 @@ import "virtual:polyfills";
 import { fault, PAGE_DATA_ID, settled } from "aula-engine";
 import { crashOf, FileError, placeText } from "aula-ui/crash";
 
-import { showCrash } from "./crash.ts";
 import { cardOf, frameHost } from "./frame-host.ts";
 import { pageDataOf } from "./page-data.ts";
-import { mountControls } from "./pages/mount.tsx";
 import { bugReport } from "./report.ts";
-import type { Place } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
 import type { SettingStore } from "./settings.ts";
 import { siteFiles } from "./site-bundle.ts";
@@ -48,8 +45,9 @@ import { browserMode } from "./page-mode.ts";
 import { uiStrings } from "./ui-catalog/index.ts";
 
 /** Shows the error screen of `error` at `place`. */
-const crashed = (error: unknown, place: string | null | undefined): void => {
+const crashed = async (error: unknown, place: string | null | undefined): Promise<void> => {
   const crash = crashOf(error, place);
+  const { showCrash } = await import("./crash.ts");
   showCrash(
     document,
     crash,
@@ -78,7 +76,7 @@ const events = frameHost(window.parent, "*");
 /** An error before the app has its handler (the page of the site did not load: its link expired)
  * shows the same error screen, and the card gets the same event. */
 const stopped = (error: unknown, place: string | null | undefined): void => {
-  crashed(error, place);
+  void crashed(error, place);
   const { missingFile } = crashOf(error, place);
   if (missingFile != null) void events({ kind: "file-missing", file: missingFile, plays: () => false });
 };
@@ -167,17 +165,9 @@ const app = await createApp(platform, {
   isolated: false,
   events,
   mode: browserMode(window),
+  react: async (shell) => (await import("./pages/controls.tsx")).showControls(shell, document, start.video),
 });
 // The app's handler takes each error from now.
 removeEventListener("error", early);
 removeEventListener("unhandledrejection", earlyRejection);
-const place: Place = { video: start.video, view: "video" };
-app.start(
-  {
-    current: () => place,
-    push: () => undefined,
-    changed: () => undefined,
-  },
-  false,
-);
-mountControls(app.shell, document);
+app.start({ place: { video: start.video, view: "video" }, player: true, plays: false, first: null });

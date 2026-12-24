@@ -12,8 +12,6 @@
 
 import { createStore, type Store } from "@tanstack/store";
 
-import { flushSync } from "react-dom";
-
 import { copyScene, type Either, FRAME_HEIGHT, type Listing, NOTICE_BAND } from "aula-engine";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
@@ -35,7 +33,7 @@ import type { WaitReason } from "./playback.ts";
 import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
 import type { PageModeSource } from "./page-mode.ts";
-import type { SideState, Shell } from "./shell.ts";
+import type { ReactPart, SideState, Shell } from "./shell.ts";
 import type { PageView } from "./repository-state.ts";
 
 import { Writes } from "./writes.ts";
@@ -61,10 +59,10 @@ function focusOn(element: HTMLElement | null | undefined, target: FocusTarget): 
 
 /** Moves the focus in the player box `player` to `target` (#1554): the settings button, an item
  * of the menu, or the first item of the context menu. The UI state asks for it right after it sets the
- * new state, in the event that changed it: `flushSync` commits React's render of that state first, so
+ * new state, in the event that changed it: `commit` commits React's render of that state first, so
  * the element is in the DOM. */
-export function focusPlayer(player: HTMLElement, target: FocusTarget): void {
-  flushSync(() => undefined);
+export function focusPlayer(player: HTMLElement, target: FocusTarget, commit: () => void): void {
+  commit();
   if (target === "settings") focusOn(player.querySelector<HTMLElement>(".settings-button"), target);
   else if (target === "context") focusOn(player.querySelector<HTMLElement>(".context-menu [role=menuitem]"), target);
   else focusOn(player.querySelector<HTMLElement>(`[data-item="${target}"]`), target);
@@ -297,6 +295,10 @@ export class Page implements View {
    * (`pick`). */
   onViewerChoice: (name: string) => void = () => undefined;
 
+  /** The React part of the page: null until it shows. */
+  private react: ReactPart | null | undefined = null;
+  /** The item of the menu that gets the focus when React shows the menu. */
+  private unfocused: FocusTarget | null | undefined = null;
   readonly document: Document;
   /** The strings of the player in the language of its repository (#1459), resolved by the app from
    * the page's hosts; English for a page made without one (the tests). */
@@ -353,6 +355,23 @@ export class Page implements View {
       splash: app.splash,
       build: { voice: this.voiceInUse },
     };
+  }
+
+  /** React shows its part of the page from now. The menu that the viewer opened before gets its focus. */
+  mounted(react: ReactPart): void {
+    this.react = react;
+    const target = this.unfocused;
+    if (target != null && this.ui.state.menu.open) this.focus(target);
+  }
+
+  /** Moves the focus to `target`. An item of the menu gets it when React shows the menu (`mounted`). */
+  private focus(target: FocusTarget): void {
+    const inMenu = target !== "settings" && target !== "context";
+    this.unfocused = this.react == null && inMenu ? target : null;
+    if (this.unfocused != null) return;
+    focusPlayer(this.box, target, () => {
+      this.react?.commit();
+    });
   }
 
   /** True when the viewer wants playback now. */
@@ -430,7 +449,7 @@ export class Page implements View {
         player.seek(Math.min(Math.max(player.position() + seconds, 0), Number(this.seekBar.max)));
       },
       focus: (target) => {
-        focusPlayer(this.box, target);
+        this.focus(target);
       },
     });
     this.ui = createUi(dom, edge, startState(language, voices, page, null, hostNarrator, mode.ofHost));

@@ -19,9 +19,6 @@
     "directory": "packages/aula-player"
   },
   "type": "module",
-  "exports": {
-    ".": "./src/index.ts"
-  },
   "scripts": {
     "prepare": "beff -p beff.json && vite build",
     "build:parsers": "beff -p beff.json",

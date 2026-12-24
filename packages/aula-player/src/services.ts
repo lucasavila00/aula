@@ -22,6 +22,7 @@ import type { PageModeSource } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 import { compileWasm } from "./pool/phonon-wasm.ts";
 import type { SettingStore } from "./settings.ts";
+import type { LoadReact } from "./shell.ts";
 import { screenWake } from "./wake.ts";
 import { webAudio } from "./webaudio.ts";
 // oxlint-disable-next-line import/default -- Vite gives the URL of the bundled module of the worklet
@@ -120,6 +121,8 @@ interface EntryParts {
   events: PlayerEventHandler | null | undefined;
   /** Where the mode of the page comes from (src/page-mode.ts). */
   mode: PageModeSource;
+  /** Loads the React part of the page. */
+  react: LoadReact;
 }
 
 /** Makes the app on `platform`, with what the entry gives (`entry`). It reads no URL: `start` of
@@ -251,5 +254,5 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
   // own threads): the first worker that asks for it waits less. The page never runs the engine and
   // calls no video code: each pool worker opens its run (pool/pool-worker-main.ts). A prebuilt page has no engine.
   if (data.live != null) (await liveVoices(capabilities)).startEngine(capabilities);
-  return pageApp(capabilities, readSite(capabilities, await entry.files.files()?.prebuilt()));
+  return pageApp(capabilities, readSite(capabilities, await entry.files.files()?.prebuilt()), entry.react);
 }

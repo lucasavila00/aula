@@ -23,7 +23,7 @@ import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
 import { clockOf } from "../../aula-cloud-client/src/clock.ts";
 import { pickSetting, press, twiceSpeed } from "../controls.ts";
 import { ALL_SOUNDS, type Has, mediaServer, NO_SOUND, PREBUILT, VIDEO } from "../hosted-media.ts";
-import { playerChunk, PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
+import { FULL_PLAYER, playerChunk, PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
 import { plainHeaders, sendFile, siteServer } from "../site-server.ts";
 import { HOSTED_SITE } from "../sites.ts";
 
@@ -877,9 +877,11 @@ test("the card: a video plays its saved scenes and sounds, and its player asks f
   await press(main.locator(".play"), player);
   await expect(main.locator(".caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
   expect(sounds).toBeGreaterThan(0);
-  expect(withNoHash(asked)).toEqual(
-    [...PREBUILT_PLAYER, `${VIDEO}/`, `${VIDEO}/site.json`, "aula-npm/assets/lite.js", "aula-npm/lite.html"].toSorted(),
-  );
+  const files = ["aula-npm/assets/controls.js", "aula-npm/assets/lite.js", "aula-npm/lite.html"];
+  // React comes after the first picture.
+  await expect
+    .poll(() => withNoHash(asked))
+    .toEqual([...PREBUILT_PLAYER, ...files, `${VIDEO}/`, `${VIDEO}/site.json`].toSorted());
 });
 
 test("the full player plays the saved scenes and sounds with no isolation headers, and asks for no other file", async ({
@@ -909,15 +911,10 @@ test("the full player plays the saved scenes and sounds with no isolation header
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   await expect(player.getByRole("alert")).toBeHidden();
   expect(await player.locator("html").evaluate(() => crossOriginIsolated)).toBe(false);
-  expect(withNoHash(asked)).toEqual(
-    [
-      ...PREBUILT_PLAYER,
-      `${VIDEO}/`,
-      `${VIDEO}/site.json`,
-      "aula-npm/assets/CSPContext-iv67i0qqhihg8mur.js",
-      "aula-npm/assets/index.js",
-    ].toSorted(),
-  );
+  // React comes after the first picture.
+  await expect
+    .poll(() => withNoHash(asked))
+    .toEqual([...PREBUILT_PLAYER, ...FULL_PLAYER, `${VIDEO}/`, `${VIDEO}/site.json`].toSorted());
 });
 
 test("the card: another window cannot ask for the player, and a player cannot speak for the host", async ({ page }) => {

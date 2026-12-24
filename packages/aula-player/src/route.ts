@@ -5,7 +5,7 @@
 // a move between the videos and the views puts a new URL in the browser's history with no load.
 // The app reads the place of the URL through `Router`.
 
-import type { ViewName } from "aula-engine";
+import { type ViewName, VIEWS } from "aula-engine";
 
 import type { Start } from "./timeline.ts";
 
@@ -13,6 +13,18 @@ import type { Start } from "./timeline.ts";
 export interface Place {
   video: string | null | undefined;
   view: ViewName;
+}
+
+/** The place at the path `pathname` of the site whose root is at the path `root`. `<path>/index.html` is the page
+ * `<path>/`. A path with no view is an error: the site has no page there. */
+export function placeAt(pathname: string, root: string): Place {
+  const [video, ...folders] = pathname
+    .slice(root.length)
+    .replace(/index\.html$/, "")
+    .split("/");
+  const view = VIEWS.find(({ path }) => path === folders.join("/"));
+  if (view == null) throw new Error(`the page has no view at ${pathname}`);
+  return { video: video == null || video === "" ? null : decodeURIComponent(video), view: view.name };
 }
 
 /** The place where the first video starts: `chapterNumber` and `sentence` of the query `search` of the URL of the

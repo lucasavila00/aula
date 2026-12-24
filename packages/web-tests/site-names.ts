@@ -71,36 +71,63 @@ export async function fixtureManifest(id: string): Promise<{ name: string; json:
 export const withNoHash = (asked: readonly string[]): string[] =>
   [...new Set(asked.map((path) => path.replace(/^\//, "").replace(/-[0-9a-f]{8}(\.\w+)$/, "$1")))].toSorted();
 
-/** The files of the player that each prebuilt page downloads: no engine, no `m`, no MathJax and no code of a video, of the
- * build and of a voice. The full page and the card each have an entry of their own too. */
+/** The files of the site and of the player that the page of a prebuilt video asks for before its first picture, with
+ * the size of each one with gzip. A name has no hash, and the page itself has the empty name (prebuilt.spec.ts). */
+export const FIRST_LOAD: Readonly<Record<string, number>> = {
+  "": 4796,
+  "aula-npm/assets/app.css": 35_456,
+  "aula-npm/assets/capabilities.js": 22_702,
+  "aula-npm/assets/constants.js": 983,
+  "aula-npm/assets/contract.js": 430,
+  "aula-npm/assets/errors.js": 461,
+  "aula-npm/assets/icon-html.js": 8994,
+  "aula-npm/assets/index.js": 1543,
+  "aula-npm/assets/lazy.js": 590,
+  "aula-npm/assets/parsers.js": 8196,
+  "aula-npm/assets/player-file.js": 675,
+  "aula-npm/assets/player-worklet.js": 24_343,
+  "aula-npm/assets/preload-helper.js": 114,
+  "aula-npm/assets/protocol.js": 55,
+  "aula-npm/assets/render-task.js": 5958,
+  "aula-npm/assets/rolldown-runtime.js": 448,
+  "aula-npm/assets/route.js": 353,
+  "aula-npm/assets/run-storage.js": 541,
+  "aula-npm/assets/runtime.js": 6090,
+  "aula-npm/assets/sampler.wasm": 567_970,
+  "aula-npm/assets/saved-worker.js": 4103,
+  "aula-npm/assets/scene.js": 123,
+  "aula-npm/assets/services.js": 18_384,
+  "aula-npm/assets/splash.js": 2587,
+  "aula-npm/assets/state-post.js": 456,
+  "aula-npm/assets/transfer.js": 2569,
+  "aula-npm/assets/ui-catalog.js": 5651,
+  "aula-npm/assets/usingCtx.js": 539,
+  "aula-npm/assets/video-types.js": 54,
+  "aula-npm/assets/views.js": 11_301,
+  "aula-npm/assets/voice-files.js": 1063,
+  "aula-npm/assets/voice.js": 70,
+  "aula-npm/assets/voices.js": 154,
+  "aula-npm/assets/worker-scope.js": 636,
+  "site.json": 13_760,
+};
+
+/** The files of the player that only the full page downloads, not the card: its entry, and the views with their router. */
+export const FULL_PLAYER: readonly string[] = [
+  "aula-npm/assets/CSPContext-iv67i0qqhihg8mur.js",
+  "aula-npm/assets/index.js",
+  "aula-npm/assets/route.js",
+  "aula-npm/assets/site.js",
+];
+
+/** The files of the player that each prebuilt page downloads: those before the first picture, then the code of React, of
+ * the menu and of the error screen. No engine, no `m`, no MathJax and no code of a video, of the build and of a voice. */
 export const PREBUILT_PLAYER: readonly string[] = [
-  "aula-npm/assets/app.css",
-  "aula-npm/assets/capabilities.js",
-  "aula-npm/assets/constants.js",
-  "aula-npm/assets/contract.js",
-  "aula-npm/assets/errors.js",
-  "aula-npm/assets/lazy.js",
-  "aula-npm/assets/page-mode.js",
-  "aula-npm/assets/parsers.js",
-  "aula-npm/assets/player-file.js",
-  "aula-npm/assets/player-worklet.js",
-  "aula-npm/assets/preload-helper.js",
-  "aula-npm/assets/protocol.js",
-  "aula-npm/assets/render-task.js",
-  "aula-npm/assets/rolldown-runtime.js",
-  "aula-npm/assets/run-storage.js",
-  "aula-npm/assets/runtime.js",
-  "aula-npm/assets/sampler.wasm",
-  "aula-npm/assets/saved-worker.js",
-  "aula-npm/assets/splash.js",
-  "aula-npm/assets/state-post.js",
-  "aula-npm/assets/state.js",
-  "aula-npm/assets/transfer.js",
-  "aula-npm/assets/ui-catalog.js",
-  "aula-npm/assets/usingCtx.js",
-  "aula-npm/assets/video-types.js",
-  "aula-npm/assets/voice-files.js",
-  "aula-npm/assets/voice.js",
-  "aula-npm/assets/voices.js",
-  "aula-npm/assets/worker-scope.js",
+  ...Object.keys(FIRST_LOAD).filter((name) => name.startsWith("aula-npm/") && !FULL_PLAYER.includes(name)),
+  "aula-npm/assets/CaretDown.es.js",
+  "aula-npm/assets/client.js",
+  "aula-npm/assets/crash.js",
+  "aula-npm/assets/icon.js",
+  "aula-npm/assets/settings.js",
+  "aula-npm/assets/useButton-ibndjdpj698yerp2.js",
+  "aula-npm/assets/with-selector.js",
 ];

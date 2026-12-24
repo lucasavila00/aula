@@ -49,7 +49,7 @@ In dark mode the page (`--aula-page-canvas`) is darker than the panels on it.
 
 **No Kumo in the box of the video.** Its controls are over a picture. Kumo's colours are for a page.
 
-**The dialogs load on demand.** A page that only plays a video, such as the video card in a chat, does not need them. Their file loads when the viewer opens the settings menu.
+**The dialogs load on demand.** A page that only plays a video, such as the video card in a chat, does not need them. Their file loads when the viewer opens the settings menu. The settings menu and React itself load after the first picture of the video, or at once when the viewer opens the menu: the controls are plain HTML, and work before.
 
 ## Consequences
 

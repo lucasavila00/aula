@@ -30,6 +30,7 @@ import {
   type ItemId,
   MENU_KEYS,
   type MenuKey,
+  opensPart,
   type Panel,
   rowShown,
   setting,
@@ -548,7 +549,7 @@ export function PlayerControls({ shell }: { shell: Pick<Shell, DialogsShell> }) 
   });
   /** The menu or a dialog opened one time: the file of the dialogs loads, and stays. */
   const [wanted, setWanted] = useState(false);
-  if (!wanted && (state.menu.open || state.context != null || state.dialog || state.info)) setWanted(true);
+  if (!wanted && opensPart(state)) setWanted(true);
   const send = (event: UiEvent): void => {
     shell.ui.send(event);
   };

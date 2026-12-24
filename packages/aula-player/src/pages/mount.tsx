@@ -1,42 +1,22 @@
-// The React part of the page (#1281): one React root for each load of the page, on the router of
-// the site. The player island (the app) is in `main` before React starts; the root route puts the
-// view of the URL and the side column beside it (root.tsx). The player lite (src/main-lite.ts) plays one video: it has no
-// router, and its React part is only the settings menu and the dialogs in the player box.
+// The React root of the page (#1281): one for each load of the page. It renders nothing of its own, only portals.
 
-import { RouterProvider } from "@tanstack/react-router";
 import { type ReactNode, StrictMode } from "react";
+import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 
-import type { Shell } from "../shell.ts";
-import type { SiteRouter } from "./router.tsx";
-import type { DialogsShell } from "./dialogs.tsx";
-import { PlayerControls } from "./settings.tsx";
-
-/** Renders the views of `router` in `document`, beside the player; the root of React. */
-export const mountPages = (document: Document, router: SiteRouter): Root =>
-  render(
-    document,
-    <StrictMode>
-      <RouterProvider router={router} />
-    </StrictMode>,
-  );
-
-/** Renders the settings menu and the dialogs of `shell` in the player box of `document`: the React
- * part of the player lite. */
-export const mountControls = (shell: Pick<Shell, DialogsShell>, document: Document): Root =>
-  render(
-    document,
-    <StrictMode>
-      <PlayerControls shell={shell} />
-    </StrictMode>,
-  );
-
-/** The root of React in `document`, with `node`: it renders nothing of its own, only portals. */
-function render(document: Document, node: ReactNode): Root {
+/** Shows `node` in `document`, now: the root of React. */
+export function mount(document: Document, node: ReactNode): Root {
   const container = document.createElement("div");
   container.hidden = true;
   document.body.append(container);
   const root = createRoot(container);
-  root.render(node);
+  flushSync(() => {
+    root.render(<StrictMode>{node}</StrictMode>);
+  });
   return root;
 }
+
+/** `commit` of `ReactPart` (src/shell.ts): React renders the state that changed in this event. */
+export const commit = (): void => {
+  flushSync(() => undefined);
+};

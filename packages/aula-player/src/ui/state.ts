@@ -659,6 +659,10 @@ const toggledSound = (state: UiState): Step => {
 /** The menu closed. A typed text stays: the field applies it when it loses the focus. */
 const closedMenu = (state: UiState): UiState["menu"] => ({ open: false, typed: state.menu.typed });
 
+/** Whether the viewer opened the settings menu, the context menu or a dialog. */
+export const opensPart = (state: Pick<UiState, "menu" | "context" | "dialog" | "info">): boolean =>
+  state.menu.open || state.context != null || state.dialog || state.info;
+
 /** The menu open on `panel`, with the focus on the item that `to` picks from its items. */
 const show = (state: UiState, panel: Panel, to: (shown: readonly ItemId[]) => ItemId | undefined | null): Step => {
   const next: UiState = { ...state, menu: { open: true, panel, typed: state.menu.typed } };

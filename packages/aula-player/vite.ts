@@ -130,6 +130,27 @@ function splash(): Plugin {
   };
 }
 
+/** Asks for the sampler (`SAMPLER` of aula-engine) in the head of each page: each page draws with it, and it is the
+ * largest file that the first picture needs. So it loads while the script loads. The `fetch` of the page takes this
+ * answer (src/pool/page-pool.ts). */
+function samplerRequest(): Plugin {
+  return {
+    name: "aula-sampler-request",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler: (_, { bundle }) => {
+        const sampler = Object.values(bundle ?? {}).find(
+          (file) => file.type === "asset" && file.names.includes("sampler.wasm"),
+        );
+        if (sampler == null) throw new Error("the build has no sampler.wasm");
+        const attrs = { rel: "preload", as: "fetch", crossorigin: true, href: `./${sampler.fileName}` };
+        return [{ tag: "link", attrs, injectTo: "head-prepend" }];
+      },
+    },
+  };
+}
+
 /** The body of the pages has the classes that give Kumo aula's colours (ADR 37). */
 const kumoBody: Plugin = {
   name: "aula-kumo-body",
@@ -429,6 +450,7 @@ export async function appBuild(options: { root: string; outDir: string }): Promi
       reactCompiler(),
       stylesheet(),
       splash(),
+      samplerRequest(),
       kumoBody,
       polyfills(),
       importHelper(),
