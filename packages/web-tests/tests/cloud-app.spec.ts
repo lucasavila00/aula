@@ -712,7 +712,11 @@ test("no action on the page of a video loads the player again", async ({ page })
   // The times are those of the voice that the player has. The host of the test prepared phonon/zoey.
   const timed = comments.getByRole("button", { name: /^Go to / }).first();
   expect(timeWith("aula/george")).not.toBe(timeWith("phonon/zoey"));
-  await expect(timed).toHaveText(timeWith("phonon/zoey"));
+  await expect(timed).toHaveAccessibleName(`Go to ${timeWith("phonon/zoey")}`);
+  // The dialog of a new comment is beside the list, and its time changes too.
+  const place = { chapter: COMMENTED?.chapterNumber, number: COMMENTED?.number };
+  await says({ contract: 2, type: "aula-comment", at: place });
+  const writing = page.getByRole("dialog", { name: "New comment" }).getByRole("group", { name: "Sentence" });
   for (const [narrator, text] of [
     ["aula/george", timeWith("aula/george")],
     [null, "Ch. 2"],
@@ -720,8 +724,11 @@ test("no action on the page of a video loads the player again", async ({ page })
     ["phonon/zoey", timeWith("phonon/zoey")],
   ] as const) {
     await says({ contract: 2, type: "aula-narrator", narrator });
-    await expect(timed).toHaveText(text);
+    await expect(timed).toHaveAccessibleName(`Go to ${text}`);
+    await expect(writing.getByText(text, { exact: true })).toBeVisible();
   }
+  await page.keyboard.press("Escape");
+  await expect(writing).toHaveCount(0);
   await same(1);
   await comments.getByRole("button", { name: "Close", exact: true }).first().click();
   const closing = page.getByRole("dialog", { name: "Close this comment" });

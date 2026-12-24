@@ -87,7 +87,7 @@ import type {
 } from "./capabilities.ts";
 import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
 import { changesHeading, versionName, VideoChapterChanges, VideoChanges } from "./changes.tsx";
-import { DeletedVideoComments, DraftComments, VideoComments } from "./comments.tsx";
+import { DeletedVideoComments, DraftComments, useWayBack, VideoComments } from "./comments.tsx";
 import { InfoMenu } from "./info-menu.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
@@ -96,6 +96,7 @@ import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
+import { useField } from "./reason-dialog.tsx";
 import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode } from "./player-messages.ts";
 import { PLAYLIST_STRINGS, PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
@@ -1985,6 +1986,10 @@ export function Video({
   const [writing, setWriting] = useState(false);
   /** The index of the sentence of the last press, or the one that the person selected in the dialog. */
   const [at, setAt] = useState(0);
+  /** The text box of a new comment or of a new thread. */
+  const field = useField();
+  const way = useWayBack();
+  const state = bar.draft?.state;
   /** The voice that the player has now. Null: the page does not know its times, or the player did not start. */
   const [narrator, setNarrator] = useState<string | null | undefined>(null);
   const sentence = sentences[at];
@@ -2015,6 +2020,8 @@ export function Video({
                 if (index < 0) return;
                 setAt(index);
                 setWriting(true);
+                // The dialog can be open: the person then writes on the new sentence.
+                field.current?.focus();
               },
               onNarrator: setNarrator,
             }}
@@ -2022,12 +2029,13 @@ export function Video({
         </main>
       </div>
       <div className={FOCUS}>
-        {draft != null && bar.draft != null && (
+        {draft != null && state != null && (
           <div className="px-4 pt-3 medium:px-aula-6 wide:px-aula-3">
             <Threads
               capabilities={capabilities}
-              draft={{ address, branch: draft, state: bar.draft.state, threads }}
+              draft={{ address, branch: draft, state, threads }}
               below="video"
+              wayBack={way.button}
             />
           </div>
         )}
@@ -2037,6 +2045,8 @@ export function Video({
           sentences={sentences}
           comments={comments}
           narrator={narrator}
+          way={way}
+          wayBack={draft == null ? way.button : null}
         />
       </div>
       {draft == null ? (
@@ -2046,6 +2056,7 @@ export function Video({
           narrator={narrator}
           at={at}
           onAt={setAt}
+          field={field}
           open={writing}
           onOpenChange={setWriting}
         />
@@ -2055,6 +2066,7 @@ export function Video({
           address={address}
           branch={draft}
           place={`Video "${title}", chapter "${sentence?.title ?? ""}": "${sentence?.text ?? ""}"`}
+          field={field}
           open={writing}
           onOpenChange={setWriting}
         />

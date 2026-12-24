@@ -1524,7 +1524,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
       await full.getByRole("slider", { name: "Seek" }).fill("0");
       await expect(player.locator(".time")).toContainText("0:00 /");
-      await expect(go).toHaveText(/^\d+:\d\d$/);
+      await expect(go).toHaveAccessibleName(/^Go to \d+:\d\d$/);
       await go.click();
       const shown = secondsOf(await go.innerText());
       // Each clock shows whole seconds: the two can differ by one.
@@ -1536,7 +1536,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await openVoices(full);
     await pick("phonon/maeve");
     await expectPlayingVoice(page, "voice Maeve", full, 120_000);
-    await expect(go).toHaveText(`Ch. ${String(last.chapterNumber)}`);
+    await expect(go).toHaveAccessibleName(`Go to Ch. ${String(last.chapterNumber)}`);
     await openVoices(full);
     await pick("");
     await expectPlayingVoice(page, `voice ${VOICE.name}`, full, 120_000);
@@ -2685,8 +2685,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(controls).toHaveAttribute("data-playback", "paused");
     await expect(written).toContainText("“A bank owns loans. On the other side, it owes deposits.”");
     await expect(written.getByRole("button", { name: "The sentence before" })).toBeDisabled();
+    // The dialog leaves the video free, and its arrows move the video.
+    await expect(controls.locator(".play")).toBeInViewport();
+    const first = await controls.locator(".time").innerText();
     await written.getByRole("button", { name: "The next sentence" }).click();
     await expect(written).toContainText("“So the gap between them is the equity.”");
+    await expect(controls.locator(".time")).not.toHaveText(first);
     const text = written.getByRole("textbox", { name: "Comment" });
     await text.fill(" ");
     await written.getByRole("button", { name: "Save" }).click();
@@ -2697,7 +2701,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect((await tool(bearer, "comments", { address: "finance" })).text).toContain("Say what equity is.");
     await expect(comments).toContainText("“So the gap between them is the equity.”");
     await expect(comments).toContainText("Say what equity is.");
-    // The time moves the video to the sentence: the comment button then has it.
+    // The sentence of the list moves the video: the comment button then has it.
+    const second = await controls.locator(".time").innerText();
+    await press(player.getByRole("button", { name: "Comment", exact: true }), player);
+    await written.getByRole("button", { name: "The sentence before" }).click();
+    await expect(controls.locator(".time")).not.toHaveText(second);
+    await page.keyboard.press("Escape");
+    await expect(written).toHaveCount(0);
     const before = await controls.locator(".time").innerText();
     await comments.getByRole("button", { name: /^Go to / }).click();
     await expect(controls.locator(".time")).not.toHaveText(before);
@@ -2726,19 +2736,33 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
        SELECT 'many-' || i, project, video, chapter, number, sentence, "commit", 'Comment ' || i, created_by, platform, created_at
        FROM comments, k WHERE text = 'Say what equity is.'`);
     await page.reload();
-    const rows = comments.getByRole("listitem");
+    // They are on one sentence, so the list has it one time.
+    const rows = comments.getByRole("button", { name: "Close", exact: true });
+    const go = comments.getByRole("button", { name: /^Go to / });
+    await expect(go).toHaveCount(1);
     await expect(rows).toHaveCount(20);
     expect(await sizeOf()).toEqual(size);
     await expect(rows.last()).not.toBeInViewport();
-    expect(await comments.getByRole("list").evaluate((list) => list.scrollHeight === list.clientHeight)).toBe(true);
+    expect(
+      await comments
+        .getByRole("list")
+        .first()
+        .evaluate((list) => list.scrollHeight === list.clientHeight),
+    ).toBe(true);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect(rows.last()).toBeInViewport();
-    // The time of a comment moves the page to its top.
-    await rows
-      .last()
-      .getByRole("button", { name: /^Go to / })
-      .click();
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    // A sentence moves the page to the video, and the button below the video goes back to the same place.
+    await go.evaluate((button) => button.scrollIntoView());
+    const place = await page.evaluate(() => window.scrollY);
+    await go.click();
+    await expect.poll(async () => (await page.locator("iframe").boundingBox())?.y).toBe(0);
+    const back = comments.getByRole("button", { name: "Back to the comment", exact: true });
+    await expect(back).toBeFocused();
+    await expect(back).toBeInViewport();
+    await back.click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
+    await expect(go).toBeFocused();
+    await expect(back).toHaveCount(0);
     await local.run("DELETE FROM comments WHERE id LIKE 'many-%'");
   });
 
@@ -3140,6 +3164,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       /Video "Two Columns by Bob", chapter "A bank in two columns": "A bank owns loans\..*"/,
     );
     await page.keyboard.type("Say what a loan is.");
+    // The dialog leaves the video free.
+    await expect(player.locator(".play")).toBeInViewport();
+    await player.locator(".play").click();
+    await expect(player.locator("main")).toHaveAttribute("data-playback", "playing");
     await started.getByRole("button", { name: "Start thread" }).click();
     await expect(started).toHaveCount(0);
     await expect(page).toHaveURL(video);

@@ -8,7 +8,7 @@
 import type { PlayerMessage, Sentence } from "aula-engine/contract";
 import { iconHtml } from "aula-ui/icon";
 
-import { startOf } from "./clock.ts";
+import { placeOf, startOf } from "./clock.ts";
 import type { Card, VideoSentence } from "./generated/contract.ts";
 
 /** The state of a cloud video in the player box of a card: the build still runs, or it failed. */
@@ -348,7 +348,7 @@ function commentBox(
     move: (at) => {
       place = at;
       const { sentence, narrator } = at;
-      const clock = startOf(sentence, narrator) ?? `Ch. ${String(sentence.chapterNumber)}`;
+      const clock = placeOf(sentence, narrator);
       time.textContent = clock;
       time.insertAdjacentHTML("beforeend", iconHtml("caret-down", "size-3 group-aria-expanded:rotate-180"));
       time.ariaLabel = `${clock}, show the sentence`;

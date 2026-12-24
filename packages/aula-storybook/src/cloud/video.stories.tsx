@@ -71,6 +71,16 @@ export const NoComment = withComments(videoNoComment);
 export const ManyComments = withComments(videoManyComments);
 /** A comment whose sentence is not in the video any more. */
 export const LostSentence = withComments(videoLostSentence);
+/** After a click on a sentence far down in the list: the page is at the video, with the button that goes back. */
+export const WentToSentence = withComments(videoManyComments, {
+  play: async ({ canvasElement }) => {
+    const button = within(canvasElement)
+      .getAllByRole("button", { name: /^Go to / })
+      .at(-1);
+    button?.scrollIntoView();
+    if (button != null) await userEvent.click(button);
+  },
+});
 /** The comments on the video of a draft: the draft changes the sentence of the first one, and fixes the second one. */
 export const CommentsOfDraft = withComments(videoOfDraft);
 /** The dialog that closes a comment with an answer. */

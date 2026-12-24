@@ -16,3 +16,10 @@ export const startOf = (
   const seconds = narrator == null ? null : starts[narrator];
   return seconds == null ? null : clockOf(seconds);
 };
+
+/** Where `sentence` is, for a person: its time with the voice `narrator`, or its chapter when the page does not
+ * know the time. */
+export const placeOf = (
+  sentence: Pick<VideoSentence, "starts" | "chapterNumber">,
+  narrator: string | null | undefined,
+): string => startOf(sentence, narrator) ?? `Ch. ${String(sentence.chapterNumber)}`;

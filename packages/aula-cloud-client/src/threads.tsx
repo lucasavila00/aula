@@ -193,11 +193,14 @@ export function Threads({
   capabilities,
   draft: { address, branch, state, threads },
   below,
+  wayBack,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly draft: Pick<BranchProps, "address" | "branch" | "state" | "threads">;
   /** The threads are below a video: its speech balloon starts a thread. */
   readonly below?: "video" | null | undefined;
+  /** The button that goes back from the video to a comment (`useWayBack`). */
+  readonly wayBack?: ReactNode | null | undefined;
 }) {
   const { ask, section, dialog } = useWriting(capabilities, { address, branch });
   const [starting, setStarting] = useState(false);
@@ -217,6 +220,7 @@ export function Threads({
             New thread
           </Button>
         )}
+        {wayBack}
       </div>
       {open.length === 0 ? (
         <Empty title="No open thread" {...(writable ? { description: `To start one, ${how}.` } : {})} />
