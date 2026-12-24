@@ -23,7 +23,7 @@ Each row with the role `engine` has such a key. A row with the role `notice` can
 | Older shape | Example |
 | --- | --- |
 | `<prefix><full SHA-256>/<name>.<ext>` | `aula-ost/stems/9b1f…/major-125-pad-0.wav` |
-| `<prefix><name>` | `aula-ost/stems/LICENSE` |
+| `<prefix><name>` | `<prefix>LICENSE` |
 
 The site metadata gives the key and the full SHA-256 of each file. Use the full SHA-256 to check the bytes after a download: the `<hash>` in the name is too short for that check.
 

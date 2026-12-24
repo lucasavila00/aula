@@ -44,7 +44,7 @@ export interface FilesLike {
    * list shows before the engine loads. */
   listing(): Promise<Listing>;
   /** The host data of the page (`aula-host.json` of a site of `aula build`), read one time when the
-   * page opens; null on a page that has none. Another contract rejects with its one line. */
+   * page opens; null on a page that has none. Data that is not of the type rejects with its one line. */
   host(): Promise<PageHost | null | undefined>;
   /** The absolute URL of the hosted file `file`, found by its SHA-256 in the hosted files of the
    * paths (at the `cdn` of the host data when the page has it). A file that the site does not

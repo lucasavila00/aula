@@ -298,8 +298,6 @@ const CODE: &str = "code/";
 const MEDIA: &str = "media/";
 /// The manifest of a video bundle, in its folder, before its hash (`hashed_name`).
 const MANIFEST: &str = "aula-bundle.json";
-/// The version of the format of a video bundle: the player refuses another.
-pub const BUNDLE_FORMAT: u32 = 2;
 /// The attribute of the root element of a page that plays a video: the player, the article and
 /// the slides of a video, and the root of a site whose root is a video. The script in the head of
 /// the page starts the download of the voice only on such a page (`VIDEO_PAGE_MARK` of aula-site).
@@ -1069,7 +1067,6 @@ fn video_bundle(
         .map(|at| format!("{CODE}{}", named.files[at].0.path))
         .ok_or_else(|| site_page(format!("the bundle has no entry file {}", code.entry)))?;
     let text = json(&BundleManifest {
-        format: BUNDLE_FORMAT,
         aula: options.aula.clone(),
         id: id.clone(),
         title: video.title.clone(),
@@ -1113,8 +1110,6 @@ pub struct BundleMusic {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct BundleManifest {
-    /// The format of the bundle (`BUNDLE_FORMAT`): the player refuses another.
-    pub format: u32,
     /// The version of aula that made the bundle: the player refuses another.
     pub aula: String,
     /// The id of the video.
@@ -1153,8 +1148,8 @@ pub struct BundleRead {
 }
 
 /// The manifest `manifest` (the text of an `aula-bundle-<hash>.json`) of the bundle of the video `id`,
-/// as a player of the version `aula` reads it. An error when it is not a manifest, when its
-/// format is not `BUNDLE_FORMAT`, or when another version of aula made it.
+/// as a player of the version `aula` reads it. An error when it is not a manifest, or
+/// when another version of aula made it.
 pub fn read_bundle(id: &str, manifest: &str, aula: &str) -> Result<BundleRead, Diagnostic> {
     let remake = format!("make the site again with aula {aula}: run `aula build`");
     let error =
@@ -1162,12 +1157,6 @@ pub fn read_bundle(id: &str, manifest: &str, aula: &str) -> Result<BundleRead, D
     let not_manifest =
         || error(format!("the bundle of the video {id} has no manifest that aula reads"));
     let json: serde_json::Value = serde_json::from_str(manifest).map_err(|_| not_manifest())?;
-    let format = json.get("format").and_then(serde_json::Value::as_u64).ok_or_else(not_manifest)?;
-    if format != u64::from(BUNDLE_FORMAT) {
-        return Err(error(format!(
-            "the bundle of the video {id} has the format {format}, and this player reads the format {BUNDLE_FORMAT}"
-        )));
-    }
     let made = json.get("aula").and_then(serde_json::Value::as_str).ok_or_else(not_manifest)?;
     if made != aula {
         return Err(error(format!(
@@ -1680,14 +1669,14 @@ mod tests {
     }
 
     #[test]
-    fn a_player_reads_a_manifest_of_its_format_and_version_only() {
+    fn a_player_reads_a_manifest_of_its_version_only() {
         let videos = [video("start-here", true)];
         let files = site_files(&videos, &source(), PAGE, &page_files(), &options()).unwrap().files;
         let at = files.iter().find(|file| file.path.contains("/aula-bundle-")).unwrap();
         let manifest = text(&files, &at.path);
         assert!(
             manifest.starts_with(concat!(
-                "{\"format\":2,\"aula\":\"0.34.0\",\"id\":\"start-here\",\"title\":\"The start-here\",",
+                "{\"aula\":\"0.34.0\",\"id\":\"start-here\",\"title\":\"The start-here\",",
                 "\"description\":\"A dot & a \\\"line\\\".\",\"language\":\"en\",\"narrator\":\"aula/george\",\"preNarrators\":[\"aula/george\"],",
                 "\"music\":{\"track\":\"major-125\",\"seed\":\"seed\"},",
                 "\"chapters\":1,\"entry\":\"code/index-",
@@ -1703,11 +1692,6 @@ mod tests {
         assert_eq!(
             other.message,
             "aula 0.34.0 made the bundle of the video a, and this player is aula 0.35.0"
-        );
-        let format = read_bundle("a", &manifest.replace("\"format\":2", "\"format\":3"), "0.34.0");
-        assert_eq!(
-            format.unwrap_err().message,
-            "the bundle of the video a has the format 3, and this player reads the format 2"
         );
         assert!(read_bundle("a", "not json", "0.34.0").is_err());
     }

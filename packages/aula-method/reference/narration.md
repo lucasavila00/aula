@@ -142,7 +142,7 @@ The phonemes are those of the `aula` voices, also when the narrator of the video
 - **Ambiguous:** in English, aula's lexicon picks one reading (`sin`, `GB`, `*`, `3:00`).
 - **Unknown:** the G2P does not know the word and guesses its phonemes (`Manim`). About half of these guesses are wrong.
 - **Unsure:** the G2P knows the word, but it is not sure of its phonemes here.
-- **Unread:** the word has a digit or a sign, and aula has no rule for it (`Ca2+`, `24/7`, `10 - 3`). The voice can say it badly.
+- **Unread:** the word has a digit or a sign, and aula has no rule for it (`Ca2+`, `24/7`, `10 - 3`, `n!`). The voice can say it badly.
 - **No `say`:** a reading has `phonemes` but no `say`.
 
 A note for an unknown or an unsure word has its phonemes. To remove a note, give the word its reading in the video lexicon or with `pronounce`. For an unread word, write the words in the `say`, or keep the form in the captions: `${pronounce("24/7", { say: "all day, every day" })}`. `pronounce` takes one word, so write `10 - 3` as "ten minus three".

@@ -293,26 +293,6 @@ test("the title and a heading are spoken with the lexicon, and the screen shows 
   expect(plain[1]?.[0]?.words).toEqual(heading.words);
 });
 
-test("the family tables of before #1132 are an error at AulaVideo", async () => {
-  await using _run = await videoRun(await pageEngine());
-  // A lexicon from JavaScript with no types, in the shape of #1071.
-  const tables = { aula: { Felix: { say: "fee-lix" } } };
-  const project = await resolvedVideo(
-    AulaVideo({
-      thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
-      id: "words",
-      music: false,
-      title: say`Words`,
-      chapters: [],
-      // @ts-expect-error A reading of #1071 is a table of families.
-      theme: { narration: { lexicon: tables } },
-    }),
-  );
-  expect(checkLexicon(project, { host }).map((d) => d.message)).toEqual([
-    'lexicon: the reading of "aula": "Felix" is not a key of a reading (say or phonemes)',
-  ]);
-});
-
 /** `pronounce` of "Felix" with a reading from JavaScript with no types. */
 const bad = (reading: unknown) => () => Reflect.apply(pronounce, undefined, ["Felix", reading]);
 

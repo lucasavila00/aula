@@ -1592,9 +1592,7 @@ mod tests {
     }
 
     /// The bytes of a scene: a moving, stroked and filled rectangle that morphs into a circle on a
-    /// compressed tape. A change of these bytes is a change of the format: change [`FORMAT`] too.
-    ///
-    /// [`FORMAT`]: crate::binary::FORMAT
+    /// compressed tape.
     #[test]
     fn the_scene_has_these_exact_bytes() {
         use aula_mobject::anim::{Stage, replacement_transform};

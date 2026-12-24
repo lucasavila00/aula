@@ -1,12 +1,10 @@
 // The contract between aula and a host of its videos (docs/contracts/build-play.md): its records and its paths,
-// from crates/aula-contract, and the readers of the records. A reader accepts one number: its own
-// `CONTRACT`. It reads `contract` first, then parses the record with its Beff type (parsers.ts). A refusal
-// is one line: what is wrong, then the fix.
+// from crates/aula-contract, and the readers of the records of a player and its host. A reader parses the record
+// with its Beff type (parsers.ts), and ignores a field that it does not know. A refusal is one line.
 
 import { printErrors } from "@beff/client";
 
 import {
-  CONTRACT,
   HOST_FILE,
   type HostData,
   type LiteStart,
@@ -17,10 +15,6 @@ import { Parsers } from "./parsers.ts";
 
 export * from "./generated/contract.ts";
 
-/** The line of a contract mismatch: a host that follows another contract than this player. */
-const otherContract = (host: number): string =>
-  `aula-cloud follows contract ${String(host)}: the player of this video follows contract ${String(CONTRACT)}: build the video again`;
-
 /** A record of the contract, or the one line of its refusal. */
 export type Read<T> = { readonly value: T } | { readonly refused: string };
 
@@ -29,12 +23,6 @@ interface Parser<T> {
   safeParse(value: unknown): { success: true; data: T } | { success: false; errors: Parameters<typeof printErrors>[0] };
 }
 
-/** The `contract` of `value` when it is a number, else null. */
-const contractOf = (value: unknown): number | null | undefined => {
-  const contract: unknown = Reflect.get(Object(value), "contract");
-  return typeof contract === "number" ? contract : null;
-};
-
 /** `value` parsed by `parser`, or the line `notOfType` of the first error of the parser. */
 function parsed<T>(value: unknown, parser: Parser<T>, notOfType: (error: string) => string): Read<T> {
   const result = parser.safeParse(value);
@@ -42,10 +30,8 @@ function parsed<T>(value: unknown, parser: Parser<T>, notOfType: (error: string)
   return { value: result.data };
 }
 
-/** The host data `value` (`aula-host.json`), as a player of this contract reads it. */
+/** The host data `value` (`aula-host.json`), as a player reads it. */
 export function readHostData(value: unknown): Read<HostData> {
-  const contract = contractOf(value);
-  if (contract != null && contract !== CONTRACT) return { refused: otherContract(contract) };
   return parsed<HostData>(
     value,
     Parsers.HostData,
@@ -53,11 +39,8 @@ export function readHostData(value: unknown): Read<HostData> {
   );
 }
 
-/** The lite start data `value` (the `aula-lite` element of the card), as a lite player of this
- * contract reads it. */
+/** The lite start data `value` (the `aula-lite` element of the card), as a lite player reads it. */
 export function readLiteStart(value: unknown): Read<LiteStart> {
-  const contract = contractOf(value);
-  if (contract != null && contract !== CONTRACT) return { refused: otherContract(contract) };
   return parsed<LiteStart>(
     value,
     Parsers.LiteStart,
@@ -65,17 +48,15 @@ export function readLiteStart(value: unknown): Read<LiteStart> {
   );
 }
 
-/** The message `value` of a frame, when it is one of a player of this contract, else null: the frame
+/** The message `value` of a frame, when it is one of a player, else null: the frame
  * runs the code of a video, which can send any message. */
 export function readPlayerMessage(value: unknown): PlayerMessage | null | undefined {
-  if (contractOf(value) !== CONTRACT) return null;
   const message = Parsers.PlayerMessage.safeParse(value);
   return message.success ? message.data : null;
 }
 
-/** The message `value` of the page that shows a player in a frame, when it is one of this contract, else null. */
+/** The message `value` of the page that shows a player in a frame, when it is one that this player knows, else null. */
 export function readPageMessage(value: unknown): PageMessage | null | undefined {
-  if (contractOf(value) !== CONTRACT) return null;
   const message = Parsers.PageMessage.safeParse(value);
   return message.success ? message.data : null;
 }

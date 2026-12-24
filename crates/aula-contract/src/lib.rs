@@ -30,7 +30,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use ts_rs::TS;
 
-/// The number of the contract that this source follows. A reader accepts only its own number.
+/// The number of the contract of a build: it is in `BuildMetadata`. A host accepts only its own number.
+/// What a player and its host exchange has no number.
 ///
 /// It is 1 until aula v1: before it, a format changes in place ([ADR 27]).
 ///
@@ -398,8 +399,6 @@ pub struct NarratorPick {
 /// The host data, `aula-host.json`. A URL is absolute, or relative to the URL of the file.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct HostData {
-    /// The contract that the host follows: `CONTRACT`.
-    pub contract: u64,
     /// The origin of the page that shows the player in a frame. The player sends its messages
     /// (`PlayerMessage`) only to it.
     pub app: String,
@@ -422,8 +421,6 @@ pub struct HostNarration {
 /// The start data of a lite player: the element `aula-lite` of its page.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct LiteStart {
-    /// The contract that the host follows: `CONTRACT`.
-    pub contract: u64,
     /// The URL of the root of the site. It is absolute, and it ends with `/`.
     pub site: String,
     /// The id of the video.
@@ -441,31 +438,23 @@ pub struct LiteStart {
 pub enum PlayerMessage {
     /// A file of the player or of the video did not load.
     AulaFileMissing {
-        /// The contract that the player follows: `CONTRACT`.
-        contract: u64,
         /// The name of the file, with no folder: its URL can have a token.
         file: String,
     },
     /// A person pressed the comment button. The player stopped and left full screen.
     AulaComment {
-        /// The contract that the player follows: `CONTRACT`.
-        contract: u64,
         /// The sentence of the position: the last one that starts at or before it. Before the first sentence of the
         /// video, it is the first one.
         at: Sentence,
     },
     /// The video paused. Only the lite player sends it.
     AulaPaused {
-        /// The contract that the player follows: `CONTRACT`.
-        contract: u64,
         /// The sentence of the position, as in `AulaComment`.
         at: Sentence,
     },
     /// The player has this voice now. It sends this when a video opens, and when the person changes the voice or the
     /// pauses.
     AulaNarrator {
-        /// The contract that the player follows: `CONTRACT`.
-        contract: u64,
         /// The id of a pre-narrator. `null`: the host does not know the times of what the person hears, because the
         /// browser makes the voice or the person changed the pauses.
         narrator: Option<String>,
@@ -501,15 +490,11 @@ pub enum PageMode {
 pub enum PageMessage {
     /// The page is in this mode: the player shows in it too.
     AulaMode {
-        /// The contract that the page follows: `CONTRACT`.
-        contract: u64,
         /// The mode of the page.
         mode: PageMode,
     },
     /// Move to the start of a sentence. The player does not start and does not stop.
     AulaGo {
-        /// The contract that the page follows: `CONTRACT`.
-        contract: u64,
         /// The sentence.
         at: Sentence,
     },

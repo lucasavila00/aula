@@ -9,7 +9,7 @@
 // nested frame of a `blob:` document with `sandbox="allow-scripts"`. The code of the video runs
 // there, in an opaque origin. A message of that frame never goes to the code that reads the messages
 // of the host (`window.parent`), so the frame cannot call a tool or answer for the host. It can send
-// only a `PlayerMessage` of its own contract. When a file did not load, the card makes the player again, one time for each
+// only a `PlayerMessage`. When a file did not load, the card makes the player again, one time for each
 // click on Play. When the person pressed the comment button, the card opens its text box, and sends the text to
 // the chat as a message of the person (`ui/message`). When the video paused, the card tells the agent the place
 // (`ui/update-model-context`). The card itself loads no script of the media origin and puts none of its HTML in its own

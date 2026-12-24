@@ -4,7 +4,7 @@
 use std::fs::File;
 use std::sync::Arc;
 
-use aula_contract::{CONTRACT, HOST_FILE, HostData, HostNarration, PLAYER_FOLDER, SPEECH_FOLDER};
+use aula_contract::{HOST_FILE, HostData, HostNarration, PLAYER_FOLDER, SPEECH_FOLDER};
 use aula_site::content_type;
 use axum::body::Body;
 use axum::extract::State;
@@ -174,7 +174,6 @@ async fn host_data(server: &Server, id: &str) -> Result<Response, Failure> {
         return Ok(text(StatusCode::NOT_FOUND, "this site has no passed narration"));
     };
     let data = HostData {
-        contract: CONTRACT,
         app: server.settings.app.url.clone(),
         cdn: "/aula-cdn/".to_owned(),
         narration: HostNarration {

@@ -4,8 +4,8 @@
 // listed projects of a load are a function of the bag.
 //
 // Each video plays from its bundle (`<video>/`): the engine reads its manifest (`read-bundle`),
-// which names the entry file and every file of the bundle, and refuses a bundle of another format
-// or another version of aula. The build imports the entry file of the bundle and takes its video.
+// which names the entry file and every file of the bundle, and refuses a bundle of another
+// version of aula. The build imports the entry file of the bundle and takes its video.
 
 import type { Capabilities, Capability } from "@beff/diy";
 import type { LazyVideo } from "@beff/aula";

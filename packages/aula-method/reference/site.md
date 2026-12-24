@@ -100,7 +100,7 @@ The bundle of a video has these files:
 | `<video>/media/<path>-<hash>.<ext>` | The files that the code of the video imports: pictures, clips and fonts. `<path>` is the path in the repository. The manifest gives the file of each path. |
 
 - A bundle folder has the same bytes at every URL. Its code names no path of the site: the player gives it its packages. The site list gives the URL of each bundle folder, so a bundle can be at any path or on another host. A bundle on another host needs the CORS and `Cross-Origin-Resource-Policy: cross-origin` headers.
-- The player reads only a manifest of its format and its aula version. Another format or another version is an error: make the site again with the same aula.
+- The player reads only a manifest of its aula version. Another version is an error: make the site again with the same aula.
 
 ### A new version of a site
 
