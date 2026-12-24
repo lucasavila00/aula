@@ -1,0 +1,49 @@
+# ADR 57: a link has a sentence, not a time
+
+## Context
+
+Each narrator speaks at its own speed, and a viewer can pick another narrator and other pauses. So one sentence starts at a different second for each viewer. A link with seconds is then correct for one narrator, and it looks correct for all of them.
+
+## Decision
+
+There are two ways to say where something is in a video:
+
+| What | Used for | Depends on the narrator |
+| --- | --- | --- |
+| **The place:** the chapter and the number of the sentence in it | Links, stored data, and the messages between programs | No |
+| **The time:** seconds, for example 4:10 | People: what they see and what they say | Yes |
+
+A sentence here is one paragraph of the narration. The first one of a chapter has the number 1.
+
+The rules:
+
+1. A link has a place and no time: `?at=<chapter>.<number>`. The start of a chapter is `?at=<chapter>`.
+2. A comment, and each other record of a point in a video, stores the place.
+3. The player opens a place at the start of that sentence, with the narrator and the pauses of the viewer.
+4. A person sees the time of the narrator that they hear. The program calculates it from the place, for that narrator.
+5. When a person gives a time, it is the time of the narrator that they hear. The program finds the place first, and then uses only the place.
+
+## Example
+
+The link `?at=loans.2` is the second sentence of the chapter `loans`.
+
+| The viewer hears | The player starts at |
+| --- | --- |
+| aula/george | 4:11 |
+| A faster voice | 4:03 |
+| A slower voice | 4:21 |
+
+Each viewer hears the start of the same sentence, and sees the time of their own narrator.
+
+## Why
+
+- A place is correct for each narrator, so nothing must change it from one clock to another.
+- A link stays correct when the video gets another narrator.
+- Nobody can take `loans.2` for a time.
+
+## Consequences
+
+- A link goes to the start of a sentence or of a chapter, not to a moment in it.
+- Two persons can see two times for the same sentence. To speak about it, they send the link or say the words.
+- A new version can move or remove a sentence. A place is thus of one version of the video. If the version has no such place, the video starts at its start.
+- A test compares the sentence, not the times of two narrators.
