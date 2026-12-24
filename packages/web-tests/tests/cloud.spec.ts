@@ -1627,7 +1627,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view, log } = await showInHost(chat.page, bearer, [preview("maria/two-columns", "two-columns")]);
     const card = view.getByRole("article");
-    await expect(card.locator("p")).toHaveText("Draft: two columns");
+    await expect(card.getByText("Draft: two columns", { exact: true })).toBeVisible();
     // The row can cut its text: the tooltip has all of it, with the project.
     await expect(card.getByTitle("Two Columns · Draft: two columns · finance", { exact: true })).toBeVisible();
     await card.getByRole("link", { name: "Review and publish", exact: true }).click();
@@ -1652,9 +1652,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const row = card.getByRole("link", { name: "Review and publish", exact: true });
     await expect(row).toHaveCount(0);
     const sentence = "A bank owns loans. On the other side, it owes deposits.";
-    const place = await card.getByText(`“${sentence}”`).innerText();
-    const time = /^\d+:\d\d/.exec(place)?.[0] ?? "";
-    expect(place).toBe(`${time} · “${sentence}”`);
+    const place = card.getByRole("button", { name: "show the sentence" });
+    const time = await place.innerText();
+    expect(time).toMatch(/^\d+:\d\d$/);
+    await place.click();
+    await expect(card.getByText(`“${sentence}”`)).toBeVisible();
     const send = card.getByRole("button", { name: "Send to the chat" });
     await expect(send).toBeDisabled();
     await card.getByRole("textbox", { name: "Comment" }).fill("Say what equity is.");
@@ -1764,7 +1766,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const draft = cards.nth(0);
     await expect(draft.getByRole("heading")).toHaveText("Two Columns");
     // The card shows the name of the draft and no id: no branch, no commit.
-    await expect(draft.locator("p")).toHaveText("Published as version 1: two columns");
+    await expect(draft.getByText("Published as version 1: two columns", { exact: true })).toBeVisible();
     await expect(draft).not.toContainText(base.slice(0, 7));
     const open = draft.getByRole("link", { name: "Full player", exact: true });
     await expect(open).toHaveAttribute("href", link);
@@ -1774,7 +1776,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     const publishedCard = cards.nth(1);
     await expect(publishedCard.getByRole("heading")).toHaveText("Two Columns");
-    await expect(publishedCard.locator("p")).toHaveText("Published");
+    await expect(publishedCard.getByText("Published", { exact: true })).toBeVisible();
     const openPublished = publishedCard.getByRole("link", { name: "Full player", exact: true });
     await expect(openPublished).toHaveAttribute("href", publishedLink);
     await expect(publishedCard.getByRole("button", { name: "Play" })).toBeVisible();
