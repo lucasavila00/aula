@@ -2066,6 +2066,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(codeMode.getByRole("switch", { name: "Code mode" })).toHaveAttribute("aria-checked", "false");
     const about = menu.getByRole("menuitem", { name: "About" });
     const signOut = menu.getByRole("menuitem", { name: "Sign out" });
+    // The choices of the appearance are the first items.
+    for (const name of ["Automatic", "Light", "Dark"]) {
+      await expect(menu.getByRole("menuitemradio", { name, exact: true })).toBeFocused();
+      await page.keyboard.press("ArrowDown");
+    }
     await expect(codeMode).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(about).toBeFocused();
