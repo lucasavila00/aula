@@ -54,7 +54,7 @@ The player has eight settings: narrator, captions, caption colours, spoken word,
 - The speed is 1× to 2×. Only the speech goes faster, with no change of pitch.
 - The pauses, the speed and the music mix change only the player. `aula export` always uses the theme, 1× and aula's mix.
 
-The player box has the colour of `theme.picture.background` of the video that plays. The other colours of the page are the same for each video.
+The page and the bars around the picture have the same colours for each video.
 
 ## A site
 
@@ -63,12 +63,12 @@ The player box has the colour of `theme.picture.background` of the video that pl
 - Deploy the whole output folder. Do not depend on a file name inside it.
 - The root of a library is the page of all videos. Each series of a library has a page at `<site>/<series>/`.
 - A video is at `<site>/<video>/`, where `<video>` is its id. aula never changes or redirects an id: keep ids stable.
-- Each video also has views, if its theme leaves them on:
+- Each video also has two views:
 
-| View     | URL                | Theme switch   |
-| -------- | ------------------ | -------------- |
-| Article  | `<video>/article/` | `page.article` |
-| Slides   | `<video>/slides/`  | `page.slides`  |
+| View     | URL                |
+| -------- | ------------------ |
+| Article  | `<video>/article/` |
+| Slides   | `<video>/slides/`  |
 
 - The article has a **Markdown** button, which shows its text as Markdown. `llms.txt` at the root lists the articles.
 - A URL opens a page, never a slide, a chapter or the Markdown view.

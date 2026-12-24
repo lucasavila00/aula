@@ -264,16 +264,6 @@ test("a paragraph of the article shows its text first, its still below the text,
   expect(pixels.centre).toBeGreaterThan(0);
 });
 
-test("a video whose theme turns the article off has a switch with Video and Slides, and no Article", async ({
-  page,
-}) => {
-  await page.goto("next-steps/");
-  await expect(page.locator(".video-title")).toHaveText("Next Steps", { timeout: 60_000 });
-  await expect(views(page).getByRole("tab", { name: "Video" })).toBeVisible();
-  await expect(views(page).getByRole("tab", { name: "Slides" })).toBeVisible();
-  await expect(views(page).getByRole("tab", { name: "Article" })).toHaveCount(0);
-});
-
 /** Waits until the slide `id` is settled (painted live on the canvas). */
 const settled = async (page: Page, id: string): Promise<void> => {
   await waitForPage(

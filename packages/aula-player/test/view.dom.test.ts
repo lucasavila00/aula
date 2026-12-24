@@ -765,14 +765,14 @@ test("a media error event surfaces once, naming the clip, and embed asks play() 
 
 /** The tab of `name`. */
 const tab = (name: string): HTMLElement => {
-  const found = [...document.querySelectorAll<HTMLElement>("[role=tab]")].find((one) => one.textContent === name);
+  const found = [...document.querySelectorAll<HTMLElement>(".tabs [role=tab]")].find((one) => one.textContent === name);
   if (!found) throw new Error(`the page has no tab ${name}`);
   return found;
 };
 
 /** The names of the tabs that show, and the name of the selected one. */
 const tabs = (): { shown: string[]; selected: string | undefined | null } => {
-  const all = [...document.querySelectorAll<HTMLElement>("[role=tab]")];
+  const all = [...document.querySelectorAll<HTMLElement>(".tabs [role=tab]")];
   return {
     shown: all.filter((one) => !one.hidden).map((one) => one.textContent),
     selected: all.find((one) => one.getAttribute("aria-selected") === "true")?.textContent,
@@ -785,18 +785,12 @@ const panels = (): boolean[] =>
 
 /** A library of two series: Basics (intro, rates) and Money (banks, intro-2). */
 const LIBRARY = library("Fixtures", [
-  seriesOf("basics", "Basics", [
-    video("intro", "Intro", ["video"]),
-    video("rates", "Rates", ["video"], { chapters: 1 }),
-  ]),
-  seriesOf("money", "Money", [
-    video("banks", "Banks", ["video"], { chapters: 5 }),
-    video("intro-2", "Intro", ["video"]),
-  ]),
+  seriesOf("basics", "Basics", [video("intro", "Intro"), video("rates", "Rates", { chapters: 1 })]),
+  seriesOf("money", "Money", [video("banks", "Banks", { chapters: 5 }), video("intro-2", "Intro")]),
 ]);
 
 /** A root series of one video. */
-const ONLY = seriesListing("Only", [video("only", "Only", ["video"])]);
+const ONLY = seriesListing("Only", [video("only", "Only")]);
 
 test("the title block names the chosen video, with no number, and no list of the other videos; the tabs have no counts", () => {
   shown(() => {
@@ -825,12 +819,9 @@ const views = (): { name: string; href: string | null | undefined; current: stri
     current: a.getAttribute("aria-current"),
   }));
 
-test("the view switch: under the title, above the tabs, a link for each view of the chosen video, and a button for the Markdown; none for a video with one view", () => {
+test("the view switch: under the title, above the tabs, a link for each view of the chosen video, and a button for the Markdown", () => {
   shown(() => {
-    const listing = seriesListing("Course", [
-      video("intro", "Intro", ["video", "article"]),
-      video("rates", "Rates", ["video"]),
-    ]);
+    const listing = seriesListing("Course", [video("intro", "Intro"), video("rates", "Rates")]);
     page.videos(listing);
   });
   shown(() => {
@@ -849,18 +840,9 @@ test("the view switch: under the title, above the tabs, a link for each view of 
   ).toEqual([
     { name: "Video", href: "/site/intro/", current: "page" },
     { name: "Article", href: "/site/intro/article/", current: null },
+    { name: "Slides", href: "/site/intro/slides/", current: null },
     { name: "Markdown", href: null, current: null },
   ]);
-  // A video whose theme turns the article off has no switch, and so no Markdown button.
-  shown(() => {
-    page.pick("rates");
-  });
-  expect(views()).toEqual([]);
-  // Back on a video with its article, the Markdown button is in the switch again.
-  shown(() => {
-    page.pick("intro");
-  });
-  expect(views().map((view) => view.name)).toEqual(["Video", "Article", "Markdown"]);
 });
 
 /** The index of each marked chapter row. */

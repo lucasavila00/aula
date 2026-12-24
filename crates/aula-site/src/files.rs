@@ -90,8 +90,6 @@ struct SiteListedVideo {
     pub description: Option<String>,
     /// Its chapter count, without the title card.
     pub chapters: u32,
-    /// Its views, in the order of `View::ALL`.
-    pub views: Vec<View>,
     /// The notice of its theme, when it has one.
     pub notice: Option<String>,
 }
@@ -152,7 +150,7 @@ struct PageVideo {
 }
 
 /// A video of a repository, as the shell reads it, for `site_files`: its id, title, series, first
-/// paragraph, chapters and what its theme asks the site to show and load.
+/// paragraph, chapters and what its theme asks the site to load.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteSourceVideo {
@@ -166,10 +164,6 @@ pub struct SiteSourceVideo {
     pub description: Option<String>,
     /// The module of each of its chapters, from the repository.
     pub chapters: Vec<String>,
-    /// True when its theme shows its article page.
-    pub article: bool,
-    /// True when its theme shows its slides page.
-    pub slides: bool,
     /// The notice of its theme, when it has one.
     pub notice: Option<String>,
     /// The language of its narration.
@@ -716,9 +710,9 @@ fn file(path: impl Into<String>, content: SiteContent) -> SiteFile {
 pub enum View {
     /// The player.
     Video,
-    /// The article (`theme.page.article`).
+    /// The article.
     Article,
-    /// The slides (`theme.page.slides`).
+    /// The slides.
     Slides,
 }
 
@@ -734,16 +728,6 @@ impl View {
             View::Slides => "slides/",
         }
     }
-}
-
-/// The views that the theme of `video` shows, in the order of `View::ALL`.
-fn views_of(video: &SiteSourceVideo) -> Vec<View> {
-    let shown = |view: &View| match view {
-        View::Video => true,
-        View::Article => video.article,
-        View::Slides => video.slides,
-    };
-    View::ALL.into_iter().filter(shown).collect()
 }
 
 /// The stems of the bed of the track `track` for `seed`: the take of each instrument, in the
@@ -785,7 +769,6 @@ fn site_listing(source: &SiteSource, projects: &[SiteSourceVideo]) -> SiteListin
                     title: project.title.clone(),
                     description: project.description.clone(),
                     chapters: project.chapters.len() as u32,
-                    views: views_of(project),
                     notice: project.notice.clone(),
                 })
                 .collect(),
@@ -807,11 +790,7 @@ fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
         Some((track, seed)) => picked_stems(track, seed)?,
     };
     Ok(PageVideo {
-        video: SiteVideo {
-            id: project.id.clone(),
-            views: views_of(project).into_iter().map(|view| view.folder().to_owned()).collect(),
-            manifest: String::new(),
-        },
+        video: SiteVideo { id: project.id.clone(), manifest: String::new() },
         title: project.title.clone(),
         description: project.description.clone(),
         language: project.language,
@@ -905,7 +884,7 @@ pub fn site_files(
         })
         .collect();
     files.extend(bundles);
-    let sections = llms_sections(&listing, &paths);
+    let sections = llms_sections(&listing);
     if sections.iter().any(|section| !section.videos.is_empty()) {
         files.push(file(
             "llms.txt",
@@ -1142,7 +1121,6 @@ fn video_bundle(
         narrator: video.narrator.clone(),
         pre_narrators: video.pre_narrators.clone(),
         music: video.music.clone().map(|(track, seed)| BundleMusic { track, seed }),
-        views: listed.views.clone(),
         chapters: listed.chapters,
         entry,
         media,
@@ -1196,8 +1174,6 @@ pub struct BundleManifest {
     pub pre_narrators: Vec<String>,
     /// Its music, when it has music.
     pub music: Option<BundleMusic>,
-    /// Its views.
-    pub views: Vec<View>,
     /// How many chapters it has.
     pub chapters: u32,
     /// The entry file.
@@ -1297,42 +1273,29 @@ pub fn link_bundle(code: &str, player: &[(String, String)]) -> String {
     out
 }
 
-/// The sections of `llms.txt`: the videos with an article, each linking its article page (of
-/// `paths`), under the title of each series in a library, else in one list.
-fn llms_sections(listing: &SiteListing, paths: &SitePaths) -> Vec<markdown::LlmsSection> {
-    let article = |video: &SiteListedVideo| {
-        let at = video.views.iter().position(|view| *view == View::Article)?;
-        let pages = &paths.videos.iter().find(|one| one.id == video.id)?.views;
-        pages.get(at).map(|page| page.href.clone())
-    };
-    let series: Vec<(String, Vec<markdown::LlmsVideo>)> = listing
-        .series
-        .iter()
-        .map(|series| {
-            let videos = series
-                .videos
-                .iter()
-                .filter_map(|video| {
-                    Some(markdown::LlmsVideo {
-                        href: article(video)?,
-                        title: video.title.clone(),
-                        notice: video.notice.clone(),
-                    })
-                })
-                .collect();
-            (series.title.clone(), videos)
-        })
-        .filter(|(_, videos): &(String, Vec<markdown::LlmsVideo>)| !videos.is_empty())
-        .collect();
+/// The sections of `llms.txt`: the videos, each linking its article page, under the title of each
+/// series in a library, else in one list.
+fn llms_sections(listing: &SiteListing) -> Vec<markdown::LlmsSection> {
+    let series = listing.series.iter().map(|series| {
+        let videos: Vec<markdown::LlmsVideo> = series
+            .videos
+            .iter()
+            .map(|video| markdown::LlmsVideo {
+                href: crate::page(&video.id, View::Article.folder()).href,
+                title: video.title.clone(),
+                notice: video.notice.clone(),
+            })
+            .collect();
+        (series.title.clone(), videos)
+    });
     if listing.root == SiteRoot::Library {
         series
-            .into_iter()
             .map(|(heading, videos)| markdown::LlmsSection { heading: Some(heading), videos })
             .collect()
     } else {
         vec![markdown::LlmsSection {
             heading: None,
-            videos: series.into_iter().flat_map(|(_, videos)| videos).collect(),
+            videos: series.flat_map(|(_, videos)| videos).collect(),
         }]
     }
 }
@@ -1574,9 +1537,7 @@ fn site_list_json(listing: &SiteListing, paths: &SitePaths, files: &[String]) ->
             push_json(&mut out, &video.title);
             out.push_str(",\"description\":");
             push_json(&mut out, &video.description);
-            out.push_str(&format!(",\"chapters\":{},\"views\":", video.chapters));
-            push_json(&mut out, &video.views);
-            out.push('}');
+            out.push_str(&format!(",\"chapters\":{}}}", video.chapters));
         }
         out.push_str("]}");
     }
@@ -1645,20 +1606,18 @@ mod tests {
         }
     }
 
-    fn video(id: &str, article: bool) -> SiteSourceVideo {
+    fn video(id: &str, full: bool) -> SiteSourceVideo {
         SiteSourceVideo {
             id: id.into(),
             title: format!("The {id}"),
             series: "course".into(),
-            description: article.then(|| "A dot & a \"line\".".into()),
+            description: full.then(|| "A dot & a \"line\".".into()),
             chapters: vec![format!("{id}/one.ts")],
-            article,
-            slides: false,
             notice: None,
             language: NarrationLanguage::En,
             narrator: "aula/george".into(),
             pre_narrators: vec!["aula/george".into()],
-            music: article.then(|| ("major-125".into(), "seed".into())),
+            music: full.then(|| ("major-125".into(), "seed".into())),
             file: format!("{id}/index.ts"),
         }
     }
@@ -1841,7 +1800,14 @@ mod tests {
             .collect();
         assert_eq!(
             pages,
-            ["start-here/index.html", "start-here/article/index.html", "next/index.html"]
+            [
+                "start-here/index.html",
+                "start-here/article/index.html",
+                "start-here/slides/index.html",
+                "next/index.html",
+                "next/article/index.html",
+                "next/slides/index.html",
+            ]
         );
         for page in pages {
             let id = page.split('/').next().unwrap();
@@ -1927,7 +1893,10 @@ mod tests {
                 "index.html | text/html; charset=utf-8 | text\n",
                 "start-here/index.html | text/html; charset=utf-8 | text\n",
                 "start-here/article/index.html | text/html; charset=utf-8 | text\n",
+                "start-here/slides/index.html | text/html; charset=utf-8 | text\n",
                 "next/index.html | text/html; charset=utf-8 | text\n",
+                "next/article/index.html | text/html; charset=utf-8 | text\n",
+                "next/slides/index.html | text/html; charset=utf-8 | text\n",
             )
         );
         assert_eq!(
@@ -1947,10 +1916,10 @@ mod tests {
         assert!(root.contains("<html lang=\"en\">\n  <head>\n    <script"), "{root}");
         assert!(root.contains("<title>Course</title>\n  </head>"), "{root}");
         assert!(text(&files, "next/index.html").contains("<title>The next</title>"));
-        // `llms.txt` links the article page of each video that has one.
+        // `llms.txt` links the article page of each video.
         assert_eq!(
             text(&files, "llms.txt"),
-            "# Course\n\n- [The start-here](start-here/article/)\n"
+            "# Course\n\n- [The start-here](start-here/article/)\n- [The next](next/article/)\n"
         );
     }
 
@@ -2011,7 +1980,7 @@ mod tests {
             manifest.starts_with(concat!(
                 "{\"format\":2,\"aula\":\"0.34.0\",\"id\":\"start-here\",\"title\":\"The start-here\",",
                 "\"description\":\"A dot & a \\\"line\\\".\",\"language\":\"en\",\"narrator\":\"aula/george\",\"preNarrators\":[\"aula/george\"],",
-                "\"music\":{\"track\":\"major-125\",\"seed\":\"seed\"},\"views\":[\"video\",\"article\"],",
+                "\"music\":{\"track\":\"major-125\",\"seed\":\"seed\"},",
                 "\"chapters\":1,\"entry\":\"code/index-",
             )),
             "{manifest}"

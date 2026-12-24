@@ -30,7 +30,7 @@ const LOADED = {
   paragraphs: [[], ["A dot appears.", "It moves."], ["Two dots."]],
 };
 
-const COURSE = seriesListing("Course", [video("intro", "Intro", ["video", "article", "slides"])]);
+const COURSE = seriesListing("Course", [video("intro", "Intro")]);
 
 /** A page with the loaded video intro of `COURSE`. */
 function loadedPage() {
@@ -115,7 +115,7 @@ test("the page of the list renders with only strings, playback, stills and splas
     stills: shell.stills,
     splash: shell.splash,
   };
-  const listing = library("Aula fixtures", [series("basics", "Basics", [video("first", "First", ["video"])])]);
+  const listing = library("Aula fixtures", [series("basics", "Basics", [video("first", "First")])]);
   using _ = await renderAt("/basics/video/", { view: "video" }, () =>
     createElement(ListPage, { shell: only, listing, shown: { kind: "landing" } }),
   );

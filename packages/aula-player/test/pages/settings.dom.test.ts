@@ -93,7 +93,6 @@ const maeveTheme = {
   narrator: "phonon/maeve",
   captions: { on: true, size: "medium", colors: "white-on-dark" },
   pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-  background: "#0F1318",
 } as const;
 
 /** Shows the video that recommends Maeve on `page`. */

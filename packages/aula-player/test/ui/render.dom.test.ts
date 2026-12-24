@@ -10,7 +10,7 @@ import type { UiEvent, UiState } from "../../src/ui/state.ts";
 import { started as start } from "../fixtures/catalog.ts";
 
 // The hand-written render of the player island (render.ts): the bar, the captions button and
-// line, the banner, the toast, the context menu and the controls. The settings menu, the dialog
+// line, the toast, the context menu and the controls. The settings menu, the dialog
 // of the voices and the Info dialog are React (src/pages/settings.tsx), and their tests are in
 // src/pages/settings.dom.test.ts.
 
@@ -37,7 +37,6 @@ const onMaeve = (picked: string | null | undefined, change: Partial<UiState>): U
     narrator: "phonon/maeve",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-    background: "#F6F1E7",
   } as const;
   return choosing(
     { narrator: picked == null ? VIDEO : viewer(picked) },
@@ -108,28 +107,24 @@ test("Down and Up on the settings button are events, with no scroll of the page;
 
 test("the toast shows its text, and is empty with none", () => {
   const writes = new Writes();
-  render(dom, state({ toast: { id: 1, text: "The voice Hugh did not load: x: HTTP 404" } }), writes, ENGLISH);
+  render(dom, state({ toast: { id: 1, text: "The voice Hugh did not load: x: HTTP 404" } }), writes);
   expect(dom.toast.textContent).toBe("The voice Hugh did not load: x: HTTP 404");
   expect(dom.toast.getAttribute("role")).toBe("alert");
-  render(dom, state({}), writes, ENGLISH);
+  render(dom, state({}), writes);
   expect(dom.toast.textContent).toBe("");
 });
 
-test("a click on the banner, on 'Cancel' or on 'Use aula-voice' is an event", () => {
-  render(dom, onMaeve("aula/george", {}), new Writes(), ENGLISH);
+test("a click on 'Cancel' or on 'Use aula-voice' is an event", () => {
+  render(dom, onMaeve("aula/george", {}), new Writes());
   const events: UiEvent[] = [];
   listen(
     dom,
     (event) => events.push(event),
     () => 0,
   );
-  dom.banner.use.click();
-  dom.banner.keep.click();
   dom.cancel.click();
   dom.slow.click();
   expect(events.filter((event) => event.type !== "outside click")).toEqual([
-    { type: "banner use click" },
-    { type: "banner keep click" },
     { type: "cancel click" },
     { type: "slow click" },
   ]);
@@ -143,21 +138,21 @@ const playingWith = (changes: Partial<UiState["controls"]>): UiState => {
 
 test("a move of the mouse while the controls show writes nothing to the DOM", () => {
   const writes = new Writes();
-  render(dom, playingWith({ awake: true, until: 3000, timer: true }), writes, ENGLISH);
+  render(dom, playingWith({ awake: true, until: 3000, timer: true }), writes);
   const observer = new MutationObserver(() => undefined);
   observer.observe(document.body, { subtree: true, attributes: true, childList: true, characterData: true });
   for (let at = 100; at < 2000; at += 100)
-    render(dom, playingWith({ awake: true, until: at + 3000, timer: true }), writes, ENGLISH);
+    render(dom, playingWith({ awake: true, until: at + 3000, timer: true }), writes);
   expect(observer.takeRecords()).toEqual([]);
   observer.disconnect();
 });
 
 test("the center buttons work once a video is chosen; the full screen button shows only where the browser has the API", () => {
   const writes = new Writes();
-  render(dom, start("en"), writes, ENGLISH);
+  render(dom, start("en"), writes);
   expect([dom.centerPlay.disabled, dom.back.disabled, dom.forward.disabled]).toEqual([true, true, true]);
   expect(dom.fullscreen.hidden).toBe(true);
-  render(dom, state({ chosen: true, canFullscreen: true }), writes, ENGLISH);
+  render(dom, state({ chosen: true, canFullscreen: true }), writes);
   expect([dom.centerPlay.disabled, dom.back.disabled, dom.forward.disabled]).toEqual([false, false, false]);
   expect(dom.fullscreen.hidden).toBe(false);
 });
@@ -229,7 +224,7 @@ test("the aula link of the bar is aula's mark, named aula, and opens the homepag
 });
 
 test("a click, a key and a right-click on the aula link are the link's own", () => {
-  render(dom, state({ chosen: true }), new Writes(), ENGLISH);
+  render(dom, state({ chosen: true }), new Writes());
   const events: UiEvent[] = [];
   listen(
     dom,
@@ -258,7 +253,7 @@ test("a click, a key and a right-click on the aula link are the link's own", () 
 });
 
 test("a click on the picture or on a center button is an event", () => {
-  render(dom, state({ chosen: true }), new Writes(), ENGLISH);
+  render(dom, state({ chosen: true }), new Writes());
   const events: UiEvent[] = [];
   listen(
     dom,
@@ -342,31 +337,8 @@ test("the mode of the page is the `data-mode` of the root (#1214)", () => {
   const writes = new Writes();
   const root = document.documentElement;
   const dark = { videoValues: { ...start("en").videoValues, mode: "dark" as const } };
-  render(dom, choosing({}, dark), writes, ENGLISH);
+  render(dom, choosing({}, dark), writes);
   expect(root.getAttribute("data-mode")).toBe("dark");
-  render(dom, choosing({ mode: viewer("light") }, dark), writes, ENGLISH);
+  render(dom, choosing({ mode: viewer("light") }, dark), writes);
   expect(root.getAttribute("data-mode")).toBe("light");
-});
-
-test("the player box takes the background of the theme of the video, in each mode (#1157)", () => {
-  const writes = new Writes();
-  const root = document.documentElement;
-  const stage = () => dom.player.style.getPropertyValue("--aula-stage");
-  // Before the build loads a video, the page tokens have the colour.
-  render(dom, choosing({}, {}), writes, ENGLISH);
-  expect(stage()).toBe("");
-  const look = {
-    narrator: "aula/george",
-    captions: { on: true, size: "medium", colors: "white-on-dark" },
-    pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-    background: "#F6F1E7",
-  } as const;
-  const loaded = { video: { name: "paper", theme: look }, look };
-  render(dom, choosing({ mode: viewer("light") }, loaded), writes, ENGLISH);
-  expect([root.getAttribute("data-mode"), stage()]).toEqual(["light", "#F6F1E7"]);
-  // The picture keeps its colour in the dark mode.
-  render(dom, choosing({ mode: viewer("dark") }, loaded), writes, ENGLISH);
-  expect([root.getAttribute("data-mode"), stage()]).toEqual(["dark", "#F6F1E7"]);
-  render(dom, choosing({}, {}), writes, ENGLISH);
-  expect(stage()).toBe("");
 });

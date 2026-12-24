@@ -234,15 +234,39 @@ test("the page shows in the browser's mode, and the Appearance row picks Light o
   await page.getByRole("menuitem", { name: "Auto: the browser's mode (Dark)" }).click();
   expect(await pageMode(page)).toEqual(DARK);
   expect(await page.evaluate(() => localStorage.getItem("aula.mode"))).toBeNull();
-  // The accent of the page is aula's in each mode, for each video (#2814). The player box has the
-  // background of the picture (#1157), which does not change with the mode: that of the kit (#11151B)
-  // in the first video.
-  await expect.poll(() => themeColors(page)).toEqual({ accent: "rgb(138, 180, 248)", stage: "rgb(17, 21, 27)" });
+  // The accent of the page is aula's in each mode, for each video (#2814). The player box
+  // is dark in each mode, also for a video with a light picture (#2823).
+  await expect.poll(() => themeColors(page)).toEqual({ accent: "rgb(138, 180, 248)", stage: "rgb(15, 19, 24)" });
   await page.goto("/light-theme/");
   await ready(page);
-  await expect.poll(() => themeColors(page)).toEqual({ accent: "rgb(138, 180, 248)", stage: "rgb(246, 241, 231)" });
+  await expect.poll(() => themeColors(page)).toEqual({ accent: "rgb(138, 180, 248)", stage: "rgb(15, 19, 24)" });
   await page.emulateMedia({ colorScheme: "light" });
-  await expect.poll(() => themeColors(page)).toEqual({ accent: "rgb(11, 87, 208)", stage: "rgb(246, 241, 231)" });
+  await expect.poll(() => themeColors(page)).toEqual({ accent: "rgb(11, 87, 208)", stage: "rgb(15, 19, 24)" });
+});
+
+// The canvas of the picture fills the player, which is wider than the picture on a phone held
+// sideways and in full screen. The bars are transparent there: the dark player box shows (#2823).
+test("the bars beside a light picture are dark", async () => {
+  await page.setViewportSize({ width: 900, height: 360 });
+  await page.goto("/light-theme/");
+  await ready(page);
+  const pixels = (): Promise<{ bars: number[][]; middle: number[] }> =>
+    page.locator("canvas.frame").evaluate((canvas) => {
+      const copy = document.createElement("canvas").getContext("2d");
+      if (!(canvas instanceof HTMLCanvasElement) || !copy) return { bars: [], middle: [] };
+      copy.canvas.width = canvas.width;
+      copy.canvas.height = canvas.height;
+      copy.drawImage(canvas, 0, 0);
+      const at = (x: number): number[] => [...copy.getImageData(x, 20, 1, 1).data];
+      return { bars: [at(4), at(canvas.width - 5)], middle: at(canvas.width / 2) };
+    });
+  await expect.poll(pixels).toEqual({
+    bars: [
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+    ],
+    middle: [246, 241, 231, 255],
+  });
 });
 
 // The splash paints in the mode of the page before the app's script runs (#1214): the browser's

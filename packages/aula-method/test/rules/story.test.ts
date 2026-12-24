@@ -33,7 +33,6 @@ const tested = await pageEngine();
 const theme: ThemePart = {
   rules,
   picture: { background: "#000000", heading: "#FFFFFF", accent: "#FFFF00", docked: "#888888" },
-  page: { slides: false },
 };
 
 const host = {
@@ -42,7 +41,8 @@ const host = {
   exists: () => true,
 };
 
-/** The codes of `aula check` on a chapter with this timeline. */
+/** The codes of `aula check` on a chapter with this timeline. The moves of these tests draw nothing,
+ * so `slide-empty` is not in the list. */
 const codesOf = async (timeline: () => TimelineItem[], metaphor: string): Promise<string[]> => {
   const chapter = AulaChapter({ id: "sparse", heading: say`Sparse`, metaphor, camera: "off", timeline });
   const project = await resolvedVideo(
@@ -55,7 +55,9 @@ const codesOf = async (timeline: () => TimelineItem[], metaphor: string): Promis
       chapters: [lazy(chapter)],
     }),
   );
-  return checkChapter(project, 1, { host }).diagnostics.map((d) => d.code ?? "");
+  return checkChapter(project, 1, { host })
+    .diagnostics.map((d) => d.code ?? "")
+    .filter((code) => code !== "slide-empty");
 };
 
 test("a chapter with one say per show has no sparse-picture warning", async () => {

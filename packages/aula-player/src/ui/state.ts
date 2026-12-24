@@ -131,13 +131,6 @@ export interface UiState {
   /** The video that the build watches, and the fields of its theme that give the video's value of
    * a setting: null before the build loads it. */
   video: { name: string; theme: VideoTheme | null | undefined } | null | undefined;
-  /** The theme of the last video that the build loaded: the page takes its colours
-   * from it (#1157), and keeps them while the next video loads. Null before the first load: the
-   * page has the colours of `PAGE_TOKENS` (aula-engine, #1270). */
-  look: VideoTheme | null | undefined;
-  /** The videos where the viewer chose a voice since the page loaded: in the banner, in the dialog
-   * of the voices, or with the "Cancel" of a load. Their banner does not show. */
-  answered: readonly string[];
   /** The pick of a voice whose files download (`prepare`): its id, the voice that loads, and the
    * choice that it gives when its files are here. */
   picking: { id: number; voice: string; picked: Choice<string> } | null | undefined;
@@ -382,9 +375,6 @@ export type UiEvent =
   | { type: "info closed" }
   /** "Cancel" of the load of a voice. */
   | { type: "cancel click" }
-  /** The two buttons of the banner: "Use <initial>" and "Keep <picked>" (#1038). */
-  | { type: "banner use click" }
-  | { type: "banner keep click" }
   /** "Use aula-voice" under the loading indicator, while the player waits for a voice that is too
    * slow on this device (slow-voice.ts). */
   | { type: "slow click" }
@@ -519,8 +509,6 @@ export function start(
     info: false,
     context: null,
     video: null,
-    look: null,
-    answered: [],
     picking: null,
     toast: null,
     ids: 0,
@@ -584,24 +572,6 @@ export const tuning = (state: UiState): Tuning => {
   const { pauses } = state.settings;
   return { pauses: pauses._tag === "video" ? null : pauses.value, mix: setting(state, "mix") };
 };
-
-/** The banner of a picked voice that is not the initial voice (#1038, `videoValues`): the
- * two voices, or null when it hides. It shows on the player full only, until the viewer chooses a
- * voice for the video, and only when the initial voice is a voice of the page. */
-export function banner({
-  video,
-  answered,
-  settings,
-  voices,
-  page,
-  videoValues: values,
-}: UiState): { initial: string; picked: string } | null | undefined {
-  if (page === "lite" || video == null || video.theme == null || answered.includes(video.name)) return null;
-  const initial = values.narrator;
-  const { narrator } = settings;
-  if (narrator._tag === "video" || narrator.value === initial || !voices.includes(initial)) return null;
-  return { initial, picked: narrator.value };
-}
 
 /** True when the row `item` of the menu shows: the Narrator row when the player offers a voice (on a
  * page of a host, two or more), the Appearance row when the host does not set the mode. */
@@ -837,12 +807,6 @@ function menuClick(state: UiState, item: ItemId): Step {
   }
 }
 
-/** The viewer chose a voice for the video that plays: its banner hides. */
-const answer = (state: UiState): UiState =>
-  state.video == null || state.answered.includes(state.video.name)
-    ? state
-    : { ...state, answered: [...state.answered, state.video.name] };
-
 /** Shows `text` in a new toast for `ms`. */
 const toast = (state: UiState, text: string, ms: number): Step => {
   const id = state.ids + 1;
@@ -1037,14 +1001,13 @@ function pick(state: UiState, picked: Choice<string>): Step {
  * load of the voice of the video (its first cue) makes the choice aula-voice: the browser keeps no
  * setting, so a reload is back on "Use initial". */
 function cancel(state: UiState): Step {
-  const answered = answer(state);
   if (state.picking)
     return {
-      state: { ...answered, picking: null },
+      state: { ...state, picking: null },
       effects: [{ kind: "cancel load" }, { kind: "expect", voice: null }],
     };
   const voice = defaultVoice(state);
-  const next = withChoice(answered, "narrator", viewer(voice));
+  const next = withChoice(state, "narrator", viewer(voice));
   return {
     state: next,
     effects: [{ kind: "cancel load" }, { kind: "expect", voice }, { kind: "use voice", choice: voiceChoice(next) }],
@@ -1123,15 +1086,11 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "info closed":
       return same({ ...state, info: false });
     case "voice click":
-      return pick(answer({ ...state, dialog: false }), event.picked == null ? VIDEO : viewer(event.picked));
-    case "banner use click":
-      return pick(answer(state), VIDEO);
-    case "banner keep click":
-      return same(answer(state));
+      return pick({ ...state, dialog: false }, event.picked == null ? VIDEO : viewer(event.picked));
     case "slow click":
       // The pick of aula-voice in the dialog: the setting is kept, and the build speaks again from
       // the place that plays.
-      return pick(answer(state), viewer(defaultVoice(state)));
+      return pick(state, viewer(defaultVoice(state)));
     case "cancel click":
       return cancel(state);
     case "offer narrators": {
@@ -1186,7 +1145,6 @@ export function reduce(state: UiState, event: UiEvent): Step {
             ? state.videoValues
             : videoValues(event.theme, state.videoValues.mode, state.catalog, state.hostNarrator, language),
         video: { name: event.name, theme: event.theme },
-        look: event.theme ?? state.look,
       });
     }
     case "prepared":
