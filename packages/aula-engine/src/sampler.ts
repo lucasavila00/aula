@@ -92,7 +92,9 @@ export interface FrameCommands {
 /** Writes the bytes of `data` where the next call of the module reads them. */
 function stage(e: SamplerExports, data: Uint8Array | Int32Array): void {
   const at = e.stage(data.byteLength);
-  new Uint8Array(e.memory.buffer, at, data.byteLength).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+  new Uint8Array(e.memory.buffer, at, data.byteLength).set(
+    new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+  );
 }
 
 /** The number of each size and of the colours of a caption in the sampler. */

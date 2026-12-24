@@ -190,11 +190,7 @@ type PlayerCapabilities = Capabilities<
 export interface View {
   /** Adds chapter `index`'s scene (the bytes of aula-engine) and its size, hidden, with its captions:
    * the render worker draws them. */
-  add(
-    index: number,
-    chapter: Pick<BuiltChapter, "scene" | "width" | "height">,
-    captions: ShapedCaptions,
-  ): void;
+  add(index: number, chapter: Pick<BuiltChapter, "scene" | "width" | "height">, captions: ShapedCaptions): void;
   /** Removes chapter `index`'s scene, if loaded. */
   remove(index: number): void;
   /** Shows chapter `index` at second `seconds` of the chapter with the camera at its second

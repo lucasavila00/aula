@@ -78,7 +78,7 @@ const BOX_OPACITY: f64 = 0xc7 as f64 / 255.0;
 /// The pixels of the player in one unit of the frame.
 const PIXELS: f64 = SCALE * PLAYER_HEIGHT / PIXEL_HEIGHT as f64;
 /// The height in CSS pixels of the player that shows the caption as the export draws it (the
-/// sizes of [`PLAYER_HEIGHT`] in the frame). A player of another height shows it at the same CSS
+/// sizes of `PLAYER_HEIGHT` in the frame). A player of another height shows it at the same CSS
 /// size.
 pub const EXPORT_HEIGHT: f64 = 1080.0;
 /// The widest box on a small player, as a share of the width of the frame.

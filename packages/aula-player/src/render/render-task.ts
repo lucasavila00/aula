@@ -207,7 +207,10 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
       over = null;
       if (want && chapter && shape && height > 0) {
         const { size, colors, mark } = want;
-        over = { index: chapter.index, commands: module.caption({ outlines: chapter.captions.outlines, shape, size, colors, mark, height }) };
+        over = {
+          index: chapter.index,
+          commands: module.caption({ outlines: chapter.captions.outlines, shape, size, colors, mark, height }),
+        };
       }
     }
     painted = null;
