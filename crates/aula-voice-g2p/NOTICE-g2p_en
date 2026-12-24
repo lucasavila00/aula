@@ -11,3 +11,9 @@ pronunciations, and labels made from the word list.
 - Tatoeba (https://tatoeba.org), by its contributors: CC BY 2.0 FR.
 - Common Voice 17 (https://commonvoice.mozilla.org), sentences: CC0.
 - LibriTTS-R (https://www.openslr.org/141/), texts: CC BY 4.0.
+- Wikipedia (https://en.wikipedia.org), by its editors, sentences of the dump of 1 November 2023:
+  CC BY-SA 3.0 and GFDL.
+- Stack Exchange (https://stackexchange.com), by its contributors, sentences from the Common Pile
+  (https://huggingface.co/datasets/common-pile/stackexchange_filtered): CC BY-SA 3.0 and 4.0.
+- Project Gutenberg (https://www.gutenberg.org), sentences from the Common Pile
+  (https://huggingface.co/datasets/common-pile/project_gutenberg_filtered): public domain.
