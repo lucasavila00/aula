@@ -17,7 +17,9 @@ import {
   videoLongNames,
   videoOfClosedDraft,
   videoOfOpenDraft,
+  videoOfPublic,
   videoOfPublishedDraft,
+  videoOfReader,
   videoTypical,
 } from "./fixtures.ts";
 import { video, videoLostSentence, videoManyComments, videoNoComment, videoOfDraft } from "../happy-path/data.ts";
@@ -122,6 +124,16 @@ export const NewThreadOpen = withComments(videoOfDraft, {
     await openComment(canvasElement);
   },
 });
+/** The video of a public project for a person with no sign-in: no comments, and the player fills the window. */
+export const Reader: Story = { args: videoOfReader, play: paintPlayer };
+/** The dialog **Share** of a project that is not public. */
+export const ShareOpen: Story = {
+  args: videoTypical,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Share" }));
+  },
+};
+export const ShareOpenPublic: Story = { ...ShareOpen, args: videoOfPublic };
 export const LongNames: Story = { args: videoLongNames, play: paintPlayer };
 /** A project of one video has no playlist, so there is no bar. */
 export const OneVideo: Story = { args: videoAlone, play: paintPlayer };

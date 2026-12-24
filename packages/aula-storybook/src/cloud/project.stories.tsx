@@ -3,6 +3,8 @@
 // scroll at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
+import { screen, userEvent, within } from "storybook/test";
+
 import { Project } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
@@ -11,6 +13,9 @@ import {
   projectEmptyWriter,
   projectFailedBuild,
   projectLongNames,
+  projectOfLevelWrite,
+  projectOfReader,
+  projectPublic,
   projectTypicalWriter,
 } from "./fixtures.ts";
 import { projectLostComments } from "../happy-path/data.ts";
@@ -35,5 +40,27 @@ export const LongNames: Story = { args: projectLongNames };
 export const FailedBuild: Story = { args: projectFailedBuild };
 export const Building: Story = { args: projectBuilding };
 export const CodeModeOff: Story = { args: projectCodeModeOff };
+/** With the label **Public**. */
+export const Public: Story = { args: projectPublic };
+/** A public project for a person with no sign-in: no tab, no menu and no name of a person. */
+export const Reader: Story = { args: projectOfReader };
+
+/** Opens **⋯ → Settings**. */
+const openSettings = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+  await userEvent.click(within(canvasElement).getByRole("button", { name: /^More about Demo/ }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Settings" }));
+  await screen.findByRole("dialog");
+};
+export const SettingsOpen: Story = { args: projectPublic, play: openSettings };
+/** The setting **Public** for a person who is not an admin. */
+export const SettingsOfLevelWrite: Story = { args: projectOfLevelWrite, play: openSettings };
+/** The question before a project gets public. */
+export const SettingsAsks: Story = {
+  args: projectTypicalWriter,
+  play: async (context) => {
+    await openSettings(context);
+    await userEvent.click(screen.getByRole("switch", { name: "Public" }));
+  },
+};
 /** The warning of a comment that lost its sentence, and a comment whose video was deleted. */
 export const LostComments: Story = { args: projectLostComments };
