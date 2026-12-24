@@ -15,7 +15,7 @@ import { frameHost, webAppOf } from "./frame-host.ts";
 import { browserMode } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 import { siteFiles } from "./site-bundle.ts";
-import { siteRoot } from "./route.ts";
+import { siteRoot, startOf } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
 import { loadNewVersion, startsPlaying } from "./site-version.ts";
 
@@ -23,6 +23,8 @@ import { loadNewVersion, startsPlaying } from "./site-version.ts";
 // `<base href>` at the root. The downloads resolve against it, because the URL can change to a
 // video's.
 const root = siteRoot(document);
+/** The place where the first video starts, from the URL that the page opened with. */
+const at = startOf(location.search);
 
 /** The file of the site at `url`: a file that does not load is a `FileError`. */
 const download = async (url: URL): Promise<Response> => {
@@ -87,5 +89,5 @@ const app = await createApp(platform, {
   mode: webApp?.mode ?? browserMode(window),
 });
 const router = siteRouter(app.shell, root, createBrowserHistory(), window);
-app.start(appRouter(router), startsPlaying(window, root.href));
+app.start(appRouter(router), startsPlaying(window, root.href), at);
 mountPages(document, router);

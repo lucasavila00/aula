@@ -324,6 +324,20 @@ The player takes the name and the description of each voice from the catalogue o
 | The `narration.cueFolder` of the host data, then `<hash>` | One finished cue.                                                                                                |
 | The `cdn` of the host data, then `<key>`                  | One CDN file.                                                                                                    |
 
+The host can add a start to the URL of the page of a video:
+
+| Query | Where the full player starts |
+| --- | --- |
+| `?chapter=3&sentence=2` | At the start of sentence 2 of chapter 3 |
+| `?chapter=3` | At the start of chapter 3 |
+
+- The numbers are those of [`aula-go`](#the-messages-of-a-player-in-a-frame): the first chapter is 1, and the first sentence of a chapter is 1.
+- The video starts at that sentence with each narrator. It is paused.
+- The player reads the start one time, when its page loads. It never changes it.
+- A redirect of the host to this URL must keep the start.
+
+The web app of aula-cloud makes this start from the `?at=` of a [video link](public-urls.md#video-links). [ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md) has the reason.
+
 ### The host data: `aula-host.json`
 
 The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's pre-narrators. The player requests each finished cue by the hash defined in [the narration step](#the-narration-step).

@@ -30,7 +30,7 @@ A project has one or more addresses. One is the main address: aula-cloud writes 
 | A page or a video link with another address of the project | It redirects to the same page at the main address, with the rest of the path and the query. |
 | Git and the MCP tools | They take each address, with no redirect. Their answers have the main address. |
 
-For example, the main address of a project changes from `finance` to `money`. Then `/r/finance/first-week/?t=12` redirects to `/r/money/first-week/?t=12`.
+For example, the main address of a project changes from `finance` to `money`. Then `/r/finance/first-week/` redirects to `/r/money/first-week/`.
 
 ## App pages
 
@@ -60,6 +60,20 @@ A shared video link opens the app. A link to an archived project returns `404`.
 | ----------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------- |
 | `<app>/r/<address>/<video>/`              | The video on the current published `main`.                                                 | A person who is signed in. |
 | `<app>/r/<address>/@<commit>/<video>/`    | The video from the latest passed build of this commit.                                     | A person who is signed in. |
+
+### The place in a link: `?at=`
+
+A link from one page of the app to a video can have the place where the video starts. It is only for the navigation in the app, not for a person to share ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
+
+| Query | Where the video starts, paused |
+| --- | --- |
+| `?at=<chapter>.<number>` | At this sentence |
+| `?at=<chapter>` | At the start of this chapter |
+
+`<chapter>` is the id of a chapter, and `<number>` is the number of a sentence in it. The first sentence is 1. For example, `/r/finance/first-week/?at=loans.2` starts at the second sentence of the chapter `loans`.
+
+- The page gives the place to the frame of the player and removes `at` from the address bar at once. A reload starts the video at its start.
+- A video that does not have the place starts at its start.
 
 ## Sites
 

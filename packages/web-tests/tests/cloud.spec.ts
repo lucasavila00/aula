@@ -7,7 +7,15 @@ import { join } from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
 
-import { type Browser, expect, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import {
+  type Browser,
+  expect,
+  type Frame,
+  type FrameLocator,
+  type Locator,
+  type Page,
+  type Request,
+} from "@playwright/test";
 import { faviconHref, type SiteList } from "aula-engine";
 
 import {
@@ -1472,6 +1480,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         new RegExp(`^Use initial \\(${VOICE.name}\\)`),
       );
     };
+    await full.locator("html").evaluate((html) => {
+      html.dataset["mark"] = "the first load";
+    });
     const pick = (voice: string) => full.locator(`.voices-list [data-voice="${voice}"]`).click();
     await openVoices(full);
     expect(await voices(full)).toEqual(["", GEORGE.id, "phonon/maeve", VOICE.id]);
@@ -1493,6 +1504,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await openVoices(full);
     await pick("");
     await expectPlayingVoice(page, `voice ${VOICE.name}`, full, 120_000);
+    // A change of the narrator does not load the player again.
+    await expect(full.locator("html")).toHaveAttribute("data-mark", "the first load");
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view } = await showInHost(chat.page, bearer, [link]);
     const card = view.getByRole("article");
@@ -1959,7 +1972,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bobWatch.locator("img")).toHaveAttribute("src", /^\/stills\/finance\/two-columns-[0-9a-f]{8}\.png$/);
     const bobChapters = bobVideo.getByRole("button", { name: /^\d+ chapters?$/ });
     if ((await bobChapters.getAttribute("aria-expanded")) !== "true") await bobChapters.click();
-    await expect(bobVideo.getByRole("link", { name: /A bank in two columns/ })).toHaveAttribute("href", bobLink);
+    // A link of a chapter has its place, and the page of the video takes it out of the address bar.
+    const bobChapter = bobVideo.getByRole("link", { name: /A bank in two columns/ });
+    await expect(bobChapter).toHaveAttribute("href", `${bobLink}?at=a-bank-in-two-columns`);
+    await bobChapter.click();
+    await expect(page).toHaveURL(preview("bob/columns", "two-columns"));
+    await expect.poll(() => page.frames().at(-1)?.url()).toMatch(/\/two-columns\/\?chapter=1$/);
+    const atChapter = page.frameLocator("iframe").locator("main");
+    await expect(atChapter).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    // The title card is before the chapter.
+    await expect(atChapter.locator(".time")).not.toContainText("0:00 /");
+    await expect(atChapter).toHaveAttribute("data-playback", "paused");
     await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
     const bob = commits["bob/columns"] ?? "";
     // A writer publishes or closes an open draft: no approval step.
@@ -2513,6 +2536,63 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByRole("heading", { level: 1, name: "finance", exact: true })).toBeVisible();
     }
     if (desktop != null) await page.setViewportSize(desktop);
+  });
+
+  await step("a time in Changes opens the video at its sentence, and the player loads one time", async () => {
+    const player = page.frameLocator("iframe");
+    const controls = player.locator("main");
+    let players = 0;
+    const count = (request: Request): void => {
+      if (request.isNavigationRequest() && request.url().startsWith(`${MEDIA}/s/`) && request.redirectedFrom() == null)
+        players += 1;
+    };
+    page.on("request", count);
+    await page.goto(`${APP}/projects/finance/history/2`);
+    const loaded = loads;
+    const link = page
+      .getByRole("region", { name: "Changes" })
+      .locator('a[href$="/two-columns/?at=a-bank-in-two-columns.2"]');
+    const video = (await link.getAttribute("href"))?.split("?")[0] ?? "";
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`${video}$`));
+    await expect(controls).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(controls).toHaveAttribute("data-playback", "paused");
+    await player.locator("html").evaluate((html) => {
+      html.dataset["mark"] = "the first load";
+    });
+    // The comment button has the sentence of the position.
+    await press(player.getByRole("button", { name: "Comment", exact: true }), player);
+    const dialog = page.getByRole("dialog", { name: "New comment" });
+    await expect(dialog).toContainText("“So the gap between them is the equity.”");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    // The video plays, pauses and seeks, and a setting changes: the player and the URL stay.
+    await controls.locator(".play").click();
+    await expect(controls).toHaveAttribute("data-playback", "playing");
+    await controls.locator(".play").click();
+    await expect(controls).toHaveAttribute("data-playback", "paused");
+    const before = await controls.locator(".time").innerText();
+    await page.keyboard.press("Home");
+    await expect(controls.locator(".time")).not.toHaveText(before);
+    await press(player.getByRole("button", { name: "Settings" }), player);
+    await player.getByRole("menuitem", { name: /^Speed: / }).click();
+    await player.getByRole("menuitemradio", { name: "1.5×" }).click();
+    await expect(controls).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(player.locator("html")).toHaveAttribute("data-mark", "the first load");
+    await expect(page).toHaveURL(new RegExp(`${video}$`));
+    expect([players, loads]).toEqual([1, loaded]);
+    // Back, then forward: one load, and the video starts at its start.
+    await page.goBack();
+    await expect(link).toBeVisible();
+    await page.goForward();
+    await expect(controls).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(controls.locator(".time")).toContainText("0:00 /");
+    expect([players, loads]).toEqual([2, loaded]);
+    page.off("request", count);
+    // The next steps have no kept setting.
+    await player.locator("html").evaluate(() => {
+      localStorage.clear();
+    });
   });
 
   await step("the bar of a published video opens its playlist, and Play and each video are visits", async () => {
@@ -3237,8 +3317,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${APP}/projects/onboarding/history/1`);
     await page.waitForURL(`${APP}/projects/first-steps/history/1`);
     await expect(page.getByRole("heading", { level: 1, name: "Version 1", exact: true })).toBeVisible();
-    await page.goto(`${APP}/r/onboarding/two-columns-short/?t=2`);
-    await page.waitForURL(`${APP}/r/first-steps/two-columns-short/?t=2`);
+    await page.goto(`${APP}/r/onboarding/two-columns-short/?at=a-bank-in-two-columns.2`);
+    await page.waitForURL(`${APP}/r/first-steps/two-columns-short/`);
     await plays(page);
 
     // The clone has the old address: a pull and a push work, and the push starts a build. Its language
@@ -3512,7 +3592,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("a member signs in at a video link, and the link plays", async () => {
     const link = published("two-columns");
-    await page.goto(link);
+    await page.goto(`${link}?at=a-bank-in-two-columns.2`);
     await page.waitForURL((url) => url.href.startsWith(`${ISSUER}/protocol/openid-connect/auth`));
     await page.locator("#username").fill("alice");
     await page.locator("#password").fill("alice");
@@ -3522,5 +3602,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const player = page.frameLocator("iframe");
     await expect(player.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     await expect(player.getByRole("alert")).toBeHidden();
+    expect(page.frames().at(-1)?.url()).toMatch(/\?chapter=1&sentence=2$/);
   });
 }

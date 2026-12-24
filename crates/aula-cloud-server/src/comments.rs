@@ -19,7 +19,7 @@ use crate::answer::Failure;
 use crate::pages::view::Project;
 use crate::projects::ProjectId;
 use crate::server::Server;
-use crate::stored::times;
+use crate::stored::{time_of, times};
 
 /// A row of `comments`.
 struct Row {
@@ -111,7 +111,7 @@ pub fn sentence<'a>(
         .map(|(Place { chapter, number, seconds }, text)| Sentence {
             chapter: &video.chapters[chapter].id,
             number,
-            seconds: starts[chapter].zip(seconds).map(|(start, seconds)| start + seconds),
+            seconds: time_of(video, chapter, seconds),
             text,
         })
         .collect();
@@ -158,12 +158,6 @@ pub fn fixed_list(project: &Project, branch: &str) -> Option<&'static str> {
     published.then_some("the draft is published: its list of comments does not change")
 }
 
-/// The time in `video` of `place`.
-fn time_of(video: &SnapshotVideo, place: Place) -> Option<f64> {
-    let start = times(video)[place.chapter];
-    start.zip(place.seconds).map(|(start, seconds)| start + seconds)
-}
-
 /// The sentences of `video`, in order.
 pub fn sentences_of(video: &SnapshotVideo) -> Vec<VideoSentence> {
     let sentence = |(place, text): (Place, String)| {
@@ -173,7 +167,7 @@ pub fn sentences_of(video: &SnapshotVideo) -> Vec<VideoSentence> {
             chapter_number: place.chapter + 1,
             title: chapter.heading.clone(),
             number: place.number,
-            seconds: time_of(video, place),
+            seconds: time_of(video, place.chapter, place.seconds),
             text,
         }
     };
@@ -221,7 +215,7 @@ impl Server {
             Some(CommentPlace {
                 chapter: video.chapters[place.chapter].id.clone(),
                 number: place.number,
-                seconds: time_of(video, place),
+                seconds: time_of(video, place.chapter, place.seconds),
             })
         };
         let rows = self.open_rows(project).await?.into_iter();

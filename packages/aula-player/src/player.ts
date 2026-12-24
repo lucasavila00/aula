@@ -65,7 +65,9 @@
 // position of the command.
 //
 // When the timeline moves (a chapter before the position is drawn, or a new setting), the position keeps
-// its place in its chapter, and the worklet moves with it. A new setting that
+// its place in its chapter, and the worklet moves with it. The asked start of the video (`start` of
+// `choose`) is a sentence: until the sound plays or the viewer seeks, the position stays at the start
+// of that sentence when the timeline moves, for example from the estimates to the real narration. A new setting that
 // changes a sample that the worklet can play makes a new generation of its timeline: it cross-fades
 // to it (feed.ts). A new picture alone never touches the sound. The audio of a chapter before the position (its last
 // second, under the next chapter) plays to its end when the build drops that chapter.
@@ -159,7 +161,7 @@ import {
   wants,
 } from "./playback.ts";
 import { WATCH, type Watch, slowIn, watch } from "./slow-voice.ts";
-import { chapterAt, makingAt, placeAt, sentenceAt, sentenceStart } from "./timeline.ts";
+import { chapterAt, makingAt, placeAt, sentenceAt, sentenceStart, type Start, startSecond } from "./timeline.ts";
 import type { FromProcessor } from "./worklet.ts";
 
 /** True when two timeline chapters show the same. */
@@ -317,6 +319,8 @@ const transcriptOf = (current: Video): Transcribed[] =>
  * picture and its sounds. */
 interface Video {
   name: string;
+  /** Where the video starts, until its sound plays or the viewer seeks. Null after that. */
+  start?: Start | null | undefined;
   /** The build's video timeline: the times of the chapters, of their cues and of their clips. */
   video: PlayedVideo;
   /** The build's `soundStarts`: the sample of the sound where each chapter starts. */
@@ -363,9 +367,9 @@ const refresh = (current: Video, speed: number): void => {
 
 /** The controls of the player. */
 export interface Player {
-  /** Starts watching `name`. With `play`, it plays: call it inside the click, which unlocks the
-   * sound. Without, it stays paused and shows the first frame when it is built. It starts at 0:00. */
-  choose(name: string, play: boolean): void;
+  /** Starts watching `name` at `start` (null: at 0:00). With `play`, it plays: call it inside the click,
+   * which unlocks the sound. Without, it stays paused and shows the frame there when it is built. */
+  choose(name: string, play: boolean, start?: Start | null | undefined): void;
   toggle(): void;
   play(): void;
   pause(): void;
@@ -564,6 +568,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     state = next(old, event);
     // The waits for speech of this video count for the button of a slow voice.
     watching = watch(watching, { type: "step", video: current.name, state, now: capabilities.audio.now() });
+    // The asked start counts until the sound plays.
+    if (state.kind === "playing") current.start = null;
     // The sound follows the state: it stops when playback stops, and it plays from the position of
     // each new start. A stall and a new state of the build do not start it again: the worklet
     // plays on when the ready part grows.
@@ -621,8 +627,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     if (video) dispatch(video, event(facts(video)));
   };
 
-  /** Sends a seek of the viewer to the state. */
+  /** Sends a seek of the viewer to the state: the asked start of the video does not count any more. */
   const seek = (type: "seek" | "chapter", to: number): void => {
+    if (video) video.start = null;
     click((known) => ({ type, to, facts: known }));
   };
 
@@ -741,6 +748,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     view.transcript(transcriptOf(current));
     view.article(current.paragraphs, current.markdown);
     refresh(current, speed);
+    // The video goes to its asked start, and goes there again after each move of the timeline.
+    const to = current.start && startSecond(current.video.chapters, current.start);
+    if (to != null && position() !== to) dispatch(current, { type: "seek", to, facts: facts(current) });
     if (build.errors.length > 0) {
       const missing = build.errors.find((d) => d.code === NOT_LISTED_CODE);
       current.error = missing ? strings.app.videoNotInList : strings.app.videoCouldNotBeBuilt;
@@ -757,10 +767,11 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
   };
 
   return {
-    choose: (name, wanted) => {
+    choose: (name, wanted, start) => {
       const pending = video?.expected;
       const current: Video = {
         name,
+        start,
         video: { sampleRate: 1, end: { sample: 0, seconds: 0 }, chapters: [] },
         soundStarts: [],
         chapters: [],
