@@ -2632,7 +2632,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const comments = page.getByRole("region", { name: "Comments", exact: true });
     await expect(comments).toContainText("No open comment");
     const frame = await page.locator("iframe").getAttribute("src");
-    const size = await page.locator("iframe").boundingBox();
+    /** The size of the player. Its place is another matter: a reload keeps the scroll position of the page. */
+    const sizeOf = async (): Promise<readonly (number | null | undefined)[]> => {
+      const box = await page.locator("iframe").boundingBox();
+      return [box?.width, box?.height];
+    };
+    const size = await sizeOf();
     const player = page.frameLocator("iframe");
     const controls = player.locator("main");
     await expect(controls).toHaveAttribute("data-build", "done", { timeout: 120_000 });
@@ -2688,7 +2693,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.reload();
     const rows = comments.getByRole("listitem");
     await expect(rows).toHaveCount(20);
-    expect(await page.locator("iframe").boundingBox()).toEqual(size);
+    expect(await sizeOf()).toEqual(size);
     await expect(rows.last()).not.toBeInViewport();
     expect(await comments.getByRole("list").evaluate((list) => list.scrollHeight === list.clientHeight)).toBe(true);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
