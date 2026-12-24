@@ -118,6 +118,10 @@ test("the page plays the saved scenes and sounds of the site, with no engine, no
   expect(withNoHash(site ?? [])).toEqual(DOWNLOADED.toSorted());
 });
 
+/** The bytes of all `files`. */
+const sum = (files: Readonly<Record<string, number>>): number =>
+  Object.values(files).reduce((all, size) => all + size, 0);
+
 test("the first picture waits for no file of React, and the files before it keep their size", async ({ page }) => {
   const asked: string[] = [];
   /** The answers that wait: the code of React and of the error screen. */
@@ -147,12 +151,12 @@ test("the first picture waits for no file of React, and the files before it keep
   const sizes = Object.fromEntries(
     [...new Set(asked)].map((name) => {
       const file = join(PREBUILT_SITE, name === "" ? "index.html" : name);
-      return [withNoHash([name])[0], gzipSync(readFileSync(file)).length];
+      const [plain = ""] = withNoHash([name]);
+      return [plain, gzipSync(readFileSync(file)).length] as const;
     }),
   );
   // A new file is a file of the first load: put it here only if the first picture needs it.
   expect(Object.keys(sizes).toSorted()).toEqual(Object.keys(FIRST_LOAD).toSorted());
-  const sum = (files: Readonly<Record<string, number>>) => Object.values(files).reduce((all, size) => all + size, 0);
   const grew = Object.entries(sizes).flatMap(([name, size]) => {
     const more = size - (FIRST_LOAD[name] ?? 0);
     return more > 0 ? [{ name, more }] : [];

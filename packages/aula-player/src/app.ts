@@ -62,7 +62,7 @@ import {
 type PageCapabilities = Capabilities<PageIo>;
 
 /** The place that the page opens with. */
-export interface Opening {
+interface Opening {
   /** The video and the view of the URL. */
   place: Place;
   /** The page plays a video. Else it shows a list, or another view, which React renders: React loads at once. */
@@ -164,8 +164,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: L
     void react();
   };
   // Or the viewer opened a menu or a dialog before it.
-  page.ui.store.subscribe((state: UiState) => {
-    if (opensPart(state)) void react();
+  page.ui.store.subscribe((shownUi: UiState) => {
+    if (opensPart(shownUi)) void react();
   });
   // A clip of the chosen video is a file of its bundle.
   page.clipUrls((clip) =>
