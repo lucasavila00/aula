@@ -3513,10 +3513,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await select.click();
       await page.getByRole("option", { name: value, exact: true }).click();
       if (value !== "Private") {
-        const listed = value === "Public, listed";
-        const title = listed ? `List ${name} for everyone?` : `Make ${name} public?`;
-        const asks = page.getByRole("alertdialog", { name: title });
-        await asks.getByRole("button", { name: listed ? "List for everyone" : "Make public" }).click();
+        const [question, yes] =
+          value === "Public, listed"
+            ? [`List ${name} for everyone?`, "List for everyone"]
+            : [`Make ${name} public?`, "Make public"];
+        const asks = page.getByRole("alertdialog", { name: question });
+        await asks.getByRole("button", { name: yes }).click();
         await expect(asks).toBeHidden();
       }
       await expect(select).toHaveText(value);

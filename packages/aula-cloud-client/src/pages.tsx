@@ -2149,13 +2149,13 @@ function PlaylistBar({
       </span>
       <span className="flex-none text-kumo-subtle">{`· ${String(position)} of ${String(count)}`}</span>
       {next != null && (
-        <a
-          href={next.link}
-          onClick={(event) => follow(capabilities, event, next.link)}
-          className="ml-auto min-w-0 truncate pl-6 font-medium text-accent no-underline hover:underline"
+        <Link
+          capabilities={capabilities}
+          {...pageLink(next.link)}
+          className="ml-auto min-w-0 truncate pl-6 text-kumo-link hover:underline"
         >
           Next: {next.title}
-        </a>
+        </Link>
       )}
     </nav>
   );

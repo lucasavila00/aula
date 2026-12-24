@@ -1628,14 +1628,14 @@ export const watchListed: WatchProps = {
 };
 /** The page of a listed project, for a person with no sign-in. */
 const listed = (videos: ProjectProps["series"][number]["videos"]): ListedVideo[] =>
-  videos.map(({ video, title, description, chapters, still }) => ({
-    video,
-    title,
-    description,
-    chapters,
-    seconds: chapters * 24.5,
+  videos.map((one) => ({
+    video: one.video,
+    title: one.title,
+    description: one.description,
+    chapters: one.chapters,
+    seconds: one.chapters * 24.5,
     link: "/v/3q2-7wAAECk0NTY3ODkxMg",
-    still,
+    still: one.still,
   }));
 export const listedProject: ListedProjectProps = {
   bar: watchTypical.bar,
