@@ -26,14 +26,14 @@
     "name": "morph",
     "example": "equity-formula",
     "chapter": 1,
-    "frame": 510,
+    "frame": 468,
     "shows": "a formula in the middle of TransformMatchingTex"
   },
   {
     "name": "picture-zoom-middle",
     "example": "image-scene",
     "chapter": 2,
-    "frame": 450,
+    "frame": 408,
     "shows": "an SVG logo at its own size, and the same logo in the middle of a zoom to 4 times its size, between two mip levels, with the push-in camera",
     "pictures": 1
   },
@@ -41,7 +41,7 @@
     "name": "picture-zoom",
     "example": "image-scene",
     "chapter": 2,
-    "frame": 590,
+    "frame": 548,
     "shows": "an SVG logo at its own size, and the same logo at 4 times its size, sharp, with the push-in camera",
     "pictures": 1
   },

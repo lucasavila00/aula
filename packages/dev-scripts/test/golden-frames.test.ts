@@ -6,7 +6,8 @@
 //
 // fixtures/golden-frames/frames.json lists the frames: the example, the chapter (0 is the title
 // card) and the frame (60 a second). Each chapter is drawn on the clock of the fast narrator of
-// the web tests (packages/web-tests/fast-narrator.ts): word i of a cue starts at 0.3·i seconds.
+// the web tests (packages/web-tests/fast-narrator.ts): word i of a sentence starts at 0.3·i seconds
+// of the sentence, and the engine joins the sentences with the pauses of the theme.
 // So packages/web-tests/tests/golden.spec.ts shows the same frames in the web player, and
 // compares them with these files.
 //
@@ -21,8 +22,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { renderChapter, videoRun } from "@beff/aula";
-import { narrationScript, type AssetsCapability, type RunStorageCapability, type TexCapability } from "aula-engine";
-import { timeChapter, type Timing } from "aula-voice";
+import {
+  narrationScript,
+  type AssetsCapability,
+  type RunStorageCapability,
+  type Sentence,
+  type SentenceSpeech,
+  type TexCapability,
+} from "aula-engine";
+import { cueSpeech, narratedChapter } from "aula-voice";
 import { texts } from "aula-video";
 import type { FsCapability } from "aula-voice/program";
 import type { EsbuildCapability } from "aula-project";
@@ -85,12 +93,12 @@ const listed: unknown = JSON.parse(readFileSync(path.join(GOLDEN, "frames.json")
 if (!Array.isArray(listed) || !listed.every(isGolden)) throw new Error("frames.json is not a list of golden frames");
 const FRAMES: Golden[] = listed;
 
-/** The clock of a cue from the fast narrator of the web tests (fast-narrator.ts). */
-const clock = (words: readonly string[]): Timing => ({
-  samples: Math.round(24_000 * 0.3 * Math.max(1, words.length)),
-  sampleRate: 24_000,
-  words: Uint32Array.from({ length: words.length }, (_, i) => i * 7200),
-});
+/** The speech of a sentence by the fast narrator of the web tests (fast-narrator.ts). */
+const speak = ({ words }: Sentence): Promise<SentenceSpeech> =>
+  Promise.resolve({
+    samples: new Float32Array(Math.round(24_000 * 0.3 * Math.max(1, words.length))),
+    words: Uint32Array.from({ length: words.length }, (_, i) => i * 7200),
+  });
 
 /** The scene of chapter `chapter` of the example `example`, on the clock of the fast narrator. */
 async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
@@ -98,11 +106,8 @@ async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
   const project = loaded.project;
   const disk = loaded.host;
   const cues = narrationScript(tested, project, texts(project, disk))[chapter] ?? [];
-  const narration = timeChapter(
-    tested,
-    cues,
-    cues.map((cue) => clock(cue.words)),
-  );
+  const speeches = await Promise.all(cues.map((cue) => cueSpeech(tested, cue, speak)));
+  const { narration } = narratedChapter(tested, cues, speeches);
   const drawn = renderChapter(project, chapter, { voice: "aula/george", host: disk, narration });
   if (drawn.value == null) throw new Error(drawn.diagnostics.map((d) => d.message).join("\n"));
   return drawn.value.scene;
