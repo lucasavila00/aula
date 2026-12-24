@@ -20,7 +20,9 @@ import {
   narrationScript,
   type SceneInfo,
   stackFrames,
+  copyScene,
   getSamplerMemoized,
+  type SceneFile,
 } from "aula-engine";
 import { slideTextScene } from "../../src/slide-text.ts";
 import { expect, test } from "vitest";
@@ -34,7 +36,7 @@ import { pageEngine } from "aula-engine/test";
 const tested = await pageEngine();
 
 /** The header of the scene `scene`, read by the sampler. */
-async function infoOf(scene: Uint8Array): Promise<SceneInfo> {
+async function infoOf(scene: SceneFile): Promise<SceneInfo> {
   using loaded = (await getSamplerMemoized(tested)).load(scene);
   return loaded.info;
 }
@@ -107,7 +109,7 @@ const photoHost: Host = {
 /** A scene with the photo in it, and the same scene with the photo's bytes after its PNG
  * signature zeroed, so the sampler's PNG decoder faults (#1326: the same bad scene is in
  * render-task.test.ts). */
-async function photoScenes(): Promise<{ good: Uint8Array; bad: Uint8Array<ArrayBuffer> }> {
+async function photoScenes(): Promise<{ good: SceneFile; bad: SceneFile }> {
   const chapter = AulaChapter({
     id: "bank",
     heading: say`A bank in two columns`,
@@ -139,10 +141,10 @@ async function photoScenes(): Promise<{ good: Uint8Array; bad: Uint8Array<ArrayB
   });
   const good = drawn.value?.scene;
   if (good == null) throw new Error("chapter 1 did not draw");
-  const bad = new Uint8Array(good);
-  const picture = (await infoOf(bad)).pictures[0];
+  const bad = copyScene(good);
+  const picture = bad.pictures[0];
   if (picture == null) throw new Error("the scene has no picture");
-  bad.fill(0, picture.at + 8, picture.at + picture.length);
+  picture.bytes.fill(0, 8);
   return { good, bad };
 }
 
@@ -221,7 +223,7 @@ test("a still has no docked heading: the title and its chapter number do not pai
 });
 
 /** The scene of a one-paragraph chapter with a red dot, of a video with a notice (`notice`) or without. */
-async function dotScene(notice: boolean): Promise<Uint8Array> {
+async function dotScene(notice: boolean): Promise<SceneFile> {
   const chapter = AulaChapter({
     id: "bank",
     heading: say`A bank in two columns`,

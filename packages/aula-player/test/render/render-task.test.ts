@@ -22,7 +22,8 @@ import {
   type FileUrl,
   type Host,
   narrationScript,
-  getSamplerMemoized,
+  copyScene,
+  type SceneFile,
   stackFrames,
   memoryStorage,
 } from "aula-engine";
@@ -74,7 +75,7 @@ const photoHost: Host = {
 
 /** The scene with the photo's bytes after its PNG signature zeroed, so the sampler's PNG
  * decoder faults when a task makes its texture. */
-let bad: Uint8Array<ArrayBuffer> | undefined | null;
+let bad: SceneFile | undefined | null;
 
 beforeAll(async () => {
   await using _run = await videoRun(await pageEngine());
@@ -109,11 +110,10 @@ beforeAll(async () => {
   });
   const good = drawn.value?.scene;
   if (good == null) throw new Error("chapter 1 did not draw");
-  bad = new Uint8Array(good);
-  using loaded = (await getSamplerMemoized(tested)).load(bad);
-  const picture = loaded.info.pictures[0];
+  bad = copyScene(good);
+  const picture = bad.pictures[0];
   if (picture == null) throw new Error("the scene has no picture");
-  bad.fill(0, picture.at + 8, picture.at + picture.length);
+  picture.bytes.fill(0, 8);
 });
 
 /** A fake offscreen canvas: a size, and a context of the two calls a frame with no chapter
@@ -137,7 +137,7 @@ test("the player's texture task fails with the decode message, and fails again i
   const channel = new MessageChannel();
   await scenePort(taskCapabilities, { port: channel.port2 });
   await take(taskCapabilities, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
-  channel.port1.postMessage({ id: 1, scene: bad.slice() });
+  channel.port1.postMessage({ id: 1, scene: copyScene(bad) });
   await take(taskCapabilities, { kind: "add", index: 0, id: 1, captions: [] });
   await expect(take(taskCapabilities, { kind: "texture" })).rejects.toThrow(/^picture 0: PNG:/);
   // No `serves` of Infinity: the next texture task meets the same fault, not silence.
@@ -156,7 +156,7 @@ test("a slide show before any canvas is given paints nothing instead of failing 
   if (bad == null) throw new Error("the bad scene was not made");
   const channel = new MessageChannel();
   await slidePort(taskCapabilities, { port: channel.port2 });
-  channel.port1.postMessage({ kind: "chapter", key: "chapter-early", scene: bad.slice(), texts: [] });
+  channel.port1.postMessage({ kind: "chapter", key: "chapter-early", scene: copyScene(bad), texts: [] });
   await expect(
     slide(taskCapabilities, { kind: "show", key: "chapter-early", frame: 0, camera: 0, chrome: false, textKey: null }),
   ).resolves.toEqual({ frame: 0 });
@@ -170,7 +170,7 @@ test("a slide whose picture does not decode fails the slide task with the decode
   const channel = new MessageChannel();
   await slidePort(taskCapabilities, { port: channel.port2 });
   await slide(taskCapabilities, { kind: "canvas", canvas: fakeCanvas(), width: 1280, height: 720 });
-  channel.port1.postMessage({ kind: "chapter", key: "chapter-1", scene: bad.slice(), texts: [] });
+  channel.port1.postMessage({ kind: "chapter", key: "chapter-1", scene: copyScene(bad), texts: [] });
   await expect(
     slide(taskCapabilities, { kind: "show", key: "chapter-1", frame: 0, camera: 0, chrome: false, textKey: null }),
   ).rejects.toThrow(/^picture 0: PNG:/);

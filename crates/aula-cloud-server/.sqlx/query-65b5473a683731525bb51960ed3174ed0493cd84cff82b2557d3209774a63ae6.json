@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT projects.id AS \"id: ProjectId\", main.address AS \"address: Address\", projects.name,\n                 projects.archived_at IS NOT NULL AS \"archived: bool\"\n               FROM project_addresses asked JOIN projects ON projects.id = asked.project\n                 JOIN project_addresses main ON main.project = projects.id AND main.main = 1\n               WHERE asked.address = ?",
+  "query": "SELECT projects.id AS \"id: ProjectId\", main.address AS \"address: Address\", projects.name,\n                 projects.archived_at IS NOT NULL AS \"archived: bool\", projects.public AS \"public: bool\"\n               FROM project_addresses asked JOIN projects ON projects.id = asked.project\n                 JOIN project_addresses main ON main.project = projects.id AND main.main = 1\n               WHERE asked.address = ?",
   "describe": {
     "columns": [
       {
@@ -41,6 +41,17 @@
         "ordinal": 3,
         "type_info": "Integer",
         "origin": "Expression"
+      },
+      {
+        "name": "public: bool",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "public"
+          }
+        }
       }
     ],
     "parameters": {
@@ -50,8 +61,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "8f36e96dafa77ff48ef48b26912af6c94136cd034baf8cb325b2ec3e5ba9274f"
+  "hash": "65b5473a683731525bb51960ed3174ed0493cd84cff82b2557d3209774a63ae6"
 }

@@ -73,7 +73,12 @@ pub async fn answer(
             }
         };
         match access {
-            Access::Open => site(&server, &headers, id, file).await?,
+            Access::Signed => site(&server, &headers, id, file, true).await?,
+            Access::Public => {
+                let mut answer = site(&server, &headers, id, file, false).await?;
+                put(&mut answer, [OPEN[0].clone()]);
+                answer
+            }
             Access::Granted(redirect) => redirect,
             Access::Denied => text(StatusCode::FORBIDDEN, denied),
             Access::Unavailable => text(StatusCode::SERVICE_UNAVAILABLE, server.try_again()),
@@ -114,19 +119,24 @@ fn player(
     Ok(answer)
 }
 
-/// A file of the site `id`, its host data or its audio, for a browser that has access.
+/// A file of the site `id`, its host data or its audio, for a browser that has access. `signed`: it has the key
+/// of a sign-in. If not, the site is open to anyone.
+///
+/// A sound opens on each site: its name is the SHA-256 of its bytes, so only who read the times of its video
+/// knows the name.
 async fn site(
     server: &Server,
     headers: &HeaderMap,
     id: &str,
     path: &str,
+    signed: bool,
 ) -> Result<Response, Failure> {
     let Some(site) = server.files.site(id)? else { return Ok(no_site()) };
     let path = percent_decode_str(path).decode_utf8_lossy();
     if path == HOST_FILE {
-        return host_data(server, id).await;
+        return host_data(server, id, signed).await;
     }
-    let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, true));
+    let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, signed));
     if let Some(hash) = path.strip_prefix(MIX_FOLDER) {
         // The build made all sounds that its player asks for.
         let Some(mut answer) = whole(&server.files, headers, &mix_file(hash))? else {
@@ -141,7 +151,7 @@ async fn site(
     }
     let index = if path.is_empty() || path.ends_with('/') { "index.html" } else { "" };
     let path = format!("{path}{index}");
-    let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, true));
+    let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, signed));
     let Some(mut answer) = file(&server.files, headers, &site, id, &path)? else {
         return Ok(text(StatusCode::NOT_FOUND, "not found"));
     };
@@ -152,8 +162,8 @@ async fn site(
     Ok(answer)
 }
 
-/// `aula-host.json`: what the player needs of its host.
-async fn host_data(server: &Server, id: &str) -> Result<Response, Failure> {
+/// `aula-host.json`: what the player needs of its host. Only a signed-in person writes a comment.
+async fn host_data(server: &Server, id: &str, signed: bool) -> Result<Response, Failure> {
     // A publish shares the site of its draft. The two results are the same.
     let build = sqlx::query_scalar!(
         r#"SELECT id AS "id: BuildId" FROM builds WHERE site = ? AND state = 'passed' LIMIT 1"#,
@@ -171,6 +181,7 @@ async fn host_data(server: &Server, id: &str) -> Result<Response, Failure> {
     let data = HostData {
         app: server.settings.app.url.clone(),
         prebuilt: PrebuiltSite { videos: said.narrators, mix_folder: MIX_FOLDER.to_owned() },
+        comment: signed,
     };
     let mut answer = serde_json::to_string(&data)?.into_response();
     put(

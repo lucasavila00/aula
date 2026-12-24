@@ -45,6 +45,7 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
   getEngineMemoized,
+  type SceneFile,
 } from "aula-engine";
 import { seriesChecks } from "aula-music";
 import { type NarratedChapter, projectNarrator, type NarratorCapability } from "aula-voice";
@@ -142,6 +143,19 @@ type Drawn =
       findings: Diagnostic[];
     };
 
+/** Writes the scene file `file`, and the files of its pictures in the same folder, each with its
+ * name: the renderer reads them there. */
+export async function writeScene(
+  capabilities: Capabilities<FsCapability>,
+  file: string,
+  { bytes, pictures }: SceneFile,
+): Promise<void> {
+  await capabilities.fs.writeFile(file, bytes);
+  for (const picture of pictures) {
+    await capabilities.fs.writeFile(path.join(path.dirname(file), picture.name), picture.bytes);
+  }
+}
+
 /** Draws chapter `index` against its `narration`, and writes its scene file to `scene`. An
  * open move runs as a hold. The callers report the problems that stopped it, and go on. */
 async function drawChapter(
@@ -159,7 +173,7 @@ async function drawChapter(
     voice,
   });
   if (!built.ok || built.value == null) return { ok: false, findings: built.diagnostics };
-  await capabilities.fs.writeFile(scene, built.value.scene);
+  await writeScene(capabilities, scene, built.value.scene);
   return { ok: true, findings: built.diagnostics, timeline: built.value.timeline };
 }
 
@@ -290,7 +304,7 @@ export async function checkRepository(
   site?: boolean | null | undefined,
   snapshot?: string | null | undefined,
   findings?: CheckFinding[] | null | undefined,
-  thumbnails?: Map<string, Uint8Array> | null | undefined,
+  thumbnails?: Map<string, SceneFile> | null | undefined,
   prebuilt?: boolean | null | undefined,
 ): Promise<boolean> {
   const found = await withRepository(
@@ -314,9 +328,9 @@ export async function checkRepository(
       // The snapshot data of each video that the check makes, by id (when `snapshot` is given).
       const snapshots = new Map<
         string,
-        { checked: VideoTimeline; snapshot: SnapshotVideoData; thumbnail: Uint8Array }
+        { checked: VideoTimeline; snapshot: SnapshotVideoData; thumbnail: SceneFile }
       >();
-      const thumbnailScenes = new Map<string, Uint8Array>();
+      const thumbnailScenes = new Map<string, SceneFile>();
       const collected: CheckFinding[] = [];
       using checks = new engine.engine.CheckRun(
         path.basename(folder),
@@ -394,7 +408,7 @@ export async function checkRepository(
               if (module._tag === "Right") {
                 const scene = thumbnailScene(chapterLoad.right, module.right, built.host);
                 if (scene._tag === "Right") {
-                  thumbnail = new Uint8Array(scene.right);
+                  thumbnail = scene.right;
                   thumbnailScenes.set(video.id, thumbnail);
                 }
               }
@@ -450,7 +464,7 @@ export async function checkRepository(
             titleCard: made.snapshot.titleCard,
             titleScript: made.snapshot.titleScript,
             titleTimeline: made.snapshot.titleTimeline,
-            thumbnail: made.thumbnail,
+            thumbnail: made.thumbnail.bytes,
             chapters: made.snapshot.chapters.map((chapter) => ({
               scene: chapter.scene,
               script: chapter.script,
@@ -630,7 +644,7 @@ export async function preview(
     const written = (await Promise.all(writes)).flat();
     let thumbnail: string | null | undefined;
     if (jobPlan.thumbnail) {
-      const made = await thumbnailFile(capabilities, project, out, files);
+      const made = await thumbnailFile(capabilities, project, work, out, files);
       if (made._tag === "Left") {
         const problems = engine.engine.renderDiagnostics(made.left.filter(isError));
         if (problems !== "") capabilities.log.out(problems.trimEnd());
@@ -648,17 +662,18 @@ async function nativeThumbnail(
   capabilities: Capabilities<RunStorageCapability>,
   project: ResolvedVideo,
   files: Host,
-): Promise<Either<Diagnostic[], Uint8Array<ArrayBuffer>>> {
+): Promise<Either<Diagnostic[], SceneFile>> {
   const module = await thumbnailModule(capabilities, project, files);
   if (module._tag === "Left") return module;
   return thumbnailScene(project, module.right, files);
 }
 
 /** Writes the thumbnail of `project` into `<out>/thumbnail.png` and gives its path, or its
- * diagnostics. */
+ * diagnostics. Its scene file goes into the folder `work`. */
 async function thumbnailFile(
   capabilities: Capabilities<AssetsCapability | DrawCapability | FsCapability | RunStorageCapability>,
   project: ResolvedVideo,
+  work: string,
   out: string,
   files: Host,
 ): Promise<Either<Diagnostic[], string>> {
@@ -667,19 +682,23 @@ async function thumbnailFile(
   const engine = await getEngineMemoized(capabilities);
   const file = engine.engine.previewThumbnailFile(out);
   await capabilities.fs.mkdir(path.dirname(file), { recursive: true });
-  await capabilities.fs.writeFile(file, await capabilities.draw.firstFrame(drawn.right));
+  const scene = path.join(work, "thumbnail.scene");
+  await writeScene(capabilities, scene, drawn.right);
+  await capabilities.fs.writeFile(file, await capabilities.draw.firstFrame(scene));
   return { _tag: "Right", right: file };
 }
 
 /** `aula preview <out> thumbnail`: draws the thumbnail of the video into
  * `<out>/thumbnail.png` and prints its path, or prints its errors. */
 async function previewThumbnail(
-  capabilities: Capabilities<AssetsCapability | DrawCapability | FsCapability | LogCapability | RunStorageCapability>,
+  capabilities: Capabilities<
+    AssetsCapability | DrawCapability | EnvCapability | FsCapability | LogCapability | RunStorageCapability
+  >,
   project: ResolvedVideo,
   out: string,
   files: Host,
 ): Promise<boolean> {
-  const made = await thumbnailFile(capabilities, project, out, files);
+  const made = await withWork(capabilities, (work) => thumbnailFile(capabilities, project, work, out, files));
   if (made._tag === "Left") {
     const engine = await getEngineMemoized(capabilities);
     const problems = engine.engine.renderDiagnostics(made.left.filter(isError));

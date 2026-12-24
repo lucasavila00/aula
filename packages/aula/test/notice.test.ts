@@ -32,6 +32,7 @@ import {
   OP_WORDS,
   getSamplerMemoized,
   readScene,
+  type SceneFile,
 } from "aula-engine";
 import { LAYER } from "./scene.ts";
 import { EN, resolvedVideo, lazy } from "./test-inputs.ts";
@@ -190,7 +191,7 @@ function chapterCues(project: ResolvedVideo, index: number) {
 }
 
 /** The scene of chapter `index` of `project` drawn (0 is the title card). */
-function drawnScene(project: ResolvedVideo, index: number): Uint8Array {
+function drawnScene(project: ResolvedVideo, index: number): SceneFile {
   const cues = index === 0 ? (narrationScript(tested, project, [])[0] ?? []) : chapterCues(project, index);
   const drawn = renderChapter(project, index, {
     voice: "aula/george",

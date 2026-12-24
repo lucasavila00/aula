@@ -8,7 +8,8 @@ use ts_rs::TS;
 /// The pictures of one contact sheet of a chapter (`preview-plan` of the engine).
 #[derive(Debug, Deserialize, TS)]
 pub struct Pictures {
-    /// The path of the scene file.
+    /// The path of the scene file. The files of its pictures are in the same folder: the name of each
+    /// one is its SHA-256 in lowercase hexadecimal.
     pub scene: String,
     /// The folder of the pictures of the chapter.
     pub out: String,
@@ -58,7 +59,7 @@ pub struct Embed {
 /// The video of one chapter of `aula export`.
 #[derive(Debug, Deserialize, TS)]
 pub struct Clip {
-    /// The path of the scene file.
+    /// The path of the scene file, with its pictures in the same folder, as in [`Pictures`].
     pub scene: String,
     /// The path of the video.
     pub out: String,

@@ -14,7 +14,7 @@ import { createStore, type Store } from "@tanstack/store";
 
 import { flushSync } from "react-dom";
 
-import { type CaptionBlock, type Either, type Listing } from "aula-engine";
+import { type CaptionBlock, type Either, type Listing, copyScene } from "aula-engine";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 
@@ -540,7 +540,7 @@ export class Page implements View {
     // The picture takes the aspect ratio of the scene.
     this.writes.style(this.main, "--aula-ratio", `${String(width)} / ${String(height)}`);
     // The bytes leave the page now, on the scene port; the `add` task may wait for the worker.
-    this.renderer?.scene({ id, scene: new Uint8Array(scene) });
+    this.renderer?.scene({ id, scene: copyScene(scene) });
     this.post({ kind: "add", index, id, captions });
     this.loaded.set(index, id);
     this.textures.delete(index);

@@ -4,7 +4,7 @@
 
 import type { Capabilities } from "@beff/diy";
 
-import type { SceneParts } from "./generated/interfaces/aula-engine-engine.js";
+import type { SceneFile, SceneParts } from "./generated/interfaces/aula-engine-engine.js";
 import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 
@@ -12,8 +12,16 @@ import type { RunStorageCapability } from "./run-storage.ts";
  * word where each outline starts), with `floats`: the same words as numbers. */
 export type SceneData = SceneParts & { floats: Float32Array };
 
-/** The parts of the scene `bytes`, read by the engine. */
-export function readScene(capabilities: Capabilities<RunStorageCapability>, bytes: Uint8Array): SceneData {
-  const { layers, words, outlines } = getEngine(capabilities).engine.readScene(bytes);
+/** A copy of `scene` with buffers of its own: `postMessage` can move them. */
+export function copyScene({ bytes, pictures }: SceneFile): SceneFile {
+  return {
+    bytes: new Uint8Array(bytes),
+    pictures: pictures.map((picture) => ({ name: picture.name, bytes: new Uint8Array(picture.bytes) })),
+  };
+}
+
+/** The parts of `scene`, read by the engine. */
+export function readScene(capabilities: Capabilities<RunStorageCapability>, scene: SceneFile): SceneData {
+  const { layers, words, outlines } = getEngine(capabilities).engine.readScene(scene.bytes);
   return { layers, words, floats: new Float32Array(words.buffer, words.byteOffset, words.length), outlines };
 }

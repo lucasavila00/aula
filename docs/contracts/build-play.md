@@ -14,7 +14,6 @@ The metadata of a build has the contract number (`CONTRACT`), and a host accepts
 | The player       | The web app in `aula-npm/` of a built site. It plays the videos.                                             |                                               |
 | `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters. The times of a video give it to the player. | `0a7f…`                                       |
 | `<site>`         | The URL of the root of a site. It ends with `/`.                                                             | `https://media.example.com/s/k3j…/`           |
-| `<key>`          | The key of a [CDN file](cdn.md).                                                                             | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<id>`           | The id of a video.                                                                                           | `first-week`                                  |
 | The web app      | The pages of aula-cloud. The page of a video shows the full player in a frame.                               |                                               |
 | The card         | The view of aula-cloud in a chat. It shows the lite player in a sandboxed frame.                             |                                               |
@@ -267,7 +266,7 @@ The page needs no special header: a prebuilt player needs no cross-origin isolat
 
 The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's prebuilt voices. The player requests each speech by the name that [the times](#the-times-of-a-video) give.
 
-The file is a [`HostData`](../../crates/aula-contract/src/lib.rs), serde JSON.
+The file is a [`HostData`](../../crates/aula-contract/src/lib.rs), serde JSON. Its `comment` says if the page around the player takes a comment. On aula-cloud, it is false with no sign-in.
 
 A URL in the host data is absolute, or relative to the URL of `aula-host.json`.
 
@@ -298,11 +297,11 @@ A message of a player is a [`PlayerMessage`](../../crates/aula-contract/src/lib.
 | Lite player | An opaque origin | The card        | `*`. The chat gives the card its origin, and the player cannot know it. The message has no secret. |
 | The web app | The app origin   | The full player | The origin of the URL of the frame, never `*`.                                                     |
 
-A message has the sentence and no time: the time of a sentence depends on the narrator and the pauses of the viewer. The page has the start of each sentence with each prebuilt voice, and shows the one of the last `aula-narrator`. With `null`, it shows the chapter and no time ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
+A message has the sentence and no time: the time of a sentence depends on the narrator of the viewer. The page has the start of each sentence with each prebuilt voice, and shows the one of the last `aula-narrator`. For a voice that has no times, it shows the chapter and no time ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
 
 No sender waits for an answer. For a missing file, the player shows its error by itself.
 
-A player shows the comment button only when the video has a sentence. The full player also needs [host data](#the-host-data-aula-hostjson) on its page, and the lite player needs `comment` in its [start data](#the-lite-start-data-the-aula-lite-element). With no `comment`, the lite player also does not send `aula-paused` and `aula-narrator`. The end of the video is not a pause.
+A player shows the comment button only when the video has a sentence. The full player also needs `comment` in its [host data](#the-host-data-aula-hostjson), and the lite player needs `comment` in its [start data](#the-lite-start-data-the-aula-lite-element). With no `comment`, the lite player also does not send `aula-paused` and `aula-narrator`. The end of the video is not a pause.
 
 The lite player sends no message when its entry script is the file that is missing.
 

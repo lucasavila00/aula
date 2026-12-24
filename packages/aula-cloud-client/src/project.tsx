@@ -15,6 +15,7 @@ import { visitHref } from "./links.ts";
 import { MoreMenu } from "./more-menu.tsx";
 import { PromptMenu } from "./prompt-menu.tsx";
 import { PLAYLIST_PROMPTS, quoted, VIDEO_PROMPTS } from "./prompts.ts";
+import { ProjectSettingsDialog } from "./project-settings-dialog.tsx";
 import { RenameProjectDialog } from "./rename-project-dialog.tsx";
 import { SURFACE } from "aula-ui/surface";
 import { CodeId } from "./videos.tsx";
@@ -27,13 +28,14 @@ export const PLAYLIST_STRINGS: PlaylistStrings = {
   chaptersCount: (count) => plural(count, "chapter", "chapters"),
 };
 
-/** The menu of a project: Rename, then Archive, each with its dialog. Archive is only for an admin. */
+/** The menu of a project: Rename, Settings, then Archive, each with its dialog. Archive is only for an admin. */
 export function ProjectMenu({
   capabilities,
   app,
   level,
   address,
   name,
+  isPublic,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
   /** The origin of the app. */
@@ -42,12 +44,15 @@ export function ProjectMenu({
   level: TopBarData["level"];
   address: string;
   name: string;
+  /** Whether a person with no sign-in can watch the published videos. */
+  isPublic: boolean;
 }) {
-  const [dialog, setDialog] = useState<"rename" | "archive" | null | undefined>(null);
+  const [dialog, setDialog] = useState<"rename" | "settings" | "archive" | null | undefined>(null);
   return (
     <>
       <MoreMenu name={name}>
         <DropdownMenu.Item onClick={() => setDialog("rename")}>Rename</DropdownMenu.Item>
+        <DropdownMenu.Item onClick={() => setDialog("settings")}>Settings</DropdownMenu.Item>
         {level === "admin" ? (
           <DropdownMenu.Item variant="danger" onClick={() => setDialog("archive")}>
             Archive
@@ -69,6 +74,15 @@ export function ProjectMenu({
         name={name}
         open={dialog === "rename"}
         onOpenChange={(open) => setDialog(open ? "rename" : null)}
+      />
+      <ProjectSettingsDialog
+        capabilities={capabilities}
+        level={level}
+        address={address}
+        name={name}
+        isPublic={isPublic}
+        open={dialog === "settings"}
+        onOpenChange={(open) => setDialog(open ? "settings" : null)}
       />
       <DeleteDialog
         open={dialog === "archive"}
@@ -122,7 +136,7 @@ function DraftsLink({
 }
 
 /** The playlists of a project, one row for each, with a line between two rows. The title of a playlist is
- * the link of its page. Each playlist and each
+ * the link of its page. With `prompts`, each playlist and each
  * video has the menu of its prompts. A project of one video has no playlist: its row has only the
  * video. */
 export function PlaylistRows({
@@ -133,11 +147,14 @@ export function PlaylistRows({
   kind,
   series,
   headingLevel,
-}: Omit<ProjectRow, "openDrafts"> & {
+  prompts,
+}: Omit<ProjectRow, "openDrafts" | "public"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   /** The heading of the name of a playlist: one level below the name of the project. */
   readonly headingLevel: 2 | 3;
+  /** A person with no sign-in has no agent that changes the project: false. */
+  readonly prompts: boolean;
 }) {
   const lost = new Map(series.flatMap((one) => one.videos).map((video) => [video.video, video.lostComments]));
   const project = codeMode ? `${quoted(name)} (address: ${address})` : quoted(name);
@@ -164,6 +181,7 @@ export function PlaylistRows({
       }}
       renderNote={(video) => <LostComments count={lost.get(video.id) ?? 0} />}
       renderMenu={(one, video) => {
+        if (!prompts) return null;
         const playlist = `the playlist ${quoted(one.title)}`;
         const last = quoted(one.videos.at(-1)?.title ?? "");
         const ofPlaylist = kind === "video" ? "" : ` of ${playlist}`;
@@ -195,6 +213,7 @@ export function ProjectPanel({
   level,
   codeMode,
   openDrafts,
+  public: isPublic,
   ...project
 }: ProjectRow & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
@@ -226,11 +245,18 @@ export function ProjectPanel({
           <ProjectCounts codeMode={codeMode} address={address} counts={counts} />
         </div>
         <DraftsLink capabilities={capabilities} address={address} openDrafts={openDrafts} />
-        <ProjectMenu capabilities={capabilities} app={app} level={level} address={address} name={name} />
+        <ProjectMenu
+          capabilities={capabilities}
+          app={app}
+          level={level}
+          address={address}
+          name={name}
+          isPublic={isPublic}
+        />
       </div>
       {series.length > 0 && (
         <div className="border-t border-kumo-interact">
-          <PlaylistRows capabilities={capabilities} codeMode={codeMode} {...project} headingLevel={3} />
+          <PlaylistRows capabilities={capabilities} codeMode={codeMode} {...project} headingLevel={3} prompts />
         </div>
       )}
     </div>

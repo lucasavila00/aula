@@ -427,7 +427,8 @@ impl Tools {
                 || "no version yet".to_owned(),
                 |latest| format!("version {}, \"{}\"", latest.number, latest.title),
             );
-            lines.push(format!("{} ({}): {latest}", project.name, project.address));
+            let public = if project.public { ", public" } else { "" };
+            lines.push(format!("{} ({}): {latest}{public}", project.name, project.address));
             let mut ended = 0;
             for (branch, commit) in project.refs.branches() {
                 if branch == "main" {

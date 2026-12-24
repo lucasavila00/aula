@@ -22,6 +22,7 @@ import {
   type FrameCommands,
   type Overlay,
   type SamplerModule,
+  type SceneFile,
   type SceneSampler,
   type AssetsCapability,
   type RunStorageCapability,
@@ -109,7 +110,7 @@ const THUMBNAILS = surfaceOf((made) => Promise.resolve(made.transferToImageBitma
 /** Paints the still of each frame of `frames` of `scene` (#1265): a PNG blob each, in order. */
 export async function stills(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  { scene, frames }: { scene: Uint8Array<ArrayBuffer>; frames: number[] },
+  { scene, frames }: { scene: SceneFile; frames: number[] },
 ): Promise<Blob[]> {
   return paintStills(await getSamplerMemoized(capabilities), scene, frames, STILL_SIZE, STILLS);
 }
@@ -117,7 +118,7 @@ export async function stills(
 /** Paints the thumbnail scene `scene` (ADR 16): the bitmap of its one frame, at `THUMBNAIL_SIZE`. */
 export async function thumbnail(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
-  { scene }: { scene: Uint8Array<ArrayBuffer> },
+  { scene }: { scene: SceneFile },
 ): Promise<ImageBitmap> {
   const [picture] = await paintStills(await getSamplerMemoized(capabilities), scene, [0], THUMBNAIL_SIZE, THUMBNAILS);
   if (picture == null) throw new Error("the thumbnail has no picture");
@@ -303,8 +304,8 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
 
   /** The bytes of the player's scenes that came on the scene port, by their id, and the `add`
    * tasks that wait for theirs (protocol.ts `RenderScene`). An `add` takes its bytes out. */
-  const scenes = new Map<number, Uint8Array<ArrayBuffer>>();
-  const sceneWaiters = new Map<number, (scene: Uint8Array<ArrayBuffer>) => void>();
+  const scenes = new Map<number, SceneFile>();
+  const sceneWaiters = new Map<number, (scene: SceneFile) => void>();
 
   /** Installs the listener of the page's scene port. */
   function listenScenes(port: MessagePort): void {
@@ -319,7 +320,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
 
   /** The bytes of scene `id`, when they arrive: the page posts them before the `add`, but on
    * another channel. */
-  function sceneBytes(id: number): Promise<Uint8Array<ArrayBuffer>> {
+  function sceneBytes(id: number): Promise<SceneFile> {
     const found = scenes.get(id);
     scenes.delete(id);
     if (found) return Promise.resolve(found);
@@ -329,7 +330,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
   function apply(
     message: ToRender,
     module: SamplerModule,
-    scene: Uint8Array<ArrayBuffer> | null | undefined,
+    scene: SceneFile | null | undefined,
   ): Promise<TextureMade | null | undefined> | null | undefined {
     const tools = toolsOf(module);
     switch (message.kind) {
@@ -488,7 +489,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
    * nothing and paints nothing, as a `show` whose bytes never came does: a page the viewer
    * toggled away from while its chapter loaded sent its `show` after its canvas was gone
    * (#1386), and the mount that replaced it gives its canvas and paints its own `show`. */
-  async function loadSlidePicture(module: SamplerModule, key: string, scene: Uint8Array<ArrayBuffer>): Promise<void> {
+  async function loadSlidePicture(module: SamplerModule, key: string, scene: SceneFile): Promise<void> {
     dropSlidePicture();
     const loaded = module.load(scene);
     const { info } = loaded;
@@ -564,7 +565,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
           // The chapter's sampler loads here, from the transferred bytes, as it did when the
           // page posted them (#1324): the bytes arrived from the build worker on the port.
           const chapter = await chapterBytes(message.key);
-          if (chapter == null || chapter.scene.byteLength === 0) return { frame: message.frame };
+          if (chapter == null || chapter.scene.bytes.byteLength === 0) return { frame: message.frame };
           await loadSlidePicture(module, message.key, chapter.scene);
         }
         if (message.textKey !== slideText?.key) {
@@ -573,7 +574,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
           if (message.textKey != null) {
             // The text bytes of this chapter arrived with its scene, in the one message.
             const text = slideChapters.get(message.key)?.texts.find((one) => one.textKey === message.textKey)?.text;
-            if (text != null && text.byteLength > 0) {
+            if (text != null && text.bytes.byteLength > 0) {
               slideText = { key: message.textKey, sampler: module.load(text) };
             }
           }

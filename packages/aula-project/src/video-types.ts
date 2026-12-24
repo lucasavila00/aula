@@ -3,7 +3,7 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { Diagnostic, Sentence, SentenceSpeech, TimedVideo, VideoChapter } from "aula-engine";
+import type { Diagnostic, Sentence, SentenceSpeech, TimedVideo, VideoChapter, SceneFile } from "aula-engine";
 import type { VideoTimes } from "aula-engine/contract";
 import type { NarrationLanguage, Family, Theme } from "@beff/aula";
 import type { MusicMix } from "aula-music";
@@ -36,8 +36,8 @@ export interface Cue {
  * runs to its end. Its times (its start, its cues and its clips) are in the video timeline
  * (`BuildState.video`). The build replaces these objects and never changes one. */
 export interface BuiltChapter {
-  /** The bytes of the scene, which the sampler reads (aula-engine). */
-  scene: Uint8Array<ArrayBuffer>;
+  /** The scene, which the sampler reads (aula-engine), with its pictures. */
+  scene: SceneFile;
   /** The size of the frame of the scene in pixels: the page has no sampler, and takes the aspect
    * ratio of its picture from this. */
   width: number;

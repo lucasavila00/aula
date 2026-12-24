@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS (\n                 SELECT 1 FROM builds JOIN projects ON projects.id = builds.project\n                 WHERE builds.site = ? AND builds.branch = 'main' AND builds.state = 'passed'\n                   AND projects.public = 1 AND projects.archived_at IS NULL\n               ) AS \"open: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "open: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9aec556de8ca09a5f9436519276c115e0bceb7db953f9c99c6c160626faf2703"
+}

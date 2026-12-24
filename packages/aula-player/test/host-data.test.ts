@@ -16,6 +16,7 @@ const HOST = {
     },
     mixFolder: "aula-mix/",
   },
+  comment: false,
 };
 
 /** A host that serves `body` at each URL, and the URLs asked. */

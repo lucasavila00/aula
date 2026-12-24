@@ -178,13 +178,13 @@ function setup(options: {
     chapterPlaces: [],
     unloaded: () => new Map(),
     thumbnailModule: () => Promise.resolve({ _tag: "Right", right: {} }),
-    thumbnail: () => ({ _tag: "Right", right: new Uint8Array() }),
+    thumbnail: () => ({ _tag: "Right", right: { bytes: new Uint8Array(), pictures: [] } }),
     render: (index, narration) => {
       if (name === "demo") events.push(`render ${String(index)}`);
       if (index === options.fail) return { _tag: "Left", left: [broke(index)] };
       if (name === "demo") rendered.push([index, narration.cues.length]);
       // A stand-in for the bytes of a scene.
-      const scene = new TextEncoder().encode("scene ");
+      const scene = { bytes: new TextEncoder().encode("scene "), pictures: [] };
       // With `wait`, the narration of the title waits `wait` samples at its start for a move.
       if (options.wait == null || index !== 0)
         return {
@@ -507,7 +507,7 @@ describe("the app's build", () => {
     expect(title).toMatchObject({ cues: [{ spoken: true, sentences: 1 }] });
     expect(lengthOf(state("demo"), 0)).toBe(2 * RATE);
     expect(places(state("demo"), 0)).toEqual([[0, 2 * RATE]]);
-    expect(new TextDecoder().decode(title?.scene)).toBe("scene ");
+    expect(new TextDecoder().decode(title?.scene.bytes)).toBe("scene ");
     // Chapter 1 waits for the clock of its last cue.
     expect(state("demo").chapters[1]).toBeUndefined();
   });

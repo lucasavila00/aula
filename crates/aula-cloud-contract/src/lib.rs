@@ -140,6 +140,7 @@ actions! {
     CREATE_PROJECT: "/actions/project/create" (CreateProject),
     RENAME_PROJECT: "/actions/project/rename" (RenameProject),
     ARCHIVE_PROJECT: "/actions/project/archive" (ArchiveProject),
+    SET_VISIBILITY: "/actions/project/visibility" (SetVisibility),
     RENAME_DRAFT: "/actions/draft/rename" (RenameDraft),
     PUBLISH_DRAFT: "/actions/draft/publish" (PublishDraft),
     CLOSE_DRAFT: "/actions/draft/close" (CloseDraft),
@@ -180,6 +181,16 @@ pub struct RenameProject {
 #[derive(Deserialize, TS)]
 pub struct ArchiveProject {
     pub address: String,
+}
+
+/// Makes the project public or not public. Only an admin can.
+#[derive(Deserialize, TS)]
+pub struct SetVisibility {
+    pub address: String,
+    /// Whether a person with no sign-in can watch the published videos.
+    pub public: bool,
+    /// The page to show again.
+    pub back: String,
 }
 
 /// Gives the draft `branch` the name `name`.
@@ -304,7 +315,7 @@ pub struct SetLevel {
     pub level: Level,
 }
 
-/// What a person can do. An admin can also archive a project and change the level of a person.
+/// What a person can do. An admin can also archive a project, make it public and change the level of a person.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum Level {
@@ -478,13 +489,14 @@ data! {
     // The top bar.
     /// What the top bar of a page shows.
     pub struct TopBarData {
-        /// The link of the mark of aula: the list of the projects.
-        pub home: &'static str,
-        /// The level above the page, or null on the pages of the list of the projects.
+        /// The link of the mark of aula: the list of the projects, or the project for a person with no sign-in.
+        pub home: String,
+        /// The level above the page. Null on the pages of the list of the projects, and on the page of a public
+        /// project for a person with no sign-in.
         pub up: Option<TopBarUp>,
         /// The draft of the page of a video, or null.
         pub draft: Option<TopBarDraft>,
-        /// The email of the signed-in person, or null.
+        /// The email of the signed-in person. Null for a person with no sign-in, who can only read.
         pub user: Option<String>,
         /// The level of the signed-in person, or null.
         pub level: Option<Level>,
@@ -563,6 +575,8 @@ data! {
         pub address: String,
         /// The name of the project: what people read.
         pub name: String,
+        /// Whether a person with no sign-in can watch the published videos.
+        pub public: bool,
         /// The number of the drafts that are open.
         pub open_drafts: usize,
         #[serde(flatten)]
@@ -1037,10 +1051,12 @@ data! {
         pub address: String,
         /// The name of the project: what people read.
         pub name: String,
+        /// Whether a person with no sign-in can watch the published videos.
+        pub public: bool,
         /// What is published.
         pub counts: ProjectCounts,
-        /// The number of the drafts that are open.
-        pub open_drafts: usize,
+        /// The number of the drafts that are open. Null for a person with no sign-in.
+        pub open_drafts: Option<usize>,
     }
     /// The number of the published playlists and videos of a project. `playlists` is null for a project
     /// of one video.
@@ -1052,11 +1068,13 @@ data! {
     pub struct ProjectProps {
         pub bar: TopBarData,
         pub project: ProjectHead,
-        /// The URL of the MCP server of the app, which a person gives to the agent.
-        pub connector: String,
+        /// The URL of the MCP server of the app, which a person gives to the agent. Null for a person with no
+        /// sign-in.
+        pub connector: Option<String>,
         pub kind: SiteRoot,
         pub series: Vec<Series>,
-        /// The open comments whose video is not in the published version, the oldest first.
+        /// The open comments whose video is not in the published version, the oldest first. None for a person with
+        /// no sign-in.
         pub comments: Vec<Comment>,
     }
     /// The Drafts tab of a project: every draft, newest first.
@@ -1259,24 +1277,33 @@ data! {
     pub struct VideoProps {
         pub bar: TopBarData,
         pub address: String,
-        /// The commit of the build of the page.
-        pub commit: String,
+        /// The commit of the build of the page. Null for a person with no sign-in.
+        pub commit: Option<String>,
         /// The branch of the draft of the page, or null.
         pub draft: Option<String>,
         /// The id of the video.
         pub video: String,
         pub title: String,
-        /// The URL of the frame, with a single-use grant when the install or the visitor needs one.
+        /// The URL of the frame. It has a single-use grant for a signed-in person.
         pub frame: String,
         /// The playlist of the video in the build of the page. Null for a project of one video.
         pub playlist: Option<VideoPlaylist>,
-        /// The sentences of the video, in order.
+        /// The link to share. Null on the page of a commit.
+        pub share: Option<Share>,
+        /// The sentences of the video, in order, for the comments. None for a person with no sign-in.
         pub sentences: Vec<VideoSentence>,
         /// The open comments of the video, in the order of the video. Those whose sentence is not in this
-        /// version are first.
+        /// version are first. None for a person with no sign-in.
         pub comments: Vec<VideoComment>,
         /// The threads of the draft of the page, the oldest first. None without a draft.
         pub threads: Vec<Thread>,
+    }
+    /// The link of a published video, for the dialog **Share**.
+    pub struct Share {
+        /// The link of the page: it always plays the published version of now.
+        pub link: String,
+        /// Whether a person with no sign-in can open it.
+        pub public: bool,
     }
     /// The playlist of a video.
     pub struct VideoPlaylist {

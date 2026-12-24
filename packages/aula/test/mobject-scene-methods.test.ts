@@ -4,7 +4,7 @@
 import { expect, test } from "vitest";
 
 import { AulaThumbnail, AulaVideo, m, renderChapter, say, videoRun } from "../src/index.ts";
-import { estimateNarration, narrationScript, readScene } from "aula-engine";
+import { estimateNarration, narrationScript, readScene, type SceneFile } from "aula-engine";
 import { KIND, LAYER, SLOT } from "./scene.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
@@ -26,7 +26,7 @@ const theme: m.ThemePart = {
 };
 
 /** Draws a chapter with `move` as its one move, and gives its scene. */
-async function runMove(move: (s: m.Scene) => void): Promise<Uint8Array> {
+async function runMove(move: (s: m.Scene) => void): Promise<SceneFile> {
   // The card is a scene outside a chapter: Manim's run times hold there.
   const project = await resolvedVideo(
     AulaVideo({
@@ -471,7 +471,7 @@ test("become with matchHeight and matchCenter, matchPoints, and set", async () =
 
 /** The pure red or blue fills of the layers of the scene, top first: the fill colour of the first
  * segment of each layer that fills. */
-function layerFills(scene: Uint8Array): string[] {
+function layerFills(scene: SceneFile): string[] {
   const { floats, layers } = readScene(tested, scene);
   return layers
     .flatMap((l) => l.segments.slice(0, 1))

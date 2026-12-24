@@ -100,10 +100,10 @@ Each person must have the role `offline_access` of the realm: with no such role,
 
 Each person who signs in can use each page and each tool. A level decides the rest:
 
-| Level | Archive a project | Change the level of a person |
-| --- | --- | --- |
-| `Write` | No | No |
-| `Admin` | Yes | Yes |
+| Level | Archive a project | Make a project public | Change the level of a person |
+| --- | --- | --- | --- |
+| `Write` | No | No | No |
+| `Admin` | Yes | Yes | Yes |
 
 A new person has the level `Write`. An admin changes a level on the page **People**. The change works at the next request of the person: they do not sign in again.
 
@@ -161,6 +161,10 @@ server {
   }
 }
 ```
+
+### An install with a public project
+
+Anyone can watch the published videos of a public project, with no sign-in. The server has no limit for these requests. Put a proxy or a CDN with a rate limit by IP address in front of the two host names. The CDN must obey `Cache-Control` and keep the `Host` header.
 
 ## The speech server
 

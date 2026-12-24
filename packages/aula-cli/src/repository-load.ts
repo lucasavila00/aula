@@ -50,6 +50,7 @@ import {
   once,
   type AssetsCapability,
   type RunStorageCapability,
+  type SceneFile,
 } from "aula-engine";
 
 import { diskTree, type DiskTree } from "./disk-tree.ts";
@@ -341,13 +342,13 @@ export function selectVideo(built: Pick<BuiltRepository, "loaded" | "ids">): Laz
  * the `chapter-static-import` errors of the bundle (`partFindings`), the error of a thumbnail
  * module that does not load, and with `thumbnails` the errors of each thumbnail, drawn here
  * (`aula check`, ADR 10). It loads the chapters of `ids` only. With `scenes`, it also keeps the
- * bytes of each thumbnail scene. */
+ * scene of each thumbnail. */
 export async function repositoryPartFindingsOf(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
   built: BuiltRepository,
   ids: readonly string[],
   thumbnails: boolean,
-  scenes?: Map<string, Uint8Array> | null | undefined,
+  scenes?: Map<string, SceneFile> | null | undefined,
 ): Promise<Map<string, Diagnostic[]>> {
   const projects = await Promise.all(
     ids
@@ -370,7 +371,7 @@ export async function repositoryPartFindingsOf(
       else if (thumbnails) {
         const scene = project.thumbnail(module.right);
         if (scene._tag === "Left") sceneLeft = scene.left;
-        else scenes?.set(project.id, new Uint8Array(scene.right));
+        else scenes?.set(project.id, scene.right);
       }
       const findings = engine.engine.partFindings(
         parts,

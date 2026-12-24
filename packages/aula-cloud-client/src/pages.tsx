@@ -105,6 +105,7 @@ import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode } from "./player-mes
 import { PLAYLIST_STRINGS, PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { Threads } from "./threads.tsx";
+import { Share } from "./share.tsx";
 import { SURFACE } from "aula-ui/surface";
 import { UpLink } from "aula-ui/up-link";
 import { Chevron, CodeId, LINK, VideoList } from "./videos.tsx";
@@ -369,11 +370,12 @@ function Shell({
 }
 
 /** A tab of a project: the name of the project with its counts and its menu, its tabs (Videos, Drafts
- * and History, then Code and Builds with code mode on), then the content of the tab. */
+ * and History, then Code and Builds with code mode on), then the content of the tab. A person with no sign-in can
+ * open only the videos: the page has no menu and no tab. */
 function ProjectShell({
   capabilities,
   bar,
-  project: { app, address, name, counts, openDrafts },
+  project: { app, address, name, public: isPublic, counts, openDrafts },
   tab,
   children,
 }: {
@@ -384,13 +386,14 @@ function ProjectShell({
   readonly children: ReactNode;
 }) {
   const params = { address };
+  const reader = openDrafts == null;
   const tabs: TabItem<ProjectTab>[] = [
     { id: "videos", link: { to: "/projects/{address}", params }, label: "Videos" },
     {
       id: "branches",
       link: { to: "/projects/{address}/drafts", params },
       label: "Drafts",
-      counter: { count: openDrafts, name: `Drafts, ${String(openDrafts)} open` },
+      counter: { count: openDrafts ?? 0, name: `Drafts, ${String(openDrafts ?? 0)} open` },
     },
     { id: "history", link: { to: "/projects/{address}/history", params }, label: "History" },
   ];
@@ -403,13 +406,27 @@ function ProjectShell({
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <PageHeader
-        type="Project"
+        type={
+          <>
+            Project
+            {isPublic && <Badge variant="outline">Public</Badge>}
+          </>
+        }
         title={name}
         below={<ProjectCounts codeMode={bar.codeMode} address={address} counts={counts} />}
       >
-        <ProjectMenu capabilities={capabilities} app={app} level={bar.level} address={address} name={name} />
+        {!reader && (
+          <ProjectMenu
+            capabilities={capabilities}
+            app={app}
+            level={bar.level}
+            address={address}
+            name={name}
+            isPublic={isPublic}
+          />
+        )}
       </PageHeader>
-      <PageTabs capabilities={capabilities} label="Project tabs" current={tab} tabs={tabs} />
+      {!reader && <PageTabs capabilities={capabilities} label="Project tabs" current={tab} tabs={tabs} />}
       {children}
     </Shell>
   );
@@ -652,9 +669,11 @@ export function Project({
   return (
     <ProjectShell capabilities={capabilities} bar={bar} project={project} tab="videos">
       {series.length === 0 ? (
-        <div className={STEPS}>
-          <FirstVideo capabilities={capabilities} name={name} connector={connector} />
-        </div>
+        connector != null && (
+          <div className={STEPS}>
+            <FirstVideo capabilities={capabilities} name={name} connector={connector} />
+          </div>
+        )
       ) : (
         <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
           <PlaylistRows
@@ -665,6 +684,7 @@ export function Project({
             kind={kind}
             series={series}
             headingLevel={2}
+            prompts={connector != null}
           />
         </div>
       )}
@@ -2081,8 +2101,8 @@ function PlaylistBar({
 
 /** The page of a video link: the app's top bar, the bar of the playlist of the video, then the player of
  * the one video in a frame of the media origin, then its comments. The two bars and the frame fill the
- * window less 4 rem, so the heading of the comments is in view. Each video gets a new frame. The address
- * bar keeps the app's URL. */
+ * window less 4 rem, so the heading of the comments is in view. A person with no sign-in has no comments: the
+ * frame then fills the window. Each video gets a new frame. The address bar keeps the app's URL. */
 export function Video({
   capabilities,
   bar,
@@ -2090,10 +2110,11 @@ export function Video({
   playlist,
   comments,
   threads,
+  share,
   ...video
 }: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { url } = usePage();
-  const { address, draft, title, sentences } = video;
+  const { address, commit, draft, title, sentences } = video;
   const [writing, setWriting] = useState(false);
   /** The index of the sentence of the last press, or the one that the person selected in the dialog. */
   const [at, setAt] = useState(0);
@@ -2106,7 +2127,7 @@ export function Video({
   const sentence = sentences[at];
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
-      <div className="flex h-[calc(100dvh-4rem)] flex-col">
+      <div className={`flex flex-col ${commit == null ? "h-dvh" : "h-[calc(100dvh-4rem)]"}`}>
         <TopBar
           capabilities={capabilities}
           full
@@ -2115,7 +2136,9 @@ export function Video({
           onSignOut={() => signOut(capabilities)}
           onCodeModeChange={(on) => changeCodeMode(capabilities, on, url)}
           onCopy={(text) => capabilities.clipboard.writeText(text)}
-        />
+        >
+          {share != null && <Share capabilities={capabilities} title={title} share={share} />}
+        </TopBar>
         {playlist != null && <PlaylistBar capabilities={capabilities} playlist={playlist} />}
         <main className="grid min-h-0 flex-1">
           <VideoFrame
@@ -2141,48 +2164,52 @@ export function Video({
           />
         </main>
       </div>
-      <div className={FOCUS}>
-        {draft != null && state != null && (
-          <div className="px-4 pt-3 medium:px-aula-6 wide:px-aula-3">
-            <Threads
+      {commit != null && (
+        <>
+          <div className={FOCUS}>
+            {draft != null && state != null && (
+              <div className="px-4 pt-3 medium:px-aula-6 wide:px-aula-3">
+                <Threads
+                  capabilities={capabilities}
+                  draft={{ address, branch: draft, state, threads }}
+                  below="video"
+                  wayBack={way.button}
+                />
+              </div>
+            )}
+            <VideoComments
               capabilities={capabilities}
-              draft={{ address, branch: draft, state, threads }}
-              below="video"
-              wayBack={way.button}
+              address={address}
+              sentences={sentences}
+              comments={comments}
+              narrator={narrator}
+              way={way}
+              wayBack={draft == null ? way.button : null}
             />
           </div>
-        )}
-        <VideoComments
-          capabilities={capabilities}
-          address={address}
-          sentences={sentences}
-          comments={comments}
-          narrator={narrator}
-          way={way}
-          wayBack={draft == null ? way.button : null}
-        />
-      </div>
-      {draft == null ? (
-        <NewCommentDialog
-          capabilities={capabilities}
-          video={video}
-          narrator={narrator}
-          at={at}
-          onAt={setAt}
-          field={field}
-          open={writing}
-          onOpenChange={setWriting}
-        />
-      ) : (
-        <NewThreadDialog
-          capabilities={capabilities}
-          address={address}
-          branch={draft}
-          place={`Video "${title}", chapter "${sentence?.title ?? ""}": "${sentence?.text ?? ""}"`}
-          field={field}
-          open={writing}
-          onOpenChange={setWriting}
-        />
+          {draft == null ? (
+            <NewCommentDialog
+              capabilities={capabilities}
+              video={{ ...video, commit }}
+              narrator={narrator}
+              at={at}
+              onAt={setAt}
+              field={field}
+              open={writing}
+              onOpenChange={setWriting}
+            />
+          ) : (
+            <NewThreadDialog
+              capabilities={capabilities}
+              address={address}
+              branch={draft}
+              place={`Video "${title}", chapter "${sentence?.title ?? ""}": "${sentence?.text ?? ""}"`}
+              field={field}
+              open={writing}
+              onOpenChange={setWriting}
+            />
+          )}
+        </>
       )}
     </div>
   );
