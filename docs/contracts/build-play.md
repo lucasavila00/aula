@@ -228,7 +228,7 @@ With `--json-metadata`, the only pages of the site are those of the videos: `<id
 
 Each video also has its own site list, `<id>/site-<hash>.json`, which its pages name. It has only this video, and `files` has only the folder of the video and the files of the player. So a host can give a person one video from the folder `<id>/`, `aula-host.json`, `aula-npm/` and the saved files of the video, and no page or list names another video.
 
-No page of a prebuilt site loads the code of the video in `<id>/code/`. aula-cloud gives this folder only to a person who can open the project.
+The site has no code of a video, no source map and no narration script, because a prebuilt page loads none of them. `<id>/media/` has only the clips and the pictures of the `embed` items. The page finds them in `media` of the manifest, `<id>/aula-bundle-<hash>.json`.
 
 ### The player on npm
 
@@ -250,15 +250,17 @@ On a prebuilt page, a video with one prebuilt voice always plays with it, and th
 
 The player takes the name and the description of each voice from the catalogue of its site. On a prebuilt page, both players fetch [the times](#the-times-of-a-video) of the video by the chosen voice, and then the scenes and the final sounds in parts, from `mixFolder` followed by the name. A page paints the saved scenes: it loads no engine, no MathJax and no code of the video. The times give the length of the video, so the seek bar is correct before any audio loads. The player changes the sound only to the sample rate of the device and to the speed. The settings have no pauses and no music mix. A dynamic page starts with the initial narrator in the video theme. See the [player guide](../../packages/aula-player/README.md) for standalone playback.
 
-The manifest of each video (`aula-bundle-<hash>.json`) says in `formulas` if its chapters and if its thumbnail draw a formula. A dynamic player loads MathJax (1.7 MB) only for a part that draws one.
+In a dynamic site, the manifest of each video (`aula-bundle-<hash>.json`) has `code`: what the page needs to run the code of the video. A prebuilt site has no `code` in its manifest.
 
-The manifest names in `script` the file of the narration script of the video: a [`VideoScript`](../../crates/aula-contract/src/lib.rs), serde JSON. It has each cue: its kind, its text, the words to speak and the start of each sentence. For example, this is a paragraph of the second chapter:
+`code.formulas` says if the chapters and if the thumbnail draw a formula. The player loads MathJax (1.7 MB) only for a part that draws one.
+
+`code.script` names the file of the narration script of the video: a [`VideoScript`](../../crates/aula-contract/src/lib.rs), serde JSON. It has each cue: its kind, its text, the words to speak and the start of each sentence. For example, this is a paragraph of the second chapter:
 
 ```json
 {"chapters":[[…],[{"kind":"paragraph","text":"A bank owes deposits.","words":["A","bank","owes","deposits."],"plain":["A","bank","owes","deposits."],"sentences":[0]}]]}
 ```
 
-- A player takes all the narration text from this file, for the speech, the captions, the article and the slides. It never makes the text again from the code of a chapter.
+- A dynamic player takes all the narration text from this file, for the speech, the captions, the article and the slides. It never makes the text again from the code of a chapter.
 - The words have the reading of each `pronounce` word and of each word of the lexicon. So a player needs the G2P (about 3 MB) only to speak, and a prebuilt player never loads it.
 
 ### The shaped captions

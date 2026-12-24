@@ -24,7 +24,6 @@ use aula_cloud_contract::Visibility;
 use aula_contract::{
     BuildVideo, ChapterTimes, HOST_FILE, MIX_FOLDER, PLAYER_FOLDER, PrebuiltVideo, VideoTimes,
 };
-use aula_site::CODE_FOLDER;
 use percent_encoding::percent_decode_str;
 use sqlx::SqliteConnection;
 
@@ -182,13 +181,9 @@ impl Server {
                 None => false,
             }
         } else {
-            // The folder of the video has its page, its site list, its code and its media. The player of a prebuilt
-            // page loads no code of the video, and one module of it lists each video of the repository. The root of
-            // the site has files that name each video too.
-            let own = path.strip_prefix(&*in_site.page);
-            path == HOST_FILE
-                || path.starts_with(PLAYER_FOLDER)
-                || own.is_some_and(|own| !own.starts_with(CODE_FOLDER))
+            // The folder of the video has only the files of this video. The root of the site has files that name each
+            // video.
+            path == HOST_FILE || path.starts_with(PLAYER_FOLDER) || path.starts_with(&*in_site.page)
         };
         Ok(open.then_some(video.id))
     }

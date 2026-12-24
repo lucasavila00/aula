@@ -91,6 +91,9 @@ export interface LocalVideo {
    * script file of the bundle of the video, or, in a command, from the chapters' texts. A Left has the
    * diagnostics of the texts. */
   script(pauses?: Pauses | null | undefined): Either<Diagnostic[], { script: ScriptCue[][] }>;
+  /** The files that the video plays: the clip and the picture of each `embed`, by their paths from the repository. A
+   * Left has the diagnostics of the chapters. */
+  clips(): Either<Diagnostic[], string[]>;
   /** Chapter `index` drawn against its narration, with `voice` speaking: a Left has the
    * diagnostics. */
   render(index: number, narration: Narration, voice: string): Either<Diagnostic[], DrawnChapter>;
@@ -419,6 +422,12 @@ export function localProject(
     titles: [definition.title, ...definition.chapters.map((c) => c.heading)],
     names: chapterNames(definition),
     script,
+    clips: () => {
+      const read = [...definition.chapters.keys()].map((i) => Engine.chapterClips(definition, i + 1, { host }));
+      const failed = read.flatMap(({ value, diagnostics }) => (value == null ? diagnostics : []));
+      if (failed.length > 0) return { _tag: "Left", left: failed };
+      return { _tag: "Right", right: read.flatMap(({ value }) => value?.clips ?? []) };
+    },
     walk: (index) => {
       Engine.walkChapter(definition, index, { host });
     },

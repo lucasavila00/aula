@@ -134,7 +134,7 @@ test(
 );
 
 test(
-  "a prebuilt site has no engine, no file that makes speech and no music, and a host takes no such site",
+  "a prebuilt site has no engine, no code of a video, no file that makes speech and no music, and a host takes no such site",
   { tags: ["program"], timeout: 240_000 },
   async () => {
     await using made = await narrating();
@@ -150,8 +150,16 @@ test(
     await fs.writeFile(path.join(made.cwd, "a-cup-shrinks.ts"), shows);
     await fs.writeFile(
       path.join(made.cwd, "a-second-cup.ts"),
-      shows.replace("a-cup-shrinks", "a-second-cup").replace("A cup shrinks", "A second cup"),
+      shows
+        .replace("a-cup-shrinks", "a-second-cup")
+        .replace("A cup shrinks", "A second cup")
+        .replace("m, AulaChapter", "m, AulaChapter, embed")
+        .replace("import photo", 'import tone from "./tone.wav";\nimport green from "./tone.png";\nimport photo')
+        .replace(/^ {4}\}\),$/m, "    }),\n    say`A tone plays.`,\n    embed`a tone plays`(tone, { image: green }),"),
     );
+    for (const file of ["tone.wav", "tone.png"]) {
+      await fs.copyFile(path.join(ROOT, "fixtures/embed-clip/samples", file), path.join(made.cwd, file));
+    }
     const index = await fs.readFile(path.join(made.cwd, "index.ts"), "utf8");
     await fs.writeFile(
       path.join(made.cwd, "index.ts"),
@@ -161,10 +169,10 @@ test(
     const copied = await made.run("build", site, "--copy-cdn", "--prebuilt");
     // The Phonon library writes lines of its own to stderr.
     expect([copied.code, copied.stderr]).toEqual([0, expect.stringMatching(/^(\[phonon\] .*\n)*$/)]);
-    // The site has the picture and the text of the slide of the two chapters one time.
+    // The site has the picture of the two chapters one time.
     const saved = [...copied.files].filter(([file]) => file.startsWith(MIX)).map(([, bytes]) => bytes);
     const shared = saved.filter((bytes) => bytes.equals(picture));
-    expect([shared.length, saved.length]).toEqual([1, 10]);
+    expect([shared.length, saved.length]).toEqual([1, 11]);
     // With `--copy-cdn` too, the site has no model and no stem.
     const files = [...copied.files.keys()].map((file) => file.slice("site/".length));
     expect(files.filter((file) => file.startsWith("aula-cdn/"))).toEqual([]);
@@ -173,6 +181,16 @@ test(
     );
     expect(dynamic.length).toBeGreaterThan(0);
     expect(files.filter((file) => dynamic.includes(file))).toEqual([]);
+    // The folder of the video has no code and no script, and of the imported files only those of the `embed`.
+    const video = files.filter((file) => file.startsWith("one-frame-streak/"));
+    expect(video.map((file) => file.replace(/-[0-9a-f]{8}\./, ".")).toSorted()).toEqual([
+      "one-frame-streak/article/index.html",
+      "one-frame-streak/aula-bundle.json",
+      "one-frame-streak/index.html",
+      "one-frame-streak/media/tone.png",
+      "one-frame-streak/media/tone.wav",
+      "one-frame-streak/slides/index.html",
+    ]);
     // Without those files too, the name of each file agrees with the files of the site (ADR 44).
     const named = files.flatMap((file) =>
       /-[0-9a-f]{8}\.\w+$/.test(file) ? [[file, copied.files.get(`site/${file}`) ?? Buffer.of()] as const] : [],

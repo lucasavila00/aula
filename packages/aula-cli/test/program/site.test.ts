@@ -198,7 +198,7 @@ test(
       const folder = path.join(written.at("site"), id);
       const name = (await fs.readdir(folder)).find((file) => file.startsWith("aula-bundle-")) ?? "";
       const manifest: unknown = JSON.parse(await fs.readFile(path.join(folder, name), "utf8"));
-      return Reflect.get(Object(manifest), "formulas");
+      return Reflect.get(Object(Reflect.get(Object(manifest), "code")), "formulas");
     };
     expect(await formulas("one")).toEqual({ chapters: true, thumbnail: false });
     expect(await formulas("two")).toEqual({ chapters: false, thumbnail: true });

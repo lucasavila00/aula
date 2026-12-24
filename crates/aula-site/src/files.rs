@@ -115,6 +115,8 @@ struct PageVideo {
     pub formulas: Formulas,
     /// Its narration script.
     pub script: VideoScript,
+    /// The files that it plays: the clip and the picture of each `embed`, from the repository.
+    pub clips: Vec<String>,
     /// The hosted files of its music: the stems of its bed.
     pub stems: Vec<PinnedFile>,
     /// The module of its `AulaVideo` call, from the repository.
@@ -152,6 +154,8 @@ pub struct SiteSourceVideo {
     pub formulas: Formulas,
     /// Its narration script.
     pub script: VideoScript,
+    /// The files that it plays: the clip and the picture of each `embed`, from the repository.
+    pub clips: Vec<String>,
     /// The module of its `AulaVideo` call, from the repository.
     pub file: String,
 }
@@ -334,7 +338,7 @@ pub struct SiteBuilt {
 }
 
 /// The folder of the code in a video bundle.
-pub const CODE_FOLDER: &str = "code/";
+const CODE_FOLDER: &str = "code/";
 /// The folder of the media files in a video bundle.
 const MEDIA: &str = "media/";
 /// The manifest of a video bundle, in its folder, before its hash (`hashed_name`).
@@ -810,6 +814,7 @@ fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
         music: project.music.clone(),
         formulas: project.formulas,
         script: project.script.clone(),
+        clips: project.clips.clone(),
         stems,
         file: project.file.clone(),
         chapters: project.chapters.clone(),
@@ -844,7 +849,7 @@ fn prebuilt_site(videos: &[PageVideo], mix: &SiteMix) -> PrebuiltSite {
 /// of each video, on a static host the root page and the page of each series, the bundle of each video (its
 /// manifest, its code and its media files), `llms.txt`, with
 /// `local_assets` the copies of the hosted files, and with `mixed` the final sounds of the videos. A prebuilt site
-/// has no hosted file and none of `dynamic_files`. `source` is what the repository gives the site. An error when the page is not a template of this version, when
+/// has no hosted file, none of `dynamic_files` and no code of a video. `source` is what the repository gives the site. An error when the page is not a template of this version, when
 /// `--base` does not start and end with `/`, when a video needs a voice that the site does not
 /// bundle, or when `narrator` is not a voice of aula of the language of the site.
 pub fn site_files(
@@ -1081,12 +1086,12 @@ pub fn site_files(
             })
             .collect(),
     };
-    let code = named
-        .provided
-        .into_iter()
-        .chain(named.files.into_iter().flat_map(|(file, map)| [file, map]))
-        .map(|one| (one.path, one.text))
-        .collect();
+    let code = if options.prebuilt() {
+        Vec::new()
+    } else {
+        let files = named.files.into_iter().flat_map(|(file, map)| [file, map]);
+        named.provided.into_iter().chain(files).map(|one| (one.path, one.text)).collect()
+    };
     Ok(SiteFiles { files, code, copied, built })
 }
 
@@ -1127,9 +1132,29 @@ struct VideoBundle {
     files: Vec<SiteFile>,
 }
 
+/// The files of a video bundle while it is made: the files of the site, and what the manifest says of each.
+#[derive(Default)]
+struct InBundle {
+    files: Vec<SiteFile>,
+    listed: Vec<BundleFile>,
+}
+
+impl InBundle {
+    /// Adds the file `path` of the bundle in `folder`: `bytes` are those of `content`.
+    fn add(&mut self, folder: &str, path: &str, content: SiteContent, bytes: &[u8]) {
+        self.files.push(file(format!("{folder}{path}"), content));
+        self.listed.push(BundleFile {
+            path: path.to_owned(),
+            sha256: sha256(bytes),
+            bytes: bytes.len() as u64,
+        });
+    }
+}
+
 /// The bundle of `video` (`<id>/`): its manifest, its narration script, the files of the code that it loads (`named`:
-/// `code` with its names) and their source maps, and the imported files of its scenes in `media/`.
-/// The manifest lists every other file of the folder, and the file of each path that a scene imports.
+/// `code` with its names) and their source maps, and the imported files of its scenes in `media/`. The page of a
+/// prebuilt site paints saved scenes: its bundle has no script and no code, and `media/` has only the clips.
+/// The manifest lists every other file of the folder, and the file of each path in `media/`.
 fn video_bundle(
     video: &PageVideo,
     code: &SiteCode,
@@ -1139,28 +1164,28 @@ fn video_bundle(
     let id = &video.id;
     let site_page = |message: String| Diagnostic::error(message).code("site-page");
     let folder = format!("{id}/");
-    let outputs = video_code(code, video);
-    let mut files: Vec<SiteFile> = Vec::new();
-    let mut in_bundle: Vec<BundleFile> = Vec::new();
-    let texts = named.provided.iter().chain(outputs.iter().flat_map(|at| {
-        let (file, map) = &named.files[*at];
-        [file, map]
-    }));
-    for one in texts {
-        let path = format!("{CODE_FOLDER}{}", one.path);
-        files.push(file(format!("{folder}{path}"), SiteContent::Code(one.path.clone())));
-        in_bundle.push(BundleFile {
-            path,
-            sha256: one.sha256.clone(),
-            bytes: one.text.len() as u64,
-        });
+    let mut bundle = InBundle::default();
+    let outputs = if options.prebuilt() { Vec::new() } else { video_code(code, video) };
+    if !options.prebuilt() {
+        let texts = named.provided.iter().chain(outputs.iter().flat_map(|at| {
+            let (file, map) = &named.files[*at];
+            [file, map]
+        }));
+        for one in texts {
+            let path = format!("{CODE_FOLDER}{}", one.path);
+            bundle.add(&folder, &path, SiteContent::Code(one.path.clone()), one.text.as_bytes());
+        }
     }
-    let mut imported: Vec<&str> = outputs
-        .iter()
-        .flat_map(|at| &code.files[*at].inputs)
-        .map(String::as_str)
-        .filter(|input| is_asset_file(input))
-        .collect();
+    let mut imported: Vec<&str> = if options.prebuilt() {
+        video.clips.iter().map(String::as_str).collect()
+    } else {
+        outputs
+            .iter()
+            .flat_map(|at| &code.files[*at].inputs)
+            .map(String::as_str)
+            .filter(|input| is_asset_file(input))
+            .collect()
+    };
     imported.sort_unstable();
     imported.dedup();
     let mut media = BTreeMap::new();
@@ -1170,32 +1195,26 @@ fn video_bundle(
             .iter()
             .find(|(path, _)| path == one)
             .ok_or_else(|| site_page(format!("the site has no bytes of the file {one}")))?;
-        let sha256 = sha256(bytes);
-        let path = format!("{MEDIA}{}", with_hash(one, &sha256));
-        files.push(file(
-            format!("{folder}{path}"),
-            SiteContent::Copy(CopyFile {
-                source: FileRepository::Repository,
-                file: one.to_owned(),
-            }),
-        ));
-        media.insert(one.to_owned(), path.clone());
-        in_bundle.push(BundleFile { path, sha256, bytes: bytes.len() as u64 });
+        let path = format!("{MEDIA}{}", with_hash(one, &sha256(bytes)));
+        let copy = CopyFile { source: FileRepository::Repository, file: one.to_owned() };
+        bundle.add(&folder, &path, SiteContent::Copy(copy), bytes);
+        media.insert(one.to_owned(), path);
     }
-    let entry = code
-        .files
-        .iter()
-        .position(|one| one.path == code.entry)
-        .map(|at| format!("{CODE_FOLDER}{}", named.files[at].0.path))
-        .ok_or_else(|| site_page(format!("the bundle has no entry file {}", code.entry)))?;
-    let script = json(&video.script);
-    let script_path = hashed_name(SCRIPT, script.as_bytes());
-    in_bundle.push(BundleFile {
-        path: script_path.clone(),
-        sha256: sha256(script.as_bytes()),
-        bytes: script.len() as u64,
-    });
-    files.push(file(format!("{folder}{script_path}"), SiteContent::Text(script)));
+    let run = if options.prebuilt() {
+        None
+    } else {
+        let entry = code
+            .files
+            .iter()
+            .position(|one| one.path == code.entry)
+            .map(|at| format!("{CODE_FOLDER}{}", named.files[at].0.path))
+            .ok_or_else(|| site_page(format!("the bundle has no entry file {}", code.entry)))?;
+        let text = json(&video.script);
+        let script = hashed_name(SCRIPT, text.as_bytes());
+        bundle.add(&folder, &script, SiteContent::Text(text.clone()), text.as_bytes());
+        Some(BundleCode { formulas: video.formulas, script, entry })
+    };
+    let InBundle { mut files, listed } = bundle;
     let text = json(&BundleManifest {
         aula: options.aula.clone(),
         id: id.clone(),
@@ -1206,11 +1225,9 @@ fn video_bundle(
         prebuilt_voices: video.prebuilt_voices.clone(),
         music: video.music.clone().map(|(track, seed)| BundleMusic { track, seed }),
         chapters: video.chapters.len() as u32,
-        formulas: video.formulas,
-        script: script_path,
-        entry,
+        code: run,
         media,
-        files: in_bundle,
+        files: listed,
     });
     let manifest = hashed_name(MANIFEST, text.as_bytes());
     files.insert(0, file(format!("{folder}{manifest}"), SiteContent::Text(text)));
@@ -1237,6 +1254,17 @@ pub struct BundleMusic {
     pub seed: String,
 }
 
+/// What a page needs to run the code of a video, in the manifest of its bundle.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct BundleCode {
+    /// The parts that draw a formula.
+    pub formulas: Formulas,
+    /// The narration script (`VideoScript`).
+    pub script: String,
+    /// The entry file.
+    pub entry: String,
+}
+
 /// The manifest of the bundle of a video (`aula-bundle-<hash>.json`, in the folder of the video). Each
 /// path is from the folder of the bundle.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1260,13 +1288,12 @@ pub struct BundleManifest {
     pub music: Option<BundleMusic>,
     /// How many chapters it has.
     pub chapters: u32,
-    /// The parts that draw a formula.
-    pub formulas: Formulas,
-    /// The narration script (`VideoScript`).
-    pub script: String,
-    /// The entry file.
-    pub entry: String,
-    /// The file of each path that a scene imports, by that path from the repository.
+    /// What a page needs to run the code of the video. None: the site is prebuilt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub code: Option<BundleCode>,
+    /// The file of each path that a scene imports, by that path from the repository. In a prebuilt site, only the
+    /// clips and their pictures (`embed`).
     #[ts(type = "Readonly<Record<string, string>>")]
     pub media: BTreeMap<String, String>,
     /// Each other file of the folder.
@@ -1303,8 +1330,9 @@ pub fn read_bundle(id: &str, manifest: &str, aula: &str) -> Result<BundleRead, D
             "aula {made} made the bundle of the video {id}, and this player is aula {aula}"
         )));
     }
-    let BundleManifest { formulas, script, entry, media, .. } =
+    let BundleManifest { code, media, .. } =
         serde_json::from_value(json).map_err(|_| not_manifest())?;
+    let BundleCode { formulas, script, entry } = code.ok_or_else(not_manifest)?;
     if ![&script, &entry].into_iter().chain(media.values()).all(|path| in_site(path)) {
         return Err(not_manifest());
     }
@@ -1460,6 +1488,7 @@ mod tests {
             music: full.then(|| ("major-125".into(), "seed".into())),
             formulas: Formulas { chapters: full, thumbnail: false },
             script: VideoScript { chapters: Vec::new() },
+            clips: Vec::new(),
             file: format!("{id}/index.ts"),
         }
     }
@@ -1711,6 +1740,10 @@ mod tests {
         let own = SiteFilesOptions { mixed: Some(mixed), ..options() };
         let cloud =
             SiteFilesOptions { host: SiteHost::Cloud("aula-host.json".into()), ..options() };
+        let videos = videos.map(|video| SiteSourceVideo {
+            clips: vec!["intro/logo.svg".into(), "intro/logo.svg".into()],
+            ..video
+        });
         for options in [own, cloud] {
             let files =
                 site_files(&videos, &source(), PAGE, &page_files(), &options).unwrap().files;
@@ -1723,6 +1756,14 @@ mod tests {
             let first = ["aula-npm/assets/index-0a1b2c3d.js", "llms.txt"];
             assert_eq!(page, [&first, mix, &[list_of(&files)]].concat());
             assert!(text(&files, list_of(&files)).contains("\"hosted\":[]"));
+            // Of the video, only its manifest and the file of its `embed`.
+            let own: Vec<String> = files
+                .iter()
+                .filter_map(|file| file.path.strip_prefix("start-here/"))
+                .filter(|path| !path.ends_with(".html") && !path.starts_with("site-"))
+                .map(masked)
+                .collect();
+            assert_eq!(own, ["aula-bundle-<hash>.json", "media/intro/logo-<hash>.svg"]);
             let html = text(&files, "start-here/index.html");
             assert!(!html.contains("speak()") && !html.contains("\"live\""), "{html}");
         }
@@ -1870,7 +1911,7 @@ mod tests {
                 "{\"aula\":\"0.34.0\",\"id\":\"start-here\",\"title\":\"The start-here\",",
                 "\"description\":\"A dot & a \\\"line\\\".\",\"language\":\"en\",\"narrator\":\"aula/george\",\"prebuiltVoices\":[\"aula/george\"],",
                 "\"music\":{\"track\":\"major-125\",\"seed\":\"seed\"},",
-                "\"chapters\":1,\"formulas\":{\"chapters\":true,\"thumbnail\":false},\"script\":\"script-",
+                "\"chapters\":1,\"code\":{\"formulas\":{\"chapters\":true,\"thumbnail\":false},\"script\":\"script-",
             )),
             "{manifest}"
         );

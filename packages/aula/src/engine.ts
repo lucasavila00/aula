@@ -4359,6 +4359,15 @@ function timelineOf(chapter: AulaChapter, slot: ChapterSlot): TimelineItemData[]
   return chapter.timeline().map((r) => r[ITEM]);
 }
 
+/** The files that the timeline of `chapter` plays: the clip and the picture of each `embed`, by their paths from the
+ * repository. It runs no move. */
+export function timelineClips(chapter: AulaChapter, slot: ChapterSlot): string[] {
+  return timelineOf(chapter, slot).flatMap((entry) => {
+    if (entry.kind !== "embed") return [];
+    return (entry.image == null ? [entry.path] : [entry.path, entry.image]).map((file) => slot.assetName(file));
+  });
+}
+
 /** The notes in the engine's form: each key with its values, in the record's order. */
 function noteList(notes: Notes): { key: string; values: string[] }[] {
   return Object.entries(notes).map(([key, v]) => ({ key, values: typeof v === "string" ? [v] : [...v] }));

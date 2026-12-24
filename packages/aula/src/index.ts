@@ -63,6 +63,7 @@ export {
   checkNarrator,
   checkTitle,
   titlePlace,
+  chapterClips,
   readChapter,
   renderChapter,
   renderScene,

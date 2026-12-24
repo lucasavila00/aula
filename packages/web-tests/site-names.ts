@@ -61,9 +61,7 @@ export async function manifestUrl(page: string, get: Get): Promise<string> {
 const read: Get = (url) => readFile(new URL(url.endsWith("/") ? `${url}index.html` : url), "utf8");
 
 /** The name of the manifest of the video `id` of the site of the fixtures, and its content. */
-export async function fixtureManifest(
-  id: string,
-): Promise<{ name: string; json: { entry: string; media: Record<string, string> } }> {
+export async function fixtureManifest(id: string): Promise<{ name: string; json: { media: Record<string, string> } }> {
   const page = pathToFileURL(join(FIXTURES_SITE, id, "/")).href;
   const url = await manifestUrl(page, read);
   return { name: url.slice(page.length), json: JSON.parse(await read(url)) };

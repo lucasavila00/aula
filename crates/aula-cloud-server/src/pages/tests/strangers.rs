@@ -251,9 +251,9 @@ const FILES: [(&str, &str); 8] = [
     ("bonds/index.html", "the page of Bonds"),
     ("bonds/article/index.html", "the article of Bonds"),
     ("bonds/site-01234567.json", "the list of Bonds"),
-    ("bonds/code/entry-01234567.js", "Bonds, How loans work"),
+    ("bonds/media/bell-01234567.wav", "the clip of Bonds"),
     ("loans/index.html", "the page of How loans work"),
-    ("loans/code/entry-01234567.js", "Bonds, How loans work"),
+    ("loans/media/bell-01234567.wav", "the clip of How loans work"),
     ("site-01234567.json", "Bonds, How loans work"),
     ("llms.txt", "Bonds, How loans work"),
 ];
@@ -277,10 +277,11 @@ fn opens(path: &str) -> bool {
 }
 
 /// The paths that the key of `bonds` opens, with its files in `aula-mix/` (`opens`).
-const OPEN: [&str; 5] = [
+const OPEN: [&str; 6] = [
     "bonds/index.html",
     "bonds/article/index.html",
     "bonds/site-01234567.json",
+    "bonds/media/bell-01234567.wav",
     "aula-host.json",
     "bonds/",
 ];

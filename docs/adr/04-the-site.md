@@ -8,7 +8,7 @@
 
 The [site engine](../../crates/aula-site/) supplies the paths for the site list, pages and bundles. Each route has an HTML page so a direct link works on a static host. Within the app, the router changes the URL without restarting the engine and narrator.
 
-Each video bundle contains a manifest, code and imported media. The browser runs that code to make the article, slides, stills and playback on demand. A card loads only the entry and its [lazy thumbnail](16-lazy-entries.md). This keeps derived views in sync with the video and avoids rendering every paragraph at publication.
+Each video bundle of a dynamic site contains a manifest, code and imported media. The browser runs that code to make the article, slides, stills and playback on demand. A card loads only the entry and its [lazy thumbnail](16-lazy-entries.md). This keeps derived views in sync with the video and avoids rendering every paragraph at publication.
 
 ## What depends on the host
 

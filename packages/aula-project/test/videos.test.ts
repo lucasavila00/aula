@@ -166,6 +166,7 @@ function setup(options: {
     chapters: cues().length,
     titles: cues().map((c) => (c[0]?.text ?? "").slice(0, -1)),
     names: cues().map((_, i) => (i === 0 ? "title" : `0${String(i)}-chapter`)),
+    clips: () => ({ _tag: "Right", right: [] }),
     script: () => {
       if (name === "demo") events.push("script");
       return { _tag: "Right", right: { script: cues().map((c) => [...c]) } };

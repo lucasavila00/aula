@@ -49,7 +49,9 @@ const ROOT_EXPORTS = {
 };
 
 /** The manifest of the bundle of the video `demo`: its entry file, which the fake modules give. */
-const MANIFEST = manifestText({ entry: "code/site-abc.js" });
+const MANIFEST = manifestText({
+  code: { formulas: { chapters: false, thumbnail: false }, script: "script.json", entry: "code/site-abc.js" },
+});
 
 /** What the build of a test asked of the page: the kind of each question about its files, and each
  * stage of a load. */

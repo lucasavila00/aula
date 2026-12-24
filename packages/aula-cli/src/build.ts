@@ -8,17 +8,18 @@
 // bytes of each file of the list:
 // - a text: a page (`player-page`: the built page with its slots filled), the site list
 //   (`site-<hash>.json`), the manifest of the bundle of a video (`<video>/aula-bundle-<hash>.json`), its
-//   narration script (`<video>/script-<hash>.json`) and `llms.txt`;
+//   narration script (`<video>/script-<hash>.json`, not in a prebuilt site) and `llms.txt`;
 // - a copy: a file of the web app (packages/aula-player, built into web/site/, with the license
 //   texts of the packages that its build inlines and the notices of its wasm and data files), or
 //   an imported file of a scene (`<video>/media/<path>-<hash>.<ext>`: clips, pictures and fonts,
-//   `import logo from "./logo.svg"`, in the bundle of each video that imports it);
+//   `import logo from "./logo.svg"`, in the bundle of each video that imports it; a prebuilt site has only the files
+//   of the `embed` items);
 // - a hosted file (`aula-cdn/<key>`, only with `--copy-cdn`):
 //   the files of the voices of the site and, with no `--prebuilt`, the stems of the music beds, from the CLI's asset
 //   cache;
 // - a file of the mix step (`aula-mix/<hash>`, only with `--prebuilt`): the final sound of a chapter by one of the
 //   prebuilt voices of its video, or the times of a video by one of them (mix.ts);
-// - a file of the code of a video (`<video>/code/`): the text that the crate made from the files of
+// - a file of the code of a video (`<video>/code/`, not in a prebuilt site): the text that the crate made from the files of
 //   the `RepositoryBundle` that the video loads (split at each `import()`, ADR 16): each file, its
 //   source map, and the module of each package that the player provides.
 // The name of each file that the crate makes, and of each imported file, has the hash of its bytes.
@@ -241,12 +242,15 @@ async function siteFiles(
       description: series.description,
     })),
   };
-  const read = new Map<string, Pick<SiteSourceVideo, "formulas" | "script">>();
+  const read = new Map<string, Pick<SiteSourceVideo, "clips" | "formulas" | "script">>();
   for (const project of projects) {
     const script = project.script();
     if (script._tag === "Left") throw new Problems(script.left);
     const cues = script.right.script;
-    read.set(project.id, { formulas: await formulasOf(capabilities, project, cues), script: videoScript(cues) });
+    const clips = project.clips();
+    if (clips._tag === "Left") throw new Problems(clips.left);
+    const formulas = await formulasOf(capabilities, project, cues);
+    read.set(project.id, { clips: clips.right, formulas, script: videoScript(cues) });
   }
   const videos: SiteSourceVideo[] = projects.map((project) => {
     return {

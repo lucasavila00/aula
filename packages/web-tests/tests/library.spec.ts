@@ -55,7 +55,7 @@ async function codeFiles(page: Page, requests: readonly string[]): Promise<strin
 async function codeOf(page: Page, id: string): Promise<string> {
   const get = (url: string): Promise<string> => codeText(page, url);
   const manifest: unknown = JSON.parse(await get(await manifestUrl(new URL(`/${id}/`, page.url()).href, get)));
-  const entry: unknown = Reflect.get(Object(manifest), "entry");
+  const entry: unknown = Reflect.get(Object(Reflect.get(Object(manifest), "code")), "entry");
   if (typeof entry !== "string") throw new Error(`the bundle of ${id} names no entry`);
   return `/${id}/${entry}`;
 }
