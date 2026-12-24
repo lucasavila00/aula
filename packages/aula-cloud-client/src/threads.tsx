@@ -208,7 +208,7 @@ export function Threads({
   const how = below === "video" ? "press the speech balloon in the controls of the video" : "press New thread";
   return (
     <section ref={section} tabIndex={-1} aria-label="Threads" className="flex max-w-[880px] flex-col gap-4">
-      <div className="flex min-h-9 items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <Text variant="heading" as="h2">
           Open threads ({String(open.length)})
         </Text>
