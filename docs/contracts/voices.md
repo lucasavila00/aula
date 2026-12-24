@@ -1,6 +1,6 @@
 # Contract: the voices
 
-A voice has one id, no matter who speaks it: the browser, `aula export` or an install of aula-cloud. A video names a voice by its id in its source. The source of a video lives for many releases, so each id keeps the same voice after v1.
+A voice has one id, no matter who speaks it: the browser, `aula export` or an install of aula-cloud. A video names a voice by its id in its source.
 
 ## Terms
 
@@ -18,8 +18,8 @@ A voice has one id, no matter who speaks it: the browser, `aula export` or an in
 ## The voice id
 
 - The id does not say who speaks the voice. The catalogue says it: `crates/aula-site/src/voices.rs`.
-- An id never changes, and it is never used again for another voice. A new model or a new speaker gets a new id. This is also true for a new model in the speech server of an install.
-- The hash of a narration cue includes the voice id ([Build and play](build-play.md#the-narration-step)). So an install keeps the cues of a voice for as long as the id exists.
+- The id stays when the model of the voice changes, also in the speech server of an install. A person then adds 1 to the [cache number](../adr/59-speech-is-one-sentence.md#the-cache-number) of the voice, and all its speech is made again. A new speaker gets a new id. An id is never used again for another voice.
+- The name of a stored speech includes the voice id and the cache number ([Build and play](build-play.md#the-narration-step)). So an install keeps the speech of a voice until its cache number changes.
 
 ## Who speaks a voice
 
