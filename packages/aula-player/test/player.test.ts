@@ -394,7 +394,7 @@ function setup() {
   >({
     runStorage: memoryStorage(),
     document: dataDocument("en"),
-    files: { files: () => null },
+    files: { files: () => null, voices: unused },
     settings: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
     thread: { start: silentWorker, script: "https://host.example/site/assets/pool-worker.js", cores: 2, memory: null },
     narrator: { read: unused, speak: unused, times: unused },

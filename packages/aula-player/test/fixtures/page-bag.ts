@@ -160,7 +160,7 @@ export function fakePageBag(given: FakePage): PageCapabilities {
   return Capabilities.create<PageIo>({
     runStorage: memoryStorage(),
     document: given.document,
-    files: { files: () => null },
+    files: { files: () => null, voices: unused },
     settings: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
     thread: {
       start: () => taskWorker(given.render),
