@@ -12,8 +12,8 @@ import { aulaVoiceUrl, type ModelFile } from "aula-voice";
  * `AULA_VOICE_RELEASE`). */
 export const AULA_VOICE_ONNX: ModelFile = {
   name: "model.onnx",
-  bytes: 34_580_229,
-  sha256: "595aebc3ac62bfea071ca5cf5e48b688ccf8de16fa9ab35d8dc3536e34b8d911",
+  bytes: 34_694_813,
+  sha256: "d52368e71c78070634d11292542460f97ba47353344e131c7d27ae7d7e379a5e",
 };
 
 /** The pt-BR release's ONNX export (`AULA_VOICE_RELEASE_PT`). */

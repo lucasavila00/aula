@@ -58,6 +58,8 @@ pub struct Weights {
     pub head_blocks: usize,
     /// The frames that are noise only above a limit.
     pub noise_rule: NoiseRule,
+    /// The size (dB) that the fast movement of the envelope gets (`movement`), if the model has the rule.
+    pub envelope_movement: Option<f32>,
     /// The G2P whose phonemes the model reads.
     pub g2p: G2p,
     pub tensors: Vec<Vec<f32>>,
@@ -169,7 +171,8 @@ impl Weights {
         let settings = header.get("student_config").ok_or_else(|| {
             bad("the header has no student_config (the settings of the model's config.json)")
         })?;
-        let Chosen { noise_rule, g2p } = config::check(settings, vocab, head_blocks)?;
+        let Chosen { noise_rule, envelope_movement, g2p } =
+            config::check(settings, vocab, head_blocks)?;
         let listed = header
             .get("tensors")
             .and_then(Value::as_array)
@@ -235,7 +238,7 @@ impl Weights {
                 file.len()
             )));
         }
-        Ok(Weights { vocab, voices, head_blocks, noise_rule, g2p, tensors })
+        Ok(Weights { vocab, voices, head_blocks, noise_rule, envelope_movement, g2p, tensors })
     }
 }
 

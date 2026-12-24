@@ -7,6 +7,7 @@ use aula_kernels::{Arena, exp, fill_blocks, gelu, gemm, layer_norm_welford as la
 use crate::config::NoiseRule;
 use crate::fft::Plan;
 use crate::kernels::{PredictorWork, conv, im2col_weight, predictor};
+use crate::movement::{self, Movement};
 use crate::musl;
 use crate::tables::STUDENT_WINDOW;
 use crate::weights::{
@@ -19,11 +20,11 @@ use crate::weights::{
 pub const HOP: usize = 300;
 /// The window of the head's STFT and inverse STFT (`head_fft` of config.json, aula issue #746).
 pub(crate) const FFT: usize = 600;
-const BINS: usize = FFT / 2 + 1;
+pub(crate) const BINS: usize = FFT / 2 + 1;
 /// The hops in a window: each output sample is the sum of this many frames.
 const PARTS: usize = FFT / HOP;
 const _: () = assert!(FFT.is_multiple_of(HOP) && PARTS >= 2);
-const BINS3: usize = 3 * BINS;
+pub(crate) const BINS3: usize = 3 * BINS;
 /// The tensors of a block of the head.
 const HEAD_BLOCK: usize = 9;
 /// The K block of the DFT MatMul (two activations): MLAS's stride rule for n = 600, k = 602.
@@ -163,6 +164,7 @@ pub struct Scratch {
     head_out: Vec<f32>,
     /// The STFT of the noise in time of one frame: its re parts, then its im parts.
     noise: Vec<f32>,
+    movement: movement::Work,
     source_wave: Vec<f32>,
     source_features: Vec<f32>,
     source_phasor: Vec<f32>,
@@ -203,6 +205,7 @@ impl Default for Scratch {
             head_update: Vec::new(),
             head_out: Vec::new(),
             noise: Vec::new(),
+            movement: movement::Work::default(),
             source_wave: Vec::new(),
             source_features: Vec::new(),
             source_phasor: Vec::new(),
@@ -241,6 +244,7 @@ impl Scratch {
             + self.head_update.capacity()
             + self.head_out.capacity()
             + self.noise.capacity()
+            + self.movement.floats()
             + self.source_wave.capacity()
             + self.source_features.capacity()
             + self.source_phasor.capacity()
@@ -280,6 +284,8 @@ pub struct Model {
     pub voices: usize,
     head_blocks: usize,
     noise_rule: NoiseRule,
+    /// The rule of the movement of the envelope; a model has it or not.
+    movement: Option<Movement>,
     t: Vec<Vec<f32>>,
     l: Layout,
     conv1: Vec<f32>,
@@ -403,6 +409,7 @@ impl Model {
             voices: w.voices,
             head_blocks: w.head_blocks,
             noise_rule: w.noise_rule,
+            movement: w.envelope_movement.map(Movement::new),
             t,
             l,
             conv1,
@@ -775,12 +782,16 @@ impl Model {
     /// The trunk's mag/phase/aperiodic into a complex spectrum [frames, re|im].
     fn combine(&self, frames: usize, s: &mut Scratch) {
         take(&mut s.complex, frames * 2 * BINS);
+        if let Some(movement) = &self.movement {
+            movement.run(frames, &s.head_out, &s.condition, &mut s.movement);
+        }
         let energies = s.condition[..3 * frames].iter().skip(2).step_by(3);
         let quiet = energies.copied().fold(f32::NEG_INFINITY, f32::max) - BREATH_BELOW;
         for t in 0..frames {
             // The noise of frame t: its re parts, then its im parts.
             self.time_noise_frame(t, s);
             let noise = &s.noise[..2 * BINS];
+            let change = self.movement.as_ref().map(|_| s.movement.frame(t));
             let unvoiced = s.condition[3 * t + 1] < 0.5;
             let noise_from = match self.noise_rule {
                 NoiseRule::UnvoicedAndBreath if unvoiced && s.condition[3 * t + 2] < quiet => 0,
@@ -788,8 +799,9 @@ impl Model {
                 _ => BINS,
             };
             for k in 0..BINS {
-                let magnitude = exp(s.head_out[t * BINS3 + k].min(6.0));
-                let aperiodic = exp(s.head_out[t * BINS3 + 2 * BINS + k].min(6.0));
+                let change = change.map_or(0.0, |change| change[k]);
+                let magnitude = exp(s.head_out[t * BINS3 + k].min(6.0) + change);
+                let aperiodic = exp(s.head_out[t * BINS3 + 2 * BINS + k].min(6.0) + change);
                 if k >= noise_from {
                     let level = libm::sqrtf(magnitude * magnitude + aperiodic * aperiodic);
                     s.complex[t * 2 * BINS + k] = level * noise[k];
@@ -919,6 +931,7 @@ mod tests {
             voices: 1,
             head_blocks: 0,
             noise_rule,
+            envelope_movement: None,
             g2p: crate::G2p::AulaEn,
             tensors: tensor_list(1, 1, 0)
                 .iter()
