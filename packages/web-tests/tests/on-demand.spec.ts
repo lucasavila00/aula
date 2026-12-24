@@ -2,7 +2,7 @@ import { openPlaylist, playlistItems } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
-import { press, setPauses } from "../controls.ts";
+import { LONG_PAUSES, press, setNumbers } from "../controls.ts";
 
 // The player makes the video on demand (#1033): about 180 s after the position, and more as the
 // position moves. The page is the site of fixtures/pages/ with the real build and a slow fake narrator
@@ -81,7 +81,7 @@ test("a change of the pauses makes the video again from the speech that the page
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   const before = { asked, length: await length() };
   expect(before.asked).toBeGreaterThan(20);
-  await setPauses(page, { sentences: 1.5, paragraphs: 2.5 });
+  await setNumbers(page, /^Pauses/, LONG_PAUSES);
   await expect.poll(length).toBeGreaterThan(before.length + 5);
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.locator(".chapters li")).toHaveCount(4);

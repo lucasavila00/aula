@@ -24,7 +24,7 @@ import type {
 } from "../../aula-cloud-client/src/generated/contract.ts";
 import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
 import { clockOf } from "../../aula-cloud-client/src/clock.ts";
-import { press, setPauses, twiceSpeed } from "../controls.ts";
+import { LONG_PAUSES, pickSetting, press, setNumbers, twiceSpeed } from "../controls.ts";
 import { preparedSpeech } from "../prepared-speech.ts";
 import { playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
@@ -604,15 +604,15 @@ test("with a prepared voice, each setting of the player uses the speech that the
   expect(before.asked).toBeGreaterThan(20);
   expect(together).toBeGreaterThan(4);
 
-  await setPauses(page, { sentences: 1.5, paragraphs: 2.5 });
+  await setNumbers(page, /^Pauses/, LONG_PAUSES);
   await expect.poll(length).toBeGreaterThan(before.length + 5);
   await done();
+  await setNumbers(page, /^Music/, { "Under the voice (LU)": 20, "Pad (dB)": -3 });
   await twiceSpeed(page);
-  await expect.poll(() => page.locator("main").getAttribute("data-build")).toBe("done");
-  await press(page.getByRole("button", { name: "Settings" }));
-  await page.getByRole("menuitem", { name: /^Captions/ }).click();
-  await page.getByRole("menuitemradio", { name: "Large" }).click();
-  await page.keyboard.press("Escape");
+  await pickSetting(page, [/^Captions/], "Large");
+  await pickSetting(page, ["Advanced", /^Caption colours/], "Yellow on dark");
+  await pickSetting(page, ["Advanced", /^Highlight spoken word/], "Off");
+  await done();
   await press(page.getByRole("button", { name: "Play" }).first());
   await expect(main).toHaveAttribute("data-playback", "playing");
   await expect(page.getByRole("alert")).toBeHidden();
