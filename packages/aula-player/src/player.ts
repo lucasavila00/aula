@@ -66,7 +66,7 @@
 //
 // When the timeline moves (a chapter before the position is drawn, or a new setting), the position keeps
 // its place in its chapter, and the worklet moves with it. The asked start of the video (`start` of
-// `choose`) is a sentence: until the sound plays or the viewer seeks, the position stays at the start
+// `choose`, or `go`) is a sentence: until the sound plays or the viewer seeks, the position stays at the start
 // of that sentence when the timeline moves, for example from the estimates to the real narration. A new setting that
 // changes a sample that the worklet can play makes a new generation of its timeline: it cross-fades
 // to it (feed.ts). A new picture alone never touches the sound. The audio of a chapter before the position (its last
@@ -161,7 +161,7 @@ import {
   wants,
 } from "./playback.ts";
 import { WATCH, type Watch, slowIn, watch } from "./slow-voice.ts";
-import { chapterAt, makingAt, placeAt, sentenceAt, sentenceStart, type Start, startSecond } from "./timeline.ts";
+import { chapterAt, makingAt, placeAt, sentenceAt, type Start, startSecond } from "./timeline.ts";
 import type { FromProcessor } from "./worklet.ts";
 
 /** True when two timeline chapters show the same. */
@@ -319,7 +319,8 @@ const transcriptOf = (current: Video): Transcribed[] =>
  * picture and its sounds. */
 interface Video {
   name: string;
-  /** Where the video starts, until its sound plays or the viewer seeks. Null after that. */
+  /** The place that `choose` or `go` asked for, until the sound plays from it or the viewer seeks. Null after
+   * that. */
   start?: Start | null | undefined;
   /** The build's video timeline: the times of the chapters, of their cues and of their clips. */
   video: PlayedVideo;
@@ -377,8 +378,9 @@ export interface Player {
   seek(seconds: number): void;
   /** Seeks to a chapter's start and plays. */
   chapter(start: number): void;
-  /** Seeks to the start of a sentence. A video that does not have it does not move. */
-  go(at: Sentence): void;
+  /** Goes to the start of a sentence, as `choose` with a start: the position stays at that sentence when the
+   * timeline moves. */
+  go(at: Start): void;
   /** The last sentence that starts at or before the position (`sentenceAt`). */
   sentence(): Sentence | null | undefined;
   /** The position now, in video seconds: 0 before a video is chosen. */
@@ -633,6 +635,12 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     click((known) => ({ type, to, facts: known }));
   };
 
+  /** Moves the video to its asked start. Each move of the timeline calls it again. */
+  const toStart = (current: Video): void => {
+    const to = current.start && startSecond(current.video.chapters, current.start);
+    if (to != null && position() !== to) dispatch(current, { type: "seek", to, facts: facts(current) });
+  };
+
   /** Shows the frame of video second `now`, or nothing while its chapter is not drawn. A clip plays
    * at `clipRate`: the speed of the clock. The camera reads the frame divided by that speed (#1247),
    * so it moves at its 1× pace in real time, and the picture is a function of the position and the
@@ -748,9 +756,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     view.transcript(transcriptOf(current));
     view.article(current.paragraphs, current.markdown);
     refresh(current, speed);
-    // The video goes to its asked start, and goes there again after each move of the timeline.
-    const to = current.start && startSecond(current.video.chapters, current.start);
-    if (to != null && position() !== to) dispatch(current, { type: "seek", to, facts: facts(current) });
+    toStart(current);
     if (build.errors.length > 0) {
       const missing = build.errors.find((d) => d.code === NOT_LISTED_CODE);
       current.error = missing ? strings.app.videoNotInList : strings.app.videoCouldNotBeBuilt;
@@ -818,8 +824,9 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
       seek("chapter", to);
     },
     go: (at) => {
-      const start = sentenceStart(video?.video.chapters ?? [], at);
-      if (start != null) seek("seek", start);
+      if (!video) return;
+      video.start = at;
+      toStart(video);
     },
     sentence: () => sentenceAt(video?.video.chapters ?? [], position()),
     position,
