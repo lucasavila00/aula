@@ -8,18 +8,18 @@ Each reader accepts only its own contract number (`CONTRACT`). The number is `1`
 
 ## Terms
 
-| Term             | Meaning                                                                                                                 | Example                                       |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| The host         | The program that builds the repository and serves the site. aula-cloud is a host.                                       |                                               |
-| The player       | The web app in `aula-npm/` of a built site. It plays the videos.                                                        |                                               |
+| Term             | Meaning                                                                                                      | Example                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| The host         | The program that builds the repository and serves the site. aula-cloud is a host.                            |                                               |
+| The player       | The web app in `aula-npm/` of a built site. It plays the videos.                                             |                                               |
 | `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters. The host and the player use the same hash. | `0a7f…`                                       |
-| `<site>`         | The URL of the root of a site. It ends with `/`.                                                                        | `https://media.example.com/s/k3j…/`           |
-| `<key>`          | The key of a [CDN file](cdn.md).                                                                                        | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
-| `<id>`           | The id of a video.                                                                                                      | `first-week`                                  |
-| The web app      | The pages of aula-cloud. The page of a video shows the full player in a frame.                                          |                                               |
-| The card         | The view of aula-cloud in a chat. It shows the lite player in a sandboxed frame.                                        |                                               |
-| The app origin   | The origin of the web app: `app` of the host data.                                                                      | `https://videos.example.com`                  |
-| The media origin | The origin of `<site>`.                                                                                                 | `https://media.example.com`                   |
+| `<site>`         | The URL of the root of a site. It ends with `/`.                                                             | `https://media.example.com/s/k3j…/`           |
+| `<key>`          | The key of a [CDN file](cdn.md).                                                                             | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
+| `<id>`           | The id of a video.                                                                                           | `first-week`                                  |
+| The web app      | The pages of aula-cloud. The page of a video shows the full player in a frame.                               |                                               |
+| The card         | The view of aula-cloud in a chat. It shows the lite player in a sandboxed frame.                             |                                               |
+| The app origin   | The origin of the web app: `app` of the host data.                                                           | `https://videos.example.com`                  |
+| The media origin | The origin of `<site>`.                                                                                      | `https://media.example.com`                   |
 
 ## Build
 
@@ -40,11 +40,11 @@ aula build dist --json-metadata aula-build.json --thumbnails <folder>
 | `--json-metadata <file>` | The file where the command writes the metadata (`BuildMetadata`).                |
 | `--thumbnails <folder>`  | The folder where the command writes one PNG for each video: `<folder>/<id>.png`. |
 
-| Result                                                                              | Exit code | Metadata file                        | `dist/`                                          |
-| ----------------------------------------------------------------------------------- | --------- | ------------------------------------ | ------------------------------------------------ |
-| The check passed.                                                                   | `0`       | `result: "built"`                    | The site.                                        |
+| Result                                                  | Exit code | Metadata file                        | `dist/`                                          |
+| ------------------------------------------------------- | --------- | ------------------------------------ | ------------------------------------------------ |
+| The check passed.                                       | `0`       | `result: "built"`                    | The site.                                        |
 | The check found errors, the site cannot be written, or a thumbnail cannot be drawn. | `0`       | `result: "failed"`, with the errors. | Ignore any files.                                |
-| A defect of aula, or a wrong argument.                                              | Not `0`   | None.                                | Undefined. The last line of the output says why. |
+| A defect of aula, or a wrong argument.                  | Not `0`   | None.                                | Undefined. The last line of the output says why. |
 
 Use the site and thumbnails only after exit code `0` and a valid `built` result. The host checks that `BuildBuilt.aula` matches the installed CLI version. On failure, a folder can contain files from a previous run or files written before a thumbnail failed. The host uses the snapshot (`Snapshot` of the same crate) in a successful result to compare builds and publish a version.
 
@@ -60,10 +60,10 @@ The field `aulaProgram` is an [`AulaProgram`](../../crates/aula-contract/src/lib
 
 The program is in the release `v<version>` of aula on GitHub: `https://github.com/lucasavila00/aula/releases/download/v<version>/<file>`. `<version>` must be exactly `x.y.z`, with an optional prerelease.
 
-| File                                                                                              | What it is                                                                                                                              |
-| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| File | What it is |
+| --- | --- |
 | `aula-<version>-<system>.tar.gz`, where the system is `linux-x64`, `linux-arm64` or `macos-arm64` | An archive with the program `aula-<version>`, and the folder `aula-<version>-licenses` with the licenses of all that is in the program. |
-| `SHA256SUMS`                                                                                      | One line for each archive: its SHA-256 in lowercase hexadecimal, two spaces and its name.                                               |
+| `SHA256SUMS` | One line for each archive: its SHA-256 in lowercase hexadecimal, two spaces and its name. |
 
 The host checks the SHA-256 of the archive before it uses the program. A build fails when a file is not there or has another SHA-256.
 
@@ -106,22 +106,22 @@ aula narrate missing.json out --narrator-url http://narration
 
 The CLI checks every requested hash. The field `prepare` of the voice in the [catalogue](voices.md#who-speaks-a-voice) gives what it does then:
 
-| `prepare` | What the CLI does                                                          |
-| --------- | -------------------------------------------------------------------------- |
-| `engine`  | It speaks the sentence itself.                                             |
-| `server`  | It asks the host for the speech of each sentence, and adds the word times. |
-| None      | It stops with the error `aula narrate cannot prepare <id>`.                |
+| `prepare` | What the CLI does |
+| --- | --- |
+| `engine` | It speaks the sentence itself. |
+| `server` | It asks the host for the speech of each sentence, and adds the word times. |
+| None | It stops with the error `aula narrate cannot prepare <id>`. |
 
 For the speech of a sentence, the CLI sends its UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The voice ID is URL-encoded, with its slash. The CLI sends each sentence of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its `plain`. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
 
 The CLI writes one speech to `out/<hash>` for each entry. A failed command or a missing output fails the build. The host must store and serve each speech unchanged. It can read the length of a speech from the start of the file:
 
-| Bytes     | What they are                                                                                                                                 |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| 8         | `aulaspk1`                                                                                                                                    |
-| 4         | The length of the clock in bytes, little-endian                                                                                               |
-| The clock | A [`SpeechClock`](../../crates/aula-contract/src/lib.rs), serde JSON. The samples are 24,000 a second                                         |
-| The rest  | The samples, mono, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is multiplied by 32,767 and rounded. A reader divides by 32,767 |
+| Bytes | What they are |
+| --- | --- |
+| 8 | `aulaspk1` |
+| 4 | The length of the clock in bytes, little-endian |
+| The clock | A [`SpeechClock`](../../crates/aula-contract/src/lib.rs), serde JSON. The samples are 24,000 a second |
+| The rest | The samples, mono, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is multiplied by 32,767 and rounded. A reader divides by 32,767 |
 
 ### The MP4
 
@@ -186,19 +186,19 @@ The player takes the name and the description of each voice from the catalogue o
 
 ### What the host serves
 
-| URL                                                          | What it gives                                                                                                    |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `<site><path>`                                               | Each file of `dist/` but `aula-cdn/`, at its path. A path that is empty or ends with `/` gives its `index.html`. |
-| `<site>aula-host.json`                                       | The host data (`HostData`).                                                                                      |
-| The `narration.speechFolder` of the host data, then `<hash>` | The speech of one sentence.                                                                                      |
-| The `cdn` of the host data, then `<key>`                     | One CDN file.                                                                                                    |
+| URL                                                       | What it gives                                                                                                    |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `<site><path>`                                            | Each file of `dist/` but `aula-cdn/`, at its path. A path that is empty or ends with `/` gives its `index.html`. |
+| `<site>aula-host.json`                                    | The host data (`HostData`).                                                                                      |
+| The `narration.speechFolder` of the host data, then `<hash>` | The speech of one sentence.                                                                                   |
+| The `cdn` of the host data, then `<key>`                  | One CDN file.                                                                                                    |
 
 The host can add a start to the URL of the page of a video:
 
-| Query                         | Where the full player starts            |
-| ----------------------------- | --------------------------------------- |
+| Query | Where the full player starts |
+| --- | --- |
 | `?chapterNumber=3&sentence=2` | At the start of sentence 2 of chapter 3 |
-| `?chapterNumber=3`            | At the start of chapter 3               |
+| `?chapterNumber=3` | At the start of chapter 3 |
 
 - The numbers are those of [`aula-go`](#the-messages-of-a-player-in-a-frame): the first chapter is 1, and the first sentence of a chapter is 1.
 - The video starts at that sentence with each narrator. It is paused.
@@ -223,14 +223,14 @@ The host supplies the lite player with a [`LiteStart`](../../crates/aula-contrac
 
 A player in a frame and the page that shows it send messages with `postMessage`. A page of aula-cloud then can do its part of a feature ([ADR 53](../adr/53-the-player-plays-the-web-app-does-the-rest.md)).
 
-| Message             | From            | To                     | It says                                                                         |
-| ------------------- | --------------- | ---------------------- | ------------------------------------------------------------------------------- |
-| `aula-file-missing` | Each player     | The page that shows it | A file did not load. The page can get a new version of itself or of the player. |
-| `aula-comment`      | Each player     | The page that shows it | A person pressed the comment button. The player stopped and left full screen.   |
-| `aula-paused`       | The lite player | The card               | The video paused.                                                               |
-| `aula-narrator`     | Each player     | The page that shows it | The voice that the player has now.                                              |
-| `aula-go`           | The web app     | The full player        | Move to the start of a sentence. The player does not start and does not stop.   |
-| `aula-mode`         | The web app     | The full player        | The page is in light or dark mode.                                              |
+| Message             | From             | To                          | It says                                                                           |
+| ------------------- | ---------------- | --------------------------- | --------------------------------------------------------------------------------- |
+| `aula-file-missing` | Each player      | The page that shows it      | A file did not load. The page can get a new version of itself or of the player.   |
+| `aula-comment`      | Each player      | The page that shows it      | A person pressed the comment button. The player stopped and left full screen.     |
+| `aula-paused`       | The lite player  | The card                    | The video paused.                                                                 |
+| `aula-narrator`     | Each player      | The page that shows it      | The voice that the player has now.                                                |
+| `aula-go`           | The web app      | The full player             | Move to the start of a sentence. The player does not start and does not stop.     |
+| `aula-mode` | The web app | The full player | The page is in light or dark mode. |
 
 A message of a player is a [`PlayerMessage`](../../crates/aula-contract/src/lib.rs). A message to a player is a `PageMessage` of the same file. `postMessage` sends the JavaScript object that the serde JSON gives, not its text.
 
@@ -254,21 +254,21 @@ The lite player sends no message when its entry script is the file that is missi
 
 The frame runs the code of a video, so it can send any message. The receiver ignores a message that fails one of these checks:
 
-| Check          | The web app                            | The card                                                                                                   | The full player                      |
-| -------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `event.source` | The window of the frame of the player. | The window of the frame of the player that it shows now. It never reads such a message as one of the chat. | Its parent window.                   |
-| `event.origin` | The origin of the URL of that frame.   | No check: the origin of the frame is opaque.                                                               | The `app` of the host data.          |
-| `event.data`   | A `PlayerMessage` of its own contract. | The same.                                                                                                  | A `PageMessage` of its own contract. |
+| Check          | The web app                            | The card                                                                                                   | The full player                       |
+| -------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `event.source` | The window of the frame of the player. | The window of the frame of the player that it shows now. It never reads such a message as one of the chat. | Its parent window.                    |
+| `event.origin` | The origin of the URL of that frame.   | No check: the origin of the frame is opaque.                                                               | The `app` of the host data.           |
+| `event.data`   | A `PlayerMessage` of its own contract. | The same.                                                                                                  | A `PageMessage` of its own contract.  |
 
 #### What the receiver does
 
-| Message                          | The web app                                                                                                                                                                     | The card                                                                                                                                                                                                |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `aula-file-missing`              | It asks the host if the web app has a new version.                                                                                                                              | It calls the tool `watch` again and makes a new frame, one time for each click on Play. The second time, or when `watch` fails, it removes the frame and shows the error. The button of the card stays. |
-| `aula-comment`                   | It opens the dialog of a comment on that sentence, or of a new thread on the video of a draft. It ignores a sentence that is not in its own list of the sentences of the video. | It opens its text box for that sentence. It takes the words of the sentence from the answer of `watch`, never from the frame, and ignores a sentence that is not there.                                 |
-| `aula-narrator`                  | It shows the times of that voice. For a voice that has no times, it shows the chapter.                                                                                          | The same. It also gives the voice to the agent with each time.                                                                                                                                          |
-| `aula-paused`                    | Nothing.                                                                                                                                                                        | It tells the agent the place, with the words from the answer of `watch`. It ignores a sentence that is not there.                                                                                       |
-| Another type or another contract | Nothing.                                                                                                                                                                        | Nothing.                                                                                                                                                                                                |
+| Message                          | The web app                                                                                                                      | The card                                                                                                                                                                                                 |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `aula-file-missing`              | It asks the host if the web app has a new version.                                                                               | It calls the tool `watch` again and makes a new frame, one time for each click on Play. The second time, or when `watch` fails, it removes the frame and shows the error. The button of the card stays. |
+| `aula-comment`                   | It opens the dialog of a comment on that sentence, or of a new thread on the video of a draft. It ignores a sentence that is not in its own list of the sentences of the video. | It opens its text box for that sentence. It takes the words of the sentence from the answer of `watch`, never from the frame, and ignores a sentence that is not there. |
+| `aula-narrator` | It shows the times of that voice. For a voice that has no times, it shows the chapter. | The same. It also gives the voice to the agent with each time. |
+| `aula-paused` | Nothing. | It tells the agent the place, with the words from the answer of `watch`. It ignores a sentence that is not there. |
+| Another type or another contract | Nothing.                                                                                                                         | Nothing.                                                                                                                                                                                                 |
 
 For `aula-go`, the full player shows the video at the start of the sentence. If the video does not have the sentence, or the player does not have the video yet, it does not move.
 
@@ -278,9 +278,9 @@ When the web app has a new version, the browser loads its page in full. The vide
 
 On a page of aula-cloud, the full player has the mode of the web app: light or dark. It has no setting **Appearance** there.
 
-| When                                      | How the web app gives the mode                                                                |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------- |
-| At the start, before the first paint      | The name of the frame: `aula-mode-light` or `aula-mode-dark`. The player reads `window.name`. |
-| At each change, and when the frame loaded | The message [`aula-mode`](#the-messages-of-a-player-in-a-frame).                              |
+| When                                      | How the web app gives the mode                                                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| At the start, before the first paint      | The name of the frame: `aula-mode-light` or `aula-mode-dark`. The player reads `window.name`.                |
+| At each change, and when the frame loaded | The message [`aula-mode`](#the-messages-of-a-player-in-a-frame). |
 
 The lite player follows the browser, and listens to no message.
