@@ -7,9 +7,9 @@
 // the video's value. The app reads each key once, before the
 // first build, and writes it when the viewer changes the setting: a pick keeps a key, and the reset
 // ("Auto: the video's value") removes it. A kept value that is not valid here (bad JSON, a shape
-// that its Beff parser rejects, for example from a newer version, or a voice id that is not a voice
-// of the page or of the video) is ignored: the setting is the video's value, and the key stays, so a
-// newer player, or a video that has the voice, still finds its value. An error of the storage goes up: nothing here catches it.
+// that its Beff parser rejects, or a voice id that is not a voice of the page or of the video) is
+// ignored: the setting is the video's value, and the key stays, so a video that has the voice still
+// finds its value. An error of the storage goes up: nothing here catches it.
 
 import { catalogLanguage, type NarrationCatalog, type NarrationLanguage, type Theme } from "@beff/aula";
 import type { MusicMix } from "aula-music";
@@ -36,10 +36,9 @@ export interface Setting<T> {
   key: string;
   /** The kept shape of the viewer's value `value`. */
   keep(value: T): unknown;
-  /** The choice of a kept value on a page whose voices are `voices` (`PageData.voices`): the
-   * viewer's value, the video's value (a kept shape that says so, as `{ _tag: "recommended" }` of
-   * the narrator), or not valid here. */
-  parse(value: unknown, voices: readonly string[]): { success: true; data: Choice<T> } | { success: false };
+  /** The viewer's value of a kept value on a page whose voices are `voices` (`PageData.voices`),
+   * or not valid here. */
+  parse(value: unknown, voices: readonly string[]): { success: true; data: T } | { success: false };
 }
 
 /** The speeds of the player, in the order of the menu (#1151): the video plays this many times
@@ -98,7 +97,7 @@ const plain =
   <T>(parser: { safeParse(value: unknown): { success: true; data: T } | { success: false } }) =>
   (value: unknown): ReturnType<Setting<T>["parse"]> => {
     const parsed = parser.safeParse(value);
-    return parsed.success ? { success: true, data: viewer(parsed.data) } : { success: false };
+    return parsed.success ? { success: true, data: parsed.data } : { success: false };
   };
 
 /** The kept shape of a viewer's value that is the value itself, where each number of the value is
@@ -107,8 +106,8 @@ const times =
   <T extends object>(parser: { safeParse(value: unknown): { success: true; data: T } | { success: false } }) =>
   (value: unknown): ReturnType<Setting<T>["parse"]> => {
     const parsed = plain(parser)(value);
-    if (!parsed.success || parsed.data._tag === "video") return parsed;
-    const valid = Object.entries(parsed.data.value).every(
+    if (!parsed.success) return parsed;
+    const valid = Object.entries(parsed.data).every(
       ([field, number]) => field.endsWith("Db") || (typeof number === "number" && number >= 0),
     );
     return valid ? parsed : { success: false };
@@ -119,10 +118,10 @@ const times =
  * Each key has one shape, and a changed shape changes in place. A value that this player cannot
  * parse is ignored and kept: its key changes only when the viewer changes that setting.
  *
- * - `aula.narrator`: `{ "_tag": "picked", "narrator": "phonon/hugh" }` (#1040). The id of a voice
+ * - `aula.narrator`: `{ "narrator": "phonon/hugh" }` (#1040). The id of a voice
  *   that is not a voice of the page (`PageData.voices`) or of the video (`offeredNarrators`), for
  *   example a voice of the site of another language, is not valid here: the video uses its
- *   initial voice. `{ "_tag": "recommended" }` is the video's value.
+ *   initial voice.
  * - `aula.captions`: `{ "on": false, "size": "large" }`.
  * - `aula.captions.colors`: `{ "colors": "yellow-on-dark" }` (#1159).
  * - `aula.captionWords`: `{ "on": true }` (#1198).
@@ -138,14 +137,12 @@ const times =
 export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
   narrator: {
     key: "aula.narrator",
-    keep: (narrator) => ({ _tag: "picked", narrator }),
+    keep: (narrator) => ({ narrator }),
     parse: (value, voices) => {
-      const parsed = Parsers.NarratorSetting.safeParse(value);
-      if (!parsed.success) return { success: false };
-      const kept = parsed.data;
-      if (kept._tag === "recommended") return { success: true, data: VIDEO };
-      const { narrator } = kept;
-      return voices.includes(narrator) ? { success: true, data: viewer(narrator) } : { success: false };
+      const parsed = Parsers.KeptNarrator.safeParse(value);
+      return parsed.success && voices.includes(parsed.data.narrator)
+        ? { success: true, data: parsed.data.narrator }
+        : { success: false };
     },
   },
   captions: {
@@ -158,7 +155,7 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
     keep: (colors) => ({ colors }),
     parse: (value) => {
       const parsed = Parsers.KeptCaptionColors.safeParse(value);
-      return parsed.success ? { success: true, data: viewer(parsed.data.colors) } : { success: false };
+      return parsed.success ? { success: true, data: parsed.data.colors } : { success: false };
     },
   },
   captionWords: {
@@ -166,7 +163,7 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
     keep: (on) => ({ on }),
     parse: (value) => {
       const parsed = Parsers.KeptCaptionWords.safeParse(value);
-      return parsed.success ? { success: true, data: viewer(parsed.data.on) } : { success: false };
+      return parsed.success ? { success: true, data: parsed.data.on } : { success: false };
     },
   },
   speed: {
@@ -175,7 +172,7 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
     parse: (value) => {
       const parsed = Parsers.KeptSpeed.safeParse(value);
       return parsed.success && isSpeed(parsed.data.speed)
-        ? { success: true, data: viewer(parsed.data.speed) }
+        ? { success: true, data: parsed.data.speed }
         : { success: false };
     },
   },
@@ -185,7 +182,7 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
     parse: (value) => {
       const parsed = Parsers.KeptVolume.safeParse(value);
       return parsed.success && parsed.data.level >= 0 && parsed.data.level <= 1
-        ? { success: true, data: viewer(parsed.data) }
+        ? { success: true, data: parsed.data }
         : { success: false };
     },
   },
@@ -204,7 +201,7 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
     keep: (mode) => ({ mode }),
     parse: (value) => {
       const parsed = Parsers.KeptMode.safeParse(value);
-      return parsed.success ? { success: true, data: viewer(parsed.data.mode) } : { success: false };
+      return parsed.success ? { success: true, data: parsed.data.mode } : { success: false };
     },
   },
 };
@@ -424,7 +421,7 @@ export function readSetting<T>(store: SettingStore, setting: Setting<T>, voices:
   const text = store.getItem(setting.key);
   if (text == null) return VIDEO;
   const parsed = setting.parse(json(text), voices);
-  return parsed.success ? parsed.data : VIDEO;
+  return parsed.success ? viewer(parsed.data) : VIDEO;
 }
 
 /** The kept choice of each setting on a page whose voices are `voices`. */

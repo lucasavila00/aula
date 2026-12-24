@@ -209,19 +209,16 @@ test("while a chapter plays, the page writes its DOM only when something that sh
   expect(frames.texts).toBeGreaterThanOrEqual(3);
   // No write on a frame where nothing that shows changes.
   expect(frames.idleWrites).toEqual([]);
-  // The seek bar's input gets no style while it plays (before #837 the page wrote a gradient as
-  // its background on each frame): the bar moves with a transform on its own elements.
+  // The seek bar's input gets no style while it plays (#837): the bar moves with a transform on its own elements.
   expect(frames.seekWrites).toEqual([]);
-  // No write on a frame where nothing that shows changed in that frame. The old form of this
-  // check, changed frames under a quarter of all frames, counted writes per second against
-  // frames per second: the time text changes once a second and the bar by a pixel whenever the
-  // playhead crosses one, in video time, so the same page wrote about 40 changed frames in the
+  // No write on a frame where nothing that shows changed in that frame. A limit on the
+  // share of changed frames would count writes per second against frames per second: the time text changes once a second and the bar by a pixel whenever the
+  // playhead crosses one, in video time, so the same page writes about 40 changed frames in the
   // window on a fast machine (188 frames) and on a slow one (133 frames in CI, 76 on one shared
-  // CPU), and the ratio failed only where the browser was slow. Whether a frame's change is
+  // CPU), and the share is high only where the browser is slow. Whether a frame's change is
   // explained does not depend on how many frames the browser drew.
   expect(frames.unexplainedWrites).toEqual([]);
-  // About one layout for each change of a text: no layout on the other frames. Before #837 the
-  // page did a layout on each frame.
+  // About one layout for each change of a text: no layout on the other frames (#837).
   expect(layouts).toBeLessThanOrEqual(frames.texts + 3);
   // A style recalculation only on a frame with a change.
   expect(styles).toBeLessThanOrEqual(frames.changed + 3);

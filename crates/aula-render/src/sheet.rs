@@ -109,8 +109,7 @@ mod tests {
         Pixmap::from_png(std::io::Cursor::new(png)).unwrap()
     }
 
-    /// The sheet of the drawn pictures is the sheet of their PNG files decoded again, as the
-    /// sheets were made before #1170.
+    /// The sheet of the drawn pictures is the sheet of their PNG files decoded again.
     #[test]
     fn a_sheet_of_pictures_is_the_sheet_of_their_decoded_png_files() {
         let names = ["L0001", "L0002", "t001.5s"];

@@ -77,8 +77,8 @@ pub fn compose(m: Affine, n: Affine) -> Affine {
 }
 
 /// The length of `v` as JavaScript's `Math.hypot` computes it (V8: scaled by the larger
-/// coordinate, with Kahan summation). The label point and the graph layouts use it, so they
-/// give the numbers of the TypeScript that they replace: their cells and steps can tie.
+/// coordinate, with Kahan summation). The label point and the graph layouts use it: their
+/// cells and steps can tie, and the last digit of a length then picks the result.
 pub(crate) fn kahan_norm(v: P) -> f64 {
     let (x, y) = (v[0].abs(), v[1].abs());
     let max = x.max(y);
@@ -472,7 +472,7 @@ mod tests {
         let p = label_point(&[square, hole], 0.01).unwrap();
         assert!(p[0] < 1.0 || p[0] > 3.0 || p[1] < 1.0 || p[1] > 3.0, "{p:?}");
         assert!(label_point(&[], 0.01).is_err());
-        // The point of the TypeScript `polylabel` that this replaces.
+        // The point, digit for digit.
         let house = vec![[0.0, 0.0], [4.0, 0.0], [4.0, 3.0], [2.0, 5.0], [0.0, 3.0]];
         let hole = vec![[1.0, 1.0], [2.0, 1.0], [2.0, 2.0]];
         assert_eq!(label_point(&[house, hole], 0.01), Ok([1.99609375, 3.23828125]));

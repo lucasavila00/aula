@@ -131,7 +131,7 @@ test("the notice of a non-commercial voice shows in the picture and in the side 
 test("a page in Spanish ignores a kept English voice: its own narrator speaks and shows, and the pick stays kept", async ({
   page,
 }) => {
-  const kept = '{"_tag":"picked","narrator":"phonon/maeve"}';
+  const kept = '{"narrator":"phonon/maeve"}';
   await fakeNarrator(page, fastNarrators, 0);
   await page.addInitScript((value) => {
     localStorage.setItem("aula.narrator", value);
