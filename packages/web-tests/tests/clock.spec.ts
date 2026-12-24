@@ -9,7 +9,7 @@ import { press } from "../controls.ts";
 // follows the sound.
 // When the page's thread is busy, the sound plays on, and the picture skips frames to catch up.
 //
-// The test plays a fixture video with music, with a fake narrator that speaks each cue as a smooth
+// The test plays a fixture video with music, with a fake narrator that speaks each sentence as a smooth
 // tone. An audio worklet records what the page plays (before the output of the page's audio
 // context). In the middle of a chapter the test keeps the page's thread busy for 2 s. Then it looks
 // at the recording: no gap (a run of silence where the music plays), and no step between two
@@ -77,7 +77,7 @@ async function recorded(page: Page): Promise<void> {
         }
       }
       // The sample where each word starts.
-      return { words: Uint32Array.from(tones, (word) => Math.round(word.start * rate)), samples, rate };
+      return { words: Uint32Array.from(tones, (word) => Math.round(word.start * rate)), samples };
     };
     // The narrator workers are a fake that speaks the tone on the port to the build worker, as a
     // fast narrator: the cues arrive while the chapter plays.
@@ -86,21 +86,10 @@ async function recorded(page: Page): Promise<void> {
         if (!port) return;
         port.addEventListener(
           "message",
-          ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
+          ({ data: { id, sentence } }: MessageEvent<{ id: number; sentence: { words: string[] } }>) => {
             setTimeout(() => {
-              const { words, samples, rate } = speech(given);
-              port.postMessage(
-                {
-                  kind: "speech",
-                  id,
-                  samples,
-                  sampleRate: rate,
-                  seconds: samples.length / rate,
-                  words,
-                  sentences: undefined,
-                },
-                [samples.buffer],
-              );
+              const said = speech(sentence.words);
+              port.postMessage({ kind: "speech", id, speech: said }, [said.samples.buffer]);
             }, 300);
           },
         );
