@@ -152,7 +152,7 @@ export async function run(
 
 /** The options of `build`: the repository and the output folder (absolute), the base path (null: the
  * site works at any path), `--copy-cdn`, `--prebuilt`, and the optional cloud options
- * `--json-metadata` and `--thumbnails`. A host makes the speech of a site with `--json-metadata`. */
+ * `--json-metadata` and `--thumbnails`. A host makes the final sounds of a site with `--json-metadata`. */
 export function buildOptions(
   cwd: string,
   args: Args,
@@ -171,7 +171,7 @@ export function buildOptions(
   const prebuilt = args.flags.has("--prebuilt");
   if (prebuilt && jsonMetadata != null)
     throw wrongArgument(
-      "--prebuilt and --json-metadata cannot be together: the host makes the speech of a site with --json-metadata",
+      "--prebuilt and --json-metadata cannot be together: the host makes the final sounds of a site with --json-metadata",
       "leave out one of them",
     );
   return {

@@ -226,7 +226,7 @@ test("with host data, a hosted file's URL is the cdn of the host data and its ke
       videos: {
         "two-columns": { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey"], times: { "phonon/zoey": "a1" } },
       },
-      speechFolder: "https://media.example/s/x/aula-speech/",
+      mixFolder: "https://media.example/s/x/aula-mix/",
     },
   };
   const { files } = site(SITE, Promise.resolve(host));

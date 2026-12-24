@@ -111,8 +111,8 @@ async function online() {
   /** The arguments of `aula narrate` for the first sentence of the site in each of `voices`. */
   const narrate = async (...voices: string[]): Promise<string[]> => {
     const list = at("missing.json");
-    const entries = await Promise.all(voices.map((voice) => siteSpeech(voice, built)));
-    await fs.writeFile(list, JSON.stringify(entries.flat()));
+    const videos = built.videos.map((video) => ({ ...video, prebuiltVoices: voices }));
+    await fs.writeFile(list, JSON.stringify(await siteSpeech({ ...built, videos })));
     return ["narrate", list, path.join(out, "speech"), "--narrator-url", server.url];
   };
   return {

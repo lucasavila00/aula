@@ -9,7 +9,7 @@ const host = {
   cdn: "/aula-cdn/",
   narration: {
     videos: {},
-    speechFolder: "aula-speech/",
+    mixFolder: "aula-mix/",
   },
 };
 

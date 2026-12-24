@@ -38,6 +38,8 @@ export const ENGLISH_CATALOG = {
     speakChapter: "Making the speech of chapter {chapter}…{count}",
     drawTitleCard: "Drawing the title card…",
     drawChapter: "Drawing chapter {chapter}…",
+    soundTitleCard: "Preparing the sound of the title card…",
+    soundChapter: "Preparing the sound of chapter {chapter}…",
     narration: "Making the narration…{count}",
     cue: { one: " cue", other: " cues" },
     sentences: " sentences",

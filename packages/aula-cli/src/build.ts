@@ -8,16 +8,16 @@
 // bytes of each file of the list:
 // - a text: a page (`player-page`: the built page with its slots filled), the site list
 //   (`site-<hash>.json`), the manifest of the bundle of a video (`<video>/aula-bundle-<hash>.json`), its
-//   narration script (`<video>/script-<hash>.json`), the times of the speech of a video by a prebuilt voice
-//   (`aula-speech/<hash>`, only with `--prebuilt`) and `llms.txt`;
+//   narration script (`<video>/script-<hash>.json`) and `llms.txt`;
 // - a copy: a file of the web app (packages/aula-player, built into web/site/, with the license
 //   texts of the packages that its build inlines and the notices of its wasm and data files), or
 //   an imported file of a scene (`<video>/media/<path>-<hash>.<ext>`: clips, pictures and fonts,
 //   `import logo from "./logo.svg"`, in the bundle of each video that imports it);
 // - a hosted file (`aula-cdn/<key>`, only with `--copy-cdn`):
-//   the files of the voices of the site and the stems of the music beds, from the CLI's asset cache;
-// - a speech (`aula-speech/<hash>`, only with `--prebuilt`): a sentence of a video by one of its
-//   prebuilt voices, from the CLI's asset cache;
+//   the files of the voices of the site and, with no `--prebuilt`, the stems of the music beds, from the CLI's asset
+//   cache;
+// - a file of the mix step (`aula-mix/<hash>`, only with `--prebuilt`): the final sound of a chapter by one of the
+//   prebuilt voices of its video, or the times of a video by one of them (mix.ts);
 // - a file of the code of a video (`<video>/code/`): the text that the crate made from the files of
 //   the `RepositoryBundle` that the video loads (split at each `import()`, ADR 16): each file, its
 //   source map, and the module of each package that the player provides.
@@ -34,7 +34,6 @@ import {
   CONTRACT,
   type Finding,
   HOST_FILE,
-  type MissingSpeech,
   PLAYER_FOLDER,
   type Snapshot,
 } from "aula-engine/contract";
@@ -77,20 +76,27 @@ import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/program";
 import { diskTree } from "./disk-tree.ts";
 import { type CheckFinding, checkRepository } from "./commands.ts";
-import { engineSpeech, listCues, type Listed, narrateSite, type SiteNarration } from "./cloud-narration.ts";
+import { listCues, type Listed, narrateSite } from "./cloud-narration.ts";
+import { type MixedFiles, mixSite, type SpeechOf } from "./mix.ts";
 import { cliVersion, PACKAGE } from "./package.ts";
 import { Parsers, type PlayerFiles, type ProvidedModules } from "./parsers.ts";
 import { tempFolder } from "./temp.ts";
 import { resolveRepositoryProjects } from "./repository-load.ts";
 
+/** What the mix step of `aula build --prebuilt` uses: the sentences of the site, and the folder that gets its files. */
+interface MixInputs {
+  listed: Listed;
+  folder: string;
+}
+
 /** The options of `aula build`: absolute folders, the base path (null: none),
- * whether the site has the hosted files (`--copy-cdn`), and its speech (`--prebuilt`; null: none). */
+ * whether the site has the hosted files (`--copy-cdn`), and what the mix step uses (`--prebuilt`; null: no such step). */
 interface BuildArguments {
   folder: string;
   out: string;
   base: string | null | undefined;
   copyCdn?: boolean | null | undefined;
-  speech?: Listed | null | undefined;
+  mix?: MixInputs | null | undefined;
   /** True when `aula build --json-metadata` writes its site into the current folder, which may be
    * the repository. */
   insideRepository?: boolean | null | undefined;
@@ -98,11 +104,11 @@ interface BuildArguments {
   host?: SiteHost | null | undefined;
 }
 
-/** A file of a site: its media type, and a function that reads its bytes. A file of `speech` is read only when it is
- * written: the speech of a site is large, and the asset cache has all of it then. */
+/** A file of a site: its media type, and a function that reads its bytes. A file of `mixed` is read only when it is
+ * written: the sounds of a site are large, and the folder of the mix step has all of them then. */
 interface SiteFileBytes {
   contentType: string;
-  speech: boolean;
+  mixed: boolean;
   read: () => Promise<Uint8Array>;
 }
 
@@ -128,13 +134,13 @@ type Resolved = Pick<LoadedRepository, "root" | "title" | "description" | "serie
 };
 
 /** How `siteFiles` makes a site: its base path (null: none), whether the page loads the hosted
- * files from `aula-cdn/<key>` of the site, and the speech that the site has (null: none). */
+ * files from `aula-cdn/<key>` of the site, and what the mix step wrote, with its folder (null: none). */
 interface SiteBuildOptions {
   base: string | null | undefined;
   copyCdn: boolean;
   /** The program that serves the site. */
   host: SiteHost;
-  speech: SiteNarration | null | undefined;
+  mixed: (MixedFiles & { folder: string }) | null | undefined;
 }
 
 /** The folder of the built page. */
@@ -288,44 +294,35 @@ async function siteFiles(
       localAssets: options.copyCdn,
       cloud: resolved.cloud,
       host: options.host,
-      speech: options.speech && {
-        names: options.speech.speech.map(({ hash }) => hash),
-        times: options.speech.times,
-      },
+      mixed: options.mixed && { files: options.mixed.files, mix: options.mixed.mix },
       aula,
     },
     [...media],
   );
   if (listed._tag === "Left") throw new Problems([listed.left]);
-  return filesOf(capabilities, listed.right, page, media, options.speech?.speech ?? []);
+  return filesOf(capabilities, listed.right, page, media, options.mixed?.folder);
 }
 
 /** The bytes of each file of `listed`: a text and a file of the code are texts of the site crate, a copy
  * is a file of the page (`page`) or of the repository (`media`, the bytes that gave its name), a
- * hosted file comes from its host through the asset cache, and a speech (`speech`) from the narrator of the CLI, which
- * keeps it in the asset cache. */
+ * hosted file comes from its host through the asset cache, and a file of the mix step is in the folder
+ * `mixed`. */
 function filesOf(
-  capabilities: Capabilities<
-    AssetsCapability | FsCapability | HostedFilesCapability | NarratorCapability | RunStorageCapability
-  >,
+  capabilities: Capabilities<FsCapability | HostedFilesCapability>,
   { files: listed, code, copied, built }: SiteFiles,
   page: ReadonlyMap<string, URL>,
   media: ReadonlyMap<string, Uint8Array>,
-  speech: readonly MissingSpeech[],
+  mixed: string | null | undefined,
 ): Site {
   const codeOf = new Map(code);
-  const keyOf = new Map(speech.map(({ hash, key }) => [hash, key]));
   const read = (content: SiteContent): (() => Promise<Uint8Array>) => {
     if (content.tag === "text") return text(content.val);
     if (content.tag === "code") {
       return text(codeOf.get(content.val) ?? fault(`no file ${content.val} in the code`));
     }
-    if (content.tag === "speech") {
-      const key = keyOf.get(content.val) ?? fault(`no speech ${content.val}`);
-      return async () => {
-        const { tts } = await getEngineMemoized(capabilities);
-        return tts.speechBytes(await engineSpeech(capabilities, key));
-      };
+    if (content.tag === "mixed") {
+      const from = path.join(mixed ?? fault("no folder of the mix step"), content.val);
+      return () => capabilities.fs.readFile(from);
     }
     if (content.tag === "copy") {
       const { source, file } = content.val;
@@ -345,10 +342,27 @@ function filesOf(
   const files: Map<string, SiteFileBytes> = new Map(
     listed.map((file) => [
       file.path,
-      { contentType: file.contentType, speech: file.content.tag === "speech", read: read(file.content) },
+      { contentType: file.contentType, mixed: file.content.tag === "mixed", read: read(file.content) },
     ]),
   );
   return { files, copied, built };
+}
+
+/** The narration step and the mix step of `projects` (`mix.listed` has their sentences): what the mix step wrote into
+ * `mix.folder`. The narrator of the CLI keeps the speech, so the mix step gets it from there. */
+async function narrateAndMix(
+  capabilities: Capabilities<
+    AssetsCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability
+  >,
+  { listed, folder }: MixInputs,
+  projects: readonly LocalVideo[],
+): Promise<MixedFiles & { folder: string }> {
+  await narrateSite(capabilities, listed);
+  const kept: SpeechOf = (voice, language) => {
+    const narrator = capabilities.narrator.of(voice, language);
+    return (sentence) => narrator.speak(sentence);
+  };
+  return { ...(await mixSite(capabilities, projects, kept, folder)), folder };
 }
 
 /** `aula build`: writes the files of the site of the folder (`siteFiles`) into `out`: what the
@@ -388,18 +402,18 @@ async function writeSite(
     if (problems !== "") capabilities.log.err(problems.trimEnd());
     return null;
   }
-  // The speech and the bytes of each file, before the old site goes: a sentence that cannot be spoken, or a file
+  // The final sounds and the bytes of each file, before the old site goes: a sentence that cannot be spoken, or a file
   // that cannot be read, stops the command with the old site in place.
   const { files, copied, built } = await siteFiles(capabilities, folder, resolved.right, {
     base,
     copyCdn,
     host: options.host ?? { tag: "static-host" },
-    speech: options.speech && (await narrateSite(capabilities, options.speech)),
+    mixed: options.mix && (await narrateAndMix(capabilities, options.mix, projects)),
   });
   const ready = new Map(
     await Promise.all(
       [...files]
-        .filter(([, { speech }]) => !speech)
+        .filter(([, { mixed }]) => !mixed)
         .map(async ([file, { read }]): Promise<[string, Uint8Array]> => [file, await read()]),
     ),
   );
@@ -431,7 +445,7 @@ async function writeSite(
 
 /** The options of `aula build <out>` from the command line: the site, and the optional cloud
  * options. Each cloud option is independent of the others. */
-export interface BuildOptions extends Omit<BuildArguments, "speech"> {
+export interface BuildOptions extends Omit<BuildArguments, "mix"> {
   readonly prebuilt: boolean;
   readonly jsonMetadata?: string | null | undefined;
   readonly thumbnails?: string | null | undefined;
@@ -542,7 +556,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   const listed = options.prebuilt || jsonMetadata != null ? await listCues(capabilities, cwd, options.folder) : null;
   const built = await writeSite(capabilities, {
     ...options,
-    speech: options.prebuilt ? listed : null,
+    mix: options.prebuilt && listed != null ? { listed, folder: path.join(work.path, "mix") } : null,
     insideRepository: jsonMetadata != null,
     host: jsonMetadata == null ? null : { tag: "cloud", val: HOST_FILE },
   });

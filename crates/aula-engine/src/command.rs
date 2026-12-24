@@ -173,15 +173,15 @@ mod tests {
 
     #[test]
     fn command_plan_has_the_narrating_version_and_site_rules() {
-        use CommandName::{Build, Check, Export, Install, Preview, Timeline, Tokens};
+        use CommandName::{Build, Check, Export, Install, Mix, Preview, Timeline, Tokens};
         for command in [Check, Build, Preview, Export, Timeline] {
             assert!(plan_command(command).narrates, "{command:?}");
         }
-        for command in [Install, Tokens] {
+        for command in [Install, Mix, Tokens] {
             assert!(!plan_command(command).narrates, "{command:?}");
         }
         assert!(!plan_command(Install).checks_version);
-        for command in [Check, Build, Tokens, Preview, Export, Timeline] {
+        for command in [Check, Build, Mix, Tokens, Preview, Export, Timeline] {
             assert!(plan_command(command).checks_version, "{command:?}");
         }
         assert!(plan_command(Build).checks_videos);

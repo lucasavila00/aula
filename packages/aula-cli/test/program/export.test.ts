@@ -206,7 +206,7 @@ test("--host-url reads the speech and keeps the chapters", { tags: ["program"], 
 
   expect((await made.run(["build", at("site"), "--json-metadata", at("aula-build.json")])).code).toBe(0);
   const built: BuildBuilt = JSON.parse(await fs.readFile(at("aula-build.json"), "utf8"));
-  await fs.writeFile(at("missing.json"), JSON.stringify(await siteSpeech("aula/george", built)));
+  await fs.writeFile(at("missing.json"), JSON.stringify(await siteSpeech(built)));
   const narrated = await made.run(["narrate", at("missing.json"), at("aula-speech"), "--narrator-url", server.url]);
   expect(narrated.code).toBe(0);
   // A voice of aula asks nothing of the narrator.

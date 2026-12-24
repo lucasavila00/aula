@@ -15,7 +15,8 @@ uses the types of this crate, and its program writes them as TypeScript for the 
 | `BuildMetadata`, with its `Snapshot` | `aula build --json-metadata` | The host |
 | `VideoScript`, in the bundle of a video | `aula build` | The player |
 | `MissingSpeech` | The host | `aula narrate` |
-| `VideoTimes`, with the speech of a video | The host, or `aula build --prebuilt` | The player |
+| `SiteMix`, with the final sounds and the `VideoTimes` | `aula mix` | The host |
+| `VideoTimes`, next to the final sounds of a video | `aula mix`, or `aula build --prebuilt` | The player, the host |
 | `HostData` | The host | The player |
 | `LiteStart` | The host | The lite player |
 | `PlayerMessage` | The player in a frame | The page of the host |

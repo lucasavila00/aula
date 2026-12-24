@@ -14,6 +14,12 @@ export const HOSTED_SITE = here("site/hosted");
 /** The metadata of `HOSTED_SITE`: the text of each sentence of its videos. */
 export const HOSTED_METADATA = here("site/hosted.json");
 
+/** The speech of `HOSTED_SITE`, as `aula narrate` writes it (hosted-speech.ts). */
+export const HOSTED_SPEECH = here("site/hosted-speech");
+
+/** The final sounds and the times of the videos of `HOSTED_SITE`: `aula mix`. */
+export const HOSTED_MIX = here("site/hosted-mix");
+
 /** The fixture videos, as fixtures/index.ts lists them: `aula build` in fixtures. */
 export const FIXTURES_SITE = here("site/fixtures");
 
@@ -34,7 +40,7 @@ export const BASE_PATH = "/videos/";
  * in packages/aula-cli/test/fixtures/offline-site (#958). */
 export const OFFLINE_SITE = here("site/offline");
 
-/** The project of `OFFLINE_SITE` with its speech in the site: `aula build --copy-cdn --prebuilt`
+/** The project of `OFFLINE_SITE` with its final sounds in the site: `aula build --copy-cdn --prebuilt`
  * (prebuilt.spec.ts). */
 export const PREBUILT_SITE = here("site/prebuilt");
 

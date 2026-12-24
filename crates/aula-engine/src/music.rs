@@ -1,14 +1,16 @@
 //! The `music` interface: the music bed (crates/aula-stage/src/music.rs) as a resource. This file
 //! only converts types; the engine has all the logic.
 
+use aula_contract::VideoTimes;
 use aula_stage::mix::{self, ChapterMix, Part, Sound};
 use aula_stage::music::{Bed, Chapter, Mix, Stem};
+use aula_stage::saved::{self, SavedSound};
 use aula_stage::timeline::{CuePlace, sounds};
 
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::exports::aula::engine::music::{
     BedMix, BedPick, ChapterMix as ChapterMixHandle, DrawnTimeline, Guest, GuestChapterMix,
-    GuestMusicBed, MixPart, MusicBed,
+    GuestMusicBed, GuestSavedSound, MixPart, MixedFile, MusicBed, SavedSound as SavedSoundHandle,
 };
 use crate::bindings::exports::aula::engine::site::PinnedFile;
 use crate::{Component, run};
@@ -19,6 +21,9 @@ pub(crate) struct MusicBedRes(Bed);
 /// The mixer of one chapter, and the place of the speech of each cue.
 pub(crate) struct ChapterMixRes(ChapterMix, Vec<CuePlace>);
 
+/// The final sound of a chapter in a file, for a player.
+pub(crate) struct SavedSoundRes(SavedSound);
+
 fn fail(message: String) -> Diagnostic {
     crate::convert::err_code(message, None, "music-error")
 }
@@ -26,6 +31,7 @@ fn fail(message: String) -> Diagnostic {
 impl Guest for Component {
     type MusicBed = MusicBedRes;
     type ChapterMix = ChapterMixRes;
+    type SavedSound = SavedSoundRes;
 
     fn pick_bed(track_id: String, seed: String) -> Result<BedPick, Diagnostic> {
         let track = aula_site::stems::track(&track_id)
@@ -62,11 +68,29 @@ impl Guest for Component {
         aula_media::float_wav(&samples, rate)
     }
 
+    fn sound_file(samples: Vec<f32>) -> MixedFile {
+        mixed_file(saved::bytes(&samples))
+    }
+
+    fn times_file(times: String) -> Result<MixedFile, Diagnostic> {
+        run(|| {
+            let wrong = |error: serde_json::Error| {
+                fail(format!("the times of the video are not of the contract: {error}"))
+            };
+            let times: VideoTimes = serde_json::from_str(&times).map_err(wrong)?;
+            Ok(mixed_file(serde_json::to_vec(&times).map_err(wrong)?))
+        })
+    }
+
     fn join(parts: Vec<MixPart>) -> Vec<f32> {
         let parts: Vec<Part> =
             parts.iter().map(|p| Part { samples: &p.samples, length: p.length }).collect();
         mix::join(&parts)
     }
+}
+
+fn mixed_file(bytes: Vec<u8>) -> MixedFile {
+    MixedFile { name: aula_contract::file_name(&bytes), bytes }
 }
 
 /// The engine's timeline of a chapter.
@@ -119,6 +143,27 @@ impl GuestChapterMix for ChapterMixRes {
 
     fn start(&self, speeches: Vec<Option<Vec<f32>>>, speed: f64) -> Result<(), Diagnostic> {
         started(self, &speeches, speed)
+    }
+
+    fn step(&self, seconds: f64) -> Result<bool, Diagnostic> {
+        run(|| self.0.step(seconds).map_err(fail))
+    }
+
+    fn finish(&self) -> Result<Vec<f32>, Diagnostic> {
+        run(|| self.0.finish().map_err(fail))
+    }
+}
+
+impl GuestSavedSound for SavedSoundRes {
+    fn of(bytes: Vec<u8>, rate: u32) -> Result<SavedSoundHandle, Diagnostic> {
+        run(|| {
+            let sound = SavedSound::new(&bytes, rate).map_err(fail)?;
+            Ok(SavedSoundHandle::new(SavedSoundRes(sound)))
+        })
+    }
+
+    fn start(&self, speed: f64) -> Result<(), Diagnostic> {
+        run(|| self.0.start(speed).map_err(fail))
     }
 
     fn step(&self, seconds: f64) -> Result<bool, Diagnostic> {

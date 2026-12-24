@@ -104,6 +104,35 @@ export interface LoadedBed {
   mixer(timeline: DrawnTimeline, speeches: Speeches, index: number, count: number, rate: number): ChapterMixer;
 }
 
+/** A sound of the engine that is made in steps: `start` takes the speed of the player, each `step` makes up to
+ * `seconds` seconds more and gives true when the sound is done, and `finish` gives it. A new `start` drops a sound that is
+ * not finished. */
+export interface SoundSteps extends Disposable {
+  start(speed: number): void;
+  step(seconds: number): boolean;
+  finish(): Float32Array<ArrayBuffer>;
+}
+
+/** The final sound of a chapter in the file `bytes` (`aula mix`), at `rate` samples per second. It has no mixer: a speed
+ * changes the speech and the music together, with the same pitch. */
+export function savedSound(
+  capabilities: Capabilities<RunStorageCapability>,
+  bytes: Uint8Array,
+  rate: number,
+): SoundSteps {
+  const sound = getEngine(capabilities).music.SavedSound.of(bytes, rate);
+  return {
+    start: (speed) => {
+      sound.start(speed);
+    },
+    step: (seconds) => sound.step(seconds),
+    finish: () => new Float32Array(sound.finish()),
+    [Symbol.dispose]: () => {
+      sound[Symbol.dispose]();
+    },
+  };
+}
+
 /** The mixer of one chapter, in the engine: it keeps the music of the chapter.
  * `[Symbol.dispose]` frees the music in the engine (`using`): the mixer does not mix after this. */
 export interface ChapterMixer extends Disposable {

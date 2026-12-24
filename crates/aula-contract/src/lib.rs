@@ -11,7 +11,8 @@
 //! | `BuildMetadata`, with its `Snapshot` | `aula build --json-metadata` | The host |
 //! | `VideoScript`, in the bundle of a video | `aula build` | The player |
 //! | `MissingSpeech` | The host | `aula narrate` |
-//! | `VideoTimes`, with the speech of a video | The host, or `aula build --prebuilt` | The player |
+//! | `SiteMix`, with the final sounds and the `VideoTimes` | `aula mix` | The host |
+//! | `VideoTimes`, next to the final sounds of a video | `aula mix`, or `aula build --prebuilt` | The player, the host |
 //! | `HostData` | The host | The player |
 //! | `LiteStart` | The host | The lite player |
 //! | `PlayerMessage` | The player in a frame | The page of the host |
@@ -44,9 +45,19 @@ pub const CONTRACT: u64 = 1;
 pub const HOST_FILE: &str = "aula-host.json";
 /// The folder of the player in a site. A path in it is of the player, and no path of a video is in it.
 pub const PLAYER_FOLDER: &str = "aula-npm/";
-/// The folder of the speech in a site. A file is the speech of a sentence, with the name [`speech_hash`], or the
-/// times of a video by a voice, with the name [`VideoTimes::file`].
+/// The folder of the speech in a store: in a host, and in the cache of the CLI. A file is the speech of a sentence,
+/// with the name [`speech_hash`]. No page reads it.
 pub const SPEECH_FOLDER: &str = "aula-speech/";
+/// The folder of what `aula mix` makes, in a site and in a host. The name of a file is the SHA-256 of its bytes, in
+/// lowercase hex ([`file_name`]). A file is one of these:
+///
+/// - The final sound of a chapter: the speech and the music, mono, 24,000 samples a second, as signed 16-bit PCM,
+///   little-endian, with no header. When the music goes on in the next chapter, the sound is 2 seconds longer than
+///   the chapter.
+/// - The times of a video by a voice ([`VideoTimes`]).
+pub const MIX_FOLDER: &str = "aula-mix/";
+/// The file of the [`SiteMix`], in the folder that `aula mix` writes. Each other file there is one of [`MIX_FOLDER`].
+pub const MIX_FILE: &str = "mix.json";
 /// The first bytes of the stored speech of a sentence. After them:
 ///
 /// 1. The length of the clock in bytes: 4 bytes, little-endian.
@@ -117,36 +128,155 @@ pub enum CueKind {
     Paragraph,
 }
 
-/// The times of the speech of a video by one voice, from the files of the speech. The player knows from them the
-/// length of the video and the name of each speech before it loads a speech.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct VideoTimes {
-    /// Each sentence of the video, in order: those of the cues of its [`VideoScript`].
-    pub sentences: Vec<SentenceTimes>,
+/// The name of a file in [`MIX_FOLDER`]: the SHA-256 of `bytes`, in lowercase hex.
+pub fn file_name(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
 }
 
-/// The times of the speech of one sentence. There are 24,000 samples in a second.
+/// What `aula mix` made: the file [`MIX_FILE`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SiteMix {
+    /// For each video, by its id: the name of the file of the times ([`VideoTimes`]) of each of its prebuilt voices,
+    /// by its id.
+    pub videos: BTreeMap<String, BTreeMap<String, String>>,
+}
+
+/// The times of a video by one voice, and the names of its final sounds. The player has the exact length of the video
+/// from them before it loads a sound.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct VideoTimes {
+    /// Each chapter of the video, in order. The first one is the title card.
+    pub chapters: Vec<ChapterTimes>,
+}
+
+/// The final sound of a chapter by one voice, and its times. There are 24,000 samples in a second.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct ChapterTimes {
+    /// The name of the file of the sound in [`MIX_FOLDER`].
+    pub sound: String,
+    /// The clock of the speech of each sentence, in order: those of the cues of the [`VideoScript`]. The player draws
+    /// the chapter on them.
+    pub sentences: Vec<SentenceTimes>,
+    /// The timeline of the drawn chapter: its sound is on it.
+    pub timeline: ChapterTimeline,
+}
+
+/// The clock of the speech of one sentence.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SentenceTimes {
-    /// The name of the speech ([`speech_hash`]).
-    pub speech: String,
     /// The number of its samples.
     pub samples: u32,
     /// The sample where each word starts.
     pub words: Vec<u32>,
 }
 
-impl VideoTimes {
-    /// The name of the file of these times in [`SPEECH_FOLDER`], and its text. The name is the SHA-256 of the text,
-    /// in lowercase hex.
-    ///
-    /// # Panics
-    ///
-    /// Never: the times are always JSON.
-    pub fn file(&self) -> (String, String) {
-        let text = serde_json::to_string(self).expect("the times are JSON");
-        (format!("{:x}", Sha256::digest(&text)), text)
-    }
+/// The timeline of a drawn chapter. A place is a sample from the start of the chapter.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct ChapterTimeline {
+    /// The length of the chapter in samples: the narration and each wait for the picture.
+    pub samples: u32,
+    /// The number of the frames of its picture.
+    pub frames: u32,
+    /// The narration on the clock of the picture.
+    pub narration: ChapterNarration,
+    /// The place of the speech of each cue.
+    pub cues: Vec<CuePlace>,
+    /// The clips that play in it.
+    pub clips: Vec<ChapterClip>,
+}
+
+/// The narration of a drawn chapter.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ChapterNarration {
+    /// The sample where it ends, after the pause of the last cue.
+    pub end_frame: u32,
+    /// Its cues.
+    pub cues: Vec<NarrationCue>,
+}
+
+/// A cue of a [`ChapterNarration`]. A `frame` of it is a sample.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct NarrationCue {
+    /// Its text.
+    pub text: String,
+    /// Where it starts, with the silence before its speech.
+    pub start_frame: u32,
+    /// Where its speech starts.
+    pub speech_start_frame: u32,
+    /// Where its speech ends.
+    pub end_frame: u32,
+    /// Its words.
+    pub words: Vec<NarrationWord>,
+    /// The number of its words that the voice speaks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub spoken: Option<u32>,
+    /// Its sentences.
+    pub sentences: Vec<NarrationSentence>,
+}
+
+/// A word of a [`NarrationCue`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct NarrationWord {
+    /// Its text.
+    pub text: String,
+    /// The sample where it starts.
+    pub start_frame: u32,
+}
+
+/// A sentence of a [`NarrationCue`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct NarrationSentence {
+    /// The number of its first word in the cue.
+    pub word: u32,
+    /// The sample where it starts.
+    pub start_frame: u32,
+}
+
+/// The place of the speech of a cue.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CuePlace {
+    /// The sample where it starts.
+    pub at: u32,
+    /// The number of its samples, with the waits in it.
+    pub samples: u32,
+}
+
+/// A clip of an `embed` in a chapter.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct ChapterClip {
+    /// The path of its file.
+    pub path: String,
+    /// The path of the picture of a sound.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub image: Option<String>,
+    /// What it is.
+    pub kind: ClipKind,
+    /// The sample where it starts.
+    pub at: u32,
+    /// The number of samples that it covers.
+    pub samples: u32,
+    /// The frame where it starts.
+    pub frame: u32,
+    /// The number of frames that it covers.
+    pub frames: u32,
+    /// The seconds that it covers.
+    pub seconds: f64,
+}
+
+/// What a clip is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum ClipKind {
+    /// A video.
+    Video,
+    /// A sound.
+    Sound,
 }
 
 /// The metadata file of `aula build --json-metadata`.
@@ -331,11 +461,6 @@ pub struct BuildCue {
     pub video: String,
     /// The number of its chapter. The title card is 0. The first cue of a chapter is its heading.
     pub chapter_number: u32,
-    /// Its predicted length, with the default voice of the language. The times of the snapshot have this length.
-    pub seconds: f64,
-    /// The seconds of silence that a player puts between two of its sentences: the pause of the theme, less the
-    /// margins of the speech.
-    pub gap: f64,
     /// Its sentences, in order.
     pub sentences: Vec<SpokenSentence>,
 }
@@ -428,55 +553,6 @@ pub fn site_speech<'a>(
         }
     }
     Ok(speech)
-}
-
-/// The times of the speech of a site: for each video, by its id, the times of each of its prebuilt voices, by its id.
-/// `clock` gives the clock of the speech of a name. The other arguments are those of [`site_speech`].
-///
-/// # Errors
-///
-/// Those of [`site_speech`], and those of `clock`.
-pub fn site_times<'a>(
-    language: SpeechLanguage,
-    cache_numbers: &BTreeMap<String, u32>,
-    prebuilt_voices: &BTreeMap<&str, &[String]>,
-    cues: impl IntoIterator<Item = (&'a str, &'a [SpokenSentence])>,
-    mut clock: impl FnMut(&str) -> Result<SpeechClock, String>,
-) -> Result<BTreeMap<String, BTreeMap<String, VideoTimes>>, String> {
-    let mut times: BTreeMap<String, BTreeMap<String, VideoTimes>> = BTreeMap::new();
-    for (video, sentences) in cues {
-        let voices = prebuilt_voices.get(video).ok_or_else(|| format!("invalid cue of {video}"))?;
-        let video = times.entry(video.to_owned()).or_default();
-        for voice in *voices {
-            let own =
-                video.entry(voice.clone()).or_insert_with(|| VideoTimes { sentences: Vec::new() });
-            for sentence in sentences {
-                let speech = MissingSpeech::of(language, cache_numbers, voice, sentence)
-                    .ok_or_else(|| format!("the build has no cache number of {voice}"))?
-                    .hash;
-                let SpeechClock { samples, words } = clock(&speech)?;
-                own.sentences.push(SentenceTimes { speech, samples, words });
-            }
-        }
-    }
-    Ok(times)
-}
-
-impl BuildBuilt {
-    /// The times of the speech of the site ([`site_times`]).
-    ///
-    /// # Errors
-    ///
-    /// Those of [`site_times`].
-    pub fn times(
-        &self,
-        clock: impl FnMut(&str) -> Result<SpeechClock, String>,
-    ) -> Result<BTreeMap<String, BTreeMap<String, VideoTimes>>, String> {
-        let voices =
-            self.videos.iter().map(|video| (&*video.id, &*video.prebuilt_voices)).collect();
-        let cues = self.cues.iter().map(|cue| (&*cue.video, &*cue.sentences));
-        site_times(self.language, &self.cache_numbers, &voices, cues, clock)
-    }
 }
 
 /// The language of speech.
@@ -619,8 +695,8 @@ pub struct PrebuiltVideo {
     pub narrator: String,
     /// The ids of the prebuilt voices: the player offers only these.
     pub prebuilt_voices: Vec<String>,
-    /// The name of the file of the times ([`VideoTimes`]) of each of these voices, by its id. The file is in the
-    /// folder of the speech.
+    /// The name of the file of the times ([`VideoTimes`]) of each of these voices, by its id. The file is in
+    /// `mixFolder`.
     pub times: BTreeMap<String, String>,
 }
 
@@ -643,8 +719,9 @@ pub struct HostData {
 pub struct PrebuiltSite {
     /// The voices of each video, by its id.
     pub videos: BTreeMap<String, PrebuiltVideo>,
-    /// The base URL of the speech: the name of a speech or of a file of times comes after it. It ends with `/`.
-    pub speech_folder: String,
+    /// The base URL of the final sounds and of the times ([`MIX_FOLDER`]): the name of a file comes after it. It ends
+    /// with `/`.
+    pub mix_folder: String,
 }
 
 /// The start data of a lite player: the element `aula-lite` of its page.
@@ -681,12 +758,10 @@ pub enum PlayerMessage {
         /// The sentence of the position, as in `AulaComment`.
         at: Sentence,
     },
-    /// The player has this voice now. It sends this when a video opens, and when the person changes the voice or the
-    /// pauses.
+    /// The player has this voice now. It sends this when a video opens, and when the person changes the voice.
     AulaNarrator {
-        /// The id of a prebuilt voice. `null`: the host does not know the times of what the person hears, because the
-        /// person changed the pauses.
-        narrator: Option<String>,
+        /// The id of a prebuilt voice.
+        narrator: String,
     },
 }
 

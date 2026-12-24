@@ -34,6 +34,7 @@ pub mod music;
 pub mod narration;
 pub mod pace;
 pub mod resample;
+pub mod saved;
 pub mod stretch;
 pub mod text;
 pub mod timeline;

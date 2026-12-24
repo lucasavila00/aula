@@ -10,7 +10,7 @@ import type { Sentence, SentenceSpeech } from "aula-engine";
  * knows the progress of the weight file's download). */
 export type NarratorProgress = { kind: "start" } | { kind: "ready" };
 
-/** Build to page: speak `sentence` with `voice`, read the speech of the prebuilt voice `voice` with the name
+/** Build to page: speak `sentence` with `voice`, read the final sound of the prebuilt voice `voice` with the name
  * `hash`, or read the times of the prebuilt voice `voice` for the video `video`. */
 export type NarratorRequest = { id: number; voice: string } & (
   | { kind: "speak"; sentence: Sentence; language: NarrationLanguage }

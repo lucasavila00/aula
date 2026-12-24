@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use aula_cloud_build::{Failure, State, Step, client, download, narrate};
+use aula_cloud_build::{Failure, State, Step, client, download, mix, narrate};
 use serde_json::json;
 use support::{Server, Shared, assets, by_hand, serve, tarball, version, video, write};
 use tempfile::TempDir;
@@ -73,6 +73,22 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let sentences = ["A square.", "The first video.", "Vello draws a square."];
     let expected = sentences.map(|text| format!("POST /speech?voice=phonon%2Fzoey {text}"));
     assert_eq!(requests, expected);
+
+    // The final sounds: a title card and a chapter by each of the two voices, and the times of each voice.
+    server.shared.requests.lock().unwrap().clear();
+    let mixed = mix(&server.install, &site, move |name| fs::File::open(audio.join(name))).await;
+    let step = mixed.steps[0].step;
+    let mixed = mixed.result.unwrap();
+    assert_eq!((step, mixed.files.len()), (Step::AulaMix, 6));
+    for (name, times) in mixed.times["one"].values() {
+        assert!(mixed.files.contains(name));
+        for chapter in &times.chapters {
+            let sound = fs::metadata(mixed.folder.join(&chapter.sound)).unwrap().len();
+            assert_eq!(sound, 2 * u64::from(chapter.timeline.samples));
+        }
+    }
+    let requests = server.shared.requests.lock().unwrap().clone();
+    assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
 
     // A new cache number of a voice gives new names to the speech of that voice only.
     *site.metadata.cache_numbers.get_mut("phonon/zoey").unwrap() += 1;

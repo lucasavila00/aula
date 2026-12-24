@@ -34,6 +34,8 @@ export const SPANISH_CATALOG: UiCatalog = {
     speakChapter: "Preparando el habla del capítulo {chapter}…{count}",
     drawTitleCard: "Dibujando la portada…",
     drawChapter: "Dibujando el capítulo {chapter}…",
+    soundTitleCard: "Preparando el sonido de la portada…",
+    soundChapter: "Preparando el sonido del capítulo {chapter}…",
     narration: "Preparando la narración…{count}",
     cue: { one: " fragmento", other: " fragmentos" },
     sentences: " oraciones",

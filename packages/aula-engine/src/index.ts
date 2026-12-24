@@ -149,7 +149,6 @@ export type {
   SentenceSpeech,
   SentenceTime,
   SpeechClock,
-  TimesFile,
   TokenBatch,
   WordPhonemes,
 } from "./generated/interfaces/aula-engine-tts.js";
