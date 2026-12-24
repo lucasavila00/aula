@@ -23,6 +23,9 @@ import type {
 } from "../../aula-cloud-client/src/generated/contract.ts";
 import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
 import { clockOf } from "../../aula-cloud-client/src/clock.ts";
+import { controlledNarrator } from "../controlled-narrator.ts";
+import { press } from "../controls.ts";
+import { fakeNarrator } from "../narrator-swap.ts";
 import { playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 import { PAGES_SITE } from "../sites.ts";
@@ -558,6 +561,76 @@ test("a link to a sentence of a video: each visit loads the player one time, and
   await shows("");
   expect([documents(), players()]).toEqual([4, 6]);
   expect(app.visits).toHaveLength(3);
+});
+
+test("a jump to a comment before the narration is there stays at its sentence when the narration comes", async ({
+  page,
+}) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  let appUrl = "";
+  await using media = await mediaServer(
+    () => appUrl,
+    () => true,
+  );
+  // The sentences of the second chapter of the video. The comment is on the last one.
+  const chapter = "a-steady-pace";
+  const last = { chapter, number: 4 };
+  const props: VideoProps = {
+    ...videoTypical,
+    sentences: Array.from({ length: last.number }, (_, index) => ({
+      chapter,
+      chapterNumber: 2,
+      title: "A steady pace",
+      number: index + 1,
+      starts: { "phonon/zoey": 60 },
+      text: `Sentence ${String(index + 1)} of the chapter.`,
+    })),
+    comments: [
+      {
+        id: "a4c81f37-6b1d-4e8a-a3f7-2c90d5e41b86",
+        video: VIDEO,
+        chapter,
+        sentence: "Sentence 4 of the chapter.",
+        text: "Say it slowly.",
+        person: "ben@example.com",
+        platform: "web",
+        time: "2026-12-18T09:20:00.000Z",
+        place: { ...last, seconds: null },
+        fixed: false,
+      },
+    ],
+  };
+  await using server = await appServer(
+    app,
+    { [VIDEO_PAGE]: { component: "Video", props: videoProps(media.url, props) } },
+    () => true,
+  );
+  appUrl = server.url;
+  // The narrator waits, then speaks more slowly than the estimate.
+  const narration = Promise.withResolvers<undefined>();
+  await page.exposeFunction("narrate", async (words: string[]) => {
+    await narration.promise;
+    const word = 24_000;
+    return { words: words.map((_, index) => index * word), samples: Math.max(1, words.length) * word };
+  });
+  await fakeNarrator(page, controlledNarrator, 0);
+  await page.goto(new URL(VIDEO_PAGE, server.url).href);
+  const player = page.frameLocator("main iframe");
+  const main = player.locator("main");
+  const seek = player.getByRole("slider", { name: "Seek" });
+  const position = () => seek.inputValue().then(Number);
+  // The title card and the three chapters, on the estimate.
+  await expect(player.locator(".chapters li")).toHaveCount(4);
+  // The time is that of the voice that the player sent.
+  await page.getByRole("button", { name: "Go to 1:00" }).click();
+  await expect.poll(position).toBeGreaterThan(0);
+  const estimate = await position();
+  narration.resolve(undefined);
+  await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  await expect(main).toHaveAttribute("data-playback", "paused");
+  expect(await position()).toBeGreaterThan(estimate);
+  await press(player.getByRole("button", { name: "Comment", exact: true }), player);
+  await expect(page.getByRole("dialog", { name: "New comment" })).toContainText("Sentence 4 of the chapter.");
 });
 
 /** The answer to a post: the page, with an error for an empty text. */
