@@ -18,6 +18,7 @@ import type {
   PictureFact,
   RegionFact,
   RepositoryFacts,
+  SceneWeight,
   StageFacts,
   TextFact,
   TimedMove,
@@ -113,6 +114,9 @@ export interface TimedChapter extends ChapterFacts {
    * of its speech, whether the narrator gave the time of each word, and the second at which each
    * say starts from the start of its cue, and last the end of the speech. */
   timed: readonly TimedParagraph[];
+  /** The size of the scene after gzip, and what each line of the chapter puts in it, the largest
+   * first (undefined when no frame is drawn). */
+  scene: SceneWeight | undefined | null;
 }
 
 /** A video of a checked folder: its id, the line of its `AulaVideo`, and its music (undefined with

@@ -10,9 +10,9 @@ use serde_json::{Value as Json, json};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
-    AnimationBorrow, ClipFile, GuestChapter, GuestProjectLexicon, LexiconEntry, MobjectBorrow,
-    Narration, ProjectLexiconBorrow, SayPart, SceneFile, ScenePicture, StageFacts, TimedMove,
-    TimedParagraph,
+    AnimationBorrow, ClipFile, GuestChapter, GuestProjectLexicon, LexiconEntry, LineWeight,
+    MobjectBorrow, Narration, ProjectLexiconBorrow, SayPart, SceneFile, ScenePicture, SceneWeight,
+    StageFacts, TimedMove, TimedParagraph,
 };
 use crate::convert::{diagnostic, engine_kind, place, wit_stage, wit_text};
 use crate::lexicon::{FrontEnd, say_parts};
@@ -539,6 +539,30 @@ impl GuestChapter for ChapterRes {
             .map(|p| ScenePicture { name: p.name(), bytes: p.file.bytes.clone() })
             .collect();
         SceneFile { bytes, pictures }
+    }
+
+    fn scene_weight(&self) -> SceneWeight {
+        let bg = self.inner.borrow().background();
+        let weight = self.recording.borrow().weigh([bg.r, bg.g, bg.b]);
+        let over = weight.over().map(|(place, breach)| {
+            diagnostic(
+                &aula_diagnostic::Diagnostic::error(breach.message)
+                    .code(breach.code)
+                    .at_opt(place)
+                    .hint(breach.hint),
+            )
+        });
+        let lines = weight
+            .lines
+            .into_iter()
+            .map(|l| LineWeight {
+                place: crate::convert::location(&l.place),
+                bytes: l.bytes as u32,
+                cause: l.cause,
+                fix: l.fix.to_string(),
+            })
+            .collect();
+        SceneWeight { bytes: weight.bytes as u32, lines, over }
     }
 
     fn trace(&self) -> String {

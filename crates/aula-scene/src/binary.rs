@@ -363,6 +363,37 @@ fn segment(w: &mut Writer, s: &Segment) {
     }
 }
 
+/// Appends the segments, the data and the keys of `layer` to `out`, with no outline and no index.
+pub(crate) fn layer_bytes(layer: &Layer, out: &mut Vec<u8>) {
+    let mut w = Writer::default();
+    content(&mut w, &layer.content);
+    out.extend(&w.segments);
+    out.extend(&w.keys);
+    out.extend(w.words.iter().flat_map(|x| x.to_le_bytes()));
+}
+
+/// Writes the segments of a layer; its flags, and its cap and join or its picture.
+fn content(w: &mut Writer, content: &Content) -> (u32, u32) {
+    match content {
+        Content::Shape(s) => {
+            for seg in &s.segments {
+                segment(w, seg);
+            }
+            (0, u32::from(s.cap) | u32::from(s.join) << 8)
+        }
+        Content::Picture(p) => {
+            let mut tracks = [[0u32; 2]; TRACKS];
+            tracks[slot::POSITION] = w.track(&p.position, floats);
+            tracks[slot::SCALE] = w.track(&p.scale, floats);
+            tracks[slot::ROTATION] = w.track(&p.rotation, float);
+            tracks[slot::OPACITY] = w.track(&p.opacity, float);
+            let at = w.raw(0, tracks);
+            w.segment(f64::NEG_INFINITY, kind::RAW, at, None);
+            (PICTURE, p.picture)
+        }
+    }
+}
+
 /// The buffer of a scene with `head`, `camera`, the layers (each with its chrome and notice
 /// flags), the `pools` and the `pictures` ([the module](self)).
 pub(crate) fn bytes_of<'a>(
@@ -385,24 +416,7 @@ pub(crate) fn bytes_of<'a>(
     let mut in_node: Vec<Vec<u32>> = vec![Vec::new(); 2 * leaves];
     for (layer, chrome, notice) in all {
         let first = w.segment_count;
-        let (flags, extra) = match &layer.content {
-            Content::Shape(s) => {
-                for seg in &s.segments {
-                    segment(&mut w, seg);
-                }
-                (0, u32::from(s.cap) | u32::from(s.join) << 8)
-            }
-            Content::Picture(p) => {
-                let mut tracks = [[0u32; 2]; TRACKS];
-                tracks[slot::POSITION] = w.track(&p.position, floats);
-                tracks[slot::SCALE] = w.track(&p.scale, floats);
-                tracks[slot::ROTATION] = w.track(&p.rotation, float);
-                tracks[slot::OPACITY] = w.track(&p.opacity, float);
-                let at = w.raw(0, tracks);
-                w.segment(f64::NEG_INFINITY, kind::RAW, at, None);
-                (PICTURE, p.picture)
-            }
-        };
+        let (flags, extra) = content(&mut w, &layer.content);
         let flags = flags | if chrome { CHROME } else { 0 } | if notice { NOTICE } else { 0 };
         for x in [layer.start, layer.stop, flags, extra, first, w.segment_count - first] {
             layers.extend(x.to_le_bytes());

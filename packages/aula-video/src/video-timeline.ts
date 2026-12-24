@@ -1,8 +1,8 @@
 // The one model of a video: its chapters, their items, the findings on each item, the notes
 // and the pace. `aula check` and `aula timeline` read it (`aula preview` times its cues on the
 // same clock). It runs the order pass and times the chapters at the same time (`checkTimed`);
-// with no error, it runs each one time with `lint: true` (no frames; a snapshot needs them): the seconds of the items, the
-// pace and the timing warnings come from that run. All three commands time the cues only with the
+// with no error, it records each one time: the seconds of the items, the pace, the timing warnings and the size
+// of the scenes come from that run. All three commands time the cues only with the
 // predicted clock (`predictedClock`): aula-voice's duration predictor alone, whatever the voice of
 // the run. No sound is made and no other voice runs. The engine joins what the runs give
 // (`video-check`) and writes its texts.
@@ -78,7 +78,7 @@ export interface SnapshotCheck {
   snapshot: SnapshotVideoData | null | undefined;
 }
 
-/** One chapter run on the predicted clock: with no frames, but for a snapshot. */
+/** One chapter run on the predicted clock. */
 interface ClockRun {
   /** The timeline of the run, or undefined when the run failed. */
   timeline: DrawnTimeline | undefined | null;
@@ -159,8 +159,6 @@ function clockRuns(
     const run = renderChapter(project, index, {
       host: snapshot ? recordingHost(host, media) : host,
       narration: narrationAt(narrations, index),
-      // The scene of a run with no frames has no object of the chapter: a snapshot needs them.
-      lint: !snapshot,
       voice,
     });
     const value = run.ok ? run.value : undefined;

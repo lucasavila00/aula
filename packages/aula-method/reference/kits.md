@@ -93,6 +93,7 @@ The rules of the method, their default severity, their options and their values 
 | `long-paragraph` | `warn` | `maxWords = 45` | `pt-BR`: `maxWords = 40`; `es-419`: `maxWords = 40` | A paragraph that the narrator counted speaks more than the maximum words with no pause. |
 | `held-picture-speech` | `warn` | `seconds = 14` | — | One picture holds over two or more spoken lines for more than the given seconds of speech. |
 | `fast-chapter` | `warn` | `maxWordsAMinute = 185` | `pt-BR`: `maxWordsAMinute = 165`; `es-419`: `maxWordsAMinute = 165` | A chapter speaks more words a minute than the maximum over its length on the narrator's clock. |
+| `heavy-object` | `warn` | `maxBytes = 250000` | — | The objects that one line shows take more bytes of the scene, after gzip, than the maximum. |
 | `music-same-seed` | `warn` | — | — | Two videos of the series have the same music seed. |
 | `music-same-bed` | `warn` | — | — | Two videos of the series with different seeds get the same music bed. |
 | `file-names` | `warn` | `names = {"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}":"kebab-case"}` | — | The name of a file does not have the style of its pattern. |

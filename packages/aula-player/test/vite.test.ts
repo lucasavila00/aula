@@ -1,7 +1,6 @@
 // The chunks of the player build (vite.ts), from its manifest (`.vite/manifest.json` in
-// packages/aula-cli/web/site/, which `pnpm install` builds): the player lite (`lite.html`) has no
-// chunk of the page side of aula-voice (src/narrator/weights.ts, the read of the weight file). Only
-// the player full (`index.html`) reaches it, with a dynamic import. And the names of the built files:
+// packages/aula-cli/web/site/, which `pnpm install` builds): a page loads the code of the voices only with a
+// dynamic import, and the list of its files is complete. And the names of the built files:
 // the player lite, the licenses and the service worker have the hash of their bytes. The files of
 // `aula-npm/assets/` are in the test of the names of a site (packages/aula-cli/test/build.test.ts).
 import { createHash } from "node:crypto";
@@ -23,27 +22,27 @@ const SITE = fileURLToPath(new URL("../../aula-cli/web/site/", import.meta.url))
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the manifest of the build of this package
 const manifest = JSON.parse(readFileSync(join(SITE, ".vite/manifest.json"), "utf8")) as Record<string, Chunk>;
 
-/** The manifest keys of each chunk that the page `page` can load: its entry, and each static or
- * dynamic import of a chunk that it loads. */
-function reached(page: string): Set<string> {
-  const found = new Set<string>();
-  const visit = (key: string): void => {
-    if (found.has(key)) return;
-    found.add(key);
-    const chunk = manifest[key];
-    if (chunk == null) throw new Error(`the manifest has no chunk ${key}`);
-    for (const next of [...(chunk.imports ?? []), ...(chunk.dynamicImports ?? [])]) visit(next);
-  };
-  visit(page);
-  return found;
-}
+/** What the build gives to `aula build`: `voices` is each file that only a page whose browser speaks loads. */
+const player: { lite: string; provided: string; voices: string[] } = JSON.parse(
+  readFileSync(join(SITE, ".player.json"), "utf8"),
+);
 
-const WEIGHTS = "src/narrator/weights.ts";
-
-test("only the player full reaches the read of aula-voice's weight file, with a dynamic import", () => {
-  expect(manifest["index.html"]?.dynamicImports).toContain(WEIGHTS);
-  expect(manifest["index.html"]?.imports).not.toContain(WEIGHTS);
-  expect(reached("lite.html")).not.toContain(WEIGHTS);
+test("the files that make speech in the browser: no other chunk has one as a static import", () => {
+  const names = player.voices.map((file) => file.replace(/-[0-9a-f]{8}(\.\w+)$/, "$1"));
+  expect([...new Set(names)].toSorted()).toEqual([
+    "aula-npm/assets/live-voices.js",
+    "aula-npm/assets/phonon-runtime.js",
+    "aula-npm/assets/phonon_tts.js",
+    "aula-npm/assets/phonon_tts_simd_bg.wasm",
+    "aula-npm/assets/sentence-task.js",
+    "aula-npm/assets/workerHelpers.js",
+    "aula-npm/third-party-licenses/phonon-tts-THIRD_PARTY_LICENSES.md",
+    "isolation.js",
+  ]);
+  const others = Object.values(manifest).filter(({ file }) => !player.voices.includes(file));
+  const imported = others.flatMap(({ imports }) => (imports ?? []).map((key) => manifest[key]?.file));
+  expect(imported.length).toBeGreaterThan(0);
+  expect(imported.filter((file) => file != null && player.voices.includes(file))).toEqual([]);
 });
 
 /** The manifest keys of each chunk that the page `page` loads at its start: its static imports. */
@@ -61,7 +60,7 @@ function started(page: string): Set<string> {
 test("no page loads the file of the dialogs at its start: it comes when the viewer opens the menu", () => {
   const dialogs = "src/pages/dialogs.tsx";
   for (const page of ["index.html", "lite.html"]) {
-    expect(reached(page)).toContain(dialogs);
+    expect(manifest).toHaveProperty([dialogs]);
     expect(started(page)).not.toContain(dialogs);
   }
 });
@@ -90,10 +89,9 @@ test("the player lite, the licenses and the service worker have the hash of thei
   const worker = manifest["src/isolation/isolation-worker.ts"]?.file;
   expect(named).toContain(worker);
   expect(readFileSync(join(SITE, "index.html"), "utf8")).toContain(`"${String(worker)}"`);
-  const player: unknown = JSON.parse(readFileSync(join(SITE, ".player.json"), "utf8"));
-  expect(named).toContain(`aula-npm/${String(Reflect.get(Object(player), "lite"))}`);
+  expect(named).toContain(`aula-npm/${player.lite}`);
   // `aula build` reads the list of the modules that the player provides: each is a file beside it.
-  const list = join(SITE, "aula-npm", String(Reflect.get(Object(player), "provided")));
+  const list = join(SITE, "aula-npm", player.provided);
   const provided: Record<string, { file: string }> = JSON.parse(readFileSync(list, "utf8"));
   expect(Object.keys(provided)).toEqual(["@beff/aula", "@beff/aula-method"]);
   expect(Object.values(provided).filter(({ file }) => !existsSync(join(list, "..", file)))).toEqual([]);

@@ -15,7 +15,7 @@ use percent_encoding::{AsciiSet, CONTROLS, percent_decode_str, utf8_percent_enco
 use tokio::io::AsyncReadExt as _;
 use tokio_util::io::ReaderStream;
 
-use crate::answer::{Failure, ISOLATION, text};
+use crate::answer::{Failure, SAME_ORIGIN, text};
 use crate::files::Files;
 use crate::grants::{self, Access};
 use crate::making::mix_file;
@@ -115,7 +115,7 @@ fn player(
     let Some(mut answer) = whole(&server.files, headers, &players::key(version, &path))? else {
         return Ok(text(StatusCode::NOT_FOUND, "not found"));
     };
-    put(&mut answer, ISOLATION);
+    put(&mut answer, [SAME_ORIGIN]);
     put(
         &mut answer,
         [
@@ -146,7 +146,6 @@ async fn site(
     if path == HOST_FILE {
         return host_data(server, id, signed).await;
     }
-    let same_origin = (OPEN[1].0.clone(), HeaderValue::from_static("same-origin"));
     let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, signed));
     if let Some(hash) = path.strip_prefix(MIX_FOLDER) {
         // The build made all sounds that its player asks for, in chunks.
@@ -161,7 +160,7 @@ async fn site(
             Ok(file)
         })?;
         let kind = HeaderValue::from_static("application/octet-stream");
-        put(&mut answer, [(header::CONTENT_TYPE, kind), same_origin]);
+        put(&mut answer, [(header::CONTENT_TYPE, kind), SAME_ORIGIN]);
         if answer.status() != StatusCode::RANGE_NOT_SATISFIABLE {
             put(&mut answer, [(header::CACHE_CONTROL, kept)]);
         }
@@ -173,11 +172,7 @@ async fn site(
     let Some(mut answer) = file(&server.files, headers, &site, id, &path)? else {
         return Ok(text(StatusCode::NOT_FOUND, "not found"));
     };
-    put(&mut answer, ISOLATION);
-    if path.ends_with(".html") {
-        // The page of a video plays in a frame of the web app.
-        put(&mut answer, [OPEN[1].clone()]);
-    }
+    put(&mut answer, [SAME_ORIGIN]);
     if answer.status() != StatusCode::RANGE_NOT_SATISFIABLE {
         put(&mut answer, [(header::CACHE_CONTROL, kept)]);
     }
@@ -202,7 +197,6 @@ async fn host_data(server: &Server, id: &str, signed: bool) -> Result<Response, 
     };
     let data = HostData {
         app: server.settings.app.url.clone(),
-        cdn: "/aula-cdn/".to_owned(),
         prebuilt: PrebuiltSite { videos: said.narrators, mix_folder: MIX_FOLDER.to_owned() },
         comment: signed,
     };
@@ -212,7 +206,7 @@ async fn host_data(server: &Server, id: &str, signed: bool) -> Result<Response, 
         [
             (header::CONTENT_TYPE, HeaderValue::from_static("application/json")),
             (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
-            (OPEN[1].0.clone(), HeaderValue::from_static("same-origin")),
+            SAME_ORIGIN,
         ],
     );
     Ok(answer)

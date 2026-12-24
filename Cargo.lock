@@ -457,6 +457,7 @@ version = "0.1.0"
 dependencies = [
  "aula-mobject",
  "aula-stage",
+ "flate2",
  "resvg",
  "sha2 0.10.9",
 ]

@@ -47,7 +47,7 @@ import { expectPlayingVoice, press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "../hosts.ts";
 import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
-import { manifestUrl, siteListOf } from "../site-names.ts";
+import { fixtureSiteList, manifestUrl } from "../site-names.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // aula-cloud end to end, as a company runs it (../cloud-setup.ts): the Docker image of the server, with the
@@ -100,7 +100,6 @@ const NAME = expect.stringMatching(/^[0-9a-f]{64}$/);
 /** The host data (`aula-host.json`) of each site of the install, on both routes. */
 const HOST_DATA = {
   app: APP,
-  cdn: "/aula-cdn/",
   prebuilt: {
     videos: expect.objectContaining({
       "two-columns": { narrator: VOICE.id, prebuiltVoices: [VOICE.id], times: { [VOICE.id]: NAME } },
@@ -323,16 +322,16 @@ function weightsOfFixtures(): { url: string; sha256: string; name: string } {
   const data: unknown = JSON.parse(
     /<script id="aula-page" type="application\/json">(.*?)<\/script>/.exec(html)?.[1] ?? "{}",
   );
-  const weights: unknown = Reflect.get(Object(data), "weights");
+  const weights: unknown = Reflect.get(Object(Reflect.get(Object(data), "live")), "weights");
   const field = (key: string) => String(Reflect.get(Object(weights), key));
   return { url: `${field("host")}${field("name")}`, sha256: field("sha256"), name: field("name") };
 }
 
-/** The path of each hosted file of the voice `id` of `list` on aula's host, as the fake host receives it. */
-function hostedPathsOfVoice(list: SiteList, id: string): string[] {
-  const voice = list.catalog.voices.find((one) => one.id === id);
-  if (voice == null) throw new Error(`the site list has no voice ${id}`);
-  return voice.files.map((file) => `${new URL(file.host).pathname}${file.name}`);
+/** The key of a CDN file of the voice `id`. */
+function keyOfVoice(id: string): string {
+  const file = fixtureSiteList().list.catalog.voices.find((one) => one.id === id)?.files[0];
+  if (file == null) throw new Error(`the catalog has no file of the voice ${id}`);
+  return keyOfHostedUrl(`${file.host}${file.name}`);
 }
 
 /** The aula version of the URL of `watch`'s lite page (`/aula-npm/<version>/lite-<hash>.html`). */
@@ -915,7 +914,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   const base = commits["maria/two-columns"] ?? "";
   let firstHosted: string[] = [];
   /** The site list of the first build. */
-  let firstList: SiteList;
   await step(
     "the first build gets each hosted file that its site names from aula's host one time, and stores one player",
     async () => {
@@ -933,13 +931,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       firstHosted = [...cloud.host.requests];
       expect(new Set(firstHosted).size, firstHosted.join("\n")).toBe(firstHosted.length);
       expect(firstHosted).toContain(new URL(hostedUrl).pathname);
-      const { page: videoPage, get } = await sitePage(preview("maria/two-columns", "two-columns"), session);
-      firstList = await siteListOf(videoPage, get);
-      expect(firstList.hosted.length).toBeGreaterThan(1);
-      for (const { key } of firstList.hosted) {
-        expect(firstHosted, key).toContain(`/${CDN_FOLDER}${key}`);
-        expect(await local.hasFile(`cdn/${key}`), key).toBe(true);
-      }
+      for (const path of firstHosted)
+        expect(await local.hasFile(`cdn/${path.slice(1 + CDN_FOLDER.length)}`), path).toBe(true);
       // The player of this aula is stored, from npm.
       expect(askedPlayer(VERSION)).toBe(1);
       expect(await local.hasFile(`npm/${VERSION}.json`)).toBe(true);
@@ -1000,10 +993,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     });
     await branch("warned", base, () => writeFile(join(work, "theme.ts"), warningTheme(1)));
     await branch("portuguese", base, () => edit("aula.json", '"language": "en"', '"language": "pt-BR"'));
-    // The fake host gives other bytes for the files of this voice: the build fails, and the install keeps
-    // none of them.
-    for (const path of hostedPathsOfVoice(firstList, "phonon/zoey")) cloud.host.corrupt.add(path);
-    await branch("zoey", base, () => edit("aula.json", '"phonon/maeve"', '"phonon/zoey"'));
     // Code of the repository changes the player files of its site.
     await branch("own-player", base, async () => {
       await writeFile(join(work, "own-install.cjs"), OWN_PLAYER_INSTALL);
@@ -1100,7 +1089,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(line.split("\n")[0]).toMatch(/: building(: [a-zA-Z: ]+(, \d+\/\d+ cues)?, \d+ s)?$/);
     // After the build, the time of each step, from the push to the store of the site.
     const times = new RegExp(
-      `^ {4}wait \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · aula check \\d+ s · aula build \\d+ s · hosted files \\d+ s · store \\d+ s · narration \\d+ s · aula mix \\d+ s \\(total \\d+ s\\)$`,
+      `^ {4}wait \\d+ s · git checkout \\d+ s · npm ci \\d+ s · aula program \\d+ s · aula check \\d+ s · aula build \\d+ s · store \\d+ s · narration \\d+ s · aula mix \\d+ s \\(total \\d+ s\\)$`,
     );
     const changes = /^ {4}changes \d+ videos?, \d+ chapters? · base none$/;
     for (const name of ["maria/two-columns", "bob/columns", "carol/columns"]) {
@@ -1181,13 +1170,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const portuguese = await listed("finance", "portuguese");
     expect(portuguese).toContain("the repository is in pt-BR: this install builds repositories in en");
     expect(portuguese).not.toContain("aula build failed");
-    // A hosted file with other bytes fails the build before it passes, and the install does not keep it.
-    const zoey = await listed("finance", "zoey");
-    expect(zoey).toContain("hosted files failed");
-    const wrong = new RegExp(`${cloud.host.url}/${CDN_FOLDER}(\\S+) does not have its SHA-256`).exec(zoey);
-    expect(wrong, zoey).not.toBeNull();
-    expect(await local.hasFile(`cdn/${wrong?.[1] ?? ""}`)).toBe(false);
-    expect(zoey).not.toContain(`${APP}/r/`);
     const noVersion = await listed("finance", "no-version");
     const releases = `${cloud.releases.url}/lucasavila00/aula/releases/download/`;
     expect(noVersion).toContain(`aula 99.0.0 has no program: ${releases}`);
@@ -1323,8 +1305,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     });
     const answer = await page.goto(link);
     expect(page.url()).toBe(link);
-    expect(answer?.headers()["cross-origin-opener-policy"]).toBe("same-origin");
-    expect(answer?.headers()["cross-origin-embedder-policy"]).toBe("require-corp");
+    // The page is prebuilt: it needs no cross-origin isolation.
+    expect(answer?.headers()).not.toHaveProperty("cross-origin-opener-policy");
+    expect(answer?.headers()).not.toHaveProperty("cross-origin-embedder-policy");
     const bar = page.locator(".aula-top-bar");
     await expect(bar).toBeVisible();
     await expect(bar.getByRole("link", { name: "Project finance", exact: true })).toHaveAttribute(
@@ -1373,7 +1356,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect((await fetch(`${MEDIA}/s/${id}/not-in-the-site`, { headers })).status).toBe(404);
     // The build made every sound that its player asks for: a sound of no build is a 404.
     expect((await fetch(`${MEDIA}/s/${id}/aula-mix/${"0".repeat(64)}`, { headers })).status).toBe(404);
-    // The host data of the contract: the hosted files at the root, the sounds in the site.
+    // The host data of the contract: the sounds in the site.
     const host = await fetch(`${MEDIA}/s/${id}/aula-host.json`, { headers });
     expect(host.status).toBe(200);
     expect(host.headers.get("cache-control")).toBe("no-store");
@@ -1605,8 +1588,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect((await fetch(`${MEDIA}/aula-npm/${VERSION}/two-columns/index.html`)).status).toBe(404);
       // No other path serves the player or a CDN file: not /public/player/<version>/, and not /<key>.
       expect((await fetch(`${MEDIA}/public/player/${VERSION}/${npmPath}`)).status).toBe(404);
-      const weights = firstList.hosted[0]?.key ?? "";
-      expect(weights).not.toBe("");
+      const weights = keyOfHostedUrl(hostedUrl);
       for (const origin of [APP, MEDIA]) {
         const answer = await fetch(`${origin}/${weights}`);
         expect(answer.status, `${origin}/${weights}`).toBe(404);
@@ -1622,6 +1604,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         const missing = `${origin}/aula-cdn/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw`;
         expect((await fetch(missing)).status, missing).toBe(404);
       }
+      // The install does not keep a CDN file with other bytes.
+      const wrong = keyOfVoice("phonon/zoey");
+      cloud.host.corrupt.add(`/${CDN_FOLDER}${wrong}`);
+      const changedFile = await fetch(`${MEDIA}/${CDN_FOLDER}${wrong}`);
+      expect([changedFile.status, await changedFile.text()]).toEqual([
+        404,
+        `this app cannot get this CDN file: ${cloud.host.url}/${CDN_FOLDER}${wrong} does not have its SHA-256\n`,
+      ]);
+      expect(await local.hasFile(`cdn/${wrong}`)).toBe(false);
       // A changed token, an expired token and a token of another site get 403.
       const [payload = "", signature = ""] = token.split(".");
       const changed = `${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
@@ -1868,7 +1859,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(log.requests.filter((url) => /\/aula-speech\/|\.wav$/.test(url))).toEqual([]);
       // No voice model file, and no chunk of the code that reads it.
       expect(
-        log.requests.filter((url) => url.endsWith(`/${hostedName}`) || /\/assets\/weights-[\w-]+\.js$/.test(url)),
+        log.requests.filter((url) => url.endsWith(`/${hostedName}`) || /\/assets\/live-voices-[\w-]+\.js$/.test(url)),
       ).toEqual([]);
       expect(log.blocked).toEqual([]);
     },
@@ -1938,8 +1929,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(answer.status, file).toBe(200);
       expect(Object.fromEntries(answer.headers), file).toMatchObject({
         "cache-control": "public, max-age=31536000, immutable",
-        "cross-origin-opener-policy": "same-origin",
-        "cross-origin-embedder-policy": "require-corp",
         "cross-origin-resource-policy": "same-origin",
       });
     }
@@ -3368,12 +3357,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("Close ends a draft: list does not show it", async () => {
-    expect(await listed("finance", "zoey")).toContain("(zoey) @");
-    await page.goto(`${APP}/projects/finance/drafts/zoey`);
-    await page.getByRole("button", { name: "More about zoey" }).click();
+    expect(await listed("finance", "mute")).toContain("(mute) @");
+    await page.goto(`${APP}/projects/finance/drafts/mute`);
+    await page.getByRole("button", { name: "More about mute" }).click();
     await page.getByRole("menuitem", { name: "Close" }).click();
     await page.waitForURL(`${APP}/projects/finance/drafts`);
-    await expect.poll(() => listed("finance", "zoey")).toBe("");
+    await expect.poll(() => listed("finance", "mute")).toBe("");
   });
 
   await step("a person changes the address of a project, and the old links and clones work", async () => {

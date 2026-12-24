@@ -74,15 +74,16 @@ const CHECKED = "two-columns: 0 errors, 0 warnings, 0 open moves, 0 notes\n";
 
 let first: Promise<BuildBuilt> | undefined | null;
 
-/** The metadata of the site of `cwd`, with only the first sentence. Its one build for this file also puts the files of the voices into the
- * asset cache of this machine, from which the server gives them. */
+/** The metadata of the site of `cwd`, with only the first sentence. It is made one time for this file. The build with `--copy-cdn` puts
+ * the files of the voices into the asset cache of this machine, from which the server gives them. */
 async function builtSentence(cwd: string): Promise<BuildBuilt> {
   await using temp = await temporary();
   const metadata = temp.at("aula-build.json");
-  const args = ["build", temp.at("site"), "--copy-cdn", "--json-metadata", metadata];
   const env = { AULA_CACHE: assetCache(process.env, os.homedir()), ...NO_PROGRAMS };
-  const made = await aula(args, { cwd, out: temp.at("out"), input: "", env });
-  expect([made.code, made.stderr]).toEqual([0, ""]);
+  for (const option of [["--copy-cdn"], ["--json-metadata", metadata]]) {
+    const made = await aula(["build", temp.at("site"), ...option], { cwd, out: temp.at("out"), input: "", env });
+    expect([made.code, made.stderr]).toEqual([0, ""]);
+  }
   const built: BuildBuilt = JSON.parse(await fs.readFile(metadata, "utf8"));
   const [cue] = built.cues;
   if (cue == null) throw new Error("the site has no cues");

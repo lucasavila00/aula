@@ -1,6 +1,7 @@
 // Writes the npm package into packages/aula-cli/dist/ (`pnpm build`, run before packing):
 // - `dist/proxy.js`: the `aula` command (src/proxy.ts), which runs the native program;
-// - `dist/web/site/`: the player, which aula-cloud reads from npm, with its licenses.
+// - `dist/web/site/`: the player, which aula-cloud reads from npm, with its licenses. A page of aula-cloud is
+//   prebuilt, so the package has no file that makes speech in the browser.
 // The published manifest (package.publish.json, which `prepack` puts in place of package.json) has no
 // dependency. `aulaProgram` says that the package needs the program, and of which commit. `aulaPlayer`
 // lists the files of the player.
@@ -29,11 +30,17 @@ await esbuild.stop();
 writeFileSync(join(DIST, "proxy.js"), proxy.code, { mode: 0o755 });
 
 // The page of `aula build` (packages/aula-player's build, made by `pnpm build`),
-// without the manifest of the build (`.vite/`), which only its tests read.
+// without the files that make speech in the browser (`voices`) and without the manifest of the build
+// (`.vite/`), which only its tests read.
 const SITE = join(DIST, "web/site");
-cpSync(join(PACKAGE, "web/site"), SITE, {
+const PLAYER = join(PACKAGE, "web/site");
+const page: PlayerFiles = JSON.parse(readFileSync(join(PLAYER, ".player.json"), "utf8"));
+cpSync(PLAYER, SITE, {
   recursive: true,
-  filter: (from) => !from.split(sep).includes(".vite"),
+  filter: (from) => {
+    const file = relative(PLAYER, from).split(sep).join("/");
+    return file !== ".vite" && !page.voices.includes(file);
+  },
 });
 
 /** The files of the player: each path in `aula-npm/`, with its file in the package. */
@@ -53,7 +60,6 @@ function playerFiles(): AulaPlayer["files"] {
       ]),
   );
 }
-const page: PlayerFiles = JSON.parse(readFileSync(join(SITE, ".player.json"), "utf8"));
 const aulaPlayer: AulaPlayer = { lite: page.lite, files: playerFiles() };
 const aulaProgram: AulaProgram = {
   commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: PACKAGE, encoding: "utf8" }).trim(),

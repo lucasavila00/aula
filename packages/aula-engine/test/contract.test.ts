@@ -6,7 +6,6 @@ import { readHostData, readLiteStart, readPageMessage, readPlayerMessage } from 
 
 const host = {
   app: "https://videos.example",
-  cdn: "/aula-cdn/",
   prebuilt: {
     videos: {},
     mixFolder: "aula-mix/",

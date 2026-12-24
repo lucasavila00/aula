@@ -1,5 +1,5 @@
 // The entry file of the player full, the page of `aula build` (ADR 04): the app with the files of the
-// site root (the site list that the page's data names, and the bundle of each video). aula-voice in the browser is its narrator. The page is one app (#1281):
+// site root (the site list that the page's data names, and the bundle of each video). The page is one app (#1281):
 // its router (aula-player's src/pages/router.tsx) gives each view of each video its URL, and a move
 // between them does not load the page again, so the engine and the narrator start one time.
 
@@ -47,7 +47,6 @@ const files = siteFiles(
   // The version of aula of this page (vite.ts): it plays a video bundle of this version only.
   typeof import.meta.env.AULA_VERSION === "string" ? import.meta.env.AULA_VERSION : "",
   root,
-  Promise.resolve(host),
   () => prebuiltSite(data.host, host, root),
   // A page on aula-cloud plays its one video: the web app around it has the lists.
   data.host.kind === "cloud" ? data.host.video : null,
@@ -77,13 +76,6 @@ const app = await createApp(platform, {
   settings: localStorage,
   // undefined when the page is not a secure context.
   caches: window.isSecureContext ? caches : null,
-  // The weight file of the default voice of the language, from the request of the page's head
-  // (`voiceScript` of early.ts). Only this page has the code that reads it: a dynamic import,
-  // which the player lite never loads.
-  weights: async (capabilities, file) => {
-    const { readWeights } = await import("./narrator/weights.ts");
-    return readWeights(capabilities, file, window.aulaVoice);
-  },
   isolated: crossOriginIsolated,
   events: await handlerOf(),
   webApp,
