@@ -25,6 +25,8 @@
 // (worklet.ts, through feed.ts), which plays it at the chapter's start. The audio of a chapter
 // that is not the last is 1 second longer than the chapter (the crossfade of the music into the
 // next chapter): the worklet adds it under the start of the next chapter.
+// With a prebuilt voice, a chapter has no audio: the build gives pieces of the final sound (`BuildState.pieces`), and
+// the worklet gets them in the same way.
 //
 // A clip of an `embed` item plays over the picture of its chapter, while the position is in the
 // clip's time (the silence of the cue sound, where the wait of the narration is). The player

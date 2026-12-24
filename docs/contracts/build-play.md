@@ -249,7 +249,7 @@ A built video plays with the player that was built with it, and that player neve
 - A field or a message can be added. A reader ignores a field and a message that it does not know.
 - No field and no message is removed or gets another meaning.
 
-The rule is also for [what the player needs of its page](#what-the-player-needs-of-its-page). The form of [the stored speech](#the-narration-step) never changes: its name does not say its form, and players of different versions share it.
+The rule is also for [what the player needs of its page](#what-the-player-needs-of-its-page). The form of [the stored speech](#the-narration-step) never changes: its name does not say its form, and builds with different versions of aula share it.
 
 ### What the host serves
 
