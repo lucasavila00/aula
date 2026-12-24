@@ -1,5 +1,5 @@
 // Written by packages/dev-scripts/phonon-voices.ts from the pinned catalogue. Do not edit, except a cache number.
-//! The one registry of the narration languages and of the voices: the ids, the tags and the
+//! The one registry of the narration languages and of the voices: the tags and the
 //! locales of the languages, the default voice of each language, the files of the Phonon models,
 //! and the facts and the files of each voice. The rules that read it are in
 //! [`crate::catalog`].

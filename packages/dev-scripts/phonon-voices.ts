@@ -159,8 +159,7 @@ const AULA_VOICES = [
 ] as const;
 
 /** The narration languages, in the order of the WIT enum `narration-language`: the variant of the
- * Rust enum, the tag of `aula.json` (BCP 47), the locales of the
- * voices that speak it (in the order of the dialog of the voices), the id of its default voice,
+ * Rust enum, the tag of `aula.json` (BCP 47), the locales of the voices that speak it (in the order of the dialog of the voices), the id of its default voice,
  * and the ISO 639-2 code of its subtitle track in an MP4 (the bibliographic code that ffmpeg
  * writes). */
 const LANGUAGES = [
@@ -236,20 +235,21 @@ const voice = (fields: {
 writeFileSync(
   out,
   `// Written by packages/dev-scripts/phonon-voices.ts from the pinned catalogue. Do not edit, except a cache number.
-//! The one registry of the narration languages and of the voices: the ids, the tags and the
+//! The one registry of the narration languages and of the voices: the tags and the
 //! locales of the languages, the default voice of each language, the files of the Phonon models,
 //! and the facts and the files of each voice. The rules that read it are in
 //! [\`crate::catalog\`].
 
 use aula_cdn::{Pin, hosted};
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::catalog::{Family, Gender, Language, Prepare, Voice};
 
 /// A narration language: the required \`language\` of a repository's \`aula.json\`. \`En\` narrates in
 /// English (its voices are British and American English), \`PtBr\` in Brazilian Portuguese and
 /// \`Es\` in Spanish.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "kebab-case")]
 pub enum NarrationLanguage {
 ${LANGUAGES.map((l) => `    /// \`${l.tag}\`.\n    ${l.variant},`).join("\n")}
