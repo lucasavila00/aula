@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT EXISTS (\n                 SELECT 1 FROM builds\n                 WHERE site = ? AND project = ? AND branch = 'main' AND state = 'passed'\n               ) AS \"published: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "published: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "fe38077522904839e766595570c6922a9b578ab1fe21df7c627d3a97ab1e0a11"
+}

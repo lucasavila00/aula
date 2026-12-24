@@ -11,7 +11,7 @@ use aula_site::snapshot::{SnapshotDiff, VideoDiff, diff_snapshots};
 use super::view::{Project, reading, video_at};
 use crate::answer::Failure;
 use crate::projects::ProjectId;
-use crate::records::current;
+use crate::records::{BuildId, current};
 use crate::server::Server;
 use crate::stored::{End, Said};
 
@@ -57,6 +57,22 @@ impl Server {
         let builds = self.builds_of(project, commit).await?;
         let Some(build) = current(&builds) else { return Ok(None) };
         Ok(match self.result(build)?.map(|result| result.end) {
+            Some(End::Passed { said, .. }) => Some(said),
+            _ => None,
+        })
+    }
+
+    /// What the videos of the site `site` say.
+    pub async fn said_in(&self, site: &str) -> Result<Option<Said>, Failure> {
+        // A publish shares the site of its draft. The two results are the same.
+        let build = sqlx::query_scalar!(
+            r#"SELECT id AS "id: BuildId" FROM builds WHERE site = ? AND state = 'passed' LIMIT 1"#,
+            site
+        )
+        .fetch_optional(&self.database)
+        .await?;
+        let result = build.map(|build| self.files.result(&build)).transpose()?.flatten();
+        Ok(match result.map(|result| result.end) {
             Some(End::Passed { said, .. }) => Some(said),
             _ => None,
         })

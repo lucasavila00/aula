@@ -27,7 +27,7 @@ export function Share({
         <LayerDialog.Content>
           <LayerDialog.Title>Share {title}</LayerDialog.Title>
           <LayerDialog.Description>
-            {share.public ? "Anyone" : "People who sign in"} can open the link. It always plays the published version.
+            {share.visibility === "private" ? "Only people who sign in" : "Public: anyone with the link can watch"}
           </LayerDialog.Description>
           <LayerDialog.Body>
             <CopyText capabilities={capabilities} text={share.link} label="Copy the link" />

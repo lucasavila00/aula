@@ -9,7 +9,8 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    BuildState, BuildStep, BuildWarnings, Comment, DraftThreads, ProjectComments, WarningCount,
+    BuildState, BuildStep, BuildWarnings, Comment, DraftThreads, ProjectComments, Visibility,
+    WarningCount,
 };
 use aula_contract::{ChangeState, Finding};
 use aula_git_server::{CommitId, DraftState, Version};
@@ -427,7 +428,10 @@ impl Tools {
                 || "no version yet".to_owned(),
                 |latest| format!("version {}, \"{}\"", latest.number, latest.title),
             );
-            let public = if project.public { ", public" } else { "" };
+            let public = match project.visibility {
+                Visibility::Private => "",
+                Visibility::PublicUnlisted => ", public, unlisted",
+            };
             lines.push(format!("{} ({}): {latest}{public}", project.name, project.address));
             let mut ended = 0;
             for (branch, commit) in project.refs.branches() {

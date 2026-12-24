@@ -134,6 +134,7 @@ pages! {
     PEOPLE: "/people" ((), ()) -> PeopleProps,
     BUILD: "/projects/{address}/builds/{commit}/{n}" (BuildPath, ()) -> BuildProps,
     VIDEO: "/r/{...link}" (VideoPath, VideoQuery) -> VideoProps,
+    WATCH: "/v/{key}" (WatchPath, ()) -> WatchProps,
 }
 
 actions! {
@@ -183,14 +184,23 @@ pub struct ArchiveProject {
     pub address: String,
 }
 
-/// Makes the project public or not public. Only an admin can.
+/// Sets who can watch the published videos of a project. Only an admin can.
 #[derive(Deserialize, TS)]
 pub struct SetVisibility {
     pub address: String,
-    /// Whether a person with no sign-in can watch the published videos.
-    pub public: bool,
+    pub visibility: Visibility,
     /// The page to show again.
     pub back: String,
+}
+
+/// Who can watch the published videos of a project.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum Visibility {
+    /// Only a person who signs in.
+    Private,
+    /// Anyone with the link of a video, with no sign-in. Nothing lists the videos for them.
+    PublicUnlisted,
 }
 
 /// Gives the draft `branch` the name `name`.
@@ -370,6 +380,7 @@ components! {
     "History": HistoryProps,
     "Version": VersionProps,
     "Video": VideoProps,
+    "Watch": WatchProps,
     "Playlist": PlaylistProps,
     "VideoDiff": VideoDiffProps,
     "Error": ErrorProps,
@@ -457,6 +468,12 @@ pub struct VideoPath {
     pub link: String,
 }
 
+/// The key of a published video of a public project.
+#[derive(Deserialize, Serialize, TS)]
+pub struct WatchPath {
+    pub key: String,
+}
+
 /// The query of a video link.
 #[derive(Deserialize, Serialize, TS)]
 #[ts(optional_fields = nullable)]
@@ -489,14 +506,13 @@ data! {
     // The top bar.
     /// What the top bar of a page shows.
     pub struct TopBarData {
-        /// The link of the mark of aula: the list of the projects, or the project for a person with no sign-in.
-        pub home: String,
-        /// The level above the page. Null on the pages of the list of the projects, and on the page of a public
-        /// project for a person with no sign-in.
+        /// The link of the mark of aula: the list of the projects.
+        pub home: &'static str,
+        /// The level above the page, or null on the pages of the list of the projects.
         pub up: Option<TopBarUp>,
         /// The draft of the page of a video, or null.
         pub draft: Option<TopBarDraft>,
-        /// The email of the signed-in person. Null for a person with no sign-in, who can only read.
+        /// The email of the signed-in person, or null.
         pub user: Option<String>,
         /// The level of the signed-in person, or null.
         pub level: Option<Level>,
@@ -575,8 +591,7 @@ data! {
         pub address: String,
         /// The name of the project: what people read.
         pub name: String,
-        /// Whether a person with no sign-in can watch the published videos.
-        pub public: bool,
+        pub visibility: Visibility,
         /// The number of the drafts that are open.
         pub open_drafts: usize,
         #[serde(flatten)]
@@ -1051,12 +1066,11 @@ data! {
         pub address: String,
         /// The name of the project: what people read.
         pub name: String,
-        /// Whether a person with no sign-in can watch the published videos.
-        pub public: bool,
+        pub visibility: Visibility,
         /// What is published.
         pub counts: ProjectCounts,
-        /// The number of the drafts that are open. Null for a person with no sign-in.
-        pub open_drafts: Option<usize>,
+        /// The number of the drafts that are open.
+        pub open_drafts: usize,
     }
     /// The number of the published playlists and videos of a project. `playlists` is null for a project
     /// of one video.
@@ -1068,13 +1082,11 @@ data! {
     pub struct ProjectProps {
         pub bar: TopBarData,
         pub project: ProjectHead,
-        /// The URL of the MCP server of the app, which a person gives to the agent. Null for a person with no
-        /// sign-in.
-        pub connector: Option<String>,
+        /// The URL of the MCP server of the app, which a person gives to the agent.
+        pub connector: String,
         pub kind: SiteRoot,
         pub series: Vec<Series>,
-        /// The open comments whose video is not in the published version, the oldest first. None for a person with
-        /// no sign-in.
+        /// The open comments whose video is not in the published version, the oldest first.
         pub comments: Vec<Comment>,
     }
     /// The Drafts tab of a project: every draft, newest first.
@@ -1277,33 +1289,43 @@ data! {
     pub struct VideoProps {
         pub bar: TopBarData,
         pub address: String,
-        /// The commit of the build of the page. Null for a person with no sign-in.
-        pub commit: Option<String>,
+        /// The commit of the build of the page.
+        pub commit: String,
         /// The branch of the draft of the page, or null.
         pub draft: Option<String>,
         /// The id of the video.
         pub video: String,
         pub title: String,
-        /// The URL of the frame. It has a single-use grant for a signed-in person.
+        /// The URL of the frame, with a single-use grant when the install or the visitor needs one.
         pub frame: String,
         /// The playlist of the video in the build of the page. Null for a project of one video.
         pub playlist: Option<VideoPlaylist>,
         /// The link to share. Null on the page of a commit.
         pub share: Option<Share>,
-        /// The sentences of the video, in order, for the comments. None for a person with no sign-in.
+        /// The sentences of the video, in order.
         pub sentences: Vec<VideoSentence>,
         /// The open comments of the video, in the order of the video. Those whose sentence is not in this
-        /// version are first. None for a person with no sign-in.
+        /// version are first.
         pub comments: Vec<VideoComment>,
         /// The threads of the draft of the page, the oldest first. None without a draft.
         pub threads: Vec<Thread>,
     }
     /// The link of a published video, for the dialog **Share**.
     pub struct Share {
-        /// The link of the page: it always plays the published version of now.
+        /// `/v/<key>` for a project that is public, or else the link of the app. It always plays the published
+        /// version of now.
         pub link: String,
-        /// Whether a person with no sign-in can open it.
-        pub public: bool,
+        pub visibility: Visibility,
+    }
+    /// The page of a published video of a public project, for anyone with its link. It names no project, no
+    /// playlist and no other video, and it is the same for a person who is signed in.
+    pub struct WatchProps {
+        /// The bar of a person with no sign-in.
+        pub bar: TopBarData,
+        pub title: String,
+        pub description: Option<String>,
+        /// The URL of the frame.
+        pub frame: String,
     }
     /// The playlist of a video.
     pub struct VideoPlaylist {

@@ -26,12 +26,12 @@ fn a_stored_action_never_changes() {
             "archived the project Finance course",
         ),
         (
-            r#"{"kind":"projectVisibilityChanged","project":"p","name":"Finance course","public":true}"#,
-            "made the project Finance course public",
+            r#"{"kind":"projectVisibilityChanged","project":"p","name":"Finance course","visibility":"public-unlisted"}"#,
+            "made the project Finance course public, unlisted",
         ),
         (
-            r#"{"kind":"projectVisibilityChanged","project":"p","name":"Finance course","public":false}"#,
-            "made the project Finance course not public",
+            r#"{"kind":"projectVisibilityChanged","project":"p","name":"Finance course","visibility":"private"}"#,
+            "made the project Finance course private",
         ),
         (
             r#"{"kind":"draftCreated","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro"}"#,

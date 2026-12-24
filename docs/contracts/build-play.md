@@ -211,6 +211,8 @@ aula-cloud refuses a site that is larger than 500 MB, without `aula-npm/`.
 
 With `--json-metadata`, the only pages of the site are those of the videos: `<id>/`, `<id>/article/` and `<id>/slides/`. The site has no page at its root and no page of a series. The player shows one video, and has no link to another page: the host shows the lists.
 
+Each video also has its own site list, `<id>/site-<hash>.json`, which its pages name. It has only this video, and `files` has only the folder of the video and the files of the player. So a host can give a person one video from the folder `<id>/`, `aula-host.json`, `aula-npm/` and the sounds of the video, and no page or list names another video.
+
 ### The player on npm
 
 The version of aula fixes its player. The host gets the player from the npm package `@beff/aula-cli` of the version that the repository installed, one time for each version. The host refuses a version that is not exactly `x.y.z`, with an optional prerelease (`x.y.z-<prerelease>`).
@@ -329,7 +331,7 @@ The page needs no special header: a prebuilt player needs no cross-origin isolat
 
 The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's prebuilt voices. The player requests each final sound by the name that [the times](#the-times-of-a-video) give.
 
-The file is a [`HostData`](../../crates/aula-contract/src/lib.rs), serde JSON. Its `comment` says if the page around the player takes a comment. On aula-cloud, it is false with no sign-in.
+The file is a [`HostData`](../../crates/aula-contract/src/lib.rs), serde JSON. Its `comment` says if the page around the player takes a comment. On aula-cloud, it is false on the [link for anyone](public-urls.md#video-links).
 
 A URL in the host data is absolute, or relative to the URL of `aula-host.json`.
 

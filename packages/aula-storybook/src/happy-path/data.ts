@@ -255,7 +255,7 @@ const tabOf = (
   openDrafts: number,
 ): { readonly bar: TopBarData; readonly project: ProjectHead } => ({
   ...page({ project: null, href: "/" }),
-  project: { app: APP, address: ADDRESS, name: PROJECT_NAME, public: false, counts, openDrafts },
+  project: { app: APP, address: ADDRESS, name: PROJECT_NAME, visibility: "private", counts, openDrafts },
 });
 const projectTab = tabOf(
   {
@@ -285,7 +285,7 @@ const seriesOf = (address: string, series: readonly StorySeries[]): Row["series"
 const row: Row = {
   address: ADDRESS,
   name: PROJECT_NAME,
-  public: false,
+  visibility: "private",
   openDrafts: OPEN_DRAFTS,
   kind: "library",
   series: seriesOf(ADDRESS, EXPLAINERS),
@@ -295,13 +295,20 @@ const projects: readonly Row[] = [
   {
     address: "team-onboarding",
     name: "Team onboarding",
-    public: false,
+    visibility: "private",
     openDrafts: 0,
     kind: "library",
     series: seriesOf("team-onboarding", ONBOARDING),
   },
   // Nothing is published: the server knows no playlist.
-  { address: "product-launch", name: "Product launch", public: false, openDrafts: 2, kind: "series", series: [] },
+  {
+    address: "product-launch",
+    name: "Product launch",
+    visibility: "private",
+    openDrafts: 2,
+    kind: "series",
+    series: [],
+  },
 ];
 
 const connector = `${APP}/mcp`;
@@ -581,7 +588,7 @@ export const video = (frame: string): VideoProps => ({
     position: 1,
     count: playlistOf.videos.length,
   },
-  share: { link: `${APP}${videoLink(VIDEO)}`, public: false },
+  share: { link: `${APP}${videoLink(VIDEO)}`, visibility: "private" },
   sentences: SENTENCES,
   comments,
   threads: [],

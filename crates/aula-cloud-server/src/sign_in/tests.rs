@@ -120,9 +120,9 @@ impl Keys {
     async fn new(server: &Arc<Server>) -> Self {
         let session = browser(server, "").await;
         let web = newest(server).await;
-        let used = path_of(&frame_url(server, web, SITE, "", "").await.unwrap());
+        let used = path_of(&frame_url(server, web, SITE, "").await.unwrap());
         let media = on_media(server, &used, "").await.cookies;
-        let grant = path_of(&frame_url(server, web, SITE, "", "").await.unwrap());
+        let grant = path_of(&frame_url(server, web, SITE, "").await.unwrap());
         let client = register(server).await;
         let (access, refresh) = chat(server, &client).await;
         let mcp = newest(server).await;

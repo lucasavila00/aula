@@ -124,7 +124,7 @@ pub async fn archive(app: WebApp, request: Request, body: ArchiveProject) -> Res
     Ok(redirect("/"))
 }
 
-/// Makes a project public, or not public. The page `back` shows the new value.
+/// Sets who can watch the published videos of a project. The page `back` shows the new value.
 pub async fn set_visibility(
     app: WebApp,
     request: Request,
@@ -134,7 +134,7 @@ pub async fn set_visibility(
     let allowed = view.person.allow(Right::ChangeVisibility)?;
     let project = view.project(&body.address).await?;
     let back = page_of(&app, &body.back)?;
-    app.server.set_public(&project.id, body.public, &allowed).await?;
+    app.server.set_visibility(&project.id, body.visibility, &allowed).await?;
     Ok(redirect(back))
 }
 

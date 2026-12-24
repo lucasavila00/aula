@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT projects.id AS \"id: ProjectId\", main.address AS \"address: Address\", projects.name,\n                 FALSE AS \"archived: bool\", projects.public AS \"public: bool\"\n               FROM projects JOIN project_addresses main ON main.project = projects.id AND main.main = 1\n               WHERE projects.archived_at IS NULL ORDER BY main.address COLLATE NOCASE, main.address",
+  "query": "SELECT projects.id AS \"id: ProjectId\", main.address AS \"address: Address\", projects.name,\n                 FALSE AS \"archived: bool\", projects.visibility AS \"visibility: VisibilityColumn\"\n               FROM projects JOIN project_addresses main ON main.project = projects.id AND main.main = 1\n               WHERE projects.archived_at IS NULL ORDER BY main.address COLLATE NOCASE, main.address",
   "describe": {
     "columns": [
       {
@@ -43,13 +43,13 @@
         "origin": "Expression"
       },
       {
-        "name": "public: bool",
+        "name": "visibility: VisibilityColumn",
         "ordinal": 4,
-        "type_info": "Integer",
+        "type_info": "Text",
         "origin": {
           "Table": {
             "table": "projects",
-            "name": "public"
+            "name": "visibility"
           }
         }
       }
@@ -65,5 +65,5 @@
       false
     ]
   },
-  "hash": "ec0b058ef816b4eebd29263eb53a127edb17aaa0e0cfa7fd30d683895b289d90"
+  "hash": "c5538dff7e33dd6fbaa827dc282cfc127ba72f053d48f53de705609101a3fb23"
 }

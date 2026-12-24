@@ -153,9 +153,14 @@ pub fn id_of(secret: &str) -> String {
     format!("{:x}", Sha256::digest(secret))
 }
 
-/// A new secret, of characters that a URL and a cookie can have.
+/// A new secret of 256 bits.
 pub fn random() -> Result<String, Failure> {
-    let mut bytes = [0; 32];
+    secret::<32>()
+}
+
+/// A new secret of `BYTES` random bytes, of characters that a URL and a cookie can have.
+pub fn secret<const BYTES: usize>() -> Result<String, Failure> {
+    let mut bytes = [0; BYTES];
     getrandom::fill(&mut bytes)?;
     Ok(BASE64_URL_SAFE_NO_PAD.encode(bytes))
 }

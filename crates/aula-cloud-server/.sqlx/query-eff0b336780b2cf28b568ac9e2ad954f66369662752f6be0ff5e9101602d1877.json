@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "UPDATE projects SET public = ?1 WHERE id = ?2 AND public <> ?1 RETURNING name",
+  "query": "UPDATE projects SET visibility = ?1 WHERE id = ?2 AND visibility <> ?1 RETURNING name",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "47453fc57262201d67f3113bf2aae1497a902bb0b332b6fdd247bb7be6f7f034"
+  "hash": "eff0b336780b2cf28b568ac9e2ad954f66369662752f6be0ff5e9101602d1877"
 }
