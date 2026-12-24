@@ -15,7 +15,8 @@ The story **Overview** of each folder shows all its steps on one page.
 
 A change that a person can see on a main page updates its happy path story.
 
-- The stories are in `src/happy-path/`. All the aula-cloud pages use the one data set of `data.ts`.
+- The stories are in `src/happy-path/`. All the aula-cloud pages use the one data set of `data.ts`, `comments.ts`, `threads.ts`, `cards.ts` and `activity.ts`: the same team, videos and draft, with their times in order. The stories of `src/cloud/` about comments, threads, cards and the activity use it too.
+- Add no story to `src/cloud/` for a state that a happy path story shows.
 - The videos of the stories are the aula root `videos/`. `data.ts` lists the same ids, titles and numbers of chapters. The stories play only `bank-funding-and-solvency`, from `fixtures/`. The other videos have a real title and a thumbnail, and short chapters that no story plays.
 - `build-player-site.ts` makes the site, the narration and the thumbnails of `videos/` in `player-site/`. The two commands below run it first. The first run takes about 20 seconds.
 - The player of the stories is the built player. After a change to the player, run `pnpm --filter @beff/aula-player build` and start the Storybook again.

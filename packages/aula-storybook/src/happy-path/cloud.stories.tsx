@@ -11,15 +11,16 @@ import {
   History as HistoryPage,
   Project as ProjectPage,
   Version as VersionPage,
-  Video as VideoPage,
   Videos,
 } from "../../../aula-cloud-client/src/pages.tsx";
 import { CardFrame } from "../cloud/card-frame.tsx";
 import { PageStory, storyCapabilities } from "../cloud/inertia.tsx";
+import { ActivityPage } from "./activity-page.tsx";
+import { card } from "./cards.ts";
 import {
-  card,
   codeMode,
   draft,
+  draftInReview,
   drafts,
   history,
   home,
@@ -28,12 +29,13 @@ import {
   noProject,
   playlist,
   project,
-  PROJECT_NAME,
   published,
   version,
   video,
 } from "./data.ts";
-import { modeOf, Overview as Steps, storyUrl } from "./overview.tsx";
+import { modeOf, Overview as Steps } from "./overview.tsx";
+import { PROJECT_NAME } from "./team.ts";
+import { nextSentence, openComment, VideoPage } from "./video-page.tsx";
 
 const TITLE = "aula-cloud happy path";
 
@@ -55,15 +57,19 @@ export const Overview: Story = {
         NewProject,
         ProjectCreated,
         Drafts,
+        DraftThreads,
         DraftChanges,
         DraftVideos,
         DraftPublished,
         Project,
         Playlist,
         Video,
+        NewComment,
         History,
         Version,
+        Activity,
         VideoCard,
+        VideoCardComment,
         CodeMode,
       }}
       mode={modeOf(globals)}
@@ -94,6 +100,14 @@ export const Drafts = {
   name: "Drafts",
   render: () => <PageStory component={Branches} name="Branches" props={{ ...drafts, ...bag }} />,
 } satisfies Story;
+/** The review of the draft: two of the five threads are open, and they stop the publish. */
+export const DraftThreads = {
+  name: "Draft: Threads",
+  render: () => <PageStory component={Branch} name="Branch" props={{ ...draftInReview, ...bag }} />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("tab", { name: /^Threads/ }));
+  },
+} satisfies Story;
 export const DraftChanges = {
   name: "Draft: Changes",
   render: () => <PageStory component={Branch} name="Branch" props={{ ...draft, ...bag }} />,
@@ -117,16 +131,19 @@ export const Playlist = {
   name: "Playlist",
   render: () => <PageStory component={PlaylistPage} name="Playlist" props={{ ...playlist, ...bag }} />,
 } satisfies Story;
-/** The frame of the video is the story Playing of the player. */
+/** The video with its eight open comments. The first one lost its sentence. */
 export const Video = {
   name: "Video",
-  render: (_, { globals }) => (
-    <PageStory
-      component={VideoPage}
-      name="Video"
-      props={{ ...video(storyUrl("Player happy path", "Playing", modeOf(globals))), ...bag }}
-    />
-  ),
+  render: (_, { globals }) => <VideoPage of={video} mode={modeOf(globals)} />,
+} satisfies Story;
+/** The dialog of the comment button of the player, after one press of **The next sentence**. */
+export const NewComment = {
+  name: "New comment",
+  render: (_, { globals }) => <VideoPage of={video} mode={modeOf(globals)} />,
+  play: async ({ canvasElement }) => {
+    await openComment(canvasElement);
+    await nextSentence(1);
+  },
 } satisfies Story;
 export const History = {
   name: "History",
@@ -136,9 +153,21 @@ export const Version = {
   name: "Version",
   render: () => <PageStory component={VersionPage} name="Version" props={{ ...version, ...bag }} />,
 } satisfies Story;
+export const Activity = {
+  name: "Activity",
+  render: () => <ActivityPage from={0} />,
+} satisfies Story;
 export const VideoCard = {
   name: "Video card in the chat",
-  render: () => <CardFrame card={card} />,
+  render: () => <CardFrame cards={[card]} />,
+} satisfies Story;
+/** The text box that the comment button of the player opens in the card. */
+export const VideoCardComment = {
+  name: "Comment in the chat",
+  render: () => <CardFrame cards={[card]} />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Play" }));
+  },
 } satisfies Story;
 export const CodeMode = {
   name: "Code mode",

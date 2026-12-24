@@ -4,7 +4,8 @@
 // live install does not have: no video, long names, a stopped build (with the videos of an older
 // passed build), a commit with no build, a refused Publish, and each case of the
 // changes section. The page opens on the Changes tab; most stories click the Videos tab. The Design
-// stories are the frames of the design of #2410.
+// stories are the frames of the design of #2410. The stories of the comments and the threads have the draft of the
+// happy path, which has the warning of a removed sentence and a review of five threads.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
 
@@ -12,7 +13,6 @@ import { Branch } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
   branchClosed,
-  branchComments,
   branchEmptyWriter,
   branchLongNames,
   branchChanges,
@@ -23,7 +23,6 @@ import {
   branchNotBuilt,
   branchPublishRefused,
   branchStopped,
-  branchThreads,
   branchWarnings,
   designBuilding,
   designCodeMode,
@@ -32,6 +31,7 @@ import {
   designMain,
   designSeveral,
 } from "./fixtures.ts";
+import { draft, draftClosedByAgent, draftInReview, draftNoThread, published } from "../happy-path/data.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { realDraftBuilding, realDraftFailed, realDraftPassed, realDraftPublished } from "./real.ts";
 
@@ -101,22 +101,37 @@ export const FirstVersion: Story = { args: branchFirstVersion };
 export const ChangesCodeMode: Story = { args: branchChangesCodeMode };
 export const ChangesWholeAndRemoved: Story = { args: branchChangesWholeAndRemoved };
 export const Warnings: Story = { args: branchWarnings };
-/** The comments that the draft fixes, and the warning of a comment whose sentence it removes. */
-export const Comments: Story = { args: branchComments };
 /** The prompt about a comment whose sentence the draft removes. */
 export const AskAgentOpen: Story = {
-  args: branchComments,
+  args: draft,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Ask agent" }));
   },
 };
-/** The threads of the draft. An open one stops Publish. */
-export const Threads: Story = {
-  args: branchThreads,
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("tab", { name: /^Threads/ }));
-  },
+
+/** Shows the tab Threads. */
+const showThreads: NonNullable<Story["play"]> = async ({ canvas, userEvent }) => {
+  await userEvent.click(canvas.getByRole("tab", { name: /^Threads/ }));
 };
+/** Shows the tab Threads, and presses the first button `name` there. */
+const pressInThreads =
+  (name: string): NonNullable<Story["play"]> =>
+  async (context) => {
+    await showThreads(context);
+    const [button] = context.canvas.getAllByRole("button", { name });
+    if (button != null) await context.userEvent.click(button);
+  };
+export const NoThread: Story = { args: draftNoThread, play: showThreads };
+/** A thread that the agent closed with a commit. */
+export const ThreadClosedByAgent: Story = { args: draftClosedByAgent, play: showThreads };
+/** The dialog that closes a thread. */
+export const CloseThreadOpen: Story = { args: draftInReview, play: pressInThreads("Close") };
+/** The dialog that opens a closed thread again. */
+export const OpenThreadAgainOpen: Story = { args: draftInReview, play: pressInThreads("Open again") };
+/** Two open threads stop the publish. */
+export const PublishStopped: Story = { args: draftInReview };
+/** The threads of a published draft take no more text. The agent took one of them back. */
+export const ThreadsOfPublished: Story = { args: published, play: showThreads };
 export const NoChange: Story = { args: branchNoChange };
 export const DesignMain: Story = { args: designMain, play: showVideos };
 export const DesignSeveral: Story = { args: designSeveral, play: showVideos };

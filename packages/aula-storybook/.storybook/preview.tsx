@@ -38,6 +38,10 @@ const preview: Preview = {
         phone: { name: "Phone (360px)", styles: { width: "360px", height: "740px" }, type: "mobile" },
         phone375: { name: "Phone (375px)", styles: { width: "375px", height: "812px" }, type: "mobile" },
         desktop: { name: "Desktop (1280px)", styles: { width: "1280px", height: "800px" }, type: "desktop" },
+        // The card has 16 px of space at each side.
+        card320: { name: "Card in a chat (320px)", styles: { width: "352px", height: "740px" }, type: "mobile" },
+        card480: { name: "Card in a chat (480px)", styles: { width: "512px", height: "740px" }, type: "mobile" },
+        card720: { name: "Card in a chat (720px)", styles: { width: "752px", height: "740px" }, type: "mobile" },
         desktop1920: { name: "Desktop (1920px)", styles: { width: "1920px", height: "1080px" }, type: "desktop" },
       },
     },

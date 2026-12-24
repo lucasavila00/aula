@@ -1,10 +1,11 @@
 // The Video page of the aula-cloud web app: a video link stays on the app, with the top bar, the bar of
 // its playlist and the video in a frame of the media origin. The bar of a video of a draft has the state of the draft
 // and the way to it. Look at the page at 1920 px and at 375 px: the ends of the two bars line up with
-// the player.
+// the player. The stories of a comment have the video of the happy path, which has the page with the typical comments and
+// the dialog **New comment**.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { userEvent, within } from "storybook/test";
+import { screen, userEvent, within } from "storybook/test";
 
 import { Video } from "../../../aula-cloud-client/src/pages.tsx";
 import { markup } from "../../../aula-player/src/markup.ts";
@@ -12,14 +13,15 @@ import { uiStrings } from "../../../aula-player/src/ui-catalog/index.ts";
 
 import {
   videoAlone,
-  videoComments,
-  videoCommentsOfDraft,
   videoLongNames,
   videoOfClosedDraft,
   videoOfOpenDraft,
   videoOfPublishedDraft,
   videoTypical,
 } from "./fixtures.ts";
+import { video, videoLostSentence, videoManyComments, videoNoComment, videoOfDraft } from "../happy-path/data.ts";
+import { modeOf } from "../happy-path/overview.tsx";
+import { nextSentence, openComment, VideoPage } from "../happy-path/video-page.tsx";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 /** Paints the player of the page in the frame, so the bar can be checked against it. */
@@ -54,22 +56,61 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Typical: Story = { args: videoTypical };
 export const OfOpenDraft: Story = { args: videoOfOpenDraft, play: paintPlayer };
 export const OfPublishedDraft: Story = { args: videoOfPublishedDraft, play: paintPlayer };
 export const OfClosedDraft: Story = { args: videoOfClosedDraft, play: paintPlayer };
-/** The comments below the video: the first one lost its sentence. */
-export const Comments: Story = { args: videoComments, play: paintPlayer };
-/** The comments on the video of a draft: the draft fixes the first one. */
-export const CommentsOfDraft: Story = { args: videoCommentsOfDraft, play: paintPlayer };
+
+/** The page of the video of the happy path, with the props `of`. */
+const withComments = (of: typeof video, more?: Partial<Story> | null | undefined): Story => ({
+  args: videoTypical,
+  render: (_, { globals }) => <VideoPage of={of} mode={modeOf(globals)} />,
+  ...more,
+});
+export const NoComment = withComments(videoNoComment);
+/** Twenty comments. */
+export const ManyComments = withComments(videoManyComments);
+/** A comment whose sentence is not in the video any more. */
+export const LostSentence = withComments(videoLostSentence);
+/** The comments on the video of a draft: the draft changes the sentence of the first one, and fixes the second one. */
+export const CommentsOfDraft = withComments(videoOfDraft);
 /** The dialog that closes a comment with an answer. */
-export const CloseCommentOpen: Story = {
-  args: videoComments,
+export const CloseCommentOpen = withComments(video, {
   play: async ({ canvasElement }) => {
     const [button] = within(canvasElement).getAllByRole("button", { name: "Close" });
     if (button != null) await userEvent.click(button);
   },
-};
+});
+/** The dialog **New comment** with a sentence of many lines. */
+export const NewCommentLongSentence = withComments(video, {
+  play: async ({ canvasElement }) => {
+    await openComment(canvasElement);
+    await nextSentence(4);
+  },
+});
+/** The dialog **New comment** after **Save** with no text. The server gives the error. */
+export const NewCommentNoText = withComments(video, {
+  render: (_, { globals }) => (
+    <VideoPage
+      of={video}
+      mode={modeOf(globals)}
+      post={async (_action, _body, options) => {
+        options?.onError?.({ text: "Write the comment." });
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await openComment(canvasElement);
+    await nextSentence(1);
+    await userEvent.type(screen.getByRole("textbox", { name: "Comment" }), " ");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  },
+});
+/** The dialog of the comment button on the video of a draft: it starts a thread. */
+export const NewThreadOpen = withComments(videoOfDraft, {
+  play: async ({ canvasElement }) => {
+    await openComment(canvasElement);
+  },
+});
 export const LongNames: Story = { args: videoLongNames, play: paintPlayer };
 /** A project of one video has no playlist, so there is no bar. */
 export const OneVideo: Story = { args: videoAlone, play: paintPlayer };

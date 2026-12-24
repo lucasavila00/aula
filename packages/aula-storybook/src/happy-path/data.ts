@@ -1,13 +1,13 @@
 // The one data set of the aula-cloud happy path: three projects, and in "Explainer videos" one draft
 // that changes one video, and its publish as version 3. The videos are those of `videos/`, with the
 // thumbnails that `aula build` draws (build-player-site.ts), so each page shows the video that the
-// player plays. The people and the rest are made up.
+// player plays. The people (team.ts) and the rest are made up. The comments, the threads, the cards and the
+// activity of the same story are in the files with these names.
 
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import type {
   BranchesProps,
   BranchProps,
-  Card,
   ChapterChange,
   Changes,
   HistoryProps,
@@ -24,24 +24,32 @@ import type {
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { storyHttpOf } from "../cloud/fixtures.ts";
+import { comments, commentsOfDraft, manyComments, lostComment, moneyAbove, whichLimit } from "./comments.ts";
+import { SENTENCES } from "./sentences.ts";
+import {
+  ADDRESS,
+  ANA,
+  APP,
+  BEN,
+  BRANCH,
+  DRAFT,
+  FIRST_COMMIT,
+  HEAD,
+  PROJECT_NAME,
+  SECOND_COMMIT,
+  TIME,
+  VIDEO,
+  VIDEO_TITLE,
+} from "./team.ts";
+import { closedByAgent, finishedReview, review } from "./threads.ts";
 
 /** The URL of a file of `player-site/`, which the Storybook serves at `player-site/`. It is read
  * when the story loads: a page of Inertia changes the URL of the document. */
 const PLAYER_FILES = new URL("player-site/", document.baseURI);
 export const playerFile = (path: string): string => new URL(path, PLAYER_FILES).href;
 
-const APP = "https://videos.example.com";
-const ADDRESS = "explainer-videos";
-export const PROJECT_NAME = "Explainer videos";
-const ANA = "ana@acme.test";
-const BEN = "ben@acme.test";
-const DRAFT = "Explain the money above the insured line";
-const BRANCH = "ana-insured-line-1219";
-const VIDEO = "bank-funding-and-solvency";
-const VIDEO_TITLE = "Bank Funding and Solvency";
 /** The chapter that the draft changes. */
 const CHANGED_CHAPTER = "Insured up to a line";
-const TIME = "2026-12-19T14:05:00Z";
 const PUBLISHED = "2026-12-19T15:10:00Z";
 
 type StoryVideo = {
@@ -236,7 +244,7 @@ const page = (up: TopBarData["up"]): { readonly bar: TopBarData } => ({
     signIn: null,
   },
 });
-const homePage = page(null);
+export const homePage = page(null);
 /** A page of the project: the tab of the project that has it. */
 const inProject = (href: string) => ({ ...page({ project: PROJECT_NAME, href }), address: ADDRESS });
 /** The open drafts of the project: the one of these stories. A new project has none. */
@@ -318,7 +326,10 @@ export const project: ProjectProps = {
 /** The words that the draft adds to the script. */
 const ADDED = "Money above that line can be lost.";
 
-const scriptFile = (last: string): string => `import { AulaChapter, say } from "@beff/aula";
+const scriptFile = (
+  added: string,
+  limit: string,
+): string => `import { AulaChapter, paragraph, say, show } from "@beff/aula";
 
 export default AulaChapter({
   id: "insured-up-to-a-line",
@@ -326,35 +337,53 @@ export default AulaChapter({
   timeline: () => [
     say\`The limit applied per depositor, per insured bank, per ownership category.\`,
     say\`Above that line, money was uninsured.\`,
-${last}  ],
+${added}    say\`The money spreads out, and ${limit}\`,
+  ],
 });
 `;
 const FILE = `${VIDEO}/insured-up-to-a-line.ts`;
+const OLD_LIMIT = "the limit stays the same.";
+const NEW_LIMIT = "no bank's limit rises.";
+const ana = { name: "Ana", email: ANA };
+/** The commits of the draft, the oldest first. */
+const COMMITS = [
+  { commit: FIRST_COMMIT, subject: DRAFT, file: scriptFile(`    say\`${ADDED}\`,\n`, OLD_LIMIT) },
+  {
+    commit: SECOND_COMMIT,
+    subject: "Say that no bank's limit rises",
+    file: scriptFile(`    paragraph(),\n    say\`${ADDED}\`,\n`, NEW_LIMIT),
+  },
+  {
+    commit: HEAD,
+    subject: "Start the new sentence after the red part stops",
+    file: scriptFile(
+      `    paragraph(),\n    show\`the red part stops\`((s) => s.wait(1)),\n    say\`${ADDED}\`,\n`,
+      NEW_LIMIT,
+    ),
+  },
+];
 
 /** The repository of the code diff: version 2 on main, and the draft. */
 export const http = storyHttpOf({
   [ADDRESS]: {
     branch: "main",
     commits: [
-      { message: "Add the equity video", author: { name: "Ben", email: BEN }, files: { [FILE]: scriptFile("") } },
+      {
+        message: "Add the equity video",
+        author: { name: "Ben", email: BEN },
+        files: { [FILE]: scriptFile("", OLD_LIMIT) },
+      },
     ],
     branches: {
       [BRANCH]: {
         from: 0,
-        commits: [
-          {
-            message: DRAFT,
-            author: { name: "Ana", email: ANA },
-            files: { [FILE]: scriptFile(`    say\`${ADDED}\`,\n`) },
-          },
-        ],
+        commits: COMMITS.map(({ subject, file }) => ({ message: subject, author: ana, files: { [FILE]: file } })),
       },
     },
   },
 });
-/** The commits of that repository: the fake makes each hash from the content. */
-const BASE = "9075750f6b71311e13f7a5855a7b885d36ed9a58";
-const HEAD = "b287b8f164171a1ddac622dc9ea1248a43abfb76";
+/** The commit of version 2: the fake makes each hash from the content. */
+const BASE = "6e090d5812e0c057b835a61b05522e5824ea2b53";
 const VERSION_3 = "5b7e2c9a41d80f36e2b19c7d5a04f8e3c61b92d7";
 
 /** The id of a chapter: "Insured up to a line" is `insured-up-to-a-line`. */
@@ -425,8 +454,8 @@ const changesWith = (linkOf: (id: string) => string): Changes => {
               link,
               text: [
                 { text: "The money spreads out, and " },
-                { text: "the limit stays the same.", change: "removed" },
-                { text: "no bank's limit rises.", change: "added" },
+                { text: OLD_LIMIT, change: "removed" },
+                { text: NEW_LIMIT, change: "added" },
               ],
             },
           ]
@@ -465,12 +494,12 @@ const build: BuildRow = {
   created_at: TIME,
   queued_at: TIME,
   ended_at: "2026-12-19T14:06:00Z",
-  time: "5 min ago",
+  time: "1 h ago",
   version: null,
   draft: null,
 };
 
-const squashed = [{ commit: HEAD, subject: DRAFT }];
+const squashed = COMMITS.map(({ commit, subject }) => ({ commit, subject }));
 
 /** The base of the draft and of version 3. */
 const VERSION_2: BranchProps["base"] = { kind: "version", number: 2, commit: BASE };
@@ -480,7 +509,7 @@ const INFO: Info = {
   voices: [{ videos: [VIDEO_TITLE], narrator: "aula/george", others: ["aula/dora"] }],
 };
 
-/** The draft page, ready to publish: it opens on Changes. */
+/** The draft page, ready to publish: it opens on Changes. The review is finished. */
 export const draft: BranchProps = {
   info: INFO,
   ...inProject(draftsHref),
@@ -499,18 +528,23 @@ export const draft: BranchProps = {
   current: videosOf(HEAD, TIME, draftLink),
   changes: changesWith(draftLink),
   base: VERSION_2,
-  fixes: [],
-  threads: [],
-  removed: [],
+  fixes: [moneyAbove],
+  threads: finishedReview,
+  removed: [whichLimit],
   refused: null,
 };
-export const published: BranchProps = { ...draft, state: "published", version: 3 };
+export const published: BranchProps = { ...draft, state: "published", version: 3, removed: [] };
+/** The draft in the review: an open thread stops the publish. */
+export const draftInReview: BranchProps = { ...draft, threads: review };
+/** The draft just after its first push. */
+export const draftNoThread: BranchProps = { ...draft, threads: [] };
+export const draftClosedByAgent: BranchProps = { ...draft, threads: closedByAgent };
 export const codeMode: BranchProps = { ...draft, bar: { ...draft.bar, codeMode: true } };
 
 export const drafts: BranchesProps = {
   ...projectTab,
   branches: [
-    { name: DRAFT, branch: BRANCH, state: "open", check: { state: "passed" }, time: TIME, updated: "5 min ago" },
+    { name: DRAFT, branch: BRANCH, state: "open", check: { state: "passed" }, time: TIME, updated: "1 h ago" },
     {
       name: "Add the equity video",
       branch: "ben-equity-video-1217",
@@ -532,12 +566,12 @@ export const drafts: BranchesProps = {
 
 const [playlistOf] = EXPLAINERS;
 
-/** The page of the video, with `frame` as the page of its player. */
+/** The page of the video with its comments, with `frame` as the page of its player. */
 export const video = (frame: string): VideoProps => ({
   ...inProject(projectHref),
-  commit: BASE,
+  commit: VERSION_3,
   draft: null,
-  video: "bank-funding-and-solvency",
+  video: VIDEO,
   title: VIDEO_TITLE,
   frame,
   playlist: {
@@ -546,9 +580,36 @@ export const video = (frame: string): VideoProps => ({
     position: 1,
     count: playlistOf.videos.length,
   },
-  sentences: [],
-  comments: [],
+  sentences: SENTENCES,
+  comments,
 });
+export const videoNoComment = (frame: string): VideoProps => ({ ...video(frame), comments: [] });
+export const videoManyComments = (frame: string): VideoProps => ({ ...video(frame), comments: manyComments });
+export const videoLostSentence = (frame: string): VideoProps => ({ ...video(frame), comments: [lostComment] });
+/** The page of the video of the draft. */
+export const videoOfDraft = (frame: string): VideoProps => {
+  const ofVersion = video(frame);
+  const href = cloudApp.href({
+    to: "/projects/{address}/drafts/{...branch}",
+    params: { address: ADDRESS, branch: BRANCH },
+  });
+  return {
+    ...ofVersion,
+    bar: { ...inProject(draftsHref).bar, draft: { state: "open", href } },
+    commit: HEAD,
+    draft: BRANCH,
+    playlist: {
+      title: playlistOf.title,
+      href: cloudApp.href({
+        to: "/projects/{address}/commit/{commit}/playlists/{playlist}",
+        params: { address: ADDRESS, commit: HEAD, playlist: playlistOf.id },
+      }),
+      position: 1,
+      count: playlistOf.videos.length,
+    },
+    comments: commentsOfDraft,
+  };
+};
 
 /** The page of the playlist of the video. */
 export const playlist: PlaylistProps = {
@@ -609,11 +670,22 @@ export const history: HistoryProps = {
   ],
 };
 
-export const card: Card = {
-  kind: "main",
-  link: `${APP}${videoLink(VIDEO)}`,
-  page: `${APP}${videoLink(VIDEO)}`,
-  title: VIDEO_TITLE,
-  address: ADDRESS,
-  projectName: PROJECT_NAME,
+/** The project after a comment lost its sentence, with a comment on a video that Ana deleted. */
+export const projectLostComments: ProjectProps = {
+  ...project,
+  series: project.series.map((series, at) => ({
+    ...series,
+    videos: series.videos.map((one) => ({ ...one, lostComments: at === 0 && one.video === VIDEO ? 1 : 0 })),
+  })),
+  comments: [
+    {
+      ...moneyAbove,
+      id: "1b6ed924-6b1d-4e8a-a3f7-2c90d5e41b86",
+      video: "what-is-inflation",
+      chapter: "the-price-of-bread",
+      sentence: "In nineteen ninety, the same bread cost less than half of that.",
+      text: "Say in which country. The price of bread is not the same everywhere.",
+      time: "2026-12-16T13:12:00.000Z",
+    },
+  ],
 };
