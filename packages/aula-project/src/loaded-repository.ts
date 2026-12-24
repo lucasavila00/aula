@@ -68,9 +68,7 @@ export interface LocalVideo {
   captions: Engine.Theme["captions"];
   /** The pauses of the theme of the video: the video's value of the player's pauses setting. */
   pauses: Pauses;
-  /** The mode of the theme of the video (#1214): a forced mode wins over the player's mode setting. */
-  mode: Engine.Theme["mode"];
-  /** The page of the theme of the video (`theme.page`): the accent of the page in each mode. */
+  /** The pages of the video (`theme.page`): whether it has an article and slides. */
   page: Engine.Theme["page"];
   /** The background of the picture of the theme of the video: the colour of the player box. */
   background: Engine.Theme["picture"]["background"];
@@ -342,18 +340,13 @@ export function firstParagraph(project: Pick<LocalVideo, "script">): string | nu
 /** The fields of the theme of `project` that the player reads (`BuildState.theme`, #1158): the
  * build sends them when it loads the video, and the article has them in its data. */
 export const playerTheme = (
-  project: Pick<
-    LocalVideo,
-    "narrator" | "preNarrators" | "language" | "captions" | "pauses" | "mode" | "page" | "background" | "notice"
-  >,
+  project: Pick<LocalVideo, "narrator" | "preNarrators" | "language" | "captions" | "pauses" | "background" | "notice">,
 ): PlayerTheme => ({
   narrator: project.narrator,
   preNarrators: project.preNarrators,
   language: project.language,
   captions: project.captions,
   pauses: project.pauses,
-  mode: project.mode,
-  page: project.page,
   background: project.background,
   notice: project.notice,
 });
@@ -422,7 +415,6 @@ export function localProject(
       paragraphPauseSeconds: definition.theme.narration.paragraphPauseSeconds,
       sentencePauseSeconds: definition.theme.narration.sentencePauseSeconds,
     },
-    mode: definition.theme.mode,
     page: definition.theme.page,
     background: definition.theme.picture.background,
     notice: Engine.noticeText(definition.theme.picture.notice),

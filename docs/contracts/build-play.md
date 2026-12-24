@@ -4,7 +4,7 @@ The host runs the CLI that the repository pins and serves the site it builds. Th
 
 | Host  | aula of the repository | Works                                                                                                                          |
 | ----- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Newer | Older                  | Yes. A host update does not break the videos that people made before it.                                                       |
+| Newer | Older                  | Yes. A host update does not break the videos that people made before it. |
 | Older | Newer                  | Yes. A person gets each new aula release (fixes of aula, of `@beff/aula-method`, of the player) without an update of the host. |
 
 Both releases must use the same contract number and support the features the video needs. For example, the host must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
@@ -71,10 +71,10 @@ interface AulaProgram {
 
 The program is in the release `v<version>` of aula on GitHub: `https://github.com/lucasavila00/aula/releases/download/v<version>/<file>`. `<version>` must be exactly `x.y.z`, with an optional prerelease.
 
-| File                                                                                              | What it is                                                                                                                              |
-| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| File | What it is |
+| --- | --- |
 | `aula-<version>-<system>.tar.gz`, where the system is `linux-x64`, `linux-arm64` or `macos-arm64` | An archive with the program `aula-<version>`, and the folder `aula-<version>-licenses` with the licenses of all that is in the program. |
-| `SHA256SUMS`                                                                                      | One line for each archive: its SHA-256 in lowercase hexadecimal, two spaces and its name.                                               |
+| `SHA256SUMS` | One line for each archive: its SHA-256 in lowercase hexadecimal, two spaces and its name. |
 
 The host checks the SHA-256 of the archive before it uses the program. A build fails when a file is not there or has another SHA-256.
 
@@ -134,11 +134,11 @@ aula narrate missing.json out --narrator-url http://narration
 
 The CLI checks every requested hash. The field `prepare` of the voice in the [catalogue](voices.md#who-speaks-a-voice) gives what it does then:
 
-| `prepare` | What the CLI does                                                          |
-| --------- | -------------------------------------------------------------------------- |
-| `engine`  | It speaks the cue itself.                                                  |
-| `server`  | It asks the host for the speech of each sentence, and adds the word times. |
-| None      | It stops with the error `aula narrate cannot prepare <id>`.                |
+| `prepare` | What the CLI does |
+| --- | --- |
+| `engine` | It speaks the cue itself. |
+| `server` | It asks the host for the speech of each sentence, and adds the word times. |
+| None | It stops with the error `aula narrate cannot prepare <id>`. |
 
 For the speech of a sentence, the CLI sends its UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The voice ID is URL-encoded, with its slash. The CLI sends each sentence of each cue of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its words of `plain` that are not empty, with one space between them. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
 
@@ -482,4 +482,4 @@ On a page of aula-cloud, the full player has the mode of the web app: light or d
 | At the start, before the first paint      | The name of the frame: `aula-mode-light` or `aula-mode-dark`. The player reads `window.name`.                |
 | At each change, and when the frame loaded | The message [`aula-mode`](#the-messages-of-a-player-in-a-frame). |
 
-A video whose theme forces a mode (`theme.mode`) keeps it. The lite player follows the browser, and listens to no message.
+The lite player follows the browser, and listens to no message.

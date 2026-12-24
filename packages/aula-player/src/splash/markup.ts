@@ -120,7 +120,7 @@ ${LANGUAGE_STYLE}
  * src/settings.ts), else the browser's. This read is display-only: it cannot import the
  * app's Beff parsers, and it decides nothing trusted — `SETTINGS.mode` re-reads the same key with
  * `Parsers.KeptMode` (src/parsers.ts) when the app starts, and an invalid kept value falls back
- * there as it does here. The UI sets it again when it starts, with the mode that a video forces.
+ * there as it does here. The UI sets it again when it starts.
  * And while the page's script has not started (`data-live`), an error of the page (a file that did
  * not load, or a script that threw at once) sets `data-failed` on the splash: it says that the app did
  * not load, in place of a splash that waits for ever. A page that aula loads again (`RELOAD_MARK`)

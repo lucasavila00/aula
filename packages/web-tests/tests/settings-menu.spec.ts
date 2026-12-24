@@ -234,15 +234,15 @@ test("the page shows in the browser's mode, and the Appearance row picks Light o
   await page.getByRole("menuitem", { name: "Auto: the browser's mode (Dark)" }).click();
   expect(await pageMode(page)).toEqual(DARK);
   expect(await page.evaluate(() => localStorage.getItem("aula.mode"))).toBeNull();
-  // The page takes the colours of the theme of the video (#1157): the accent of the page in its
-  // mode, and the player box in the background of the picture, which does not change with the
-  // mode. The first video has the default accent, and the background of the kit (#11151B).
+  // The accent of the page is aula's in each mode, for each video (#2814). The player box has the
+  // background of the picture (#1157), which does not change with the mode: that of the kit (#11151B)
+  // in the first video.
   await expect.poll(() => themeColors(page)).toEqual({ accent: "rgb(138, 180, 248)", stage: "rgb(17, 21, 27)" });
   await page.goto("/light-theme/");
   await ready(page);
-  await expect.poll(() => themeColors(page)).toEqual({ accent: "rgb(240, 160, 128)", stage: "rgb(246, 241, 231)" });
+  await expect.poll(() => themeColors(page)).toEqual({ accent: "rgb(138, 180, 248)", stage: "rgb(246, 241, 231)" });
   await page.emulateMedia({ colorScheme: "light" });
-  await expect.poll(() => themeColors(page)).toEqual({ accent: "rgb(180, 67, 44)", stage: "rgb(246, 241, 231)" });
+  await expect.poll(() => themeColors(page)).toEqual({ accent: "rgb(11, 87, 208)", stage: "rgb(246, 241, 231)" });
 });
 
 // The splash paints in the mode of the page before the app's script runs (#1214): the browser's

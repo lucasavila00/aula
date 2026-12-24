@@ -34,15 +34,7 @@ import {
 import { runDefaultVoice } from "./run-engine.ts";
 import type { AulaThumbnail, Lazy } from "./thumbnail.ts";
 import type { Rule } from "./rules.ts";
-import {
-  checkAccent,
-  checkThemePart,
-  theme as defaultTheme,
-  mergeTheme,
-  type Theme,
-  type ThemePart,
-  type Track,
-} from "./theme.ts";
+import { checkThemePart, theme as defaultTheme, mergeTheme, type Theme, type ThemePart, type Track } from "./theme.ts";
 
 // A frame of this module is never the line of a use: an error of a font file is at the line of
 // the `AulaVideo` call.
@@ -557,7 +549,6 @@ function resolved(video: AulaVideo, series: string, parts: readonly ThemePart[],
     video.theme,
   );
   checkRules(theme, video.call);
-  checkAccent("AulaVideo", theme, video.call);
   return {
     ...video,
     _tag: "LazyVideo",

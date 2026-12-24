@@ -8,7 +8,6 @@ import {
   type UiEffect,
   type ItemId,
   items,
-  pageColors,
   pageMode,
   reduce,
   rowShown,
@@ -87,8 +86,6 @@ const themeOf = (narrator: string | null | undefined): VideoTheme | null | undef
         narrator,
         captions: { on: true, size: "medium", colors: "white-on-dark" },
         pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-        mode: "viewer",
-        page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
         background: "#0F1318",
       };
 
@@ -357,8 +354,6 @@ test("each setting with no kept key is the video's value: the captions of the th
     narrator: "phonon/maeve",
     captions: { on: false, size: "large", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-    mode: "viewer",
-    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     background: "#0F1318",
   };
   const { state, effects } = after(start("en"), kept(VIDEO, VIDEO), { type: "video", name: "quiet", theme });
@@ -383,8 +378,6 @@ test("'Auto: the video's value' of the Captions and the Speed submenus sets the 
     narrator: "aula/george",
     captions: { on: false, size: "small", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-    mode: "viewer",
-    page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
     background: "#0F1318",
   };
   const state = after(
@@ -846,39 +839,16 @@ test("the Appearance row (#1214): Auto follows the browser's mode; a pick keeps 
   expect(pageMode(reset.state)).toBe("dark");
 });
 
-test("a video that forces a mode wins over the viewer's mode, and the menu has no Appearance row", () => {
-  const dark = after(start("en"), kept(VIDEO, VIDEO), { type: "menu click", item: "mode:dark" }).state;
-  const theme = themeOf("aula/george");
-  const forced = reduce(dark, { type: "video", name: "paper", theme: theme && { ...theme, mode: "light" } }).state;
-  expect(pageMode(forced)).toBe("light");
-  expect(forced.settings.mode).toEqual(viewer("dark"));
-  /** The items of the Advanced submenu of `state`. */
-  const advanced = (state: UiState): readonly ItemId[] =>
-    items(after(state, { type: "settings click" }, { type: "menu click", item: "advanced" }).state);
-  expect(advanced(forced)).not.toContain("mode");
-  // The next video lets the viewer choose again.
-  const free = reduce(forced, { type: "video", name: "next", theme }).state;
-  expect(pageMode(free)).toBe("dark");
-  expect(advanced(free)).toContain("mode");
-});
-
-test("the colours of the page follow the theme of the video: the accent of its mode, and the background of its picture (#1157)", () => {
+test("the player box keeps the background of a video while the next one loads (#1157)", () => {
   const loaded = after(start("en"), kept(VIDEO, VIDEO));
-  expect(pageColors(loaded.state)).toBeNull();
+  expect(loaded.state.look).toBeNull();
   const base = themeOf("aula/george");
   if (base == null) throw new Error("no theme");
-  const paper: VideoTheme = {
-    ...base,
-    page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },
-    background: "#F6F1E7",
-  };
+  const paper: VideoTheme = { ...base, background: "#F6F1E7" };
   const shown = after(loaded.state, { type: "video", name: "paper", theme: paper }).state;
-  expect(pageColors(shown)).toEqual({ accent: "#B4432C", fill: "#B4432C", stage: "#F6F1E7" });
-  const dark = reduce(shown, { type: "scheme", mode: "dark" }).state;
-  expect(pageColors(dark)).toEqual({ accent: "#F0A080", fill: "#B4432C", stage: "#F6F1E7" });
-  // The next video keeps the colours while it loads, then takes its own.
-  const loading = reduce(dark, { type: "video", name: "next", theme: null }).state;
-  expect(pageColors(loading)).toEqual({ accent: "#F0A080", fill: "#B4432C", stage: "#F6F1E7" });
+  expect(shown.look?.background).toBe("#F6F1E7");
+  const loading = reduce(shown, { type: "video", name: "next", theme: null }).state;
+  expect(loading.look?.background).toBe("#F6F1E7");
   const next = reduce(loading, { type: "video", name: "next", theme: base }).state;
-  expect(pageColors(next)).toEqual({ accent: "#8AB4F8", fill: "#0B57D0", stage: "#0F1318" });
+  expect(next.look?.background).toBe("#0F1318");
 });

@@ -46,8 +46,6 @@ const themeOf = (narrator: string): VideoTheme => ({
   narrator,
   captions: { on: true, size: "medium", colors: "white-on-dark" },
   pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-  mode: "viewer",
-  page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
   background: "#0F1318",
 });
 
@@ -342,8 +340,6 @@ test("the captions with no key are the video's value: the captions of its theme,
       narrator: "aula/george",
       captions: { on: false, size: "large", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-      mode: "viewer",
-      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
       background: "#0F1318",
     },
   });
@@ -360,8 +356,6 @@ test("the captions with no key are the video's value: the captions of its theme,
       narrator: "aula/george",
       captions: { on: false, size: "large", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-      mode: "viewer",
-      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
       background: "#0F1318",
     },
   });
@@ -381,8 +375,6 @@ test("the caption colours (#1159): the theme's with no key; a pick keeps the vie
       narrator: "aula/george",
       captions: { on: true, size: "medium", colors: "yellow-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-      mode: "viewer",
-      page: { accent: { light: "#0B57D0", dark: "#8AB4F8" }, article: true, slides: true },
       background: "#0F1318",
     },
   } as const;

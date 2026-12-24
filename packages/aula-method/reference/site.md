@@ -48,18 +48,13 @@ The player has eight settings: narrator, captions, caption colours, spoken word,
 | Narrator                      | `theme.narration.narrator`                                      | the initial voice (the default voice of the language by default: `aula/george`, `aula/dora-pt` or `aula/dora-es`) |
 | Captions                      | `theme.captions` (`on`, `size`, `colors`)                       | on, medium, white on dark                                                                                         |
 | Pauses                        | `theme.narration.paragraphPauseSeconds`, `sentencePauseSeconds` | [Pauses](./narration.md#pauses)                                                                                   |
-| Mode                          | `theme.mode` (forces the mode)                                  | the browser's mode                                                                                                |
+| Mode                          | none                                                            | the browser's mode                                                                                                |
 | Spoken word, speed, music mix | none                                                            | off, 1×, aula's mix                                                                                               |
 
 - The speed is 1× to 2×. Only the speech goes faster, with no change of pitch.
 - The pauses, the speed and the music mix change only the player. `aula export` always uses the theme, 1× and aula's mix.
 
-The page takes two colours from the theme of the video that plays:
-
-- `theme.page.accent`: the accent. `aula check` gives `accent-contrast` when its contrast is below 4.5:1.
-- `theme.picture.background`: the player box.
-
-A series that wants one look for its site gives `page` in the repository theme.
+The player box has the colour of `theme.picture.background` of the video that plays. The other colours of the page are the same for each video.
 
 ## A site
 

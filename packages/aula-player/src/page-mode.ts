@@ -2,7 +2,7 @@
 // browser, or on a page of aula-cloud the mode of the web app that shows the player in its frame
 // (`webAppOf` of src/frame-host.ts). The script of the splash sets the first one before the first paint.
 
-import type { Mode } from "@beff/aula";
+import type { Mode } from "./settings.ts";
 
 /** Where the mode comes from. */
 export interface PageModeSource {

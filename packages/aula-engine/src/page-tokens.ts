@@ -2,12 +2,11 @@
 // `PAGE_STYLE` inline in the head before the splash's style (aula-player's vite.ts, from
 // splash/markup.ts), so the splash paints with them before the app's stylesheet loads, and
 // the one stylesheet does not declare them again. Each page of a site is the same app page (#1281). In
-// this lowest package (all their users import it), so the engine's accent check
-// (`PAGE_BACKGROUND` of theme.ts) and the splash read the same values.
+// this lowest package (all their users import it), so `m.theme`
+// (its `picture.background`) and the splash read the same values.
 //
-// The page tokens (`--aula-page-*`), the default accent and error, the player box (`--aula-stage`),
-// and the splash's own mark colour (`--splash-mark`, the ring's rest). The UI still sets `--aula-accent` of the video,
-// which wins over this default. The text of the page and of the splash is `--aula-page-fg` and
+// The page tokens (`--aula-page-*`), the accent and error, the player box (`--aula-stage`),
+// and the splash's own mark colour (`--splash-mark`, the ring's rest). The text of the page and of the splash is `--aula-page-fg` and
 // `--aula-page-fg-2` on `--aula-page-bg`: 4.5:1 or more in each mode (the splash's markup.test.ts
 // of aula-player, and player-look.spec.ts of web-tests).
 //

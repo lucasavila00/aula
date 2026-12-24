@@ -165,8 +165,7 @@ function setup(options: {
     language: "en",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-    mode: "dark",
-    page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },
+    page: { article: true, slides: true },
     background: "#F6F1E7",
     notice: null,
     theme: m.theme,
@@ -407,15 +406,13 @@ describe("the app's build", () => {
     watch("demo");
     await settle();
     // The state gives the player the fields of the theme for the video's value of its settings, and
-    // the mode that the video forces, and the colours of the page.
+    // the colour of the player box.
     expect(state("demo").theme).toEqual({
       narrator: "aula/george",
       preNarrators: ["aula/george"],
       language: "en",
       captions: { on: true, size: "medium", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-      mode: "dark",
-      page: { accent: { light: "#B4432C", dark: "#F0A080" }, article: true, slides: true },
       background: "#F6F1E7",
       notice: undefined,
     });

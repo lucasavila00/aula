@@ -700,8 +700,6 @@ interface engine {
   /// `n` colours spread evenly over `colors`, the first and the last at the ends (Manim
   /// `color_gradient`), as "#RRGGBB".
   color-gradient: func(colors: list<color>, n: u32) -> result<list<color>, diagnostic>;
-  /// The WCAG 2.2 contrast ratio of two colours, from 1 to 21.
-  color-contrast: func(a: color, b: color) -> result<f64, diagnostic>;
   /// Hue, saturation and value of red, green and blue, each from 0 to 1 (Python's
   /// `colorsys.rgb_to_hsv`), and back (`colorsys.hsv_to_rgb`).
   rgb-to-hsv: func(rgb: tuple<f64, f64, f64>) -> tuple<f64, f64, f64>;

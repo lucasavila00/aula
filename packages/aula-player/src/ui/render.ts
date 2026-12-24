@@ -14,7 +14,6 @@ import {
   type Input,
   isShortcut,
   JUMP,
-  pageColors,
   pageMode,
   setting,
   type UiEvent,
@@ -134,20 +133,17 @@ function paintBanner(
 }
 
 /** Writes the DOM of `dom` from `state`: the settings button (expanded while the menu is open,
- * which React shows), the mode and colours of the page, the captions button, the size and
+ * which React shows), the mode of the page, the colour of the player box, the captions button, the size and
  * the colours of the caption line, the mute button and the volume slider, the context
  * menu at its point, the banner and the toast, and the controls over the picture. */
 export function render(dom: UiDom, state: UiState, writes: Writes, strings: UiStrings): void {
   writes.attribute(dom.settings, "aria-expanded", String(state.menu.open));
   const root = dom.player.ownerDocument.documentElement;
   writes.attribute(root, "data-mode", pageMode(state));
-  // The colours of the theme of the video (#1157): the accent of the page in its mode, and the
-  // player box in the background of the picture, which does not change with the mode. Before the
-  // build loads a video, `PAGE_TOKENS` (aula-engine) has them; a write of "" restores it.
-  const colors = pageColors(state);
-  writes.style(root, "--aula-accent", colors?.accent ?? "");
-  writes.style(root, "--aula-accent-fill", colors?.fill ?? "");
-  writes.style(dom.player, "--aula-stage", colors?.stage ?? "");
+  // The player box has the background of the picture (`theme.picture.background`, #1157), which does
+  // not change with the mode. Before the build loads a video, `PAGE_TOKENS` (aula-engine) has it; a
+  // write of "" restores it.
+  writes.style(dom.player, "--aula-stage", state.look?.background ?? "");
   const { on } = setting(state, "captions");
   writes.attribute(dom.captions, "aria-pressed", String(on));
   const volume = setting(state, "volume");
