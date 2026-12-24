@@ -63,7 +63,7 @@ export function markup(strings: UiStrings): string {
             ${iconHtml("back10", "size-7 fill-current")}
           </button>
           <button class="center-play ${CENTER_BUTTON} size-16" aria-label="${controls.play}" disabled>
-            ${iconHtml("play", "icon-play size-9 fill-current")}
+            ${iconHtml("play", "icon-play size-9 fill-current group-data-[playback=playing]/main:hidden group-data-[playback=starting]/main:hidden")}
             ${iconHtml("pause", "icon-pause hidden size-9 fill-current group-data-[playback=playing]/main:block group-data-[playback=starting]/main:block")}
           </button>
           <button class="forward10 ${CENTER_BUTTON}" aria-label="${controls.forward10}" disabled>
