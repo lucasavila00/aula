@@ -1688,11 +1688,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await send.click();
     await expect(row).toBeVisible();
     await expect(player).toHaveAttribute("data-playback", "paused");
-    const start = `Start a thread on the draft "two columns" with this comment on "Two Columns", at ${time} ("${sentence}"):`;
+    const start = `Start a thread on the draft "two columns" with this comment on "Two Columns", chapter "A bank in two columns" ("${sentence}"):`;
     expect(log.messages).toEqual([{ role: "user", text: `${start}\n\nSay what equity is.\n\n${link}` }]);
     expect(log.context).toHaveLength(1);
     expect(log.context[0]?.replace(/^\d\d:\d\d:\d\d /, "")).toBe(
-      `paused "Two Columns" (draft "two columns") at ${time}: "${sentence}" ${link}`,
+      `paused "Two Columns" (draft "two columns") at ${time} with the voice ${VOICE.id}: "${sentence}" ${link}`,
     );
   });
 
