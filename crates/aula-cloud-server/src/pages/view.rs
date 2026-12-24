@@ -393,7 +393,8 @@ fn no_video(build: &Build, video: &str) -> io::Error {
     io::Error::other(format!("the site of the build {} has no video {video}", build.id.key()))
 }
 
-fn still_url(address: &Address, video: &BuildVideo) -> String {
+/// The URL of the thumbnail of a video.
+pub fn still_url(address: &Address, video: &BuildVideo) -> String {
     let name = video.thumbnail.as_deref().unwrap_or_default();
     let name = percent_encoding::utf8_percent_encode(name, COMPONENT);
     format!("/stills/{address}/{name}")

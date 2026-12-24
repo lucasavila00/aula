@@ -7,18 +7,19 @@ use aula_cloud_contract::{
     ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow, Published, PublishedVideo,
     Series, SiteRoot, VideosProps, WelcomeProps,
 };
-use aula_contract::BuildRoot;
+use aula_contract::{BuildRoot, BuildSite};
 use aula_inertia::{Reply, Request, page_here};
 
 use super::WebApp;
-use super::playlist::{playlist_href, playlists, videos_of};
-use super::view::{Project, SIGN_IN, View};
+use super::listed::project_page;
+use super::playlist::{playlist_href, playlists, share_of_page, videos_of};
+use super::view::{Project, SIGN_IN, View, project_href};
 use crate::answer::Failure;
 use crate::records::{Build, current};
 use crate::server::Server;
 
 pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<VideosProps, Reply> {
-    let Some(person) = app.signed_in(&request).await? else {
+    let Some(person) = app.visitor(&request).await? else {
         return Err(page_here(&request, &WelcomeProps { sign_in: SIGN_IN }));
     };
     let view = View { server: app.server.clone(), person };
@@ -43,6 +44,11 @@ pub async fn project(
     path: ProjectPath,
     (): (),
 ) -> Result<ProjectProps, Reply> {
+    if app.visitor(&request).await?.is_none() {
+        let project = app.server.listed(&path.address).await?;
+        let project = project.ok_or_else(|| app.sign_in(&request))?;
+        return Err(page_here(&request, &project_page(&app.server, &project).await?));
+    }
     let view = View::of(&app, &request).await?;
     let project = view.project(&path.address).await?;
     let published = published(&app.server, &project).await?;
@@ -65,6 +71,7 @@ pub fn head_of(server: &Server, project: &Project, published: &Published) -> Pro
         address: project.address.to_string(),
         name: project.name.clone(),
         visibility: project.visibility,
+        share: share_of_page(server, project, &project_href(&project.address)),
         counts: ProjectCounts { playlists, videos },
         open_drafts: project.open_drafts(),
     }
@@ -80,6 +87,15 @@ pub async fn published(server: &Server, project: &Project) -> Result<Published, 
         Some(build) => series_of(server, project, build).await?,
         None => Published { kind: SiteRoot::Series, series: Vec::new() },
     })
+}
+
+/// What the root of `site` is.
+pub const fn kind_of(site: &BuildSite) -> SiteRoot {
+    match site.root {
+        BuildRoot::Video => SiteRoot::Video,
+        BuildRoot::Series => SiteRoot::Series,
+        BuildRoot::Library => SiteRoot::Library,
+    }
 }
 
 async fn series_of(
@@ -108,11 +124,7 @@ async fn series_of(
             .collect(),
     });
     Ok(Published {
-        kind: match site.root {
-            BuildRoot::Video => SiteRoot::Video,
-            BuildRoot::Series => SiteRoot::Series,
-            BuildRoot::Library => SiteRoot::Library,
-        },
+        kind: kind_of(&site),
         series: series.filter(|series| !series.videos.is_empty()).collect(),
     })
 }

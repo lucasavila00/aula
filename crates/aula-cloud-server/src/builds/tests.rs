@@ -622,9 +622,12 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     };
     assert_eq!(comment(&link).await, json!(true));
 
-    // Publish starts no build: the commit of main has the site of the draft.
+    // Publish starts no build: the commit of main has the site of the draft. It makes the keys of the videos.
+    let project = install.project().await;
+    assert!(server.links_of(&project.id).await.unwrap().is_empty());
     assert_eq!(install.act("draft/publish", draft.clone()).await, (SEE, json!(DRAFT)));
     let project = install.project().await;
+    assert!(server.links_of(&project.id).await.unwrap()["one"].starts_with("/v/"));
     let main = project.refs.main().unwrap().as_str().to_owned();
     let of = async |commit: &str| server.builds_of(&project.id, commit).await.unwrap().remove(0);
     let (copied, built) = (of(&main).await, of(&commit).await);

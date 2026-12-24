@@ -90,6 +90,8 @@ router.on("navigate", ({ detail: { page } }) => {
 });
 
 void createInertiaApp({
+  // A page with no head of its own (page-head.tsx) has the title of the app.
+  title: (title) => (title === "" ? "aula-cloud" : title),
   resolve: resolve(capabilities, cloudApp, pages),
   setup: ({ App, props }) => {
     root.show(<App {...props} />);

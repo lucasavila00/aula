@@ -21,11 +21,13 @@ CREATE TABLE projects (
   -- NULL for a project that is not archived.
   archived_by TEXT REFERENCES people (id),
   archived_at TEXT,
-  -- Who can watch the published videos. 'public-unlisted': anyone with the link of one (src/strangers.rs).
-  visibility TEXT NOT NULL DEFAULT 'private' CHECK (visibility IN ('private', 'public-unlisted'))
+  -- Who can watch the published videos. 'public-unlisted': anyone with the link of one. 'public-listed': anyone,
+  -- and the pages of the project list them (src/strangers.rs).
+  visibility TEXT NOT NULL DEFAULT 'private'
+    CHECK (visibility IN ('private', 'public-unlisted', 'public-listed'))
 );
 
--- The key in the link /v/<key> of a video. It never changes. It is not hashed: the page shows it again.
+-- The key in the link /v/<key> of a published video. A new version makes the keys of its new videos. It never changes. It is not hashed: the page shows it again.
 CREATE TABLE video_keys (
   project TEXT NOT NULL REFERENCES projects (id),
   video TEXT NOT NULL,

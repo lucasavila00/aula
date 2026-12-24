@@ -17,24 +17,25 @@ The [media origin](../../crates/aula-cloud-server/src/media.rs) serves player pa
 
 ## With no sign-in
 
-A person with no sign-in opens two pages: the home page `<app>/`, and the page of a [public video](#a-public-project). [`strangers.rs`](../../crates/aula-cloud-server/src/strangers.rs) has the list. The home page has a sentence about aula-cloud and **Sign in**. The server does not read the projects for it, so it is the same page for an empty install, for private projects and for public ones.
+A person with no sign-in opens the home page `<app>/` and what a [public project](#a-public-project) opens. The home page has a sentence about aula-cloud and **Sign in**. The server does not read the projects for it, so it is the same page for an empty install, for private projects and for public ones.
 
 ## A public project
 
-**Visibility** of a project has two values. An [admin](65-two-access-levels.md) changes it in **⋯ → Settings**.
+**Visibility** of a project has three values. An [admin](65-two-access-levels.md) changes it in **⋯ → Settings**.
 
 | Value | Who can watch |
 | --- | --- |
 | **Private** | Only people who sign in |
 | **Public, unlisted** | Anyone with the link of a published video, with no sign-in. Nothing lists the videos. |
+| **Public, listed** | Anyone, with no sign-in. The page of the project and of each playlist list the published videos, and a search engine can find them. |
 
 No MCP tool changes it: an agent cannot open data to anyone. The server asks its database with each request, so a change works at the next one.
 
 ### The key
 
-The link of a public video is `<app>/v/<key>`. The key has 128 random bits, and each video of a project has its own. The key stays the same after a new version, a new address, and private and public again. A video with a new id has a new key.
+The link of a public video is `<app>/v/<key>`. The key has 128 random bits, and each video of a project has its own. The key stays the same after a new version, a new address, and private and public again. A video with a new id has a new key. The transaction that publishes a version makes the keys of its new videos, also in a private project, where a key opens nothing. A request of a stranger makes no key.
 
-A person with one key does not learn that another video exists. So the link has no address of the project, and the page has no link to the project or to a playlist. The links with an address always need a sign-in.
+In an unlisted project, a person with one key does not learn that another video exists. So the link has no address of the project, and the page has no link to the project or to a playlist. The links with an address need a sign-in.
 
 ### What a key opens
 
@@ -43,16 +44,32 @@ A person with one key does not learn that another video exists. So the link has 
 | The page `<app>/v/<key>` | The title, the description and the player of the video in the published version |
 | The files `<media>/v/<key>/<site id>/…` | The folder of the video, its sounds, its host data and the files of the player |
 
-- `strangers.rs` decides it: `Server::opens` for the page and `Server::opens_file` for a file. What they do not name is closed.
+- [`strangers.rs`](../../crates/aula-cloud-server/src/strangers.rs) decides it: `Server::opens` for the page and `Server::opens_file` for a file. What `strangers.rs` does not name is closed.
 - `aula build` writes a site list for each video, because the site list of the repository names all videos.
 - The id of the site is in the URL of a file, so a person who watches during a publish continues in the same version. The id opens nothing with no key.
 - An unknown key, a private project, an archived project and a video that is not in the published version get the same `404`.
 - The page has no comment, thread, draft, commit or person. A request with a key writes nothing and starts no build.
-- Each answer has `X-Robots-Tag: noindex`.
+- Each answer has `X-Robots-Tag: noindex`. Only the page `<app>/v/<key>` of a listed project does not.
+
+### What a listed project opens
+
+| What | Limit |
+| --- | --- |
+| The page `<app>/projects/<address>` | The name of the project, and its playlists with the picture, the title, the description and the length of each published video |
+| The page `<app>/projects/<address>/playlists/<playlist>` | The same for one playlist |
+| The page `<app>/v/<key>` | Also the playlist of the video, and the next video |
+| The pictures `<app>/stills/<address>/…` | Those of the published version |
+
+- `Server::listed` decides it. A person with no sign-in gets pages with their own data types, which have no draft, comment, commit, build, activity or person. A signed-in person gets the pages of the app.
+- A listed video opens with its `/v/` link. The links `<app>/r/<address>/…` need a sign-in.
+- An old address of a listed project goes to its main address.
+- For a project that is private, unlisted or archived, or does not exist, these pages give the same sign-in.
+- The title and the description of a page are in its HTML, for a search engine.
 
 ### Limits
 
 - A person can send the link to other people. To close it, make the project private.
+- From listed to unlisted or private, the pages close at the next request. A search engine can show an old result for some time.
 - A copy of a file can stay in a browser or in a CDN after a project is private again.
 
 ## Archive

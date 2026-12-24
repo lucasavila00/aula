@@ -10,21 +10,20 @@
 //!
 //! `/r/<address>/` goes to the page of the project.
 
-use aula_cloud_contract::{Share, VideoPath, VideoPlaylist, VideoProps, VideoQuery, Visibility};
+use aula_cloud_contract::{Share, VideoPath, VideoProps, VideoQuery, Visibility};
 use aula_contract::SnapshotVideo;
 use aula_git_server::CommitId;
 use aula_inertia::{Reply, Request, redirect};
 use aula_site::snapshot::paragraph_at;
 
 use super::WebApp;
-use super::playlist::{bar_of, playlist_href, playlists, shown_build};
+use super::playlist::{bar_of, playlist_of, shown_build};
 use super::view::{Project, View, missing, project_href};
 use crate::answer::Failure;
 use crate::comments::sentences_of;
 use crate::grants::frame_url;
 use crate::server::Server;
 use crate::stored::End;
-use crate::strangers::LINKS;
 
 pub async fn video(
     app: WebApp,
@@ -48,15 +47,7 @@ pub async fn video(
     let site = app.server.site(&build)?.ok_or_else(no_video)?;
     let known = site.video(video).filter(|_| videos.iter().any(|one| one == video));
     let known = known.ok_or_else(no_video)?;
-    let playlist = playlists(&site.site).iter().find_map(|series| {
-        let at = series.videos.iter().position(|id| id == video)?;
-        Some(VideoPlaylist {
-            title: series.title.clone(),
-            href: playlist_href(address, commit.as_ref(), &series.id),
-            position: at + 1,
-            count: series.videos.len(),
-        })
-    });
+    let playlist = playlist_of(&site.site, address, commit.as_ref(), video);
     let id = build.site.as_deref().unwrap_or_default();
     let spoken = said.video(video).ok_or_else(no_video)?;
     let bar = bar_of(&view, &project, &build, commit.as_ref());
@@ -77,7 +68,7 @@ pub async fn video(
         video: video.to_owned(),
         title: known.title.clone(),
         frame: frame_url(&app.server, view.person.sign_in, id, &known.page).await? + &start,
-        playlist,
+        playlist: playlist.map(|(playlist, _)| playlist),
         share,
         sentences: sentences_of(spoken),
         comments: app.server.comments_of_video(&project.id, video, &said, draft.as_deref()).await?,
@@ -92,9 +83,10 @@ async fn share_of(server: &Server, project: &Project, video: &str) -> Result<Sha
     let visibility = project.visibility;
     let link = match visibility {
         Visibility::Private => server.video_link(&project.address, None, video),
-        Visibility::PublicUnlisted => {
-            let key = server.key_of(&project.id, video).await?;
-            format!("{}{LINKS}{key}", server.settings.app.url)
+        Visibility::PublicUnlisted | Visibility::PublicListed => {
+            let link = server.links_of(&project.id).await?.remove(video);
+            let link = link.ok_or_else(|| format!("the published video {video} has no key"))?;
+            format!("{}{link}", server.settings.app.url)
         }
     };
     Ok(Share { link, visibility })

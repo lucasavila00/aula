@@ -30,6 +30,7 @@ use crate::records::{Build, BuildId, current, newest};
 use crate::server::Server;
 use crate::steps::Steps;
 use crate::stored::{BuildResult, End};
+use crate::strangers::make_keys;
 
 /// The most time that a build waits for a slot of `buildsAtOnce`.
 const QUEUED: Duration = Duration::from_secs(60 * 60);
@@ -176,7 +177,8 @@ pub async fn copy_to_main(
     let id =
         Order { project: project.clone(), branch: "main".to_owned(), commit: main.clone(), n: 1 }
             .id();
-    reading(|| server.files.keep_result(&id, BuildResult { steps: Vec::new(), ..result }))?;
+    let result = BuildResult { steps: Vec::new(), ..result };
+    let result = reading(|| server.files.keep_result(&id, result))?;
     let main = main.as_str();
     let published = Action::DraftPublished(Draft::of(&server.database, project, draft).await?);
     let mut change = server.database.begin().await?;
@@ -196,6 +198,7 @@ pub async fn copy_to_main(
     if inserted.rows_affected() > 0 {
         record(&mut change, Actor::web(person), &published).await?;
         close_fixed(&mut change, project, draft, main).await?;
+        make_keys(&mut change, project, &result.end).await?;
     }
     change.commit().await?;
     Ok(())
@@ -406,19 +409,25 @@ async fn end(
     };
     let error = result.end.errors().map(|errors| errors.lines().next().unwrap_or_default());
     let warnings = i64::try_from(result.warnings.len())?;
-    sqlx::query!(
-        "UPDATE builds SET state = ?1, site = ?2, error = ?3, warnings = ?5,
-           step = CASE ?1 WHEN 'passed' THEN NULL ELSE step END,
-           ended_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE id = ?4 AND state IN ('accepted', 'queued', 'running')",
+    let mut change = server.database.begin().await?;
+    let version = sqlx::query_scalar!(
+        r#"UPDATE builds SET state = ?1, site = ?2, error = ?3, warnings = ?5,
+             step = CASE ?1 WHEN 'passed' THEN NULL ELSE step END,
+             ended_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           WHERE id = ?4 AND state IN ('accepted', 'queued', 'running')
+           RETURNING CASE branch WHEN 'main' THEN project END AS "project?: ProjectId""#,
         state,
         site,
         error,
         id,
         warnings,
     )
-    .execute(&server.database)
+    .fetch_optional(&mut *change)
     .await?;
+    if let Some(project) = version.flatten() {
+        make_keys(&mut change, &project, &result.end).await?;
+    }
+    change.commit().await?;
     server.ended.notify_waiters();
     let log = json!({
         "message": "aula-cloud build ended",

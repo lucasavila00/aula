@@ -34,7 +34,7 @@ For example, the main address of a project changes from `finance` to `money`. Th
 
 ## App pages
 
-A person signs in to open these links. Only `/` also opens with no sign-in. All paths below start at `<app>`. In this table, `P` stands for `/projects/<address>`. Replace each parameter with its URL-encoded value. Keep the slashes between parts of a draft name such as `maria/two-columns`.
+A person signs in to open these links. [Three of the pages](#with-no-sign-in) also open with no sign-in. All paths below start at `<app>`. In this table, `P` stands for `/projects/<address>`. Replace each parameter with its URL-encoded value. Keep the slashes between parts of a draft name such as `maria/two-columns`.
 
 | Path                                                                      | Page                                                                      |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -53,6 +53,10 @@ A person signs in to open these links. Only `/` also opens with no sign-in. All 
 | `/projects/<address>/builds/<commit>/<n>`                                 | One build of a commit                                                     |
 
 For example, `/projects/finance/drafts/maria/two-columns` opens a draft.
+
+### With no sign-in
+
+`/` opens for anyone. In a [listed project](../adr/25-cloud-visibility.md#what-a-listed-project-opens), two more pages need no sign-in: `/projects/<address>` and `/projects/<address>/playlists/<playlist>`. A person with no sign-in sees only the published videos there.
 
 ## Video links
 

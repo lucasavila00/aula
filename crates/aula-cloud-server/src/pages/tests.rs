@@ -21,6 +21,8 @@ use crate::projects::{Address, ProjectId};
 use crate::records::BuildId;
 use crate::server::{Server, router};
 use crate::settings::{Limits, Origin, Settings, Sources};
+use crate::stored::BuildResult;
+use crate::strangers::make_keys;
 use crate::web_app::WebApp;
 
 mod strangers;
@@ -57,7 +59,7 @@ impl Install {
             folder: folder.path().join("app"),
             version: "1.10.0".to_owned(),
             commit: "f".repeat(40),
-            document: "<html><!--page--></html>".to_owned(),
+            document: "<html><!--head--><!--page--></html>".to_owned(),
             message: "<!--message-->\n".to_owned(),
             card: String::new(),
         };
@@ -232,6 +234,12 @@ impl Install {
         let write = |key: String, value: Value| {
             self.server.files.write(&key, value.to_string().as_bytes()).unwrap();
         };
+        if branch == "main" {
+            // As the end of a build of `main` does.
+            let end = serde_json::from_value::<BuildResult>(result.clone()).unwrap().end;
+            let mut database = self.server.database.acquire().await.unwrap();
+            make_keys(&mut database, &project, &end).await.unwrap();
+        }
         write(format!("builds/{}.json", id.key()), result);
         write(format!("sites/{site}.json"), record);
     }
@@ -404,7 +412,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["connector"], "http://app.test/mcp");
     assert_eq!(props["bar"]["up"], json!({ "project": null, "href": "/" }));
     let head = json!({
-        "app": "http://app.test", "address": "finance", "name": "Finance course", "visibility": "private",
+        "app": "http://app.test", "address": "finance", "name": "Finance course", "visibility": "private", "share": null,
         "counts": { "playlists": 1, "videos": 1 }, "openDrafts": 1,
     });
     assert_eq!(props["project"], head);

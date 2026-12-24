@@ -201,6 +201,8 @@ pub enum Visibility {
     Private,
     /// Anyone with the link of a video, with no sign-in. Nothing lists the videos for them.
     PublicUnlisted,
+    /// Anyone, with no sign-in. The page of the project and of each playlist list the videos for them.
+    PublicListed,
 }
 
 /// Gives the draft `branch` the name `name`.
@@ -382,6 +384,8 @@ components! {
     "Version": VersionProps,
     "Video": VideoProps,
     "Watch": WatchProps,
+    "ListedProject": ListedProjectProps,
+    "ListedPlaylist": ListedPlaylistProps,
     "Playlist": PlaylistProps,
     "VideoDiff": VideoDiffProps,
     "Error": ErrorProps,
@@ -1073,6 +1077,8 @@ data! {
         /// The name of the project: what people read.
         pub name: String,
         pub visibility: Visibility,
+        /// The link of the page of the project. Null when the project is not listed.
+        pub share: Option<Share>,
         /// What is published.
         pub counts: ProjectCounts,
         /// The number of the drafts that are open.
@@ -1316,22 +1322,77 @@ data! {
         /// The threads of the draft of the page, the oldest first. None without a draft.
         pub threads: Vec<Thread>,
     }
-    /// The link of a published video, for the dialog **Share**.
+    /// A link for the dialog **Share**: that of a published video, or that of the page of a listed project or of its
+    /// playlist.
     pub struct Share {
-        /// `/v/<key>` for a project that is public, or else the link of the app. It always plays the published
-        /// version of now.
+        /// For a video, `/v/<key>` when its project is public, or else the link of the app. It always plays the
+        /// published version of now.
         pub link: String,
         pub visibility: Visibility,
     }
-    /// The page of a published video of a public project, for anyone with its link. It names no project, no
-    /// playlist and no other video, and it is the same for a person who is signed in.
+    /// The title and the description of a page for anyone. They are in its HTML too, for a search engine.
+    #[derive(Deserialize)]
+    pub struct PageHead {
+        pub title: String,
+        pub description: Option<String>,
+    }
+    /// The page of a published video of a public project, for anyone with its link. It is the same for a person who
+    /// is signed in. Only for a listed project, it names its playlist and the next video.
     pub struct WatchProps {
         /// The bar of a person with no sign-in.
         pub bar: TopBarData,
-        pub title: String,
-        pub description: Option<String>,
+        pub head: PageHead,
         /// The URL of the frame.
         pub frame: String,
+        /// Null when the project is not listed, or has no playlist.
+        pub playlist: Option<VideoPlaylist>,
+        /// The next video of the playlist. Null when there is none.
+        pub next: Option<NextVideo>,
+    }
+    /// The video after the one of the page.
+    pub struct NextVideo {
+        pub title: String,
+        pub link: String,
+    }
+    /// The page of a listed project, for a person with no sign-in.
+    pub struct ListedProjectProps {
+        pub bar: TopBarData,
+        pub head: PageHead,
+        pub project: ListedProject,
+    }
+    /// The page of a playlist of a listed project, for a person with no sign-in.
+    pub struct ListedPlaylistProps {
+        pub bar: TopBarData,
+        pub head: PageHead,
+        pub videos: Vec<ListedVideo>,
+    }
+    /// A listed project: only what anyone can see.
+    pub struct ListedProject {
+        pub address: String,
+        pub name: String,
+        pub kind: SiteRoot,
+        pub series: Vec<ListedSeries>,
+    }
+    /// A series of a listed project, with its published videos.
+    pub struct ListedSeries {
+        pub title: String,
+        pub description: Option<String>,
+        /// The page of the playlist. Null for a project of one video.
+        pub link: Option<String>,
+        pub videos: Vec<ListedVideo>,
+    }
+    /// A published video of a listed project.
+    pub struct ListedVideo {
+        pub video: String,
+        pub title: String,
+        pub description: Option<String>,
+        pub chapters: u32,
+        /// Its length, with its title card and its first narrator.
+        pub seconds: f64,
+        /// `/v/<key>`.
+        pub link: String,
+        /// The URL of its thumbnail.
+        pub still: String,
     }
     /// The playlist of a video.
     pub struct VideoPlaylist {
@@ -1350,6 +1411,8 @@ data! {
         pub address: String,
         pub title: String,
         pub description: Option<String>,
+        /// Null when the project is not listed, and for the playlist of a commit.
+        pub share: Option<Share>,
         /// The videos, in order, with the links of the build of the page.
         pub videos: Vec<Video>,
     }

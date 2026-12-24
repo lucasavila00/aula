@@ -130,7 +130,7 @@ impl Finance {
         install.passed("main", &main, "2026-12-02T10:00:00.000Z", chapters.clone()).await;
         install.passed("ana/more-bonds", &draft, "2026-12-03T10:00:00.000Z", chapters).await;
         for commit in [&main, &draft] {
-            install.gives_site(&project, commit, true);
+            install.gives_site(&project, commit, true).await;
         }
         let files = &install.server.files;
         for still in [STILL, "draft-0123456789abcdef.png"] {
@@ -164,7 +164,7 @@ impl Finance {
     async fn key(&self, video: &str) -> String {
         let address = self.install.server.projects().await.unwrap().remove(0).address;
         let (_, props) = self.install.page(&format!("/r/{address}/{video}/")).await;
-        assert_eq!(props["share"]["visibility"], "public-unlisted");
+        assert_ne!(props["share"]["visibility"], "private");
         let link = props["share"]["link"].as_str().unwrap();
         let key = link.strip_prefix("http://app.test/v/").unwrap();
         // 128 bits in base64url.
@@ -274,7 +274,7 @@ const OPEN: [&str; 10] = [
 
 impl Install {
     /// Gives the site of `commit` its files, and with `bonds` the video of `passed` beside `loans`.
-    fn gives_site(&self, project: &RepositoryId, commit: &str, bonds: bool) {
+    async fn gives_site(&self, project: &RepositoryId, commit: &str, bonds: bool) {
         let folder = self.server.settings.builds.join("files");
         // The store never writes a file again.
         let change = |key: String, change: &dyn Fn(&mut Value)| {
@@ -320,6 +320,9 @@ impl Install {
             result["narrators"]["loans"] = voices;
             result["starts"]["loans"] = json!({ "nova": result["starts"]["bonds"]["nova"] });
         });
+        let end = self.server.files.result(&build).unwrap().unwrap().end;
+        let mut database = self.server.database.acquire().await.unwrap();
+        make_keys(&mut database, &ProjectId::of(project.clone()), &end).await.unwrap();
         self.server.files.write(&format!("sites/{site}.tar"), tar.as_bytes()).unwrap();
         self.server.files.write("npm/1.9.0/index-01234567.js", b"player").unwrap();
     }
@@ -367,8 +370,9 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     let props = serde_json::from_str::<Value>(&page).unwrap()["props"].take();
     let main = &finance.main[..8];
     let frame = format!("http://media.test/v/{key}/{main}/bonds/");
-    assert_eq!((&props["title"], &props["frame"]), (&json!("Bonds"), &json!(frame)));
+    assert_eq!((&props["head"]["title"], &props["frame"]), (&json!("Bonds"), &json!(frame)));
     assert_eq!((&props["bar"]["user"], &props["bar"]["signIn"]), (&json!(null), &json!("/login")));
+    assert_eq!((&props["playlist"], &props["next"]), (&json!(null), &json!(null)));
     assert_eq!(install.page(&link).await, ("Watch".to_owned(), props));
     let private = [
         "ana",
@@ -537,7 +541,7 @@ async fn a_key_stays_and_opens_only_a_published_video_of_a_public_project() {
     let second =
         publish(install, &finance.project, "ana/more-bonds", &finance.draft, Some(&finance.main));
     install.passed("main", &second, "2026-12-04T10:00:00.000Z", chapters.clone()).await;
-    install.gives_site(&finance.project, &second, true);
+    install.gives_site(&finance.project, &second, true).await;
     assert_eq!(finance.key("bonds").await, key);
     let answer = install.read(&link).await;
     assert!(answer.body.contains(&format!("/v/{key}/{}/bonds/", &second[..8])), "{answer:?}");
@@ -550,13 +554,122 @@ async fn a_key_stays_and_opens_only_a_published_video_of_a_public_project() {
     let draft = install.commit("ana/no-bonds", "third");
     let third = publish(install, &finance.project, "ana/no-bonds", &draft, Some(&second));
     install.passed("main", &third, "2026-12-05T10:00:00.000Z", chapters).await;
-    install.gives_site(&finance.project, &third, false);
+    install.gives_site(&finance.project, &third, false).await;
     install.requires_no_video(&key, first).await;
     assert_eq!(install.media(&page).await.status, StatusCode::NOT_FOUND);
     assert_eq!(install.read(&format!("/v/{loans}")).await.status, StatusCode::OK);
 
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;
     install.requires_no_video(&loans, &third[..8]).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    let (project, playlist) = ("/projects/finance", "/projects/finance/playlists/money");
+    let still = format!("/stills/finance/{STILL}");
+    let listed = [project, playlist, &still];
+    assert_eq!(install.page(project).await.1["project"]["share"], json!(null));
+    finance.set("public-listed").await;
+    let (key, other) = (finance.key("bonds").await, finance.key("loans").await);
+    let before = install.rows().await;
+
+    // The pages: the data of each one, whole.
+    let bar = install.page(&format!("/v/{key}")).await.1["bar"].clone();
+    let video = |id: &str, title: &str, key: &str| {
+        json!({
+            "video": id, "title": title, "description": null, "chapters": 1, "seconds": 7,
+            "link": format!("/v/{key}"), "still": still,
+        })
+    };
+    let videos = json!([video("bonds", "Bonds", &key), video("loans", "How loans work", &other)]);
+    let (component, props) = install.page_of("none", project).await;
+    assert_eq!(component, "ListedProject");
+    let series = json!([{ "title": "Money", "description": "On money.", "link": playlist, "videos": videos }]);
+    let head = json!({ "title": "finance", "description": "On money." });
+    let data =
+        json!({ "address": "finance", "name": "finance", "kind": "series", "series": series });
+    assert_eq!(props, json!({ "errors": {}, "bar": bar, "head": head, "project": data }));
+    let (component, props) = install.page_of("none", playlist).await;
+    assert_eq!(component, "ListedPlaylist");
+    let mut below = bar.clone();
+    below["up"] = json!({ "project": "finance", "href": project });
+    let head = json!({ "title": "Money", "description": "On money." });
+    assert_eq!(props, json!({ "errors": {}, "bar": below, "head": head, "videos": videos }));
+    let (_, props) = install.page_of("none", &format!("/v/{key}")).await;
+    let place = json!({ "title": "Money", "href": playlist, "position": 1, "count": 2 });
+    assert_eq!(props["playlist"], place);
+    assert_eq!(props["next"], json!({ "title": "How loans work", "link": format!("/v/{other}") }));
+    assert_eq!(install.page(&format!("/v/{other}")).await.1["next"], json!(null));
+
+    // A search engine finds the pages. It does not find the player alone.
+    for path in [project, playlist, &format!("/v/{key}")] {
+        let answer = install.read(path).await;
+        assert_eq!((answer.status, answer.header("x-robots-tag")), (StatusCode::OK, None));
+        assert_eq!(answer.header("set-cookie"), None);
+        assert!(answer.body.starts_with("<html><title data-inertia=\"\">"), "{}", answer.body);
+    }
+    let html = install.read(playlist).await.body;
+    assert!(html.contains("<title data-inertia=\"\">Money</title>"), "{html}");
+    assert!(html.contains("<meta name=\"description\" content=\"On money.\""), "{html}");
+    let frame = format!("/v/{key}/{}/bonds/", &finance.main[..8]);
+    assert_eq!(install.media(&frame).await.header("x-robots-tag"), Some("noindex"));
+
+    // The picture of the published version opens, and that of the draft does not. All else is closed.
+    assert_eq!(install.read(&still).await.body, "png");
+    install.closed("/stills/finance/draft-0123456789abcdef.png").await;
+    let missing = install.read("/projects/finance/playlists/none").await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+    for path in finance.closed() {
+        if !listed.contains(&&*path) {
+            install.closed(&path).await;
+        }
+    }
+    assert_eq!(install.rows().await, before);
+
+    // A person who is signed in sees the pages of today, with the link to share.
+    let (component, props) = install.page(project).await;
+    let share =
+        json!({ "link": "http://app.test/projects/finance", "visibility": "public-listed" });
+    assert_eq!((&*component, &props["project"]["share"]), ("Project", &share));
+    let (component, props) = install.page(playlist).await;
+    let share =
+        json!({ "link": format!("http://app.test{playlist}"), "visibility": "public-listed" });
+    assert_eq!((&*component, &props["share"]), ("Playlist", &share));
+
+    // An old address goes to the main one.
+    let (id, money) = (install.id("finance").await, Address::parse("money").unwrap());
+    install.server.rename_project(&id, "finance", &money, &ana()).await.unwrap();
+    let answer = install.read(playlist).await;
+    let main = Some("/projects/money/playlists/money");
+    assert_eq!((answer.status, answer.header("location")), (StatusCode::SEE_OTHER, main));
+    finance.set("public-unlisted").await;
+    install.closed(playlist).await;
+    finance.set("public-listed").await;
+    let address = Address::parse("finance").unwrap();
+    install.server.rename_project(&id, "finance", &address, &ana()).await.unwrap();
+
+    // The next version has no `bonds`.
+    let draft = install.commit("ana/no-bonds", "third");
+    let next = publish(install, &finance.project, "ana/no-bonds", &draft, Some(&finance.main));
+    install.passed("main", &next, "2026-12-05T10:00:00.000Z", json!([chapter("one", "a")])).await;
+    install.gives_site(&finance.project, &next, false).await;
+    let (_, props) = install.page_of("none", playlist).await;
+    assert_eq!(props["videos"], json!([video("loans", "How loans work", &other)]));
+
+    // The pages close at the next request.
+    for visibility in ["public-unlisted", "private"] {
+        finance.set(visibility).await;
+        for path in listed {
+            install.closed(path).await;
+        }
+    }
+    finance.set("public-listed").await;
+    install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04'").await;
+    for path in listed {
+        install.closed(path).await;
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -572,7 +685,7 @@ async fn only_an_admin_makes_a_project_public() {
     assert_eq!(install.page("/projects/finance").await.1["project"]["visibility"], "private");
 
     // The second request changes nothing: it has no row of the activity.
-    for visibility in ["public-unlisted", "public-unlisted", "private"] {
+    for visibility in ["public-unlisted", "public-unlisted", "public-listed", "private"] {
         let changed = install.act("project/visibility", body(visibility)).await;
         assert_eq!(changed, (StatusCode::SEE_OTHER, json!("/projects/finance")));
         assert_eq!(install.page("/projects/finance").await.1["project"]["visibility"], visibility);
@@ -584,6 +697,7 @@ async fn only_an_admin_makes_a_project_public() {
         texts,
         [
             "made the project finance private",
+            "made the project finance public, listed",
             "made the project finance public, unlisted",
             "created the project finance"
         ]
