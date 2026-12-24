@@ -74,6 +74,12 @@ pub enum Action {
         project: String,
         name: String,
     },
+    ProjectVisibilityChanged {
+        project: String,
+        name: String,
+        /// The new value.
+        public: bool,
+    },
     DraftCreated(Draft),
     DraftPushed(Draft),
     DraftRenamed {
@@ -147,7 +153,8 @@ impl Action {
             Self::ProjectCreated { project, .. }
             | Self::ProjectRenamed { project, .. }
             | Self::ProjectAddressChanged { project, .. }
-            | Self::ProjectArchived { project, .. } => (project, Target::Project),
+            | Self::ProjectArchived { project, .. }
+            | Self::ProjectVisibilityChanged { project, .. } => (project, Target::Project),
             Self::BuildRetried(Draft { project, branch, .. }) if branch == "main" => {
                 (project, Target::Project)
             }
@@ -178,6 +185,12 @@ impl Action {
                 format!("changed the address of the project {name} from {was} to {became}")
             }
             Self::ProjectArchived { name, .. } => format!("archived the project {name}"),
+            Self::ProjectVisibilityChanged { name, public: true, .. } => {
+                format!("made the project {name} public")
+            }
+            Self::ProjectVisibilityChanged { name, public: false, .. } => {
+                format!("made the project {name} not public")
+            }
             Self::DraftCreated(draft) => format!("created {}", draft.text()),
             Self::DraftPushed(draft) => format!("pushed to {}", draft.text()),
             Self::DraftRenamed { project_name, was, became, .. } => {

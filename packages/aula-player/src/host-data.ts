@@ -17,6 +17,8 @@ export interface PageHost {
   readonly prebuilt: PrebuiltSite;
   /** The origin of the page that shows the player in a frame and gets its messages. */
   readonly app: string;
+  /** Whether that page takes a comment on the video. */
+  readonly comment: boolean;
 }
 
 /** `prebuilt` with the URL of its folder absolute: it is absolute, or relative to `base`. */
@@ -47,12 +49,13 @@ export async function pageHost(
   const json = parseJson(await download(url));
   const read = readHostData(json._tag === "Left" ? null : json.right);
   if ("refused" in read) throw new Error(read.refused);
-  const { app, cdn, prebuilt } = read.value;
+  const { app, cdn, prebuilt, comment } = read.value;
   // A URL of the host data is absolute, or relative to the URL of the host data.
   return {
     app,
     cdn: new URL(cdn, url).href,
     prebuilt: absolute(prebuilt, url),
+    comment,
   };
 }
 

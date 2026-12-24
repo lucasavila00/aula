@@ -131,6 +131,7 @@ const mediaServer = async (app: () => string, has: Has, heard: Heard | null | un
           videos: { [VIDEO]: { narrator: PREBUILT, prebuiltVoices: [PREBUILT], times: { [PREBUILT]: times } } },
           mixFolder: "aula-mix/",
         },
+        comment: true,
       };
       response.writeHead(200, mediaHeaders(path));
       response.end(JSON.stringify(host));
@@ -760,19 +761,18 @@ test("no action on the page of a video loads the player again", async ({ page })
     .click();
   await expect(root).toHaveAttribute("data-last", /"aula-go"/);
   await same(1);
-  // The times are those of the voice that the player has. The prebuilt voice of the test is phonon/zoey.
+  // The times are those of the voice that the player told the page.
   const timed = comments.getByRole("button", { name: /^Go to / }).first();
   expect(timeWith("aula/george")).not.toBe(timeWith("phonon/zoey"));
-  await expect(timed).toHaveAccessibleName(`Go to ${timeWith("phonon/zoey")}`);
+  await expect(timed).toHaveAccessibleName(`Go to ${timeWith(PREBUILT)}`);
   // The dialog of a new comment is beside the list, and its time changes too.
   const place = { chapterNumber: COMMENTED?.chapterNumber, number: COMMENTED?.number };
   await says({ type: "aula-comment", at: place });
   const writing = page.getByRole("dialog", { name: "New comment" }).getByRole("group", { name: "Sentence" });
   for (const [narrator, text] of [
-    ["aula/george", timeWith("aula/george")],
-    [null, "Ch. 2"],
-    ["phonon/maeve", "Ch. 2"],
     ["phonon/zoey", timeWith("phonon/zoey")],
+    ["phonon/maeve", "Ch. 2"],
+    ["aula/george", timeWith("aula/george")],
   ] as const) {
     await says({ type: "aula-narrator", narrator });
     await expect(timed).toHaveAccessibleName(`Go to ${text}`);

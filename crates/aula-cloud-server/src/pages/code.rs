@@ -29,7 +29,7 @@ pub async fn folder(
     let (at, path) = split(&project, &path.path);
     let location = location(&project, at, path, None);
     let head = view.head_of(&project).await?;
-    Ok(CodeProps { bar: view.bar_of_project(), project: head, location })
+    Ok(CodeProps { bar: view.bar_of_project(&project), project: head, location })
 }
 
 /// A file at a ref.
@@ -48,7 +48,7 @@ pub async fn file(
     let folder = file.rsplit_once('/').map_or("", |(folder, _)| folder).to_owned();
     let location = location(&project, at, folder, Some(file));
     let head = view.head_of(&project).await?;
-    Ok(CodeProps { bar: view.bar_of_project(), project: head, location })
+    Ok(CodeProps { bar: view.bar_of_project(&project), project: head, location })
 }
 
 /// A place in the code, or `None` for `main` of a project with nothing published.

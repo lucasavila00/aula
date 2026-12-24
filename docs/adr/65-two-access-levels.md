@@ -7,7 +7,7 @@ Each person of an aula-cloud install has one level:
 | Level | What the person can do |
 | --- | --- |
 | `write` | All, but not the actions of an admin. A new person has this level. |
-| `admin` | All. Only an admin archives a project, and only an admin changes the level of a person. |
+| `admin` | All. Only an admin archives a project, makes it [public](25-cloud-visibility.md#a-public-project) and changes the level of a person. |
 
 The environment variable `FORCED_ADMIN_EMAIL` names one person who is always an admin. The server does not start without it. No admin can change this person's level.
 
@@ -35,4 +35,4 @@ The forced admin is found by email, because a person who installs the server kno
 ## Consequences
 
 - There are no levels for one project: a level is for the whole install.
-- The MCP tools need no level: no tool archives a project or changes a level.
+- The MCP tools need no level: no tool archives a project, makes it public or changes a level.

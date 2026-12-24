@@ -88,6 +88,8 @@ export type {
   RunStorageCapability,
   LazyScope,
   PinnedFile,
+  SceneFile,
+  ScenePicture,
   TexCapability,
   TexClient,
 } from "aula-engine";

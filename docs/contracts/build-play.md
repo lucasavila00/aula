@@ -267,7 +267,7 @@ The web app of aula-cloud makes this start from the `?at=` of a [video link](pub
 
 The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's prebuilt voices. The player requests each speech by the name that [the times](#the-times-of-a-video) give.
 
-The file is a [`HostData`](../../crates/aula-contract/src/lib.rs), serde JSON.
+The file is a [`HostData`](../../crates/aula-contract/src/lib.rs), serde JSON. Its `comment` says if the page around the player takes a comment. On aula-cloud, it is false with no sign-in.
 
 A URL in the host data is absolute, or relative to the URL of `aula-host.json`.
 
@@ -298,11 +298,11 @@ A message of a player is a [`PlayerMessage`](../../crates/aula-contract/src/lib.
 | Lite player | An opaque origin | The card        | `*`. The chat gives the card its origin, and the player cannot know it. The message has no secret. |
 | The web app | The app origin   | The full player | The origin of the URL of the frame, never `*`.                                                     |
 
-A message has the sentence and no time: the time of a sentence depends on the narrator and the pauses of the viewer. The page has the start of each sentence with each prebuilt voice, and shows the one of the last `aula-narrator`. With `null`, it shows the chapter and no time ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
+A message has the sentence and no time: the time of a sentence depends on the narrator of the viewer. The page has the start of each sentence with each prebuilt voice, and shows the one of the last `aula-narrator`. For a voice that has no times, it shows the chapter and no time ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
 
 No sender waits for an answer. For a missing file, the player shows its error by itself.
 
-A player shows the comment button only when the video has a sentence. The full player also needs [host data](#the-host-data-aula-hostjson) on its page, and the lite player needs `comment` in its [start data](#the-lite-start-data-the-aula-lite-element). With no `comment`, the lite player also does not send `aula-paused` and `aula-narrator`. The end of the video is not a pause.
+A player shows the comment button only when the video has a sentence. The full player also needs `comment` in its [host data](#the-host-data-aula-hostjson), and the lite player needs `comment` in its [start data](#the-lite-start-data-the-aula-lite-element). With no `comment`, the lite player also does not send `aula-paused` and `aula-narrator`. The end of the video is not a pause.
 
 The lite player sends no message when its entry script is the file that is missing.
 

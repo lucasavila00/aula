@@ -55,6 +55,8 @@ makes no build: the new commit of `main` has the files of the draft, so it takes
 
 `src/people.rs` has the persons who signed in, and `src/levels.rs` what the level of a person lets them do.
 
+`src/readers.rs` says what a request with no sign-in can read: the published videos of a public project.
+
 `src/comments.rs` has the comments on the videos, and the list of the comments that a draft fixes.
 
 `src/threads.rs` has the threads of a draft: what a person writes about it before the publish. An open

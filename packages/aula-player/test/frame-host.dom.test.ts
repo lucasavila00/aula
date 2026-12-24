@@ -5,6 +5,8 @@ import { viewer } from "../src/settings.ts";
 import { prebuiltVoice, reduce } from "../src/ui/state.ts";
 import { started } from "./fixtures/catalog.ts";
 
+const HOST = { app: "https://app.test", comment: true };
+
 test("the first mode of the frame is the one before the player draws, with no message of the web app", () => {
   const root = document.documentElement;
   root.setAttribute("data-mode", "dark");
@@ -13,7 +15,7 @@ test("the first mode of the frame is the one before the player draws, with no me
   const webAppAt = webAppOf(page);
   root.setAttribute("data-mode", "light");
   const shown: string[] = [];
-  webAppAt("https://app.test").mode.watch((mode) => shown.push(mode));
+  webAppAt(HOST).mode.watch((mode) => shown.push(mode));
   expect(shown).toEqual(["dark"]);
   root.removeAttribute("data-mode");
 });
@@ -33,7 +35,7 @@ test("the messages before the origin is known count, and a message of another or
   from("https://app.test", dark);
   from("https://app.test", go);
   from("https://other.test", { ...dark, mode: "light" });
-  const app = webAppAt("https://app.test");
+  const app = webAppAt(HOST);
   const heard: unknown[] = [];
   app.mode.watch((mode) => heard.push(mode));
   app.onGo((sentence) => heard.push(sentence));
@@ -41,6 +43,7 @@ test("the messages before the origin is known count, and a message of another or
   from("https://app.test", go);
   from("https://app.test", { ...dark, mode: "light" });
   expect(heard).toEqual(["dark", at, "light"]);
+  expect(webAppAt({ ...HOST, comment: false }).commented).toBeNull();
 });
 
 test("the player has a voice for the page only when it is a prebuilt voice", () => {

@@ -59,8 +59,8 @@ export function playerMessage(
 export interface PlayerHeard {
   /** A person pressed the comment button in the sentence `at`. */
   readonly onComment: (at: Sentence) => void;
-  /** The player has this voice now. Null: the page does not know its times. */
-  readonly onNarrator: (narrator: string | null | undefined) => void;
+  /** The player has this voice now. */
+  readonly onNarrator: (narrator: string) => void;
 }
 
 /** Calls the functions of `page` for the messages of the player in `frame`, until the function that it gives is
