@@ -12,7 +12,7 @@ import { FactsLine } from "./facts-line.tsx";
 import type { BranchProps, Comment, CommentPlace, VideoComment, VideoProps } from "./generated/contract.ts";
 import { clockOf } from "./clock.ts";
 import { actorOf, day, plural, shortTime } from "./page-texts.ts";
-import { goTo } from "./player-messages.ts";
+import { goTo, playerFrame } from "./player-messages.ts";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { commentPrompt } from "./prompts.ts";
 import { ONLY_COMMENTS, ReasonDialog } from "./reason-dialog.tsx";
@@ -105,8 +105,8 @@ export function DraftComments({
   );
 }
 
-/** A comment of a list: the person, the day and the id, the sentence, the text, and **Close** at the end of
- * the line. */
+/** A comment of a list: the person, the day and the id, with **Close** at the end of the line, then the
+ * text. */
 function ListedComment({
   comment,
   first,
@@ -118,12 +118,13 @@ function ListedComment({
   /** The first fact of the line of the person. */
   readonly first?: ReactNode | null | undefined;
   readonly mark?: ReactNode | null | undefined;
-  readonly sentence: string;
+  /** The sentence, when the list does not show it above the comment. */
+  readonly sentence?: string | null | undefined;
   readonly onClose: () => void;
 }) {
   const facts = [
     { id: "first", fact: first },
-    { id: "person", fact: <span className="text-kumo-default">{actorOf(comment)}</span> },
+    { id: "person", fact: <span className="font-medium text-kumo-default">{actorOf(comment)}</span> },
     {
       id: "day",
       fact: (
@@ -135,21 +136,24 @@ function ListedComment({
     { id: "id", fact: <CodeId>{shortId(comment)}</CodeId> },
   ];
   return (
-    <>
-      <div className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <div className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere">
+      <div className="flex items-start gap-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
           <FactsLine facts={facts.filter(({ fact }) => fact != null)} />
           {mark}
         </div>
-        <p className="m-0 text-kumo-subtle">{sentence}</p>
-        <p className="m-0 whitespace-pre-wrap">{comment.text}</p>
+        <Button variant="ghost" size="sm" className="-my-0.5 -mr-2 flex-none" onClick={onClose}>
+          Close
+        </Button>
       </div>
-      <Button variant="ghost" size="sm" className="-mr-2 flex-none" onClick={onClose}>
-        Close
-      </Button>
-    </>
+      {sentence != null && <p className="m-0 text-kumo-subtle">{sentence}</p>}
+      <p className="m-0 whitespace-pre-wrap">{comment.text}</p>
+    </div>
   );
 }
+
+/** Puts the focus on an element that the page just made. */
+const focusNow = (element: HTMLElement | null | undefined): void => element?.focus({ preventScroll: true });
 
 const oldSentence = ({ sentence }: Comment): string => `The sentence was: “${sentence}”`;
 
@@ -183,9 +187,9 @@ function useClosing(capabilities: Capabilities<CloudInertiaCapability>, address:
       >
         {closing != null && (
           <div className="wrap-anywhere">
+            <p className="m-0 mb-1 text-kumo-subtle">“{closing.sentence}”</p>
             <span className="font-medium">{actorOf(closing)}</span>:{" "}
             <span className="whitespace-pre-wrap">{closing.text}</span>
-            <p className="m-0 text-kumo-subtle">“{closing.sentence}”</p>
           </div>
         )}
       </ReasonDialog>
@@ -199,8 +203,29 @@ function Mark({ comment: { fixed, place } }: { readonly comment: VideoComment })
   return place == null ? <Badge variant="warning">Lost its sentence</Badge> : null;
 }
 
-/** The open comments of a video, below it. Those that lost their sentence are first. A click on a time moves
- * the video to the sentence, and the page to its top. */
+/** The comments on one sentence. A comment that lost its sentence is alone. */
+interface Sentence {
+  readonly id: string;
+  readonly place: CommentPlace | null | undefined;
+  readonly comments: readonly [VideoComment, ...VideoComment[]];
+}
+
+/** `comments` by sentence, in their order: those of one sentence are together. */
+function bySentence(comments: readonly VideoComment[]): readonly Sentence[] {
+  const groups: Sentence[] = [];
+  for (const comment of comments) {
+    const { place } = comment;
+    const last = groups.at(-1);
+    if (last?.place != null && last.place.chapter === place?.chapter && last.place.number === place.number)
+      groups[groups.length - 1] = { ...last, comments: [...last.comments, comment] };
+    else groups.push({ id: comment.id, place, comments: [comment] });
+  }
+  return groups;
+}
+
+/** The open comments of a video by sentence, below it. Those that lost their sentence are first. A click on a
+ * sentence moves the video to it. When the top of the video is not in the window, the page moves there too, and
+ * the line of the heading, below the video, has the button that goes back to the sentence in the list. */
 export function VideoComments({
   capabilities,
   address,
@@ -210,18 +235,36 @@ export function VideoComments({
   readonly capabilities: Capabilities<CloudInertiaCapability>;
 }) {
   const { close, dialog } = useClosing(capabilities, address);
-  const go = ({ currentTarget }: MouseEvent, { chapter, number }: CommentPlace): void => {
+  /** Where the page was before it moved to the video, and the button of the sentence. */
+  const [left, setLeft] = useState<{ readonly top: number; readonly button: HTMLElement } | null | undefined>(null);
+  const go = ({ currentTarget: button }: MouseEvent<HTMLElement>, { chapter, number }: CommentPlace): void => {
+    const document = button.ownerDocument;
     const at = sentences.find((one) => one.chapter === chapter && one.number === number);
-    const document = currentTarget.ownerDocument;
     if (at != null) goTo(document, { chapter: at.chapterNumber, number });
-    document.defaultView?.scrollTo({ top: 0 });
+    const [frame, window] = [playerFrame(document), document.defaultView];
+    if (frame == null || window == null || frame.getBoundingClientRect().top >= 0) return;
+    setLeft({ top: window.scrollY, button });
+    frame.scrollIntoView();
+  };
+  const back = (): void => {
+    if (left == null) return;
+    left.button.ownerDocument.defaultView?.scrollTo({ top: left.top });
+    left.button.focus({ preventScroll: true });
+    setLeft(null);
   };
   return (
     <section aria-label="Comments" className="px-4 pt-3 pb-16 medium:px-aula-6 wide:px-aula-3">
       <div className="flex max-w-[880px] flex-col gap-4">
-        <Text variant="heading" as="h2">
-          Comments ({String(comments.length)})
-        </Text>
+        <div className="flex h-8 items-center justify-between gap-3">
+          <Text variant="heading" as="h2">
+            Comments ({String(comments.length)})
+          </Text>
+          {left != null && (
+            <Button ref={focusNow} variant="secondary" size="sm" onClick={back}>
+              Back to the comment
+            </Button>
+          )}
+        </div>
         {comments.length === 0 ? (
           <Empty
             title="No open comment"
@@ -229,32 +272,41 @@ export function VideoComments({
           />
         ) : (
           <ul className={LIST}>
-            {comments.map((comment) => {
-              const { place } = comment;
-              const time = clockOf(place?.seconds);
-              return (
-                <li key={comment.id} className={ITEM}>
-                  <span className="w-11 flex-none">
-                    {place != null && (
-                      <button
-                        type="button"
-                        aria-label={`Go to ${time}`}
-                        className="cursor-pointer border-0 bg-transparent p-0 text-accent tabular-nums hover:underline"
-                        onClick={(event) => go(event, place)}
-                      >
-                        {time}
-                      </button>
-                    )}
-                  </span>
-                  <ListedComment
-                    comment={comment}
-                    mark={<Mark comment={comment} />}
-                    sentence={place == null ? oldSentence(comment) : `“${comment.sentence}”`}
-                    onClose={() => close(comment)}
-                  />
-                </li>
-              );
-            })}
+            {bySentence(comments).map(({ id, place, comments: [one, ...more] }) => (
+              <li key={id} className="flex flex-col gap-3 border-b border-kumo-hairline px-4 py-3 last:border-b-0">
+                {place == null ? (
+                  <p className="m-0 pl-11 text-kumo-subtle wrap-anywhere upto640:pl-0">{oldSentence(one)}</p>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={`Go to ${clockOf(place.seconds)}`}
+                    className="group flex cursor-pointer items-baseline border-0 bg-transparent p-0 text-left"
+                    onClick={(event) => go(event, place)}
+                  >
+                    <span className="w-11 flex-none text-accent tabular-nums group-hover:underline">
+                      {clockOf(place.seconds)}
+                    </span>
+                    <span className="line-clamp-1 min-w-0 text-kumo-subtle wrap-anywhere upto640:line-clamp-2">
+                      “{one.sentence}”
+                    </span>
+                  </button>
+                )}
+                <ul className="m-0 flex list-none flex-col gap-3 p-0 pl-11 upto640:pl-0">
+                  {[one, ...more].map((comment) => (
+                    <li key={comment.id} className="flex">
+                      <ListedComment
+                        comment={comment}
+                        mark={<Mark comment={comment} />}
+                        onClose={() => {
+                          setLeft(null);
+                          close(comment);
+                        }}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
           </ul>
         )}
       </div>

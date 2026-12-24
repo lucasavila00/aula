@@ -4,6 +4,15 @@
 import { InputArea, LayerDialog } from "@cloudflare/kumo";
 import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 
+/** The text box of a dialog. */
+export const useField = () => useRef<HTMLTextAreaElement>(null);
+export type Field = ReturnType<typeof useField>;
+
+/** The place of a dialog that leaves the video free: at the bottom of the window, and on a wide window over the
+ * panel of the player, at the right of the picture. The page behind it stays clear, and a person can use it. */
+const BESIDE_VIDEO =
+  "[&_[data-layer-dialog-backdrop]]:hidden [&_:has(>[role=dialog])]:pointer-events-none [&_:has(>[role=dialog])]:sm:items-end [&_:has(>[role=dialog])]:wide:justify-end [&_:has(>[role=dialog])]:wide:px-3 [&_:has(>[role=dialog])]:wide:pb-[76px] [&_[role=dialog]]:pointer-events-auto [&_[role=dialog]]:wide:max-w-[348px]";
+
 /** What the dialog does when the server took the text, and when it refused it. */
 export interface Sent {
   readonly onSuccess: () => void;
@@ -16,7 +25,6 @@ export const ONLY_COMMENTS = { only: ["comments"], preserveScroll: true, preserv
 
 export function ReasonDialog({
   title,
-  description,
   label,
   start,
   action,
@@ -24,10 +32,10 @@ export function ReasonDialog({
   open,
   onOpenChange,
   onSend,
+  besideVideo,
   children,
 }: {
   readonly title: string;
-  readonly description?: string | null | undefined;
   /** The label above the text box. */
   readonly label: string;
   /** The text that the box opens with. */
@@ -39,11 +47,16 @@ export function ReasonDialog({
   readonly onOpenChange: (open: boolean) => void;
   /** Posts the text. The two functions of `sent` are options of the post. */
   readonly onSend: (text: string, sent: Sent) => void;
+  /** The text is about what the video shows: the dialog leaves the video free. The value is the text box, so that
+   * the page can give it the focus again. */
+  readonly besideVideo?: Field | null | undefined;
   /** What the text is about. */
   readonly children?: ReactNode | null | undefined;
 }) {
   const form = useId();
-  const field = useRef<HTMLTextAreaElement>(null);
+  const own = useField();
+  const field = besideVideo ?? own;
+  const [place, setPlace] = useState<HTMLElement | null | undefined>(null);
   const [error, setError] = useState<string | null | undefined>(null);
   const show = (next: boolean): void => {
     setError(null);
@@ -62,39 +75,46 @@ export function ReasonDialog({
     });
   };
   return (
-    <LayerDialog open={open} onOpenChange={show} dismissDisabled={pending}>
-      <LayerDialog.Content size="sm" initialFocus={field}>
-        <LayerDialog.Title>{title}</LayerDialog.Title>
-        {description != null && <LayerDialog.Description>{description}</LayerDialog.Description>}
-        <LayerDialog.Body>
-          <div className="flex flex-col gap-4">
-            {children}
-            <form id={form} onSubmit={submit}>
-              <InputArea
-                ref={field}
-                name="text"
-                defaultValue={start ?? ""}
-                // The caret starts after the text of the box.
-                onFocus={({ currentTarget: box }) => {
-                  if (box.value === start) box.setSelectionRange(start.length, start.length);
-                }}
-                label={label}
-                required
-                rows={start == null ? 3 : 6}
-                readOnly={pending}
-                onChange={() => setError(null)}
-                className="w-full"
-                {...(error == null ? {} : { error })}
-              />
-            </form>
-          </div>
-        </LayerDialog.Body>
-        <LayerDialog.Actions dismissLabel="Cancel">
-          <LayerDialog.Action type="submit" form={form} variant="primary" loading={pending}>
-            {action}
-          </LayerDialog.Action>
-        </LayerDialog.Actions>
-      </LayerDialog.Content>
-    </LayerDialog>
+    <>
+      {besideVideo != null && <div ref={setPlace} className={BESIDE_VIDEO} />}
+      <LayerDialog
+        open={open}
+        onOpenChange={show}
+        dismissDisabled={pending}
+        {...(besideVideo == null ? {} : { modal: false, disablePointerDismissal: true })}
+      >
+        <LayerDialog.Content size="sm" initialFocus={field} {...(place == null ? {} : { container: place })}>
+          <LayerDialog.Title>{title}</LayerDialog.Title>
+          <LayerDialog.Body>
+            <div className="flex flex-col gap-4">
+              {children}
+              <form id={form} onSubmit={submit}>
+                <InputArea
+                  ref={field}
+                  name="text"
+                  defaultValue={start ?? ""}
+                  // The caret starts after the text of the box.
+                  onFocus={({ currentTarget: box }) => {
+                    if (box.value === start) box.setSelectionRange(start.length, start.length);
+                  }}
+                  label={label}
+                  required
+                  rows={start == null ? 3 : 6}
+                  readOnly={pending}
+                  onChange={() => setError(null)}
+                  className="w-full"
+                  {...(error == null ? {} : { error })}
+                />
+              </form>
+            </div>
+          </LayerDialog.Body>
+          <LayerDialog.Actions dismissLabel="Cancel">
+            <LayerDialog.Action type="submit" form={form} variant="primary" loading={pending}>
+              {action}
+            </LayerDialog.Action>
+          </LayerDialog.Actions>
+        </LayerDialog.Content>
+      </LayerDialog>
+    </>
   );
 }

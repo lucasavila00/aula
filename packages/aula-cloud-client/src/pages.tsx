@@ -96,6 +96,7 @@ import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
+import { useField } from "./reason-dialog.tsx";
 import { onCommentButton, PLAYER_FRAME, sendMode } from "./player-messages.ts";
 import { PLAYLIST_STRINGS, PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
@@ -1931,6 +1932,8 @@ export function Video({
   const [writing, setWriting] = useState(false);
   /** The index of the sentence of the last press, or the one that the person selected in the dialog. */
   const [at, setAt] = useState(0);
+  /** The text box of a new comment. */
+  const field = useField();
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
       <div className="flex h-[calc(100dvh-4rem)] flex-col">
@@ -1957,6 +1960,8 @@ export function Video({
               if (index < 0) return;
               setAt(index);
               setWriting(true);
+              // The dialog can be open: the person then writes on the new sentence.
+              field.current?.focus();
             }}
           />
         </main>
@@ -1970,6 +1975,7 @@ export function Video({
           video={video}
           at={at}
           onAt={setAt}
+          field={field}
           open={writing}
           onOpenChange={setWriting}
         />
