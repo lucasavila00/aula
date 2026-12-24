@@ -14,10 +14,8 @@ use crate::weights::{
     PROSODY_LAYERS, STACK, Weights, tensor_list,
 };
 
-// The head (aula-voice v0.2.0, head "convnext-src"; the window of 600 from v0.2.6; the source limit
-// of 2.5 kHz from v0.2.8; the soft edge of the source from v0.2.11; the aperiodic noise in time from
-// v0.2.12; the noise rule from v0.0.2-george). The values that config.json also has are checked
-// against the model's config.json when the engine loads it (config.rs, aula issue #792).
+// The head "convnext-src" of aula-voice. The values that config.json also has are checked against the
+// model's config.json when the engine loads it (config.rs, aula issue #792).
 pub const HOP: usize = 300;
 /// The window of the head's STFT and inverse STFT (`head_fft` of config.json, aula issue #746).
 pub(crate) const FFT: usize = 600;
@@ -35,10 +33,10 @@ pub(crate) const PITCH_REF: f32 = 200.0;
 pub(crate) const F0_MIN: f32 = 50.0;
 pub(crate) const F0_MAX: f32 = 600.0;
 /// The band limit of the harmonic source, as a part of the sample rate: 2.5 kHz (`harmonic_limit` of
-/// config.json; 0.2083, 5 kHz, before aula-voice v0.2.8).
+/// config.json).
 pub(crate) const HARMONIC_LIMIT: f64 = 0.1042;
 /// The soft edge of the source, in octaves above the band limit (`source_fade` of config.json;
-/// aula-voice issue #138, from v0.2.11; 0 before). The harmonics go on up to HARMONIC_LIMIT × 2^1
+/// aula-voice issue #138). The harmonics go on up to HARMONIC_LIMIT × 2^1
 /// (5 kHz), at a level that falls from 1 at the limit to 0 at the end of the edge.
 pub(crate) const SOURCE_FADE: f64 = 1.0;
 /// ln(2) × SOURCE_FADE in float32: the divisor of the soft edge (model.fade_level).

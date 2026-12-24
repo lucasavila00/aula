@@ -80,7 +80,6 @@ test("the catalog has the facts of each voice", async () => {
   expect(catalogVoice(catalog, "aula/george")).toMatchObject({ family: "aula", locale: "en-GB", name: "George" });
   expect(catalogVoice(catalog, "aula/dora-pt")).toMatchObject({ family: "aula", locale: "pt-BR", name: "Dora" });
   expect(catalogVoice(catalog, "aula/dora-es")).toMatchObject({ family: "aula", locale: "es-419", name: "Dora" });
-  expect(catalog.voices.map((voice) => voice.id)).not.toContain("aula/retired");
 });
 
 test("every id is <family>/<speaker>, with the family of its row", async () => {

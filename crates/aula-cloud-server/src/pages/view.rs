@@ -95,25 +95,6 @@ pub fn squashed_of(squashed: &aula_git_server::Squashed) -> Squashed {
     Squashed { commit: squashed.commit.to_string(), subject: squashed.subject.clone() }
 }
 
-/// Whether a site was made with an older aula than that of this server.
-pub fn is_behind(server: &Server, site: &Site) -> bool {
-    let parts = |version: &str| {
-        let numbers: Option<Vec<u64>> = version.split('.').map(|part| part.parse().ok()).collect();
-        numbers.filter(|numbers| numbers.len() == 3)
-    };
-    parts(&site.aula).zip(parts(&server.web_app.version)).is_some_and(|(made, app)| made < app)
-}
-
-/// The warning to the agent for a site that is behind.
-pub fn behind(server: &Server, site: Option<&Site>) -> Option<String> {
-    let site = site.filter(|site| is_behind(server, site))?;
-    let (made, app) = (&site.aula, &server.web_app.version);
-    Some(format!(
-        "Made with aula {made}. This app is on {app}, so this video misses newer player features. \
-         Update @beff/aula-cli to {app}."
-    ))
-}
-
 /// A project that a page shows, with its git repository.
 pub struct Project {
     pub id: ProjectId,

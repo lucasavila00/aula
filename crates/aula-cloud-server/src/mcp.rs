@@ -36,7 +36,7 @@ use crate::answer::Failure;
 use crate::comments::{Named, NewComment, fixed_list, sentence, voice_of};
 use crate::pages::changes::{base_of, commit_of, plural};
 use crate::pages::drafts::draft_href;
-use crate::pages::view::{Project, is_behind};
+use crate::pages::view::Project;
 use crate::paging::page;
 use crate::projects::Address;
 use crate::records::{Build, clean_name, current, name_of};
@@ -557,10 +557,6 @@ impl Tools {
             let of = draft.then_some(commit);
             let links = videos.iter().map(|video| server.video_link(&project.address, of, video));
             let mut text = format!("{} ({id})", links.collect::<Vec<_>>().join(" "));
-            if let Some(site) = server.site(shown)?.filter(|site| is_behind(server, site)) {
-                let app = &server.web_app.version;
-                write!(text, "\n    aula {} (the app is on {app})", site.aula)?;
-            }
             let base = base_of(project, versions, at)?;
             if draft
                 && let Some(changes) =

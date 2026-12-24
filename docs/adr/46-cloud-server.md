@@ -20,6 +20,10 @@ An install is one Docker image, one settings file, one secret and two volumes, o
 | `data` | What nobody can make again: the database and the git repositories | One snapshot of the volume |
 | `builds` | What a build can make again: the stored files and the aula programs | None |
 
+### The built videos have no backup
+
+A build is cheap and fast: that is a goal of aula. The source of each video is in the git repository, in `data`, and a build makes the video again from it. So `builds` normally has no backup. When its files are lost, no video plays until a person clicks **Retry** on its build. This is on purpose: do not move the built videos to `data`, and do not ask for a backup of `builds`.
+
 ## A file never changes
 
 The first write of a key wins. A retry, a publish and an archive leave each stored file intact, so each link keeps its bytes.
@@ -96,7 +100,7 @@ The server gives the [CDN files](../contracts/cdn.md) to anyone, and gets each o
 | Key | What the server does |
 | --- | --- |
 | In the manifest of this version | Gets the file with one request, and keeps it. |
-| Not in the manifest | Only the build of a newer aula needs it. The server gets it only while a build runs, at most 4 at a time, and does not keep it. |
+| Not in the manifest | Answers 404, with no request to aula's CDN. |
 
 ## What follows
 

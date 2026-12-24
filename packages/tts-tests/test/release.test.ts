@@ -9,22 +9,22 @@
 // - the hosted file gives the durations and the word times of the float32 file, and audio within
 //   the quality gates below (`GATES`).
 //
-// Why this test no longer requires byte identity (v0.1.x did; v0.2.0 cannot):
-// v0.2.0's head is `convnext-src` (aula-voice ADR-001 / arm 23). The trunk still matches bit-
+// Why this test does not require byte identity with ONNX Runtime:
+// The head is `convnext-src` (aula-voice ADR-001 / arm 23). The trunk matches bit-
 // for-bit across runtimes, but the head builds a seeded harmonic source at F0, takes its forward
 // STFT as an input, and sets output phase = source phase + a learned correction. The running
 // phase of that source is float64 work (aula-voice `export.SourceGraph`); a ULP of error there
 // rotates every later harmonic. So:
 // - even PyTorch CPU against the same weights on CUDA is only about 54–76 dB on this head
-//   (aula-voice#99; the old ConvNeXt head was about 110 dB);
+//   (aula-voice#99);
 // - aula-voice's own export rule against PyTorch is therefore 50 dB, not bit-exact;
-// - the Rust engine against ONNX Runtime Web lands around 122 dB here (still not the same
+// - the Rust engine against ONNX Runtime Web lands around 122 dB here (not the same
 //   float64 ops, so SHA-256 of the PCM differs).
 // Requiring `sameBytes` would force the engine to clone ORT's float64 path for no audible gain.
 // But a 50 dB floor against ORT would be too loose: that number already budgets for the
 // CPU-vs-CUDA gap, and the parity build is ~70 dB above it, so a real engine bug could still
 // clear 50 dB. The floors of both builds are therefore equal durations, median frame SNR ≥ 100 dB
-// (catches engine bugs the way `sameBytes` did), whole-call SNR ≥ 40 dB, and the levels below.
+// (catches engine bugs), whole-call SNR ≥ 40 dB, and the levels below.
 // An engine bug makes many frames bad, and the median finds it; the 40 dB floor finds a very
 // large error in a few frames.
 //

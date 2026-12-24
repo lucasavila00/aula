@@ -1,6 +1,6 @@
 # ADR 36: One contract for building and playing a site
 
-The host and the aula version pinned by a repository can update independently. Both directions must work within a contract. The host can serve a site with its own player even when other sites use different aula versions.
+The host can serve a site with its own player even when other sites use different aula versions.
 
 The [build and play contract](../contracts/build-play.md) covers the exchanges between the host, CLI and player. This includes site metadata, [narration](32-cloud-narration-made-once-kept-by-cue.md), host data and the start message for the lite player. Internal storage and [build states](39-cloud-build-states.md) belong to the host.
 

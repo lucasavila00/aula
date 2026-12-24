@@ -49,8 +49,6 @@ pub struct Server {
     pub mirrors: [Mutex<()>; 64],
     /// The lock of the threads: a message and a publish take it, so a new thread cannot miss the publish.
     pub threads: Mutex<()>,
-    /// The slots of the CDN files that it gets and does not keep.
-    pub passed: Semaphore,
 }
 
 /// The most memory of a run of the aula program.
@@ -95,15 +93,9 @@ impl Server {
             refreshes: std::array::from_fn(|_| Mutex::default()),
             mirrors: std::array::from_fn(|_| Mutex::new(())),
             threads: Mutex::new(()),
-            passed: Semaphore::new(cdn::PASSED),
         };
         builds::stop_unfinished(&server).await?;
         Ok(Arc::new(server))
-    }
-
-    /// Whether a build runs now.
-    pub fn builds_now(&self) -> bool {
-        self.slots.available_permits() < self.settings.limits.builds_at_once.get() as usize
     }
 }
 

@@ -2,12 +2,7 @@
 
 The host runs the CLI that the repository pins and serves the site it builds. This contract covers the data that the host exchanges with the CLI and the built player.
 
-| Host  | aula of the repository | Works                                                                                                                          |
-| ----- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Newer | Older                  | Yes. A host update does not break the videos that people made before it. |
-| Older | Newer                  | Yes. A person gets each new aula release (fixes of aula, of `@beff/aula-method`, of the player) without an update of the host. |
-
-For a build, both releases must use the same contract number and support the features the video needs. For example, the host must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
+The host must support the features the video needs. For example, it must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
 
 The metadata of a build has the contract number (`CONTRACT`), and a host accepts only its own number. The number is `1` until aula v1: before it, a format changes in place ([ADR 27](../adr/27-cloud-reset-before-v1.md)). What a player and its host exchange [has no number](#what-can-change). The Rust types of [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs) define the data below. Each record is [serde JSON](README.md#the-rules). The TypeScript of aula comes from them.
 

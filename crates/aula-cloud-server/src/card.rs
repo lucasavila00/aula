@@ -18,7 +18,6 @@ use crate::comments::sentences_of;
 use crate::grants::card_url;
 use crate::pages::changes::{base_of, commit_of, version_at};
 use crate::pages::drafts::draft_of;
-use crate::pages::view::behind;
 use crate::players;
 use crate::projects::ProjectRow;
 use crate::records::{current, newest};
@@ -243,8 +242,7 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
     states.extend(branch.iter().map(|branch| format!("draft {branch}")));
     let state = if states.is_empty() { "not published".to_owned() } else { states.join(", ") };
     let base = commit_of(&base).unwrap_or("none");
-    let warning = behind(server, site).map(|behind| format!("\n{behind}")).unwrap_or_default();
-    let line = format!("{title} ({name} · {state} · base {base}): {link}{warning}");
+    let line = format!("{title} ({name} · {state} · base {base}): {link}");
     let title = title.clone();
     Ok((line, Card::Commit { link, page, title, address, project_name: name, draft, version }))
 }
