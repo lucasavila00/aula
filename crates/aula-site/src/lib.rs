@@ -89,8 +89,9 @@ pub struct HostedFile {
     pub sha256: String,
 }
 
-/// `file` at `<origin>/aula-cdn/<key>`, the one URL shape of a CDN file: `origin` is the `cloud`
-/// (the `cloud` field of `aula.json`) when one is given, else the origin of `file.host`; `key` is
+/// `file` at `<origin>/aula-cdn/<key>`, the one URL shape of a CDN file. `origin` is the origin of
+/// `file.host`, or `cloud` (the `cloud` field of `aula.json`) for a download of the `aula` command:
+/// the pages of a site never name that install. `key` is
 /// `<prefix><name>`, where the prefix is the path of `file.host` in `aula-cdn/`. The
 /// aula-cloud install gets a file that it does not have from the same path on aula's host.
 pub fn hosted_file(file: &PinnedFile, cloud: Option<&str>) -> HostedFile {
@@ -157,9 +158,6 @@ pub(crate) struct SiteOptions {
     pub hosted: Vec<PinnedFile>,
     /// True when the page loads the hosted files from the site (`SITE_CDN`).
     pub local_assets: bool,
-    /// The aula-cloud install that the page loads the hosted files from when they are not in the
-    /// site (the `cloud` field of `aula.json`); none: their hosts.
-    pub cloud: Option<String>,
 }
 
 /// A file of a site: its URL from the site root (`href`, the ids percent-encoded), its path in
@@ -232,7 +230,7 @@ pub(crate) fn site_paths(videos: &[String], options: &SiteOptions) -> SitePaths 
                 if options.local_assets {
                     HostedFile { url: format!("{SITE_CDN}{}", hosted.key), ..hosted }
                 } else {
-                    hosted_file(file, options.cloud.as_deref())
+                    hosted
                 }
             })
             .collect(),
@@ -264,12 +262,8 @@ mod tests {
 
     #[test]
     fn an_id_with_a_space_and_a_hash_is_encoded_in_a_url_only() {
-        let options = SiteOptions {
-            series: vec!["a b#c".into()],
-            hosted: vec![],
-            local_assets: false,
-            cloud: None,
-        };
+        let options =
+            SiteOptions { series: vec!["a b#c".into()], hosted: vec![], local_assets: false };
         let paths = site_paths(&["next steps#2".into()], &options);
         let views = &paths.videos[0];
         assert_eq!(views[0].href, "next%20steps%232/");
@@ -290,12 +284,7 @@ mod tests {
             pinned("https://voice.example/aula-cdn/v1/", "aula-voice-ab12.avw"),
             pinned("https://music.example/aula-cdn/", "major-125-bass-ab12.wav"),
         ];
-        let public = SiteOptions {
-            series: vec![],
-            hosted: hosted.clone(),
-            local_assets: false,
-            cloud: None,
-        };
+        let public = SiteOptions { series: vec![], hosted: hosted.clone(), local_assets: false };
         let urls: Vec<String> =
             site_paths(&[], &public).hosted.into_iter().map(|file| file.url).collect();
         assert_eq!(
@@ -305,11 +294,9 @@ mod tests {
                 "https://music.example/aula-cdn/major-125-bass-ab12.wav",
             ]
         );
-        let cloud = SiteOptions { cloud: Some("https://videos.example".into()), ..public.clone() };
-        let files = site_paths(&[], &cloud).hosted;
-        assert_eq!(files[0].url, "https://videos.example/aula-cdn/v1/aula-voice-ab12.avw");
-        assert_eq!(files[1].url, "https://videos.example/aula-cdn/major-125-bass-ab12.wav");
-        let local = SiteOptions { local_assets: true, ..cloud };
+        let download = hosted_file(&hosted[0], Some("https://videos.example"));
+        assert_eq!(download.url, "https://videos.example/aula-cdn/v1/aula-voice-ab12.avw");
+        let local = SiteOptions { local_assets: true, ..public };
         let files = site_paths(&[], &local).hosted;
         assert_eq!(files[0].url, "aula-cdn/v1/aula-voice-ab12.avw");
         assert_eq!(files[0].path, "ab12/aula-voice-ab12.avw");

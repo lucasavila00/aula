@@ -445,8 +445,8 @@ interface ResolvedRepository {
   /** `bundle.voices` of the repository's aula.json: `"all"`, or the voices that `--copy-cdn`
    * bundles besides the aula voice. */
   bundled: "all" | readonly string[];
-  /** `cloud` of the root's aula.json: the aula-cloud install that the page loads the hosted files
-   * from. */
+  /** `cloud` of the root's aula.json: the aula-cloud install that the command downloads the hosted
+   * files from. No page of a site names it. */
   cloud: string | null | undefined;
 }
 

@@ -17,7 +17,8 @@ import { namedByUrl, readWithProgress } from "./download.ts";
 /** The weight file `file` of the narrator's voice (`PageData.weights`: its URL, its length and
  * its SHA-256). On a page that plays a video, its request (`request`: the inline script in the
  * page's head, `voiceScript` of `early.ts`) starts at the first byte of the HTML, in parallel
- * with the engine; on another page, at the first call. This checks the SHA-256 of the bytes and
+ * with the engine; on another page, at the first call. A page with
+ * host data gives a request of its own, at the `cdn` of the host data (src/main.ts). This checks the SHA-256 of the bytes and
  * keeps them in the page's Cache Storage (src/asset-cache.ts). The splash shows the download. One
  * try, with no retry: a failure is the error screen, with the URL of the file. */
 export async function readWeights(

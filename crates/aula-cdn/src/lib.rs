@@ -18,8 +18,8 @@
 //! No command prints a key or a token, and none deletes or overwrites an object. The tool runs
 //! `curl` and `rclone` as child processes.
 
-/// The origin of aula's host. Every URL of a hosted file is `<origin>/aula-cdn/<key>`, where the
-/// origin is this one or the `cloud` of `aula.json`.
+/// The origin of aula's host. The URL of a hosted file is `<origin>/aula-cdn/<key>`. An aula-cloud
+/// install serves the same file at the same path of its own origin.
 pub const HOSTED_ORIGIN: &str = "https://aula.lucasavila.com";
 
 /// A pinned file of a registry: its key on aula's host is `<prefix><name>`, which is the row

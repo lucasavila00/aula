@@ -6,7 +6,7 @@ aula downloads its large files (voice weights, models, music stems) from one ass
 
 This host is not the storage of an aula-cloud install, which has its own rule ([ADR 46](46-cloud-server.md#a-file-never-changes)).
 
-- **One URL shape.** A CDN file is at `<origin>/aula-cdn/<key>`. The origin is aula's host, or the `cloud` of `aula.json` for an aula-cloud install. The `key` is `<prefix><name>-<hash>.<ext>`, or `<prefix><name>-<hash>` for a file with no extension. `aula build --copy-cdn` copies a file to `aula-cdn/<key>`.
+- **One URL shape.** A CDN file is at `<origin>/aula-cdn/<key>`. The origin is aula's host, or an aula-cloud install, which serves the same files. The `aula` command downloads the files from the `cloud` of `aula.json` when it is set. A built site names no install: its pages load the files from aula's host, from the copies in the site, or from the `cdn` of the [host data](../contracts/build-play.md). The `key` is `<prefix><name>-<hash>.<ext>`, or `<prefix><name>-<hash>` for a file with no extension. `aula build --copy-cdn` copies a file to `aula-cdn/<key>`.
 - **A key names its content.** The `<hash>` is the first 8 hex digits of the SHA-256 of the file. A new version of a file (new weights, new stems) is a new file with a new key.
 - **A write never replaces.** An upload fails when the key exists.
 - **Nothing deletes.** No script, workflow or person deletes a file of the host. A file that no aula names any more stays.

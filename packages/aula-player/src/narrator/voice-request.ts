@@ -45,8 +45,8 @@ export interface VoicePage extends IsolationPage {
  *
  * The lazy waits, before it starts the request, until the page will not load again for
  * cross-origin isolation (`registerIsolation`), so the first visit downloads the file one time. On a
- * page with `videoMark` the script calls it at once, but not when the host of the page is
- * `cloud` (aula-cloud: the cues of its build speak, and aula-voice may never run).
+ * page with `videoMark` the script calls it at once. A page whose host is `cloud` has no such lazy: the
+ * cues of its build speak, and the app loads the file from the `cdn` of the host data when a voice needs it.
  * When the page will not be isolated,
  * `failed` marks the root element (`ISOLATION_FAIL_MARK`, which the app reads at its start) and
  * throws `config.isolationError`, which reaches the app's error handler (#1315). */
@@ -79,14 +79,15 @@ export function startVoiceRequest(page: VoicePage, config: VoiceRequestConfig): 
       .then((cache) => cache.match(url))
       .then((kept) => kept ?? net());
   };
-  page.aulaVoice = lazies.async(async () => {
-    await isolated.promise;
-    return request();
-  });
-  // Marks the request handled before the app reads it: the app awaits the same promise and shows the failure.
   const host: unknown = Reflect.get(Object(read()), "host");
-  const narrated = Reflect.get(Object(host), "kind") === "cloud";
-  if (page.document.documentElement.hasAttribute(config.videoMark) && !narrated) void settled(page.aulaVoice());
+  if (Reflect.get(Object(host), "kind") !== "cloud") {
+    page.aulaVoice = lazies.async(async () => {
+      await isolated.promise;
+      return request();
+    });
+    // Marks the request handled before the app reads it: the app awaits the same promise and shows the failure.
+    if (page.document.documentElement.hasAttribute(config.videoMark)) void settled(page.aulaVoice());
+  }
   registerIsolation(page, config.isolationWorker, isolated.resolve, () => {
     page.document.documentElement.setAttribute(ISOLATION_FAIL_MARK, "");
     const messages = config.isolationError;

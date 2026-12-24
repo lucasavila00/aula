@@ -26,6 +26,7 @@ import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
 import { clockOf } from "../../aula-cloud-client/src/clock.ts";
 import { LONG_PAUSES, pickSetting, press, setNumbers, twiceSpeed } from "../controls.ts";
 import { preparedSpeech } from "../prepared-speech.ts";
+import { ENGLISH_WEIGHTS, HOSTED_ORIGIN, SITE_WEIGHTS } from "../hosts.ts";
 import { playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
 import { HOSTED_METADATA, HOSTED_SITE } from "../sites.ts";
@@ -150,6 +151,8 @@ const mediaServer = (app: () => string, has: Has, speech: (hash: string) => Prom
     response.end(
       path.endsWith("/")
         ? readFileSync(file, "utf8")
+            // The site of an install has no copies: its page names aula's CDN.
+            .replace(SITE_WEIGHTS, `${HOSTED_ORIGIN}/${SITE_WEIGHTS}`)
             .replace(/<script data-aula-host="static">.*?<\/script>/s, "")
             .replace(
               /"host":\{"kind":"static"[^}]*\}/,
@@ -690,6 +693,36 @@ const answer = (props: (query: URLSearchParams) => VideoProps) => (query: URLSea
   const sent = String(Reflect.get(Object(body), "text"));
   return { ...props(query), ...(sent.trim() === "" ? { errors: { text: "Write a text." } } : {}) };
 };
+
+test("the player on aula-cloud loads the weight file of a live voice from the cdn of the host data", async ({
+  page,
+}) => {
+  await using media = await mediaServer(
+    () => "http://127.0.0.1/",
+    () => true,
+    NO_SPEECH,
+  );
+  // Two prepared voices: the page then also offers its live voices, and the viewer had picked one.
+  await page.route(`${media.url}aula-host.json`, async (route) => {
+    const response = await route.fetch();
+    const host: HostData = await response.json();
+    const narrators = { narrator: PREPARED, preNarrators: [PREPARED, "phonon/maeve"] };
+    await route.fulfill({
+      response,
+      json: { ...host, narration: { ...host.narration, videos: { [VIDEO]: narrators } } } satisfies HostData,
+    });
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("aula.narrator", JSON.stringify({ _tag: "picked", narrator: "aula/george" }));
+  });
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith(`/${ENGLISH_WEIGHTS.name}`)) asked.push(request.url());
+  });
+  await page.goto(`${media.url}${VIDEO}/`);
+  await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
+  expect(asked).toEqual([new URL(SITE_WEIGHTS, media.url).href]);
+});
 
 test("no action on the page of a video loads the player again", async ({ page }) => {
   const app: App = { version: "1.0.0", visits: [] };

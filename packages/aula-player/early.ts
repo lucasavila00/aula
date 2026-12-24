@@ -6,7 +6,7 @@
 // Another page
 // (the landing page, the page of a series) does not download it. The app calls
 // `window.aulaVoice()` when it opens a video (src/services.ts): that starts the same request on
-// any page, and gives the request that is already in progress on a video page. The app gives the
+// any page of a static host, and gives the request that is already in progress on a video page. The app gives the
 // bytes to the narrator worker, so the file is downloaded once. The page's data (`PageData.weights`,
 // src/page-data.ts) has the URL, which holds the SHA-256 of the file, so a new model gets a new URL
 // and an old file cannot ride along with a new app (#623). The page keeps the file in Cache

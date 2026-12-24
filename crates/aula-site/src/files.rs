@@ -226,8 +226,8 @@ pub struct SiteFilesOptions {
     pub bundled: Option<Vec<String>>,
     /// True when the page loads the hosted files from the site, which has copies of them.
     pub local_assets: bool,
-    /// The aula-cloud install of the root (the `cloud` field of `aula.json`): the page loads the
-    /// hosted files from it, and the copies come from it. None: their hosts.
+    /// The aula-cloud install of the root (the `cloud` field of `aula.json`): the copies of the
+    /// hosted files are downloaded from it. None: from their hosts. No page names it.
     pub cloud: Option<String>,
     /// The program that serves the site.
     pub host: SiteHost,
@@ -524,7 +524,8 @@ pub enum PageHost {
 /// The weight file of the voices of aula in the language of a page.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct PageWeights {
-    /// Its URL, from the site root or absolute: the early script of the page downloads it.
+    /// Its URL, from the site root or absolute: the early script of the page of a static host
+    /// downloads it. A page with host data loads the file from the `cdn` of the host data.
     pub url: String,
     /// The base URL of its CDN folder on its host.
     pub host: String,
@@ -816,7 +817,6 @@ pub fn site_files(
             series: page_series.iter().map(|series| series.id.clone()).collect(),
             hosted: hosted.clone(),
             local_assets: options.local_assets,
-            cloud: options.cloud.clone(),
         },
     );
     // The weight file where the page loads it from: `hosted` has it, in the order of `paths.hosted`.
@@ -1481,6 +1481,28 @@ mod tests {
                 "export default provided.default;\n",
             )
         );
+    }
+
+    #[test]
+    fn a_site_does_not_name_the_install_that_the_command_downloads_from() {
+        let install = "https://videos.example";
+        for local_assets in [false, true] {
+            let options =
+                SiteFilesOptions { local_assets, cloud: Some(install.into()), ..options() };
+            let videos = [video("start-here", true)];
+            let source = source();
+            let site = site_files(&videos, &source, PAGE, &page_files(), &options).unwrap();
+            for file in &site.files {
+                match &file.content {
+                    SiteContent::Text(text) => assert!(!text.contains(install), "{}", file.path),
+                    // A copy is a download of the command.
+                    SiteContent::Hosted(from) => {
+                        assert!(from.url.starts_with(install), "{}", from.url)
+                    }
+                    _ => {}
+                }
+            }
+        }
     }
 
     #[test]

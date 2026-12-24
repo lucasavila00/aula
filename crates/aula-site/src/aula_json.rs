@@ -34,8 +34,8 @@ pub struct AulaJsonFields {
     pub bundle_voices: Option<BundledVoices>,
     /// The `warningsAreErrors` field: false when the file has none (or it is null).
     pub warnings_are_errors: bool,
-    /// The `cloud` field: the URL of the aula-cloud install that the hosted files come from, with
-    /// no `/` at its end; none when the file has none (or it is null).
+    /// The `cloud` field: the URL of the aula-cloud install that the `aula` command downloads the
+    /// hosted files from, with no `/` at its end; none when the file has none (or it is null).
     pub cloud: Option<String>,
 }
 

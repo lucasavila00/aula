@@ -38,8 +38,8 @@ export interface DeclaredRepository {
   /** The `warningsAreErrors` field of `aula.json`, false when it has none: `aula check` reports
    * each warning of every video of the repository as an error. */
   warningsAreErrors: boolean;
-  /** The `cloud` field of `aula.json`: the URL of the aula-cloud install that the hosted files
-   * come from, with no `/` at its end; undefined when it has none (aula's host). */
+  /** The `cloud` field of `aula.json`: the URL of the aula-cloud install that the `aula` command
+   * downloads the hosted files from, with no `/` at its end; undefined when it has none (aula's host). */
   cloud: string | null | undefined;
 }
 

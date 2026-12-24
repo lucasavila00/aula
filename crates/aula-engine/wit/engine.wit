@@ -2391,8 +2391,8 @@ interface site {
   /// cache), `url` is `<origin>/aula-cdn/<key>`, and `key` is its key on aula's CDN
   /// (`<prefix><name>`, ADR 38); aula-cloud serves it at `aula-cdn/<key>`.
   record hosted-file { path: string, url: string, key: string, bytes: u32, sha256: string }
-  /// Each of `files` at `<origin>/aula-cdn/<key>`, where the origin is the `cloud` of the root's
-  /// `aula.json` when `cloud` is given, else the origin of aula's host.
+  /// Each of `files` at `<origin>/aula-cdn/<key>`, for a download of the `aula` command: the origin
+  /// is the `cloud` of the root's `aula.json` when `cloud` is given, else the origin of aula's host.
   hosted-files: func(files: list<pinned-file>, cloud: option<string>) -> list<hosted-file>;
   /// A view of a video: the player, the article or the slides.
   enum view-name { video, article, slides }
@@ -2438,8 +2438,8 @@ interface site {
   record download-failure { message: string, hint: string }
   /// The message and hint of a failed download of `url` with the reason `reason`.
   download-error: func(url: string, reason: string) -> download-failure;
-  /// The origin of aula's host (`https://` and a host name, with no `/` at the end): every URL of
-  /// a hosted file is this origin, or the `cloud` of `aula.json`, and a key of its manifest.
+  /// The origin of aula's host (`https://` and a host name, with no `/` at the end): the URL of
+  /// a hosted file is this origin and a key of its manifest.
   hosted-origin: func() -> string;
   /// The headers of a cross-origin isolated page: the service worker of a static site
   /// adds them to each response.

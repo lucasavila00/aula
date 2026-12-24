@@ -6,6 +6,7 @@
 import { PAGE_DATA_ID, settled } from "aula-engine";
 import { FileError } from "aula-ui/crash";
 
+import { assetResponse } from "./asset-cache.ts";
 import { appRouter, siteRouter } from "./pages/router.tsx";
 import { createBrowserHistory } from "@beff/aula-player";
 import { mountPages } from "./pages/mount.tsx";
@@ -78,10 +79,15 @@ const app = await createApp(platform, {
   caches: window.isSecureContext ? caches : null,
   // The weight file of the default voice of the language, from the request of the page's head
   // (`voiceScript` of early.ts). Only this page has the code that reads it: a dynamic import,
-  // which the player lite never loads.
+  // which the player lite never loads. A page on aula-cloud has no such request: the file comes from
+  // the `cdn` of the host data, as each other hosted file.
   weights: async (capabilities, file) => {
     const { readWeights } = await import("./narrator/weights.ts");
-    return readWeights(capabilities, file, window.aulaVoice);
+    if (host == null) return readWeights(capabilities, file, window.aulaVoice);
+    const url = await files.hostedUrl(file);
+    return readWeights(capabilities, { ...file, url }, () =>
+      assetResponse(capabilities.assets.cache, url, (at) => capabilities.http(at)),
+    );
   },
   isolated: crossOriginIsolated,
   events: await handlerOf(),

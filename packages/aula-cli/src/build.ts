@@ -111,7 +111,8 @@ type Resolved = Pick<LoadedRepository, "root" | "title" | "description" | "serie
   bundle: RepositoryBundle;
   inputs: readonly string[];
   bundled: "all" | readonly string[];
-  /** The `cloud` of the repository's `aula.json`: the aula-cloud install of the hosted files. */
+  /** The `cloud` of the repository's `aula.json`: the aula-cloud install that the copies of
+   * the hosted files (`--copy-cdn`) are downloaded from. */
   cloud: string | null | undefined;
   /** The `language` of the repository's `aula.json`. */
   language: NarrationLanguage;

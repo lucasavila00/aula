@@ -29,7 +29,12 @@ interface FakeWindow {
 /** Runs `script` on a page whose data element declares `data`, whose root element has the
  * attributes `marks`, and whose Cache Storage is `caches` (`null`: none): the window and the
  * URLs that the page fetched. */
-function run(script: string, data: Record<string, unknown>, marks: readonly string[], caches: FakeWindow["caches"]) {
+function runPage(
+  script: string,
+  data: Record<string, unknown>,
+  marks: readonly string[],
+  caches: FakeWindow["caches"],
+) {
   const fetched: string[] = [];
   let baseURI = "https://site.example/any/page/";
   const window: FakeWindow = {
@@ -50,15 +55,21 @@ function run(script: string, data: Record<string, unknown>, marks: readonly stri
     caches,
   };
   runInNewContext(script, { window, URL }, { filename: "voice-script.js" });
-  const aulaVoice = window.aulaVoice;
-  if (aulaVoice == null) throw new Error("the script set no window.aulaVoice");
   return {
-    aulaVoice,
+    window,
     fetched,
     setBaseURI: (value: string): void => {
       baseURI = value;
     },
   };
+}
+
+/** `runPage` on a page whose script sets the request of the weight file. */
+function run(...page: Parameters<typeof runPage>) {
+  const { window, ...rest } = runPage(...page);
+  const { aulaVoice } = window;
+  if (aulaVoice == null) throw new Error("the script set no window.aulaVoice");
+  return { aulaVoice, ...rest };
 }
 
 /** Waits until the promises of the page that can settle have settled. */
@@ -112,6 +123,14 @@ test("a relative weights URL keeps the root when a move to a video changes the b
   setBaseURI("https://site.example/any/page/short-formula/");
   await aulaVoice();
   expect(fetched).toEqual(["https://site.example/any/page/aula-assets/ensha/aula-voice.avw"]);
+});
+
+test("a page with host data has no request of the weight file and fetches nothing", async () => {
+  const host = { kind: "cloud", data: "aula-host.json", video: "intro" };
+  const { window, fetched } = runPage(SCRIPT, { ...BASE, host }, [VIDEO_PAGE_MARK], null);
+  await settled();
+  expect(window.aulaVoice).toBeUndefined();
+  expect(fetched).toEqual([]);
 });
 
 test("a page with no weights URL rejects the request and fetches nothing", async () => {
