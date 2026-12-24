@@ -64,9 +64,7 @@ test("the narrator parser takes each voice of the site in the language of the re
         value: viewer(narrator),
         kept: true,
       });
-  expect(read(SETTINGS.narrator, '{"narrator":"phonon/hugh","speed":2}').value).toEqual(
-    viewer("phonon/hugh"),
-  );
+  expect(read(SETTINGS.narrator, '{"narrator":"phonon/hugh","speed":2}').value).toEqual(viewer("phonon/hugh"));
 });
 
 test("a narrator value that does not parse here, or an id that is not a voice of the catalog, is the video's value, and its key stays", () => {

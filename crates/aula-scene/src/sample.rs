@@ -1592,12 +1592,11 @@ mod tests {
     }
 
     #[test]
-    fn a_scene_of_another_format_is_refused() {
+    fn bytes_that_are_not_a_scene_are_refused() {
         let mut bytes = Recording::default().scene([0.0; 3]).to_bytes();
-        bytes[4] = 99;
-        let error = Sampler::new(bytes).err().unwrap();
-        assert!(error.contains("format 99"), "{error}");
-        assert!(Sampler::new(b"not a scene".to_vec()).is_err());
+        assert!(Sampler::new(bytes[..8].to_vec()).is_err());
+        bytes[0] = 0;
+        assert_eq!(Sampler::new(bytes).err().unwrap(), "the bytes are not an aula scene");
     }
 
     /// The commands of a frame with their outlines: for each command, its op, its paint (the
