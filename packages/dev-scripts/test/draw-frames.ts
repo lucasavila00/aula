@@ -11,9 +11,7 @@ import { PROGRAM_TARGET, TARGET_ARGS } from "../program-target.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
-let binary: string | null = null;
-
-/** Builds the binary one time for this file, and gives its path. */
+/** Builds the binary, if it is not there yet, and gives its path. */
 function builtFrame(): string {
   // The build of `pnpm test rust`, so that no crate compiles again: the binary comes with the test `alloc_peak`.
   const args = ["test", "--workspace", "--locked", "--quiet", ...TARGET_ARGS, "--test", "alloc_peak", "--no-run"];
@@ -28,8 +26,7 @@ export function drawFrame(scene: Uint8Array, frame: number, width: number, heigh
   using folder = mkdtempDisposableSync(path.join(tmpdir(), "aula-frame-"));
   const file = path.join(folder.path, "scene");
   writeFileSync(file, scene);
-  binary ??= builtFrame();
-  const run = spawnSync(binary, [file, String(width), String(height), String(frame)], {
+  const run = spawnSync(builtFrame(), [file, String(width), String(height), String(frame)], {
     maxBuffer: width * height * 4 + 1024,
   });
   if (run.status !== 0)
