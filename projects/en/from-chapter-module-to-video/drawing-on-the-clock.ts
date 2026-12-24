@@ -13,11 +13,11 @@ const CLOCK = "../../crates/aula-stage/src/chapter.rs";
 const SCENE = "../../crates/aula-scene/src/lib.rs";
 
 /** The height of the time line. */
-const LINE_Y = -1.15;
+const LINE_Y = -0.45;
 /** The height of the play bars, under the time line. */
-const BAR_Y = -1.3;
-/** The height of the scene file block, under the play bars. Its name sits above it, over the caption band. */
-const SCENE_Y = -2.2;
+const BAR_Y = -0.6;
+/** The height of the scene file block, under the play bars. Its name sits above it. */
+const SCENE_Y = -1.6;
 /** The two says of the time line: the start and the end of their audio, and their word ticks. */
 const SAYS = [
   { x0: -6.0, x1: -0.6, words: [-6.0, -5.0, -4.0, -3.1, -2.2, -1.3] },
@@ -64,7 +64,7 @@ export default AulaChapter({
   timeline: () => {
     const column = timelineColumn(["paragraph", "say", "show", "say", "show"], {
       width: 1.8,
-      top: [-4.8, 2.5],
+      top: [-4.8, 2.75],
     });
     const tileGroups = column.tiles.map((t) =>
       m.VGroup(...[t.body, t.words, t.socket, t.plug].filter((x): x is m.Mobject => x !== undefined)),

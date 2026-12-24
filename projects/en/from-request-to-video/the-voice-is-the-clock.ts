@@ -138,12 +138,10 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`the site of aula build and the file of aula export use the same narrator, so they have the same times.`(
-        {
-          sources: [SHARE, METHOD],
-        },
-      ),
-      say`The site of aula build and the file of aula export use the same narrator.`,
+      paragraph`the video in the browser and the video in a file use the same narrator, so both have the same times.`({
+        sources: [SHARE, METHOD],
+      }),
+      say`The video in the browser and the video in a file use the same narrator.`,
       show`the time line shrinks into the play bar of a video frame inside the blue browser window, and the playhead runs along it``60%`(
         (s) => {
           const parts = web.group.submobjects;
@@ -155,7 +153,7 @@ export default AulaChapter({
           s.play(web.progress(1), m.Create(web.played), { runTime: 2 });
         },
       ),
-      say`So the page in the browser and the exported file have the same times.`,
+      say`So both have the same times.`,
     ];
   },
 });

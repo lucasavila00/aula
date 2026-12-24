@@ -79,12 +79,12 @@ export default AulaChapter({
     const request2 = request([-5.1, REQUEST_Y], 0.8);
 
     return [
-      paragraph`cuando las verificaciones pasan, el agente construye un sitio con aula build, y la persona lo mira y pide cambios con palabras sencillas.`(
+      paragraph`cuando todo pasa las verificaciones, el agente construye un sitio con aula build, y la persona lo mira y pide cambios con palabras sencillas.`(
         {
           sources: [METHOD],
         },
       ),
-      say`Cuando las verificaciones pasan, el agente construye un sitio web con aula build y le da a la persona el enlace.`,
+      say`Cuando todo pasa las verificaciones, el agente construye un sitio web con aula build y le da a la persona el enlace.`,
       show`la cadena está arriba con todas las barras de verificación levantadas; la figura de la persona a la izquierda y el agente a su lado; el agente le entrega a la persona una línea gris corta de enlace``40%`(
         (s) => {
           s.play(m.FadeIn(top.group, ...top.checks.map((k) => k.bar), user.group, helper.group));
@@ -93,7 +93,7 @@ export default AulaChapter({
           s.play(helper.group.animate.shift([0.9, 0]), { rateFunc: m.linear });
         },
       ),
-      say`La persona ve el video ahí, y pide cambios con palabras sencillas.`,
+      say`La persona mira el video ahí, y pide cambios con palabras sencillas.`,
       show`la ventana azul de navegador crece en el centro y su cabezal corre; luego una línea verde azulada de palabras viaja de la persona al agente``60%`(
         (s) => {
           s.play(m.FadeOut(link));

@@ -51,7 +51,7 @@ export default AulaChapter({
     "the renderer as a press: the scene file goes into the blue renderer box, and a grid of pixels comes out for the frame that you ask for.",
   camera: "drift",
   timeline: () => {
-    const BOX: m.Point = [-0.8, 0.9];
+    const BOX: m.Point = [-0.8, 1.4];
     const box = frameBox(2.6, 1.6, BLUE, 0.16).moveTo(BOX);
     const boxName = label("renderer", BLUE).nextTo(box, m.UP, { buff: 0.12 });
     const sampler = label("sampler", INK).moveTo([BOX[0], BOX[1] + 0.35]);
@@ -66,22 +66,22 @@ export default AulaChapter({
     const scene = m.VGroup(file, label("scene", INK).moveTo(file.getCenter()));
 
     // The frame tag under the box, and the pixel grids at the right.
-    let tag = frameTag(12).moveTo([-5.0, -0.85]);
-    const tagAt: m.Point = [BOX[0], -0.85];
-    const feed = arrow([BOX[0], -0.56], [BOX[0], box.bottom()], GREY);
-    const TOP: m.Point = [4.3, 1.0];
-    const LOW: m.Point = [4.3, -1.45];
+    let tag = frameTag(12).moveTo([-5.0, -0.35]);
+    const tagAt: m.Point = [BOX[0], -0.35];
+    const feed = arrow([BOX[0], -0.06], [BOX[0], box.bottom()], GREY);
+    const TOP: m.Point = [4.3, 1.4];
+    const LOW: m.Point = [4.3, -0.7];
     const first = pixelGrid(TOP, COLS, ROWS, CELL, paint(0));
     const later = pixelGrid(TOP, COLS, ROWS, CELL, paint(4));
     const second = pixelGrid(LOW, COLS, ROWS, CELL, paint(4));
     const out = arrow([box.right(), BOX[1]], [first.group.left(), BOX[1]], BLUE);
 
     // Paragraph 3: the browser, with the same sampler and its own painter.
-    const web = frameBox(2.6, 1.6, GREY, 0.16).moveTo([BOX[0], -1.45]);
+    const web = frameBox(2.6, 1.6, GREY, 0.16).moveTo([BOX[0], LOW[1]]);
     const webName = label("browser", GREY).nextTo(web, m.LEFT, { buff: 0.2 });
-    const webSampler = label("sampler", INK).moveTo([BOX[0], -1.1]);
-    const canvas = label("Canvas 2D", INK).moveTo([BOX[0], -1.8]);
-    const webOut = arrow([web.right(), -1.45], [second.group.left(), -1.45], GREY);
+    const webSampler = label("sampler", INK).moveTo([BOX[0], LOW[1] + 0.35]);
+    const canvas = label("Canvas 2D", INK).moveTo([BOX[0], LOW[1] - 0.35]);
+    const webOut = arrow([web.right(), LOW[1]], [second.group.left(), LOW[1]], GREY);
     /** The edge of the teal box in the later picture: the pixels that may differ. */
     const boxEdge = m
       .Rectangle({ width: 8 * CELL, height: 6 * CELL })

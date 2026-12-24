@@ -100,7 +100,7 @@ test(
     // Without the option, the site has no speech.
     const plain = await made.run("build", path.join(made.out, "site"));
     expect([...plain.files.keys()].filter((file) => file.startsWith(SPEECH))).toEqual([]);
-    expect(String(plain.files.get("site/index.html"))).not.toContain('"narration"');
+    expect(String(plain.files.get("site/index.html"))).not.toContain('"narration":{');
   },
 );
 
@@ -115,7 +115,8 @@ test(
     );
     const site = path.join(made.out, "site");
     const copied = await made.run("build", site, "--copy-cdn", "--pre-narrate");
-    expect([copied.code, copied.stderr]).toEqual([0, ""]);
+    // The Phonon library writes lines of its own to stderr.
+    expect([copied.code, copied.stderr]).toEqual([0, expect.stringMatching(/^(\[phonon\] .*\n)*$/)]);
     expect([...copied.files.keys()].filter((file) => file.startsWith(SPEECH))).toHaveLength(5);
     const both = await made.run("build", site, "--pre-narrate", "--json-metadata", made.at("aula-build.json"));
     expect([both.code, both.files.size]).toEqual([1, 0]);

@@ -22,8 +22,8 @@ const MID_Y = -0.6;
 const SIDE_H = 5.2;
 
 /** The Circle function of packages/aula/src/geometry.ts, cut down to what the chapter says: its
- * defaults and its engine call. */
-const CIRCLE = ["function Circle(opts) {", "  // radius 1, RED", "  engine.circle(radius);", "}"].join("\n");
+ * default colour and its engine call. */
+const CIRCLE = ["function Circle(opts) {", "  // colour: RED", "  engine.circle(radius);", "}"].join("\n");
 /** The line of the engine call in CIRCLE. */
 const CALL_LINE = 2;
 
@@ -117,7 +117,7 @@ export default AulaChapter({
           s.play(m.FadeOut(link), m.FadeIn(panel));
         },
       ),
-      say`So m dot Circle fills in the radius and the colour, and calls the engine to make the circle.`,
+      say`So m dot Circle fills in the colour, and calls the engine to make the circle.`,
       show`an arrow crosses the wall from the engine.circle line into the engine box, and a circle appears inside the engine box``25%`(
         (s) => {
           const line = panel.codeLines.submobjects[CALL_LINE] ?? panel;
