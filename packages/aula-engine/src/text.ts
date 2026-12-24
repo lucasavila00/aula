@@ -7,7 +7,8 @@ import type { Capabilities } from "@beff/diy";
 import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
-import type { ChapterText, NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
+import type { ChapterText } from "./generated/interfaces/aula-engine-types.js";
+import type { NarrationLanguage } from "./generated/site.ts";
 import type {
   Narration,
   Pace,

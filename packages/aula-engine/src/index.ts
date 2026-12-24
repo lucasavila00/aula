@@ -163,6 +163,7 @@ export type {
   MusicInstrument,
   MusicTrack,
   NarrationCatalog,
+  NarrationLanguage,
   PinnedFile,
   Prepare,
   SiteList,
@@ -244,4 +245,3 @@ export {
 } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
 export { catalogLanguage, catalogVoice, getCatalogMemoized } from "./voices.ts";
-export type { NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
