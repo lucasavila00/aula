@@ -86,7 +86,7 @@ const app = await createApp(platform, {
     if (host == null) return readWeights(capabilities, file, window.aulaVoice);
     const url = await files.hostedUrl(file);
     return readWeights(capabilities, { ...file, url }, () =>
-      assetResponse(capabilities.assets.cache, url, (at) => capabilities.http(at)),
+      assetResponse(capabilities.assets.cache, url, (from) => capabilities.http(from)),
     );
   },
   isolated: crossOriginIsolated,
