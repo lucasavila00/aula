@@ -1,11 +1,23 @@
 name: Set up Rust
 description: >
-  The pinned toolchain and the cache of the compiled dependencies (Swatinem/rust-cache).
+  The pinned toolchain, from the Actions cache, and the cache of the compiled dependencies (Swatinem/rust-cache).
 
 runs:
   using: composite
   steps:
-    # rustup reads rust-toolchain.toml: the pinned toolchain and the wasm32 target.
+    # The toolchain comes from the cache: rustup takes about 14 seconds to unpack it.
+    - id: toolchain
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        version=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+        echo "folder=$HOME/.rustup/toolchains/$version-$(uname -m)-unknown-linux-gnu" >> "$GITHUB_OUTPUT"
+    - if: runner.os == 'Linux'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ${{ steps.toolchain.outputs.folder }}
+        key: rust-toolchain-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}
+    # rustup reads rust-toolchain.toml: the pinned toolchain and its targets.
     - shell: bash
       run: rustup show active-toolchain || rustup toolchain install
     # Only main saves: pull requests restore main's cache and do not push it out of the cache limit.
