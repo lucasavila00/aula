@@ -687,20 +687,21 @@ test("no action on the page of a video loads the player again", async ({ page })
       parent.postMessage(sent, "*");
     }, message);
   const at = { chapter: videoTypical.sentences[0]?.chapterNumber, number: videoTypical.sentences[0]?.number };
-  /** Presses the comment button of the player, and writes in the dialog `name`: first no text. */
-  const write = async (name: string, field: string): Promise<void> => {
+  /** Presses the comment button of the player, and writes in the dialog `name` with the button `action`: first no
+   * text. */
+  const write = async (name: string, field: string, action: string): Promise<void> => {
     await says({ contract: 2, type: "aula-comment", at });
     const dialog = page.getByRole("dialog", { name });
     await dialog.getByRole("textbox", { name: field }).fill(" ");
-    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.getByRole("button", { name: action }).click();
     await expect(dialog).toContainText("Write a text.");
     await dialog.getByRole("textbox", { name: field }).fill("Say it slowly.");
-    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.getByRole("button", { name: action }).click();
     await expect(dialog).toHaveCount(0);
   };
 
   await open(`${VIDEO_PAGE}?at=a-quiet-arrival.1`);
-  await write("New comment", "Comment");
+  await write("New comment", "Comment", "Save");
   await same(1);
   const comments = page.getByRole("region", { name: "Comments", exact: true });
   await comments
@@ -764,7 +765,7 @@ test("no action on the page of a video loads the player again", async ({ page })
   await expect(page).toHaveURL(new URL(VIDEO_PAGE, server.url).href);
 
   await open(draft);
-  await write("New thread", "Message");
+  await write("New thread", "Message", "Start thread");
   await same(2);
 });
 
