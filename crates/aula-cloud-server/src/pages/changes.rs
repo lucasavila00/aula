@@ -10,12 +10,12 @@ use aula_git_server::{CommitId, Version};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
-use super::view::{Project, reading};
+use super::view::{Project, reading, video_at};
 use crate::answer::Failure;
 use crate::projects::ProjectId;
 use crate::records::current;
 use crate::server::Server;
-use crate::stored::{End, seconds};
+use crate::stored::{End, seconds, time_of};
 
 /// The output of `aula diff`.
 #[derive(Deserialize)]
@@ -40,7 +40,6 @@ struct DiffVideo {
 struct DiffChapter {
     id: String,
     state: ChangeState,
-    seconds: Option<f64>,
     #[serde(default)]
     narration: bool,
     #[serde(default)]
@@ -158,22 +157,31 @@ fn video_change(
     let chapters = video.chapters.into_iter().map(|chapter| {
         let find =
             |chapters: &[SnapshotChapter]| chapters.iter().position(|one| one.id == chapter.id);
-        let old = before.and_then(|video| Some(&video.chapters[find(&video.chapters)?]));
-        let new = after.and_then(|video| Some(&video.chapters[find(&video.chapters)?]));
-        let seconds = chapter
-            .seconds
-            .or_else(|| new.and_then(|chapter| chapter.seconds))
-            .or_else(|| old.and_then(|chapter| chapter.seconds));
-        let paragraphs = chapter.paragraphs.into_iter().map(|paragraph| ParagraphChange {
-            state: paragraph.state,
-            link: Some(link.clone()),
-            seconds: paragraph.seconds,
-            text: paragraph.text,
+        let old_at = before.and_then(|video| find(&video.chapters));
+        let new_at = after.and_then(|video| find(&video.chapters));
+        let old = before.zip(old_at).map(|(video, at)| &video.chapters[at]);
+        let new = after.zip(new_at).map(|(video, at)| &video.chapters[at]);
+        let (in_old, in_new) = (before.zip(old_at), after.zip(new_at));
+        // The number of the last paragraph that the video of the link has.
+        let mut number = 0;
+        let paragraphs = chapter.paragraphs.into_iter().map(|paragraph| {
+            // The video of the link does not have a removed paragraph: its time is of the base.
+            let removed = paragraph.state == ChangeState::Removed;
+            let seconds = if removed { in_old } else { in_new }
+                .and_then(|(video, at)| time_of(video, at, paragraph.seconds));
+            ParagraphChange {
+                state: paragraph.state,
+                seconds,
+                text: paragraph.text,
+                link: (!removed).then(|| {
+                    number += 1;
+                    video_at(&link, &chapter.id, Some(number))
+                }),
+            }
         });
         ChapterChange {
             heading: new.or(old).map_or(&chapter.id, |chapter| &chapter.heading).clone(),
             state: chapter.state,
-            seconds,
             narration: chapter.narration,
             picture: chapter.picture,
             paragraphs: paragraphs.collect(),
@@ -181,7 +189,8 @@ fn video_change(
                 before: old.map(|chapter| chapter.fingerprint.clone()),
                 after: new.map(|chapter| chapter.fingerprint.clone()),
             },
-            link: (chapter.state != ChangeState::Same).then(|| link.clone()),
+            link: matches!(chapter.state, ChangeState::New | ChangeState::Changed)
+                .then(|| video_at(&link, &chapter.id, None)),
             id: chapter.id,
         }
     });

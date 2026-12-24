@@ -7,11 +7,21 @@
 
 import type { ViewName } from "aula-engine";
 
-/** The place of a URL: its video (null: the list) and its view. The state of the page is never in
- * the URL (ADR 48). */
+import type { Start } from "./timeline.ts";
+
+/** The place of a URL: its video (null: the list) and its view. */
 export interface Place {
   video: string | null | undefined;
   view: ViewName;
+}
+
+/** The place where the first video starts: `chapter` and `sentence` of the query `search` of the URL of the
+ * page. The host writes them (docs/contracts/build-play.md). The page reads them one time, when it opens, and
+ * nothing in the page writes them. Null: at 0:00. */
+export function startOf(search: string): Start | null | undefined {
+  const query = new URLSearchParams(search);
+  const chapter = Number(query.get("chapter"));
+  return chapter > 0 ? { chapter, number: Number(query.get("sentence")) } : null;
 }
 
 /** The URL of the page, in the history of the browser. */

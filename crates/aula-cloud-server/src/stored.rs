@@ -68,6 +68,12 @@ pub fn times(video: &SnapshotVideo) -> Vec<Option<f64>> {
         .collect()
 }
 
+/// The time in `video` of a paragraph that starts `seconds` after the start of the chapter at `chapter`: each
+/// time of a sentence outside the player is this one (ADR 57).
+pub fn time_of(video: &SnapshotVideo, chapter: usize, seconds: Option<f64>) -> Option<f64> {
+    times(video)[chapter].zip(seconds).map(|(start, seconds)| start + seconds)
+}
+
 /// The length of `video` in seconds.
 pub fn seconds(video: &SnapshotVideo) -> Option<f64> {
     times(video).pop().flatten()

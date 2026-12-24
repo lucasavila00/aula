@@ -413,14 +413,13 @@ const videosOf = (commit: string, time: string, linkOf: (id: string) => string):
 
 /** What the draft changes, with the links of `linkOf`. */
 const changesWith = (linkOf: (id: string) => string): Changes => {
-  const chapterOf = (id: string, heading: string, seconds: number): ChapterChange => {
+  const chapterOf = (id: string, heading: string): ChapterChange => {
     const changed = heading === CHANGED_CHAPTER;
     const link = linkOf(VIDEO);
     return {
       id,
       heading,
       state: changed ? "changed" : "same",
-      seconds,
       narration: changed,
       picture: false,
       fingerprint: { before: "2e955f982b", after: changed ? "8c41d07e6a" : "2e955f982b" },
@@ -474,7 +473,7 @@ const changesWith = (linkOf: (id: string) => string): Changes => {
       head: { changed: false, before: "e2c680078e", after: "e2c680078e" },
       link,
       href: `/projects/${ADDRESS}/changes/${id}/${BRANCH}`,
-      chapters: id === VIDEO ? chapters.map((one) => chapterOf(one.id, one.heading, one.start ?? 0)) : [],
+      chapters: id === VIDEO ? chapters.map((one) => chapterOf(one.id, one.heading)) : [],
     })),
   };
 };
