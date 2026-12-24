@@ -2525,7 +2525,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(written).toContainText("“A bank owns loans. On the other side, it owes deposits.”");
     await expect(written.getByRole("button", { name: "The sentence before" })).toBeDisabled();
     await written.getByRole("button", { name: "The next sentence" }).click();
-    await expect(written).toContainText("“So the gap between them is equity.”");
+    await expect(written).toContainText("“So the gap between them is the equity.”");
     const text = written.getByRole("textbox", { name: "Comment" });
     await text.fill(" ");
     await written.getByRole("button", { name: "Save" }).click();
@@ -2534,7 +2534,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await written.getByRole("button", { name: "Save" }).click();
     await expect(written).toHaveCount(0);
     expect((await tool(bearer, "comments", { address: "finance" })).text).toContain("Say what equity is.");
-    await expect(comments).toContainText("“So the gap between them is equity.”");
+    await expect(comments).toContainText("“So the gap between them is the equity.”");
     await expect(comments).toContainText("Say what equity is.");
     // The time moves the video to the sentence.
     const time = comments.getByRole("button", { name: /^Go to / });
