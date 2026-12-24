@@ -214,7 +214,10 @@ impl Install {
         });
         let result = json!({
             "state": "passed", "site": site, "videos": ["bonds"],
-            "narrators": { "bonds": { "narrator": "nova", "prebuiltVoices": ["nova", "dora"], "times": { "nova": "a1", "dora": "b2" } } },
+            "narrators": { "bonds": { "narrator": "nova", "prebuiltVoices": ["nova", "dora"], "mix": {
+                "thumbnail": { "scene": { "name": "a1-thumbnail", "bytes": 5 }, "pictures": [] },
+                "times": { "nova": "a1", "dora": "b2" },
+            } } },
             "snapshot": { "aula": "1.9.0", "videos": [
                 { "id": "bonds", "title": "Bonds", "head": "h", "titleSeconds": 2.5, "chapters": chapters },
             ] },

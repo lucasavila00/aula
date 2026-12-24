@@ -21,15 +21,13 @@ import {
   estimateNarration,
   type TexCapability,
   type AssetsCapability,
+  getEngine,
   getEngineMemoized,
   getTexMemoized,
   type RunStorageCapability,
   type SceneFile,
-  copyScene,
 } from "aula-engine";
 import {
-  type BuildState,
-  type BuiltChapter,
   entryVideos,
   fileReader,
   type LocalVideo,
@@ -38,7 +36,6 @@ import {
   openBundle,
   paragraphsOf,
   slideTextFrame,
-  type SoundPiece,
   type StageCapability,
   thumbnailModule,
   thumbnailScene,
@@ -51,14 +48,8 @@ import { plainFrames } from "aula-video";
 
 import type { ClockCapability } from "aula-engine/capability";
 import { transferables } from "../pool/transfer.ts";
-import {
-  type ChapterMessage,
-  type ChapterStills,
-  type Thumbnailed,
-  type FromBuild,
-  shown,
-  type ToBuild,
-} from "./protocol.ts";
+import type { ChapterStills, Thumbnailed, FromBuild, ShownDiagnostic, ToBuild } from "./protocol.ts";
+import { statePost } from "./state-post.ts";
 import type { SlideChapterBytes } from "../render/protocol.ts";
 
 /** A chapter's slides as the build worker draws them, in this worker only: its scene
@@ -87,6 +78,18 @@ export type BuildWorkerIo =
   | VoiceCapability
   | RepositoryCapability;
 export type BuildWorkerCapabilities = Capabilities<BuildWorkerIo>;
+
+/** `diagnostics` with their texts, in the build worker. */
+const shown = (
+  capabilities: Capabilities<RunStorageCapability>,
+  diagnostics: readonly Diagnostic[],
+): ShownDiagnostic[] => {
+  const { engine } = getEngine(capabilities);
+  return diagnostics.map((diagnostic) => ({
+    ...diagnostic,
+    text: engine.renderDiagnostics([diagnostic]).trimEnd(),
+  }));
+};
 
 /** The build over the page's repository, with the player's setting of the voice `voices` at the
  * start: `post` posts a message to the page, and `sendSlides` sends a chapter's slides straight to
@@ -223,81 +226,15 @@ export function buildHost(
     };
   };
   const built = localVideos(capabilities, voices);
-
-  /** The chapters that the page has of the current watch. */
-  let sent: (BuiltChapter | undefined | null)[] = [];
-  /** The pieces of a final sound that the page has. */
-  let sentPieces: ReadonlySet<SoundPiece> = new Set();
-  /** The states that go to the page, in their order: each waits for the engine, which writes the
-   * text of its errors. */
-  let posting = Promise.resolve();
-  const postState = (watch: number, { chapters, pieces, ...state }: BuildState): void => {
-    const changed: [number, ChapterMessage | undefined | null][] = [];
-    const transfer: Transferable[] = [];
-    chapters.forEach((chapter, index) => {
-      const old = sent[index];
-      if (chapter === old) return;
-      if (!chapter) {
-        changed.push([index, undefined]);
-        return;
-      }
-      const { scene, sound, ...rest } = chapter;
-      // A chapter with only a new audio has the same scene.
-      let bytes: ChapterMessage["scene"] = null;
-      if (!old || scene !== old.scene) {
-        bytes = copyScene(scene);
-        transfer.push(...transferables(bytes));
-      }
-      let samples: ChapterMessage["sound"] = undefined;
-      if (sound && old && sound === old.sound) samples = "kept";
-      else if (sound) {
-        samples = sound.slice();
-        transfer.push(samples.buffer);
-      }
-      changed.push([index, { ...rest, scene: bytes, sound: samples }]);
-    });
-    sent = chapters;
-    const heard = pieces?.map((piece) => {
-      if (sentPieces.has(piece)) return piece.index;
-      const samples = piece.samples.slice();
-      transfer.push(samples.buffer);
-      return { ...piece, samples };
-    });
-    sentPieces = new Set(pieces);
-    // `state` is already without `chapters` (destructured above). Omit `warnings` too: the page
-    // does not show them; `aula check` and `aula preview` print them.
-    const texts = () => ({
-      building: state.building,
-      place: state.place,
-      video: state.video,
-      timeline: state.timeline,
-      duration: state.duration,
-      soundStarts: state.soundStarts,
-      errors: shown(capabilities, state.errors),
-      stems: state.stems,
-      voice: state.voice,
-      speed: state.speed,
-      theme: state.theme,
-      speeches: state.speeches,
-      paragraphs: state.paragraphs,
-      markdown: state.markdown,
-    });
-    posting = posting.then(() => {
-      post(
-        { kind: "state", watch, state: texts(), count: chapters.length, pieces: heard, chapters: changed },
-        transfer,
-      );
-    });
-  };
+  const states = statePost(post);
 
   return (message) => {
     switch (message.kind) {
       case "watch":
-        sent = [];
-        sentPieces = new Set();
+        states.start();
         built.build.watch(message.name, {
           changed: (state) => {
-            postState(message.watch, state);
+            states.send(message.watch, state, shown(capabilities, state.errors));
           },
         });
         return;

@@ -1,0 +1,15 @@
+// The files of the engine component. They are apart from the sampler (capability.ts): a page that plays saved scenes has
+// the sampler and no engine, so its code names none of these files.
+
+import { SAMPLER } from "./capability.ts";
+
+/** The core wasm files of the engine component, by the name that jco gives them (scripts/engine-build.ts).
+ * Each URL is written out, so that a bundler finds the file. */
+export const CORE: Readonly<Record<string, URL>> = {
+  "aula.core.wasm": new URL("./generated/aula.core.wasm", import.meta.url),
+  "aula.core2.wasm": new URL("./generated/aula.core2.wasm", import.meta.url),
+  "aula.core3.wasm": new URL("./generated/aula.core3.wasm", import.meta.url),
+};
+
+/** Each wasm file of this package (`assets.wasm`): the engine's core modules and the sampler. */
+export const WASM_FILES: readonly URL[] = [...Object.values(CORE), SAMPLER];

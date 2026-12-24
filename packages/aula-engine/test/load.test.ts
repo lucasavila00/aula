@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { CORE } from "../src/capability.ts";
+import { CORE } from "../src/core-files.ts";
 import { browserFiles } from "../src/files.ts";
 import { getEngine, getEngineMemoized, engineClient, getEngineModulesMemoized, textEngine } from "../src/load.ts";
 import { memoryStorage } from "../src/run-storage.ts";

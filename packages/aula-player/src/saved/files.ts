@@ -18,7 +18,7 @@ export async function readFile(
   take: (bytes: Uint8Array<ArrayBuffer>) => void,
 ): Promise<void> {
   const read = async (): Promise<void> => {
-    const headers = first == null ? null : { Range: `bytes=${String(first)}-${String(last)}` };
+    const headers = first == null ? {} : { Range: `bytes=${String(first)}-${String(last)}` };
     const answer = await capabilities.http(url, { headers, signal });
     if (answer.status !== (first == null ? 200 : 206) || answer.body == null) {
       await answer.body?.cancel();

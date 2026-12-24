@@ -4,19 +4,18 @@
 // of a site, src/main.ts) and the player lite (the page of the card of aula-cloud,
 // src/main-lite.ts) are two entries of the one app (`PlayerPage`). Every
 // other value of the page is a function of the bag: the worker pool (src/pool/page-pool.ts), the
-// narrator on it (src/narrator/page-narrator.ts), the build, the stills and the slides (app.ts).
+// narrator on it (src/narrator/live-voices.ts), the build, the stills and the slides (app.ts).
 // What the page's data and the browser say of the site (`Site`) is data: the app takes it as a
 // parameter. `createApp` is the whole app.
 
 import { Capabilities } from "@beff/diy";
-import { getEngineModulesMemoized, memoryStorage, once, settled } from "aula-engine";
+import { memoryStorage, once, settled } from "aula-engine";
 import { crashOf, ForeignError, placeStack, placeText } from "aula-ui/crash";
 
 import { type App, pageApp } from "./app.ts";
 import type { FilesModule, PageCapabilities, PageIo } from "./capabilities.ts";
 import { RELOAD_MARK } from "./isolation/register.ts";
 import { liveVoices } from "./narrator/live.ts";
-import { pageNarrator } from "./narrator/page-narrator.ts";
 import { pageData, readSite } from "./page-data.ts";
 import type { Card, WebApp } from "./frame-host.ts";
 import type { PageModeSource } from "./page-mode.ts";
@@ -103,7 +102,7 @@ export type PageEntry = EntryParts &
 interface EntryParts {
   /** The files of the site. */
   files: FilesModule;
-  /** The URL of a worker of the pool: the entry chunk `pool-worker` (vite.ts). */
+  /** The URL of a worker of the pool: the entry chunk `pool-worker` (vite.ts), or `saved-worker` on a prebuilt page. */
   worker: URL;
   /** Starts the worker at `url` (a module worker), named `name` in the browser's tools. */
   startWorker(url: URL, name: string): Worker;
@@ -193,9 +192,7 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
     // The first request comes after the build's first project load (and the engine's): so the
     // workers of the speech start then, and the engine's first load has the network and the CPU.
     narrator: {
-      speak: (...request) => pageNarrator(capabilities).speak(...request),
-      read: (...request) => pageNarrator(capabilities).read(...request),
-      times: (...request) => pageNarrator(capabilities).times(...request),
+      speak: async (...request) => (await liveVoices(capabilities)).speak(capabilities, ...request),
     },
     page: {
       frame: (callback) => {
@@ -252,7 +249,7 @@ export async function createApp(platform: Platform, entry: PageEntry): Promise<A
   });
   // The engine compiles at once, off the main thread (the browser compiles a wasm module on its
   // own threads): the first worker that asks for it waits less. The page never runs the engine and
-  // calls no video code: each pool worker opens its run (pool/pool-worker-main.ts).
-  void getEngineModulesMemoized(capabilities);
+  // calls no video code: each pool worker opens its run (pool/pool-worker-main.ts). A prebuilt page has no engine.
+  if (data.live != null) (await liveVoices(capabilities)).startEngine(capabilities);
   return pageApp(capabilities, readSite(capabilities, await entry.files.files()?.prebuilt()));
 }

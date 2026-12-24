@@ -172,10 +172,11 @@ async fn site(
     let signed = only.is_none();
     let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, signed));
     if let Some(hash) = path.strip_prefix(MIX_FOLDER) {
-        // The build made all sounds that its player asks for, in chunks.
+        // The build made each scene, picture and sound that its player asks for. The player asks for a sound in
+        // parts.
         let key = mix_file(hash);
         let Some(file) = server.files.read(&key)? else {
-            return Ok(text(StatusCode::NOT_FOUND, "aula-cloud has no such sound"));
+            return Ok(text(StatusCode::NOT_FOUND, "aula-cloud has no such file of a video"));
         };
         let size = file.metadata()?.len();
         let mut answer = ranged(headers, &key, size, |first| {

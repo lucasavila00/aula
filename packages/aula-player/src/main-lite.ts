@@ -18,8 +18,8 @@
 //   player with `import()`: an opaque origin starts no worker by a URL of another origin, and
 //   Chromium starts no module worker from a `blob:` URL of an opaque origin. The page shares
 //   copies of its bytes with the workers.
-// - The files of the site are read from the site root, and the final sounds from the
-//   URL of the host data; the files cache in the HTTP cache only (they are `immutable`).
+// - The files of the site are read from the site root, and the saved scenes and final
+//   sounds from the URL of the host data; the files cache in the HTTP cache only (they are `immutable`).
 // - It plays the one video: no router, no list, no article. Its React part is only the settings
 //   menu and its dialogs.
 //
@@ -146,9 +146,9 @@ const platform = window as unknown as Platform;
 const app = await createApp(platform, {
   page: "lite",
   card: start.comment ? cardOf(window.parent) : null,
-  files: { files: () => files, voices: () => import("./narrator/live-voices.ts") },
-  // A worker of the pool: the entry chunk `pool-worker` (vite.ts).
-  worker: new URL(/* @vite-ignore */ AULA_FILE_POOL_WORKER, import.meta.url),
+  files: { files: () => files, voices: () => fault("the card has no voice of the browser", "report it") },
+  // A worker of the pool: the entry chunk `saved-worker` (vite.ts).
+  worker: new URL(/* @vite-ignore */ AULA_FILE_SAVED_WORKER, import.meta.url),
   // A classic `blob:` worker that imports the worker of the pool with `import()`. Chromium fails a
   // module worker from a `blob:` URL of an opaque origin before it runs; the CSP of Claude has no
   // `data:` in `worker-src`. The pool sends a task only after the worker says it is ready. An

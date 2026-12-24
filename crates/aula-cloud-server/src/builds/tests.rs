@@ -367,23 +367,27 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     let (_, headers, host) = install.get(&format!("{root}aula-host.json"), &cookie).await;
     assert_eq!(headers[header::CACHE_CONTROL], "no-store");
     let host: Value = serde_json::from_slice(&host).unwrap();
-    let times = host["prebuilt"]["videos"]["one"]["times"][VOICE].as_str().unwrap();
+    let mix = &host["prebuilt"]["videos"]["one"]["mix"];
+    let times = mix["times"][VOICE].as_str().unwrap();
     let prebuilt = json!({
-        "videos": { "one": { "narrator": VOICE, "prebuiltVoices": [VOICE], "times": { VOICE: times } } },
+        "videos": { "one": { "narrator": VOICE, "prebuiltVoices": [VOICE], "mix": mix } },
         "mixFolder": "aula-mix/",
     });
     assert_eq!(host["prebuilt"], prebuilt);
-    // The times name the final sound of each chapter, and the site has no speech of a sentence.
+    // The times name the scene and the final sound of each chapter, and the site has no speech of a sentence.
     let (_, _, times) = install.get(&format!("{root}aula-mix/{times}"), &cookie).await;
     let times: Value = serde_json::from_slice(&times).unwrap();
     let chapters = times["chapters"].as_array().unwrap();
     assert_eq!(chapters.len(), 2);
     for chapter in chapters {
+        let scene = chapter["scene"]["scene"]["name"].as_str().unwrap();
+        let (status, _, scene) = install.get(&format!("{root}aula-mix/{scene}"), &cookie).await;
+        assert_eq!((status, &scene[..2]), (StatusCode::OK, &b"\x1f\x8b"[..]));
         let sound = chapter["sound"].as_str().unwrap();
         let url = format!("{root}aula-mix/{sound}");
         let (status, _, sound) = install.get(&url, &cookie).await;
         assert_eq!(status, StatusCode::OK);
-        assert!(sound.len() as u64 >= 2 * chapter["timeline"]["samples"].as_u64().unwrap());
+        assert!(sound.len() as u64 >= 2 * chapter["samples"].as_u64().unwrap());
         assert_eq!(install.get(&url, &[]).await.0, StatusCode::FORBIDDEN);
         // The player asks for a part.
         let (status, headers, part) =
@@ -495,14 +499,14 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     let result = serde_json::to_value(result).unwrap();
     let pick = &result["narrators"]["one"];
     assert_eq!((&pick["narrator"], &pick["prebuiltVoices"]), (&json!(GEORGE), &json!([GEORGE])));
-    let times = fs::read(mix.join(pick["times"][GEORGE].as_str().unwrap())).unwrap();
+    let times = fs::read(mix.join(pick["mix"]["times"][GEORGE].as_str().unwrap())).unwrap();
     let times: Value = serde_json::from_slice(&times).unwrap();
     // The times are those of the drawn chapters: near the prediction, and not the same.
     let video = &result["snapshot"]["videos"][0];
     let seconds = |of: &Value| of.as_f64().unwrap();
     let predicted = seconds(&video["titleSeconds"]) + seconds(&video["chapters"][0]["seconds"]);
     let starts = &result["starts"]["one"][GEORGE];
-    let length = |chapter: &Value| seconds(&chapter["timeline"]["samples"]) / 24_000.0;
+    let length = |chapter: &Value| seconds(&chapter["samples"]) / 24_000.0;
     let real: f64 = times["chapters"].as_array().unwrap().iter().map(length).sum();
     assert!((seconds(&starts["end"]) - real).abs() < 1e-9, "{starts}, not {real}");
     let [chapter, said, end] =

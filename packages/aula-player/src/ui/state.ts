@@ -4,7 +4,8 @@ import type { Offered } from "../host-data.ts";
 // render (render.ts) shows a state, and the loop (ui.ts) runs the effects through the edge
 // (edge.ts). No field of the state is read back from the DOM.
 
-import { catalogLanguage, catalogVoice, type NarrationCatalog, type NarrationLanguage, type Voice } from "@beff/aula";
+import type { NarrationCatalog, NarrationLanguage, Voice } from "@beff/aula";
+import { catalogLanguage, catalogVoice } from "aula-engine";
 import type { InstrumentName, MusicMix } from "aula-music";
 import { effectiveVoice, type VoiceChoice } from "aula-voice";
 import type { Pauses, Tuning } from "aula-project";

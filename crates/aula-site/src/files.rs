@@ -262,11 +262,11 @@ pub struct SiteFilesOptions {
     pub cloud: Option<String>,
     /// The program that serves the site.
     pub host: SiteHost,
-    /// The final sounds of the videos by their prebuilt voices and their times, which the site has at `aula-mix/`
-    /// (`aula build --prebuilt`). None: the browser speaks and mixes.
+    /// The scenes, the final sounds and the times of the videos by their prebuilt voices, which the site has at
+    /// `aula-mix/` (`aula build --prebuilt`). None: the browser draws, speaks and mixes.
     pub mixed: Option<MixedSite>,
-    /// The files of the built page that only a page whose browser speaks loads: a prebuilt site has none of them.
-    pub voice_files: Vec<String>,
+    /// The files of the built page that only a page whose browser draws and speaks loads: a prebuilt site has none of them.
+    pub dynamic_files: Vec<String>,
 }
 
 impl SiteFilesOptions {
@@ -334,7 +334,7 @@ pub struct SiteBuilt {
 }
 
 /// The folder of the code in a video bundle.
-const CODE: &str = "code/";
+pub const CODE_FOLDER: &str = "code/";
 /// The folder of the media files in a video bundle.
 const MEDIA: &str = "media/";
 /// The manifest of a video bundle, in its folder, before its hash (`hashed_name`).
@@ -844,7 +844,7 @@ fn prebuilt_site(videos: &[PageVideo], mix: &SiteMix) -> PrebuiltSite {
 /// of each video, on a static host the root page and the page of each series, the bundle of each video (its
 /// manifest, its code and its media files), `llms.txt`, with
 /// `local_assets` the copies of the hosted files, and with `mixed` the final sounds of the videos. A prebuilt site
-/// has no hosted file and none of `voice_files`. `source` is what the repository gives the site. An error when the page is not a template of this version, when
+/// has no hosted file and none of `dynamic_files`. `source` is what the repository gives the site. An error when the page is not a template of this version, when
 /// `--base` does not start and end with `/`, when a video needs a voice that the site does not
 /// bundle, or when `narrator` is not a voice of aula of the language of the site.
 pub fn site_files(
@@ -921,7 +921,7 @@ pub fn site_files(
     let mut files: Vec<SiteFile> = page_files
         .iter()
         .filter(|one| *one != "index.html")
-        .filter(|one| !(options.prebuilt() && options.voice_files.contains(one)))
+        .filter(|one| !(options.prebuilt() && options.dynamic_files.contains(one)))
         .map(|one| {
             file(
                 one.as_str(),
@@ -1147,7 +1147,7 @@ fn video_bundle(
         [file, map]
     }));
     for one in texts {
-        let path = format!("{CODE}{}", one.path);
+        let path = format!("{CODE_FOLDER}{}", one.path);
         files.push(file(format!("{folder}{path}"), SiteContent::Code(one.path.clone())));
         in_bundle.push(BundleFile {
             path,
@@ -1186,7 +1186,7 @@ fn video_bundle(
         .files
         .iter()
         .position(|one| one.path == code.entry)
-        .map(|at| format!("{CODE}{}", named.files[at].0.path))
+        .map(|at| format!("{CODE_FOLDER}{}", named.files[at].0.path))
         .ok_or_else(|| site_page(format!("the bundle has no entry file {}", code.entry)))?;
     let script = json(&video.script);
     let script_path = hashed_name(SCRIPT, script.as_bytes());
@@ -1419,6 +1419,8 @@ pub fn earlier_files(bundle: &str) -> Result<Vec<String>, Diagnostic> {
 
 #[cfg(test)]
 mod tests {
+    use aula_contract::{SavedFile, SavedScene, VideoMix};
+
     use super::*;
 
     /// A built page: the slots of the template, as the build of the page writes them.
@@ -1522,7 +1524,7 @@ mod tests {
             cloud: None,
             host: SiteHost::Static,
             mixed: None,
-            voice_files: vec![
+            dynamic_files: vec![
                 "aula-npm/assets/live-0a1b2c3d.js".into(),
                 "isolation-0a1b2c3d.js".into(),
             ],
@@ -1696,7 +1698,13 @@ mod tests {
             mix: SiteMix {
                 videos: BTreeMap::from([(
                     "start-here".to_owned(),
-                    BTreeMap::from([("aula/george".to_owned(), "ab".to_owned())]),
+                    VideoMix {
+                        thumbnail: SavedScene {
+                            scene: SavedFile { name: "cd".to_owned(), bytes: 1 },
+                            pictures: vec![],
+                        },
+                        times: BTreeMap::from([("aula/george".to_owned(), "ab".to_owned())]),
+                    },
                 )]),
             },
         };

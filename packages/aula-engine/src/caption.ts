@@ -7,7 +7,7 @@ import type { CaptionBlock } from "./generated/interfaces/aula-engine-engine.js"
  * at or before it (-1 before its first word, or in an estimate, whose words have no start). Null
  * between two blocks. */
 export function captionAt(
-  blocks: readonly CaptionBlock[],
+  blocks: readonly Pick<CaptionBlock, "start" | "end" | "words">[],
   seconds: number,
 ): { block: number; word: number } | null | undefined {
   const block = blocks.findIndex((b) => b.start.seconds <= seconds && seconds < b.end.seconds);

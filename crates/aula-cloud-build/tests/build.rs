@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use aula_cloud_build::{Failure, State, Step, client, download, mix, narrate};
+use aula_contract::{ChapterTimes, SavedFile};
 use serde_json::json;
 use support::{Server, Shared, assets, by_hand, serve, tarball, version, video, write};
 use tempfile::TempDir;
@@ -74,18 +75,20 @@ async fn a_commit_gives_the_site_of_aula_build_and_its_audio() {
     let expected = sentences.map(|text| format!("POST /speech?voice=phonon%2Fzoey {text}"));
     assert_eq!(requests, expected);
 
-    // The final sounds: a title card and a chapter by each of the two voices, and the times of each voice.
+    // The final sounds and the scenes of a title card and a chapter by each of the two voices, the times of each voice,
+    // the texts of the slides of the chapter, and the thumbnail.
     server.shared.requests.lock().unwrap().clear();
     let mixed = mix(&server.install, &site, move |name| fs::File::open(audio.join(name))).await;
     let step = mixed.steps[0].step;
     let mixed = mixed.result.unwrap();
-    assert_eq!((step, mixed.files.len()), (Step::AulaMix, 6));
-    for (name, times) in mixed.times["one"].values() {
+    assert_eq!((step, mixed.files.len()), (Step::AulaMix, 12));
+    let video = &mixed.videos["one"];
+    assert!(video.mix.times.values().all(|name| mixed.files.contains(name)));
+    let chapters = video.times.values().flat_map(|times| &times.chapters);
+    let thumbnail = video.mix.thumbnail.files().map(SavedFile::pair);
+    for (name, bytes) in chapters.flat_map(ChapterTimes::files).chain(thumbnail) {
         assert!(mixed.files.contains(name));
-        for chapter in &times.chapters {
-            let sound = fs::metadata(mixed.folder.join(&chapter.sound)).unwrap().len();
-            assert_eq!(sound, 2 * u64::from(chapter.timeline.samples + chapter.tail));
-        }
+        assert_eq!(fs::metadata(mixed.folder.join(name)).unwrap().len(), bytes);
     }
     let requests = server.shared.requests.lock().unwrap().clone();
     assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");

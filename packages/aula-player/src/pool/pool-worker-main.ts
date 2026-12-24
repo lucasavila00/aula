@@ -30,17 +30,18 @@ import type { TaskModules } from "./tasks.ts";
 import { PAINT_TIMES } from "../render/protocol.ts";
 import { hostedFileName, SITE_ROOT, wasmName } from "./voice-files.ts";
 import { serveWorker } from "./serve.ts";
+import { workerClock, workerScope } from "./worker-scope.ts";
 import { PHONON_WASM, sharedModule } from "./phonon-wasm.ts";
 
 /** The task modules, by name: each loads on its first task. */
-const MODULES: { readonly [M in keyof TaskModules]: () => Promise<TaskModules[M]> } = {
+const MODULES: { readonly [M in Exclude<keyof TaskModules, "saved">]: () => Promise<TaskModules[M]> } = {
   speech: () => import("aula-voice/sentence-task"),
   "speech-threads": () => import("aula-voice/sentence-task"),
   build: () => import("../build/build-task.ts"),
   render: () => import("../render/render-task.ts"),
 };
 
-const isModule = (name: string): name is keyof TaskModules => Object.hasOwn(MODULES, name);
+const isModule = (name: string): name is keyof typeof MODULES => Object.hasOwn(MODULES, name);
 
 /** Bytes that the page shared: an ArrayBuffer (a copy for this worker) or a SharedArrayBuffer (the
  * page is isolated). */
@@ -161,23 +162,10 @@ const capabilities: Capabilities<BuildTaskIo | PhononCapability> = Capabilities.
       return { _tag: "Right" as const, right: bytesOf(value) };
     },
   },
-  clock: {
-    now: () => performance.now(),
-    wall: () => Date.now(),
-    after: (seconds, then) => {
-      const id = setTimeout(then, seconds * 1000);
-      return {
-        [Symbol.dispose]: () => {
-          clearTimeout(id);
-        },
-      };
-    },
-  },
+  clock: workerClock,
   tex: importTex,
   voice: {
     speak: async (...request) => getBuildVoiceMemoized(capabilities, await whenOpened()).speak(...request),
-    read: async (...request) => getBuildVoiceMemoized(capabilities, await whenOpened()).read(...request),
-    times: async (...request) => getBuildVoiceMemoized(capabilities, await whenOpened()).times(...request),
     workers: (family) => {
       if (openBuild == null) throw new Error("the build has not opened");
       return getBuildVoiceMemoized(capabilities, openBuild).workers(family);
@@ -225,20 +213,7 @@ export async function start(early: readonly MessageEvent[], ready: () => void): 
   const opened = Promise.withResolvers<void>();
   serveWorker(
     capabilities,
-    {
-      postMessage: (message, transfer) => {
-        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
-        self.postMessage(message, { transfer });
-      },
-      addEventListener: (type: string, listener: (event: never) => void) => {
-        // The listeners of `WorkerScope` take the events of these types.
-        Reflect.apply(self.addEventListener, self, [type, listener]);
-        if (type === "message") for (const event of early) Reflect.apply(listener, undefined, [event]);
-      },
-      close: () => {
-        self.close();
-      },
-    },
+    workerScope(early),
     {
       load: async (module) => {
         if (!isModule(module)) throw new Error(`the player's pool has no task module ${module}`);

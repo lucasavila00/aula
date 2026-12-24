@@ -25,10 +25,7 @@
 // of the player, so it goes in steps of `MIX_STEP` seconds, and the worker takes the messages of
 // the page between two steps.
 //
-// A prebuilt voice has no mixer: the build of the site mixed the sound of each chapter into one file (`aula mix`, ADR
-// 63), and its times give the exact timeline before a sound loads. The build of the page draws the chapters on the clocks
-// of the times. The sound has a loader of its own (saved-sound.ts), which asks for the parts around the position. The
-// build only gives it the position, the rate and the speed.
+// A prebuilt page has no build: it plays the saved scenes and sounds (aula-player's src/saved/).
 //
 // The mix is at the player's speed (#1151): at speed `k` the engine stretches it to `1 / k` of its
 // length with the same pitch, so the player plays it `k` times faster on its clock. A change of the
@@ -74,8 +71,7 @@
 //   asks the narrator for nothing.
 //
 // The build does not measure the chapters outside the window: until it is drawn, a chapter has the length of the
-// engine's estimate from the text (`estimateNarration`). With a prebuilt voice, it has the timeline of its file of times
-// from the start (`VoiceLike.times`). A drawn chapter keeps
+// engine's estimate from the text (`estimateNarration`). A drawn chapter keeps
 // its timeline, even after its drawing is dropped. The engine makes the video timeline from them
 // with `videoTimeline` (the start and the end of each chapter, cue and clip), and the build
 // publishes it as `BuildState.video`.
@@ -113,7 +109,6 @@ import {
   type RunStorageCapability,
   videoMarkdown,
 } from "aula-engine";
-import type { ChapterTimes, SentenceTimes } from "aula-engine/contract";
 import type { ClockCapability } from "aula-engine/capability";
 import { catalogVoice, type NarrationLanguage, type ResolvedMusic, type Track } from "@beff/aula";
 import {
@@ -136,9 +131,9 @@ import {
   type StageCapability,
   type RepositoryCapability,
 } from "./built-repository.ts";
-import { type SavedSound, savedSound } from "./saved-sound.ts";
 import { type Due, workersNeeded } from "./schedule.ts";
 import {
+  NOT_LISTED_CODE,
   type BuildLike,
   type BuildState,
   type BuildWatcher,
@@ -150,10 +145,6 @@ import {
   type VoiceCapability,
 } from "./video-types.ts";
 import { type LocalVideo, paragraphsOf, playerTheme } from "./loaded-repository.ts";
-
-/** The build error when the chosen name is not in the list (a rename,
- * a removal, or an empty list). The player shows it and keeps the app running. */
-export const NOT_LISTED_CODE = "not-listed";
 
 /** The message of {@link NOT_LISTED_CODE}. */
 const notListedMessage = (name: string): string => `This video is not in the list (${name}).`;
@@ -312,8 +303,6 @@ class Build {
   project: LocalVideo | null | undefined = null;
   /** The voice that speaks the video (`VoiceLike.effective`), set at each load. */
   voice: string = "";
-  /** The times of each chapter by a prebuilt voice, set at each load. Null: the voice speaks in the browser. */
-  times: readonly ChapterTimes[] | null | undefined = null;
   /** The samples a second of the voices, set at each load. */
   speechRate = 1;
   /** The language of the loaded video (#1429): the repository's `aula.json` language. */
@@ -321,7 +310,7 @@ class Build {
     if (this.project == null) return fault("the language of a video that has not loaded", "report it");
     return this.project.language;
   }
-  /** The workers of the voice (`VoiceLike.workers`), or `READS` for a prebuilt voice, set at each load. */
+  /** The workers of the voice (`VoiceLike.workers`), set at each load. */
   workers = 1;
   /** The fields of the project's theme for the player's settings, set at each load: null before
    * the first load. */
@@ -355,8 +344,6 @@ class Build {
   drawn: boolean[] = [];
   /** The speech of each sentence, by its name. The build keeps it also outside the kept part. */
   kept = new Map<string, SentenceSpeech>();
-  /** The final sound of a prebuilt voice (saved-sound.ts), made with `times`. */
-  saved: SavedSound | null | undefined = null;
   /** The position: the place of the last seek, or of the player at the last new setting. */
   place: Place = { chapter: 0, seconds: 0 };
   /** The speeches in progress, by their name. */
@@ -390,11 +377,10 @@ class Build {
     return this.project?.music ?? false;
   }
 
-  /** The bed of the project's music: none with no music or with a prebuilt voice, whose files have it, and loading while
-   * its stems load. */
+  /** The bed of the project's music: none with no music, and loading while its stems load. */
   musicBed(): BedState {
     const music = this.music();
-    if (music === false || this.times != null) return { _tag: "none" };
+    if (music === false) return { _tag: "none" };
     const bed = this.bed;
     const key = bedKey(music.track, music.seed);
     return bed?.key === key ? { _tag: "ready", bed: bed.bed } : { _tag: "loading" };
@@ -436,7 +422,6 @@ class Build {
   respeed(capabilities: Capabilities<RunStorageCapability>, speed: number): void {
     if (speed === this.speed) return;
     this.speed = speed;
-    this.saved?.speed(speed);
     this.drawings.forEach((drawing, index) => {
       if (!drawing?.chapter.sound) return;
       this.drawings[index] = { ...drawing, chapter: { ...drawing.chapter, sound: undefined } };
@@ -533,9 +518,8 @@ class Build {
     return cue.sentences.every(({ name }) => this.kept.has(name));
   }
 
-  /** True when each cue of chapter `chapter` has its clock: its speech, or the times of a prebuilt voice. */
+  /** True when each cue of chapter `chapter` has its clock: its speech. */
   clocked(chapter: number): boolean {
-    if (this.times != null) return true;
     return (this.said[chapter] ?? []).every((cue) => this.whole(cue));
   }
 
@@ -609,7 +593,7 @@ class Build {
     for (const chapter of drawable) {
       if (!this.drawn[chapter] && this.clocked(chapter)) return { kind: "draw", chapter };
     }
-    if (this.times != null || this.speaking.size >= this.limit(capabilities)) return null;
+    if (this.speaking.size >= this.limit(capabilities)) return null;
     for (const [chapter, index] of this.work(capabilities)) {
       const one = this.said[chapter]?.[index]?.sentences.find(
         ({ name }) => !this.kept.has(name) && !this.speaking.has(name),
@@ -643,15 +627,12 @@ class Build {
     index: number,
   ): Either<Diagnostic[], void> {
     const names = (this.said[index] ?? []).map(({ sentences }) => sentences.map(({ name }) => name));
-    const speeches = this.times == null ? this.speeches(capabilities, index) : [];
-    const narration =
-      this.times == null
-        ? timeChapter(
-            capabilities,
-            this.script[index] ?? [],
-            speeches.map(({ samples, ...clock }) => ({ ...clock, samples: samples.length })),
-          )
-        : (this.estimates[index] ?? fault("no clocks of the chapter", "report it"));
+    const speeches = this.speeches(capabilities, index);
+    const narration = timeChapter(
+      capabilities,
+      this.script[index] ?? [],
+      speeches.map(({ samples, ...clock }) => ({ ...clock, samples: samples.length })),
+    );
     const drawn = project.render(index, narration, this.voice);
     if (drawn._tag === "Left") return drawn;
     const { scene, timeline, background, warnings } = drawn.right;
@@ -660,8 +641,7 @@ class Build {
     // The picture frames and the moves change the picture alone, not the audio.
     const { frames: _frames, moves: _moves, ...audible } = timeline;
     const heardOf = JSON.stringify(audible);
-    // A prebuilt voice has the timeline of its file.
-    if (this.times == null && JSON.stringify(this.timelines[index]) !== JSON.stringify(timeline)) {
+    if (JSON.stringify(this.timelines[index]) !== JSON.stringify(timeline)) {
       this.timelines[index] = timeline;
       this.timed = null;
     }
@@ -787,9 +767,8 @@ class Build {
   }
 
   /** The first drawing with no sound to mix (no mixer, or a mixer with no sound after a change of
-   * the speed): the window first, then the rest. None with a prebuilt voice. */
+   * the speed): the window first, then the rest. */
   unmixed(capabilities: Capabilities<RunStorageCapability>): number | undefined | null {
-    if (this.times != null) return null;
     const window = this.window(capabilities);
     const rest = [...this.drawings.keys()].filter((index) => !window.includes(index));
     return [...window, ...rest].find((index) => {
@@ -804,17 +783,11 @@ class Build {
     for (const name of this.kept.keys()) if (!live.has(name)) this.kept.delete(name);
   }
 
-  /** The final sound of a prebuilt voice is now `saved`: the one before it goes. */
-  save(saved: SavedSound | null | undefined): void {
-    this.saved?.[Symbol.dispose]();
-    this.saved = saved;
-  }
-
   state(capabilities: Capabilities<RunStorageCapability>): BuildState {
     const video = this.played(capabilities);
     const { soundRate, speed } = this;
     return {
-      building: building(this.loop) || this.mixing || this.saved?.working() === true,
+      building: building(this.loop) || this.mixing,
       place: { ...this.place },
       video,
       timeline: video.chapters.map(({ start }, i) => ({ title: this.titles[i] ?? "", start: start.seconds })),
@@ -833,10 +806,10 @@ class Build {
       paragraphs: this.paragraphs,
       markdown: this.markdown,
       chapters: this.drawings.map((drawing) => drawing?.chapter),
-      pieces: this.saved?.pieces(),
+      pieces: null,
       speeches: this.said.map((cues, index) => {
         const drawing = this.drawings[index];
-        if ((drawing && !drawing.stale) || this.times != null) return null;
+        if (drawing && !drawing.stale) return null;
         const sentences = cues.flatMap((cue) => cue.sentences);
         return { done: sentences.filter(({ name }) => this.kept.has(name)).length, total: sentences.length };
       }),
@@ -905,55 +878,6 @@ export function localVideos(
     (files, loaded) => hostedStems(capabilities, files, loaded),
   );
 }
-
-/** The narration of the chapter `cues` on the clocks of its speech by a prebuilt voice (`times`), for its drawing. */
-function prebuiltNarration(
-  capabilities: Capabilities<RunStorageCapability>,
-  cues: readonly ScriptCue[],
-  times: readonly SentenceTimes[],
-): Narration {
-  const { tts } = getEngine(capabilities);
-  const sentences = times.values();
-  const clocks = cues.map((cue) =>
-    tts.joinClocks(
-      [...cue.sentences].map(() => {
-        const { samples, words } = sentences.next().value ?? fault(TIMES_OF_ANOTHER, "build the site again");
-        return { samples, words: new Uint32Array(words) };
-      }),
-      cue.sentencePause,
-    ),
-  );
-  if (sentences.next().done === false) fault(TIMES_OF_ANOTHER, "build the site again");
-  return timeChapter(capabilities, cues, clocks);
-}
-
-/** The timeline of a chapter by a prebuilt voice (`times`), as the video timeline takes it. It has nothing of the
- * picture, and no pieces of the speech. */
-const savedTimeline = ({ timeline }: ChapterTimes, sampleRate: number): DrawnTimeline => ({
-  sampleRate,
-  samples: timeline.samples,
-  frames: timeline.frames,
-  width: 0,
-  height: 0,
-  narration: {
-    sampleRate,
-    endFrame: timeline.narration.endFrame,
-    cues: timeline.narration.cues.map((cue) => ({
-      ...cue,
-      words: [...cue.words],
-      sentences: [...cue.sentences],
-    })),
-  },
-  cues: timeline.cues.map((cue) => ({ ...cue, pieces: [] })),
-  clips: [...timeline.clips],
-  moves: new Uint32Array(),
-  cardFrame: 0,
-  stills: [],
-  paragraphs: [],
-});
-
-/** The error of the times of a prebuilt voice that do not have the sentences of the script. */
-const TIMES_OF_ANOTHER = "the times of the voice are not those of the script of the video";
 
 /** The build over the projects that `loadProjects` loads, with the player's setting of the voice
  * `voices` at the start, and the stems of the music that `loadStems` loads. It mixes the sound of
@@ -1103,26 +1027,13 @@ export function videoBuild(
     if (voice !== build.voice || tuned !== build.tuned) build.hold(build.drawings.map((_, index) => index));
     if (voice !== build.voice) build.totals = { spent: 0, spoken: 0 };
     build.voice = voice;
-    // The page choice names the prebuilt voices.
-    const prebuilt = choice.prebuiltVoices?.includes(voice) === true;
-    if (!prebuilt && voices.liveVoices != null && !voices.liveVoices.includes(voice)) {
+    if (voices.liveVoices != null && !voices.liveVoices.includes(voice)) {
       send(build, {
         type: "failed",
         errors: [error(`This player does not offer ${voice}. Choose another narrator.`, { code: "voice-unavailable" })],
       });
       return;
     }
-    const times = prebuilt ? await capabilities.voice.times(build.name, voice) : null;
-    // A new setting or a halt during the read: the load is dropped.
-    if (build.loop.kind !== "loading" || build.loop.stale || (prebuilt && times == null)) {
-      send(build, { type: "loaded" });
-      return;
-    }
-    // The load of a new setting with the same voice keeps the sound.
-    if (times == null || JSON.stringify(times.chapters) !== JSON.stringify(build.times)) {
-      build.save(times && loaderOf(build, times.chapters, voice));
-    }
-    build.times = times?.chapters;
     build.speechRate = catalog.sampleRate;
     build.tuned = tuned;
     build.mix = mix;
@@ -1138,14 +1049,7 @@ export function videoBuild(
         pause: cue.sentencePause,
       })),
     );
-    // The clocks of a prebuilt voice, or the estimate from the text for a voice that speaks in the browser.
-    if (times != null && times.chapters.length !== script.length) fault(TIMES_OF_ANOTHER, "build the site again");
-    build.estimates = script.map((cues, index) => {
-      const chapter = times?.chapters[index];
-      return chapter == null
-        ? estimateNarration(capabilities, cues, project.language)
-        : prebuiltNarration(capabilities, cues, chapter.sentences);
-    });
+    build.estimates = script.map((cues) => estimateNarration(capabilities, cues, project.language));
     build.timed = null;
     // The paragraphs of the article (#1283) and its Markdown, from the script.
     build.paragraphs = paragraphsOf(script);
@@ -1165,8 +1069,6 @@ export function videoBuild(
     build.timelines = build.timelines.map((timeline, index) =>
       timeline?.cues.length === script[index]?.length ? timeline : undefined,
     );
-    if (times != null) build.timelines = times.chapters.map((chapter) => savedTimeline(chapter, catalog.sampleRate));
-    build.saved?.place(build.position(capabilities).at);
     build.warnings = Array.from({ length: script.length }, () => []);
     build.drawn = Array.from({ length: script.length }, () => false);
     build.prune(capabilities);
@@ -1183,24 +1085,9 @@ export function videoBuild(
     // on while they load: the drawings and the speeches do not need them. Until they are loaded,
     // the state says how many are (`stems`), and the player holds playback in its own `loading`
     // state.
-    if (project.music !== false && times == null) score(build, project.music.track, project.music.seed);
+    if (project.music !== false) score(build, project.music.track, project.music.seed);
     send(build, { type: "loaded" });
     build.changed(capabilities);
-  };
-
-  /** The loader of the final sound of `build` by the prebuilt voice `voice`, at the position of the build. */
-  const loaderOf = (build: Build, chapters: readonly ChapterTimes[], voice: string): SavedSound => {
-    const saved = savedSound(
-      capabilities,
-      chapters,
-      (request, signal, take) => capabilities.voice.read(voice, request, signal, take),
-      () => {
-        if (current === build && build.saved === saved) build.changed(capabilities);
-      },
-    );
-    if (build.speed !== 1) saved.speed(build.speed);
-    if (build.soundRate != null) saved.rate(build.soundRate);
-    return saved;
   };
 
   /** The effect of `working`: makes the next step of the loop (the drawing of a chapter, or the
@@ -1314,7 +1201,6 @@ export function videoBuild(
       if (!current) return;
       current.watcher = null;
       current.left = true;
-      current.save(null);
       send(current, { type: "halt" });
     },
     idle: async () => {
@@ -1336,7 +1222,6 @@ export function videoBuild(
       const build = current;
       if (!build) return;
       build.soundRate = value;
-      build.saved?.rate(value);
       void build.scored(capabilities);
     },
     speed: (value) => {
@@ -1359,7 +1244,6 @@ export function videoBuild(
           if (current) {
             current.watcher = null;
             current.left = true;
-            current.save(null);
             send(current, { type: "halt" });
           }
           current = new Build(name, soundRate, speed);
@@ -1372,7 +1256,6 @@ export function videoBuild(
       seek: (name, place) => {
         if (current?.name !== name) return;
         current.place = place;
-        current.saved?.place(current.position(capabilities).at);
         current.seeked.resolve();
         current.seeked = Promise.withResolvers();
         const pruned = current.prune(capabilities);

@@ -3,12 +3,21 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { Diagnostic, Sentence, SentenceSpeech, TimedVideo, VideoChapter, SceneFile } from "aula-engine";
-import type { VideoTimes } from "aula-engine/contract";
+import type { CaptionBlock, Diagnostic, Sentence, SentenceSpeech, TimedVideo, VideoChapter, SceneFile } from "aula-engine";
 import type { NarrationLanguage, Family, Theme } from "@beff/aula";
 import type { MusicMix } from "aula-music";
 
-import type { ReadRequest, SoundPiece } from "./saved-sound.ts";
+/** A piece of the final sound of a prebuilt voice, at the speed and the rate of the player. The pieces follow each other
+ * with no gap. */
+export interface HeardPiece {
+  /** Its place in the row of the pieces. */
+  index: number;
+  /** Its first sample in the sound of the player. */
+  start: number;
+  samples: Float32Array<ArrayBuffer>;
+  /** The part of the video that it plays, in seconds. */
+  part: { start: number; end: number };
+}
 
 /** One chapter of the player's timeline: the title card or a chapter. */
 export interface TimelineChapter {
@@ -64,11 +73,18 @@ export interface BuiltChapter {
   stale: boolean;
 }
 
+/** The build error when the chosen name is not in the list (a rename,
+ * a removal, or an empty list). The player shows it and keeps the app running. */
+export const NOT_LISTED_CODE = "not-listed";
+
+/** A caption block that the player reads: the page has the times of a block, and not its frames. */
+export type PlayedCaption = Omit<CaptionBlock, "from" | "to">;
+
 /** The video timeline that the player reads (`videoTimeline` of the engine): the start and the
  * end of each chapter, of its cues and of its clips, and its caption blocks. The frames of the
  * scene are not in it: the page asks the render worker for a time, not a frame. */
 export interface PlayedVideo extends Omit<TimedVideo, "chapters"> {
-  chapters: Omit<VideoChapter, "frames">[];
+  chapters: (Omit<VideoChapter, "captions" | "frames"> & { captions: PlayedCaption[] })[];
 }
 
 /** The state of a video's build. */
@@ -122,11 +138,11 @@ export interface BuildState {
   chapters: (BuiltChapter | undefined | null)[];
   /** The final sound of a prebuilt voice around the position, at `speed` and at the rate of the player: the pieces that
    * are made, in order. Null for a voice that speaks in the browser: its sound is in `chapters`. */
-  pieces: SoundPiece[] | null | undefined;
+  pieces: HeardPiece[] | null | undefined;
   /** Each chapter that is not drawn (or drawn with the voice before a change), by index: `done` of
    * its `total` sentences have their speech. The clock of a cue is its speech, so the drawing of the
    * chapter waits for every one, and the player names this wait: the speech, not the drawing. Null
-   * for a drawn chapter, and with a prebuilt voice: its drawing needs no speech. */
+   * for a drawn chapter, and on a prebuilt page. */
   speeches: ({ done: number; total: number } | null | undefined)[];
 }
 
@@ -143,7 +159,8 @@ export interface PlayerTheme {
   /** The language of the narration of the video (#1429): the repository's `aula.json` language. */
   language: NarrationLanguage;
   captions: Theme["captions"];
-  pauses: Pauses;
+  /** Null on a prebuilt page: its pauses are in the saved sound. */
+  pauses: Pauses | null | undefined;
   notice: string | null | undefined;
 }
 
@@ -178,17 +195,11 @@ export interface BuildLike {
   playing(playing: boolean): void;
 }
 
-/** The narrator of the build: the voices in the workers of the page (aula-player's narrator/port.ts), and
- * the final sounds of the prebuilt voices, with their times. A narrator gets one sentence, and no setting of the
- * player. A result is null when the build no longer needs it (the viewer chose another voice). */
+/** The narrator of the build: the voices in the workers of the page (aula-player's narrator/port.ts). A narrator gets
+ * one sentence, and no setting of the player. A result is null when the build no longer needs it (the viewer chose another voice). */
 export interface VoiceLike {
   /** The speech of `sentence` in `language` with `voice`. */
   speak(sentence: Sentence, language: NarrationLanguage, voice: string): Promise<SentenceSpeech | null | undefined>;
-  /** The times of the prebuilt voice `voice` for the video `video`. */
-  times(video: string, voice: string): Promise<VideoTimes | null | undefined>;
-  /** Reads a part of a final sound of the prebuilt voice `voice` as a stream: `take` gets its bytes in order. It ends also when
-   * `signal` stopped it. */
-  read(voice: string, request: ReadRequest, signal: AbortSignal, take: (bytes: Uint8Array) => void): Promise<void>;
   /** The number of workers that speak a voice of `family` at the same time: the build has at
    * most this many requests in work. */
   workers(family: Family): number;

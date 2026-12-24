@@ -1,10 +1,11 @@
 // The build of the videos on the worker pool, as the page sees it (client.ts), made from the bag of
-// the page on its first use and kept in its `runStorage`. The build starts with the port to the
+// the page on its first use and kept in its `runStorage`. On a prebuilt page, the saved videos (src/saved/) take its
+// place. The build starts with the port to the
 // narrator of the page and the viewer's kept setting of the voice; the splash shows its first
 // steps.
 
 import type { Capabilities } from "@beff/diy";
-import { once, type RunStorageCapability } from "aula-engine";
+import { fault, once, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 import type { VoiceChoice } from "aula-voice";
 
@@ -29,6 +30,7 @@ import { choiceOf } from "../ui/state.ts";
 import { type BuildClient, type BuildPort, buildClient } from "./client.ts";
 
 const OPEN_BUILD = browserTask("build", "open");
+const OPEN_SAVED = browserTask("saved", "open");
 
 /** Starts the build (build-task.ts) on the worker pool, with the port to the narrator
  * (`narrator`) and the player's setting of the voice at the start: the page's port to it. The
@@ -59,6 +61,23 @@ function openBuild(
     },
     { affinity: "build" },
   );
+  return channel.port2;
+}
+
+/** Opens the saved videos of a prebuilt page (saved-task.ts), on the worker of the render task: the page's port to them.
+ * They take the place of the build. */
+function openSaved(capabilities: Parameters<typeof openBuild>[0], voices: VoiceChoice): BuildPort {
+  const channel = capabilities.page.channel();
+  const open = async (): Promise<void> => {
+    const site = (await capabilities.files.files()?.prebuilt()) ?? fault("the page has no saved videos", "report it");
+    const slidePort = getSlidesChannelMemoized(capabilities).port1;
+    await getPoolMemoized(capabilities).run(
+      OPEN_SAVED,
+      { port: channel.port1, slidePort, site, voices },
+      { affinity: "render" },
+    );
+  };
+  void open();
   return channel.port2;
 }
 
@@ -93,16 +112,22 @@ export function getBuildClientMemoized(
 ): BuildClient {
   return once(capabilities, "build-client", () => {
     const splash = getSplashMemoized(capabilities);
-    const narrator = narratorPort(capabilities, (report) => {
-      splash.voice(report.kind === "ready" ? "done" : "start", 0, null);
-    });
-    const liveVoices = pageData(capabilities.document).live?.voices ?? [];
-    const voices = choiceOf(readSettings(capabilities.settings, liveVoices).narrator, null);
+    const { live } = pageData(capabilities.document);
+    const voices = choiceOf(readSettings(capabilities.settings, live?.voices ?? []).narrator, null);
+    const port = (): BuildPort => {
+      if (live == null) return openSaved(capabilities, voices);
+      const narrator = narratorPort(capabilities, (report) => {
+        splash.voice(report.kind === "ready" ? "done" : "start", 0, null);
+      });
+      return openBuild(capabilities, narrator, { ...voices, liveVoices: live.voices });
+    };
     return buildClient(
-      openBuild(capabilities, narrator, { ...voices, liveVoices }),
+      port(),
       () => capabilities.files.files(),
       (stage) => {
         splash.engine(stage === "engine" ? "project" : "done");
+        // A prebuilt page loads no voice.
+        if (live == null) splash.voice("done", 0, null);
       },
     );
   });

@@ -30,10 +30,9 @@ pub struct Starts {
 pub fn starts(snapshot: &Snapshot, mixed: &Mixed) -> io::Result<AllStarts> {
     let videos = snapshot.videos.iter().map(|video| {
         let wrong = || io::Error::other(format!("aula mix gave wrong times of {}", video.id));
-        let voices = mixed.times.get(&video.id).ok_or_else(wrong)?.iter();
-        let voices = voices.map(|(voice, (_, times))| {
-            Ok((voice.clone(), starts_of(video, times).ok_or_else(wrong)?))
-        });
+        let voices = mixed.videos.get(&video.id).ok_or_else(wrong)?.times.iter();
+        let voices = voices
+            .map(|(voice, times)| Ok((voice.clone(), starts_of(video, times).ok_or_else(wrong)?)));
         Ok((video.id.clone(), voices.collect::<io::Result<_>>()?))
     });
     videos.collect()
@@ -41,21 +40,20 @@ pub fn starts(snapshot: &Snapshot, mixed: &Mixed) -> io::Result<AllStarts> {
 
 /// The starts of `video` with the times `times`. `None`: the two are not of one video.
 fn starts_of(video: &SnapshotVideo, times: &VideoTimes) -> Option<Starts> {
-    let seconds = |samples: u64| samples as f64 / f64::from(SAMPLE_RATE);
+    let seconds = |sample: u64| sample as f64 / f64::from(SAMPLE_RATE);
     let mut said = vec![0; video.chapters.len()];
     for (place, _) in paragraphs(video) {
         said[place.chapter] += 1;
     }
     let (title, chapters) = times.chapters.split_first()?;
-    let mut at = u64::from(title.timeline.samples);
+    let mut at = u64::from(title.samples);
     let mut starts = Starts { chapters: Vec::new(), sentences: Vec::new(), end: 0.0 };
     for chapter in chapters {
         // The first cue of a chapter is its heading.
-        let (_, cues) = chapter.timeline.cues.split_first()?;
+        let (_, cues) = chapter.cues.split_first()?;
         starts.chapters.push(seconds(at));
-        let own = cues.iter().map(|cue| seconds(at + u64::from(cue.at)));
-        starts.sentences.push(own.collect());
-        at += u64::from(chapter.timeline.samples);
+        starts.sentences.push(cues.iter().map(|cue| seconds(cue.start.into())).collect());
+        at += u64::from(chapter.samples);
     }
     starts.end = seconds(at);
     let counts = starts.sentences.iter().map(Vec::len);

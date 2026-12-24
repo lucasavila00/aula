@@ -23,6 +23,7 @@
 import type { Capabilities } from "@beff/diy";
 import type { PhononCapability } from "aula-voice";
 import { Lazy } from "aula-engine";
+import type { HttpCapability } from "aula-engine/capability";
 import { createPool, type Pool, type WorkerMessage } from "aula-project";
 import { type Crash, crashOf, FileError, ForeignError, placeStack } from "aula-ui/crash";
 
@@ -31,8 +32,8 @@ import type { FromWorker, ToWorker } from "./messages.ts";
 import { transferables } from "./transfer.ts";
 
 /** What a task of the player may use: the engine, MathJax, the sampler, the runtime of Phonon and the
- * build's capabilities of its worker. It has no pool. */
-export type BrowserTaskCapabilities = Capabilities<BuildTaskIo | PhononCapability>;
+ * build's capabilities of its worker, or the network in the worker of a prebuilt page. It has no pool. */
+export type BrowserTaskCapabilities = Capabilities<BuildTaskIo | HttpCapability | PhononCapability>;
 
 /** True in a worker of the pool (`markWorker`): `run` throws `task-in-task`. */
 let inWorker = false;

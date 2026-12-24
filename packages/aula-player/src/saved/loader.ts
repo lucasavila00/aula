@@ -13,7 +13,7 @@ import type { Capabilities } from "@beff/diy";
 import { fault, type SamplerModule, type SavedVideoFile, type SceneFile } from "aula-engine";
 import type { ClockCapability, HttpCapability } from "aula-engine/capability";
 import type { ChapterTimes, SavedFile } from "aula-engine/contract";
-import type { SoundPiece } from "aula-project";
+import type { HeardPiece } from "aula-project";
 
 import { readFile, unpacked } from "./files.ts";
 
@@ -34,7 +34,7 @@ export interface VideoLoader extends Disposable {
   /** The scene of chapter `chapter` with its pictures, when all is there. It is the same object while it is kept. */
   scene(chapter: number): SceneFile | null | undefined;
   /** The pieces that are made, in order. A piece that did not change is the same object. */
-  pieces(): SoundPiece[];
+  pieces(): HeardPiece[];
   /** The first sample of each chapter in the sound of the player: 0 before the player gives its rate. */
   starts(): number[];
   /** True while a request, a scene or a piece is in work. */
@@ -56,13 +56,15 @@ function filesOf(chapters: readonly ChapterTimes[]): (SavedVideoFile & { name: s
   return [...files.values()];
 }
 
-/** The loader of the video with the chapters `chapters`, whose files are in `folder`. `changed` tells that there is a new
+/** The loader of the video with the chapters `chapters`, whose files are in `folder`, for a player at video
+ * second `at`. `changed` tells that there is a new
  * scene or a new piece, or that the work ended. `module` has one open video: close a loader before the next one. */
 export function videoLoader(
   capabilities: Capabilities<ClockCapability | HttpCapability>,
   module: SamplerModule,
   folder: string,
   chapters: readonly ChapterTimes[],
+  at: number,
   changed: () => void,
 ): VideoLoader {
   const files = filesOf(chapters);
@@ -75,7 +77,7 @@ export function videoLoader(
   /** The bytes of each kept scene and picture, by the name of its file: null while a scene is unpacked. */
   const loaded = new Map<string, Uint8Array | null>();
   const scenes = new Map<number, SceneFile>();
-  const pieces = new Map<number, SoundPiece>();
+  const pieces = new Map<number, HeardPiece>();
   const player: { rate: number | null | undefined; speed: number } = { rate: null, speed: 1 };
   let making = false;
   let closed = false;
@@ -167,6 +169,7 @@ export function videoLoader(
     load();
     void make(false);
   };
+  video.place(at);
   load();
   return {
     place: (at) => {
@@ -200,7 +203,7 @@ export function videoLoader(
     },
     pieces: () => [...pieces.values()].toSorted((a, b) => a.index - b.index),
     starts: () => video.starts(),
-    working: () => making || reads.size > 0 || loaded.values().some((bytes) => bytes == null),
+    working: () => making || reads.size > 0 || [...loaded.values()].some((bytes) => bytes == null),
     [Symbol.dispose]: () => {
       closed = true;
       for (const stop of reads.values()) stop.abort();

@@ -136,7 +136,7 @@ export { Lazy } from "./lazy.ts";
 export type { LazyScope } from "./lazy.ts";
 export { once, memoryStorage } from "./run-storage.ts";
 export type { RunStorage, RunStorageCapability } from "./run-storage.ts";
-export { getLexiconMemoized, getWrittenLexiconMemoized } from "./run-engine.ts";
+export { getCatalogMemoized, getLexiconMemoized, getWrittenLexiconMemoized } from "./run-engine.ts";
 export type { LexiconOf } from "./run-engine.ts";
 export { getEngine, getEngineMemoized, engineClient, getEngineModulesMemoized, textEngine } from "./load.ts";
 export type { CoreModule, EngineClient } from "./load.ts";
@@ -254,4 +254,4 @@ export {
   videoPace,
 } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
-export { catalogLanguage, catalogVoice, getCatalogMemoized } from "./voices.ts";
+export { catalogLanguage, catalogVoice } from "./voices.ts";

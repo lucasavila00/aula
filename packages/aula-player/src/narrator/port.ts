@@ -1,11 +1,8 @@
 // The narrator of the build (src/build/): the page's narrator, over the port that the page gives
 // to the build task. The build posts each request on the port, and the page posts the answers
-// there (serve.ts): it runs each speech as a task on the worker pool, and reads each part of a final sound of a prebuilt voice
-// from the host. An error of the narrator stops the app: the port's listener throws it to the error handler of
+// there (serve.ts): it runs each speech as a task on the worker pool. An error of the narrator stops the app: the port's listener throws it to the error handler of
 // the build's worker, which gives it to the page.
 
-import { fault } from "aula-engine";
-import { readVideoTimes } from "aula-engine/contract";
 import type { VoiceLike } from "aula-project";
 import { ForeignError } from "aula-ui/crash";
 
@@ -25,8 +22,6 @@ export function portNarrator(port: MessagePort, workers: NarratorWorkers): Voice
   let next = 0;
   /** The requests that wait for their answer: each one resolves its promise. */
   const waiting = new Map<number, (answer: NarratorAnswer) => void>();
-  /** What takes the bytes of each read that is in work. */
-  const streams = new Map<number, (bytes: Uint8Array) => void>();
   port.addEventListener("message", (event: MessageEvent<NarratorAnswer>) => {
     const message = event.data;
     // A request that failed: it goes up to the error handler, which stops the app.
@@ -34,13 +29,8 @@ export function portNarrator(port: MessagePort, workers: NarratorWorkers): Voice
       port.close();
       throw new ForeignError(`the narrator stopped: ${message.message}`, message.stack);
     }
-    if (message.kind === "part") {
-      streams.get(message.id)?.(message.bytes);
-      return;
-    }
     const request = waiting.get(message.id);
     waiting.delete(message.id);
-    streams.delete(message.id);
     request?.(message);
   });
   port.start();
@@ -62,24 +52,6 @@ export function portNarrator(port: MessagePort, workers: NarratorWorkers): Voice
       if (answer.kind === "dropped") return null;
       if (answer.kind !== "speech") throw new Error(`the narrator answered ${answer.kind} to a speech`);
       return answer.speech;
-    },
-    read: async (voice, request, signal, take) => {
-      const answer = await ask((id) => {
-        streams.set(id, take);
-        signal.addEventListener("abort", () => {
-          if (streams.delete(id)) post({ kind: "stop", id });
-        });
-        return { kind: "read", id, voice, ...request };
-      });
-      if (answer.kind !== "end" && answer.kind !== "dropped")
-        throw new Error(`the narrator answered ${answer.kind} to a read`);
-    },
-    times: async (video, voice) => {
-      const answer = await ask((id) => ({ kind: "times", id, voice, video }));
-      if (answer.kind === "dropped") return null;
-      if (answer.kind !== "bytes") throw new Error(`the narrator answered ${answer.kind} to the times`);
-      const times = readVideoTimes(new TextDecoder().decode(answer.bytes));
-      return "refused" in times ? fault(`${video}: ${times.refused}`, "build the site again") : times.value;
     },
   };
 }

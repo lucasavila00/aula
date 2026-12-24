@@ -1,32 +1,19 @@
 // The messages between the page and the build (build-task.ts), on the port that the build task
-// gets. The build bundles
+// gets. On a prebuilt page, the saved videos (src/saved/) take the place of the build, with the same messages. The build bundles
 // the projects, runs the engine, asks the narrator for the clock and the speech of each cue, and
 // keeps them. The page has
 // the files of the site (the site list and the bundle of each video), the DOM, the render worker and
 // Web Audio. Both sides are aula's code, in the same run: the messages are read as their types.
 
-import type { Capabilities } from "@beff/diy";
-import { type Diagnostic, getEngine, type RunStorageCapability, type SceneFile } from "aula-engine";
-import type { BuildState, BuiltChapter, Place, SiteBundles, SoundPiece, Tuning } from "aula-project";
+import type { Diagnostic, SceneFile } from "aula-engine";
+import type { BuildState, BuiltChapter, Place, SiteBundles, HeardPiece, Tuning } from "aula-project";
 import type { VoiceChoice } from "aula-voice";
 
 /** A diagnostic with its text, as `renderDiagnostics` of `aula-engine` writes it. The text
  * needs the engine, which only the build worker loads: so the build worker writes it, and the
- * page shows it (`diagnosticText`). Every diagnostic the page shows comes from `shown` in the
+ * page shows it (`diagnosticText`). Every diagnostic the page shows comes from `shown` (host.ts) in the
  * same run, so it is read as this type. */
 export type ShownDiagnostic = Diagnostic & { text: string };
-
-/** `diagnostics` with their texts, in the build worker. */
-export const shown = (
-  capabilities: Capabilities<RunStorageCapability>,
-  diagnostics: readonly Diagnostic[],
-): ShownDiagnostic[] => {
-  const { engine } = getEngine(capabilities);
-  return diagnostics.map((diagnostic) => ({
-    ...diagnostic,
-    text: engine.renderDiagnostics([diagnostic]).trimEnd(),
-  }));
-};
 
 /** The text of a diagnostic that the build worker gave (`shown`), in the page. */
 export function diagnosticText(diagnostic: ShownDiagnostic): string {
@@ -142,7 +129,7 @@ export type FromBuild =
       count: number;
       /** The pieces of the final sound of a prebuilt voice, in order: a new one (transferred), or the index of one that
        * the page has. Null for a voice that speaks in the browser. */
-      pieces: (SoundPiece | number)[] | null | undefined;
+      pieces: (HeardPiece | number)[] | null | undefined;
       chapters: [number, ChapterMessage | undefined | null][];
     }
   | { kind: "files"; id: number; question: FilesQuestion }

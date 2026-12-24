@@ -294,7 +294,7 @@ async function siteFiles(
       cloud: resolved.cloud,
       host: options.host,
       mixed: options.mixed && { files: options.mixed.files, mix: options.mixed.mix },
-      voiceFiles: player.voices,
+      dynamicFiles: player.dynamic,
       aula,
     },
     [...media],

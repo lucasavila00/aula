@@ -126,14 +126,15 @@ import {
   type PlayedVideo,
   readyEnd,
   readyParts,
-  type SoundPiece,
+  type PlayedCaption,
+  type HeardPiece,
   soundParts,
   type Span,
   type TimelineChapter,
 } from "aula-project";
 import type { UiStrings } from "./ui-catalog/index.ts";
 import type { Sentence } from "aula-engine/contract";
-import { type CaptionBlock, captionAt, type RunStorageCapability } from "aula-engine";
+import { captionAt, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 
 import type {
@@ -230,7 +231,7 @@ export interface View {
 export interface Transcribed {
   title: string;
   start: number;
-  blocks: readonly CaptionBlock[];
+  blocks: readonly PlayedCaption[];
   /** True when the chapter is drawn: its blocks have the times of its speech. Else they are the
    * engine's estimate, and the transcript shows no time. */
   timed: boolean;
@@ -328,7 +329,7 @@ interface Video {
   /** The build's `soundStarts`: the sample of the sound where each chapter starts. */
   soundStarts: number[];
   /** The build's `pieces`: the final sound of a prebuilt voice around the position. */
-  pieces: SoundPiece[] | null | undefined;
+  pieces: HeardPiece[] | null | undefined;
   chapters: TimelineChapter[];
   duration: number;
   loaded: (Loaded | undefined | null)[];

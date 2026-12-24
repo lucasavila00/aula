@@ -11,7 +11,8 @@ import { shallow } from "@tanstack/store";
 import { LayerDialog } from "@cloudflare/kumo";
 import { type ReactNode, type Ref, useRef } from "react";
 
-import { catalogLanguage, type NarrationCatalog, type NarrationLanguage, type Voice } from "@beff/aula";
+import type { NarrationCatalog, NarrationLanguage, Voice } from "@beff/aula";
+import { catalogLanguage } from "aula-engine";
 import { Icon } from "aula-ui/icon";
 
 import type { Shell } from "../shell.ts";

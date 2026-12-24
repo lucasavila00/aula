@@ -161,6 +161,13 @@ pub struct SavedFile {
     pub bytes: u32,
 }
 
+impl SavedFile {
+    /// Its name, and the number of its bytes.
+    pub fn pair(&self) -> (&str, u64) {
+        (&self.name, u64::from(self.bytes))
+    }
+}
+
 /// A scene and the pictures that it shows.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SavedScene {
@@ -266,6 +273,17 @@ pub struct ChapterTimes {
     pub clips: Vec<ClipTimes>,
     /// Its caption blocks.
     pub captions: Vec<CaptionTimes>,
+}
+
+impl ChapterTimes {
+    /// The name of each of its files, and the number of the bytes of it.
+    pub fn files(&self) -> impl Iterator<Item = (&str, u64)> {
+        // A sample has 2 bytes.
+        let sound = 2 * (u64::from(self.samples) + u64::from(self.tail));
+        let scenes =
+            std::iter::once(&self.scene).chain(&self.slide_texts).flat_map(SavedScene::files);
+        std::iter::once((&*self.sound, sound)).chain(scenes.map(SavedFile::pair))
+    }
 }
 
 /// A paragraph of a chapter.
