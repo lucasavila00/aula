@@ -1,4 +1,4 @@
-//! A build on a server (the variable `AULA_SERVER` of contract 2): what the code of other people gets.
+//! A build on a server (the variable `AULA_SERVER`): what the code of other people gets.
 
 use std::io::{self, ErrorKind};
 use std::sync::Arc;

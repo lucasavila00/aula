@@ -314,8 +314,6 @@ type BuildState = "accepted" | "queued" | "running" | "passed" | "failed" | "sto
 ```ts
 /** sites/<site id>.json */
 interface SiteRecord {
-  /** The contract of the build. */
-  contract: number;
   /** The <aula version> of the build, and so of its player. */
   aula: string;
   /** `site` of the metadata file. */

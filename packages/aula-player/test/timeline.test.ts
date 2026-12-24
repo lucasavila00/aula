@@ -24,9 +24,9 @@ describe("timeline", () => {
       cues: starts.map((seconds) => ({ start: { seconds } })),
     }));
     const [first, second, last] = [
-      { chapter: 1, number: 1 },
-      { chapter: 1, number: 2 },
-      { chapter: 2, number: 1 },
+      { chapterNumber: 1, number: 1 },
+      { chapterNumber: 1, number: 2 },
+      { chapterNumber: 2, number: 1 },
     ];
     expect([0, 4, 5.9, 6, 9.5, 10, 99].map((t) => sentenceAt(chapters, t))).toEqual([
       first,
@@ -40,9 +40,9 @@ describe("timeline", () => {
     expect(sentenceAt(chapters.slice(0, 1), 1)).toBeNull();
     expect(sentenceStart(chapters, last)).toBe(10);
     for (const none of [
-      { chapter: 1, number: 0 },
-      { chapter: 1, number: 3 },
-      { chapter: 9, number: 1 },
+      { chapterNumber: 1, number: 0 },
+      { chapterNumber: 1, number: 3 },
+      { chapterNumber: 9, number: 1 },
     ])
       expect(sentenceStart(chapters, none) == null).toBe(true);
   });

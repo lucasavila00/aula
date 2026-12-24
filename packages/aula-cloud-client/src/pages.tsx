@@ -503,13 +503,13 @@ function Warnings({
         <p className="text-kumo-subtle">No warnings to show.</p>
       ) : (
         <ul className={`flex flex-col rounded-lg ${SURFACE}`}>
-          {items.map(({ video, chapter, message, fix, rule }, at) => (
+          {items.map(({ video, chapterNumber, message, fix, rule }, at) => (
             <li
               key={start + at}
               className="border-b border-kumo-hairline px-4 py-2 font-mono text-xs wrap-anywhere whitespace-pre-wrap last:border-b-0"
             >
               {video ?? "the address"}
-              {chapter != null && `, chapter ${String(chapter)}`}: {message}
+              {chapterNumber != null && `, chapter ${String(chapterNumber)}`}: {message}
               {rule != null && ` (${rule})`}
               {fix != null && `\n  fix: ${fix}`}
             </li>
@@ -2014,9 +2014,11 @@ export function Video({
             src={frame}
             full
             heard={{
-              onComment: ({ chapter, number }) => {
+              onComment: ({ chapterNumber, number }) => {
                 // The frame can send a false sentence.
-                const index = sentences.findIndex((one) => one.chapterNumber === chapter && one.number === number);
+                const index = sentences.findIndex(
+                  (one) => one.chapterNumber === chapterNumber && one.number === number,
+                );
                 if (index < 0) return;
                 setAt(index);
                 setWriting(true);

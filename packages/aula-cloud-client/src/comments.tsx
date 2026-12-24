@@ -238,7 +238,7 @@ export function useWayBack() {
   const [left, setLeft] = useState<{ readonly top: number; readonly button: HTMLElement } | null | undefined>(null);
   const go = ({ currentTarget: button }: MouseEvent<HTMLElement>, { chapterNumber, number }: VideoSentence): void => {
     const document = button.ownerDocument;
-    goTo(document, { chapter: chapterNumber, number });
+    goTo(document, { chapterNumber, number });
     const [frame, window] = [playerFrame(document), document.defaultView];
     if (frame == null || window == null || frame.getBoundingClientRect().top >= 0) return;
     setLeft({ top: window.scrollY, button });

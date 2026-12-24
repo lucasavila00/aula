@@ -408,15 +408,15 @@ async function readSnapshot(capabilities: Capabilities<FsCapability>, file: stri
 const buildErrors = (findings: readonly CheckFinding[]): Finding[] =>
   findings
     .filter(({ severity }) => severity === "error")
-    .map(({ video, chapter, message, fix }) => ({ video, chapter, message, fix, rule: null }));
+    .map(({ video, chapter, message, fix }) => ({ video, chapterNumber: chapter, message, fix, rule: null }));
 
 /** The warnings of the check as the metadata file writes them. */
 const buildWarnings = (findings: readonly CheckFinding[]): Finding[] =>
   findings
     .filter(({ severity }) => severity === "warning")
-    .map(({ video, chapter, message, fix, rule }) => ({ video, chapter, message, fix, rule }));
+    .map(({ video, chapter, message, fix, rule }) => ({ video, chapterNumber: chapter, message, fix, rule }));
 
-/** Writes the metadata file of contract 2. */
+/** Writes the metadata file of the contract. */
 async function writeMetadata(
   capabilities: Capabilities<FsCapability>,
   file: string,
@@ -477,7 +477,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   });
   if (built == null) {
     if (jsonMetadata != null)
-      return fail([{ video: null, chapter: null, message: "the site failed", fix: null, rule: null }]);
+      return fail([{ video: null, chapterNumber: null, message: "the site failed", fix: null, rule: null }]);
     return false;
   }
 
@@ -489,7 +489,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
       if (scene == null) {
         const missing: Finding = {
           video: video.id,
-          chapter: null,
+          chapterNumber: null,
           message: `the thumbnail of ${video.id} cannot be drawn`,
           fix: "fix the thumbnail of the video",
           rule: null,

@@ -9,7 +9,7 @@ use std::io::{self, BufReader, BufWriter, Seek as _, SeekFrom, Write as _};
 use std::path::Path;
 
 use aula_cloud_build::Failure;
-use aula_contract::{BuildBuilt, BuildVideo, CONTRACT, PLAYER_FOLDER};
+use aula_contract::{BuildBuilt, BuildVideo, PLAYER_FOLDER};
 use aula_site::content_type;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
@@ -95,7 +95,7 @@ pub fn store(files: &Files, id: &str, folder: &Path, metadata: BuildBuilt) -> Re
     }
     files.keep(&format!("sites/{id}.tar"), archive.into_temp_path())?;
     let BuildBuilt { aula, site, videos, .. } = metadata;
-    Ok(files.keep_site(id, &Site { contract: CONTRACT, aula, site, videos, files: index })?)
+    Ok(files.keep_site(id, &Site { aula, site, videos, files: index })?)
 }
 
 impl Place {

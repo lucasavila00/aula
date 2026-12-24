@@ -94,9 +94,9 @@ const VOICE = { id: "phonon/hugh", name: "Hugh" } as const;
 /** The voice of aula, which `aula narrate` speaks with no speech server. */
 const GEORGE = { id: "aula/george", name: "George" } as const;
 
-/** The host data (`aula-host.json`, contract 2) of each site of the install, on both routes. */
+/** The host data (`aula-host.json`) of each site of the install, on both routes. */
 const HOST_DATA = {
-  contract: 2,
+  contract: 1,
   app: APP,
   cdn: "/aula-cdn/",
   narration: {
@@ -1127,7 +1127,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     passed with 2 warnings: call warnings with this build id, correct them, and push again
     draft page: `);
     const warnedBuild = `finance@${commits["warned"] ?? ""}/1`;
-    const slow = { chapter: 1, message: "part 1 is slow", fix: "say it in fewer words", rule: "test-pace" };
+    const slow = { chapterNumber: 1, message: "part 1 is slow", fix: "say it in fewer words", rule: "test-pace" };
     expect(JSON.parse((await tool(bearer, "warnings", { build: warnedBuild })).text)).toEqual({
       build: warnedBuild,
       summary: [
@@ -1365,7 +1365,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect((await fetch(`${MEDIA}/s/${id}/not-in-the-site`, { headers })).status).toBe(404);
     // The build made every cue that its player asks for: a cue of no build is a 404.
     expect((await fetch(`${MEDIA}/s/${id}/aula-speech/${"0".repeat(64)}`, { headers })).status).toBe(404);
-    // The host data of contract 2: the hosted files at the root, the cues in the site.
+    // The host data of the contract: the hosted files at the root, the cues in the site.
     const host = await fetch(`${MEDIA}/s/${id}/aula-host.json`, { headers });
     expect(host.status).toBe(200);
     expect(host.headers.get("cache-control")).toBe("no-store");
@@ -1561,9 +1561,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       });
       expect(result["isError"], JSON.stringify(result)).not.toBe(true);
       const urls: unknown = result["structuredContent"];
-      // The lite start data of contract 2: the site root of the card, the video and its page.
+      // The lite start data of the contract: the site root of the card, the video and its page.
       const start: unknown = Reflect.get(Object(urls), "start");
-      expect(start).toMatchObject({ contract: 2, video: "two-columns", page: "two-columns/" });
+      expect(start).toMatchObject({ contract: 1, video: "two-columns", page: "two-columns/" });
       const card = `${String(Reflect.get(Object(start), "site"))}${String(Reflect.get(Object(start), "page"))}`;
       const player = String(Reflect.get(Object(urls), "player"));
       const token = new RegExp(`^${MEDIA}/card/([\\w-]+\\.[\\w-]+)/s/${site}/two-columns/$`).exec(card)?.[1] ?? "";
@@ -2015,7 +2015,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bobChapter).toHaveAttribute("href", `${bobLink}?at=a-bank-in-two-columns`);
     await bobChapter.click();
     await expect(page).toHaveURL(preview("bob/columns", "two-columns"));
-    await expect.poll(() => page.frames().at(-1)?.url()).toMatch(/\/two-columns\/\?chapter=1$/);
+    await expect.poll(() => page.frames().at(-1)?.url()).toMatch(/\/two-columns\/\?chapterNumber=1$/);
     const atChapter = page.frameLocator("iframe").locator("main");
     await expect(atChapter).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     // The title card is before the chapter.
@@ -3683,6 +3683,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const player = page.frameLocator("iframe");
     await expect(player.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     await expect(player.getByRole("alert")).toBeHidden();
-    expect(page.frames().at(-1)?.url()).toMatch(/\?chapter=1&sentence=2$/);
+    expect(page.frames().at(-1)?.url()).toMatch(/\?chapterNumber=1&sentence=2$/);
   });
 }

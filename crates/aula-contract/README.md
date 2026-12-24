@@ -2,7 +2,7 @@
 
 <!-- cargo-rdme start -->
 
-Contract 2 between aula and a host of its videos ([the records](../../docs/contracts/build-play.md)):
+The contract between aula and a host of its videos ([the records](../../docs/contracts/build-play.md)):
 what `aula build` writes, and what a player reads. It is the one source of both sides. A host in Rust
 uses the types of this crate, and its program writes them as TypeScript for the CLI and the player.
 

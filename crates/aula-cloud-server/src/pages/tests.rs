@@ -209,7 +209,7 @@ impl Install {
             "steps": [{ "step": "aula check", "ms": 12.5 }],
         });
         let record = json!({
-            "contract": 2, "aula": "1.9.0", "videos": [video], "files": {},
+            "aula": "1.9.0", "videos": [video], "files": {},
             "site": { "root": "series", "series": [
                 { "id": "money", "title": "Money", "description": "On money.", "videos": ["bonds"] },
                 { "id": "empty", "title": "Empty", "description": null, "videos": [] },
@@ -481,9 +481,9 @@ async fn a_project_with_a_version_and_a_draft() {
     let start_of_draft =
         one.as_str().unwrap().split_once("grant=").unwrap().0.to_owned() + "grant=";
     let texts = [
-        ("one", "&chapter=1"),
-        ("two", "&chapter=2"),
-        ("two.1", "&chapter=2&sentence=1"),
+        ("one", "&chapterNumber=1"),
+        ("two", "&chapterNumber=2"),
+        ("two.1", "&chapterNumber=2&sentence=1"),
         ("two.2", ""),
         ("two.0", ""),
         ("two.x", ""),

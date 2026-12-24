@@ -1,3 +1,4 @@
+import { CONTRACT } from "aula-engine/contract";
 import { expect, test } from "vitest";
 
 import { webAppOf } from "../src/frame-host.ts";
@@ -24,10 +25,10 @@ test("the messages before the origin is known count, and a message of another or
   const from = (origin: string, message: object): void => {
     page.dispatchEvent(new page.MessageEvent("message", { source: page.parent, origin, data: message }));
   };
-  const at = { chapter: 1, number: 2 };
+  const at = { chapterNumber: 1, number: 2 };
   const [dark, go] = [
-    { contract: 2, type: "aula-mode", mode: "dark" },
-    { contract: 2, type: "aula-go", at },
+    { contract: CONTRACT, type: "aula-mode", mode: "dark" },
+    { contract: CONTRACT, type: "aula-go", at },
   ];
   const webAppAt = webAppOf(page);
   from("https://app.test", dark);

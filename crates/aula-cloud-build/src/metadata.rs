@@ -1,5 +1,5 @@
-//! The metadata file of `aula build` (contract 2, "The metadata file"). The code of a video can write it, so
-//! each value is checked before the server uses it.
+//! The metadata file of `aula build` ("The metadata file" of `docs/contracts/build-play.md`). The code of
+//! a video can write it, so each value is checked before the server uses it.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -20,7 +20,7 @@ impl Read {
     /// The failure of a metadata file that is not one.
     pub fn none(why: impl fmt::Display) -> Failure {
         Failure::failed(format!(
-            "aula build wrote no metadata file of contract {CONTRACT} (aula-build.json): {why}"
+            "aula build wrote no metadata file of the contract (aula-build.json): {why}"
         ))
     }
 
@@ -144,11 +144,11 @@ mod tests {
         };
         assert_eq!(
             refused(CONTRACT - 1),
-            "aula 1.9.0 writes contract 1: this install reads contract 2: update @beff/aula-cli in the repository"
+            "aula 1.9.0 writes contract 0: this install reads contract 1: update @beff/aula-cli in the repository"
         );
         assert_eq!(
             refused(CONTRACT + 1),
-            "aula 1.9.0 writes contract 3: this install reads contract 2: update aula-cloud"
+            "aula 1.9.0 writes contract 2: this install reads contract 1: update aula-cloud"
         );
     }
 }

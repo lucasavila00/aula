@@ -188,7 +188,7 @@ test("build writes the site, its metadata and the thumbnails", { tags: ["program
     errors: [
       {
         video: "two-columns",
-        chapter: 1,
+        chapterNumber: 1,
         message: "say: empty text",
         fix: "give the next words of the narration, or delete the say",
       },
@@ -209,7 +209,7 @@ export default { rules: { "test-pace": pace } };
   const strict = await good.run(buildArgs(good.out), "");
   expect(JSON.parse(String(strict.files.get("aula-build.json")))).toMatchObject({
     result: "failed",
-    errors: [{ video: "two-columns", chapter: 1, message: "the chapter is slow", fix: "say less" }],
+    errors: [{ video: "two-columns", chapterNumber: 1, message: "the chapter is slow", fix: "say less" }],
     warnings: [],
   });
 });

@@ -95,7 +95,6 @@ impl<'a> SaidVideo<'a> {
 /// The record of a site.
 #[derive(Deserialize, Serialize)]
 pub struct Site {
-    pub contract: u64,
     /// The version of aula that made it, and so of its player.
     pub aula: String,
     pub site: BuildSite,

@@ -84,9 +84,9 @@ pub async fn video(
 fn start_of(video: &SnapshotVideo, at: &str) -> Option<String> {
     let (id, number) = at.split_once('.').map_or((at, None), |(id, number)| (id, Some(number)));
     let chapter = video.chapters.iter().position(|chapter| chapter.id == id)? + 1;
-    let Some(number) = number else { return Some(format!("&chapter={chapter}")) };
+    let Some(number) = number else { return Some(format!("&chapterNumber={chapter}")) };
     let number = number.parse().ok()?;
-    paragraph_at(video, id, number).map(|_| format!("&chapter={chapter}&sentence={number}"))
+    paragraph_at(video, id, number).map(|_| format!("&chapterNumber={chapter}&sentence={number}"))
 }
 
 /// The commit of a link, and the rest of its path.

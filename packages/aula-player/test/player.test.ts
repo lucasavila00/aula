@@ -894,7 +894,7 @@ describe("the player", () => {
   test("a video with a start stays at its sentence when the timeline moves, until the viewer seeks", async () => {
     await using _run = await videoRun(await pageEngine());
     const { player, publish, timeline, seeks } = setup();
-    player.choose("a", false, { chapter: 1, number: 1 });
+    player.choose("a", false, { chapterNumber: 1, number: 1 });
     // Only the estimates of the chapters.
     publish(timeline([4, 6], [null, null], true, null, 1));
     expect(player.tick()).toMatchObject({ now: 4, playback: "paused" });
@@ -915,7 +915,7 @@ describe("the player", () => {
   test("a video with a start plays from its sentence, and then the timeline does not move it back", async () => {
     await using _run = await videoRun(await pageEngine());
     const { player, publish, timeline, plays } = setup();
-    player.choose("a", true, { chapter: 1, number: 1 });
+    player.choose("a", true, { chapterNumber: 1, number: 1 });
     publish(timeline([4, 6], [null, null], true, null, 1));
     publish(timeline([4, 6], [done(4, 0), moved(2)], true, null, 1));
     expect(plays()).toEqual([6]);

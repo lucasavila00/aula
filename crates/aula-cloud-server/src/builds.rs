@@ -115,9 +115,9 @@ pub fn warnings(
     })
 }
 
-fn warning(Finding { video, chapter, message, fix, rule }: Finding) -> Warning {
+fn warning(Finding { video, chapter_number, message, fix, rule }: Finding) -> Warning {
     // A finding with no fix can have an empty text.
-    Warning { video, chapter, message, fix: fix.filter(|fix| !fix.is_empty()), rule }
+    Warning { video, chapter_number, message, fix: fix.filter(|fix| !fix.is_empty()), rule }
 }
 
 /// Starts the next build of the commit `commit` of a project, when its newest build is ended: the id of

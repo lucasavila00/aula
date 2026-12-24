@@ -12,7 +12,7 @@
 use std::collections::BTreeMap;
 use std::io::{self, Read as _};
 
-use aula_contract::{BuildBuilt, BuildCue, SPEECH_START, SnapshotVideo};
+use aula_contract::{BuildBuilt, BuildCue, SPEECH_START, SnapshotVideo, SpeechClock};
 use aula_site::catalog::SAMPLE_RATE;
 use aula_site::snapshot::paragraphs;
 use serde::{Deserialize, Serialize};
@@ -75,7 +75,9 @@ fn starts_of(
         let mut own = Vec::new();
         let start = at + later;
         // The first cue of a part is its title.
-        for (index, cue) in cues.iter().filter(|cue| cue.chapter as usize == part).enumerate() {
+        for (index, cue) in
+            cues.iter().filter(|cue| cue.chapter_number as usize == part).enumerate()
+        {
             if index > 0 {
                 let Some(Some(seconds)) = said.next() else { return Ok(None) };
                 own.push(at + seconds + later);
@@ -95,12 +97,6 @@ fn starts_of(
     Ok(Some(starts))
 }
 
-/// The clock at the start of a file of speech.
-#[derive(Deserialize)]
-struct Clock {
-    samples: u32,
-}
-
 /// The length of the speech `hash` in seconds. The form of its file is at [`SPEECH_START`].
 fn length(files: &Files, hash: &str) -> io::Result<f64> {
     let wrong = || io::Error::other(format!("the speech {hash} is wrong"));
@@ -111,7 +107,7 @@ fn length(files: &Files, hash: &str) -> io::Result<f64> {
         return Err(wrong());
     };
     let clock = file.take(u32::from_le_bytes(size).into());
-    let Clock { samples } = serde_json::from_reader(io::BufReader::new(clock))?;
+    let SpeechClock { samples, .. } = serde_json::from_reader(io::BufReader::new(clock))?;
     Ok(f64::from(samples) / f64::from(SAMPLE_RATE))
 }
 
@@ -131,9 +127,9 @@ mod tests {
             chapter("b", json!([say(2), said(2)])),
         ] });
         let video: SnapshotVideo = serde_json::from_value(video).unwrap();
-        let cue = |chapter: u32, word: &str| {
+        let cue = |chapter_number: u32, word: &str| {
             let sentences = json!([{ "plain": word, "words": [word] }]);
-            let cue = json!({ "video": "one", "chapter": chapter, "seconds": 1, "gap": 0, "sentences": sentences });
+            let cue = json!({ "video": "one", "chapterNumber": chapter_number, "seconds": 1, "gap": 0, "sentences": sentences });
             serde_json::from_value::<BuildCue>(cue).unwrap()
         };
         let cues = [

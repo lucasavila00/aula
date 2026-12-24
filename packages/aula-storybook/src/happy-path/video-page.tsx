@@ -33,7 +33,7 @@ export function pressedAt(second: number): PlayerMessage {
   return {
     contract: CONTRACT,
     type: "aula-comment",
-    at: { chapter: at.chapterNumber, number: at.number },
+    at: { chapterNumber: at.chapterNumber, number: at.number },
   };
 }
 

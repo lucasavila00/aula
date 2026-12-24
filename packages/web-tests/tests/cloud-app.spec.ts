@@ -121,7 +121,7 @@ const mediaServer = (app: () => string, has: Has, speech: (hash: string) => Prom
     }
     if (path === "/aula-host.json") {
       const host: HostData = {
-        contract: 2,
+        contract: 1,
         app: new URL(app()).origin,
         cdn: "/aula-cdn/",
         narration: {
@@ -246,7 +246,7 @@ async function appServer(app: App, pages: Record<string, Shown>, has: Has) {
 }
 
 /** The message of a player whose file did not load. */
-const FILE_MISSING = { contract: 2, type: "aula-file-missing", file: "a.js" };
+const FILE_MISSING = { contract: 1, type: "aula-file-missing", file: "a.js" };
 
 /** Counts the loads of the documents of `page` whose URL starts with `url()`. A redirect is one load. */
 function countLoads(page: Page, url: () => string): () => number {
@@ -488,7 +488,7 @@ test("the player in its frame has the mode of the web app: from the first paint,
 
   // The code of a video cannot change the mode: a message counts only from the page of the app.
   await frame().evaluate(() => {
-    window.postMessage({ contract: 2, type: "aula-mode", mode: "dark" }, "*");
+    window.postMessage({ contract: 1, type: "aula-mode", mode: "dark" }, "*");
   });
   expect(await modes(frame())).toEqual(["light", "dark", "light"]);
   await page.emulateMedia({ colorScheme: "dark" });
@@ -502,7 +502,7 @@ function videoProps(media: string, props: VideoProps): (query: URLSearchParams) 
   let grant = 0;
   return (query) => {
     const number = query.get("at")?.split(".")[1];
-    const place = number == null ? "" : `&chapter=1&sentence=${number}`;
+    const place = number == null ? "" : `&chapterNumber=1&sentence=${number}`;
     return { ...props, frame: `${media}${VIDEO}/?grant=${String(grant++)}${place}` };
   };
 }
@@ -548,7 +548,7 @@ test("a link to a sentence of a video: each visit loads the player one time, and
   const click = async (index: number): Promise<string> => {
     const number = (await links.nth(index).getAttribute("href"))?.split(".").at(-1) ?? "";
     await links.nth(index).click();
-    await shows(`?chapter=1&sentence=${number}`);
+    await shows(`?chapterNumber=1&sentence=${number}`);
     return `${VIDEO_PAGE}?at=a-quiet-arrival.${number}`;
   };
   await page.goto(new URL(changes, server.url).href);
@@ -569,7 +569,7 @@ test("a link to a sentence of a video: each visit loads the player one time, and
   expect([documents(), players()]).toEqual([2, 4]);
   // A link in a new tab is a load of the page, and so is the way back to it from another site.
   await page.goto(new URL(`${VIDEO_PAGE}?at=a-quiet-arrival.1`, server.url).href);
-  await shows("?chapter=1&sentence=1");
+  await shows("?chapterNumber=1&sentence=1");
   expect([documents(), players()]).toEqual([3, 5]);
   await page.goto("about:blank");
   await page.goBack();
@@ -739,11 +739,11 @@ test("no action on the page of a video loads the player again", async ({ page })
     root.evaluate((_, sent) => {
       parent.postMessage(sent, "*");
     }, message);
-  const at = { chapter: videoTypical.sentences[0]?.chapterNumber, number: videoTypical.sentences[0]?.number };
+  const at = { chapterNumber: videoTypical.sentences[0]?.chapterNumber, number: videoTypical.sentences[0]?.number };
   /** Presses the comment button of the player, and writes in the dialog `name` with the button `action`: first no
    * text. */
   const write = async (name: string, field: string, action: string): Promise<void> => {
-    await says({ contract: 2, type: "aula-comment", at });
+    await says({ contract: 1, type: "aula-comment", at });
     const dialog = page.getByRole("dialog", { name });
     await dialog.getByRole("textbox", { name: field }).fill(" ");
     await dialog.getByRole("button", { name: action }).click();
@@ -768,8 +768,8 @@ test("no action on the page of a video loads the player again", async ({ page })
   expect(timeWith("aula/george")).not.toBe(timeWith("phonon/zoey"));
   await expect(timed).toHaveAccessibleName(`Go to ${timeWith("phonon/zoey")}`);
   // The dialog of a new comment is beside the list, and its time changes too.
-  const place = { chapter: COMMENTED?.chapterNumber, number: COMMENTED?.number };
-  await says({ contract: 2, type: "aula-comment", at: place });
+  const place = { chapterNumber: COMMENTED?.chapterNumber, number: COMMENTED?.number };
+  await says({ contract: 1, type: "aula-comment", at: place });
   const writing = page.getByRole("dialog", { name: "New comment" }).getByRole("group", { name: "Sentence" });
   for (const [narrator, text] of [
     ["aula/george", timeWith("aula/george")],
@@ -777,7 +777,7 @@ test("no action on the page of a video loads the player again", async ({ page })
     ["phonon/maeve", "Ch. 2"],
     ["phonon/zoey", timeWith("phonon/zoey")],
   ] as const) {
-    await says({ contract: 2, type: "aula-narrator", narrator });
+    await says({ contract: 1, type: "aula-narrator", narrator });
     await expect(timed).toHaveAccessibleName(`Go to ${text}`);
     await expect(writing.getByText(text, { exact: true })).toBeVisible();
   }
@@ -905,7 +905,7 @@ const watched = (media: string): Watched => {
   return {
     state: "ready",
     player: `${media}aula-npm/${lite}`,
-    start: { contract: 2, site: media, video: VIDEO, page: `${VIDEO}/`, comment: false },
+    start: { contract: 1, site: media, video: VIDEO, page: `${VIDEO}/`, comment: false },
     sentences: [],
   };
 };
@@ -995,8 +995,8 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
       .frameLocator("article iframe")
       .locator("html")
       .evaluate(() => {
-        parent.postMessage({ contract: 2, type: "aula-narrator", narrator: "aula/george" }, "*");
-        parent.postMessage({ contract: 2, type: "aula-comment", at: { chapter: 1, number: 1 } }, "*");
+        parent.postMessage({ contract: 1, type: "aula-narrator", narrator: "aula/george" }, "*");
+        parent.postMessage({ contract: 1, type: "aula-comment", at: { chapterNumber: 1, number: 1 } }, "*");
       });
     await expect(card.getByRole("button", { name: "0:03, show the sentence" })).toBeVisible();
   };
@@ -1035,8 +1035,8 @@ test("the card: the text box is as high as the row, shows the sentence on a pres
     .frameLocator("article iframe")
     .locator("html")
     .evaluate(() => {
-      parent.postMessage({ contract: 2, type: "aula-narrator", narrator: "aula/george" }, "*");
-      parent.postMessage({ contract: 2, type: "aula-comment", at: { chapter: 1, number: 1 } }, "*");
+      parent.postMessage({ contract: 1, type: "aula-narrator", narrator: "aula/george" }, "*");
+      parent.postMessage({ contract: 1, type: "aula-comment", at: { chapterNumber: 1, number: 1 } }, "*");
     });
   const text = card.getByRole("textbox", { name: "Comment" });
   await expect(text).toBeFocused();

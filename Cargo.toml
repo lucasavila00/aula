@@ -6,7 +6,7 @@
 # aula-texture (the textures of the pictures, which aula-render and aula-sampler share).
 # aula-media (what a picture or a clip file is, from its header).
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).
-# aula-contract (contract 2 between aula and a host of its videos, in Rust and in TypeScript),
+# aula-contract (the contract between aula and a host of its videos, in Rust and in TypeScript),
 # aula-typescript (writes Rust types and constants as a TypeScript file).
 # aula-highlight (syntax highlighting of m.Code), aula-install (the plan of `aula install`),
 # aula-kernels (the shared float kernels of the narrator and the neural G2P), aula-voice-g2p

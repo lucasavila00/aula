@@ -320,11 +320,14 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
 
     // A grant works one time, and gives the cookie of the site.
     // The page of the video gave the frame the sentence where it starts.
-    let grant =
-        frame_url(&install.server, BROWSER, site, "one/").await.unwrap() + "&chapter=3&sentence=2";
+    let grant = frame_url(&install.server, BROWSER, site, "one/").await.unwrap()
+        + "&chapterNumber=3&sentence=2";
     let (status, headers, _) = install.get(&grant, &[]).await;
     assert_eq!(status, StatusCode::FOUND);
-    assert_eq!(headers[header::LOCATION], format!("/s/{site}/one/?chapter=3&sentence=2").as_str());
+    assert_eq!(
+        headers[header::LOCATION],
+        format!("/s/{site}/one/?chapterNumber=3&sentence=2").as_str()
+    );
     let set = headers[header::SET_COOKIE].to_str().unwrap();
     assert!(set.contains(&format!("; Path=/s/{site}/; ")) && set.contains("HttpOnly"), "{set}");
     let cookie = [("cookie", set.split_once(';').unwrap().0)];
@@ -774,12 +777,12 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     let (key, id) = (install.build(&commit, 1).await, format!("finance@{commit}/1"));
     assert_eq!(install.ended(&key).await.0, "Passed");
     // The result of a check with 61 warnings: one is of the repository, and has no rule.
-    let warning = |video: &str, chapter: u32, rule: &str| json!({ "video": video, "chapter": chapter, "message": "it is small", "fix": "make it larger", "rule": rule });
+    let warning = |video: &str, chapter: u32, rule: &str| json!({ "video": video, "chapterNumber": chapter, "message": "it is small", "fix": "make it larger", "rule": rule });
     let mut warnings: Vec<Value> = (1..=55).map(|n| warning("bonds", n, "layout-tiny")).collect();
     warnings.extend((1..=3).map(|n| warning("one", n, "slow-move")));
     warnings.extend((4..=5).map(|n| warning("one", n, "layout-tiny")));
     warnings.push(json!({
-        "video": null, "chapter": null, "message": "it is old", "fix": null, "rule": null,
+        "video": null, "chapterNumber": null, "message": "it is old", "fix": null, "rule": null,
     }));
     let file = format!("files/builds/{}.json", key.key());
     let file = install.server.settings.builds.join(file);
