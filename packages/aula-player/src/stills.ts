@@ -17,7 +17,7 @@
 // files change; its bitmap only while its box is near the view: a box that comes back paints again.
 
 import type { Capabilities } from "@beff/diy";
-import { once, type RunStorageCapability } from "aula-engine";
+import { once, type RunStorageCapability, copyScene } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 
 import { getBuildClientMemoized } from "./build/page-build.ts";
@@ -146,7 +146,7 @@ function thumbnailQueue(capabilities: StillsCapabilities): (name: string) => Thu
     if (found.scene == null) return { problem: found.problem ?? "the thumbnail has an error" };
     // A copy: the render task takes the bytes it is given, and the kept scene paints again when
     // its box comes back.
-    return { picture: await paintThumbnail(capabilities, found.scene.slice()) };
+    return { picture: await paintThumbnail(capabilities, copyScene(found.scene)) };
   };
   const next = (): void => {
     if (inFlight >= THUMBNAILS_IN_FLIGHT) return;

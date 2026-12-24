@@ -378,11 +378,9 @@ fn pictures(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
 
 /// `draw.firstFrame(scene)`: a promise of the PNG file.
 fn first_frame(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    let Ok(scene) = v8::Local::<v8::Uint8Array>::try_from(args.get(0)) else {
-        return throw_type(scope, "draw.firstFrame: give a Uint8Array");
-    };
-    let scene = scene.get_contents(&mut [0; IN_HEAP]).to_vec();
-    jobs::start(scope, given, move |_| draw::first_frame(scene).map(Done::Bytes));
+    let Some(scene) = text(scope, &args, 0) else { return };
+    let files = Arc::clone(&State::of(scope).files);
+    jobs::start(scope, given, move |_| draw::first_frame(&*files, &scene).map(Done::Bytes));
 }
 
 /// The value of the promise of a job that ran ffmpeg.

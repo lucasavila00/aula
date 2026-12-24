@@ -71,6 +71,7 @@ import {
   MED_SMALL_BUFF as ENGINE_MED_SMALL_BUFF,
   MED_LARGE_BUFF as ENGINE_MED_LARGE_BUFF,
   LARGE_BUFF as ENGINE_LARGE_BUFF,
+  type SceneFile,
 } from "aula-engine";
 import type { Theme } from "./theme.ts";
 import { type ChapterFacts, type Notes, OrderRules, type ParagraphFacts, timedFindings } from "./rules.ts";
@@ -169,6 +170,8 @@ export function rawRate(f: RateFunc): RawRate {
 }
 
 export const linear: RateFunc = builtin("linear");
+/** `smooth` over the first half, then 1: the parts that leave the chapter card (card.ts). */
+export const firstHalf: RateFunc = builtin("first-half");
 /** Slow at the start and the end (Manim `smooth`). */
 export function smooth(t: number, inflection = 10): number {
   return engine().rateAt("smooth", t, inflection);
@@ -4599,8 +4602,8 @@ export interface ChapterRun {
    * the narrator's clock (`timedMove`, `timedChapter`). The rules of the picture are
    * `checkChapter`'s. */
   diagnostics: Diagnostic[];
-  /** The scene (crates/aula-scene): the bytes that the sampler reads. */
-  scene: Uint8Array;
+  /** The scene (crates/aula-scene): the bytes that the sampler reads, and the files of its pictures. */
+  scene: SceneFile;
   /** The timeline of the chapter (crates/aula-stage/src/timeline.rs): its length with every
    * wait, the narration on the clock of the picture, the place of the speech of each cue, the
    * clips and the frame where each move starts. */
@@ -4635,7 +4638,7 @@ function finished(
   const timed = Object.keys(theme.rules).length === 0 ? [] : timedRules(handle, theme, pace, language, facts());
   return {
     diagnostics: [...files, ...handle.problems(), ...handle.report(), ...timed],
-    scene: handle.sceneBytes(),
+    scene: handle.sceneFile(),
     timeline: handle.timeline(),
     pace,
   };
@@ -4709,9 +4712,9 @@ export interface Leaf {
   closed: boolean;
 }
 
-/** A drawn scene: its bytes, its frame count and the leaves of each frame. */
+/** A drawn scene: its bytes with its pictures, its frame count and the leaves of each frame. */
 export interface SceneRun {
-  scene: Uint8Array;
+  scene: SceneFile;
   frames: number;
   trace: Leaf[][];
 }
@@ -4728,5 +4731,5 @@ export function drawScene(draw: (s: Scene) => void, slot: ChapterSlot): SceneRun
   if (trace._tag === "Left") throw trace.left;
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- aula wrote this trace in this run: the handle is this scene's, made above, and no caller can give a trace
   const leaves = trace.right as Leaf[][];
-  return { scene: handle.sceneBytes(), frames: handle.timeline().frames, trace: leaves };
+  return { scene: handle.sceneFile(), frames: handle.timeline().frames, trace: leaves };
 }

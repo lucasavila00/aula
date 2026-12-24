@@ -5,13 +5,12 @@
 //!
 //! | Section | Record |
 //! | --- | --- |
-//! | header | 29 `u32`: the magic `AULS`, the width, height and frames, the background (3 `f32`), the counts of layers, camera keys, pictures, keys, words, bytes, segments, clocks, outlines, index words and rate tables, then the offset of each section |
+//! | header | 27 `u32`: the magic `AULS`, the width, height and frames, the background (3 `f32`), the counts of layers, camera keys, pictures, keys, words, segments, clocks, outlines, index words and rate tables, then the offset of each section |
 //! | layers | 6 `u32` each: `start`, `stop`, the flags ([`CHROME`], [`NOTICE`], [`PICTURE`]), the cap and join (`cap + (join << 8)`) or the picture, the first segment and the number of segments |
 //! | camera | 8 `f64` each: the frame, the position (x, y), the scale, the ease (`x1`, `y1`, `x2`, `y2`) |
-//! | pictures | 6 `u32` each: the kind ([`PictureKind`]), the width, the height, the offset and the length of the file in the bytes section, and 0 |
+//! | pictures | 10 `u32` each: the width, the height, and the SHA-256 of the file (32 bytes). The file is not in the scene |
 //! | keys | 16 bytes each: the time (`f64`), the word where the value starts, and 1 for a hold |
 //! | words | `u32` or `f32`: the outlines, the rate tables, the data of the segments and the values of the keys |
-//! | bytes | the picture files |
 //! | segments | 40 bytes each: `from` (`f64`), the kind ([`kind`]), the word where its data starts, the clock, the rate, `a` and `b` (`f64`) |
 //! | clocks | 24 bytes each: the parent ([`TIME`] for the time), the rate, `a` and `b` (`f64`) |
 //! | outlines | `u32`: the word where each outline starts, then the end of the last |
@@ -42,19 +41,19 @@
 //! one `raw` segment with its position, scale, rotation and opacity.
 
 use crate::scene::{
-    CameraKey, Clock, Content, Kind, Layer, Morph, Paint, Picture, PictureKind, Place, Placed,
-    RawShape, Scene, Segment, Track,
+    CameraKey, Clock, Content, Kind, Layer, Morph, Paint, Picture, Place, Placed, RawShape, Scene,
+    Segment, Track,
 };
 use aula_mobject::declare::Window;
 
 const MAGIC: u32 = u32::from_le_bytes(*b"AULS");
-const HEADER_WORDS: usize = 29;
+const HEADER_WORDS: usize = 27;
 const HEADER: usize = HEADER_WORDS * 4;
 const LAYER: usize = 6 * 4;
 /// The tracks of a `raw` segment.
 pub const TRACKS: usize = 9;
 const CAMERA: usize = 8 * 8;
-const PICTURE_SIZE: usize = 6 * 4;
+const PICTURE_SIZE: usize = 2 * 4 + 32;
 const KEY: usize = 16;
 const SEGMENT: usize = 40;
 const CLOCK: usize = 24;
@@ -444,16 +443,11 @@ pub(crate) fn bytes_of<'a>(
             camera.extend(x.to_le_bytes());
         }
     }
-    let mut pictures: Vec<u8> = Vec::new();
-    let mut files: Vec<u8> = Vec::new();
+    let mut pictures: Vec<u8> = Vec::with_capacity(pictures_of.len() * PICTURE_SIZE);
     for p in pictures_of {
-        let at = files.len() as u32;
-        files.extend(&p.bytes.bytes);
-        files.resize(align(files.len()), 0);
-        let len = p.bytes.bytes.len() as u32;
-        for x in [p.kind as u32, p.width, p.height, at, len, 0] {
-            pictures.extend(x.to_le_bytes());
-        }
+        pictures.extend(p.file.width.to_le_bytes());
+        pictures.extend(p.file.height.to_le_bytes());
+        pictures.extend(p.hash);
     }
     let mut clocks: Vec<u8> = Vec::with_capacity(pools.clocks.len() * CLOCK);
     for c in pools.clocks {
@@ -464,20 +458,19 @@ pub(crate) fn bytes_of<'a>(
     }
     // Each section is written once, into the output: the words are not copied into bytes first.
     let words = [Piece::Words(pools.outline_words), Piece::Words(&w.words)];
-    let sections: [&[Piece<'_>]; 11] = [
+    let sections: [&[Piece<'_>]; 10] = [
         &[Piece::Bytes(&layers)],
         &[Piece::Bytes(&camera)],
         &[Piece::Bytes(&pictures)],
         &[Piece::Bytes(&w.keys)],
         &words,
-        &[Piece::Bytes(&files)],
         &[Piece::Bytes(&w.segments)],
         &[Piece::Bytes(&clocks)],
         &[Piece::Words(pools.outline_starts)],
         &[Piece::Words(&index)],
         &[Piece::Bytes(&rates)],
     ];
-    let mut offsets = [0u32; 11];
+    let mut offsets = [0u32; 10];
     let mut at = HEADER;
     for (k, section) in sections.iter().enumerate() {
         at = align(at);
@@ -497,7 +490,6 @@ pub(crate) fn bytes_of<'a>(
         pictures_of.len() as u32,
         w.count,
         w.at(),
-        files.len() as u32,
         w.segment_count,
         pools.clocks.len() as u32,
         pools.outline_starts.len().saturating_sub(1) as u32,
@@ -615,16 +607,24 @@ pub struct ClockRef {
 /// A picture, read in place.
 #[derive(Clone, Copy, Debug)]
 pub struct PictureRef<'a> {
-    /// The type of the file.
-    pub kind: PictureKind,
     /// The size in pixels.
     pub width: u32,
     /// The size in pixels.
     pub height: u32,
-    /// The file.
-    pub bytes: &'a [u8],
-    /// The byte offset of the file in the buffer.
-    pub at: usize,
+    /// The SHA-256 of the file.
+    pub hash: &'a [u8; 32],
+}
+
+impl PictureRef<'_> {
+    /// The name of the file: its SHA-256 in lowercase hexadecimal.
+    pub fn name(&self) -> String {
+        hex(self.hash)
+    }
+}
+
+/// `bytes` in lowercase hexadecimal.
+pub(crate) fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// A scene buffer, read in place. [`SceneView::new`] checks the header and the sizes of the
@@ -645,17 +645,16 @@ fn f64_at(bytes: &[u8], at: usize) -> f64 {
 
 /// The places in the header of the offsets of the sections.
 mod at {
-    pub(super) const LAYERS: usize = 18;
-    pub(super) const CAMERA: usize = 19;
-    pub(super) const PICTURES: usize = 20;
-    pub(super) const KEYS: usize = 21;
-    pub(super) const WORDS: usize = 22;
-    pub(super) const BYTES: usize = 23;
-    pub(super) const SEGMENTS: usize = 24;
-    pub(super) const CLOCKS: usize = 25;
-    pub(super) const OUTLINES: usize = 26;
-    pub(super) const INDEX: usize = 27;
-    pub(super) const RATES: usize = 28;
+    pub(super) const LAYERS: usize = 17;
+    pub(super) const CAMERA: usize = 18;
+    pub(super) const PICTURES: usize = 19;
+    pub(super) const KEYS: usize = 20;
+    pub(super) const WORDS: usize = 21;
+    pub(super) const SEGMENTS: usize = 22;
+    pub(super) const CLOCKS: usize = 23;
+    pub(super) const OUTLINES: usize = 24;
+    pub(super) const INDEX: usize = 25;
+    pub(super) const RATES: usize = 26;
 }
 
 impl<'a> SceneView<'a> {
@@ -678,12 +677,11 @@ impl<'a> SceneView<'a> {
             n(9) * PICTURE_SIZE,
             n(10) * KEY,
             n(11) * 4,
-            n(12),
-            n(13) * SEGMENT,
-            n(14) * CLOCK,
-            (n(15) + 1) * 4,
+            n(12) * SEGMENT,
+            n(13) * CLOCK,
+            (n(14) + 1) * 4,
+            n(15) * 4,
             n(16) * 4,
-            n(17) * 4,
         ];
         for (k, size) in sizes.iter().enumerate() {
             let at = head[at::LAYERS + k] as usize;
@@ -736,12 +734,12 @@ impl<'a> SceneView<'a> {
 
     /// The number of outlines.
     pub fn outlines(&self) -> u32 {
-        self.head[15]
+        self.head[14]
     }
 
     /// The number of clocks.
     pub fn clocks(&self) -> usize {
-        self.head[14] as usize
+        self.head[13] as usize
     }
 
     /// Layer `i`, from the bottom.
@@ -826,21 +824,10 @@ impl<'a> SceneView<'a> {
     /// Picture `i`.
     pub fn picture(&self, i: usize) -> PictureRef<'a> {
         let at = self.head[at::PICTURES] as usize + i * PICTURE_SIZE;
-        let w = |k: usize| u32_at(self.bytes, at + 4 * k);
-        let kind = match w(0) {
-            2 => PictureKind::Jpeg,
-            3 => PictureKind::Webp,
-            4 => PictureKind::Gif,
-            5 => PictureKind::Svg,
-            _ => PictureKind::Png,
-        };
-        let start = self.head[at::BYTES] as usize + w(3) as usize;
         PictureRef {
-            kind,
-            width: w(1),
-            height: w(2),
-            bytes: &self.bytes[start..start + w(4) as usize],
-            at: start,
+            width: u32_at(self.bytes, at),
+            height: u32_at(self.bytes, at + 4),
+            hash: self.bytes[at + 8..at + PICTURE_SIZE].try_into().expect("32 bytes"),
         }
     }
 

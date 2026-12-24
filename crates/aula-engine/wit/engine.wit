@@ -172,7 +172,7 @@ interface engine {
     ease-in-back, ease-out-back, ease-in-out-back,
     ease-in-elastic, ease-out-elastic, ease-in-out-elastic,
     ease-in-bounce, ease-out-bounce, ease-in-out-bounce,
-    smootherstep, smoothererstep, running-start,
+    smootherstep, smoothererstep, running-start, first-half,
   }
   /// A rate function: a built-in one, or JS function `custom` (called through `call-rate`).
   variant rate { named(rate-name), custom(u32) }
@@ -1468,8 +1468,8 @@ interface engine {
     /// the title card and for a narration that the narrator did not count (an estimate).
     pace: func() -> option<pace>;
     /// The scene of the render pass (crates/aula-scene): one little-endian buffer that the
-    /// sampler reads in place, in the web app and in the renderer.
-    scene-bytes: func() -> list<u8>;
+    /// sampler reads in place, in the web app and in the renderer, and the files of its pictures.
+    scene-file: func() -> scene-file;
     /// The leaves of each frame (JSON text): one list per frame, in family order, of
     /// points, fill, stroke and whether the path is closed. Empty unless this chapter
     /// came from `scene`.
@@ -1478,6 +1478,10 @@ interface engine {
     position: func() -> tuple<u32, u32>;
   }
 
+  /// The bytes of a scene, and the files of its pictures: the scene has only their names.
+  record scene-file { bytes: list<u8>, pictures: list<scene-picture> }
+  /// The file `bytes` of a picture of a scene. Its `name` is its SHA-256 in lowercase hexadecimal.
+  record scene-picture { name: string, bytes: list<u8> }
   /// One key of a track of a scene: its time in output frames, a hold to the next key, and the
   /// word where its value starts in the words of the scene.
   record scene-key { time: f64, hold: bool, value: u32 }

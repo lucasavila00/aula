@@ -53,6 +53,7 @@ import {
   wrongArgument,
   type AssetsCapability,
   type RunStorageCapability,
+  type SceneFile,
 } from "aula-engine";
 import {
   type EsbuildCapability,
@@ -75,7 +76,7 @@ import type {
 import type { ClockCapability, LogCapability } from "aula-engine/capability";
 import type { FsCapability } from "aula-voice/program";
 import { diskTree } from "./disk-tree.ts";
-import { type CheckFinding, checkRepository } from "./commands.ts";
+import { type CheckFinding, checkRepository, writeScene } from "./commands.ts";
 import { listCues, type Listed, narrateSite } from "./cloud-narration.ts";
 import { type MixedFiles, mixSite, type SpeechOf } from "./mix.ts";
 import { cliVersion, PACKAGE } from "./package.ts";
@@ -516,7 +517,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   const wantScenes = jsonMetadata != null || thumbnails != null;
   await using work = await tempFolder(capabilities, path.join(capabilities.env.temp, "aula-site-"));
   const headSnapshot = wantScenes && jsonMetadata != null ? path.join(work.path, "snapshot.json") : null;
-  const scenes = new Map<string, Uint8Array>();
+  const scenes = new Map<string, SceneFile>();
   const findings: CheckFinding[] = [];
   const elapsed = (start: number): number => Math.max(0, Math.round(capabilities.clock.now() - start));
 
@@ -582,7 +583,9 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
         return false;
       }
       const file = path.join(thumbnails, `${video.id}.png`);
-      await capabilities.fs.writeFile(file, await capabilities.draw.firstFrame(scene));
+      const drawn = path.join(work.path, `${video.id}.scene`);
+      await writeScene(capabilities, drawn, scene);
+      await capabilities.fs.writeFile(file, await capabilities.draw.firstFrame(drawn));
       thumbnailPaths.set(video.id, file);
     }
   }

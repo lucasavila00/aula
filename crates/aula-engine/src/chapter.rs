@@ -11,7 +11,8 @@ use serde_json::{Value as Json, json};
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note};
 use crate::bindings::exports::aula::engine::engine::{
     AnimationBorrow, ClipFile, GuestChapter, GuestProjectLexicon, LexiconEntry, MobjectBorrow,
-    Narration, ProjectLexiconBorrow, SayPart, StageFacts, TimedMove, TimedParagraph,
+    Narration, ProjectLexiconBorrow, SayPart, SceneFile, ScenePicture, StageFacts, TimedMove,
+    TimedParagraph,
 };
 use crate::convert::{diagnostic, engine_kind, place, wit_stage, wit_text};
 use crate::lexicon::{FrontEnd, say_parts};
@@ -530,9 +531,14 @@ impl GuestChapter for ChapterRes {
         self.inner.borrow().pace().map(crate::convert::pace_record)
     }
 
-    fn scene_bytes(&self) -> Vec<u8> {
+    fn scene_file(&self) -> SceneFile {
         let bg = self.inner.borrow().background();
-        self.recording.borrow().scene([bg.r, bg.g, bg.b]).to_bytes()
+        let (bytes, pictures) = self.recording.borrow().scene_file([bg.r, bg.g, bg.b]);
+        let pictures = pictures
+            .iter()
+            .map(|p| ScenePicture { name: p.name(), bytes: p.file.bytes.clone() })
+            .collect();
+        SceneFile { bytes, pictures }
     }
 
     fn trace(&self) -> String {

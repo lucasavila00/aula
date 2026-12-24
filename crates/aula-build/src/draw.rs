@@ -14,7 +14,7 @@ use crate::host::{Failure, read};
 /// Writes each picture of `job` as `<out>/<folder>/<name>.png`, and the sheet that tiles them: the path
 /// of the sheet. An error of the drawing writes no file.
 pub fn pictures(files: &dyn Files, job: &Pictures, stop: &Stop) -> Result<String, Failure> {
-    let mut scene = Player::load(read(files, &job.scene)?)?;
+    let mut scene = load(files, &job.scene)?;
     let Sheet { folder, file, cols, rows, tiles } = &job.page;
     let mut drawn = Vec::with_capacity(tiles.len());
     for Tile { name, frame, embed } in tiles {
@@ -47,9 +47,15 @@ pub fn pictures(files: &dyn Files, job: &Pictures, stop: &Stop) -> Result<String
     write(file, &sheet)
 }
 
-/// The PNG file of the first frame of `scene`.
-pub fn first_frame(scene: Vec<u8>) -> Result<Vec<u8>, Failure> {
-    Ok(Player::load(scene)?.png(0))
+/// The PNG file of the first frame of the scene file `scene`.
+pub fn first_frame(files: &dyn Files, scene: &str) -> Result<Vec<u8>, Failure> {
+    Ok(load(files, scene)?.png(0))
+}
+
+/// The player of the scene file `scene`. The files of its pictures are in the same folder.
+fn load(files: &dyn Files, scene: &str) -> Result<Player, Failure> {
+    let folder = Path::new(scene).parent().unwrap_or(Path::new(""));
+    Player::load(read(files, scene)?, |name| read(files, &folder.join(name).display().to_string()))
 }
 
 fn make_folder(files: &dyn Files, folder: &Path) -> Result<(), Failure> {
@@ -66,7 +72,7 @@ pub fn clip(
     mut ffmpeg: Command,
     stop: &Stop,
 ) -> Result<Option<Ran>, Failure> {
-    let mut scene = Player::load(read(files, &job.scene)?)?;
+    let mut scene = load(files, &job.scene)?;
     if let Some(folder) = Path::new(&job.out).parent() {
         make_folder(files, folder)?;
     }

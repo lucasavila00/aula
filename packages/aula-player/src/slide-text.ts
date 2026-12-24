@@ -10,6 +10,7 @@
 // engine), computed once from all its paragraphs, so the size does not jump from slide to slide.
 
 import { type Theme, m, renderScene } from "@beff/aula";
+import type { SceneFile } from "aula-engine";
 
 /** One slide of a video: its id, its timeline chapter (0 is the title card), and
  * its paragraph in the chapter (null: the title or chapter card). */
@@ -65,7 +66,7 @@ export function slideMoveFrame(from: number, to: number, seconds: number): numbe
  * into the band (the bottom third of the frame) and scales the picture into the part above it,
  * so the two never overlap. The size already fits the band's inner box, so no slide scales its
  * text alone. */
-export function slideTextScene(lines: readonly string[], theme: Theme, fontSize: number): Uint8Array {
+export function slideTextScene(lines: readonly string[], theme: Theme, fontSize: number): SceneFile {
   const body = m.Text(lines.join("\n"), { role: "body", fontSize, color: theme.picture.ink });
   const run = renderScene((s) => {
     s.add(body);

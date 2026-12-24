@@ -9,13 +9,14 @@
 // The stills of an article, a thumbnail and a slide frame are tasks on the same worker.
 
 import type { Capabilities } from "@beff/diy";
-import { once, type RunStorageCapability } from "aula-engine";
+import { once, type RunStorageCapability, type SceneFile } from "aula-engine";
 
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 
 import type { FilesCapability, PageAssetsCapability, PageCapability, ThreadCapability } from "../capabilities.ts";
 import { getPoolMemoized } from "../pool/page-pool.ts";
 import { browserTask } from "../pool/tasks.ts";
+import { transferables } from "../pool/transfer.ts";
 import type { Rendered, RenderScene, TextureMade, ToRender, ToSlide } from "./protocol.ts";
 
 /** What the render client uses: the worker pool of the page. */
@@ -130,24 +131,20 @@ export function poolRenderer(capabilities: PoolCapabilities): RenderLike {
   return renderClient(
     (message) => pool.run(RENDER, message, { affinity: "render" }),
     (scene) => {
-      scenes.port1.postMessage(scene, [scene.scene.buffer]);
+      scenes.port1.postMessage(scene, transferables(scene));
     },
   );
 }
 
 /** The PNG of each frame of `frames` of `scene`: the stills of an article (#1265), on the worker
  * of the render task, with its sampler. */
-export function paintStills(
-  capabilities: PoolCapabilities,
-  scene: Uint8Array<ArrayBuffer>,
-  frames: number[],
-): Promise<Blob[]> {
+export function paintStills(capabilities: PoolCapabilities, scene: SceneFile, frames: number[]): Promise<Blob[]> {
   return getPoolMemoized(capabilities).run(STILLS, { scene, frames }, { affinity: "render" });
 }
 
 /** The bitmap of the thumbnail scene `scene` (ADR 16), on the worker of the render task: a bitmap
  * that moves to the page. */
-export function paintThumbnail(capabilities: PoolCapabilities, scene: Uint8Array<ArrayBuffer>): Promise<ImageBitmap> {
+export function paintThumbnail(capabilities: PoolCapabilities, scene: SceneFile): Promise<ImageBitmap> {
   return getPoolMemoized(capabilities).run(THUMBNAIL, { scene }, { affinity: "render" });
 }
 

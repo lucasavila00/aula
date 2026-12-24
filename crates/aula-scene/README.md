@@ -5,9 +5,9 @@
 A chapter run as aula's own scene. The `Recorder` is the engine's frame sink: it records the
 laid-out objects on each frame of the narration clock. The recording becomes a `Scene`: its
 layers, and for each layer its outlines and tracks of keys (the outline to draw, the fill, the
-stroke, the transform, the picture), with the camera keys and the bytes of the pictures. The scene crosses workers
-and processes as one flat little-endian buffer (`Scene::to_bytes`), and the `Sampler`
-reads that buffer in place: frame `k` becomes a command buffer (fill path, stroke path,
+stroke, the transform, the picture), with the camera keys and the hashes of the pictures. The
+scene crosses workers and processes as one flat little-endian buffer (`Scene::to_bytes`), with
+the files of its pictures beside it, and the `Sampler` reads that buffer in place: frame `k` becomes a command buffer (fill path, stroke path,
 picture, each with its colour, opacity and transform), which the web app draws with Canvas 2D
 and the export with vello_cpu.
 

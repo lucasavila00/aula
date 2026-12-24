@@ -29,6 +29,7 @@ import {
   type Sentence,
   type SentenceSpeech,
   type TexCapability,
+  type SceneFile,
 } from "aula-engine";
 import { cueSpeech, narratedChapter } from "aula-voice";
 import { texts } from "aula-video";
@@ -101,7 +102,7 @@ const speak = ({ words }: Sentence): Promise<SentenceSpeech> =>
   });
 
 /** The scene of chapter `chapter` of the example `example`, on the clock of the fast narrator. */
-async function sceneOf(example: string, chapter: number): Promise<Uint8Array> {
+async function sceneOf(example: string, chapter: number): Promise<SceneFile> {
   const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), example);
   const project = loaded.project;
   const disk = loaded.host;

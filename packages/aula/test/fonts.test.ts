@@ -162,7 +162,7 @@ async function scene(t: ThemePart): Promise<Uint8Array> {
   const narration = estimateNarration(tested, narrationScript(tested, p, [read.value])[1] ?? [], "en");
   const run = renderChapter(p, 1, { voice: "aula/george", host, narration });
   if (run.value == null) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));
-  return new Uint8Array(run.value.scene);
+  return run.value.scene.bytes;
 }
 
 /** The messages of `checkFonts` for a project with `fonts` and the theme `t`. */

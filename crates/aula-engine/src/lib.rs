@@ -394,6 +394,7 @@ fn named(r: RateName) -> aula_mobject::rate::Named {
         RateName::Smootherstep => Named::Smootherstep,
         RateName::Smoothererstep => Named::Smoothererstep,
         RateName::RunningStart => Named::RunningStart,
+        RateName::FirstHalf => Named::FirstHalf,
     }
 }
 

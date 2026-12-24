@@ -4,7 +4,7 @@
 // sides are aula's code, in the same run: the messages are read as their types. Each task answers
 // with the texture that it made, and whether textures wait to be made.
 
-import type { CaptionColors, CaptionSize } from "aula-engine";
+import type { CaptionColors, CaptionSize, SceneFile } from "aula-engine";
 
 /** The key in `runStorage` of the milliseconds of each paint of the render worker: its entry
  * (pool-worker-main.ts) gives them to a benchmark as `aulaPaintTimes`. */
@@ -46,14 +46,14 @@ export type ToRender =
   /** Every chapter is gone. */
   | { kind: "clear" };
 
-/** The bytes of the player's scene `id` (a copy, transferred), from the page to the render worker
+/** The player's scene `id` with its pictures (a copy, transferred), from the page to the render worker
  * over a `MessagePort` of their own (the scene port of render-task.ts), posted at once when the
  * page gets the scene: a task of the pool waits on the page while the render worker is busy, and
  * the bytes would wait there with it and cross the page's thread later (#1324). The `add` task
  * of the same `id` waits in the worker for them. */
 export interface RenderScene {
   id: number;
-  scene: Uint8Array<ArrayBuffer>;
+  scene: SceneFile;
 }
 
 /** A message from the page to the slide task (render-task.ts, #1262): the same sampler and
@@ -82,8 +82,8 @@ export type ToSlide =
 export interface SlideChapterBytes {
   kind: "chapter";
   key: string;
-  scene: Uint8Array<ArrayBuffer>;
-  texts: { textKey: string; text: Uint8Array<ArrayBuffer> }[];
+  scene: SceneFile;
+  texts: { textKey: string; text: SceneFile }[];
 }
 
 /** A texture that the worker made for the scene `id` of chapter `index`: `made` textures of that

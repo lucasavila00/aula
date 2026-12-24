@@ -29,6 +29,7 @@ import {
   type ScriptCue,
   type AssetsCapability,
   type RunStorageCapability,
+  type SceneFile,
 } from "aula-engine";
 import type { VideoScript } from "aula-engine/contract";
 import { withProjectFonts } from "@beff/aula";
@@ -101,7 +102,7 @@ export interface LocalVideo {
   thumbnailModule(): Promise<Either<Diagnostic[], unknown>>;
   /** The thumbnail of `module` (the module of `thumbnailModule`): the scene of one frame; a Left
    * has the diagnostics. */
-  thumbnail(module: unknown): Either<Diagnostic[], Uint8Array<ArrayBuffer>>;
+  thumbnail(module: unknown): Either<Diagnostic[], SceneFile>;
   /** The theme of the video: the page makes a paragraph's slide text scene in its ink. */
   theme: Engine.Theme;
   /** Runs `make` with the fonts of this video set in the engine (`withProjectFonts`): the page
@@ -122,8 +123,8 @@ export interface SlideTextLayout {
 
 /** A chapter drawn against its narration. */
 interface DrawnChapter {
-  /** The bytes of the scene. */
-  scene: Uint8Array<ArrayBuffer>;
+  /** The scene, with its pictures. */
+  scene: SceneFile;
   /** The timeline of the chapter (`ChapterRun.timeline`). */
   timeline: DrawnTimeline;
   /** The background of its theme: the clips of its `embed` items sit on it. */
@@ -465,7 +466,7 @@ export function localProject(
       return {
         _tag: "Right",
         right: {
-          scene: new Uint8Array(scene),
+          scene,
           timeline,
           background: definition.theme.picture.background,
           warnings: diagnostics,

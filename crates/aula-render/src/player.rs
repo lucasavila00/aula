@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 
 use aula_scene::sample::op;
-use aula_scene::{Sampler, SceneView};
+use aula_scene::{Sampler, Scene, SceneView};
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::float::simplify::SimplifyShape;
 use vello_cpu::kurbo::{
@@ -174,12 +174,16 @@ pub struct Player {
 }
 
 impl Player {
-    /// The player of a scene buffer; the error says why it is not a scene, or which picture does
-    /// not decode.
-    pub fn load(bytes: Vec<u8>) -> Result<Player, String> {
+    /// The player of a scene buffer. `file` gives the file of a picture from its name, the SHA-256
+    /// of its bytes in lowercase hexadecimal. The error is the one of `file`, or it says why the
+    /// buffer is not a scene, or which picture does not decode.
+    pub fn load<E: From<String>>(
+        bytes: Vec<u8>,
+        file: impl Fn(&str) -> Result<Vec<u8>, E>,
+    ) -> Result<Player, E> {
         let sampler = Sampler::new(bytes)?;
         let scene = sampler.scene();
-        let pictures = Pictures::load(&scene)?;
+        let pictures = Pictures::load(&scene, file)?;
         let (w, h) = (scene.width() as u16, scene.height() as u16);
         Ok(Player {
             sampler,
@@ -189,6 +193,14 @@ impl Player {
             context: RenderContext::new(w, h),
             pixmap: Pixmap::new(w, h),
             sized: None,
+        })
+    }
+
+    /// The player of `scene`, with the pictures that it has.
+    pub fn of(scene: &Scene) -> Result<Player, String> {
+        Player::load(scene.to_bytes(), |name| {
+            let picture = scene.pictures.iter().find(|picture| picture.name() == name);
+            picture.map(|p| p.file.bytes.clone()).ok_or_else(|| format!("no picture {name}"))
         })
     }
 
@@ -498,7 +510,7 @@ mod tests {
     use super::{Player, chords};
 
     fn load(recording: &Recording) -> Player {
-        Player::load(recording.scene([0.0, 0.0, 0.0]).to_bytes()).unwrap()
+        Player::of(&recording.scene([0.0, 0.0, 0.0])).unwrap()
     }
 
     /// 120 frames of a white bar (the chrome) and a red box (the content), with the camera `keys`
@@ -668,7 +680,7 @@ mod tests {
                 }),
             }],
         };
-        let mut player = Player::load(scene.to_bytes()).unwrap();
+        let mut player = Player::of(&scene).unwrap();
         for frame in 1..6u32 {
             let rgba = player.frame(frame).to_vec();
             let grey = |x: usize, y: usize| f64::from(rgba[(y * 120 + x) * 4]) / 255.0;

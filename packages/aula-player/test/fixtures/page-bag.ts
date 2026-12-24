@@ -6,7 +6,7 @@
 
 import { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
-import { memoryStorage, PAGE_DATA_ID } from "aula-engine";
+import { memoryStorage, PAGE_DATA_ID, type SceneFile } from "aula-engine";
 
 import type { ChapterSlidesMeta, ChapterStills, FromBuild, Thumbnailed, ToBuild } from "../../src/build/protocol.ts";
 import type { PageCapabilities, PageIo } from "../../src/capabilities.ts";
@@ -45,8 +45,8 @@ interface FakeBuild {
 
 /** The answers of the fake render worker to the tasks of the views. */
 interface FakeRender {
-  stills(scene: Uint8Array<ArrayBuffer>, frames: number[]): Promise<Blob[]>;
-  thumbnail(scene: Uint8Array<ArrayBuffer>): Promise<ImageBitmap>;
+  stills(scene: SceneFile, frames: number[]): Promise<Blob[]>;
+  thumbnail(scene: SceneFile): Promise<ImageBitmap>;
   slide(message: ToSlide): Promise<{ frame: number }>;
 }
 
@@ -79,7 +79,7 @@ function runTask(render: FakeRender, module: string, name: string, arg: unknown)
   if (module === "build") return Promise.resolve(undefined);
   if (module !== "render") throw new Error(`the test's pool has no task module ${module}`);
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page and the pool write the argument of each task in the same run
-  const given = arg as { scene: Uint8Array<ArrayBuffer>; frames: number[] } & ToSlide;
+  const given = arg as { scene: SceneFile; frames: number[] } & ToSlide;
   switch (name) {
     case "stills":
       return render.stills(given.scene, given.frames);
