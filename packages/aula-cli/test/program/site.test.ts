@@ -7,7 +7,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
-import { aulaJson, NO_THEME, videoModule, writtenRepository } from "./written.ts";
+import { aulaJson, NO_THEME, ONE_CHAPTER, videoModule, writtenRepository } from "./written.ts";
 
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
 /** The hash in the name of a file. */
@@ -151,6 +151,53 @@ export default AulaLibrary({
     expect(String(one.files.get("one/index.html"))).toContain('<base href="../" />');
     const folders = (await fs.readdir(out, { recursive: true, withFileTypes: true })).filter((f) => f.isDirectory());
     for (const folder of folders) expect(await fs.readdir(path.join(folder.parentPath, folder.name))).not.toEqual([]);
+  },
+);
+
+/** A chapter that shows `middle` only in the frames in the middle of a move. */
+const middleOfMove = (middle: string): string => `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
+export default AulaChapter({
+  id: "one",
+  heading: say\`One\`,
+  metaphor: "a shape",
+  camera: "off",
+  timeline: () => [
+    paragraph(),
+    say\`A shape changes, and it changes back.\`,
+    show\`the shape changes\`\`25%\`((s) => {
+      const t = m.ValueTracker(0);
+      const inMiddle = () => t.getValue() > 0.4 && t.getValue() < 0.6;
+      s.add(m.alwaysRedraw(() => (inMiddle() ? ${middle} : m.Circle())));
+      s.play(t.animate.setValue(1));
+    }),
+  ],
+});
+`;
+
+test(
+  "the manifest of a video says which of its parts draw a formula, also one that only some frames have",
+  { tags: ["program"], timeout: 120_000 },
+  async () => {
+    await using written = await writtenRepository({
+      "aula.json": aulaJson({}),
+      "theme.ts": NO_THEME,
+      "index.ts": series(["one", "two"]),
+      "one/index.ts": videoModule("one", ONE_CHAPTER),
+      "one/chapter.ts": middleOfMove('m.MathTex("x^2")'),
+      "two/index.ts": videoModule("two", ONE_CHAPTER),
+      "two/chapter.ts": middleOfMove("m.Square()"),
+      "two/thumbnail.ts":
+        'import { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.MathTex("x^2"));\n',
+    });
+    expect(await written.run(["build", written.at("site")])).toMatchObject({ code: 0 });
+    const formulas = async (id: string): Promise<unknown> => {
+      const folder = path.join(written.at("site"), id);
+      const name = (await fs.readdir(folder)).find((file) => file.startsWith("aula-bundle-")) ?? "";
+      const manifest: unknown = JSON.parse(await fs.readFile(path.join(folder, name), "utf8"));
+      return Reflect.get(Object(manifest), "formulas");
+    };
+    expect(await formulas("one")).toEqual({ chapters: true, thumbnail: false });
+    expect(await formulas("two")).toEqual({ chapters: false, thumbnail: true });
   },
 );
 

@@ -1,7 +1,7 @@
 // Running a project's chapters on the engine, for the commands and the web app's
 // in-browser build alike: reading one chapter and drawing it, with every failure turned into a
 // diagnostic at its chapter line (`run.ts` of aula-engine).
-import { currentEngine, currentRun, engine, runLexicon } from "./run-engine.ts";
+import { currentEngine, currentRun, engine, runLexicon, runPart, type VideoPart } from "./run-engine.ts";
 import {
   type AulaChapter,
   type ChapterRun,
@@ -58,10 +58,11 @@ ownModule(new Error("chapter-run.ts"));
 function attempt<T extends { diagnostics: Diagnostic[] }>(
   file: string,
   host: Host,
-  where: string,
+  { where, id, part }: PassPart,
   f: () => T,
 ): ChapterResult<T> {
   using _pass = openRun();
+  using _run = runPart(id, part);
   const run = runUserCode(f);
   if (run._tag === "Left") {
     const thrown = diagnosticOf(currentRun().capabilities, run.left, file, host);
@@ -70,11 +71,21 @@ function attempt<T extends { diagnostics: Diagnostic[] }>(
   return { ok: !run.right.diagnostics.some(isError), diagnostics: run.right.diagnostics, value: run.right };
 }
 
-/** The prefix of the diagnostic of an error that chapter `index` of `project` throws: the number
- * that the commands take and the chapter list shows (0 is the title card). */
-function whereOf(project: Pick<ResolvedVideo, "id">, index: number): string {
-  return `video ${project.id}, chapter ${String(index)}`;
+/** Whose code a pass runs: a part of the video `id`, and the prefix of the diagnostic of an error that it
+ * throws. */
+interface PassPart {
+  id: string;
+  part: VideoPart;
+  where: string;
 }
+
+/** The part of a pass of chapter `index` of `project`: the number that the commands take and the
+ * chapter list shows (0 is the title card). */
+const chapterPart = ({ id }: Pick<ResolvedVideo, "id">, index: number): PassPart => ({
+  id,
+  part: "chapters",
+  where: `video ${id}, chapter ${String(index)}`,
+});
 
 /** Chapter `index` (from 1) of `project`. */
 function chapterOf(project: Pick<ResolvedVideo, "title" | "chapters">, index: number): AulaChapter | Diagnostic {
@@ -283,7 +294,7 @@ export function readChapter(
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
   const run = withProjectFonts(project, host, () =>
-    attempt(slot.source, host, whereOf(project, index), () => readTimeline(chapter, slot)),
+    attempt(slot.source, host, chapterPart(project, index), () => readTimeline(chapter, slot)),
   );
   return { ok: run.ok, diagnostics: run.diagnostics, value: run.value?.text };
 }
@@ -310,14 +321,14 @@ export function checkChapter(
     const slot = projectSlot(project, 0, host);
     const at = placeOf(project, host);
     return withProjectFonts(project, host, () =>
-      attempt(slot.source, host, whereOf(project, 0), () => checkTitleCard(project.title, theme, slot, at)),
+      attempt(slot.source, host, chapterPart(project, 0), () => checkTitleCard(project.title, theme, slot, at)),
     );
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
   return withProjectFonts(project, host, () =>
-    attempt(slot.source, host, whereOf(project, index), () =>
+    attempt(slot.source, host, chapterPart(project, index), () =>
       checkTimeline(chapter, theme, slot, (p) => host.exists(p), options.text),
     ),
   );
@@ -442,7 +453,7 @@ export function renderThumbnail(
   const project = { theme: video.theme, language: video.language, call: thumbnail.call, chapters: [] };
   const slot = projectSlot(project, 0, host);
   return withProjectFonts(project, host, () =>
-    attempt(slot.source, host, `video ${video.id}, thumbnail`, () => ({
+    attempt(slot.source, host, { id: video.id, part: "thumbnail", where: `video ${video.id}, thumbnail` }, () => ({
       ...drawThumbnail(thumbnail, video.theme, slot),
       diagnostics: [],
     })),
@@ -490,13 +501,13 @@ export function renderChapter(
     const slot = projectSlot(project, 0, host);
     const at = placeOf(project, host);
     return withProjectFonts(project, host, () =>
-      attempt(slot.source, host, whereOf(project, 0), () => drawTitle(project.title, theme, slot, at, drawing)),
+      attempt(slot.source, host, chapterPart(project, 0), () => drawTitle(project.title, theme, slot, at, drawing)),
     );
   }
   const chapter = chapterOf(project, index);
   if (!("call" in chapter)) return { ok: false, diagnostics: [chapter] };
   const slot = projectSlot(project, index, host);
   return withProjectFonts(project, host, () =>
-    attempt(slot.source, host, whereOf(project, index), () => drawTimeline(chapter, theme, slot, drawing)),
+    attempt(slot.source, host, chapterPart(project, index), () => drawTimeline(chapter, theme, slot, drawing)),
   );
 }

@@ -80,6 +80,16 @@ pub enum SiteRoot {
     Video,
 }
 
+/// The parts of a video that draw a formula (`m.MathTex`, `m.Tex` and what uses them), as `aula build`
+/// found when it ran them: the player loads MathJax only for these parts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct Formulas {
+    /// A chapter or the title card draws one.
+    pub chapters: bool,
+    /// The thumbnail draws one.
+    pub thumbnail: bool,
+}
+
 /// A video of a site, with what its pages say and what it loads.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct PageVideo {
@@ -97,6 +107,8 @@ struct PageVideo {
     pub pre_narrators: Vec<String>,
     /// The track and the seed of its music, when it has music.
     pub music: Option<(String, String)>,
+    /// The parts that draw a formula.
+    pub formulas: Formulas,
     /// The hosted files of its music: the stems of its bed.
     pub stems: Vec<PinnedFile>,
     /// The module of its `AulaVideo` call, from the repository.
@@ -130,6 +142,8 @@ pub struct SiteSourceVideo {
     pub pre_narrators: Vec<String>,
     /// The track and the seed of its music, when it has music.
     pub music: Option<(String, String)>,
+    /// The parts that draw a formula.
+    pub formulas: Formulas,
     /// The module of its `AulaVideo` call, from the repository.
     pub file: String,
 }
@@ -748,6 +762,7 @@ fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
         narrator: project.narrator.clone(),
         pre_narrators: project.pre_narrators.clone(),
         music: project.music.clone(),
+        formulas: project.formulas,
         stems,
         file: project.file.clone(),
         chapters: project.chapters.clone(),
@@ -1076,6 +1091,7 @@ fn video_bundle(
         pre_narrators: video.pre_narrators.clone(),
         music: video.music.clone().map(|(track, seed)| BundleMusic { track, seed }),
         chapters: video.chapters.len() as u32,
+        formulas: video.formulas,
         entry,
         media,
         files: in_bundle,
@@ -1128,6 +1144,8 @@ pub struct BundleManifest {
     pub music: Option<BundleMusic>,
     /// How many chapters it has.
     pub chapters: u32,
+    /// The parts that draw a formula.
+    pub formulas: Formulas,
     /// The entry file.
     pub entry: String,
     /// The file of each path that a scene imports, by that path from the repository.
@@ -1138,9 +1156,11 @@ pub struct BundleManifest {
 }
 
 /// What the player reads of the manifest of a video bundle, with each path from the folder of the
-/// bundle: its entry file, and the file of each path that a scene imports.
+/// bundle: the parts that draw a formula, its entry file, and the file of each path that a scene imports.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BundleRead {
+    /// The parts that draw a formula.
+    pub formulas: Formulas,
     /// The entry file.
     pub entry: String,
     /// Each path that a scene imports, from the repository, and its file in the bundle.
@@ -1163,12 +1183,12 @@ pub fn read_bundle(id: &str, manifest: &str, aula: &str) -> Result<BundleRead, D
             "aula {made} made the bundle of the video {id}, and this player is aula {aula}"
         )));
     }
-    let BundleManifest { entry, media, .. } =
+    let BundleManifest { formulas, entry, media, .. } =
         serde_json::from_value(json).map_err(|_| not_manifest())?;
     if !std::iter::once(&entry).chain(media.values()).all(|path| in_site(path)) {
         return Err(not_manifest());
     }
-    Ok(BundleRead { entry, media: media.into_iter().collect() })
+    Ok(BundleRead { formulas, entry, media: media.into_iter().collect() })
 }
 
 /// The scheme of the name by which the code of a bundle imports a package that the player
@@ -1311,6 +1331,7 @@ mod tests {
             narrator: "aula/george".into(),
             pre_narrators: vec!["aula/george".into()],
             music: full.then(|| ("major-125".into(), "seed".into())),
+            formulas: Formulas { chapters: full, thumbnail: false },
             file: format!("{id}/index.ts"),
         }
     }
@@ -1679,11 +1700,12 @@ mod tests {
                 "{\"aula\":\"0.34.0\",\"id\":\"start-here\",\"title\":\"The start-here\",",
                 "\"description\":\"A dot & a \\\"line\\\".\",\"language\":\"en\",\"narrator\":\"aula/george\",\"preNarrators\":[\"aula/george\"],",
                 "\"music\":{\"track\":\"major-125\",\"seed\":\"seed\"},",
-                "\"chapters\":1,\"entry\":\"code/index-",
+                "\"chapters\":1,\"formulas\":{\"chapters\":true,\"thumbnail\":false},\"entry\":\"code/index-",
             )),
             "{manifest}"
         );
         let read = read_bundle("a", manifest, "0.34.0").unwrap();
+        assert_eq!(read.formulas, Formulas { chapters: true, thumbnail: false });
         assert!(files.iter().any(|file| file.path == format!("start-here/{}", read.entry)));
         let logo = hashed_name("media/intro/logo.svg", b"<svg/>");
         assert_eq!(read.media, vec![("intro/logo.svg".to_owned(), logo)]);

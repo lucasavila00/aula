@@ -131,3 +131,4 @@ The weight file of the narrator's aula voice (aula-voice, about 20 MB, Apache-2.
 - `aula build --copy-cdn` copies them into `aula-cdn/<key>`: the default aula voice of the repository's language, the voices in `bundle.voices` of `aula.json` (including their aula voices), the files of the G2P of the language, and the stems of the videos. A voice that a video uses and that `bundle.voices` does not list stops the command.
 - The page keeps each file in Cache Storage and checks its SHA-256. A page that is not a secure context (http on a LAN address) has no Cache Storage and does not check the SHA-256.
 - Only a page that plays a video downloads the weight file and the G2P of the language. A failed download stops the app. There is no fallback voice.
+- A page loads MathJax (1.7 MB, in the files of the player) only for a video or a thumbnail with a formula (`m.MathTex`, `m.Tex` and what uses them). `aula build` runs each chapter and thumbnail to find the formulas.

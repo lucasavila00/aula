@@ -10,8 +10,8 @@
 // compiles each build one time and posts the module (phonon-wasm.ts). The worker's `assets` are
 // the page's: each compiled wasm module (the engine's core modules, the sampler) that the page
 // shares, and each hosted file (a G2P model, a stem of the music)
-// that the page downloads, asked for on its first use. MathJax (`tex`) loads when a run of the
-// build first opens, after the engine.
+// that the page downloads, asked for on its first use. MathJax (`tex`) loads when the
+// build opens a video, or draws a thumbnail, that has a formula.
 
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
@@ -260,7 +260,7 @@ export async function start(early: readonly MessageEvent[], ready: () => void): 
       describe: (error) => workerCrash(capabilities, error),
     },
   );
-  await using _aulaRun = await videoRun(capabilities);
+  await using _aulaRun = await videoRun(capabilities, "later");
   opened.resolve();
   ready();
   // The run stays open for the life of the worker.
