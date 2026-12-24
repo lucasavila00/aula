@@ -190,6 +190,8 @@ pub trait FrameSink {
     /// When the chapter ends: the keys of the camera of its camera mode, which moves every leaf
     /// that is not chrome ([`crate::camera::keys`]). No keys: no camera.
     fn camera(&mut self, _keys: &[crate::camera::Key]) {}
+    /// The chapter line of the call that draws the next frames.
+    fn call(&mut self, _place: &Place) {}
     /// The first limit of the sink that the frames went over (the shapes of a frame, the size of
     /// the recording), once: the chapter stops with its error at the call that drew them.
     fn over(&mut self) -> Option<aula_mobject::limits::Breach> {
@@ -702,8 +704,11 @@ impl Chapter {
         &self.written
     }
 
-    /// Records the chapter line of the current call: the facts of the stage name it.
+    /// Records the chapter line of the current call: the facts of the stage and the sink name it.
     fn here(&mut self, place: &Place) -> Place {
+        if let Some(sink) = self.sink.as_mut() {
+            sink.call(place);
+        }
         self.place = place.clone();
         place.clone()
     }

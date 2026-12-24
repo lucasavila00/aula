@@ -7,7 +7,7 @@
 
 import type { Rule } from "@beff/aula";
 
-import { fastChapter, heldPictureSpeech, longParagraph, narrationWaits, slowMove } from "./clock.ts";
+import { fastChapter, heavyObject, heldPictureSpeech, longParagraph, narrationWaits, slowMove } from "./clock.ts";
 import {
   captionOverlap,
   layoutArrow,
@@ -19,6 +19,7 @@ import {
   layoutShape,
   layoutTiny,
   noticeOverlap,
+  pictureHeavy,
   pictureTooLarge,
   sharedObjectPlay,
 } from "./layout.ts";
@@ -38,6 +39,7 @@ export const rules = {
   "notice-overlap": noticeOverlap,
   "caption-overlap": captionOverlap,
   "picture-too-large": pictureTooLarge,
+  "picture-heavy": pictureHeavy,
   "layout-arrow": layoutArrow,
   "layout-overlap": layoutOverlap,
   "layout-shape": layoutShape,
@@ -54,6 +56,7 @@ export const rules = {
   "long-paragraph": longParagraph,
   "held-picture-speech": heldPictureSpeech,
   "fast-chapter": fastChapter,
+  "heavy-object": heavyObject,
   "music-same-seed": musicSameSeed,
   "music-same-bed": musicSameBed,
   "file-names": fileNames,

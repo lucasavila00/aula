@@ -138,9 +138,9 @@ interface engine {
   record region-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, opacity: f64, in-arrow: bool }
   /// An arrow: the start and the end of its shaft, and its stroke opacity.
   record arrow-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, start: point, end: point, opacity: f64 }
-  /// A picture (`m.Image`): its file, and the pixels of each side in the 720p export with the
+  /// A picture (`m.Image`): its file, the bytes of the file, and the pixels of each side in the 720p export with the
   /// most zoom of the camera mode.
-  record picture-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, file: string, export-pixels: tuple<f64, f64> }
+  record picture-fact { id: u32, kind: string, place: location, box: rect, chrome: bool, file: string, export-pixels: tuple<f64, f64>, bytes: u32 }
   /// The stage at the end of one animation of the order pass (#1392): what a rule reads. `place`
   /// is the chapter line of the call; `moves` the number of moves (`show` and `open`) so far;
   /// `margin` the margin of the camera modes on each side, and `safe-area` the frame less it;
@@ -1470,6 +1470,8 @@ interface engine {
     /// The scene of the render pass (crates/aula-scene): one little-endian buffer that the
     /// sampler reads in place, in the web app and in the renderer, and the files of its pictures.
     scene-file: func() -> scene-file;
+    /// The size of the scene of the render pass after gzip, by the lines of the chapter.
+    scene-weight: func() -> scene-weight;
     /// The leaves of each frame (JSON text): one list per frame, in family order, of
     /// points, fill, stroke and whether the path is closed. Empty unless this chapter
     /// came from `scene`.
@@ -1480,6 +1482,13 @@ interface engine {
 
   /// The bytes of a scene, and the files of its pictures: the scene has only their names.
   record scene-file { bytes: list<u8>, pictures: list<scene-picture> }
+  /// The size of a scene: its `bytes` after gzip, what each line of the chapter puts in it (the
+  /// largest first), and the error `limit-scene` when it is over the limit.
+  record scene-weight { bytes: u32, lines: list<line-weight>, over: option<diagnostic> }
+  /// What the objects that one line of the chapter shows put in the scene: the line of the call
+  /// that first showed them (`place`), their `bytes` after gzip, what takes the most of these
+  /// bytes (`cause`) and the `fix` of it.
+  record line-weight { place: location, bytes: u32, cause: string, fix: string }
   /// The file `bytes` of a picture of a scene. Its `name` is its SHA-256 in lowercase hexadecimal.
   record scene-picture { name: string, bytes: list<u8> }
   /// One key of a track of a scene: its time in output frames, a hold to the next key, and the
@@ -1822,7 +1831,7 @@ interface engine {
   record word-note { word: string, kind: note-kind, reading: string, uses: u32, place: option<string> }
   /// What the passes of one chapter of a check gave. `read` is the read of its text, or why it
   /// did not load; `rules` the rules of its text; `order` its order pass, which takes the place
-  /// of `read` when it ran; `timing` its timed run with no frames; `unspoken` a `cue-no-spoken`
+  /// of `read` when it ran; `timing` its timed run; `unspoken` a `cue-no-spoken`
   /// for each of its cues with no spoken words. The engine joins them: `order` (else `read`),
   /// `rules`, the errors of `timing`, `unspoken`, then the warnings of `timing`.
   record chapter-findings {
@@ -1833,7 +1842,7 @@ interface engine {
     unspoken: list<diagnostic>,
   }
   /// One chapter of a check, as its runs give it. `text` is none when it did not load; its open
-  /// moves are counted. `timeline` and `pace` are those of its timed run with no frames, none
+  /// moves are counted. `timeline` and `pace` are those of its timed run, none
   /// when it is not timed.
   record checked-chapter {
     name: string,

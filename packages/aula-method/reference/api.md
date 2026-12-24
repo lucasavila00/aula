@@ -55,7 +55,7 @@ const picture = m.Image(photo, { height: 3 });
 `m.Image(file, { height, width })` is an object of the scene: it moves, scales, rotates and fades like a shape. It is 2 units high by default. It has no stroke.
 
 - PNG, JPEG and WebP: the file. GIF: the first frame. SVG: one picture, not a group of shapes, so `m.Create` does not draw its paths.
-- Maximum 10 MB and 36 million pixels.
+- Maximum 10 MB and 36 million pixels. A file of more than 1 MB is a warning (`picture-heavy`, [The size of a scene](#the-size-of-a-scene)).
 - aula refuses a picture that depends on the viewer: an animated WebP, a JPEG with an EXIF orientation, a CMYK or 12-bit JPEG, an SVG with script, animation, `<foreignObject>`, text, `<image>` or a link to another file. Turn SVG text into paths.
 - A raster picture shown larger than its pixels is soft.
 - A picture that shows more pixels on screen (at 1280×720, with the camera zoom) than `picture-too-large` allows is a warning (`picture-too-large`, [Editorial rules](./kits.md#editorial-rules)). Show it smaller.
@@ -149,6 +149,34 @@ The engine is wasm32. A scene over a limit gets an error at the call, with the f
 | Curves of one object | 100 000 | Fewer points. |
 | Shapes in one frame | 20 000 | Many small marks as one path. |
 | Recording of one chapter | 1 GiB of outlines | Fewer objects or points in the move. Shift, scale and fade store no outline. |
+| Scene of one chapter | 1 MB after gzip | [The size of a scene](#the-size-of-a-scene). |
+
+### The size of a scene
+
+The scene of a chapter is its finished drawing: the shapes, and how they move. A viewer downloads it before the chapter plays. `aula check` measures it after gzip. Picture files do not count: they are files of their own.
+
+| Code | When |
+| --- | --- |
+| `limit-scene` (error) | The scene of a chapter has more than 1 MB (1,000,000 bytes). |
+| `heavy-object` (warning) | The objects that one line shows take more than 250 KB of the scene. |
+| `picture-heavy` (warning) | The file of an `m.Image` has more than 1 MB. |
+
+The first two name the line, and what takes the most bytes:
+
+| Cause | Fix |
+| --- | --- |
+| Code draws the shape again on each frame (`alwaysRedraw`, an updater, an animation in JavaScript): the scene keeps each outline | A move that the engine can describe. The scene then keeps the start and the end |
+| The shapes have very many points | Fewer points |
+| Code moves many objects one by one | One animation of their group |
+
+```ts
+// The scene keeps the outline of the curve 60 times a second:
+s.add(m.alwaysRedraw(() => curveAt(t.getValue())));
+s.play(t.animate.setValue(1));
+
+// The scene keeps two outlines:
+s.play(m.Transform(curve, curveAt(1)));
+```
 
 ## Differences from Manim CE
 

@@ -77,6 +77,7 @@ The rules of the method, their default severity, their options and their values 
 | `notice-overlap` | `warn` | `seenOpacity = 0.2` | — | Content is in the reserved notice band or nearer to it than the camera margin. |
 | `caption-overlap` | `warn` | `seenOpacity = 0.2` | — | A text is in the bottom quarter of the frame, under the captions and the controls of a player. |
 | `picture-too-large` | `warn` | `maxSide = 8192` | — | A picture shows more pixels for a side in the 720p export than the limit. |
+| `picture-heavy` | `warn` | `maxBytes = 1000000` | — | A picture file is larger than the maximum. The viewer downloads it before the chapter starts. |
 | `layout-arrow` | `warn` | `margin = 0.02`, `seenOpacity = 0.2` | — | An arrow shaft crosses a text. |
 | `layout-overlap` | `warn` | `gap = 0.06`, `seenOpacity = 0.2` | — | Two texts are nearer than the gap. |
 | `layout-shape` | `warn` | `seenOpacity = 0.2` | — | A text crosses the edge of a shape. |
@@ -93,6 +94,7 @@ The rules of the method, their default severity, their options and their values 
 | `long-paragraph` | `warn` | `maxWords = 45` | `pt-BR`: `maxWords = 40`; `es-419`: `maxWords = 40` | A paragraph that the narrator counted speaks more than the maximum words with no pause. |
 | `held-picture-speech` | `warn` | `seconds = 14` | — | One picture holds over two or more spoken lines for more than the given seconds of speech. |
 | `fast-chapter` | `warn` | `maxWordsAMinute = 185` | `pt-BR`: `maxWordsAMinute = 165`; `es-419`: `maxWordsAMinute = 165` | A chapter speaks more words a minute than the maximum over its length on the narrator's clock. |
+| `heavy-object` | `warn` | `maxBytes = 250000` | — | The objects that one line shows take more bytes of the scene, after gzip, than the maximum. |
 | `music-same-seed` | `warn` | — | — | Two videos of the series have the same music seed. |
 | `music-same-bed` | `warn` | — | — | Two videos of the series with different seeds get the same music bed. |
 | `file-names` | `warn` | `names = {"**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}":"kebab-case"}` | — | The name of a file does not have the style of its pattern. |

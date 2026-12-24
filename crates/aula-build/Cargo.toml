@@ -14,7 +14,7 @@ aula-render.workspace = true
 aula-site.workspace = true
 cap-std = "4"
 dns-lookup = "4"
-flate2 = "1"
+flate2.workspace = true
 getrandom = "0.4"
 hyper = { version = "1", default-features = false }
 nix = { version = "0.32", default-features = false, features = ["signal"] }

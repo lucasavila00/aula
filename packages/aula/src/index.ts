@@ -146,6 +146,8 @@ export type {
 export type {
   ArrowFact,
   PictureFact,
+  SceneWeight,
+  LineWeight,
   RegionFact,
   RepositoryFacts,
   RepositoryFile,

@@ -1,7 +1,7 @@
 // `check` of a project: what each of its passes gives and the text of each chapter. The order pass
 // needs no narration: each move belongs to its say, so its checks look at the pictures in the
 // order of the moves. The clock times the cues at the same time (`checkTimed`), and the CLI's
-// `check` command then runs the moves on it with `lint: true`, as `timeline` and `preview` do.
+// `check` command then records each chapter on it, as `timeline` and `preview` do.
 // `check`, `timeline` and `preview` time the cues only on the predicted clock (#1362, #1384,
 // `clockPredicted`): the duration predictor of aula-voice alone, whatever the voice of the run.
 

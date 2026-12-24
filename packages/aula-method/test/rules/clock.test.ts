@@ -20,7 +20,7 @@ import {
   AulaThumbnail,
   videoRun,
 } from "@beff/aula";
-import { chapterNarration, narrationScript, type ScriptCue } from "aula-engine";
+import { chapterNarration, type Diagnostic, narrationScript, type ScriptCue } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";
 import { fastChapter, heldPictureSpeech, longParagraph } from "../../src/rules/clock.ts";
@@ -45,12 +45,13 @@ function narrate(cues: readonly ScriptCue[]) {
   return chapterNarration(tested, cues, spoken, 1000);
 }
 
-/** The messages of a draw of a one-chapter video with this timeline on the fake narration, in
- * the repository `language`. */
-async function drawn(
+/** The findings of a run of a one-chapter video with this timeline on the fake narration, in the
+ * repository `language`: with `lint`, it draws no frames. */
+async function run(
   timeline: () => TimelineItem[],
+  lint: boolean,
   language?: NarrationLanguage | null | undefined,
-): Promise<string[]> {
+): Promise<Diagnostic[]> {
   const project = await resolvedVideo(
     AulaVideo({
       thumbnail: () => Promise.resolve({ default: AulaThumbnail(() => m.Circle()) }),
@@ -65,10 +66,14 @@ async function drawn(
   const read = readChapter(project, 1, {});
   if (read.value == null) throw new Error("the chapter did not read");
   const narration = narrate(narrationScript(tested, project, [read.value])[1] ?? []);
-  return renderChapter(project, 1, { voice: "aula/george", narration, lint: true }).diagnostics.map(
-    (d) => `${String(d.code)}: ${d.message}`,
-  );
+  return renderChapter(project, 1, { voice: "aula/george", narration, lint }).diagnostics;
 }
+
+/** The messages of a run with no frames. */
+const drawn = async (
+  timeline: () => TimelineItem[],
+  language?: NarrationLanguage | null | undefined,
+): Promise<string[]> => (await run(timeline, true, language)).map((d) => `${String(d.code)}: ${d.message}`);
 
 /** The findings of a fade of 0.3 s on a say of 6 s; `item` makes its show. */
 const fade = async (item: (move: (s: m.Scene) => void) => TimelineItem) =>
@@ -125,6 +130,7 @@ function timedChapter(
         embeds: [],
       },
     ],
+    scene: undefined,
     pace:
       pace == null
         ? undefined
@@ -225,4 +231,102 @@ test("a picture that holds for more than 14 s of speech over two spoken lines, f
   ]);
   expect(findings(heldPictureSpeech, held(true, 15))).toEqual([]);
   expect(findings(heldPictureSpeech, held(false, 18))).toEqual([]);
+});
+
+/** A number from 0 to 1 that gzip cannot make smaller, the same on each run. */
+const noise = (i: number, t: number): number => (Math.abs(Math.sin(i * 12.9898 + t * 78.233)) * 43758.5453) % 1;
+
+/** A line through `points` places, with the heights of time `t`. */
+const zigzag = (points: number, t: number): m.Mobject =>
+  m
+    .VMobject()
+    .setPointsAsCorners(Array.from({ length: points }, (_, i): m.Point => [(i / points) * 8 - 4, noise(i, t)]));
+
+/** The findings of the size of the scene of a chapter whose move is `move`: 3 s, 180 frames. */
+async function sizes(move: (s: m.Scene) => void): Promise<Diagnostic[]> {
+  const found = await run(
+    () => [
+      paragraph({}, {}),
+      say`A line moves on the left, and then a circle grows beside it on the right of the screen.`,
+      show`the line moves``50%`(move),
+      say`It stays.`,
+    ],
+    false,
+  );
+  return found.filter((d) => d.code === "limit-scene" || d.code === "heavy-object");
+}
+
+/** The line of the call to `here`, in this file. */
+const here = (): number => Number(new Error("here").stack?.split("\n")[2]?.match(/:(\d+):\d+\)?$/)?.[1]);
+
+/** The line of the last play of `play`. */
+let played = 0;
+
+/** Plays `animation`: the line of the finding is the line of this call. */
+const play = (s: m.Scene, animation: Parameters<m.Scene["play"]>[0]): void => {
+  played = here() + 1;
+  s.play(animation);
+};
+
+/** A line that code draws again on each frame. */
+const again = (points: number) => (s: m.Scene) => {
+  const t = m.ValueTracker(0);
+  s.add(m.alwaysRedraw(() => zigzag(points, t.getValue())));
+  play(s, t.animate.setValue(1));
+};
+
+test.each([
+  [
+    "code draws the shape again on each frame",
+    "the scene keeps an outline of 149 curves on 171 frames",
+    "a move that the engine can describe",
+    again(150),
+  ],
+  [
+    "one shape has very many points",
+    "the outlines of 1 object have 29 999 curves",
+    "draw fewer points",
+    (s: m.Scene) => {
+      play(s, m.FadeIn(zigzag(30_000, 0)));
+    },
+  ],
+  [
+    "code moves many objects one by one",
+    "the scene keeps the moves of 500 objects, each one alone",
+    "one animation of their group",
+    (s: m.Scene) => {
+      const t = m.ValueTracker(0);
+      for (let i = 0; i < 500; i++) {
+        s.add(m.Dot().addUpdater((dot) => dot.moveTo([noise(i, t.getValue()), noise(i + 0.5, t.getValue())])));
+      }
+      play(s, t.animate.setValue(1));
+    },
+  ],
+])("a line whose objects are more than 250 KB of the scene: %s", async (_name, cause, fix, move) => {
+  await using _run = await videoRun(await pageEngine());
+  expect(await sizes(move)).toEqual([
+    expect.objectContaining({
+      severity: "warning",
+      code: "heavy-object",
+      message: expect.stringMatching(
+        new RegExp(
+          `^the objects of this line take \\d+ KB of the scene after gzip, and a chapter can have 1 MB: ${cause}$`,
+        ),
+      ),
+      hint: expect.stringContaining(fix),
+      location: expect.objectContaining({ line: played }),
+    }),
+  ]);
+});
+
+test("a scene of more than 1 MB after gzip is an error", async () => {
+  await using _run = await videoRun(await pageEngine());
+  expect((await sizes(again(1000)))[0]).toMatchObject({
+    severity: "error",
+    code: "limit-scene",
+    message: expect.stringMatching(
+      /^the scene of this chapter takes \d \d+ KB after gzip, and the limit is 1 000 KB\. The objects of this line take \d \d+ KB: the scene keeps an outline of 999 curves on 171 frames$/,
+    ),
+    location: { line: played },
+  });
 });

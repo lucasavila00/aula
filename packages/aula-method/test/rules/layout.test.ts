@@ -1,5 +1,7 @@
 // The layout rules of the method (#1392), on the stage of the order pass of `aula check`. They
 // were the layout audit of the engine: the same findings, the same messages.
+import { readFileSync } from "node:fs";
+
 import { expect, test } from "vitest";
 
 import { AulaChapter, AulaThumbnail, AulaVideo, checkChapter, m, paragraph, say, show, videoRun } from "@beff/aula";
@@ -9,6 +11,7 @@ import { rules } from "../../src/rules/index.ts";
 import fixtureChapter from "../fixture/chapter.ts";
 import fixtureTheme from "../fixture/theme.ts";
 import { lazy, resolvedVideo } from "../test-inputs.ts";
+import { fileAsset, type Host, stackFrames } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 
 const theme: m.ThemePart = {
@@ -24,6 +27,7 @@ async function findings(
     picture?: m.ThemePart["picture"] | null | undefined;
     rules?: m.ThemePart["rules"] | null | undefined;
     camera?: "off" | "push-in" | "drift" | "breathe" | null | undefined;
+    host?: Host | null | undefined;
   },
 ): Promise<string[]> {
   const chapter = AulaChapter({
@@ -43,7 +47,7 @@ async function findings(
       chapters: [lazy(chapter)],
     }),
   );
-  return checkChapter(project, 1, {})
+  return checkChapter(project, 1, { host: options.host })
     .diagnostics.filter((d) => d.code !== "slide-empty")
     .map((d) => `${d.severity} ${String(d.code)}: ${d.message}`);
 }
@@ -348,6 +352,29 @@ test("a text over the notice of a card is an overlap that names it", async () =>
   const found = await findings(() => {}, { picture: { notice: "Confidential — do not share", card: over } });
   expect(found.some((f) => f.includes("layout-overlap") && f.includes("Confidential"))).toBe(true);
   expect((await findings(() => {}, { picture: { card: over } })).some((f) => f.includes("layout-overlap"))).toBe(false);
+});
+
+/** A host whose one file is a picture of `size` bytes. */
+async function pictureHost(size: number): Promise<Host> {
+  const tested = await pageEngine();
+  const photo = new Uint8Array(size);
+  photo.set(readFileSync(new URL("../../../../fixtures/image-scene/pictures/photo.png", import.meta.url)));
+  return {
+    frames: (made: Error) => stackFrames(tested, made),
+    name: (file) => file,
+    exists: () => true,
+    media: () => ({ size, read: () => photo }),
+  };
+}
+
+const picture = () => [m.Image(fileAsset("photo.png"))];
+
+test("a picture file of more than 1 MB is a warning", async () => {
+  await using _run = await videoRun(await pageEngine());
+  expect(await shown(picture, { host: await pictureHost(1_000_000) })).toEqual([]);
+  expect(await shown(picture, { host: await pictureHost(1_300_000) })).toEqual([
+    'warning picture-heavy: heavy picture: "photo.png" has 1.3 MB, and the viewer downloads it before the chapter starts',
+  ]);
 });
 
 test("a video whose theme has no rule has no finding of the layout", async () => {
