@@ -65,10 +65,26 @@ capabilities.appearance.subscribe(() => {
   if (frame != null) sendMode(frame, capabilities.appearance.mode());
 });
 
-// The frame URL of a Video page holds a single-use grant: back or forward to one asks the server
-// for the page again, with a new grant.
-router.on("navigate", (event) => {
-  if (event.detail.type === "history" && event.detail.page.component === "Video") router.reload();
+/** Whether the history has the data of a Video page at its step now. Its frame URL holds a single-use grant,
+ * and the place of a link: a player that loads from it is the wrong one, and it loads again. */
+const oldVideo = (): boolean => {
+  const state: unknown = window.history.state;
+  return Reflect.get(Object(Reflect.get(Object(state), "page")), "component") === "Video";
+};
+// A document that loads shows its own data, not that of the history.
+if (oldVideo()) window.history.replaceState(null, "");
+// Back or forward to a Video page is a visit to it, before Inertia shows the old data.
+window.addEventListener("popstate", (event) => {
+  if (!oldVideo()) return;
+  event.stopImmediatePropagation();
+  router.visit(window.location.href, { replace: true });
+});
+// The place where a link starts a video (`?at=`) is only for the player, and its frame has it now: the address
+// bar loses it with no request (ADR 48).
+router.on("navigate", ({ detail: { page } }) => {
+  const { pathname, search } = new URL(page.url, window.location.href);
+  if (page.component === "Video" && search !== "")
+    router.replace({ url: pathname, preserveState: true, preserveScroll: true });
 });
 
 void createInertiaApp({

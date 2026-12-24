@@ -296,10 +296,12 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     assert_eq!(install.get(&format!("{page}?{grant}"), &[]).await.0, StatusCode::FORBIDDEN);
 
     // A grant works one time, and gives the cookie of the site.
-    let grant = frame_url(&install.server, BROWSER, site, "one/").await.unwrap();
+    // The page of the video gave the frame the sentence where it starts.
+    let grant =
+        frame_url(&install.server, BROWSER, site, "one/").await.unwrap() + "&chapter=3&sentence=2";
     let (status, headers, _) = install.get(&grant, &[]).await;
     assert_eq!(status, StatusCode::FOUND);
-    assert_eq!(headers[header::LOCATION], format!("/s/{site}/one/").as_str());
+    assert_eq!(headers[header::LOCATION], format!("/s/{site}/one/?chapter=3&sentence=2").as_str());
     let set = headers[header::SET_COOKIE].to_str().unwrap();
     assert!(set.contains(&format!("; Path=/s/{site}/; ")) && set.contains("HttpOnly"), "{set}");
     let cookie = [("cookie", set.split_once(';').unwrap().0)];

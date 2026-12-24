@@ -19,6 +19,7 @@ use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use hmac::{Hmac, Mac as _};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
+use url::form_urlencoded;
 
 use crate::answer::{Failure, found};
 use crate::media::{OPEN, put};
@@ -142,7 +143,13 @@ async fn access(server: &Arc<Server>, sign_in: Option<i64>) -> Result<Access, Fa
 
 /// The answer to a grant: the cookie, and the same URL with no grant.
 fn cookie_of(server: &Server, uri: &Uri, sign_in: i64, site: &str) -> Result<Response, Failure> {
-    let mut answer = found(uri.path())?;
+    let query = form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes());
+    let query = form_urlencoded::Serializer::new(String::new())
+        .extend_pairs(query.filter(|(name, _)| name != GRANT))
+        .finish();
+    let path = uri.path();
+    let url = if query.is_empty() { path.to_owned() } else { format!("{path}?{query}") };
+    let mut answer = found(&url)?;
     // The page of the app, which is isolated, has this answer in its frame.
     put(&mut answer, [OPEN[1].clone()]);
     let claims = Claims { kind: Kind::MediaSession, site: site.to_owned(), sign_in, exp: None };

@@ -89,7 +89,6 @@
             "id": "one-place",
             "heading": "One place for the team's videos",
             "state": "new",
-            "seconds": 3.1166666666666667,
             "narration": true,
             "picture": true,
             "paragraphs": [
@@ -134,7 +133,6 @@
             "id": "from-request-to-link",
             "heading": "From a request to a published link",
             "state": "new",
-            "seconds": 3.0833333333333335,
             "narration": true,
             "picture": true,
             "paragraphs": [
