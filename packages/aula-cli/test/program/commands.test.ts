@@ -154,6 +154,7 @@ test("build writes the site, its metadata and the thumbnails", { tags: ["program
       "site/two-columns/code/chunk-<hash>.js",
       "site/two-columns/code/chunk.js-<hash>.map",
       "site/two-columns/index.html",
+      "site/two-columns/script-<hash>.json",
       "site/two-columns/slides/index.html",
       "thumbnails/two-columns.png",
     ]
