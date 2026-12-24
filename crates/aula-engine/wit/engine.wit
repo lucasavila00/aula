@@ -1947,8 +1947,7 @@ interface engine {
   /// heading, fingerprint and items.
   check-snapshot: func(aula: string, videos: list<snapshot-video>) -> string;
   /// `aula diff`: the JSON text of what changed from the snapshot `base` (when given) to the
-  /// snapshot `head`: each video and chapter, matched by id, with its state, the head of a video,
-  /// whether a changed video is whole, and the line diff of the items of each changed chapter.
+  /// snapshot `head`: the `SnapshotDiff` of crates/aula-site.
   /// An error is a malformed snapshot (`wrong-argument`).
   diff-snapshots: func(base: option<string>, head: string) -> result<string, diagnostic>;
   /// The lines of a step of a check, on stdout (`out`) and on stderr (`err`).

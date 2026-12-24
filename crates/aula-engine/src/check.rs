@@ -1848,17 +1848,21 @@ fn head_fingerprint(v: &SnapshotVideo) -> String {
     digest_hex(&hash.finalize())
 }
 
+/// The kind of an item, as the JSON gives it.
+fn item_kind(kind: ItemKind) -> contract::ItemKind {
+    match kind {
+        ItemKind::Paragraph => contract::ItemKind::Paragraph,
+        ItemKind::Say => contract::ItemKind::Say,
+        ItemKind::Show => contract::ItemKind::Show,
+        ItemKind::Open => contract::ItemKind::Open,
+        ItemKind::Embed => contract::ItemKind::Embed,
+    }
+}
+
 /// One item of a snapshot. It has no source line, no finding and no note.
 fn snapshot_item(item: &CheckedItem) -> contract::SnapshotItem {
-    let kind = match item.kind {
-        ItemKind::Paragraph => "paragraph",
-        ItemKind::Say => "say",
-        ItemKind::Show => "show",
-        ItemKind::Open => "open",
-        ItemKind::Embed => "embed",
-    };
     contract::SnapshotItem {
-        kind: kind.to_string(),
+        kind: item_kind(item.kind),
         seconds: item.seconds,
         text: item.text.clone(),
         timing: item.timing.clone().filter(|timing| !timing.is_empty()),
@@ -1894,12 +1898,24 @@ fn snapshot_video(v: &SnapshotVideo) -> contract::SnapshotVideo {
     }
 }
 
+/// `aula diff`: the JSON of what changed from the snapshot `base` (when given) to `head`.
+pub(crate) fn diff_snapshots(base: Option<&str>, head: &str) -> Result<String, d::Diagnostic> {
+    use aula_site::snapshot::{diff_snapshots, parse_snapshot};
+    let base = base.map(|text| parse_snapshot(text, "base")).transpose()?;
+    let diff = diff_snapshots(base.as_ref(), &parse_snapshot(head, "head")?);
+    Ok(json_text(&diff))
+}
+
+/// `value` as JSON, with a last newline.
+fn json_text(value: &impl serde::Serialize) -> String {
+    let text = serde_json::to_string_pretty(value).expect("the value is JSON");
+    format!("{text}\n")
+}
+
 /// `aula check --snapshot`: the JSON of `videos`, made by aula version `aula`.
 pub(crate) fn snapshot(aula: &str, videos: &[SnapshotVideo]) -> String {
     let videos = videos.iter().map(snapshot_video).collect();
-    let snapshot = contract::Snapshot { aula: aula.to_string(), videos };
-    let text = serde_json::to_string_pretty(&snapshot).expect("a snapshot is JSON");
-    format!("{text}\n")
+    json_text(&contract::Snapshot { aula: aula.to_string(), videos })
 }
 
 #[cfg(test)]

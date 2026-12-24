@@ -373,8 +373,8 @@ pub struct SnapshotChapter {
 /// An item of a chapter of a snapshot.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct SnapshotItem {
-    /// What it is: `paragraph`, `say`, `show`, `open` or `embed`.
-    pub kind: String,
+    /// What it is.
+    pub kind: ItemKind,
     /// Its time in the chapter, in seconds. `null`: the time is not known.
     #[ts(optional = nullable)]
     pub seconds: Option<f64>,
@@ -384,6 +384,57 @@ pub struct SnapshotItem {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub timing: Option<String>,
+}
+
+/// What an item of a chapter is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum ItemKind {
+    /// The start of a paragraph.
+    Paragraph,
+    /// A `say`.
+    Say,
+    /// A move with its function.
+    Show,
+    /// An open move: a `show` with no function.
+    Open,
+    /// An `embed`: a prepared clip between says.
+    Embed,
+}
+
+/// What a change does to a video, a chapter or a paragraph.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum ChangeState {
+    /// It is the same in the two snapshots.
+    Same,
+    /// It is in the two snapshots, and it is not the same.
+    Changed,
+    /// It is only in the new snapshot.
+    New,
+    /// It is only in the old snapshot.
+    Removed,
+}
+
+/// One span of a paragraph: the same words, or the words that one side has.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct ChangeSpan {
+    /// The words, with their spaces.
+    pub text: String,
+    /// The side that has the words. `null`: the two sides have them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub change: Option<SpanChange>,
+}
+
+/// The side that has the words of a span.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum SpanChange {
+    /// Only the new side has them.
+    Added,
+    /// Only the old side has them.
+    Removed,
 }
 
 /// The initial narrator of a video, and the voices whose speech the host prepared.
