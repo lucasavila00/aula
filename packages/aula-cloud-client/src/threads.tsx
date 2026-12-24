@@ -217,7 +217,7 @@ export function Threads({
           label="New thread"
           action="Start thread"
           pending={start.pending}
-          onSend={(text, sent) => void start.submit({ address, branch, text }, { ...STAY, ...sent })}
+          onSend={(text, sent) => void start.submit({ address, branch, text, back: null }, { ...STAY, ...sent })}
         />
       )}
     </section>

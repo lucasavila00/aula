@@ -238,7 +238,7 @@ async fn built(
     Ok(Err(why.to_owned()))
 }
 
-/// Writes a comment on a sentence of a version.
+/// Writes a comment on a sentence of a version. The page `back` shows that the text is missing.
 pub async fn write_comment(
     app: WebApp,
     request: Request,
@@ -250,7 +250,7 @@ pub async fn write_comment(
     let back = page_of(&app, &back)?;
     let text = text.trim();
     if text.is_empty() {
-        return Err(bad("a comment needs a text"));
+        return Ok(page_again(back, &json!({ "text": "Write the comment." })));
     }
     let versions = project.versions()?;
     let commit = CommitId::parse(&commit).filter(|commit| version_at(&versions, commit).is_some());
@@ -288,8 +288,9 @@ pub async fn start_thread(
     request: Request,
     body: StartThread,
 ) -> Result<Reply, Reply> {
-    let StartThread { address, branch, text } = body;
-    write_in_thread(&app, &request, &address, branch, Write::Start, &text).await
+    let StartThread { address, branch, text, back } = body;
+    let back = back.map(|back| page_of(&app, &back)).transpose()?;
+    write_in_thread(&app, &request, &address, branch, Write::Start, &text, back).await
 }
 
 /// Writes in a thread of a draft: an answer, or why it closes or opens again.
@@ -304,10 +305,10 @@ pub async fn write_message(
         Some(ThreadChange::Close) => Write::Close(&thread),
         Some(ThreadChange::Open) => Write::Reopen(&thread),
     };
-    write_in_thread(&app, &request, &address, branch, write, &text).await
+    write_in_thread(&app, &request, &address, branch, write, &text, None).await
 }
 
-/// Writes a message on a draft. The page of the draft shows why it cannot.
+/// Writes a message on a draft. The page `back`, or else the page of the draft, shows why it cannot.
 async fn write_in_thread(
     app: &WebApp,
     request: &Request,
@@ -315,13 +316,17 @@ async fn write_in_thread(
     branch: String,
     write: Write<'_>,
     text: &str,
+    back: Option<String>,
 ) -> Result<Reply, Reply> {
     let view = View::of(app, request).await?;
     let project = project_of_draft(&view, address, &branch).await?;
-    let page = draft_href(&project.address, &branch);
+    let of_video = back.is_some();
+    let page = back.unwrap_or_else(|| draft_href(&project.address, &branch));
     match app.server.write_message(address, &branch, write, text, Actor::web(view.user())).await? {
         Ok(_) => Ok(redirect(page)),
         Err(Refused::Text(why)) => Ok(page_again(page, &json!({ "text": why }))),
+        // The dialog on the page of a video shows each refusal.
+        Err(Refused::Rule(why)) if of_video => Ok(page_again(page, &json!({ "text": why }))),
         Err(Refused::Rule(why)) => {
             refused(&view, &project, branch, format!("Message refused: {why}")).await
         }

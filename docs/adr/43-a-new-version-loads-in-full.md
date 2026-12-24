@@ -6,7 +6,7 @@ A site can get a new version while a person has a page of it open. The name of e
 
 ### The player sends events
 
-The code of the player sends two events. It does not know what a version, a full load or a host is.
+For a new version, the code of the player sends two events. (The comment button has its own message: [ADR 53](53-the-player-plays-the-web-app-does-the-rest.md).) It does not know what a version, a full load or a host is.
 
 | Event          | When                                                                           | Data                                         |
 | -------------- | ------------------------------------------------------------------------------ | -------------------------------------------- |

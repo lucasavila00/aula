@@ -17,6 +17,7 @@ import type { Crash } from "aula-ui/crash";
 import type { AssetStore } from "./asset-cache.ts";
 import type { PageHost } from "./host-data.ts";
 import type { PageVoice } from "./narrator/serve.ts";
+import type { WebApp } from "./frame-host.ts";
 import type { PageModeSource } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 import type { SettingStore } from "./settings.ts";
@@ -158,6 +159,9 @@ interface PageLike {
   /** The handler of the events of the player (src/player-events.ts), from the host of the page: null
    * when the host has none. */
   events: PlayerEventHandler | null | undefined;
+  /** The web app of aula-cloud around the full player (src/frame-host.ts). Null on every other page: the
+   * player then has no comment button. */
+  webApp: WebApp | null | undefined;
   /** Where the mode of the page comes from (src/page-mode.ts). */
   mode: PageModeSource;
   /** Asks the server if it has the file at `url`, not the caches of the browser. */
