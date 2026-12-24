@@ -8,7 +8,7 @@ Each Playwright project is a group of tests in one browser: `<group>-<browser>`,
 
 `groups.ts` lists the groups: their spec files, their browsers and the workspace packages that each group tests. Firefox and WebKit run only the files where the browser engine changes the result (`BROWSERS_OF`); every other file runs only in Chromium.
 
-On a pull request, CI runs only the groups that the change can affect (`packages/dev-scripts/ci-jobs.ts`): a group runs when a change reaches one of its packages, or a package that they use. On main, all the groups run, in 2 jobs (`WEB_SHARDS`): one also has Firefox, and the other one WebKit. A job with no selected group does not run. The group `cloud` and two more groups of Chromium run in the job `cloud` (`CLOUD_JOB`), which builds the Docker image of the server.
+On a pull request, CI runs only the groups that the change can affect (`packages/dev-scripts/ci-jobs.ts`): a group runs when a change reaches one of its packages, or a package that they use. On main, all the groups run, in 2 jobs (`WEB_SHARDS`): one also has Firefox, and the other one WebKit. A job with no selected group does not run. The group `cloud` runs in the job `cloud`, which builds the Docker image of the server.
 
 The tests build their sites with `target/aula`: run `pnpm build:aula` first.
 

@@ -120,16 +120,11 @@ export function groupsOfFile(file: string): readonly string[] {
   return own.length > 0 ? own : GROUPS.map((group) => group.name);
 }
 
-/** The groups that run in the job `cloud` of CI, which builds the image of the server for the group `cloud`. That
- * group runs one test at a time and leaves cores idle, so the others, which need no image, run next to it. When the
- * group `cloud` does not run, there is no job `cloud`, and the others run in a job of WEB_SHARDS. */
-export const CLOUD_JOB: readonly string[] = ["cloud", "cloud-app", "base"];
-
-/** The other CI jobs of the web tests: 2 jobs of about the same time, each with the groups that it runs in each
- * browser. */
+/** The CI jobs of the web tests: 2 jobs of about the same time, each with the groups that it runs in each
+ * browser. The group `cloud` is in none: the job `cloud` of CI builds the image of the server and runs it. */
 export const WEB_SHARDS: readonly Readonly<Partial<Record<Browser, readonly string[]>>>[] = [
-  { chromium: ["player", "pages"], firefox: ["player", "pages", "site", "offline"] },
-  { chromium: ["site", "base", "offline", "cloud-app"], webkit: ["player", "pages", "site", "offline"] },
+  { chromium: ["player", "pages", "base"], firefox: ["player", "pages", "site", "offline"] },
+  { chromium: ["site", "offline", "cloud-app"], webkit: ["player", "pages", "site", "offline"] },
 ];
 
 /** The groups of the `--project=<group>-<browser>` options in `args`, or null for all groups
