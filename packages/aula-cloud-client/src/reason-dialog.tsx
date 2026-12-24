@@ -13,25 +13,25 @@ export interface Sent {
 /** The options of a post from the page of a video. It reads only the comments again: a new `frame` starts the
  * video again. */
 export const ONLY_COMMENTS = { only: ["comments"], preserveScroll: true, preserveState: true };
+/** The options of a post about a thread of a draft, from the page of the draft or of its video. */
+export const ONLY_THREADS = { ...ONLY_COMMENTS, only: ["threads"] };
 
 export function ReasonDialog({
   title,
   description,
   label,
-  start,
   action,
   pending,
   open,
   onOpenChange,
   onSend,
+  finalFocus,
   children,
 }: {
   readonly title: string;
   readonly description?: string | null | undefined;
   /** The label above the text box. */
   readonly label: string;
-  /** The text that the box opens with. */
-  readonly start?: string | null | undefined;
   /** The text of the button. */
   readonly action: string;
   readonly pending: boolean;
@@ -39,6 +39,8 @@ export function ReasonDialog({
   readonly onOpenChange: (open: boolean) => void;
   /** Posts the text. The two functions of `sent` are options of the post. */
   readonly onSend: (text: string, sent: Sent) => void;
+  /** What gets the focus after the dialog. The default is the element that had it before. */
+  readonly finalFocus?: (() => HTMLElement | null | undefined) | null | undefined;
   /** What the text is about. */
   readonly children?: ReactNode | null | undefined;
 }) {
@@ -63,7 +65,7 @@ export function ReasonDialog({
   };
   return (
     <LayerDialog open={open} onOpenChange={show} dismissDisabled={pending}>
-      <LayerDialog.Content size="sm" initialFocus={field}>
+      <LayerDialog.Content size="sm" initialFocus={field} finalFocus={() => finalFocus?.() ?? true}>
         <LayerDialog.Title>{title}</LayerDialog.Title>
         {description != null && <LayerDialog.Description>{description}</LayerDialog.Description>}
         <LayerDialog.Body>
@@ -73,14 +75,9 @@ export function ReasonDialog({
               <InputArea
                 ref={field}
                 name="text"
-                defaultValue={start ?? ""}
-                // The caret starts after the text of the box.
-                onFocus={({ currentTarget: box }) => {
-                  if (box.value === start) box.setSelectionRange(start.length, start.length);
-                }}
                 label={label}
                 required
-                rows={start == null ? 3 : 6}
+                rows={3}
                 readOnly={pending}
                 onChange={() => setError(null)}
                 className="w-full"

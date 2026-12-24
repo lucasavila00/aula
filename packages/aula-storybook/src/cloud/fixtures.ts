@@ -1578,6 +1578,7 @@ export const videoTypical: VideoProps = {
   frame: "about:blank",
   playlist: { title: "Getting started", href: playlistHref("demo-videos", "start"), position: 1, count: 2 },
   comments: [],
+  threads: [],
 };
 /** The video of a project of one video: it has no playlist. */
 export const videoAlone: VideoProps = { ...videoTypical, playlist: null };
@@ -1608,6 +1609,7 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
     count: 1,
   },
   comments: [],
+  threads: [],
 });
 export const videoOfOpenDraft: VideoProps = videoOfDraft("open");
 export const videoOfPublishedDraft: VideoProps = videoOfDraft("published");
@@ -1621,6 +1623,7 @@ export const videoLongNames: VideoProps = {
   frame: "about:blank",
   playlist: { title: LONG_PLAYLIST, href: playlistHref(longAddress, "catalog"), position: 12, count: 24 },
   comments: [],
+  threads: [],
 };
 
 // The page of a playlist.

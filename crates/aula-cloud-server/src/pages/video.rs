@@ -53,6 +53,10 @@ pub async fn video(
     let spoken = snapshot.videos.iter().find(|one| one.id == video).ok_or_else(no_video)?;
     let bar = bar_of(&view, &project, &build, commit.as_ref());
     let draft = bar.draft.as_ref().map(|_| build.branch.clone());
+    let threads = match &draft {
+        Some(branch) => app.server.threads(&project.id, branch).await?,
+        None => Vec::new(),
+    };
     Ok(VideoProps {
         address: address.to_string(),
         commit: build.commit.clone(),
@@ -65,6 +69,7 @@ pub async fn video(
             .server
             .comments_of_video(&project.id, video, &snapshot, draft.as_deref())
             .await?,
+        threads,
         draft,
         bar,
     })

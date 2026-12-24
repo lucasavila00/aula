@@ -239,9 +239,8 @@ pub struct StartThread {
     pub address: String,
     pub branch: String,
     pub text: String,
-    /// The page of a video that starts the thread: the answer and each refusal go there. Null: the page of
-    /// the draft.
-    pub back: Option<String>,
+    /// The page to show again, with each refusal: that of the draft or that of a video of the draft.
+    pub back: String,
 }
 
 /// Writes a message in a thread of a draft.
@@ -254,6 +253,8 @@ pub struct WriteMessage {
     pub text: String,
     /// What the message does to the thread. Null: it is an answer.
     pub does: Option<ThreadChange>,
+    /// The page to show again, as in `StartThread`.
+    pub back: String,
 }
 
 /// Shows the newest commits of a branch: those that the page shows, and the next ones. It changes
@@ -1216,6 +1217,8 @@ data! {
         /// The open comments of the video, in the order of the video. Those whose sentence is not in this
         /// version are first.
         pub comments: Vec<VideoComment>,
+        /// The threads of the draft of the page, the oldest first. None without a draft.
+        pub threads: Vec<Thread>,
     }
     /// The playlist of a video.
     pub struct VideoPlaylist {
