@@ -2601,6 +2601,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await press(player.getByRole("button", { name: "Comment", exact: true }), player);
     const dialog = page.getByRole("dialog", { name: "New comment" });
     await expect(dialog).toContainText("“So the gap between them is the equity.”");
+    // The dialog shows some milliseconds before it takes the focus: a key goes to the player until then.
+    await expect(dialog.getByRole("textbox", { name: "Comment" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     // The person seeks, plays and pauses, and changes a setting: the player and the URL stay.
@@ -2714,6 +2716,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(controls).toHaveAttribute("data-playback", "paused");
     await press(player.getByRole("button", { name: "Comment", exact: true }), player);
     await expect(written).toContainText("“So the gap between them is the equity.”");
+    await expect(text).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(written).toHaveCount(0);
     await comments.getByRole("button", { name: "Close", exact: true }).click();
