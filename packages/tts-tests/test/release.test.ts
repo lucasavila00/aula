@@ -254,17 +254,25 @@ test(
         executionProviders: ["wasm"],
         graphOptimizationLevel: "disabled",
       });
+      // The output of ONNX Runtime for each call: the reference of both builds.
+      const references = [];
+      for (const ids of calls) {
+        references.push(
+          await session.run({
+            input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
+            voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]),
+            // The engine always speaks at speed 1 (issue #527).
+            speed: new ort.Tensor("float32", Float32Array.of(1), [1]),
+          }),
+        );
+      }
+      await session.release();
       for (const parity of [true, false]) {
         model.setParity(parity);
         for (const [index, ids] of calls.entries()) {
           const ours = model.speak(Uint32Array.from(ids), options({}));
           if (!parity) optimized[index] = ours;
-          const out = await session.run({
-            input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, ids.length]),
-            voice: new ort.Tensor("int64", BigInt64Array.of(0n), [1]),
-            // The engine always speaks at speed 1 (issue #527).
-            speed: new ort.Tensor("float32", Float32Array.of(1), [1]),
-          });
+          const out = references[index] ?? {};
           const audio = out["audio"]?.data;
           const durations = out["durations"]?.data;
           const spectrum = out[ONNX_SPECTRUM]?.data;
@@ -292,7 +300,6 @@ test(
           );
         }
       }
-      await session.release();
 
       // The hosted file against the float32 file: the same durations and word times, and audio
       // within `GATES`.

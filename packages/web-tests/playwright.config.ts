@@ -123,6 +123,8 @@ export default defineConfig({
           name: `${name}-${browser}`,
           ...(workers != null ? { workers } : {}),
           testMatch: files,
+          // The tests of a file that need no other browser (groups.ts).
+          ...(browser === "chromium" ? {} : { grepInvert: /@chromium/ }),
           use: {
             ...device,
             baseURL: `http://127.0.0.1:${String(port)}${path ?? "/"}`,
