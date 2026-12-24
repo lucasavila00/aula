@@ -214,9 +214,10 @@ test("the article, the slides and the player of a video open with no G2P, and th
   page.context().on("request", (request) => {
     requests.push(new URL(request.url()).pathname);
   });
+  // The words that the page of the player asks for. The slides ask for speech too, until the browser leaves them.
   const said: string[] = [];
-  await page.exposeFunction("narrate", (words: string[]) => {
-    said.push(...words);
+  await page.exposeBinding("narrate", ({ frame }, words: string[]) => {
+    if (new URL(frame.url()).pathname === "/video-lexicon/") said.push(...words);
     return { samples: 7200 * words.length, words: words.map((_, i) => 7200 * i) };
   });
   await page.addInitScript(controlledNarrator);
@@ -228,7 +229,6 @@ test("the article, the slides and the player of a video open with no G2P, and th
   await expect(page.locator(".slides")).toHaveAttribute("data-settled", (await last.getAttribute("data-slide")) ?? "", {
     timeout: 30_000,
   });
-  said.length = 0;
   await page.goto("video-lexicon/");
   await expect(page.locator("main")).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(page.getByRole("alert")).toBeHidden();
