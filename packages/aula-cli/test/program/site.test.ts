@@ -205,7 +205,7 @@ test(
     exit 1
 
     one: 0 errors, 0 warnings, 0 open moves, 0 notes
-    error[site-bundle]: the site list in the output folder does not list its files: an older aula wrote it
+    error[site-bundle]: the site list in the output folder does not list its files
     fix: remove the output folder, then run \`aula build\` again
     exit 1"
   `);
