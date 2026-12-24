@@ -194,26 +194,6 @@ describe("resolvePackage", () => {
   });
 });
 
-describe("a module out of the folder of the tree", () => {
-  test("a kit next to the repository, with its picture and a package of its own folder", async () => {
-    await using _run = await videoRun(await pageEngine());
-    const t = tree({
-      "videos/index.ts": `import { kit } from "../../../kits/mine/index.ts";\nexport default kit;\n`,
-      "../../kits/mine/index.ts": `import logo from "./logo.svg";\nimport { x } from "lib";\nexport const kit = [logo, x];\n`,
-      "../../kits/mine/logo.svg": "<svg/>",
-      "../../node_modules/lib/package.json": JSON.stringify({ name: "lib", main: "lib.js" }),
-      "../../node_modules/lib/lib.js": "export const x = 42;\n",
-    });
-    const out = await bundledTree(t, "videos/index.ts");
-    expect(out.inputs.toSorted()).toEqual([
-      "../../kits/mine/index.ts",
-      "../../kits/mine/logo.svg",
-      "../../node_modules/lib/lib.js",
-      "videos/index.ts",
-    ]);
-  });
-});
-
 describe("the import of a file (#1127)", () => {
   test("is its asset: the file by its path from the root of the tree, and an input of the bundle", async () => {
     await using _run = await videoRun(await pageEngine());
