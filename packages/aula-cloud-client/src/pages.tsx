@@ -29,7 +29,7 @@ import {
   Tabs,
   Text,
 } from "@cloudflare/kumo";
-import { MODE_FRAME } from "aula-engine/contract";
+import { MODE_FRAME, type Sentence } from "aula-engine/contract";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
 import { usePage, usePoll } from "@inertiajs/react";
 import type { Link as LinkOf } from "aula-inertia";
@@ -96,7 +96,7 @@ import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
-import { onCommentButton, PLAYER_FRAME, type Press, sendMode } from "./player-messages.ts";
+import { onCommentButton, PLAYER_FRAME, sendMode } from "./player-messages.ts";
 import { PLAYLIST_STRINGS, PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { Threads } from "./threads.tsx";
@@ -543,8 +543,8 @@ function VideoFrame({
   title: string;
   src: string;
   full?: boolean | null | undefined;
-  /** Called with each press of the comment button of the player. */
-  onComment?: ((press: Press) => void) | null | undefined;
+  /** Called with the sentence of each press of the comment button of the player. */
+  onComment?: ((at: Sentence) => void) | null | undefined;
 }) {
   const { subscribe, mode } = capabilities.appearance;
   return (
@@ -1931,8 +1931,6 @@ export function Video({
   const [writing, setWriting] = useState(false);
   /** The index of the sentence of the last press, or the one that the person selected in the dialog. */
   const [at, setAt] = useState(0);
-  /** The position of the last press in seconds. */
-  const [second, setSecond] = useState(0);
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
       <div className="flex h-[calc(100dvh-4rem)] flex-col">
@@ -1953,12 +1951,11 @@ export function Video({
             title={title}
             src={frame}
             full
-            onComment={({ second: position, at: { chapter, number } }) => {
+            onComment={({ chapter, number }) => {
               // The frame can send a false sentence.
               const index = sentences.findIndex((one) => one.chapterNumber === chapter && one.number === number);
               if (index < 0) return;
               setAt(index);
-              setSecond(position);
               setWriting(true);
             }}
           />
@@ -1981,7 +1978,7 @@ export function Video({
           capabilities={capabilities}
           address={address}
           branch={draft}
-          place={`Video "${title}", ${clockOf(second)}: "${sentences[at]?.text ?? ""}"`}
+          place={`Video "${title}", ${clockOf(sentences[at]?.seconds)}: "${sentences[at]?.text ?? ""}"`}
           open={writing}
           onOpenChange={setWriting}
         />

@@ -39,7 +39,7 @@ export function CardFrame({
       cardView(card, {
         open: () => undefined,
         listen: (_, heard) => {
-          heard({ contract: 2, type: "aula-comment", second: 62.4, at: { chapter: 1, number: 1 } });
+          heard({ contract: 2, type: "aula-comment", at: { chapter: 1, number: 1 } });
         },
         say: async () => false,
         tell: () => undefined,

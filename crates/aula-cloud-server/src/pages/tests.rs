@@ -1144,8 +1144,8 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
     }
     assert_eq!(comments().await, json!([]));
 
-    // By the time, and by the words.
-    let said = write(json!({ "seconds": 7.5 })).await;
+    // By the time, and by the words. A card shows 7.5 s as 0:07.
+    let said = write(json!({ "seconds": 7 })).await;
     let by_time = comments().await[0].clone();
     let mistake = by_time["id"].as_str().unwrap().to_owned();
     assert_eq!(said, format!("Wrote the comment {mistake} on the sentence at 7.5 s: {AGAIN:?}"));
