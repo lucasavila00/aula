@@ -16,6 +16,7 @@ import type { UiStrings } from "./ui-catalog/index.ts";
 
 import type { ShownDiagnostic } from "./build/protocol.ts";
 import type { Transcribed } from "./player.ts";
+import type { Router } from "./route.ts";
 import type { Slides } from "./slides.ts";
 import type { Stills } from "./stills.ts";
 import type { UiEvent, UiState } from "./ui/state.ts";
@@ -92,3 +93,15 @@ export interface Shell {
   /** The voice that speaks the video, in the Info dialog (null before its first build). */
   build: { voice: Readable<string | null | undefined> };
 }
+
+/** The React part of the page, when its code is there and it shows. */
+export interface ReactPart {
+  /** The URL of the page: a move of the viewer changes it. */
+  router: Router;
+  /** React shows the state that the island wrote, now: the elements of that state are in the DOM. */
+  commit(): void;
+}
+
+/** Loads the code of the React part and shows it, with the props `shell`. A video page calls it after its first
+ * picture, or when the viewer opens a menu or a dialog; each other page at once (app.ts). */
+export type LoadReact = (shell: Shell) => Promise<ReactPart>;

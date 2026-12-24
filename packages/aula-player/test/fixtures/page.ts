@@ -14,11 +14,12 @@ import { uiStrings } from "../../src/ui-catalog/index.ts";
 import { markup } from "../../src/markup.ts";
 import { browserMode } from "../../src/page-mode.ts";
 import { getSideMemoized } from "../../src/page-views.ts";
-import { mountPages } from "../../src/pages/mount.tsx";
+import { commit } from "../../src/pages/mount.tsx";
+import { mountPages } from "../../src/pages/site.tsx";
 import type { Player } from "../../src/player.ts";
 import { appRouter, type ScrollPlatform, type SiteRouter, siteRouter } from "../../src/pages/router.tsx";
 import type { SettingStore } from "../../src/settings.ts";
-import type { Shell } from "../../src/shell.ts";
+import type { ReactPart, Shell } from "../../src/shell.ts";
 import type { Outside } from "../../src/ui/edge.ts";
 import type { ToSlide } from "../../src/render/protocol.ts";
 import { getSlidesMemoized, type Slides } from "../../src/slides.ts";
@@ -244,7 +245,8 @@ export async function openPage(
   document.addEventListener("keydown", (event) => {
     slides.key(event);
   });
-  const root = flushSync(() => mountPages(document, router));
+  const root = mountPages(document, router);
+  page.mounted({ router: app, commit });
   return {
     page,
     shell,
@@ -256,6 +258,12 @@ export async function openPage(
     releaseSlides: bag.releaseSlides,
   };
 }
+
+/** The React part of a page of a test that stays at one video: the test renders it. */
+export const REACT: ReactPart = {
+  router: { current: () => ({ video: "intro", view: "video" }), push: () => undefined, changed: () => undefined },
+  commit,
+};
 
 /** Runs `change` (a call of the island, or an event of the viewer), and shows its result in the
  * React part at once. */

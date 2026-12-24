@@ -1,11 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 
 import { expect } from "@playwright/test";
 import type { VideoTimes } from "aula-engine/contract";
 
 import { press, twiceSpeed } from "../controls.ts";
-import { PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
+import { FIRST_LOAD, FULL_PLAYER, playerChunk, PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
 import { partOf, plainHeaders, sendFile, siteServer } from "../site-server.ts";
 import { PREBUILT_SITE } from "../sites.ts";
 import { test } from "../test.ts";
@@ -21,10 +22,9 @@ test.use({ serviceWorkers: "allow" });
  * itself has the empty name. */
 const DOWNLOADED: readonly string[] = [
   ...PREBUILT_PLAYER,
+  ...FULL_PLAYER,
   "",
-  "aula-npm/assets/CSPContext-iv67i0qqhihg8mur.js",
   "aula-npm/assets/dialogs.js",
-  "aula-npm/assets/index.js",
   "site.json",
 ];
 
@@ -116,4 +116,61 @@ test("the page plays the saved scenes and sounds of the site, with no engine, no
   const [saved, site] = [true, false].map((mixed) => asked.filter((path) => path.startsWith("aula-mix/") === mixed));
   expect(new Set(saved)).toEqual(new Set([name, ...scenes, ...sounds].map((file) => `aula-mix/${file}`)));
   expect(withNoHash(site ?? [])).toEqual(DOWNLOADED.toSorted());
+});
+
+/** The bytes of all `files`. */
+const sum = (files: Readonly<Record<string, number>>): number =>
+  Object.values(files).reduce((all, size) => all + size, 0);
+
+test("the first picture waits for no file of React, and the files before it keep their size", async ({ page }) => {
+  const asked: string[] = [];
+  /** The answers that wait: the code of React and of the error screen. */
+  const held: (() => void)[] = [];
+  const later = withNoHash([playerChunk("site"), playerChunk("crash")]);
+  await using server = await siteServer(
+    PREBUILT_SITE,
+    (path, response) => {
+      const name = path.slice(1);
+      if (name.startsWith("aula-mix/")) return false;
+      const [plain = ""] = withNoHash([name]);
+      if (later.includes(plain)) {
+        held.push(() => {
+          sendFile(response, join(PREBUILT_SITE, name), plainHeaders);
+        });
+        return true;
+      }
+      asked.push(name);
+      return false;
+    },
+    plainHeaders,
+  );
+  await page.goto(server.url);
+  await expect(page.locator("#splash")).toHaveAttribute("data-state", "done", { timeout: 60_000 });
+  await expect(page.locator("main .stage > canvas")).toBeVisible();
+  await expect.poll(() => held.length).toBe(later.length);
+  const sizes = Object.fromEntries(
+    [...new Set(asked)].map((name) => {
+      const file = join(PREBUILT_SITE, name === "" ? "index.html" : name);
+      const [plain = ""] = withNoHash([name]);
+      return [plain, gzipSync(readFileSync(file)).length] as const;
+    }),
+  );
+  // A new file is a file of the first load: put it here only if the first picture needs it.
+  expect(Object.keys(sizes).toSorted()).toEqual(Object.keys(FIRST_LOAD).toSorted());
+  const grew = Object.entries(sizes).flatMap(([name, size]) => {
+    const more = size - (FIRST_LOAD[name] ?? 0);
+    return more > 0 ? [{ name, more }] : [];
+  });
+  const worst = grew.toSorted((a, b) => b.more - a.more).map(({ name, more }) => `${name}: +${String(more)} bytes`);
+  expect(sum(sizes), `the first load is too large. The files that grew:\n${worst.join("\n")}`).toBeLessThanOrEqual(
+    sum(FIRST_LOAD) * 1.05,
+  );
+
+  // The controls work before React. The menu that the viewer opens takes the keys at once, and shows when React comes, with
+  // the focus where the keys put it: Advanced opens, and its second row has the focus.
+  await page.getByRole("button", { name: "Settings" }).focus();
+  for (const key of ["Enter", "ArrowDown", "ArrowDown", "Enter", "ArrowDown"]) await page.keyboard.press(key);
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  for (const answer of held) answer();
+  await expect(page.getByRole("menuitem", { name: /^Caption colours/ })).toBeFocused();
 });

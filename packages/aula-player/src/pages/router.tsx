@@ -33,7 +33,7 @@ import {
 
 import { type ViewName, VIEWS } from "aula-engine";
 
-import type { Place, Router } from "../route.ts";
+import { type Place, placeAt, type Router } from "../route.ts";
 import type { ReactNode } from "react";
 
 import type { Shell } from "../shell.ts";
@@ -80,13 +80,11 @@ function routeTree(shell: Pick<Shell, RoutesShell>) {
   const listRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: "/",
-    staticData: { view: "video" },
     loader: (): Promise<ViewData> => viewPages.video.load(),
   });
   const listFile = createRoute({
     getParentRoute: () => rootRoute,
     path: "/index.html",
-    staticData: { view: "video" },
     beforeLoad: () => {
       throw redirect({ to: "/", replace: true });
     },
@@ -100,14 +98,12 @@ function routeTree(shell: Pick<Shell, RoutesShell>) {
     const page = createRoute({
       getParentRoute: () => rootRoute,
       path: folder,
-      staticData: { view },
       loader: (): Promise<ViewData> => viewPages[view].load(),
       ...(viewPages[view].component == null ? {} : { component: viewPages[view].component }),
     });
     const file = createRoute({
       getParentRoute: () => rootRoute,
       path: `${folder}index.html`,
-      staticData: { view },
       beforeLoad: ({ params }) => {
         throw redirect({ to: folder, params, replace: true });
       },
@@ -376,14 +372,8 @@ export function siteRouter(
 
 export type SiteRouter = ReturnType<typeof siteRouter>;
 
-/** The place of the URL that `router` shows: the view of its route, and its video. */
-export function placeOf(router: SiteRouter): Place {
-  const leaf = router.matchRoutes(router.state.location).at(-1);
-  const view = leaf?.staticData.view;
-  if (leaf == null || view == null) throw new Error(`the page has no view at ${router.state.location.href}`);
-  const params: Partial<Record<string, string>> = leaf.params;
-  return { video: params["video"] == null ? null : params["video"], view };
-}
+/** The place of the URL that `router` shows. */
+export const placeOf = (router: SiteRouter): Place => placeAt(router.history.location.pathname, router.basepath);
 
 /** The router of the app (route.ts) on `router`. */
 export const appRouter = (router: SiteRouter): Router => ({
@@ -403,9 +393,5 @@ export const appRouter = (router: SiteRouter): Router => ({
 declare module "@tanstack/react-router" {
   interface Register {
     router: SiteRouter;
-  }
-  interface StaticDataRouteOption {
-    /** The view that the route shows. */
-    view?: ViewName | null | undefined;
   }
 }

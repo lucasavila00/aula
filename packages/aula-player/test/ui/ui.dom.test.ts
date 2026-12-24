@@ -6,11 +6,12 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
-import { pageShell } from "../fixtures/page.ts";
+import { pageShell, REACT } from "../fixtures/page.ts";
 import { offeredNarrators } from "../../src/host-data.ts";
 import { markup } from "../../src/markup.ts";
 import { PlayerControls } from "../../src/pages/settings.tsx";
 import { readSettings, SETTINGS, type SettingStore, type VideoTheme } from "../../src/settings.ts";
+import { commit } from "../../src/pages/mount.tsx";
 import { focusPlayer, Page } from "../../src/view.ts";
 import type { LockWindow } from "../../src/fill-screen.ts";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
@@ -188,7 +189,7 @@ const open = (
     },
     // The page's own focus in the player: React commits the new state, then the element gets it.
     focus: (target) => {
-      focusPlayer(dom.player, target);
+      focusPlayer(dom.player, target, commit);
     },
   });
   const ui = createUi(
@@ -567,6 +568,7 @@ const pageOn = (settings: SettingStore): Page => {
     });
   };
   mountDialogs({ shell });
+  page.mounted(REACT);
   return page;
 };
 

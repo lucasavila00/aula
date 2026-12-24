@@ -342,8 +342,10 @@ export const ITEMS: readonly ItemId[] = [
 export const isItem = (id: string): id is ItemId => ITEMS.some((item) => item === id);
 
 /** The keys of the open menu that the state handles. Enter and Space click the item. */
-export const MENU_KEYS = ["ArrowDown", "ArrowUp", "Home", "End", "ArrowRight", "ArrowLeft", "Escape", "Tab"] as const;
+const MENU_KEYS = ["ArrowDown", "ArrowUp", "Home", "End", "ArrowRight", "ArrowLeft", "Escape", "Tab"] as const;
 export type MenuKey = (typeof MENU_KEYS)[number];
+/** True when `key` is a key of the open menu that the state handles. */
+export const isMenuKey = (key: string): key is MenuKey => MENU_KEYS.some((known) => known === key);
 
 export type UiEvent =
   // The viewer. An event carries the DOM facts that the rule needs (`at`: the item with the focus).
@@ -658,6 +660,10 @@ const toggledSound = (state: UiState): Step => {
 
 /** The menu closed. A typed text stays: the field applies it when it loses the focus. */
 const closedMenu = (state: UiState): UiState["menu"] => ({ open: false, typed: state.menu.typed });
+
+/** Whether the viewer opened the settings menu, the context menu or a dialog. */
+export const opensPart = (state: Pick<UiState, "menu" | "context" | "dialog" | "info">): boolean =>
+  state.menu.open || state.context != null || state.dialog || state.info;
 
 /** The menu open on `panel`, with the focus on the item that `to` picks from its items. */
 const show = (state: UiState, panel: Panel, to: (shown: readonly ItemId[]) => ItemId | undefined | null): Step => {
