@@ -1,6 +1,6 @@
 // The steps of a run of a command, on the bag that its entry (bare/run.ts) makes.
 
-import { basename, relative } from "node:path";
+import { basename, relative, resolve } from "node:path";
 
 import type { Capabilities } from "@beff/diy";
 
@@ -227,6 +227,12 @@ export async function runCommand(
     const { runBuild } = await import("./build.ts");
     const options = buildOptions(cwd, args);
     return (await runBuild(capabilities, cwd, options)) ? 0 : 1;
+  }
+  if (command === "mix") {
+    const { mix } = await import("./mix.ts");
+    const place = (at: number): string => resolve(cwd, argumentAt(args, at));
+    await mix(capabilities, repositoryOf(cwd, args), place(0), place(1));
+    return 0;
   }
   if (command === "check") {
     const options = checkOptions(cwd, args);

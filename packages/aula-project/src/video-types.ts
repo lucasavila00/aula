@@ -46,12 +46,13 @@ export interface BuiltChapter {
    * the player gives it (then the chapter has no sound). */
   soundRate: number;
   cues: Cue[];
-  /** The audio of the chapter, mixed by the engine (`chapterMixer` of aula-music): the
+  /** The audio of the chapter, mixed by the engine (`chapterMixer` of aula-music), or the file of a prebuilt voice
+   * (`savedSound`): the
    * speech of each spoken cue and the music, with every fade and duck. Mono samples at `soundRate`. It
    * starts at sample 0 of the chapter, and it is 2 seconds longer than the chapter when the music
    * crossfades into the next chapter. It is at the build's speed (`BuildState.speed`): at speed `k`
    * it is stretched to `1 / k` of that length, with the same pitch (#1151). A new spoken cue gives
-   * a new mix. Undefined while the stems of the music load, and after a change of the speed until
+   * a new mix. Undefined while the stems of the music or the file load, and after a change of the speed until
    * the build mixes it again. */
   sound: Float32Array<ArrayBuffer> | undefined | null;
   /** The background of the theme, around the clips of its `embed` items. */
@@ -79,7 +80,7 @@ export interface BuildState {
    * there for a build that does nothing. */
   place: Place;
   /** The video timeline (`videoTimeline` of the engine): a chapter that was never drawn has the
-   * length of the engine's estimate from its text, or of the times of a prebuilt voice. */
+   * length of the engine's estimate from its text. With a prebuilt voice, each one has its exact length. */
   video: PlayedVideo;
   /** The chapters, with their start seconds: the titles, and the starts of `video`. */
   timeline: TimelineChapter[];
@@ -121,7 +122,7 @@ export interface BuildState {
   /** Each chapter that is not drawn (or drawn with the voice before a change), by index: `done` of
    * its `total` sentences have their speech. The clock of a cue is its speech, so the drawing of the
    * chapter waits for every one, and the player names this wait: the speech, not the drawing. Null
-   * for a drawn chapter. */
+   * for a drawn chapter, and with a prebuilt voice: its drawing needs no speech. */
   speeches: ({ done: number; total: number } | null | undefined)[];
 }
 
@@ -174,14 +175,14 @@ export interface BuildLike {
 }
 
 /** The narrator of the build: the voices in the workers of the page (aula-player's narrator/port.ts), and
- * the speech of the prebuilt voices, with its times. A narrator gets one sentence, and no setting of the
+ * the final sounds of the prebuilt voices, with their times. A narrator gets one sentence, and no setting of the
  * player. A result is null when the build no longer needs it (the viewer chose another voice). */
 export interface VoiceLike {
   /** The speech of `sentence` in `language` with `voice`. */
   speak(sentence: Sentence, language: NarrationLanguage, voice: string): Promise<SentenceSpeech | null | undefined>;
   /** The times of the prebuilt voice `voice` for the video `video`. */
   times(video: string, voice: string): Promise<VideoTimes | null | undefined>;
-  /** The bytes of the speech of the prebuilt voice `voice` with the name `hash`. */
+  /** The bytes of the file of a final sound of the prebuilt voice `voice` with the name `hash`. */
   read(hash: string, voice: string): Promise<Uint8Array | null | undefined>;
   /** The number of workers that speak a voice of `family` at the same time: the build has at
    * most this many requests in work. */

@@ -10,13 +10,14 @@ use aula_contract::{
     SPEECH_FOLDER, SPEECH_START, SpeechClock, SpeechKey, SpokenSentence, speech_hash,
 };
 use aula_diagnostic as d;
+use aula_stage::saved;
 use serde::{Deserialize, Serialize};
 
 use crate::bindings::aula::engine::types::{Diagnostic, NarrationLanguage};
 use crate::bindings::exports::aula::engine::engine::{UnclearKind, UnclearWord};
 use crate::bindings::exports::aula::engine::tts::{
-    MissingSpeech, NoSpeech, Sentence, SentenceSpeech, SentenceTime, SpeechClock as WitClock,
-    SpeechKey as WitKey, SpokenTime, TimesFile, WordPhonemes,
+    MissingSpeech, NoSpeech, Sentence, SentenceSpeech, SentenceTime, SpeechKey as WitKey,
+    SpokenTime, WordPhonemes,
 };
 use crate::speech::Speech;
 
@@ -90,34 +91,6 @@ pub(crate) fn site_speech(
         .collect())
 }
 
-/// The files of the times of a site ([`aula_contract::site_times`]), from the clock of each speech.
-pub(crate) fn site_times(
-    language: NarrationLanguage,
-    prebuilt_voices: &[(String, Vec<String>)],
-    cues: Vec<(String, Vec<Sentence>)>,
-    clocks: Vec<(String, WitClock)>,
-) -> Result<Vec<TimesFile>, Diagnostic> {
-    let numbers = cache_numbers(prebuilt_voices)?;
-    let cues = spoken_cues(cues);
-    let cues = cues.iter().map(|(video, sentences)| (&**video, &**sentences));
-    let clocks: BTreeMap<String, WitClock> = clocks.into_iter().collect();
-    let clock = |hash: &str| {
-        let WitClock { samples, words } =
-            clocks.get(hash).cloned().ok_or_else(|| format!("no clock of the speech {hash}"))?;
-        Ok(SpeechClock { samples, words })
-    };
-    let times =
-        aula_contract::site_times(language.into(), &numbers, &voices(prebuilt_voices), cues, clock)
-            .map_err(failure)?;
-    let files = times.into_iter().flat_map(|(video, voices)| {
-        voices.into_iter().map(move |(voice, times)| {
-            let (name, text) = times.file();
-            TimesFile { video: video.clone(), voice, name, text }
-        })
-    });
-    Ok(files.collect())
-}
-
 fn speech_key(language: NarrationLanguage, key: SpeechKey) -> WitKey {
     let SpeechKey { cache, sentence: SpokenSentence { plain, words }, voice, .. } = key;
     WitKey { cache, language, sentence: Sentence { words, plain }, voice }
@@ -131,10 +104,7 @@ pub(crate) fn bytes(speech: &SentenceSpeech) -> Vec<u8> {
     out.extend_from_slice(SPEECH_START);
     out.extend_from_slice(&(head.len() as u32).to_le_bytes());
     out.extend_from_slice(&head);
-    for &sample in &speech.samples {
-        let pcm = (sample.clamp(-1.0, 1.0) * 32_767.0).round() as i16;
-        out.extend_from_slice(&pcm.to_le_bytes());
-    }
+    out.extend(saved::bytes(&speech.samples));
     out
 }
 
@@ -143,12 +113,7 @@ pub(crate) fn read(bytes: &[u8]) -> Result<SentenceSpeech, Diagnostic> {
     let bad = |why: &str| failure(format!("the bytes are not the speech of a sentence: {why}"));
     let mut data = bytes;
     let clock = SpeechClock::read(&mut data).map_err(|error| bad(&error.to_string()))?;
-    let samples: Vec<f32> = data
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|pcm| f32::from(i16::from_le_bytes(*pcm)) / 32_767.0)
-        .collect();
+    let samples = saved::samples(data);
     if clock.samples as usize != samples.len() {
         return Err(bad("the clock and the samples differ"));
     }

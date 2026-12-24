@@ -5,8 +5,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::{fs, io};
 
-use aula_cloud_build::{Commit, Failure, Site, State, build};
-use aula_contract::{BuildBuilt, Finding, MissingSpeech, SPEECH_FOLDER};
+use aula_cloud_build::{Commit, Failure, Site, State, build, mix};
+use aula_contract::{BuildBuilt, Finding, MIX_FOLDER, MissingSpeech, SPEECH_FOLDER};
 use futures_util::future::try_join_all;
 use sha2::{Digest as _, Sha256};
 use tokio::task::spawn_blocking;
@@ -64,11 +64,20 @@ pub async fn make(
     if !missing.is_empty() {
         narrate(server, &site, missing).await?;
     }
+
+    steps.next("aula mix");
+    let files = server.files.clone();
+    let stored = move |name: &str| {
+        files.read(&speech_file(name))?.ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))
+    };
+    let mixed = mix(&server.install, &site, stored).await.result?;
     let (files, metadata) = (server.files.clone(), site.metadata);
     let said = spawn_blocking(move || -> io::Result<_> {
-        let times = speech::times(&files, &metadata)?;
-        let narrators = speech::picks(&files, &metadata, &times)?;
-        let starts = starts(&metadata, &times)?;
+        for name in &mixed.files {
+            files.write(&mix_file(name), &fs::read(mixed.folder.join(name))?)?;
+        }
+        let narrators = speech::picks(&metadata, &mixed);
+        let starts = starts(&metadata.snapshot, &mixed)?;
         let videos = metadata.videos.into_iter().map(|video| video.id).collect();
         Ok((videos, Said { narrators, snapshot: metadata.snapshot, starts }))
     });
@@ -76,9 +85,14 @@ pub async fn make(
     Ok(End::Passed { site: id, videos, said })
 }
 
-/// The key of a file of the speech: the speech `name` of a sentence, or the times `name` of a video by a voice.
+/// The key of the speech `name` of a sentence.
 pub fn speech_file(name: &str) -> String {
     format!("{SPEECH_FOLDER}{name}")
+}
+
+/// The key of a file of `aula mix`: the final sound `name` of a chapter, or the times `name` of a video by a voice.
+pub fn mix_file(name: &str) -> String {
+    format!("{MIX_FOLDER}{name}")
 }
 
 /// Keeps the pictures and the site of a build. It blocks its thread.

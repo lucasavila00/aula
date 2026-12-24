@@ -16,15 +16,20 @@ the server and the program is [`docs/contracts/build-play.md`](../../docs/contra
 | `build` | The site of a commit and its metadata, or why there is none |
 | `Site::speech` | The speech of each sentence that the site needs, with its name |
 | `narrate` | The speech that the server does not have |
+| `mix` | The final sound of each chapter, and the times of each video |
 
 ```rust
-use aula_cloud_build::{Commit, Install, build, narrate};
+use std::{fs::File, path::Path};
+
+use aula_cloud_build::{Commit, Install, build, mix, narrate};
 let work = tempfile::tempdir()?;
 let report = build(&install, commit, work.path(), |step| println!("{}", step.name())).await;
 let site = report.result?;
 let missing: Vec<_> = site.speech()?.into_iter().filter(|one| !stored(&one.hash)).collect();
 let speech = "http://127.0.0.1:9000".parse().expect("a URL");
 let folder = narrate(&install, &site, &missing, &speech).await.result?;
+// The server keeps the files of `folder` in its store.
+let mixed = mix(&install, &site, |name| File::open(Path::new("store").join(name))).await.result?;
 ```
 
 ### The steps
@@ -38,6 +43,7 @@ A report has the time of each step, by the name that the web app shows.
 | `aula program` | Gets the program of the version from its GitHub release and checks its SHA-256. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
 | `aula check`, `aula build` | Runs `aula build`. The program gives the time of the two parts. |
 | `narration` | Runs `aula narrate`. |
+| `aula mix` | Runs `aula mix` in the repository, with a copy of the speech of the server. |
 
 ### The work folder
 
@@ -51,8 +57,12 @@ The wall is the V8 isolate of the program ([ADR 45](../../docs/adr/45-files-of-t
 The runner starts the program as a child process with an empty environment and the variable `AULA_SERVER`:
 the code reaches its folders and the origin of the server, and nothing else.
 
+`aula build` and `aula mix` run the code of the videos. `aula mix` has the wall of `aula build`: the code cannot ask for
+speech.
+
 The files that come back are data of other people. The runner refuses a site that has a link, because the
-server would read the file behind it.
+server would read the file behind it. It refuses a file of `aula mix` whose name is not the SHA-256 of its bytes: the
+server keeps these files for all its projects.
 
 ### The limits
 

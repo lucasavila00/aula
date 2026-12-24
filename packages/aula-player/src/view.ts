@@ -110,6 +110,8 @@ export function waitText(wait: WaitReason, strings: UiStrings): string {
   }
   if (wait.kind === "draw")
     return wait.chapter === 0 ? waits.drawTitleCard : fill(waits.drawChapter, { chapter: wait.chapter });
+  if (wait.kind === "sound")
+    return wait.chapter === 0 ? waits.soundTitleCard : fill(waits.soundChapter, { chapter: wait.chapter });
   return fill(waits.narration, { count: count(wait, waits.sentences) });
 }
 

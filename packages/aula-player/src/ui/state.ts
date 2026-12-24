@@ -566,12 +566,11 @@ export const voiceChoice = (state: UiState): VoiceChoice => ({
   ...(state.prebuilt == null ? {} : { prebuiltVoices: state.prebuilt }),
 });
 
-/** The voice of the viewer in `state`, when the host knows its times (ADR 57): a prebuilt voice, with
- * the pauses of the video. Null for each other one. */
+/** The voice of the viewer in `state` on a prebuilt page: the host knows its times (ADR 57). Null on each other page, and
+ * before the page has the voices of the video. */
 export function prebuiltVoice(state: UiState): string | null | undefined {
-  const { narrator, pauses } = state.settings;
-  const voice = effectiveVoice(state.videoValues.narrator, choiceOf(narrator, state.hostNarrator));
-  return pauses._tag === "video" && state.prebuilt?.includes(voice) === true ? voice : null;
+  const voice = effectiveVoice(state.videoValues.narrator, choiceOf(state.settings.narrator, state.hostNarrator));
+  return state.prebuilt?.includes(voice) === true ? voice : null;
 }
 
 /** The player's pauses and mix in `state`, as the build takes them (#1115): the video's pauses
@@ -582,9 +581,11 @@ export const tuning = (state: UiState): Tuning => {
 };
 
 /** True when the row `item` of the menu shows: the Narrator row when the player offers a voice (of
- * prebuilt voices, two or more), the Appearance row when the host does not set the mode. */
+ * prebuilt voices, two or more), the Pauses and the Music mix rows when the page makes the sound (a prebuilt page plays
+ * final sounds), the Appearance row when the host does not set the mode. */
 export function rowShown(state: UiState, item: ItemId): boolean {
   if (item === "narrator") return state.voices.length > (state.prebuilt == null ? 0 : 1);
+  if (item === "pauses" || item === "mix") return state.prebuilt == null;
   return item !== "mode" || !state.hostMode;
 }
 

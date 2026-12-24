@@ -105,7 +105,7 @@ const HOST_DATA = {
     videos: expect.objectContaining({
       "two-columns": { narrator: VOICE.id, prebuiltVoices: [VOICE.id], times: { [VOICE.id]: NAME } },
     }),
-    speechFolder: "aula-speech/",
+    mixFolder: "aula-mix/",
   },
 };
 

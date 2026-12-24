@@ -1,5 +1,6 @@
 //! Runs the aula program on a server, and reads what it wrote.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::io;
@@ -8,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-use aula_contract::MissingSpeech;
+use aula_contract::{MIX_FILE, MissingSpeech, SiteMix, VideoTimes};
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use tokio::io::AsyncReadExt as _;
@@ -19,8 +20,10 @@ use url::Url;
 
 use crate::metadata::Read;
 use crate::source::text;
-use crate::{Failure, Install, Step};
+use crate::{Failure, Install, Mixed, Site, Step};
 
+/// The folder of the repository in the work folder.
+pub const REPOSITORY: &str = "repository";
 /// The folder of the site in the repository.
 pub const SITE: &str = "dist";
 /// The metadata file in the repository.
@@ -95,6 +98,87 @@ pub async fn narrate(
     Ok(out)
 }
 
+/// Runs `aula mix` for `site`, with the speech that `speech` gives by its name. The code of the videos runs, so nothing of
+/// what it wrote is taken as it is: each file must have the name of its bytes.
+pub async fn mix(
+    install: &Install,
+    site: &Site,
+    speech: impl Fn(&str) -> io::Result<File> + Send + 'static,
+) -> Result<Mixed, Failure> {
+    let Site { program, work, .. } = site;
+    let cache = cache(work);
+    let names = site.speech()?;
+    // A new folder: the code of the videos wrote no file in it.
+    let temp = work.join("mix");
+    let (from, out) = (temp.join("speech"), temp.join("out"));
+    let (kept, copies) = (cache.clone(), from.clone());
+    blocking(move || {
+        check_cache(&kept)?;
+        fs::create_dir_all(&copies)?;
+        for MissingSpeech { hash, .. } in names {
+            // A copy: the code can write in the folder.
+            io::copy(&mut speech(&hash)?, &mut File::create(copies.join(hash))?)?;
+        }
+        Ok(())
+    })
+    .await?;
+    let args = ["mix".as_ref(), from.as_os_str(), out.as_os_str()];
+    let folder = &work.join(REPOSITORY);
+    let run = Run { program, folder, temp: &temp, cache: &cache, origin: &install.app };
+    run.aula(install, args).await.map_err(|error| Failure::of(Step::AulaMix.name(), error))?;
+    let voices = site.metadata.videos.iter();
+    let voices = voices.map(|video| (video.id.clone(), video.prebuilt_voices.clone())).collect();
+    blocking(move || {
+        only_files(&temp)?;
+        mixed(out, voices).map_err(|error| Failure::of(Step::AulaMix.name(), error))
+    })
+    .await
+}
+
+/// Runs `work`, which blocks its thread.
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, Failure> + Send + 'static,
+) -> Result<T, Failure> {
+    tokio::task::spawn_blocking(work).await.map_err(Failure::stopped)?
+}
+
+/// What `aula mix` wrote in `folder` for the videos `voices`, each with the ids of its prebuilt voices.
+fn mixed(folder: PathBuf, voices: BTreeMap<String, Vec<String>>) -> Result<Mixed, String> {
+    let read = |name: &str| {
+        let wrong = |error: &dyn std::fmt::Display| format!("{name} is wrong: {error}");
+        fs::read(folder.join(name)).map_err(|error| wrong(&error))
+    };
+    let mut files = BTreeSet::new();
+    let mut take = |name: &str| {
+        let bytes = read(name)?;
+        if aula_contract::file_name(&bytes) != name {
+            return Err(format!("{name} is not the SHA-256 of the file"));
+        }
+        files.insert(name.to_owned());
+        Ok(bytes)
+    };
+    let json = |name: &str, error| format!("{name} is wrong: {error}");
+    let names: SiteMix =
+        serde_json::from_slice(&read(MIX_FILE)?).map_err(|error| json(MIX_FILE, error))?;
+    let mut times = BTreeMap::new();
+    for (video, voices) in voices {
+        let mut own = BTreeMap::new();
+        for voice in voices {
+            let name = names.videos.get(&video).and_then(|names| names.get(&voice));
+            let name =
+                name.ok_or_else(|| format!("{MIX_FILE} has no times of {video} by {voice}"))?;
+            let video: VideoTimes =
+                serde_json::from_slice(&take(name)?).map_err(|error| json(name, error))?;
+            for chapter in &video.chapters {
+                take(&chapter.sound)?;
+            }
+            own.insert(voice, (name.clone(), video));
+        }
+        times.insert(video, own);
+    }
+    Ok(Mixed { folder, files, times })
+}
+
 /// The asset cache of a build.
 fn cache(work: &Path) -> PathBuf {
     work.join("cache")
@@ -141,7 +225,7 @@ pub fn only_files(folder: &Path) -> Result<(), Failure> {
                 let path = entry.path();
                 let path = path.strip_prefix(folder).unwrap_or(&path).display();
                 return Err(Failure::failed(format!(
-                    "the files of aula build are refused: {path} is not a file"
+                    "the files of the build are refused: {path} is not a file"
                 )));
             }
         }

@@ -3,13 +3,12 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import { text as readText } from "node:stream/consumers";
-import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { expect, type Frame, type Page, test } from "@playwright/test";
 
-import type { HostData } from "aula-engine/contract";
+import { type HostData, MIX_FILE, type SiteMix } from "aula-engine/contract";
 
 import type {
   ActivityProps,
@@ -24,12 +23,11 @@ import type {
 } from "../../aula-cloud-client/src/generated/contract.ts";
 import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
 import { clockOf } from "../../aula-cloud-client/src/clock.ts";
-import { LONG_PAUSES, pickSetting, press, setNumbers, twiceSpeed } from "../controls.ts";
+import { pickSetting, press, twiceSpeed } from "../controls.ts";
 import { isG2pFile } from "../hosts.ts";
-import { prebuiltSpeech } from "../prebuilt-speech.ts";
 import { playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
-import { HOSTED_METADATA, HOSTED_SITE } from "../sites.ts";
+import { HOSTED_MIX, HOSTED_SITE } from "../sites.ts";
 
 // The web app and the card of aula-cloud when a file is missing (ADR 43). The server here is only
 // the Inertia protocol, the files of the web app and the host of a chat, with the pages of the
@@ -103,23 +101,20 @@ const mediaHeaders = (file: string) => ({
   "Cross-Origin-Resource-Policy": "cross-origin",
 });
 
-/** The speech of a media origin: the seconds of a word, and what a request of a speech waits for. */
-interface Spoken {
-  word: number;
-  heard: (name: string) => Promise<void>;
-}
+/** What the answer to the request of a final sound waits for, on a media origin that has them. */
+type Heard = () => Promise<void>;
 
-/** The speech of a media origin that has the times of the videos, and no audio. */
-const NO_SPEECH = null;
+/** A media origin that has the times of the videos, and no sound. */
+const NO_SOUND = null;
 
 /** The prebuilt voice of the media origin. */
-const PREBUILT = "phonon/zoey";
+const PREBUILT = "aula/george";
 
 /** The media origin: the site of `HOSTED_SITE` as aula-cloud serves it to the web app at `app`. The answer to
  * a grant is a redirect to the same URL with no grant. */
-const mediaServer = async (app: () => string, has: Has, spoken: Spoken | null | undefined) => {
-  const speech = await prebuiltSpeech(HOSTED_METADATA, PREBUILT, spoken?.word ?? 1);
-  const times = speech.times.get(VIDEO) ?? "";
+const mediaServer = async (app: () => string, has: Has, heard: Heard | null | undefined) => {
+  const mix: SiteMix = JSON.parse(readFileSync(join(HOSTED_MIX, MIX_FILE), "utf8"));
+  const times = mix.videos[VIDEO]?.[PREBUILT] ?? "";
   return siteServer(HOSTED_SITE, (path, response, request) => {
     const { search } = new URL(request.url ?? "/", "http://media.test");
     if (search.startsWith("?grant=")) {
@@ -134,19 +129,20 @@ const mediaServer = async (app: () => string, has: Has, spoken: Spoken | null | 
         cdn: "/aula-cdn/",
         prebuilt: {
           videos: { [VIDEO]: { narrator: PREBUILT, prebuiltVoices: [PREBUILT], times: { [PREBUILT]: times } } },
-          speechFolder: "aula-speech/",
+          mixFolder: "aula-mix/",
         },
       };
       response.writeHead(200, mediaHeaders(path));
       response.end(JSON.stringify(host));
       return true;
     }
-    if (path.startsWith("/aula-speech/")) {
-      const name = path.slice("/aula-speech/".length);
-      const bytes = name === times || spoken != null ? speech.file(name) : null;
-      void (name === times ? Promise.resolve() : (spoken?.heard(name) ?? Promise.resolve())).then(() => {
-        response.writeHead(bytes == null ? 404 : 200, mediaHeaders(path));
-        response.end(bytes);
+    if (path.startsWith("/aula-mix/")) {
+      const name = path.slice("/aula-mix/".length);
+      const isTimes = name === times;
+      const found = isTimes || (heard != null && existsSync(join(HOSTED_MIX, name)));
+      void (isTimes || heard == null ? Promise.resolve() : heard()).then(() => {
+        response.writeHead(found ? 200 : 404, mediaHeaders(path));
+        response.end(found ? readFileSync(join(HOSTED_MIX, name)) : null);
       });
       return true;
     }
@@ -310,7 +306,7 @@ for (const deploys of [true, false]) {
         if (gone && deploys) app.version = "1.0.1";
         return !gone;
       },
-      NO_SPEECH,
+      NO_SOUND,
     );
     let grant = 0;
     const props = (): VideoProps => ({
@@ -452,7 +448,7 @@ test("the player in its frame has the mode of the web app: from the first paint,
   await using media = await mediaServer(
     () => appUrl,
     () => true,
-    NO_SPEECH,
+    NO_SOUND,
   );
   const props = (): VideoProps => ({ ...videoTypical, frame: `${media.url}${VIDEO}/` });
   await using server = await appServer(app, { [VIDEO_PAGE]: { component: "Video", props } }, () => true);
@@ -526,7 +522,7 @@ test("a link to a sentence of a video: each visit loads the player one time, and
   await using media = await mediaServer(
     () => appUrl,
     () => true,
-    NO_SPEECH,
+    NO_SOUND,
   );
   const changes = "/projects/demo-videos/drafts/a";
   let sentences = 0;
@@ -589,37 +585,25 @@ test("a link to a sentence of a video: each visit loads the player one time, and
   expect(app.visits).toHaveLength(3);
 });
 
-test("with a prebuilt voice, each setting of the player uses the speech that the page has", async ({ page }) => {
+test("with a prebuilt voice, each setting of the player uses the sounds that the page has", async ({ page }) => {
   let asked = 0;
-  let waiting = 0;
-  let together = 0;
   await using media = await mediaServer(
     () => "http://localhost",
     () => true,
-    {
-      word: 0.3,
-      heard: async () => {
-        asked += 1;
-        together = Math.max(together, ++waiting);
-        await setTimeout(50);
-        waiting -= 1;
-      },
+    () => {
+      asked += 1;
+      return Promise.resolve();
     },
   );
   await page.goto(`${media.url}${VIDEO}/`);
   const main = page.locator("main");
-  const length = () => page.getByRole("slider", { name: "Seek" }).getAttribute("max").then(Number);
   const done = () => expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await done();
-  // One request for each sentence, and the first ones go out together.
-  const before = { asked, length: await length() };
-  expect(before.asked).toBeGreaterThan(20);
-  expect(together).toBeGreaterThan(4);
+  // One request for each chapter that the build of the page makes.
+  const before = asked;
+  expect(before).toBeGreaterThan(0);
+  expect(before).toBeLessThanOrEqual(await page.locator(".chapters li").count());
 
-  await setNumbers(page, /^Pauses/, LONG_PAUSES);
-  await expect.poll(length).toBeGreaterThan(before.length + 5);
-  await done();
-  await setNumbers(page, /^Music/, { "Under the voice (LU)": 20, "Pad (dB)": -3 });
   await twiceSpeed(page);
   await pickSetting(page, [/^Captions/], "Large");
   await pickSetting(page, ["Advanced", /^Caption colours/], "Yellow on dark");
@@ -628,7 +612,7 @@ test("with a prebuilt voice, each setting of the player uses the speech that the
   await press(page.getByRole("button", { name: "Play" }).first());
   await expect(main).toHaveAttribute("data-playback", "playing");
   await expect(page.getByRole("alert")).toBeHidden();
-  expect(asked).toBe(before.asked);
+  expect(asked).toBe(before);
 });
 
 test("a jump to a comment before the narration is there stays at its sentence when the narration comes", async ({
@@ -636,12 +620,12 @@ test("a jump to a comment before the narration is there stays at its sentence wh
 }) => {
   const app: App = { version: "1.0.0", visits: [] };
   let appUrl = "";
-  // The speech waits. The player has its times.
+  // The sounds wait. The player has its times.
   const narration = Promise.withResolvers<undefined>();
   await using media = await mediaServer(
     () => appUrl,
     () => true,
-    { word: 1, heard: () => narration.promise },
+    () => narration.promise,
   );
   // The sentences of the second chapter of the video. The comment is on the last one.
   const chapter = "a-steady-pace";
@@ -653,7 +637,7 @@ test("a jump to a comment before the narration is there stays at its sentence wh
       chapterNumber: 2,
       title: "A steady pace",
       number: index + 1,
-      starts: { "phonon/zoey": 60 },
+      starts: { [PREBUILT]: 60 },
       text: `Sentence ${String(index + 1)} of the chapter.`,
     })),
     comments: [
@@ -683,7 +667,7 @@ test("a jump to a comment before the narration is there stays at its sentence wh
   const seek = player.getByRole("slider", { name: "Seek" });
   const position = () => seek.inputValue().then(Number);
   const length = () => seek.getAttribute("max").then(Number);
-  // The title card and the three chapters, on the times of the speech.
+  // The title card and the three chapters, on the times of the video.
   await expect(player.locator(".chapters li")).toHaveCount(4);
   // The time is that of the voice that the player sent.
   await page.getByRole("button", { name: "Go to 1:00" }).click();
@@ -692,7 +676,7 @@ test("a jump to a comment before the narration is there stays at its sentence wh
   narration.resolve(undefined);
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-playback", "paused");
-  // No sentence waits for the picture: the video has its length before its audio loads.
+  // The video has its exact length before its sound loads.
   expect({ position: await position(), length: await length() }).toEqual(before);
   await press(player.getByRole("button", { name: "Comment", exact: true }), player);
   await expect(page.getByRole("dialog", { name: "New comment" })).toContainText("Sentence 4 of the chapter.");
@@ -710,7 +694,7 @@ test("no action on the page of a video loads the player again", async ({ page })
   await using media = await mediaServer(
     () => appUrl,
     () => true,
-    NO_SPEECH,
+    NO_SOUND,
   );
   const draft = `/r/demo-videos/@${"a".repeat(40)}/${VIDEO}/`;
   const published = videoProps(media.url, videoTypical);
@@ -841,7 +825,7 @@ test("the web app ignores the message of a player from another window and from a
   await using media = await mediaServer(
     () => appUrl,
     () => true,
-    NO_SPEECH,
+    NO_SOUND,
   );
   const props = (): VideoProps => ({ ...videoTypical, frame: `${media.url}${VIDEO}/` });
   await using server = await appServer(app, { [VIDEO_PAGE]: { component: "Video", props } }, () => true);
@@ -931,7 +915,7 @@ for (const again of [false, true]) {
     await using media = await mediaServer(
       () => "http://127.0.0.1/",
       (path) => path !== `/${playerChunk("build-task")}` || (++asked > 1 && !again),
-      NO_SPEECH,
+      NO_SOUND,
     );
     const { card, watches } = await openChat(page, media.url, () => watched(media.url));
     await expect.poll(watches).toBe(2);
@@ -948,21 +932,20 @@ for (const again of [false, true]) {
   });
 }
 
-test("the card: a video plays, and its player asks for no G2P", async ({ page }) => {
+test("the card: a video plays its final sounds, and its player asks for no G2P, no voice and no stem", async ({
+  page,
+}) => {
   const asked: string[] = [];
-  const spoken: string[] = [];
+  let sounds = 0;
   await using media = await mediaServer(
     () => "http://127.0.0.1/",
     (path) => {
       asked.push(path);
       return true;
     },
-    {
-      word: 0.3,
-      heard: (name) => {
-        spoken.push(name);
-        return Promise.resolve();
-      },
+    () => {
+      sounds += 1;
+      return Promise.resolve();
     },
   );
   const { card } = await openChat(page, media.url, () => watched(media.url));
@@ -971,16 +954,18 @@ test("the card: a video plays, and its player asks for no G2P", async ({ page })
   await expect(main).toHaveAttribute("data-build", "done", { timeout: 60_000 });
   await press(main.locator(".play"), player);
   await expect(main.locator(".caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
-  expect(spoken.length).toBeGreaterThan(20);
+  expect(sounds).toBeGreaterThan(0);
   expect(asked.some((path) => /\/script-[0-9a-f]+\.json$/.test(path))).toBe(true);
   expect(asked.filter(isG2pFile)).toEqual([]);
+  // The voices and the stems are hosted files.
+  expect(asked.filter((path) => path.startsWith("/aula-cdn/") || path.startsWith("/aula-speech/"))).toEqual([]);
 });
 
 test("the card: another window cannot ask for the player, and a player cannot speak for the host", async ({ page }) => {
   await using media = await mediaServer(
     () => "http://127.0.0.1/",
     () => true,
-    NO_SPEECH,
+    NO_SOUND,
   );
   const { card, watches } = await openChat(page, media.url, () => watched(media.url));
   await expect(card.locator("iframe")).toHaveCount(1);
@@ -1027,7 +1012,7 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
   await using media = await mediaServer(
     () => "http://127.0.0.1/",
     () => true,
-    NO_SPEECH,
+    NO_SOUND,
   );
   const { card } = await openChat(page, media.url, () => ({ ...watched(media.url), sentences: [LATE] }));
   const text = card.getByRole("textbox", { name: "Comment" });
@@ -1066,7 +1051,7 @@ test("the card: the text box is as high as the row, shows the sentence on a pres
   await using media = await mediaServer(
     () => "http://127.0.0.1/",
     () => true,
-    NO_SPEECH,
+    NO_SOUND,
   );
   const { card } = await openChat(page, media.url, () => ({ ...watched(media.url), sentences: [LATE] }));
   await expect(card.locator("article iframe")).toHaveCount(1);
@@ -1106,7 +1091,7 @@ test("the card: an answer of watch that it cannot read shows an error and the li
   await using media = await mediaServer(
     () => "http://127.0.0.1/",
     () => true,
-    NO_SPEECH,
+    NO_SOUND,
   );
   const { card, watches } = await openChat(page, media.url, () => ({ state: "ready", video: "a new shape" }));
   await expect(card.getByText("This card cannot read the answer of aula-cloud. Press Full player.")).toBeVisible();

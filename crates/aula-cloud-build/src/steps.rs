@@ -29,6 +29,9 @@ pub enum Step {
     /// The speech of the sentences.
     #[serde(rename = "narration")]
     Narration,
+    /// The final sounds of the chapters.
+    #[serde(rename = "aula mix")]
+    AulaMix,
 }
 
 impl Step {
@@ -41,6 +44,7 @@ impl Step {
             Self::AulaCheck => "aula check",
             Self::AulaBuild => "aula build",
             Self::Narration => "narration",
+            Self::AulaMix => "aula mix",
         }
     }
 }

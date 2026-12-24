@@ -4,7 +4,7 @@
 use std::fs::File;
 use std::sync::Arc;
 
-use aula_contract::{HOST_FILE, HostData, PLAYER_FOLDER, PrebuiltSite, SPEECH_FOLDER};
+use aula_contract::{HOST_FILE, HostData, MIX_FOLDER, PLAYER_FOLDER, PrebuiltSite};
 use aula_site::content_type;
 use axum::body::Body;
 use axum::extract::State;
@@ -17,7 +17,7 @@ use tokio_util::io::ReaderStream;
 use crate::answer::{Failure, ISOLATION, text};
 use crate::files::Files;
 use crate::grants::{self, Access};
-use crate::making::speech_file;
+use crate::making::mix_file;
 use crate::players;
 use crate::records::BuildId;
 use crate::server::Server;
@@ -128,10 +128,10 @@ async fn site(
     }
     let same_origin = (OPEN[1].0.clone(), HeaderValue::from_static("same-origin"));
     let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, true));
-    if let Some(hash) = path.strip_prefix(SPEECH_FOLDER) {
-        // The build made all speech that its player asks for.
-        let Some(mut answer) = whole(&server.files, headers, &speech_file(hash))? else {
-            return Ok(text(StatusCode::NOT_FOUND, "aula-cloud has no such speech"));
+    if let Some(hash) = path.strip_prefix(MIX_FOLDER) {
+        // The build made all sounds that its player asks for.
+        let Some(mut answer) = whole(&server.files, headers, &mix_file(hash))? else {
+            return Ok(text(StatusCode::NOT_FOUND, "aula-cloud has no such sound"));
         };
         let kind = HeaderValue::from_static("application/octet-stream");
         put(
@@ -176,7 +176,7 @@ async fn host_data(server: &Server, id: &str) -> Result<Response, Failure> {
     let data = HostData {
         app: server.settings.app.url.clone(),
         cdn: "/aula-cdn/".to_owned(),
-        prebuilt: PrebuiltSite { videos: said.narrators, speech_folder: SPEECH_FOLDER.to_owned() },
+        prebuilt: PrebuiltSite { videos: said.narrators, mix_folder: MIX_FOLDER.to_owned() },
     };
     let mut answer = serde_json::to_string(&data)?.into_response();
     put(

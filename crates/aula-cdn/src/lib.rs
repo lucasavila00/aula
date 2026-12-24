@@ -105,7 +105,7 @@ mod tests {
             "aula-npm/assets/index-0a1b2c3d.js",
             "v/code/index.js-0a1b2c3d.map",
             "LICENSE-0a1b2c3d",
-            &format!("aula-speech/{}", "0a".repeat(32)),
+            &format!("aula-mix/{}", "0a".repeat(32)),
         ] {
             assert_eq!(cache_control(path, false), IMMUTABLE, "{path}");
             assert_eq!(cache_control(path, true), "private, max-age=31536000, immutable", "{path}");

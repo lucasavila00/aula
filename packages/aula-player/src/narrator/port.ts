@@ -1,6 +1,6 @@
 // The narrator of the build (src/build/): the page's narrator, over the port that the page gives
 // to the build task. The build posts each request on the port, and the page posts the answers
-// there (serve.ts): it runs each speech as a task on the worker pool, and reads each speech of a prebuilt voice from
+// there (serve.ts): it runs each speech as a task on the worker pool, and reads each final sound of a prebuilt voice from
 // the host. An error of the narrator stops the app: the port's listener throws it to the error handler of
 // the build's worker, which gives it to the page.
 

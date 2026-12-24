@@ -16,7 +16,7 @@ import type { LockWindow } from "../../src/fill-screen.ts";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
 import { browserEdge, type FullscreenDocument, type Outside } from "../../src/ui/edge.ts";
 import { listen, uiDom } from "../../src/ui/render.ts";
-import { AWAKE_MS, setting, start, TURN_MS, type UiEvent, voiceChoice } from "../../src/ui/state.ts";
+import { AWAKE_MS, rowShown, setting, start, TURN_MS, type UiEvent, voiceChoice } from "../../src/ui/state.ts";
 import { CATALOG, pageVoices, started } from "../fixtures/catalog.ts";
 import { createUi, type Ui } from "../../src/ui/ui.ts";
 
@@ -857,7 +857,7 @@ const rowShows = (): boolean => {
 test("on a prebuilt page, a video with one prebuilt voice has no Narrator row and plays with that voice, not with the voice that the browser kept; with two prebuilt voices the row shows", () => {
   const zoey = "phonon/zoey";
   const prebuilt = {
-    speechFolder: "https://media.example/aula-speech/",
+    mixFolder: "https://media.example/aula-mix/",
     videos: {
       one: { narrator: zoey, prebuiltVoices: [zoey], times: {} },
       two: { narrator: zoey, prebuiltVoices: [zoey, "aula/george"], times: {} },
@@ -883,6 +883,9 @@ test("on a prebuilt page, a video with one prebuilt voice has no Narrator row an
   expect(fake.downloads).toEqual([]);
   expect(rowShows()).toBe(false);
   expect(voiceChoice(ui.state)).toEqual({ picked: zoey, prebuiltVoices: [zoey] });
+  // The page plays final sounds: it has no setting of the pauses and of the music.
+  expect(rowShown(ui.state, "pauses")).toBe(false);
+  expect(rowShown(ui.state, "mix")).toBe(false);
   expect(store.entries.get(SETTINGS.narrator.key)).toBe(kept);
   // The kept voice is the setting again on a video that offers it.
   choose("three");

@@ -84,7 +84,7 @@ export const OPTIONS = {
   },
   "--copy-cdn": {
     about:
-      "put the voice files and the music stems that the videos use in aula-cdn/ of the site, so it needs no host of aula (default: the page loads them from aula's CDN)",
+      "put the voice files and the music stems that the page uses in aula-cdn/ of the site, so it needs no host of aula (default: the page loads them from aula's CDN)",
   },
   "--prebuilt": {
     about:
@@ -177,12 +177,22 @@ export const COMMANDS = {
     description:
       "Check each hash and write the speech of one sentence per hash. Give --narrator-url <url> for the host speech service. This command needs no repository.",
   },
+  mix: {
+    arguments: [
+      { name: "<speech>", about: "the folder of the speech that aula narrate wrote" },
+      { name: "<out>", about: "the output folder" },
+    ],
+    options: [],
+    summary: "Make the final sound of each chapter of a site, for a host.",
+    description:
+      "Mix the speech and the music of each chapter, for each voice of theme.narration.prebuiltVoices, and write one sound file per chapter and the times of each video. It makes no speech: a sentence that is not in <speech> is an error. aula build --prebuilt does this step itself.",
+  },
   build: {
     arguments: [{ name: "<out>", about: "the folder of the website" }],
     options: ["--json-metadata", "--thumbnails", "--base", "--copy-cdn", "--prebuilt"],
     summary: "A website of the videos, as plain files for any static host.",
     description:
-      "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`python3 -m http.server --directory <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. With --prebuilt, the command speaks each sentence that is not in the asset cache yet, and the site has the speech. The title is the title of the entry module. With --json-metadata <file>, it writes the metadata file for a host, with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",
+      "A website of the videos: the files that the entry module imports with their packages, and the web app, as plain files in <out> for any static host. To show it on this machine, start a file server (`python3 -m http.server --directory <out>`), and give the person its address. After an edit, build again, and tell the person to load the page again. With --prebuilt, the command speaks each sentence that is not in the asset cache yet, mixes the final sound of each chapter, and the site has these sounds. The title is the title of the entry module. With --json-metadata <file>, it writes the metadata file for a host, with the snapshot. A check error is then not a failed command: the file has the errors, and the exit code is 0. With --thumbnails <folder>, it draws a PNG of each video into <folder>/<id>.png. A thumbnail that cannot be drawn gives result failed in the metadata file.",
   },
   diff: {
     arguments: [

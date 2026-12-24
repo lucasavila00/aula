@@ -18,7 +18,7 @@ import type { NarratorAnswer, NarratorProgress, NarratorRequest } from "./protoc
 export interface PageVoice {
   /** The speech of `sentence`, from a task on the pool. */
   speak(sentence: Sentence, language: NarrationLanguage, voice: string, signal: AbortSignal): Promise<SentenceSpeech>;
-  /** The bytes of the speech of a prebuilt voice with the name `hash`, from the host of the page. */
+  /** The bytes of the final sound of a prebuilt voice with the name `hash`, from the host of the page. */
   read(hash: string): Promise<Uint8Array<ArrayBuffer>>;
   /** The bytes of the file of the times of the video `video` by the prebuilt voice `voice`, from the host of the
    * page. */

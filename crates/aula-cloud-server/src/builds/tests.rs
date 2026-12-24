@@ -310,6 +310,7 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
             "hosted files",
             "store",
             "narration",
+            "aula mix",
         ]
     );
     let speech = install.fakes.shared.requests.lock().unwrap().iter().any(|request| {
@@ -370,21 +371,26 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     let times = host["prebuilt"]["videos"]["one"]["times"][VOICE].as_str().unwrap();
     let prebuilt = json!({
         "videos": { "one": { "narrator": VOICE, "prebuiltVoices": [VOICE], "times": { VOICE: times } } },
-        "speechFolder": "aula-speech/",
+        "mixFolder": "aula-mix/",
     });
     assert_eq!(host["prebuilt"], prebuilt);
-    for speech in fs::read_dir(install.server.settings.builds.join("files/aula-speech")).unwrap() {
-        let speech = speech.unwrap().file_name().into_string().unwrap();
-        let url = format!("{root}aula-speech/{speech}");
-        assert_eq!(install.get(&url, &cookie).await.0, StatusCode::OK);
+    // The times name the final sound of each chapter, and the site has no speech of a sentence.
+    let (_, _, times) = install.get(&format!("{root}aula-mix/{times}"), &cookie).await;
+    let times: Value = serde_json::from_slice(&times).unwrap();
+    let chapters = times["chapters"].as_array().unwrap();
+    assert_eq!(chapters.len(), 2);
+    for chapter in chapters {
+        let sound = chapter["sound"].as_str().unwrap();
+        let url = format!("{root}aula-mix/{sound}");
+        let (status, _, sound) = install.get(&url, &cookie).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(sound.len() as u64 >= 2 * chapter["timeline"]["samples"].as_u64().unwrap());
         assert_eq!(install.get(&url, &[]).await.0, StatusCode::FORBIDDEN);
     }
-    // The times name the speech of the site.
-    let (_, _, times) = install.get(&format!("{root}aula-speech/{times}"), &cookie).await;
-    let times: Value = serde_json::from_slice(&times).unwrap();
-    for sentence in times["sentences"].as_array().unwrap() {
-        let url = format!("{root}aula-speech/{}", sentence["speech"].as_str().unwrap());
-        assert_eq!(install.get(&url, &cookie).await.0, StatusCode::OK);
+    for speech in fs::read_dir(install.server.settings.builds.join("files/aula-speech")).unwrap() {
+        let speech = speech.unwrap().file_name().into_string().unwrap();
+        let (status, ..) = install.get(&format!("{root}aula-speech/{speech}"), &cookie).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
     let lite = install.get(&format!("{root}aula-npm/lite.html"), &[]).await;
     assert_eq!((lite.0, &*lite.2), (StatusCode::OK, &b"<p>the lite player</p>"[..]));
@@ -478,20 +484,21 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     assert_eq!(state, "Passed", "{error}");
     let requests = install.fakes.shared.requests.lock().unwrap().clone();
     assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
-    let speech = install.server.settings.builds.join("files/aula-speech");
+    let mix = install.server.settings.builds.join("files/aula-mix");
     let result = install.server.files.result(&id).unwrap().unwrap();
     let result = serde_json::to_value(result).unwrap();
     let pick = &result["narrators"]["one"];
     assert_eq!((&pick["narrator"], &pick["prebuiltVoices"]), (&json!(GEORGE), &json!([GEORGE])));
-    let times = fs::read(speech.join(pick["times"][GEORGE].as_str().unwrap())).unwrap();
+    let times = fs::read(mix.join(pick["times"][GEORGE].as_str().unwrap())).unwrap();
     let times: Value = serde_json::from_slice(&times).unwrap();
-    let said = times["sentences"].as_array().unwrap();
-    assert!(said.iter().all(|one| speech.join(one["speech"].as_str().unwrap()).is_file()));
-    // The times are of the real speech: near the prediction, and not the same.
+    // The times are those of the drawn chapters: near the prediction, and not the same.
     let video = &result["snapshot"]["videos"][0];
     let seconds = |of: &Value| of.as_f64().unwrap();
     let predicted = seconds(&video["titleSeconds"]) + seconds(&video["chapters"][0]["seconds"]);
     let starts = &result["starts"]["one"][GEORGE];
+    let length = |chapter: &Value| seconds(&chapter["timeline"]["samples"]) / 24_000.0;
+    let real: f64 = times["chapters"].as_array().unwrap().iter().map(length).sum();
+    assert!((seconds(&starts["end"]) - real).abs() < 1e-9, "{starts}, not {real}");
     let [chapter, said, end] =
         [&starts["chapters"][0], &starts["sentences"][0][0], &starts["end"]].map(seconds);
     assert!(0.0 < chapter && chapter < said && said < end, "{starts}");

@@ -434,8 +434,8 @@ function needed(current: Video, from: number): Progress {
 
 /** What a wait at video second `from` waits for: the first step that blocks the sound. The build
  * first (no timeline), then the load of the voice (`voice`) and the stems of the music, which the
- * drawings and the sounds need, then the end of the ready part: a chapter with no drawing, or a
- * cue with no sound. */
+ * drawings and the sounds need, then the end of the ready part: a chapter with no drawing or no
+ * sound, or a cue with no sound. */
 function waitAt(current: Video, from: number, voice: VoiceLoad | null | undefined): WaitReason {
   if (current.chapters.length === 0) return { kind: "build" };
   if (voice)
@@ -456,6 +456,7 @@ function waitAt(current: Video, from: number, voice: VoiceLoad | null | undefine
     if (speech && speech.done < speech.total) return { kind: "speak", chapter: block.chapter, ...speech };
     return { kind: "draw", chapter: block.chapter };
   }
+  if (!loaded.source.sound) return { kind: "sound", chapter: block.chapter };
   return { kind: "speech", ...needed(current, from) };
 }
 

@@ -2110,7 +2110,7 @@ interface engine {
     alone-phonemes: list<string>,
   ) -> result<list<unclear-word>, diagnostic>;
   /// A command of the CLI: `COMMANDS` of packages/aula-cli/src/args.ts has the arguments of each.
-  enum command-name { install, check, timeline, preview, %export, narrate, build, diff, tokens }
+  enum command-name { install, check, timeline, preview, %export, narrate, mix, build, diff, tokens }
 
   // the update check of the CLI (#1755)
   /// The line that says that aula is out of date: when the command `command` prints a notice,
@@ -2237,8 +2237,6 @@ interface tts {
   /// The clock of a cue from the clock of the speech of each of its sentences, with the pauses of
   /// `join-speech`: the clock that `join-speech` gives, with no samples.
   join-clocks: func(sentences: list<speech-clock>, pause: f64) -> cue-clock;
-  /// The seconds of silence that `join-speech` puts between the samples of two sentences.
-  sentence-gap: func(pause: f64) -> f64;
 
   /// The name of the speech of `sentence` by `voice` in `language`, in each store (`speech_hash` of
   /// the contract). It has the cache number of the voice. `voice-unknown` when `voice` is not a voice.
@@ -2253,13 +2251,6 @@ interface tts {
   site-speech: func(language: narration-language, prebuilt-voices: list<tuple<string, list<string>>>, cues: list<tuple<string, list<sentence>>>) -> result<list<missing-speech>, diagnostic>;
   /// The clock of the speech of a sentence (`SpeechClock` of the contract).
   record speech-clock { samples: u32, words: list<u32> }
-  /// The file of the times of a video by a voice (`VideoTimes` of the contract): its name in the folder of
-  /// the speech, and its text.
-  record times-file { video: string, voice: string, name: string, text: string }
-  /// The times of the speech of a site (`site_times` of the contract), for each video and each of its
-  /// prebuilt voices. The first arguments are those of `site-speech`. `clocks` has the clock of each speech, by
-  /// its name.
-  site-times: func(language: narration-language, prebuilt-voices: list<tuple<string, list<string>>>, cues: list<tuple<string, list<sentence>>>, clocks: list<tuple<string, speech-clock>>) -> result<list<times-file>, diagnostic>;
   /// The bytes of a stored speech: its clock and its samples (16-bit).
   speech-bytes: func(speech: sentence-speech) -> list<u8>;
   /// The speech of `bytes` (`speech-bytes`). Other bytes are an error.
@@ -2367,6 +2358,27 @@ interface music {
     /// `finish` gives the audio. A started mix that a new `start` replaces is dropped.
     /// The web app's worker takes its messages between two steps.
     start: func(speeches: list<option<list<f32>>>, speed: f64) -> result<_, diagnostic>;
+    step: func(seconds: f64) -> result<bool, diagnostic>;
+    finish: func() -> result<list<f32>, diagnostic>;
+  }
+
+  /// A file that `aula mix` makes (`MIX_FOLDER` of the contract): its name and its bytes.
+  record mixed-file { name: string, bytes: list<u8> }
+  /// The file of the final sound of a chapter: `samples` (`chapter-mix.mix` at the rate of the narration and at
+  /// speed 1) as signed 16-bit PCM.
+  sound-file: func(samples: list<f32>) -> mixed-file;
+  /// The file of the times of a video by a voice, from their JSON (`VideoTimes` of the contract). An error when the
+  /// JSON is not of the contract.
+  times-file: func(times: string) -> result<mixed-file, diagnostic>;
+  /// The final sound of a chapter in a file (`sound-file`), at the rate and the speed of a player
+  /// (crates/aula-stage/src/saved.rs). It has no mixer: a new speed stretches the speech and the music together, with
+  /// the same pitch.
+  resource saved-sound {
+    /// The sound of the file `bytes`, for a player at `rate` samples per second. An error when it cannot resample to
+    /// `rate`.
+    of: static func(bytes: list<u8>, rate: u32) -> result<saved-sound, diagnostic>;
+    /// The sound at a speed in steps, as `chapter-mix` gives a mix. It keeps the samples at `rate` for the next speed.
+    start: func(speed: f64) -> result<_, diagnostic>;
     step: func(seconds: f64) -> result<bool, diagnostic>;
     finish: func() -> result<list<f32>, diagnostic>;
   }

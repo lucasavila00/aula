@@ -14,7 +14,7 @@ use crate::bindings::exports::aula::engine::engine::LexiconEntry;
 use crate::bindings::exports::aula::engine::tts::{
     CueClock, CueSpeech, CueTime, CueTiming, Encoding, Guest, GuestTtsModel, MissingSpeech,
     NoSpeech, Sentence, SentenceSpeech, SentenceTime, SpeakOptions, SpeechClock, SpokenTime,
-    TimesFile, TokenBatch, TtsModel, TtsOutput, WordPhonemes,
+    TokenBatch, TtsModel, TtsOutput, WordPhonemes,
 };
 use crate::lexicon::FrontEnd;
 use crate::speech::{self, Readings};
@@ -162,9 +162,6 @@ impl Guest for Component {
             sentences: places(clock.sentences),
         }
     }
-    fn sentence_gap(pause: f64) -> f64 {
-        pace::sentence_gap(pause, RATE) as f64 / RATE
-    }
     fn warped_speech(
         audio: Vec<f32>,
         text: String,
@@ -201,14 +198,6 @@ impl Guest for Component {
         cues: Vec<(String, Vec<Sentence>)>,
     ) -> Result<Vec<MissingSpeech>, Diagnostic> {
         run(|| crate::stored::site_speech(language, &prebuilt_voices, cues))
-    }
-    fn site_times(
-        language: crate::bindings::aula::engine::types::NarrationLanguage,
-        prebuilt_voices: Vec<(String, Vec<String>)>,
-        cues: Vec<(String, Vec<Sentence>)>,
-        clocks: Vec<(String, SpeechClock)>,
-    ) -> Result<Vec<TimesFile>, Diagnostic> {
-        run(|| crate::stored::site_times(language, &prebuilt_voices, cues, clocks))
     }
     fn speech_bytes(speech: SentenceSpeech) -> Vec<u8> {
         crate::stored::bytes(&speech)

@@ -82,6 +82,8 @@ export interface Progress {
  *   which the drawing needs for their clocks (a voice whose clock is its speech: Phonon): `done`
  *   of `total` cues.
  * - `draw`: chapter `chapter` has no drawing (the engine draws it).
+ * - `sound`: chapter `chapter` is drawn, and the build mixes its sound, or loads the file of its sound (a prebuilt
+ *   voice), or changes the sound to the speed.
  * - `speech`: the narrator makes the speech of the cues that playback needs: `done` of `total`
  *   sentences. */
 export type WaitReason =
@@ -91,6 +93,7 @@ export type WaitReason =
   | ({ kind: "music" } & Progress)
   | ({ kind: "speak"; chapter: number } & Progress)
   | { kind: "draw"; chapter: number }
+  | { kind: "sound"; chapter: number }
   | ({ kind: "speech" } & Progress);
 
 /** The state of the player. `at` is the position in video seconds. `sounded` is true after the

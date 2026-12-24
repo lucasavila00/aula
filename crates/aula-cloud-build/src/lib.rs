@@ -12,9 +12,12 @@
 //! | `build` | The site of a commit and its metadata, or why there is none |
 //! | `Site::speech` | The speech of each sentence that the site needs, with its name |
 //! | `narrate` | The speech that the server does not have |
+//! | `mix` | The final sound of each chapter, and the times of each video |
 //!
 //! ```no_run
-//! use aula_cloud_build::{Commit, Install, build, narrate};
+//! use std::{fs::File, path::Path};
+//!
+//! use aula_cloud_build::{Commit, Install, build, mix, narrate};
 //! # async fn example(install: Install, commit: Commit<'_>, stored: impl Fn(&str) -> bool)
 //! # -> Result<(), aula_cloud_build::Failure> {
 //! let work = tempfile::tempdir()?;
@@ -23,6 +26,8 @@
 //! let missing: Vec<_> = site.speech()?.into_iter().filter(|one| !stored(&one.hash)).collect();
 //! let speech = "http://127.0.0.1:9000".parse().expect("a URL");
 //! let folder = narrate(&install, &site, &missing, &speech).await.result?;
+//! // The server keeps the files of `folder` in its store.
+//! let mixed = mix(&install, &site, |name| File::open(Path::new("store").join(name))).await.result?;
 //! # Ok(())
 //! # }
 //! ```
@@ -38,6 +43,7 @@
 //! | `aula program` | Gets the program of the version from its GitHub release and checks its SHA-256. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
 //! | `aula check`, `aula build` | Runs `aula build`. The program gives the time of the two parts. |
 //! | `narration` | Runs `aula narrate`. |
+//! | `aula mix` | Runs `aula mix` in the repository, with a copy of the speech of the server. |
 //!
 //! ## The work folder
 //!
@@ -51,8 +57,12 @@
 //! The runner starts the program as a child process with an empty environment and the variable `AULA_SERVER`:
 //! the code reaches its folders and the origin of the server, and nothing else.
 //!
+//! `aula build` and `aula mix` run the code of the videos. `aula mix` has the wall of `aula build`: the code cannot ask for
+//! speech.
+//!
 //! The files that come back are data of other people. The runner refuses a site that has a link, because the
-//! server would read the file behind it.
+//! server would read the file behind it. It refuses a file of `aula mix` whose name is not the SHA-256 of its bytes: the
+//! server keeps these files for all its projects.
 //!
 //! ## The limits
 //!
@@ -76,10 +86,13 @@ mod run;
 mod source;
 mod steps;
 
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::File;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use aula_contract::{BuildBuilt, MissingSpeech};
+use aula_contract::{BuildBuilt, MissingSpeech, VideoTimes};
 use reqwest::Client;
 use url::Url;
 
@@ -141,6 +154,17 @@ pub struct Site {
     work: PathBuf,
 }
 
+/// What `aula mix` made for a site.
+#[derive(Debug)]
+pub struct Mixed {
+    /// The folder of the files.
+    pub folder: PathBuf,
+    /// The name of each file: a final sound, or the times of a video by a voice. It is the SHA-256 of its bytes.
+    pub files: BTreeSet<String>,
+    /// The times of each video, by its id and the id of the voice, with the name of their file.
+    pub times: BTreeMap<String, BTreeMap<String, (String, VideoTimes)>>,
+}
+
 impl Site {
     /// Each cue of each video in each of its prebuilt voices, one time for each hash.
     ///
@@ -175,7 +199,7 @@ async fn site(
 ) -> Result<Site, Failure> {
     // The program names its files by paths with no link.
     let work = work.canonicalize()?;
-    let repository = work.join("repository");
+    let repository = work.join(run::REPOSITORY);
     steps.start(Step::GitCheckout);
     source::checkout(commit, &work, &repository).await?;
     source::check(install, &repository)?;
@@ -207,5 +231,18 @@ pub async fn narrate(
     let mut steps = Steps::new(|_| ());
     steps.start(Step::Narration);
     let result = run::narrate(install, &site.program, &site.work, missing, speech).await;
+    steps.end(result)
+}
+
+/// Makes the final sound of each chapter of `site` by each of its prebuilt voices. `speech` gives the file of the speech
+/// with a name of `Site::speech`. Call it one time for a site.
+pub async fn mix(
+    install: &Install,
+    site: &Site,
+    speech: impl Fn(&str) -> io::Result<File> + Send + 'static,
+) -> Report<Mixed> {
+    let mut steps = Steps::new(|_| ());
+    steps.start(Step::AulaMix);
+    let result = run::mix(install, site, speech).await;
     steps.end(result)
 }

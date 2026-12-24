@@ -7,7 +7,7 @@
 //! (`{{aula:data}}`, the JSON of the page's data element). The page carries the text of each
 //! language, and shows the text of its `lang`: no host gives a string. Another slot is an error.
 
-use aula_contract::{PrebuiltSite, PrebuiltVideo, SPEECH_FOLDER, VideoScript};
+use aula_contract::{MIX_FOLDER, PrebuiltSite, PrebuiltVideo, SiteMix, VideoScript};
 use aula_diagnostic::Diagnostic;
 use aula_media::is_asset_file;
 use aula_stage::markdown;
@@ -53,8 +53,8 @@ pub enum SiteContent {
     Copy(CopyFile),
     /// A copy of a hosted file, read from its host (through the asset cache).
     Hosted(HostedFile),
-    /// The speech with this name, which the CLI made (`SiteFilesOptions::speech`).
-    Speech(String),
+    /// The file of the mix with this name, which the CLI made (`SiteFilesOptions::mix`).
+    Mixed(String),
     /// The text of the code of the repository at this path in `SiteFiles::code`: the bundles of
     /// many videos can have it.
     Code(String),
@@ -156,26 +156,13 @@ pub struct SiteSourceVideo {
     pub file: String,
 }
 
-/// The speech of a site (`aula build --prebuilt`).
+/// What the mix step made for a site (`aula build --prebuilt`).
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
-pub struct SiteSpeech {
-    /// The name of each speech of a sentence.
-    pub names: Vec<String>,
-    /// The times of each video by each of its prebuilt voices.
-    pub times: Vec<SiteTimes>,
-}
-
-/// The times of the speech of a video by a voice, as `site-times` of the engine gives them.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
-pub struct SiteTimes {
-    /// The id of the video.
-    pub video: String,
-    /// The id of the voice.
-    pub voice: String,
-    /// The name of the file.
-    pub name: String,
-    /// The text of the file.
-    pub text: String,
+pub struct MixedSite {
+    /// The name of each file: the final sound of a chapter, or the times of a video by a voice.
+    pub files: Vec<String>,
+    /// The names of the times.
+    pub mix: SiteMix,
 }
 
 /// A series of a site's repository, for `site_files`.
@@ -275,9 +262,9 @@ pub struct SiteFilesOptions {
     pub cloud: Option<String>,
     /// The program that serves the site.
     pub host: SiteHost,
-    /// The speech of the prebuilt voices of the videos, which the site has at `aula-speech/`
-    /// (`aula build --prebuilt`). None: the site has no speech, and the browser speaks.
-    pub speech: Option<SiteSpeech>,
+    /// The final sounds of the videos by their prebuilt voices and their times, which the site has at `aula-mix/`
+    /// (`aula build --prebuilt`). None: the browser speaks and mixes.
+    pub mixed: Option<MixedSite>,
 }
 
 /// The files of a site, how many of them are copies (its media files and its hosted files), and
@@ -507,19 +494,17 @@ fn site_voices(options: &SiteFilesOptions, language: NarrationLanguage) -> Vec<&
 /// The hosted files of a site with `videos`, sorted by SHA-256, each one time: the weight file of
 /// the default voice of the language of the repository, the files of each voice of the site in the
 /// language of each video, the files of the text model of the language of each video, and the stems
-/// of each video. A voice that a video starts with and that the site does not bundle is an error, but
-/// not on a prebuilt site: the speech is on a cloud host, or in the site.
+/// of each video. A voice that a video starts with and that the site does not bundle is an error. A
+/// prebuilt site, or a site for a cloud host, has no such error and no stems: its pages play final sounds.
 fn hosted_files(
     videos: &[PageVideo],
     options: &SiteFilesOptions,
     language: NarrationLanguage,
 ) -> Result<(Vec<PinnedFile>, PinnedFile), Diagnostic> {
     let in_site = site_voices(options, language);
+    let prebuilt = matches!(options.host, SiteHost::Cloud(_)) || options.mixed.is_some();
     for video in videos {
-        if matches!(options.host, SiteHost::Cloud(_))
-            || options.speech.is_some()
-            || in_site.iter().any(|one| one.id == video.narrator)
-        {
+        if prebuilt || in_site.iter().any(|one| one.id == video.narrator) {
             continue;
         }
         return Err(Diagnostic::error(format!(
@@ -541,7 +526,9 @@ fn hosted_files(
             files.extend(voice.files_in(video.language));
         }
         files.extend(crate::text_models::text_model(video.language));
-        files.extend(video.stems.iter().cloned());
+        if !prebuilt {
+            files.extend(video.stems.iter().cloned());
+        }
     }
     files.sort_by(|a, b| a.sha256.cmp(&b.sha256));
     files.dedup_by(|a, b| a.sha256 == b.sha256);
@@ -559,7 +546,7 @@ pub enum PageHost {
         /// with the server.
         version: String,
         /// The voices of each video of a prebuilt site (`aula build --prebuilt`), with the URL of the folder
-        /// of their speech from the site root. None: the browser speaks.
+        /// of their final sounds from the site root. None: the browser speaks.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional = nullable)]
         prebuilt: Option<PrebuiltSite>,
@@ -826,20 +813,16 @@ struct HtmlPage<'a> {
     head: String,
 }
 
-/// The voices of `videos`, whose speech and times the site has.
-fn prebuilt_site(videos: &[PageVideo], times: &[SiteTimes]) -> PrebuiltSite {
+/// The voices of `videos`, whose final sounds and times the site has.
+fn prebuilt_site(videos: &[PageVideo], mix: &SiteMix) -> PrebuiltSite {
     let voices = |video: &PageVideo| PrebuiltVideo {
         narrator: video.narrator.clone(),
         prebuilt_voices: video.prebuilt_voices.clone(),
-        times: times
-            .iter()
-            .filter(|one| one.video == video.id)
-            .map(|one| (one.voice.clone(), one.name.clone()))
-            .collect(),
+        times: mix.videos.get(&video.id).cloned().unwrap_or_default(),
     };
     PrebuiltSite {
         videos: videos.iter().map(|video| (video.id.clone(), voices(video))).collect(),
-        speech_folder: SPEECH_FOLDER.to_owned(),
+        mix_folder: MIX_FOLDER.to_owned(),
     }
 }
 
@@ -847,7 +830,7 @@ fn prebuilt_site(videos: &[PageVideo], times: &[SiteTimes]) -> PrebuiltSite {
 /// are `page_files` (paths from its folder): each file of the page, the site list, the page of each view
 /// of each video, on a static host the root page and the page of each series, the bundle of each video (its
 /// manifest, its code and its media files), `llms.txt`, with
-/// `local_assets` the copies of the hosted files, and with `speech` the speech of the videos. `source` is what the repository gives the site. An error when the page is not a template of this version, when
+/// `local_assets` the copies of the hosted files, and with `mixed` the final sounds of the videos. `source` is what the repository gives the site. An error when the page is not a template of this version, when
 /// `--base` does not start and end with `/`, when a video needs a voice that the site does not
 /// bundle, or when `narrator` is not a voice of aula of the language of the site.
 pub fn site_files(
@@ -935,15 +918,8 @@ pub fn site_files(
             ));
         }
     }
-    if let Some(SiteSpeech { names, times }) = &options.speech {
-        for name in names {
-            files.push(file(format!("{SPEECH_FOLDER}{name}"), SiteContent::Speech(name.clone())));
-        }
-        // Two videos with the same sentences have one file.
-        let times: BTreeMap<_, _> = times.iter().map(|one| (&one.name, &one.text)).collect();
-        for (name, text) in times {
-            files.push(file(format!("{SPEECH_FOLDER}{name}"), SiteContent::Text(text.clone())));
-        }
+    for name in options.mixed.iter().flat_map(|mixed| &mixed.files) {
+        files.push(file(format!("{MIX_FOLDER}{name}"), SiteContent::Mixed(name.clone())));
     }
     // The pages: the root, each series and each view of each video. A host that follows the contract of
     // aula-cloud has its own lists: its site has only the pages of the videos. They name the site list,
@@ -1001,7 +977,7 @@ pub fn site_files(
         language,
         voices,
         host: options.host.clone(),
-        prebuilt: options.speech.as_ref().map(|speech| prebuilt_site(videos, &speech.times)),
+        prebuilt: options.mixed.as_ref().map(|mixed| prebuilt_site(videos, &mixed.mix)),
     };
     files.push(file(data.list.as_str(), SiteContent::Text(list)));
     for one in pages {
@@ -1484,7 +1460,7 @@ mod tests {
             local_assets: true,
             cloud: None,
             host: SiteHost::Static,
-            speech: None,
+            mixed: None,
         }
     }
 
@@ -1539,7 +1515,7 @@ mod tests {
                     SiteContent::Text(_) => "text".to_owned(),
                     SiteContent::Copy(copy) => format!("copy {:?} {}", copy.source, copy.file),
                     SiteContent::Hosted(hosted) => format!("hosted {}", hosted.url),
-                    SiteContent::Speech(name) => format!("speech {name}"),
+                    SiteContent::Mixed(name) => format!("mixed {name}"),
                     SiteContent::Code(path) => format!("code {path}"),
                 };
                 format!("{} | {} | {kind}\n", file.path, file.content_type)
@@ -1738,7 +1714,7 @@ mod tests {
                 site.code.iter().find(|(at, _)| at == path).map(|(_, text)| text.clone()).unwrap()
             }
             SiteContent::Copy(_) => "<svg/>".to_owned(),
-            SiteContent::Hosted(_) | SiteContent::Speech(_) => String::new(),
+            SiteContent::Hosted(_) | SiteContent::Mixed(_) => String::new(),
         };
         let mut hashed = 0;
         for file in site.files.iter().filter(|file| {

@@ -285,7 +285,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     page.ui.store.subscribe((shown: UiState) => {
       const narrator = prebuiltVoice(shown);
       // The host did not give the voices of the video yet.
-      if (shown.prebuilt == null || narrator === told) return;
+      if (narrator == null || narrator === told) return;
       told = narrator;
       around.narrated(narrator);
     });
@@ -333,8 +333,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     // The catalog of the voices comes with the list, from the same site list: the settings name
     // the voices from it.
     if (bundle != null) page.catalog(await bundle.catalog());
-    // The kept pauses and mix (#1115), from the catalog, before the first video.
-    built.tune(tuning(page.ui.state), player.place());
+    // The kept pauses and mix (#1115), from the catalog, before the first video. A prebuilt page has neither.
+    if ((await bundle?.prebuilt()) == null) built.tune(tuning(page.ui.state), player.place());
     send({ type: "listed", listing, site: listing.title });
     // Only the video that the page opens with starts there: each other one starts at 0:00.
     firstAt = null;

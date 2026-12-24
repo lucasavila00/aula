@@ -12,12 +12,15 @@ import { fileURLToPath } from "node:url";
 
 import { AULA } from "../aula-cli/test/program.ts";
 import { selectedGroups } from "./groups.ts";
+import { writeHostedSpeech } from "./hosted-speech.ts";
 import {
   BASE_PATH,
   BASE_SITE,
   FIXTURES_SITE,
   HOSTED_METADATA,
+  HOSTED_MIX,
   HOSTED_SITE,
+  HOSTED_SPEECH,
   OFFLINE_SITE,
   PAGES_SITE,
   PREBUILT_SITE,
@@ -51,11 +54,10 @@ const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
   "cloud-app": ["hosted"],
 };
 
-/** Runs `aula build <args>` in the repository `repository`; resolves to null when it succeeds, else to
- * the reason. */
-const build = ([, repository, args]: readonly [Site, string, readonly string[]]): Promise<string | null | undefined> =>
+/** Runs `aula <args>` in the repository `repository`; resolves to null when it succeeds, else to the reason. */
+const aula = (repository: string, args: readonly string[]): Promise<string | null | undefined> =>
   new Promise((resolve) => {
-    const child = spawn(AULA, ["build", ...args], {
+    const child = spawn(AULA, args, {
       cwd: path.join(ROOT, repository),
       stdio: "inherit",
     });
@@ -64,6 +66,14 @@ const build = ([, repository, args]: readonly [Site, string, readonly string[]])
       resolve(code === 0 ? null : `exit code ${String(code)}${signal == null ? "" : `, signal ${signal}`}`),
     );
   });
+
+/** Builds a site. A host also mixes the final sounds of its site. */
+const build = async ([site, repository, args]: (typeof BUILDS)[number]): Promise<string | null | undefined> => {
+  const failure = await aula(repository, ["build", ...args]);
+  if (failure != null || site !== "hosted") return failure;
+  await writeHostedSpeech();
+  return aula(repository, ["mix", HOSTED_SPEECH, HOSTED_MIX]);
+};
 
 const started = performance.now();
 const groups = selectedGroups([...process.argv.slice(2), ...(process.env.SELECT?.split(/\s+/).filter(Boolean) ?? [])]);

@@ -1,7 +1,7 @@
 // The host data of a page (`aula-host.json`, the player API of docs/contracts/build-play.md): what the host of a site of `aula build` gives its built player. The page data
 // names it (`PageData.host`); the player reads it one time when the page opens, and
 // parses it with the reader of aula-engine/contract. It gives the base URL of the CDN
-// files, the folder of the speech and the host picks for each video.
+// files, the folder of the final sounds and the host picks for each video.
 //
 // The lite start data (the `aula-lite` element of the card) is read here too: the lite player
 // learns its site, its video and its page from it.
@@ -22,7 +22,7 @@ export interface PageHost {
 /** `prebuilt` with the URL of its folder absolute: it is absolute, or relative to `base`. */
 const absolute = (prebuilt: PrebuiltSite, base: URL): PrebuiltSite => ({
   ...prebuilt,
-  speechFolder: new URL(prebuilt.speechFolder, base).href,
+  mixFolder: new URL(prebuilt.mixFolder, base).href,
 });
 
 /** The data that makes the page at `siteRoot` prebuilt: of its host data `host`, or of the data of a page of a static host
@@ -73,7 +73,7 @@ export function liteStart(document: {
 export interface Offered {
   /** The initial narrator of the video on this page. */
   readonly initial: string;
-  /** The prebuilt voices, each one time: the player downloads their speech. */
+  /** The prebuilt voices, each one time: the player downloads their final sounds. */
   readonly prebuilt: readonly string[];
 }
 

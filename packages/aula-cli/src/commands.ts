@@ -44,10 +44,9 @@ import {
   planned,
   type AssetsCapability,
   type RunStorageCapability,
-  getCatalogMemoized,
   getEngineMemoized,
 } from "aula-engine";
-import { loadMusicBed, musicStems, pickBed, seriesChecks } from "aula-music";
+import { seriesChecks } from "aula-music";
 import { type NarratedChapter, projectNarrator, type NarratorCapability } from "aula-voice";
 import {
   checkTimed,
@@ -75,6 +74,7 @@ import { exportHost } from "./export-host.ts";
 import { narrate } from "./narrate.ts";
 import { Parsers } from "./parsers.ts";
 
+import { musicBed } from "./mix.ts";
 import { tempFolder } from "./temp.ts";
 import { cliVersion } from "./package.ts";
 import { repositoryRuleFindings, repositoryPartFindingsOf, withRepository } from "./repository-load.ts";
@@ -858,12 +858,7 @@ async function videoAudio(
     if (!chapter) throw new Error(`no narration of chapter ${String(i)}`);
     return { timeline: placed, speeches: chapter.speeches };
   });
-  if (project.music === false) return exportAudio(capabilities, null, chapters);
-  const { track } = project.music;
-  const picked = pickBed(capabilities, track, project.music.seed);
-  const { mix } = await getCatalogMemoized(capabilities);
-  const bed = loadMusicBed(capabilities, track, await musicStems(capabilities, picked.files), mix);
-  return exportAudio(capabilities, bed, chapters);
+  return exportAudio(capabilities, await musicBed(capabilities, project.music), chapters);
 }
 
 /** Reads the snapshot `file` and checks its shape with Beff. A file that is not JSON or not a

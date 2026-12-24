@@ -43,7 +43,7 @@ test("the messages before the origin is known count, and a message of another or
   expect(heard).toEqual(["dark", at, "light"]);
 });
 
-test("the player has a voice for the page only when it is a prebuilt voice, with the pauses of the video", () => {
+test("the player has a voice for the page only when it is a prebuilt voice", () => {
   const { state } = reduce(started("en"), {
     type: "offer narrators",
     prebuilt: ["aula/george", "phonon/zoey"],
@@ -56,5 +56,4 @@ test("the player has a voice for the page only when it is a prebuilt voice, with
   });
   expect(prebuiltVoice(state)).toBe("aula/george");
   expect(prebuiltVoice(having({ narrator: viewer("phonon/zoey") }))).toBe("phonon/zoey");
-  expect(prebuiltVoice(having({ pauses: viewer({ paragraphPauseSeconds: 3, sentencePauseSeconds: 1 }) }))).toBe(null);
 });

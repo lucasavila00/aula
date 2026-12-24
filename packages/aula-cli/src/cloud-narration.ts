@@ -1,6 +1,6 @@
 // The narration step of docs/contracts/build-play.md: the text of each sentence of a site, and the speech of its
 // prebuilt voices. `aula narrate` makes the speech for a host, and `aula build --prebuilt` makes it for its own
-// site: the two differ only in who speaks and in where the speech is stored (ADR 63).
+// mix step (mix.ts): the two differ only in who speaks and in where the speech is stored (ADR 63).
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
@@ -23,11 +23,9 @@ import {
   type NarrationLanguage,
   type Sentence,
   type SentenceSpeech,
-  type SpeechClock,
-  type TimesFile,
 } from "aula-engine";
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
-import { cueSentences, cueTime, type NarratorCapability, warpedSpeech } from "aula-voice";
+import { cueSentences, type NarratorCapability, warpedSpeech } from "aula-voice";
 import type { EsbuildCapability } from "aula-project";
 import type { SiteCapability } from "aula-project/program";
 import type { FsCapability } from "aula-voice/program";
@@ -75,7 +73,6 @@ export async function listCues(
     | AssetsCapability
     | EsbuildCapability
     | FsCapability
-    | NarratorCapability
     | RepositoryModulesCapability
     | RunStorageCapability
     | SiteCapability
@@ -89,7 +86,6 @@ export async function listCues(
     folder,
     { rules: false, folderLabel: path.relative(cwd, folder) || ".", command: "build" },
     async (built): Promise<Either<Diagnostic[], Listed>> => {
-      const { site, tts } = await getEngineMemoized(capabilities);
       const catalog = await getCatalogMemoized(capabilities);
       const cacheNumbers: Listed["cacheNumbers"] = {};
       let language: NarrationLanguage | null | undefined = null;
@@ -102,18 +98,12 @@ export async function listCues(
         picks.set(project.id, { narrator, prebuiltVoices: voices });
         for (const voice of voices) cacheNumbers[voice] = catalogVoice(catalog, voice).cache;
         language = project.language;
-        // The clock of the times of the snapshot. The check kept the time of each cue.
-        const reference = capabilities.narrator.of(site.defaultVoice(project.language), project.language);
         const script = narrationScript(capabilities, project, texts(project, built.host));
         for (const [chapter, spoken] of script.entries()) {
           for (const cue of spoken) {
-            const time = await cueTime(capabilities, cue, (sentence) => reference.predict(sentence));
-            if (time == null) return fault("the check passed a cue with no speech", "report it");
             cues.push({
               video: project.id,
               chapterNumber: chapter,
-              seconds: time.samples / time.sampleRate,
-              gap: tts.sentenceGap(cue.sentencePause),
               sentences: cueSentences(capabilities, cue),
             });
           }
@@ -132,7 +122,7 @@ const mutable = ({ words, plain }: SpeechKey["sentence"]): Sentence => ({ words:
 
 /** The speech of `key` by the engine. The narrator of the CLI keeps it in the `aula-speech/` folder of the
  * asset cache, and speaks only a sentence that is not there. */
-export const engineSpeech = (
+const engineSpeech = (
   capabilities: Capabilities<NarratorCapability>,
   { voice, language, sentence }: SpeechKey,
 ): Promise<SentenceSpeech> => capabilities.narrator.of(voice, language).speak(mutable(sentence));
@@ -155,28 +145,16 @@ async function speakEach(
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, missing.length) }, work));
 }
 
-/** The speech of a site: the key of each sentence, and the file of the times of each video by each of its voices. */
-export interface SiteNarration {
-  speech: MissingSpeech[];
-  times: TimesFile[];
-}
-
-/** Makes the speech that the site of `listed` needs, each one time, and its times. The narrator of the CLI keeps the
- * speech (`engineSpeech`). */
+/** Makes the speech that the site of `listed` needs, each sentence one time. The narrator of the CLI keeps it
+ * (`engineSpeech`). */
 export async function narrateSite(
   capabilities: Capabilities<AssetsCapability | LogCapability | NarratorCapability | RunStorageCapability>,
   { language, picks, cues }: Listed,
-): Promise<SiteNarration> {
+): Promise<void> {
   const { tts } = await getEngineMemoized(capabilities);
   const voices = [...picks].map(([video, { prebuiltVoices }]): [string, string[]] => [video, [...prebuiltVoices]]);
   const said = cues.map(({ video, sentences }): [string, Sentence[]] => [video, sentences.map(mutable)]);
-  const speech = tts.siteSpeech(language, voices, said);
-  const clocks: [string, SpeechClock][] = [];
-  await speakEach(capabilities, speech, async ({ hash, key }) => {
-    const { samples, words } = await engineSpeech(capabilities, key);
-    clocks.push([hash, { samples: samples.length, words }]);
-  });
-  return { speech, times: tts.siteTimes(language, voices, said, clocks) };
+  await speakEach(capabilities, tts.siteSpeech(language, voices, said), ({ key }) => engineSpeech(capabilities, key));
 }
 
 export async function narrate(

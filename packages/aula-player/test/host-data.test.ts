@@ -15,7 +15,7 @@ const HOST = {
     videos: {
       "two-columns": { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey"], times: { "phonon/zoey": "a1" } },
     },
-    speechFolder: "aula-speech/",
+    mixFolder: "aula-mix/",
   },
 };
 
@@ -36,7 +36,7 @@ test("the host data gives the CDN files and the cues, each URL absolute from aul
   expect(await pageHost(host.download, "aula-host.json", ROOT)).toEqual({
     app: "https://videos.example",
     cdn: "https://media.example/aula-cdn/",
-    prebuilt: { ...HOST.prebuilt, speechFolder: "https://media.example/s/abc/aula-speech/" },
+    prebuilt: { ...HOST.prebuilt, mixFolder: "https://media.example/s/abc/aula-mix/" },
   });
   expect(host.asked).toEqual(["https://media.example/s/abc/aula-host.json"]);
 });
