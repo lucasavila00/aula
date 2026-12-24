@@ -14,7 +14,6 @@ import {
   projectFailedBuild,
   projectLongNames,
   projectOfLevelWrite,
-  projectOfReader,
   projectPublic,
   projectTypicalWriter,
 } from "./fixtures.ts";
@@ -40,10 +39,8 @@ export const LongNames: Story = { args: projectLongNames };
 export const FailedBuild: Story = { args: projectFailedBuild };
 export const Building: Story = { args: projectBuilding };
 export const CodeModeOff: Story = { args: projectCodeModeOff };
-/** With the label **Public**. */
+/** With the label **Public, unlisted**. */
 export const Public: Story = { args: projectPublic };
-/** A public project for a person with no sign-in: no tab, no menu and no name of a person. */
-export const Reader: Story = { args: projectOfReader };
 
 /** Opens **⋯ → Settings**. */
 const openSettings = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
@@ -52,14 +49,16 @@ const openSettings = async ({ canvasElement }: { canvasElement: HTMLElement }) =
   await screen.findByRole("dialog");
 };
 export const SettingsOpen: Story = { args: projectPublic, play: openSettings };
-/** The setting **Public** for a person who is not an admin. */
+/** The setting **Visibility** for a person who is not an admin. */
 export const SettingsOfLevelWrite: Story = { args: projectOfLevelWrite, play: openSettings };
 /** The question before a project gets public. */
 export const SettingsAsks: Story = {
   args: projectTypicalWriter,
   play: async (context) => {
     await openSettings(context);
-    await userEvent.click(screen.getByRole("switch", { name: "Public" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Visibility" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Public, unlisted" }));
+    await screen.findByRole("alertdialog");
   },
 };
 /** The warning of a comment that lost its sentence, and a comment whose video was deleted. */

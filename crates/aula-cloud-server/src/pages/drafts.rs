@@ -86,7 +86,7 @@ pub async fn drafts(
     // The branches are in the order of their names, and the sort keeps it for the same time.
     branches.sort_by(|a, b| b.time.cmp(&a.time));
     let head = view.head_of(&project).await?;
-    Ok(BranchesProps { bar: view.bar_of_project(&project), project: head, branches })
+    Ok(BranchesProps { bar: view.bar_of_project(), project: head, branches })
 }
 
 pub async fn draft(

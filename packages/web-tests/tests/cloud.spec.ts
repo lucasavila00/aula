@@ -3455,7 +3455,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       `${APP}/r/onboarding/two-columns-short/`,
       `${APP}/r/onboarding/@${firstWeek}/two-columns-short/`,
     ]) {
-      const answer = await fetch(link, { redirect: "manual" });
+      const answer = await fetch(link, { redirect: "manual", headers: { Cookie: `aula-session=${session}` } });
       expect(answer.status, link).toBe(404);
       expect(await answer.text(), link).toBe("the project onboarding is archived");
     }
@@ -3511,6 +3511,75 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await publishedRow.getByRole("link").click();
     await page.waitForURL(`${APP}/projects/finance/drafts/**`);
     await expect(page.getByRole("heading", { level: 1, name: "Bob's title", exact: true })).toBeVisible();
+  });
+
+  await step("an admin makes a project public, and a person with no sign-in watches a video by its link", async () => {
+    await page.goto(`${APP}/projects/finance`);
+    const name = await page.getByRole("heading", { level: 1 }).innerText();
+    /** Sets **Visibility** to `value`, and closes the dialog. */
+    const setVisibility = async (value: "Private" | "Public, unlisted"): Promise<void> => {
+      await page.goto(`${APP}/projects/finance`);
+      await page.getByRole("button", { name: `More about ${name}` }).click();
+      await page.getByRole("menuitem", { name: "Settings" }).click();
+      const dialog = page.getByRole("dialog", { name: `Settings of ${name}` });
+      const select = dialog.getByRole("combobox", { name: "Visibility" });
+      await select.click();
+      await page.getByRole("option", { name: value, exact: true }).click();
+      if (value !== "Private") {
+        const asks = page.getByRole("alertdialog", { name: `Make ${name} public?` });
+        await asks.getByRole("button", { name: "Make public" }).click();
+        await expect(asks).toBeHidden();
+      }
+      await expect(select).toHaveText(value);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+    };
+    await setVisibility("Public, unlisted");
+    await expect(page.getByText("Public, unlisted", { exact: true })).toBeVisible();
+    await page.goto(published("two-columns"));
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    const share = page.getByRole("dialog", { name: /^Share / });
+    await expect(share).toContainText("Public: anyone with the link can watch");
+    const link = /\/v\/[\w-]{22}/.exec(await share.innerText())?.[0] ?? "";
+    expect(link).not.toBe("");
+
+    const context = await browser.newContext();
+    await using stranger = { page: await context.newPage(), [Symbol.asyncDispose]: () => context.close() };
+    const failed: string[] = [];
+    stranger.page.on("response", (answer) => {
+      if (answer.status() >= 400) failed.push(`${String(answer.status())} ${answer.url()}`);
+    });
+    await stranger.page.goto(`${APP}${link}`);
+    await expect(stranger.page.locator("iframe")).toBeVisible();
+    await plays(stranger.page);
+    await expect(stranger.page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(stranger.page.locator(`a[href*="/projects/"], a[href*="/r/"]`)).toHaveCount(0);
+    await expect(
+      stranger.page.frameLocator("iframe").getByRole("button", { name: "Comment", exact: true }),
+    ).toHaveCount(0);
+    expect(await stranger.page.content()).not.toContain("@example.com");
+    expect(await context.cookies()).toEqual([]);
+    expect(failed).toEqual([]);
+
+    // The links with an address sign in.
+    for (const closed of [
+      `${APP}/projects/finance`,
+      `${APP}/projects/finance/playlists/finance`,
+      published("two-columns"),
+      preview("maria/two-columns", "two-columns"),
+    ]) {
+      const answer = await fetch(closed, { redirect: "manual" });
+      expect(answer.status, closed).toBe(302);
+      expect(answer.headers.get("location"), closed).toMatch(/^\/login\?next=/);
+    }
+
+    // Private closes the link, and public again opens the same one.
+    const status = async (): Promise<number> => (await fetch(`${APP}${link}`)).status;
+    await setVisibility("Private");
+    expect(await status()).toBe(404);
+    await setVisibility("Public, unlisted");
+    expect(await status()).toBe(200);
+    await setVisibility("Private");
   });
 
   await step("an admin makes a person an admin, who archives a project, and takes the level back", async () => {

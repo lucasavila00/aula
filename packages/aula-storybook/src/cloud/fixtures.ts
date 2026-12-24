@@ -38,6 +38,7 @@ import type {
   VersionRow,
   VideoLink,
   VideoProps,
+  WatchProps,
   VideoSentence,
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
@@ -329,17 +330,6 @@ const inHistory = (address: string): TopBarData["up"] => ({
   href: cloudApp.href({ to: "/projects/{address}/history", params: { address } }),
 });
 
-/** The top bar of a page of the public project `demo-videos` below `up`, for a person with no sign-in who asked for
- * `path`. */
-const readerBar = (up: TopBarData["up"], path: string): TopBarData => ({
-  ...page(up).bar,
-  home: "/projects/demo-videos",
-  user: null,
-  level: "write",
-  codeMode: false,
-  signIn: `/login?next=${encodeURIComponent(path)}`,
-});
-
 /** A tab of a project, and its head. */
 const tabOf = (
   address: string,
@@ -347,7 +337,7 @@ const tabOf = (
   options?: PageOptions | null | undefined,
 ): PageBase & { readonly project: ProjectHead } => ({
   ...page(PROJECTS, options),
-  project: { app: APP, address, name: projectName(address), public: false, counts, openDrafts: 2 },
+  project: { app: APP, address, name: projectName(address), visibility: "private", counts, openDrafts: 2 },
 });
 /** The title of a long playlist. */
 const LONG_PLAYLIST = "A very long series title for the company's video catalog and its many chapters";
@@ -367,7 +357,7 @@ const typicalProjects: VideosProps["projects"] = [
   {
     address: "demo-videos",
     name: projectName("demo-videos"),
-    public: false,
+    visibility: "private",
     openDrafts: 2,
     kind: "library",
     series: [
@@ -378,12 +368,12 @@ const typicalProjects: VideosProps["projects"] = [
   {
     address: "product-launch",
     name: projectName("product-launch"),
-    public: false,
+    visibility: "private",
     openDrafts: 2,
     kind: "series",
     series: [{ title: "Launch", link: playlistHref("product-launch", "launch"), videos: typicalVideos.slice(2) }],
   },
-  { address: "safety", name: projectName("safety"), public: false, openDrafts: 0, kind: "series", series: [] },
+  { address: "safety", name: projectName("safety"), visibility: "private", openDrafts: 0, kind: "series", series: [] },
 ];
 
 export const videosEmptyWriter: VideosProps = {
@@ -432,19 +422,12 @@ export const projectTypicalWriter: ProjectProps = {
 };
 export const projectPublic: ProjectProps = {
   ...projectTypicalWriter,
-  project: { ...projectTypicalWriter.project, public: true },
+  project: { ...projectTypicalWriter.project, visibility: "public-unlisted" },
 };
-/** The page of a public project for a person with no sign-in. */
-export const projectOfReader: ProjectProps = {
-  ...projectPublic,
-  bar: readerBar(null, "/projects/demo-videos"),
-  project: { ...projectPublic.project, openDrafts: null },
-  connector: null,
-};
-/** The page of a project for a person whose level is `write`. */
+/** The page of a public project for a person whose level is `write`. */
 export const projectOfLevelWrite: ProjectProps = {
-  ...projectTypicalWriter,
-  bar: { ...projectTypicalWriter.bar, level: "write" },
+  ...projectPublic,
+  bar: { ...projectPublic.bar, level: "write" },
 };
 export const projectLongNames: ProjectProps = {
   ...tabOf(longAddress, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
@@ -1600,7 +1583,7 @@ const VIDEO_DATA = {
 export const videoTypical: VideoProps = {
   ...page(inVideos("demo-videos"), { codeMode: false }),
   ...VIDEO_DATA,
-  share: { link: `${APP}/r/demo-videos/intro/`, public: false },
+  share: { link: `${APP}/r/demo-videos/intro/`, visibility: "private" },
   address: "demo-videos",
   title: "Introducing the video catalog",
   frame: "about:blank",
@@ -1611,14 +1594,14 @@ export const videoTypical: VideoProps = {
 /** The same video in a public project. */
 export const videoOfPublic: VideoProps = {
   ...videoTypical,
-  share: { link: `${APP}/r/demo-videos/intro/`, public: true },
+  share: { link: `${APP}/v/3q2-7wAAECk0NTY3ODkxMg`, visibility: "public-unlisted" },
 };
-/** That video for a person with no sign-in. */
-export const videoOfReader: VideoProps = {
-  ...videoOfPublic,
-  bar: readerBar(inVideos("demo-videos"), "/r/demo-videos/intro/"),
-  commit: null,
-  sentences: [],
+/** The page of that video for anyone with its link. */
+export const watchTypical: WatchProps = {
+  bar: { ...page(null).bar, user: null, level: null, codeMode: false, signIn: "/login" },
+  title: videoTypical.title,
+  description: "A bank pays you for your money. See what the catalog is, and how a video gets there.",
+  frame: "about:blank",
 };
 /** The video of a project of one video: it has no playlist. */
 export const videoAlone: VideoProps = { ...videoTypical, playlist: null };
@@ -1673,11 +1656,6 @@ export const playlistTypical: PlaylistProps = {
   title: "Getting started",
   description: "The first videos to watch: what the catalog is, and how a video gets there.",
   videos: typicalVideos,
-};
-/** The playlist of a public project for a person with no sign-in. */
-export const playlistOfReader: PlaylistProps = {
-  ...playlistTypical,
-  bar: readerBar(inVideos("demo-videos"), playlistHref("demo-videos", "start")),
 };
 /** The playlist of the build of a draft. */
 export const playlistOfDraft: PlaylistProps = { ...playlistTypical, bar: videoOfOpenDraft.bar };

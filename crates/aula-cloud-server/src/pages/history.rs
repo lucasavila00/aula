@@ -66,7 +66,7 @@ pub async fn history(
         rows.push(VersionRow { version: version_of(version), draft_name, summary });
     }
     Ok(HistoryProps {
-        bar: view.bar_of_project(&project),
+        bar: view.bar_of_project(),
         project: view.head_of(&project).await?,
         versions: rows,
     })

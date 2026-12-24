@@ -51,7 +51,8 @@
 //!
 //! `src/people.rs` has the persons who signed in, and `src/levels.rs` what the level of a person lets them do.
 //!
-//! `src/readers.rs` says what a request with no sign-in can read: the published videos of a public project.
+//! `src/strangers.rs` says what a request with no sign-in can read: one published video of a public project, with its
+//! key.
 //!
 //! `src/comments.rs` has the comments on the videos, and the list of the comments that a draft fixes.
 //!
@@ -109,7 +110,6 @@ mod paging;
 mod people;
 mod players;
 mod projects;
-mod readers;
 mod records;
 mod sealed;
 mod server;
@@ -121,6 +121,7 @@ mod speech;
 mod starts;
 mod steps;
 mod stored;
+mod strangers;
 mod threads;
 mod undo;
 mod web_app;

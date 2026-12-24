@@ -326,14 +326,14 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     let (status, _, body) = install.get(&page, &[]).await;
     assert_eq!((status, &*body), (StatusCode::FORBIDDEN, &b"sign in to watch this video\n"[..]));
     let other = "a".repeat(52);
-    let grant = frame_url(&install.server, BROWSER, &other, "one/", "").await.unwrap();
+    let grant = frame_url(&install.server, BROWSER, &other, "one/").await.unwrap();
     let grant = grant.split_once('?').unwrap().1;
     assert_eq!(install.get(&format!("{page}?{grant}"), &[]).await.0, StatusCode::FORBIDDEN);
 
     // A grant works one time, and gives the cookie of the site.
     // The page of the video gave the frame the sentence where it starts.
-    let grant = frame_url(&install.server, BROWSER, site, "one/", "chapterNumber=3&sentence=2");
-    let grant = grant.await.unwrap();
+    let grant = frame_url(&install.server, BROWSER, site, "one/").await.unwrap()
+        + "&chapterNumber=3&sentence=2";
     let (status, headers, _) = install.get(&grant, &[]).await;
     assert_eq!(status, StatusCode::FOUND);
     assert_eq!(
@@ -346,7 +346,7 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     assert_eq!(install.get(&grant, &[]).await.0, StatusCode::FORBIDDEN);
     // The browser loads the frame again: the cookie opens the page.
     assert_eq!(install.get(&grant, &cookie).await.0, StatusCode::OK);
-    let old = frame_url(&install.server, BROWSER, site, "one/", "").await.unwrap();
+    let old = frame_url(&install.server, BROWSER, site, "one/").await.unwrap();
     sqlx::query("UPDATE media_grants SET expires_at = expires_at - 60")
         .execute(&install.server.database)
         .await
@@ -742,8 +742,7 @@ async fn new_names_are_a_reset_and_the_old_names_need_only_retry() {
     assert_eq!(install.ended(&install.build(&main, 2).await).await.0, "Passed");
     assert_eq!(page("/r/finance/one/").await.0, StatusCode::OK);
     let build = install.server.build(&install.build(&main, 2).await).await.unwrap().unwrap();
-    let frame =
-        frame_url(&install.server, BROWSER, &build.site.unwrap(), "one/", "").await.unwrap();
+    let frame = frame_url(&install.server, BROWSER, &build.site.unwrap(), "one/").await.unwrap();
     let (_, headers, _) = install.get(&frame, &[]).await;
     let cookie = headers[header::SET_COOKIE].to_str().unwrap().split_once(';').unwrap().0;
     let player = install.get(frame.split_once('?').unwrap().0, &[("cookie", cookie)]).await;
