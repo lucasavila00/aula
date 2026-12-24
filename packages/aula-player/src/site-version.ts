@@ -65,7 +65,7 @@ function loadAgain({ document, location, sessionStorage }: VersionPage, site: Op
  * another version of the site than the open page. True when the page loads again.
  *
  * It loads one time for each version of the server: when the page still has the old version after
- * that, it stays as it is. The video starts from its start, and it plays when
+ * that, it stays as it is. The video starts where the URL of the page says, and it plays when
  * `plays` says that it played.
  *
  * The page works until the answer of its load comes. When the person opens another page in that time,

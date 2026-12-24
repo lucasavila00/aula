@@ -394,7 +394,7 @@ impl Server {
             let link = self.video_link(address, Some(&build.commit), &video.id);
             let (seconds, starts) = (seconds(&video), times(&video));
             let chapters = video.chapters.into_iter().zip(starts).map(|(chapter, start)| {
-                let link = link.clone();
+                let link = video_at(&link, start);
                 TabChapter { id: chapter.id, heading: chapter.heading, start, link }
             });
             Ok(TabVideo {
@@ -423,6 +423,11 @@ fn still_url(address: &Address, video: &BuildVideo) -> String {
     let name = video.thumbnail.as_deref().unwrap_or_default();
     let name = percent_encoding::utf8_percent_encode(name, COMPONENT);
     format!("/stills/{address}/{name}")
+}
+
+/// The video link `link` with the time of the link clock where the video starts (ADR 57), when it is known.
+pub fn video_at(link: &str, start: Option<f64>) -> String {
+    start.map_or_else(|| link.to_owned(), |start| format!("{link}?t={start}"))
 }
 
 /// The links of `videos`.

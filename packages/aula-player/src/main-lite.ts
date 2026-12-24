@@ -181,5 +181,6 @@ app.start(
     changed: () => undefined,
   },
   false,
+  null,
 );
 mountControls(app.shell, document);

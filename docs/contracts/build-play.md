@@ -324,6 +324,20 @@ The player takes the name and the description of each voice from the catalogue o
 | The `narration.cueFolder` of the host data, then `<hash>` | One finished cue.                                                                                                |
 | The `cdn` of the host data, then `<key>`                  | One CDN file.                                                                                                    |
 
+The host can add a start to the URL of the page of a video:
+
+| Query | Where the full player starts |
+| --- | --- |
+| `?chapter=3&sentence=2` | At the start of sentence 2 of chapter 3 |
+| `?chapter=3` | At the start of chapter 3 |
+
+- The numbers are those of [`aula-go`](#the-messages-of-a-player-in-a-frame): the first chapter is 1, and the first sentence of a chapter is 1.
+- The video starts at that sentence with each narrator. It is paused.
+- The player reads the start one time, when its page loads. It never changes it.
+- A redirect of the host to this URL must keep the start.
+
+The web app of aula-cloud makes this start from the `?t=` of a [video link](public-urls.md#video-links). [ADR 57](../adr/57-a-link-has-the-time-of-the-default-voice.md) has the reason.
+
 ### The host data: `aula-host.json`
 
 The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's pre-narrators. The player requests each finished cue by the hash defined in [the narration step](#the-narration-step).
@@ -487,7 +501,7 @@ The frame runs the code of a video, so it can send any message. The receiver ign
 
 For `aula-go`, the full player shows the video at the start of the sentence. If the video does not have the sentence, or the player does not have the video yet, it does not move.
 
-When the web app has a new version, the browser loads its page in full. The video starts from its start. When the version is the same, the page and the frame do not change.
+When the web app has a new version, the browser loads its page in full. The video starts at the `t` of its URL, or at 0:00. When the version is the same, the page and the frame do not change.
 
 ### The mode of the page
 

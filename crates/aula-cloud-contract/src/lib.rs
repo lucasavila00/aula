@@ -130,7 +130,7 @@ pages! {
     BUILDS: "/builds" ((), ()) -> BuildsProps,
     ACTIVITY: "/activity" ((), ()) -> ActivityProps,
     BUILD: "/projects/{address}/builds/{commit}/{n}" (BuildPath, ()) -> BuildProps,
-    VIDEO: "/r/{...link}" (VideoPath, ()) -> VideoProps,
+    VIDEO: "/r/{...link}" (VideoPath, VideoQuery) -> VideoProps,
 }
 
 actions! {
@@ -416,6 +416,15 @@ pub struct VideoPath {
     pub link: String,
 }
 
+/// The query of a video link.
+#[derive(Deserialize, Serialize, TS)]
+#[ts(optional_fields = nullable)]
+pub struct VideoQuery {
+    /// The time of the link clock where the video starts (ADR 57), in seconds. It is a text, so that the page
+    /// opens also when it is no number.
+    pub t: Option<String>,
+}
+
 data! {
     // The long lists.
     // `page` of `aula-cloud-server` makes each one. The web app and the MCP server give this same type.
@@ -648,9 +657,10 @@ data! {
     /// One paragraph of narration in a change.
     pub struct ParagraphChange {
         pub state: ChangeState,
+        /// Its start in the video.
         pub seconds: Option<f64>,
         pub text: Vec<ChangeSpan>,
-        /// The link that plays the video of this version.
+        /// The link that plays the video of this version from `seconds`. A removed paragraph has none.
         pub link: Option<String>,
     }
     /// What a version changes in a chapter.
@@ -663,7 +673,8 @@ data! {
         pub picture: bool,
         pub paragraphs: Vec<ParagraphChange>,
         pub fingerprint: BeforeAfter,
-        /// The link that plays the video of this version.
+        /// The link that plays the video of this version from the start of the chapter. An unchanged and a
+        /// removed chapter have none.
         pub link: Option<String>,
     }
     /// The hash of a part before a change and after it.
@@ -807,7 +818,7 @@ data! {
         pub chapters: Vec<TabChapter>,
     }
     /// A chapter of a `TabVideo`: its heading, its start in seconds (null when the length of a part
-    /// before it is not known) and the link that plays the video.
+    /// before it is not known) and the link that plays the video from that start.
     pub struct TabChapter {
         pub id: String,
         pub heading: String,

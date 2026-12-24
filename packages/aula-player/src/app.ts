@@ -10,7 +10,8 @@
 // router. The code that reads or changes the URL runs in `start`.
 //
 // The page opens with the first video of the list (or the video of its URL) chosen and
-// paused at 0:00: its build runs, so the first-use work (the engine, the narrator) is done
+// paused at 0:00, or at the sentence of the URL (`startOf` of src/route.ts): its build runs, so the
+// first-use work (the engine, the narrator) is done
 // before the first click. A click on a video goes to the player at once. The page lists the videos one time.
 //
 // The page's thread keeps only the DOM, the frame clock and the scheduling of the sound (the render
@@ -38,6 +39,7 @@ import type { Place, Router } from "./route.ts";
 import { getPoolMemoized, getVoiceLoadsMemoized } from "./pool/page-pool.ts";
 import { prepareVoice } from "./narrator/page-narrator.ts";
 import { createPlayer } from "./player.ts";
+import type { Start } from "./timeline.ts";
 import { playerEvents } from "./player-events.ts";
 import { getSplashMemoized } from "./splash/splash.ts";
 import { getSideMemoized } from "./page-views.ts";
@@ -62,9 +64,9 @@ type PageCapabilities = Capabilities<PageIo>;
 /** The app of a page: the props of its React part, and its start on the URL. */
 export interface App {
   shell: Shell;
-  /** Opens the video and the view of the URL of `router`, and follows its changes. With
-   * `plays`, the first video plays. */
-  start(router: Router, plays: boolean): void;
+  /** Opens the video and the view of the URL of `router`, and follows its changes. That video starts
+   * at `at` (null: at 0:00). With `plays`, the first video plays. */
+  start(router: Router, plays: boolean, at: Start | null | undefined): void;
 }
 
 /** The list of a page with no files. */
@@ -86,9 +88,10 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   const commit = typeof commitEnv === "string" ? commitEnv : "";
   splash.start();
   /** The list of videos and the chosen video: `send` changes it. `start` gives it the place of
-   * the URL, and says if the first video plays (`firstPlays`). */
+   * the URL, and says if the first video plays (`firstPlays`) and where it starts (`firstAt`). */
   let state: RepositoryState = startRepository(null, "video");
   let firstPlays = false;
+  let firstAt: Start | null | undefined = null;
   const current = () => (state.kind === "open" ? capabilities.files.files() : null);
   // The UI (src/ui/) does the effects of the voice setting through the app: the downloads of a
   // pick, the player's wait for the new voice, and the build with the new setting.
@@ -185,7 +188,7 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
           built.voices(voiceChoice(page.ui.state), player.place());
         } else if (capabilities.page.player === "full") void capabilities.assets.hosted(site.weights);
         page.pick(effect.name);
-        player.choose(effect.name, effect.play || firstPlays);
+        player.choose(effect.name, effect.play || firstPlays, firstAt);
         firstPlays = false;
         return;
       case "play":
@@ -324,6 +327,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     // The kept pauses and mix (#1115), from the catalog, before the first video.
     built.tune(tuning(page.ui.state), player.place());
     send({ type: "listed", listing, site: listing.title });
+    // Only the video that the page opens with starts there: each other one starts at 0:00.
+    firstAt = null;
   }
   /** Shows the list that came. */
   function show(listing: Listing): void {
@@ -348,8 +353,9 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   });
   return {
     shell,
-    start: (router, plays) => {
+    start: (router, plays, at) => {
       firstPlays = plays;
+      firstAt = at;
       let shown = router.current();
       placed(shown);
       router.changed(() => {

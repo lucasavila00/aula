@@ -396,7 +396,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["current"]["videos"][0]["chapters"][1]["start"], 7.0);
     assert_eq!(props["changes"]["videos"][0]["seconds"], 11.5);
     let link = format!("http://app.test/r/finance/@{second}/bonds/");
-    assert_eq!(props["current"]["videos"][0]["chapters"][1]["link"], link);
+    assert_eq!(props["current"]["videos"][0]["chapters"][1]["link"], format!("{link}?t=7"));
     let info = json!({
         "aula": "1.9.0", "voices": [{ "videos": ["Bonds"], "narrator": "nova", "others": ["dora"] }],
     });
@@ -406,6 +406,14 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!((&changed["state"], &changed["link"]), (&json!("changed"), &json!(link)));
     let states = [&changed["chapters"][0]["state"], &changed["chapters"][1]["state"]];
     assert_eq!(states, ["changed", "new"]);
+    // Each time and each link is of the video, not of the chapter.
+    for (chapter, start, said) in [(0, 2.5, 3.0), (1, 7.0, 7.5)] {
+        let chapter = &changed["chapters"][chapter];
+        assert_eq!(chapter["link"], format!("{link}?t={start}"));
+        let paragraph = &chapter["paragraphs"][0];
+        assert_eq!(paragraph["seconds"], said);
+        assert_eq!(paragraph["link"], format!("{link}?t={said}"));
+    }
     let (component, props) = install.page(changed["href"].as_str().unwrap()).await;
     assert_eq!((component.as_str(), &props["base"]), ("VideoDiff", &base));
     let project = json!({ "project": "Finance course", "href": "/projects/finance" });
@@ -452,6 +460,29 @@ async fn a_project_with_a_version_and_a_draft() {
     let frame = props["frame"].as_str().unwrap();
     let start = format!("http://media.test/s/{}/bonds/?grant=", &main[..8]);
     assert!(frame.starts_with(&start) && !frame.contains('&'), "{frame}");
+    // The chapters start at 2.5 and 7, and the sentence of each one 0.5 s later.
+    let one = install.page(&format!("/r/finance/@{second}/bonds/")).await.1["frame"].take();
+    let start_of_draft =
+        one.as_str().unwrap().split_once("grant=").unwrap().0.to_owned() + "grant=";
+    let texts = [
+        ("0", ""),
+        ("2.4", ""),
+        ("2.5", "&chapter=1"),
+        ("3", "&chapter=1&sentence=1"),
+        ("6.9", "&chapter=1&sentence=1"),
+        ("7", "&chapter=2"),
+        ("7.5", "&chapter=2&sentence=1"),
+        ("1e9", "&chapter=2&sentence=1"),
+        ("-1", ""),
+        ("soon", ""),
+        ("", ""),
+        ("inf", ""),
+    ];
+    for (text, at) in texts {
+        let (_, props) = install.page(&format!("/r/finance/@{second}/bonds/?t={text}")).await;
+        let frame = props["frame"].as_str().unwrap().strip_prefix(&start_of_draft).unwrap();
+        assert_eq!(frame.find('&').map_or("", |found| &frame[found..]), at, "{text}");
+    }
     assert_eq!((&props["bar"]["up"], &props["bar"]["draft"]), (&project, &json!(null)));
     let drafts = json!("/projects/finance/drafts");
     let playlist =
@@ -540,7 +571,8 @@ async fn a_project_with_a_version_and_a_draft() {
 async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     const SEE: StatusCode = StatusCode::SEE_OTHER;
     const DRAFT: &str = "/projects/finance/drafts/ana/fix";
-    const VIDEO: &str = "/r/finance/bonds/";
+    // The page keeps the second of its link after each action.
+    const VIDEO: &str = "/r/finance/bonds/?t=7.5";
     const WRONG: &str = "The bank pays interest on 100 again.";
     const FAST: &str = "Now the same thing happens each year.";
     const NEW: &str = "The bank pays interest on 110.";
@@ -583,6 +615,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     let (status, page) = write(&main, "two", 1, " \n").await;
     let errors = json!({ "text": "Write the comment." });
     assert_eq!((status, &page["props"]["errors"]), (StatusCode::OK, &errors));
+    assert_eq!(page["url"], VIDEO);
     assert_eq!(activity().await, (2, "commented on the video Bonds in finance".to_owned()));
     let comments = async |path: &str| install.page(path).await.1["comments"].take();
     let shown = comments(VIDEO).await;
@@ -640,6 +673,12 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
         (ids(&page["fixes"]), ids(&page["removed"]))
     };
     assert_eq!(lists().await, (vec![ana.clone()], vec![bruno.clone()]));
+    // The video of the draft has no chapter one: its time is of the base, and it has no link.
+    let (_, page) = install.page(DRAFT).await;
+    let gone = &page["changes"]["videos"][0]["chapters"][2];
+    assert_eq!(json!([gone["id"], gone["state"], gone["link"]]), json!(["one", "removed", null]));
+    let gone = &gone["paragraphs"][0];
+    assert_eq!((&gone["seconds"], &gone["link"]), (&json!(3), &Value::Null));
     // The video of the draft looks for the sentences in its own text.
     let of_draft = comments(&format!("/r/finance/@{fix}/bonds/")).await;
     assert_eq!((&of_draft[0]["place"], &of_draft[1]["place"]), (&Value::Null, &Value::Null));
@@ -912,7 +951,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     );
 
     // From the video of the draft, the answer and each refusal go to the page of the video.
-    let video = format!("/r/finance/@{head}/bonds/");
+    let video = format!("/r/finance/@{head}/bonds/?t=3");
     assert_eq!(install.page(&video).await.1["draft"], "ana/homework");
     let from_video = async |text: &str| {
         let body =

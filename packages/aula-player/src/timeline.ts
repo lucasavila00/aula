@@ -47,6 +47,16 @@ export function sentenceAt(chapters: SpokenChapters, t: number): Sentence | null
 export const sentenceStart = (chapters: SpokenChapters, { chapter, number }: Sentence): number | null | undefined =>
   number > 0 ? chapters[chapter]?.cues[number]?.start.seconds : null;
 
+/** The place where a video starts: a sentence of a chapter, or the start of the chapter (`number` 0). */
+export type Start = Sentence;
+
+/** `start` in video seconds: the start of its chapter when the chapter has no such sentence. Null: the video
+ * has no such chapter. */
+export const startSecond = (
+  chapters: readonly (SpokenChapters[number] & { readonly start: { readonly seconds: number } })[],
+  start: Start,
+): number | null | undefined => sentenceStart(chapters, start) ?? chapters[start.chapter]?.start.seconds;
+
 /** The played part of a seek bar `pixels` wide at `share` (0 to 1), in whole pixels. */
 export function barStep(share: number, pixels: number): number {
   return Math.round(Math.min(Math.max(share, 0), 1) * pixels);

@@ -60,6 +60,9 @@ A shared video link opens the app. A link to an archived project returns `404`.
 | ----------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------- |
 | `<app>/r/<address>/<video>/`              | The video on the current published `main`.                                                 | A person who is signed in. |
 | `<app>/r/<address>/@<commit>/<video>/`    | The video from the latest passed build of this commit.                                     | A person who is signed in. |
+| A URL above with `?t=<seconds>`           | The same video. It starts at the sentence at `<seconds>`, and it is paused.               | A person who is signed in. |
+
+`<seconds>` is a time of the link clock ([ADR 57](../adr/57-a-link-has-the-time-of-the-default-voice.md)), 0 or more, with or without decimals. For example, `/r/finance/first-week/?t=250.6` is 4 minutes and 10.6 seconds. The video starts at the last sentence, or the last chapter, that starts at or before this time. The clock of the player can show a different time there. A `t` that is not such a number does not count. The page reads `t` when it opens, and never changes it.
 
 ## Sites
 

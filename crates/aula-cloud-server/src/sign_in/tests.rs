@@ -479,7 +479,7 @@ async fn only_a_sign_in_that_the_server_started_asks_the_issuer() {
     let install = start(&issuer).await;
     let server = &install.server;
     let secret = &server.settings.client_secret;
-    let login = open(server, "/login?next=%2Ffinance", "").await;
+    let login = open(server, "/login?next=%2Fr%2Ffinance%2Fbonds%2F%3Ft%3D250.6", "").await;
     let url = callback_url(&login, "a");
     let state = login.parameter("state").unwrap();
     let sealed = login.cookies.strip_prefix("aula-login=").unwrap();
@@ -499,7 +499,8 @@ async fn only_a_sign_in_that_the_server_started_asks_the_issuer() {
     assert_eq!(*issuer.asked.lock().unwrap(), 0);
 
     let done = open(server, &url, &login.cookies).await;
-    assert_eq!(done.location.unwrap().path(), "/finance");
+    let link = done.location.unwrap();
+    assert_eq!((link.path(), link.query()), ("/r/finance/bonds/", Some("t=250.6")));
     assert_eq!(*issuer.asked.lock().unwrap(), 1);
 }
 
