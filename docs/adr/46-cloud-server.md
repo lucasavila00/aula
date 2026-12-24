@@ -32,6 +32,17 @@ The first write of a key wins. A retry, a publish and an archive leave each stor
 
 [The contract of the stored data](../contracts/stored-data.md) has the keys. The server can change which result it serves without a change of a file. [The access checks](25-cloud-visibility.md) do not use the key.
 
+### The form of a stored JSON file
+
+The server reads the result of a build and the record of its site each time a person opens the video. A file never changes, so from aula v1 a server must read the files that each earlier 1.x release wrote.
+
+| When | How the type of a file changes |
+| --- | --- |
+| Before aula v1 | Change it in place ([ADR 27](27-cloud-reset-before-v1.md)). |
+| From aula v1 | Add only a field that can be absent (`Option`). No field is removed or gets another meaning. |
+
+[The contract of the stored data](../contracts/stored-data.md#the-files) says which files and types have this rule.
+
 ## The migrations
 
 One SQL file, `crates/aula-cloud-server/migrations/0001_tables.sql`, has all the tables. The program has the file in it, and makes the tables of a new database when it starts.
