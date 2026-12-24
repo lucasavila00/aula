@@ -136,7 +136,7 @@ import {
   type StageCapability,
   type RepositoryCapability,
 } from "./built-repository.ts";
-import { type SavedSound, savedSound } from "./saved-sound.ts";
+import { type SoundLoader, soundLoader } from "./saved-sound.ts";
 import { type Due, workersNeeded } from "./schedule.ts";
 import {
   type BuildLike,
@@ -356,7 +356,7 @@ class Build {
   /** The speech of each sentence, by its name. The build keeps it also outside the kept part. */
   kept = new Map<string, SentenceSpeech>();
   /** The final sound of a prebuilt voice (saved-sound.ts), made with `times`. */
-  saved: SavedSound | null | undefined = null;
+  saved: SoundLoader | null | undefined = null;
   /** The position: the place of the last seek, or of the player at the last new setting. */
   place: Place = { chapter: 0, seconds: 0 };
   /** The speeches in progress, by their name. */
@@ -805,7 +805,7 @@ class Build {
   }
 
   /** The final sound of a prebuilt voice is now `saved`: the one before it goes. */
-  save(saved: SavedSound | null | undefined): void {
+  save(saved: SoundLoader | null | undefined): void {
     this.saved?.[Symbol.dispose]();
     this.saved = saved;
   }
@@ -1189,8 +1189,8 @@ export function videoBuild(
   };
 
   /** The loader of the final sound of `build` by the prebuilt voice `voice`, at the position of the build. */
-  const loaderOf = (build: Build, chapters: readonly ChapterTimes[], voice: string): SavedSound => {
-    const saved = savedSound(
+  const loaderOf = (build: Build, chapters: readonly ChapterTimes[], voice: string): SoundLoader => {
+    const saved = soundLoader(
       capabilities,
       chapters,
       (request, signal, take) => capabilities.voice.read(voice, request, signal, take),
