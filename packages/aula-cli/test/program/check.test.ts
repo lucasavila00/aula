@@ -224,25 +224,31 @@ const GUESSED = [
 ];
 
 test.for(GUESSED)(
-  "check of $language has a note for each word that the G2P guesses, until the lexicon has its reading",
+  "check of $language has a note for each word that the G2P guesses, and none when the lexicon has its reading",
   { tags: ["program"], timeout: 120_000 },
   async ({ language, title, sentence, notes, lexicon }) => {
-    const video = (fields: string): string =>
-      videoModule("one", { ...ONE_CHAPTER, fields }).replace("The video one", title);
+    const video = (id: string, fields: string): string =>
+      videoModule(id, { ...ONE_CHAPTER, fields }).replace(`The video ${id}`, title);
+    const chapter = CHAPTER.replace("Vello draws a square.", sentence).replace(
+      '      s.warn("test-warning", "a warning of a move");\n',
+      "",
+    );
     await using repository = await writtenRepository({
       "aula.json": aulaJson({ language }),
       "theme.ts": NO_THEME,
-      "index.ts": video(""),
-      "chapter.ts": CHAPTER.replace("Vello draws a square.", sentence).replace(
-        '      s.warn("test-warning", "a warning of a move");\n',
-        "",
-      ),
+      "index.ts": `import { AulaSeries } from "@beff/aula";
+import guessed from "./guessed/index.ts";
+import read from "./read/index.ts";
+export default AulaSeries({ id: "all", title: "All", videos: [guessed, read] });
+`,
+      "guessed/index.ts": video("guessed", ""),
+      "guessed/chapter.ts": chapter,
+      "read/index.ts": video("read", `theme: { narration: { lexicon: { ${lexicon} } } },`),
+      "read/chapter.ts": chapter,
     });
     expect(said(await repository.run(["check"]))).toBe(
-      `chapter.ts\n${notes}\none: 0 errors, 0 warnings, 0 open moves, 2 notes\nnext: aula timeline --video one\nexit 0\n`,
+      `guessed/chapter.ts\n${notes}\nguessed: 0 errors, 0 warnings, 0 open moves, 2 notes\nrepository: 2 videos, 0 errors, 0 warnings, 0 open moves, 2 notes\nnext: aula timeline --video guessed\nexit 0\n`,
     );
-    await repository.write({ "index.ts": video(`theme: { narration: { lexicon: { ${lexicon} } } },`) });
-    expect(said(await repository.run(["check"]))).toBe("one: 0 errors, 0 warnings, 0 open moves, 0 notes\nexit 0\n");
   },
 );
 
