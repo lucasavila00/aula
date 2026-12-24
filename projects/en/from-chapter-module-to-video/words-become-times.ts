@@ -89,12 +89,6 @@ function strip(words: readonly number[], x0: number, y: number): m.Mobject {
   return m.VGroup(...groups);
 }
 
-/** The width of a strip of these words. */
-const stripWidth = (words: readonly number[]): number => {
-  const n = words.reduce((a, b) => a + b, 0);
-  return n * SQ + (n - words.length) * SQ_GAP + (words.length - 1) * WORD_GAP;
-};
-
 /** How long the model speaks each phoneme, and how loud (schematic). */
 const DURATIONS = [3, 5, 2, 4, 6, 3, 4, 2, 5, 3, 7, 4, 3, 6, 4, 2, 5, 3, 8, 3, 4, 2, 5, 6];
 const LOUDNESS = [5, 8, 4, 7, 9, 6, 5, 3, 8, 6, 9, 5, 4, 7, 8, 3, 6, 5, 9, 4, 6, 3, 7, 5];
