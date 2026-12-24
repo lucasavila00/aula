@@ -229,12 +229,12 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`the page narrates one cue at a time in the browser, and draws a chapter when all of its cues are narrated.`(
+      paragraph`the page narrates one sentence at a time in the browser, and draws a chapter when all of its sentences are narrated.`(
         {
           sources: [VIDEOS, NARRATOR, PLAYER, WEB, "../../packages/aula-player/src/view.ts"],
         },
       ),
-      say`The page narrates one cue at a time. It draws each chapter after its last cue.`,
+      say`The page narrates one sentence at a time. It draws each chapter after its last sentence.`,
       show`a time line of six chapter segments appears in the browser; the segments fill green from the left, one whole chapter at a time``100%`(
         (s) => {
           s.play(m.Create(line), ...outlines.map((o) => m.FadeIn(o)), m.FadeOut(engine.name));

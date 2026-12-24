@@ -39,7 +39,7 @@ export default AulaLibrary({ id: "course", title: "A Course", series: [basics, e
 
 ## The settings
 
-A host can prepare the cues of `theme.narration.preNarrators` before playback and override the initial narrator. With a plain `aula build`, the player ignores this list and speaks on demand. If the initial narrator needs a host, the player shows an error and opens Narrator for a different pick.
+A host can prepare the speech of `theme.narration.preNarrators` before playback and override the initial narrator. With a plain `aula build`, the player ignores this list and speaks on demand. If the initial narrator needs a host, the player shows an error and opens Narrator for a different pick.
 
 The player has eight settings: narrator, captions, caption colours, spoken word, speed, pauses, music mix and mode. A setting has the video's value until the viewer picks another. It comes from the theme:
 

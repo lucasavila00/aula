@@ -28,7 +28,7 @@ import { LONG_PAUSES, pickSetting, press, setNumbers, twiceSpeed } from "../cont
 import { preparedSpeech } from "../prepared-speech.ts";
 import { playerChunk } from "../site-names.ts";
 import { fileHeaders, sendFile, siteServer } from "../site-server.ts";
-import { PAGES_METADATA, PAGES_SITE } from "../sites.ts";
+import { HOSTED_METADATA, HOSTED_SITE } from "../sites.ts";
 
 // The web app and the card of aula-cloud when a file is missing (ADR 43). The server here is only
 // the Inertia protocol, the files of the web app and the host of a chat, with the pages of the
@@ -108,10 +108,10 @@ const NO_SPEECH = () => Promise.resolve(null);
 /** The voice that the media origin prepared. */
 const PREPARED = "phonon/zoey";
 
-/** The media origin: the site of `PAGES_SITE` as aula-cloud serves it to the web app at `app`. The answer to
+/** The media origin: the site of `HOSTED_SITE` as aula-cloud serves it to the web app at `app`. The answer to
  * a grant is a redirect to the same URL with no grant. `speech` gives the prepared speech with a name. */
 const mediaServer = (app: () => string, has: Has, speech: (hash: string) => Promise<Uint8Array | null | undefined>) =>
-  siteServer(PAGES_SITE, (path, response, request) => {
+  siteServer(HOSTED_SITE, (path, response, request) => {
     const { search } = new URL(request.url ?? "/", "http://media.test");
     if (search.startsWith("?grant=")) {
       const rest = search.replace(/^\?grant=\d+&?/, "");
@@ -140,7 +140,7 @@ const mediaServer = (app: () => string, has: Has, speech: (hash: string) => Prom
       });
       return true;
     }
-    const file = join(PAGES_SITE, path.endsWith("/") ? `${path}index.html` : path);
+    const file = join(HOSTED_SITE, path.endsWith("/") ? `${path}index.html` : path);
     if (!has(path) || !existsSync(file)) {
       response.writeHead(404, mediaHeaders(path));
       response.end();
@@ -579,7 +579,7 @@ test("a link to a sentence of a video: each visit loads the player one time, and
 });
 
 test("with a prepared voice, each setting of the player uses the speech that the page has", async ({ page }) => {
-  const speech = await preparedSpeech(PAGES_METADATA, PREPARED, 0.3);
+  const speech = await preparedSpeech(HOSTED_METADATA, PREPARED, 0.3);
   let asked = 0;
   let waiting = 0;
   let together = 0;
@@ -626,7 +626,7 @@ test("a jump to a comment before the narration is there stays at its sentence wh
   let appUrl = "";
   // The prepared speech waits, and is slower than the estimate.
   const narration = Promise.withResolvers<undefined>();
-  const speech = await preparedSpeech(PAGES_METADATA, PREPARED, 1);
+  const speech = await preparedSpeech(HOSTED_METADATA, PREPARED, 1);
   await using media = await mediaServer(
     () => appUrl,
     () => true,
@@ -901,7 +901,7 @@ addEventListener("message", async (event) => {
 
 /** What `watch` answers for the video of the site at `media`. */
 const watched = (media: string): Watched => {
-  const lite = readdirSync(join(PAGES_SITE, "aula-npm")).find((file) => /^lite-.*\.html$/.test(file)) ?? "";
+  const lite = readdirSync(join(HOSTED_SITE, "aula-npm")).find((file) => /^lite-.*\.html$/.test(file)) ?? "";
   return {
     state: "ready",
     player: `${media}aula-npm/${lite}`,

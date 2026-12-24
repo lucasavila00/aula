@@ -16,19 +16,21 @@ import {
   BASE_PATH,
   BASE_SITE,
   FIXTURES_SITE,
+  HOSTED_METADATA,
+  HOSTED_SITE,
   OFFLINE_SITE,
-  PAGES_METADATA,
   PAGES_SITE,
   SPANISH_SITE,
 } from "./sites.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
-type Site = "pages" | "fixtures" | "spanish" | "base" | "offline";
+type Site = "pages" | "hosted" | "fixtures" | "spanish" | "base" | "offline";
 
 /** The repository of each site, and the arguments of `aula build` in it. */
 const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
-  ["pages", "fixtures/pages", [PAGES_SITE, "--copy-cdn", "--json-metadata", PAGES_METADATA]],
+  ["pages", "fixtures/pages", [PAGES_SITE, "--copy-cdn"]],
+  ["hosted", "fixtures/pages", [HOSTED_SITE, "--copy-cdn", "--json-metadata", HOSTED_METADATA]],
   ["fixtures", "fixtures", [FIXTURES_SITE, "--copy-cdn"]],
   ["spanish", "fixtures/language-es", [SPANISH_SITE, "--copy-cdn"]],
   ["base", "fixtures/series", [BASE_SITE, "--base", BASE_PATH, "--copy-cdn"]],
@@ -44,7 +46,7 @@ const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
   offline: ["offline"],
   // The pages site puts the music stems in the asset cache: the fake aula host of the cloud tests serves them.
   cloud: ["fixtures", "pages"],
-  "cloud-app": ["pages"],
+  "cloud-app": ["hosted"],
 };
 
 /** Runs `aula build <args>` in the repository `repository`; resolves to null when it succeeds, else to

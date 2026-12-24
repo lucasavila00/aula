@@ -7,8 +7,12 @@ const here = (path: string): string => fileURLToPath(new URL(path, import.meta.u
 /** The pages fixture videos: `aula build` in fixtures/pages. */
 export const PAGES_SITE = here("site/pages");
 
-/** The metadata of `PAGES_SITE`: the text of each sentence of its videos. */
-export const PAGES_METADATA = here("site/pages.json");
+/** The pages fixture videos as aula-cloud builds them: `aula build --json-metadata`, so the site has no page at its
+ * root (docs/contracts/build-play.md). */
+export const HOSTED_SITE = here("site/hosted");
+
+/** The metadata of `HOSTED_SITE`: the text of each sentence of its videos. */
+export const HOSTED_METADATA = here("site/hosted.json");
 
 /** The fixture videos, as fixtures/index.ts lists them: `aula build` in fixtures. */
 export const FIXTURES_SITE = here("site/fixtures");
