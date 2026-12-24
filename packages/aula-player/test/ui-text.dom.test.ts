@@ -47,10 +47,7 @@ test("the language of the page's data picks the text: pt-BR gets Portuguese, en 
   expect(() => pageData(documentOf(JSON.stringify(base)))).toThrow(/\(language\) expected one of/);
 });
 
-const COURSE = seriesListing("Curso", [
-  video("intro", "Intro", ["video", "article"]),
-  video("rates", "Rates", ["video"]),
-]);
+const COURSE = seriesListing("Curso", [video("intro", "Intro"), video("rates", "Rates")]);
 
 test("a pt-BR page: Portuguese controls, settings, side column and view labels", async () => {
   open = await openPage("intro/", {}, undefined, [], "pt-br");
@@ -60,7 +57,6 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
     language: "pt-br",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-    background: "#0F1318",
   };
   shown(() => {
     page.send({ type: "video", name: "intro", theme });
@@ -79,10 +75,11 @@ test("a pt-BR page: Portuguese controls, settings, side column and view labels",
   expect(document.querySelector(".settings-button")?.getAttribute("aria-label")).toBe("Configurações");
   expect(document.querySelector(".play")?.getAttribute("aria-label")).toBe("Reproduzir");
   expect(document.querySelector(".fullscreen")?.getAttribute("aria-label")).toBe("Tela cheia");
-  // The side column: the view switch (two links and the button of the Markdown) and the tabs.
+  // The side column: the view switch (three links and the button of the Markdown) and the tabs.
   expect([...document.querySelectorAll(".views [role=tab]")].map((tab) => tab.textContent)).toEqual([
     "Vídeo",
     "Artigo",
+    "Slides",
     "Markdown",
   ]);
   expect([...document.querySelectorAll(".tabs [role=tab]")].map((tab) => tab.textContent)).toEqual([

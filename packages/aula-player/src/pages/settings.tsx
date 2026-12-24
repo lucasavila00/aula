@@ -544,7 +544,6 @@ export function PlayerControls({ shell }: { shell: Pick<Shell, DialogsShell> }) 
       before.videoValues === after.videoValues &&
       before.dialog === after.dialog &&
       before.info === after.info &&
-      before.look === after.look &&
       before.catalog === after.catalog,
   });
   /** The menu or a dialog opened one time: the file of the dialogs loads, and stays. */

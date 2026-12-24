@@ -31,7 +31,7 @@ import {
 } from "aula-engine";
 import type { ClockCapability } from "aula-engine/capability";
 
-import { fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
+import { clearBars, fitOf, type Fit, paint, type PaintedScene, type Scratch, type Tools } from "./paint.ts";
 import { paintStills, STILL_SIZE, type StillSurface, THUMBNAIL_SIZE } from "./still.ts";
 import {
   PAINT_TIMES,
@@ -194,6 +194,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
     const start = capabilities.clock.now();
     const fit: Fit = fitOf(chapter.info.width, chapter.info.height, canvas.width, canvas.height);
     paint(context, chapter.sampler.frame(frame, camera), chapter, fit, tools);
+    clearBars(context, fit);
     // The caption after the frame, as the export draws it.
     if (over != null && over.index === chapter.index) {
       const lift = captionWanted?.lift ?? 0;
@@ -336,7 +337,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
         canvas = message.canvas;
         canvas.width = message.width;
         canvas.height = message.height;
-        context = canvas.getContext("2d", { alpha: false });
+        context = canvas.getContext("2d");
         for (const chapter of chapters.values()) replan(chapter);
         break;
       case "size":
@@ -538,6 +539,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
       fit,
       toolsOf(module),
     );
+    clearBars(slideContext, fit);
   }
 
   /** Takes one slide message: gives the canvas, sizes it, or paints one slide frame. */
@@ -548,7 +550,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
         slideCanvas = message.canvas;
         slideCanvas.width = message.width;
         slideCanvas.height = message.height;
-        slideContext = slideCanvas.getContext("2d", { alpha: false });
+        slideContext = slideCanvas.getContext("2d");
         return { frame: -1 };
       case "size":
         if (slideCanvas && (slideCanvas.width !== message.width || slideCanvas.height !== message.height)) {

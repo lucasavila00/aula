@@ -1278,8 +1278,7 @@ impl Chapter {
     /// The slide check of the last paragraph written so far (#1262): the last frame of a
     /// paragraph is its slide, so when that paragraph ends with no object of the author on
     /// the stage (the chrome does not count: it is not in a slide's frame), it is an error
-    /// at its last move. The caller drops it when the theme turns the slides off
-    /// (`page.slides`): the engine does not know the theme.
+    /// at its last move.
     fn slide_empty_check(&mut self) {
         if self.pass == Pass::Text || self.scene {
             return;
@@ -1312,7 +1311,7 @@ impl Chapter {
                     .at(place)
                     .hint(
                         "keep the picture to the end of the paragraph, and remove it in the first \
-                         move of the next paragraph; or set page.slides: false",
+                         move of the next paragraph",
                     ),
             );
         }

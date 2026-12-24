@@ -9,8 +9,7 @@ import { press } from "../controls.ts";
 
 // The site is one app (#1281): each URL form of a site opens cold on a static host, and a move
 // between the videos and the views does not load the page again. It runs on the series under a
-// base path (the "base" group): the site has start-here (with its article) and next-steps (whose
-// theme turns its article off). A fake narrator speaks silence at once (fast-narrator.ts).
+// base path (the "base" group): the site has start-here and next-steps. A fake narrator speaks silence at once (fast-narrator.ts).
 
 const SPEAK_MS = 50;
 
@@ -155,13 +154,7 @@ test("a move between the videos and the views keeps the page: no load, the same 
 });
 
 test("a path that is not a page of the site is the 404 of its host", async ({ page }) => {
-  const paths = [
-    "nothing/",
-    "start-here/nothing/",
-    "start-here/article.json",
-    "next-steps/article/",
-    "next-steps/article.json",
-  ];
+  const paths = ["nothing/", "start-here/nothing/", "start-here/article.json", "next-steps/article.json"];
   const statuses = await Promise.all(paths.map(async (path) => (await page.request.get(path)).status()));
   expect(statuses).toEqual(paths.map(() => 404));
 });

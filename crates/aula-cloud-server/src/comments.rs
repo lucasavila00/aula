@@ -138,8 +138,8 @@ pub fn sentence<'a>(
             }
         }
         Named::At(at) => {
-            // The agent reads the times with one decimal.
-            let started = |one: &Sentence| one.seconds.is_some_and(|start| start <= at + 0.05);
+            // A page and a card show a start in whole seconds, and the agent gives that time.
+            let started = |one: &Sentence| one.seconds.is_some_and(|start| start.floor() <= *at);
             let ended = starts.last().copied().flatten().is_some_and(|end| *at > end);
             match all.iter().rposition(started).filter(|_| !ended) {
                 Some(index) => Ok(all.swap_remove(index)),

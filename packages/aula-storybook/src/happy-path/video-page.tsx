@@ -25,15 +25,14 @@ export function VideoPage({
 }
 
 /** The second of the story Playing. */
-const PLAYING = 225;
-/** The press of the comment button of the player at that second. */
-export function pressed(): PlayerMessage {
-  const at = SENTENCES.findLast(({ seconds }) => seconds != null && seconds <= PLAYING);
+export const PLAYING = 225;
+/** The press of the comment button of the player at `second`. */
+export function pressedAt(second: number): PlayerMessage {
+  const at = SENTENCES.findLast(({ seconds }) => seconds != null && seconds <= second);
   if (at == null) throw new Error("the video has no sentence");
   return {
     contract: CONTRACT,
     type: "aula-comment",
-    second: PLAYING,
     at: { chapter: at.chapterNumber, number: at.number },
   };
 }
@@ -43,7 +42,11 @@ export async function openComment(page: HTMLElement): Promise<HTMLElement> {
   const frame = playerFrame(page.ownerDocument);
   if (frame == null) throw new Error("the page has no player");
   window.dispatchEvent(
-    new MessageEvent("message", { data: pressed(), source: frame.contentWindow, origin: new URL(frame.src).origin }),
+    new MessageEvent("message", {
+      data: pressedAt(PLAYING),
+      source: frame.contentWindow,
+      origin: new URL(frame.src).origin,
+    }),
   );
   return screen.findByRole("dialog");
 }

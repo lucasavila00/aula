@@ -7,7 +7,7 @@ import { type CardActions, CARD_CLASS, cardView } from "../../../aula-cloud-clie
 import { playerFile } from "../happy-path/data.ts";
 import { SENTENCES } from "../happy-path/sentences.ts";
 import { VIDEO } from "../happy-path/team.ts";
-import { pressed } from "../happy-path/video-page.tsx";
+import { PLAYING, pressedAt } from "../happy-path/video-page.tsx";
 
 /** The style variables that a chat gives the card (`applyContext` of card.ts), from the page tokens:
  * the card then follows the mode of the toolbar. */
@@ -38,16 +38,19 @@ const CHAT: Record<"refuses" | "waits", CardActions["say"]> = {
 export function CardFrame({
   cards,
   chat,
+  second,
 }: {
   readonly cards: readonly Card[];
   readonly chat?: keyof typeof CHAT | null | undefined;
+  /** The second of the video at the press. */
+  readonly second?: number | null | undefined;
 }) {
   // A plain ref callback: React calls it on each render and it paints the cards from nothing.
   const paint = (element: HTMLElement | null | undefined): void => {
     if (element == null) return;
     const actions: CardActions = {
       open: () => undefined,
-      listen: (_, heard) => heard(pressed()),
+      listen: (_, heard) => heard(pressedAt(second ?? PLAYING)),
       say: CHAT[chat ?? "refuses"],
       tell: () => undefined,
       play: async () => ({ frame: await picturePage(), sentences: SENTENCES }),

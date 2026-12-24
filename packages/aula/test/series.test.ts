@@ -116,7 +116,6 @@ test("each field comes from the video, else its series, else the library, else m
     sentencePauseSeconds: 0.5,
   });
   expect(plain.captions).toEqual(m.theme.captions);
-  expect(plain.page).toEqual(m.theme.page);
   const ownTheme = of(entry, "own", EN).theme;
   expect(ownTheme.narration).toMatchObject({
     narrator: "phonon/hugh",

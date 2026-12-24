@@ -450,6 +450,11 @@ addEventListener("message", async (event) => {
     card.postMessage({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: { cards: [${JSON.stringify(publishedCard)}] } } }, "*");
   }
   if (method === "tools/call") answer({ structuredContent: await window.watch() });
+  // The chat answers only when the test calls this function. The card has the answer when its scheme is light.
+  if (method === "ui/message") document.takeMessage = () => {
+    answer({});
+    card.postMessage({ jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: { theme: "light" } }, "*");
+  };
 });
 </script><iframe src="/card" style="width:800px;height:700px"></iframe>`,
     }),
@@ -529,6 +534,44 @@ test("the card: another window cannot ask for the player, and a player cannot sp
   await expect(card.locator("html")).toHaveAttribute("data-sent", "true");
   await expect(card.getByText("not the host")).toHaveCount(0);
   await expect(card.locator("article iframe")).toHaveCount(1);
+});
+
+test("the card: Cancel works while the chat does not answer, and a late answer does nothing to a new text", async ({
+  page,
+}) => {
+  await using media = await mediaServer(
+    () => "http://127.0.0.1/",
+    () => true,
+  );
+  const sentence = { chapter: "one", chapterNumber: 1, title: "One", number: 1, seconds: 3, text: "It is late." };
+  const { card } = await openChat(page, media.url, () => ({ ...watched(media.url), sentences: [sentence] }));
+  const text = card.getByRole("textbox", { name: "Comment" });
+  const comment = async () => {
+    await card
+      .frameLocator("article iframe")
+      .locator("html")
+      .evaluate(() => {
+        parent.postMessage({ contract: 2, type: "aula-comment", at: { chapter: 1, number: 1 } }, "*");
+      });
+    await expect(card.getByText("0:03 · “It is late.”")).toBeVisible();
+  };
+  await comment();
+  await text.fill("The first text.");
+  await card.getByRole("button", { name: "Send to the chat" }).click();
+  await expect(card.getByRole("button", { name: "Send to the chat" })).toBeDisabled();
+  await card.getByRole("button", { name: "Cancel" }).click();
+  await expect(card.getByRole("link", { name: "Full player" })).toBeVisible();
+  await expect(text).toHaveCount(0);
+
+  await comment();
+  await text.fill("The second text.");
+  await page.evaluate(() => {
+    const take: unknown = Reflect.get(document, "takeMessage");
+    if (typeof take === "function") take();
+  });
+  await expect(card.locator("html")).toHaveCSS("color-scheme", "light");
+  await expect(text).toHaveValue("The second text.");
+  await expect(card.getByRole("button", { name: "Send to the chat" })).toBeEnabled();
 });
 
 test("the card: an answer of watch that it cannot read shows an error and the link", async ({ page }) => {

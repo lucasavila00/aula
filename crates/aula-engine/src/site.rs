@@ -64,7 +64,7 @@ fn page(page: aula_site::PagePath) -> PagePath {
 }
 
 fn video(video: SiteVideo) -> aula_site::SiteVideo {
-    aula_site::SiteVideo { id: video.id, views: video.views, manifest: video.manifest }
+    aula_site::SiteVideo { id: video.id, manifest: video.manifest }
 }
 
 fn paths(paths: aula_site::SitePaths) -> Paths {

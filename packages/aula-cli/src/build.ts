@@ -214,8 +214,6 @@ async function siteFiles(
       series: project.series,
       description: firstParagraph(project),
       chapters: project.chapterPlaces.map((place) => place.file),
-      article: project.page.article,
-      slides: project.page.slides,
       notice: project.notice,
       language: project.language,
       narrator: project.narrator,

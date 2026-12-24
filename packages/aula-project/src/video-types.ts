@@ -129,9 +129,7 @@ export interface BuildState {
  * two sentences of a paragraph. */
 export type Pauses = Pick<Theme["narration"], "paragraphPauseSeconds" | "sentencePauseSeconds">;
 
-/** The fields of a theme that give the video's value of a setting of the player (#1158), the
- * colour of the player box (#1157,
- * `theme.picture.background`), and the text of the notice of the run (`run-notice`: the notice
+/** The fields of a theme that give the video's value of a setting of the player (#1158), and the text of the notice of the run (`run-notice`: the notice
  * of the voice, then the notice of the video), null for none: the page shows it, and a clip stops
  * above its band. */
 export interface PlayerTheme {
@@ -141,7 +139,6 @@ export interface PlayerTheme {
   language: NarrationLanguage;
   captions: Theme["captions"];
   pauses: Pauses;
-  background: Theme["picture"]["background"];
   notice: string | null | undefined;
 }
 

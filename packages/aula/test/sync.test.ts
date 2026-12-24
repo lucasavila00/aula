@@ -45,8 +45,6 @@ const theme: m.ThemePart = {
     dockedSize: 24,
     numberSize: 16,
   },
-  // These chapters are drawn for their timing, not as videos: several end with no picture.
-  page: { slides: false },
 };
 
 /** A fake narration of `cues` at 1000 samples a second: each word takes 0.3 s. */
@@ -382,8 +380,18 @@ test("a move does not read an object on the real clock after its first part", as
 test("a runTime of a play and the seconds of a wait in a move are numbers above 0", async () => {
   await using _opened = await videoRun(await pageEngine());
   expect(await first((s) => s.play(m.FadeIn(m.Square()), { runTime: 2 }))).toBeUndefined();
-  expect(await first((s) => s.wait(0.5))).toBeUndefined();
-  expect(await first((s) => s.wait())).toBeUndefined();
+  expect(
+    await first((s) => {
+      s.add(m.Dot());
+      s.wait(0.5);
+    }),
+  ).toBeUndefined();
+  expect(
+    await first((s) => {
+      s.add(m.Dot());
+      s.wait();
+    }),
+  ).toBeUndefined();
   expect(await first((s) => s.play(m.FadeIn(m.Square()), { runTime: Number.NaN }))).toBe(
     "video sync, chapter 1: s.play: runTime must be a number above 0",
   );
@@ -464,6 +472,7 @@ test("ambient real-clock stream flows through holds and reads animated ValueTrac
       show`stream fades out and leaves``25%`((s) => {
         s.play(opacity.animate({ rateFunc: m.linear }).setValue(0));
         s.remove(stream);
+        s.add(m.Dot());
       }),
     ];
   });

@@ -38,6 +38,13 @@ const send: Play = async (context) => {
   await context.userEvent.click(context.canvas.getByRole("button", { name: "Send to the chat" }));
 };
 
+/** A comment on a sentence of many lines. */
+export const CommentLongSentence: Story = {
+  args: { cards: [cardDraft], second: 340 },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Play" }));
+  },
+};
 /** A comment of four lines. */
 export const CommentWithText: Story = { args: { cards: [cardDraft] }, play: write };
 /** The chat has the message, and did not answer yet. */

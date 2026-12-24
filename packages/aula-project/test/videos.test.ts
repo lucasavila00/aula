@@ -165,8 +165,6 @@ function setup(options: {
     language: "en",
     captions: { on: true, size: "medium", colors: "white-on-dark" },
     pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-    page: { article: true, slides: true },
-    background: "#F6F1E7",
     notice: null,
     theme: m.theme,
     withFonts: <T>(make: () => T): T => make(),
@@ -405,15 +403,13 @@ describe("the app's build", () => {
     const { watch, voices, state } = setup({});
     watch("demo");
     await settle();
-    // The state gives the player the fields of the theme for the video's value of its settings, and
-    // the colour of the player box.
+    // The state gives the player the fields of the theme for the video's value of its settings.
     expect(state("demo").theme).toEqual({
       narrator: "aula/george",
       preNarrators: ["aula/george"],
       language: "en",
       captions: { on: true, size: "medium", colors: "white-on-dark" },
       pauses: { paragraphPauseSeconds: 2, sentencePauseSeconds: 1 },
-      background: "#F6F1E7",
       notice: undefined,
     });
     expect(voices.filter((call) => call.startsWith("speak ")).length).toBeGreaterThan(0);

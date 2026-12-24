@@ -214,7 +214,7 @@ export class Page implements View {
    * text changes. */
   private tipWidth = { text: "", width: 0 };
   /** The UI state of the controls (src/ui/, #1049): the settings menu, the captions, the sound,
-   * the voice setting and its dialog, the banner and the toast, and the tab of the side column. Its store is the one copy of the state. */
+   * the voice setting and its dialog, the toast, and the tab of the side column. Its store is the one copy of the state. */
   readonly ui: Ui;
   /** The voice that speaks the video, in the Info dialog (pages/dialogs.tsx):
    * null before its first build. */
@@ -424,7 +424,7 @@ export class Page implements View {
         focusPlayer(this.box, target);
       },
     });
-    this.ui = createUi(dom, edge, startState(language, voices, page, null, hostNarrator, mode.ofHost), this.strings);
+    this.ui = createUi(dom, edge, startState(language, voices, page, null, hostNarrator, mode.ofHost));
     // A page with no hover is touch until the first pointer says otherwise. A browser that does
     // not allow full screen (an iPhone) has no full screen button.
     this.send({
@@ -652,7 +652,7 @@ export class Page implements View {
         // the clip.
         const picture = "min(100cqh, 100cqw / (var(--aula-ratio)))";
         const box = this.document.createElement("div");
-        box.style.cssText = `position:absolute;left:0;width:100%;top:calc(50cqh - ${picture} / 2);height:calc(${picture} * ${String(1 - NOTICE_BAND_SHARE)});background:${clip.background}`;
+        box.style.cssText = `position:absolute;left:calc(50cqw - ${picture} * var(--aula-ratio) / 2);width:calc(${picture} * var(--aula-ratio));top:calc(50cqh - ${picture} / 2);height:calc(${picture} * ${String(1 - NOTICE_BAND_SHARE)});background:${clip.background}`;
         box.append(...pictures);
         element.classList.add("[container-type:size]");
         element.append(box);
@@ -893,7 +893,7 @@ export class Page implements View {
     this.writes.hidden(this.voiceSlow, slow == null);
     if (slow != null) {
       const aula = voiceName(this.ui.state, defaultVoice(this.ui.state));
-      this.writes.text(this.voiceSlow, fill(this.strings.banner.use, { name: aula }));
+      this.writes.text(this.voiceSlow, fill(this.strings.slow.use, { name: aula }));
       this.writes.attribute(
         this.voiceSlow,
         "title",

@@ -396,9 +396,7 @@ interface PlayerComment {
   /** The contract that the player follows. */
   contract: 2;
   type: "aula-comment";
-  /** The position in the video in seconds. */
-  second: number;
-  /** The last sentence that starts at or before the position. Before the first sentence of the video, it is the first one. */
+  /** The sentence of the position: the last one that starts at or before it. Before the first sentence of the video, it is the first one. */
   at: Sentence;
 }
 
@@ -407,8 +405,6 @@ interface PlayerPaused {
   /** The contract that the player follows. */
   contract: 2;
   type: "aula-paused";
-  /** The position in the video in seconds. */
-  second: number;
   /** The sentence of the position, as in `PlayerComment`. */
   at: Sentence;
 }
@@ -446,8 +442,8 @@ Examples:
 
 ```json
 { "contract": 2, "type": "aula-file-missing", "file": "pool-worker-3f9a1c2b.js" }
-{ "contract": 2, "type": "aula-comment", "second": 64.2, "at": { "chapter": 2, "number": 3 } }
-{ "contract": 2, "type": "aula-paused", "second": 64.2, "at": { "chapter": 2, "number": 3 } }
+{ "contract": 2, "type": "aula-comment", "at": { "chapter": 2, "number": 3 } }
+{ "contract": 2, "type": "aula-paused", "at": { "chapter": 2, "number": 3 } }
 { "contract": 2, "type": "aula-go", "at": { "chapter": 2, "number": 3 } }
 { "contract": 2, "type": "aula-mode", "mode": "dark" }
 ```
@@ -459,6 +455,8 @@ Examples:
 | Full player | The media origin | The web app     | The app origin, never `*`.                                                                         |
 | Lite player | An opaque origin | The card        | `*`. The chat gives the card its origin, and the player cannot know it. The message has no secret. |
 | The web app | The app origin   | The full player | The origin of the URL of the frame, never `*`.                                                     |
+
+A message has the sentence and no time: the time of a sentence depends on the narrator and the pauses of the viewer. The page shows the time of the sentence from the metadata of the build ([ADR 57](../adr/57-a-link-has-the-time-of-the-default-voice.md)).
 
 No sender waits for an answer. For a missing file, the player shows its error by itself.
 

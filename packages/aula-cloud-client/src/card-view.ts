@@ -63,15 +63,9 @@ function whatOf(card: Card): string {
 export const buttonOf = (card: Card): string =>
   card.kind === "commit" && card.draft?.state === "open" ? "Review and publish" : "Full player";
 
-/** A place in a video: a position in seconds, and the sentence there. */
-interface Heard {
-  readonly second: number;
-  readonly sentence: VideoSentence;
-}
-
 /** The message of the person that asks the agent to write the comment `text`. */
-function commentMessage(card: Card, { second, sentence }: Heard, text: string): string {
-  const place = `"${card.title}", at ${clockOf(second)} ("${sentence.text}"):`;
+function commentMessage(card: Card, sentence: VideoSentence, text: string): string {
+  const place = `"${card.title}", at ${clockOf(sentence.seconds)} ("${sentence.text}"):`;
   const start =
     card.kind === "commit" && card.draft != null
       ? `Start a thread on the draft "${card.draft.name}" with this comment on ${place}`
@@ -80,9 +74,9 @@ function commentMessage(card: Card, { second, sentence }: Heard, text: string): 
 }
 
 /** The line that tells the agent where the video of `card` paused. */
-function pauseLine(card: Card, { second, sentence }: Heard): string {
+function pauseLine(card: Card, sentence: VideoSentence): string {
   const draft = card.kind === "commit" && card.draft != null ? ` (draft "${card.draft.name}")` : "";
-  return `paused "${card.title}"${draft} at ${clockOf(second)}: "${sentence.text}" ${card.link}`;
+  return `paused "${card.title}"${draft} at ${clockOf(sentence.seconds)}: "${sentence.text}" ${card.link}`;
 }
 
 /** The classes of the root of the card view: the host's style variables, with a fallback for
@@ -107,7 +101,7 @@ const stateText = (state: CardVideoState): string => (state === "loading" ? "Loa
  * the box makes the player again, one time for each click on Play (ADR 43). `comment` gets each press of the
  * comment button. The frame runs the code of the video: its messages have the numbers of a sentence, and the
  * words come from the server. */
-function playerBox(card: Card, actions: CardActions, comment: (at: Heard) => void): HTMLElement {
+function playerBox(card: Card, actions: CardActions, comment: (at: VideoSentence) => void): HTMLElement {
   const box = element(
     "div",
     "player flex aspect-video w-full items-center justify-center overflow-hidden bg-black",
@@ -155,10 +149,8 @@ function playerBox(card: Card, actions: CardActions, comment: (at: Heard) => voi
         frame.className = "block h-full w-full border-0";
         frame.title = "The video";
         frame.src = answer.frame;
-        const heardAt = (second: number, { chapter, number }: Sentence): Heard | null | undefined => {
-          const sentence = answer.sentences.find((one) => one.chapterNumber === chapter && one.number === number);
-          return sentence == null ? null : { second, sentence };
-        };
+        const sentenceAt = ({ chapter, number }: Sentence): VideoSentence | null | undefined =>
+          answer.sentences.find((one) => one.chapterNumber === chapter && one.number === number);
         let missing = false;
         actions.listen(frame, (message) => {
           if (message.type === "aula-file-missing") {
@@ -169,7 +161,7 @@ function playerBox(card: Card, actions: CardActions, comment: (at: Heard) => voi
             again = false;
             return;
           }
-          const at = heardAt(message.second, message.at);
+          const at = sentenceAt(message.at);
           if (at == null) return;
           if (message.type === "aula-paused") actions.tell(pauseLine(card, at));
           else comment(at);
@@ -235,8 +227,8 @@ function commentBox(
   card: Card,
   actions: CardActions,
   close: () => void,
-): { readonly root: HTMLElement; readonly move: (at: Heard) => void } {
-  let place: Heard | null | undefined = null;
+): { readonly root: HTMLElement; readonly move: (at: VideoSentence) => void } {
+  let place: VideoSentence | null | undefined = null;
   const root = element("div", "comment flex flex-col gap-1 px-2.5 pt-1.5", "");
   const line = element(
     "p",
@@ -267,11 +259,11 @@ function commentBox(
   text.addEventListener("input", () => {
     send.disabled = text.value.trim() === "";
   });
-  /** The text and the buttons do nothing while the chat has the message. */
+  /** The person changes and sends nothing while the chat has the message. Cancel works: a chat can ask the person
+   * first, and answer late or never. */
   const wait = (on: boolean): void => {
     text.readOnly = on;
     send.disabled = on;
-    cancel.disabled = on;
   };
   // Not a form: the frame of a chat can block forms.
   send.addEventListener("click", () => {
@@ -279,6 +271,8 @@ function commentBox(
     wait(true);
     refused.hidden = true;
     void actions.say(commentMessage(card, place, text.value.trim())).then((taken) => {
+      // The person pressed Cancel before the answer.
+      if (!root.isConnected) return;
       if (taken) {
         close();
         return;
@@ -295,8 +289,8 @@ function commentBox(
     root,
     move: (at) => {
       place = at;
-      line.textContent = `${clockOf(at.second)} · “${at.sentence.text}”`;
-      line.title = at.sentence.text;
+      line.textContent = `${clockOf(at.seconds)} · “${at.text}”`;
+      line.title = at.text;
       text.focus();
     },
   };
@@ -307,7 +301,7 @@ export function cardView(card: Card, actions: CardActions): HTMLElement {
   const root = element("article", CARD_BOX, "");
   const row = rowOf(card, actions);
   let box: ReturnType<typeof commentBox> | null | undefined = null;
-  const comment = (at: Heard): void => {
+  const comment = (at: VideoSentence): void => {
     if (box == null) {
       const opened = commentBox(card, actions, () => {
         opened.root.replaceWith(row);
