@@ -32,7 +32,7 @@ export const storyCapabilities = Capabilities.create<CloudAppCapability>({
 
 /** A page with the props `props`. The bag of the props (the args of a story have it) stays out of
  * the page data; the page gets `storyCapabilities`, with the repositories of `http`. */
-export function PageStory<P extends { readonly capabilities?: unknown | null | undefined }>({
+export function PageStory<P extends { readonly capabilities?: object | null | undefined }>({
   component: Component,
   name,
   props,
