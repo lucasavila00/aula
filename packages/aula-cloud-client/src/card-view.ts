@@ -66,7 +66,7 @@ export const buttonOf = (card: Card): string =>
 /** A sentence of the video, and the voice that the player has. Null: the card does not know its times. */
 interface Heard {
   readonly sentence: VideoSentence;
-  readonly narrator: string | null;
+  readonly narrator: string | null | undefined;
 }
 
 /** The time of a sentence and its voice, for the agent (ADR 57). With no time, the title of the chapter. */
@@ -167,7 +167,7 @@ function playerBox(card: Card, actions: CardActions, comment: (heard: Heard) => 
         const sentenceAt = ({ chapter, number }: Sentence): VideoSentence | null | undefined =>
           answer.sentences.find((one) => one.chapterNumber === chapter && one.number === number);
         let missing = false;
-        let narrator: string | null = null;
+        let narrator: string | null | undefined = null;
         actions.listen(frame, (message) => {
           if (message.type === "aula-file-missing") {
             if (missing) return;
@@ -178,7 +178,7 @@ function playerBox(card: Card, actions: CardActions, comment: (heard: Heard) => 
             return;
           }
           if (message.type === "aula-narrator") {
-            narrator = message.narrator ?? null;
+            narrator = message.narrator;
             return;
           }
           const sentence = sentenceAt(message.at);

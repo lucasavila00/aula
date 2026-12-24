@@ -568,7 +568,7 @@ export const voiceChoice = (state: UiState): VoiceChoice => ({
 
 /** The voice of the viewer in `state`, when the host knows its times (ADR 57): a voice that the host prepared, with
  * the pauses of the video. Null for each other one. */
-export function preparedVoice(state: UiState): string | null {
+export function preparedVoice(state: UiState): string | null | undefined {
   const { narrator, pauses } = state.settings;
   const voice = effectiveVoice(state.videoValues.narrator, choiceOf(narrator, state.hostNarrator));
   return pauses._tag === "video" && state.prepared?.includes(voice) === true ? voice : null;

@@ -206,6 +206,13 @@ function Mark({ comment: { fixed, place } }: { readonly comment: VideoComment })
   return place == null ? <Badge variant="warning">Lost its sentence</Badge> : null;
 }
 
+/** Moves the video to the sentence `at`, and the page to its top. */
+const go = ({ currentTarget }: MouseEvent, at: VideoSentence): void => {
+  const document = currentTarget.ownerDocument;
+  goTo(document, { chapter: at.chapterNumber, number: at.number });
+  document.defaultView?.scrollTo({ top: 0 });
+};
+
 /** The open comments of a video, below it. Those that lost their sentence are first. A click on a time moves
  * the video to the sentence, and the page to its top. */
 export function VideoComments({
@@ -217,16 +224,11 @@ export function VideoComments({
 }: Pick<VideoProps, "address" | "sentences" | "comments"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   /** The voice of the times. Null: the page does not know them, and shows the chapter. */
-  readonly narrator: string | null;
+  readonly narrator: string | null | undefined;
 }) {
   const { close, dialog } = useClosing(capabilities, address);
   const sentenceAt = ({ chapter, number }: CommentPlace): VideoSentence | null | undefined =>
     sentences.find((one) => one.chapter === chapter && one.number === number);
-  const go = ({ currentTarget }: MouseEvent, at: VideoSentence): void => {
-    const document = currentTarget.ownerDocument;
-    goTo(document, { chapter: at.chapterNumber, number: at.number });
-    document.defaultView?.scrollTo({ top: 0 });
-  };
   return (
     <section aria-label="Comments" className="px-4 pt-3 pb-16 medium:px-aula-6 wide:px-aula-3">
       <div className="flex max-w-[880px] flex-col gap-4">

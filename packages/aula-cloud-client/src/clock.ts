@@ -12,7 +12,7 @@ export const clockOf = (seconds: number | null | undefined): string => {
 export const startOf = (
   { starts }: Pick<VideoSentence, "starts">,
   narrator: string | null | undefined,
-): string | null => {
+): string | null | undefined => {
   const seconds = narrator == null ? null : starts[narrator];
   return seconds == null ? null : clockOf(seconds);
 };

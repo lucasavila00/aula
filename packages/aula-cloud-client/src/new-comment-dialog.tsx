@@ -23,7 +23,7 @@ export function NewCommentDialog({
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly video: Pick<VideoProps, "address" | "commit" | "video" | "sentences">;
   /** The voice of the time. Null: the page does not know the time, and shows only the chapter. */
-  readonly narrator: string | null;
+  readonly narrator: string | null | undefined;
   /** The index of the selected sentence in `sentences`. */
   readonly at: number;
   readonly onAt: (at: number) => void;

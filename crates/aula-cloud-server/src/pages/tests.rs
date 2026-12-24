@@ -1226,28 +1226,6 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
     write(json!({ "sentence": PAYS })).await;
     assert_eq!(comments().await[0]["sentence"], PAYS);
 
-    // The same time is another sentence with another voice, and the same sentence has another time.
-    for (narrator, words, at) in [("nova", PAYS, "3.0"), ("dora", AGAIN, "3.8")] {
-        let said = write(json!({ "seconds": 3, "narrator": narrator })).await;
-        assert!(
-            said.ends_with(&format!(
-                "With the voice {narrator}, the sentence is at {at} s: {words:?}"
-            )),
-            "{said}"
-        );
-        let id = said.split(['.', ' ']).nth(3).unwrap();
-        assert!(call("ana", "archive", json!({ "id": id })).await.starts_with("Archived"));
-    }
-    let times = async |narrator: Value| {
-        let input = json!({ "address": "finance", "narrator": narrator });
-        let open = install.tool("comments", input).await;
-        let open = open["structuredContent"]["comments"]["items"].as_array().unwrap().clone();
-        open.iter().map(|one| one["place"]["seconds"].clone()).collect::<Vec<_>>()
-    };
-    assert_eq!(times(json!(null)).await, [7.5, 3.0]);
-    assert_eq!(times(json!("dora")).await, [3.75, 1.5]);
-    assert_eq!(times(json!("lena")).await, [json!(null), json!(null)]);
-
     // It archives its comment. The agent of Bruno cannot.
     let archive = async |token: &str, id: &str| call(token, "archive", json!({ "id": id })).await;
     let not_own = |id: &str| {
@@ -1300,6 +1278,28 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
             ("mcp", commented),
         ]
     );
+
+    // The same time is another sentence with another voice, and the same sentence has another time.
+    for (narrator, words, at) in [("nova", PAYS, "3.0"), ("dora", AGAIN, "3.8")] {
+        let said = write(json!({ "seconds": 3, "narrator": narrator })).await;
+        assert!(
+            said.ends_with(&format!(
+                "With the voice {narrator}, the sentence is at {at} s: {words:?}"
+            )),
+            "{said}"
+        );
+        let id = said.split(['.', ' ']).nth(3).unwrap();
+        assert!(call("ana", "archive", json!({ "id": id })).await.starts_with("Archived"));
+    }
+    let times = async |narrator: Value| {
+        let input = json!({ "address": "finance", "narrator": narrator });
+        let open = install.tool("comments", input).await;
+        let open = open["structuredContent"]["comments"]["items"].as_array().unwrap().clone();
+        open.iter().map(|one| one["place"]["seconds"].clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(times(json!(null)).await, [3.0, 7.5]);
+    assert_eq!(times(json!("dora")).await, [1.5, 3.75]);
+    assert_eq!(times(json!("lena")).await, [json!(null), json!(null)]);
 }
 
 /// Only an open draft counts, the same on the home page and on each tab of the project.

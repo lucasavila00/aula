@@ -1931,7 +1931,7 @@ export function Video({
   /** The index of the sentence of the last press, or the one that the person selected in the dialog. */
   const [at, setAt] = useState(0);
   /** The voice that the player has now. Null: the page does not know its times, or the player did not start. */
-  const [narrator, setNarrator] = useState<string | null>(null);
+  const [narrator, setNarrator] = useState<string | null | undefined>(null);
   const sentence = sentences[at];
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>

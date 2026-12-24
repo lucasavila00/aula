@@ -465,6 +465,12 @@ test("aula-cloud: builds give links that play, and git keeps a repository, with 
   cloud,
 }) => wholeApp(browser, page, cloud));
 
+/** The seconds of the text of a clock, for example 1:14. */
+const secondsOf = (clock: string): number => {
+  const [, minutes, seconds] = /^(\d+):(\d\d)/.exec(clock) ?? [];
+  return Number(minutes) * 60 + Number(seconds);
+};
+
 /** The long test: each step uses what the steps before it made. */
 async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<void> {
   const { step } = test;
@@ -1504,10 +1510,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.reload();
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     const go = page.getByRole("region", { name: "Comments", exact: true }).getByRole("button", { name: /^Go to / });
-    const secondsOf = (clock: string): number => {
-      const [, minutes, seconds] = /^(\d+):(\d\d)/.exec(clock) ?? [];
-      return Number(minutes) * 60 + Number(seconds);
-    };
     for (const voice of [VOICE, GEORGE]) {
       await openVoices(full);
       await pick(voice.id);

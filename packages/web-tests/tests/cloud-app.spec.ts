@@ -78,6 +78,9 @@ const videoComments: VideoProps = {
   ],
 };
 
+/** The time of that comment with the voice `voice`. */
+const timeWith = (voice: string): string => clockOf(COMMENTED?.starts[voice]);
+
 test.beforeAll(async () => {
   test.setTimeout(120_000);
   await promisify(execFile)("pnpm", ["--dir", CLIENT, "build"]);
@@ -594,7 +597,6 @@ test("no action on the page of a video loads the player again", async ({ page })
   await same(1);
   // The times are those of the voice that the player has. The host of the test prepared phonon/zoey.
   const timed = comments.getByRole("button", { name: /^Go to / }).first();
-  const timeWith = (voice: string): string => clockOf(COMMENTED?.starts[voice]);
   expect(timeWith("aula/george")).not.toBe(timeWith("phonon/zoey"));
   await expect(timed).toHaveText(timeWith("phonon/zoey"));
   for (const [narrator, text] of [

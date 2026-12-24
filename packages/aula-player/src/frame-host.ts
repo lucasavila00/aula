@@ -38,7 +38,7 @@ export interface Card {
   /** Tells the card that the video paused there. */
   paused(at: Sentence): void;
   /** Tells the card the voice of the viewer (`preparedVoice` of ui/state.ts). */
-  narrated(narrator: string | null): void;
+  narrated(narrator: string | null | undefined): void;
 }
 
 /** The card in the window `parent`. Its origin is opaque or of the chat app, and the player cannot know it: the
@@ -59,7 +59,7 @@ export interface WebApp {
   /** Tells the web app that a person pressed the comment button in the sentence `at`. */
   commented(at: Sentence): void;
   /** Tells the web app the voice of the viewer (`preparedVoice` of ui/state.ts). */
-  narrated(narrator: string | null): void;
+  narrated(narrator: string | null | undefined): void;
   /** Calls `go` with each sentence that the web app moves to. */
   onGo(go: (at: Sentence) => void): void;
 }

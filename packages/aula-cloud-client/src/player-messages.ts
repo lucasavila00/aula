@@ -62,7 +62,7 @@ export interface PlayerHeard {
   /** A person pressed the comment button in the sentence `at`. */
   readonly onComment: (at: Sentence) => void;
   /** The player has this voice now. Null: the page does not know its times. */
-  readonly onNarrator: (narrator: string | null) => void;
+  readonly onNarrator: (narrator: string | null | undefined) => void;
 }
 
 /** Calls the functions of `page` for the messages of the player in `frame`, until the function that it gives is
@@ -72,7 +72,7 @@ export function onPlayer(frame: HTMLIFrameElement, page: PlayerHeard): () => voi
   const heard = (event: MessageEvent): void => {
     const message = messageOf(frame, event);
     if (message?.type === "aula-comment") page.onComment(message.at);
-    if (message?.type === "aula-narrator") page.onNarrator(message.narrator ?? null);
+    if (message?.type === "aula-narrator") page.onNarrator(message.narrator);
   };
   window?.addEventListener("message", heard);
   return () => window?.removeEventListener("message", heard);
