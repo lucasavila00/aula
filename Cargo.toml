@@ -84,11 +84,33 @@ codegen-units = 16
 lto = "thin"
 
 [profile.dev]
-# Frames are rasterized in debug test runs too: optimize dependencies.
-[profile.dev.package."*"]
-opt-level = 3
+# Only the dependencies below, which do the work of the tests, are optimized. Most of the others run only while Cargo
+# builds (the macros, bindgen), and their optimization doubles the time of a cold build.
+[profile.dev.package]
 # No debug information of the dependencies: it is most of the size of each test program.
-debug = false
+"*".debug = false
+# The frames: shapes, pictures and their files.
+fearless_simd.opt-level = 3
+kurbo.opt-level = 3
+miniz_oxide.opt-level = 3
+png.opt-level = 3
+polycool.opt-level = 3
+tiny-skia.opt-level = 3
+tiny-skia-path.opt-level = 3
+valo-pathops.opt-level = 3
+vello_common.opt-level = 3
+vello_cpu.opt-level = 3
+# The text: its glyphs, and the colours of code.
+aho-corasick.opt-level = 3
+bincode.opt-level = 3
+fancy-regex.opt-level = 3
+regex-automata.opt-level = 3
+rustybuzz.opt-level = 3
+syntect.opt-level = 3
+ttf-parser.opt-level = 3
+# The JSON, and the RSA keys of the server.
+num-bigint-dig.opt-level = 3
+serde_json.opt-level = 3
 # The narrator's engine runs whole utterances in its tests: optimize it too.
 [profile.dev.package.aula-kernels]
 opt-level = 3

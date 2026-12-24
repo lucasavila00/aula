@@ -60,7 +60,6 @@ jobs:
       vitest: ${{ steps.jobs.outputs.vitest }}
       web: ${{ steps.jobs.outputs.web }}
       webJobs: ${{ steps.jobs.outputs.webJobs }}
-      cloud: ${{ steps.jobs.outputs.cloud }}
       # `hit` or `miss`: the components cache of this checkout.
       components: ${{ steps.components.outputs.cache-hit == 'true' && 'hit' || 'miss' }}
     steps:
@@ -99,7 +98,7 @@ jobs:
       needs.changes.outputs.lint == 'true' || needs.changes.outputs.web != '') }}
     uses: ./.github/workflows/program.yml
     with:
-      server: ${{ needs.changes.outputs.cloud != '' }}
+      server: ${{ contains(format(' {0} ', needs.changes.outputs.web), ' cloud ') }}
 
   # The aula program for Linux arm64: built, packed, and one test of it.
   arm-programs:
@@ -113,8 +112,9 @@ jobs:
   # tests of the commands of the program are in Vitest (the tag `program`). The golden frames need a scene of the
   # engine and a binary of crates/. The job runs also for a change that only `vitest` sees: crates/aula-build and the
   # crates of the cloud run the JavaScript of aula.
-  # Only a job that passes saves its cache. So the job must take less than 10 minutes with no cache too: one
-  # command compiles all the tests, and each crate one time.
+  # On main the job saves the compiled dependencies at its end, also when a test fails or the tests reach their
+  # limit: rust-cache reads `CACHE_ON_FAILURE` after the last step. The step that compiles sets it, so a build that
+  # stopped halfway is never saved. The limits of the steps leave time for the save.
   # No debug info: the tests build about 10% faster, and the target folder (the Rust cache) is 4 times smaller.
   # A failed test still names its file and line.
   # No link-time optimization inside each crate (Cargo does it by default for an optimized crate):
@@ -144,12 +144,16 @@ jobs:
           files: program
       - uses: ./.github/actions/ffmpeg
         timeout-minutes: 2
+      - run: |
+          pnpm test rust --no-run
+          echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
+        timeout-minutes: 6
       - run: pnpm test rust
-        timeout-minutes: 8
+        timeout-minutes: 3
       # The test that draws with a binary of crates/ (the tag `rust`): the golden frames of the export. By its
       # file: the other test files are of the job `vitest`.
       - run: pnpm exec vitest run packages/dev-scripts/test/golden-frames.test.ts
-        timeout-minutes: 3
+        timeout-minutes: 2
       # A golden frame of the export that changed (golden-frames.test.ts) writes its actual
       # picture, the expected one and their diff.
       - if: failure()
@@ -379,15 +383,14 @@ jobs:
 
   # The Docker image of the server of aula-cloud (crates/aula-cloud-server), and the
   # aula-cloud tests on it, with the voices of the image phonon-native-en: the group `cloud` of
-  # packages/web-tests/groups.ts, one test at a time. The groups of `CLOUD_JOB` of that file run next to it. The
-  # job `program` compiles the server.
+  # packages/web-tests/groups.ts, one test at a time. The job `program` compiles the server.
   cloud:
     needs: [changes, program]
-    if: ${{ !cancelled() && !failure() && needs.changes.outputs.cloud != '' }}
+    if: ${{ !cancelled() && !failure() && contains(format(' {0} ', needs.changes.outputs.web), ' cloud ') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      SELECT: ${{ needs.changes.outputs.cloud }}
+      SELECT: --project=cloud-chromium
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup

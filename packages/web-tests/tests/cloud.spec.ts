@@ -16,7 +16,7 @@ import {
   type Page,
   type Request,
 } from "@playwright/test";
-import { faviconHref, type SiteList } from "aula-engine";
+import { faviconHref, type SiteList, VIEWS } from "aula-engine";
 
 import {
   APP,
@@ -184,7 +184,8 @@ async function servedNames(root: string, video: string, init: RequestInit): Prom
   };
   const list = /"list":"([^"]+)"/.exec((await read(`${video}/`)).toString("utf8"))?.[1] ?? "";
   const siteList: SiteList = JSON.parse((await read(list)).toString("utf8"));
-  for (const page of siteList.paths.videos.flatMap((one) => one.views)) await read(page.href);
+  for (const { bundle } of siteList.series.flatMap((series) => series.videos))
+    for (const view of VIEWS) await read(`${bundle}${view.path}`);
   const files = new Map<string, Buffer>();
   for (const file of [list, ...siteList.files]) {
     const bytes = await read(file);
@@ -926,8 +927,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(firstHosted).toContain(new URL(hostedUrl).pathname);
       const { page: videoPage, get } = await sitePage(preview("maria/two-columns", "two-columns"), session);
       firstList = await siteListOf(videoPage, get);
-      expect(firstList.paths.hosted.length).toBeGreaterThan(1);
-      for (const { key } of firstList.paths.hosted) {
+      expect(firstList.hosted.length).toBeGreaterThan(1);
+      for (const { key } of firstList.hosted) {
         expect(firstHosted, key).toContain(`/${CDN_FOLDER}${key}`);
         expect(await local.hasFile(`cdn/${key}`), key).toBe(true);
       }
@@ -1608,7 +1609,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect((await fetch(`${MEDIA}/aula-npm/${VERSION}/two-columns/index.html`)).status).toBe(404);
       // No other path serves the player or a CDN file: not /public/player/<version>/, and not /<key>.
       expect((await fetch(`${MEDIA}/public/player/${VERSION}/${npmPath}`)).status).toBe(404);
-      const weights = firstList.paths.hosted[0]?.key ?? "";
+      const weights = firstList.hosted[0]?.key ?? "";
       expect(weights).not.toBe("");
       for (const origin of [APP, MEDIA]) {
         const answer = await fetch(`${origin}/${weights}`);

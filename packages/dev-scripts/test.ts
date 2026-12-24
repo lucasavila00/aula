@@ -1,7 +1,7 @@
 // `pnpm test`: the Rust tests, then Vitest, with one summary. The tests of the build runner and of the cloud server
-// start `target/aula`: run `pnpm build:aula` first. Vitest runs its three projects in one run: "node", "dom" and "narration" (vitest.config.ts). The
-// tests get the model and music files as a
-// user's install does: the product's download puts a missing file in the asset cache (#1530).
+// start `target/aula`: run `pnpm build:aula` first. Vitest runs its three projects in one run: "node", "dom" and
+// "narration" (vitest.config.ts). The tests get the model and music files as a user's install does: the product's
+// download puts a missing file in the asset cache (#1530).
 // Agents run this same command. Every suite runs, also after a failure.
 // `pnpm test <suite> [args]` runs one suite (rust or vitest), with the args added to its command:
 // CI runs each suite in its own job. `pnpm test vitest --project narration` runs only the
@@ -9,31 +9,24 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { TARGET_ARGS } from "./program-target.ts";
+import { RUST_TESTS } from "./program-target.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 // The suite `rust` runs every crate's parallel suite and aula-bench's serial
 // alloc-peak target (`tests/alloc_peak.rs`, harness = false; #616). Do not move peak
 // asserts into unit tests.
-// The target is the one of the aula program: V8 has another library for each target.
 const all: {
   id: string;
   name: string;
-  /** The script of the root package.json that makes what the suite needs. */
-  before?: string | null | undefined;
   command: string;
   args: string[];
   cwd: string;
 }[] = [
-  // One command for all the crates. With a command for a part of them, Cargo picks other features for the crates that
-  // they use, and compiles these again.
   {
     id: "rust",
     name: "Rust",
-    // The aula program has the files of `build:bare` in it.
-    before: "build:bare",
     command: "cargo",
-    args: ["test", "--workspace", "--locked", ...TARGET_ARGS],
+    args: [...RUST_TESTS],
     cwd: root,
   },
   {
@@ -60,8 +53,7 @@ for (const suite of suites) {
   console.log(`\n== ${suite.name}: ${suite.command} ${suite.args.join(" ")}`);
   const start = performance.now();
   const options = { cwd: suite.cwd, stdio: "inherit" } as const;
-  const before = suite.before == null ? null : spawnSync("pnpm", [suite.before], options);
-  const run = before == null || before.status === 0 ? spawnSync(suite.command, suite.args, options) : before;
+  const run = spawnSync(suite.command, suite.args, options);
   const seconds = ((performance.now() - start) / 1000).toFixed(1);
   const ok = run.status === 0;
   failed ||= !ok;

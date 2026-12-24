@@ -33,8 +33,8 @@ test("the catalog has the languages, the voices and the shared numbers", { timeo
     frame: 1 / 60,
     words: 22,
   });
-  expect(catalogVoice(catalog, "aula/george").notice).toBeUndefined();
-  expect(catalogVoice(catalog, "phonon/hugh").notice).toBeUndefined();
+  expect(catalogVoice(catalog, "aula/george").notice == null).toBe(true);
+  expect(catalogVoice(catalog, "phonon/hugh").notice == null).toBe(true);
   expect(catalogVoice(catalog, "phonon/debora").notice).toBe(
     "Voice: Phonon 40M by Gradium (CC BY-NC 4.0). Not for commercial use.",
   );

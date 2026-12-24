@@ -18,7 +18,8 @@ use crate::catalog::pinned_file;
 use crate::catalog::{self, NarrationLanguage, Voice};
 use crate::code::{NamedCode, hashed_name, named_code, sha256, with_hash};
 use crate::out::list_name;
-use crate::{HostedFile, PinnedFile, SiteOptions, SitePaths, SiteVideo, hosted_file, site_paths};
+use crate::site_list::{SiteList, SiteListSeries, SiteListVideo, narration_catalog};
+use crate::{HostedFile, PinnedFile, SiteOptions, encode_component, hosted_file, site_paths};
 
 /// Where a copied file comes from: a file of the built page, or a file of the repository (an imported
 /// file of a scene).
@@ -79,56 +80,11 @@ pub enum SiteRoot {
     Video,
 }
 
-/// A video in the listing of a site.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct SiteListedVideo {
-    /// The id of the video.
-    pub id: String,
-    /// Its title.
-    pub title: String,
-    /// The first paragraph of its text.
-    pub description: Option<String>,
-    /// Its chapter count, without the title card.
-    pub chapters: u32,
-    /// The notice of its theme, when it has one.
-    pub notice: Option<String>,
-}
-
-/// A series in the listing of a site.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct SiteListedSeries {
-    /// The id of the series.
-    pub id: String,
-    /// Its title.
-    pub title: String,
-    /// Its description, when it has one.
-    pub description: Option<String>,
-    /// True when the listing has a `description` key (a null, not an absent field).
-    pub description_present: bool,
-    /// Its listed videos, in order.
-    pub videos: Vec<SiteListedVideo>,
-}
-
-/// What a site lists.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct SiteListing {
-    /// What the repository exports.
-    pub root: SiteRoot,
-    /// The title of the repository.
-    pub title: String,
-    /// The description of the repository, when it has one.
-    pub description: Option<String>,
-    /// True when the listing has a `description` key (a null, not an absent field).
-    pub description_present: bool,
-    /// Its series, in order.
-    pub series: Vec<SiteListedSeries>,
-}
-
 /// A video of a site, with what its pages say and what it loads.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct PageVideo {
-    /// Its paths, as `site_paths` takes them.
-    pub video: SiteVideo,
+    /// Its id.
+    pub id: String,
     /// Its title.
     pub title: String,
     /// The first paragraph of its text: the description of its pages.
@@ -188,8 +144,6 @@ pub struct SiteSourceSeries {
     pub title: String,
     /// Its description, when it has one.
     pub description: Option<String>,
-    /// True when the JSON has a `description` key (a null, not an absent field).
-    pub description_present: bool,
 }
 
 /// What a site's repository is, for `site_files`.
@@ -202,8 +156,6 @@ pub struct SiteSource {
     pub title: String,
     /// The description of the repository, when it has one.
     pub description: Option<String>,
-    /// True when the JSON has a `description` key (a null, not an absent field).
-    pub description_present: bool,
     /// The language of the repository's `aula.json`.
     pub language: NarrationLanguage,
     /// The series of the repository, in order.
@@ -524,7 +476,7 @@ fn hosted_files(
         }
         return Err(Diagnostic::error(format!(
             "video \"{}\" starts with \"{}\", but the site bundles only the voices in bundle.voices of aula.json, and \"{}\" is not there",
-            video.video.id, video.narrator, video.narrator
+            video.id, video.narrator, video.narrator
         ))
         .code("wrong-argument")
         .hint(format!("add \"{}\" to bundle.voices of aula.json", video.narrator)));
@@ -750,37 +702,38 @@ fn picked_stems(track_id: &str, seed: &str) -> Result<Vec<PinnedFile>, Diagnosti
         .collect()
 }
 
-/// The site listing of `projects` under `source`: the series of the repository, each with its
-/// videos in order.
-fn site_listing(source: &SiteSource, projects: &[SiteSourceVideo]) -> SiteListing {
-    let series = source
+/// The series of the site list: the series of the repository, each with its videos in order.
+/// `manifests` has the name of the manifest of each of `projects`.
+fn listed_series(
+    source: &SiteSource,
+    projects: &[SiteSourceVideo],
+    manifests: &[String],
+) -> Vec<SiteListSeries> {
+    let videos = |id: &str| {
+        projects
+            .iter()
+            .zip(manifests)
+            .filter(|(project, _)| project.series == id)
+            .map(|(project, manifest)| SiteListVideo {
+                id: project.id.clone(),
+                title: project.title.clone(),
+                description: project.description.clone(),
+                chapters: project.chapters.len() as u32,
+                bundle: format!("{}/", encode_component(&project.id)),
+                manifest: manifest.clone(),
+            })
+            .collect()
+    };
+    source
         .series
         .iter()
-        .map(|series| SiteListedSeries {
+        .map(|series| SiteListSeries {
             id: series.id.clone(),
             title: series.title.clone(),
             description: series.description.clone(),
-            description_present: series.description_present,
-            videos: projects
-                .iter()
-                .filter(|project| project.series == series.id)
-                .map(|project| SiteListedVideo {
-                    id: project.id.clone(),
-                    title: project.title.clone(),
-                    description: project.description.clone(),
-                    chapters: project.chapters.len() as u32,
-                    notice: project.notice.clone(),
-                })
-                .collect(),
+            videos: videos(&series.id),
         })
-        .collect();
-    SiteListing {
-        root: source.root,
-        title: source.title.clone(),
-        description: source.description.clone(),
-        description_present: source.description_present,
-        series,
-    }
+        .collect()
 }
 
 /// The video of a site made from the raw `project` of its repository.
@@ -790,7 +743,7 @@ fn page_video(project: &SiteSourceVideo) -> Result<PageVideo, Diagnostic> {
         Some((track, seed)) => picked_stems(track, seed)?,
     };
     Ok(PageVideo {
-        video: SiteVideo { id: project.id.clone(), manifest: String::new() },
+        id: project.id.clone(),
         title: project.title.clone(),
         description: project.description.clone(),
         language: project.language,
@@ -835,24 +788,30 @@ pub fn site_files(
             .hint("for example --base /aula/"));
     }
     let language = source.language;
-    let listing = site_listing(source, projects);
+    if let Some(lost) =
+        projects.iter().find(|one| source.series.iter().all(|series| series.id != one.series))
+    {
+        return Err(
+            Diagnostic::error(format!("the site lists no video {}", lost.id)).code("site-page")
+        );
+    }
     let page_videos: Vec<PageVideo> = projects.iter().map(page_video).collect::<Result<_, _>>()?;
     let videos = &page_videos;
     let (hosted, weights) = hosted_files(videos, options, language)?;
     let named = named_code(&options.code)?;
     let mut bundles: Vec<SiteFile> = Vec::new();
-    let mut site_videos: Vec<SiteVideo> = Vec::new();
+    let mut manifests: Vec<String> = Vec::new();
     for video in videos {
-        let mut site_video = video.video.clone();
-        let bundle = video_bundle(video, &listing, &options.code, &named, options)?;
-        site_video.manifest = bundle.manifest;
+        let bundle = video_bundle(video, &options.code, &named, options)?;
+        manifests.push(bundle.manifest);
         bundles.extend(bundle.files);
-        site_videos.push(site_video);
     }
-    let page_series: &[SiteListedSeries] =
-        if listing.root == SiteRoot::Library { &listing.series } else { &[] };
+    let series = listed_series(source, projects, &manifests);
+    let page_series: &[SiteListSeries] =
+        if source.root == SiteRoot::Library { &series } else { &[] };
+    let ids: Vec<String> = videos.iter().map(|video| video.id.clone()).collect();
     let paths = site_paths(
-        &site_videos,
+        &ids,
         &SiteOptions {
             series: page_series.iter().map(|series| series.id.clone()).collect(),
             hosted: hosted.clone(),
@@ -884,11 +843,11 @@ pub fn site_files(
         })
         .collect();
     files.extend(bundles);
-    let sections = llms_sections(&listing);
+    let sections = llms_sections(source, projects);
     if sections.iter().any(|section| !section.videos.is_empty()) {
         files.push(file(
             "llms.txt",
-            SiteContent::Text(markdown::llms_txt(&listing.title, &sections)),
+            SiteContent::Text(markdown::llms_txt(&source.title, &sections)),
         ));
     }
     if options.local_assets {
@@ -905,30 +864,30 @@ pub fn site_files(
     let base = options.base.as_deref();
     let mut pages = Vec::new();
     if options.host == SiteHost::Static {
-        let root_video = videos.first().filter(|_| listing.root == SiteRoot::Video);
+        let root_video = videos.first().filter(|_| source.root == SiteRoot::Video);
         pages.push(HtmlPage {
             path: "index.html",
-            title: &listing.title,
-            video: root_video.map(|video| video.video.id.as_str()),
+            title: &source.title,
+            video: root_video.map(|video| video.id.as_str()),
             base,
             head: String::new(),
         });
-        for (series, series_paths) in page_series.iter().zip(&paths.series) {
+        for (series, series_page) in page_series.iter().zip(&paths.series) {
             pages.push(HtmlPage {
-                path: &series_paths.page.file,
+                path: &series_page.file,
                 title: &series.title,
                 video: None,
-                base: Some(base.unwrap_or(&series_paths.page.root)),
+                base: Some(base.unwrap_or(&series_page.root)),
                 head: String::new(),
             });
         }
     }
-    for (video, video_paths) in videos.iter().zip(&paths.videos) {
-        for view_page in &video_paths.views {
+    for (video, views) in videos.iter().zip(&paths.videos) {
+        for view_page in views {
             pages.push(HtmlPage {
                 path: &view_page.file,
                 title: &video.title,
-                video: Some(&video.video.id),
+                video: Some(&video.id),
                 base: Some(base.unwrap_or(&view_page.root)),
                 head: video_head(&video.title, video.description.as_deref()),
             });
@@ -939,7 +898,15 @@ pub fn site_files(
         .map(|one| one.path.clone())
         .chain(pages.iter().map(|page| page.path.to_owned()))
         .collect();
-    let list = site_list_json(&listing, &paths, &every);
+    let list = json(&SiteList {
+        root: source.root,
+        title: source.title.clone(),
+        description: source.description.clone(),
+        series: series.clone(),
+        hosted: paths.hosted.clone(),
+        catalog: narration_catalog(),
+        files: every,
+    });
     let data = PlayerPageData {
         list: list_name(&list),
         weights_url: url.to_owned(),
@@ -970,9 +937,8 @@ pub fn site_files(
         })
         .count() as u32;
     let built = SiteBuilt {
-        root: listing.root,
-        series: listing
-            .series
+        root: source.root,
+        series: series
             .iter()
             .map(|series| BuiltSeries {
                 id: series.id.clone(),
@@ -984,13 +950,13 @@ pub fn site_files(
         videos: videos
             .iter()
             .zip(&paths.videos)
-            .map(|(video, video_paths)| BuiltVideo {
-                id: video.video.id.clone(),
+            .map(|(video, views)| BuiltVideo {
+                id: video.id.clone(),
                 title: video.title.clone(),
                 description: video.description.clone(),
                 chapters: video.chapters.len() as u32,
                 // The first view is the player: `<id>/index.html`.
-                page: video_paths.views[0].file.trim_end_matches("index.html").to_owned(),
+                page: views[0].file.trim_end_matches("index.html").to_owned(),
             })
             .collect(),
         hosted: paths.hosted.clone(),
@@ -1035,11 +1001,6 @@ fn video_code(code: &SiteCode, video: &PageVideo) -> Vec<usize> {
     (0..code.files.len()).filter(|at| kept.contains(&code.files[*at].path.as_str())).collect()
 }
 
-/// The video `id` of `listing`.
-fn listed<'a>(listing: &'a SiteListing, id: &str) -> Option<&'a SiteListedVideo> {
-    listing.series.iter().flat_map(|series| &series.videos).find(|video| video.id == id)
-}
-
 /// The bundle of a video: the name of its manifest in its folder, and its files.
 struct VideoBundle {
     manifest: String,
@@ -1051,15 +1012,12 @@ struct VideoBundle {
 /// The manifest lists every other file of the folder, and the file of each path that a scene imports.
 fn video_bundle(
     video: &PageVideo,
-    listing: &SiteListing,
     code: &SiteCode,
     named: &NamedCode,
     options: &SiteFilesOptions,
 ) -> Result<VideoBundle, Diagnostic> {
-    let id = &video.video.id;
+    let id = &video.id;
     let site_page = |message: String| Diagnostic::error(message).code("site-page");
-    let listed =
-        listed(listing, id).ok_or_else(|| site_page(format!("the site lists no video {id}")))?;
     let folder = format!("{id}/");
     let outputs = video_code(code, video);
     let mut files: Vec<SiteFile> = Vec::new();
@@ -1115,12 +1073,12 @@ fn video_bundle(
         aula: options.aula.clone(),
         id: id.clone(),
         title: video.title.clone(),
-        description: listed.description.clone(),
+        description: video.description.clone(),
         language: video.language,
         narrator: video.narrator.clone(),
         pre_narrators: video.pre_narrators.clone(),
         music: video.music.clone().map(|(track, seed)| BundleMusic { track, seed }),
-        chapters: listed.chapters,
+        chapters: video.chapters.len() as u32,
         entry,
         media,
         files: in_bundle,
@@ -1274,20 +1232,20 @@ pub fn link_bundle(code: &str, player: &[(String, String)]) -> String {
 
 /// The sections of `llms.txt`: the videos, each linking its article page, under the title of each
 /// series in a library, else in one list.
-fn llms_sections(listing: &SiteListing) -> Vec<markdown::LlmsSection> {
-    let series = listing.series.iter().map(|series| {
-        let videos: Vec<markdown::LlmsVideo> = series
-            .videos
+fn llms_sections(source: &SiteSource, projects: &[SiteSourceVideo]) -> Vec<markdown::LlmsSection> {
+    let series = source.series.iter().map(|series| {
+        let videos: Vec<markdown::LlmsVideo> = projects
             .iter()
-            .map(|video| markdown::LlmsVideo {
-                href: crate::page(&video.id, View::Article.folder()).href,
-                title: video.title.clone(),
-                notice: video.notice.clone(),
+            .filter(|project| project.series == series.id)
+            .map(|project| markdown::LlmsVideo {
+                href: crate::page(&project.id, View::Article.folder()).href,
+                title: project.title.clone(),
+                notice: project.notice.clone(),
             })
             .collect();
         (series.title.clone(), videos)
     });
-    if listing.root == SiteRoot::Library {
+    if source.root == SiteRoot::Library {
         series
             .map(|(heading, videos)| markdown::LlmsSection { heading: Some(heading), videos })
             .collect()
@@ -1297,222 +1255,6 @@ fn llms_sections(listing: &SiteListing) -> Vec<markdown::LlmsSection> {
             videos: series.flat_map(|(_, videos)| videos).collect(),
         }]
     }
-}
-
-/// Adds `value` as JSON.
-fn push_json(out: &mut String, value: &(impl Serialize + ?Sized)) {
-    out.push_str(&json(value));
-}
-
-/// A page path as JSON.
-fn push_page_path(out: &mut String, page: &crate::PagePath) {
-    out.push_str("{\"href\":");
-    push_json(out, &page.href);
-    out.push_str(",\"file\":");
-    push_json(out, &page.file);
-    out.push_str(",\"root\":");
-    push_json(out, &page.root);
-    out.push('}');
-}
-
-/// The paths of the site as JSON.
-fn push_paths(out: &mut String, paths: &SitePaths) {
-    out.push_str("{\"series\":[");
-    for (index, series) in paths.series.iter().enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        out.push_str("{\"id\":");
-        push_json(out, &series.id);
-        out.push_str(",\"page\":");
-        push_page_path(out, &series.page);
-        out.push('}');
-    }
-    out.push_str("],\"videos\":[");
-    for (index, video) in paths.videos.iter().enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        out.push_str("{\"id\":");
-        push_json(out, &video.id);
-        out.push_str(",\"views\":[");
-        for (at, view) in video.views.iter().enumerate() {
-            if at > 0 {
-                out.push(',');
-            }
-            push_page_path(out, view);
-        }
-        out.push_str("],\"bundle\":");
-        push_json(out, &video.bundle);
-        out.push_str(",\"manifest\":");
-        push_json(out, &video.manifest);
-        out.push('}');
-    }
-    out.push_str("],\"hosted\":[");
-    for (index, file) in paths.hosted.iter().enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        out.push_str("{\"path\":");
-        push_json(out, &file.path);
-        out.push_str(",\"url\":");
-        push_json(out, &file.url);
-        out.push_str(",\"key\":");
-        push_json(out, &file.key);
-        out.push_str(&format!(",\"bytes\":{},\"sha256\":", file.bytes));
-        push_json(out, &file.sha256);
-        out.push('}');
-    }
-    out.push_str("]}");
-}
-
-/// A voice in the site list: each field of the registry, and what the page gets from its methods.
-#[derive(Serialize)]
-struct VoiceRow<'a> {
-    #[serde(flatten)]
-    voice: &'a catalog::Voice,
-    notice: Option<&'static str>,
-    files: Vec<crate::PinnedFile>,
-}
-
-/// The catalog of the engine as JSON.
-fn push_catalog(out: &mut String) {
-    out.push_str("{\"languages\":[");
-    for (index, language) in catalog::languages().iter().enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        out.push_str("{\"language\":");
-        push_json(out, language.id);
-        out.push_str(",\"tag\":");
-        push_json(out, language.tag);
-        out.push_str(",\"locales\":");
-        let locales: Vec<String> =
-            language.locales.iter().map(|locale| (*locale).to_owned()).collect();
-        push_json(out, &locales);
-        out.push_str(",\"defaultVoice\":");
-        push_json(out, language.default_voice);
-        out.push('}');
-    }
-    out.push_str("],\"voices\":[");
-    for (index, voice) in catalog::voices().iter().enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        push_json(out, &VoiceRow { voice, notice: voice.notice(), files: voice.all_files() });
-    }
-    out.push_str(&format!(
-        "],\"sampleRate\":{},\"fps\":{},\"frameSeconds\":{},\"sentenceWords\":{},",
-        catalog::SAMPLE_RATE,
-        catalog::FPS,
-        catalog::frame_seconds(),
-        catalog::SENTENCE_WORDS
-    ));
-    out.push_str("\"textModels\":[");
-    for (index, (language, files)) in crate::text_models::text_models().into_iter().enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        out.push_str("{\"language\":");
-        push_json(out, language.info().id);
-        out.push_str(",\"files\":[");
-        for (at, file) in files.iter().enumerate() {
-            if at > 0 {
-                out.push(',');
-            }
-            push_json(out, file);
-        }
-        out.push_str("]}");
-    }
-    out.push_str("],\"tracks\":[");
-    for (index, track) in crate::stems::tracks().iter().enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        out.push_str("{\"id\":");
-        push_json(out, track.id);
-        out.push_str(",\"instruments\":[");
-        for (at, instrument) in track.instruments.iter().enumerate() {
-            if at > 0 {
-                out.push(',');
-            }
-            out.push_str("{\"name\":");
-            push_json(out, instrument.name);
-            out.push_str(",\"takes\":[");
-            for (take, file) in instrument.takes.iter().enumerate() {
-                if take > 0 {
-                    out.push(',');
-                }
-                push_json(out, &pinned_file(file));
-            }
-            out.push_str("]}");
-        }
-        out.push_str("]}");
-    }
-    let mix = aula_stage::music::Mix::DEFAULT;
-    let ducks = aula_stage::music::Ducks::DEFAULT;
-    out.push_str(&format!(
-        "],\"mix\":{{\"underVoiceLu\":{},\"ducksDb\":{{\"pulse\":{},\"piano\":{},\"pad\":{},\"bass\":{}}},\"cardDuckDb\":{},\"holdSeconds\":{},\"duckLeadSeconds\":{},\"releaseDelaySeconds\":{},\"duckReleaseSeconds\":{}}}}}",
-        mix.under_voice,
-        ducks.pulse,
-        ducks.piano,
-        ducks.pad,
-        ducks.bass,
-        mix.card_duck,
-        mix.hold,
-        mix.duck_lead,
-        mix.release_delay,
-        mix.duck_release
-    ));
-}
-
-/// The site list as JSON, with the paths `files` of the other files of the site.
-fn site_list_json(listing: &SiteListing, paths: &SitePaths, files: &[String]) -> String {
-    let mut out = String::new();
-    out.push_str("{\"root\":");
-    push_json(&mut out, &listing.root);
-    out.push_str(",\"title\":");
-    push_json(&mut out, &listing.title);
-    if listing.description_present {
-        out.push_str(",\"description\":");
-        push_json(&mut out, &listing.description);
-    }
-    out.push_str(",\"series\":[");
-    for (index, series) in listing.series.iter().enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        out.push_str("{\"id\":");
-        push_json(&mut out, &series.id);
-        out.push_str(",\"title\":");
-        push_json(&mut out, &series.title);
-        if series.description_present {
-            out.push_str(",\"description\":");
-            push_json(&mut out, &series.description);
-        }
-        out.push_str(",\"videos\":[");
-        for (at, video) in series.videos.iter().enumerate() {
-            if at > 0 {
-                out.push(',');
-            }
-            out.push_str("{\"id\":");
-            push_json(&mut out, &video.id);
-            out.push_str(",\"title\":");
-            push_json(&mut out, &video.title);
-            out.push_str(",\"description\":");
-            push_json(&mut out, &video.description);
-            out.push_str(&format!(",\"chapters\":{}}}", video.chapters));
-        }
-        out.push_str("]}");
-    }
-    out.push_str("],\"paths\":");
-    push_paths(&mut out, paths);
-    out.push_str(",\"catalog\":");
-    push_catalog(&mut out);
-    out.push_str(",\"files\":");
-    push_json(&mut out, files);
-    out.push('}');
-    out
 }
 
 /// True for a path of a file in a site: from its root, with `/`, and each part a name (not empty,
@@ -1527,25 +1269,23 @@ fn in_site(path: &str) -> bool {
 /// shell removes them before it writes the new site. An error when `bundle` is not the site list
 /// of a site of this version, or names a file out of the folder.
 pub fn earlier_files(bundle: &str) -> Result<Vec<String>, Diagnostic> {
+    #[derive(Deserialize)]
+    struct Earlier {
+        files: Vec<String>,
+    }
     let error = |message: &str| {
         Diagnostic::error(message)
             .code("site-bundle")
             .hint("remove the output folder, then run `aula build` again")
     };
-    let json: serde_json::Value = serde_json::from_str(bundle)
-        .map_err(|_| error("the site list in the output folder is not JSON"))?;
-    let files = json.get("files").and_then(serde_json::Value::as_array).ok_or_else(|| {
-        error("the site list in the output folder does not list its files: an older aula wrote it")
-    })?;
-    files
-        .iter()
-        .map(|one| match one.as_str() {
-            Some(path) if in_site(path) => Ok(path.to_owned()),
-            _ => Err(error(&format!(
-                "the site list in the output folder names a file out of it: {one}"
-            ))),
-        })
-        .collect()
+    let Earlier { files } = serde_json::from_str(bundle)
+        .map_err(|_| error("the site list in the output folder does not list its files"))?;
+    match files.iter().find(|path| !in_site(path)) {
+        Some(path) => Err(error(&format!(
+            "the site list in the output folder names a file out of it: {path}"
+        ))),
+        None => Ok(files),
+    }
 }
 
 #[cfg(test)]
@@ -1591,13 +1331,11 @@ mod tests {
             root: SiteRoot::Series,
             title: "Course".into(),
             description: None,
-            description_present: false,
             language: NarrationLanguage::En,
             series: vec![SiteSourceSeries {
                 id: "course".into(),
                 title: "Course".into(),
                 description: None,
-                description_present: false,
             }],
         }
     }
@@ -1914,6 +1652,13 @@ mod tests {
         assert_eq!(hashed, 1 + 2 * (1 + 1 + 6) + 1);
         // The page names the list, the list the manifests, and a manifest its files.
         let list = list_of(&site.files);
+        // The next build removes each file that the list names.
+        let other = site.files.iter().filter(|one| one.path != list).map(|one| &one.path);
+        let mut named = earlier_files(text(&site.files, list)).unwrap();
+        let mut other: Vec<String> = other.cloned().collect();
+        named.sort();
+        other.sort();
+        assert_eq!(named, other);
         assert!(text(&site.files, "index.html").contains(&format!("{{\"list\":\"{list}\",")));
         for one in &site.files {
             let Some((id, name)) = one.path.split_once("/aula-bundle-") else { continue };

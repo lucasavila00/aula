@@ -2385,70 +2385,15 @@ interface site {
     release-delay-seconds: f64,
     duck-release-seconds: f64,
   }
-  /// One instrument of a track of the stem library: its name and the pinned files of its takes.
-  record music-instrument { name: string, takes: list<pinned-file> }
-  /// One track of the stem library: its id and its instruments, in the order of a bed.
-  record music-track { id: string, instruments: list<music-instrument> }
   /// A hosted file where it is loaded from: `path` is `<sha256>/<name>` (its place in the asset
   /// cache), `url` is `<origin>/aula-cdn/<key>`, and `key` is its key on aula's CDN
   /// (`<prefix><name>`, ADR 38); aula-cloud serves it at `aula-cdn/<key>`.
   record hosted-file { path: string, url: string, key: string, bytes: u32, sha256: string }
-  /// A video of a site: its id and the name of the manifest of its bundle.
-  record site-video { id: string, manifest: string }
-  /// What a site is made with besides its videos: the ids of the series with a page, the hosted files that the page can load,
-  /// whether the page loads them from the site (`aula-cdn/`), and the aula-cloud install that
-  /// it loads them from when they are not in the site (`cloud` of `aula.json`; none: their hosts).
-  record site-options { series: list<string>, hosted: list<pinned-file>, local-assets: bool, cloud: option<string> }
-  /// A file of a site: its URL from the site root (`href`, the ids percent-encoded as
-  /// `encodeURIComponent` does), its path from the site root (`file`, the ids as written), and
-  /// the site root from the folder of the file (`root`: `../` for each folder).
-  record page-path { href: string, file: string, root: string }
-  /// The page of each view of a video, in the order of `VIEWS`, the URL of the folder
-  /// of its bundle from the site root (`<id>/`, the id percent-encoded), and the name of its manifest in that folder.
-  record video-paths { id: string, views: list<page-path>, bundle: string, manifest: string }
-  /// The page of a series.
-  record series-paths { id: string, page: page-path }
-  /// The paths of a site: the page of each
-  /// series and the paths of each video, and each hosted file that the page can load.
-  record paths { series: list<series-paths>, videos: list<video-paths>, hosted: list<hosted-file> }
-
-  /// The paths of the site of `videos`.
-  site-paths: func(videos: list<site-video>, options: site-options) -> paths;
   /// Each of `files` at `<origin>/aula-cdn/<key>`, where the origin is the `cloud` of the root's
   /// `aula.json` when `cloud` is given, else the origin of aula's host.
   hosted-files: func(files: list<pinned-file>, cloud: option<string>) -> list<hosted-file>;
   /// A view of a video: the player, the article or the slides.
   enum view-name { video, article, slides }
-  /// What a site's entry module exports: a library, a series or one video.
-  enum site-root { library, series, video }
-  /// A video in the site list: its id, its title, its description, and its chapter count.
-  record site-list-video {
-    id: string,
-    title: string,
-    description: option<string>,
-    chapters: u32,
-  }
-  /// A series in the site list.
-  record site-list-series {
-    id: string,
-    title: string,
-    description: option<string>,
-    videos: list<site-list-video>,
-  }
-  /// The site list (`site-<hash>.json`): what the site lists, the paths of its site (the manifest
-  /// of the bundle of each video among them), the catalog and the path of each other file of the
-  /// site.
-  record site-list {
-    root: site-root,
-    title: string,
-    description: option<string>,
-    series: list<site-list-series>,
-    paths: paths,
-    catalog: narration-catalog,
-    files: list<string>,
-  }
-  /// The hosted files of the text model of a language: its G2P.
-  record language-files { language: narration-language, files: list<pinned-file> }
   /// The program that serves a site: a static host (`aula build`), a host that follows the contract
   /// of aula-cloud (`aula build --json-metadata`), with the URL of its host data from the site root
   /// (`aula-host.json`).
@@ -2511,56 +2456,11 @@ interface site {
   /// them. An error (`site-page`) when a path has no hash of a bundler. The Vite builds of the web apps call it.
   named-files: func(files: list<bundled-file>) -> result<list<named-file>, diagnostic>;
 
-  /// The family of a voice: the group of models that makes its sound, and the first part of its id.
-  enum family { aula, phonon }
-  /// How an install of aula-cloud makes the speech of a voice: `aula narrate` speaks it with the
-  /// engine, or the speech server of the install speaks each sentence.
-  enum prepare { engine, server }
-  /// The gender of a voice, for the dialog of the voices.
-  enum gender { female, male }
-  /// A narration language: its tag (BCP 47, as the `language` of `aula.json` gives it), the
-  /// locales of the voices that speak it (in the order of the dialog of the voices), and the id
-  /// of its default voice.
-  record language-info { language: narration-language, tag: string, locales: list<string>, default-voice: string }
-  /// A voice: its id (`<family>/<speaker>`, the value of `--voice` and of
-  /// `theme.narration.narrator`), its family, the locale of its speech (BCP 47), its name, its
-  /// gender, a description of one line, the license of its model (a `CC-BY-NC-4.0` voice is
-  /// non-commercial), the files with which the engine speaks it (empty: only a host that prepared it
-  /// plays it), its notice when its licence needs one (none for a free voice), how an install
-  /// prepares it (none: no install does), and its cache number (a part of the name of its speech,
-  /// `speech-hash`).
-  record voice {
-    id: string,
-    family: family,
-    locale: string,
-    name: string,
-    gender: gender,
-    description: string,
-    license: string,
-    files: list<pinned-file>,
-    notice: option<string>,
-    prepare: option<prepare>,
-    cache: u32,
-  }
   /// The registry of the narration languages and of the voices (crates/aula-site), the files
   /// of the text models, the music library (the tracks and their files, and the mix), and the numbers that
-  /// the TypeScript side shares with the engine: the samples a second of each voice and of the
-  /// mix, the frames a second of a chapter, the seconds of one frame, and the most
-  /// words of one sentence. The site bundle has it for the page.
-  record narration-catalog {
-    languages: list<language-info>,
-    voices: list<voice>,
-    sample-rate: u32,
-    fps: u32,
-    frame-seconds: f64,
-    sentence-words: u32,
-    text-models: list<language-files>,
-    tracks: list<music-track>,
-    mix: bed-mix,
-  }
-
-  /// The catalog.
-  catalog: func() -> narration-catalog;
+  /// the TypeScript side shares with the engine, as the JSON of `NarrationCatalog` of crates/aula-site.
+  /// The site list has the same JSON for the page. TypeScript has its type from the Rust type.
+  catalog: func() -> string;
   /// The default voice of `language`.
   default-voice: func(language: narration-language) -> string;
   /// The files of the voice `voice` that speaks a language and of the default voice in that

@@ -369,7 +369,7 @@ export function checkNarrator(
 ): Diagnostic[] {
   const host = options.host ?? stackHost(currentRun().capabilities);
   const location = placeOf(project, host);
-  const catalog = currentEngine().site.catalog();
+  const catalog = currentEngine().catalog;
   const { voices } = catalog;
   const language = catalogLanguage(catalog, project.language);
   const { defaultVoice } = language;

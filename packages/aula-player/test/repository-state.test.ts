@@ -18,6 +18,8 @@ const video = (name: string): Video => ({
   title: `The ${name}`,
   description: null,
   chapters: 2,
+  bundle: `${name}/`,
+  manifest: "aula-bundle-0a1b2c3d.json",
 });
 const series = (id: string, videos: Video[]): Series => ({ id, title: `The ${id} series`, description: null, videos });
 const SITE = "The site";

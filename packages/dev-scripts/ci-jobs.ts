@@ -6,7 +6,7 @@
 import path from "node:path";
 
 import { COMPONENT_INPUTS } from "../aula-engine/scripts/components.ts";
-import { BROWSER_NAMES, CLOUD_JOB, GROUPS, groupsOfFile, WEB_SHARDS } from "../web-tests/groups.ts";
+import { BROWSER_NAMES, GROUPS, groupsOfFile, WEB_SHARDS } from "../web-tests/groups.ts";
 import { type Edge, folderOf } from "./workspace-graph.ts";
 
 /** The uses of a package that no import shows: `from` runs or bundles `to` by its path. */
@@ -25,23 +25,13 @@ const WEB_TESTS = "packages/web-tests";
 /** One job of the web matrix of CI: its browsers, separated by spaces, and the Playwright options of its projects. */
 type WebJob = { browsers: string; shard: number; shards: number; select: string };
 
-/** The Playwright options of the job `cloud` for the groups `groups`, or "" when the job does not run. */
-function cloudJob(groups: readonly string[]): string {
-  if (!groups.includes("cloud")) return "";
-  const projects = CLOUD_JOB.filter((g) => groups.includes(g)).map((group) => `--project=${group}-chromium`);
-  return [...projects, "--workers=2"].join(" ");
-}
-
-/** The jobs of the web matrix for the groups `groups` without those of the job `cloud`: the shards of WEB_SHARDS with only these groups. A shard
+/** The jobs of the web matrix for the groups `groups`: the shards of WEB_SHARDS with only these groups. A shard
  * with no group has no job. Each job runs 2 tests at a time: most of a test's time waits on builds and playback,
  * so the runner's cores are idle then. */
 function webJobs(groups: readonly string[]): WebJob[] {
-  const elsewhere = groups.includes("cloud") ? CLOUD_JOB : [];
   const jobs = WEB_SHARDS.flatMap((shard) => {
     const projects = BROWSER_NAMES.flatMap((browser) =>
-      (shard[browser] ?? [])
-        .filter((g) => groups.includes(g) && !elsewhere.includes(g))
-        .map((group) => ({ browser, group })),
+      (shard[browser] ?? []).filter((g) => groups.includes(g)).map((group) => ({ browser, group })),
     );
     if (projects.length === 0) return [];
     const browsers = BROWSER_NAMES.filter((browser) => projects.some((one) => one.browser === browser)).join(" ");
@@ -85,8 +75,6 @@ export type CiJobs = {
   web: string;
   /** The jobs of the web matrix (`webJobs` of `web`). */
   webJobs: WebJob[];
-  /** The Playwright options of the job `cloud` (`cloudJob` of `web`), or "". */
-  cloud: string;
 };
 
 const ALL_GROUPS = GROUPS.map((g) => g.name);
@@ -100,7 +88,6 @@ export const ALL_JOBS: CiJobs = {
   vitest: "all",
   web: ALL_GROUPS.join(" "),
   webJobs: webJobs(ALL_GROUPS),
-  cloud: cloudJob(ALL_GROUPS),
 };
 
 /** The jobs that a change of `paths` runs. `folders` are the workspace package folders, `edges`
@@ -141,6 +128,5 @@ export function ciJobs(
           .join(" "),
     web: web.join(" "),
     webJobs: webJobs(web),
-    cloud: cloudJob(web),
   };
 }

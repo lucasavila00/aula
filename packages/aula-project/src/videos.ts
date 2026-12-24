@@ -453,7 +453,7 @@ class Build {
           const timeline = this.timelines[index];
           return timeline ? { tag: "drawn", val: timeline } : { tag: "estimate", val: estimate };
         }),
-        engine.site.catalog().fps,
+        engine.catalog.fps,
         this.language(),
       );
       this.timed = {
@@ -1033,7 +1033,7 @@ export function videoBuild(
       ...playerTheme(project),
       notice: engine.site.runNotice(voice, project.notice),
     };
-    const catalog = engine.site.catalog();
+    const catalog = engine.catalog;
     const mix = tuning.mix ?? catalog.mix;
     const tuned = JSON.stringify({ pauses: tuning.pauses, mix });
     // Another voice, or other pauses or another mix: the old sound stops at once, and the player
@@ -1168,7 +1168,7 @@ export function videoBuild(
   const score = (build: Build, track: Track, seed: string): void => {
     const { bed } = build;
     const key = bedKey(track, seed);
-    const mix = build.mix ?? getEngine(capabilities).site.catalog().mix;
+    const mix = build.mix ?? getEngine(capabilities).catalog.mix;
     if (bed?.key === key) {
       // Another mix: the same stems make the bed again.
       if (JSON.stringify(bed.mix) !== JSON.stringify(mix)) {
