@@ -7,7 +7,8 @@ use aula_site::catalog::RunVoice;
 use aula_site::render::{Clip, Pictures, Ran};
 use aula_site::repository::{RepositoryInput, RepositoryPlan};
 use aula_site::{
-    BundleManifest, PageData, SiteFiles, SiteFilesOptions, SiteRemoval, SiteSource, SiteSourceVideo,
+    BundleManifest, PageData, SiteFiles, SiteFilesOptions, SiteList, SiteRemoval, SiteSource,
+    SiteSourceVideo,
 };
 use aula_typescript::File;
 
@@ -23,6 +24,7 @@ fn main() {
     file.add::<SiteSource>();
     file.add::<SiteFilesOptions>();
     file.add::<SiteFiles>();
+    file.add::<SiteList>();
     file.add::<SiteRemoval>();
     file.add::<Pictures>();
     file.add::<Clip>();

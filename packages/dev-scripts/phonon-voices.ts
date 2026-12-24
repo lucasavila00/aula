@@ -159,14 +159,13 @@ const AULA_VOICES = [
 ] as const;
 
 /** The narration languages, in the order of the WIT enum `narration-language`: the variant of the
- * Rust enum, the case of the WIT enum, the tag of `aula.json` (BCP 47), the locales of the
+ * Rust enum, the tag of `aula.json` (BCP 47), the locales of the
  * voices that speak it (in the order of the dialog of the voices), the id of its default voice,
  * and the ISO 639-2 code of its subtitle track in an MP4 (the bibliographic code that ffmpeg
  * writes). */
 const LANGUAGES = [
   {
     variant: "En",
-    id: "en",
     tag: "en",
     subtitle: "eng",
     locales: ["en-GB", "en-US"],
@@ -174,7 +173,6 @@ const LANGUAGES = [
   },
   {
     variant: "PtBr",
-    id: "pt-br",
     tag: "pt-BR",
     subtitle: "por",
     locales: ["pt-BR"],
@@ -182,7 +180,6 @@ const LANGUAGES = [
   },
   {
     variant: "Es",
-    id: "es",
     tag: "es",
     subtitle: "spa",
     locales: ["es-419", "es-MX", "es-ES"],
@@ -263,7 +260,6 @@ pub(crate) const LANGUAGES: [Language; ${LANGUAGES.length}] = [
 ${LANGUAGES.map(
   (l) => `    Language {
         language: NarrationLanguage::${l.variant},
-        id: ${JSON.stringify(l.id)},
         tag: ${JSON.stringify(l.tag)},
         subtitle: ${JSON.stringify(l.subtitle)},
         locales: &[${l.locales.map((locale) => JSON.stringify(locale)).join(", ")}],

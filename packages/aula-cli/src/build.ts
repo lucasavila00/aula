@@ -198,13 +198,11 @@ async function siteFiles(
     root: resolved.root,
     title: resolved.title,
     description: resolved.description,
-    descriptionPresent: typeof resolved.description !== "undefined",
     language,
     series: resolved.series.map((series) => ({
       id: series.id,
       title: series.title,
       description: series.description,
-      descriptionPresent: typeof series.description !== "undefined",
     })),
   };
   const videos: SiteSourceVideo[] = projects.map((project) => {

@@ -63,7 +63,7 @@ test.each(VOICES)(
   { timeout: 1_800_000 },
   async ({ voice, language, folder, video }) => {
     await using _run = await videoRun(await pageEngine());
-    const MIX = getEngine(tested).site.catalog().mix;
+    const MIX = getEngine(tested).catalog.mix;
     await using _lazies = Lazy.scope();
     const loaded = await loadFixture(capabilities, path.join(ROOT, folder), video);
     const project = loaded.project;

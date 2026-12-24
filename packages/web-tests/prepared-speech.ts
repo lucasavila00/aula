@@ -15,8 +15,8 @@ export async function preparedSpeech(
 ): Promise<(hash: string) => Uint8Array | null | undefined> {
   const built: BuildBuilt = JSON.parse(readFileSync(file, "utf8"));
   const speech = new Map((await siteSpeech(voice, built)).map(({ hash, key }) => [hash, key.sentence.words]));
-  const { site, tts } = getEngine(await pageEngine());
-  const samples = word * site.catalog().sampleRate;
+  const { catalog, tts } = getEngine(await pageEngine());
+  const samples = word * catalog.sampleRate;
   return (hash) => {
     const words = speech.get(hash);
     if (words == null) return null;

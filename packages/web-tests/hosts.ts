@@ -17,13 +17,11 @@ import {
 import { diskFiles } from "aula-engine/test";
 import { videoRun } from "../aula/src/run-engine.ts";
 
-/** Where a site with copies serves `file`, from the site root (`site-paths` of the
- * engine): `aula-cdn/<key>`. */
+/** Where a site with copies serves `file`, from the site root: `aula-cdn/<key>`. */
 async function siteUrlOf(capabilities: Capabilities<RunStorageCapability>, file: PinnedFile): Promise<string> {
-  const options = { series: [], hosted: [file], localAssets: true };
-  const [hosted] = getEngine(capabilities).site.sitePaths([], options).hosted;
+  const [hosted] = getEngine(capabilities).site.hostedFiles([file], null);
   if (hosted == null) throw new Error(`no place for ${file.name}`);
-  return hosted.url;
+  return `aula-cdn/${hosted.key}`;
 }
 
 const bag = {
@@ -38,7 +36,7 @@ const bag = {
 await using _run = await videoRun(bag);
 
 /** The engine's catalog: the narration languages and the voices. */
-export const CATALOG = getEngine(bag).site.catalog();
+export const CATALOG = getEngine(bag).catalog;
 
 /** The origin of aula's host, from the engine. */
 export const HOSTED_ORIGIN = getEngine(bag).site.hostedOrigin();

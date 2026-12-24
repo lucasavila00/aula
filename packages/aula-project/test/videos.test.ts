@@ -27,7 +27,7 @@ import type { ClockCapability } from "aula-engine/capability";
 
 /** The engine of the tests. */
 const tested = await pageEngine();
-const catalog = getEngine(tested).site.catalog();
+const catalog = getEngine(tested).catalog;
 
 /** The row of `track` in the catalog. */
 function trackOf(track: string) {

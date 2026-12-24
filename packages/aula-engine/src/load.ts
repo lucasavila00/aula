@@ -15,8 +15,9 @@ import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import * as host from "./host.ts";
 import { CORE } from "./capability.ts";
 import { diagnosticErrors } from "./engine-errors.ts";
-import { AulaError, fault } from "./errors.ts";
+import { AulaError, fault, parseJson } from "./errors.ts";
 import { browserFiles, type AssetsCapability, type EngineFiles } from "./files.ts";
+import type { NarrationCatalog } from "./generated/site.ts";
 import type { Diagnostic, NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 
@@ -50,7 +51,9 @@ export interface EngineClient {
   readonly engine: typeof EngineExports;
   readonly tts: typeof TtsExports;
   readonly music: typeof MusicExports;
-  readonly site: typeof SiteExports;
+  readonly site: Omit<typeof SiteExports, "catalog">;
+  /** The narration languages, the voices, the music library and the shared numbers. */
+  readonly catalog: NarrationCatalog;
   /** True when `value` is the error of the `diagnostic` that a WIT `result` of this engine
    * returned: each call of the engine throws that diagnostic as an AulaError. */
   isEngineError(value: unknown): value is Error & { readonly diagnostic: Diagnostic };
@@ -104,11 +107,16 @@ export async function engineClient(modules: EngineModules, files: EngineFiles): 
   );
   const thrown = new WeakSet<AulaError>();
   const surface = diagnosticErrors(thrown);
+  const { catalog: catalogJson, ...site } = surface(root.site);
+  const catalog = parseJson(catalogJson());
+  if (catalog._tag === "Left") throw catalog.left;
   return {
     engine: surface(root.engine),
     tts: surface(root.tts),
     music: surface(root.music),
-    site: surface(root.site),
+    site,
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- this engine wrote it from the Rust type that the TypeScript type comes from
+    catalog: catalog.right as NarrationCatalog,
     isEngineError: (value): value is AulaError => value instanceof AulaError && thrown.has(value),
     memoryBytes: () => {
       let sum = 0;
@@ -161,7 +169,7 @@ export function textEngine(capabilities: EngineCapabilities, language: Narration
   return once(capabilities, `text-engine:${language}`, async () => {
     const client = await getEngineMemoized(capabilities);
     // The model is the first file of the row; its license files come after it.
-    const [model] = client.site.catalog().textModels.find((one) => one.language === language)?.files ?? [];
+    const [model] = client.catalog.textModels.find((one) => one.language === language)?.files ?? [];
     if (model == null) fault(`the catalog has no text model of ${language}`);
     const bytes = await capabilities.assets.hosted(model);
     if (bytes._tag === "Left") {

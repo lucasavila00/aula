@@ -58,7 +58,7 @@ export function drawThumbnail(thumbnail: AulaThumbnail, theme: Theme, slot: Chap
       }),
       picture,
     );
-    s.wait(currentEngine().site.catalog().frameSeconds);
+    s.wait(currentEngine().catalog.frameSeconds);
   }, slot);
 }
 

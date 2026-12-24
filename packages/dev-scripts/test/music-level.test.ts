@@ -103,7 +103,7 @@ test.each(VOICES)(
   { timeout: 1_200_000 },
   async ({ voice: id, language, folder, video, chapter, gains }) => {
     await using _run = await videoRun(await pageEngine());
-    const MIX = getEngine(tested).site.catalog().mix;
+    const MIX = getEngine(tested).catalog.mix;
     await using _lazies = Lazy.scope();
     const loaded = await loadFixture(capabilities, path.join(ROOT, folder), video);
     // The heading card of the chapter and its paragraphs.

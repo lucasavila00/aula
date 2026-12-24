@@ -285,7 +285,7 @@ export async function withRepository<T>(
     (id) => loaded.right.videos.find((video) => video.id === id) ?? fault(`no listed video ${id}`),
   );
   if (declared.cloud != null) {
-    const { voices } = engine.site.catalog();
+    const { voices } = engine.catalog;
     const problems = listed.flatMap((video) => {
       const { narrator, preNarrators } = video.theme.narration;
       // The check of the video reports an id that is not a voice (`voice-unknown`).

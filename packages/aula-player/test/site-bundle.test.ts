@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { Listing, NarrationCatalog, SiteList, SitePaths, Video } from "aula-engine";
+import type { Listing, NarrationCatalog, SiteList, Video } from "aula-engine";
 
 import type { PageHost } from "../src/host-data.ts";
 import { siteFiles } from "../src/site-bundle.ts";
@@ -25,32 +25,41 @@ const BUNDLES = {
   ],
 };
 
-/** The paths of the site: the folder of the bundle of each video, and two hosted files: one from
- * the site root, one on its host. */
-const PATHS: SitePaths = {
-  series: [],
-  videos: BUNDLES.videos.map((video) => ({ ...video, views: [] })),
-  hosted: [
-    {
-      path: "aaa/voice.bin",
-      url: "aula-assets/aaa/voice.bin",
-      key: "aula-voice/aaa/voice.bin",
-      bytes: 3,
-      sha256: "aaa",
-    },
-    {
-      path: "bbb/stem.wav",
-      url: "https://stems.example/bbb/stem.wav",
-      key: "aula-ost/bbb/stem.wav",
-      bytes: 4,
-      sha256: "bbb",
-    },
-  ],
-};
+/** The hosted files of the site: one from the site root, one on its host. */
+const HOSTED: SiteList["hosted"] = [
+  {
+    path: "aaa/voice.bin",
+    url: "aula-assets/aaa/voice.bin",
+    key: "aula-voice/aaa/voice.bin",
+    bytes: 3,
+    sha256: "aaa",
+  },
+  {
+    path: "bbb/stem.wav",
+    url: "https://stems.example/bbb/stem.wav",
+    key: "aula-ost/bbb/stem.wav",
+    bytes: 4,
+    sha256: "bbb",
+  },
+];
 
 const VIDEOS: Video[] = [
-  { id: "a", title: "A", description: "The text of a.", chapters: 2 },
-  { id: "b", title: "B", description: null, chapters: 1 },
+  {
+    id: "a",
+    title: "A",
+    description: "The text of a.",
+    chapters: 2,
+    bundle: "a/",
+    manifest: "aula-bundle-0a1b2c3d.json",
+  },
+  {
+    id: "b c",
+    title: "B",
+    description: null,
+    chapters: 1,
+    bundle: "b%20c/",
+    manifest: "aula-bundle-4e5f6a7b.json",
+  },
 ];
 
 const LISTING: Listing = {
@@ -86,14 +95,14 @@ const CATALOG: NarrationCatalog = {
 
 const SITE: SiteList = {
   ...LISTING,
-  paths: PATHS,
+  hosted: HOSTED,
   catalog: CATALOG,
   files: [],
 };
 
 /** A site list with `listing` in place of the fields of a listing, as JSON. */
 const shaped = (listing: Record<string, unknown>): string =>
-  JSON.stringify({ paths: PATHS, catalog: CATALOG, files: [], ...listing });
+  JSON.stringify({ hosted: HOSTED, catalog: CATALOG, files: [], ...listing });
 
 /** A listing of one series with the video `video`, as fields of a listing. */
 const withVideo = (video: Record<string, unknown>): Record<string, unknown> => ({
@@ -195,7 +204,7 @@ test("a page of one video has the site of that video: its root is the video, and
   await expect(missing.files.listing()).rejects.toThrow("the site has no video z");
 });
 
-test("a hosted file's URL is found by its SHA-256 in the paths of the list, absolute from the site root", async () => {
+test("a hosted file's URL is found by its SHA-256 in the list, absolute from the site root", async () => {
   const { files, asked } = site(SITE, Promise.resolve(null));
   expect(await files.hostedUrl({ name: "voice.bin", sha256: "aaa" })).toBe(
     "https://example.org/site/aula-assets/aaa/voice.bin",

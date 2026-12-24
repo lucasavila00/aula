@@ -151,27 +151,26 @@ export type {
   TokenBatch,
   WordPhonemes,
 } from "./generated/interfaces/aula-engine-tts.js";
+export type { DownloadFailure, SiteHost, ViewName } from "./generated/interfaces/aula-engine-site.js";
 export type {
   BedDucks,
   BedMix,
+  Family,
+  Gender,
   HostedFile,
+  LanguageFiles,
+  LanguageInfo,
   MusicInstrument,
   MusicTrack,
-  DownloadFailure,
-  PagePath,
-  Paths as SitePaths,
+  NarrationCatalog,
   PinnedFile,
-  SeriesPaths,
+  Prepare,
   SiteList,
   SiteListSeries,
   SiteListVideo,
-  SiteHost,
-  SiteOptions,
   SiteRoot,
-  SiteVideo,
-  VideoPaths,
-  ViewName,
-} from "./generated/interfaces/aula-engine-site.js";
+  Voice,
+} from "./generated/site.ts";
 export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
 export { PAGE_STYLE, PAGE_STYLE_MEDIA, PAGE_TOKENS } from "./page-tokens.ts";
 export {
@@ -246,12 +245,3 @@ export {
 export { importUserModule, runUserCode } from "./user-code.ts";
 export { catalogLanguage, catalogVoice, getCatalogMemoized } from "./voices.ts";
 export type { NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
-export type {
-  Gender,
-  LanguageFiles,
-  LanguageInfo,
-  NarrationCatalog,
-  Family,
-  Prepare,
-  Voice,
-} from "./generated/interfaces/aula-engine-site.js";

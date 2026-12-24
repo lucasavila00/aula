@@ -35,7 +35,7 @@ import type { ClockCapability } from "aula-engine/capability";
 const tested = await pageEngine();
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const catalog = getEngine(tested).site.catalog();
+const catalog = getEngine(tested).catalog;
 const RATE = catalog.sampleRate;
 const MIX = catalog.mix;
 

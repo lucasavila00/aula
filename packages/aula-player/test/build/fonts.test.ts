@@ -119,7 +119,7 @@ const pageFiles = (bundle: RepositoryBundle, inputs: readonly string[], asked: s
 
 /** A silent speech of `sentence`: 0.25 seconds for each word. */
 const speechOf = ({ words }: Sentence): SentenceSpeech => {
-  const word = 0.25 * getEngine(tested).site.catalog().sampleRate;
+  const word = 0.25 * getEngine(tested).catalog.sampleRate;
   return { samples: new Float32Array(words.length * word), words: Uint32Array.from(words, (_, i) => i * word) };
 };
 

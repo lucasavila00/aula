@@ -6,7 +6,7 @@
 import type { Capability } from "@beff/diy";
 
 import type { Either } from "./errors.ts";
-import type { PinnedFile } from "./generated/interfaces/aula-engine-site.js";
+import type { PinnedFile } from "./generated/site.ts";
 import type { CoreModule } from "./load.ts";
 
 /** The URL of a file of an aula package (a `URL` of `import.meta.url`). Only its `href` is named:
