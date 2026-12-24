@@ -4,7 +4,7 @@
 use std::io;
 use std::sync::Arc;
 
-use aula_git_server::{Access, Host, Permission, Push};
+use aula_git_server::{Access, Head, Host, Permission, Push, RepositoryId};
 use axum::Router;
 
 use crate::answer::Failure;
@@ -34,6 +34,10 @@ impl Host for Git {
             eprintln!("aula-cloud error: {failure}");
             Access::Unknown("aula-cloud failed: its log has the error".to_owned())
         })
+    }
+
+    async fn heads(&self, repository: &RepositoryId) -> io::Result<Vec<Head>> {
+        self.0.heads(&ProjectId::of(repository.clone())).await.map_err(io::Error::other)
     }
 
     async fn pushed(&self, push: Push) {

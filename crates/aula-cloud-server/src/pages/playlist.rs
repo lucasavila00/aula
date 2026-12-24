@@ -8,15 +8,14 @@
 //! Each link of a page goes to the same build as the page.
 
 use aula_cloud_contract::{
-    COMMIT_PLAYLIST, CommitPlaylistPath, PLAYLIST, PlaylistPath, PlaylistProps, TopBarData,
-    TopBarDraft, Video,
+    COMMIT_PLAYLIST, CommitPlaylistPath, PLAYLIST, PlaylistPath, PlaylistProps, TopBarData, Video,
 };
 use aula_contract::{BuildRoot, BuildSeries, BuildSite};
 use aula_git_server::CommitId;
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
-use super::drafts::{draft_href, state_of};
+use super::drafts::draft_of;
 use super::view::{Project, View, drafts_href, missing, project_href};
 use crate::projects::Address;
 use crate::records::{Build, current};
@@ -116,12 +115,9 @@ pub fn bar_of(
     build: &Build,
     commit: Option<&CommitId>,
 ) -> TopBarData {
-    let head = project.refs.branch(&build.branch);
-    let Some(head) = head.filter(|_| commit.is_some() && build.branch != "main") else {
+    let Some(draft) = commit.and_then(|_| draft_of(project, &build.branch)) else {
         return view.bar_in_project(project, project_href(&project.address));
     };
-    let state = state_of(project, &build.branch, head);
-    let href = draft_href(&project.address, &build.branch);
     let bar = view.bar_in_project(project, drafts_href(&project.address));
-    TopBarData { draft: Some(TopBarDraft { state, href }), ..bar }
+    TopBarData { draft: Some(draft), ..bar }
 }

@@ -5,7 +5,7 @@
 //! `packages/aula-cloud-client/src/card.ts`. The types of the two answers are in
 //! `aula-cloud-contract`.
 
-use aula_cloud_contract::{Base, Card, CardDraft, DraftState, Shown, Watched};
+use aula_cloud_contract::{Base, Card, CardDraft, DraftState, Shown, TopBarDraft, Watched};
 use aula_contract::{CONTRACT, LiteStart, PLAYER_FOLDER};
 use aula_git_server::CommitId;
 use serde_json::Value;
@@ -14,11 +14,11 @@ use url::Url;
 use crate::answer::Failure;
 use crate::grants::card_url;
 use crate::pages::changes::{base_of, commit_of, version_at};
-use crate::pages::drafts::{draft_href, state_of};
-use crate::pages::view::{Project, behind};
+use crate::pages::drafts::draft_of;
+use crate::pages::view::behind;
 use crate::players;
 use crate::projects::ProjectRow;
-use crate::records::{current, name_of, newest};
+use crate::records::{current, newest};
 use crate::server::Server;
 use crate::sign_in::Person;
 use crate::stored::{End, Site};
@@ -41,6 +41,8 @@ struct Linked {
     commit: Option<CommitId>,
     /// The video in its site.
     video: String,
+    /// The branch of the build: a draft, or `main`.
+    branch: Option<String>,
     state: State,
 }
 
@@ -157,9 +159,10 @@ async fn read(server: &Server, link: &str) -> Result<Result<Linked, String>, Fai
     } else {
         State::Error
     };
+    let branch = newest(&builds).map(|build| build.branch.clone());
     let of = commit.as_ref().map(CommitId::as_str);
     let link = server.video_link(&project.address, of, video);
-    Ok(Ok(Linked { link, project, commit, video: video.to_owned(), state }))
+    Ok(Ok(Linked { link, project, commit, video: video.to_owned(), branch, state }))
 }
 
 /// `/r/<address>/@<commit>/<video>/`, with no commit for `main`.
@@ -179,7 +182,7 @@ fn parts(path: &str) -> Option<(&str, Option<CommitId>, &str)> {
 
 /// The card of a link. Its line has the ids of git, which the card does not show.
 async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure> {
-    let Linked { link, project: row, commit, video, state } = linked;
+    let Linked { link, project: row, commit, video, branch, state } = linked;
     let (name, address) = (row.name.clone(), row.address.to_string());
     let site = match &state {
         State::Ready { site, .. } => Some(site),
@@ -197,12 +200,7 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
             Card::Main { page: link.clone(), link, title, address, project_name: name },
         ));
     };
-    let names = server.draft_names(&row.id).await?;
     let project = server.open_project(row)?;
-    let branches = match &project {
-        Some(project) => branches_at(project, &commit),
-        None => Vec::new(),
-    };
     let (base, version) = match &project {
         Some(project) => {
             let versions = project.versions()?;
@@ -211,34 +209,24 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
         }
         None => (Base::First, None),
     };
+    let branch = branch.filter(|branch| branch != "main");
     let mut page = link.clone();
     let mut draft = None;
-    if let Some(project) = &project {
-        let state = |branch: &str| state_of(project, branch, &commit);
-        let open = branches.iter().find(|branch| matches!(state(branch), DraftState::Open));
-        if let Some(branch) = open {
-            page = format!("{}{}", server.settings.app.url, draft_href(&project.address, branch));
+    if let Some((project, branch)) = project.as_ref().zip(branch.as_ref())
+        && let Some(TopBarDraft { state, href }) = draft_of(project, branch)
+    {
+        if matches!(state, DraftState::Open) {
+            page = format!("{}{href}", server.settings.app.url);
         }
-        draft = open
-            .or(branches.first())
-            .map(|branch| CardDraft { name: name_of(&names, branch), state: state(branch) });
+        draft = Some(CardDraft { name: server.branch_name(&project.id, branch).await?, state });
     }
     let mut states: Vec<_> =
         version.map(|number| format!("version {number}")).into_iter().collect();
-    states.extend(branches.iter().map(|branch| format!("draft {branch}")));
+    states.extend(branch.iter().map(|branch| format!("draft {branch}")));
     let state = if states.is_empty() { "not published".to_owned() } else { states.join(", ") };
     let base = commit_of(&base).unwrap_or("none");
     let warning = behind(server, site).map(|behind| format!("\n{behind}")).unwrap_or_default();
     let line = format!("{title} ({name} · {state} · base {base}): {link}{warning}");
     let title = title.clone();
     Ok((line, Card::Commit { link, page, title, address, project_name: name, draft, version }))
-}
-
-/// The drafts whose head is `commit`, by name.
-fn branches_at<'a>(project: &'a Project, commit: &CommitId) -> Vec<&'a str> {
-    let heads = project.refs.branches();
-    let at = heads.filter(|(branch, head)| *branch != "main" && *head == commit);
-    let mut branches: Vec<_> = at.map(|(branch, _)| branch).collect();
-    branches.sort_unstable();
-    branches
 }

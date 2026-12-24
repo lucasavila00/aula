@@ -58,7 +58,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // (../mcp-host.ts: Open plays the commit), and Publish of the web app (no MCP tool publishes): each
 // publish adds one squash commit to main, a version whose message parses (ADR 31), with the draft
 // and its reviewed base. Git only grows: the guard refuses a force push,
-// a deletion, a push of more than one ref and a push to a taken draft branch. A second repository of one video, "onboarding", is
+// a deletion, a push of more than one ref, a push to a taken draft branch and a second draft with one commit. A second repository of one video, "onboarding", is
 // built and published too. The web app signs in at Keycloak, creates a repository, lists the
 // published videos of each repository, plays a video in a frame, shows a draft (a commit's builds,
 // its build, its code diff, the links of its video and of the video of main), retries a build, publishes a
@@ -925,12 +925,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     },
   );
 
-  await step("the same push event twice makes one build", async () => {
-    // Push the same commit to another branch: the commit keeps its one build.
-    gitOk(work, "push", "origin", `${base}:refs/heads/same-commit-base`);
-    await expect
-      .poll(() => listed("finance", "same-commit-base"), { timeout: 60_000, intervals: [500] })
-      .toContain(`@${base}: `);
+  await step("a second draft with the same commit is refused, and the commit keeps its one build", async () => {
+    const copy = git(work, "push", "origin", `${base}:refs/heads/copy`);
+    expect(copy.status).not.toBe(0);
+    expect(copy.output).toContain(
+      '(This commit is already in the draft "two columns" (maria/two-columns).\nMake a commit first, then push the new draft.)',
+    );
+    expect(refOf(work, "refs/heads/copy")).toBe("");
     expect(
       await local.rows(`SELECT id, n FROM builds WHERE project = '${financeId}' AND "commit" = '${base}'`),
     ).toEqual([{ id: `${financeId}@${base}/1`, n: 1 }]);
@@ -2159,6 +2160,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(await listed("finance", "maria/two-columns")).toBe("");
       gitShellOk(work, `set -e\n${commands}`);
       const newer = gitOk(work, "rev-parse", "HEAD");
+      // The commit of a version is no draft.
+      const version = git(work, "push", "origin", "origin/main:refs/heads/copy");
+      expect(version.status).not.toBe(0);
+      expect(version.output).toContain("(This commit is already published as version 1.\nMake a commit first, ");
       // The draft page shows its banner while the build runs, with Publish disabled, and reloads its
       // data until the build passes. The site of the draft lists its videos.
       await page.goto(`${APP}/projects/finance/drafts/maria/two-columns-2`);

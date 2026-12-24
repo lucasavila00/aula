@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use aula_cloud_contract::{
     BranchPath, BranchProps, BranchRow, BranchVideo, BranchVideoPath, BranchesProps, CommitDetail,
     CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, DiffFromKind, ProjectPath,
-    VideoDiffProps,
+    TopBarDraft, VideoDiffProps,
 };
 use aula_git_server::{CommitId, DraftState};
 use aula_inertia::{Reply, Request, redirect};
@@ -45,6 +45,13 @@ pub fn state_of(
         DraftState::Published => aula_cloud_contract::DraftState::Published,
         DraftState::Closed => aula_cloud_contract::DraftState::Closed,
     }
+}
+
+/// The draft of a build of the branch `branch`: its state and its page. `None` for a build of `main`.
+pub fn draft_of(project: &Project, branch: &str) -> Option<TopBarDraft> {
+    let head = project.refs.branch(branch).filter(|_| branch != "main")?;
+    let state = state_of(project, branch, head);
+    Some(TopBarDraft { state, href: draft_href(&project.address, branch) })
 }
 
 /// Whether the page offers Retry: the newest build is ended.

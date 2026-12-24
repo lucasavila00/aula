@@ -1,6 +1,6 @@
 //! The `pre-receive` hook: the rules of a push. Git runs it after it reads the pack, and keeps the
-//! new objects apart until it ends. The server gives it the email of the token and the file of its
-//! verdict in the environment.
+//! new objects apart until it ends. The server gives it the email of the token, the file of the
+//! heads and the file of its verdict in the environment.
 
 use std::io::{self, Read as _};
 use std::path::Path;
@@ -17,6 +17,24 @@ pub(crate) const HOOK: &str = "pre-receive";
 pub(crate) const EMAIL: &str = "AULA_GIT_EMAIL";
 /// The variable with the path of the file of the verdict.
 pub(crate) const VERDICT: &str = "AULA_GIT_VERDICT";
+/// The variable with the path of the file of the heads: a line of `heads_text` for each `Head`.
+pub(crate) const HEADS: &str = "AULA_GIT_HEADS";
+
+/// A commit that was the newest one of a push, and its draft.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Head {
+    /// The commit.
+    pub commit: CommitId,
+    /// The draft: the name of its branch.
+    pub draft: String,
+    /// The name of the draft that people read, in one line.
+    pub name: String,
+}
+
+/// The file of the heads: `<commit> <draft> <name>` in each line.
+pub(crate) fn heads_text(heads: &[Head]) -> String {
+    heads.iter().map(|Head { commit, draft, name }| format!("{commit} {draft} {name}\n")).collect()
+}
 
 /// What the hook says of a push.
 pub(crate) enum Verdict {
@@ -94,13 +112,14 @@ fn check() -> io::Result<bool> {
         |name| env::var(name).map_err(|error| io::Error::other(format!("{name}: {error}")));
     let mut input = String::new();
     io::stdin().read_to_string(&mut input)?;
-    let verdict = verdict(&input, &variable(EMAIL)?)?;
+    let heads = fs::read_to_string(variable(HEADS)?)?;
+    let verdict = verdict(&input, &variable(EMAIL)?, &heads)?;
     verdict.write(Path::new(&variable(VERDICT)?))?;
     Ok(matches!(verdict, Verdict::Accepted(_)))
 }
 
 /// The rules of a push (`docs/contracts/git.md`). `input` has one line for each ref.
-fn verdict(input: &str, email: &str) -> io::Result<Verdict> {
+fn verdict(input: &str, email: &str, heads: &str) -> io::Result<Verdict> {
     let refused = |reason: &str| Ok(Verdict::Refused(reason.to_owned()));
     let mut lines = input.lines();
     let (Some(line), None) = (lines.next(), lines.next()) else {
@@ -164,7 +183,34 @@ fn verdict(input: &str, email: &str) -> io::Result<Verdict> {
             "the draft {draft} has commits that this push does not have: merge them (git pull --no-rebase) and push again, or push to a new name, for example {draft}-2"
         )));
     }
+    if let Some(owner) = owner(&git, &refs, draft, new, heads)? {
+        return Ok(Verdict::Refused(format!(
+            "This commit is already {owner}.\nMake a commit first, then push the new draft."
+        )));
+    }
     Ok(Verdict::Accepted(moved))
+}
+
+/// Where `new` is already: in a version, or in another draft than `draft`
+/// (`docs/adr/56-a-commit-has-one-draft-or-one-version.md`).
+fn owner(
+    git: &Git<'_>,
+    refs: &Refs,
+    draft: &str,
+    new: &CommitId,
+    heads: &str,
+) -> io::Result<Option<String>> {
+    // The history of `main` has only the commits of the versions.
+    if let Some(main) = refs.main()
+        && git.is_ancestor(new, main)?
+    {
+        let number = git.run(&["rev-list", "--count", new.as_str()], "")?;
+        return Ok(Some(format!("published as version {}", number.trim())));
+    }
+    let of =
+        heads.lines().filter_map(|line| line.strip_prefix(new.as_str())?.get(1..)?.split_once(' '));
+    let mut others = of.filter(|(other, _)| *other != draft);
+    Ok(others.next().map(|(other, name)| format!("in the draft \"{name}\" ({other})")))
 }
 
 /// Whether one of the two refs is a folder of the other one.
