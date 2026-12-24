@@ -254,81 +254,90 @@ aula-cloud writes each key one time. It never changes or deletes a key.
 | `builds/<build id>.json` | The end of a build, with the snapshot of a build that passed. The diffs read the snapshot. | JSON, `BuildResult` |
 | `stills/<project>/<thumbnail>` | The thumbnail of a video. Builds of one project that make the same picture share the file. | PNG |
 | `sites/<site id>.tar` | The user content of a site: each file of `dist/` but `aula-npm/` and `aula-cdn/`. | tar |
-| `sites/<site id>.json` | The index of that tar. | JSON, `SiteRecord` |
+| `sites/<site id>.json` | The index of that tar. | JSON, `Site` |
 | `npm/<aula version>/<path>` | One file of the player of an aula version, from npm. | The bytes |
-| `npm/<aula version>.json` | The record of that player, written after all its files. If it exists, the complete player is there. | JSON, `Player` |
+| `npm/<aula version>.json` | The record of that player, written after all its files. If it exists, the complete player is there. | JSON, [the player](#npmaula-versionjson) |
 | `cdn/<key>` | A copy of a CDN file. | The bytes |
 | `aula-speech/<hash>` | The speech of one sentence by one voice. | Audio |
 
+- The files of a site are 500 MB or less, without `aula-npm/` and `aula-cdn/`. The package of a player is 200 MB or less with no compression. A build over a limit fails.
 - Each build that makes a site gives it a new id. A publish of the same tree has the site of its draft.
 - Both players read the narrators of the result through `aula-host.json`.
 
 ## The build types
 
-```ts
-/** builds/<build id>.json: the end of a build, the warnings of its check, and the time of each step that ran. A publish has no
- * steps. */
-type BuildResult = (
-  | {
-      state: "passed";
-      /** <site id> */
-      site: string;
-      /** The ids of the videos of the site. */
-      videos: string[];
-      /** The narrator pick of each video, by video id. */
-      narrators: Record<string, NarratorPick>;
-      /** `snapshot` of the metadata file. */
-      snapshot: Snapshot;
-      /** The real times of each video, by video id and then by voice id: each voice that the build prepared. */
-      starts: Record<string, Record<string, Starts>>;
+### `builds/<build id>.json`
+
+The file is a [`BuildResult`](../../crates/aula-cloud-server/src/stored.rs). The field `state` says how the build ended. A build that passed:
+
+```json
+{
+  "state": "passed",
+  "site": "k3j…",
+  "videos": ["first-week"],
+  "narrators": { "first-week": { "narrator": "aula/george", "preNarrators": ["aula/george"] } },
+  "snapshot": { "aula": "0.53.0", "videos": [] },
+  "starts": {
+    "first-week": { "aula/george": { "chapters": [3, 15.4], "sentences": [[4.5], [16.9, 20.1]], "end": 31.2 } }
+  },
+  "warnings": [],
+  "steps": [{ "step": "npm ci", "ms": 5210 }]
+}
+```
+
+The list `videos` of the snapshot is empty here: [the metadata file](build-play.md#the-metadata-file) has an example.
+
+A build that did not pass:
+
+```json
+{ "state": "failed", "errors": "first-week, chapter 1: say: empty text", "warnings": [], "steps": [{ "step": "npm ci", "ms": 5210 }] }
+```
+
+| `state` | What it means | What a person does |
+| --- | --- | --- |
+| `passed` | The build made a site. | |
+| `failed` | The video or the repository is wrong. | A new commit fixes it. |
+| `stopped` | The install stopped the build, for example in a deploy or at a deadline. | They retry it. |
+| `refused` | The person has no build left in this hour (`buildsPerPersonPerHour`). | They push again at the time that the text gives. |
+
+The column `state` of `builds` is a [`BuildState`](../../crates/aula-cloud-contract/src/lib.rs). It has the four states above, and three for a build that did not end:
+
+| `state` | What it means |
+| --- | --- |
+| `accepted` | The app wrote the row, and no run has it. |
+| `queued` | Its run waits for a slot of `buildsAtOnce`. |
+| `running` | It has a slot. |
+
+### `sites/<site id>.json`
+
+The file is a [`Site`](../../crates/aula-cloud-server/src/stored.rs):
+
+```json
+{
+  "aula": "0.53.0",
+  "site": { "root": "video", "series": [] },
+  "videos": [
+    {
+      "id": "first-week",
+      "title": "The first week",
+      "description": null,
+      "chapters": 2,
+      "page": "first-week/",
+      "thumbnail": "first-week-3f9a1c2b.png",
+      "narrator": "aula/george",
+      "preNarrators": ["aula/george"]
     }
-  /** failed: the video or the repository is wrong. A new commit fixes it.
-   * stopped: the install stopped the build, for example in a deploy or at a deadline. Retry it.
-   * refused: over buildsPerPersonPerHour. The text tells when the person can push again. */
-  | { state: "failed" | "stopped" | "refused"; errors: string }
-) & {
-  /** `warnings` of the metadata file: empty when the build has none. */
-  warnings: Finding[];
-  steps: { step: string; ms: number }[];
-};
-
-/** Where the parts of a video start with one voice, in seconds. The start of a part is its predicted start, plus the real
- * length minus the predicted length of each cue before it. */
-interface Starts {
-  /** The start of each chapter. */
-  chapters: number[];
-  /** For each chapter: the start of each sentence. */
-  sentences: number[][];
-  /** The length of the video. */
-  end: number;
-}
-
-/** The state column of `builds`. The ended states are the states of BuildResult.
- * "accepted": the app wrote the row, and no run has it. "queued": its run waits for a slot of
- * buildsAtOnce. "running": it has a slot. */
-type BuildState = "accepted" | "queued" | "running" | "passed" | "failed" | "stopped" | "refused";
-```
-
-### Other records
-
-```ts
-/** sites/<site id>.json */
-interface SiteRecord {
-  /** The <aula version> of the build, and so of its player. */
-  aula: string;
-  /** `site` of the metadata file. */
-  site: BuildSite;
-  /** `videos` of the metadata file. `thumbnail` is the name <thumbnail>, not the path of the build. */
-  videos: (BuildVideo & { thumbnail: string })[];
-  /** Each path of the site, and where its bytes are in the tar. */
-  files: Record<string, { offset: number; size: number; type: string }>;
-}
-
-/** npm/<aula version>.json */
-interface Player {
-  /** The <path> of the page of the lite player. */
-  lite: string;
+  ],
+  "files": { "first-week/index.html": { "offset": 512, "size": 2048, "type": "text/html; charset=utf-8" } }
 }
 ```
 
-`Finding`, `BuildSite`, `BuildVideo`, `NarratorPick` and `Snapshot` are the types of `crates/aula-contract` (`docs/contracts/build-play.md`).
+### `npm/<aula version>.json`
+
+The one field `lite` is the `<path>` of the page of the lite player:
+
+```json
+{ "lite": "lite-3f9a1c2b.html" }
+```
+
+[The rules of the contracts](README.md) are for these files too.

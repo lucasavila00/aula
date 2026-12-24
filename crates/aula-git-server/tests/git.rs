@@ -51,6 +51,7 @@ fn main() -> ExitCode {
         ("two_publishes_at_the_same_time", two_publishes_at_the_same_time),
         ("close_archives_a_draft", close_archives_a_draft),
         ("the_pages_read_a_repository", the_pages_read_a_repository),
+        ("a_commit_of_main_with_a_wrong_message", a_commit_of_main_with_a_wrong_message),
     ];
     let trials = tests
         .iter()
@@ -1216,5 +1217,53 @@ fn the_pages_read_a_repository() {
         assert_eq!(file("link").as_deref(), Some(&b"videos/index.ts"[..]));
         assert_eq!(file("videos"), None);
         assert_eq!(file("videos/none"), None);
+    }
+}
+
+fn a_commit_of_main_with_a_wrong_message() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let head = ana.draft("rates", &[]);
+    let one = site.publish("rates", &head, None).unwrap().commit.to_string();
+    let server = Checkout(site.bare());
+    let object = server.git(&["cat-file", "commit", &one]);
+    let (header, message) = object.split_once("\n\n").unwrap();
+    // The versions of `main` when its one commit has this message.
+    let versions = |message: &str| {
+        let file = site.temp.path().join("commit");
+        fs::write(&file, format!("{header}\n\n{message}\n")).unwrap();
+        let file = file.to_str().unwrap();
+        let commit = server.git(&["hash-object", "-t", "commit", "-w", file]);
+        server.git(&["update-ref", MAIN, &commit]);
+        let repository = site.repositories.read(&finance()).unwrap().unwrap();
+        let refs = repository.refs().unwrap();
+        repository.versions(&refs).map_err(|error| {
+            assert_eq!(error.to_string(), format!("the commit {commit} of main is not a version"));
+        })
+    };
+    let title = message.lines().next().unwrap();
+    let squashed = format!("Squashed: {head} rates");
+    let with = |line: &str, other: &str| {
+        assert!(message.contains(line), "{message}");
+        versions(&message.replacen(line, other, 1))
+    };
+    assert_eq!(versions(message).unwrap().len(), 1);
+    assert_eq!(versions(&format!("{message}\n\n")).unwrap().len(), 1);
+    let no_subject = with(&squashed, &format!("Squashed: {head}")).unwrap();
+    assert_eq!(no_subject[0].squashed[0].subject, "");
+    for (line, wrong) in [
+        (title, ""),
+        (title, " A title"),
+        (title, "A title "),
+        ("Draft: rates", "Draft: "),
+        ("Draft: rates", "Draft:  rates"),
+        ("Draft: rates\n", ""),
+        (&format!("Published-by: {ANA}"), "Published-by: "),
+        ("Aula: 0.48.0", "Aula: "),
+        ("Aula: 0.48.0", "Aula: 0.48.0\nOther: 1"),
+        (&format!("\n{squashed}"), ""),
+        (&squashed, &format!("Squashed: {head} ")),
+    ] {
+        assert!(with(line, wrong).is_err(), "{line:?} as {wrong:?}");
     }
 }

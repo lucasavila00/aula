@@ -128,35 +128,10 @@ The lines are in this order. A line break inside a value becomes a space.
 
 Use full commit IDs for `Source`, `Base` (after version 1) and `Squashed`. Each ID has 40 lowercase hexadecimal characters. Use one space after each colon. When a commit has no subject, end its `Squashed` line immediately after its ID.
 
-The title must be nonempty and have no leading or trailing whitespace. Each trailer must have a value. Reject missing, unknown or out-of-order trailers. Only `Squashed` can occur more than once. The writer ends the message with a newline. A reader ignores trailing newlines.
+The title must be nonempty and have no leading or trailing whitespace. Each trailer must have a value, with no leading or trailing whitespace. Reject missing, unknown or out-of-order trailers. Only `Squashed` can occur more than once. The writer ends the message with a newline. A reader ignores trailing newlines.
 
 ### The version, as data
 
-Each published commit must produce the record below. Number the first commit 1. Increase the number by one for each subsequent commit on the first-parent history of `main`. Return the newest version first.
+Each commit of `main` gives one version. The first commit is version 1, and the number goes up by one for each next commit of the first-parent history. The newest version is first.
 
-The [writer](../../crates/aula-git-server/src/publish.rs) and the [reader](../../crates/aula-git-server/src/read.rs) must conform to this definition.
-
-```ts
-interface Version {
-  /** `<version>`: 1 for the first commit of main. */
-  number: number;
-  /** The first line of the message. */
-  title: string;
-  /** The `Draft:` line. */
-  draft: string;
-  /** The `Source:` line: a commit of the draft. */
-  source: string;
-  /** The `Base:` line, null for the first version. */
-  base: string | null | undefined;
-  /** The `Published-by:` line. */
-  publishedBy: string;
-  /** The `Aula:` line. */
-  aula: string;
-  /** The `Squashed:` lines, oldest first. */
-  squashed: { commit: string; subject: string }[];
-  /** The committer time of the commit, ISO 8601. */
-  date: string;
-  /** The commit of main. */
-  commit: string;
-}
-```
+The type is [`Version`](../../crates/aula-git-server/src/read.rs). The [writer](../../crates/aula-git-server/src/publish.rs) and the [reader](../../crates/aula-git-server/src/read.rs) obey the rules of the message. A reader that finds another message in the history of `main` gives an error.

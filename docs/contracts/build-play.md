@@ -9,7 +9,7 @@ The host runs the CLI that the repository pins and serves the site it builds. Th
 
 Both releases must use the same contract number and support the features the video needs. For example, the host must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
 
-Each reader accepts only its own contract number (`CONTRACT`, currently `3`). The Rust types of [`crates/aula-contract`](../../crates/aula-contract) define the data below. The TypeScript of aula comes from them.
+Each reader accepts only its own contract number (`CONTRACT`, currently `3`). The Rust types of [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs) define the data below: their comments give the meaning, the unit and the range of each field. The TypeScript of aula comes from them. [The rules of the contracts](README.md) are for this data too.
 
 ## Terms
 
@@ -48,7 +48,7 @@ aula build dist --json-metadata aula-build.json --thumbnails <folder>
 | Result                                                  | Exit code | Metadata file                        | `dist/`                                          |
 | ------------------------------------------------------- | --------- | ------------------------------------ | ------------------------------------------------ |
 | The check passed.                                       | `0`       | `result: "built"`                    | The site.                                        |
-| The check found errors, or a thumbnail cannot be drawn. | `0`       | `result: "failed"`, with the errors. | Ignore any files.                                |
+| The check found errors, the site cannot be written, or a thumbnail cannot be drawn. | `0`       | `result: "failed"`, with the errors. | Ignore any files.                                |
 | A defect of aula, or a wrong argument.                  | Not `0`   | None.                                | Undefined. The last line of the output says why. |
 
 Use the site and thumbnails only after exit code `0` and a valid `built` result. The host checks that `BuildBuilt.aula` matches the installed CLI version. On failure, a folder can contain files from a previous run or files written before a thumbnail failed. The host uses the snapshot (`Snapshot` of the same crate) in a successful result to compare builds and publish a version.
@@ -61,12 +61,10 @@ The package.json of `@beff/aula-cli` says how the version runs. The host reads i
 
 The `aula` command of the package runs the native program `aula-<version>`, which must be on `PATH`.
 
-```ts
-/** The field aulaProgram of package.json. */
-interface AulaProgram {
-  /** The commit of the build of the program. `aula-<version> --commit` prints it. The package refuses a program of another commit. */
-  commit: string;
-}
+The field `aulaProgram` is an [`AulaProgram`](../../crates/aula-contract/src/lib.rs):
+
+```json
+{ "aulaProgram": { "commit": "9e20b44a9d3b1c7f5a6e8d2c4b0f1a3e5d7c9b8a" } }
 ```
 
 The program is in the release `v<version>` of aula on GitHub: `https://github.com/lucasavila00/aula/releases/download/v<version>/<file>`. `<version>` must be exactly `x.y.z`, with an optional prerelease.
@@ -82,16 +80,11 @@ The host checks the SHA-256 of the archive before it uses the program. A build f
 
 A host that runs the program with no other sandbox sets the environment variable `AULA_SERVER`. Its value is JSON:
 
-```ts
-interface AulaServer {
-  /** The origins that the program can send a request to, for example `https://videos.example.com`. */
-  origins: string[];
-  /** The most memory of the code in bytes: its JavaScript heap, array buffers and WebAssembly memories. */
-  memory: number;
-  /** The most time of the run in seconds. */
-  seconds: number;
-}
+```json
+{ "origins": ["https://videos.example.com"], "memory": 4000000000, "seconds": 600 }
 ```
+
+The type is [`Server`](../../crates/aula-cli/src/server.rs).
 
 The program then permits only this to the code of the repository:
 
@@ -107,45 +100,33 @@ A run that goes over a limit ends with an exit code that is not `0`. The host mu
 
 The CLI gives the host the cues of each video in `BuildBuilt.cues`, in the order of the video. The host pairs each sentence of a cue with the voice ID of each pre-narrator of that video.
 
-```ts
-interface BuildCue {
-  video: string;
-  /** The number of its chapter: the title card is 0, and the first chapter is 1. */
-  chapterNumber: number;
-  /** Its predicted length in seconds, with the default voice of the language. The times of the snapshot have this length. */
-  seconds: number;
-  /** The seconds of silence between two of its sentences: the pause of the theme, less the margins of the speech. */
-  gap: number;
-  sentences: SpokenSentence[];
-}
+A cue is a [`BuildCue`](../../crates/aula-contract/src/lib.rs):
 
-/** The text of one sentence. */
-interface SpokenSentence {
-  /** Its text for a voice that reads text. */
-  plain: string;
-  /** Its words with their readings, for a voice that reads phonemes. */
-  words: string[];
-}
-
-/** One speech that the host lacks. */
-interface MissingSpeech {
-  hash: string;
-  key: SpeechKey;
-}
-
-/** All that the name of a speech is made from. */
-interface SpeechKey {
-  /** The cache number of the voice: `cacheNumbers` of the metadata. */
-  cache: number;
-  /** `language` of the metadata. */
-  language: "en" | "es" | "pt-br";
-  sentence: SpokenSentence;
-  /** The id of the voice. */
-  voice: string;
+```json
+{
+  "video": "first-week",
+  "chapterNumber": 1,
+  "seconds": 3.2,
+  "gap": 0.25,
+  "sentences": [{ "plain": "A bank owes deposits.", "words": ["A", "bank", "owes", "deposits."] }]
 }
 ```
 
-The hash is SHA-256 in lowercase hex of the UTF-8 bytes of `key` in canonical JSON ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)): the names of each object are in lexicographic order, as above, and there is no extra space. The hash has no pause, position, setting or version of aula ([ADR 59](../adr/59-speech-is-one-sentence.md)).
+A speech that the host lacks is a [`MissingSpeech`](../../crates/aula-contract/src/lib.rs): its hash, and all that the hash is made from (`SpeechKey`).
+
+```json
+{
+  "hash": "e17d8ff1830e57589db944a646c7d6c96128062157e31eca35defb3cbdfc45d3",
+  "key": {
+    "cache": 3,
+    "language": "en",
+    "sentence": { "plain": "A bank owes deposits.", "words": ["A", "bank", "owes", "deposits."] },
+    "voice": "aula/george"
+  }
+}
+```
+
+The hash is SHA-256 in lowercase hex of the UTF-8 bytes of `key` in canonical JSON ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)): the names of each object are in lexicographic order, as in the example, and there is no extra space. The hash has no pause, position, setting or version of aula ([ADR 59](../adr/59-speech-is-one-sentence.md)).
 
 The length of a cue with a voice is the sum of the lengths of its speeches, and `gap` between each two of them.
 
@@ -171,7 +152,7 @@ The CLI writes one speech to `out/<hash>` for each entry. A failed command or a 
 | --- | --- |
 | 8 | `aulaspk1` |
 | 4 | The length of the clock in bytes, little-endian |
-| The clock | JSON: `samples` is the length of the speech in samples at 24,000 a second, and `words` is the sample where each word of `key.sentence.words` starts |
+| The clock | A [`SpeechClock`](../../crates/aula-contract/src/lib.rs) in JSON: `samples` is the length of the speech in samples at 24,000 a second, and `words` is the sample where each word of `key.sentence.words` starts |
 | The rest | The samples, mono, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is multiplied by 32,767 and rounded. A reader divides by 32,767 |
 
 ### The MP4
@@ -198,108 +179,87 @@ The chapter hash is 64 lowercase hexadecimal characters. It is the SHA-256 of al
 
 ### The metadata file
 
-```ts
-/** The metadata file: a union on `result`. */
-type BuildMetadata = BuildBuilt | BuildFailed;
+The file is a [`BuildMetadata`](../../crates/aula-contract/src/lib.rs). Its field `result` says which case it is.
 
-/** The check found errors, or a thumbnail cannot be drawn. `dist/` can have files: ignore them. */
-interface BuildFailed {
-  contract: 3;
-  /** The version of the aula CLI that wrote the file. */
-  aula: string;
-  result: "failed";
-  /** The errors of the check or of the thumbnail. One or more. */
-  errors: Finding[];
-  /** The warnings of the check. */
-  warnings: Finding[];
-  /** The time of the check, in milliseconds. */
-  times: { check: number };
+A build that passed (`BuildBuilt`):
+
+```json
+{
+  "contract": 3,
+  "result": "built",
+  "aula": "0.53.0",
+  "warnings": [
+    { "video": "first-week", "chapterNumber": 1, "message": "part 1 is slow", "fix": "say it in fewer words", "rule": "pace" }
+  ],
+  "times": { "check": 2100, "site": 900 },
+  "site": {
+    "root": "series",
+    "series": [{ "id": "finance", "title": "Finance", "description": "How a bank works.", "videos": ["first-week"] }]
+  },
+  "videos": [
+    {
+      "id": "first-week",
+      "title": "The first week",
+      "description": "A bank opens.",
+      "chapters": 1,
+      "page": "first-week/",
+      "thumbnail": "thumbnails/first-week.png",
+      "narrator": "aula/george",
+      "preNarrators": ["aula/george"]
+    }
+  ],
+  "cdn": [
+    {
+      "key": "aula-ost/stems/major-125-pad-0-4c1e09ab.wav",
+      "sha256": "4c1e09ab7d2f6c3e5b8a9d0f1e2c3b4a5d6e7f8091a2b3c4d5e6f708192a3b4c",
+      "bytes": 1536044
+    }
+  ],
+  "language": "en",
+  "cacheNumbers": { "aula/george": 3 },
+  "cues": [],
+  "snapshot": {
+    "aula": "0.53.0",
+    "videos": [
+      {
+        "id": "first-week",
+        "title": "The first week",
+        "head": "5f0c1d…",
+        "titleSeconds": 3,
+        "chapters": [
+          {
+            "id": "deposits",
+            "heading": "Deposits",
+            "fingerprint": "a81b3e…",
+            "picture": "07c2f9…",
+            "seconds": 12.4,
+            "items": [
+              { "kind": "paragraph", "seconds": 1.5, "text": "" },
+              { "kind": "say", "seconds": 1.5, "text": "A bank owes deposits." },
+              { "kind": "show", "seconds": 1.5, "text": "the bank", "timing": "25%" }
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }
+```
 
-/** The check passed. The site is in dist/. */
-interface BuildBuilt {
-  contract: 3;
-  /** The version of the aula CLI that wrote the file. */
-  aula: string;
-  result: "built";
-  /** The warnings of the check. They do not stop a build. */
-  warnings: Finding[];
-  /** The time of each phase, in milliseconds. */
-  times: { check: number; site: number };
-  /** What the site lists. */
-  site: BuildSite;
-  /** Each video of the site, in the order of the site. The host refuses a build with no video. */
-  videos: BuildVideo[];
-  /** Each CDN file that a player of this site can load. */
-  cdn: BuildCdn[];
-  /** The narration language of the repository. */
-  language: "en" | "es" | "pt-br";
-  /** The cache number of each pre-narrator, by its id. */
-  cacheNumbers: Record<string, number>;
-  /** The cues of each video: see [the narration step](#the-narration-step). */
-  cues: BuildCue[];
-  /** The snapshot of the check. */
-  snapshot: Snapshot;
-}
+The list `cues` is empty here: [the narration step](#the-narration-step) has a cue.
 
-/** One error or one warning of the check: the same findings as `aula check` prints. */
-interface Finding {
-  /** The id of the video. Null: a finding of the repository. */
-  video: string | null;
-  /** The number of the chapter; the title card is 0. Null: a finding of the video or of the repository. */
-  chapterNumber: number | null;
-  /** What is wrong. */
-  message: string;
-  /** How to fix it. */
-  fix: string | null;
-  /** The name of the rule of a warning. An error has none. */
-  rule: string | null;
-}
+A build that failed (`BuildFailed`):
 
-/** What the site lists. */
-interface BuildSite {
-  /** What the root of the site is. */
-  root: "video" | "series" | "library";
-  /** Each series, in order. */
-  series: BuildSeries[];
-}
-
-/** One series of the site. */
-interface BuildSeries {
-  id: string;
-  title: string;
-  /** What it is about. */
-  description: string | null;
-  /** The ids of its videos, in order. */
-  videos: string[];
-}
-
-/** One video of the site. */
-interface BuildVideo {
-  /** The default initial narrator ID. */
-  narrator: string;
-  /** The default set of voices whose speech the host prepares. */
-  preNarrators: string[];
-  id: string;
-  title: string;
-  /** The first paragraph of its description. */
-  description: string | null;
-  /** How many chapters it has. */
-  chapters: number;
-  /** The path of the page of its player, from the root of the site: `<id>/`. */
-  page: string;
-  /** The path of its PNG: `<folder>/<id>.png`. Null without --thumbnails. */
-  thumbnail: string | null;
-}
-
-/** One CDN file. */
-interface BuildCdn {
-  /** The CDN key without the aula-cdn/ path segment. */
-  key: string;
-  /** The SHA-256 of the bytes of the file. Check a download with it: the key has only its first 8 characters. */
-  sha256: string;
-  /** The size in bytes. */
-  bytes: number;
+```json
+{
+  "contract": 3,
+  "result": "failed",
+  "aula": "0.53.0",
+  "errors": [
+    { "video": "first-week", "chapterNumber": 1, "message": "say: empty text", "fix": "delete the say", "rule": null }
+  ],
+  "warnings": [],
+  "times": { "check": 2100 }
 }
 ```
 
@@ -313,6 +273,8 @@ The first folder of a path in `dist/` tells what the file is.
 | `aula-cdn/<key>` | A copy of a CDN file. The host command above omits these files.                                                        |
 | Every other path | Site content.                                                                                                          |
 
+aula-cloud refuses a site that is larger than 500 MB, without `aula-npm/` and `aula-cdn/`.
+
 With `--json-metadata`, the only pages of the site are those of the videos: `<id>/`, `<id>/article/` and `<id>/slides/`. The site has no page at its root and no page of a series. The player shows one video, and has no link to another page: the host shows the lists.
 
 ### The player on npm
@@ -321,23 +283,23 @@ The version of aula fixes its player. The host gets the player from the npm pack
 
 The `package.json` of the package has the field `aulaPlayer`. `https://registry.npmjs.org/@beff/aula-cli/<version>` gives this `package.json`, and the URL of the archive in `dist.tarball`.
 
-```ts
-/** The field aulaPlayer of package.json. */
-interface AulaPlayer {
-  /** The path of the page of the lite player in aula-npm/. */
-  lite: string;
-  /** Each path in aula-npm/, and the file of the package that has its bytes. */
-  files: Record<string, AulaPlayerFile>;
-}
+The field is an [`AulaPlayer`](../../crates/aula-contract/src/lib.rs):
 
-/** One file of the player. */
-interface AulaPlayerFile {
-  /** The path from the root of the package. Two paths of the player can have the same file. */
-  file: string;
-  /** The SHA-256 of its bytes, in lowercase hexadecimal. */
-  sha256: string;
+```json
+{
+  "aulaPlayer": {
+    "lite": "lite-3f9a1c2b.html",
+    "files": {
+      "lite-3f9a1c2b.html": {
+        "file": "dist/web/site/aula-npm/lite-3f9a1c2b.html",
+        "sha256": "3f9a1c2b7d2f6c3e5b8a9d0f1e2c3b4a5d6e7f8091a2b3c4d5e6f708192a3b4c"
+      }
+    }
+  }
 }
 ```
+
+A build fails when the package, with no compression, is larger than 200 MB.
 
 ## Play
 
@@ -377,20 +339,17 @@ The web app of aula-cloud makes this start from the `?at=` of a [video link](pub
 
 The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's pre-narrators. The player requests each speech by the hash defined in [the narration step](#the-narration-step).
 
-```ts
-interface HostData {
-  /** The contract that the host follows. */
-  contract: 3;
-  /** The app origin: the origin of the page that shows the full player in a frame. */
-  app: string;
-  /** The base URL of the CDN files. The URL of a file is `cdn` and then its key. Ends with "/". */
-  cdn: string;
-  narration: {
-    /** For each video ID: the initial narrator, and the voices whose speech the host prepared. */
-    videos: Record<string, { narrator: string; preNarrators: string[] }>;
-    /** The base URL of the speech. The URL of a speech is `speechFolder` and then its hash. Ends with "/". */
-    speechFolder: string;
-  };
+The file is a [`HostData`](../../crates/aula-contract/src/lib.rs):
+
+```json
+{
+  "contract": 3,
+  "app": "https://videos.example.com",
+  "cdn": "/aula-cdn/",
+  "narration": {
+    "videos": { "first-week": { "narrator": "aula/george", "preNarrators": ["aula/george", "phonon/zoey"] } },
+    "speechFolder": "/aula-speech/"
+  }
 }
 ```
 
@@ -400,18 +359,15 @@ A URL in the host data is absolute, or relative to the URL of `aula-host.json`.
 
 The host supplies the lite player with `LiteStart` as JSON in `<script id="aula-lite" type="application/json">`.
 
-```ts
-interface LiteStart {
-  /** The contract that the host follows. */
-  contract: 3;
-  /** The root of the site: an absolute URL that ends with "/". */
-  site: string;
-  /** The id of the video. */
-  video: string;
-  /** The `page` of the video in the metadata file. */
-  page: string;
-  /** The card takes a comment on the video: the player shows the comment button, and says where the video pauses. */
-  comment: boolean;
+The type is [`LiteStart`](../../crates/aula-contract/src/lib.rs).
+
+```json
+{
+  "contract": 3,
+  "site": "https://media.example.com/s/k3j…/",
+  "video": "first-week",
+  "page": "first-week/",
+  "comment": true
 }
 ```
 
@@ -428,74 +384,7 @@ A player in a frame and the page that shows it send messages with `postMessage`.
 | `aula-go`           | The web app      | The full player             | Move to the start of a sentence. The player does not start and does not stop.     |
 | `aula-mode` | The web app | The full player | The page is in light or dark mode. |
 
-```ts
-/** A message of a player to the page that shows it in a frame. */
-type PlayerMessage = PlayerFileMissing | PlayerComment | PlayerPaused | PlayerNarrator;
-
-/** A file of the player or of the video did not load. */
-interface PlayerFileMissing {
-  /** The contract that the player follows. */
-  contract: 3;
-  type: "aula-file-missing";
-  /** The name of the file, with no folder. The URL of a file can have a token, so it is not in the message. */
-  file: string;
-}
-
-/** A person pressed the comment button. */
-interface PlayerComment {
-  /** The contract that the player follows. */
-  contract: 3;
-  type: "aula-comment";
-  /** The sentence of the position: the last one that starts at or before it. Before the first sentence of the video, it is the first one. */
-  at: Sentence;
-}
-
-/** The video paused. */
-interface PlayerPaused {
-  /** The contract that the player follows. */
-  contract: 3;
-  type: "aula-paused";
-  /** The sentence of the position, as in `PlayerComment`. */
-  at: Sentence;
-}
-
-/** The player has this voice now. It sends this when a video opens, and when the person changes the voice or the pauses. */
-interface PlayerNarrator {
-  /** The contract that the player follows. */
-  contract: 3;
-  type: "aula-narrator";
-  /** The voice ID. Null: the host does not know the times of the player, because it did not prepare the voice or the person changed the pauses. */
-  narrator: string | null;
-}
-
-/** A message of the page that shows a player in a frame to that player. */
-type PageMessage = PageGo | PageMode;
-
-/** Move to the start of a sentence. */
-interface PageGo {
-  /** The contract that the web app follows. */
-  contract: 3;
-  type: "aula-go";
-  /** The sentence to move to. */
-  at: Sentence;
-}
-
-/** The page is in this mode: the player shows in it too. */
-interface PageMode {
-  /** The contract that the web app follows. */
-  contract: 3;
-  type: "aula-mode";
-  mode: "light" | "dark";
-}
-
-/** The place of a sentence in a video. A sentence is a paragraph of narration. */
-interface Sentence {
-  /** The number of its chapter. The first is 1: the title card is 0, and it has no sentence. */
-  chapterNumber: number;
-  /** Its number in the chapter. The first is 1. */
-  number: number;
-}
-```
+A message of a player is a [`PlayerMessage`](../../crates/aula-contract/src/lib.rs). A message to a player is a `PageMessage` of the same file. The place of a sentence (`at`) is a `Sentence`.
 
 Examples:
 

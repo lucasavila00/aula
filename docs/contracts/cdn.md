@@ -18,9 +18,16 @@ aula's CDN serves the large files that a player loads and that are not in npm: t
 
 A key is `<prefix><name>-<hash>.<ext>`. The key of a file with no extension is `<prefix><name>-<hash>`: for example, `<prefix>LICENSE-<hash>`.
 
+Each row with the role `engine` has such a key. A row with the role `notice` can have an older shape. aula loads no file of these shapes:
+
+| Older shape | Example |
+| --- | --- |
+| `<prefix><full SHA-256>/<name>.<ext>` | `aula-ost/stems/9b1f…/major-125-pad-0.wav` |
+| `<prefix><name>` | `aula-ost/stems/LICENSE` |
+
 The site metadata gives the key and the full SHA-256 of each file. Use the full SHA-256 to check the bytes after a download: the `<hash>` in the name is too short for that check.
 
-In the [manifest](../../crates/aula-cdn/hosted.tsv), the row of the file has the path `aula-cdn/<key>`. Add `aula-cdn/` once when you make the URL.
+In the [manifest](../../crates/aula-cdn/hosted.tsv), the row of the file has the path `aula-cdn/<key>`. Some rows with the role `notice` have no `aula-cdn/`. Add `aula-cdn/` once when you make the URL.
 
 ## The manifest
 
@@ -29,7 +36,7 @@ In the [manifest](../../crates/aula-cdn/hosted.tsv), the row of the file has the
 ```ts
 /** One line of hosted.tsv. */
 interface HostedRow {
-  /** The path of the file on the CDN: `aula-cdn/<key>`. aula names no row with another shape. */
+  /** The path of the file on the CDN: `aula-cdn/<key>`. A row with the role "notice" can have [an older shape](#file-keys). */
   key: string;
   /** The SHA-256 of the bytes: 64 lowercase hexadecimal characters. */
   sha256: string;
