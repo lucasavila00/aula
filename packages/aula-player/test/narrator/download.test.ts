@@ -115,6 +115,7 @@ function host(answers: Map<string, () => Response>) {
       copy: unused,
       reload: unused,
       events: null,
+      webApp: null,
       mode: { ofHost: false, watch: unused },
       onServer: unused,
       onError: unused,

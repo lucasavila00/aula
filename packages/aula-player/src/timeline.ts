@@ -1,5 +1,6 @@
 // The pure parts of the player: times and the seek bar.
 
+import type { Sentence } from "aula-engine/contract";
 import { type Place, readyEnd, type Span, type TimelineChapter } from "aula-project";
 
 /** `m:ss` of `seconds`. */
@@ -21,6 +22,30 @@ export function placeAt(chapters: readonly TimelineChapter[], t: number): Place 
   const chapter = chapterAt(chapters, t);
   return { chapter, seconds: Math.max(0, t - (chapters[chapter]?.start ?? 0)) };
 }
+
+/** The cues of a chapter: its heading, then one cue for each paragraph. So the number of a sentence is
+ * the index of its cue, and the title card has no sentence. */
+type SpokenChapters = readonly {
+  readonly cues: readonly { readonly start: { readonly seconds: number } }[];
+}[];
+
+/** The last sentence that starts at or before video second `t`. Before the first sentence of the video,
+ * it is the first one. Null: the video has no sentence. */
+export function sentenceAt(chapters: SpokenChapters, t: number): Sentence | null | undefined {
+  let last: Sentence | null | undefined = null;
+  for (const [chapter, { cues }] of chapters.entries()) {
+    for (const [number, cue] of cues.entries()) {
+      if (number === 0) continue;
+      if (last != null && cue.start.seconds > t) return last;
+      last = { chapter, number };
+    }
+  }
+  return last;
+}
+
+/** The start of a sentence in video seconds. Null: the video has no such sentence. */
+export const sentenceStart = (chapters: SpokenChapters, { chapter, number }: Sentence): number | null | undefined =>
+  number > 0 ? chapters[chapter]?.cues[number]?.start.seconds : null;
 
 /** The played part of a seek bar `pixels` wide at `share` (0 to 1), in whole pixels. */
 export function barStep(share: number, pixels: number): number {

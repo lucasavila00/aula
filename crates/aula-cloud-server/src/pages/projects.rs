@@ -48,6 +48,7 @@ pub async fn project(
         connector: view.connector(),
         kind: published.kind,
         series: published.series,
+        comments: app.server.comments_of_deleted_videos(&project).await?,
     })
 }
 

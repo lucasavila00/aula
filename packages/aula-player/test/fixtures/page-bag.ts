@@ -196,6 +196,7 @@ export function fakePageBag(given: FakePage): PageCapabilities {
       copy: unused,
       reload: unused,
       events: null,
+      webApp: null,
       mode: { ofHost: false, watch: unused },
       onServer: unused,
       onError: unused,

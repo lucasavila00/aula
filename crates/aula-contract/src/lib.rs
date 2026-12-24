@@ -392,6 +392,25 @@ pub enum PlayerMessage {
         /// The name of the file, with no folder: its URL can have a token.
         file: String,
     },
+    /// A person pressed the comment button. The player stopped and left full screen.
+    AulaComment {
+        /// `CONTRACT`.
+        contract: u64,
+        /// The position in the video in seconds.
+        second: f64,
+        /// The last sentence that starts at or before the position. Before the first sentence of the
+        /// video, it is the first one.
+        at: Sentence,
+    },
+}
+
+/// The place of a sentence in a video. A sentence is a paragraph of narration.
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct Sentence {
+    /// The number of its chapter. The first is 1: the title card is 0, and it has no sentence.
+    pub chapter: u32,
+    /// Its number in the chapter. The first is 1.
+    pub number: u32,
 }
 
 /// The start of the name of the frame of a player. The mode of the page comes after it: `aula-mode-dark`.
@@ -417,6 +436,13 @@ pub enum PageMessage {
         contract: u64,
         /// The mode of the page.
         mode: PageMode,
+    },
+    /// Move to the start of a sentence. The player does not start and does not stop.
+    AulaGo {
+        /// `CONTRACT`.
+        contract: u64,
+        /// The sentence.
+        at: Sentence,
     },
 }
 

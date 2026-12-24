@@ -18,6 +18,7 @@ export const SPANISH_CATALOG: UiCatalog = {
     mute: "Silenciar",
     volume: "Volumen",
     captions: "Subtítulos",
+    comment: "Comentar",
     settings: "Configuración",
     fullscreen: "Pantalla completa",
     player: "Reproductor",
