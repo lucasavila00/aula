@@ -6,11 +6,11 @@
 use aula_cloud_contract::{
     AfterRetry, ArchiveProject, BranchPath, BuildPath, BuildState, CloseComment, CloseDraft,
     CommitPath, CreateProject, ProjectErrors, PublishDraft, RenameDraft, RenameProject, RetryBuild,
-    SetCodeMode, SetLevel, SetVisibility, ShowActivity, ShowCommits, ShowPeople, ShowWarnings,
-    StartThread, TextErrors, ThreadChange, WriteComment, WriteMessage,
+    SetCodeMode, SetLevel, SetVisibility, ShowActivity, ShowCommits, ShowPeople, ShowProjects,
+    ShowWarnings, StartThread, TextErrors, ThreadChange, WriteComment, WriteMessage,
 };
 use aula_git_server::{CommitId, Error, Publish as Publishing};
-use aula_inertia::{Reply, Request, failure, page_again, page_at, redirect};
+use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redirect};
 use axum::http::StatusCode;
 
 use super::WebApp;
@@ -18,6 +18,7 @@ use super::activity::activity_page;
 use super::builds::build_page;
 use super::changes::{plural, version_at};
 use super::drafts::{commits_page, draft_href, draft_page, whole};
+use super::listed::home_page;
 use super::people::people_page;
 use super::view::{Project, View, drafts_href, missing, project_href, reading};
 use crate::activity::{Action, Actor, Draft, record};
@@ -384,6 +385,20 @@ pub async fn show_people(app: WebApp, request: Request, body: ShowPeople) -> Res
     let view = View::of(&app, &request).await?;
     let page = people_page(&view, body.cursor.as_deref()).await?;
     Ok(page_at(&aula_cloud_contract::PEOPLE, &(), &(), &page))
+}
+
+/// The home page of a person with no sign-in, with another page of the listed projects. `Server::opens_page`
+/// (`strangers.rs`) opens it for a stranger. With no such project, `/` has the answer.
+pub async fn show_projects(
+    app: WebApp,
+    request: Request,
+    body: ShowProjects,
+) -> Result<Reply, Reply> {
+    let Some(page) = home_page(&app.server, body.cursor.as_deref()).await? else {
+        return Ok(redirect("/"));
+    };
+    let home = Request { url: app.server.settings.app.root.clone(), ..request };
+    Ok(page_here(&home, &page))
 }
 
 /// Gives a person a level.

@@ -11,7 +11,7 @@ use aula_contract::{BuildRoot, BuildSite};
 use aula_inertia::{Reply, Request, page_here};
 
 use super::WebApp;
-use super::listed::project_page;
+use super::listed::{home_page, project_page};
 use super::playlist::{playlist_href, playlists, share_of_page, videos_of};
 use super::view::{Project, SIGN_IN, View, project_href};
 use crate::answer::Failure;
@@ -20,7 +20,10 @@ use crate::server::Server;
 
 pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<VideosProps, Reply> {
     let Some(person) = app.visitor(&request).await? else {
-        return Err(page_here(&request, &WelcomeProps { sign_in: SIGN_IN }));
+        return Err(match home_page(&app.server, None).await? {
+            Some(listed) => page_here(&request, &listed),
+            None => page_here(&request, &WelcomeProps { sign_in: SIGN_IN }),
+        });
     };
     let view = View { server: app.server.clone(), person };
     let mut projects = Vec::new();

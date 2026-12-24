@@ -71,6 +71,7 @@ import type {
   VideoProps,
   WatchProps,
   WelcomeProps,
+  ListedHomeProps,
   ListedPlaylistProps,
   ListedProjectProps,
   NextVideo,
@@ -108,7 +109,7 @@ import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
 import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode } from "./player-messages.ts";
-import { PLAYLIST_STRINGS, PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
+import { PLAYLIST_STRINGS, PlaylistRows, ProjectBox, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { Threads } from "./threads.tsx";
 import { ListedRows, listedVideo } from "./listed.tsx";
@@ -661,7 +662,42 @@ export function Videos({
   );
 }
 
-/** The home page of a person with no sign-in: what aula-cloud is, and Sign in. */
+/** The home page of a person with no sign-in, when a listed project has a published video: these projects. */
+export function ListedHome({
+  capabilities,
+  bar,
+  head,
+  projects,
+}: ListedHomeProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  return (
+    <Shell capabilities={capabilities} bar={bar}>
+      <PageHead head={head} />
+      <PageHeader title="Projects" />
+      <ul className="flex flex-col gap-6 upto640:gap-4">
+        {projects.items.map((project) => (
+          <li key={project.address} aria-label={`Project ${project.name}`}>
+            <ProjectBox capabilities={capabilities} codeMode={false} project={project}>
+              <ListedRows capabilities={capabilities} project={project} headingLevel={3} />
+            </ProjectBox>
+          </li>
+        ))}
+      </ul>
+      <PageControls
+        page={projects}
+        onCursor={(cursor) =>
+          void capabilities.inertia.post(
+            "/actions/projects/show",
+            { cursor },
+            { only: ["projects"], preserveState: true },
+          )
+        }
+      />
+    </Shell>
+  );
+}
+
+/** The home page of a person with no sign-in, when no listed project has a published video: what aula-cloud is, and
+ * Sign in. */
 export function Welcome({ signIn }: WelcomeProps) {
   return (
     <main
@@ -2583,6 +2619,7 @@ export const pages = {
   Playlist,
   Videos,
   Welcome,
+  ListedHome,
   Project,
   Code,
   Branches,

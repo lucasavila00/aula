@@ -38,7 +38,7 @@ A person signs in to open these links. [Three of the pages](#with-no-sign-in) al
 
 | Path                                                                      | Page                                                                      |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `/`                                                                       | Home: the projects. With no sign-in: what aula-cloud is, and **Sign in**. This page is the same for each install, and has `X-Robots-Tag: noindex`. |
+| `/`                                                                       | Home: the projects. With no sign-in: the [listed projects](../adr/25-cloud-visibility.md#with-no-sign-in), or what aula-cloud is and **Sign in**. |
 | `P`                                                                       | A project                                                                 |
 | `P/playlists/<playlist>`                                                  | A playlist of the current published `main`                                |
 | `P/commit/<commit>/playlists/<playlist>`                                  | A playlist of the latest passed build of a commit                         |
