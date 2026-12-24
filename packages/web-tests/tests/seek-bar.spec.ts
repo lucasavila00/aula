@@ -40,23 +40,14 @@ const VIDEO = "Bank Funding and Solvency";
  * the page: it uses nothing from this module. */
 function gatedNarrator(): void {
   window.aulaNarrator = (port) => {
-    port.addEventListener("message", ({ data: { id, words } }: MessageEvent<{ id: number; words: string[] }>) => {
+    port.addEventListener("message", (event: MessageEvent<{ id: number; sentence: { words: string[] } }>) => {
+      const { id, sentence } = event.data;
+      const { words } = sentence;
       const times = Uint32Array.from({ length: words.length }, (_, i) => Math.round(24_000 * 0.3 * i));
       const samples = Math.round(24_000 * 0.3 * Math.max(1, words.length));
       void window.speechGate().then(() => {
         const sound = new Float32Array(samples);
-        port.postMessage(
-          {
-            kind: "speech",
-            id,
-            samples: sound,
-            sampleRate: 24_000,
-            seconds: samples / 24_000,
-            words: times,
-            sentences: undefined,
-          },
-          [sound.buffer],
-        );
+        port.postMessage({ kind: "speech", id, speech: { samples: sound, words: times } }, [sound.buffer]);
       });
     });
     port.start();

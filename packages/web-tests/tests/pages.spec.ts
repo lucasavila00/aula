@@ -163,33 +163,23 @@ test.beforeAll(async ({ browser }) => {
         // The page's second message is the weight file: the fake needs no model.
         if (!port) return;
         this.port = port;
-        port.addEventListener("message", (event: MessageEvent<{ id: number; words: string[] }>) => {
+        port.addEventListener("message", (event: MessageEvent<{ id: number; sentence: { words: string[] } }>) => {
           this.speak(event.data);
         });
         port.start();
         for (const data of this.early.splice(0)) port.postMessage(data);
       }
-      speak({ id, words }: { id: number; words: string[] }): void {
+      speak({ id, sentence }: { id: number; sentence: { words: string[] } }): void {
         window.speakTimes.asked.push(window.performance.now());
-        void window.fakeNarrator(words).then((answer) => {
+        void window.fakeNarrator(sentence.words).then((answer) => {
           window.speakTimes.answered.push(window.performance.now());
           if ("error" in answer) {
             this.post({ kind: "error", message: answer.error, stack: "" }, []);
             return;
           }
           const samples = new Float32Array(answer.samples);
-          this.post(
-            {
-              kind: "speech",
-              id,
-              samples,
-              sampleRate: 24_000,
-              seconds: samples.length / 24_000,
-              words: Uint32Array.from(answer.words),
-              sentences: undefined,
-            },
-            [samples.buffer],
-          );
+          const speech = { samples, words: Uint32Array.from(answer.words) };
+          this.post({ kind: "speech", id, speech }, [samples.buffer]);
         });
       }
       terminate(): void {
@@ -634,7 +624,7 @@ test("a click on another video starts its sound without waiting for the rest of 
  * limit of the test is the only guard of the waits, as in `playFromTheStart()`. */
 test("one click plays a video while it narrates, stops where the narration is late, and goes on when the speech comes", async () => {
   const main = page.locator("main");
-  // A slow narrator: it speaks the first 3 cues of this video, and holds the next one until the
+  // A slow narrator: it speaks the first 3 sentences of this video, and holds the next one until the
   // test releases it. The build of the video before this test may still have speeches in work
   // when the click comes: it stops at the click, after the request in progress, and those
   // speeches reach the fake before the first cue of this video, its title. So the allowance

@@ -82,6 +82,9 @@ const CLOCK: Readonly<Record<string, number>> = {
   "Other.": 20,
 };
 
+/** The same chapters with 3 s for chapter 2, for the tests that mix each chapter more than one time. */
+const SHORT = { script: SCRIPT, clocks: { ...CLOCK, "Two.": 30 } };
+
 /** The timeline of a chapter drawn on `narration`, as the engine makes it, with a wait of `wait`
  * samples at its start (before its first cue) and the clips `clips`: the fake drawing of the
  * tests. */
@@ -682,7 +685,7 @@ describe("the app's build", () => {
 
   test("a change of the speed: the sounds go, and the build mixes each chapter again at the speed, the chapter at the position first; at 1× the sound is the same bits (#1151)", async () => {
     await using _run = await videoRun(await pageEngine());
-    const { built, watch, state, drained, history: states } = setup({ soundRate: 48_000 });
+    const { built, watch, state, drained, history: states } = setup({ soundRate: 48_000, video: SHORT });
     watch("demo");
     await drained();
     expect(state("demo").speed).toBe(1);
@@ -716,7 +719,7 @@ describe("the app's build", () => {
 
   test("a change of the speed with the window ready: no state says that the build stopped while a drawn chapter has no sound (#1219)", async () => {
     await using _run = await videoRun(await pageEngine());
-    const { built, watch, state, drained, history: states } = setup({ soundRate: 48_000 });
+    const { built, watch, state, drained, history: states } = setup({ soundRate: 48_000, video: SHORT });
     watch("demo");
     await drained();
     expect(state("demo").building).toBe(false);

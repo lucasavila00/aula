@@ -36,8 +36,8 @@ function toneAndRecorder(hertz: number): void {
   window.aulaNarrator = (port) => {
     port.addEventListener(
       "message",
-      ({ data: { id, words: given } }: MessageEvent<{ id: number; words: string[] }>) => {
-        const tones = given.map((_, i) => ({ start: i * 0.3, end: i * 0.3 + 0.25 }));
+      ({ data: { id, sentence } }: MessageEvent<{ id: number; sentence: { words: string[] } }>) => {
+        const tones = sentence.words.map((_, i) => ({ start: i * 0.3, end: i * 0.3 + 0.25 }));
         const rate = 24_000;
         const samples = new Float32Array(Math.round(rate * 0.3 * Math.max(1, tones.length)));
         const edge = 0.02 * rate;
@@ -51,18 +51,7 @@ function toneAndRecorder(hertz: number): void {
         }
         // The sample where each word starts.
         const words = Uint32Array.from(tones, (word) => Math.round(word.start * rate));
-        port.postMessage(
-          {
-            kind: "speech",
-            id,
-            samples,
-            sampleRate: rate,
-            seconds: samples.length / rate,
-            words,
-            sentences: undefined,
-          },
-          [samples.buffer],
-        );
+        port.postMessage({ kind: "speech", id, speech: { samples, words } }, [samples.buffer]);
       },
     );
     port.start();
