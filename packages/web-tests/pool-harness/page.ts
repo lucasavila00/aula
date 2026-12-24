@@ -52,7 +52,10 @@ function pool(url: string, size: number, files: Record<string, string>) {
     size,
     shared: {
       ...Object.fromEntries(
-        WASM_FILES.map((file) => [wasmName(file), () => compileWasm(file.href, (given) => fetch(given))]),
+        Object.entries(WASM_FILES).map(([name, file]) => [
+          wasmName(name),
+          () => compileWasm(file.href, (given) => fetch(given)),
+        ]),
       ),
       // Each build of Phonon's runtime, compiled by the page, as the player's page does.
       ...Object.fromEntries(

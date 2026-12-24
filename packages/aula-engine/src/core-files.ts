@@ -11,5 +11,5 @@ export const CORE: Readonly<Record<string, URL>> = {
   "aula.core3.wasm": new URL("./generated/aula.core3.wasm", import.meta.url),
 };
 
-/** Each wasm file of this package (`assets.wasm`): the engine's core modules and the sampler. */
-export const WASM_FILES: readonly URL[] = [...Object.values(CORE), SAMPLER];
+/** Each wasm file of this package (`assets.wasm`), by its name: the engine's core modules and the sampler. */
+export const WASM_FILES: Readonly<Record<string, URL>> = { ...CORE, "sampler.wasm": SAMPLER };
