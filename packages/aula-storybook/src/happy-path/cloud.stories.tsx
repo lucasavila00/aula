@@ -100,7 +100,7 @@ export const Drafts = {
   name: "Drafts",
   render: () => <PageStory component={Branches} name="Branches" props={{ ...drafts, ...bag }} />,
 } satisfies Story;
-/** The review of the draft: two of the five threads are open, and they stop the publish. */
+/** The review of the draft: two of the five threads are open and first, and they stop the publish. */
 export const DraftThreads = {
   name: "Draft: Threads",
   render: () => <PageStory component={Branch} name="Branch" props={{ ...draftInReview, ...bag }} />,

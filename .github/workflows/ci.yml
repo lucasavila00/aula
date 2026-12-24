@@ -20,7 +20,7 @@ concurrency:
 # Jobs in parallel: the Rust tests, the tests of the build host, the aula program of each system, the Vitest tests (the narration
 # tests too), the static checks of Rust, the lint and `aula check` with the npm packages from their tarballs,
 # the web player in Chromium in 2 shards and in Firefox and WebKit in 1 job each, and the Docker image of
-# aula-cloud. Each job pays a fixed cost before its work
+# aula-cloud in 2 jobs. Each job pays a fixed cost before its work
 # (the runner, the setup, the browser), and the account runs at most 20 jobs at once, so a short
 # suite is a step of a job, not a job of its own (#1177). The Rust tests and Vitest are 2 jobs:
 # each uses the 4 cores of its runner for minutes (a Rust build with no cache takes about 4
@@ -409,14 +409,25 @@ jobs:
             packages/web-tests/test-results/**/error-context.md
           if-no-files-found: ignore
 
-  # The Docker image of the server of aula-cloud (crates/aula-cloud-server), built once here, and the
+  # The Docker image of the server of aula-cloud (crates/aula-cloud-server), and the
   # aula-cloud tests on it, with the voices of the image phonon-native-en: the group `cloud` of
-  # packages/web-tests/groups.ts.
+  # packages/web-tests/groups.ts. The group runs one test at a time, so it has 2 jobs: cloud.spec.ts, which
+  # takes about 4 minutes, and the other spec files (`tests/cloud-*`). Each builds the image: cloud-sign-in.spec.ts and
+  # cloud-conformance.spec.ts use it too.
   cloud:
+    name: cloud (${{ matrix.shard }}/2)
     needs: [changes, program]
     if: ${{ !cancelled() && !failure() && contains(needs.changes.outputs.web, 'cloud') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            files: tests/cloud.spec.ts
+          - shard: 2
+            files: tests/cloud-
     env:
       SELECT: --project=cloud-chromium
     steps:
@@ -443,12 +454,12 @@ jobs:
       # The sites of the fixtures, and the hosted files that the fake host of the tests serves.
       - run: pnpm --filter web-tests sites
         timeout-minutes: 4
-      - run: pnpm --filter web-tests exec playwright test $SELECT
+      - run: pnpm --filter web-tests exec playwright test $SELECT ${{ matrix.files }}
         timeout-minutes: 7
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: cloud-results
+          name: cloud-results-${{ matrix.shard }}
           path: |
             packages/web-tests/test-results/**/*.log
             packages/web-tests/test-results/**/trace.zip

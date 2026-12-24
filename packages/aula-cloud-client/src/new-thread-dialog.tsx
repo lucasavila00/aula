@@ -1,11 +1,12 @@
-// The dialog of the comment button on the video of a draft: it starts a thread of the draft. The text starts with
-// a line that says where the person was. The server does not read that line.
+// The dialog that starts a thread of a draft: of the button on the page of the draft, and of the comment button on
+// its video. From a video, the message starts with a line that says where the person was. The server does not read
+// that line.
 import type { Capabilities } from "@beff/diy";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import { ONLY_COMMENTS, ReasonDialog } from "./reason-dialog.tsx";
+import { ONLY_THREADS, ReasonDialog } from "./reason-dialog.tsx";
 
 export function NewThreadDialog({
   capabilities,
@@ -18,8 +19,8 @@ export function NewThreadDialog({
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly address: string;
   readonly branch: string;
-  /** The line that says where the person was. */
-  readonly place: string;
+  /** The line that says where in the video the person was. */
+  readonly place?: string | null | undefined;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }) {
@@ -29,12 +30,17 @@ export function NewThreadDialog({
     <ReasonDialog
       title="New thread"
       label="Message"
-      start={`${place}\n`}
-      action="Save"
+      action="Start thread"
       pending={start.pending}
       open={open}
       onOpenChange={onOpenChange}
-      onSend={(text, sent) => void start.submit({ address, branch, text, back: url }, { ...ONLY_COMMENTS, ...sent })}
-    />
+      onSend={(said, sent) => {
+        // The server refuses an empty message.
+        const text = place == null || said.trim() === "" ? said : `${place}\n${said}`;
+        void start.submit({ address, branch, text, back: url }, { ...ONLY_THREADS, ...sent });
+      }}
+    >
+      {place != null && <p className="m-0 text-kumo-subtle wrap-anywhere">{place}</p>}
+    </ReasonDialog>
   );
 }

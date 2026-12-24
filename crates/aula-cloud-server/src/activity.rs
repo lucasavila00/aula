@@ -5,13 +5,14 @@ use serde::{Deserialize, Serialize};
 use sqlx::{Result, SqliteConnection, SqliteExecutor};
 
 use crate::answer::Failure;
-use crate::pages::view::relative_time;
+use crate::pages::drafts::draft_href;
+use crate::pages::view::project_href;
 use crate::paging::page;
-use crate::projects::ProjectId;
+use crate::projects::{ProjectId, ProjectRow};
 use crate::server::Server;
 
-/// The most actions that the page shows at a time.
-const ACTIONS_OF_PAGE: usize = 10;
+/// The most rows that the page shows at a time.
+const ROWS_OF_PAGE: usize = 10;
 
 /// Who does an action: a person on a page, or the agent of the person.
 #[derive(Clone, Copy)]
@@ -129,7 +130,42 @@ pub struct OnDraft {
     pub thread: String,
 }
 
+/// What an action names, in its project.
+enum Target<'a> {
+    Project,
+    /// The branch of a draft.
+    Draft(&'a str),
+    /// The id of a published video.
+    Video(&'a str),
+}
+
 impl Action {
+    /// The id of the project of the action, and what the action names there.
+    fn target(&self) -> (&str, Target<'_>) {
+        match self {
+            Self::ProjectCreated { project, .. }
+            | Self::ProjectRenamed { project, .. }
+            | Self::ProjectAddressChanged { project, .. }
+            | Self::ProjectArchived { project, .. } => (project, Target::Project),
+            Self::BuildRetried(Draft { project, branch, .. }) if branch == "main" => {
+                (project, Target::Project)
+            }
+            Self::DraftRenamed { project, branch, .. }
+            | Self::DraftCreated(Draft { project, branch, .. })
+            | Self::DraftPushed(Draft { project, branch, .. })
+            | Self::DraftPublished(Draft { project, branch, .. })
+            | Self::DraftClosed(Draft { project, branch, .. })
+            | Self::BuildRetried(Draft { project, branch, .. }) => (project, Target::Draft(branch)),
+            Self::ThreadStarted(on)
+            | Self::ThreadClosed(on)
+            | Self::ThreadReopened(on)
+            | Self::ThreadArchived(on) => (&on.draft.project, Target::Draft(&on.draft.branch)),
+            Self::CommentCreated(on)
+            | Self::CommentArchived(on)
+            | Self::CommentClosed { on, .. } => (&on.project, Target::Video(&on.video)),
+        }
+    }
+
     /// What the page shows after the person.
     fn text(&self) -> String {
         match self {
@@ -216,15 +252,22 @@ pub async fn record(
 }
 
 impl Server {
-    /// The page at `cursor` of the actions of all the projects, newest first, or why there is none.
+    /// The page at `cursor` of the actions of all the projects, newest first, or why there is none. The same
+    /// action many times in a row, such as the pushes of an agent to its draft, is one row for each day.
     pub async fn activity(
         &self,
         cursor: Option<&str>,
     ) -> Result<Result<Page<ActivityRow>, String>, Failure> {
-        let total =
-            sqlx::query_scalar!("SELECT COUNT(*) FROM activity").fetch_one(&self.database).await?;
+        let total = sqlx::query_scalar!(
+            "WITH actions AS (
+               SELECT id, substr(at, 1, 10) || platform || person || action AS same FROM activity
+             ), pairs AS (SELECT same, LAG(same) OVER (ORDER BY id) AS before FROM actions)
+             SELECT COUNT(*) FROM pairs WHERE same IS NOT before"
+        )
+        .fetch_one(&self.database)
+        .await?;
         let mut asked = 0..0;
-        let page = page(cursor, ACTIONS_OF_PAGE, usize::try_from(total)?, |range| {
+        let page = page(cursor, ROWS_OF_PAGE, usize::try_from(total)?, |range| {
             asked = range;
             Vec::new()
         });
@@ -233,24 +276,57 @@ impl Server {
             Err(why) => return Ok(Err(why)),
         };
         let (count, start) = (i64::try_from(asked.len())?, i64::try_from(asked.start)?);
+        // `run` is the number of the row of an action. The other columns are of the action of `MAX(id)`.
         let rows = sqlx::query!(
-            "SELECT at, person, platform, action FROM activity ORDER BY id DESC LIMIT ? OFFSET ?",
+            r#"WITH actions AS (
+               SELECT *, substr(at, 1, 10) || platform || person || action AS same FROM activity
+             ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions),
+             runs AS (SELECT *, SUM(same IS NOT before) OVER (ORDER BY id) AS run FROM pairs)
+             SELECT MAX(id) AS "id!: i64", at AS "at!: String", person AS "person!: String",
+               platform AS "platform!: String", action AS "action!: String", COUNT(*) AS "times!: i64"
+             FROM runs GROUP BY run ORDER BY run DESC LIMIT ? OFFSET ?"#,
             count,
             start,
         )
         .fetch_all(&self.database)
         .await?;
+        let projects = self.projects().await?;
         let mut items = Vec::new();
         for row in rows {
-            let text = serde_json::from_str::<Action>(&row.action)?.text();
+            let action: Action = serde_json::from_str(&row.action)?;
             items.push(ActivityRow {
+                href: self.href_of(&action, &projects).await?,
                 person: row.person,
                 platform: platform(&row.platform),
-                text,
-                time: relative_time(&row.at),
+                text: action.text(),
+                times: usize::try_from(row.times)?,
+                time: row.at,
             });
         }
         Ok(Ok(Page { items, ..page }))
+    }
+
+    /// The link of what an action names, if it is still there. `projects` are those that are not archived.
+    async fn href_of(
+        &self,
+        action: &Action,
+        projects: &[ProjectRow],
+    ) -> Result<Option<String>, Failure> {
+        let (id, target) = action.target();
+        let Some(project) = projects.iter().find(|project| project.id.key() == id) else {
+            return Ok(None);
+        };
+        let video = match target {
+            Target::Project => return Ok(Some(project_href(&project.address))),
+            Target::Draft(branch) => return Ok(Some(draft_href(&project.address, branch))),
+            Target::Video(video) => video,
+        };
+        // A later version can remove the video.
+        let Some(git) = self.open_project(project.clone())? else { return Ok(None) };
+        let Some(main) = git.refs.main() else { return Ok(None) };
+        let published = self.said(&project.id, main.as_str()).await?;
+        let there = published.is_some_and(|said| said.video(video).is_some());
+        Ok(there.then(|| self.video_link(&project.address, None, video)))
     }
 }
 

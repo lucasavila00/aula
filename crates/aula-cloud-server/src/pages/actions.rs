@@ -28,7 +28,7 @@ use crate::projects::{Address, ProjectId};
 use crate::records::{Build, BuildId, clean_name, current, newest};
 use crate::server::Server;
 use crate::stored::{BuildResult, End};
-use crate::threads::{Refused, Write};
+use crate::threads::Write;
 
 fn bad(message: &str) -> Reply {
     failure(StatusCode::BAD_REQUEST, message)
@@ -289,8 +289,7 @@ pub async fn start_thread(
     body: StartThread,
 ) -> Result<Reply, Reply> {
     let StartThread { address, branch, text, back } = body;
-    let back = back.map(|back| page_of(&app, &back)).transpose()?;
-    write_in_thread(&app, &request, &address, branch, Write::Start, &text, back).await
+    write_in_thread(&app, &request, &address, &branch, Write::Start, &text, &back).await
 }
 
 /// Writes in a thread of a draft: an answer, or why it closes or opens again.
@@ -299,37 +298,31 @@ pub async fn write_message(
     request: Request,
     body: WriteMessage,
 ) -> Result<Reply, Reply> {
-    let WriteMessage { address, branch, thread, text, does } = body;
+    let WriteMessage { address, branch, thread, text, does, back } = body;
     let write = match does {
         None => Write::Answer(&thread),
         Some(ThreadChange::Close) => Write::Close(&thread),
         Some(ThreadChange::Open) => Write::Reopen(&thread),
     };
-    write_in_thread(&app, &request, &address, branch, write, &text, None).await
+    write_in_thread(&app, &request, &address, &branch, write, &text, &back).await
 }
 
-/// Writes a message on a draft. The page `back`, or else the page of the draft, shows why it cannot.
+/// Writes a message on a draft. The dialog on the page `back` shows why it cannot.
 async fn write_in_thread(
     app: &WebApp,
     request: &Request,
     address: &str,
-    branch: String,
+    branch: &str,
     write: Write<'_>,
     text: &str,
-    back: Option<String>,
+    back: &str,
 ) -> Result<Reply, Reply> {
     let view = View::of(app, request).await?;
-    let project = project_of_draft(&view, address, &branch).await?;
-    let of_video = back.is_some();
-    let page = back.unwrap_or_else(|| draft_href(&project.address, &branch));
-    match app.server.write_message(address, &branch, write, text, Actor::web(view.user())).await? {
-        Ok(_) => Ok(redirect(page)),
-        Err(Refused::Text(why)) => Ok(page_again(page, &json!({ "text": why }))),
-        // The dialog on the page of a video shows each refusal.
-        Err(Refused::Rule(why)) if of_video => Ok(page_again(page, &json!({ "text": why }))),
-        Err(Refused::Rule(why)) => {
-            refused(&view, &project, branch, format!("Message refused: {why}")).await
-        }
+    project_of_draft(&view, address, branch).await?;
+    let back = page_of(app, back)?;
+    match app.server.write_message(address, branch, write, text, Actor::web(view.user())).await? {
+        Ok(_) => Ok(redirect(back)),
+        Err(refused) => Ok(page_again(back, &json!({ "text": refused.why() }))),
     }
 }
 

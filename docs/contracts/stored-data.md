@@ -58,7 +58,7 @@ The unique index `project_addresses_main` has `project` where `main` is 1: a pro
 
 ### `activity`
 
-One row for each action of a person or an agent in a project: a push, a publish, a rename and so on. The page **Activity** lists the rows, newest first.
+One row for each action of a person or an agent in a project: a push, a publish, a rename and so on. The page **Activity** lists the rows, newest first. It shows the same action many times in a row on one day as one row.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |

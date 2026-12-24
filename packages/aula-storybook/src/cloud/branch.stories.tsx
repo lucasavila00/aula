@@ -113,6 +113,12 @@ export const AskAgentOpen: Story = {
 const showThreads: NonNullable<Story["play"]> = async ({ canvas, userEvent }) => {
   await userEvent.click(canvas.getByRole("tab", { name: /^Threads/ }));
 };
+/** Shows the tab Threads, and the messages of the first closed thread. */
+const showClosed: NonNullable<Story["play"]> = async (context) => {
+  await showThreads(context);
+  const [line] = context.canvas.getAllByRole("button", { expanded: false, name: / by |^“/ });
+  if (line != null) await context.userEvent.click(line);
+};
 /** Shows the tab Threads, and presses the first button `name` there. */
 const pressInThreads =
   (name: string): NonNullable<Story["play"]> =>
@@ -122,12 +128,20 @@ const pressInThreads =
     if (button != null) await context.userEvent.click(button);
   };
 export const NoThread: Story = { args: draftNoThread, play: showThreads };
-/** A thread that the agent closed with a commit. */
-export const ThreadClosedByAgent: Story = { args: draftClosedByAgent, play: showThreads };
+/** A thread that the agent closed with a commit, after a click on its line. */
+export const ThreadClosedByAgent: Story = { args: draftClosedByAgent, play: showClosed };
+/** The dialog that answers a thread. */
+export const AnswerThreadOpen: Story = { args: draftInReview, play: pressInThreads("Answer") };
 /** The dialog that closes a thread. */
 export const CloseThreadOpen: Story = { args: draftInReview, play: pressInThreads("Close") };
 /** The dialog that opens a closed thread again. */
-export const OpenThreadAgainOpen: Story = { args: draftInReview, play: pressInThreads("Open again") };
+export const OpenThreadAgainOpen: Story = {
+  args: draftInReview,
+  play: async (context) => {
+    await showClosed(context);
+    await context.userEvent.click(context.canvas.getByRole("button", { name: "Open again" }));
+  },
+};
 /** Two open threads stop the publish. */
 export const PublishStopped: Story = { args: draftInReview };
 /** The threads of a published draft take no more text. The agent took one of them back. */

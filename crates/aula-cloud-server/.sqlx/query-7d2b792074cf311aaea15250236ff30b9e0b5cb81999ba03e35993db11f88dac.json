@@ -1,0 +1,76 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH actions AS (\n               SELECT *, substr(at, 1, 10) || platform || person || action AS same FROM activity\n             ), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions),\n             runs AS (SELECT *, SUM(same IS NOT before) OVER (ORDER BY id) AS run FROM pairs)\n             SELECT MAX(id) AS \"id!: i64\", at AS \"at!: String\", person AS \"person!: String\",\n               platform AS \"platform!: String\", action AS \"action!: String\", COUNT(*) AS \"times!: i64\"\n             FROM runs GROUP BY run ORDER BY run DESC LIMIT ? OFFSET ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "at!: String",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "activity",
+            "name": "at"
+          }
+        }
+      },
+      {
+        "name": "person!: String",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "activity",
+            "name": "person"
+          }
+        }
+      },
+      {
+        "name": "platform!: String",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "activity",
+            "name": "platform"
+          }
+        }
+      },
+      {
+        "name": "action!: String",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "activity",
+            "name": "action"
+          }
+        }
+      },
+      {
+        "name": "times!: i64",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "7d2b792074cf311aaea15250236ff30b9e0b5cb81999ba03e35993db11f88dac"
+}

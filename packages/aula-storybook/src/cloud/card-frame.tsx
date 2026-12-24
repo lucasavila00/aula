@@ -2,17 +2,19 @@
 // of the one Tailwind build of the repository (#2156). A chat gives the card its width: the viewports "Card in a
 // chat" of the toolbar have a card of 320, 480 and 720 px.
 
+import { CONTRACT } from "aula-engine/contract";
+
 import type { Card } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { type CardActions, CARD_CLASS, cardView } from "../../../aula-cloud-client/src/card-view.ts";
 import { playerFile } from "../happy-path/data.ts";
-import { SENTENCES } from "../happy-path/sentences.ts";
+import { NARRATOR, SENTENCES } from "../happy-path/sentences.ts";
 import { VIDEO } from "../happy-path/team.ts";
 import { PLAYING, pressedAt } from "../happy-path/video-page.tsx";
 
 /** The style variables that a chat gives the card (`applyContext` of card.ts), from the page tokens:
  * the card then follows the mode of the toolbar. */
 const HOST_STYLE =
-  "[--color-background-primary:var(--aula-page-bg)] [--color-border-primary:var(--aula-page-line)] [--color-text-link:var(--aula-accent)] [--color-text-primary:var(--aula-page-fg)] [--color-text-secondary:var(--aula-page-fg-2)]";
+  "[--color-background-primary:var(--aula-page-bg)] [--color-border-primary:var(--aula-page-line)] [--color-text-danger:#c62828] in-data-[mode=dark]:[--color-text-danger:#ff8a80] [--color-text-link:var(--aula-accent)] [--color-text-primary:var(--aula-page-fg)] [--color-text-secondary:var(--aula-page-fg-2)]";
 
 /** What plays in the card: the picture of the video. The frame of a card has no origin, so its page has the bytes of
  * the picture. */
@@ -29,8 +31,9 @@ async function picturePage(): Promise<string> {
 }
 
 /** What the chat does with the message of a comment. */
-const CHAT: Record<"refuses" | "waits", CardActions["say"]> = {
+const CHAT: Record<"refuses" | "takes" | "waits", CardActions["say"]> = {
   refuses: async () => false,
+  takes: async () => true,
   waits: () => new Promise(() => undefined),
 };
 
@@ -50,7 +53,10 @@ export function CardFrame({
     if (element == null) return;
     const actions: CardActions = {
       open: () => undefined,
-      listen: (_, heard) => heard(pressedAt(second ?? PLAYING)),
+      listen: (_, heard) => {
+        heard({ contract: CONTRACT, type: "aula-narrator", narrator: NARRATOR });
+        heard(pressedAt(second ?? PLAYING));
+      },
       say: CHAT[chat ?? "refuses"],
       tell: () => undefined,
       play: async () => ({ frame: await picturePage(), sentences: SENTENCES }),
