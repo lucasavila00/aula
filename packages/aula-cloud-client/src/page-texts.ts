@@ -2,6 +2,7 @@
 
 import { cloudApp } from "./app.ts";
 import { clockOf } from "./clock.ts";
+import type { Calendar } from "./calendar.ts";
 import type { ChapterChange, Platform, VideoChange } from "./generated/contract.ts";
 
 /** What the code URL reads of a place in the code browser. */
@@ -43,12 +44,18 @@ export const countLine = (playlists: number | null | undefined, videos: number):
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** The day of a time (ISO 8601, UTC) as `18 Dec`. */
+/** The day of a time (ISO 8601) as `18 Dec`. */
 export const day = (time: string): string =>
   `${String(Number(time.slice(8, 10)))} ${MONTHS[Number(time.slice(5, 7)) - 1] ?? ""}`;
 
-/** The hour of a time (ISO 8601, UTC) as `14:05`. */
+/** The hour of a time (ISO 8601) as `14:05`. */
 export const hour = (time: string): string => time.slice(11, 16);
+
+/** The day `date` (`2026-12-18`) as a person says it now: "Today", "Yesterday" or "18 Dec". */
+export function dayName(date: string, { today, yesterday }: ReturnType<Calendar["days"]>): string {
+  if (date === today) return "Today";
+  return date === yesterday ? "Yesterday" : day(date);
+}
 
 /** A time (ISO 8601, UTC) as `18 Dec, 14:05`. */
 export const dayTime = (time: string): string => `${day(time)}, ${hour(time)}`;

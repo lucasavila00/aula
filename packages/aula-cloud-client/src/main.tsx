@@ -9,6 +9,7 @@ import { inertia, resolve } from "aula-inertia/react";
 
 import { cloudApp } from "./app.ts";
 import { appearance } from "./appearance.ts";
+import { calendar } from "./calendar.ts";
 import type { CloudAppCapability } from "./capabilities.ts";
 import { missingChunks } from "./missing-chunks.ts";
 import { versionCheck } from "./new-version.ts";
@@ -25,6 +26,7 @@ const capabilities = Capabilities.create<CloudAppCapability>({
   http: (input, init) => fetch(input, init),
   clipboard: { writeText: (text) => navigator.clipboard.writeText(text) },
   appearance: appearance(window),
+  calendar: calendar(window, () => window.Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone),
 });
 
 // The one handler of the page (AGENTS.md, "Errors"): an error that no code handled, in a page

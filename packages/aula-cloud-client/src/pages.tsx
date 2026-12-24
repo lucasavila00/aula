@@ -68,7 +68,7 @@ import type {
   VideosProps,
 } from "./generated/contract.ts";
 import { clockOf } from "./clock.ts";
-import { actorOf, codeUrl, day, dayTime, hour, plural, shortTime, videoChangesLine } from "./page-texts.ts";
+import { actorOf, codeUrl, dayName, dayTime, hour, plural, shortTime, videoChangesLine } from "./page-texts.ts";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
 import {
@@ -1635,15 +1635,18 @@ function BuildsTable({
 function ActivityItem({
   capabilities,
   row,
+  local,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly row: ActivityRow;
+  /** The time of the row in the zone of the person. */
+  readonly local: string;
 }) {
   const box = "block px-4 py-3 wrap-anywhere";
   const content = (
     <>
       <time className="mr-2 text-kumo-subtle tabular-nums" dateTime={row.time} title={shortTime(row.time)}>
-        {hour(row.time)}
+        {hour(local)}
       </time>{" "}
       <strong className="font-semibold text-kumo-strong">{actorOf(row)}</strong> {row.text}
       {row.times > 1 && (
@@ -1678,8 +1681,10 @@ export function Activity({
   bar,
   activity,
 }: ActivityProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const { items } = activity;
-  const dates = [...new Set(items.map(({ time }) => time.slice(0, 10)))];
+  const items = activity.items.map((row) => ({ row, local: capabilities.calendar.local(row.time) }));
+  const dates = [...new Set(items.map(({ local }) => local.slice(0, 10)))];
+  // Each new page of the list reads the day of now again.
+  const lists = dates.map((date) => ({ date, name: dayName(date, capabilities.calendar.days()) }));
   return (
     <Shell capabilities={capabilities} bar={bar}>
       <PageHeader title="Activity" />
@@ -1687,19 +1692,16 @@ export function Activity({
       {items.length === 0 ? (
         <Empty title="No activity yet" description="Each action in a project shows here." />
       ) : (
-        dates.map((date) => (
+        lists.map(({ date, name }) => (
           <section key={date} className="flex flex-col gap-2">
             <Text variant="heading" as="h2">
-              {day(date)}
+              {name}
             </Text>
-            <ul
-              aria-label={`Activity of ${day(date)}`}
-              className={`flex flex-col overflow-hidden rounded-lg ${SURFACE}`}
-            >
+            <ul aria-label={`Activity, ${name}`} className={`flex flex-col overflow-hidden rounded-lg ${SURFACE}`}>
               {items
-                .filter(({ time }) => time.startsWith(date))
-                .map((row, at) => (
-                  <ActivityItem key={at} capabilities={capabilities} row={row} />
+                .filter(({ local }) => local.startsWith(date))
+                .map(({ row, local }, at) => (
+                  <ActivityItem key={at} capabilities={capabilities} row={row} local={local} />
                 ))}
             </ul>
           </section>

@@ -3332,7 +3332,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("tab", { name: "Activity", exact: true }).click();
     await page.waitForURL(`${APP}/activity`);
     // One list for each day.
-    const rows = page.getByRole("list", { name: /^Activity of \d+ [A-Z][a-z]{2}$/ }).getByRole("listitem");
+    const rows = page.getByRole("list", { name: /^Activity, / }).getByRole("listitem");
     await expect(rows).toHaveCount(10);
     await expect(rows.first()).toContainText("alice@example.com archived the project onboarding");
     // An archived project has no page to go to.
