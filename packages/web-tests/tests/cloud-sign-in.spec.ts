@@ -66,8 +66,6 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
       expect(Object.fromEntries(file.headers)).toMatchObject({
         "content-type": "text/javascript; charset=utf-8",
         "cache-control": "public, max-age=31536000, immutable",
-        "cross-origin-opener-policy": "same-origin",
-        "cross-origin-embedder-policy": "require-corp",
         "cross-origin-resource-policy": "same-origin",
       });
       const etag = file.headers.get("etag") ?? "";

@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 import { expect, type FrameLocator, type Page } from "@playwright/test";
 import { importTex, getEngine, memoryStorage, type PinnedFile, type SiteList } from "aula-engine";
+import type { PageData } from "aula-engine/site";
 import { diskFiles } from "aula-engine/test";
 
 import { videoRun } from "../aula/src/run-engine.ts";
@@ -33,8 +34,10 @@ export async function hostPage(player: string, paths: HostPaths): Promise<{ list
   const data: unknown = JSON.parse(
     /<script id="aula-page" type="application\/json">(.*?)<\/script>/.exec(site)?.[1] ?? "{}",
   );
-  const weights: PinnedFile & { url: string } = Reflect.get(Object(data), "weights");
-  const voices: string[] = Reflect.get(Object(data), "voices");
+  const { weights, voices }: Pick<NonNullable<PageData["live"]>, "weights"> & { voices: string[] } = Reflect.get(
+    Object(data),
+    "live",
+  );
   const html = await playerPage(player, {
     title: "Finance",
     video: "two-columns",
@@ -42,10 +45,12 @@ export async function hostPage(player: string, paths: HostPaths): Promise<{ list
     head: "",
     data: {
       list: paths.list,
-      weightsUrl: `${paths.hosted}${weights.url.replace(/^aula-cdn\//, "")}`,
-      weights: { host: weights.host, name: weights.name, bytes: weights.bytes, sha256: weights.sha256 },
       language: "en",
-      voices,
+      live: {
+        weightsUrl: `${paths.hosted}${weights.url.replace(/^aula-cdn\//, "")}`,
+        weights: { host: weights.host, name: weights.name, bytes: weights.bytes, sha256: weights.sha256 },
+        voices,
+      },
       host: { tag: "static-host" },
     },
   });

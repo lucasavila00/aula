@@ -4,7 +4,7 @@
 //
 // It runs the task modules of the player (`TaskModules`): the speech of a sentence (sentence-task.ts of
 // aula-voice), the build (build-task.ts) and the frames
-// (render-task.ts). Each task gets the narrators of this worker: aula-voice and each Phonon voice,
+// (render-task.ts). The speech task has the narrators: aula-voice and each Phonon voice,
 // each loaded on its first sentence from the files that the page downloaded (`hostedFileName`). The worker of
 // the module `speech-threads` runs Phonon's thread build; the others its one-thread build. The page
 // compiles each build one time and posts the module (phonon-wasm.ts). The worker's `assets` are
@@ -19,19 +19,17 @@ import { Capabilities } from "@beff/diy";
 import { videoRun } from "@beff/aula";
 import { fault, importTex, memoryStorage, once, parseJson, type RunStorageCapability } from "aula-engine";
 import { PROVIDED_IMPORTS, type LoadFile, type VoiceLike, type RepositoryFiles } from "aula-project";
-import { type PhononCapability, voiceNarrator } from "aula-voice";
+import type { PhononCapability } from "aula-voice";
 
 import type { BuildStart, BuildTaskIo } from "../build/build-task.ts";
 import type { FilesAnswer, FilesQuestion, FromBuild, ToBuild } from "../build/protocol.ts";
 import { fetchPlayerFile, playerFile } from "../player-file.ts";
 import { portNarrator } from "../narrator/port.ts";
 import { workerCrash } from "./worker-crash.ts";
-import type { NarratorCapability } from "./pool-browser.ts";
 import type { TaskModules } from "./tasks.ts";
 import { PAINT_TIMES } from "../render/protocol.ts";
 import { hostedFileName, SITE_ROOT, wasmName } from "./voice-files.ts";
 import { serveWorker } from "./serve.ts";
-import { oneThreadRuntime, THREADS, threadRuntime } from "./phonon-runtime.ts";
 import { PHONON_WASM, sharedModule } from "./phonon-wasm.ts";
 
 /** The task modules, by name: each loads on its first task. */
@@ -150,11 +148,9 @@ const getBuildVoiceMemoized = (capabilities: Capabilities<RunStorageCapability>,
   once(capabilities, "build-voice", () => portNarrator(build.narrator, build.workers));
 
 /** The root bag of this worker: the page's files, the clock, the values of the run, MathJax, the
- * Phonon runtime, the narrator of each voice, which loads on its first sentence, and the build's
+ * Phonon runtime and the build's
  * capabilities over the ports of its `BuildStart` slot. */
-const capabilities: Capabilities<BuildTaskIo | NarratorCapability | PhononCapability> = Capabilities.create<
-  BuildTaskIo | NarratorCapability | PhononCapability
->({
+const capabilities: Capabilities<BuildTaskIo | PhononCapability> = Capabilities.create<BuildTaskIo | PhononCapability>({
   runStorage,
   assets: {
     wasm: async (url) => sharedModule(await shared(wasmName(url)), url.href),
@@ -207,16 +203,12 @@ const capabilities: Capabilities<BuildTaskIo | NarratorCapability | PhononCapabi
     });
     buildPorts.resolve(build);
   },
-  phonon: () =>
-    threads
-      ? threadRuntime(
-          compiled(PHONON_WASM.threads),
-          navigator.hardwareConcurrency,
-          THREADS,
-          () => import("phonon-tts/raw-threads"),
-        )
-      : oneThreadRuntime(compiled(PHONON_WASM.one)),
-  narrator: { of: (voice, language) => voiceNarrator(capabilities, voice, language) },
+  phonon: async () => {
+    const { oneThreadRuntime, threadBuild, THREADS, threadRuntime } = await import("./phonon-runtime.ts");
+    return threads
+      ? threadRuntime(compiled(PHONON_WASM.threads), navigator.hardwareConcurrency, THREADS, threadBuild)
+      : oneThreadRuntime(compiled(PHONON_WASM.one));
+  },
 });
 
 // The milliseconds of each paint of the render task, for a benchmark (`pnpm bench:fps`).

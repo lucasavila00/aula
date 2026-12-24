@@ -22,7 +22,6 @@ use sha2::Sha256;
 use url::form_urlencoded;
 
 use crate::answer::{Failure, found};
-use crate::media::{OPEN, put};
 use crate::server::Server;
 use crate::session::{cookie, id_of, now, parameter, random};
 use crate::sign_in::Renewed;
@@ -150,8 +149,6 @@ fn cookie_of(server: &Server, uri: &Uri, sign_in: i64, site: &str) -> Result<Res
     let path = uri.path();
     let url = if query.is_empty() { path.to_owned() } else { format!("{path}?{query}") };
     let mut answer = found(&url)?;
-    // The page of the app, which is isolated, has this answer in its frame.
-    put(&mut answer, [OPEN[1].clone()]);
     let claims = Claims { kind: Kind::MediaSession, site: site.to_owned(), sign_in, exp: None };
     let token = sign(server, &claims)?;
     // The frame is on another site than the page: such a cookie needs these attributes. It ends with the

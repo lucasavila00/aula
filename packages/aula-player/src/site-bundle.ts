@@ -11,9 +11,7 @@
 // repository. The page only downloads the files of the folder. So a bundle plays from any folder
 // that the list names. The article of a video reads the loaded video, as the player does (#1283): it
 // waits for the engine with the player. The page finds a hosted file in
-// the list (`hosted`), by its SHA-256. A page with host data (`aula-host.json` of a site of
-// `aula build`, src/host-data.ts) loads it from the `cdn` of the host data and its key; another page
-// from its URL in the list.
+// the list (`hosted`), by its SHA-256: a prebuilt site lists none.
 //
 // The list comes from a host, so it is not data this build wrote: it is validated here, at the
 // load boundary. A list that does not decode, or whose shape is not the shape this build reads,
@@ -27,7 +25,6 @@ import { Parsers } from "aula-engine/parsers";
 import { FileError } from "aula-ui/crash";
 
 import type { FilesLike } from "./capabilities.ts";
-import type { PageHost } from "./host-data.ts";
 
 const encode = (path: string): string => path.split("/").map(encodeURIComponent).join("/");
 
@@ -62,7 +59,7 @@ function siteOf(site: SiteList, only: string): SiteList {
 
 /** The files of the site at `siteRoot`. `download` gets the bytes at a URL from the site root (an
  * HTTP error throws); `list` is the URL of the site list from the site root (`PageData.list`);
- * `aula` is the version of aula of this page; `host` is the host data of the page (null: none);
+ * `aula` is the version of aula of this page;
  * `prebuilt` gives the data of a prebuilt page;
  * `only` is the one video of the page (null: each video of the list). A hosted file's URL in the list is from the site root, or absolute. Each file is downloaded at most
  * one time; `await using` closes the downloads. */
@@ -71,7 +68,6 @@ export function siteFiles(
   list: string,
   aula: string,
   siteRoot: URL,
-  host: Promise<PageHost | null | undefined>,
   prebuilt: FilesLike["prebuilt"],
   only: string | null | undefined,
 ): FilesLike & AsyncDisposable {
@@ -79,13 +75,7 @@ export function siteFiles(
   const getSite = lazies.async(async () => {
     const site = decode(new URL(list, siteRoot).href, await download(list));
     const json = only == null ? site : siteOf(site, only);
-    const data = await host;
-    const hosted = new Map(
-      json.hosted.map((file) => [
-        file.sha256,
-        data == null ? new URL(file.url, siteRoot).href : new URL(file.key, data.cdn).href,
-      ]),
-    );
+    const hosted = new Map(json.hosted.map((file) => [file.sha256, new URL(file.url, siteRoot).href]));
     const bundles = new Map<string, ListedBundle>(
       json.series.flatMap((series) => series.videos.map((video) => [video.id, video] as const)),
     );

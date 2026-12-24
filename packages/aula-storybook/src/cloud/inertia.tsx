@@ -8,7 +8,7 @@ import type { ComponentType } from "react";
 
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import { calendar } from "../../../aula-cloud-client/src/calendar.ts";
-import type { CloudAppCapability, CloudShellCapability } from "../../../aula-cloud-client/src/capabilities.ts";
+import type { CloudAppCapability } from "../../../aula-cloud-client/src/capabilities.ts";
 import { storyHttp } from "./fixtures.ts";
 
 /** The time zone of the team of the stories, and "now": 22 December, 14:00 there. The pictures are the same on each
@@ -32,7 +32,7 @@ export const storyCapabilities = Capabilities.create<CloudAppCapability>({
 
 /** A page with the props `props`. The bag of the props (the args of a story have it) stays out of
  * the page data; the page gets `storyCapabilities`, with the repositories of `http`. */
-export function PageStory<P extends { readonly capabilities?: Capabilities<CloudShellCapability> | null | undefined }>({
+export function PageStory<P extends { readonly capabilities?: unknown | null | undefined }>({
   component: Component,
   name,
   props,

@@ -21,6 +21,9 @@ export interface ThreadBuild extends PhononRuntime {
   start_cpu_pool(workers: number): number;
 }
 
+/** The module of the thread build. */
+export const threadBuild = (): Promise<ThreadBuild> => import("phonon-tts/raw-threads");
+
 // An error of a step goes up as `<step> failed: <message>`, with the error as its `cause` (#990):
 // `wasm load`, `thread pool start` and `cpu pool start`.
 
@@ -36,7 +39,7 @@ export async function oneThreadRuntime(module: CompiledBuild): Promise<PhononRun
   });
 }
 
-/** The thread build (`build`: the module `phonon-tts/raw-threads`) from its compiled `module`,
+/** The thread build (`build`: `threadBuild`) from its compiled `module`,
  * with `threads` threads in all (at most the cores of the device). */
 export async function threadRuntime(
   module: CompiledBuild,

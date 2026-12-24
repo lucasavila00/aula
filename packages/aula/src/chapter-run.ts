@@ -487,7 +487,7 @@ export interface RenderOptions extends ReadOptions {
   /** Record every look and every key, and no description of an animation (default `false`).
    * Only the tests that compare the frames against this recording turn it on. */
   oracle?: boolean | undefined | null;
-  /** Only draw (default `false`): no rule of the theme runs, and no word gets a reading, so it needs no G2P. The
+  /** Only draw (default `false`): no rule of the theme runs, nothing measures the scene, and no word gets a reading, so it needs no G2P. The
    * player draws so: its narration has the words to speak. */
   drawOnly?: boolean | undefined | null;
 }
@@ -534,6 +534,7 @@ export function renderChapter(
     narration: options.narration,
     notice,
     lint: options.lint ?? false,
+    weigh: !drawOnly && options.lint !== true,
     prune: options.prune ?? true,
     oracle: options.oracle ?? false,
     count: project.chapters.length + 1,

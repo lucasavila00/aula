@@ -6,7 +6,7 @@
 // The commands take the project that the CLI entry loaded, call the project operations of
 // aula-video and print their results. `check` first runs the order pass (no clock), then
 // times the moves on the predicted clock (#1362, #1384: the duration predictor of aula-voice
-// alone, with no sound) with `lint: true`, so it prints the same kind of timing warnings as
+// alone, with no sound), so it prints the same kind of timing warnings as
 // `aula timeline`. `timeline` and `preview` time the cues on the same predicted clock, and
 // `preview` draws on it; `export` draws on the narration. Work files (the scene files) go to a
 // temporary folder that the command removes. A result goes to the path that the command takes.

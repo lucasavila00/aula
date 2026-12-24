@@ -14,7 +14,6 @@ The metadata of a build has the contract number (`CONTRACT`), and a host accepts
 | The player       | The web app in `aula-npm/` of a built site. It plays the videos.                                             |                                               |
 | `<hash>`         | The name of the speech of one sentence: 64 lowercase hexadecimal characters. The times of a video give it to the player. | `0a7f…`                                       |
 | `<site>`         | The URL of the root of a site. It ends with `/`.                                                             | `https://media.example.com/s/k3j…/`           |
-| `<key>`          | The key of a [CDN file](cdn.md).                                                                             | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<id>`           | The id of a video.                                                                                           | `first-week`                                  |
 | The web app      | The pages of aula-cloud. The page of a video shows the full player in a frame.                               |                                               |
 | The card         | The view of aula-cloud in a chat. It shows the lite player in a sandboxed frame.                             |                                               |
@@ -183,11 +182,10 @@ The first folder of a path in `dist/` tells what the file is.
 
 | Path             | What it is                                                                                                             |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `aula-npm/`      | The player of this aula version. The host does not use these files: it gets [the player](#the-player-on-npm) from npm. |
-| `aula-cdn/<key>` | A copy of a CDN file. The host command above omits these files.                                                        |
+| `aula-npm/`      | The player of this aula version. It has no file that makes speech in the browser. The host does not use these files: it gets [the player](#the-player-on-npm) from npm. |
 | Every other path | Site content.                                                                                                          |
 
-aula-cloud refuses a site that is larger than 500 MB, without `aula-npm/` and `aula-cdn/`.
+aula-cloud refuses a site that is larger than 500 MB, without `aula-npm/`.
 
 With `--json-metadata`, the only pages of the site are those of the videos: `<id>/`, `<id>/article/` and `<id>/slides/`. The site has no page at its root and no page of a series. The player shows one video, and has no link to another page: the host shows the lists.
 
@@ -200,6 +198,8 @@ The version of aula fixes its player. The host gets the player from the npm pack
 The `package.json` of the package has the field `aulaPlayer`. `https://registry.npmjs.org/@beff/aula-cli/<version>` gives this `package.json`, and the URL of the archive in `dist.tarball`.
 
 The field is an [`AulaPlayer`](../../crates/aula-contract/src/lib.rs), serde JSON.
+
+The package has no file that makes speech in the browser: each page of a host is [prebuilt](#play).
 
 A build fails when the package, with no compression, is larger than 200 MB.
 
@@ -235,10 +235,9 @@ The rule is also for [what the player needs of its page](#what-the-player-needs-
 
 | URL                                                       | What it gives                                                                                                    |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `<site><path>`                                            | Each file of `dist/` but `aula-cdn/`, at its path. A path that is empty or ends with `/` gives its `index.html`. |
+| `<site><path>`                                            | Each file of `dist/`, at its path. A path that is empty or ends with `/` gives its `index.html`. |
 | `<site>aula-host.json`                                    | The host data (`HostData`).                                                                                      |
 | The `prebuilt.speechFolder` of the host data, then `<hash>` | The speech of one sentence, or [the times](#the-times-of-a-video) of one video by one voice. |
-| The `cdn` of the host data, then `<key>`                  | One CDN file.                                                                                                    |
 
 The host can add a start to the URL of the page of a video:
 
@@ -258,12 +257,12 @@ The web app of aula-cloud makes this start from the `?at=` of a [video link](pub
 
 | Player | What it needs | Value |
 | --- | --- | --- |
-| Full | The headers of each page of the site and of each file of the player. Without them, the player shows an error in place of the video. | `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`, and a `Cross-Origin-Resource-Policy`: `cross-origin` for a page, because the web app shows it in a frame |
-| Full | The headers of the page of the web app around it | The same `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` |
-| Full | The `allow` of its frame | `cross-origin-isolated`, `autoplay`, `fullscreen` and `screen-wake-lock`, each with `*` |
+| Full | The `allow` of its frame | `autoplay`, `fullscreen` and `screen-wake-lock`, each with `*` |
 | Lite | Its page, from [the package](#the-player-on-npm) | The card makes each `src` and `href` absolute, from the URL of the page. It puts [`aula-lite`](#the-lite-start-data-the-aula-lite-element) first in the head. |
 | Lite | Its frame | `sandbox="allow-scripts"`, on a `blob:` document |
-| Lite | The files of the site, of the player and of the CDN, and the speech | `Access-Control-Allow-Origin: *`: the origin of the frame is opaque |
+| Lite | The files of the site and of the player, and the sound | `Access-Control-Allow-Origin: *`: the origin of the frame is opaque |
+
+The page needs no special header: a prebuilt player needs no cross-origin isolation. A dynamic player needs it, and [a site of `aula build`](../../packages/aula-method/reference/site.md#cross-origin-isolation) gets it with a service worker.
 
 ### The host data: `aula-host.json`
 
@@ -300,7 +299,7 @@ A message of a player is a [`PlayerMessage`](../../crates/aula-contract/src/lib.
 | Lite player | An opaque origin | The card        | `*`. The chat gives the card its origin, and the player cannot know it. The message has no secret. |
 | The web app | The app origin   | The full player | The origin of the URL of the frame, never `*`.                                                     |
 
-A message has the sentence and no time: the time of a sentence depends on the narrator and the pauses of the viewer. The page has the start of each sentence with each prebuilt voice, and shows the one of the last `aula-narrator`. With `null`, it shows the chapter and no time ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
+A message has the sentence and no time: the time of a sentence depends on the narrator of the viewer. The page has the start of each sentence with each prebuilt voice, and shows the one of the last `aula-narrator`. For a voice that has no times, it shows the chapter and no time ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
 
 No sender waits for an answer. For a missing file, the player shows its error by itself.
 

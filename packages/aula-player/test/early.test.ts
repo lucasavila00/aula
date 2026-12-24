@@ -89,25 +89,22 @@ const weightsAt = (url: string) => ({
   sha256: "ensha",
 });
 
-const BASE = {
+/** The page's data with the weight file at `url`. */
+const dataAt = (url: string) => ({
   list: "site-ab.json",
-  weights: weightsAt("https://en.example/voice/ensha/aula-voice.avw"),
   language: "en",
-  voices: ["aula/george"],
-};
+  live: { weights: weightsAt(url), voices: ["aula/george"] },
+});
+
+const BASE = dataAt("https://en.example/voice/ensha/aula-voice.avw");
 
 test("a relative weights URL resolves against the page's base", async () => {
-  const url = await fetchedUrl(SCRIPT, { ...BASE, weights: weightsAt("aula-assets/ensha/aula-voice.avw") });
+  const url = await fetchedUrl(SCRIPT, dataAt("aula-assets/ensha/aula-voice.avw"));
   expect(url).toBe("https://site.example/any/page/aula-assets/ensha/aula-voice.avw");
 });
 
 test("a relative weights URL keeps the root when a move to a video changes the base of the root page", async () => {
-  const { aulaVoice, fetched, setBaseURI } = run(
-    SCRIPT,
-    { ...BASE, weights: weightsAt("aula-assets/ensha/aula-voice.avw") },
-    [],
-    null,
-  );
+  const { aulaVoice, fetched, setBaseURI } = run(SCRIPT, dataAt("aula-assets/ensha/aula-voice.avw"), [], null);
   // The root page has no `<base>`: a move to a video's URL changes its base.
   setBaseURI("https://site.example/any/page/short-formula/");
   await aulaVoice();
@@ -122,7 +119,7 @@ test("a page with no weights URL rejects the request and fetches nothing", async
 
 test("a Cache Storage that fails to open rejects the request and fetches nothing", async () => {
   const caches = { open: () => Promise.reject(new Error("cache broken")) };
-  const { aulaVoice, fetched } = run(SCRIPT, { ...BASE, language: "en" }, [], caches);
+  const { aulaVoice, fetched } = run(SCRIPT, BASE, [], caches);
   await expect(aulaVoice()).rejects.toThrow("cache broken");
   expect(fetched).toEqual([]);
 });
@@ -131,14 +128,14 @@ test("a Cache Storage that fails to read rejects the request and fetches nothing
   const caches = {
     open: () => Promise.resolve({ match: () => Promise.reject(new Error("read broken")) }),
   };
-  const { aulaVoice, fetched } = run(SCRIPT, { ...BASE, language: "en" }, [], caches);
+  const { aulaVoice, fetched } = run(SCRIPT, BASE, [], caches);
   await expect(aulaVoice()).rejects.toThrow("read broken");
   expect(fetched).toEqual([]);
 });
 
 test("a Cache Storage with no copy fetches once", async () => {
   const caches = { open: () => Promise.resolve({ match: () => Promise.resolve(undefined) }) };
-  const { aulaVoice, fetched } = run(SCRIPT, { ...BASE, language: "en" }, [], caches);
+  const { aulaVoice, fetched } = run(SCRIPT, BASE, [], caches);
   await aulaVoice();
   expect(fetched).toEqual(["https://en.example/voice/ensha/aula-voice.avw"]);
 });
@@ -146,7 +143,7 @@ test("a Cache Storage with no copy fetches once", async () => {
 test("a Cache Storage with a copy gives it and fetches nothing", async () => {
   const kept = { kept: true };
   const caches = { open: () => Promise.resolve({ match: () => Promise.resolve(kept) }) };
-  const { aulaVoice, fetched } = run(SCRIPT, { ...BASE, language: "en" }, [], caches);
+  const { aulaVoice, fetched } = run(SCRIPT, BASE, [], caches);
   expect(await aulaVoice()).toBe(kept);
   expect(fetched).toEqual([]);
 });

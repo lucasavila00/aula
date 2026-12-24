@@ -1,5 +1,5 @@
 // The request for aula-voice's weight file. The build writes this classic script into the
-// `<head>` of `index.html` (vite.ts). The script is the one place that starts the 34 MB download
+// `<head>` of `index.html` (vite.ts), and `player_page` of aula-site removes it from a prebuilt page. The script is the one place that starts the 34 MB download
 // (`startVoiceRequest`, src/narrator/voice-request.ts, a lazy of the page's `Lazy.scope`). On a
 // page that plays a video (`VIDEO_PAGE_MARK`, which `aula build` writes), it starts at the first
 // byte of the HTML: in parallel with the 3 MB entry script and the engine, not after them.
@@ -7,7 +7,7 @@
 // (the landing page, the page of a series) does not download it. The app calls
 // `window.aulaVoice()` when it opens a video (src/services.ts): that starts the same request on
 // any page, and gives the request that is already in progress on a video page. The app gives the
-// bytes to the narrator worker, so the file is downloaded once. The page's data (`PageData.weights`,
+// bytes to the narrator worker, so the file is downloaded once. The page's data (`PageData.live`,
 // src/page-data.ts) has the URL, which holds the SHA-256 of the file, so a new model gets a new URL
 // and an old file cannot ride along with a new app (#623). The page keeps the file in Cache
 // Storage by its URL (src/asset-cache.ts, #961): the script takes the kept copy when there is one.
