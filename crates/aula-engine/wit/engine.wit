@@ -2433,8 +2433,12 @@ interface site {
   /// the site list) and the script of the template that compares it with the server. An error (`site-page`) when the template is not one of this version.
   player-page: func(template: string, options: player-page-options) -> result<string, diagnostic>;
   /// What the player reads of the manifest of a video bundle, with each path from the folder of the
-  /// bundle: its entry file, and the file of each path that a scene imports.
-  record bundle-read { entry: string, media: list<tuple<string, string>> }
+  /// bundle: the parts that draw a formula, its entry file, and the file of each path that a scene
+  /// imports.
+  record bundle-read { formulas: formulas, entry: string, media: list<tuple<string, string>> }
+  /// The parts of a video that draw a formula: its chapters (with the title card), and its thumbnail. The
+  /// player loads MathJax only for these.
+  record formulas { chapters: bool, thumbnail: bool }
   /// The manifest `manifest` (the text of an `aula-bundle-<hash>.json`) of the bundle of the video `id`,
   /// as a player of the version `aula` reads it. An error (`bundle-version`) when it is not a
   /// manifest, or when another version of aula made it.

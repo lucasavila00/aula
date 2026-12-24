@@ -19,6 +19,22 @@ test("one click plays a video to its end with the real narrator", async ({ page 
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
+test("a video with no formula plays with no MathJax", async ({ page }) => {
+  await fakeNarrator(page, fastNarrators, 20);
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    requests.push(new URL(request.url()).pathname);
+  });
+  // No video of its series has a formula, in a chapter or in a thumbnail.
+  await page.goto("/counter/");
+  await press(page.locator("main button.play"));
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
+  await twiceSpeed(page);
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "ended", { timeout: 120_000 });
+  await expect(page.getByRole("alert")).toBeHidden();
+  expect(requests.filter((p) => /tex-mathjax/i.test(p))).toEqual([]);
+});
+
 test("a video with m.MathTex loads MathJax and plays to its end", async ({ page }) => {
   await fakeNarrator(page, fastNarrators, 20);
   const requests: string[] = [];

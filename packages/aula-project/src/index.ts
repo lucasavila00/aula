@@ -31,7 +31,7 @@ export { readyEnd, readyParts } from "./ready.ts";
 export type { ReadyChapter, Span } from "./ready.ts";
 export { NOT_LISTED_CODE, localVideos, videoBuild } from "./videos.ts";
 export type { ListedRepository } from "./videos.ts";
-export { fileReader, openBundle, wordsReady } from "./built-repository.ts";
+export { fileReader, openBundle } from "./built-repository.ts";
 export type {
   ListedBundle,
   ModulesCapability,

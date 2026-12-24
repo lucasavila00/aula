@@ -22,6 +22,7 @@ import {
   type TexCapability,
   type AssetsCapability,
   getEngineMemoized,
+  getTexMemoized,
   type RunStorageCapability,
 } from "aula-engine";
 import {
@@ -37,7 +38,6 @@ import {
   thumbnailModule,
   thumbnailScene,
   type VoiceCapability,
-  wordsReady,
   type RepositoryCapability,
   bundledRepositoryHost,
 } from "aula-project";
@@ -93,15 +93,14 @@ export function buildHost(
   sendSlides: (message: SlideChapterBytes, transfer: Transferable[]) => void,
   voices: VoiceChoice,
 ): (message: Exclude<ToBuild, { kind: "files" }>) => void {
-  // The engine, then MathJax, load at once: a thumbnail waits for them, and for nothing else.
-  void wordsReady(capabilities);
+  // The engine loads at once: a thumbnail waits for it.
+  void getEngineMemoized(capabilities);
   /** The player's setting of the voice now, for the thumbnails: a `voices` message changes it. */
   let choice = voices;
   /** The loaded video `name` of the last load (or a load, before the first), or null when it does
    * not load. */
   const loadedProject = async (name: string, what: string): Promise<LocalVideo | null | undefined> => {
     const loaded = await built.projects();
-    await wordsReady(capabilities);
     const found = loaded.project(name);
     if (found == null) throw new Error(`the ${what} of the video ${name}, which the repository does not have`);
     const project = await found;
@@ -132,9 +131,8 @@ export function buildHost(
   type ThumbnailDraw = () => Promise<Thumbnailed>;
   /** Loads the video of the entry file of the bundle of `name` and its thumbnail module (ADR 16),
    * without drawing: the scene of one frame, or the message of its first error, once drawn. It
-   * waits for the engine and MathJax only: it loads no chapter. */
+   * waits for the engine, and for MathJax when the thumbnail has a formula: it loads no chapter. */
   const prepareThumbnail = async (name: string): Promise<ThumbnailDraw> => {
-    await wordsReady(capabilities);
     const site = await capabilities.repository.videos();
     const failed = (problems: readonly Diagnostic[]): Thumbnailed => ({
       scene: null,
@@ -147,6 +145,7 @@ export function buildHost(
     if (site == null) return error([]);
     const bundle = await openBundle(capabilities, site, name);
     if (bundle._tag === "Left") return error(bundle.left);
+    if (bundle.right.formulas.thumbnail) await getTexMemoized(capabilities);
     const { media, read } = fileReader(bundle.right);
     const host = bundledRepositoryHost(await plainFrames(capabilities), media);
     const entry = await entryVideos(capabilities, bundle.right, host, capabilities.modules);

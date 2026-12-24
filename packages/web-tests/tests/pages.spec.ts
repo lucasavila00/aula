@@ -353,10 +353,8 @@ const expectListed = async () => {
 test("the page lists the fixture videos; one click narrates a video and plays it without loading esbuild", async () => {
   await test.step("the page lists the fixture videos in the order of videos in fixtures/pages/index.ts, with numbers and their counts of chapters", async () => {
     await expectListed();
-    // Cold visit: the list needs no esbuild. (The page builds the first video when the engine
-    // loads, and its chapters may load MathJax then: the test of the sidebar before the engine
-    // checks that the list needs no MathJax (#626), with the engine held.)
-    expect(siteRequests.filter((p) => /esbuild/i.test(p))).toEqual([]);
+    // Cold visit: the list needs no esbuild, and no MathJax: no fixture of this site has a formula.
+    expect(siteRequests.filter((p) => /esbuild|mathjax/i.test(p))).toEqual([]);
   });
   await expect(videos().filter({ hasText: VIDEO.title })).toHaveCount(1);
   await videos().filter({ hasText: VIDEO.title }).click();
@@ -1098,8 +1096,7 @@ test("one held load: the splash paints before any script, the voice downloads fr
   await expect(other.locator(".video-title")).toHaveText("A Long Music Video");
   const before = await other.evaluate(() => window.workerUrls ?? []);
   expect(before).toEqual(["aula-pool", "aula-pool"]);
-  // While the engine WASM is held, chapter code has not run: no MathJax yet (#626). After the
-  // engine loads, the first video is chosen paused and its build may await MathJax.
+  // No fixture of this site has a formula: no MathJax.
   expect(requests.filter((p) => /tex-mathjax|mathjax/i.test(p))).toEqual([]);
   // The page starts the workers of its pool from the script of this build.
   expect(new URL((await started).url()).pathname).toBe(`/${playerChunk("pool-worker")}`);

@@ -5,8 +5,8 @@ use crate::Component;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{
-    BundleRead, BundledContent, BundledFile, DownloadFailure, Guest, HostedFile, NamedFile,
-    PinnedFile, PlayerPageData, PlayerPageOptions, SiteHost,
+    BundleRead, BundledContent, BundledFile, DownloadFailure, Formulas, Guest, HostedFile,
+    NamedFile, PinnedFile, PlayerPageData, PlayerPageOptions, SiteHost,
 };
 use aula_site::catalog;
 
@@ -64,7 +64,12 @@ impl Guest for Component {
     fn read_bundle(id: String, manifest: String, aula: String) -> Result<BundleRead, Diagnostic> {
         let read = aula_site::read_bundle(&id, &manifest, &aula)
             .map_err(|error| crate::convert::diagnostic(&error))?;
-        Ok(BundleRead { entry: read.entry, media: read.media })
+        let aula_site::Formulas { chapters, thumbnail } = read.formulas;
+        Ok(BundleRead {
+            formulas: Formulas { chapters, thumbnail },
+            entry: read.entry,
+            media: read.media,
+        })
     }
 
     fn hosted_files(files: Vec<PinnedFile>, cloud: Option<String>) -> Vec<HostedFile> {

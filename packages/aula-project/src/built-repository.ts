@@ -16,12 +16,14 @@ import {
   engineCall,
   fault,
   getEngineMemoized,
+  getTexMemoized,
   Lazy,
   type MediaSource,
   type RunStorageCapability,
   type TexCapability,
 } from "aula-engine";
 import type { Pauses } from "./video-types.ts";
+import type { Formulas } from "aula-engine/site";
 import { plainFrames } from "aula-video";
 
 import type { ListedRepository } from "./videos.ts";
@@ -55,15 +57,22 @@ export interface RepositoryFiles {
   file(video: string, path: string): Promise<Uint8Array>;
 }
 
-/** The bundle of the video `id` of `site`, as the engine reads its manifest: the path of its entry
- * file from the site root, and the bytes of a file that a scene imports, by its path from the
+/** The bundle of a video as `openBundle` reads it. */
+export interface OpenedBundle {
+  formulas: Formulas;
+  entry: string;
+  bytes: (path: string) => Promise<Uint8Array | null | undefined>;
+}
+
+/** The bundle of the video `id` of `site`, as the engine reads its manifest: the parts that draw a
+ * formula, the path of its entry file from the site root, and the bytes of a file that a scene imports, by its path from the
  * repository (a clip of an `embed`, a picture of `m.Image`, a font file), null when the bundle has
  * no such file. A Left is the error of a manifest that this player does not read. */
 export async function openBundle(
   capabilities: Capabilities<AssetsCapability | RunStorageCapability | RepositoryCapability>,
   site: SiteBundles,
   id: string,
-): Promise<Either<Diagnostic[], { entry: string; bytes: (path: string) => Promise<Uint8Array | null | undefined> }>> {
+): Promise<Either<Diagnostic[], OpenedBundle>> {
   const listed = site.videos.find((one) => one.id === id);
   if (listed == null) return { _tag: "Left", left: [] };
   const engine = await getEngineMemoized(capabilities);
@@ -74,6 +83,7 @@ export async function openBundle(
   return {
     _tag: "Right",
     right: {
+      formulas: read.right.formulas,
       entry: `${listed.bundle}${read.right.entry}`,
       bytes: async (path) => {
         const file = media.get(path);
@@ -120,16 +130,6 @@ export function fileReader(files: { bytes: (path: string) => Promise<Uint8Array 
   };
 }
 
-/** The engine and MathJax: what a read of the words of a chapter waits for. The G2P of the language loads
- * on the first text. MathJax loads after the engine: it does not take the bandwidth of the
- * engine's wasm. */
-export async function wordsReady(
-  capabilities: Capabilities<AssetsCapability | RunStorageCapability | TexCapability>,
-): Promise<void> {
-  await getEngineMemoized(capabilities);
-  await capabilities.tex(capabilities);
-}
-
 /** The listed projects of the page's files: the videos of the site list. A video
  * loads from its bundle when it is built, one time (a keyed lazy of `lazies`, ADR 17): the build
  * imports the entry file of the bundle, takes the video, loads its chapters and reads its clips
@@ -157,6 +157,8 @@ export async function listedRepository(
       capabilities.stage("project");
       return bundle;
     }
+    // Before the code of the video: a formula is sync, so it cannot wait for MathJax.
+    if (bundle.right.formulas.chapters) await getTexMemoized(capabilities);
     const { media, read } = fileReader(bundle.right);
     const host = bundledRepositoryHost(await plainFrames(capabilities), media);
     const loaded = await loadBuiltVideos(capabilities, bundle.right, host, capabilities.modules);
@@ -172,13 +174,9 @@ export async function listedRepository(
       _tag: "Right",
       right: {
         ...one,
-        readScript: async (pauses?: Pauses | null | undefined) => {
-          await wordsReady(capabilities);
-          return await read(() => one.script(pauses));
-        },
+        readScript: (pauses?: Pauses | null | undefined) => read(() => one.script(pauses)),
         readChapter: async (index: number): Promise<void> => {
           if (walked.has(index)) return;
-          await wordsReady(capabilities);
           await read(() => one.walk?.(index));
           walked.add(index);
         },

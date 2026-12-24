@@ -38,14 +38,16 @@ import {
   type Snapshot,
 } from "aula-engine/contract";
 import { Parsers as ContractParsers } from "aula-engine/parsers";
-import type { NarrationLanguage } from "@beff/aula";
+import { drewFormula, type NarrationLanguage } from "@beff/aula";
 import {
+  estimateNarration,
   fault,
   isAssetFile,
   parseJson,
   type Diagnostic,
   getEngineMemoized,
   Problems,
+  type ScriptCue,
   type SiteHost,
   wrongArgument,
   type AssetsCapability,
@@ -59,7 +61,7 @@ import {
   type RepositoryBundle,
   type LocalVideo,
 } from "aula-project";
-import type { SiteBuilt, SiteContent, SiteFiles, SiteSource, SiteSourceVideo } from "aula-engine/site";
+import type { Formulas, SiteBuilt, SiteContent, SiteFiles, SiteSource, SiteSourceVideo } from "aula-engine/site";
 import type { SiteCapability } from "aula-project/program";
 import type { NarratorCapability } from "aula-voice";
 
@@ -188,6 +190,24 @@ async function providedModules(
 /** A file of a site made of `content`. */
 const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new TextEncoder().encode(content));
 
+/** The parts of `project` that draw a formula, in the open aula run. The check of a plain build ran the moves of
+ * the chapters, but it drew no frames and no thumbnail, and a formula can be only in some frames
+ * (`alwaysRedraw`). So a video with no formula yet draws its chapters here, until one has a formula, and each
+ * video draws its thumbnail. The page shows the error of a thumbnail. */
+async function formulasOf(
+  capabilities: Capabilities<RunStorageCapability>,
+  project: LocalVideo,
+  cues: readonly ScriptCue[][],
+): Promise<Formulas> {
+  for (const [index, chapter] of cues.entries()) {
+    if (drewFormula(project.id, "chapters")) break;
+    project.render(index, estimateNarration(capabilities, chapter, project.language), project.narrator);
+  }
+  const module = await project.thumbnailModule();
+  if (module._tag === "Right") project.thumbnail(module.right);
+  return { chapters: drewFormula(project.id, "chapters"), thumbnail: drewFormula(project.id, "thumbnail") };
+}
+
 /** The files of the site of `folder` (ADR 04), as the site crate lists them: the page, a
  * page for each video, the site list (`site-<hash>.json`), the bundle of each video and, with the
  * hosted files in the site (`copyCdn`), their copies. */
@@ -214,6 +234,12 @@ async function siteFiles(
       description: series.description,
     })),
   };
+  const formulas = new Map<string, Formulas>();
+  for (const project of projects) {
+    const script = project.script();
+    if (script._tag === "Left") throw new Problems(script.left);
+    formulas.set(project.id, await formulasOf(capabilities, project, script.right.script));
+  }
   const videos: SiteSourceVideo[] = projects.map((project) => {
     return {
       id: project.id,
@@ -226,6 +252,7 @@ async function siteFiles(
       narrator: project.narrator,
       preNarrators: project.preNarrators,
       music: project.music === false ? null : [project.music.track, project.music.seed],
+      formulas: formulas.get(project.id) ?? fault(`no formulas of ${project.id}`),
       file: project.file,
     };
   });
