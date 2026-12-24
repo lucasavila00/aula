@@ -60,6 +60,8 @@ impl Install {
             issuer: "http://issuer.test".to_owned(),
             client_id: "aula".to_owned(),
             client_secret: "secret".to_owned(),
+            database: data.join("aula-cloud.sqlite"),
+            repositories: data.join("repositories"),
             data,
             builds,
             language: "en".to_owned(),
@@ -142,8 +144,8 @@ impl Install {
     /// Makes the folder of work a repository that pushes to the project at `address`.
     async fn clone_of(&self, address: &str) {
         self.git(&["init", "-q", "-b", "work"]);
-        let bare = format!("repositories/{}.git", self.id(address).await.key());
-        let bare = self.server.settings.data.join(bare);
+        let bare = format!("{}.git", self.id(address).await.key());
+        let bare = self.server.settings.repositories.join(bare);
         self.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
     }
 
@@ -1546,7 +1548,7 @@ async fn the_addresses_of_a_project() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_address_has_one_project() {
     let install = Install::new().await;
-    let folders = || fs::read_dir(install.server.settings.data.join("repositories")).unwrap();
+    let folders = || fs::read_dir(&install.server.settings.repositories).unwrap();
     let made = tokio::join!(
         install.create("finance"),
         install.create("finance"),

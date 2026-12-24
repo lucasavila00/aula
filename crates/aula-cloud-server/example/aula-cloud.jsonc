@@ -23,5 +23,9 @@
   // The two volumes. `data` has the database and the git repositories: back it up.
   // `builds` has the files and the programs that a build can make again: it needs no backup.
   "data": "/data",
+  // The file of the database and the folder of the git repositories, in `data`. To start with no data,
+  // write two new names and empty `builds`. The old data stays in `data`.
+  "databaseFileName": "aula-cloud-053.sqlite",
+  "repositoriesFolderName": "repositories-053",
   "builds": "/builds",
 }

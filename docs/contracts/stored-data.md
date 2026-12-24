@@ -21,10 +21,12 @@ An aula-cloud install stores its data in two volumes: `data` and `builds`. Befor
 
 ## The places
 
+`<databaseFileName>` and `<repositoriesFolderName>` are settings: two names in `data`, for example `aula-cloud-053.sqlite` and `repositories-053`. A reset is new names and an empty `builds`. The data of the old names then stays in `data`.
+
 | Volume | Path | What it keeps | Can it be emptied? |
 | --- | --- | --- | --- |
-| `data` | `aula-cloud.sqlite` | The database. | No. |
-| `data` | `repositories/<project>.git` | The git repository of each project, with the [refs and published commits](git.md). | No. |
+| `data` | `<databaseFileName>` | The database. | No. |
+| `data` | `<repositoriesFolderName>/<project>.git` | The git repository of each project, with the [refs and published commits](git.md). | No. |
 | `builds` | `files/<key>` | [The files](#the-files): the results of the builds, the sites, the players, the copies of CDN files, and the speech. | A new build makes them again. Until then, no video plays. |
 | `builds` | `programs/aula-<aula version>` | The aula program of each version that a repository pins. | Yes. A build gets it again. |
 | `builds` | `tmp/` | The files that are being written, and the work folder of each build. | When the server is stopped. |

@@ -20,6 +20,10 @@ An install is one Docker image, one settings file, one secret and two volumes, o
 | `data` | What nobody can make again: the database and the git repositories | One snapshot of the volume |
 | `builds` | What a build can make again: the stored files and the aula programs | None |
 
+### The built videos have no backup
+
+A build is cheap and fast: that is a goal of aula. The source of each video is in the git repository, in `data`, and a build makes the video again from it. So `builds` normally has no backup. When its files are lost, no video plays until a person clicks **Retry** on its build. This is on purpose: do not move the built videos to `data`, and do not ask for a backup of `builds`.
+
 ## A file never changes
 
 The first write of a key wins. A retry, a publish and an archive leave each stored file intact, so each link keeps its bytes.
@@ -52,7 +56,7 @@ One SQL file, `crates/aula-cloud-server/migrations/0001_tables.sql`, has all the
 | Before aula v1 | Edit the file in place. Do not add a second file. Each install then needs a [reset](27-cloud-reset-before-v1.md). |
 | From aula v1 | The file never changes. Each change is a new numbered file, and it goes only forward. An install upgrades from each 1.x release to each later 1.x release, and keeps all its data. |
 
-The server does not start on a database that another text of the file made, also when only a comment is different. Its error says to start with new, empty volumes.
+The server does not start on a database that another text of the file made, also when only a comment is different. Its error says to write new names in the settings `databaseFileName` and `repositoriesFolderName`, and to empty `builds`. The folder `data` stays the same, so a backup of it that is already set up continues to work.
 
 ## A build is a child process
 

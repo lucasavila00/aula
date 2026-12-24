@@ -113,9 +113,13 @@ The server reads the file one time, when it starts. Each setting is necessary.
 | `limits.tokensPerPersonPerHour` | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
 | `limits.toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour. |
 | `data` | The folder of the volume `data` in the container. Keep `/data`. |
+| `databaseFileName` | The name of the file of the database in `data`, for example `aula-cloud-053.sqlite`. |
+| `repositoriesFolderName` | The name of the folder of the git repositories in `data`, for example `repositories-053`. |
 | `builds` | The folder of the volume `builds` in the container. Keep `/builds`. |
 
 Each limit is a whole number of 1 or more.
+
+`databaseFileName` and `repositoriesFolderName` are each one name, with no `/`, and not `..`. The server makes the file and the folder when they do not exist. Change the two names together: they belong to [one set of data](#start-with-no-data).
 
 The secret is not in the file. The server reads it from the environment variable `OIDC_CLIENT_SECRET`, and does not start without it. After a change of the secret, each person signs in again, in the web app and in their MCP clients.
 
@@ -202,21 +206,44 @@ docker run --rm --volume aula-cloud-data:/data --volume "$PWD:/backup:ro" \
 
 No video plays until its commit is built again. Turn on **Code mode** in the profile menu, open **Builds**, open the newest build of each version or draft that you want to watch, and click **Retry**.
 
+## Start with no data
+
+Before aula v1, a new release can need a start with no data. Write two new names, and empty the volume `builds`: its files belong to the old database. The old data stays in `data`, next to the new data:
+
+```text
+/data/aula-cloud-052.sqlite   /data/repositories-052/
+/data/aula-cloud-053.sqlite   /data/repositories-053/
+```
+
+The folder `data` does not change, so its backup continues to work. It has the old data and the new data.
+
+| To do this | Do this |
+| --- | --- |
+| Start a new release with no data | Stop the old server. Write two new names, empty `builds`, and start the new release. |
+| Go back | Stop the new server. Write the two old names, empty `builds`, and start the old release. The projects are there. Then [retry the build](#when-the-volume-builds-is-lost) of each video that you want to watch. |
+| Get the videos of an old project | Clone its repository from the old folder, for example `/data/repositories-052/`, with git. It is a normal bare repository. |
+
+To empty `builds` when the server is stopped:
+
+```bash
+docker run --rm --volume aula-cloud-builds:/builds alpine sh -c "rm -rf /builds/*"
+```
+
 ## Restore an archived project
 
-An archived project is hidden, and its git repository and its files stay. To show it again, stop the server, remove the archive from its row of the database, and start the server. `<address>` is an address of the project:
+An archived project is hidden, and its git repository and its files stay. To show it again, stop the server, remove the archive from its row of the database, and start the server. `aula-cloud-053.sqlite` is the setting `databaseFileName`, and `<address>` is an address of the project:
 
 ```bash
 docker stop aula-cloud
 docker run --rm --volume aula-cloud-data:/data alpine sh -c \
-  "apk add --no-cache sqlite && sqlite3 /data/aula-cloud.sqlite \"UPDATE projects SET archived_by = NULL, archived_at = NULL WHERE id = (SELECT project FROM project_addresses WHERE address = '<address>')\""
+  "apk add --no-cache sqlite && sqlite3 /data/aula-cloud-053.sqlite \"UPDATE projects SET archived_by = NULL, archived_at = NULL WHERE id = (SELECT project FROM project_addresses WHERE address = '<address>')\""
 docker start aula-cloud
 ```
 
 ## Update to a new version
 
 1. Make a backup of the volume `data`.
-2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). Until aula v1, a release can ask for new, empty volumes.
+2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). Until aula v1, a release can need [a start with no data](#start-with-no-data).
 3. Compare your settings file with the [`aula-cloud.jsonc`](../../crates/aula-cloud-server/example/aula-cloud.jsonc) of the release. The server does not start with a setting that is missing or that it does not know.
 4. Stop and remove the container. Then start the new version, with the same volumes:
 
@@ -225,6 +252,6 @@ docker start aula-cloud
    docker rm aula-cloud
    ```
 
-To go back to the old version, put back the backup.
+To go back to the old version, put back the backup. If you started the new version with new names, [write the old names](#start-with-no-data) again: you need no backup.
 
 The app does not answer during the change. A build that runs gets the state `stopped`: retry it.
