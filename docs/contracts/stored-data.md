@@ -246,6 +246,8 @@ If you delete the rows of `sign_ins`, each person signs in again, in the web app
 
 [Serde JSON](README.md#the-rules) is the format of most records. aula-cloud writes each key one time. It never changes or deletes a key.
 
+From aula v1, the type of a JSON file gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-a-stored-json-file)). The rule is for `builds/<build id>.json`, `sites/<site id>.json` and `npm/<aula version>.json`, and for each type in them. Some of these types are also in the metadata of `aula build`: `Snapshot`, `BuildSite`, `BuildVideo` and `Finding`. The rule holds for them there too, also when the contract number changes.
+
 | Key | What it is | Format |
 | --- | --- | --- |
 | `builds/<build id>.json` | The end of a build, with the snapshot of a build that passed. The diffs read the snapshot. | [`BuildResult`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |

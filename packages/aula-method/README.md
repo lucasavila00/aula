@@ -18,4 +18,4 @@ A project writes a short skill that names the skill that it wraps (`aula-video`,
 
 ## Upgrading
 
-Read [CHANGELOG.md](CHANGELOG.md) in this package for each release: it lists the breaking changes and the steps to migrate.
+Read [CHANGELOG.md](CHANGELOG.md) in this package: it lists the changes of each release.

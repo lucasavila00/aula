@@ -19,4 +19,4 @@ The step that writes numbers and signs as words has more rules, in English, Port
 | `C++`, `--watch`, `TCP/IP` | "C plus plus", "dash dash watch", "TCP IP" |
 | `e.g.`, `Dr. Lee`, `No. 5`, `Part II` | "for example", "Doctor Lee", "number five", "Part two" |
 
-`n!` and fractions other than halves, thirds and quarters have no rule now.
+`n!` and fractions other than halves, thirds and quarters have no rule now: `aula check` gives the note `unread` for them.

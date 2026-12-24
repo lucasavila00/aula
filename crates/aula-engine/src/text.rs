@@ -622,7 +622,12 @@ pub(crate) fn unclear_words_from(
     let read = crate::lexicon::read(&words, front_end);
     let mut out = Vec::new();
     for i in (0..words.len()).filter(|i| open(*i)) {
-        let word = crate::lexicon::middle(words[i], front_end).to_string();
+        let mut word = crate::lexicon::middle(words[i], front_end).to_string();
+        let (_, core, trail) = spoken::marks(words[i]);
+        if spoken::is_factorial(core, trail) {
+            // The sign of `n!` is an end mark, and it is why the word is not clear.
+            word.push('!');
+        }
         let said = &read[i];
         let kind = match said.sure {
             Sure::Read => None,
@@ -720,7 +725,7 @@ mod tests {
     fn a_number_or_a_sign_that_no_rule_reads_is_unclear() {
         use super::unclear_words_from;
         use crate::bindings::exports::aula::engine::engine::UnclearKind;
-        let words = "(Ca2+), at 3:00 on 24/7. [x/y](/ks/) ipv4 UTF-8 10 - 3";
+        let words = "(Ca2+), at 3:00 on 24/7. [x/y](/ks/) ipv4 UTF-8 10 - 3 is (n!).";
         let words: Vec<String> = words.split(' ').map(str::to_string).collect();
         let out = unclear_words_from(&words, &[], None, FrontEnd::British).expect("the cue reads");
         let out: Vec<_> =
@@ -732,6 +737,7 @@ mod tests {
                 ("3:00", UnclearKind::Ambiguous, "three o'clock"),
                 ("24/7", UnclearKind::Unread, "twenty four/seven"),
                 ("-", UnclearKind::Unread, "-"),
+                ("n!", UnclearKind::Unread, "n"),
             ]
         );
     }

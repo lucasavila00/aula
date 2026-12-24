@@ -3,7 +3,7 @@
 // viewer does: it moves the seek bar and clicks the buttons of the player. The player has no code
 // for the stories.
 
-import { CONTRACT, MODE_FRAME, type PlayerMessage } from "aula-engine/contract";
+import { MODE_FRAME, type PlayerMessage } from "aula-engine/contract";
 
 import { SETTINGS } from "../../../aula-player/src/settings.ts";
 import { playerFile } from "./data.ts";
@@ -128,7 +128,7 @@ export function PlayerAt({ moment, mode }: { readonly moment: Moment; readonly m
     const { folder, site, show }: MomentPage = MOMENTS[moment];
     const start = async (): Promise<void> => {
       // The page of the video shows this story in its frame: it gets the voice, as from the player of aula-cloud.
-      const voice: PlayerMessage = { contract: CONTRACT, type: "aula-narrator", narrator: NARRATOR };
+      const voice: PlayerMessage = { type: "aula-narrator", narrator: NARRATOR };
       parent.postMessage(voice, "*");
       const page = frame.contentDocument;
       if (page != null) await show?.(page);

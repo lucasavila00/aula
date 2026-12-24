@@ -40,7 +40,7 @@ test("a number is read whole, with its currency after it", async () => {
       "1, 2, 3": "wˈʌn, tˈuː, θɹˈiː",
       "1,500": "wˈʌn θˈaʊzənd fˈaɪv hˈʌndɹəd",
       "10%": "tˈɛn pəsˈɛnt",
-      "3,000.50": "θɹˈiː θˈaʊzənd pˈɔɪnt fˈaɪv",
+      "3,000.50": "θɹˈiː θˈaʊzənd pˈɔɪnt fˈaɪv zˈɪəɹəʊ",
       "€40,000": "fˈɔːti θˈaʊzənd jˈʊəɹəʊz",
     }
   `);
@@ -85,7 +85,7 @@ test("a file name is said with dot between its parts, and a full stop does not c
     {
       "It ends here.": "ɪt ˈɛndz hˈɪə.",
       "Node.js": "nˈəʊd dˈɒt ʤˌeɪˈɛs",
-      "e.g. this": "ˈiːə ʤɡzˈɑːmpə ðˈɪs",
+      "e.g. this": "fə ɪɡzˈɑːmpəl ðˈɪs",
       "index.ts": "ˈɪndɛks dˈɒt tˌiːˈɛs",
       "join.wasm": "ʤˈɔɪn dˈɒt wˈɒzəm",
       "package.json": "pˈækɪʤ dˈɒt ʤˈeɪsən",
@@ -142,7 +142,8 @@ test("symbols, units, maths, times and dates are said as words", async () => {
     "25°C",
     "x²",
     "f'(x)",
-    "n!",
+    // No rule reads the sign: `aula check` gives a note.
+    "The value is n!",
     "3/4",
     "03/04",
     "9:30am",
@@ -161,9 +162,9 @@ test("symbols, units, maths, times and dates are said as words", async () => {
       "50 ms": "fˈɪfti mˈɪlɪsˌɛkəndz",
       "8GB": "ˈeɪt ɡˈɪɡəbˌaɪts",
       "9:30am": "nˈaɪn θˈɜːti ˌeɪˈɛm",
+      "The value is n!": "ðə vˈæljuː ɪz ˈɛn!",
       "a => b": "ə ˈæɹəʊ bˈiː",
       "f'(x)": "ˈɛf pɹˈaɪm əv ˈɛks",
-      "n!": "ˈɛn fæktˈɔːɹiəl",
       "x ≠ y": "ˈɛks nˈɒt ˈiːkwəl tə wˈaɪ",
       "x²": "ˈɛks skwˈɛəd",
       "∑": "sˈʌm",

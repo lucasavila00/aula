@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { type BuildMetadata, CONTRACT, HOST_FILE, type HostData } from "aula-engine/contract";
+import { type BuildMetadata, HOST_FILE, type HostData } from "aula-engine/contract";
 import { siteSpeech } from "aula-engine/test";
 
 const OUT = fileURLToPath(new URL("player-site/", import.meta.url));
@@ -61,7 +61,6 @@ if (missing.length > 0) {
  * speech: no story picks it. */
 const SECOND = "phonon/zoey";
 const host: HostData = {
-  contract: CONTRACT,
   app: "http://localhost:6006",
   cdn: "../cdn/",
   narration: {
