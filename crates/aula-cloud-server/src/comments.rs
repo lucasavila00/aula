@@ -422,7 +422,7 @@ impl Server {
         let said = self.said(&project.id, commit).await?;
         let mut videos = said.into_iter().flat_map(|said| said.snapshot.videos);
         let found = videos.find(|one| one.id == video);
-        // A commit whose files are gone has no title.
+        // A commit with no build that passed has no title.
         let title = found.map_or_else(|| video.to_owned(), |found| found.title);
         Ok(on_video(project, video, title, id))
     }

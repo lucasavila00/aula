@@ -1,5 +1,6 @@
 //! The routes of the two origins.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use std::{fs, io};
@@ -18,7 +19,7 @@ use tokio::sync::{Mutex, Notify, Semaphore};
 use tower::ServiceExt as _;
 
 use crate::answer::{Failure, ISOLATION, text};
-use crate::files::Files;
+use crate::files::{self, Files};
 use crate::issuer::Discovery;
 use crate::settings::Settings;
 use crate::sign_in::Unknown;
@@ -30,6 +31,8 @@ pub struct Server {
     pub settings: Settings,
     pub database: SqlitePool,
     pub files: Files,
+    /// The work folders of the builds that run. The next start deletes them.
+    pub work: PathBuf,
     /// The git repositories of the projects.
     pub repositories: Repositories,
     /// The network.
@@ -59,12 +62,13 @@ const MEMORY: u64 = 4 << 30;
 const TIME: Duration = Duration::from_secs(15 * 60);
 
 impl Server {
-    /// The server of `settings`, and its folders. The builds that ran when it stopped, and those
-    /// whose files are gone, are stopped.
+    /// The server of `settings`, and its folders. The builds that ran when it stopped are stopped.
     pub async fn open(settings: Settings, web_app: WebApp) -> Result<Arc<Self>, Failure> {
         fs::create_dir_all(&settings.data)?;
         let database = database::open(&settings.data).await?;
-        let files = Files::open(&settings.builds)?;
+        let files = Files::open(&settings.data)?;
+        let work = settings.builds.join("tmp");
+        files::empty(&work)?;
         let folder = settings.data.join("repositories");
         fs::create_dir_all(&folder)?;
         let repositories = Repositories::open(&folder, settings.app.root.clone())?;
@@ -86,6 +90,7 @@ impl Server {
             settings,
             database,
             files,
+            work,
             repositories,
             http,
             discovery: Discovery::default(),

@@ -16,6 +16,7 @@ use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
 use tar::Archive;
+use tempfile::TempDir;
 use tokio::task::spawn_blocking;
 use url::Url;
 
@@ -68,7 +69,7 @@ pub async fn store(server: &Server, version: &str) -> Result<(), Failure> {
     }
     let npm =
         |path: &str| Url::parse(&format!("{}{path}", server.settings.sources.npm)).map_err(stopped);
-    let folder = server.files.work()?;
+    let folder = TempDir::new_in(&server.work)?;
     let about = folder.path().join("package.json");
     download(&server.install.http, &npm(&format!("{PACKAGE}/{version}"))?, &about, |_| ()).await?;
     let package: Package = serde_json::from_slice(&std::fs::read(about)?).map_err(|error| {

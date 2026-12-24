@@ -112,7 +112,7 @@ The server reads the file one time, when it starts. Each setting is necessary.
 | `limits.buildsAtOnce` | The builds that run at the same time. The next build waits. |
 | `limits.tokensPerPersonPerHour` | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
 | `limits.toolCallsPerPersonPerHour` | The MCP tool calls of one person in one hour. |
-| `data` | The folder of the volume `data` in the container. Keep `/data`. |
+| `data` | A folder in the volume `/data`, for example `/data/053`. The server makes it. A new folder [starts with no data](#start-with-no-data). |
 | `builds` | The folder of the volume `builds` in the container. Keep `/builds`. |
 
 Each limit is a whole number of 1 or more.
@@ -173,50 +173,68 @@ The server of aula-cloud starts without a speech server. Then this is what works
 
 | Volume | What it has | Backup |
 | --- | --- | --- |
-| `data` | The database and the git repositories of the projects. Nobody can make them again. | Each day, for example. |
-| `builds` | The sites, the players, the audio and the `aula` programs. A build makes them again. | Not necessary. |
+| `data` | The database, the git repositories of the projects, and the files of the videos: the sites, the players and the audio. | Each day, for example. |
+| `builds` | The `aula` programs, and the work folders of the builds that run. You can empty it when the server is stopped. | Not necessary. |
 
 The server runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
 
 Only one server can use the volumes.
 
-To make a backup, stop the server, copy the volume, and start the server:
+To make a backup, stop the server, copy the folder of the setting `data`, and start the server. In these commands, the setting is `/data/053`:
 
 ```bash
 docker stop aula-cloud
 docker run --rm --volume aula-cloud-data:/data:ro --volume "$PWD:/backup" \
-  alpine tar -czf /backup/aula-cloud-data.tar.gz -C /data .
+  alpine tar -czf /backup/aula-cloud-053.tar.gz -C /data 053
 docker start aula-cloud
 ```
 
+This command copies all the videos each time. The site of one video repository can have 500 MB, and there is one site for each build that passed. The files of the videos never change, so a snapshot or an incremental backup copies only the new ones.
+
 If your disk can make a snapshot of the whole volume at one moment, the server can continue to run. Do not copy the files of a server that runs.
 
-To put a backup back, copy it into an empty volume before you start the server:
+To put a backup back, stop the server and copy the backup into a volume that does not have its folder:
 
 ```bash
 docker run --rm --volume aula-cloud-data:/data --volume "$PWD:/backup:ro" \
-  alpine tar -xzf /backup/aula-cloud-data.tar.gz -C /data
+  alpine sh -c "chown 1000:1000 /data && tar -xzf /backup/aula-cloud-053.tar.gz -C /data"
 ```
 
-### When the volume `builds` is lost
+Then start the server. The videos play, with no new build.
 
-No video plays until its commit is built again. Turn on **Code mode** in the profile menu, open **Builds**, open the newest build of each version or draft that you want to watch, and click **Retry**.
+## Start with no data
+
+Before aula v1, a new release can need a start with no data. The setting `data` does it: write the name of a folder that does not exist. The old data stays in its own folder, next to the new one:
+
+```text
+/data/052/aula-cloud.sqlite   /data/052/repositories/   /data/052/files/
+/data/053/aula-cloud.sqlite   /data/053/repositories/   /data/053/files/
+```
+
+| To do this | Do this |
+| --- | --- |
+| Start a new release with no data | Stop the old server. Write a new folder in `data`, for example `/data/053`, and start the new release. |
+| Go back | Stop the new server. Write the old folder in `data`, for example `/data/052`, and start the old release. Its projects and videos are there. |
+| Get the videos of an old project | Clone its repository from `/data/052/repositories/` with git. It is a normal bare repository. |
+| Get the space of the old data back | Delete its folder. You then cannot go back. |
+
+The folder must be in `/data`. In another place, the data is lost with the container. The volume `builds` stays the same.
 
 ## Restore an archived project
 
-An archived project is hidden, and its git repository and its files stay. To show it again, stop the server, remove the archive from its row of the database, and start the server. `<address>` is an address of the project:
+An archived project is hidden, and its git repository and its files stay. To show it again, stop the server, remove the archive from its row of the database, and start the server. `/data/053` is the setting `data`, and `<address>` is an address of the project:
 
 ```bash
 docker stop aula-cloud
 docker run --rm --volume aula-cloud-data:/data alpine sh -c \
-  "apk add --no-cache sqlite && sqlite3 /data/aula-cloud.sqlite \"UPDATE projects SET archived_by = NULL, archived_at = NULL WHERE id = (SELECT project FROM project_addresses WHERE address = '<address>')\""
+  "apk add --no-cache sqlite && sqlite3 /data/053/aula-cloud.sqlite \"UPDATE projects SET archived_by = NULL, archived_at = NULL WHERE id = (SELECT project FROM project_addresses WHERE address = '<address>')\""
 docker start aula-cloud
 ```
 
 ## Update to a new version
 
-1. Make a backup of the volume `data`.
-2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). Until aula v1, a release can ask for new, empty volumes.
+1. Make [a backup](#the-volumes-and-the-backup).
+2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). Until aula v1, a release can need [a start with no data](#start-with-no-data).
 3. Compare your settings file with the [`aula-cloud.jsonc`](../../crates/aula-cloud-server/example/aula-cloud.jsonc) of the release. The server does not start with a setting that is missing or that it does not know.
 4. Stop and remove the container. Then start the new version, with the same volumes:
 
@@ -225,6 +243,6 @@ docker start aula-cloud
    docker rm aula-cloud
    ```
 
-To go back to the old version, put back the backup.
+To go back to the old version, put back the backup. If you started the new version with a new folder, write the old folder in `data` again: you need no backup.
 
 The app does not answer during the change. A build that runs gets the state `stopped`: retry it.

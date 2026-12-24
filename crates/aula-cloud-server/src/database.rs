@@ -1,4 +1,4 @@
-//! The database: one SQLite file of the volume `data`.
+//! The database: one SQLite file of the folder `data`.
 
 use std::path::Path;
 
@@ -23,8 +23,10 @@ pub async fn open(data: &Path) -> Result<SqlitePool, Failure> {
     match sqlx::migrate!().run(&database).await {
         Err(error @ (MigrateError::VersionMismatch(_) | MigrateError::VersionMissing(_))) => {
             Err(format!(
-                "the database is of another version of aula-cloud: start the server with new, empty volumes \
-                 `data` and `builds` ({error})"
+                "the database in {} is of another version of aula-cloud: write a new folder in the setting \
+                 `data`, for example \"/data/053\". The server then starts with no data, and the old data \
+                 stays in its folder ({error})",
+                data.display()
             )
             .into())
         }

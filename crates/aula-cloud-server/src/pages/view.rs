@@ -289,12 +289,9 @@ impl Server {
         })
     }
 
-    /// The result of a build that is ended. The database says how a build ended: a build that passed and
-    /// lost files is stopped, and its result can still be there.
+    /// The result of a build that is ended.
     pub fn result(&self, build: &Build) -> io::Result<Option<BuildResult>> {
-        let passed = build.state == BuildState::Passed;
-        let result = reading(|| self.files.result(&build.id))?;
-        Ok(result.filter(|result| matches!(result.end, End::Passed { .. }) == passed))
+        reading(|| self.files.result(&build.id))
     }
 
     /// The site of a build that passed.

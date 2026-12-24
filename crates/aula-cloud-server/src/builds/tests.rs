@@ -73,7 +73,7 @@ impl Install {
         let mut fakes = support::Server::start().await;
         fakes.keep_program();
         lock_aula(&mut fakes, &support::version());
-        let (server, listens) = Self::serve(&fakes, hourly, 0).await;
+        let (server, listens) = Self::serve(&fakes, hourly, "data/052", 0).await;
         assert!(
             server.create_project(&address("finance"), "finance", Actor::web(ANA)).await.unwrap()
         );
@@ -89,10 +89,11 @@ impl Install {
         install
     }
 
-    /// Starts a server on the volumes of the install, at `port` (0: a free one).
+    /// Starts a server of the install with the folder `data`, at `port` (0: a free one).
     async fn serve(
         fakes: &support::Server,
         hourly: u32,
+        data: &str,
         port: u16,
     ) -> (Arc<Server>, JoinHandle<std::io::Result<()>>) {
         let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
@@ -114,7 +115,7 @@ impl Install {
             issuer: "http://issuer.test".to_owned(),
             client_id: "aula".to_owned(),
             client_secret: "secret".to_owned(),
-            data: fakes.at("data"),
+            data: fakes.at(data),
             builds: fakes.at("builds"),
             language: "en".to_owned(),
             speech: fakes.install.app.clone(),
@@ -128,18 +129,20 @@ impl Install {
         let server = Server::open(settings, web_app()).await.unwrap();
         // The program of this checkout is in no release.
         let kept = server.install.programs.join(format!("aula-{}", support::version()));
-        std::os::unix::fs::symlink(support::aula(), kept).unwrap();
+        if !kept.exists() {
+            std::os::unix::fs::symlink(support::aula(), kept).unwrap();
+        }
         let app = router(&server).unwrap();
         (server, tokio::spawn(async move { axum::serve(listener, app).await }))
     }
 
-    /// Stops the server, empties the volume `builds`, and starts the server again.
-    async fn lose_builds(&mut self) {
+    /// Stops the server, and starts it again with the folder `data`.
+    async fn restart(&mut self, data: &str) {
         self.listens.abort();
         assert!((&mut self.listens).await.unwrap_err().is_cancelled());
-        fs::remove_dir_all(&self.server.settings.builds).unwrap();
+        self.server.database.close().await;
         let port = self.server.settings.app.root.port().unwrap();
-        (self.server, self.listens) = Self::serve(&self.fakes, 10, port).await;
+        (self.server, self.listens) = Self::serve(&self.fakes, 10, data, port).await;
         self.http = client();
     }
 
@@ -276,7 +279,7 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
     let id = install.build(&commit, 1).await;
     let result = || {
         fs::read_to_string(
-            install.server.settings.builds.join(format!("files/builds/{}.json", id.key())),
+            install.server.settings.data.join(format!("files/builds/{}.json", id.key())),
         )
     };
     assert_eq!(install.ended(&id).await.0, "Passed", "{:?}", result());
@@ -361,7 +364,7 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
         "speechFolder": "aula-speech/",
     });
     assert_eq!(host["narration"], narration);
-    for speech in fs::read_dir(install.server.settings.builds.join("files/aula-speech")).unwrap() {
+    for speech in fs::read_dir(install.server.settings.data.join("files/aula-speech")).unwrap() {
         let speech = speech.unwrap().file_name().into_string().unwrap();
         let url = format!("{root}aula-speech/{speech}");
         assert_eq!(install.get(&url, &cookie).await.0, StatusCode::OK);
@@ -459,7 +462,7 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     assert_eq!(state, "Passed", "{error}");
     let requests = install.fakes.shared.requests.lock().unwrap().clone();
     assert!(!requests.iter().any(|request| request.contains("/speech")), "{requests:?}");
-    let speech = install.server.settings.builds.join("files/aula-speech");
+    let speech = install.server.settings.data.join("files/aula-speech");
     assert_eq!(fs::read_dir(speech).unwrap().count(), 4);
     let result = install.server.files.result(&id).unwrap().unwrap();
     let result = serde_json::to_value(result).unwrap();
@@ -498,7 +501,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
         .execute(&install.server.database)
         .await
         .unwrap();
-    let result = install.server.settings.builds.join(format!("files/builds/{}.json", id.key()));
+    let result = install.server.settings.data.join(format!("files/builds/{}.json", id.key()));
     fs::remove_file(result).unwrap();
     super::stop_unfinished(&install.server).await.unwrap();
     let (state, error) = install.ended(&id).await;
@@ -676,7 +679,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_lost_volume_of_the_builds_needs_only_retry() {
+async fn a_new_folder_in_data_is_a_reset_and_the_old_one_has_its_videos() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
     let commit = install.push().await;
@@ -684,37 +687,37 @@ async fn a_lost_volume_of_the_builds_needs_only_retry() {
     let draft =
         json!({ "address": "finance", "branch": "draft", "commit": commit, "base": "none" });
     assert_eq!(install.act("draft/publish", draft).await.0, StatusCode::SEE_OTHER);
-    let project = install.project().await;
-    let main = project.refs.main().unwrap().as_str().to_owned();
 
-    install.lose_builds().await;
-    let lost = ("Stopped".to_owned(), "the files of this build are gone".to_owned());
-    for commit in [&commit, &main] {
-        assert_eq!(install.ended(&install.build(commit, 1).await).await, lost);
-        assert_eq!(install.server.builds_of(&project.id, commit).await.unwrap().len(), 1);
-    }
+    install.restart("data/053").await;
+    assert!(install.server.projects().await.unwrap().is_empty());
+    install.sign_in().await;
     let app = install.server.settings.app.url.clone();
     let person = [("cookie", "aula-session=ana")];
-    let page = async |path: &str| install.get(&format!("{app}{path}"), &person).await;
-    for path in ["/", "/projects/finance", "/projects/finance/drafts/draft"] {
-        assert_eq!(page(path).await.0, StatusCode::OK, "{path}");
-    }
-    let (_, _, build) = page(&format!("/projects/finance/builds/{main}/1")).await;
-    let build = String::from_utf8(build).unwrap();
-    assert!(build.contains(&lost.1) && build.contains(r#""retryable":true"#), "{build}");
-    assert_eq!(page("/r/finance/one/").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(install.get(&format!("{app}/"), &person).await.0, StatusCode::OK);
+    let video = format!("{app}/r/finance/one/");
+    assert_eq!(install.get(&video, &person).await.0, StatusCode::NOT_FOUND);
 
-    // Retry of the published version: the video plays again.
-    let again = json!({ "address": "finance", "commit": main, "n": 1, "redirect": "build" });
-    assert_eq!(install.act("build/retry", again).await.0, StatusCode::SEE_OTHER);
-    assert_eq!(install.ended(&install.build(&main, 2).await).await.0, "Passed");
-    assert_eq!(page("/r/finance/one/").await.0, StatusCode::OK);
-    let build = install.server.build(&install.build(&main, 2).await).await.unwrap().unwrap();
+    // Back to the first folder. A video needs nothing of `builds` to play.
+    fs::remove_dir_all(&install.server.settings.builds).unwrap();
+    install.restart("data/052").await;
+    assert_eq!(install.get(&video, &person).await.0, StatusCode::OK);
+    let main = install.project().await.refs.main().unwrap().as_str().to_owned();
+    for commit in [&commit, &main] {
+        assert_eq!(install.ended(&install.build(commit, 1).await).await.0, "Passed");
+    }
+    let build = install.server.build(&install.build(&main, 1).await).await.unwrap().unwrap();
     let frame = frame_url(&install.server, BROWSER, &build.site.unwrap(), "one/").await.unwrap();
     let (_, headers, _) = install.get(&frame, &[]).await;
     let cookie = headers[header::SET_COOKIE].to_str().unwrap().split_once(';').unwrap().0;
-    let player = install.get(frame.split_once('?').unwrap().0, &[("cookie", cookie)]).await;
-    assert_eq!(player.0, StatusCode::OK);
+    let page = frame.split_once('?').unwrap().0;
+    let speech = fs::read_dir(install.server.settings.data.join("files/aula-speech")).unwrap();
+    let speech = speech
+        .map(|file| format!("aula-speech/{}", file.unwrap().file_name().into_string().unwrap()));
+    let root = page.strip_suffix("one/").unwrap();
+    for file in speech.chain(["one/", "aula-host.json", "aula-npm/lite.html"].map(str::to_owned)) {
+        let answer = install.get(&format!("{root}{file}"), &[("cookie", cookie)]).await;
+        assert_eq!(answer.0, StatusCode::OK, "{file}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -785,7 +788,7 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
         "video": null, "chapterNumber": null, "message": "it is old", "fix": null, "rule": null,
     }));
     let file = format!("files/builds/{}.json", key.key());
-    let file = install.server.settings.builds.join(file);
+    let file = install.server.settings.data.join(file);
     let mut result: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
     result["warnings"] = json!(warnings);
     fs::remove_file(&file).unwrap();

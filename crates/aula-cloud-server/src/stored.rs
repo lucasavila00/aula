@@ -134,16 +134,6 @@ impl Files {
         Ok(self.result(id)?.unwrap_or(result))
     }
 
-    /// Whether the store has the files of the build `id`, which made the site `site`.
-    pub fn has_build(&self, id: &BuildId, site: &str) -> bool {
-        let files = [
-            format!("builds/{}.json", id.key()),
-            format!("sites/{site}.json"),
-            format!("sites/{site}.tar"),
-        ];
-        files.iter().all(|key| self.has(key))
-    }
-
     /// The site `id`.
     pub fn site(&self, id: &str) -> io::Result<Option<Site>> {
         self.json(&format!("sites/{id}.json"))

@@ -105,9 +105,9 @@ pub struct Settings {
     pub client_secret: String,
     /// The language of the repositories that the app builds: a tag of `aula.json`.
     pub language: String,
-    /// The volume of what nobody can make again: the database and the git repositories.
+    /// The folder of what must stay: the database, the git repositories and the files of the videos.
     pub data: PathBuf,
-    /// The volume of what a build can make again: the stored files and the aula programs.
+    /// The folder of what a build makes again: the aula programs and the work folders.
     pub builds: PathBuf,
     /// The URL of the server that speaks the voices of Phonon (<https://github.com/lucasavila00/phonon-native-en>).
     pub speech: Url,

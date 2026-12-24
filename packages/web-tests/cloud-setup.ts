@@ -130,7 +130,7 @@ const logged = (server: Running, log: string): Running => ({
   },
 });
 
-/** The files and the database of an install, in its volumes. The keys and the tables are those of
+/** The files and the database of an install, in its volume `data`. The keys and the tables are those of
  * docs/contracts/stored-data.md. */
 interface LocalState {
   /** Whether the file `key` is stored. */
@@ -153,11 +153,11 @@ interface Install {
 const objectsOf = (rows: readonly unknown[]): Record<string, unknown>[] =>
   rows.flatMap((row) => (row != null && typeof row === "object" ? [Object.fromEntries(Object.entries(row))] : []));
 
-/** The state of an install of the image, in its volumes. */
-function volumesState(data: string, builds: string): LocalState {
+/** The state of an install of the image, in its volume `data`. */
+function volumeState(data: string): LocalState {
   const open = () => new DatabaseSync(join(data, "aula-cloud.sqlite"), { timeout: 5000 });
   return {
-    hasFile: (key) => Promise.resolve(existsSync(join(builds, "files", key))),
+    hasFile: (key) => Promise.resolve(existsSync(join(data, "files", key))),
     rows: (sql) => {
       using database = open();
       return Promise.resolve(objectsOf(database.prepare(sql).all()));
@@ -228,7 +228,7 @@ export async function installImage(
   let running: Running | null | undefined;
   let before = "";
   return {
-    state: volumesState(data, builds),
+    state: volumeState(data),
     start: async (secret) => {
       env.OIDC_CLIENT_SECRET = secret ?? CLIENT_SECRET;
       running = await container();

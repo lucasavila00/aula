@@ -20,8 +20,9 @@
     // The MCP tool calls of one person in one hour.
     "toolCallsPerPersonPerHour": 600,
   },
-  // The two volumes. `data` has the database and the git repositories: back it up.
-  // `builds` has the files and the programs that a build can make again: it needs no backup.
-  "data": "/data",
+  // A folder in the volume /data, with the database, the git repositories and the videos: back it up.
+  // A new folder starts with no data, and the old one stays.
+  "data": "/data/053",
+  // The volume of the programs and the work folders of the builds: it needs no backup.
   "builds": "/builds",
 }

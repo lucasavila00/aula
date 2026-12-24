@@ -1,6 +1,6 @@
 # Contract: aula-cloud stored data
 
-An aula-cloud install stores its data in two volumes: `data` and `builds`. Before aula v1, a new release can need a reset of the two ([ADR 27](../adr/27-cloud-reset-before-v1.md)).
+An aula-cloud install stores its data in two volumes: `data` and `builds`. Before aula v1, a new release can need a reset: a new folder in the setting `data` ([ADR 27](../adr/27-cloud-reset-before-v1.md)).
 
 ## Terms
 
@@ -21,13 +21,16 @@ An aula-cloud install stores its data in two volumes: `data` and `builds`. Befor
 
 ## The places
 
+The paths of `data` are in the folder of the setting `data`, for example `/data/053`. The paths of `builds` are in the folder of the setting `builds`.
+
 | Volume | Path | What it keeps | Can it be emptied? |
 | --- | --- | --- | --- |
 | `data` | `aula-cloud.sqlite` | The database. | No. |
 | `data` | `repositories/<project>.git` | The git repository of each project, with the [refs and published commits](git.md). | No. |
-| `builds` | `files/<key>` | [The files](#the-files): the results of the builds, the sites, the players, the copies of CDN files, and the speech. | A new build makes them again. Until then, no video plays. |
+| `data` | `files/<key>` | [The files](#the-files): the results of the builds, the sites, the players, the copies of CDN files, and the speech. | No. A video needs them to play. |
+| `data` | `tmp/` | The files that are being written. | When the server is stopped. |
 | `builds` | `programs/aula-<aula version>` | The aula program of each version that a repository pins. | Yes. A build gets it again. |
-| `builds` | `tmp/` | The files that are being written, and the work folder of each build. | When the server is stopped. |
+| `builds` | `tmp/` | The work folder of each build, and the downloads of the players. | When the server is stopped. |
 
 ## The database
 
