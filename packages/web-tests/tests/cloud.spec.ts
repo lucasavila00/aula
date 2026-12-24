@@ -3144,7 +3144,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await dialog.getByRole("button", { name: "Close thread" }).click();
     await expect(dialog).toHaveCount(0);
     // The closed thread is one line. A click shows its messages.
-    await expect(threads).toBeFocused();
+    await expect(threads.getByRole("heading", { name: "Open threads (0)" })).toBeFocused();
     await expect(threads.getByText("Yes, Bob asked for it.")).toHaveCount(0);
     await threads.getByRole("button", { name: "Is the title right? by alice@example.com" }).click();
     await expect(threads).toContainText("Yes, Bob asked for it.");

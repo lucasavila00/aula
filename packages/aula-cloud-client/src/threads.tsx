@@ -151,7 +151,7 @@ function useWriting(
   /** What the dialog is about. It stays while the dialog closes. */
   const [about, setAbout] = useState<{ readonly writing: Writing; readonly thread: Thread } | null | undefined>(null);
   const button = useRef<HTMLElement>(null);
-  const section = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const writing = about?.writing ?? "answer";
   const last = about?.thread.messages.at(-1);
   const ask: Ask = (next, thread, { currentTarget }) => {
@@ -161,15 +161,16 @@ function useWriting(
   };
   return {
     ask,
-    section,
+    heading,
     dialog: (
       <ReasonDialog
         {...DIALOGS[writing]}
         pending={write.pending}
         open={open}
         onOpenChange={setOpen}
-        // A thread that closes or opens again moves to the other list, and its button goes away.
-        finalFocus={() => (button.current?.isConnected === true ? button.current : section.current)}
+        // A thread that closes or opens again moves to the other list, and its button goes away. The heading has no
+        // button in it: the dialog gives the focus to the first button in an element that Tab does not reach.
+        finalFocus={() => (button.current?.isConnected === true ? button.current : heading.current)}
         onSend={(text, sent) => {
           if (about == null) return;
           const does = writing === "answer" ? null : writing;
@@ -202,7 +203,7 @@ export function Threads({
   /** The button that goes back from the video to a comment (`useWayBack`). */
   readonly wayBack?: ReactNode | null | undefined;
 }) {
-  const { ask, section, dialog } = useWriting(capabilities, { address, branch });
+  const { ask, heading, dialog } = useWriting(capabilities, { address, branch });
   const [starting, setStarting] = useState(false);
   const writable = state === "open";
   const newest = threads.toReversed();
@@ -210,9 +211,9 @@ export function Threads({
   const closed = newest.filter((thread) => !thread.open);
   const how = below === "video" ? "press the speech balloon in the controls of the video" : "press New thread";
   return (
-    <section ref={section} tabIndex={-1} aria-label="Threads" className="flex max-w-[880px] flex-col gap-4">
+    <section aria-label="Threads" className="flex max-w-[880px] flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <Text variant="heading" as="h2">
+        <Text ref={heading} tabIndex={-1} variant="heading" as="h2">
           Open threads ({String(open.length)})
         </Text>
         {writable && below !== "video" && (
