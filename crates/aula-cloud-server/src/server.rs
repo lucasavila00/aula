@@ -21,7 +21,7 @@ use tower::ServiceExt as _;
 use crate::answer::{Failure, ISOLATION, text};
 use crate::files::{self, Files};
 use crate::issuer::Discovery;
-use crate::settings::Settings;
+use crate::settings::{Settings, TMP};
 use crate::sign_in::Unknown;
 use crate::web_app::{self, WebApp};
 use crate::{artifacts, builds, cdn, database, git, media, oauth, pages, session};
@@ -65,13 +65,12 @@ impl Server {
     /// The server of `settings`, and its folders. The builds that ran when it stopped are stopped.
     pub async fn open(settings: Settings, web_app: WebApp) -> Result<Arc<Self>, Failure> {
         fs::create_dir_all(&settings.data)?;
-        let database = database::open(&settings.data).await?;
-        let files = Files::open(&settings.data)?;
+        let database = database::open(&settings.database).await?;
+        let files = Files::open(settings.files.clone(), settings.data.join(TMP))?;
         let work = settings.builds.join("tmp");
         files::empty(&work)?;
-        let folder = settings.data.join("repositories");
-        fs::create_dir_all(&folder)?;
-        let repositories = Repositories::open(&folder, settings.app.root.clone())?;
+        fs::create_dir_all(&settings.repositories)?;
+        let repositories = Repositories::open(&settings.repositories, settings.app.root.clone())?;
         let programs = settings.builds.join("programs");
         fs::create_dir_all(&programs)?;
         let http = aula_cloud_build::client().redirect(Policy::none()).build()?;

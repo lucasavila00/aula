@@ -1,7 +1,7 @@
 use super::open;
 
 #[tokio::test]
-async fn a_database_with_the_tables_of_another_version_says_to_write_a_new_folder() {
+async fn a_database_with_the_tables_of_another_version_says_to_write_new_names() {
     for change in [
         // Another text of the file.
         "UPDATE _sqlx_migrations SET checksum = x'00'",
@@ -10,12 +10,13 @@ async fn a_database_with_the_tables_of_another_version_says_to_write_a_new_folde
          FROM _sqlx_migrations",
     ] {
         let folder = tempfile::tempdir().unwrap();
-        open(folder.path()).await.unwrap().close().await;
+        let file = folder.path().join("aula-cloud.sqlite");
+        open(&file).await.unwrap().close().await;
         // The same text.
-        let database = open(folder.path()).await.unwrap();
+        let database = open(&file).await.unwrap();
         sqlx::raw_sql(change).execute(&database).await.unwrap();
         database.close().await;
-        let error = open(folder.path()).await.unwrap_err().to_string();
-        assert!(error.contains("write a new folder in the setting `data`"), "{error}");
+        let error = open(&file).await.unwrap_err().to_string();
+        assert!(error.contains("write new names in the settings"), "{error}");
     }
 }

@@ -157,7 +157,7 @@ const objectsOf = (rows: readonly unknown[]): Record<string, unknown>[] =>
 function volumeState(data: string): LocalState {
   const open = () => new DatabaseSync(join(data, "aula-cloud.sqlite"), { timeout: 5000 });
   return {
-    hasFile: (key) => Promise.resolve(existsSync(join(data, "files", key))),
+    hasFile: (key) => Promise.resolve(existsSync(join(data, "video-files", key))),
     rows: (sql) => {
       using database = open();
       return Promise.resolve(objectsOf(database.prepare(sql).all()));
@@ -202,6 +202,9 @@ export async function installImage(
         clientId: CLIENT_ID,
         language: "en",
         data: "/data",
+        databaseFileName: "aula-cloud.sqlite",
+        repositoriesFolderName: "repositories",
+        videoFilesFolderName: "video-files",
         builds: "/builds",
         speech: fakes?.speech ?? "http://127.0.0.1:9",
         limits,

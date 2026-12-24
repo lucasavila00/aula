@@ -29,7 +29,7 @@ pub async fn make(
     warnings: &mut Vec<Finding>,
 ) -> Result<End, Failure> {
     let work = TempDir::new_in(&server.work)?;
-    let repository = server.settings.data.join(format!("repositories/{}.git", order.project.key()));
+    let repository = server.settings.repositories.join(format!("{}.git", order.project.key()));
     let commit = Commit { repository: &repository, id: order.commit.as_str() };
     steps.close();
     let report = build(&server.install, commit, work.path(), |step| steps.say(step.name())).await;

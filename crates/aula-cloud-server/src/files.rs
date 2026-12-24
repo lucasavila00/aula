@@ -1,4 +1,4 @@
-//! The files that builds and players keep: `files/<key>` of the folder `data`. The keys are those of
+//! The files that builds and players keep: `<videoFilesFolderName>/<key>` of the folder `data`. The keys are those of
 //! `docs/contracts/stored-data.md`. A file is written one time and never changes (ADR 46).
 
 use std::fs::{self, File};
@@ -32,11 +32,10 @@ pub struct Files {
 }
 
 impl Files {
-    /// The file store in the folder `data`. It deletes what a crash left half written.
-    pub fn open(data: &Path) -> io::Result<Self> {
-        let pending = data.join("tmp");
+    /// The file store in `folder`. `pending` is a folder on the same disk: this deletes what a crash
+    /// left half written there.
+    pub fn open(folder: PathBuf, pending: PathBuf) -> io::Result<Self> {
         empty(&pending)?;
-        let folder = data.join("files");
         fs::create_dir_all(&folder)?;
         Ok(Self { folder, pending })
     }
@@ -90,7 +89,7 @@ mod tests {
     #[test]
     fn a_file_is_written_one_time() {
         let data = tempfile::tempdir().unwrap();
-        let files = Files::open(data.path()).unwrap();
+        let files = Files::open(data.path().join("video-files"), data.path().join("tmp")).unwrap();
         let read = |key| {
             let mut text = String::new();
             files.read(key).unwrap()?.read_to_string(&mut text).unwrap();

@@ -1,5 +1,6 @@
 //! The settings of an install: the file `aula-cloud.jsonc`, and the secret from the environment.
 
+use std::ffi::OsStr;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
@@ -13,6 +14,9 @@ use crate::answer::Failure;
 
 const SECRET: &str = "OIDC_CLIENT_SECRET";
 
+/// The folder of the files that are being written, in `data`. Each start empties it.
+pub const TMP: &str = "tmp";
+
 /// `aula-cloud.jsonc`. The example of the image has each field.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -23,6 +27,9 @@ struct File {
     client_id: String,
     language: String,
     data: PathBuf,
+    database_file_name: String,
+    repositories_folder_name: String,
+    video_files_folder_name: String,
     builds: PathBuf,
     speech: Url,
     limits: Limits,
@@ -105,8 +112,14 @@ pub struct Settings {
     pub client_secret: String,
     /// The language of the repositories that the app builds: a tag of `aula.json`.
     pub language: String,
-    /// The folder of what must stay: the database, the git repositories and the files of the videos.
+    /// The folder of what must stay. It has the database, the git repositories, the files and `TMP`.
     pub data: PathBuf,
+    /// The path of the database, in `data`.
+    pub database: PathBuf,
+    /// The path of the folder of the git repositories, in `data`.
+    pub repositories: PathBuf,
+    /// The path of the folder of the files of the videos, in `data`.
+    pub files: PathBuf,
     /// The folder of what a build makes again: the aula programs and the work folders.
     pub builds: PathBuf,
     /// The URL of the server that speaks the voices of Phonon (<https://github.com/lucasavila00/phonon-native-en>).
@@ -133,6 +146,18 @@ impl Settings {
             );
             return Err(wrong(path, reason));
         }
+        let in_data = |setting: &str, name: &str| {
+            if name == TMP || Path::new(name).file_name() != Some(OsStr::new(name)) {
+                let reason = format!(
+                    "{setting} is \"{name}\", but it must be one name in the folder of data, with no / and not \"..\" or \"{TMP}\""
+                );
+                return Err(wrong(path, reason));
+            }
+            Ok(file.data.join(name))
+        };
+        let database = in_data("databaseFileName", &file.database_file_name)?;
+        let repositories = in_data("repositoriesFolderName", &file.repositories_folder_name)?;
+        let files = in_data("videoFilesFolderName", &file.video_files_folder_name)?;
         let client_secret = env::var(SECRET).unwrap_or_default();
         if client_secret.is_empty() {
             return Err(format!("the environment variable {SECRET} is not set").into());
@@ -145,6 +170,9 @@ impl Settings {
             client_secret,
             language: file.language,
             data: file.data,
+            database,
+            repositories,
+            files,
             builds: file.builds,
             speech: file.speech,
             limits: file.limits,
@@ -155,4 +183,35 @@ impl Settings {
 
 fn wrong(path: &Path, reason: impl std::fmt::Display) -> Failure {
     format!("correct the settings file {}: {reason}", path.display()).into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_in_data_is_one_name() {
+        let example = include_str!("../example/aula-cloud.jsonc");
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("aula-cloud.jsonc");
+        let refused = |text: &str| {
+            fs::write(&path, text).unwrap();
+            Settings::read(&path).err().map(|error| error.to_string())
+        };
+        // The example has no error, except that the tests have no secret.
+        assert!(refused(example).is_none_or(|error| error.contains(SECRET)));
+        for (setting, name) in [
+            ("databaseFileName", "aula-cloud-053.sqlite"),
+            ("repositoriesFolderName", "repositories-053"),
+            ("videoFilesFolderName", "video-files-053"),
+        ] {
+            for other in ["", ".", "..", "../files", "a/b", "a/", "/files", TMP] {
+                let line = |name| format!("\"{setting}\": \"{name}\"");
+                assert!(example.contains(&line(name)));
+                let error = refused(&example.replace(&line(name), &line(other))).unwrap();
+                let says = format!("{setting} is \"{other}\", but it must be one name");
+                assert!(error.contains(&says), "{error}");
+            }
+        }
+    }
 }

@@ -10,7 +10,7 @@ An install is one Docker image, one settings file, one secret and two volumes, o
 | --- | --- |
 | Process | One. It serves the app and the media origin on one port, and tells them apart by the `Host` header. |
 | Database | SQLite, in the volume `data`. Refer to [The migrations](#the-migrations). |
-| Files | A folder next to the database. A file is written under a temporary name on the same disk, then moved to its key. |
+| Files | A folder in the volume `data`. A file is written under a temporary name on the same disk, then moved to its key. |
 | Git | The program `/usr/bin/git` of the image, on repositories in the volume `data`. |
 | OAuth server of the MCP clients | Our own code ([ADR 28](28-cloud-own-oauth-for-mcp.md)). The core of `oxide-auth` has had no release since June 2024, and the newer crates have almost no users. |
 | Image | Alpine with `git`, `tini`, the static server and the built web app. The base image has a fixed digest; `git` and `tini` have a fixed minor version and take its security fixes. The server does not run as root. |
@@ -22,7 +22,7 @@ An install is one Docker image, one settings file, one secret and two volumes, o
 
 One backup thus has the database and the files of the same moment, and a video plays from it with no new build. The backup is large, but a file never changes: a snapshot or an incremental backup copies only the new files.
 
-The setting `data` can be a folder in the volume. The database, the repositories and the files are always in the same folder, so one name changes all of them.
+The settings `databaseFileName`, `repositoriesFolderName` and `videoFilesFolderName` are names in `data`. A reset is three new names, and the old names go back to the old data. The folder `data` stays the same, so a backup of it that is already set up continues to work.
 
 ## A file never changes
 
@@ -45,7 +45,7 @@ One SQL file, `crates/aula-cloud-server/migrations/0001_tables.sql`, has all the
 | Before aula v1 | Edit the file in place. Do not add a second file. Each install then needs a [reset](27-cloud-reset-before-v1.md). |
 | From aula v1 | The file never changes. Each change is a new numbered file, and it goes only forward. An install upgrades from each 1.x release to each later 1.x release, and keeps all its data. |
 
-The server does not start on a database that another text of the file made, also when only a comment is different. Its error says to write a new folder in the setting `data`.
+The server does not start on a database that another text of the file made, also when only a comment is different. Its error says to write new names in the settings `databaseFileName`, `repositoriesFolderName` and `videoFilesFolderName`.
 
 ## A build is a child process
 

@@ -27,13 +27,14 @@
 //! # The two volumes
 //!
 //! `data` has all that a video needs to play: back it up. `builds` has what a build makes again: it needs
-//! no backup. The setting `data` can be a folder in its volume: a new folder starts with no data.
+//! no backup. The settings `databaseFileName`, `repositoriesFolderName` and `videoFilesFolderName` are
+//! names in `data`: with new names, the server starts with no data, and the old data stays.
 //!
 //! | Volume | Path | What it is |
 //! | --- | --- | --- |
-//! | `data` | `aula-cloud.sqlite` | The database. |
-//! | `data` | `repositories/<id>.git` | The git repository of each project. |
-//! | `data` | `files/<key>` | The files that never change. The keys are those of `docs/contracts/stored-data.md`. |
+//! | `data` | `<databaseFileName>` | The database. |
+//! | `data` | `<repositoriesFolderName>/<id>.git` | The git repository of each project. |
+//! | `data` | `<videoFilesFolderName>/<key>` | The files that never change. The keys are those of `docs/contracts/stored-data.md`. |
 //! | `data` | `tmp/` | The files that are being written. |
 //! | `builds` | `programs/aula-<version>` | The aula program of each version that a repository pins. |
 //! | `builds` | `tmp/` | The work folder of each build, and the downloads of the players. |
