@@ -99,6 +99,27 @@ ${VIDEO}`,
     `);
     expect(said(await written.run(["build", written.out]))).toBe(types);
 
+    // The name of a package with `../` after it, and a package whose module is out of it.
+    await written.write({
+      "index.ts": `export { default } from "a-kit/../../../two/index.ts";
+import photo from "wrong-kit";
+export const used = photo;
+`,
+      "node_modules/a-kit/package.json": '{ "name": "a-kit", "type": "module", "main": "./index.js" }',
+      "node_modules/a-kit/index.js": "export const a = 1;\n",
+      "node_modules/wrong-kit/package.json": '{ "name": "wrong-kit", "main": "../../../pictures/photo.svg" }',
+    });
+    const packages = said(await written.run(["check"]));
+    expect(packages).toMatchInlineSnapshot(`
+      "index.ts
+        1:25 error[import-outside]: "a-kit/../../../two/index.ts" goes out of the folder of aula.json
+             fix: move the file into the folder of aula.json
+        2:19 error[import-outside]: "wrong-kit" goes out of the folder of aula.json
+      exit 1
+      "
+    `);
+    expect(said(await written.run(["build", written.out]))).toBe(packages);
+
     await written.write({ "index.ts": VIDEO, "aula.json": aulaJson({ entry: "../two/index.ts" }) });
     expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
       "aula.json
