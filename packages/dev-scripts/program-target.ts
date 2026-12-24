@@ -8,7 +8,7 @@ const CPU: Partial<Record<NodeJS.Architecture, string>> = { x64: "x86_64", arm64
 export const PROGRAM_TARGET = `${CPU[process.arch] ?? process.arch}-${process.platform === "darwin" ? "apple-darwin" : "unknown-linux-musl"}`;
 
 /** The arguments of cargo for the target. */
-export const TARGET_ARGS: readonly string[] = ["--target", PROGRAM_TARGET];
+const TARGET_ARGS: readonly string[] = ["--target", PROGRAM_TARGET];
 
 /** The arguments of cargo for the Rust tests. aula-cli has no Rust tests: its tests start the program (Vitest). Each
  * command that uses the build of the tests has these arguments: with others, Cargo picks other features for the
