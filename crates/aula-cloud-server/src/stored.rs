@@ -1,5 +1,5 @@
 //! The two JSON files of a build: its result `builds/<build id>.json`, written one time when it ends,
-//! and its site `sites/<site id>.json`. `docs/contracts/stored-data.md` has their fields.
+//! and its site `sites/<site id>.json`. `docs/contracts/stored-data.md` has all the files.
 
 use std::collections::BTreeMap;
 use std::io::{self, BufReader};
@@ -19,7 +19,9 @@ use crate::starts::{AllStarts, Starts};
 pub struct BuildResult {
     #[serde(flatten)]
     pub end: End,
+    /// `warnings` of the metadata file. It is empty when the build has none.
     pub warnings: Vec<Finding>,
+    /// The steps that ran, in order. A publish has none.
     pub steps: Vec<BuildStep>,
 }
 
@@ -35,11 +37,11 @@ pub enum End {
         #[serde(flatten)]
         said: Said,
     },
-    /// The repository is wrong: a new commit fixes it.
+    /// The video or the repository is wrong: a new commit fixes it.
     Failed { errors: String },
-    /// The person has no build left in this hour.
+    /// The person has no build left in this hour. The text says when they can push again.
     Refused { errors: String },
-    /// The server stopped the build: a person retries it.
+    /// The server stopped the build, for example in a deploy or at a deadline: a person retries it.
     Stopped { errors: String },
 }
 
@@ -58,8 +60,11 @@ impl End {
 /// What the videos of a build that passed say and show, and when.
 #[derive(Deserialize, Serialize)]
 pub struct Said {
+    /// The voices of each video, by its id.
     pub narrators: BTreeMap<String, NarratorPick>,
+    /// `snapshot` of the metadata file.
     pub snapshot: Snapshot,
+    /// The real times of each video, by its id and then by the id of each voice that the build prepared.
     pub starts: AllStarts,
 }
 
@@ -97,8 +102,9 @@ impl<'a> SaidVideo<'a> {
 pub struct Site {
     /// The version of aula that made it, and so of its player.
     pub aula: String,
+    /// `site` of the metadata file.
     pub site: BuildSite,
-    /// `thumbnail` is the name of the picture in `stills/<project id>/`.
+    /// `videos` of the metadata file. `thumbnail` is the name of the picture in `stills/<project id>/`.
     pub videos: Vec<BuildVideo>,
     /// Each file by its path in the site.
     pub files: BTreeMap<String, Place>,

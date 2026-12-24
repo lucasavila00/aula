@@ -21,7 +21,7 @@
 //! 1. Change the type here.
 //! 2. Run `pnpm install`. `cargo check` and `pnpm check:static` then give an error for each place that does
 //!    not agree with the change.
-//! 3. Write the change in `docs/contracts/build-play.md`.
+//! 3. If the behaviour changes, correct `docs/contracts/build-play.md`. It does not copy the types.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -63,9 +63,10 @@ pub struct SpeechClock {
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "result", rename_all = "lowercase")]
 pub enum BuildMetadata {
-    /// The build passed: the site is written.
+    /// The check passed, and the site is in the folder of the command.
     Built(BuildBuilt),
-    /// The check found errors, or a thumbnail cannot be drawn.
+    /// The check found errors, the site cannot be written, or a thumbnail cannot be drawn. The folder of the site
+    /// can have files: ignore them.
     Failed(BuildFailed),
 }
 
@@ -73,25 +74,25 @@ pub enum BuildMetadata {
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct BuildBuilt {
-    /// `CONTRACT`.
+    /// The contract that the CLI follows: `CONTRACT`.
     pub contract: u64,
-    /// The version of aula that made the site.
+    /// The version of the aula CLI that wrote the file.
     pub aula: String,
-    /// The warnings of the check.
+    /// The warnings of the check. They do not stop a build.
     pub warnings: Vec<Finding>,
     /// The time of each part.
     pub times: BuildTimes,
     /// What the site lists.
     pub site: BuildSite,
-    /// Each video, in the order of the site. One or more.
+    /// Each video, in the order of the site. A host refuses a build with no video.
     pub videos: Vec<BuildVideo>,
     /// Each file of the CDN that a player of the site can load.
     pub cdn: Vec<BuildCdn>,
-    /// The language of what the videos say.
+    /// The narration language of the repository.
     pub language: SpeechLanguage,
-    /// The cache number of each voice that needs audio, by the id of the voice.
+    /// The cache number of each pre-narrator, by its id.
     pub cache_numbers: BTreeMap<String, u32>,
-    /// Each narration cue.
+    /// The cues of each video, in the order of the video.
     pub cues: Vec<BuildCue>,
     /// What each chapter says and shows.
     pub snapshot: Snapshot,
@@ -100,9 +101,9 @@ pub struct BuildBuilt {
 /// The metadata of a build that failed.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct BuildFailed {
-    /// `CONTRACT`.
+    /// The contract that the CLI follows: `CONTRACT`.
     pub contract: u64,
-    /// The version of aula that ran.
+    /// The version of the aula CLI that wrote the file.
     pub aula: String,
     /// The errors. One or more.
     pub errors: Vec<Finding>,
@@ -128,7 +129,7 @@ pub struct CheckTimes {
     pub check: u64,
 }
 
-/// An error of the check, or a warning.
+/// An error or a warning, as `aula check` prints it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Finding {
@@ -169,7 +170,7 @@ impl fmt::Display for Finding {
 pub struct BuildSite {
     /// What the root of the site is.
     pub root: BuildRoot,
-    /// Each series.
+    /// Each series, in order.
     pub series: Vec<BuildSeries>,
 }
 
@@ -212,22 +213,23 @@ pub struct BuildVideo {
     pub chapters: u32,
     /// The path of its page from the root of the site: `<id>/`.
     pub page: String,
-    /// The path of the PNG file of its thumbnail. `null`: the command has no `--thumbnails`.
+    /// The path of the PNG file of its thumbnail: `<folder>/<id>.png`. `null`: the command has no `--thumbnails`.
     pub thumbnail: Option<String>,
-    /// The id of its first narrator.
+    /// The id of its initial narrator. It is one of `preNarrators`.
     pub narrator: String,
-    /// The ids of the voices that need audio.
+    /// The ids of the voices whose speech the host prepares.
     pub pre_narrators: Vec<String>,
 }
 
 /// A file of aula's CDN that a player of a site can load.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct BuildCdn {
-    /// Its key.
+    /// Its key, without `aula-cdn/`.
     pub key: String,
-    /// The SHA-256 of its bytes.
+    /// The SHA-256 of its bytes, in lowercase hexadecimal. Check a download with it: the key has only its first 8
+    /// characters.
     pub sha256: String,
-    /// Its size.
+    /// Its size in bytes.
     pub bytes: u64,
 }
 
@@ -239,9 +241,10 @@ pub struct BuildCue {
     pub video: String,
     /// The number of its chapter. The title card is 0. The first cue of a chapter is its heading.
     pub chapter_number: u32,
-    /// The length of its speech in the predicted clock, which the times of the snapshot have.
+    /// Its predicted length, with the default voice of the language. The times of the snapshot have this length.
     pub seconds: f64,
-    /// The seconds of silence that a player puts between the files of two sentences.
+    /// The seconds of silence that a player puts between two of its sentences: the pause of the theme, less the
+    /// margins of the speech.
     pub gap: f64,
     /// Its sentences, in order.
     pub sentences: Vec<SpokenSentence>,
@@ -261,9 +264,9 @@ pub struct SpokenSentence {
 /// [ADR 59]: ../../docs/adr/59-speech-is-one-sentence.md
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct SpeechKey {
-    /// The cache number of the voice.
+    /// The cache number of the voice: `cacheNumbers` of the metadata.
     pub cache: u32,
-    /// The language of the text.
+    /// `language` of the metadata.
     pub language: SpeechLanguage,
     /// The sentence.
     pub sentence: SpokenSentence,
@@ -359,7 +362,7 @@ pub struct SnapshotChapter {
     pub fingerprint: String,
     /// The hash of what it shows.
     pub picture: String,
-    /// Its length. `null`: the length is not known.
+    /// Its length in seconds. `null`: the length is not known.
     #[ts(optional = nullable)]
     pub seconds: Option<f64>,
     /// What it says and shows, in order.
@@ -371,36 +374,36 @@ pub struct SnapshotChapter {
 pub struct SnapshotItem {
     /// What it is: `paragraph`, `say`, `show`, `open` or `embed`.
     pub kind: String,
-    /// Its time in the chapter. `null`: the time is not known.
+    /// Its time in the chapter, in seconds. `null`: the time is not known.
     #[ts(optional = nullable)]
     pub seconds: Option<f64>,
     /// Its text.
     pub text: String,
-    /// The timing of a move.
+    /// The timing of a move: a share of its `say` (`25%`), or seconds (`3s`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub timing: Option<String>,
 }
 
-/// The first narrator of a video, and the voices that need audio.
+/// The initial narrator of a video, and the voices whose speech the host prepared.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct NarratorPick {
-    /// The id of the first narrator.
+    /// The id of the initial narrator. It is one of `preNarrators`.
     pub narrator: String,
-    /// The ids of the voices that have audio.
+    /// The ids of the voices whose speech the host prepared.
     pub pre_narrators: Vec<String>,
 }
 
 /// The host data, `aula-host.json`. A URL is absolute, or relative to the URL of the file.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct HostData {
-    /// `CONTRACT`.
+    /// The contract that the host follows: `CONTRACT`.
     pub contract: u64,
     /// The origin of the page that shows the player in a frame. The player sends its messages
     /// (`PlayerMessage`) only to it.
     pub app: String,
-    /// The base URL of the files of the CDN.
+    /// The base URL of the files of the CDN: the key of a file comes after it. It ends with `/`.
     pub cdn: String,
     /// The audio of the videos.
     pub narration: HostNarration,
@@ -412,20 +415,20 @@ pub struct HostData {
 pub struct HostNarration {
     /// The voices of each video, by its id.
     pub videos: BTreeMap<String, NarratorPick>,
-    /// The base URL of the speech: the name of a file is the hash of its sentence.
+    /// The base URL of the speech: the hash of a sentence comes after it. It ends with `/`.
     pub speech_folder: String,
 }
 
 /// The start data of a lite player: the element `aula-lite` of its page.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct LiteStart {
-    /// `CONTRACT`.
+    /// The contract that the host follows: `CONTRACT`.
     pub contract: u64,
     /// The URL of the root of the site. It is absolute, and it ends with `/`.
     pub site: String,
     /// The id of the video.
     pub video: String,
-    /// The path of the page of the video from the root of the site.
+    /// The path of the page of the video from the root of the site: `page` of the metadata.
     pub page: String,
     /// The card takes a comment on the video: the player shows the comment button, and says where the video
     /// pauses.
@@ -438,14 +441,14 @@ pub struct LiteStart {
 pub enum PlayerMessage {
     /// A file of the player or of the video did not load.
     AulaFileMissing {
-        /// `CONTRACT`.
+        /// The contract that the player follows: `CONTRACT`.
         contract: u64,
         /// The name of the file, with no folder: its URL can have a token.
         file: String,
     },
     /// A person pressed the comment button. The player stopped and left full screen.
     AulaComment {
-        /// `CONTRACT`.
+        /// The contract that the player follows: `CONTRACT`.
         contract: u64,
         /// The sentence of the position: the last one that starts at or before it. Before the first sentence of the
         /// video, it is the first one.
@@ -453,7 +456,7 @@ pub enum PlayerMessage {
     },
     /// The video paused. Only the lite player sends it.
     AulaPaused {
-        /// `CONTRACT`.
+        /// The contract that the player follows: `CONTRACT`.
         contract: u64,
         /// The sentence of the position, as in `AulaComment`.
         at: Sentence,
@@ -461,7 +464,7 @@ pub enum PlayerMessage {
     /// The player has this voice now. It sends this when a video opens, and when the person changes the voice or the
     /// pauses.
     AulaNarrator {
-        /// `CONTRACT`.
+        /// The contract that the player follows: `CONTRACT`.
         contract: u64,
         /// The id of a pre-narrator. `null`: the host does not know the times of what the person hears, because the
         /// browser makes the voice or the person changed the pauses.
@@ -498,14 +501,14 @@ pub enum PageMode {
 pub enum PageMessage {
     /// The page is in this mode: the player shows in it too.
     AulaMode {
-        /// `CONTRACT`.
+        /// The contract that the page follows: `CONTRACT`.
         contract: u64,
         /// The mode of the page.
         mode: PageMode,
     },
     /// Move to the start of a sentence. The player does not start and does not stop.
     AulaGo {
-        /// `CONTRACT`.
+        /// The contract that the page follows: `CONTRACT`.
         contract: u64,
         /// The sentence.
         at: Sentence,
@@ -516,7 +519,8 @@ pub enum PageMessage {
 /// `aula-<version>` of the release.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct AulaProgram {
-    /// The commit of the program.
+    /// The commit of the build of the program: `aula-<version> --commit` prints it. The package refuses a program of
+    /// another commit.
     pub commit: String,
 }
 
@@ -532,9 +536,9 @@ pub struct AulaPlayer {
 /// A file of the player.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct AulaPlayerFile {
-    /// The path in the package of a file with its bytes.
+    /// The path from the root of the package. Two paths of the player can have the same file.
     pub file: String,
-    /// The SHA-256 of its bytes.
+    /// The SHA-256 of its bytes, in lowercase hexadecimal.
     pub sha256: String,
 }
 

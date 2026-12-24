@@ -28,8 +28,11 @@ const LARGEST: u64 = 500_000_000;
 /// A file in the tar.
 #[derive(Serialize, Deserialize)]
 pub struct Place {
+    /// The first byte of the file in the tar.
     offset: u64,
+    /// Its size in bytes.
     pub size: u64,
+    /// Its `Content-Type`.
     #[serde(rename = "type")]
     pub kind: String,
 }

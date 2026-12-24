@@ -378,25 +378,35 @@ fn signature(signature: &gix::actor::SignatureRef<'_>) -> Signature {
 
 /// The version `number` of a commit of `main`, or `None` when its message is not that of a version.
 fn version(commit: &Commit, number: usize) -> Option<Version> {
-    let mut lines = commit.message.lines();
-    let title = lines.next()?.to_owned();
+    // A text that is not empty and has no ASCII whitespace at its ends. The name of a branch can end with
+    // another space of Unicode.
+    let text =
+        |text: &str| (!text.is_empty() && text.trim_ascii() == text).then(|| text.to_owned());
+    let mut lines = commit.message.trim_end_matches('\n').split('\n');
+    let title = text(lines.next()?)?;
     lines.next().filter(|line| line.is_empty())?;
     let mut value = |name: &str| lines.next()?.strip_prefix(name)?.strip_prefix(": ");
-    let draft = value("Draft")?.to_owned();
+    let draft = text(value("Draft")?)?;
     let source = CommitId::parse(value("Source")?)?;
     let base = match value("Base")? {
         "none" => None,
         base => Some(CommitId::parse(base)?),
     };
-    let published_by = value("Published-by")?.to_owned();
-    let aula = value("Aula")?.to_owned();
-    let squashed = lines
+    let published_by = text(value("Published-by")?)?;
+    let aula = text(value("Aula")?)?;
+    let squashed: Vec<_> = lines
         .map(|line| {
             let line = line.strip_prefix("Squashed: ")?;
-            let (commit, subject) = line.split_once(' ').unwrap_or((line, ""));
-            Some(Squashed { commit: CommitId::parse(commit)?, subject: subject.to_owned() })
+            let (commit, subject) = match line.split_once(' ') {
+                Some((commit, subject)) => (commit, text(subject)?),
+                None => (line, String::new()),
+            };
+            Some(Squashed { commit: CommitId::parse(commit)?, subject })
         })
         .collect::<Option<_>>()?;
+    if squashed.is_empty() {
+        return None;
+    }
     let (commit, time) = (commit.id.clone(), commit.committer.time);
     Some(Version { number, commit, time, title, draft, source, base, published_by, aula, squashed })
 }

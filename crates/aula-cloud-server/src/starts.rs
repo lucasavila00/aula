@@ -26,11 +26,11 @@ pub type AllStarts = BTreeMap<String, BTreeMap<String, Starts>>;
 /// When the parts of a video start with one voice and the pauses of the video, in seconds.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Starts {
-    /// Each chapter.
+    /// The start of each chapter.
     pub chapters: Vec<f64>,
-    /// Each sentence of each chapter.
+    /// For each chapter: the start of each sentence.
     pub sentences: Vec<Vec<f64>>,
-    /// The end of the video.
+    /// The length of the video.
     pub end: f64,
 }
 

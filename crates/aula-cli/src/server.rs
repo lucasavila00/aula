@@ -13,11 +13,11 @@ const VARIABLE: &str = "AULA_SERVER";
 /// The value of the variable, as JSON.
 #[derive(Deserialize)]
 pub struct Server {
-    /// The origins that the code can send a request to: `https://videos.example.com`.
+    /// The origins that the code can send a request to, for example `https://videos.example.com`.
     origins: Vec<String>,
-    /// The most memory in bytes.
+    /// The most memory of the code in bytes: its JavaScript heap, array buffers and WebAssembly memories.
     pub memory: usize,
-    /// The most time.
+    /// The most time of the run in seconds.
     seconds: u64,
 }
 

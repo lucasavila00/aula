@@ -555,14 +555,16 @@ data! {
         pub title: String,
         pub link: String,
     }
-    /// The state of a build (ADR 39): `accepted`, `queued` and `running` are not ended; `passed`,
-    /// `failed`, `refused` and `stopped` are ended.
+    /// The state of a build (ADR 39): `accepted` (no run has it), `queued` (its run waits for a slot) and
+    /// `running` are not ended; `passed`, `failed`, `refused` and `stopped` are ended.
     #[derive(Copy, Debug, Deserialize, PartialEq)]
     pub enum BuildState { Accepted, Queued, Running, Passed, Failed, Refused, Stopped }
     /// The time of one step of a build.
     #[derive(Deserialize)]
     pub struct BuildStep {
+        /// The name of the step: `npm ci`.
         pub step: String,
+        /// Its time in milliseconds.
         pub ms: f64,
     }
     /// A build row of the lists.
