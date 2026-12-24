@@ -39,7 +39,7 @@ pub enum Refused {
 }
 
 impl Refused {
-    /// The text for an agent: it has no field to show it at.
+    /// The text of the refusal.
     pub fn why(self) -> String {
         match self {
             Self::Text(why) => why.to_owned(),

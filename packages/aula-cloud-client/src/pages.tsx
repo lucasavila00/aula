@@ -34,7 +34,7 @@ import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommit
 import { usePage, usePoll } from "@inertiajs/react";
 import type { Link as LinkOf } from "aula-inertia";
 import { Link, navigate, useAction } from "aula-inertia/react";
-import { useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
+import { useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
 import { appArtifactsUrl, ARTIFACTS_API } from "./artifacts.ts";
@@ -1062,6 +1062,7 @@ export function Branch({
   info,
 }: BranchProps & { readonly capabilities: Capabilities<CloudAppCapability> }) {
   const [view, setView] = useState<DraftView>("changes");
+  const views = useRef<HTMLDivElement>(null);
   const openThreads = threads.filter((thread) => thread.open).length;
   const tabs: readonly TabItem<DraftView>[] = [
     ...VIEW_TABS,
@@ -1117,7 +1118,10 @@ export function Branch({
           capabilities={capabilities}
           draft={{ bar, address, branch, commit, name, state, check, base, info }}
           openThreads={openThreads}
-          onThreads={() => setView("threads")}
+          onThreads={() => {
+            setView("threads");
+            views.current?.focus();
+          }}
         />
       </PageHeader>
       <div className={REVIEW}>
@@ -1129,7 +1133,7 @@ export function Branch({
           </Part>
         )}
         <DraftComments capabilities={capabilities} draft={{ address, branch, state, fixes, removed }} />
-        <div className="flex flex-col gap-4">
+        <div ref={views} tabIndex={-1} className="flex flex-col gap-4">
           <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={tabs} onTab={setView} />
           <HeadBanner
             capabilities={capabilities}
@@ -1924,6 +1928,7 @@ export function Video({
   frame,
   playlist,
   comments,
+  threads,
   ...video
 }: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { url } = usePage();
@@ -1962,6 +1967,15 @@ export function Video({
         </main>
       </div>
       <div className={FOCUS}>
+        {draft != null && bar.draft != null && (
+          <div className="px-4 pt-3 medium:px-aula-6 wide:px-aula-3">
+            <Threads
+              capabilities={capabilities}
+              draft={{ address, branch: draft, state: bar.draft.state, threads }}
+              below="video"
+            />
+          </div>
+        )}
         <VideoComments capabilities={capabilities} address={address} sentences={sentences} comments={comments} />
       </div>
       {draft == null ? (
