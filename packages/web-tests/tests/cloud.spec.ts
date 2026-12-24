@@ -39,6 +39,7 @@ import {
   remoteGit,
   tool,
 } from "../cloud-setup.ts";
+import type { VideoProps } from "../../aula-cloud-client/src/generated/contract.ts";
 import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
 import { copiedFixture } from "../../aula-cli/test/copied-fixture.ts";
 import { AULA } from "../../aula-cli/test/program.ts";
@@ -1505,8 +1506,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // A change of the narrator does not load the player again.
     await expect(full.locator("html")).toHaveAttribute("data-mark", "the first load");
     // The time of a comment is that of the voice, and a click on it moves the player to that time (ADR 57).
+    const data: { props: Pick<VideoProps, "sentences" | "video"> } = JSON.parse(
+      (await page.locator('script[data-page="app"]').textContent()) ?? "null",
+    );
+    const { sentences, video } = data.props;
+    const last = sentences.at(-1);
+    if (last == null || sentences.length < 2) throw new Error("the video has no second sentence");
     await local.run(`INSERT INTO comments (id, project, video, chapter, number, sentence, "commit", text, created_by, platform, created_at)
-       VALUES ('voices', '${financeId}', 'two-columns', 'a-bank-in-two-columns', 2, 'So the gap between them is the equity.', '${base}', 'Voices', 'alice@example.com', 'web', '2026-01-01T00:00:00Z')`);
+       VALUES ('voices', '${financeId}', '${video}', '${last.chapter}', ${String(last.number)}, '${last.text.replaceAll("'", "''")}', '${base}', 'Voices', 'alice@example.com', 'web', '2026-01-01T00:00:00Z')`);
     await page.reload();
     await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
     const go = page.getByRole("region", { name: "Comments", exact: true }).getByRole("button", { name: /^Go to / });
@@ -1529,7 +1536,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await openVoices(full);
     await pick("phonon/maeve");
     await expectPlayingVoice(page, "voice Maeve", full, 120_000);
-    await expect(go).toHaveText("Ch. 1");
+    await expect(go).toHaveText(`Ch. ${String(last.chapterNumber)}`);
     await openVoices(full);
     await pick("");
     await expectPlayingVoice(page, `voice ${VOICE.name}`, full, 120_000);
