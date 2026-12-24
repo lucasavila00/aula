@@ -495,14 +495,11 @@ async fn the_home_page_of_a_stranger_is_the_same_for_each_install() {
     finance.set("public-unlisted").await;
     assert_eq!(install.read("/").await, expected, "a public, unlisted project");
 
-    // The page has **Sign in** one time, and a signed-in person has the projects at the same path.
+    // A signed-in person has the projects at the same path.
     let visit = [("x-inertia", "true"), ("x-inertia-version", "1.10.0")];
     let page = install.send("/", &visit).await.into_body();
     let page: Value = serde_json::from_slice(&to_bytes(page, usize::MAX).await.unwrap()).unwrap();
     assert_eq!(page["props"]["signIn"], "/login");
-    for name in ["user", "signIn"] {
-        assert_eq!(page["props"]["bar"][name], json!(null), "{name}");
-    }
     assert_eq!(install.page("/").await.0, "Videos");
 }
 

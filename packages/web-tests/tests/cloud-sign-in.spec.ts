@@ -247,7 +247,7 @@ test("a person signs in at an issuer with no sign-out page", async () => {
   client = CLIENT_ID;
   const cookie = (await signedIn("/")).headers.getSetCookie()[0]?.split(";")[0] ?? "";
   const out = await signOut(APP, { Cookie: cookie });
-  expect([out.status, out.headers.get("location")]).toEqual([302, "/signed-out"]);
+  expect([out.status, out.headers.get("location")]).toEqual([302, "/"]);
 });
 
 /** Registers an MCP client: the status and the JSON of the answer. */

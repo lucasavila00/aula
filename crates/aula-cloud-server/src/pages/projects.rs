@@ -5,21 +5,21 @@ use std::io;
 
 use aula_cloud_contract::{
     ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow, Published, PublishedVideo,
-    Series, SiteRoot, VideosProps,
+    Series, SiteRoot, VideosProps, WelcomeProps,
 };
 use aula_contract::BuildRoot;
 use aula_inertia::{Reply, Request, page_here};
 
 use super::WebApp;
 use super::playlist::{playlist_href, playlists, videos_of};
-use super::view::{Project, View, welcome};
+use super::view::{Project, SIGN_IN, View};
 use crate::answer::Failure;
 use crate::records::{Build, current};
 use crate::server::Server;
 
 pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<VideosProps, Reply> {
     let Some(person) = app.signed_in(&request).await? else {
-        return Err(page_here(&request, &welcome(&app.server)));
+        return Err(page_here(&request, &WelcomeProps { sign_in: SIGN_IN }));
     };
     let view = View { server: app.server.clone(), person };
     let mut projects = Vec::new();

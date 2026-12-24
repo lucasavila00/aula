@@ -1061,7 +1061,6 @@ data! {
     }
     /// The home page of a person with no sign-in. It says nothing of what the install has.
     pub struct WelcomeProps {
-        pub bar: TopBarData,
         /// The link of the button **Sign in**.
         pub sign_in: &'static str,
     }

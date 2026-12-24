@@ -98,6 +98,7 @@ import { DeletedVideoComments, DraftComments, useWayBack, VideoComments } from "
 import { InfoMenu } from "./info-menu.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
+import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
 import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
@@ -656,22 +657,23 @@ export function Videos({
 }
 
 /** The home page of a person with no sign-in: what aula-cloud is, and Sign in. */
-export function Welcome({
-  capabilities,
-  bar,
-  signIn,
-}: WelcomeProps & { readonly capabilities: Capabilities<AppearanceCapability | ClipboardCapability> }) {
+export function Welcome({ signIn }: WelcomeProps) {
   return (
-    <div className="min-h-dvh bg-page-canvas">
-      <TopBar capabilities={capabilities} data={bar} onCopy={(text) => capabilities.clipboard.writeText(text)} />
-      <main className={`app-page ${PAGE} ${SHELL} ${FOCUS}`}>
-        <PageHeader title={bar.about.name} />
-        <p className="m-0 text-[17px] leading-6">Narrated videos for your team. Sign in to watch and make them.</p>
-        <LinkButton variant="primary" size="lg" className="self-start" href={signIn}>
-          Sign in
-        </LinkButton>
-      </main>
-    </div>
+    <main
+      className={`flex min-h-dvh flex-col items-center justify-center bg-page-canvas px-6 py-10 text-center ${PAGE} ${FOCUS}`}
+    >
+      {/* The box of the mark has empty space above the ink: with it, the block is too low. */}
+      <Icon name="aula" className="-mt-6 size-24 upto640:-mt-5 upto640:size-20" />
+      <h1 className="m-0 mt-4 text-[40px] leading-12 font-bold tracking-tight upto640:text-[32px] upto640:leading-10">
+        aula-cloud
+      </h1>
+      <p className="m-0 mt-3 max-w-[340px] text-[18px] leading-7 text-balance text-kumo-subtle">
+        Narrated videos for your team. Sign in to watch and make them.
+      </p>
+      <LinkButton variant="primary" size="lg" className="mt-8 h-12 px-8 text-[16px] font-semibold" href={signIn}>
+        Sign in
+      </LinkButton>
+    </main>
   );
 }
 

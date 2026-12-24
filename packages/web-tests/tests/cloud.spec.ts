@@ -548,13 +548,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     cloud.npm.requests.filter((one) => one === `/@beff/aula-cli/${version}`).length;
   /** How many times the server asked the fake host for `path`. */
   const asked = (path: string): number => cloud.host.requests.filter((one) => one === path).length;
-  await step("/signed-out answers with no session, and does not send the browser to the issuer", async () => {
-    // The page after Sign out at an issuer with no end_session_endpoint.
-    const answer = await fetch(`${APP}/signed-out`, { redirect: "manual" });
-    expect(answer.status).toBe(200);
-    expect(await answer.text()).toContain("You signed out of aula-cloud");
-  });
-
   await step("the discovery names the app as the authorization server of /mcp", async () => {
     const resource = await fetch(`${APP}/.well-known/oauth-protected-resource/mcp`);
     expect(resource.status).toBe(200);

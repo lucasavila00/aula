@@ -458,7 +458,7 @@ async fn a_sign_in_ends_when_the_person_ends_it_or_does_not_use_it() {
     // Sign out ends the sign-in of the browser. The client stays.
     let keys = Keys::new(server).await;
     let out = sign_out(server, &keys.session).await;
-    assert_eq!(out.location.unwrap().path(), "/signed-out");
+    assert_eq!(out.location.unwrap().path(), "/");
     for key in ["page", "visit", "artifacts", "media", "grant"] {
         keys.ended(server, key).await;
     }

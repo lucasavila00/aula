@@ -1598,13 +1598,11 @@ export const videoOfPublic: VideoProps = {
   ...videoTypical,
   share: { link: `${APP}/v/3q2-7wAAECk0NTY3ODkxMg`, visibility: "public-unlisted" },
 };
-/** The bar of a person with no sign-in. */
-const barOfNobody: TopBarData = { ...page(null).bar, user: null, level: null, codeMode: false };
 /** The home page of a person with no sign-in. */
-export const welcome: WelcomeProps = { bar: barOfNobody, signIn: "/login" };
+export const welcome: WelcomeProps = { signIn: "/login" };
 /** The page of that video for anyone with its link. */
 export const watchTypical: WatchProps = {
-  bar: { ...barOfNobody, signIn: "/login" },
+  bar: { ...page(null).bar, user: null, level: null, codeMode: false, signIn: "/login" },
   title: videoTypical.title,
   description: "A bank pays you for your money. See what the catalog is, and how a video gets there.",
   frame: "about:blank",
