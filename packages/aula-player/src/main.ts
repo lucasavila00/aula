@@ -3,19 +3,19 @@
 // its router (aula-player's src/pages/router.tsx) gives each view of each video its URL, and a move
 // between them does not load the page again, so the engine and the narrator start one time.
 
-import { PAGE_DATA_ID, settled } from "aula-engine";
+// oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
+import "virtual:polyfills";
+
+import { PAGE_DATA_ID, settled, VIDEO_PAGE_MARK } from "aula-engine";
 import { FileError } from "aula-ui/crash";
 
-import { appRouter, siteRouter } from "./pages/router.tsx";
-import { createBrowserHistory } from "@beff/aula-player";
-import { mountPages } from "./pages/mount.tsx";
 import { pageHost, prebuiltSite } from "./host-data.ts";
 import { pageData } from "./page-data.ts";
 import { frameHost, webAppOf } from "./frame-host.ts";
 import { browserMode } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 import { siteFiles } from "./site-bundle.ts";
-import { siteRoot, startOf } from "./route.ts";
+import { placeAt, siteRoot, startOf } from "./route.ts";
 import { createApp, type Platform } from "./services.ts";
 import { loadNewVersion, startsPlaying } from "./site-version.ts";
 
@@ -60,10 +60,9 @@ const handlerOf = async (): Promise<PlayerEventHandler | null | undefined> => {
   return null;
 };
 
-// The app reads no URL: it makes the bag of capabilities of the page, and the props of its React
-// part (`shell`). The router of the site is made from them, and the app starts on it. The router reads the URL of the page; each view
-// reads the loaded video (#1283). It keeps a restored scroll in full on this window
-// (`keepRestoredScroll` of aula-player's router.tsx).
+// The app reads no URL: it makes the bag of capabilities of the page, and starts at the place of the URL. The React part
+// of the page (src/pages/, with the router of the site) is not in the script of the page: a page that plays a video loads
+// it after its first picture.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the window is the platform; its audio constructors take no null, the platform's callers pass null for absent options, which the constructors read as absent
 const platform = window as unknown as Platform;
 const webApp = host == null ? null : webAppAt(await host);
@@ -83,7 +82,12 @@ const app = await createApp(platform, {
   events: await handlerOf(),
   webApp,
   mode: webApp?.mode ?? browserMode(window),
+  react: async (shell) => (await import("./pages/site.tsx")).showPages(shell, root, window),
 });
-const router = siteRouter(app.shell, root, createBrowserHistory(), window);
-app.start(appRouter(router), startsPlaying(window, root.href), at);
-mountPages(document, router);
+const place = placeAt(location.pathname, root.pathname);
+app.start({
+  place,
+  player: place.view === "video" && document.documentElement.hasAttribute(VIDEO_PAGE_MARK),
+  plays: startsPlaying(window, root.href),
+  first: at,
+});

@@ -66,6 +66,11 @@ export class Splash {
     this.draw();
   }
 
+  /** An error stopped the page: the splash says it until the error screen takes the place of the page. */
+  fail(): void {
+    this.root?.setAttribute("data-failed", "");
+  }
+
   /** The first video is drawn, or the load failed and the page shows why: the splash fades out. */
   end(): void {
     if (this.ended || !this.root) return;

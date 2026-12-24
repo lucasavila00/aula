@@ -14,7 +14,7 @@
 // link (aula's mark, #1532) and full screen), the player's own context menu (whose item opens
 // the Info dialog, as the Info row of the settings menu does), and the box of the dialogs.
 
-import { iconHtml } from "aula-ui/icon";
+import { iconHtml } from "aula-ui/icon-html";
 import { PAGE_PART, PLAYER_FOCUS } from "./focus.ts";
 import type { UiStrings } from "./ui-catalog/index.ts";
 

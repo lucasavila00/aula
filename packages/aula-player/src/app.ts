@@ -21,18 +21,18 @@
 // to the page (src/build/).
 
 import type { Capabilities } from "@beff/diy";
+import { once } from "aula-engine";
 
 import { offeredNarrators } from "./host-data.ts";
 import { getBuildClientMemoized } from "./build/page-build.ts";
 import type { PageIo, Site } from "./capabilities.ts";
 import { getClipUrlMemoized } from "./clip-url.ts";
-import { showCrash } from "./crash.ts";
 import type { Listing } from "aula-engine";
 import type { Crash } from "aula-ui/crash";
 import { listedVideos } from "./library.ts";
 import { uiStrings, type UiStrings } from "./ui-catalog/index.ts";
 import { markup } from "./markup.ts";
-import type { Shell } from "./shell.ts";
+import type { LoadReact } from "./shell.ts";
 import type { Sentence } from "aula-engine/contract";
 import { bugReport } from "./report.ts";
 import type { Place, Router } from "./route.ts";
@@ -47,7 +47,7 @@ import { getSlidesMemoized } from "./slides.ts";
 import { getStillsMemoized } from "./stills.ts";
 import { poolRenderer } from "./render/client.ts";
 import { readSettings } from "./settings.ts";
-import { prebuiltVoice, setting, tuning, type UiState, voiceChoice } from "./ui/state.ts";
+import { opensPart, prebuiltVoice, setting, tuning, type UiState, voiceChoice } from "./ui/state.ts";
 import { Page } from "./view.ts";
 import {
   type RepositoryEffect,
@@ -61,22 +61,33 @@ import {
 /** The bag of the page. */
 type PageCapabilities = Capabilities<PageIo>;
 
-/** The app of a page: the props of its React part, and its start on the URL. */
+/** The place that the page opens with. */
+interface Opening {
+  /** The video and the view of the URL. */
+  place: Place;
+  /** The page plays a video: on a prebuilt page, React then loads after the first picture. Else it shows a list, or another
+   * view, which React renders: React loads at once. */
+  player: boolean;
+  /** The first video plays. */
+  plays: boolean;
+  /** Where the first video starts. Null: at 0:00. */
+  first: Start | null | undefined;
+}
+
+/** The app of a page: its start on the URL. */
 export interface App {
-  shell: Shell;
-  /** Opens the video and the view of the URL of `router`, and follows its changes. That video starts
-   * at `first` (null: at 0:00). With `plays`, the first video plays. */
-  start(router: Router, plays: boolean, first?: Start | null | undefined): void;
+  /** Opens the video and the view of the URL, and follows the changes of the URL. */
+  start(opening: Opening): void;
 }
 
 /** The list of a page with no files. */
 const NO_VIDEOS: Listing = { root: "series", title: "", description: null, series: [] };
 
-/** Makes the app in `capabilities.document`, for `site`. At its start, the page opens
+/** Makes the app in `capabilities.document`, for `site`, with the React part of `loadReact`. At its start, the page opens
  * the video and the view of its URL, a click on a video puts the URL of its player in the history,
  * and a link, back and forward choose the video of the URL (the first video for the list) and show
  * its view. */
-export function pageApp(capabilities: PageCapabilities, site: Site): App {
+export function pageApp(capabilities: PageCapabilities, site: Site, loadReact: LoadReact): App {
   const strings: UiStrings = uiStrings(site.language);
   /** The voices that the browser speaks: none on a prebuilt page. */
   const voices = site.narration.mode === "dynamic" ? site.narration.voices : [];
@@ -148,10 +159,15 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   capabilities.audio.made((rate) => {
     built.rate(rate);
   });
-  // The first video is drawn, or the load failed and the page shows why: the splash ends.
+  // The first video is drawn, or the load failed and the page shows why: the splash ends, and React loads.
   page.onSettled = () => {
     splash.end();
+    void react();
   };
+  // Or the viewer opened a menu or a dialog before it.
+  page.ui.store.subscribe((shownUi: UiState) => {
+    if (opensPart(shownUi)) void react();
+  });
   // A clip of the chosen video is a file of its bundle.
   page.clipUrls((clip) =>
     getClipUrlMemoized(capabilities, clip, async (path) => {
@@ -173,6 +189,31 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
    * of the error screen again. */
   const later: Crash[] = [];
   let reported: (() => void) | null | undefined = null;
+  /** The code of the error screen: it comes with React, so an error that comes later needs no download. */
+  const errorScreen = () => once(capabilities, "error-screen", () => import("./crash.ts"));
+  /** Puts the error screen of `first` in place of the page. */
+  const showError = async (first: Crash): Promise<void> => {
+    const { showCrash } = await errorScreen();
+    reported = showCrash(
+      capabilities.document,
+      first,
+      {
+        reload: capabilities.page.reload,
+        report: () =>
+          bugReport({
+            tag,
+            commit,
+            url: capabilities.document.URL,
+            voice: `${page.voiceInUse.state ?? "none yet"} (setting: ${voiceChoice(page.ui.state).picked ?? "initial"})`,
+            browser: site.browser,
+            crash: first,
+            later,
+          }),
+        copy: capabilities.page.copy,
+      },
+      strings,
+    );
+  };
   /** Runs `effect` of an event of the state of the repository. */
   const run = (effect: RepositoryEffect): void => {
     switch (effect.kind) {
@@ -213,26 +254,8 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
         player.pause();
         built.stop();
         void getPoolMemoized(capabilities).close();
-        const first = effect.crash;
-        reported = showCrash(
-          capabilities.document,
-          first,
-          {
-            reload: capabilities.page.reload,
-            report: () =>
-              bugReport({
-                tag,
-                commit,
-                url: capabilities.document.URL,
-                voice: `${page.voiceInUse.state ?? "none yet"} (setting: ${voiceChoice(page.ui.state).picked ?? "initial"})`,
-                browser: site.browser,
-                crash: first,
-                later,
-              }),
-            copy: capabilities.page.copy,
-          },
-          strings,
-        );
+        splash.fail();
+        void showError(effect.crash);
       }
     }
   };
@@ -355,6 +378,32 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     send({ type: "url changed", name: place.video, view: place.view });
     getSlidesMemoized(capabilities).placed(place);
   };
+  /** The place that the page shows. */
+  let shown: Place = { video: null, view: "video" };
+  /** The page follows the URL of `router`. */
+  const follow = (router: Router): void => {
+    const before = shown;
+    shown = router.current();
+    if (shown.video === before.video && shown.view === before.view) return;
+    placed(shown);
+    events.opened();
+  };
+  /** The React part of the page, loaded one time. */
+  const react = () =>
+    once(capabilities, "react", async () => {
+      void errorScreen();
+      const part = await loadReact(shell);
+      page.mounted(part);
+      follow(part.router);
+      part.router.changed(() => {
+        follow(part.router);
+      });
+      return part;
+    });
+  /** Puts the URL of the player of the video `name` in the history. */
+  const push = async (name: string): Promise<void> => {
+    (await react()).router.push(name);
+  };
   const shell = page.shell({
     stills: () => getStillsMemoized(capabilities),
     slides: () => getSlidesMemoized(capabilities),
@@ -365,27 +414,22 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     },
   });
   return {
-    shell,
-    start: (router, plays, first) => {
+    start: ({ place, player: plain, plays, first }) => {
       firstPlays = plays;
       firstAt = first;
-      let shown = router.current();
+      shown = place;
       placed(shown);
-      router.changed(() => {
-        const before = shown;
-        shown = router.current();
-        placed(shown);
-        if (shown.video !== before.video || shown.view !== before.view) events.opened();
-      });
+      // The first picture of a page whose browser speaks waits for the engine: React shows the rest of the page before it.
+      if (!plain || site.narration.mode === "dynamic") void react();
       webApp?.onGo((at) => {
         player.go(at);
         // The article and the slides hide the player.
-        if (shown.video != null && shown.view !== "video") router.push(shown.video);
+        if (shown.video != null && shown.view !== "video") void push(shown.video);
       });
       // A click on a video chooses it and puts the URL of its player in the history.
       page.onViewerChoice = (name) => {
         send({ type: "chose", name });
-        router.push(name);
+        void push(name);
       };
       if (!site.isolationFailed) {
         page.listing(true);

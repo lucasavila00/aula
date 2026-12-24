@@ -27,9 +27,9 @@ import {
   fieldValue,
   isField,
   isItem,
+  isMenuKey,
   type ItemId,
-  MENU_KEYS,
-  type MenuKey,
+  opensPart,
   type Panel,
   rowShown,
   setting,
@@ -85,9 +85,6 @@ function valueLabel<T>(strings: UiStrings, options: readonly MenuOption<T>[], va
   const found = options.find((option) => option.value === value);
   return found == null ? String(value) : optionLabel(strings, found);
 }
-
-/** True when `key` is a key of the open menu that the state handles. */
-const isMenuKey = (key: string): key is MenuKey => MENU_KEYS.some((known) => known === key);
 
 /** The id of the item `element` is in, or null. */
 const itemOf = (element: Element | null | undefined): ItemId | null | undefined => {
@@ -548,7 +545,7 @@ export function PlayerControls({ shell }: { shell: Pick<Shell, DialogsShell> }) 
   });
   /** The menu or a dialog opened one time: the file of the dialogs loads, and stays. */
   const [wanted, setWanted] = useState(false);
-  if (!wanted && (state.menu.open || state.context != null || state.dialog || state.info)) setWanted(true);
+  if (!wanted && opensPart(state)) setWanted(true);
   const send = (event: UiEvent): void => {
     shell.ui.send(event);
   };

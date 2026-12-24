@@ -14,7 +14,8 @@
     "./crash": "./src/crash.ts",
     "./crash-screen": "./src/crash-screen.tsx",
     "./report": "./src/report.ts",
-    "./icon": "./src/icon.tsx"
+    "./icon": "./src/icon.tsx",
+    "./icon-html": "./src/icon-html.ts"
   },
   "scripts": {
     "prepare": "node scripts/css.ts",
