@@ -60,6 +60,7 @@ jobs:
       vitest: ${{ steps.jobs.outputs.vitest }}
       web: ${{ steps.jobs.outputs.web }}
       webJobs: ${{ steps.jobs.outputs.webJobs }}
+      cloud: ${{ steps.jobs.outputs.cloud }}
       # `hit` or `miss`: the components cache of this checkout.
       components: ${{ steps.components.outputs.cache-hit == 'true' && 'hit' || 'miss' }}
     steps:
@@ -98,7 +99,7 @@ jobs:
       needs.changes.outputs.lint == 'true' || needs.changes.outputs.web != '') }}
     uses: ./.github/workflows/program.yml
     with:
-      server: ${{ contains(format(' {0} ', needs.changes.outputs.web), ' cloud ') }}
+      server: ${{ needs.changes.outputs.cloud != '' }}
 
   # The aula program for Linux arm64: built, packed, and one test of it.
   arm-programs:
@@ -382,14 +383,15 @@ jobs:
 
   # The Docker image of the server of aula-cloud (crates/aula-cloud-server), and the
   # aula-cloud tests on it, with the voices of the image phonon-native-en: the group `cloud` of
-  # packages/web-tests/groups.ts, one test at a time. The job `program` compiles the server.
+  # packages/web-tests/groups.ts, one test at a time. The groups of `CLOUD_JOB` of that file run next to it. The
+  # job `program` compiles the server.
   cloud:
     needs: [changes, program]
-    if: ${{ !cancelled() && !failure() && contains(format(' {0} ', needs.changes.outputs.web), ' cloud ') }}
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.cloud != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      SELECT: --project=cloud-chromium
+      SELECT: ${{ needs.changes.outputs.cloud }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup

@@ -15,7 +15,7 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 // in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
 // menus, requests and bundles are the same React and engine code in each browser: a file that is
 // not here runs only in the `*-chromium` projects. In a file that is here, a test with the tag `@chromium` also
-// runs only there. A file that runs in WebKit uses the `test` of
+// runs only there, and a test with the tag `@safari` (a fake of what Safari does) does not run in Firefox. A file that runs in WebKit uses the `test` of
 // test.ts.
 const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
   "pages.spec.ts": ["chromium", "firefox", "webkit"],
@@ -120,8 +120,13 @@ export function groupsOfFile(file: string): readonly string[] {
   return own.length > 0 ? own : GROUPS.map((group) => group.name);
 }
 
-/** The CI jobs of the web tests: 2 jobs of about the same time, each with the groups that it runs in each
- * browser. The group `cloud` is in none: the job `cloud` of CI builds the image of the server and runs it. */
+/** The groups that run in the job `cloud` of CI, which builds the image of the server for the group `cloud`. That
+ * group runs one test at a time and leaves cores idle, so the others, which need no image, run next to it. When the
+ * group `cloud` does not run, there is no job `cloud`, and the others run in a job of WEB_SHARDS. */
+export const CLOUD_JOB: readonly string[] = ["cloud", "cloud-app", "base"];
+
+/** The other CI jobs of the web tests: 2 jobs of about the same time, each with the groups that it runs in each
+ * browser. */
 export const WEB_SHARDS: readonly Readonly<Partial<Record<Browser, readonly string[]>>>[] = [
   { chromium: ["player", "pages"], firefox: ["player", "pages", "site", "offline"] },
   { chromium: ["site", "base", "offline", "cloud-app"], webkit: ["player", "pages", "site", "offline"] },

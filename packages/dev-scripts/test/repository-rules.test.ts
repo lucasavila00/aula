@@ -2,11 +2,8 @@
 // from the theme of a kit.
 import { expect, test } from "vitest";
 
-import type { Ran } from "../../aula-cli/test/program/run.ts";
+import { said } from "../../aula-cli/test/program/run.ts";
 import { aulaJson, videoModule, writtenRepository } from "../../aula-cli/test/program/written.ts";
-
-/** The exit code of a command and all its text. */
-const said = ({ code, stdout, stderr }: Ran): string => `${stdout}${stderr}exit ${String(code)}\n`;
 
 /** The theme of the method with the settings `rules`. */
 const methodTheme = (rules: string): string => `import { m } from "@beff/aula";

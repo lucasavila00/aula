@@ -4,11 +4,8 @@ import * as fs from "node:fs/promises";
 
 import { expect, test } from "vitest";
 
-import { aula, NO_PROGRAMS, type Ran } from "./run.ts";
+import { aula, NO_PROGRAMS, said } from "./run.ts";
 import { aulaJson, NO_THEME, videoModule, writtenRepository } from "./written.ts";
-
-/** The exit code of a command and all its text. */
-const said = ({ code, stdout, stderr }: Ran): string => `${stdout}${stderr}exit ${String(code)}\n`;
 
 const chapter = (head: string, object: string): string => `${head}
 import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
