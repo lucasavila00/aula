@@ -113,7 +113,7 @@ pub fn cues(metadata: &BuildBuilt) -> Result<Vec<MissingCue>, Failure> {
     let voices: HashMap<&str, &Vec<String>> =
         metadata.videos.iter().map(|video| (&*video.id, &video.pre_narrators)).collect();
     let (mut hashes, mut cues) = (HashSet::new(), Vec::new());
-    for BuildCue { video, key } in &metadata.cues {
+    for BuildCue { video, key, .. } in &metadata.cues {
         let Some(voices) = voices.get(&**video) else {
             return Err(Failure::failed(format!("invalid cue of {video}")));
         };

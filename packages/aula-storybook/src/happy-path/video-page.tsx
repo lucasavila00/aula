@@ -8,7 +8,7 @@ import { playerFrame } from "../../../aula-cloud-client/src/player-messages.ts";
 import { CONTRACT, type PlayerMessage } from "aula-engine/contract";
 import { PageStory, storyCapabilities } from "../cloud/inertia.tsx";
 import { type Mode, storyUrl } from "./overview.tsx";
-import { SENTENCES } from "./sentences.ts";
+import { NARRATOR, SENTENCES } from "./sentences.ts";
 
 /** The page with the props `of`, which get the page of the player. */
 export function VideoPage({
@@ -28,7 +28,7 @@ export function VideoPage({
 export const PLAYING = 225;
 /** The press of the comment button of the player at `second`. */
 export function pressedAt(second: number): PlayerMessage {
-  const at = SENTENCES.findLast(({ seconds }) => seconds != null && seconds <= second);
+  const at = SENTENCES.findLast(({ starts }) => (starts[NARRATOR] ?? 0) <= second);
   if (at == null) throw new Error("the video has no sentence");
   return {
     contract: CONTRACT,

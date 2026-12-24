@@ -24,7 +24,7 @@ use crate::projects::{Address, ProjectId, ProjectRow};
 use crate::records::{Build, current};
 use crate::server::Server;
 use crate::sign_in::Person;
-use crate::stored::{BuildResult, End, Site, seconds, times};
+use crate::stored::{BuildResult, End, Site};
 
 /// What a request reads first: who asks.
 pub struct View {
@@ -386,23 +386,24 @@ impl Server {
     /// The videos of a build of the project at `address` that passed, for the tab Videos.
     pub fn tab_videos(&self, address: &Address, build: &Build) -> io::Result<Option<TabVideos>> {
         let result = self.result(build)?.map(|result| result.end);
-        let Some(End::Passed { snapshot, .. }) = result else { return Ok(None) };
+        let Some(End::Passed { said, .. }) = result else { return Ok(None) };
         let site = self.site(build)?;
-        let videos = snapshot.videos.into_iter().map(|video| {
+        let videos = said.snapshot.videos.iter().map(|video| {
             let known = site.as_ref().and_then(|site| site.video(&video.id));
             let known = known.ok_or_else(|| no_video(build, &video.id))?;
             let link = self.video_link(address, Some(&build.commit), &video.id);
-            let (seconds, starts) = (seconds(&video), times(&video));
-            let chapters = video.chapters.into_iter().zip(starts).map(|(chapter, start)| {
+            let starts = said.video(&video.id).ok_or_else(|| no_video(build, &video.id))?.starts();
+            let chapters = video.chapters.iter().zip(&starts.chapters).map(|(chapter, start)| {
                 let link = video_at(&link, &chapter.id, None);
-                TabChapter { id: chapter.id, heading: chapter.heading, start, link }
+                let (id, heading) = (chapter.id.clone(), chapter.heading.clone());
+                TabChapter { id, heading, start: *start, link }
             });
             Ok(TabVideo {
                 chapters: chapters.collect(),
-                seconds,
+                seconds: starts.end,
                 still: still_url(address, known),
-                id: video.id,
-                title: video.title,
+                id: video.id.clone(),
+                title: video.title.clone(),
                 link,
             })
         });

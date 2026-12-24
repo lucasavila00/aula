@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::files::Files;
 use crate::records::BuildId;
 use crate::sites::Place;
+use crate::starts::{AllStarts, Starts};
 
 /// The end of a build, the warnings of its check, and the time of each step that ran.
 #[derive(Deserialize, Serialize)]
@@ -31,8 +32,8 @@ pub enum End {
         site: String,
         /// The ids of the videos of the site.
         videos: Vec<String>,
-        narrators: BTreeMap<String, NarratorPick>,
-        snapshot: Snapshot,
+        #[serde(flatten)]
+        said: Said,
     },
     /// The repository is wrong: a new commit fixes it.
     Failed { errors: String },
@@ -54,29 +55,41 @@ impl End {
     }
 }
 
-/// The start of each chapter of `video` and then the end of the video, in seconds, as in the player: the
-/// title card is first. A time is `None` when the length of a part before it is not known.
-pub fn times(video: &SnapshotVideo) -> Vec<Option<f64>> {
-    let lengths = video.chapters.iter().map(|chapter| chapter.seconds);
-    let mut at = Some(0.0);
-    std::iter::once(Some(video.title_seconds))
-        .chain(lengths)
-        .map(|length| {
-            at = at.zip(length).map(|(at, length)| at + length);
-            at
+/// What the videos of a build that passed say and show, and when.
+#[derive(Deserialize, Serialize)]
+pub struct Said {
+    pub narrators: BTreeMap<String, NarratorPick>,
+    pub snapshot: Snapshot,
+    pub starts: AllStarts,
+}
+
+/// A video of a build, with its times.
+#[derive(Clone, Copy)]
+pub struct SaidVideo<'a> {
+    pub video: &'a SnapshotVideo,
+    /// Its first narrator: where no player is on the page, each time is of this voice (ADR 57).
+    pub narrator: &'a str,
+    /// The times of each voice that the build prepared.
+    pub voices: &'a BTreeMap<String, Starts>,
+}
+
+impl Said {
+    /// The video `id`.
+    pub fn video(&self, id: &str) -> Option<SaidVideo<'_>> {
+        Some(SaidVideo {
+            video: self.snapshot.videos.iter().find(|video| video.id == id)?,
+            narrator: &self.narrators.get(id)?.narrator,
+            voices: self.starts.get(id)?,
         })
-        .collect()
+    }
 }
 
-/// The time in `video` of a paragraph that starts `seconds` after the start of the chapter at `chapter`: each
-/// time of a sentence outside the player is this one (ADR 57).
-pub fn time_of(video: &SnapshotVideo, chapter: usize, seconds: Option<f64>) -> Option<f64> {
-    times(video)[chapter].zip(seconds).map(|(start, seconds)| start + seconds)
-}
-
-/// The length of `video` in seconds.
-pub fn seconds(video: &SnapshotVideo) -> Option<f64> {
-    times(video).pop().flatten()
+impl<'a> SaidVideo<'a> {
+    /// The times of its first narrator.
+    pub fn starts(self) -> &'a Starts {
+        // `speech::picks` refuses a video that does not prepare its first narrator.
+        &self.voices[self.narrator]
+    }
 }
 
 /// The record of a site.

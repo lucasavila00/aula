@@ -33,7 +33,7 @@ use serde_json::{Map, Value, json};
 
 use crate::activity::Actor;
 use crate::answer::Failure;
-use crate::comments::{Named, NewComment, fixed_list, sentence};
+use crate::comments::{Named, NewComment, fixed_list, sentence, voice_of};
 use crate::pages::changes::{base_of, commit_of, plural};
 use crate::pages::drafts::draft_href;
 use crate::pages::view::{Project, is_behind};
@@ -68,6 +68,8 @@ pub fn service(server: Arc<Server>) -> StreamableHttpService<Tools, NeverSession
 }
 
 /// The view of the cards of `show`: the host of the chat reads it and gives it their data.
+/// The `narrator` of the tools that take or give a time (ADR 57).
+const NARRATOR: &str = "The id of the voice that the person hears in the player, for example phonon/zoey: each voice says a sentence at another time. With no narrator, it is the first narrator of the video.";
 const CARD_URI: &str = "ui://aula-cloud/videos.html";
 const CARD_TYPE: &str = "text/html;profile=mcp-app";
 
@@ -112,6 +114,7 @@ struct WarningsInput {
 #[derive(Deserialize)]
 struct CommentsInput {
     address: String,
+    narrator: Option<String>,
     cursor: Option<String>,
 }
 
@@ -152,6 +155,7 @@ struct WriteCommentInput {
     text: String,
     sentence: Option<String>,
     seconds: Option<f64>,
+    narrator: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -217,6 +221,7 @@ impl ServerHandler for Tools {
                 include_str!("mcp/comments.txt"),
                 json!({
                     "address": text("The address of the project, as list gives it."),
+                    "narrator": text(NARRATOR),
                     "cursor": text("The nextCursor of the answer before. With no cursor, the first page."),
                 }),
                 &["address"],
@@ -279,8 +284,9 @@ impl ServerHandler for Tools {
                     "sentence": text("Words of the sentence, as the narrator says them. Give sentence or seconds."),
                     "seconds": {
                         "type": "number",
-                        "description": "The time in the video, in seconds: 1:02 is 62. Give sentence or seconds.",
+                        "description": "The time that the person sees in the player, in seconds: 1:02 is 62. Give sentence or seconds.",
                     },
+                    "narrator": text(NARRATOR),
                 }),
                 &["address", "video", "text"],
             ),
@@ -670,10 +676,13 @@ impl Tools {
             Err(reason) => return Ok(Err(reason)),
         };
         let published = match project.refs.main() {
-            Some(main) => self.server.snapshot(&project.id, main.as_str()).await?,
+            Some(main) => self.server.said(&project.id, main.as_str()).await?,
             None => None,
         };
-        let all = self.server.open_comments(&project.id, published.as_ref()).await?;
+        let all = self
+            .server
+            .open_comments(&project.id, published.as_ref(), input.narrator.as_deref())
+            .await?;
         let (cursor, total) = (input.cursor.as_deref(), all.len());
         let comments = page(cursor, COMMENTS_OF_PAGE, total, |range| {
             all.into_iter().skip(range.start).take(range.len()).collect()
@@ -767,7 +776,7 @@ impl Tools {
 
     /// Writes a comment on a sentence of the published video for the person.
     async fn write_comment(&self, person: &Person, input: WriteCommentInput) -> Answer {
-        let WriteCommentInput { address, video, text, sentence: words, seconds } = &input;
+        let WriteCommentInput { address, video, text, sentence: words, seconds, narrator } = &input;
         let refused = |why: &str| Ok(Err(format!("write_comment refused: {why}")));
         let project = match self.project(address).await? {
             Ok(project) => project,
@@ -785,12 +794,15 @@ impl Tools {
         let Some(commit) = project.refs.main() else {
             return refused("the project has no published version");
         };
-        let published = self.server.snapshot(&project.id, commit.as_str()).await?;
-        let videos = published.map(|published| published.videos).unwrap_or_default();
-        let Some(found) = videos.iter().find(|one| one.id == *video) else {
+        let published = self.server.said(&project.id, commit.as_str()).await?;
+        let Some(found) = published.as_ref().and_then(|published| published.video(video)) else {
             return refused(&format!("the published version has no video {video}"));
         };
-        let said = match sentence(found, &named) {
+        let (voice, starts) = match voice_of(found, narrator.as_deref()) {
+            Ok(voice) => voice,
+            Err(why) => return refused(&why),
+        };
+        let said = match sentence(found.video, starts, &named) {
             Ok(said) => said,
             Err(why) => return refused(&why),
         };
@@ -798,7 +810,7 @@ impl Tools {
         let comment = NewComment { commit, video, chapter, number, text, by };
         let id = self.server.write_comment(&project, comment).await?;
         let id = id.ok_or("the published version changed")?;
-        Ok(Ok(format!("Wrote the comment {id} on the sentence at {said}")))
+        Ok(Ok(format!("Wrote the comment {id}. With the voice {voice}, the sentence is at {said}")))
     }
 
     /// Archives what the agent wrote.

@@ -5,7 +5,7 @@ use aula_cloud_contract::{
     Base, BeforeAfter, ChangeSpan, ChangeState, Changes, ChapterChange, HeadChange,
     ParagraphChange, VideoChange,
 };
-use aula_contract::{Snapshot, SnapshotChapter};
+use aula_contract::SnapshotChapter;
 use aula_git_server::{CommitId, Version};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -15,7 +15,7 @@ use crate::answer::Failure;
 use crate::projects::ProjectId;
 use crate::records::current;
 use crate::server::Server;
-use crate::stored::{End, seconds, time_of};
+use crate::stored::{End, Said};
 
 /// The output of `aula diff`.
 #[derive(Deserialize)]
@@ -51,7 +51,6 @@ struct DiffChapter {
 #[derive(Deserialize)]
 struct DiffParagraph {
     state: ChangeState,
-    seconds: Option<f64>,
     text: Vec<ChangeSpan>,
 }
 
@@ -68,19 +67,20 @@ impl Server {
         href: impl Fn(&str) -> Option<String>,
     ) -> Result<Option<Changes>, Failure> {
         let shown = version.map_or(commit, |version| version.source.as_str());
-        let Some(head) = self.snapshot(&project.id, shown).await? else { return Ok(None) };
+        let Some(head) = self.said(&project.id, shown).await? else { return Ok(None) };
         let base = commit_of(base);
         let before = match base {
             None => None,
-            Some(base) => match self.snapshot(&project.id, base).await? {
+            Some(base) => match self.said(&project.id, base).await? {
                 None => return Ok(None),
                 before => before,
             },
         };
-        let base_text = before.as_ref().map(serde_json::to_string).transpose()?;
+        let base_text =
+            before.as_ref().map(|before| serde_json::to_string(&before.snapshot)).transpose()?;
         let diff = aula_site::snapshot::diff_snapshots(
             base_text.as_deref(),
-            &serde_json::to_string(&head)?,
+            &serde_json::to_string(&head.snapshot)?,
         )
         .map_err(|error| std::io::Error::other(error.to_string()))?;
         let Diff { aula, videos } = serde_json::from_str(&diff)?;
@@ -97,16 +97,12 @@ impl Server {
         Ok(Some(Changes { many, line: changes_line(many, &videos), videos }))
     }
 
-    /// The snapshot of the current build of a commit.
-    pub async fn snapshot(
-        &self,
-        project: &ProjectId,
-        commit: &str,
-    ) -> Result<Option<Snapshot>, Failure> {
+    /// What the videos of the current build of a commit say.
+    pub async fn said(&self, project: &ProjectId, commit: &str) -> Result<Option<Said>, Failure> {
         let builds = self.builds_of(project, commit).await?;
         let Some(build) = current(&builds) else { return Ok(None) };
         Ok(match self.result(build)?.map(|result| result.end) {
-            Some(End::Passed { snapshot, .. }) => Some(snapshot),
+            Some(End::Passed { said, .. }) => Some(said),
             _ => None,
         })
     }
@@ -146,32 +142,31 @@ pub fn commit_of(base: &Base) -> Option<&str> {
 
 fn video_change(
     video: DiffVideo,
-    base: Option<&Snapshot>,
-    head: &Snapshot,
+    base: Option<&Said>,
+    head: &Said,
     link: String,
     href: Option<String>,
 ) -> VideoChange {
-    let find = |snapshot: &Snapshot| snapshot.videos.iter().position(|one| one.id == video.id);
-    let before = base.and_then(|base| Some(&base.videos[find(base)?]));
-    let after = find(head).map(|at| &head.videos[at]);
+    let before = base.and_then(|base| base.video(&video.id));
+    let after = head.video(&video.id);
     let chapters = video.chapters.into_iter().map(|chapter| {
         let find =
             |chapters: &[SnapshotChapter]| chapters.iter().position(|one| one.id == chapter.id);
-        let old_at = before.and_then(|video| find(&video.chapters));
-        let new_at = after.and_then(|video| find(&video.chapters));
-        let old = before.zip(old_at).map(|(video, at)| &video.chapters[at]);
-        let new = after.zip(new_at).map(|(video, at)| &video.chapters[at]);
-        let (in_old, in_new) = (before.zip(old_at), after.zip(new_at));
-        // The number of the last paragraph that the video of the link has.
+        let old_at = before.and_then(|of| Some((of, find(&of.video.chapters)?)));
+        let new_at = after.and_then(|of| Some((of, find(&of.video.chapters)?)));
+        let old = old_at.map(|(of, at)| &of.video.chapters[at]);
+        let new = new_at.map(|(of, at)| &of.video.chapters[at]);
+        // The times of the paragraphs that come next in the base and in the new video.
+        let mut in_old = old_at.into_iter().flat_map(|(of, at)| &of.starts().sentences[at]);
+        let mut in_new = new_at.into_iter().flat_map(|(of, at)| &of.starts().sentences[at]);
         let mut number = 0;
         let paragraphs = chapter.paragraphs.into_iter().map(|paragraph| {
+            let was = (paragraph.state != ChangeState::New).then(|| in_old.next()).flatten();
             // The video of the link does not have a removed paragraph: its time is of the base.
             let removed = paragraph.state == ChangeState::Removed;
-            let seconds = if removed { in_old } else { in_new }
-                .and_then(|(video, at)| time_of(video, at, paragraph.seconds));
             ParagraphChange {
                 state: paragraph.state,
-                seconds,
+                seconds: if removed { was } else { in_new.next() }.copied(),
                 text: paragraph.text,
                 link: (!removed).then(|| {
                     number += 1;
@@ -195,17 +190,18 @@ fn video_change(
         }
     });
     let shown = after.or(before);
+    let title = shown.map(|shown| &shown.video.title);
     VideoChange {
         chapters: chapters.collect(),
-        title: shown.map_or(&video.id, |video| &video.title).clone(),
+        title: title.unwrap_or(&video.id).clone(),
         state: video.state,
         whole: video.whole,
-        seconds: shown.and_then(seconds),
+        seconds: shown.map(|shown| shown.starts().end),
         head: HeadChange {
             changed: video.head == Some(ChangeState::Changed),
             sides: BeforeAfter {
-                before: before.map(|video| video.head.clone()),
-                after: after.map(|video| video.head.clone()),
+                before: before.map(|of| of.video.head.clone()),
+                after: after.map(|of| of.video.head.clone()),
             },
         },
         link: Some(link),

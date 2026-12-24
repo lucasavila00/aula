@@ -162,7 +162,7 @@ async fn read(server: &Server, link: &str) -> Result<Result<Linked, String>, Fai
     let builds = server.builds_of(&project.id, at.as_str()).await?;
     let state = if let Some(build) = current(&builds) {
         let result = server.result(build)?.map(|result| result.end);
-        let (Some(End::Passed { site: id, videos, snapshot, .. }), Some(site)) =
+        let (Some(End::Passed { site: id, videos, said, .. }), Some(site)) =
             (result, server.site(build)?)
         else {
             return Err(format!("the build {} passed, and has no site", build.id.key()).into());
@@ -170,8 +170,8 @@ async fn read(server: &Server, link: &str) -> Result<Result<Linked, String>, Fai
         if !videos.iter().any(|one| one == video) {
             return no(format!("is no video: the build of {at} has no video {video}"));
         }
-        let spoken = snapshot.videos.iter().find(|one| one.id == video);
-        State::Ready { id, site, sentences: spoken.map(sentences_of).unwrap_or_default() }
+        let sentences = said.video(video).map(sentences_of).unwrap_or_default();
+        State::Ready { id, site, sentences }
     } else if newest(&builds).is_none_or(|build| build.is_active()) {
         State::Loading
     } else {

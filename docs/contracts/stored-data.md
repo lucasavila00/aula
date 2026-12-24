@@ -279,6 +279,8 @@ type BuildResult = (
       narrators: Record<string, NarratorPick>;
       /** `snapshot` of the metadata file. */
       snapshot: Snapshot;
+      /** The real times of each video, by video id and then by voice id: each voice that the build prepared. */
+      starts: Record<string, Record<string, Starts>>;
     }
   /** failed: the video or the repository is wrong. A new commit fixes it.
    * stopped: the install stopped the build, for example in a deploy or at a deadline. Retry it.
@@ -289,6 +291,17 @@ type BuildResult = (
   warnings: Finding[];
   steps: { step: string; ms: number }[];
 };
+
+/** Where the parts of a video start with one voice, in seconds. The start of a part is its predicted start, plus the real
+ * length minus the predicted length of each cue before it. */
+interface Starts {
+  /** The start of each chapter. */
+  chapters: number[];
+  /** For each chapter: the start of each sentence. */
+  sentences: number[][];
+  /** The length of the video. */
+  end: number;
+}
 
 /** The state column of `builds`. The ended states are the states of BuildResult.
  * "accepted": the app wrote the row, and no run has it. "queued": its run waits for a slot of

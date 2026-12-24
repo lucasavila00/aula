@@ -2,7 +2,7 @@
 import path from "node:path";
 
 import type { Capabilities } from "@beff/diy";
-import type { BuildCueKey, NarratorPick } from "aula-engine/contract";
+import type { BuildCue, BuildCueKey, NarratorPick } from "aula-engine/contract";
 import { Parsers } from "aula-engine/parsers";
 import { resolveChapters } from "@beff/aula";
 import {
@@ -38,7 +38,7 @@ type NarrateCapabilities = Capabilities<
 >;
 
 interface Listed {
-  cues: { video: string; key: BuildCueKey }[];
+  cues: BuildCue[];
   picks: Map<string, NarratorPick>;
 }
 
@@ -63,6 +63,7 @@ export async function listCues(
     | AssetsCapability
     | EsbuildCapability
     | FsCapability
+    | NarratorCapability
     | RepositoryModulesCapability
     | RunStorageCapability
     | SiteCapability
@@ -77,17 +78,25 @@ export async function listCues(
     { rules: false, folderLabel: path.relative(cwd, folder) || ".", command: "build" },
     async (built): Promise<Either<Diagnostic[], Listed>> => {
       const build = await getCueBuildMemoized(capabilities);
+      const { site } = await getEngineMemoized(capabilities);
       const cues: Listed["cues"] = [];
       const picks = new Map<string, NarratorPick>();
       for (const video of built.loaded.videos) {
         const project = await resolveChapters(video, null);
         const { narrator, preNarrators } = project.theme.narration;
         picks.set(project.id, { narrator, preNarrators: preNarrators ?? [narrator] });
-        for (const chapter of narrationScript(capabilities, project, texts(project, built.host))) {
-          for (const cue of chapter) {
+        // The clock of the times of the snapshot. The check kept the time of each cue.
+        const reference = capabilities.narrator.of(site.defaultVoice(project.language), project.language);
+        const script = narrationScript(capabilities, project, texts(project, built.host));
+        for (const [chapter, spoken] of script.entries()) {
+          for (const cue of spoken) {
             const { words, plain, sentences, sentencePause } = cue;
+            const time = await reference.predict(words, cue);
+            if (time.tag === "no-speech") return fault("the check passed a cue with no speech", "report it");
             cues.push({
               video: project.id,
+              chapter,
+              seconds: time.val.samples / time.val.sampleRate,
               key: { build, language: project.language, words, plain, sentences: Array.from(sentences), sentencePause },
             });
           }

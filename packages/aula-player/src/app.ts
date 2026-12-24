@@ -47,7 +47,7 @@ import { getSlidesMemoized } from "./slides.ts";
 import { getStillsMemoized } from "./stills.ts";
 import { poolRenderer } from "./render/client.ts";
 import { readSettings } from "./settings.ts";
-import { setting, tuning, voiceChoice } from "./ui/state.ts";
+import { preparedVoice, setting, tuning, type UiState, voiceChoice } from "./ui/state.ts";
 import { Page } from "./view.ts";
 import {
   type RepositoryEffect,
@@ -280,6 +280,15 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
     page.onComment = () => {
       void comment(around);
     };
+    /** The voice of the last message. */
+    let told: string | null | undefined;
+    page.ui.store.subscribe((shown: UiState) => {
+      const narrator = preparedVoice(shown);
+      // The host did not give the voices of the video yet.
+      if (shown.prepared == null || narrator === told) return;
+      told = narrator;
+      around.narrated(narrator);
+    });
   }
   /** The comment button: the player pauses and leaves full screen, then the web app or the card gets the place. */
   const comment = async (to: WebApp | Card): Promise<void> => {

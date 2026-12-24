@@ -123,11 +123,8 @@ function VideoItem({
   );
 }
 
-/** The sum of the lengths of the videos, or "" when a length is not known. */
-const totalOf = (videos: readonly TabVideo[]): string =>
-  videos.every((video) => video.seconds != null)
-    ? clockOf(videos.reduce((sum, video) => sum + (video.seconds ?? 0), 0))
-    : "";
+/** The sum of the lengths of the videos. */
+const totalOf = (videos: readonly TabVideo[]): string => clockOf(videos.reduce((sum, video) => sum + video.seconds, 0));
 
 /** The videos of one passed build: how many and how long, then one row for each video. `build`
  * names the build in code mode ("build 1 of 3f9c2ab"); the caller leaves it out when the line

@@ -20,7 +20,7 @@ The rules:
 1. A link has a place and no time: `?at=<chapter>.<number>`. The start of a chapter is `?at=<chapter>`.
 2. A comment, and each other record of a point in a video, stores the place.
 3. The player opens a place at the start of that sentence, with the narrator and the pauses of the viewer.
-4. A person sees the time of the narrator that they hear. The program calculates it from the place, for that narrator.
+4. A person sees the time of the narrator that they hear. Where no player is on the page, it is the first narrator of the video. When the program cannot know the time, it shows none.
 5. When a person gives a time, it is the time of the narrator that they hear. The program finds the place first, and then uses only the place.
 
 ### The link is an internal parameter
