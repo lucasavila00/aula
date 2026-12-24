@@ -9,7 +9,7 @@ The host runs the CLI that the repository pins and serves the site it builds. Th
 
 Both releases must use the same contract number and support the features the video needs. For example, the host must offer the requested pre-narrators. See [ADR 36](../adr/36-cloud-v1-build-contract.md).
 
-Each reader accepts only its own contract number (`CONTRACT`). The number is `1` until aula v1: before it, a format changes in place ([ADR 27](../adr/27-cloud-reset-before-v1.md)). The Rust types of [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs) define the data below: their comments give the meaning, the unit and the range of each field. The TypeScript of aula comes from them. [The rules of the contracts](README.md) are for this data too.
+Each reader accepts only its own contract number (`CONTRACT`). The number is `1` until aula v1: before it, a format changes in place ([ADR 27](../adr/27-cloud-reset-before-v1.md)). The Rust types of [`crates/aula-contract`](../../crates/aula-contract/src/lib.rs) define the data below. Each record is [serde JSON](README.md#the-rules). The TypeScript of aula comes from them.
 
 ## Terms
 
@@ -61,11 +61,7 @@ The package.json of `@beff/aula-cli` says how the version runs. The host reads i
 
 The `aula` command of the package runs the native program `aula-<version>`, which must be on `PATH`.
 
-The field `aulaProgram` is an [`AulaProgram`](../../crates/aula-contract/src/lib.rs):
-
-```json
-{ "aulaProgram": { "commit": "9e20b44a9d3b1c7f5a6e8d2c4b0f1a3e5d7c9b8a" } }
-```
+The field `aulaProgram` is an [`AulaProgram`](../../crates/aula-contract/src/lib.rs), serde JSON.
 
 The program is in the release `v<version>` of aula on GitHub: `https://github.com/lucasavila00/aula/releases/download/v<version>/<file>`. `<version>` must be exactly `x.y.z`, with an optional prerelease.
 
@@ -78,13 +74,7 @@ The host checks the SHA-256 of the archive before it uses the program. A build f
 
 #### The variable `AULA_SERVER`
 
-A host that runs the program with no other sandbox sets the environment variable `AULA_SERVER`. Its value is JSON:
-
-```json
-{ "origins": ["https://videos.example.com"], "memory": 4000000000, "seconds": 600 }
-```
-
-The type is [`Server`](../../crates/aula-cli/src/server.rs).
+A host that runs the program with no other sandbox sets the environment variable `AULA_SERVER`. Its value is a [`Server`](../../crates/aula-cli/src/server.rs), serde JSON.
 
 The program then permits only this to the code of the repository:
 
@@ -100,37 +90,20 @@ A run that goes over a limit ends with an exit code that is not `0`. The host mu
 
 The CLI gives the host the cues of each video in `BuildBuilt.cues`, in the order of the video. The host pairs each sentence of a cue with the voice ID of each pre-narrator of that video.
 
-A cue is a [`BuildCue`](../../crates/aula-contract/src/lib.rs):
+A cue is a [`BuildCue`](../../crates/aula-contract/src/lib.rs). A speech that the host lacks is a [`MissingSpeech`](../../crates/aula-contract/src/lib.rs): its hash, and all that the hash is made from (`SpeechKey`).
 
-```json
-{
-  "video": "first-week",
-  "chapterNumber": 1,
-  "seconds": 3.2,
-  "gap": 0.25,
-  "sentences": [{ "plain": "A bank owes deposits.", "words": ["A", "bank", "owes", "deposits."] }]
-}
+The hash is the SHA-256, in lowercase hexadecimal, of the serde JSON of `key`. The bytes are important here: the fields are in the order of the type, with no space between them. This is also the canonical JSON of [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785). For example:
+
+```text
+{"cache":3,"language":"en","sentence":{"plain":"A bank owes deposits.","words":["A","bank","owes","deposits."]},"voice":"aula/george"}
+e17d8ff1830e57589db944a646c7d6c96128062157e31eca35defb3cbdfc45d3
 ```
 
-A speech that the host lacks is a [`MissingSpeech`](../../crates/aula-contract/src/lib.rs): its hash, and all that the hash is made from (`SpeechKey`).
-
-```json
-{
-  "hash": "e17d8ff1830e57589db944a646c7d6c96128062157e31eca35defb3cbdfc45d3",
-  "key": {
-    "cache": 3,
-    "language": "en",
-    "sentence": { "plain": "A bank owes deposits.", "words": ["A", "bank", "owes", "deposits."] },
-    "voice": "aula/george"
-  }
-}
-```
-
-The hash is SHA-256 in lowercase hex of the UTF-8 bytes of `key` in canonical JSON ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)): the names of each object are in lexicographic order, as in the example, and there is no extra space. The hash has no pause, position, setting or version of aula ([ADR 59](../adr/59-speech-is-one-sentence.md)).
+The hash has no pause, position, setting or version of aula ([ADR 59](../adr/59-speech-is-one-sentence.md)).
 
 The length of a cue with a voice is the sum of the lengths of its speeches, and `gap` between each two of them.
 
-The host writes a JSON array to `missing.json` with one `MissingSpeech` for each distinct hash it lacks. If the array has entries, the host runs this command with the CLI that made the site.
+The host writes a list to `missing.json` (`Vec<MissingSpeech>`, serde JSON) with one `MissingSpeech` for each distinct hash it lacks. If the array has entries, the host runs this command with the CLI that made the site.
 
 ```sh
 aula narrate missing.json out --narrator-url http://narration
@@ -152,7 +125,7 @@ The CLI writes one speech to `out/<hash>` for each entry. A failed command or a 
 | --- | --- |
 | 8 | `aulaspk1` |
 | 4 | The length of the clock in bytes, little-endian |
-| The clock | A [`SpeechClock`](../../crates/aula-contract/src/lib.rs) in JSON: `samples` is the length of the speech in samples at 24,000 a second, and `words` is the sample where each word of `key.sentence.words` starts |
+| The clock | A [`SpeechClock`](../../crates/aula-contract/src/lib.rs), serde JSON. The samples are 24,000 a second |
 | The rest | The samples, mono, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is multiplied by 32,767 and rounded. A reader divides by 32,767 |
 
 ### The MP4
@@ -179,89 +152,7 @@ The chapter hash is 64 lowercase hexadecimal characters. It is the SHA-256 of al
 
 ### The metadata file
 
-The file is a [`BuildMetadata`](../../crates/aula-contract/src/lib.rs). Its field `result` says which case it is.
-
-A build that passed (`BuildBuilt`):
-
-```json
-{
-  "contract": 1,
-  "result": "built",
-  "aula": "0.53.0",
-  "warnings": [
-    { "video": "first-week", "chapterNumber": 1, "message": "part 1 is slow", "fix": "say it in fewer words", "rule": "pace" }
-  ],
-  "times": { "check": 2100, "site": 900 },
-  "site": {
-    "root": "series",
-    "series": [{ "id": "finance", "title": "Finance", "description": "How a bank works.", "videos": ["first-week"] }]
-  },
-  "videos": [
-    {
-      "id": "first-week",
-      "title": "The first week",
-      "description": "A bank opens.",
-      "chapters": 1,
-      "page": "first-week/",
-      "thumbnail": "thumbnails/first-week.png",
-      "narrator": "aula/george",
-      "preNarrators": ["aula/george"]
-    }
-  ],
-  "cdn": [
-    {
-      "key": "aula-ost/stems/major-125-pad-0-4c1e09ab.wav",
-      "sha256": "4c1e09ab7d2f6c3e5b8a9d0f1e2c3b4a5d6e7f8091a2b3c4d5e6f708192a3b4c",
-      "bytes": 1536044
-    }
-  ],
-  "language": "en",
-  "cacheNumbers": { "aula/george": 3 },
-  "cues": [],
-  "snapshot": {
-    "aula": "0.53.0",
-    "videos": [
-      {
-        "id": "first-week",
-        "title": "The first week",
-        "head": "5f0c1d…",
-        "titleSeconds": 3,
-        "chapters": [
-          {
-            "id": "deposits",
-            "heading": "Deposits",
-            "fingerprint": "a81b3e…",
-            "picture": "07c2f9…",
-            "seconds": 12.4,
-            "items": [
-              { "kind": "paragraph", "seconds": 1.5, "text": "" },
-              { "kind": "say", "seconds": 1.5, "text": "A bank owes deposits." },
-              { "kind": "show", "seconds": 1.5, "text": "the bank", "timing": "25%" }
-            ]
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-The list `cues` is empty here: [the narration step](#the-narration-step) has a cue.
-
-A build that failed (`BuildFailed`):
-
-```json
-{
-  "contract": 1,
-  "result": "failed",
-  "aula": "0.53.0",
-  "errors": [
-    { "video": "first-week", "chapterNumber": 1, "message": "say: empty text", "fix": "delete the say", "rule": null }
-  ],
-  "warnings": [],
-  "times": { "check": 2100 }
-}
-```
+The file is a [`BuildMetadata`](../../crates/aula-contract/src/lib.rs), serde JSON. The CLI writes it, and the host reads it after exit code `0`. The host refuses a file of another contract, a `built` result with no video and a `failed` result with no error.
 
 ### The site folder
 
@@ -283,21 +174,7 @@ The version of aula fixes its player. The host gets the player from the npm pack
 
 The `package.json` of the package has the field `aulaPlayer`. `https://registry.npmjs.org/@beff/aula-cli/<version>` gives this `package.json`, and the URL of the archive in `dist.tarball`.
 
-The field is an [`AulaPlayer`](../../crates/aula-contract/src/lib.rs):
-
-```json
-{
-  "aulaPlayer": {
-    "lite": "lite-3f9a1c2b.html",
-    "files": {
-      "lite-3f9a1c2b.html": {
-        "file": "dist/web/site/aula-npm/lite-3f9a1c2b.html",
-        "sha256": "3f9a1c2b7d2f6c3e5b8a9d0f1e2c3b4a5d6e7f8091a2b3c4d5e6f708192a3b4c"
-      }
-    }
-  }
-}
-```
+The field is an [`AulaPlayer`](../../crates/aula-contract/src/lib.rs), serde JSON.
 
 A build fails when the package, with no compression, is larger than 200 MB.
 
@@ -339,37 +216,13 @@ The web app of aula-cloud makes this start from the `?at=` of a [video link](pub
 
 The host gives the player the voices of each video ID. The initial `narrator` must be one of that video's pre-narrators. The player requests each speech by the hash defined in [the narration step](#the-narration-step).
 
-The file is a [`HostData`](../../crates/aula-contract/src/lib.rs):
-
-```json
-{
-  "contract": 1,
-  "app": "https://videos.example.com",
-  "cdn": "/aula-cdn/",
-  "narration": {
-    "videos": { "first-week": { "narrator": "aula/george", "preNarrators": ["aula/george", "phonon/zoey"] } },
-    "speechFolder": "/aula-speech/"
-  }
-}
-```
+The file is a [`HostData`](../../crates/aula-contract/src/lib.rs), serde JSON. The player refuses host data of another contract.
 
 A URL in the host data is absolute, or relative to the URL of `aula-host.json`.
 
 ### The lite start data: the `aula-lite` element
 
-The host supplies the lite player with `LiteStart` as JSON in `<script id="aula-lite" type="application/json">`.
-
-The type is [`LiteStart`](../../crates/aula-contract/src/lib.rs).
-
-```json
-{
-  "contract": 1,
-  "site": "https://media.example.com/s/k3j…/",
-  "video": "first-week",
-  "page": "first-week/",
-  "comment": true
-}
-```
+The host supplies the lite player with a [`LiteStart`](../../crates/aula-contract/src/lib.rs), serde JSON, in `<script id="aula-lite" type="application/json">`. The player refuses start data of another contract.
 
 ### The messages of a player in a frame
 
@@ -384,18 +237,7 @@ A player in a frame and the page that shows it send messages with `postMessage`.
 | `aula-go`           | The web app      | The full player             | Move to the start of a sentence. The player does not start and does not stop.     |
 | `aula-mode` | The web app | The full player | The page is in light or dark mode. |
 
-A message of a player is a [`PlayerMessage`](../../crates/aula-contract/src/lib.rs). A message to a player is a `PageMessage` of the same file. The place of a sentence (`at`) is a `Sentence`.
-
-Examples:
-
-```json
-{ "contract": 1, "type": "aula-file-missing", "file": "pool-worker-3f9a1c2b.js" }
-{ "contract": 1, "type": "aula-comment", "at": { "chapterNumber": 2, "number": 3 } }
-{ "contract": 1, "type": "aula-paused", "at": { "chapterNumber": 2, "number": 3 } }
-{ "contract": 1, "type": "aula-narrator", "narrator": "aula/george" }
-{ "contract": 1, "type": "aula-go", "at": { "chapterNumber": 2, "number": 3 } }
-{ "contract": 1, "type": "aula-mode", "mode": "dark" }
-```
+A message of a player is a [`PlayerMessage`](../../crates/aula-contract/src/lib.rs). A message to a player is a `PageMessage` of the same file. `postMessage` sends the JavaScript object that the serde JSON gives, not its text.
 
 #### Who sends it
 

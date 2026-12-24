@@ -66,13 +66,7 @@ One row for each action of a person or an agent in a project: a push, a publish,
 | `at` | `TEXT` | No | The time of the action, ISO 8601. |
 | `person` | `TEXT` | No | The email of the person, or the subject from the identity provider. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool. A push is `mcp`: its token comes from the tool `remote`. |
-| `action` | `TEXT` | No | The JSON of an `Action` (`crates/aula-cloud-server/src/activity.rs`), with the names of the time of the action. |
-
-For example:
-
-```json
-{ "kind": "projectRenamed", "project": "6f1c2a0e-…", "was": "Finance", "became": "Finance course" }
-```
+| `action` | `TEXT` | No | An [`Action`](../../crates/aula-cloud-server/src/activity.rs), serde JSON, with the names of the time of the action. |
 
 A kind and its fields never change and are never removed, because rows have them: an action that needs other data gets a new kind, such as `projectRenamedV2`.
 
@@ -87,7 +81,7 @@ One row for each build. The rows are the queue of the builds ([ADR 39](../adr/39
 | `branch` | `TEXT` | No | The branch of the commit: `main` or a draft. |
 | `"commit"` | `TEXT` | No | `<commit>` |
 | `n` | `INTEGER` | No | `<n>` of the build id. |
-| `state` | `TEXT` | No | A `BuildState` (see [The build types](#the-build-types)). |
+| `state` | `TEXT` | No | A `BuildState` (see [The build states](#the-build-states)). |
 | `step` | `TEXT` | Yes | What a running build does, for example `npm ci`, or did when it failed or stopped. |
 | `site` | `TEXT` | Yes | `<site id>` of a passed build. It is the link of the commit. |
 | `error` | `TEXT` | Yes | The first line of the error of a build that did not pass. |
@@ -247,97 +241,33 @@ If you delete the rows of `sign_ins`, each person signs in again, in the web app
 
 ## The files
 
-aula-cloud writes each key one time. It never changes or deletes a key.
+[Serde JSON](README.md#the-rules) is the format of most records. aula-cloud writes each key one time. It never changes or deletes a key.
 
 | Key | What it is | Format |
 | --- | --- | --- |
-| `builds/<build id>.json` | The end of a build, with the snapshot of a build that passed. The diffs read the snapshot. | JSON, `BuildResult` |
+| `builds/<build id>.json` | The end of a build, with the snapshot of a build that passed. The diffs read the snapshot. | [`BuildResult`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
 | `stills/<project>/<thumbnail>` | The thumbnail of a video. Builds of one project that make the same picture share the file. | PNG |
 | `sites/<site id>.tar` | The user content of a site: each file of `dist/` but `aula-npm/` and `aula-cdn/`. | tar |
-| `sites/<site id>.json` | The index of that tar. | JSON, `Site` |
+| `sites/<site id>.json` | The index of that tar. | [`Site`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
 | `npm/<aula version>/<path>` | One file of the player of an aula version, from npm. | The bytes |
-| `npm/<aula version>.json` | The record of that player, written after all its files. If it exists, the complete player is there. | JSON, [the player](#npmaula-versionjson) |
+| `npm/<aula version>.json` | The record of that player, written after all its files. If it exists, the complete player is there. | A JSON object with one field, `lite`: the `<path>` of the page of the lite player |
 | `cdn/<key>` | A copy of a CDN file. | The bytes |
-| `aula-speech/<hash>` | The speech of one sentence by one voice. | Audio |
+| `aula-speech/<hash>` | The speech of one sentence by one voice. | [The stored speech](build-play.md#the-narration-step) |
 
 - The files of a site are 500 MB or less, without `aula-npm/` and `aula-cdn/`. The package of a player is 200 MB or less with no compression. A build over a limit fails.
 - Each build that makes a site gives it a new id. A publish of the same tree has the site of its draft.
 - Both players read the narrators of the result through `aula-host.json`.
 
-## The build types
+## The build states
 
-### `builds/<build id>.json`
+The column `state` of `builds` is a [`BuildState`](../../crates/aula-cloud-contract/src/lib.rs). A `BuildResult` has only the states of a build that ended.
 
-The file is a [`BuildResult`](../../crates/aula-cloud-server/src/stored.rs). The field `state` says how the build ended. A build that passed:
-
-```json
-{
-  "state": "passed",
-  "site": "k3j…",
-  "videos": ["first-week"],
-  "narrators": { "first-week": { "narrator": "aula/george", "preNarrators": ["aula/george"] } },
-  "snapshot": { "aula": "0.53.0", "videos": [] },
-  "starts": {
-    "first-week": { "aula/george": { "chapters": [3, 15.4], "sentences": [[4.5], [16.9, 20.1]], "end": 31.2 } }
-  },
-  "warnings": [],
-  "steps": [{ "step": "npm ci", "ms": 5210 }]
-}
-```
-
-The list `videos` of the snapshot is empty here: [the metadata file](build-play.md#the-metadata-file) has an example.
-
-A build that did not pass:
-
-```json
-{ "state": "failed", "errors": "first-week, chapter 1: say: empty text", "warnings": [], "steps": [{ "step": "npm ci", "ms": 5210 }] }
-```
-
-| `state` | What it means | What a person does |
-| --- | --- | --- |
-| `passed` | The build made a site. | |
-| `failed` | The video or the repository is wrong. | A new commit fixes it. |
-| `stopped` | The install stopped the build, for example in a deploy or at a deadline. | They retry it. |
-| `refused` | The person has no build left in this hour (`buildsPerPersonPerHour`). | They push again at the time that the text gives. |
-
-The column `state` of `builds` is a [`BuildState`](../../crates/aula-cloud-contract/src/lib.rs). It has the four states above, and three for a build that did not end:
-
-| `state` | What it means |
-| --- | --- |
-| `accepted` | The app wrote the row, and no run has it. |
-| `queued` | Its run waits for a slot of `buildsAtOnce`. |
-| `running` | It has a slot. |
-
-### `sites/<site id>.json`
-
-The file is a [`Site`](../../crates/aula-cloud-server/src/stored.rs):
-
-```json
-{
-  "aula": "0.53.0",
-  "site": { "root": "video", "series": [] },
-  "videos": [
-    {
-      "id": "first-week",
-      "title": "The first week",
-      "description": null,
-      "chapters": 2,
-      "page": "first-week/",
-      "thumbnail": "first-week-3f9a1c2b.png",
-      "narrator": "aula/george",
-      "preNarrators": ["aula/george"]
-    }
-  ],
-  "files": { "first-week/index.html": { "offset": 512, "size": 2048, "type": "text/html; charset=utf-8" } }
-}
-```
-
-### `npm/<aula version>.json`
-
-The one field `lite` is the `<path>` of the page of the lite player:
-
-```json
-{ "lite": "lite-3f9a1c2b.html" }
-```
-
-[The rules of the contracts](README.md) are for these files too.
+| State | Ended | What it means | What a person does |
+| --- | --- | --- | --- |
+| `accepted` | No | The app wrote the row, and no run has it. | |
+| `queued` | No | Its run waits for a slot of `buildsAtOnce`. | |
+| `running` | No | It has a slot. | |
+| `passed` | Yes | The build made a site. | |
+| `failed` | Yes | The video or the repository is wrong. | A new commit fixes it. |
+| `stopped` | Yes | The install stopped the build, for example in a deploy or at a deadline. | They retry it. |
+| `refused` | Yes | The person has no build left in this hour (`buildsPerPersonPerHour`). | They push again at the time that the text gives. |

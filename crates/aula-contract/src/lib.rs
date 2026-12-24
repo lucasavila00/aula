@@ -21,7 +21,7 @@
 //! 1. Change the type here.
 //! 2. Run `pnpm install`. `cargo check` and `pnpm check:static` then give an error for each place that does
 //!    not agree with the change.
-//! 3. Correct the examples and the behaviour in `docs/contracts/build-play.md`. It does not copy the types.
+//! 3. If the behaviour changes, correct `docs/contracts/build-play.md`. It does not copy the types.
 
 use std::collections::BTreeMap;
 use std::fmt;

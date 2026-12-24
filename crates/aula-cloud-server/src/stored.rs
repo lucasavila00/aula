@@ -1,5 +1,5 @@
 //! The two JSON files of a build: its result `builds/<build id>.json`, written one time when it ends,
-//! and its site `sites/<site id>.json`. `docs/contracts/stored-data.md` has an example of each one.
+//! and its site `sites/<site id>.json`. `docs/contracts/stored-data.md` has all the files.
 
 use std::collections::BTreeMap;
 use std::io::{self, BufReader};
