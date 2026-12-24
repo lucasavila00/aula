@@ -37,6 +37,7 @@ import {
   type ModulesCapability,
   openBundle,
   paragraphsOf,
+  slideTextFrame,
   type SoundPiece,
   type StageCapability,
   thumbnailModule,
@@ -45,7 +46,6 @@ import {
   type RepositoryCapability,
   bundledRepositoryHost,
 } from "aula-project";
-import { slideTextScene } from "../slide-text.ts";
 import { effectiveVoice, type VoiceChoice } from "aula-voice";
 import { plainFrames } from "aula-video";
 
@@ -62,7 +62,7 @@ import {
 import type { SlideChapterBytes } from "../render/protocol.ts";
 
 /** A chapter's slides as the build worker draws them, in this worker only: its scene
- * and its paragraphs' text scenes go straight to the render worker (`sendSlides`); the
+ * and the scene of the texts of its slides go straight to the render worker (`sendSlides`); the
  * page gets only the metadata (`ChapterSlidesMeta` of protocol.ts). */
 interface DrawnSlides {
   scene: SceneFile;
@@ -71,7 +71,7 @@ interface DrawnSlides {
   windows: [number, number][];
   alts: string[];
   embeds: boolean[];
-  texts: (SceneFile | null | undefined)[];
+  texts: SceneFile | null | undefined;
 }
 
 /** The bag of the build's worker (the entry of the pool worker makes it): the engine's files, the
@@ -196,8 +196,7 @@ export function buildHost(
   };
   /** The slides of timeline chapter `chapter` of the video `name`, from the videos of the last
    * load: its card frame, and for each paragraph (`timeline.paragraphs`) its still, its window,
-   * its alt text, whether it has an `embed`, and its text scene (the engine shapes its words,
-   * centred for the band). The title card (chapter 0) has only its card frame. */
+   * its alt text, whether it has an `embed`, and the scene of its texts. The title card (chapter 0) has only its card frame. */
   const slides = async (name: string, chapter: number): Promise<DrawnSlides | null | undefined> => {
     const project = await loadedProject(name, "slides");
     if (project == null) return null;
@@ -212,21 +211,15 @@ export function buildHost(
     if (drawn._tag === "Left") return null;
     const { scene, timeline } = drawn.right;
     const { paragraphs } = timeline;
-    const views = {
+    const texts = chapter === 0 ? null : (paragraphsOf(script.right.script)[chapter] ?? []);
+    return {
       scene,
       cardFrame: timeline.cardFrame,
       frames: paragraphs.map((p) => p.still),
       windows: paragraphs.map((p) => p.window),
       alts: paragraphs.map((p) => p.alt),
       embeds: paragraphs.map((p) => p.hasEmbed),
-    };
-    if (chapter === 0) return { ...views, texts: [] };
-    return {
-      ...views,
-      texts: (paragraphsOf(script.right.script)[chapter] ?? []).map((paragraph) => {
-        const laid = project.slideText?.(paragraph);
-        return laid == null ? null : project.withFonts(() => slideTextScene(laid.lines, project.theme, laid.fontSize));
-      }),
+      texts: texts && texts.length > 0 ? project.slideTexts(texts) : null,
     };
   };
   const built = localVideos(capabilities, voices);
@@ -342,27 +335,15 @@ export function buildHost(
             return;
           }
           // The bytes go straight to the render worker first (#1324), under the page's key;
-          // the page then gets only what it shows. Each paragraph's text scene is named from
-          // the chapter key and its place, the same name in both messages.
-          const textKey = (paragraph: number): string => `${message.key}#${String(paragraph)}`;
-          const texts = found.texts.flatMap((text, paragraph) =>
-            text == null ? [] : [{ textKey: textKey(paragraph), text }],
-          );
-          const chapter: SlideChapterBytes = { kind: "chapter", key: message.key, scene: found.scene, texts };
+          // the page then gets only what it shows.
+          const { scene, texts, ...shown } = found;
+          const chapter: SlideChapterBytes = { kind: "chapter", key: message.key, scene, texts };
           sendSlides(chapter, transferables(chapter));
           post(
             {
               kind: "slided",
               id: message.id,
-              slides: {
-                key: message.key,
-                cardFrame: found.cardFrame,
-                frames: found.frames,
-                windows: found.windows,
-                alts: found.alts,
-                embeds: found.embeds,
-                textKeys: found.texts.map((text, paragraph) => (text == null ? null : textKey(paragraph))),
-              },
+              slides: { key: message.key, ...shown, textFrames: shown.frames.map((_, at) => slideTextFrame(at)) },
             },
             [],
           );

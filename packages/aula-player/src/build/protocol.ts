@@ -99,9 +99,8 @@ export const slideChapterKey = (name: string, chapter: number): string => JSON.s
  * render worker; the frame of its card (the title or chapter slide) and of each paragraph's
  * slide (`cardFrame` and `paragraphs` of the engine's timeline); the window of each paragraph; the alt
  * text of each paragraph (the notes of its `show` items); whether each paragraph has an `embed`;
- * and the key of the text scene of each paragraph in the render worker, or null when the host
- * gives none (its words, no shadow, shaped in the engine). The title card (chapter 0) has only
- * its card frame. The scene and the text scenes themselves go from the build worker straight to
+ * and the frame of each paragraph in the scene of the texts of the chapter (`slideTextFrame` of aula-project). The title card (chapter 0) has only
+ * its card frame. The two scenes themselves go from the build worker straight to
  * the render worker and never cross the page's thread. */
 export interface ChapterSlidesMeta {
   key: string;
@@ -110,7 +109,7 @@ export interface ChapterSlidesMeta {
   windows: [number, number][];
   alts: string[];
   embeds: boolean[];
-  textKeys: (string | null | undefined)[];
+  textFrames: number[];
 }
 
 /** The state of a build without its chapters and its pieces (they come apart, only when they change) and without

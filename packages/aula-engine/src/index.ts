@@ -189,6 +189,7 @@ export {
 } from "./run.ts";
 export type { ChapterResult, Host, MediaSource, StackFrame } from "./run.ts";
 export { OP, SamplerModule, SceneSampler, getSamplerMemoized } from "./sampler.ts";
+export type { LoadRequest, SavedVideo, SavedVideoFile } from "./saved-video.ts";
 export type { FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";
 export { copyScene, readScene } from "./scene.ts";
 export type { SceneData } from "./scene.ts";

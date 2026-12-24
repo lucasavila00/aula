@@ -826,17 +826,17 @@ struct HtmlPage<'a> {
     head: String,
 }
 
-/// The voices of `videos`, whose final sounds and times the site has.
+/// The voices of `videos` and what `aula mix` made of them, which the site has.
 fn prebuilt_site(videos: &[PageVideo], mix: &SiteMix) -> PrebuiltSite {
-    let voices = |video: &PageVideo| PrebuiltVideo {
-        narrator: video.narrator.clone(),
-        prebuilt_voices: video.prebuilt_voices.clone(),
-        times: mix.videos.get(&video.id).cloned().unwrap_or_default(),
-    };
-    PrebuiltSite {
-        videos: videos.iter().map(|video| (video.id.clone(), voices(video))).collect(),
-        mix_folder: MIX_FOLDER.to_owned(),
-    }
+    let made = videos.iter().filter_map(|video| {
+        let voices = PrebuiltVideo {
+            narrator: video.narrator.clone(),
+            prebuilt_voices: video.prebuilt_voices.clone(),
+            mix: mix.videos.get(&video.id)?.clone(),
+        };
+        Some((video.id.clone(), voices))
+    });
+    PrebuiltSite { videos: made.collect(), mix_folder: MIX_FOLDER.to_owned() }
 }
 
 /// The files of the site of `projects`, with the built page `page` (its `index.html`) whose files

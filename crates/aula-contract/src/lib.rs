@@ -11,8 +11,8 @@
 //! | `BuildMetadata`, with its `Snapshot` | `aula build --json-metadata` | The host |
 //! | `VideoScript`, in the bundle of a video | `aula build` | The player |
 //! | `MissingSpeech` | The host | `aula narrate` |
-//! | `SiteMix`, with the final sounds and the `VideoTimes` | `aula mix` | The host |
-//! | `VideoTimes`, next to the final sounds of a video | `aula mix`, or `aula build --prebuilt` | The player, the host |
+//! | `SiteMix`, with the saved scenes, the final sounds and the `VideoTimes` | `aula mix` | The host |
+//! | `VideoTimes`, next to the scenes and the final sounds of a video | `aula mix`, or `aula build --prebuilt` | The player, the host |
 //! | `HostData` | The host | The player |
 //! | `LiteStart` | The host | The lite player |
 //! | `PlayerMessage` | The player in a frame | The page of the host |
@@ -54,6 +54,9 @@ pub const SPEECH_FOLDER: &str = "aula-speech/";
 /// - The final sound of a chapter: the speech and the music, mono, 24,000 samples a second, as signed 16-bit PCM,
 ///   little-endian, with no header. When the music goes on in the next chapter, the sound is 2 seconds longer than
 ///   the chapter.
+/// - The scene of a chapter, of the texts of its slides, or of a thumbnail, with gzip. Only the sampler of the same
+///   build of aula reads it. It has the SHA-256 of each of its pictures, and not their bytes.
+/// - A picture of a scene: the bytes of the file of the repository.
 /// - The times of a video by a voice ([`VideoTimes`]).
 pub const MIX_FOLDER: &str = "aula-mix/";
 /// The file of the [`SiteMix`], in the folder that `aula mix` writes. Each other file there is one of [`MIX_FOLDER`].
@@ -136,123 +139,168 @@ pub fn file_name(bytes: &[u8]) -> String {
 /// What `aula mix` made: the file [`MIX_FILE`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SiteMix {
-    /// For each video, by its id: the name of the file of the times ([`VideoTimes`]) of each of its prebuilt voices,
-    /// by its id.
-    pub videos: BTreeMap<String, BTreeMap<String, String>>,
+    /// Each video, by its id.
+    pub videos: BTreeMap<String, VideoMix>,
 }
 
-/// The times of a video by one voice, and the names of its final sounds. The player has the exact length of the video
-/// from them before it loads a sound.
+/// What `aula mix` made of a video.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct VideoMix {
+    /// Its thumbnail: a scene of one frame.
+    pub thumbnail: SavedScene,
+    /// The name of the file of the times ([`VideoTimes`]) of each of its prebuilt voices, by its id.
+    pub times: BTreeMap<String, String>,
+}
+
+/// A file in [`MIX_FOLDER`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SavedFile {
+    /// Its name.
+    pub name: String,
+    /// The number of its bytes.
+    pub bytes: u32,
+}
+
+/// A scene and the pictures that it shows.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct SavedScene {
+    /// The file of the scene.
+    pub scene: SavedFile,
+    /// The file of each picture, one time.
+    pub pictures: Vec<SavedFile>,
+}
+
+impl SavedScene {
+    /// Its files.
+    pub fn files(&self) -> impl Iterator<Item = &SavedFile> {
+        std::iter::once(&self.scene).chain(&self.pictures)
+    }
+}
+
+/// A video by one voice: its text, its times, and the names of its files. The player has all that it shows from it, but
+/// the scenes, the pictures and the sounds. A time is a sample from the start of the video. There are 24,000 samples in
+/// a second. A frame is a frame of the scene of its chapter.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct VideoTimes {
+    /// The narration language.
+    pub language: SpeechLanguage,
+    /// The notice of the voice, then the notice of the video.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub notice: Option<String>,
+    /// The captions that the theme of the video has.
+    pub captions: ThemeCaptions,
+    /// The text of the video as Markdown.
+    pub markdown: String,
+    /// The outlines of the glyphs of the captions, each one time ("The shaped captions").
+    pub outlines: Vec<i32>,
     /// Each chapter of the video, in order. The first one is the title card.
     pub chapters: Vec<ChapterTimes>,
 }
 
-/// The final sound of a chapter by one voice, and its times. There are 24,000 samples in a second.
+/// The captions of a theme: what the player shows before the viewer picks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ThemeCaptions {
+    /// Whether the player shows them.
+    pub on: bool,
+    /// Their size.
+    pub size: CaptionSize,
+    /// Their colours.
+    pub colors: CaptionColors,
+}
+
+/// The size of the captions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum CaptionSize {
+    /// Small.
+    Small,
+    /// Medium.
+    Medium,
+    /// Large.
+    Large,
+}
+
+/// The colours of the captions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum CaptionColors {
+    /// White on a dark box.
+    WhiteOnDark,
+    /// Yellow on a dark box.
+    YellowOnDark,
+}
+
+/// A chapter of a video by one voice.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct ChapterTimes {
-    /// The name of the file of the sound in [`MIX_FOLDER`].
-    pub sound: String,
-    /// The samples of the music after the chapter, at the end of the file: the player adds them to the start of the next
-    /// chapter. The file has `timeline.samples` samples of the chapter, then these.
+    /// Its title.
+    pub title: String,
+    /// The number of its samples: the narration and each wait for the picture. The next chapter starts after them.
+    pub samples: u32,
+    /// The samples of the music after the chapter, at the end of the file of the sound: the player adds them to the
+    /// start of the next chapter.
     pub tail: u32,
-    /// The clock of the speech of each sentence, in order: those of the cues of the [`VideoScript`]. The player draws
-    /// the chapter on them.
-    pub sentences: Vec<SentenceTimes>,
-    /// The timeline of the drawn chapter: its sound is on it.
-    pub timeline: ChapterTimeline,
-}
-
-/// The clock of the speech of one sentence.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct SentenceTimes {
-    /// The number of its samples.
-    pub samples: u32,
-    /// The sample where each word starts.
-    pub words: Vec<u32>,
-}
-
-/// The timeline of a drawn chapter. A place is a sample from the start of the chapter.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-pub struct ChapterTimeline {
-    /// The length of the chapter in samples: the narration and each wait for the picture.
-    pub samples: u32,
-    /// The number of the frames of its picture.
-    pub frames: u32,
-    /// The narration on the clock of the picture.
-    pub narration: ChapterNarration,
-    /// The place of the speech of each cue.
-    pub cues: Vec<CuePlace>,
-    /// The clips that play in it.
-    pub clips: Vec<ChapterClip>,
-}
-
-/// The narration of a drawn chapter.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct ChapterNarration {
-    /// The sample where it ends, after the pause of the last cue.
-    pub end_frame: u32,
-    /// Its cues.
-    pub cues: Vec<NarrationCue>,
-}
-
-/// A cue of a [`ChapterNarration`]. A `frame` of it is a sample.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct NarrationCue {
-    /// Its text.
-    pub text: String,
-    /// Where it starts, with the silence before its speech.
-    pub start_frame: u32,
-    /// Where its speech starts.
-    pub speech_start_frame: u32,
-    /// Where its speech ends.
-    pub end_frame: u32,
-    /// Its words.
-    pub words: Vec<NarrationWord>,
-    /// The number of its words that the voice speaks.
+    /// The name of the file of the final sound: `samples` samples of the chapter, then `tail` samples.
+    pub sound: String,
+    /// The scene, drawn on the times of the voice.
+    pub scene: SavedScene,
+    /// The width of the frame of the scene in pixels.
+    pub width: u32,
+    /// The height of the frame of the scene in pixels.
+    pub height: u32,
+    /// The background of the theme, around the clips.
+    pub background: String,
+    /// The frame that shows the card of the chapter.
+    pub card_frame: u32,
+    /// Its paragraphs. The title card has none.
+    pub paragraphs: Vec<ParagraphTimes>,
+    /// The scene of the texts of its slides. The title card has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
-    pub spoken: Option<u32>,
-    /// Its sentences.
-    pub sentences: Vec<NarrationSentence>,
+    pub slide_texts: Option<SavedScene>,
+    /// The speech of each cue: the title, or the heading and then each paragraph.
+    pub cues: Vec<CueTimes>,
+    /// The clips that play in it.
+    pub clips: Vec<ClipTimes>,
+    /// Its caption blocks.
+    pub captions: Vec<CaptionTimes>,
 }
 
-/// A word of a [`NarrationCue`].
+/// A paragraph of a chapter.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct NarrationWord {
+pub struct ParagraphTimes {
     /// Its text.
     pub text: String,
-    /// The sample where it starts.
-    pub start_frame: u32,
+    /// The frame that shows its complete picture: the article and its slide have it.
+    pub still: u32,
+    /// The first frame of the paragraph, and the frame after its last one.
+    pub window: (u32, u32),
+    /// The notes of its `show` items: the text of its picture.
+    pub alt: String,
+    /// Whether it has an `embed`.
+    pub embed: bool,
+    /// The frame of `slideTexts` that has its text.
+    pub text_frame: u32,
 }
 
-/// A sentence of a [`NarrationCue`].
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct NarrationSentence {
-    /// The number of its first word in the cue.
-    pub word: u32,
-    /// The sample where it starts.
-    pub start_frame: u32,
-}
-
-/// The place of the speech of a cue.
+/// The speech of a cue.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct CuePlace {
-    /// The sample where it starts.
-    pub at: u32,
-    /// The number of its samples, with the waits in it.
-    pub samples: u32,
+pub struct CueTimes {
+    /// Its first sample.
+    pub start: u32,
+    /// The sample after its last one.
+    pub end: u32,
+    /// The number of its sentences.
+    pub sentences: u32,
 }
 
-/// A clip of an `embed` in a chapter.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
-pub struct ChapterClip {
-    /// The path of its file.
+/// A clip of an `embed`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ClipTimes {
+    /// The path of its file in the repository.
     pub path: String,
     /// The path of the picture of a sound.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -260,16 +308,36 @@ pub struct ChapterClip {
     pub image: Option<String>,
     /// What it is.
     pub kind: ClipKind,
-    /// The sample where it starts.
-    pub at: u32,
-    /// The number of samples that it covers.
-    pub samples: u32,
-    /// The frame where it starts.
-    pub frame: u32,
-    /// The number of frames that it covers.
-    pub frames: u32,
-    /// The seconds that it covers.
-    pub seconds: f64,
+    /// Its first sample.
+    pub start: u32,
+    /// The sample after its last one.
+    pub end: u32,
+}
+
+/// A caption block.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CaptionTimes {
+    /// Its first sample.
+    pub start: u32,
+    /// The sample after its last one.
+    pub end: u32,
+    /// Its one or two lines.
+    pub lines: Vec<String>,
+    /// Its words.
+    pub words: Vec<CaptionWordTimes>,
+    /// What the player draws it from ("The shaped captions").
+    pub shape: Vec<i32>,
+}
+
+/// A word of a caption block.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct CaptionWordTimes {
+    /// Its text.
+    pub text: String,
+    /// The sample where its speech starts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub start: Option<u32>,
 }
 
 /// What a clip is.
@@ -684,9 +752,8 @@ pub struct PrebuiltVideo {
     pub narrator: String,
     /// The ids of the prebuilt voices: the player offers only these.
     pub prebuilt_voices: Vec<String>,
-    /// The name of the file of the times ([`VideoTimes`]) of each of these voices, by its id. The file is in
-    /// `mixFolder`.
-    pub times: BTreeMap<String, String>,
+    /// Its files in `mixFolder`: its thumbnail, and the times ([`VideoTimes`]) of each of these voices.
+    pub mix: VideoMix,
 }
 
 /// The host data, `aula-host.json`. A URL is absolute, or relative to the URL of the file.
@@ -701,14 +768,14 @@ pub struct HostData {
     pub comment: bool,
 }
 
-/// The data that makes a page prebuilt: the audio that a host has, or that a site of `aula build --prebuilt` has.
+/// The data that makes a page prebuilt: the scenes and the audio that a host has, or that a site of `aula build --prebuilt` has.
 /// The player reads it in the host data, or in the data of the page.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct PrebuiltSite {
     /// The voices of each video, by its id.
     pub videos: BTreeMap<String, PrebuiltVideo>,
-    /// The base URL of the final sounds and of the times ([`MIX_FOLDER`]): the name of a file comes after it. It ends
+    /// The base URL of the files of the videos ([`MIX_FOLDER`]): the name of a file comes after it. It ends
     /// with `/`.
     pub mix_folder: String,
 }

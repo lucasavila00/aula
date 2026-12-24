@@ -66,8 +66,8 @@ export interface RenderScene {
 /** A message from the page to the slide task (render-task.ts, #1262): the same sampler and
  * painter as the player, on the slides page's own canvas, one slide at a time. `show` paints
  * frame `frame` of the picture scene `key`, with the chrome when `chrome` (a chapter slide),
- * and the text scene `textKey` over it when it has one. The page sends no chapter bytes: the
- * scene and the text scenes arrive in the render worker from the build worker, under the same
+ * and frame `textFrame` of the scene of the texts of the chapter over it (null: no text). The page sends no chapter bytes: the
+ * scene and the scene of the texts arrive in the render worker from the build worker, under the same
  * keys (`SlideChapterBytes`, #1324), and a `show` for a chapter whose bytes have not arrived
  * yet waits for them in the worker. */
 export type ToSlide =
@@ -79,18 +79,18 @@ export type ToSlide =
       frame: number;
       camera: number;
       chrome: boolean;
-      textKey: string | null | undefined;
+      textFrame: number | null | undefined;
     };
 
 /** A chapter's bytes from the build worker straight to the render worker (#1324), over the
  * `MessagePort` between the two (installed by the slide port task of render-task.ts): its
- * picture scene under `key`, with their `ArrayBuffer`s transferred, and each paragraph's text
- * scene under its `textKey`. The page never holds them. */
+ * picture scene under `key`, and the scene of the texts of its slides (null for the title card), with their
+ * `ArrayBuffer`s transferred. The page never holds them. */
 export interface SlideChapterBytes {
   kind: "chapter";
   key: string;
   scene: SceneFile;
-  texts: { textKey: string; text: SceneFile }[];
+  texts: SceneFile | null | undefined;
 }
 
 /** A texture that the worker made for the scene `id` of chapter `index`: `made` textures of that

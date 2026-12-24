@@ -25,6 +25,7 @@ import {
   type SceneSampler,
   type AssetsCapability,
   type RunStorageCapability,
+  fault,
   getSamplerMemoized,
   once,
 } from "aula-engine";
@@ -422,7 +423,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
     | (PaintedScene<Path2D, Image> & { key: string; sampler: SceneSampler; last: number })
     | null
     | undefined = null;
-  /** The text scene loaded over the picture, by its key. */
+  /** The scene of the texts of a chapter, by the key of the chapter. */
   let slideText: { key: string; sampler: SceneSampler } | null | undefined = null;
   /** The last slide shown: its paint again on a resize. */
   let slideShown: Extract<ToSlide, { kind: "show" }> | null | undefined = null;
@@ -520,7 +521,13 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
     const fit = fitOf(slidePicture.info.width, slidePicture.info.height, slideCanvas.width, slideCanvas.height);
     paint(
       slideContext,
-      slidePicture.sampler.slide(frame, message.camera, message.chrome, slideText?.sampler),
+      slidePicture.sampler.slide(
+        frame,
+        message.camera,
+        message.chrome,
+        message.textFrame == null ? null : slideText?.sampler,
+        message.textFrame ?? 0,
+      ),
       slidePicture,
       fit,
       toolsOf(module),
@@ -553,16 +560,11 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
           if (chapter == null || chapter.scene.bytes.byteLength === 0) return { frame: message.frame };
           await loadSlidePicture(module, message.key, chapter.scene);
         }
-        if (message.textKey !== slideText?.key) {
+        if (message.textFrame != null && slideText?.key !== message.key) {
           slideText?.sampler.release();
-          slideText = null;
-          if (message.textKey != null) {
-            // The text bytes of this chapter arrived with its scene, in the one message.
-            const text = slideChapters.get(message.key)?.texts.find((one) => one.textKey === message.textKey)?.text;
-            if (text != null && text.bytes.byteLength > 0) {
-              slideText = { key: message.textKey, sampler: module.load(text) };
-            }
-          }
+          // The texts of this chapter arrived with its scene, in the one message.
+          const texts = slideChapters.get(message.key)?.texts ?? fault("the slides have no texts", "report it");
+          slideText = { key: message.key, sampler: module.load(texts) };
         }
         slideShown = message;
         paintSlide(message, module);

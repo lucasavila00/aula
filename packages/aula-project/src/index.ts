@@ -23,6 +23,7 @@ export type {
 } from "./bundle.ts";
 export type { EsbuildCapability } from "./bundler.ts";
 export { partFindings, repositoryFacts } from "./parts.ts";
+export { slideTextFrame, slideTextScene } from "./slide-text.ts";
 export { thumbnailModule, thumbnailScene } from "./thumbnail.ts";
 export { Parsers } from "./parsers.ts";
 export { PoolFailure, browserSize, createPool, phononWorkers, serveTasks, transferables } from "./pool.ts";
@@ -52,7 +53,7 @@ export {
   REPOSITORY_ENTRY,
   bundledRepositoryHost,
 } from "./loaded-repository.ts";
-export type { DeclaredModules, LoadedRepository, LoadFile, LocalVideo, SlideTextLayout } from "./loaded-repository.ts";
+export type { DeclaredModules, LoadedRepository, LoadFile, LocalVideo } from "./loaded-repository.ts";
 export type {
   BuildLike,
   BuildState,

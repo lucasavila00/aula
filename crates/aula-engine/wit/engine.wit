@@ -2378,40 +2378,8 @@ interface music {
   /// The file of the times of a video by a voice, from their JSON (`VideoTimes` of the contract). An error when the
   /// JSON is not of the contract.
   times-file: func(times: string) -> result<mixed-file, diagnostic>;
-  /// The samples of the file of a chapter (`ChapterTimes` of the contract): the chapter, then the tail of its music.
-  record saved-chapter { samples: u32, tail: u32 }
-  /// A request of a player for the bytes `first` to `last` of the file with the index `file`.
-  record load-request { id: u32, file: u32, first: u32, last: u32 }
-  /// What changes in the requests in work (crates/aula-stage/src/loader.rs): the ids of those to stop, and the new ones.
-  record load-plan { stop: list<u32>, start: list<load-request> }
-  /// A piece of the sound of the player: `samples` from its sample `start`. The pieces follow each other with no gap.
-  record sound-piece { index: u32, start: u32, samples: list<f32> }
-  /// The final sound of a video in its files (`sound-file`), for a player that loads them in parts
-  /// (crates/aula-stage/src/saved.rs). It has no mixer: a new speed stretches the speech and the music together, with
-  /// the same pitch.
-  resource saved-sound {
-    /// The sound of the files of the chapters, with the player at the start of the video and at speed 1.
-    constructor(chapters: list<saved-chapter>);
-    /// The player plays at `rate` samples per second. Before it, no piece is made. An error when the sound cannot be
-    /// resampled to it.
-    rate: func(rate: u32) -> result<_, diagnostic>;
-    /// The player plays at `speed`: each piece is made again, from the loaded parts.
-    speed: func(speed: f64) -> result<_, diagnostic>;
-    /// The player is at second `at` of the video. The parts and the pieces far from it go.
-    place: func(at: f64);
-    /// The requests to stop and to start now. The sound at the position is first, then the sound after it.
-    plan: func() -> load-plan;
-    /// Takes the next bytes of the answer of request `id`: the player does not wait for the end of the answer. An error
-    /// when the answer is longer than the request.
-    put: func(id: u32, bytes: list<u8>) -> result<_, diagnostic>;
-    /// True while a request is in work.
-    loading: func() -> bool;
-    /// Makes the next piece after the position. None when no piece can be made now.
-    make: func() -> option<sound-piece>;
-    /// The indexes of the pieces that are made and that the player keeps. Another piece that `make` gave before is not
-    /// valid any more.
-    pieces: func() -> list<u32>;
-  }
+  /// The file of the scene `scene` (the bytes of a `scene-file`): the scene with gzip.
+  saved-scene: func(scene: list<u8>) -> mixed-file;
 
   /// The audio of a video: each chapter after the one before it, with the tail of each chapter
   /// added to the start of the next. It has the sum of the lengths.

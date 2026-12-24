@@ -28,7 +28,7 @@ import type { Capabilities } from "@beff/diy";
 import { once, settled, type Either, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 
-import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideRefs, type SlideRef } from "./slide-text.ts";
+import { SLIDE_MOVE_SECONDS, slideMoveFrame, slideRefs, type SlideRef } from "./slide-list.ts";
 import { getBuildClientMemoized } from "./build/page-build.ts";
 import { type ChapterSlidesMeta, slideChapterKey } from "./build/protocol.ts";
 import type {
@@ -146,7 +146,7 @@ function inTextField(target: EventTarget | null | undefined): boolean {
 }
 
 /** The slide last painted on the canvas (its chapter's key included). */
-type Shown = { slide: SlideRef; frame: number; key: string; textKey: string | null | undefined };
+type Shown = { slide: SlideRef; frame: number; key: string; textFrame: number | null | undefined };
 
 /** The slides of the videos, made on their first use: the build draws a chapter's slides
  * on demand (build/client.ts), and the slide task of the render worker paints the current slide
@@ -273,16 +273,16 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
     const frameOf = (slide: SlideRef): number =>
       slide.paragraph == null ? meta.cardFrame : (meta.frames[slide.paragraph] ?? 0);
     const send = async (frame: number, paragraph: number | null | undefined): Promise<void> => {
-      const textKey = paragraph == null ? null : meta.textKeys[paragraph];
+      const textFrame = paragraph == null ? null : meta.textFrames[paragraph];
       await slideTask({
         kind: "show",
         key: meta.key,
         frame,
         camera: frame,
         chrome: paragraph == null && frame === frameOf(dest),
-        textKey,
+        textFrame,
       } satisfies ToSlide);
-      shown = { slide: dest, frame, key: meta.key, textKey };
+      shown = { slide: dest, frame, key: meta.key, textFrame };
     };
     const reduced = view()?.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (
