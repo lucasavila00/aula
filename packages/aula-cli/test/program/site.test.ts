@@ -140,12 +140,14 @@ export default AulaLibrary({
         "one/aula-bundle.json",
         "one/index.html",
         "one/media/kit/brand/logo.svg",
+        "one/script.json",
         "one/slides/index.html",
         "site.json",
         "three/article/index.html",
         "three/aula-bundle.json",
         "three/index.html",
         "three/media/kit/brand/logo.svg",
+        "three/script.json",
         "three/slides/index.html",
       ]
     `);
