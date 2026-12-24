@@ -126,6 +126,7 @@ import {
   type TimelineChapter,
 } from "aula-project";
 import type { UiStrings } from "./ui-catalog/index.ts";
+import type { Sentence } from "aula-engine/contract";
 import { type CaptionBlock, captionAt, type RunStorageCapability } from "aula-engine";
 import type { ClockCapability, HttpCapability, LogCapability } from "aula-engine/capability";
 
@@ -158,7 +159,7 @@ import {
   wants,
 } from "./playback.ts";
 import { WATCH, type Watch, slowIn, watch } from "./slow-voice.ts";
-import { chapterAt, makingAt, placeAt } from "./timeline.ts";
+import { chapterAt, makingAt, placeAt, sentenceAt, sentenceStart } from "./timeline.ts";
 import type { FromProcessor } from "./worklet.ts";
 
 /** True when two timeline chapters show the same. */
@@ -372,6 +373,10 @@ export interface Player {
   seek(seconds: number): void;
   /** Seeks to a chapter's start and plays. */
   chapter(start: number): void;
+  /** Seeks to the start of a sentence. A video that does not have it does not move. */
+  go(at: Sentence): void;
+  /** The last sentence that starts at or before the position (`sentenceAt`). */
+  sentence(): Sentence | null | undefined;
   /** The position now, in video seconds: 0 before a video is chosen. */
   position(): number;
   /** Whether the viewer wants playback now: the video plays, or it plays when it is ready. */
@@ -797,6 +802,11 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     chapter: (to) => {
       seek("chapter", to);
     },
+    go: (at) => {
+      const start = sentenceStart(video?.video.chapters ?? [], at);
+      if (start != null) seek("seek", start);
+    },
+    sentence: () => sentenceAt(video?.video.chapters ?? [], position()),
     position,
     plays: () => wants(state),
     place: () => placeAt(video?.chapters ?? [], position()),

@@ -239,6 +239,9 @@ pub struct StartThread {
     pub address: String,
     pub branch: String,
     pub text: String,
+    /// The page of a video that starts the thread: the answer and each refusal go there. Null: the page of
+    /// the draft.
+    pub back: Option<String>,
 }
 
 /// Writes a message in a thread of a draft.
@@ -859,6 +862,27 @@ data! {
         /// Its time in the video. `null`: the time is not known.
         pub seconds: Option<f64>,
     }
+    /// An open comment on the page of a video.
+    pub struct VideoComment {
+        #[serde(flatten)]
+        pub comment: OpenComment,
+        /// The draft of the page fixes it.
+        pub fixed: bool,
+    }
+    /// A sentence of a video: a paragraph of narration.
+    pub struct VideoSentence {
+        /// The id of its chapter.
+        pub chapter: String,
+        /// The number of its chapter. The first is 1.
+        pub chapter_number: usize,
+        /// The title of its chapter.
+        pub title: String,
+        /// Its number in the chapter. The first is 1.
+        pub number: usize,
+        /// Its time in the video. Null: the time is not known.
+        pub seconds: Option<f64>,
+        pub text: String,
+    }
     /// The `structuredContent` of the tool `comments`.
     #[derive(JsonSchema)]
     pub struct ProjectComments {
@@ -919,23 +943,33 @@ data! {
         Loading,
         Error,
     }
+    /// The draft of a card.
+    pub struct CardDraft {
+        /// The name that people read.
+        pub name: String,
+        pub state: DraftState,
+    }
     /// The card of a video: of a commit, or of the published video.
     #[serde(tag = "kind", rename_all_fields = "camelCase")]
     pub enum Card {
         Commit {
             link: String,
+            /// The link that the button opens: the page of the draft for an open draft, else `link`.
+            page: String,
             title: String,
             /// The main address of the project.
             address: String,
             /// The name of the project: what people read.
             project_name: String,
-            /// The names of the drafts at the commit, each one time: two drafts can have one name.
-            drafts: Vec<String>,
+            /// The draft of the commit, or null.
+            draft: Option<CardDraft>,
             /// The number of the version that the commit is, or null.
             version: Option<usize>,
         },
         Main {
             link: String,
+            /// The link that the button opens: `link`.
+            page: String,
             title: String,
             /// The main address of the project.
             address: String,
@@ -981,6 +1015,8 @@ data! {
         pub connector: String,
         pub kind: SiteRoot,
         pub series: Vec<Series>,
+        /// The open comments whose video is not in the published version, the oldest first.
+        pub comments: Vec<Comment>,
     }
     /// The Drafts tab of a project: every draft, newest first.
     pub struct BranchesProps {
@@ -1164,14 +1200,22 @@ data! {
     pub struct VideoProps {
         pub bar: TopBarData,
         pub address: String,
+        /// The commit of the build of the page.
+        pub commit: String,
+        /// The branch of the draft of the page, or null.
+        pub draft: Option<String>,
+        /// The id of the video.
+        pub video: String,
         pub title: String,
         /// The URL of the frame, with a single-use grant when the install or the visitor needs one.
         pub frame: String,
         /// The playlist of the video in the build of the page. Null for a project of one video.
         pub playlist: Option<VideoPlaylist>,
+        /// The sentences of the video, in order.
+        pub sentences: Vec<VideoSentence>,
         /// The open comments of the video, in the order of the video. Those whose sentence is not in this
         /// version are first.
-        pub comments: Vec<OpenComment>,
+        pub comments: Vec<VideoComment>,
     }
     /// The playlist of a video.
     pub struct VideoPlaylist {

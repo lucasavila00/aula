@@ -1,11 +1,12 @@
 //! Git's smart HTTP: `/git/<address>.git/info/refs`, `git-upload-pack` and `git-receive-pack`.
 //! The packs go through in both directions as they come.
 
+use std::collections::HashMap;
 use std::future::Future;
 use std::io;
 use std::path::Path;
 use std::process::Stdio;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use async_compression::tokio::bufread::GzipDecoder;
 use axum::body::Body;
@@ -15,12 +16,14 @@ use axum::response::{IntoResponse, Response};
 use axum::{Router, routing};
 use futures_util::TryStreamExt as _;
 use tempfile::{NamedTempFile, TempDir};
-use tokio::io::{AsyncBufReadExt as _, AsyncRead, AsyncWriteExt as _, BufReader, DuplexStream};
+use tokio::io::{
+    AsyncBufReadExt as _, AsyncRead, AsyncSeekExt as _, AsyncWriteExt as _, BufReader, DuplexStream,
+};
 use tokio::process::{ChildStdout, Command};
 use tokio_util::io::{ReaderStream, StreamReader};
 
 use crate::git::command;
-use crate::hook::{EMAIL, HOOK, Move, VERDICT, Verdict};
+use crate::hook::{EMAIL, HEADS, HOOK, Head, Move, VERDICT, Verdict, heads_text};
 use crate::ids::{CommitId, RepositoryId, is_name};
 use crate::pkt::{FLUSH, band, payloads, pkt, read_line};
 use crate::repositories::Repositories;
@@ -82,6 +85,13 @@ pub trait Host: Send + Sync + 'static {
     /// never has access.
     fn access(&self, address: &str, token: Option<&str>) -> impl Future<Output = Access> + Send;
 
+    /// Each commit of the repository that was the newest one of a push, with its draft. A push that
+    /// `pushed` got is in it when that call ended.
+    fn heads(
+        &self,
+        repository: &RepositoryId,
+    ) -> impl Future<Output = io::Result<Vec<Head>>> + Send;
+
     /// A push moved a draft. The client gets its answer when this ends. It runs also when the
     /// client is gone.
     fn pushed(&self, push: Push) -> impl Future<Output = ()> + Send;
@@ -92,13 +102,23 @@ struct Server<H> {
     host: H,
     /// Has the hook (a link to this program) and the verdict of each push that runs.
     hooks: TempDir,
+    /// The turn of each repository: one push at a time.
+    turns: Mutex<HashMap<RepositoryId, Arc<tokio::sync::Mutex<()>>>>,
+}
+
+impl<H> Server<H> {
+    /// The lock of the pushes of a repository.
+    fn turn(&self, repository: &RepositoryId) -> Arc<tokio::sync::Mutex<()>> {
+        let mut turns = self.turns.lock().unwrap_or_else(PoisonError::into_inner);
+        turns.entry(repository.clone()).or_default().clone()
+    }
 }
 
 /// The routes of `/git/`.
 pub fn router<H: Host>(repositories: Repositories, host: H) -> io::Result<Router> {
     let hooks = tempfile::Builder::new().prefix("aula-git-").tempdir()?;
     std::os::unix::fs::symlink(std::env::current_exe()?, hooks.path().join(HOOK))?;
-    let server = Arc::new(Server { repositories, host, hooks });
+    let server = Arc::new(Server { repositories, host, hooks, turns: Mutex::default() });
     Ok(Router::new().route("/git/{*path}", routing::any(serve::<H>)).with_state(server))
 }
 
@@ -261,6 +281,13 @@ async fn advertise(service: Service, folder: &Path, headers: &HeaderMap) -> io::
     Ok(Body::from(body))
 }
 
+/// The body of a request, with no gzip.
+fn plain(headers: &HeaderMap, body: Body) -> Box<dyn AsyncRead + Send + Unpin> {
+    let body = StreamReader::new(body.into_data_stream().map_err(io::Error::other));
+    let gzip = headers.get(header::CONTENT_ENCODING).is_some_and(|encoding| encoding == "gzip");
+    if gzip { Box::new(GzipDecoder::new(body)) } else { Box::new(body) }
+}
+
 /// Starts a git command that reads the body of the request, and gives its standard output.
 fn start(command: &mut Command, headers: &HeaderMap, body: Body) -> io::Result<ChildStdout> {
     let mut child =
@@ -268,10 +295,7 @@ fn start(command: &mut Command, headers: &HeaderMap, body: Body) -> io::Result<C
     let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
         return Err(io::Error::other("git has no pipes"));
     };
-    let body = StreamReader::new(body.into_data_stream().map_err(io::Error::other));
-    let gzip = headers.get(header::CONTENT_ENCODING).is_some_and(|encoding| encoding == "gzip");
-    let mut body: Box<dyn AsyncRead + Send + Unpin> =
-        if gzip { Box::new(GzipDecoder::new(body)) } else { Box::new(body) };
+    let mut body = plain(headers, body);
     tokio::spawn(async move {
         // It fails when the client goes away, or when git ends before it reads all. In the two
         // cases git gets the end of its input here, and it gives the answer.
@@ -303,7 +327,7 @@ async fn push<H: Host>(
     body: Body,
 ) -> io::Result<Body> {
     let hooks = server.hooks.path();
-    let verdict = NamedTempFile::new_in(hooks)?;
+    let (verdict, heads) = (NamedTempFile::new_in(hooks)?, NamedTempFile::new_in(hooks)?);
     let mut command = stateless(headers);
     command
         .arg("-c")
@@ -311,12 +335,23 @@ async fn push<H: Host>(
         .args(["receive-pack", "--stateless-rpc"])
         .arg(folder)
         .env(EMAIL, &email)
-        .env(VERDICT, verdict.path());
-    let git = start(&mut command, headers, body)?;
+        .env(VERDICT, verdict.path())
+        .env(HEADS, heads.path())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit());
+    let mut body = plain(headers, body);
     let (mut client, output) = tokio::io::duplex(BUFFER);
     // A task of its own: when the client goes away, git can still accept the push.
     tokio::spawn(async move {
         let done = async {
+            let file = tempfile::tempfile_in(server.repositories.folder())?;
+            let mut file = tokio::fs::File::from_std(file);
+            tokio::io::copy(&mut body, &mut file).await?;
+            file.rewind().await?;
+            let _turn = server.turn(&repository).lock_owned().await;
+            std::fs::write(heads.path(), heads_text(&server.host.heads(&repository).await?))?;
+            let git = command.stdin(file.into_std().await).spawn()?.stdout.take();
+            let git = git.ok_or_else(|| io::Error::other("git has no pipes"))?;
             let report = relay(git, &mut client).await?;
             let verdict = Verdict::read(verdict.path())?;
             let last = match verdict {

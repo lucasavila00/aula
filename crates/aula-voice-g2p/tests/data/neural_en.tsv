@@ -18,11 +18,11 @@ The table lists 4.05 where the paper has 4.5.	ðə tˈeɪbəl lˈɪsts fˈɔː p
 The answer is 42.0 and not 42.	ði ˈɑːnsə ɪz fˈɔːti tˈuː pˈɔɪnt zˈɪəɹəʊ ənd nˈɒt fˈɔːti tˈuː.	
 Version 3.12 is faster than version 3.9.	vˈɜːʒən θɹˈiː pˈɔɪnt twˈɛlv ɪz fˈɑːstə ðən vˈɜːʒən θɹˈiː pˈɔɪnt nˈaɪn.	
 We tagged version 0.48.0 this morning.	wi tˈæɡd vˈɜːʒən zˈɪəɹəʊ pˈɔɪnt fˈɔːti ˈeɪt pˈɔɪnt zˈɪəɹəʊ ðˈɪs mˈɔːnɪŋ.	
-Python 3.12 changed the error messages.	pˈaɪθən θɹˈiː pˈɔɪnt wˈʌn tˈɛˈuː ʧˈeɪnʤd ði ˈɛɹə mˈɛsɪʤɪz.	
+Python 3.12 changed the error messages.	pˈaɪθən θɹˈiː pˈɔɪnt wˈʌn tˈuː ʧˈeɪnʤd ði ˈɛɹə mˈɛsɪʤɪz.	
 TypeScript 5.7 checks this file in a second.	tˈaɪpskɹɪpt fˈaɪv pˈɔɪnt sˈɛvən ʧˈɛks ðˈɪs fˈaɪl ɪn ə sˈɛkənd.	
 The patch is in v1.4.2 of the renderer.	ðə pˈæʧ ɪz ɪn vˈɜːʒən wˈʌn pˈɔɪnt fˈɔː pˈɔɪnt tˈuː əv ðə ɹˈɛndəɹə.	
-Update to 2.15.0 before you train again.	ˈʌpdˌeɪt tə tˈuː pˈɔɪnt fˈɪftiːn pˈɔɪnt zˈɪəɹəʊ bɪfˈɔː ju tɹˈeɪn əɡˈɛn.	
-Release 1.18 removed the old command.	ɹɪlˈiːs wˈʌn pˈɔɪnt  ˈeɪiːt ɹɪmˈuːvd ði ˈəʊld kəmˈɑːnd.	
+Update to 2.15.0 before you train again.	ʌpdˈeɪt tə tˈuː pˈɔɪnt fˈɪftiːn pˈɔɪnt zˈɪəɹəʊ bɪfˈɔː ju tɹˈeɪn əɡˈɛn.	
+Release 1.18 removed the old command.	ɹɪlˈiːs wˈʌn pˈɔɪnt wn ˈeɪt ɹɪmˈuːvd ði ˈəʊld kəmˈɑːnd.	
 The lock file still has 10.4.1 of the linter.	ðə lˈɒk fˈaɪl stˈɪl hˈæz tˈɛn pˈɔɪnt fˈɔː pˈɔɪnt wˈʌn əv ðə lˈɪntə.	
 Go back to v0.9 when the test fails.	ɡˈəʊ bˈæk tə vˈɜːʒən zˈɪəɹəʊ pˈɔɪnt nˈaɪn wɛn ðə tˈɛst fˈeɪlz.	
 React 19.2 ships with the compiler.	ɹɪˈækt nˈaɪntiːn pˈɔɪnt tˈuː ʃˈɪps wɪð ðə kəmpˈaɪlə.	
@@ -95,7 +95,7 @@ The PDF opens in a new tab.	ðə pˌiːdˌiːˈɛf ˈəʊpənz ɪn ə njˈuː t�
 The CSS moves the box to the right.	ðə sˌiːˌɛsˈɛs mˈuːvz ðə bˈɒks tə ðə ɹˈaɪt.	
 The HTML stays the same.	ði ˌeɪʧtˌiːˌɛmˈɛl stˈeɪz ðə sˈeɪm.	
 The URL ends with a slash.	ðə jˌuːˌɑːˈɛl ˈɛndz wɪð ə slˈæʃ.	
-A DNS error stops the request.	ədˌiːˌɛnˈɛs ˈɛɹə stˈɒps ðə ɹɪkwˈɛst.	unsure A ədˌiːˌɛnˈɛs|unsure DNS ədˌiːˌɛnˈɛs
+A DNS error stops the request.	ə dˌiːˌɛnˈɛs ˈɛɹə stˈɒps ðə ɹɪkwˈɛst.	
 The SDK talks to the server over HTTP.	ði ˌɛsdˌiːkˈeɪ tˈɔːks tə ðə sˈɜːvə ˈəʊvə ˌeɪʧtˌiːtˌiːpˈiː.	
 Use SSH to push the branch.	jˈuːz ˌɛsˌɛsˈeɪʧ tə pˈʊʃ ðə bɹˈɑːnʧ.	
 The CLI prints one line for each error.	ðə sˌiːˌɛlˈaɪ pɹˈɪnts wˈʌn lˈaɪn fə ˈiːʧ ˈɛɹə.	
@@ -103,7 +103,7 @@ Our CI runs the tests on each push.	aʊə sˌiːˈaɪ ɹˈʌnz ðə tˈɛsts ɒn
 The TTS model speaks one cue at a time.	ðə tˌiːtˌiːˈɛs mˈɒdəl spˈiːks wˈʌn kjˈuː ət ə tˈaɪm.	
 An LLM wrote the first draft.	ən ˌɛlˌɛlˈɛm ɹˈəʊt ðə fˈɜːst dɹˈɑːft.	
 The IDE shows the type of each value.	ði ˌaɪdˌiːˈiː ʃˈəʊz ðə tˈaɪp əv ˈiːʧ vˈæljuː.	
-A VPN hides the IP address.	ˌeɪ vˌiːpˌiːˈɛn hˈaɪdz ði ˌaɪpˈiː ədɹˈɛs.	unsure VPN vˌiːpˌiːˈɛn
+A VPN hides the IP address.	ə vˌiːpˌiːˈɛn hˈaɪdz ði ˌaɪpˈiː ədɹˈɛs.	
 The OS closes the file for you.	ði ˌəʊˈɛs klˈəʊzɪz ðə fˈaɪl fə ju.	
 The UI has one button.	ðə jˌuːˈaɪ hˈæz wˈʌn bˈʌtən.	
 An RGB value has three parts.	ən ˌɑːʤˌiːbˈiː vˈæljuː hˈæz θɹˈiː pˈɑːts.	
@@ -191,7 +191,7 @@ Ubuntu ships a new kernel in April.	ʊbˈʊntuː ʃˈɪps ə njˈuː kˈɜːnəl
 The MP4 plays in every browser.	ði ˌɛmpˈiː fˈɔː plˈeɪz ɪn ˈɛvəɹi bɹˈaʊzə.	
 Export it as an MP3 for the radio.	ɪkspˈɔːt ɪt əz ən ˌɛmpˈiː θɹˈiː fə ðə ɹˈeɪdɪˌəʊ.	
 A 4K screen has four times the pixels.	ə fˈɔː kˈeɪ skɹˈiːn hˈæz fˈɔː tˈaɪmz ðə pˈɪksəlz.	
-UTF-8 can write every letter.	jˌuːtˌiːˌɛfˈeɪt kən ɹˈaɪt ˈɛvəɹi lˈɛtə.	
+UTF-8 can write every letter.	jˌuːtˌiːˌɛfˈeɪt kən ɹˈaɪt ˈɛvəɹi lˈɛtə.	unsure UTF jˌuːtˌiːˌɛfˈeɪt
 The S3 bucket is empty.	ði ˈɛs θɹˈiː bˈʌkɪt ɪz ˈɛmpti.	
 Unicode has a number for each character.	jˈuːnɪkəʊd hˈæz ə nˈʌmbə fə ˈiːʧ kˈæɹɪktə.	
 Merge the branch when the checks pass.	mˈɜːʤ ðə bɹˈɑːnʧ wɛn ðə ʧˈɛks pˈɑːs.	
@@ -268,35 +268,851 @@ Put the data in a queue.	pˈʊt ðə dˈeɪtə ɪn ə kjˈuː.
 She studied the schema of the database.	ʃi stˈʌdid ðə skˈiːmə əv ðə dˈeɪtəbˌeɪs.	
 The colonel spoke to the lieutenant.	ðə kˈɜːnəl spˈəʊk tə ðə lɛftˈɛnənt.	
 Worcester is near Leicester.	wˈʊstə ɪz nˈɪə lˈɛstə.	
+The new office is located above the bank.	ðə njˈuː ˈɒfɪs ɪz ləʊkˈeɪtɪd əbˈʌv ðə bˈæŋk.	
+Is the log file located inside the storage folder?	ɪz ðə lˈɒɡ fˈaɪl ləʊkˈeɪtɪd ɪnsˈaɪd ðə stˈɔːɹɪʤ fˈəʊldə?	
+Keep the keys inside the drawer.	kˈiːp ðə kˈiːz ɪnsˈaɪd ðə dɹˈɔːə.	
+The team donated two laptops to the school.	ðə tˈiːm dəʊnˈeɪtɪd tˈuː lˈæptˌɒps tə ðə skˈuːl.	
+We had to overcome one last problem.	wi hˈæd tu ˌəʊvəkˈʌm wˈʌn lˈɑːst pɹˈɒbləm.	
+They stayed indoors until the rain stopped.	ðeɪ stˈeɪd ɪndˈɔːz ʌntˈɪl ðə ɹˈeɪn stˈɒpt.	
+The filter has a cutoff at two kilohertz.	ðə fˈɪltə hˈæz ə kˈʌtɒf ət tˈuː kˈɪləhˌɜːts.	
+The samples are sampled at a fixed rate.	ðə sˈɑːmpəlz ɑː sˈɑːmpəld ət ə fˈɪkst ɹˈeɪt.	
+Her team renovated the old theatre.	hɜː tˈiːm ɹˈɛnəvˌeɪtɪd ði ˈəʊld θˈɪətə.	
+The refugees crossed the glaciers on foot.	ðə ɹˌɛfjuːʤˈiːz kɹˈɒst ðə ɡlˈæsiəz ɒn fˈʊt.	
+Two contractors painted the templates blue.	tˈuː kəntɹˈæktəz pˈeɪntɪd ðə tˈɛmpleɪts blˈuː.	
+The cloud storage is almost full.	ðə klˈaʊd stˈɔːɹɪʤ ɪz ˈɔːlmˌəʊst fˈʊl.	
+We tested three variants of the button.	wi tˈɛstɪd θɹˈiː vˈɛəɹiənts əv ðə bˈʌtən.	
+Most venues open late in summer.	mˈəʊst vˈɛnjuːz ˈəʊpən lˈeɪt ɪn sˈʌmə.	
+A small capsule holds the memory card.	ə smˈɔːl kˈæpsjuːl hˈəʊldz ðə mˈɛməɹi kˈɑːd.	
+Update the file, then start decoding.	ʌpdˈeɪt ðə fˈaɪl, ðˈɛn stˈɑːt dɪkˈəʊdɪŋ.	
+You should update the index after each write.	ju ʃʊd ʌpdˈeɪt ði ˈɪndɛks ˈɑːftə ˈiːʧ ɹˈaɪt.	
+The latest update broke the build.	ðə lˈeɪtɪst ˈʌpdˌeɪt bɹˈəʊk ðə bˈɪld.	
+Please update your profile picture.	plˈiːz ʌpdˈeɪt jɔː pɹˈəʊfˌaɪl pˈɪkʧə.	
+Two security updates arrived last night.	tˈuː sɪkjˈʊəɹɪti ˈʌpdˌeɪts əɹˈaɪvd lˈɑːst nˈaɪt.	
+Decoding a packet takes one step.	dɪkˈəʊdɪŋ ə pˈækɪt tˈeɪks wˈʌn stˈɛp.	
+The noise was deafening.	ðə nˈɔɪz wəz dˈɛfənɪŋ.	
+A degrading signal loses its high notes.	ə dɪɡɹˈeɪdɪŋ sˈɪɡnəl lˈuːzɪz ɪts hˈaɪ nˈəʊts.	
+Ivan wrote the parser.	ˈaɪvən ɹˈəʊt ðə pˈɑːzə.	
+We met Ivan and the Duke of York.	wi mˈɛt ˈaɪvən ənd ðə djˈuːk əv jˈɔːk.	
+She speaks Hindi at home.	ʃi spˈiːks hˈɪndi ət hˈəʊm.	
+They walked from Wayne Manor to the prairie.	ðeɪ wˈɔːkt fɹəm wˈeɪn mˈænə tə ðə pɹˈɛəɹi.	
+The lab stores purified water.	ðə lˈæb stˈɔːz pjˈʊəɹɪfaɪd wˈɔːtə.	
+Paper lanterns hung over the street.	pˈeɪpə lˈæntənz hˈʌŋ ˈəʊvə ðə stɹˈiːt.	
+The Vikings sailed west in spring.	ðə vˈaɪkɪŋz sˈeɪld wˈɛst ɪn spɹˈɪŋ.	
+Patience is one of her virtues.	pˈeɪʃəns ɪz wˈʌn əv hɜː vˈɜːʧuːz.	
+Option A is faster.	ˈɒpʃən ˈeɪ ɪz fˈɑːstə.	
+Option A	ˈɒpʃən ˈeɪ	
+Plan A works.	plˈæn ˈeɪ wˈɜːks.	
+Thread A holds the lock.	θɹˈɛd ˈeɪ hˈəʊldz ðə lˈɒk.	
+From A to B	fɹəm ˈeɪ tə bˈiː	
+from A to B	fɹəm ˈeɪ tə bˈiː	
+Move the value from A to B.	mˈuːv ðə vˈæljuː fɹəm ˈeɪ tə bˈiː.	
+A and B	ˈeɪ ənd bˈiː	
+We compare A and B.	wi kəmpˈɛə ˈeɪ ənd bˈiː.	
+Print it on A4 paper.	pɹˈɪnt ɪt ɒn ˈeɪ fˈɔː pˈeɪpə.	
+He passed his A-levels.	hi pˈɑːst hɪz ˈeɪ lˈɛvəlz.	
+The team chose A, because it is faster.	ðə tˈiːm ʧˈəʊz ˈeɪ, bɪkˈɒz ɪt ɪz fˈɑːstə.	
+Option B is faster.	ˈɒpʃən bˈiː ɪz fˈɑːstə.	
+Option B	ˈɒpʃən bˈiː	
+A USB fan is on the desk.	ə jˌuːˌɛsbˈiː fˈæn ɪz ɒn ðə dˈɛsk.	
+A USB fan	ə jˌuːˌɛsbˈiː fˈæn	
+The books on shelf A are old.	ðə bˈʊks ɒn ʃˈɛlf ˈeɪ ɑː ˈəʊld.	
+Shelf A	ʃˈɛlf ˈeɪ	
+Put the cups on tray A now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈeɪ nˈaʊ.	
+Put the cups on tray A	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈeɪ	
+The train leaves from platform A at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈeɪ ət nˈuːn.	
+Platform A	plˈætfˌɔːm ˈeɪ	
+Lane A was slower today.	lˈeɪn ˈeɪ wəz slˈəʊə tədˈeɪ.	
+We drove in lane A	wi dɹˈəʊv ɪn lˈeɪn ˈeɪ	
+The patients in wing A sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈeɪ slˈiːp wˈɛl.	
+Wing A	wˈɪŋ ˈeɪ	
+Socket A does not work.	sˈɒkɪt ˈeɪ dəz nˈɒt wˈɜːk.	
+Socket A	sˈɒkɪt ˈeɪ	
+My coat is in locker A near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈeɪ nˈɪə ðə dˈɔː.	
+My coat is in locker A	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈeɪ	
+Barrel A holds more water.	bˈæɹəl ˈeɪ hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel A	bˈæɹəl ˈeɪ	
+Trail A goes through the forest.	tɹˈeɪl ˈeɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail A	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈeɪ	
+We met at kiosk A this morning.	wi mˈɛt ət kˈiːɒsk ˈeɪ ðˈɪs mˈɔːnɪŋ.	
+Kiosk A	kˈiːɒsk ˈeɪ	
+The books on shelf B are old.	ðə bˈʊks ɒn ʃˈɛlf bˈiː ɑː ˈəʊld.	
+Shelf B	ʃˈɛlf bˈiː	
+Put the cups on tray B now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ bˈiː nˈaʊ.	
+Put the cups on tray B	pˈʊt ðə kˈʌps ɒn tɹˈeɪ bˈiː	
+The train leaves from platform B at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm bˈiː ət nˈuːn.	
+Platform B	plˈætfˌɔːm bˈiː	
+Lane B was slower today.	lˈeɪn bˈiː wəz slˈəʊə tədˈeɪ.	
+We drove in lane B	wi dɹˈəʊv ɪn lˈeɪn bˈiː	
+The patients in wing B sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ bˈiː slˈiːp wˈɛl.	
+Wing B	wˈɪŋ bˈiː	
+Socket B does not work.	sˈɒkɪt bˈiː dəz nˈɒt wˈɜːk.	
+Socket B	sˈɒkɪt bˈiː	
+My coat is in locker B near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə bˈiː nˈɪə ðə dˈɔː.	
+My coat is in locker B	maɪ kˈəʊt ɪz ɪn lˈɒkə bˈiː	
+Barrel B holds more water.	bˈæɹəl bˈiː hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel B	bˈæɹəl bˈiː	
+Trail B goes through the forest.	tɹˈeɪl bˈiː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail B	wi wˈɔːkt əlˈɒŋ tɹˈeɪl bˈiː	
+We met at kiosk B this morning.	wi mˈɛt ət kˈiːɒsk bˈiː ðˈɪs mˈɔːnɪŋ.	
+Kiosk B	kˈiːɒsk bˈiː	
+The books on shelf C are old.	ðə bˈʊks ɒn ʃˈɛlf sˈiː ɑː ˈəʊld.	
+Shelf C	ʃˈɛlf sˈiː	
+Put the cups on tray C now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ sˈiː nˈaʊ.	
+Put the cups on tray C	pˈʊt ðə kˈʌps ɒn tɹˈeɪ sˈiː	
+The train leaves from platform C at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm sˈiː ət nˈuːn.	
+Platform C	plˈætfˌɔːm sˈiː	
+Lane C was slower today.	lˈeɪn sˈiː wəz slˈəʊə tədˈeɪ.	
+We drove in lane C	wi dɹˈəʊv ɪn lˈeɪn sˈiː	
+The patients in wing C sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ sˈiː slˈiːp wˈɛl.	
+Wing C	wˈɪŋ sˈiː	
+Socket C does not work.	sˈɒkɪt sˈiː dəz nˈɒt wˈɜːk.	
+Socket C	sˈɒkɪt sˈiː	
+My coat is in locker C near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə sˈiː nˈɪə ðə dˈɔː.	
+My coat is in locker C	maɪ kˈəʊt ɪz ɪn lˈɒkə sˈiː	
+Barrel C holds more water.	bˈæɹəl sˈiː hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel C	bˈæɹəl sˈiː	
+Trail C goes through the forest.	tɹˈeɪl sˈiː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail C	wi wˈɔːkt əlˈɒŋ tɹˈeɪl sˈiː	
+We met at kiosk C this morning.	wi mˈɛt ət kˈiːɒsk sˈiː ðˈɪs mˈɔːnɪŋ.	
+Kiosk C	kˈiːɒsk sˈiː	
+The books on shelf D are old.	ðə bˈʊks ɒn ʃˈɛlf dˈiː ɑː ˈəʊld.	
+Shelf D	ʃˈɛlf dˈiː	
+Put the cups on tray D now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ dˈiː nˈaʊ.	
+Put the cups on tray D	pˈʊt ðə kˈʌps ɒn tɹˈeɪ dˈiː	
+The train leaves from platform D at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm dˈiː ət nˈuːn.	
+Platform D	plˈætfˌɔːm dˈiː	
+Lane D was slower today.	lˈeɪn dˈiː wəz slˈəʊə tədˈeɪ.	
+We drove in lane D	wi dɹˈəʊv ɪn lˈeɪn dˈiː	
+The patients in wing D sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ dˈiː slˈiːp wˈɛl.	
+Wing D	wˈɪŋ dˈiː	
+Socket D does not work.	sˈɒkɪt dˈiː dəz nˈɒt wˈɜːk.	
+Socket D	sˈɒkɪt dˈiː	
+My coat is in locker D near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə dˈiː nˈɪə ðə dˈɔː.	
+My coat is in locker D	maɪ kˈəʊt ɪz ɪn lˈɒkə dˈiː	
+Barrel D holds more water.	bˈæɹəl dˈiː hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel D	bˈæɹəl dˈiː	
+Trail D goes through the forest.	tɹˈeɪl dˈiː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail D	wi wˈɔːkt əlˈɒŋ tɹˈeɪl dˈiː	
+We met at kiosk D this morning.	wi mˈɛt ət kˈiːɒsk dˈiː ðˈɪs mˈɔːnɪŋ.	
+Kiosk D	kˈiːɒsk dˈiː	
+The books on shelf E are old.	ðə bˈʊks ɒn ʃˈɛlf ˈiː ɑː ˈəʊld.	
+Shelf E	ʃˈɛlf ˈiː	
+Put the cups on tray E now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈiː nˈaʊ.	
+Put the cups on tray E	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈiː	
+The train leaves from platform E at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈiː ət nˈuːn.	
+Platform E	plˈætfˌɔːm ˈiː	
+Lane E was slower today.	lˈeɪn ˈiː wəz slˈəʊə tədˈeɪ.	
+We drove in lane E	wi dɹˈəʊv ɪn lˈeɪn ˈiː	
+The patients in wing E sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈiː slˈiːp wˈɛl.	
+Wing E	wˈɪŋ ˈiː	
+Socket E does not work.	sˈɒkɪt ˈiː dəz nˈɒt wˈɜːk.	
+Socket E	sˈɒkɪt ˈiː	
+My coat is in locker E near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈiː nˈɪə ðə dˈɔː.	
+My coat is in locker E	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈiː	
+Barrel E holds more water.	bˈæɹəl ˈiː hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel E	bˈæɹəl ˈiː	
+Trail E goes through the forest.	tɹˈeɪl ˈiː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail E	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈiː	
+We met at kiosk E this morning.	wi mˈɛt ət kˈiːɒsk ˈiː ðˈɪs mˈɔːnɪŋ.	
+Kiosk E	kˈiːɒsk ˈiː	
+The books on shelf F are old.	ðə bˈʊks ɒn ʃˈɛlf ˈɛf ɑː ˈəʊld.	
+Shelf F	ʃˈɛlf ˈɛf	
+Put the cups on tray F now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛf nˈaʊ.	
+Put the cups on tray F	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛf	
+The train leaves from platform F at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɛf ət nˈuːn.	
+Platform F	plˈætfˌɔːm ˈɛf	
+Lane F was slower today.	lˈeɪn ˈɛf wəz slˈəʊə tədˈeɪ.	
+We drove in lane F	wi dɹˈəʊv ɪn lˈeɪn ˈɛf	
+The patients in wing F sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈɛf slˈiːp wˈɛl.	
+Wing F	wˈɪŋ ˈɛf	
+Socket F does not work.	sˈɒkɪt ˈɛf dəz nˈɒt wˈɜːk.	
+Socket F	sˈɒkɪt ˈɛf	
+My coat is in locker F near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛf nˈɪə ðə dˈɔː.	
+My coat is in locker F	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛf	
+Barrel F holds more water.	bˈæɹəl ˈɛf hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel F	bˈæɹəl ˈɛf	
+Trail F goes through the forest.	tɹˈeɪl ˈɛf ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail F	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈɛf	
+We met at kiosk F this morning.	wi mˈɛt ət kˈiːɒsk ˈɛf ðˈɪs mˈɔːnɪŋ.	
+Kiosk F	kˈiːɒsk ˈɛf	
+The books on shelf G are old.	ðə bˈʊks ɒn ʃˈɛlf ʤˈiː ɑː ˈəʊld.	
+Shelf G	ʃˈɛlf ʤˈiː	
+Put the cups on tray G now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ʤˈiː nˈaʊ.	
+Put the cups on tray G	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ʤˈiː	
+The train leaves from platform G at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ʤˈiː ət nˈuːn.	
+Platform G	plˈætfˌɔːm ʤˈiː	
+Lane G was slower today.	lˈeɪn ʤˈiː wəz slˈəʊə tədˈeɪ.	
+We drove in lane G	wi dɹˈəʊv ɪn lˈeɪn ʤˈiː	
+The patients in wing G sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ʤˈiː slˈiːp wˈɛl.	
+Wing G	wˈɪŋ ʤˈiː	
+Socket G does not work.	sˈɒkɪt ʤˈiː dəz nˈɒt wˈɜːk.	
+Socket G	sˈɒkɪt ʤˈiː	
+My coat is in locker G near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ʤˈiː nˈɪə ðə dˈɔː.	
+My coat is in locker G	maɪ kˈəʊt ɪz ɪn lˈɒkə ʤˈiː	
+Barrel G holds more water.	bˈæɹəl ʤˈiː hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel G	bˈæɹəl ʤˈiː	
+Trail G goes through the forest.	tɹˈeɪl ʤˈiː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail G	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ʤˈiː	
+We met at kiosk G this morning.	wi mˈɛt ət kˈiːɒsk ʤˈiː ðˈɪs mˈɔːnɪŋ.	
+Kiosk G	kˈiːɒsk ʤˈiː	
+The books on shelf H are old.	ðə bˈʊks ɒn ʃˈɛlf ˈeɪʧ ɑː ˈəʊld.	
+Shelf H	ʃˈɛlf ˈeɪʧ	
+Put the cups on tray H now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈeɪʧ nˈaʊ.	
+Put the cups on tray H	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈeɪʧ	
+The train leaves from platform H at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈeɪʧ ət nˈuːn.	
+Platform H	plˈætfˌɔːm ˈeɪʧ	
+Lane H was slower today.	lˈeɪn ˈeɪʧ wəz slˈəʊə tədˈeɪ.	
+We drove in lane H	wi dɹˈəʊv ɪn lˈeɪn ˈeɪʧ	
+The patients in wing H sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈeɪʧ slˈiːp wˈɛl.	
+Wing H	wˈɪŋ ˈeɪʧ	
+Socket H does not work.	sˈɒkɪt ˈeɪʧ dəz nˈɒt wˈɜːk.	
+Socket H	sˈɒkɪt ˈeɪʧ	
+My coat is in locker H near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈeɪʧ nˈɪə ðə dˈɔː.	
+My coat is in locker H	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈeɪʧ	
+Barrel H holds more water.	bˈæɹəl ˈeɪʧ hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel H	bˈæɹəl ˈeɪʧ	
+Trail H goes through the forest.	tɹˈeɪl ˈeɪʧ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail H	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈeɪʧ	
+We met at kiosk H this morning.	wi mˈɛt ət kˈiːɒsk ˈeɪʧ ðˈɪs mˈɔːnɪŋ.	
+Kiosk H	kˈiːɒsk ˈeɪʧ	
+The books on shelf I are old.	ðə bˈʊks ɒn ʃˈɛlf aɪ ɑː ˈəʊld.	
+Shelf I	ʃˈɛlf ˈaɪ	
+Put the cups on tray I now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ aɪ nˈaʊ.	
+Put the cups on tray I	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈaɪ	
+The train leaves from platform I at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈaɪ ət nˈuːn.	
+Platform I	plˈætfˌɔːm ˈaɪ	
+Lane I was slower today.	lˈeɪn ˈaɪ wəz slˈəʊə tədˈeɪ.	
+We drove in lane I	wi dɹˈəʊv ɪn lˈeɪn ˈaɪ	
+The patients in wing I sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ aɪ slˈiːp wˈɛl.	
+Wing I	wˈɪŋ ˈaɪ	
+Socket I does not work.	sˈɒkɪt ˈaɪ dəz nˈɒt wˈɜːk.	
+Socket I	sˈɒkɪt ˈaɪ	
+My coat is in locker I near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə aɪ nˈɪə ðə dˈɔː.	
+My coat is in locker I	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈaɪ	
+Barrel I holds more water.	bˈæɹəl ˈaɪ hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel I	bˈæɹəl ˈaɪ	
+Trail I goes through the forest.	tɹˈeɪl aɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail I	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈaɪ	
+We met at kiosk I this morning.	wi mˈɛt ət kˈiːɒsk aɪ ðˈɪs mˈɔːnɪŋ.	
+Kiosk I	kˈiːɒsk ˈaɪ	
+The books on shelf J are old.	ðə bˈʊks ɒn ʃˈɛlf ʤˈeɪ ɑː ˈəʊld.	
+Shelf J	ʃˈɛlf ʤˈeɪ	
+Put the cups on tray J now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ʤˈeɪ nˈaʊ.	
+Put the cups on tray J	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ʤˈeɪ	
+The train leaves from platform J at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ʤˈeɪ ət nˈuːn.	
+Platform J	plˈætfˌɔːm ʤˈeɪ	
+Lane J was slower today.	lˈeɪn ʤˈeɪ wəz slˈəʊə tədˈeɪ.	
+We drove in lane J	wi dɹˈəʊv ɪn lˈeɪn ʤˈeɪ	
+The patients in wing J sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ʤˈeɪ slˈiːp wˈɛl.	
+Wing J	wˈɪŋ ʤˈeɪ	
+Socket J does not work.	sˈɒkɪt ʤˈeɪ dəz nˈɒt wˈɜːk.	
+Socket J	sˈɒkɪt ʤˈeɪ	
+My coat is in locker J near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ʤˈeɪ nˈɪə ðə dˈɔː.	
+My coat is in locker J	maɪ kˈəʊt ɪz ɪn lˈɒkə ʤˈeɪ	
+Barrel J holds more water.	bˈæɹəl ʤˈeɪ hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel J	bˈæɹəl ʤˈeɪ	
+Trail J goes through the forest.	tɹˈeɪl ʤˈeɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail J	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ʤˈeɪ	
+We met at kiosk J this morning.	wi mˈɛt ət kˈiːɒsk ʤˈeɪ ðˈɪs mˈɔːnɪŋ.	
+Kiosk J	kˈiːɒsk ʤˈeɪ	
+The books on shelf K are old.	ðə bˈʊks ɒn ʃˈɛlf kˈeɪ ɑː ˈəʊld.	
+Shelf K	ʃˈɛlf kˈeɪ	
+Put the cups on tray K now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ kˈeɪ nˈaʊ.	
+Put the cups on tray K	pˈʊt ðə kˈʌps ɒn tɹˈeɪ kˈeɪ	
+The train leaves from platform K at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm kˈeɪ ət nˈuːn.	
+Platform K	plˈætfˌɔːm kˈeɪ	
+Lane K was slower today.	lˈeɪn kˈeɪ wəz slˈəʊə tədˈeɪ.	
+We drove in lane K	wi dɹˈəʊv ɪn lˈeɪn kˈeɪ	
+The patients in wing K sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ kˈeɪ slˈiːp wˈɛl.	
+Wing K	wˈɪŋ kˈeɪ	
+Socket K does not work.	sˈɒkɪt kˈeɪ dəz nˈɒt wˈɜːk.	
+Socket K	sˈɒkɪt kˈeɪ	
+My coat is in locker K near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə kˈeɪ nˈɪə ðə dˈɔː.	
+My coat is in locker K	maɪ kˈəʊt ɪz ɪn lˈɒkə kˈeɪ	
+Barrel K holds more water.	bˈæɹəl kˈeɪ hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel K	bˈæɹəl kˈeɪ	
+Trail K goes through the forest.	tɹˈeɪl kˈeɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail K	wi wˈɔːkt əlˈɒŋ tɹˈeɪl kˈeɪ	
+We met at kiosk K this morning.	wi mˈɛt ət kˈiːɒsk kˈeɪ ðˈɪs mˈɔːnɪŋ.	
+Kiosk K	kˈiːɒsk kˈeɪ	
+The books on shelf L are old.	ðə bˈʊks ɒn ʃˈɛlf ˈɛl ɑː ˈəʊld.	
+Shelf L	ʃˈɛlf ˈɛl	
+Put the cups on tray L now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛl nˈaʊ.	
+Put the cups on tray L	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛl	
+The train leaves from platform L at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɛl ət nˈuːn.	
+Platform L	plˈætfˌɔːm ˈɛl	
+Lane L was slower today.	lˈeɪn ˈɛl wəz slˈəʊə tədˈeɪ.	
+We drove in lane L	wi dɹˈəʊv ɪn lˈeɪn ˈɛl	
+The patients in wing L sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈɛl slˈiːp wˈɛl.	
+Wing L	wˈɪŋ ˈɛl	
+Socket L does not work.	sˈɒkɪt ˈɛl dəz nˈɒt wˈɜːk.	
+Socket L	sˈɒkɪt ˈɛl	
+My coat is in locker L near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛl nˈɪə ðə dˈɔː.	
+My coat is in locker L	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛl	
+Barrel L holds more water.	bˈæɹəl ˈɛl hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel L	bˈæɹəl ˈɛl	
+Trail L goes through the forest.	tɹˈeɪl ˈɛl ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail L	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈɛl	
+We met at kiosk L this morning.	wi mˈɛt ət kˈiːɒsk ˈɛl ðˈɪs mˈɔːnɪŋ.	
+Kiosk L	kˈiːɒsk ˈɛl	
+The books on shelf M are old.	ðə bˈʊks ɒn ʃˈɛlf ˈɛm ɑː ˈəʊld.	
+Shelf M	ʃˈɛlf ˈɛm	
+Put the cups on tray M now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛm nˈaʊ.	
+Put the cups on tray M	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛm	
+The train leaves from platform M at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɛm ət nˈuːn.	
+Platform M	plˈætfˌɔːm ˈɛm	
+Lane M was slower today.	lˈeɪn ˈɛm wəz slˈəʊə tədˈeɪ.	
+We drove in lane M	wi dɹˈəʊv ɪn lˈeɪn ˈɛm	
+The patients in wing M sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈɛm slˈiːp wˈɛl.	
+Wing M	wˈɪŋ ˈɛm	
+Socket M does not work.	sˈɒkɪt ˈɛm dəz nˈɒt wˈɜːk.	
+Socket M	sˈɒkɪt ˈɛm	
+My coat is in locker M near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛm nˈɪə ðə dˈɔː.	
+My coat is in locker M	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛm	
+Barrel M holds more water.	bˈæɹəl ˈɛm hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel M	bˈæɹəl ˈɛm	
+Trail M goes through the forest.	tɹˈeɪl ˈɛm ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail M	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈɛm	
+We met at kiosk M this morning.	wi mˈɛt ət kˈiːɒsk ˈɛm ðˈɪs mˈɔːnɪŋ.	
+Kiosk M	kˈiːɒsk ˈɛm	
+The books on shelf N are old.	ðə bˈʊks ɒn ʃˈɛlf ˈɛn ɑː ˈəʊld.	
+Shelf N	ʃˈɛlf ˈɛn	
+Put the cups on tray N now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛn nˈaʊ.	
+Put the cups on tray N	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛn	
+The train leaves from platform N at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɛn ət nˈuːn.	
+Platform N	plˈætfˌɔːm ˈɛn	
+Lane N was slower today.	lˈeɪn ˈɛn wəz slˈəʊə tədˈeɪ.	
+We drove in lane N	wi dɹˈəʊv ɪn lˈeɪn ˈɛn	
+The patients in wing N sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈɛn slˈiːp wˈɛl.	
+Wing N	wˈɪŋ ˈɛn	
+Socket N does not work.	sˈɒkɪt ˈɛn dəz nˈɒt wˈɜːk.	
+Socket N	sˈɒkɪt ˈɛn	
+My coat is in locker N near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛn nˈɪə ðə dˈɔː.	
+My coat is in locker N	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛn	
+Barrel N holds more water.	bˈæɹəl ˈɛn hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel N	bˈæɹəl ˈɛn	
+Trail N goes through the forest.	tɹˈeɪl ˈɛn ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail N	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈɛn	
+We met at kiosk N this morning.	wi mˈɛt ət kˈiːɒsk ˈɛn ðˈɪs mˈɔːnɪŋ.	
+Kiosk N	kˈiːɒsk ˈɛn	
+The books on shelf O are old.	ðə bˈʊks ɒn ʃˈɛlf ˈəʊ ɑː ˈəʊld.	
+Shelf O	ʃˈɛlf ˈəʊ	
+Put the cups on tray O now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈəʊ nˈaʊ.	
+Put the cups on tray O	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈəʊ	
+The train leaves from platform O at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈəʊ ət nˈuːn.	
+Platform O	plˈætfˌɔːm ˈəʊ	
+Lane O was slower today.	lˈeɪn ˈəʊ wəz slˈəʊə tədˈeɪ.	
+We drove in lane O	wi dɹˈəʊv ɪn lˈeɪn ˈəʊ	
+The patients in wing O sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈəʊ slˈiːp wˈɛl.	
+Wing O	wˈɪŋ ˈəʊ	
+Socket O does not work.	sˈɒkɪt ˈəʊ dəz nˈɒt wˈɜːk.	
+Socket O	sˈɒkɪt ˈəʊ	
+My coat is in locker O near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈəʊ nˈɪə ðə dˈɔː.	
+My coat is in locker O	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈəʊ	
+Barrel O holds more water.	bˈæɹəl ˈəʊ hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel O	bˈæɹəl ˈəʊ	
+Trail O goes through the forest.	tɹˈeɪl ˈəʊ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail O	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈəʊ	
+We met at kiosk O this morning.	wi mˈɛt ət kˈiːɒsk ˈəʊ ðˈɪs mˈɔːnɪŋ.	
+Kiosk O	kˈiːɒsk ˈəʊ	
+The books on shelf P are old.	ðə bˈʊks ɒn ʃˈɛlf pˈiː ɑː ˈəʊld.	
+Shelf P	ʃˈɛlf pˈiː	
+Put the cups on tray P now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ pˈiː nˈaʊ.	
+Put the cups on tray P	pˈʊt ðə kˈʌps ɒn tɹˈeɪ pˈiː	
+The train leaves from platform P at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm pˈiː ət nˈuːn.	
+Platform P	plˈætfˌɔːm pˈiː	
+Lane P was slower today.	lˈeɪn pˈiː wəz slˈəʊə tədˈeɪ.	
+We drove in lane P	wi dɹˈəʊv ɪn lˈeɪn pˈiː	
+The patients in wing P sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ pˈiː slˈiːp wˈɛl.	
+Wing P	wˈɪŋ pˈiː	
+Socket P does not work.	sˈɒkɪt pˈiː dəz nˈɒt wˈɜːk.	
+Socket P	sˈɒkɪt pˈiː	
+My coat is in locker P near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə pˈiː nˈɪə ðə dˈɔː.	
+My coat is in locker P	maɪ kˈəʊt ɪz ɪn lˈɒkə pˈiː	
+Barrel P holds more water.	bˈæɹəl pˈiː hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel P	bˈæɹəl pˈiː	
+Trail P goes through the forest.	tɹˈeɪl pˈiː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail P	wi wˈɔːkt əlˈɒŋ tɹˈeɪl pˈiː	
+We met at kiosk P this morning.	wi mˈɛt ət kˈiːɒsk pˈiː ðˈɪs mˈɔːnɪŋ.	
+Kiosk P	kˈiːɒsk pˈiː	
+The books on shelf Q are old.	ðə bˈʊks ɒn ʃˈɛlf kjˈuː ɑː ˈəʊld.	
+Shelf Q	ʃˈɛlf kjˈuː	
+Put the cups on tray Q now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ kjˈuː nˈaʊ.	
+Put the cups on tray Q	pˈʊt ðə kˈʌps ɒn tɹˈeɪ kjˈuː	
+The train leaves from platform Q at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm kjˈuː ət nˈuːn.	
+Platform Q	plˈætfˌɔːm kjˈuː	
+Lane Q was slower today.	lˈeɪn kjˈuː wəz slˈəʊə tədˈeɪ.	
+We drove in lane Q	wi dɹˈəʊv ɪn lˈeɪn kjˈuː	
+The patients in wing Q sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ kjˈuː slˈiːp wˈɛl.	
+Wing Q	wˈɪŋ kjˈuː	
+Socket Q does not work.	sˈɒkɪt kjˈuː dəz nˈɒt wˈɜːk.	
+Socket Q	sˈɒkɪt kjˈuː	
+My coat is in locker Q near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə kjˈuː nˈɪə ðə dˈɔː.	
+My coat is in locker Q	maɪ kˈəʊt ɪz ɪn lˈɒkə kjˈuː	
+Barrel Q holds more water.	bˈæɹəl kjˈuː hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel Q	bˈæɹəl kjˈuː	
+Trail Q goes through the forest.	tɹˈeɪl kjˈuː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail Q	wi wˈɔːkt əlˈɒŋ tɹˈeɪl kjˈuː	
+We met at kiosk Q this morning.	wi mˈɛt ət kˈiːɒsk kjˈuː ðˈɪs mˈɔːnɪŋ.	
+Kiosk Q	kˈiːɒsk kjˈuː	
+The books on shelf R are old.	ðə bˈʊks ɒn ʃˈɛlf ˈɑː ɑː ˈəʊld.	
+Shelf R	ʃˈɛlf ˈɑː	
+Put the cups on tray R now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɑː nˈaʊ.	
+Put the cups on tray R	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɑː	
+The train leaves from platform R at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɑː ət nˈuːn.	
+Platform R	plˈætfˌɔːm ˈɑː	
+Lane R was slower today.	lˈeɪn ˈɑː wəz slˈəʊə tədˈeɪ.	
+We drove in lane R	wi dɹˈəʊv ɪn lˈeɪn ˈɑː	
+The patients in wing R sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈɑː slˈiːp wˈɛl.	
+Wing R	wˈɪŋ ˈɑː	
+Socket R does not work.	sˈɒkɪt ˈɑː dəz nˈɒt wˈɜːk.	
+Socket R	sˈɒkɪt ˈɑː	
+My coat is in locker R near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɑː nˈɪə ðə dˈɔː.	
+My coat is in locker R	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɑː	
+Barrel R holds more water.	bˈæɹəl ˈɑː hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel R	bˈæɹəl ˈɑː	
+Trail R goes through the forest.	tɹˈeɪl ˈɑː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail R	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈɑː	
+We met at kiosk R this morning.	wi mˈɛt ət kˈiːɒsk ˈɑː ðˈɪs mˈɔːnɪŋ.	
+Kiosk R	kˈiːɒsk ˈɑː	
+The books on shelf S are old.	ðə bˈʊks ɒn ʃˈɛlf ˈɛs ɑː ˈəʊld.	
+Shelf S	ʃˈɛlf ˈɛs	
+Put the cups on tray S now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛs nˈaʊ.	
+Put the cups on tray S	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛs	
+The train leaves from platform S at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɛs ət nˈuːn.	
+Platform S	plˈætfˌɔːm ˈɛs	
+Lane S was slower today.	lˈeɪn ˈɛs wəz slˈəʊə tədˈeɪ.	
+We drove in lane S	wi dɹˈəʊv ɪn lˈeɪn ˈɛs	
+The patients in wing S sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈɛs slˈiːp wˈɛl.	
+Wing S	wˈɪŋ ˈɛs	
+Socket S does not work.	sˈɒkɪt ˈɛs dəz nˈɒt wˈɜːk.	
+Socket S	sˈɒkɪt ˈɛs	
+My coat is in locker S near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛs nˈɪə ðə dˈɔː.	
+My coat is in locker S	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛs	
+Barrel S holds more water.	bˈæɹəl ˈɛs hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel S	bˈæɹəl ˈɛs	
+Trail S goes through the forest.	tɹˈeɪl ˈɛs ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail S	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈɛs	
+We met at kiosk S this morning.	wi mˈɛt ət kˈiːɒsk ˈɛs ðˈɪs mˈɔːnɪŋ.	
+Kiosk S	kˈiːɒsk ˈɛs	
+The books on shelf T are old.	ðə bˈʊks ɒn ʃˈɛlf tˈiː ɑː ˈəʊld.	
+Shelf T	ʃˈɛlf tˈiː	
+Put the cups on tray T now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ tˈiː nˈaʊ.	
+Put the cups on tray T	pˈʊt ðə kˈʌps ɒn tɹˈeɪ tˈiː	
+The train leaves from platform T at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm tˈiː ət nˈuːn.	
+Platform T	plˈætfˌɔːm tˈiː	
+Lane T was slower today.	lˈeɪn tˈiː wəz slˈəʊə tədˈeɪ.	
+We drove in lane T	wi dɹˈəʊv ɪn lˈeɪn tˈiː	
+The patients in wing T sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ tˈiː slˈiːp wˈɛl.	
+Wing T	wˈɪŋ tˈiː	
+Socket T does not work.	sˈɒkɪt tˈiː dəz nˈɒt wˈɜːk.	
+Socket T	sˈɒkɪt tˈiː	
+My coat is in locker T near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə tˈiː nˈɪə ðə dˈɔː.	
+My coat is in locker T	maɪ kˈəʊt ɪz ɪn lˈɒkə tˈiː	
+Barrel T holds more water.	bˈæɹəl tˈiː hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel T	bˈæɹəl tˈiː	
+Trail T goes through the forest.	tɹˈeɪl tˈiː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail T	wi wˈɔːkt əlˈɒŋ tɹˈeɪl tˈiː	
+We met at kiosk T this morning.	wi mˈɛt ət kˈiːɒsk tˈiː ðˈɪs mˈɔːnɪŋ.	
+Kiosk T	kˈiːɒsk tˈiː	
+The books on shelf U are old.	ðə bˈʊks ɒn ʃˈɛlf jˈuː ɑː ˈəʊld.	
+Shelf U	ʃˈɛlf jˈuː	
+Put the cups on tray U now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ jˈuː nˈaʊ.	
+Put the cups on tray U	pˈʊt ðə kˈʌps ɒn tɹˈeɪ jˈuː	
+The train leaves from platform U at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm jˈuː ət nˈuːn.	
+Platform U	plˈætfˌɔːm jˈuː	
+Lane U was slower today.	lˈeɪn jˈuː wəz slˈəʊə tədˈeɪ.	
+We drove in lane U	wi dɹˈəʊv ɪn lˈeɪn jˈuː	
+The patients in wing U sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ jˈuː slˈiːp wˈɛl.	
+Wing U	wˈɪŋ jˈuː	
+Socket U does not work.	sˈɒkɪt jˈuː dəz nˈɒt wˈɜːk.	
+Socket U	sˈɒkɪt jˈuː	
+My coat is in locker U near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə jˈuː nˈɪə ðə dˈɔː.	
+My coat is in locker U	maɪ kˈəʊt ɪz ɪn lˈɒkə jˈuː	
+Barrel U holds more water.	bˈæɹəl jˈuː hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel U	bˈæɹəl jˈuː	
+Trail U goes through the forest.	tɹˈeɪl jˈuː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail U	wi wˈɔːkt əlˈɒŋ tɹˈeɪl jˈuː	
+We met at kiosk U this morning.	wi mˈɛt ət kˈiːɒsk jˈuː ðˈɪs mˈɔːnɪŋ.	
+Kiosk U	kˈiːɒsk jˈuː	
+The books on shelf V are old.	ðə bˈʊks ɒn ʃˈɛlf vˈiː ɑː ˈəʊld.	
+Shelf V	ʃˈɛlf vˈiː	
+Put the cups on tray V now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ vˈiː nˈaʊ.	
+Put the cups on tray V	pˈʊt ðə kˈʌps ɒn tɹˈeɪ vˈiː	
+The train leaves from platform V at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm vˈiː ət nˈuːn.	
+Platform V	plˈætfˌɔːm vˈiː	
+Lane V was slower today.	lˈeɪn vˈiː wəz slˈəʊə tədˈeɪ.	
+We drove in lane V	wi dɹˈəʊv ɪn lˈeɪn vˈiː	
+The patients in wing V sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ vˈiː slˈiːp wˈɛl.	
+Wing V	wˈɪŋ vˈiː	
+Socket V does not work.	sˈɒkɪt vˈiː dəz nˈɒt wˈɜːk.	
+Socket V	sˈɒkɪt vˈiː	
+My coat is in locker V near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə vˈiː nˈɪə ðə dˈɔː.	
+My coat is in locker V	maɪ kˈəʊt ɪz ɪn lˈɒkə vˈiː	
+Barrel V holds more water.	bˈæɹəl vˈiː hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel V	bˈæɹəl vˈiː	
+Trail V goes through the forest.	tɹˈeɪl vˈiː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail V	wi wˈɔːkt əlˈɒŋ tɹˈeɪl vˈiː	
+We met at kiosk V this morning.	wi mˈɛt ət kˈiːɒsk vˈiː ðˈɪs mˈɔːnɪŋ.	
+Kiosk V	kˈiːɒsk vˈiː	
+The books on shelf W are old.	ðə bˈʊks ɒn ʃˈɛlf dˈʌbəljuː ɑː ˈəʊld.	
+Shelf W	ʃˈɛlf dˈʌbəljuː	
+Put the cups on tray W now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ dˈʌbəljuː nˈaʊ.	
+Put the cups on tray W	pˈʊt ðə kˈʌps ɒn tɹˈeɪ dˈʌbəljuː	
+The train leaves from platform W at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm dˈʌbəljuː ət nˈuːn.	
+Platform W	plˈætfˌɔːm dˈʌbəljuː	
+Lane W was slower today.	lˈeɪn dˈʌbəljuː wəz slˈəʊə tədˈeɪ.	
+We drove in lane W	wi dɹˈəʊv ɪn lˈeɪn dˈʌbəljuː	
+The patients in wing W sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ dˈʌbəljuː slˈiːp wˈɛl.	
+Wing W	wˈɪŋ dˈʌbəljuː	
+Socket W does not work.	sˈɒkɪt dˈʌbəljuː dəz nˈɒt wˈɜːk.	
+Socket W	sˈɒkɪt dˈʌbəljuː	
+My coat is in locker W near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə dˈʌbəljuː nˈɪə ðə dˈɔː.	
+My coat is in locker W	maɪ kˈəʊt ɪz ɪn lˈɒkə dˈʌbəljuː	
+Barrel W holds more water.	bˈæɹəl dˈʌbəljuː hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel W	bˈæɹəl dˈʌbəljuː	
+Trail W goes through the forest.	tɹˈeɪl dˈʌbəljuː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail W	wi wˈɔːkt əlˈɒŋ tɹˈeɪl dˈʌbəljuː	
+We met at kiosk W this morning.	wi mˈɛt ət kˈiːɒsk dˈʌbəljuː ðˈɪs mˈɔːnɪŋ.	
+Kiosk W	kˈiːɒsk dˈʌbəljuː	
+The books on shelf X are old.	ðə bˈʊks ɒn ʃˈɛlf ˈɛks ɑː ˈəʊld.	
+Shelf X	ʃˈɛlf ˈɛks	
+Put the cups on tray X now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛks nˈaʊ.	
+Put the cups on tray X	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛks	
+The train leaves from platform X at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɛks ət nˈuːn.	
+Platform X	plˈætfˌɔːm ˈɛks	
+Lane X was slower today.	lˈeɪn ˈɛks wəz slˈəʊə tədˈeɪ.	
+We drove in lane X	wi dɹˈəʊv ɪn lˈeɪn ˈɛks	
+The patients in wing X sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈɛks slˈiːp wˈɛl.	
+Wing X	wˈɪŋ ˈɛks	
+Socket X does not work.	sˈɒkɪt ˈɛks dəz nˈɒt wˈɜːk.	
+Socket X	sˈɒkɪt ˈɛks	
+My coat is in locker X near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛks nˈɪə ðə dˈɔː.	
+My coat is in locker X	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛks	
+Barrel X holds more water.	bˈæɹəl ˈɛks hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel X	bˈæɹəl ˈɛks	
+Trail X goes through the forest.	tɹˈeɪl ˈɛks ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail X	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈɛks	
+We met at kiosk X this morning.	wi mˈɛt ət kˈiːɒsk ˈɛks ðˈɪs mˈɔːnɪŋ.	
+Kiosk X	kˈiːɒsk ˈɛks	
+The books on shelf Y are old.	ðə bˈʊks ɒn ʃˈɛlf wˈaɪ ɑː ˈəʊld.	
+Shelf Y	ʃˈɛlf wˈaɪ	
+Put the cups on tray Y now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ wˈaɪ nˈaʊ.	
+Put the cups on tray Y	pˈʊt ðə kˈʌps ɒn tɹˈeɪ wˈaɪ	
+The train leaves from platform Y at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm wˈaɪ ət nˈuːn.	
+Platform Y	plˈætfˌɔːm wˈaɪ	
+Lane Y was slower today.	lˈeɪn wˈaɪ wəz slˈəʊə tədˈeɪ.	
+We drove in lane Y	wi dɹˈəʊv ɪn lˈeɪn wˈaɪ	
+The patients in wing Y sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ wˈaɪ slˈiːp wˈɛl.	
+Wing Y	wˈɪŋ wˈaɪ	
+Socket Y does not work.	sˈɒkɪt wˈaɪ dəz nˈɒt wˈɜːk.	
+Socket Y	sˈɒkɪt wˈaɪ	
+My coat is in locker Y near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə wˈaɪ nˈɪə ðə dˈɔː.	
+My coat is in locker Y	maɪ kˈəʊt ɪz ɪn lˈɒkə wˈaɪ	
+Barrel Y holds more water.	bˈæɹəl wˈaɪ hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel Y	bˈæɹəl wˈaɪ	
+Trail Y goes through the forest.	tɹˈeɪl wˈaɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail Y	wi wˈɔːkt əlˈɒŋ tɹˈeɪl wˈaɪ	
+We met at kiosk Y this morning.	wi mˈɛt ət kˈiːɒsk wˈaɪ ðˈɪs mˈɔːnɪŋ.	
+Kiosk Y	kˈiːɒsk wˈaɪ	
+The books on shelf Z are old.	ðə bˈʊks ɒn ʃˈɛlf zˈɛd ɑː ˈəʊld.	
+Shelf Z	ʃˈɛlf zˈɛd	
+Put the cups on tray Z now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ zˈɛd nˈaʊ.	
+Put the cups on tray Z	pˈʊt ðə kˈʌps ɒn tɹˈeɪ zˈɛd	
+The train leaves from platform Z at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm zˈɛd ət nˈuːn.	
+Platform Z	plˈætfˌɔːm zˈɛd	
+Lane Z was slower today.	lˈeɪn zˈɛd wəz slˈəʊə tədˈeɪ.	
+We drove in lane Z	wi dɹˈəʊv ɪn lˈeɪn zˈɛd	
+The patients in wing Z sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ zˈɛd slˈiːp wˈɛl.	
+Wing Z	wˈɪŋ zˈɛd	
+Socket Z does not work.	sˈɒkɪt zˈɛd dəz nˈɒt wˈɜːk.	
+Socket Z	sˈɒkɪt zˈɛd	
+My coat is in locker Z near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə zˈɛd nˈɪə ðə dˈɔː.	
+My coat is in locker Z	maɪ kˈəʊt ɪz ɪn lˈɒkə zˈɛd	
+Barrel Z holds more water.	bˈæɹəl zˈɛd hˈəʊldz mˈɔː wˈɔːtə.	
+Barrel Z	bˈæɹəl zˈɛd	
+Trail Z goes through the forest.	tɹˈeɪl zˈɛd ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.	
+We walked along trail Z	wi wˈɔːkt əlˈɒŋ tɹˈeɪl zˈɛd	
+We met at kiosk Z this morning.	wi mˈɛt ət kˈiːɒsk zˈɛd ðˈɪs mˈɔːnɪŋ.	
+Kiosk Z	kˈiːɒsk zˈɛd	
+G A M	ʤˌiːˌeɪˈɛm	
+G A M.	ʤˌiːˌeɪˈɛm.	
+N A S	ˌɛnˌeɪˈɛs	
+N A S.	ˌɛnˌeɪˈɛs.	
+I M A	ˌaɪˌɛmˈeɪ	
+I M A.	ˌaɪˌɛmˈeɪ.	
+A Y	ˌeɪwˈaɪ	
+A Y.	ˌeɪwˈaɪ.	
+A P I	ˌeɪpˌiːˈaɪ	
+A P I.	ˌeɪpˌiːˈaɪ.	
+D N A	dˌiːˌɛnˈeɪ	
+D N A.	dˌiːˌɛnˈeɪ.	
+U S A	jˌuːˌɛsˈeɪ	
+U S A.	jˌuːˌɛsˈeɪ.	
+C I A	sˌiːˌaɪˈeɪ	
+C I A.	sˌiːˌaɪˈeɪ.	
+A I	ˌeɪˈaɪ	
+A I.	ˌeɪˈaɪ.	
+I O	ˌaɪˈəʊ	
+I O.	ˌaɪˈəʊ.	
+R A M	ˌɑːˌeɪˈɛm	
+R A M.	ˌɑːˌeɪˈɛm.	
+A T M	ˌeɪtˌiːˈɛm	
+A T M.	ˌeɪtˌiːˈɛm.	
+B A	bˌiːˈeɪ	
+B A.	bˌiːˈeɪ.	
+I D	ˌaɪdˈiː	
+I D.	ˌaɪdˈiː.	
+P I N	pˌiːˌaɪˈɛn	
+P I N.	pˌiːˌaɪˈɛn.	
+V A T	vˌiːˌeɪtˈiː	
+V A T.	vˌiːˌeɪtˈiː.	
+A B C	ˌeɪbˌiːsˈiː	
+A B C.	ˌeɪbˌiːsˈiː.	
+F A Q	ˌɛfˌeɪkjˈuː	
+F A Q.	ˌɛfˌeɪkjˈuː.	
+I B M	ˌaɪbˌiːˈɛm	
+I B M.	ˌaɪbˌiːˈɛm.	
+I S O	ˌaɪˌɛsˈəʊ	
+I S O.	ˌaɪˌɛsˈəʊ.	
+M A C	ˌɛmˌeɪsˈiː	
+M A C.	ˌɛmˌeɪsˈiː.	
+L A N	ˌɛlˌeɪˈɛn	
+L A N.	ˌɛlˌeɪˈɛn.	
+W A N	dˌʌbəljuːˌeɪˈɛn	
+W A N.	dˌʌbəljuːˌeɪˈɛn.	
+G I F	ʤˌiːˌaɪˈɛf	
+G I F.	ʤˌiːˌaɪˈɛf.	
+S A T	ˌɛsˌeɪtˈiː	
+S A T.	ˌɛsˌeɪtˈiː.	
+A B	ˌeɪbˈiː	
+A B.	ˌeɪbˈiː.	
+A C	ˌeɪsˈiː	
+A C.	ˌeɪsˈiː.	
+A D	ˌeɪdˈiː	
+A D.	ˌeɪdˈiː.	
+I P	ˌaɪpˈiː	
+I P.	ˌaɪpˈiː.	
+I T	ˌaɪtˈiː	
+I T.	ˌaɪtˈiː.	
+I Q	ˌaɪkjˈuː	
+I Q.	ˌaɪkjˈuː.	
+I V F	ˌaɪvˌiːˈɛf	
+I V F.	ˌaɪvˌiːˈɛf.	
+A G M	ˌeɪʤˌiːˈɛm	
+A G M.	ˌeɪʤˌiːˈɛm.	
+N B A	ˌɛnbˌiːˈeɪ	
+N B A.	ˌɛnbˌiːˈeɪ.	
+N A S A	ˌɛnˌeɪˌɛsˈeɪ	
+N A S A.	ˌɛnˌeɪˌɛsˈeɪ.	
+M I T	ˌɛmˌaɪtˈiː	
+M I T.	ˌɛmˌaɪtˈiː.	
+R I P	ˌɑːˌaɪpˈiː	
+R I P.	ˌɑːˌaɪpˈiː.	
+V I P	vˌiːˌaɪpˈiː	
+V I P.	vˌiːˌaɪpˈiː.	
+L A	ˌɛlˈeɪ	
+L A.	ˌɛlˈeɪ.	
+D I Y	dˌiːˌaɪwˈaɪ	
+D I Y.	dˌiːˌaɪwˈaɪ.	
+I K	ˌaɪkˈeɪ	
+I K.	ˌaɪkˈeɪ.	
+A X	ˌeɪˈɛks	
+A X.	ˌeɪˈɛks.	
+Q A	kjˌuːˈeɪ	
+Q A.	kjˌuːˈeɪ.	
+Z I A	zˌɛdˌaɪˈeɪ	
+Z I A.	zˌɛdˌaɪˈeɪ.	
+O A K	ˌəʊˌeɪkˈeɪ	
+O A K.	ˌəʊˌeɪkˈeɪ.	
+T A B	tˌiːˌeɪbˈiː	
+T A B.	tˌiːˌeɪbˈiː.	
+H I J	ˌeɪʧˌaɪʤˈeɪ	
+H I J.	ˌeɪʧˌaɪʤˈeɪ.	
+L I V	ˌɛlˌaɪvˈiː	
+L I V.	ˌɛlˌaɪvˈiː.	
+Y A K	wˌaɪˌeɪkˈeɪ	
+Y A K.	wˌaɪˌeɪkˈeɪ.	
+W A V	dˌʌbəljuːˌeɪvˈiː	
+W A V.	dˌʌbəljuːˌeɪvˈiː.	
+J A R	ʤˌeɪˌeɪˈɑː	
+J A R.	ʤˌeɪˌeɪˈɑː.	
+K I P	kˌeɪˌaɪpˈiː	
+K I P.	kˌeɪˌaɪpˈiː.	
+E I N	ˌiːˌaɪˈɛn	
+E I N.	ˌiːˌaɪˈɛn.	
+U I O	jˌuːˌaɪˈəʊ	
+U I O.	jˌuːˌaɪˈəʊ.	
+S A G E	ˌɛsˌeɪʤˌiːˈiː	
+S A G E.	ˌɛsˌeɪʤˌiːˈiː.	
+B A I T	bˌiːˌeɪˌaɪtˈiː	
+B A I T.	bˌiːˌeɪˌaɪtˈiː.	
+M I A U	ˌɛmˌaɪˌeɪjˈuː	
+M I A U.	ˌɛmˌaɪˌeɪjˈuː.	
+P R A D	pˌiːˌɑːˌeɪdˈiː	
+P R A D.	pˌiːˌɑːˌeɪdˈiː.	
+Q U A I	kjˌuːjˌuːˌeɪˈaɪ	
+Q U A I.	kjˌuːjˌuːˌeɪˈaɪ.	
+X I V	ˌɛksˌaɪvˈiː	
+X I V.	ˌɛksˌaɪvˈiː.	
+A K B	ˌeɪkˌeɪbˈiː	
+A K B.	ˌeɪkˌeɪbˈiː.	
+A J T	ˌeɪʤˌeɪtˈiː	
+A J T.	ˌeɪʤˌeɪtˈiː.	
+A V W	ˌeɪvˌiːdˈʌbəljuː	
+A V W.	ˌeɪvˌiːdˈʌbəljuː.	
+I R Z	ˌaɪˌɑːzˈɛd	
+I R Z.	ˌaɪˌɑːzˈɛd.	
+I D N	ˌaɪdˌiːˈɛn	
+I D N.	ˌaɪdˌiːˈɛn.	
+I G P	ˌaɪʤˌiːpˈiː	
+I G P.	ˌaɪʤˌiːpˈiː.	
+I H C	ˌaɪˌeɪʧsˈiː	
+I H C.	ˌaɪˌeɪʧsˈiː.	
+A F L K	ˌeɪˌɛfˌɛlkˈeɪ	
+A F L K.	ˌeɪˌɛfˌɛlkˈeɪ.	
+A G H O	ˌeɪʤˌiːˌeɪʧˈəʊ	
+A G H O.	ˌeɪʤˌiːˌeɪʧˈəʊ.	
+A E I O U	ˌeɪˌiːˌaɪˌəʊjˈuː	
+A E I O U.	ˌeɪˌiːˌaɪˌəʊjˈuː.	
+I C P T	ˌaɪsˌiːpˌiːtˈiː	
+I C P T.	ˌaɪsˌiːpˌiːtˈiː.	
+I Z X Q	ˌaɪzˌɛdˌɛkskjˈuː	
+I Z X Q.	ˌaɪzˌɛdˌɛkskjˈuː.	
+H A Y	ˌeɪʧˌeɪwˈaɪ	
+H A Y.	ˌeɪʧˌeɪwˈaɪ.	
+R I A	ˌɑːˌaɪˈeɪ	
+R I A.	ˌɑːˌaɪˈeɪ.	
+P A I R	pˌiːˌeɪˌaɪˈɑː	
+P A I R.	pˌiːˌeɪˌaɪˈɑː.	
+V I A S	vˌiːˌaɪˌeɪˈɛs	
+V I A S.	vˌiːˌaɪˌeɪˈɛs.	
+N C A A	ˌɛnsˌiːˌeɪˈeɪ	
+N C A A.	ˌɛnsˌiːˌeɪˈeɪ.	
+A A A	ˌeɪˌeɪˈeɪ	
+A A A.	ˌeɪˌeɪˈeɪ.	
+I I I	ˌaɪˌaɪˈaɪ	
+I I I.	ˌaɪˌaɪˈaɪ.	
+C A F E	sˌiːˌeɪˌɛfˈiː	
+C A F E.	sˌiːˌeɪˌɛfˈiː.	
+T A X I	tˌiːˌeɪˌɛksˈaɪ	
+T A X I.	tˌiːˌeɪˌɛksˈaɪ.	
+D I A L	dˌiːˌaɪˌeɪˈɛl	
+D I A L.	dˌiːˌaɪˌeɪˈɛl.	
+Z A P S	zˌɛdˌeɪpˌiːˈɛs	
+Z A P S.	zˌɛdˌeɪpˌiːˈɛs.	
+W I K I	dˌʌbəljuːˌaɪkˌeɪˈaɪ	
+W I K I.	dˌʌbəljuːˌaɪkˌeɪˈaɪ.	
+B A K E D	bˌiːˌeɪkˌeɪˌiːdˈiː	
+B A K E D.	bˌiːˌeɪkˌeɪˌiːdˈiː.	
+N I M B Y	ˌɛnˌaɪˌɛmbˌiːwˈaɪ	
+N I M B Y.	ˌɛnˌaɪˌɛmbˌiːwˈaɪ.	
+S C U B A	ˌɛssˌiːjˌuːbˌiːˈeɪ	
+S C U B A.	ˌɛssˌiːjˌuːbˌiːˈeɪ.	
+Q A T A R	kjˌuːˌeɪtˌiːˌeɪˈɑː	
+Q A T A R.	kjˌuːˌeɪtˌiːˌeɪˈɑː.	
+L I M A X	ˌɛlˌaɪˌɛmˌeɪˈɛks	
+L I M A X.	ˌɛlˌaɪˌɛmˌeɪˈɛks.	
+P R I S M	pˌiːˌɑːˌaɪˌɛsˈɛm	
+P R I S M.	pˌiːˌɑːˌaɪˌɛsˈɛm.	
+A M P L E	ˌeɪˌɛmpˌiːˌɛlˈiː	
+A M P L E.	ˌeɪˌɛmpˌiːˌɛlˈiː.	
+I R O N Y	ˌaɪˌɑːˌəʊˌɛnwˈaɪ	
+I R O N Y.	ˌaɪˌɑːˌəʊˌɛnwˈaɪ.	
+A W S	ˌeɪdˌʌbəljuːˈɛs	
+A W S.	ˌeɪdˌʌbəljuːˈɛs.	
+I A M	ˌaɪˌeɪˈɛm	
+I A M.	ˌaɪˌeɪˈɛm.	
+I O U	ˌaɪˌəʊjˈuː	
+I O U.	ˌaɪˌəʊjˈuː.	
+A K A	ˌeɪkˌeɪˈeɪ	
+A K A.	ˌeɪkˌeɪˈeɪ.	
+A S A P	ˌeɪˌɛsˌeɪpˈiː	
+A S A P.	ˌeɪˌɛsˌeɪpˈiː.	
+A I D S	ˌeɪˌaɪdˌiːˈɛs	
+A I D S.	ˌeɪˌaɪdˌiːˈɛs.	
+I K E A	ˌaɪkˌeɪˌiːˈeɪ	
+I K E A.	ˌaɪkˌeɪˌiːˈeɪ.	
+A M D	ˌeɪˌɛmdˈiː	
+A M D.	ˌeɪˌɛmdˈiː.	
+A dog is here.	ə dˈɒɡ ɪz hˈɪə.	
+A cat sat on the wall.	ə kˈæt sˈæt ɒn ðə wˈɔːl.	
+A small boat came back.	ə smˈɔːl bˈəʊt kˈeɪm bˈæk.	
+A group of people waited outside.	ə ɡɹˈuːp əv pˈiːpəl wˈeɪtɪd aʊtsˈaɪd.	
+A class of children visited us.	ə klˈɑːs əv ʧˈɪldɹən vˈɪzɪtɪd ʌs.	
+A type of rock was found here.	ə tˈaɪp əv ɹˈɒk wəz fˈaʊnd hˈɪə.	
+A plan was made.	ə plˈæn wəz mˈeɪd.	
+A level floor is better.	ə lˈɛvəl flˈɔː ɪz bˈɛtə.	
+A minor fault stopped the train.	ə mˈaɪnə fˈɔːlt stˈɒpt ðə tɹˈeɪn.	
+A major road is closed.	ə mˈeɪʤə ɹˈəʊd ɪz klˈəʊzd.	
+A vitamin helps the body.	ə vˈɪtəmɪn hˈɛlps ðə bˈɒdi.	
+A step was missing.	ə stˈɛp wəz mˈɪsɪŋ.	
+A letter came today.	ə lˈɛtə kˈeɪm tədˈeɪ.	
+A matrix is a table of numbers.	ə mˈeɪtɹɪks ɪz ə tˈeɪbəl əv nˈʌmbəz.	
+A thread waits for the lock.	ə θɹˈɛd wˈeɪts fə ðə lˈɒk.	
+Give option a try.	ɡˈɪv ˈɒpʃən ə tɹˈaɪ.	
+We gave the group a name.	wi ɡˈeɪv ðə ɡɹˈuːp ə nˈeɪm.	
+She has a plan.	ʃi hˈæz ə plˈæn.	
+He drew a line on the paper.	hi dɹˈuː ə lˈaɪn ɒn ðə pˈeɪpə.	
+It is a type of fish.	ɪt ɪz ə tˈaɪp əv fˈɪʃ.	
+They bought a house near the lake.	ðeɪ bˈɔːt ə hˈaʊs nˈɪə ðə lˈeɪk.	
+The team needs a captain.	ðə tˈiːm nˈiːdz ə kˈæptɪn.	
+This is a step in the right direction.	ðˈɪs ɪz ə stˈɛp ɪn ðə ɹˈaɪt dɪɹˈɛkʃən.	
+We need a faster way.	wi nˈiːd ə fˈɑːstə wˈeɪ.	
+He is a doctor.	hi ɪz ə dˈɒktə.	
+It was a cold morning.	ɪt wəz ə kˈəʊld mˈɔːnɪŋ.	
+The price fell by a third.	ðə pɹˈaɪs fˈɛl baɪ ə θˈɜːd.	
+She sang a song.	ʃi sˈæŋ ə sˈɒŋ.	
+Is it a bird?	ɪz ɪt ə bˈɜːd?	
+What a day!	wˈɒt ə dˈeɪ!	
+A PDF file is on the desk.	ə pˌiːdˌiːˈɛf fˈaɪl ɪz ɒn ðə dˈɛsk.	
+A GPU draws the picture.	ə ʤˌiːpˌiːjˈuː dɹˈɔːz ðə pˈɪkʧə.	
+A CPU has many parts.	ə sˌiːpˌiːjˈuː hˈæz mˈɛni pˈɑːts.	
+A DVD is a flat disc.	ə dˌiːvˌiːdˈiː ɪz ə flˈæt dˈɪsk.	
+A TV was too loud.	ə tˌiːvˈiː wəz tˈuː lˈaʊd.	
+A URL is an address.	ə jˌuːˌɑːˈɛl ɪz ən ədɹˈɛs.	
+A BBC film won the prize.	ə bˌiːbˌiːsˈiː fˈɪlm wˈʌn ðə pɹˈaɪz.	
+A UN report came today.	ə jˌuːˈɛn ɹɪpˈɔːt kˈeɪm tədˈeɪ.	
+A PC is enough.	ə pˌiːsˈiː ɪz ɪnˈʌf.	
+A VPN hides the address.	ə vˌiːpˌiːˈɛn hˈaɪdz ði ədɹˈɛs.	
+She bought a USB cable.	ʃi bˈɔːt ə jˌuːˌɛsbˈiː kˈeɪbəl.	
+He found a CSV file under the bed.	hi fˈaʊnd ə sˌiːˌɛsvˈiː fˈaɪl ˈʌndə ðə bˈɛd.	
+It is a PNG file.	ɪt ɪz ə pˌiːˌɛnʤˈiː fˈaɪl.	
+We saw a UFO.	wi sˈɔː ə jˌuːɛfˈəʊ.	
+They made a TV film.	ðeɪ mˈeɪd ə tˌiːvˈiː fˈɪlm.	
+Send me a PDF.	sˈɛnd mi ə pˌiːdˌiːˈɛf.	
+The shop sells a DVD player.	ðə ʃˈɒp sˈɛlz ə dˌiːvˌiːdˈiː plˈeɪə.	
+This needs a GPU.	ðˈɪs nˈiːdz ə ʤˌiːpˌiːjˈuː.	
+I called a GP.	aɪ kˈɔːld ə ʤˌiːpˈiː.	
 She said ‘hello there’, and the boys’ bikes - all of them - were gone.	ʃi sˈɛd "hɛlˈəʊ ðˈɛə", ənd ðə bˈɔɪz bˈaɪks — ˈɔːl əv ðɛm — wə ɡˈɒn.	
 It is a 'quoted' word, not the 'end of "it"'.	ɪt ɪz ə "kwˈəʊtɪd" wˈɜːd, nˈɒt ði ˈɛnd əv "ɪt".	
 Wait... what? Yes -- that is it--really.	wˈeɪt… wˈɒt? jˈɛs — ðˈæt ɪz ɪt — ɹˈɪəli.	
 Mr. Smith and Mrs. Jones met Ms. Lee. (Mr. Brown was late.)	mˈɪstə smˈɪθ ənd mˈɪsɪz ʤˈəʊnz mˈɛt mˈɪz lˈiː. (mˈɪstə bɹˈaʊn wəz lˈeɪt.)	
-The range is 10–20, or 10 – 20, or 10 - 20.	ðə ɹˈeɪnʤ ɪz tˈɛn mˈaɪnəs twˈɛnti, ɔː tˈɛn mˈaɪnə twˈɛnti, ɔː tˈɛn ˈaɪnə twˈɛnti.	
-A - - b --- c ---- d.	ˌeɪ mˈaɪnəmnəbˈiːmˈaɪnəsˈiːmn dˈiː.	unsure A ˌeɪ|unsure b mˈaɪnəmnəbˈiːmˈaɪnəsˈiːmn|unsure c mˈaɪnəmnəbˈiːmˈaɪnəsˈiːmn
-He said "Stop!" Then he left. "Why?" she asked. e.g. this one.	hi sˈɛd "stˈɒp!" ðˈɛn hi lˈɛft. "wˈaɪ?" ʃi ˈɑːskt. fə ɪɡzˈɑːmpəl ðˈɪs wˈʌn.	
+The range is 10–20, or 10 – 20, or 10 - 20.	ðə ɹˈeɪnʤ ɪz tˈɛn mˈaɪnəs twˈɛnti, ɔː tˈɛn mˈaɪnəs twˈɛnti, ɔː tˈɛn mˈaɪnə twˈɛnti.	
+A - - b --- c ---- d.	ˌeɪˈaɪnmwnpbˈiːpnsˈiːn dˈiː.	unsure A ˌeɪˈaɪnmwnpbˈiːpnsˈiːn|unsure b ˌeɪˈaɪnmwnpbˈiːpnsˈiːn|unsure c ˌeɪˈaɪnmwnpbˈiːpnsˈiːn
+He said "Stop!" Then he left. "Why?" she asked. e.g. this one.	hi sˈɛd "stˈɒp!" ðˈɛn hi lˈɛft. "wˈaɪ?" ʃi ˈɑːskt. fə ɪɡzˈɑːmpəl ðˈɪs wˈʌn.	unsure g ɪɡzˈɑːmpəl
 “Curly quotes,” he said, “are common.”	“kˈɜːli kwˈəʊts,” hi sˈɛd, “ɑː kˈɒmən.”	
 A soft­hyphen and a zero​width space.	ə sˈɒfθˌaɪfən ənd ə zˈɪəɹəʊɪdθ spˈeɪs.	new softhyphen sˈɒfθˌaɪfən|new zerowidth zˈɪəɹəʊɪdθ
-Café, naïve, über, façade, jalapeño and Zürich.	kˈæfeɪ, nˌaɪˈiːv, ˈuːbə, fəsˈɑːd, hˌæləpˈeɪnjəʊ ənd zˈʊəɹɪk.	unsure Zürich zˈʊəɹɪk
-What is x² + y³? It is 5°C, ½ of £3.50 or €20, about 50%.	wˈɒt ɪz ˈɛks skwˈɛəd plˈʌs wˈaɪkjˈuːbd? ɪt ɪz fˈaɪv dɪɡɹˈiːz sˈɛlsiəs, əv θɹˈiː pˈaʊndz fˈɪfti ɔː twˈɛnti jˈʊəɹəʊz, əbˈaʊt fˈɪfti pəsˈɛnt.	new y³ wˈaɪkjˈuːbd|new ½ 
+Café, naïve, über, façade, jalapeño and Zürich.	kˈæfeɪ, nˌaɪˈiːv, ˈuːbə, fəsˈɑːd, hˌæləpˈeɪnjəʊ ənd zjˈʊəɹɪk.	
+What is x² + y³? It is 5°C, ½ of £3.50 or €20, about 50%.	wˈɒt ɪz ˈɛks skwˈɛəd plˈʌs wjkjˈuːbd? ɪt ɪz fˈaɪv dɪɡɹˈiːz sˈɛlsiəs, ˈeɪ əv θɹˈiː pˈaʊndz fˈɪfti ɔː twˈɛnti jˈʊəɹəʊz, əbˈaʊt fˈɪfti pəsˈɛnt.	new y³ wjkjˈuːbd|new ½ ˈeɪ
 Tabs and   many    spaces .	tˈæbz ənd mˈɛni spˈeɪsɪz .	
 “Is it?” “It is!” … “Good.”	“ɪz ɪt?” “ɪt ˈɪz!” … “ɡˈʊd.”	
-I like 日本語 and Привет, and emoji 🙂 too.	aɪ lˈaɪk tˈɑːn ənd nˌiːbˌiːpˈʌ, ənd ɪmˈəʊʤi tˈuː.	new 日本語 tˈɑːn|new Привет nˌiːbˌiːpˈʌ
+I like 日本語 and Привет, and emoji 🙂 too.	aɪ lˈaɪk tˈaɪn ənd lnˌaɪˌiːpˈʌ,n ənd ɪmˈəʊʤi ˈaɪ tˈuː.	new 日本語 tˈaɪn|new Привет lnˌaɪˌiːpˈʌ,n|unsure too tˈuː
 Rock 'n' roll in the '90s, and the dogs' owner's.	ɹˈɒk "ˈɛn" ɹˈəʊl ɪn ðə "nˈaɪntiz, ənd ðə dˈɒɡz" ˈəʊnəz.	
-'Twas the night. The cat's 'meow'!	"təz ðə nˈaɪt. ðə kˈæts mɪˈaʊ"!	
+'Twas the night. The cat's 'meow'!	"twəz ðə nˈaɪt. ðə kˈæts mɪˈaʊ"!	
 no capital here. and here. But here.	nˈəʊ kˈæpɪtəl hˈɪə. ənd hˈɪə. bət hˈɪə.	
 The router, the lead pipe, and the lead singer read the record.	ðə ɹˈuːtə, ðə lˈiːd pˈaɪp, ənd ðə lˈiːd sˈɪŋə ɹˈɛd ðə ɹˈɛkɔːd.	
 Bass's record; Reading's wound; the "minute" details; LEAD; US; us.	bˈæsɪz ɹˈɛkɔːd; ɹˈiːdɪŋz wˈuːnd; ðə "mˈɪnɪt" dˈiːteɪlz; lˈɛd; jˌuːˈɛs; ʌs.	
 I will present the present, and object to the object.	aɪ wɪl pɹɪzˈɛnt ðə pɹˈɛzənt, ənd əbʤˈɛkt tə ði ˈɒbʤɛkt.	unsure object əbʤˈɛkt
 ...	ˈiː	
-—		
+—	s	
 "	"	
 A person asks a coding agent for a video, in plain words. The agent makes the video with aula, and the person watches it in a browser.	ə pˈɜːsən ˈɑːsks ə kˈəʊdɪŋ ˈeɪʤənt fə ə vˈɪdiəʊ, ɪn plˈeɪn wˈɜːdz. ði ˈeɪʤənt mˈeɪks ðə vˈɪdiəʊ wɪð ˈɔːlə, ənd ðə pˈɜːsən wˈɒʧɪz ɪt ɪn ə bɹˈaʊzə.	
 This video follows the work between the request and the screen. There the agent makes four assets in a chain: the sources, the script, the storyboard and the animation. The agent makes each one from the one before it.	ðˈɪs vˈɪdiəʊ fˈɒləʊz ðə wˈɜːk bɪtwˈiːn ðə ɹɪkwˈɛst ənd ðə skɹˈiːn. ðˈɛə ði ˈeɪʤənt mˈeɪks fˈɔː ˈæsˌɛts ɪn ə ʧˈeɪn: ðə sˈɔːsɪz, ðə skɹˈɪpt, ðə stˈɔːɹibɔːd ənd ði ˌænɪmˈeɪʃən. ði ˈeɪʤənt mˈeɪks ˈiːʧ wˈʌn fɹəm ðə wˈʌn bɪfˈɔː ɪt.	
 Each asset passes a check before the agent builds on it. A problem goes back to the asset that holds it, and the agent fixes it there. The video reaches the person only after the last check.	ˈiːʧ ˈæsˌɛt pˈɑːsɪz ə ʧˈɛk bɪfˈɔː ði ˈeɪʤənt bˈɪldz ɒn ɪt. ə pɹˈɒbləm ɡˈəʊz bˈæk tə ði ˈæsˌɛt ðət hˈəʊldz ɪt, ənd ði ˈeɪʤənt fˈɪksɪz ɪt ðˈɛə. ðə vˈɪdiəʊ ɹˈiːʧɪz ðə pˈɜːsən ˈəʊnli ˈɑːftə ðə lˈɑːst ʧˈɛk.	
 The animation is code, with one function for each show. Each function draws the picture that its note says, and nothing more.	ði ˌænɪmˈeɪʃən ɪz kˈəʊd, wɪð wˈʌn fˈʌŋkʃən fə ˈiːʧ ʃˈəʊ. ˈiːʧ fˈʌŋkʃən dɹˈɔːz ðə pˈɪkʧə ðət ɪts nˈəʊt sˈɛz, ənd nˈʌθɪŋ mˈɔː.	
 The chapters are independent now, so several agents can animate them in parallel. Each chapter starts as soon as the review passes its text.	ðə ʧˈæptəz ɑː ˌɪndɪpˈɛndənt nˈaʊ, sˈəʊ sˈɛvəɹəl ˈeɪʤənts kən ˈænɪmeɪt ðəm ɪn pˈæɹəlˌɛl. ˈiːʧ ʧˈæptə stˈɑːts əz sˈuːn əz ðə ɹɪvjˈuː pˈɑːsɪz ɪts tˈɛkst.	
-aula reads each chapter and reports what a program can find. Here a label sits outside the safe area, too near the edge of the frame. The agent moves the label back inside, and the red mark goes away.	ˈɔːlə ɹˈiːdz ˈiːʧ ʧˈæptə ənd ɹɪpˈɔːts wˈɒt ə pɹˈəʊɡɹˌæm kən fˈaɪnd. hˈɪə ə lˈeɪbəl sˈɪts aʊtsˈaɪd ðə sˈeɪf ˈɛəɹiə, tˈuː nˈɪə ði ˈɛʤ əv ðə fɹˈeɪm. ði ˈeɪʤənt mˈuːvz ðə lˈeɪbəl bˈæk ˈɪnsˌaɪd, ənd ðə ɹˈɛd mˈɑːk ɡˈəʊz əwˈeɪ.	
+aula reads each chapter and reports what a program can find. Here a label sits outside the safe area, too near the edge of the frame. The agent moves the label back inside, and the red mark goes away.	ˈɔːlə ɹˈiːdz ˈiːʧ ʧˈæptə ənd ɹɪpˈɔːts wˈɒt ə pɹˈəʊɡɹˌæm kən fˈaɪnd. hˈɪə ə lˈeɪbəl sˈɪts aʊtsˈaɪd ðə sˈeɪf ˈɛəɹiə, tˈuː nˈɪə ði ˈɛʤ əv ðə fɹˈeɪm. ði ˈeɪʤənt mˈuːvz ðə lˈeɪbəl bˈæk ɪnsˈaɪd, ənd ðə ɹˈɛd mˈɑːk ɡˈəʊz əwˈeɪ.	
 aula preview draws one still of each move, and sheets of frames every half second. A second agent compares each still with its note, and sends a failed move back to the code.	ˈɔːlə pɹˈiːvjˌuː dɹˈɔːz wˈʌn stˈɪl əv ˈiːʧ mˈuːv, ənd ʃˈiːts əv fɹˈeɪmz ˈɛvəɹi hˈɑːf sˈɛkənd. ə sˈɛkənd ˈeɪʤənt kəmpˈɛəz ˈiːʧ stˈɪl wɪð ɪts nˈəʊt, ənd sˈɛndz ə fˈeɪld mˈuːv bˈæk tə ðə kˈəʊd.	
 The script states only what the sources say. The person can give the sources: files, a folder, links or a text. With only a subject, the agent researches first, and saves word-for-word extracts in the notes folder.	ðə skɹˈɪpt stˈeɪts ˈəʊnli wˈɒt ðə sˈɔːsɪz sˈeɪ. ðə pˈɜːsən kən ɡˈɪv ðə sˈɔːsɪz: fˈaɪlz, ə fˈəʊldə, lˈɪŋks ɔː ə tˈɛkst. wɪð ˈəʊnli ə sˈʌbʤɪkt, ði ˈeɪʤənt ɹɪsˈɜːʧɪz fˈɜːst, ənd sˈeɪvz wˈɜːd fə wˈɜːd ˈɛkstɹˌækts ɪn ðə nˈəʊts fˈəʊldə.	
 Each paragraph of the script names the files it comes from. A sentence with no source has no thread, so the agent removes it. A video is only as correct as its sources.	ˈiːʧ pˈæɹəɡɹˌɑːf əv ðə skɹˈɪpt nˈeɪmz ðə fˈaɪlz ɪt kˈʌmz fɹɒm. ə sˈɛntəns wɪð nˈəʊ sˈɔːs hˈæz nˈəʊ θɹˈɛd, sˈəʊ ði ˈeɪʤənt ɹɪmˈuːvz ɪt. ə vˈɪdiəʊ ɪz ˈəʊnli əz kəɹˈɛkt əz ɪts sˈɔːsɪz.	
@@ -307,7 +1123,7 @@ A move longer than its say makes the narration wait. aula warns at a wait of one
 aula web and aula export run the same narrator. So the page in the browser and the exported file have the same times.	ˈɔːlə wˈɛb ənd ˈɔːlə ˈɛkspˌɔːt ɹˈʌn ðə sˈeɪm nəɹˈeɪtə. sˈəʊ ðə pˈeɪʤ ɪn ðə bɹˈaʊzə ənd ði ɪkspˈɔːtɪd fˈaɪl hˈæv ðə sˈeɪm tˈaɪmz.	
 When the checks pass, the agent starts aula web and gives the person its address. The person watches the video there, and asks for changes in plain words.	wɛn ðə ʧˈɛks pˈɑːs, ði ˈeɪʤənt stˈɑːts ˈɔːlə wˈɛb ənd ɡˈɪvz ðə pˈɜːsən ɪts ədɹˈɛs. ðə pˈɜːsən wˈɒʧɪz ðə vˈɪdiəʊ ðˈɛə, ənd ˈɑːsks fə ʧˈeɪnʤɪz ɪn plˈeɪn wˈɜːdz.	
 A request for a change goes back to the latest asset that is wrong. For new pictures, the agent makes the storyboard and the animation again, and keeps the script.	ə ɹɪkwˈɛst fə ə ʧˈeɪnʤ ɡˈəʊz bˈæk tə ðə lˈeɪtɪst ˈæsˌɛt ðət ɪz ɹˈɒŋ. fə njˈuː pˈɪkʧəz, ði ˈeɪʤənt mˈeɪks ðə stˈɔːɹibɔːd ənd ði ˌænɪmˈeɪʃən əɡˈɛn, ənd kˈiːps ðə skɹˈɪpt.	
-The page builds the changed chapter again, and the playhead keeps its place. The person sees the change at once, with no reload.	ðə pˈeɪʤ bˈɪldz ðə ʧˈeɪnʤd ʧˈæptə əɡˈɛn, ənd ðə plˈeɪhɛd kˈiːps ɪts plˈeɪs. ðə pˈɜːsən sˈiːz ðə ʧˈeɪnʤ ət wˈʌns, wɪð nˈəʊ ɹˈiːləʊd.	unsure reload ɹˈiːləʊd
+The page builds the changed chapter again, and the playhead keeps its place. The person sees the change at once, with no reload.	ðə pˈeɪʤ bˈɪldz ðə ʧˈeɪnʤd ʧˈæptə əɡˈɛn, ənd ðə plˈeɪhɛd kˈiːps ɪts plˈeɪs. ðə pˈɜːsən sˈiːz ðə ʧˈeɪnʤ ət wˈʌns, wɪð nˈəʊ ɹˈiːləʊd.	
 When the person likes the video, the work is done. To send it to other people, the agent exports one MP4 file.	wɛn ðə pˈɜːsən lˈaɪks ðə vˈɪdiəʊ, ðə wˈɜːk ɪz dˈʌn. tə sˈɛnd ɪt tu ˈʌðə pˈiːpəl, ði ˈeɪʤənt ɪkspˈɔːts wˈʌn ˌɛmpˈiː fˈɔː fˈaɪl.	
 A request becomes four assets in a chain, and each one passes its check. The voice keeps the clock, so each picture moves on its words. The person watches, and a change goes back only as far as it must.	ə ɹɪkwˈɛst bɪkˈʌmz fˈɔː ˈæsˌɛts ɪn ə ʧˈeɪn, ənd ˈiːʧ wˈʌn pˈɑːsɪz ɪts ʧˈɛk. ðə vˈɔɪs kˈiːps ðə klˈɒk, sˈəʊ ˈiːʧ pˈɪkʧə mˈuːvz ɒn ɪts wˈɜːdz. ðə pˈɜːsən wˈɒʧɪz, ənd ə ʧˈeɪnʤ ɡˈəʊz bˈæk ˈəʊnli əz fˈɑː əz ɪt mˈʌst.	
 Next the agent writes the script, as a set of chapters with one idea each. Each chapter is a TypeScript file that lists its items in time order. A paragraph holds one mechanism, in two to four sentences.	nˈɛkst ði ˈeɪʤənt ɹˈaɪts ðə skɹˈɪpt, əz ə sˈɛt əv ʧˈæptəz wɪð wˈʌn aɪdˈɪə ˈiːʧ. ˈiːʧ ʧˈæptə ɪz ə tˈaɪpskɹɪpt fˈaɪl ðət lˈɪsts ɪts ˈaɪtəmz ɪn tˈaɪm ˈɔːdə. ə pˈæɹəɡɹˌɑːf hˈəʊldz wˈʌn mˈɛkənˌɪzəm, ɪn tˈuː tə fˈɔː sˈɛntənsɪz.	
@@ -335,7 +1151,7 @@ A render worker paints each built chapter with Canvas 2D, in time with its audio
 Save a file, and the page builds again. It keeps your place. The page replaces only a chapter whose sound or picture changed.	sˈeɪv ə fˈaɪl, ənd ðə pˈeɪʤ bˈɪldz əɡˈɛn. ɪt kˈiːps jɔː plˈeɪs. ðə pˈeɪʤ ɹɪplˈeɪsɪz ˈəʊnli ə ʧˈæptə huːz sˈaʊnd ɔː pˈɪkʧə ʧˈeɪnʤd.	
 The GitHub Pages build is the same app with no server. It lists the videos of this repository in order and plays the one that you choose. It can also open your own folder.	ðə ɡˈɪthʌb pˈeɪʤɪz bˈɪld ɪz ðə sˈeɪm ˈæp wɪð nˈəʊ sˈɜːvə. ɪt lˈɪsts ðə vˈɪdiəʊz əv ðˈɪs ɹɪpˈɒzɪtəɹi ɪn ˈɔːdə ənd plˈeɪz ðə wˈʌn ðət ju ʧˈuːz. ɪt kən ˈɔːlsəʊ ˈəʊpən jɔː ˈəʊn fˈəʊldə.	
 A chapter is text and functions. aula reads the text without running a move, and speaks it to get the word times. Then it runs each move on its word, with the same engine in Node and in the browser.	ə ʧˈæptə ɪz tˈɛkst ənd fˈʌŋkʃənz. ˈɔːlə ɹˈiːdz ðə tˈɛkst wɪðˈaʊt ɹˈʌnɪŋ ə mˈuːv, ənd spˈiːks ɪt tə ɡˈɛt ðə wˈɜːd tˈaɪmz. ðˈɛn ɪt ɹˈʌnz ˈiːʧ mˈuːv ɒn ɪts wˈɜːd, wɪð ðə sˈeɪm ˈɛnʤɪn ɪn nˈəʊd ənd ɪn ðə bɹˈaʊzə.	
-An aula chapter is one TypeScript module. This video follows the file until it becomes a narrated video whose pictures move on the words. It stays on the Node.js side. The Rust engine under it has its own video, Inside the Rust Engine.	ən ˈɔːlə ʧˈæptə ɪz wˈʌn tˈaɪpskɹɪpt mˈɒʤuːl. ðˈɪs vˈɪdiəʊ fˈɒləʊz ðə fˈaɪl ʌntˈɪl ɪt bɪkˈʌmz ə nəɹˈeɪtɪd vˈɪdiəʊ huːz pˈɪkʧəz mˈuːv ɒn ðə wˈɜːdz. ɪt stˈeɪz ɒn ðə nˈəʊd dˈɒt ʤˌeɪˈɛs sˈaɪd. ðə ɹˈʌst ˈɛnʤɪn ˈʌndə ɪt hˈæz ɪts ˈəʊn vˈɪdiəʊ, ˈɪnsˌaɪd ðə ɹˈʌst ˈɛnʤɪn.	
+An aula chapter is one TypeScript module. This video follows the file until it becomes a narrated video whose pictures move on the words. It stays on the Node.js side. The Rust engine under it has its own video, Inside the Rust Engine.	ən ˈɔːlə ʧˈæptə ɪz wˈʌn tˈaɪpskɹɪpt mˈɒʤuːl. ðˈɪs vˈɪdiəʊ fˈɒləʊz ðə fˈaɪl ʌntˈɪl ɪt bɪkˈʌmz ə nəɹˈeɪtɪd vˈɪdiəʊ huːz pˈɪkʧəz mˈuːv ɒn ðə wˈɜːdz. ɪt stˈeɪz ɒn ðə nˈəʊd dˈɒt ʤˌeɪˈɛs sˈaɪd. ðə ɹˈʌst ˈɛnʤɪn ˈʌndə ɪt hˈæz ɪts ˈəʊn vˈɪdiəʊ, ɪnsˈaɪd ðə ɹˈʌst ˈɛnʤɪn.	
 A project module lists its chapters in order. A project is one folder, and an aula dot json names its project module. Each command takes the folder path. It imports the project module, and with it every chapter module.	ə pɹˈɒʤɛkt mˈɒʤuːl lˈɪsts ɪts ʧˈæptəz ɪn ˈɔːdə. ə pɹˈɒʤɛkt ɪz wˈʌn fˈəʊldə, ənd ən ˈɔːlə dˈɒt ʤˈeɪsən nˈeɪmz ɪts pɹˈɒʤɛkt mˈɒʤuːl. ˈiːʧ kəmˈɑːnd tˈeɪks ðə fˈəʊldə pˈɑːθ. ɪt ɪmpˈɔːts ðə pɹˈɒʤɛkt mˈɒʤuːl, ənd wɪð ɪt ˈɛvəɹi ʧˈæptə mˈɒʤuːl.	
 Define chapter makes no engine call. It stores the fields, with the file and line of its own call. It reads these from the call stack.	dɪfˈaɪn ʧˈæptə mˈeɪks nˈəʊ ˈɛnʤɪn kˈɔːl. ɪt stˈɔːz ðə fˈiːldz, wɪð ðə fˈaɪl ənd lˈaɪn əv ɪts ˈəʊn kˈɔːl. ɪt ɹˈiːdz ðˈiːz fɹəm ðə kˈɔːl stˈæk.	
 The timeline function returns the items, in time order. A say item holds the next words of the narration.	ðə tˈaɪmlaɪn fˈʌŋkʃən ɹɪtˈɜːnz ði ˈaɪtəmz, ɪn tˈaɪm ˈɔːdə. ə sˈeɪ ˈaɪtəm hˈəʊldz ðə nˈɛkst wˈɜːdz əv ðə nəɹˈeɪʃən.	
@@ -348,7 +1164,7 @@ Some calls go the other way. An updater is a JavaScript function, so it stays on
 An error in the function stays on this side. aula reports it with its own stack.	ən ˈɛɹə ɪn ðə fˈʌŋkʃən stˈeɪz ɒn ðˈɪs sˈaɪd. ˈɔːlə ɹɪpˈɔːts ɪt wɪð ɪts ˈəʊn stˈæk.	
 The engine turns the text into the narration script. It makes one cue for the title, one for each heading and one for each paragraph. Each cue ends in a pause of silence.	ði ˈɛnʤɪn tˈɜːnz ðə tˈɛkst ˈɪntə ðə nəɹˈeɪʃən skɹˈɪpt. ɪt mˈeɪks wˈʌn kjˈuː fə ðə tˈaɪtəl, wˈʌn fə ˈiːʧ hˈɛdɪŋ ənd wˈʌn fə ˈiːʧ pˈæɹəɡɹˌɑːf. ˈiːʧ kjˈuː ˈɛndz ɪn ə pˈɔːz əv sˈaɪləns.	
 The package aula narration speaks each cue. The command line tool and the web app both run this pipeline, with the same model call.	ðə pˈækɪʤ ˈɔːlə nəɹˈeɪʃən spˈiːks ˈiːʧ kjˈuː. ðə kəmˈɑːnd lˈaɪn tˈuːl ənd ðə wˈɛb ˈæp bˈəʊθ ɹˈʌn ðˈɪs pˈaɪplˌaɪn, wɪð ðə sˈeɪm mˈɒdəl kˈɔːl.	
-The narrator speaks each cue alone. Its text front end, misaki, turns the words into phonemes. misaki sends each word that it does not know to eSpeak N G.	ðə nəɹˈeɪtə spˈiːks ˈiːʧ kjˈuː əlˈəʊn. ɪts tˈɛkst fɹˈʌnt ˈɛnd, mɪsˈɑːki, tˈɜːnz ðə wˈɜːdz ˈɪntə fˈəʊniːmz. mɪsˈɑːki sˈɛndz ˈiːʧ wˈɜːd ðət ɪt dəz nˈɒt nˈəʊ tu ˈiːspˌiːk ˈɛnʤˈiː.	unsure N ˈɛnʤˈiː|unsure G ˈɛnʤˈiː
+The narrator speaks each cue alone. Its text front end, misaki, turns the words into phonemes. misaki sends each word that it does not know to eSpeak N G.	ðə nəɹˈeɪtə spˈiːks ˈiːʧ kjˈuː əlˈəʊn. ɪts tˈɛkst fɹˈʌnt ˈɛnd, mɪsˈɑːki, tˈɜːnz ðə wˈɜːdz ˈɪntə fˈəʊniːmz. mɪsˈɑːki sˈɛndz ˈiːʧ wˈɜːd ðət ɪt dəz nˈɒt nˈəʊ tu ˈiːspˌiːk ˌɛnʤˈiː.	
 The narrator cuts a long strip into batches that fit the model. It cuts at a sentence, a clause or a word.	ðə nəɹˈeɪtə kˈʌts ə lˈɒŋ stɹˈɪp ˈɪntə bˈæʧɪz ðət fˈɪt ðə mˈɒdəl. ɪt kˈʌts ət ə sˈɛntəns, ə klˈɔːz ɔː ə wˈɜːd.	
 Each batch goes to the model in one call. The model gives back the audio and each phoneme's length. The command line tool and the browser run this model on aula's own engine, in WebAssembly.	ˈiːʧ bˈæʧ ɡˈəʊz tə ðə mˈɒdəl ɪn wˈʌn kˈɔːl. ðə mˈɒdəl ɡˈɪvz bˈæk ði ˈɔːdɪˌəʊ ənd ˈiːʧ fˈəʊniːmz lˈɛŋθ. ðə kəmˈɑːnd lˈaɪn tˈuːl ənd ðə bɹˈaʊzə ɹˈʌn ðˈɪs mˈɒdəl ɒn ˈɔːləz ˈəʊn ˈɛnʤɪn, ɪn wˈɛbəsˌɛmbli.	
 aula reads each word of the text alone, and matches its phonemes to the spoken ones. So each word gets a start and an end, with no second speech model.	ˈɔːlə ɹˈiːdz ˈiːʧ wˈɜːd əv ðə tˈɛkst əlˈəʊn, ənd mˈæʧɪz ɪts fˈəʊniːmz tə ðə spˈəʊkən wˈʌnz. sˈəʊ ˈiːʧ wˈɜːd ɡˈɛts ə stˈɑːt ənd ən ˈɛnd, wɪð nˈəʊ sˈɛkənd spˈiːʧ mˈɒdəl.	
@@ -380,7 +1196,7 @@ It can draw any frame directly, and it does not play the earlier frames.	ɪt kə
 The processor draws the reference. Every run of the same scene gives the same pixels. A test draws the same frames two times and compares every pixel.	ðə pɹˈəʊsˌɛsə dɹˈɔːz ðə ɹˈɛfəɹəns. ˈɛvəɹi ɹˈʌn əv ðə sˈeɪm sˈiːn ɡˈɪvz ðə sˈeɪm pˈɪksəlz. ə tˈɛst dɹˈɔːz ðə sˈeɪm fɹˈeɪmz tˈuː tˈaɪmz ənd kəmpˈɛəz ˈɛvəɹi pˈɪksəl.	
 The renderer also tiles named review stills into a contact sheet.	ðə ɹˈɛndəɹə ˈɔːlsəʊ tˈaɪlz nˈeɪmd ɹɪvjˈuː stˈɪlz ˈɪntə ə kˈɒntˌækt ʃˈiːt.	
 The crates build into two WebAssembly components, the engine and the renderer. Each has a WIT file, a typed list of everything that crosses its edge. Nothing else gets in or out.	ðə kɹˈeɪts bˈɪld ˈɪntə tˈuː wˈɛbəsˌɛmbli kəmpˈəʊnənts, ði ˈɛnʤɪn ənd ðə ɹˈɛndəɹə. ˈiːʧ hˈæz ə wˈɪt fˈaɪl, ə tˈaɪpt lˈɪst əv ˈɛvɹɪθˌɪŋ ðət kɹˈɒsɪz ɪts ˈɛʤ. nˈʌθɪŋ ˈɛls ɡˈɛts ɪn ɔː ˈaʊt.	
-The engine's world imports two interfaces, the host and eSpeak N G. Its three exports are the engine, the music bed, and T T S, the narrator's inference.	ði ˈɛnʤɪnz wˈɜːld ɪmpˈɔːts tˈuː ˈɪntəfˌeɪsɪz, ðə hˈəʊst ənd ˈiːspˌiːk ˌɛnʤˈiː. ɪts θɹˈiː ˈɛkspˌɔːts ɑː ði ˈɛnʤɪn, ðə mjˈuːzɪk bˈɛd, ənd tˈiːtˌiːˈɛs, ðə nəɹˈeɪtəz ˈɪnfɹəns.	unsure T tˈiːtˌiːˈɛs|unsure T tˈiːtˌiːˈɛs|unsure S tˈiːtˌiːˈɛs
+The engine's world imports two interfaces, the host and eSpeak N G. Its three exports are the engine, the music bed, and T T S, the narrator's inference.	ði ˈɛnʤɪnz wˈɜːld ɪmpˈɔːts tˈuː ˈɪntəfˌeɪsɪz, ðə hˈəʊst ənd ˈiːspˌiːk ˌɛnʤˈiː. ɪts θɹˈiː ˈɛkspˌɔːts ɑː ði ˈɛnʤɪn, ðə mjˈuːzɪk bˈɛd, ənd tˌiːtˌiːˈɛs, ðə nəɹˈeɪtəz ˈɪnfɹəns.	
 The build plugs the eSpeak N G component into the engine. So the only calls out are the host interface's JavaScript callbacks and its panic report.	ðə bˈɪld plˈʌɡz ði ˈiːspˌiːk ˌɛnʤˈiː kəmpˈəʊnənt ˈɪntə ði ˈɛnʤɪn. sˈəʊ ði ˈəʊnli kˈɔːlz ˈaʊt ɑː ðə hˈəʊst ˈɪntəfˌeɪsɪz ʤˈɑːvəskɹɪpt kˈɔːlbæks ənd ɪts pˈænɪk ɹɪpˈɔːt.	
 The renderer's world imports nothing, so the renderer can make no call out.	ðə ɹˈɛndəɹəz wˈɜːld ɪmpˈɔːts nˈʌθɪŋ, sˈəʊ ðə ɹˈɛndəɹə kən mˈeɪk nˈəʊ kˈɔːl ˈaʊt.	
 Every engine call that can fail returns a result that holds a value, or a diagnostic with its place and its fix. A Rust panic is an engine bug. A hook reports it to the host, and then the instance stops.	ˈɛvəɹi ˈɛnʤɪn kˈɔːl ðət kən fˈeɪl ɹɪtˈɜːnz ə ɹɪzˈʌlt ðət hˈəʊldz ə vˈæljuː, ɔː ə dˌaɪəɡnˈɒstɪk wɪð ɪts plˈeɪs ənd ɪts fˈɪks. ə ɹˈʌst pˈænɪk ɪz ən ˈɛnʤɪn bˈʌɡ. ə hˈʊk ɹɪpˈɔːts ɪt tə ðə hˈəʊst, ənd ðˈɛn ði ˈɪnstəns stˈɒps.	
@@ -389,3 +1205,6 @@ Each chapter has its own narration from sample zero. So its clock starts at fram
 A move starts on the first word of its say and gets the frames of its share. Each play in it gets whole frames in proportion to its Manim run time.	ə mˈuːv stˈɑːts ɒn ðə fˈɜːst wˈɜːd əv ɪts sˈeɪ ənd ɡˈɛts ðə fɹˈeɪmz əv ɪts ʃˈɛə. ˈiːʧ plˈeɪ ɪn ɪt ɡˈɛts hˈəʊl fɹˈeɪmz ɪn pɹəpˈɔːʃən tu ɪts mˈænɪm ɹˈʌn tˈaɪm.	
 The longest animation of a play fills the part. A shorter one keeps its length in proportion and holds its end state. Finish runs for all of them on the last frame.	ðə lˈɒŋɡɪst ˌænɪmˈeɪʃən əv ə plˈeɪ fˈɪlz ðə pˈɑːt. ə ʃˈɔːtə wˈʌn kˈiːps ɪts lˈɛŋθ ɪn pɹəpˈɔːʃən ənd hˈəʊldz ɪts ˈɛnd stˈeɪt. fˈɪnɪʃ ɹˈʌnz fə ˈɔːl əv ðəm ɒn ðə lˈɑːst fɹˈeɪm.	
 After the move, the engine holds the picture and draws still frames until the next say. A move with no animation runs as a hold.	ˈɑːftə ðə mˈuːv, ði ˈɛnʤɪn hˈəʊldz ðə pˈɪkʧə ənd dɹˈɔːz stˈɪl fɹˈeɪmz ʌntˈɪl ðə nˈɛkst sˈeɪ. ə mˈuːv wɪð nˈəʊ ˌænɪmˈeɪʃən ɹˈʌnz əz ə hˈəʊld.	
+The samples are sampled again.	ðə sˈɑːmpəlz ɑː sˈɑːmpəld əɡˈɛn.	
+The file is located inside the storage folder.	ðə fˈaɪl ɪz ləʊkˈeɪtɪd ɪnsˈaɪd ðə stˈɔːɹɪʤ fˈəʊldə.	
+See figure No. 5 below. He said no. 5 people left.	sˈiː fˈɪɡə nˈʌmbə fˈaɪv bɪlˈəʊ. hi sˈɛd nˈəʊ. fˈaɪv pˈiːpəl lˈɛft.	

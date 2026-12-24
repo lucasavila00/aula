@@ -35,5 +35,5 @@ export const LongNames: Story = { args: projectLongNames };
 export const FailedBuild: Story = { args: projectFailedBuild };
 export const Building: Story = { args: projectBuilding };
 export const CodeModeOff: Story = { args: projectCodeModeOff };
-/** The warning of a comment that lost its sentence. */
+/** The warning of a comment that lost its sentence, and a comment whose video was deleted. */
 export const LostComments: Story = { args: projectLostComments };

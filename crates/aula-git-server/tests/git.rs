@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::io::{Read as _, Write as _};
+use std::io::{self, Read as _, Write as _};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -13,7 +13,7 @@ use std::thread;
 use std::time::Duration;
 
 use aula_git_server::{
-    Access, CommitId, DraftState, EntryType, Host, Permission, Publish, Published, Push,
+    Access, CommitId, DraftState, EntryType, Head, Host, Permission, Publish, Published, Push,
     Repositories, RepositoryId, router,
 };
 use libtest_mimic::{Arguments, Trial};
@@ -42,6 +42,7 @@ fn main() -> ExitCode {
         ("a_push_with_no_side_band", a_push_with_no_side_band),
         ("the_client_goes_away", the_client_goes_away),
         ("two_pushes_at_the_same_time", two_pushes_at_the_same_time),
+        ("a_commit_has_one_draft", a_commit_has_one_draft),
         ("a_published_draft_takes_no_more_commits", a_published_draft_takes_no_more_commits),
         ("a_new_draft_when_a_rebase_is_wrong", a_new_draft_when_a_rebase_is_wrong),
         ("publish_makes_versions", publish_makes_versions),
@@ -98,6 +99,17 @@ impl Host for People {
             _ => return Access::Expired,
         };
         Access::Granted { repository, email: email.to_owned(), permission }
+    }
+
+    /// The name of a draft is its branch in capital letters.
+    async fn heads(&self, repository: &RepositoryId) -> io::Result<Vec<Head>> {
+        let pushes = self.0.all.lock().unwrap();
+        let of = pushes.iter().filter(|push| push.repository == *repository);
+        let head = |push: &Push| {
+            let draft = push.reference.strip_prefix("refs/heads/").unwrap().to_owned();
+            Head { commit: push.new.clone(), name: draft.to_uppercase(), draft }
+        };
+        Ok(of.map(head).collect())
     }
 
     async fn pushed(&self, push: Push) {
@@ -515,7 +527,10 @@ fn send(site: &Site, method: &str, path: &str, headers: &[&str], body: &[u8]) ->
 fn a_push_with_no_side_band() {
     let site = Site::new();
     let ana = site.clone("ana", "ana");
-    let commit = ana.draft("base", &[]);
+    ana.git(&["switch", "-q", "-c", "base"]);
+    let commit = ana.commit("one.txt", "one");
+    ana.commit("two.txt", "two");
+    ana.git(&["push", "-q", "origin", "base"]);
     // A pack with no object: the repository has the commit.
     let empty = ana.0.join("empty.sh");
     fs::write(&empty, "/usr/bin/git pack-objects --stdout -q </dev/null").unwrap();
@@ -690,6 +705,96 @@ fn two_pushes_at_the_same_time() {
             clone.git(&["fetch", "-q", "origin"]);
             clone.git(&["reset", "-q", "--hard", "origin/base"]);
         }
+    }
+}
+
+/// A commit is the head of one draft or one version, also when it is not the newest one any more.
+fn a_commit_has_one_draft() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let again = "Make a commit first, then push the new draft.";
+    let taken = |draft: &str| {
+        let name = draft.to_uppercase();
+        format!("(This commit is already in the draft \"{name}\" ({draft}).\n{again})")
+    };
+    ana.git(&["switch", "-q", "-c", "ana/homework"]);
+    let middle = ana.commit("one.txt", "one");
+    ana.commit("two.txt", "two");
+    ana.git(&["push", "-q", "origin", "ana/homework"]);
+    // The head of another draft, for a new draft and for one that moves forward to it.
+    ana.git(&["push", "-q", "origin", &format!("{middle}:refs/heads/middle")]);
+    ana.git(&["switch", "-q", "-c", "music"]);
+    site.refused(&ana, &["music"], &taken("ana/homework"));
+    site.refused(&ana, &["ana/homework:middle"], &taken("ana/homework"));
+    // A commit that was its head before, and the head of a closed draft.
+    ana.git(&["switch", "-q", "ana/homework"]);
+    let head = ana.commit("three.txt", "three");
+    ana.git(&["push", "-q", "origin", "ana/homework"]);
+    site.refused(&ana, &["music"], &taken("ana/homework"));
+    site.close("ana/homework", &head).unwrap();
+    site.refused(&ana, &["music", "--force"], &taken("ana/homework"));
+    // After one new commit, the push passes. Its draft pushes the same commit again with no error.
+    ana.git(&["switch", "-q", "music"]);
+    let music = ana.commit("music.txt", "music");
+    ana.git(&["push", "-q", "origin", "music"]);
+    ana.git(&["push", "-q", "origin", "music"]);
+    assert_eq!(site.at("refs/heads/music"), Some(music.clone()));
+
+    // The commit of a version, and the commit of the draft that it came from.
+    let one = site.publish("music", &music, None).unwrap().commit.to_string();
+    let next = ana.draft("next", &["music"]);
+    site.publish("next", &next, Some(&one)).unwrap();
+    ana.git(&["fetch", "-q", "origin"]);
+    for (version, commit) in [(1, "origin/main~1"), (2, "origin/main")] {
+        let published =
+            format!("(This commit is already published as version {version}.\n{again})");
+        site.refused(&ana, &[&format!("{commit}:refs/heads/copy")], &published);
+    }
+    site.refused(&ana, &[&format!("{music}:refs/heads/copy")], &taken("music"));
+    assert_eq!(site.at("refs/heads/ana/homework"), Some(head));
+
+    // A published draft can get a commit during its publish. The commit stays in that draft, and the
+    // commands of the next refusal make a new draft that has it.
+    let main = site.at(MAIN).unwrap();
+    let head = ana.draft("late", &["origin/main"]);
+    site.publish("late", &head, Some(&main)).unwrap();
+    let late = ana.commit("during.txt", "during the publish");
+    let server = Checkout(site.bare());
+    server.git(&["fetch", "-q", &ana.0.display().to_string(), "late:late"]);
+    site.pushes.all.lock().unwrap().push(Push {
+        repository: finance(),
+        reference: "refs/heads/late".to_owned(),
+        old: Some(id(&head)),
+        new: id(&late),
+        by: ANA.to_owned(),
+    });
+    site.refused(&ana, &["late:copy"], &taken("late"));
+    ana.commit("after.txt", "after the publish");
+    let (ok, output) = ana.try_git(&["push", "origin", "late"]);
+    assert!(!ok && output.contains("so it takes no more commits"), "{output}");
+    shell(&ana, &commands(&output));
+    let new = server.git(&["log", "--format=%s", "main..late-2"]);
+    assert_eq!(new, "after the publish\nduring the publish");
+
+    // Two new drafts with one commit at the same time: one passes.
+    let bob = site.clone("bob", "bob");
+    ana.git(&["switch", "-q", "next"]);
+    for round in 0..8 {
+        let commit = ana.commit("round.txt", &format!("{round}"));
+        bob.git(&["fetch", "-q", &ana.0.display().to_string(), "next"]);
+        // The repository has the commit, so the committer is not checked.
+        ana.commit("more.txt", &format!("{round}"));
+        ana.git(&["push", "-q", "origin", &format!("HEAD:refs/heads/has-{round}")]);
+        let names = ["left", "right"].map(|side| format!("{side}-{round}"));
+        let target = |name: &str| format!("{commit}:refs/heads/{name}");
+        let pushed = together(
+            || ana.try_git(&["push", "origin", &target(&names[0])]),
+            || bob.try_git(&["push", "origin", &target(&names[1])]),
+        );
+        let winners: Vec<usize> = (0..2).filter(|&at| pushed[at].0).collect();
+        let [winner] = winners[..] else { panic!("one push must win: {pushed:?}") };
+        assert!(pushed[1 - winner].1.contains(&taken(&names[winner])), "{pushed:?}");
+        assert_eq!(site.at(&format!("refs/heads/{}", names[1 - winner])), None);
     }
 }
 
@@ -881,8 +986,6 @@ fn publish_refusals() {
     refused("main", &one, Some(&one), none);
     refused("two", &other, None, main_moved);
     refused("one", &first, Some(&one), "the draft is published as version 1");
-    ana.git(&["push", "-q", "origin", "one:same"]);
-    refused("same", &first, Some(&one), "the draft has nothing new to publish: version 1 has it");
     // A draft with no version in its history, although the page showed the newest main.
     ana.git(&["switch", "-q", "--orphan", "alone"]);
     let alone = ana.commit("alone.txt", "alone");

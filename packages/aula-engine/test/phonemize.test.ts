@@ -21,7 +21,7 @@ test("the engine gives the phonemes of the Python model", { timeout: 120_000 }, 
     .filter((line) => line !== "")
     .map((line) => line.split("\t"))
     .filter(([text = ""]) => !CHANGED.test(text));
-  expect(rows.length).toBe(281);
+  expect(rows.length).toBe(1098);
   expect(rows.map(([text = ""]) => [text, phonemize(bag, text, {})])).toEqual(rows.map((row) => row.slice(0, 2)));
 });
 

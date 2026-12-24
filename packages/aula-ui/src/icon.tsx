@@ -4,9 +4,11 @@
 // type error. `iconHtml` gives the same SVG as a string, for HTML markup that is not React.
 
 import {
+  ArrowUpRightIcon,
   CaretDownIcon,
   CaretLeftIcon,
   CaretRightIcon,
+  ChatCircleIcon,
   CheckIcon,
   ClosedCaptioningIcon,
   CornersOutIcon,
@@ -24,6 +26,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 /** The names of the icons. A new icon is one more name and one more entry of `ICONS`. */
 export const ICON_NAMES = [
+  "arrow-up-right",
   "aula",
   "back10",
   "captions",
@@ -32,6 +35,7 @@ export const ICON_NAMES = [
   "caret-right",
   "check",
   "close",
+  "comment",
   "dots",
   "forward10",
   "fullscreen",
@@ -140,6 +144,7 @@ function Forward10({ className }: GlyphProps) {
 
 /** The glyph of each name. */
 const ICONS: { readonly [Name in IconName]: (props: GlyphProps) => ReactNode } = {
+  "arrow-up-right": phosphor(ArrowUpRightIcon),
   aula: AulaMark,
   back10: Back10,
   captions: phosphor(ClosedCaptioningIcon),
@@ -148,6 +153,7 @@ const ICONS: { readonly [Name in IconName]: (props: GlyphProps) => ReactNode } =
   "caret-right": phosphor(CaretRightIcon),
   check: phosphor(CheckIcon),
   close: phosphor(XIcon),
+  comment: phosphor(ChatCircleIcon),
   dots: phosphor(DotsThreeIcon),
   forward10: Forward10,
   fullscreen: phosphor(CornersOutIcon),

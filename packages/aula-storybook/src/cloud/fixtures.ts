@@ -39,7 +39,9 @@ import type {
   VersionProps,
   VersionRow,
   VideoLink,
+  VideoComment,
   VideoProps,
+  VideoSentence,
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import type { HttpCapability } from "../../../aula-cloud-client/src/capabilities.ts";
@@ -401,12 +403,14 @@ export const videosCodeModeOff: VideosProps = {
 export const projectEmptyWriter: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
+  comments: [],
   kind: "video",
   series: [],
 };
 export const projectTypicalWriter: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS),
   ...INSTALL,
+  comments: [],
   kind: "library",
   series: [
     { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
@@ -416,6 +420,7 @@ export const projectTypicalWriter: ProjectProps = {
 export const projectLongNames: ProjectProps = {
   ...tabOf(longAddress, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
   ...INSTALL,
+  comments: [],
   kind: "series",
   series: [
     {
@@ -428,12 +433,14 @@ export const projectLongNames: ProjectProps = {
 export const projectFailedBuild: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
+  comments: [],
   kind: "library",
   series: [],
 };
 export const projectBuilding: ProjectProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
   ...INSTALL,
+  comments: [],
   kind: "video",
   series: [],
 };
@@ -1527,6 +1534,7 @@ export const versionBuilding: VersionProps = {
 export const projectCodeModeOff: ProjectProps = {
   ...tabOf("demo-videos", TWO_PLAYLISTS, { codeMode: false }),
   ...INSTALL,
+  comments: [],
   kind: "library",
   series: [
     { title: "Getting started", link: playlistHref("demo-videos", "start"), videos: typicalVideos.slice(0, 2) },
@@ -1534,9 +1542,41 @@ export const projectCodeModeOff: ProjectProps = {
   ],
 };
 
+/** The sentences of a video. */
+const spoken = (chapters: readonly (readonly [string, string, readonly (readonly [number, string])[]])[]) =>
+  chapters.flatMap(([chapter, title, sentences], at) =>
+    sentences.map(([seconds, text], index): VideoSentence => ({
+      chapter,
+      chapterNumber: at + 1,
+      title,
+      number: index + 1,
+      seconds,
+      text,
+    })),
+  );
+/** What every video page has here: the commit, the id of the video and its sentences. */
+const VIDEO_DATA = {
+  commit: DEMO_MAIN,
+  draft: null,
+  video: "intro",
+  sentences: spoken([
+    ["what-interest-is", "What interest is", [[4.5, "The bank pays you for your money."]]],
+    [
+      "interest-on-interest",
+      "Interest on interest",
+      [
+        [50.2, "In the first year, the bank pays interest on 100."],
+        [62.4, "In the second year, the bank pays interest on 100 again."],
+      ],
+    ],
+    ["why-time-matters", "Why time matters", [[247.1, "After ten years, the 100 is 259."]]],
+  ]),
+};
+
 // The Video page: a video link stays on the app, with the video in a frame.
 export const videoTypical: VideoProps = {
   ...page(inVideos("demo-videos"), { codeMode: false }),
+  ...VIDEO_DATA,
   address: "demo-videos",
   title: "Introducing the video catalog",
   frame: "about:blank",
@@ -1557,6 +1597,8 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
       }),
     },
   }),
+  ...VIDEO_DATA,
+  draft: "feature/add-docs",
   address: "demo-videos",
   title: "Review a branch before publishing",
   frame: "about:blank",
@@ -1576,6 +1618,8 @@ export const videoOfPublishedDraft: VideoProps = videoOfDraft("published");
 export const videoOfClosedDraft: VideoProps = videoOfDraft("closed");
 export const videoLongNames: VideoProps = {
   ...page(inDrafts(longAddress), { user: LONG_AUTHOR, draft: videoOfOpenDraft.bar.draft }),
+  ...VIDEO_DATA,
+  draft: "feature/add-docs",
   address: longAddress,
   title: longTitle,
   frame: "about:blank",
@@ -1661,17 +1705,28 @@ export const branchThreads: BranchProps = {
     },
   ],
 };
-/** A video with two comments: the first one lost its sentence. */
-export const videoComments: VideoProps = {
-  ...videoTypical,
-  comments: [
-    { ...tooFast, place: null },
-    { ...wrongSum, place: { chapter: wrongSum.chapter, number: 4, seconds: 82.4 } },
-  ],
+const showNumber = comment(
+  "b7e2054a",
+  AUTHOR,
+  "Show the number 259 on the picture. The narrator says it, and the picture shows only the bars.",
+  "After ten years, the 100 is 259.",
+);
+const VIDEO_COMMENTS: readonly VideoComment[] = [
+  { ...tooFast, place: null, fixed: false },
+  { ...wrongSum, place: { chapter: wrongSum.chapter, number: 2, seconds: 62.4 }, fixed: false },
+  { ...showNumber, platform: "mcp", place: { chapter: "why-time-matters", number: 1, seconds: 247.1 }, fixed: false },
+];
+/** A video with three comments: the first one lost its sentence. */
+export const videoComments: VideoProps = { ...videoTypical, comments: VIDEO_COMMENTS };
+/** The same comments on the video of a draft, which fixes the first one. */
+export const videoCommentsOfDraft: VideoProps = {
+  ...videoOfOpenDraft,
+  comments: VIDEO_COMMENTS.map((one, at) => ({ ...one, fixed: at === 0 })),
 };
-/** A project with a video that has a comment without its sentence. */
+/** A project with a video that has a comment without its sentence, and with a comment on a deleted video. */
 export const projectLostComments: ProjectProps = {
   ...projectCodeModeOff,
+  comments: [{ ...wrongSum, video: "compound-interest" }],
   series: [
     {
       title: "Getting started",
@@ -1714,21 +1769,43 @@ export const errorConflict: ErrorProps = {
 };
 
 // The MCP card of the tool show.
+const cardLink = `${APP}/r/demo-videos/@7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2/intro/`;
 export const cardDraft: Card = {
   kind: "commit",
-  link: `${APP}/r/demo-videos/@7c9d46d5a9f0e5d0c3b2a1f0e9d8c7b6a5f4e3d2/intro/`,
+  link: cardLink,
+  page: `${APP}/projects/demo-videos/drafts/ana-docs-page-1220`,
   title: "Getting started",
   address: "demo-videos",
   projectName: projectName("demo-videos"),
-  drafts: ["Add the docs page and its screenshots"],
+  draft: { name: "Add the docs page and its screenshots", state: "open" },
   version: null,
+};
+export const cardPublishedDraft: Card = {
+  ...cardDraft,
+  page: cardLink,
+  draft: { name: "Add the docs page and its screenshots", state: "published" },
+  version: 3,
+};
+export const cardClosedDraft: Card = {
+  ...cardDraft,
+  page: cardLink,
+  draft: { name: "Add the docs page and its screenshots", state: "closed" },
 };
 export const cardPublished: Card = {
   kind: "main",
   link: `${APP}/r/demo-videos/intro/`,
+  page: `${APP}/r/demo-videos/intro/`,
   title: "Getting started",
   address: "demo-videos",
   projectName: projectName("demo-videos"),
+};
+export const cardLong: Card = {
+  ...cardDraft,
+  title: "Getting started with the first video, its chapters and the voice that reads each of them",
+  draft: {
+    name: "Add the docs page with twelve screenshots and the answers to the questions of the readers",
+    state: "open",
+  },
 };
 
 // The draft page and the version page of the design of #2410: the draft "Liquidity: add the bank

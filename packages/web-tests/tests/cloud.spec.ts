@@ -58,7 +58,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // (../mcp-host.ts: Open plays the commit), and Publish of the web app (no MCP tool publishes): each
 // publish adds one squash commit to main, a version whose message parses (ADR 31), with the draft
 // and its reviewed base. Git only grows: the guard refuses a force push,
-// a deletion, a push of more than one ref and a push to a taken draft branch. A second repository of one video, "onboarding", is
+// a deletion, a push of more than one ref, a push to a taken draft branch and a second draft with one commit. A second repository of one video, "onboarding", is
 // built and published too. The web app signs in at Keycloak, creates a repository, lists the
 // published videos of each repository, plays a video in a frame, shows a draft (a commit's builds,
 // its build, its code diff, the links of its video and of the video of main), retries a build, publishes a
@@ -925,12 +925,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     },
   );
 
-  await step("the same push event twice makes one build", async () => {
-    // Push the same commit to another branch: the commit keeps its one build.
-    gitOk(work, "push", "origin", `${base}:refs/heads/same-commit-base`);
-    await expect
-      .poll(() => listed("finance", "same-commit-base"), { timeout: 60_000, intervals: [500] })
-      .toContain(`@${base}: `);
+  await step("a second draft with the same commit is refused, and the commit keeps its one build", async () => {
+    const copy = git(work, "push", "origin", `${base}:refs/heads/copy`);
+    expect(copy.status).not.toBe(0);
+    expect(copy.output).toContain(
+      '(This commit is already in the draft "two columns" (maria/two-columns).\nMake a commit first, then push the new draft.)',
+    );
+    expect(refOf(work, "refs/heads/copy")).toBe("");
     expect(
       await local.rows(`SELECT id, n FROM builds WHERE project = '${financeId}' AND "commit" = '${base}'`),
     ).toEqual([{ id: `${financeId}@${base}/1`, n: 1 }]);
@@ -1609,6 +1610,18 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     },
   );
 
+  await step("the button of the card of an open draft opens the page of the draft", async () => {
+    await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
+    const { view, log } = await showInHost(chat.page, bearer, [preview("maria/two-columns", "two-columns")]);
+    const card = view.getByRole("article");
+    await expect(card.locator("p")).toHaveText("Draft: two columns");
+    // The row can cut its text: the tooltip has all of it, with the project.
+    await expect(card.getByTitle("Two Columns · Draft: two columns · finance", { exact: true })).toBeVisible();
+    await card.getByRole("link", { name: "Review and publish", exact: true }).click();
+    const draftPage = `${APP}/projects/finance/drafts/maria/two-columns`;
+    await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([draftPage]);
+  });
+
   await step("Publish refuses a failed build, and publishes onboarding: one squash commit, a version", async () => {
     const draft = { address: "finance", branch: "maria/two-columns", commit: base, base: "none" };
     const shortId = await actionAs(session, "/actions/draft/publish", "POST", { ...draft, commit: "c3d4" });
@@ -1694,7 +1707,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(tree(work, first.commit)).toBe(tree(work, base));
   });
 
-  await step("show gives one card for each video: its title, project, draft or published, and its link", async () => {
+  await step("show gives one card for each video: its title, draft or published, project, and its button", async () => {
     const link = preview("maria/two-columns", "two-columns");
     const publishedLink = published("two-columns");
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
@@ -1704,9 +1717,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const draft = cards.nth(0);
     await expect(draft.getByRole("heading")).toHaveText("Two Columns");
     // The card shows the name of the draft and no id: no branch, no commit.
-    await expect(draft.locator("p").first()).toHaveText("finance · version 1 · draft two columns");
+    await expect(draft.locator("p")).toHaveText("Published as version 1: two columns");
     await expect(draft).not.toContainText(base.slice(0, 7));
-    const open = draft.getByRole("link", { name: "Open in the app", exact: true });
+    const open = draft.getByRole("link", { name: "Full player", exact: true });
     await expect(open).toHaveAttribute("href", link);
     await expect(draft.getByRole("button", { name: "Play" })).toBeVisible();
     await open.click();
@@ -1714,8 +1727,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     const publishedCard = cards.nth(1);
     await expect(publishedCard.getByRole("heading")).toHaveText("Two Columns");
-    await expect(publishedCard).toContainText("finance · published");
-    const openPublished = publishedCard.getByRole("link", { name: "Open in the app", exact: true });
+    await expect(publishedCard.locator("p")).toHaveText("Published");
+    const openPublished = publishedCard.getByRole("link", { name: "Full player", exact: true });
     await expect(openPublished).toHaveAttribute("href", publishedLink);
     await expect(publishedCard.getByRole("button", { name: "Play" })).toBeVisible();
     await openPublished.click();
@@ -1753,9 +1766,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(frame.getByRole("alert")).toBeHidden();
       expect(cloud.speechCalls).toHaveLength(callsBeforePlay);
       await expectNoNarratorRow(frame);
-      // The link stays.
-      await card.getByRole("link", { name: "Open in the app", exact: true }).click();
-      await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([link]);
+      // The button stays.
+      await card.getByRole("link", { name: "Review and publish", exact: true }).click();
+      const draftPage = `${APP}/projects/finance/drafts/carol/columns`;
+      await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([draftPage]);
       // The host got the call of watch only: the code of the video posted a call of retry to each
       // window above it, and it made no build.
       expect(log.calls.map((call) => Reflect.get(Object(call.params), "name"))).toEqual(["watch"]);
@@ -1799,7 +1813,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await local.run(`UPDATE builds SET state = 'failed', ended_at = '${at}' WHERE id = '${financeId}@${commit}/1'`);
     await expect(card.getByText("Error", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(card.locator("iframe")).toHaveCount(0);
-    await expect(card.getByRole("link", { name: "Open in the app", exact: true })).toBeVisible();
+    await expect(card.getByRole("link", { name: "Full player", exact: true })).toBeVisible();
     await local.run(`DELETE FROM builds WHERE id = '${financeId}@${commit}/1'`);
   });
 
@@ -2148,6 +2162,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(await listed("finance", "maria/two-columns")).toBe("");
       gitShellOk(work, `set -e\n${commands}`);
       const newer = gitOk(work, "rev-parse", "HEAD");
+      // The commit of a version is no draft.
+      const version = git(work, "push", "origin", "origin/main:refs/heads/copy");
+      expect(version.status).not.toBe(0);
+      expect(version.output).toContain("(This commit is already published as version 1.\nMake a commit first, ");
       // The draft page shows its banner while the build runs, with Publish disabled, and reloads its
       // data until the build passes. The site of the draft lists its videos.
       await page.goto(`${APP}/projects/finance/drafts/maria/two-columns-2`);
@@ -2484,22 +2502,42 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(bar).toHaveCount(0);
   });
 
-  await step("a comment on a sentence shows below the video until a person closes it with an answer", async () => {
-    const answer = await actionAs(session, "/actions/comment/write", "POST", {
-      address: "finance",
-      video: "two-columns",
-      commit: mainVersion(work).commit,
-      chapter: "a-bank-in-two-columns",
-      number: 1,
-      text: "Say what a loan is.",
-      back: "/r/finance/two-columns/",
-    });
-    expect(answer.status).toBe(303);
-    expect((await tool(bearer, "comments", { address: "finance" })).text).toContain("Say what a loan is.");
+  await step("a person comments on a sentence from the player, goes to it, and closes the comment", async () => {
     await page.goto(published("two-columns"));
     const comments = page.getByRole("region", { name: "Comments", exact: true });
-    await expect(comments).toContainText(/#[0-9a-f]{8} alice@example\.com: Say what a loan is\./);
+    await expect(comments).toContainText("No open comment");
     const frame = await page.locator("iframe").getAttribute("src");
+    const size = await page.locator("iframe").boundingBox();
+    const player = page.frameLocator("iframe");
+    const controls = player.locator("main");
+    await expect(controls).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await controls.locator(".play").click();
+    await expect(controls).toHaveAttribute("data-playback", "playing");
+    // The video stops, and the dialog has the sentence of its position.
+    await press(player.getByRole("button", { name: "Comment", exact: true }), player);
+    const written = page.getByRole("dialog", { name: "New comment" });
+    await expect(controls).toHaveAttribute("data-playback", "paused");
+    await expect(written).toContainText("“A bank owns loans. On the other side, it owes deposits.”");
+    await expect(written.getByRole("button", { name: "The sentence before" })).toBeDisabled();
+    await written.getByRole("button", { name: "The next sentence" }).click();
+    await expect(written).toContainText("“So the gap between them is equity.”");
+    const text = written.getByRole("textbox", { name: "Comment" });
+    await text.fill(" ");
+    await written.getByRole("button", { name: "Save" }).click();
+    await expect(written).toContainText("Write the comment.");
+    await text.fill("Say what equity is.");
+    await written.getByRole("button", { name: "Save" }).click();
+    await expect(written).toHaveCount(0);
+    expect((await tool(bearer, "comments", { address: "finance" })).text).toContain("Say what equity is.");
+    await expect(comments).toContainText("“So the gap between them is equity.”");
+    await expect(comments).toContainText("Say what equity is.");
+    // The time moves the video to the sentence.
+    const time = comments.getByRole("button", { name: /^Go to / });
+    const start = await time.innerText();
+    await expect(controls.locator(".time")).not.toContainText(`${start} /`);
+    await time.click();
+    await expect(controls.locator(".time")).toContainText(`${start} /`);
+    await expect(controls).toHaveAttribute("data-playback", "paused");
     await comments.getByRole("button", { name: "Close", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Close this comment" });
     const why = dialog.getByRole("textbox", { name: "Why do you close it?" });
@@ -2510,9 +2548,30 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await why.fill("The next chapter says it.");
     await close.click();
     await expect(dialog).toHaveCount(0);
-    await expect(comments).toHaveText("No open comments.");
+    await expect(comments).toContainText("No open comment");
     // The video does not load again.
     expect(await page.locator("iframe").getAttribute("src")).toBe(frame);
+
+    // More comments than the window can show: the player keeps its size, and the page scrolls to the last one.
+    await local.run(`INSERT INTO comments (id, project, video, chapter, number, sentence, "commit", text, created_by, platform, created_at)
+       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 20)
+       SELECT 'many-' || i, project, video, chapter, number, sentence, "commit", 'Comment ' || i, created_by, platform, created_at
+       FROM comments, k WHERE text = 'Say what equity is.'`);
+    await page.reload();
+    const rows = comments.getByRole("listitem");
+    await expect(rows).toHaveCount(20);
+    expect(await page.locator("iframe").boundingBox()).toEqual(size);
+    await expect(rows.last()).not.toBeInViewport();
+    expect(await comments.getByRole("list").evaluate((list) => list.scrollHeight === list.clientHeight)).toBe(true);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(rows.last()).toBeInViewport();
+    // The time of a comment moves the page to its top.
+    await rows
+      .last()
+      .getByRole("button", { name: /^Go to / })
+      .click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await local.run("DELETE FROM comments WHERE id LIKE 'many-%'");
   });
 
   await step("the home page creates a project, and lists the published videos of each repository", async () => {
@@ -2893,6 +2952,29 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(threads).toContainText("by alice@example.com");
     await expect(threads).toContainText("Yes, Bob asked for it.");
     await expect(threads.getByRole("button", { name: "Open again" })).toBeVisible();
+    await expect(publish).toBeEnabled();
+    // The comment button on the video of the draft starts a thread too, and the page stays on the video.
+    const video = preview("bob/columns", "two-columns");
+    await page.goto(video);
+    const player = page.frameLocator("iframe");
+    await expect(player.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await press(player.getByRole("button", { name: "Comment", exact: true }), player);
+    const started = page.getByRole("dialog", { name: "New thread" });
+    const text = started.getByRole("textbox", { name: "Message" });
+    await expect(text).toBeFocused();
+    await expect(text).toHaveValue(/^Video "Two Columns by Bob", 0:00: "A bank owns loans\..*"\n$/);
+    await page.keyboard.type("Say what a loan is.");
+    await started.getByRole("button", { name: "Save" }).click();
+    await expect(started).toHaveCount(0);
+    await expect(page).toHaveURL(video);
+    await page.goto(`${APP}/projects/finance/drafts/bob/columns`);
+    await expect(publish).toBeDisabled();
+    await page.getByRole("button", { name: "1 open thread", exact: true }).click();
+    await expect(threads).toContainText("Say what a loan is.");
+    await threads.getByRole("button", { name: "Close", exact: true }).click();
+    await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("The next chapter says it.");
+    await dialog.getByRole("button", { name: "Close thread" }).click();
+    await expect(dialog).toHaveCount(0);
     await expect(publish).toBeEnabled();
   });
 

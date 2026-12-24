@@ -216,11 +216,11 @@ const GUESSED = [
   {
     language: "es",
     title: "El video",
-    sentence: "¿Vrelkin usa GB a las 3:00? El login pide un código de seis dígitos.",
+    sentence: "¿Vrelkin usa GB a las 3:00? El laser corta el metal.",
     notes: `  8 note[unknown]: "Vrelkin": the G2P does not know it, and guesses /bɾˈelkin/
     fix: give the word its reading with pronounce or in the video lexicon
-  8 note[unsure]: "pide": the G2P is not sure of it, and says /pˈide/`,
-    lexicon: 'Vrelkin: { say: "brelquin" }, pide: { phonemes: { aula: "pˈide" }, say: "pide" }',
+  8 note[unsure]: "laser": the G2P is not sure of it, and says /laseɾ/`,
+    lexicon: 'Vrelkin: { say: "brelquin" }, laser: { say: "láser" }',
   },
 ];
 
@@ -262,11 +262,13 @@ test(
     });
     expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
       "index.ts
-        7:10 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 277 phonemes; a sentence has at most 250 phonemes
+        7:10 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 phonemes; a sentence has at most 250 phonemes
              fix: write it as two sentences: a voice speaks each sentence in one piece
       chapter.ts
-        9:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 277 phonemes; a sentence has at most 250 phonemes
-      one: 2 errors, 0 warnings, 0 open moves, 0 notes
+        9:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 phonemes; a sentence has at most 250 phonemes
+      note[unsure]: "telecommunications": the G2P is not sure of it, and says /tˌɛlɪkəmjuːnɪkˈeɪʃənz/
+      fix: give the word its reading with pronounce or in the video lexicon
+      one: 2 errors, 0 warnings, 0 open moves, 1 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "

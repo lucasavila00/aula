@@ -124,7 +124,7 @@ test("a word of the lexicon is read once in context: marks, a possessive, a new 
       "The JSON's keys.": "ðə ʤˈeɪsənz kˈiːz.",
       "a/Noether": "əʃnˈəʊðə",
       "the WASM-based file": "ðə wˈɒzəm bˈeɪst fˈaɪl",
-      "x(Noether": "ˈɛks(nˈiːðə",
+      "x(Noether": "ˈɛks(nəʊðə",
       "“WASM”": "“wˈɒzəm”",
     }
   `);

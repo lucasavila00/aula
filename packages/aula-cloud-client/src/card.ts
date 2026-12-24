@@ -1,6 +1,6 @@
 // The view of the tool show in the chat of Claude (MCP Apps): a card of each video. It speaks
-// JSON-RPC with the host over postMessage. The link Open in the app asks the host to open the link
-// (`ui/open-link`). The card does not publish.
+// JSON-RPC with the host over postMessage. The button of a card asks the host to open its
+// link (`ui/open-link`). The card does not publish.
 //
 // A click on Play calls the tool watch through the host, gets the lite page of the player (the
 // player lite) from the media origin with `fetch`, makes each URL of it absolute (no `<base>`:
@@ -16,8 +16,8 @@
 import { readPlayerMessage } from "aula-engine/contract";
 import { settled } from "aula-engine/errors";
 
-import { watchedParser, type Shown } from "./generated/contract.ts";
-import { CARD_REFUSED, CARD_RESULT, cardView, element, type CardActions } from "./card-view.ts";
+import { watchedParser, type Card, type Shown } from "./generated/contract.ts";
+import { buttonOf, CARD_REFUSED, CARD_RESULT, cardView, element, type CardActions } from "./card-view.ts";
 
 /** What a tool call answers: its text, and whether it refused. */
 interface ToolResult<T = Shown> {
@@ -63,18 +63,17 @@ function applyContext(context: unknown): void {
   }
 }
 
-/** The `blob:` document of the player of the video of `link`, the state of a build that is not
+/** The `blob:` document of the player of the video of `card`, the state of a build that is not
  * ready, or why it does not play. */
 async function playerFrame(
-  link: string,
+  card: Card,
 ): Promise<{ readonly frame: string } | { readonly state: "loading" | "error" } | { readonly refused: string }> {
-  const answer = await request("tools/call", { name: "watch", arguments: { link } });
+  const answer = await request("tools/call", { name: "watch", arguments: { link: card.link } });
   if (answer.error != null) return { refused: answer.error.message ?? "the host refused the call of watch" };
   const result: ToolResult<unknown> = Object(answer.result);
   if (result.isError === true) return { refused: text(result) };
   const watched = watchedParser.safeParse(result.structuredContent);
-  if (!watched.success)
-    return { refused: "This card cannot read the answer of aula-cloud. Open the video in the app." };
+  if (!watched.success) return { refused: `This card cannot read the answer of aula-cloud. Press ${buttonOf(card)}.` };
   if (watched.data.state !== "ready") return { state: watched.data.state };
   const { player, start } = watched.data;
   const got = await settled(fetch(player));
@@ -120,7 +119,7 @@ function render(result: ToolResult): void {
   if (list == null) return;
   list.replaceChildren();
   if (result.isError === true) {
-    list.append(element("p", `${CARD_RESULT} ${CARD_REFUSED}`, text(result)));
+    list.append(element("p", `${CARD_RESULT} ${CARD_REFUSED} mt-2`, text(result)));
     return;
   }
   for (const card of result.structuredContent?.cards ?? []) list.append(cardView(card, actions));

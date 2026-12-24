@@ -4,10 +4,10 @@
 //! A sentence ends at a word that ends with `.`, `!`, `?` or `…` (closing marks after it are
 //! allowed). An abbreviation ("e.g.", "U.S.", "x.") ends a sentence only when the next word starts
 //! with a capital letter or a digit. So "e.g. the" is not a cut, and "It ends. aula starts." is.
-//! A number is not an abbreviation: "9.5%. npm" is a cut.
+//! A number is not an abbreviation: "9.5%. npm" is a cut. "No." before a number is not a cut ("No. 5").
 //! The split uses only the text of the cue, so it is the same for each voice.
 
-use aula_voice_g2p::spoken::{CLOSING, FINAL};
+use aula_voice_g2p::spoken::{CLOSING, FINAL, is_number_sign};
 
 /// `word` with no closing marks at its end.
 fn unclosed(word: &str) -> &str {
@@ -60,7 +60,9 @@ pub fn sentence_starts(words: &[&str]) -> Vec<usize> {
     for i in 1..words.len() {
         let before = words[i - 1];
         let first = out.last() == Some(&(i - 1));
-        if has_final_mark(before) && (!is_abbreviation(before, first) || starts_sentence(words[i]))
+        if has_final_mark(before)
+            && (!is_abbreviation(before, first) || starts_sentence(words[i]))
+            && !is_number_sign(before, words[i])
         {
             out.push(i);
         }
@@ -124,6 +126,9 @@ mod tests {
         for word in ["e.g.", "U.S.", "x.", "9:00a.m.", "5!", "n!"] {
             assert_eq!(split(&format!("It is {word} the one")), [0], "{word}");
         }
+        // "No." is a part of its number only.
+        assert_eq!(split("Mira la figura No. 5. Dijo que no. 5 personas salieron."), [0, 5, 8]);
+        assert_eq!(split("Vino (No. 5) a casa. No. Ella no."), [0, 5, 6]);
         // The number of a list.
         assert_eq!(split("1. open the file. 2. Close it."), [0, 4, 5]);
     }
