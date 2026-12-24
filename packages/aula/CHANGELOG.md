@@ -1,5 +1,85 @@
 # @beff/aula
 
+## 0.52.0
+
+### Minor Changes
+
+- 4a3e490: aula checks the types of the videos. Each command that loads the videos starts the check at the entry of `aula.json` and follows the imports. A type error stops the command, with its file, its line and the code `TS<number>`. There is nothing to install or to set. `aula install` no longer installs `typescript` and `@types/node`.
+- 8c2bb84: The rule `file-names` checks only the names of code files: `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs`. It does not check other files, for example a `Dockerfile`, and it does not check folders. A kit can give a style to other files with a pattern, for example `"**/*.svg": "snake_case"`. The field `files` of `RepositoryFacts` has only files: `RepositoryFile` has no `kind`, and the type `FileKind` is deleted.
+- 6630669: `theme` in `aula.json` takes only the relative path of a module, and the default export of that module is the theme. A kit is a folder of modules that a video imports with a relative path, for example `import { kit } from "../shared/my-kit/index.ts"`.
+
+  An entry module or a theme module with no default export gives one error at that module, with its fix.
+
+  aula-cloud installs only the packages of npm, so a kit that was a local package worked on a computer and failed after a push. A kit that is a module needs no install.
+
+  The tradeoffs:
+
+  - `theme` does not take the name of a package. To use a theme of a package, export it from a module: `export { theme as default } from "a-package";`.
+  - aula finds a package only in `node_modules`. It does not read `pnpm-workspace.yaml` or `workspaces` of `package.json`.
+  - aula does not check the types of a linked package: it is a package as any other. It checks the types of each module of the repository.
+  - `theme` of `RepositoryFacts` always has a value.
+
+- 41ce4f3: Brazilian Portuguese narration reads its text with aula-voice's own neural G2P, in place of eSpeak NG. The first Portuguese run downloads its model file (about 6 MB). The phonemes of a Portuguese reading (`pronounce`, the video lexicon) use the symbols that `aula tokens --language pt-BR` shows now, and a reading with another symbol is an error. `aula check` gives a Portuguese video the note `unknown` for a word that the G2P does not know, and the note `unsure` for a word whose phonemes the G2P is not sure of, in place of the one note `missing-data`.
+- 0d1a468: Spanish narration reads its text with aula-voice's own neural G2P, and eSpeak NG is not in aula now. The first Spanish run downloads its model file (about 6 MB). The phonemes of a Spanish reading (`pronounce`, the video lexicon) use the symbols that `aula tokens --language es` shows now, and a reading with another symbol is an error. `aula check` gives a Spanish video the note `unknown` for a word that the G2P does not know, and the note `unsure` for a word whose phonemes the G2P is not sure of. The note `missing-data` does not exist now. The license of `@beff/aula-cli` is MIT, because the GPL code of eSpeak NG is gone.
+- 07181a0: aula has no draft videos: `check`, `build` and the other commands use each video in `videos`. The field `draft` of `AulaVideo` and the option `--include-drafts` are removed, and each gives an error. To keep a video out of a site, remove its line from `videos` and its import. Keep work that is not complete on a branch.
+- 282e645: A video can no longer change the mode or the accent colour of the player: `mode` and `page.accent` are not in the theme, and the error `accent-contrast` is gone. The types `Mode`, `ColorPair` and `ColorPart` are gone too.
+
+  - The page is light or dark as the computer is, or as the person who watches chose.
+  - The tabs, the selected chapter and the focus ring have the accent of aula, for each video.
+
+  A video still chooses all the colours of its own picture, with `theme.picture`.
+
+- 7d3acb9: An import with a path that goes out of the folder of `aula.json` is an error, `import-outside`, in each command. An absolute path is the same error. The error is at the line of the import. No setting turns it off. `entry` and `theme` of `aula.json` must also be in the folder (`bad-entry`).
+
+  Before, `aula build` made a site with no chapters for a video from a folder above, and showed no error.
+
+  To use a file from another folder, move it into the folder of `aula.json`. Two repositories that need the same file each have their own copy.
+
+  `videos` of `RepositoryFacts` has no video of a package, so `repository-layout` gives no warning for it.
+
+- d067982: The player is the same for each video. The group `page` is not in the theme.
+
+  - The bars around the picture are always dark. `theme.picture.background` colours only the picture.
+  - Each video has an article and slides. `aula check` looks for an empty last picture (`slide-empty`) in each video.
+  - The player shows no message when the picked voice is not the first voice of the video. The picked voice speaks when the video has it.
+
+- 53c8fa1: The stored speech is now one sentence with no pause in it, and its name is a hash of the voice, the cache number of the voice, the language and the text of the sentence. The engine adds the pauses when it puts the sentences of a cue together. So a change of a pause, of one other sentence, of the order of the chapters or of the version of aula makes no speech again: not in aula-cloud (`aula-speech/<hash>`), not in the player, and not in `aula export`, which now keeps its speech in the `aula-speech/` folder of the asset cache.
+
+  The metadata of `aula build` has the sentences of each cue, the narration language and the cache number of each pre-narrator, and the host data has `speechFolder`. `@beff/aula` no longer exports the type `VoicePins`.
+
+### Patch Changes
+
+- d4fd5e8: A chapter with no `metaphor` or no `timeline`, or with a value of the wrong type, gives an error at its `AulaChapter` call. The error names the field and has a fix.
+- 452adae: `m.theme.narration.narrator` reads the default voice from the open aula run. Outside a run, it gives the error "the authoring API (m.\*) ran outside an aula run", as `m.Circle()` does, in place of an empty voice id or the voice of a closed run. As a result, `m.mergeTheme(m.theme, part)` also needs an open run. A theme part without `m.theme` does not. The `aula` commands and the player load a video in an open run.
+- a4d661d: The G2P, which turns the text of the narration into phonemes, reserves its memory one time, when its model loads. Before, it reserved memory again for each longer sentence. A text of more than about 250 words with no sentence end is now an error: before, the limit was about 1,000 words.
+- 58a313e: A sentence with more than 250 phonemes is the error `sentence-too-long` of `aula check`, at the line of its `say`. Before, aula cut the sentence into two parts with no message, and the intonation could change in the middle. Write the sentence as two sentences. `aula tokens` also does not cut a text: it gives the whole text in one batch.
+- e59a117: The comments of the types of `@beff/aula` have no issue numbers and no names of private packages.
+
+  aula-cloud: `/register` and `/token` read a request that is too large to its end, up to 8 MB, and then refuse it. The client always gets the answer 413, not a closed connection.
+
+  The title of the warnings of a build, on its page in aula-cloud, is a heading for a screen reader.
+
+- 1656f33: The music of every video is 2 dB quieter: it is 28 LU under the voice while the narrator speaks (it was 26), and about 18 LU under it in a long pause. The voice does not change. A level that a person set in **Music** of the player settings stays the same.
+- 6c66a7f: The narration reads these texts correctly, with each voice:
+
+  - A word before "!" or "…" keeps its lexicon entry, its number and its unit: "3.5 GB!" is "three point five gigabytes!". "n!" is "n factorial".
+  - A number ends its sentence, also before a small letter: "… at 9.5%. npm holds …" is two sentences, with a pause.
+
+  The errors `lexicon-symbols` and `pronounce-symbols` now find a part of an English symbol, for example an `a` that is not in `aɪ` or `aʊ`. Write the phonemes as `aula tokens` shows them. A key of the lexicon cannot end with "!" or "…": write the key with no mark.
+
+  `aula tokens --video <id> <chapter>` gives the phonemes of each `say` of a chapter, with each `pronounce` and the video lexicon.
+
+- dc73c64: The engine converts all times between seconds, samples and frames with one clock and one rounding rule, also for the music, the camera, the speed of the player and the sync check of `aula export`. The type `NarrationCatalog` has `frameSeconds`, the seconds of one frame.
+- 0eab47a: The player checks the whole manifest of a video bundle. When a field is missing or wrong, the player refuses the bundle, and the error names the video.
+
+  `aula check --snapshot` writes a time that is a whole number as `4.0` and not as `4`. The value is the same.
+
+  `TRACKS` of `@beff/aula` has the tracks in the order of the music library: `"major-125"`, `"minor-94"`, `"major-107"`.
+
+- da3d45e: A font file that is too large has the same error text as a picture: `fonts: "fonts/big.ttf" is 10.5 MB, and the limit is 10.0 MB`. aula gives the error of a picture or a clip that is too large before it reads the file.
+
+  aula-cloud: a build with a sentence pause from `0.000001` to less than `0.00001` seconds no longer fails with `wrong cue hash`.
+
 ## 0.51.0
 
 ### Minor Changes
