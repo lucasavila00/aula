@@ -1619,7 +1619,10 @@ mod tests {
         assert_eq!(pages, vec![("start-here", "start-here/", 1), ("next", "next/", 1)]);
         // Each hosted file by its key on aula's host: the folder of its host and its name. The site bundles only phonon/maeve of the voices.
         let keys: Vec<String> = built.hosted.iter().map(|file| masked(&file.key)).collect();
-        assert!(keys.contains(&"aula-ost/stems/major-125-pad-0-<hash>.wav".to_owned()), "{keys:?}");
+        let maeve = "aula-models/phonon/6PWnV0Nq4wu7RVBT-<hash>.safetensors".to_owned();
+        assert!(keys.contains(&maeve), "{keys:?}");
+        // The pages of a cloud host play final sounds, so the site names no stem of the music.
+        assert!(keys.iter().all(|key| !key.starts_with("aula-ost/")), "{keys:?}");
         assert!(keys.iter().all(|key| !key.starts_with('/') && !key.contains("://")), "{keys:?}");
         for file in &built.hosted {
             assert!(
