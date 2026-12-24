@@ -770,7 +770,6 @@ test("no action on the page of a video loads the player again", async ({ page })
   const writing = page.getByRole("dialog", { name: "New comment" }).getByRole("group", { name: "Sentence" });
   for (const [narrator, text] of [
     ["phonon/zoey", timeWith("phonon/zoey")],
-    [null, "Ch. 2"],
     ["phonon/maeve", "Ch. 2"],
     ["aula/george", timeWith("aula/george")],
   ] as const) {

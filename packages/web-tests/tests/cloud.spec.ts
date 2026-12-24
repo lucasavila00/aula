@@ -1404,23 +1404,20 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect((await tool(bearer, "list", {})).refused).toBe(false);
   });
 
-  await step(
-    "the player plays the sounds of the build at once, with captions, and calls no model",
-    async () => {
-      const calls = cloud.speechCalls.length;
-      // Still no kept setting: "Use initial" is the voice of the build.
-      await page.goto(preview("maria/two-columns", "two-columns"));
-      const frame = page.frameLocator("iframe");
-      const player = frame.locator("main");
-      await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
-      await expectPlayingVoice(page, `voice ${VOICE.name}`, frame, 120_000);
-      await expectNoNarratorRow(frame);
-      await frame.locator("main .play").click();
-      await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
-      await expect(frame.getByRole("alert")).toBeHidden();
-      expect(cloud.speechCalls.length).toBe(calls);
-    },
-  );
+  await step("the player plays the sounds of the build at once, with captions, and calls no model", async () => {
+    const calls = cloud.speechCalls.length;
+    // Still no kept setting: "Use initial" is the voice of the build.
+    await page.goto(preview("maria/two-columns", "two-columns"));
+    const frame = page.frameLocator("iframe");
+    const player = frame.locator("main");
+    await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expectPlayingVoice(page, `voice ${VOICE.name}`, frame, 120_000);
+    await expectNoNarratorRow(frame);
+    await frame.locator("main .play").click();
+    await expect(frame.locator("main .caption-text")).toHaveText(/\S/u, { timeout: 60_000 });
+    await expect(frame.getByRole("alert")).toBeHidden();
+    expect(cloud.speechCalls.length).toBe(calls);
+  });
 
   await step("a video in the voice of aula plays its sounds in the full player and in a card", async () => {
     const link = preview("george", "two-columns");
