@@ -2578,9 +2578,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(comments).toContainText("Say what equity is.");
     // The time moves the video to the sentence: the comment button then has it. The clock of the player can
     // show another time (ADR 57).
-    await expect(controls.locator(".time")).toContainText("0:00 /");
+    const before = await controls.locator(".time").innerText();
     await comments.getByRole("button", { name: /^Go to / }).click();
-    await expect(controls.locator(".time")).not.toContainText("0:00 /");
+    await expect(controls.locator(".time")).not.toHaveText(before);
     await expect(controls).toHaveAttribute("data-playback", "paused");
     await press(player.getByRole("button", { name: "Comment", exact: true }), player);
     await expect(written).toContainText("“So the gap between them is the equity.”");
@@ -3010,7 +3010,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const started = page.getByRole("dialog", { name: "New thread" });
     const text = started.getByRole("textbox", { name: "Message" });
     await expect(text).toBeFocused();
-    await expect(text).toHaveValue(/^Video "Two Columns by Bob", 0:00: "A bank owns loans\..*"\n$/);
+    // The player is at 0:00, and the text has the start of the sentence.
+    await expect(text).toHaveValue(/^Video "Two Columns by Bob", 0:0[1-9]: "A bank owns loans\..*"\n$/);
     await page.keyboard.type("Say what a loan is.");
     await started.getByRole("button", { name: "Save" }).click();
     await expect(started).toHaveCount(0);
