@@ -13,7 +13,8 @@
 //! - The scene stores each animation once, as declared segments. Code that the engine cannot
 //!   describe (updaters, `alwaysRedraw`, animations in JavaScript) records `raw` keys.
 //! - A segment of a layer changes its path or its transform, not both (`fixtures/one-frame-streak`).
-//! - `RECORDING_BYTES` (1 GiB, `record.rs`) stops a chapter that keeps too much `raw` data.
+//! - `RECORDING_BYTES` (1 GiB, `record.rs`) stops a chapter that keeps too much `raw` data,
+//!   and `SCENE_BYTES` (1 MB after gzip, `weigh.rs`) is the limit of the finished scene.
 
 pub mod binary;
 mod keys;
@@ -22,8 +23,10 @@ pub mod sample;
 pub mod scene;
 #[cfg(feature = "svg")]
 pub mod svg;
+mod weigh;
 
 pub use binary::SceneView;
 pub use record::{Recorder, Recording};
 pub use sample::{Frame, Sampler, overlay};
 pub use scene::Scene;
+pub use weigh::{LineWeight, SCENE_BYTES, Weight, gzip};

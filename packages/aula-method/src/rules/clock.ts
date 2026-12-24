@@ -88,6 +88,25 @@ export const heldPictureSpeech: Rule<{ seconds: number }> = {
   }),
 };
 
+/** `heavy-object`: the objects that one line shows take more than `maxBytes` bytes of the scene
+ * after gzip. The limit of a chapter is 1 MB (`limit-scene`). */
+export const heavyObject: Rule<{ maxBytes: number }> = {
+  summary: "The objects that one line shows take more bytes of the scene, after gzip, than the maximum.",
+  options: { maxBytes: 250_000 },
+  create: ({ maxBytes }) => ({
+    timedChapter(chapter, report) {
+      for (const line of chapter.scene?.lines ?? []) {
+        if (line.bytes <= maxBytes) continue;
+        report({
+          message: `the objects of this line take ${(line.bytes / 1000).toFixed(0)} KB of the scene after gzip, and a chapter can have 1 MB: ${line.cause}`,
+          at: line.place,
+          hint: line.fix,
+        });
+      }
+    },
+  }),
+};
+
 /** `fast-chapter`: a chapter that speaks more than `maxWordsAMinute` words a minute, over its
  * length on the narrator's clock (its heading, paragraphs, pauses and waits). */
 export const fastChapter: Rule<{ maxWordsAMinute: number }> = {

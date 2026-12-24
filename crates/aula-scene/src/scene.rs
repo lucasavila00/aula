@@ -440,6 +440,10 @@ pub struct Scene {
     pub pictures: Vec<Picture>,
 }
 
+/// The layers of a recording, from bottom to top, each with its leaf ([`aula_mobject::Mob::id`])
+/// and its chrome and notice flags.
+pub(crate) type Layers<'a> = Vec<(Cow<'a, Layer>, usize, bool, bool)>;
+
 /// The outlines of a chapter, each one time, in the words of the scene ([`Scene::outlines`]).
 #[derive(Clone, Default)]
 pub(crate) struct Outlines {
@@ -454,6 +458,16 @@ pub(crate) struct Outlines {
 }
 
 impl Outlines {
+    /// The words of outline `id`, and the number of its curves.
+    pub(crate) fn words_of(&self, id: u32) -> (&[u32], usize) {
+        let (a, b) = (self.starts[id as usize] as usize, self.starts[id as usize + 1] as usize);
+        let words = &self.words[a..b];
+        // Each path has 2 words and its points of 2 words: a start, then 3 for each curve.
+        let paths = words[0] as usize;
+        let points = (words.len() - 1 - 2 * paths) / 2;
+        (words, points.saturating_sub(paths) / 3)
+    }
+
     /// The outline of `paths` (pixels) in the pool, relative to its first point, with the place
     /// of that point. Each point is rounded to 0.001 px (Cairo's chords of an arc are near their
     /// limit, #470).
@@ -717,12 +731,12 @@ impl Recording {
         self.pool.give(Look { paths, fill: [0.0; 4], stroke: [0.0; 5], ends: [1, 1], image: None });
     }
 
-    /// The layers of the recording, from bottom to top, each with its chrome and notice flags, the pictures
+    /// The layers of the recording, from bottom to top, each with its leaf and its chrome and notice flags, the pictures
     /// that they name, and the outlines of the scene. A written layer is borrowed
     /// ([`Recording::flush`]); the layer of a span that is not written is made now (a span that
     /// is open ends at the end of the recording), with its outlines in a copy of the pool. The
     /// pictures are in the order of the layers that name them first.
-    fn layers(&self) -> (Vec<(Cow<'_, Layer>, bool, bool)>, Vec<Picture>, Cow<'_, Outlines>) {
+    pub(crate) fn layers(&self) -> (Layers<'_>, Vec<Picture>, Cow<'_, Outlines>) {
         let end = self.end.max(1);
         let mut files: Vec<Rc<ImageFile>> = self.files.clone();
         // The place of each file of `files` in `pictures`.
@@ -756,7 +770,7 @@ impl Recording {
                     }
                     Content::Shape(_) => Cow::Borrowed(&**layer),
                 };
-                layers.push((layer, chrome, notice));
+                layers.push((layer, span.leaf, chrome, notice));
                 continue;
             }
             let open = self.open.get(&span.leaf) == Some(&s);
@@ -782,7 +796,7 @@ impl Recording {
                 )),
             };
             let layer = Layer { start: start as u32, stop: stop as u32, chrome, notice, content };
-            layers.push((Cow::Owned(layer), chrome, notice));
+            layers.push((Cow::Owned(layer), span.leaf, chrome, notice));
         }
         (layers, pictures, pool)
     }
@@ -844,7 +858,7 @@ impl Recording {
             camera: self.camera_keys(),
             layers: layers
                 .into_iter()
-                .map(|(layer, chrome, notice)| Layer { chrome, notice, ..layer.into_owned() })
+                .map(|(layer, _, chrome, notice)| Layer { chrome, notice, ..layer.into_owned() })
                 .collect(),
             outlines: (0..pool.len() as u32).map(|k| pool.outline(k)).collect(),
             clocks: self.scene_clocks(),
@@ -878,7 +892,7 @@ impl Recording {
         let bytes = crate::binary::bytes_of(
             &head,
             &self.camera_keys(),
-            layers.iter().map(|(layer, chrome, notice)| (&**layer, *chrome, *notice)),
+            layers.iter().map(|(layer, _, chrome, notice)| (&**layer, *chrome, *notice)),
             &pools,
             &pictures,
         );
