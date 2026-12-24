@@ -1,8 +1,8 @@
 // The messages between the web app and the player in the frame of a video page
 // (docs/contracts/build-play.md). The web app sends its mode, light or dark, and the sentence to go to. The code
-// of the video runs in that frame too, so a message of the frame can be false. It can do two things: ask the
-// server if it has a new version of the web app, and open the dialog of a comment on a sentence that the page
-// knows.
+// of the video runs in that frame too, so a message of the frame can be false. It can do three things: ask the
+// server if it has a new version of the web app, open the dialog of a comment on a sentence that the page
+// knows, and choose the voice whose times the page shows.
 
 import {
   CONTRACT,
@@ -57,13 +57,22 @@ export function playerMessage(
   if (messageOf(playerFrame(document), event)?.type === "aula-file-missing") ask(() => undefined);
 }
 
-/** Calls `pressed` with the sentence of each press of the comment button of the player in `frame`, until
- * the function that it gives is called. */
-export function onCommentButton(frame: HTMLIFrameElement, pressed: (at: Sentence) => void): () => void {
+/** What the page does with the messages of its player. */
+export interface PlayerHeard {
+  /** A person pressed the comment button in the sentence `at`. */
+  readonly onComment: (at: Sentence) => void;
+  /** The player has this voice now. Null: the page does not know its times. */
+  readonly onNarrator: (narrator: string | null | undefined) => void;
+}
+
+/** Calls the functions of `page` for the messages of the player in `frame`, until the function that it gives is
+ * called. */
+export function onPlayer(frame: HTMLIFrameElement, page: PlayerHeard): () => void {
   const window = frame.ownerDocument.defaultView;
   const heard = (event: MessageEvent): void => {
     const message = messageOf(frame, event);
-    if (message?.type === "aula-comment") pressed(message.at);
+    if (message?.type === "aula-comment") page.onComment(message.at);
+    if (message?.type === "aula-narrator") page.onNarrator(message.narrator);
   };
   window?.addEventListener("message", heard);
   return () => window?.removeEventListener("message", heard);

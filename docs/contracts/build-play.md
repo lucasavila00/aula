@@ -105,9 +105,18 @@ A run that goes over a limit ends with an exit code that is not `0`. The host mu
 
 ### The narration step
 
-The CLI gives the host the cue keys of each video in `BuildBuilt.cues`. The host pairs each key with the voice ID of each pre-narrator of that video.
+The CLI gives the host the cues of each video in `BuildBuilt.cues`, in the order of the video. The host pairs each key with the voice ID of each pre-narrator of that video.
 
 ```ts
+interface BuildCue {
+  video: string;
+  /** The number of its chapter: the title card is 0, and the first chapter is 1. */
+  chapter: number;
+  /** Its predicted length in seconds, with the default voice of the language. The times of the snapshot have this length. */
+  seconds: number;
+  key: BuildCueKey;
+}
+
 interface BuildCueKey {
   build: string;
   language: "en" | "es" | "pt-br";
@@ -202,7 +211,8 @@ interface BuildBuilt {
   videos: BuildVideo[];
   /** Each CDN file that a player of this site can load. */
   cdn: BuildCdn[];
-  cues: { video: string; key: BuildCueKey }[];
+  /** The cues of each video: see [the narration step](#the-narration-step). */
+  cues: BuildCue[];
   /** The snapshot of the check. */
   snapshot: Snapshot;
 }
@@ -389,12 +399,13 @@ A player in a frame and the page that shows it send messages with `postMessage`.
 | `aula-file-missing` | Each player      | The page that shows it      | A file did not load. The page can get a new version of itself or of the player.   |
 | `aula-comment`      | Each player      | The page that shows it      | A person pressed the comment button. The player stopped and left full screen.     |
 | `aula-paused`       | The lite player  | The card                    | The video paused.                                                                 |
+| `aula-narrator`     | Each player      | The page that shows it      | The voice that the player has now.                                                |
 | `aula-go`           | The web app      | The full player             | Move to the start of a sentence. The player does not start and does not stop.     |
 | `aula-mode` | The web app | The full player | The page is in light or dark mode. |
 
 ```ts
 /** A message of a player to the page that shows it in a frame. */
-type PlayerMessage = PlayerFileMissing | PlayerComment | PlayerPaused;
+type PlayerMessage = PlayerFileMissing | PlayerComment | PlayerPaused | PlayerNarrator;
 
 /** A file of the player or of the video did not load. */
 interface PlayerFileMissing {
@@ -421,6 +432,15 @@ interface PlayerPaused {
   type: "aula-paused";
   /** The sentence of the position, as in `PlayerComment`. */
   at: Sentence;
+}
+
+/** The player has this voice now. It sends this when a video opens, and when the person changes the voice or the pauses. */
+interface PlayerNarrator {
+  /** The contract that the player follows. */
+  contract: 2;
+  type: "aula-narrator";
+  /** The voice ID. Null: the host does not know the times of the player, because it did not prepare the voice or the person changed the pauses. */
+  narrator: string | null;
 }
 
 /** A message of the page that shows a player in a frame to that player. */
@@ -458,6 +478,7 @@ Examples:
 { "contract": 2, "type": "aula-file-missing", "file": "pool-worker-3f9a1c2b.js" }
 { "contract": 2, "type": "aula-comment", "at": { "chapter": 2, "number": 3 } }
 { "contract": 2, "type": "aula-paused", "at": { "chapter": 2, "number": 3 } }
+{ "contract": 2, "type": "aula-narrator", "narrator": "aula/george" }
 { "contract": 2, "type": "aula-go", "at": { "chapter": 2, "number": 3 } }
 { "contract": 2, "type": "aula-mode", "mode": "dark" }
 ```
@@ -470,11 +491,11 @@ Examples:
 | Lite player | An opaque origin | The card        | `*`. The chat gives the card its origin, and the player cannot know it. The message has no secret. |
 | The web app | The app origin   | The full player | The origin of the URL of the frame, never `*`.                                                     |
 
-A message has the sentence and no time: the time of a sentence depends on the narrator and the pauses of the viewer. The page shows the time of the sentence from the metadata of the build ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
+A message has the sentence and no time: the time of a sentence depends on the narrator and the pauses of the viewer. The page has the start of each sentence with each voice that the host prepared, and shows the one of the last `aula-narrator`. With `null`, it shows the chapter and no time ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
 
 No sender waits for an answer. For a missing file, the player shows its error by itself.
 
-A player shows the comment button only when the video has a sentence. The full player also needs [host data](#the-host-data-aula-hostjson) on its page, and the lite player needs `comment` in its [start data](#the-lite-start-data-the-aula-lite-element). With no `comment`, the lite player also does not send `aula-paused`. The end of the video is not a pause.
+A player shows the comment button only when the video has a sentence. The full player also needs [host data](#the-host-data-aula-hostjson) on its page, and the lite player needs `comment` in its [start data](#the-lite-start-data-the-aula-lite-element). With no `comment`, the lite player also does not send `aula-paused` and `aula-narrator`. The end of the video is not a pause.
 
 The lite player sends no message when its entry script is the file that is missing.
 
@@ -494,6 +515,7 @@ The frame runs the code of a video, so it can send any message. The receiver ign
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `aula-file-missing`              | It asks the host if the web app has a new version.                                                                               | It calls the tool `watch` again and makes a new frame, one time for each click on Play. The second time, or when `watch` fails, it removes the frame and shows the error. The button of the card stays. |
 | `aula-comment`                   | It opens the dialog of a comment on that sentence, or of a new thread on the video of a draft. It ignores a sentence that is not in its own list of the sentences of the video. | It opens its text box for that sentence. It takes the words of the sentence from the answer of `watch`, never from the frame, and ignores a sentence that is not there. |
+| `aula-narrator` | It shows the times of that voice. For a voice that has no times, it shows the chapter. | The same. It also gives the voice to the agent with each time. |
 | `aula-paused` | Nothing. | It tells the agent the place, with the words from the answer of `watch`. It ignores a sentence that is not there. |
 | Another type or another contract | Nothing.                                                                                                                         | Nothing.                                                                                                                                                                                                 |
 

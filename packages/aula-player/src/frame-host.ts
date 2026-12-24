@@ -37,18 +37,19 @@ export interface Card {
   commented(at: Sentence): void;
   /** Tells the card that the video paused there. */
   paused(at: Sentence): void;
+  /** Tells the card the voice of the viewer (`preparedVoice` of ui/state.ts). */
+  narrated(narrator: string | null | undefined): void;
 }
 
 /** The card in the window `parent`. Its origin is opaque or of the chat app, and the player cannot know it: the
  * target is `*`, and a message has no secret. */
 export function cardOf(parent: Pick<Window, "postMessage">): Card {
-  const send =
-    (type: "aula-comment" | "aula-paused") =>
-    (at: Sentence): void => {
-      const message: PlayerMessage = { contract: CONTRACT, type, at };
-      parent.postMessage(message, "*");
-    };
-  return { commented: send("aula-comment"), paused: send("aula-paused") };
+  const send = (message: PlayerMessage): void => parent.postMessage(message, "*");
+  return {
+    commented: (at) => send({ contract: CONTRACT, type: "aula-comment", at }),
+    paused: (at) => send({ contract: CONTRACT, type: "aula-paused", at }),
+    narrated: (narrator) => send({ contract: CONTRACT, type: "aula-narrator", narrator }),
+  };
 }
 
 /** The web app of aula-cloud around the full player. */
@@ -57,6 +58,8 @@ export interface WebApp {
   readonly mode: PageModeSource;
   /** Tells the web app that a person pressed the comment button in the sentence `at`. */
   commented(at: Sentence): void;
+  /** Tells the web app the voice of the viewer (`preparedVoice` of ui/state.ts). */
+  narrated(narrator: string | null | undefined): void;
   /** Calls `go` with each sentence that the web app moves to. */
   onGo(go: (at: Sentence) => void): void;
 }
@@ -86,6 +89,7 @@ export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventLis
       if (message?.type === "aula-go") go?.(message.at);
     };
     for (const event of early) hear(event);
+    const send = (message: PlayerMessage): void => page.parent.postMessage(message, origin);
     return {
       mode: {
         ofHost: true,
@@ -94,10 +98,8 @@ export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventLis
           shown(mode);
         },
       },
-      commented: (at) => {
-        const message: PlayerMessage = { contract: CONTRACT, type: "aula-comment", at };
-        page.parent.postMessage(message, origin);
-      },
+      commented: (at) => send({ contract: CONTRACT, type: "aula-comment", at }),
+      narrated: (narrator) => send({ contract: CONTRACT, type: "aula-narrator", narrator }),
       onGo: (move) => {
         go = move;
       },

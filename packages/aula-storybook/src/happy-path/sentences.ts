@@ -3,7 +3,9 @@
 // (`player-site/metadata.json` of build-player-site.ts).
 import type { VideoSentence } from "../../../aula-cloud-client/src/generated/contract.ts";
 
-/** The second of each sentence, and its text, in the chapters of the video. */
+/** The voice of the player of the stories. */
+export const NARRATOR = "aula/george";
+/** The second of each sentence with that voice, and its text, in the chapters of the video. */
 const SPOKEN: readonly (readonly [
   chapter: string,
   title: string,
@@ -164,7 +166,7 @@ export const SENTENCES: readonly VideoSentence[] = SPOKEN.flatMap(([chapter, tit
     chapterNumber: at + 1,
     title,
     number: index + 1,
-    seconds,
+    starts: { [NARRATOR]: seconds },
     text,
   })),
 );

@@ -211,6 +211,10 @@ pub struct BuildCdn {
 pub struct BuildCue {
     /// The id of the video.
     pub video: String,
+    /// The number of its chapter. The title card is 0. The first cue of a chapter is its heading.
+    pub chapter: u32,
+    /// The length of its speech in the predicted clock, which the times of the snapshot have.
+    pub seconds: f64,
     /// The cue.
     pub key: BuildCueKey,
 }
@@ -409,6 +413,15 @@ pub enum PlayerMessage {
         contract: u64,
         /// The sentence of the position, as in `AulaComment`.
         at: Sentence,
+    },
+    /// The player has this voice now. It sends this when a video opens, and when the person changes the voice or the
+    /// pauses.
+    AulaNarrator {
+        /// `CONTRACT`.
+        contract: u64,
+        /// The id of a pre-narrator. `null`: the host does not know the times of what the person hears, because the
+        /// browser makes the voice or the person changed the pauses.
+        narrator: Option<String>,
     },
 }
 

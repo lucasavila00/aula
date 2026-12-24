@@ -18,9 +18,11 @@ import type {
   CommitsProps,
   VersionProps,
   VideoProps,
+  VideoSentence,
   Watched,
 } from "../../aula-cloud-client/src/generated/contract.ts";
 import { MODE_SCRIPT } from "../../aula-cloud-client/src/appearance.ts";
+import { clockOf } from "../../aula-cloud-client/src/clock.ts";
 import { controlledNarrator } from "../controlled-narrator.ts";
 import { press } from "../controls.ts";
 import { fakeNarrator } from "../narrator-swap.ts";
@@ -75,11 +77,14 @@ const videoComments: VideoProps = {
       person: "ben@example.com",
       platform: "web",
       time: "2026-12-18T09:20:00.000Z",
-      place: { chapter: COMMENTED?.chapter ?? "", number: COMMENTED?.number ?? 0, seconds: COMMENTED?.seconds },
+      place: { chapter: COMMENTED?.chapter ?? "", number: COMMENTED?.number ?? 0, seconds: null },
       fixed: false,
     },
   ],
 };
+
+/** The time of that comment with the voice `voice`. */
+const timeWith = (voice: string): string => clockOf(COMMENTED?.starts[voice]);
 
 test.beforeAll(async () => {
   test.setTimeout(120_000);
@@ -569,7 +574,7 @@ test("a jump to a comment before the narration is there stays at its sentence wh
   );
   // The sentences of the second chapter of the video. The comment is on the last one.
   const chapter = "a-steady-pace";
-  const last = { chapter, number: 4, seconds: 60 };
+  const last = { chapter, number: 4 };
   const props: VideoProps = {
     ...videoTypical,
     sentences: Array.from({ length: last.number }, (_, index) => ({
@@ -577,7 +582,7 @@ test("a jump to a comment before the narration is there stays at its sentence wh
       chapterNumber: 2,
       title: "A steady pace",
       number: index + 1,
-      seconds: last.seconds,
+      starts: { "phonon/zoey": 60 },
       text: `Sentence ${String(index + 1)} of the chapter.`,
     })),
     comments: [
@@ -590,7 +595,7 @@ test("a jump to a comment before the narration is there stays at its sentence wh
         person: "ben@example.com",
         platform: "web",
         time: "2026-12-18T09:20:00.000Z",
-        place: last,
+        place: { ...last, seconds: null },
         fixed: false,
       },
     ],
@@ -616,7 +621,8 @@ test("a jump to a comment before the narration is there stays at its sentence wh
   const position = () => seek.inputValue().then(Number);
   // The title card and the three chapters, on the estimate.
   await expect(player.locator(".chapters li")).toHaveCount(4);
-  await page.getByRole("button", { name: /^Go to / }).click();
+  // The time is that of the voice that the player sent.
+  await page.getByRole("button", { name: "Go to 1:00" }).click();
   await expect.poll(position).toBeGreaterThan(0);
   const estimate = await position();
   narration.resolve(undefined);
@@ -702,6 +708,20 @@ test("no action on the page of a video loads the player again", async ({ page })
     .first()
     .click();
   await expect(root).toHaveAttribute("data-last", /"aula-go"/);
+  await same(1);
+  // The times are those of the voice that the player has. The host of the test prepared phonon/zoey.
+  const timed = comments.getByRole("button", { name: /^Go to / }).first();
+  expect(timeWith("aula/george")).not.toBe(timeWith("phonon/zoey"));
+  await expect(timed).toHaveText(timeWith("phonon/zoey"));
+  for (const [narrator, text] of [
+    ["aula/george", timeWith("aula/george")],
+    [null, "Ch. 2"],
+    ["phonon/maeve", "Ch. 2"],
+    ["phonon/zoey", timeWith("phonon/zoey")],
+  ] as const) {
+    await says({ contract: 2, type: "aula-narrator", narrator });
+    await expect(timed).toHaveText(text);
+  }
   await same(1);
   await comments.getByRole("button", { name: "Close", exact: true }).first().click();
   const closing = page.getByRole("dialog", { name: "Close this comment" });
@@ -886,6 +906,16 @@ test("the card: another window cannot ask for the player, and a player cannot sp
   await expect(card.locator("article iframe")).toHaveCount(1);
 });
 
+/** The sentence of the video in the card. */
+const LATE: VideoSentence = {
+  chapter: "one",
+  chapterNumber: 1,
+  title: "One",
+  number: 1,
+  starts: { "aula/george": 3 },
+  text: "It is late.",
+};
+
 test("the card: Cancel works while the chat does not answer, and a late answer does nothing to a new text", async ({
   page,
 }) => {
@@ -893,14 +923,14 @@ test("the card: Cancel works while the chat does not answer, and a late answer d
     () => "http://127.0.0.1/",
     () => true,
   );
-  const sentence = { chapter: "one", chapterNumber: 1, title: "One", number: 1, seconds: 3, text: "It is late." };
-  const { card } = await openChat(page, media.url, () => ({ ...watched(media.url), sentences: [sentence] }));
+  const { card } = await openChat(page, media.url, () => ({ ...watched(media.url), sentences: [LATE] }));
   const text = card.getByRole("textbox", { name: "Comment" });
   const comment = async () => {
     await card
       .frameLocator("article iframe")
       .locator("html")
       .evaluate(() => {
+        parent.postMessage({ contract: 2, type: "aula-narrator", narrator: "aula/george" }, "*");
         parent.postMessage({ contract: 2, type: "aula-comment", at: { chapter: 1, number: 1 } }, "*");
       });
     await expect(card.getByRole("button", { name: "0:03, show the sentence" })).toBeVisible();
@@ -931,8 +961,7 @@ test("the card: the text box is as high as the row, shows the sentence on a pres
     () => "http://127.0.0.1/",
     () => true,
   );
-  const sentence = { chapter: "one", chapterNumber: 1, title: "One", number: 1, seconds: 3, text: "It is late." };
-  const { card } = await openChat(page, media.url, () => ({ ...watched(media.url), sentences: [sentence] }));
+  const { card } = await openChat(page, media.url, () => ({ ...watched(media.url), sentences: [LATE] }));
   await expect(card.locator("article iframe")).toHaveCount(1);
   const height = () => card.getByRole("article").evaluate((article) => article.getBoundingClientRect().height);
   const closed = await height();
@@ -940,6 +969,7 @@ test("the card: the text box is as high as the row, shows the sentence on a pres
     .frameLocator("article iframe")
     .locator("html")
     .evaluate(() => {
+      parent.postMessage({ contract: 2, type: "aula-narrator", narrator: "aula/george" }, "*");
       parent.postMessage({ contract: 2, type: "aula-comment", at: { chapter: 1, number: 1 } }, "*");
     });
   const text = card.getByRole("textbox", { name: "Comment" });

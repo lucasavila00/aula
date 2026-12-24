@@ -1,7 +1,7 @@
 // The comments on the video of the happy path. Two are on version 2: the draft fixes the one of Ben, and it
 // changes the sentence of the one of Clara. The team then watches version 3 and writes the others.
 import type { Comment, Platform, VideoComment } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { SENTENCES } from "./sentences.ts";
+import { NARRATOR, SENTENCES } from "./sentences.ts";
 import { ANA, BEN, CLARA, DIEGO, VIDEO } from "./team.ts";
 
 /** The sentence `number` of the chapter `chapterNumber`. */
@@ -37,8 +37,8 @@ const commentOf = ([id, person, time, [chapterNumber, number], text, platform]: 
 
 /** The comment on the video, at its sentence. */
 const inVideo = (told: Told): VideoComment => {
-  const { chapter, number, seconds } = sentenceOf(...told[3]);
-  return { ...commentOf(told), place: { chapter, number, seconds }, fixed: false };
+  const { chapter, number, starts } = sentenceOf(...told[3]);
+  return { ...commentOf(told), place: { chapter, number, seconds: starts[NARRATOR] }, fixed: false };
 };
 
 const MONEY_ABOVE: Told = [
@@ -162,7 +162,7 @@ const MORE: readonly Told[] = [
     "230 appeals of how many investors? Without the total, I do not know if this is a large number.",
   ],
 ];
-const at = (told: Told): number => sentenceOf(...told[3]).seconds ?? 0;
+const at = (told: Told): number => sentenceOf(...told[3]).starts[NARRATOR] ?? 0;
 /** Twenty open comments. */
 export const manyComments: readonly VideoComment[] = [
   lostComment,

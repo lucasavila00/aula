@@ -392,6 +392,15 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
         result["narrators"],
         json!({ "one": { "narrator": GEORGE, "preNarrators": [GEORGE] } })
     );
+    // The times are of the real speech: near the prediction, and not the same.
+    let video = &result["snapshot"]["videos"][0];
+    let seconds = |of: &Value| of.as_f64().unwrap();
+    let predicted = seconds(&video["titleSeconds"]) + seconds(&video["chapters"][0]["seconds"]);
+    let starts = &result["starts"]["one"][GEORGE];
+    let [chapter, said, end] =
+        [&starts["chapters"][0], &starts["sentences"][0][0], &starts["end"]].map(seconds);
+    assert!(0.0 < chapter && chapter < said && said < end, "{starts}");
+    assert!((0.001..1.0).contains(&(end - predicted).abs()), "{starts}, not {predicted}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

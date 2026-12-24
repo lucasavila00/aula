@@ -44,7 +44,9 @@ export function NewThreadDialog({
         void start.submit({ address, branch, text, back: url }, { ...ONLY_THREADS, ...sent });
       }}
     >
-      {place != null && <p className="m-0 max-h-22 overflow-y-auto rounded-lg bg-page-canvas px-3 py-2 wrap-anywhere">{place}</p>}
+      {place != null && (
+        <p className="m-0 max-h-22 overflow-y-auto rounded-lg bg-page-canvas px-3 py-2 wrap-anywhere">{place}</p>
+      )}
     </ReasonDialog>
   );
 }

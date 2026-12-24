@@ -29,7 +29,7 @@ import {
   Tabs,
   Text,
 } from "@cloudflare/kumo";
-import { MODE_FRAME, type Sentence } from "aula-engine/contract";
+import { MODE_FRAME } from "aula-engine/contract";
 import { ArtifactsProvider, useArtifactsLoaders, useCommitDiff, useCompareCommits } from "@cloudflare/artifacts/react";
 import { usePage, usePoll } from "@inertiajs/react";
 import type { Link as LinkOf } from "aula-inertia";
@@ -67,7 +67,6 @@ import type {
   VideoProps,
   VideosProps,
 } from "./generated/contract.ts";
-import { clockOf } from "./clock.ts";
 import { actorOf, codeUrl, dayName, dayTime, hour, plural, shortTime, videoChangesLine } from "./page-texts.ts";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
@@ -98,7 +97,7 @@ import { FactsLine } from "./facts-line.tsx";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
-import { onCommentButton, PLAYER_FRAME, sendMode } from "./player-messages.ts";
+import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode } from "./player-messages.ts";
 import { PLAYLIST_STRINGS, PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { Threads } from "./threads.tsx";
@@ -539,20 +538,20 @@ function VideoFrame({
   title,
   src,
   full,
-  onComment,
+  heard,
 }: {
   capabilities: Capabilities<AppearanceCapability>;
   title: string;
   src: string;
   full?: boolean | null | undefined;
-  /** Called with the sentence of each press of the comment button of the player. */
-  onComment?: ((at: Sentence) => void) | null | undefined;
+  /** What the page does with the messages of the player. */
+  heard?: PlayerHeard | null | undefined;
 }) {
   const { subscribe, mode } = capabilities.appearance;
   return (
     <iframe
       {...{ [PLAYER_FRAME]: "" }}
-      ref={(frame) => (frame == null || onComment == null ? undefined : onCommentButton(frame, onComment))}
+      ref={(frame) => (frame == null || heard == null ? undefined : onPlayer(frame, heard))}
       name={MODE_FRAME + useSyncExternalStore(subscribe, mode)}
       title={title}
       src={src}
@@ -1989,8 +1988,11 @@ export function Video({
   const [at, setAt] = useState(0);
   /** The text box of a new comment or of a new thread. */
   const field = useField();
-  const way = useWayBack(sentences);
+  const way = useWayBack();
   const state = bar.draft?.state;
+  /** The voice that the player has now. Null: the page does not know its times, or the player did not start. */
+  const [narrator, setNarrator] = useState<string | null | undefined>(null);
+  const sentence = sentences[at];
   return (
     <div className={`min-h-dvh bg-page-canvas ${PAGE}`}>
       <div className="flex h-[calc(100dvh-4rem)] flex-col">
@@ -2011,14 +2013,17 @@ export function Video({
             title={title}
             src={frame}
             full
-            onComment={({ chapter, number }) => {
-              // The frame can send a false sentence.
-              const index = sentences.findIndex((one) => one.chapterNumber === chapter && one.number === number);
-              if (index < 0) return;
-              setAt(index);
-              setWriting(true);
-              // The dialog can be open: the person then writes on the new sentence.
-              field.current?.focus();
+            heard={{
+              onComment: ({ chapter, number }) => {
+                // The frame can send a false sentence.
+                const index = sentences.findIndex((one) => one.chapterNumber === chapter && one.number === number);
+                if (index < 0) return;
+                setAt(index);
+                setWriting(true);
+                // The dialog can be open: the person then writes on the new sentence.
+                field.current?.focus();
+              },
+              onNarrator: setNarrator,
             }}
           />
         </main>
@@ -2037,7 +2042,9 @@ export function Video({
         <VideoComments
           capabilities={capabilities}
           address={address}
+          sentences={sentences}
           comments={comments}
+          narrator={narrator}
           way={way}
           wayBack={draft == null ? way.button : null}
         />
@@ -2046,6 +2053,7 @@ export function Video({
         <NewCommentDialog
           capabilities={capabilities}
           video={video}
+          narrator={narrator}
           at={at}
           onAt={setAt}
           field={field}
@@ -2057,7 +2065,7 @@ export function Video({
           capabilities={capabilities}
           address={address}
           branch={draft}
-          place={`Video "${title}", ${clockOf(sentences[at]?.seconds)}: "${sentences[at]?.text ?? ""}"`}
+          place={`Video "${title}", chapter "${sentence?.title ?? ""}": "${sentence?.text ?? ""}"`}
           field={field}
           open={writing}
           onOpenChange={setWriting}

@@ -177,6 +177,22 @@ impl Install {
         .await
         .unwrap();
         let count = chapters.as_array().unwrap().len();
+        // The voice dora says each thing in half of the time of nova. The title card of nova is 2.5 s.
+        let starts = |speed: f64| {
+            let lengths = chapters.as_array().unwrap().iter().map(|one| one["seconds"].as_f64());
+            let ends = lengths.scan(2.5, |end, length| {
+                *end += length.unwrap();
+                Some(*end)
+            });
+            let mut chapters: Vec<_> = std::iter::once(2.5).chain(ends).collect();
+            let end = chapters.pop().unwrap();
+            json!({
+                "chapters": chapters.iter().map(|start| start * speed).collect::<Vec<_>>(),
+                "sentences": chapters.iter().map(|start| [(start + 0.5) * speed]).collect::<Vec<_>>(),
+                "end": end * speed,
+            })
+        };
+        let starts = json!({ "bonds": { "nova": starts(1.0), "dora": starts(0.5) } });
         let video = json!({
             "id": "bonds", "title": "Bonds", "description": null, "chapters": count,
             "page": "bonds/", "thumbnail": "bonds-0123456789abcdef.png",
@@ -188,6 +204,7 @@ impl Install {
             "snapshot": { "aula": "1.9.0", "videos": [
                 { "id": "bonds", "title": "Bonds", "head": "h", "titleSeconds": 2.5, "chapters": chapters },
             ] },
+            "starts": starts,
             "warnings": [],
             "steps": [{ "step": "aula check", "ms": 12.5 }],
         });
@@ -390,7 +407,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!((&props["base"], &props["author"]), (&base, &json!("Ana")));
     assert_eq!(props["commits"], json!([{ "commit": second, "subject": "second" }]));
     assert_eq!(props["videos"][0]["main"], "http://app.test/r/finance/bonds/");
-    // The title card is in the times, as in the player.
+    // The title card is in the times.
     assert_eq!(props["current"]["videos"][0]["seconds"], 11.5);
     assert_eq!(props["current"]["videos"][0]["chapters"][0]["start"], 2.5);
     assert_eq!(props["current"]["videos"][0]["chapters"][1]["start"], 7.0);
@@ -633,7 +650,7 @@ async fn a_draft_fixes_a_comment_and_removes_the_sentence_of_another() {
     let (_, page) = install.page(VIDEO).await;
     assert_eq!((&page["commit"], &page["video"]), (&json!(main), &json!("bonds")));
     let sentence = json!({ "chapter": "two", "chapterNumber": 2, "title": "TWO", "number": 1,
-        "seconds": 7.5, "text": WRONG });
+        "starts": { "dora": 3.75, "nova": 7.5 }, "text": WRONG });
     assert_eq!(
         (page["sentences"].as_array().unwrap().len(), &page["sentences"][1]),
         (3, &sentence)
@@ -967,7 +984,8 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
         (&page["component"], &page["props"]["errors"]["text"]),
         (&json!("Video"), &json!("a message needs a text"))
     );
-    let from_video_done = from_video("Video \"Bonds\", 0:03: \"Hello.\"\nSay who speaks.").await;
+    let from_video_done =
+        from_video("Video \"Bonds\", chapter \"One\": \"Hello.\"\nSay who speaks.").await;
     assert_eq!(from_video_done, (SEE, json!(video)));
     let third = threads().await[2]["id"].clone();
     assert_eq!(install.page(&video).await.1["threads"], threads().await);
@@ -1062,7 +1080,7 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     // The agent starts a thread: the page says who wrote it, and it stops the publish.
     assert_eq!(start(" ").await, "start_thread refused: a message needs a text");
     // The text is that of a comment from a card of a chat.
-    let text = "Video \"Bonds\", 0:03: \"Hello.\"\nToo slow.";
+    let text = "Video \"Bonds\", chapter \"One\": \"Hello.\"\nToo slow.";
     let said = start(text).await;
     let shown = threads().await;
     let id = |thread: &Value| thread["id"].as_str().unwrap().to_owned();
@@ -1125,8 +1143,8 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     assert_eq!(publish().await, (StatusCode::SEE_OTHER, json!(PAGE)));
 }
 
-/// The agent of Ana writes a comment on a published video for her, by the words of the sentence or by its time,
-/// and archives it. It cannot archive a comment of a person.
+/// The agent of Ana writes a comment on a published video for her, by the words of the sentence or by its time
+/// with the voice that she hears, and archives it. It cannot archive a comment of a person.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_agent_writes_a_comment_and_archives_only_its_own() {
     const VIDEO: &str = "/r/finance/bonds/";
@@ -1184,6 +1202,12 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
         ),
         (json!({ "seconds": 1 }), at.clone()),
         (json!({ "seconds": 12 }), at),
+        (
+            json!({ "seconds": 3, "narrator": "lena" }),
+            no(
+                "this build has no times for lena, only for dora, nova: give words of the sentence, and no narrator",
+            ),
+        ),
     ] {
         assert_eq!(write(more).await, why);
     }
@@ -1193,7 +1217,12 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
     let said = write(json!({ "seconds": 7 })).await;
     let by_time = comments().await[0].clone();
     let mistake = by_time["id"].as_str().unwrap().to_owned();
-    assert_eq!(said, format!("Wrote the comment {mistake} on the sentence at 7.5 s: {AGAIN:?}"));
+    assert_eq!(
+        said,
+        format!(
+            "Wrote the comment {mistake}. With the voice nova, the sentence is at 7.5 s: {AGAIN:?}"
+        )
+    );
     assert_eq!(
         (&by_time["person"], &by_time["platform"], &by_time["text"], &by_time["sentence"]),
         (&json!(ANA), &json!("mcp"), &json!("Too fast."), &json!(AGAIN))
@@ -1255,6 +1284,28 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
     );
     let href = props["activity"]["items"][0]["href"].as_str().unwrap();
     assert!(href.ends_with(VIDEO), "{href}");
+
+    // The same time is another sentence with another voice, and the same sentence has another time.
+    for (narrator, words, at) in [("nova", PAYS, "3.0"), ("dora", AGAIN, "3.8")] {
+        let said = write(json!({ "seconds": 3, "narrator": narrator })).await;
+        assert!(
+            said.ends_with(&format!(
+                "With the voice {narrator}, the sentence is at {at} s: {words:?}"
+            )),
+            "{said}"
+        );
+        let id = said.split(['.', ' ']).nth(3).unwrap();
+        assert!(call("ana", "archive", json!({ "id": id })).await.starts_with("Archived"));
+    }
+    let times = async |narrator: Value| {
+        let input = json!({ "address": "finance", "narrator": narrator });
+        let open = install.tool("comments", input).await;
+        let open = open["structuredContent"]["comments"]["items"].as_array().unwrap().clone();
+        open.iter().map(|one| one["place"]["seconds"].clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(times(json!(null)).await, [3.0, 7.5]);
+    assert_eq!(times(json!("dora")).await, [1.5, 3.75]);
+    assert_eq!(times(json!("lena")).await, [json!(null), json!(null)]);
 }
 
 /// Only an open draft counts, the same on the home page and on each tab of the project.

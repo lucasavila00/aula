@@ -9,13 +9,14 @@ import type { MouseEvent } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { VideoProps } from "./generated/contract.ts";
-import { clockOf } from "./clock.ts";
+import { placeOf } from "./clock.ts";
 import { goTo } from "./player-messages.ts";
 import { type Field, ONLY_COMMENTS, ReasonDialog } from "./reason-dialog.tsx";
 
 export function NewCommentDialog({
   capabilities,
   video: { address, commit, video, sentences },
+  narrator,
   at,
   onAt,
   field,
@@ -24,6 +25,8 @@ export function NewCommentDialog({
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly video: Pick<VideoProps, "address" | "commit" | "video" | "sentences">;
+  /** The voice of the time. Null: the page does not know the time, and shows the chapter. */
+  readonly narrator: string | null | undefined;
   /** The index of the selected sentence in `sentences`. */
   readonly at: number;
   readonly onAt: (at: number) => void;
@@ -68,7 +71,7 @@ export function NewCommentDialog({
               onClick={move(at - 1)}
               icon={<Icon name="caret-left" />}
             />
-            <span className="tabular-nums">{clockOf(sentence.seconds)}</span>
+            <span className="tabular-nums">{placeOf(sentence, narrator)}</span>
             <Button
               shape="square"
               variant="secondary"

@@ -1,6 +1,9 @@
 import { expect, test } from "vitest";
 
 import { webAppOf } from "../src/frame-host.ts";
+import { viewer } from "../src/settings.ts";
+import { preparedVoice, reduce } from "../src/ui/state.ts";
+import { started } from "./fixtures/catalog.ts";
 
 test("the first mode of the frame is the one before the player draws, with no message of the web app", () => {
   const root = document.documentElement;
@@ -38,4 +41,22 @@ test("the messages before the origin is known count, and a message of another or
   from("https://app.test", go);
   from("https://app.test", { ...dark, mode: "light" });
   expect(heard).toEqual(["dark", at, "light"]);
+});
+
+test("the player has a voice for the page only when the host prepared it, with the pauses of the video", () => {
+  const { state } = reduce(started("en"), {
+    type: "offer narrators",
+    voices: ["aula/george", "phonon/zoey", "phonon/maeve"],
+    prepared: ["aula/george", "phonon/zoey"],
+    initial: "aula/george",
+    narrator: { _tag: "video" },
+  });
+  const having = (settings: Partial<typeof state.settings>) => ({
+    ...state,
+    settings: { ...state.settings, ...settings },
+  });
+  expect(preparedVoice(state)).toBe("aula/george");
+  expect(preparedVoice(having({ narrator: viewer("phonon/zoey") }))).toBe("phonon/zoey");
+  expect(preparedVoice(having({ narrator: viewer("phonon/maeve") }))).toBe(null);
+  expect(preparedVoice(having({ pauses: viewer({ paragraphPauseSeconds: 3, sentencePauseSeconds: 1 }) }))).toBe(null);
 });

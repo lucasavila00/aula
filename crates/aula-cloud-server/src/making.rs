@@ -14,8 +14,9 @@ use tokio::task::spawn_blocking;
 use crate::builds::Order;
 use crate::files::Files;
 use crate::server::Server;
+use crate::starts::starts;
 use crate::steps::Steps;
-use crate::stored::End;
+use crate::stored::{End, Said};
 use crate::{cdn, players, sites, speech};
 
 /// Makes the build of `order`. Everything that its players ask for is in the store when it passes.
@@ -63,12 +64,14 @@ pub async fn make(
     if !missing.is_empty() {
         narrate(server, &site, missing).await?;
     }
-    Ok(End::Passed {
-        site: id,
-        videos: site.metadata.videos.iter().map(|video| video.id.clone()).collect(),
-        narrators,
-        snapshot: site.metadata.snapshot,
-    })
+    let (files, metadata) = (server.files.clone(), site.metadata);
+    let said = spawn_blocking(move || -> io::Result<_> {
+        let starts = starts(&files, &metadata)?;
+        let videos = metadata.videos.into_iter().map(|video| video.id).collect();
+        Ok((videos, Said { narrators, snapshot: metadata.snapshot, starts }))
+    });
+    let (videos, said) = said.await.map_err(stopped)??;
+    Ok(End::Passed { site: id, videos, said })
 }
 
 /// The key of the audio of a cue.

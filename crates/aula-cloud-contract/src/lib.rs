@@ -26,6 +26,8 @@
 
 #![expect(missing_docs, reason = "the comment of a type says what its fields are")]
 
+use std::collections::BTreeMap;
+
 use aula_contract::LiteStart;
 use aula_inertia::{Action, ActionHandler, App, Inertia, PageHandler, Props};
 use schemars::JsonSchema;
@@ -658,7 +660,7 @@ data! {
     /// One paragraph of narration in a change.
     pub struct ParagraphChange {
         pub state: ChangeState,
-        /// Its start in the video.
+        /// Its start in the video, with the first narrator of the video, as each time of a change.
         pub seconds: Option<f64>,
         pub text: Vec<ChangeSpan>,
         /// The link that plays the video of this version from this paragraph. A removed paragraph has none.
@@ -807,22 +809,21 @@ data! {
         pub file: Option<String>,
     }
     /// A video of one passed build, as the Videos tab of a draft or a version shows it: its title, the
-    /// link that plays it, the URL of its thumbnail, its length in seconds with its title card (null
-    /// when the length of a part is not known), and its chapters.
+    /// link that plays it, the URL of its thumbnail, its length in seconds with its title card and its
+    /// first narrator, and its chapters.
     pub struct TabVideo {
         pub id: String,
         pub title: String,
         pub link: String,
         pub still: String,
-        pub seconds: Option<f64>,
+        pub seconds: f64,
         pub chapters: Vec<TabChapter>,
     }
-    /// A chapter of a `TabVideo`: its heading, its start in seconds (null when the length of a part
-    /// before it is not known) and the link that plays the video from that start.
+    /// A chapter of a `TabVideo`: its heading, its start in seconds with the first narrator, and the link that plays the video from that start.
     pub struct TabChapter {
         pub id: String,
         pub heading: String,
-        pub start: Option<f64>,
+        pub start: f64,
         pub link: String,
     }
     /// The videos of one passed build: its commit, its number, the time that it ended (ISO 8601), and its
@@ -870,7 +871,8 @@ data! {
         pub chapter: String,
         /// The number of the sentence in the chapter. The first is 1.
         pub number: usize,
-        /// Its time in the video. `null`: the time is not known.
+        /// Its time in the video with the voice `narrator` of the call, or with the first narrator of the video.
+        /// `null`: the build has no times for this voice.
         pub seconds: Option<f64>,
     }
     /// An open comment on the page of a video.
@@ -890,8 +892,8 @@ data! {
         pub title: String,
         /// Its number in the chapter. The first is 1.
         pub number: usize,
-        /// Its time in the video. Null: the time is not known.
-        pub seconds: Option<f64>,
+        /// Its time in the video with each voice that the build prepared, by the id of the voice.
+        pub starts: BTreeMap<String, f64>,
         pub text: String,
     }
     /// The `structuredContent` of the tool `comments`.

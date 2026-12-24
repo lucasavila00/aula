@@ -9,8 +9,15 @@ import { type MouseEvent, type ReactNode, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { FactsLine } from "./facts-line.tsx";
-import type { BranchProps, Comment, CommentPlace, VideoComment, VideoProps } from "./generated/contract.ts";
-import { clockOf } from "./clock.ts";
+import type {
+  BranchProps,
+  Comment,
+  CommentPlace,
+  VideoComment,
+  VideoProps,
+  VideoSentence,
+} from "./generated/contract.ts";
+import { placeOf } from "./clock.ts";
 import { actorOf, day, plural, shortTime } from "./page-texts.ts";
 import { goTo, playerFrame } from "./player-messages.ts";
 import { AskAgent } from "./prompt-dialog.tsx";
@@ -226,13 +233,12 @@ function bySentence(comments: readonly VideoComment[]): readonly Sentence[] {
 /** The way from a comment to its sentence in the video, and back. When the top of the video is not in the window,
  * `go` moves the page there too. `button` then goes back to the same place in the list: it is in the first line
  * below the video. */
-export function useWayBack(sentences: VideoProps["sentences"]) {
+export function useWayBack() {
   /** Where the page was before it moved to the video, and the button of the sentence. */
   const [left, setLeft] = useState<{ readonly top: number; readonly button: HTMLElement } | null | undefined>(null);
-  const go = ({ currentTarget: button }: MouseEvent<HTMLElement>, { chapter, number }: CommentPlace): void => {
+  const go = ({ currentTarget: button }: MouseEvent<HTMLElement>, { chapterNumber, number }: VideoSentence): void => {
     const document = button.ownerDocument;
-    const at = sentences.find((one) => one.chapter === chapter && one.number === number);
-    if (at != null) goTo(document, { chapter: at.chapterNumber, number });
+    goTo(document, { chapter: chapterNumber, number });
     const [frame, window] = [playerFrame(document), document.defaultView];
     if (frame == null || window == null || frame.getBoundingClientRect().top >= 0) return;
     setLeft({ top: window.scrollY, button });
@@ -261,16 +267,22 @@ export function useWayBack(sentences: VideoProps["sentences"]) {
 export function VideoComments({
   capabilities,
   address,
+  sentences,
   comments,
+  narrator,
   way: { go, forget },
   wayBack,
-}: Pick<VideoProps, "address" | "comments"> & {
+}: Pick<VideoProps, "address" | "sentences" | "comments"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  /** The voice of the times. Null: the page does not know them, and shows the chapter. */
+  readonly narrator: string | null | undefined;
   readonly way: Pick<ReturnType<typeof useWayBack>, "go" | "forget">;
   /** The button of `useWayBack`, when the comments are the first thing below the video. */
   readonly wayBack: ReactNode | null | undefined;
 }) {
   const { close, dialog } = useClosing(capabilities, address);
+  const sentenceAt = ({ chapter, number }: CommentPlace): VideoSentence | null | undefined =>
+    sentences.find((one) => one.chapter === chapter && one.number === number);
   return (
     <section aria-label="Comments" className="px-4 pt-3 pb-16 medium:px-aula-6 wide:px-aula-3">
       <div className="flex max-w-[880px] flex-col gap-4">
@@ -287,41 +299,43 @@ export function VideoComments({
           />
         ) : (
           <ul className={LIST}>
-            {bySentence(comments).map(({ id, place, comments: [one, ...more] }) => (
-              <li key={id} className="flex flex-col gap-3 border-b border-kumo-hairline px-4 py-3 last:border-b-0">
-                {place == null ? (
-                  <p className="m-0 pl-11 text-kumo-subtle wrap-anywhere upto640:pl-0">{oldSentence(one)}</p>
-                ) : (
-                  <button
-                    type="button"
-                    aria-label={`Go to ${clockOf(place.seconds)}`}
-                    className="group flex cursor-pointer items-baseline border-0 bg-transparent p-0 text-left"
-                    onClick={(event) => go(event, place)}
-                  >
-                    <span className="w-11 flex-none text-accent tabular-nums group-hover:underline">
-                      {clockOf(place.seconds)}
-                    </span>
-                    <span className="line-clamp-1 min-w-0 text-kumo-subtle wrap-anywhere upto640:line-clamp-2">
-                      “{one.sentence}”
-                    </span>
-                  </button>
-                )}
-                <ul className="m-0 flex list-none flex-col gap-3 p-0 pl-11 upto640:pl-0">
-                  {[one, ...more].map((comment) => (
-                    <li key={comment.id} className="flex">
-                      <ListedComment
-                        comment={comment}
-                        mark={<Mark comment={comment} />}
-                        onClose={() => {
-                          forget();
-                          close(comment);
-                        }}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
+            {bySentence(comments).map(({ id, place, comments: [one, ...more] }) => {
+              const at = place == null ? null : sentenceAt(place);
+              const time = at == null ? "" : placeOf(at, narrator);
+              return (
+                <li key={id} className="flex flex-col gap-3 border-b border-kumo-hairline px-4 py-3 last:border-b-0">
+                  {at == null ? (
+                    <p className="m-0 pl-11 text-kumo-subtle wrap-anywhere upto640:pl-0">{oldSentence(one)}</p>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label={`Go to ${time}`}
+                      className="group flex cursor-pointer items-baseline border-0 bg-transparent p-0 text-left"
+                      onClick={(event) => go(event, at)}
+                    >
+                      <span className="w-11 flex-none text-accent tabular-nums group-hover:underline">{time}</span>
+                      <span className="line-clamp-1 min-w-0 text-kumo-subtle wrap-anywhere upto640:line-clamp-2">
+                        “{one.sentence}”
+                      </span>
+                    </button>
+                  )}
+                  <ul className="m-0 flex list-none flex-col gap-3 p-0 pl-11 upto640:pl-0">
+                    {[one, ...more].map((comment) => (
+                      <li key={comment.id} className="flex">
+                        <ListedComment
+                          comment={comment}
+                          mark={<Mark comment={comment} />}
+                          onClose={() => {
+                            forget();
+                            close(comment);
+                          }}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

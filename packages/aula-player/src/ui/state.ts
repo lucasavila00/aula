@@ -566,6 +566,14 @@ export const voiceChoice = (state: UiState): VoiceChoice => ({
   ...(state.prepared == null ? {} : { preNarrators: state.prepared }),
 });
 
+/** The voice of the viewer in `state`, when the host knows its times (ADR 57): a voice that the host prepared, with
+ * the pauses of the video. Null for each other one. */
+export function preparedVoice(state: UiState): string | null | undefined {
+  const { narrator, pauses } = state.settings;
+  const voice = effectiveVoice(state.videoValues.narrator, choiceOf(narrator, state.hostNarrator));
+  return pauses._tag === "video" && state.prepared?.includes(voice) === true ? voice : null;
+}
+
 /** The player's pauses and mix in `state`, as the build takes them (#1115): the video's pauses
  * are null, so the build uses the pauses of the theme of each video. */
 export const tuning = (state: UiState): Tuning => {
