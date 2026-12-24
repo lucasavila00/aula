@@ -7,7 +7,6 @@ use std::{fs, io};
 
 use aula_cloud_build::{Commit, Failure, Site, State, build, mix};
 use aula_contract::{BuildBuilt, Finding, MIX_FOLDER, MissingSpeech, SPEECH_FOLDER};
-use futures_util::future::try_join_all;
 use sha2::{Digest as _, Sha256};
 use tokio::task::spawn_blocking;
 
@@ -17,7 +16,7 @@ use crate::server::Server;
 use crate::starts::starts;
 use crate::steps::Steps;
 use crate::stored::{End, Said};
-use crate::{cdn, players, sites, speech};
+use crate::{players, sites, speech};
 
 /// Makes the build of `order`. Everything that its players ask for is in the store when it passes.
 /// `warnings` gets the warnings of its check.
@@ -37,12 +36,6 @@ pub async fn make(
     let site = report.result?;
     speech::check(&site.metadata, &server.settings.language).map_err(failed)?;
     let speech = site.speech()?;
-
-    steps.next("hosted files");
-    let files = site.metadata.cdn.iter();
-    try_join_all(files.map(|file| cdn::mirror(server, &file.key, &file.sha256)))
-        .await
-        .map_err(|failure| within("hosted files", failure))?;
 
     steps.next("store");
     players::store(server, &site.metadata.aula)

@@ -1,5 +1,5 @@
-// The host data and the lite start data of the contract (src/host-data.ts): the player reads the cues
-// and the CDN files from `aula-host.json`, data of another type is refused with one
+// The host data and the lite start data of the contract (src/host-data.ts): the player reads the voices of
+// each video from `aula-host.json`, data of another type is refused with one
 // line, and the lite player reads the `aula-lite` element, with no `<meta>` and no `<base>`.
 
 import { expect, test } from "vitest";
@@ -10,7 +10,6 @@ const ROOT = new URL("https://media.example/s/abc/");
 
 const HOST = {
   app: "https://videos.example",
-  cdn: "/aula-cdn/",
   prebuilt: {
     videos: {
       "two-columns": { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey"], times: { "phonon/zoey": "a1" } },
@@ -31,18 +30,17 @@ function serving(body: string) {
   };
 }
 
-test("the host data gives the CDN files and the cues, each URL absolute from aula-host.json", async () => {
+test("the host data gives the app and the folder of the final sounds, each URL absolute from aula-host.json", async () => {
   const host = serving(JSON.stringify(HOST));
   expect(await pageHost(host.download, "aula-host.json", ROOT)).toEqual({
     app: "https://videos.example",
-    cdn: "https://media.example/aula-cdn/",
     prebuilt: { ...HOST.prebuilt, mixFolder: "https://media.example/s/abc/aula-mix/" },
   });
   expect(host.asked).toEqual(["https://media.example/s/abc/aula-host.json"]);
 });
 
 test("data that is not of the type is refused with one line", async () => {
-  const bad = pageHost(serving(JSON.stringify({ cdn: "/aula-cdn/" })).download, "aula-host.json", ROOT);
+  const bad = pageHost(serving(JSON.stringify({ app: "https://videos.example" })).download, "aula-host.json", ROOT);
   await expect(bad).rejects.toThrow(/^the host data \(aula-host\.json\) is not of the contract: [^\n]+$/);
   await expect(pageHost(serving("not json").download, "aula-host.json", ROOT)).rejects.toThrow(
     /^the host data \(aula-host\.json\) is not of the contract: /,

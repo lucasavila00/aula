@@ -13,7 +13,7 @@ use axum::response::{Html, IntoResponse as _, Response};
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 
-use crate::answer::{Failure, ISOLATION};
+use crate::answer::{Failure, SAME_ORIGIN};
 use crate::files::inside;
 use crate::server::Server;
 
@@ -81,7 +81,7 @@ pub async fn file(
     let kept = HeaderValue::from_static(aula_cdn::cache_control(&path, false));
     headers.insert(header::CACHE_CONTROL, kept);
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type(&file)));
-    headers.extend(ISOLATION);
+    headers.extend([SAME_ORIGIN]);
     Ok(answer)
 }
 

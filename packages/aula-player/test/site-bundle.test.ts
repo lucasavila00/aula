@@ -132,7 +132,6 @@ function site(list: SiteList | string, host: Promise<PageHost | null | undefined
     LIST_URL,
     AULA,
     ROOT,
-    host,
     async () => (await host)?.prebuilt,
     only,
   );
@@ -218,26 +217,6 @@ test("a hosted file's URL is found by its SHA-256 in the list, absolute from the
   expect(asked).toEqual([LIST_URL]);
 });
 
-test("with host data, a hosted file's URL is the cdn of the host data and its key", async () => {
-  const host: PageHost = {
-    app: "https://videos.example",
-    cdn: "https://media.example/aula-cdn/",
-    prebuilt: {
-      videos: {
-        "two-columns": { narrator: "phonon/zoey", prebuiltVoices: ["phonon/zoey"], times: { "phonon/zoey": "a1" } },
-      },
-      mixFolder: "https://media.example/s/x/aula-mix/",
-    },
-  };
-  const { files } = site(SITE, Promise.resolve(host));
-  expect(await files.hostedUrl({ name: "voice.bin", sha256: "aaa" })).toBe(
-    "https://media.example/aula-cdn/aula-voice/aaa/voice.bin",
-  );
-  expect(await files.hostedUrl({ name: "stem.wav", sha256: "bbb" })).toBe(
-    "https://media.example/aula-cdn/aula-ost/bbb/stem.wav",
-  );
-});
-
 test("closing the files closes their downloads", async () => {
   const { files } = site(SITE, Promise.resolve(null));
   expect(await files.listing()).toEqual(LISTING);
@@ -252,7 +231,6 @@ test("a list that is not JSON, or not the shape of a site list, did not load", a
       LIST_URL,
       AULA,
       ROOT,
-      Promise.resolve(null),
       () => Promise.resolve(null),
       null,
     );
@@ -285,7 +263,6 @@ test("a malformed list did not load, naming the parser's failure path", async ()
       LIST_URL,
       AULA,
       ROOT,
-      Promise.resolve(null),
       () => Promise.resolve(null),
       null,
     );

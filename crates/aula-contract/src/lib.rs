@@ -306,8 +306,6 @@ pub struct BuildBuilt {
     pub site: BuildSite,
     /// Each video, in the order of the site. A host refuses a build with no video.
     pub videos: Vec<BuildVideo>,
-    /// Each file of the CDN that a player of the site can load.
-    pub cdn: Vec<BuildCdn>,
     /// The narration language of the repository.
     pub language: SpeechLanguage,
     /// The cache number of each prebuilt voice, by its id.
@@ -439,18 +437,6 @@ pub struct BuildVideo {
     pub narrator: String,
     /// The ids of its prebuilt voices: the host makes their speech.
     pub prebuilt_voices: Vec<String>,
-}
-
-/// A file of aula's CDN that a player of a site can load.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
-pub struct BuildCdn {
-    /// Its key, without `aula-cdn/`.
-    pub key: String,
-    /// The SHA-256 of its bytes, in lowercase hexadecimal. Check a download with it: the key has only its first 8
-    /// characters.
-    pub sha256: String,
-    /// Its size in bytes.
-    pub bytes: u64,
 }
 
 /// A narration cue of a video: a title, a heading or a paragraph.
@@ -706,8 +692,6 @@ pub struct HostData {
     /// The origin of the page that shows the player in a frame. The player sends its messages
     /// (`PlayerMessage`) only to it.
     pub app: String,
-    /// The base URL of the files of the CDN: the key of a file comes after it. It ends with `/`.
-    pub cdn: String,
     /// The audio of the videos.
     pub prebuilt: PrebuiltSite,
 }

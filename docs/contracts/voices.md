@@ -39,7 +39,7 @@ Two fields of the row of a voice in the catalogue give the answer.
 | `aula build --prebuilt` | The voice is live, and it is a prebuilt voice of the video. |
 | The page of a site of `aula build` | The voice is live. |
 | The page of a site made with `--copy-cdn` | The voice is live, and it is the default voice of the language or `bundle.voices` of `aula.json` names it (`"all"` names each one). |
-| The page of a site made with `--prebuilt`, or served by aula-cloud | The voice is a prebuilt voice of the video. The browser speaks nothing. |
+| The page of a site made with `--prebuilt`, or served by aula-cloud | The voice is a prebuilt voice of the video. The browser speaks nothing: the page loads no code and no model of a voice. |
 | An install of aula-cloud | It is a cloud voice, and it speaks the language of the install. |
 | `aula export --host-url` | The voice is in the catalogue: the host gives the audio. |
 

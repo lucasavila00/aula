@@ -253,7 +253,7 @@ From aula v1, the type of a JSON file gets only new fields that can be absent ([
 | --- | --- | --- |
 | `builds/<build id>.json` | The end of a build, with the snapshot of a build that passed. The diffs read the snapshot. | [`BuildResult`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
 | `stills/<project>/<thumbnail>` | The thumbnail of a video. Builds of one project that make the same picture share the file. | PNG |
-| `sites/<site id>.tar` | The user content of a site: each file of `dist/` but `aula-npm/` and `aula-cdn/`. | tar |
+| `sites/<site id>.tar` | The user content of a site: each file of `dist/` but `aula-npm/`. | tar |
 | `sites/<site id>.json` | The index of that tar. | [`Site`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
 | `npm/<aula version>/<path>` | One file of the player of an aula version, from npm. | The bytes |
 | `npm/<aula version>.json` | The record of that player, written after all its files. If it exists, the complete player is there. | A JSON object with one field, `lite`: the `<path>` of the page of the lite player |
@@ -261,7 +261,7 @@ From aula v1, the type of a JSON file gets only new fields that can be absent ([
 | `aula-speech/<hash>` | The speech of one sentence by one voice. | [The stored speech](build-play.md#the-narration-step) |
 | `aula-speech/<hash>` | The times of one video by one voice. The hash is that of its bytes. The result of the build names it (`narrators`). | [`VideoTimes`](build-play.md#the-times-of-a-video) |
 
-- The files of a site are 500 MB or less, without `aula-npm/` and `aula-cdn/`. The package of a player is 200 MB or less with no compression. A build over a limit fails.
+- The files of a site are 500 MB or less, without `aula-npm/`. The package of a player is 200 MB or less with no compression. A build over a limit fails.
 - Each build that makes a site gives it a new id. A publish of the same tree has the site of its draft.
 - Both players read the narrators of the result through `aula-host.json`.
 

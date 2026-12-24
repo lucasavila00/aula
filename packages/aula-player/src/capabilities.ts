@@ -48,7 +48,7 @@ export interface FilesLike {
    * with its one line. */
   prebuilt(): Promise<PrebuiltSite | null | undefined>;
   /** The absolute URL of the hosted file `file`, found by its SHA-256 in the hosted files of the
-   * paths (at the `cdn` of the host data when the page has it). A file that the site does not
+   * paths. A file that the site does not
    * list rejects with an error that names it. */
   hostedUrl(file: Pick<PinnedFile, "name" | "sha256">): Promise<string>;
   /** The engine's catalog (`SiteList.catalog` of aula-engine): the voices and the narration
@@ -136,8 +136,8 @@ export type PageAssetsCapability = Capability<
 
 /** The two pages of the player, from one code (packages/aula-player/README.md): the player full
  * is the page of a site (`index.html`, every feature); the player lite is the page of the card of
- * aula-cloud (`lite-<hash>.html`): only the prebuilt voices of the video, no voice model, no isolation
- * and no service worker. */
+ * aula-cloud (`lite-<hash>.html`): only the prebuilt voices of the video, no list and no
+ * article. */
 export type PlayerPage = "full" | "lite";
 
 /** The I/O of the page that no other capability has. */
@@ -203,14 +203,13 @@ export type PageCapabilities = Capabilities<PageIo>;
 export interface Site {
   /** The language of the repository (#1459): the text of the whole app is resolved from it. */
   language: NarrationLanguage;
-  /** The voices of the site that speak its language (`PageData.voices`): the dialog of the voices
-   * lists only these, and a kept narrator is one of them. */
-  voices: readonly string[];
-  narration: { mode: "dynamic" } | { mode: "prebuilt"; prebuilt: PrebuiltSite };
-  /** The weight file of aula-voice in the language of the repository (`PageData.weights`): the app
-   * reads
-   * it when it opens a video. */
-  weights: PinnedFile;
+  /** Who makes the sound. `dynamic`: the browser speaks (`PageData.live`). `weights` is the weight file of
+   * aula-voice in the language of the repository, which the app reads when it opens a video; `voices` are the
+   * voices of the site that speak its language: the dialog of the voices lists only these, and a kept narrator
+   * is one of them. `prebuilt`: the page only plays files. */
+  narration:
+    | { mode: "dynamic"; weights: PinnedFile; voices: readonly string[] }
+    | { mode: "prebuilt"; prebuilt: PrebuiltSite };
   /** The page will not be cross-origin isolated and will not load again to become so (#1315,
    * src/isolation/register.ts): the app shows the error screen and plays no video. */
   isolationFailed: boolean;

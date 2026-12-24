@@ -1,6 +1,6 @@
 // The data of the page (`PageData` of crates/aula-site): `aula build` writes it in the
-// page's HTML, in the element `PAGE_DATA_ID` of aula-engine. It names the site list, the weight
-// file of aula-voice in the language of the repository, the language and the voices of the site. The
+// page's HTML, in the element `PAGE_DATA_ID` of aula-engine. It names the site list, the
+// language of the repository and, when the browser speaks, the weight file of aula-voice and the voices of the site. The
 // page builds no path: it reads them here and in the site list (`SiteList`).
 //
 // The JSON of that element comes from the CLI, so it is data this build did not write: it is
@@ -9,7 +9,7 @@
 import type { PrebuiltSite } from "aula-engine/contract";
 import { Parsers } from "aula-engine/parsers";
 import type { PageData } from "aula-engine/site";
-import { PAGE_DATA_ID, parseJson } from "aula-engine";
+import { fault, PAGE_DATA_ID, parseJson } from "aula-engine";
 import { printErrors } from "@beff/client";
 import type { Capabilities } from "@beff/diy";
 import type { NarrationLanguage } from "@beff/aula";
@@ -17,7 +17,7 @@ import type { NarrationLanguage } from "@beff/aula";
 import type { DocumentCapability, PageCapability, Site } from "./capabilities.ts";
 import { ISOLATION_FAIL_MARK } from "./isolation/register.ts";
 
-/** The data of the page `document`, with the URL of `weights` absolute: a relative URL is resolved
+/** The data of the page `document`, with the URL of the weight file absolute: a relative URL is resolved
  * against the page's base, so a worker can use it too. Call it when the page opens: its base is
  * the site root then (`siteRoot` in route.ts), and a later move to a video's URL changes it. */
 export function pageData(document: {
@@ -32,8 +32,10 @@ export function pageData(document: {
   if (!parsed.success) {
     throw new Error(`the page's data (#${PAGE_DATA_ID}): ${printErrors(parsed.errors)}`);
   }
-  const data = parsed.data;
-  return { ...data, weights: { ...data.weights, url: new URL(data.weights.url, document.baseURI).href } };
+  const { live, ...data } = parsed.data;
+  if (live == null) return data;
+  const { weights } = live;
+  return { ...data, live: { ...live, weights: { ...weights, url: new URL(weights.url, document.baseURI).href } } };
 }
 
 /** The data of the page with the HTML `html` of the site at `root`. The HTML is read as the content
@@ -62,11 +64,15 @@ export function readSite(
   const data = pageData(capabilities.document);
   return {
     language: data.language,
-    voices: data.voices,
-    weights: data.weights,
     isolationFailed:
       !capabilities.page.isolated && capabilities.document.documentElement.hasAttribute(ISOLATION_FAIL_MARK),
-    narration: prebuilt == null ? { mode: "dynamic" } : { mode: "prebuilt", prebuilt },
+    narration:
+      prebuilt == null
+        ? {
+            mode: "dynamic",
+            ...(data.live ?? fault("the page has no voice and no final sounds", "build the site again")),
+          }
+        : { mode: "prebuilt", prebuilt },
     browser: capabilities.page.userAgent,
   };
 }

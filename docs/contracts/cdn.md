@@ -25,7 +25,7 @@ Each row with the role `engine` has such a key. A row with the role `notice` can
 | `<prefix><full SHA-256>/<name>.<ext>` | `aula-ost/stems/9b1f…/major-125-pad-0.wav` |
 | `<prefix><name>` | `<prefix>LICENSE` |
 
-The site metadata gives the key and the full SHA-256 of each file. Use the full SHA-256 to check the bytes after a download: the `<hash>` in the name is too short for that check.
+[The manifest](#the-manifest) gives the key and the full SHA-256 of each file. Use the full SHA-256 to check the bytes after a download: the `<hash>` in the name is too short for that check.
 
 In the [manifest](../../crates/aula-cdn/hosted.tsv), the row of the file has the path `aula-cdn/<key>`. Some rows with the role `notice` have no `aula-cdn/`. Add `aula-cdn/` once when you make the URL.
 

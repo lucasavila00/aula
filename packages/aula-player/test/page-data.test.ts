@@ -27,22 +27,20 @@ const WEIGHTS = weightsAt("aula-assets/0123/aula-voice.avw");
 const data = (weights: unknown, language: unknown) =>
   JSON.stringify({
     list: "site-ab.json",
-    weights,
     language,
-    voices: ["aula/george"],
+    live: { weights, voices: ["aula/george"] },
     host: { kind: "static", version: "ab" },
   });
 
 test("a relative weights URL resolves against the site root of the page, and an absolute one stays", () => {
   expect(pageData(page("https://example.org/site/", data(WEIGHTS, "en")))).toEqual({
     list: "site-ab.json",
-    weights: weightsAt("https://example.org/site/aula-assets/0123/aula-voice.avw"),
     language: "en",
-    voices: ["aula/george"],
+    live: { weights: weightsAt("https://example.org/site/aula-assets/0123/aula-voice.avw"), voices: ["aula/george"] },
     host: { kind: "static", version: "ab" },
   });
   const absolute = "https://voice.example.com/0123/aula-voice.avw";
-  expect(pageData(page("https://example.org/site/", data(weightsAt(absolute), "es"))).weights.url).toBe(absolute);
+  expect(pageData(page("https://example.org/site/", data(weightsAt(absolute), "es"))).live?.weights.url).toBe(absolute);
 });
 
 test("the weights URL is absolute: a later move of the page to the URL of a video does not change it", () => {
@@ -50,7 +48,7 @@ test("the weights URL is absolute: a later move of the page to the URL of a vide
   const read = pageData(document);
   // A click on a video puts its URL in the history: the base of a page with no `<base>` is that URL.
   document.baseURI = "https://example.org/site/voice-phonon/";
-  expect(read.weights.url).toBe("https://example.org/site/aula-assets/0123/aula-voice.avw");
+  expect(read.live?.weights.url).toBe("https://example.org/site/aula-assets/0123/aula-voice.avw");
   // A page that opens at the URL of a video has a `<base href>` at the site root: the same data.
   expect(pageData(page("https://example.org/site/", JSON.stringify(read)))).toEqual(read);
 });
@@ -61,16 +59,11 @@ test("a page with no data element is an error", () => {
 
 test("the data is parsed with `Parsers.PageData`: a missing or wrong-typed field is one error of its failures", () => {
   const at = "https://example.org/";
-  expect(() =>
-    pageData(
-      page(
-        at,
-        JSON.stringify({ weights: WEIGHTS, language: "en", voices: [], host: { kind: "static", version: "ab" } }),
-      ),
-    ),
-  ).toThrow(`the page's data (#${PAGE_DATA_ID}): (list) expected string, received: undefined`);
+  expect(() => pageData(page(at, JSON.stringify({ language: "en", host: { kind: "static", version: "ab" } })))).toThrow(
+    `the page's data (#${PAGE_DATA_ID}): (list) expected string, received: undefined`,
+  );
   expect(() => pageData(page(at, data(3, "en")))).toThrow(
-    `the page's data (#${PAGE_DATA_ID}): (weights) expected object, received: 3`,
+    `the page's data (#${PAGE_DATA_ID}): (live.weights) expected object, received: 3`,
   );
   // The language of the repository is required declared data: null does not parse.
   expect(() => pageData(page(at, data(WEIGHTS, null)))).toThrow(
@@ -83,7 +76,7 @@ test("the data is parsed with `Parsers.PageData`: a missing or wrong-typed field
 
 test("the page data names the program that serves the site", () => {
   const at = "https://example.org/site/";
-  const built = { list: "site-ab.json", weights: WEIGHTS, language: "en", voices: [] };
+  const built = { list: "site-ab.json", language: "en" };
   const hosts = [
     { kind: "static", version: "ab" },
     { kind: "cloud", data: "aula-host.json", video: "intro" },

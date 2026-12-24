@@ -2441,16 +2441,17 @@ interface site {
   /// of aula-cloud (`aula build --json-metadata`), with the URL of its host data from the site root
   /// (`aula-host.json`).
   variant site-host { static-host, cloud(string) }
-  /// The data of a page (`PageData` of crates/aula-site): the URL of its site list and of its weight
-  /// file (from the site root, or absolute), the pin of the weight file (the file of the
-  /// language's default voice), its language, the live voices, and the program that serves
-  /// the site.
+  /// The voices that the browser speaks on a page (`LiveVoices` of crates/aula-site): the URL of the
+  /// weight file (from the site root, or absolute), its pin (the file of the language's default
+  /// voice), and the ids of the voices.
+  record live-voices { weights-url: string, weights: pinned-file, voices: list<string> }
+  /// The data of a page (`PageData` of crates/aula-site): the URL of its site list (from the site
+  /// root, or absolute), its language, the voices that the browser speaks (none: the page is
+  /// prebuilt), and the program that serves the site.
   record player-page-data {
     %list: string,
-    weights-url: string,
-    weights: pinned-file,
     language: narration-language,
-    voices: list<string>,
+    live: option<live-voices>,
     host: site-host,
   }
   /// A page of a player: its title, the id of the video that it plays (none: a page of the list), its `<base href>` (the site root;

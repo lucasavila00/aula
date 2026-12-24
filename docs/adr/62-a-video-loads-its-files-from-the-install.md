@@ -4,13 +4,11 @@
 
 When `aula.json` sets `cloud`, each page of a video loads the CDN files (the voices, the text models and the music) from that aula-cloud install, at `<cloud>/aula-cdn/<key>`. It does not load them from aula's CDN. The install serves [the same files with the same keys](38-asset-host.md).
 
-This is so for each page: the video page of the web app, the card in a chat, and the site that `aula build` writes. With no `cloud`, the files come from aula's CDN.
+This is so for each page whose browser speaks: the site that `aula build` writes. A [prebuilt page](64-a-player-is-dynamic-or-prebuilt.md) loads no CDN file. With no `cloud`, the files come from aula's CDN.
 
 ## Why
 
-Claude shows a video in a card: the app of the MCP server of the install. Claude lets the card load files only from the origins that the MCP server names, and aula-cloud names one: its own [media origin](../contracts/build-play.md#terms). A request to aula's CDN is blocked there, and the video then has no voice and no music.
-
-One rule for all the pages is also simpler. A company that runs an install needs to allow only the install in its network.
+A company that runs an install needs to allow only the install in its network. The repository and its sites do not use another host.
 
 ## Consequences
 

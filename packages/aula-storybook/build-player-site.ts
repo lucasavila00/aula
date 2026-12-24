@@ -63,7 +63,6 @@ const mix: SiteMix = JSON.parse(readFileSync(path.join(MIX, MIX_FILE), "utf8"));
 const SECOND = "phonon/zoey";
 const host: HostData = {
   app: "http://localhost:6006",
-  cdn: "../cdn/",
   prebuilt: {
     videos: Object.fromEntries(
       videos.map(({ id, narrator }) => [

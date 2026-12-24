@@ -123,9 +123,11 @@ function taskWorker(render: FakeRender): Worker {
 export const pageDataJson = (language: NarrationLanguage, voices: readonly string[]): string =>
   JSON.stringify({
     list: "site.json",
-    weights: { url: "aula-voice.avw", host: "https://host.example/", name: "aula-voice.avw", bytes: 0, sha256: "" },
     language,
-    voices,
+    live: {
+      weights: { url: "aula-voice.avw", host: "https://host.example/", name: "aula-voice.avw", bytes: 0, sha256: "" },
+      voices,
+    },
     host: { kind: "static", version: "ab" },
   });
 

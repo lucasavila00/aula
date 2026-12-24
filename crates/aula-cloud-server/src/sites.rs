@@ -20,8 +20,6 @@ use crate::files::Files;
 use crate::making::failed;
 use crate::stored::Site;
 
-/// The folders of `dist/` that are not in the tar.
-const SHARED: [&str; 2] = [PLAYER_FOLDER, "aula-cdn/"];
 /// The largest site.
 const LARGEST: u64 = 500_000_000;
 
@@ -59,7 +57,7 @@ pub fn store(files: &Files, id: &str, folder: &Path, metadata: BuildBuilt) -> Re
         for entry in fs::read_dir(next)? {
             let path = entry?.path();
             let name = path.strip_prefix(folder).unwrap_or(&path);
-            if SHARED.iter().any(|shared| name == Path::new(shared)) {
+            if name == Path::new(PLAYER_FOLDER) {
                 continue;
             }
             if path.is_dir() {
