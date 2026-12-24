@@ -334,7 +334,7 @@ A message of a player is a [`PlayerMessage`](../../crates/aula-contract/src/lib.
 | Lite player | An opaque origin | The card        | `*`. The chat gives the card its origin, and the player cannot know it. The message has no secret. |
 | The web app | The app origin   | The full player | The origin of the URL of the frame, never `*`.                                                     |
 
-A message has the sentence and no time: the time of a sentence depends on the narrator and the pauses of the viewer. The page has the start of each sentence with each prebuilt voice, and shows the one of the last `aula-narrator`. With `null`, it shows the chapter and no time ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
+A message has the sentence and no time: the time of a sentence depends on the narrator of the viewer. The page has the start of each sentence with each prebuilt voice, and shows the one of the last `aula-narrator`. For a voice that has no times, it shows the chapter and no time ([ADR 57](../adr/57-a-link-has-a-sentence-not-a-time.md)).
 
 No sender waits for an answer. For a missing file, the player shows its error by itself.
 

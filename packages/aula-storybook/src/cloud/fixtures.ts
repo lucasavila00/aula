@@ -1261,7 +1261,7 @@ const typicalBuildDetail = (state: "passed" | "failed" | "running", project: str
               { step: "aula check", ms: 6000 },
               { step: "aula build", ms: 4000 },
               { step: "narration", ms: 5000 },
-              { step: "aula mix", ms: 2000 },
+              { step: "aula mix", ms: 3000 },
             ],
   };
 };

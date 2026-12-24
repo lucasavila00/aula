@@ -75,9 +75,9 @@ export function ProjectSettingsDialog({
         <LayerDialog.Content size="sm">
           <LayerDialog.Title>Make {name} public?</LayerDialog.Title>
           <LayerDialog.Description>
-            Anyone with a link can then watch each published video of this project, with no sign-in. Its drafts, its
-            comments and its code stay private.
+            Anyone with a link can then watch each published video of this project, with no sign-in.
           </LayerDialog.Description>
+          <LayerDialog.Body>Its drafts, its comments and its code stay private.</LayerDialog.Body>
           <LayerDialog.Actions dismissLabel="Cancel">
             <LayerDialog.Action variant="primary" loading={change.pending} onClick={() => set(true)}>
               Make public
