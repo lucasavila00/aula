@@ -1,5 +1,5 @@
 // Every file of a repository is in the folder of its `aula.json`, or below it (ADR 58): `aula check` and
-// `aula build` refuse an import that leaves the folder, and take a package from anywhere.
+// `aula build` refuse an import with a path that leaves the folder. The rule does not touch a package.
 import * as fs from "node:fs/promises";
 
 import { expect, test } from "vitest";
@@ -61,7 +61,7 @@ export default AulaThumbnail(() => m.Image(photo));
     expect(checked).toMatchInlineSnapshot(`
       "index.ts
         3:32 error[import-outside]: "../two/index.ts" goes out of the folder of aula.json
-             fix: move the file into the folder of aula.json, or import it from a package
+             fix: move the file into the folder of aula.json
       names.ts
         1:31 error[import-outside]: "../gone.ts" goes out of the folder of aula.json
       one/index.ts
@@ -95,7 +95,7 @@ ${VIDEO}`,
     expect(types).toMatchInlineSnapshot(`
       "index.ts
         1:27 error[import-outside]: "../sizes.ts" goes out of the folder of aula.json
-             fix: move the file into the folder of aula.json, or import it from a package
+             fix: move the file into the folder of aula.json
         3:28 error[import-outside]: "../../gone.ts" goes out of the folder of aula.json
       exit 1
       "
@@ -122,7 +122,7 @@ ${VIDEO}`,
 );
 
 test(
-  "a package out of the folder can give a video, with its chapters and its files",
+  "the rule does not touch a package: a linked one keeps its chapters and its files",
   { tags: ["program"], timeout: 120_000 },
   async () => {
     await using written = await writtenRepository({

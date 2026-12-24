@@ -49,9 +49,8 @@ Each file that a video uses is in the folder of `aula.json`, or in a folder belo
 | `"../shared/names.ts"` in `compound-interest/index.ts` | Correct: the file is in the folder. |
 | `"../other/names.ts"` in `index.ts` beside `aula.json` | The error `import-outside`: the path goes out of the folder. |
 | `"/home/me/names.ts"` | The error `import-outside`: an absolute path. |
-| `"my-kit"` | Correct: a package. Its folder can be anywhere. |
 
-No setting turns off this error. Move the file into the folder, or import it from a package. `entry` and `theme` of `aula.json` also name files in the folder (`bad-entry`). A symbolic link in the folder is a file of the folder.
+No setting turns off this error. Move the file into the folder. When two repositories need the same file, each has its own copy. `entry` and `theme` of `aula.json` also name files in the folder (`bad-entry`).
 
 ### The layout of the method
 

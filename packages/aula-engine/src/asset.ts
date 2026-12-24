@@ -119,8 +119,8 @@ export function outsideFile(specifier: string): ImportProblem {
     code: "import-outside",
     message: `${JSON.stringify(specifier)} ${absolute ? "is an absolute path" : "goes out of the folder of aula.json"}`,
     hint: absolute
-      ? 'write the path from the folder of this file, like "./names.ts", or import the file from a package'
-      : "move the file into the folder of aula.json, or import it from a package",
+      ? 'write the path from the folder of this file, like "./names.ts"'
+      : "move the file into the folder of aula.json",
   };
 }
 
