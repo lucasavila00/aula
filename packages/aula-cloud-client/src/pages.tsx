@@ -70,6 +70,8 @@ import type {
   VideoPlaylist,
   VideoProps,
   WatchProps,
+  WelcomeProps,
+  ListedHomeProps,
   ListedPlaylistProps,
   ListedProjectProps,
   NextVideo,
@@ -99,6 +101,7 @@ import { DeletedVideoComments, DraftComments, useWayBack, VideoComments } from "
 import { InfoMenu } from "./info-menu.tsx";
 import { pageLink, visitHref } from "./links.ts";
 import { NewProjectDialog } from "./new-project-dialog.tsx";
+import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
 import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
@@ -106,7 +109,7 @@ import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
 import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode } from "./player-messages.ts";
-import { PLAYLIST_STRINGS, PlaylistRows, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
+import { PLAYLIST_STRINGS, PlaylistRows, ProjectBox, ProjectCounts, ProjectMenu, ProjectPanel } from "./project.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { Threads } from "./threads.tsx";
 import { ListedRows, listedVideo } from "./listed.tsx";
@@ -656,6 +659,62 @@ export function Videos({
       )}
       <NewProjectDialog capabilities={capabilities} app={app} open={creating} onOpenChange={setCreating} />
     </Shell>
+  );
+}
+
+/** The home page of a person with no sign-in, when a listed project has a published video: these projects. */
+export function ListedHome({
+  capabilities,
+  bar,
+  head,
+  projects,
+}: ListedHomeProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  return (
+    <Shell capabilities={capabilities} bar={bar}>
+      <PageHead head={head} />
+      <PageHeader title="Projects" />
+      <ul className="flex flex-col gap-6 upto640:gap-4">
+        {projects.items.map((project) => (
+          <li key={project.address} aria-label={`Project ${project.name}`}>
+            <ProjectBox capabilities={capabilities} codeMode={false} project={project}>
+              <ListedRows capabilities={capabilities} project={project} headingLevel={3} />
+            </ProjectBox>
+          </li>
+        ))}
+      </ul>
+      <PageControls
+        page={projects}
+        onCursor={(cursor) =>
+          void capabilities.inertia.post(
+            "/actions/projects/show",
+            { cursor },
+            { only: ["projects"], preserveState: true },
+          )
+        }
+      />
+    </Shell>
+  );
+}
+
+/** The home page of a person with no sign-in, when no listed project has a published video: what aula-cloud is, and
+ * Sign in. */
+export function Welcome({ signIn }: WelcomeProps) {
+  return (
+    <main
+      className={`flex min-h-dvh flex-col items-center justify-center bg-page-canvas px-6 py-10 text-center ${PAGE} ${FOCUS}`}
+    >
+      {/* The box of the mark has empty space above the ink: with it, the block is too low. */}
+      <Icon name="aula" className="-mt-6 size-24 upto640:-mt-5 upto640:size-20" />
+      <h1 className="m-0 mt-4 text-[40px] leading-12 font-bold tracking-tight upto640:text-[32px] upto640:leading-10">
+        aula-cloud
+      </h1>
+      <p className="m-0 mt-3 max-w-[340px] text-[18px] leading-7 text-balance text-kumo-subtle">
+        Narrated videos for your team. Sign in to watch and make them.
+      </p>
+      <LinkButton variant="primary" size="lg" className="mt-8 h-12 px-8 text-[16px] font-semibold" href={signIn}>
+        Sign in
+      </LinkButton>
+    </main>
   );
 }
 
@@ -2559,6 +2618,8 @@ export const pages = {
   Authorize,
   Playlist,
   Videos,
+  Welcome,
+  ListedHome,
   Project,
   Code,
   Branches,

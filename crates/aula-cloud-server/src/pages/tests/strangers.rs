@@ -12,6 +12,8 @@ const STILL: &str = "bonds-0123456789abcdef.png";
 const OTHER: [&str; 2] = ["loans", "How loans work"];
 /// The files of a video in the times `a1`, by the end of their names.
 const PARTS: [&str; 5] = ["sound", "scene", "picture", "words", "thumbnail"];
+/// The one action that a stranger can send, when a listed project has a published video.
+const SHOW: &str = "projects/show";
 
 /// An answer to a request with no sign-in.
 #[derive(Debug, PartialEq)]
@@ -84,6 +86,12 @@ impl Install {
             (&ghost.body, ghost.headers.len()),
             "{path}"
         );
+    }
+
+    /// Requires that the action signs in.
+    async fn closed_action(&self, action: &str) {
+        let answer = self.stranger(Method::POST, APP, &format!("/actions/{action}")).await;
+        assert_eq!(answer.header("location"), Some("/login?next=%2F"), "{action}: {answer:?}");
     }
 
     /// The answers of git, of its files and of the MCP server.
@@ -185,19 +193,19 @@ impl Finance {
     }
 
     /// Each path of the app that a stranger cannot open, also when the project is public: each page of the web
-    /// app but the one of a key, and other links.
+    /// app but the home page and the one of a key, and other links.
     fn closed(&self) -> Vec<String> {
         let (main, draft) = (&self.main, &self.draft);
         let contract = typescript();
         let paths =
             contract.lines().filter_map(|line| line.trim().strip_prefix("\"/")?.split_once("\":"));
         let paths: Vec<_> = paths.map(|(path, _)| format!("/{path}")).collect();
-        for path in ["/people", "/v/{key}"] {
+        for path in ["/", "/people", "/v/{key}"] {
             assert!(paths.iter().any(|one| one == path), "{paths:?}");
         }
         let mut closed: Vec<_> = paths
             .iter()
-            .filter(|path| *path != "/v/{key}" && !path.starts_with("/actions/"))
+            .filter(|path| !["/", "/v/{key}"].contains(&&***path) && !path.starts_with("/actions/"))
             .map(|path| {
                 path.replace("{address}", "finance")
                     .replace("{...branch}", "ana/more-bonds")
@@ -223,6 +231,17 @@ impl Finance {
         ]);
         closed
     }
+}
+
+/// Each action of the web app.
+fn actions() -> Vec<String> {
+    let contract = typescript();
+    let actions = contract.lines().filter_map(|line| line.trim().strip_prefix("\"/actions/"));
+    let actions: Vec<_> = actions.map(|line| line.split_once('"').unwrap().0.to_owned()).collect();
+    for action in ["project/visibility", SHOW] {
+        assert!(actions.iter().any(|one| one == action), "{actions:?}");
+    }
+    actions
 }
 
 /// Publishes `commit` of `draft`, and gives the commit of `main`.
@@ -479,13 +498,8 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     for path in finance.closed() {
         install.closed(&path).await;
     }
-    let contract = typescript();
-    let actions = contract.lines().filter_map(|line| line.trim().strip_prefix("\"/actions/"));
-    let actions: Vec<_> = actions.map(|line| line.split_once('"').unwrap().0).collect();
-    assert!(actions.contains(&"project/visibility"), "{actions:?}");
-    for action in actions {
-        let answer = install.stranger(Method::POST, APP, &format!("/actions/{action}")).await;
-        assert_eq!(answer.header("location"), Some("/login?next=%2F"), "{action}: {answer:?}");
+    for action in actions() {
+        install.closed_action(&action).await;
     }
     // Git, its files, and the MCP server give what they give when the project is private.
     assert_eq!(closed, install.others().await);
@@ -499,6 +513,29 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
 
     // The stranger wrote nothing, and started no work.
     assert_eq!(install.rows().await, before);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_home_page_of_a_stranger_is_the_same_for_each_install() {
+    let (empty, finance) = (Install::new().await, Finance::new().await);
+    let install = &finance.install;
+    let expected = empty.read("/").await;
+    assert_eq!(expected.status, StatusCode::OK);
+    assert_eq!(expected.header("x-robots-tag"), Some("noindex"));
+    assert_eq!(expected.header("set-cookie"), None);
+    assert!(expected.body.contains(r#""component":"Welcome""#), "{expected:?}");
+    let before = install.rows().await;
+    assert_eq!(install.read("/").await, expected, "a private project");
+    assert_eq!(install.rows().await, before);
+    finance.set("public-unlisted").await;
+    assert_eq!(install.read("/").await, expected, "a public, unlisted project");
+
+    // A signed-in person has the projects at the same path.
+    let visit = [("x-inertia", "true"), ("x-inertia-version", "1.10.0")];
+    let page = install.send("/", &visit).await.into_body();
+    let page: Value = serde_json::from_slice(&to_bytes(page, usize::MAX).await.unwrap()).unwrap();
+    assert_eq!(page["props"]["signIn"], "/login");
+    assert_eq!(install.page("/").await.0, "Videos");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -664,6 +701,129 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     for path in listed {
         install.closed(path).await;
     }
+}
+
+impl Finance {
+    /// Makes the listed project `address`, with the published version of `finance`.
+    async fn copy(&self, address: &str) {
+        let install = &self.install;
+        assert!(install.create(address).await);
+        let id = install.id(address).await;
+        let repositories = &install.server.settings.repositories;
+        let bare = |key: &str| repositories.join(format!("{key}.git"));
+        let to = bare(id.key());
+        git(&bare(self.project.as_str()), &["push", "-q", to.to_str().unwrap(), "main:main"]);
+        let from = BuildId::of(&ProjectId::of(self.project.clone()), &self.main, 1);
+        let build = BuildId::of(&id, &self.main, 1);
+        sqlx::query(
+            r#"INSERT INTO builds (id, project, branch, "commit", n, state, site, created_at, ended_at)
+               SELECT ?, ?, branch, "commit", n, state, site, created_at, ended_at FROM builds WHERE id = ?"#,
+        )
+        .bind(&build)
+        .bind(&id)
+        .bind(&from)
+        .execute(&install.server.database)
+        .await
+        .unwrap();
+        let builds = install.server.settings.builds.join("files/builds");
+        let file = |build: &BuildId| builds.join(format!("{}.json", build.key()));
+        fs::create_dir_all(file(&build).parent().unwrap()).unwrap();
+        fs::copy(file(&from), file(&build)).unwrap();
+        let end = install.server.files.result(&build).unwrap().unwrap().end;
+        let mut database = install.server.database.acquire().await.unwrap();
+        make_keys(&mut database, &id, &end).await.unwrap();
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_video() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    let show =
+        async |cursor: Value| install.act_of("none", SHOW, json!({ "cursor": cursor })).await;
+    let welcome = install.read("/").await;
+
+    // With no project to show: nothing is published in `nothing`, and `finance` is private or unlisted.
+    install.create("nothing").await;
+    install.sql("UPDATE projects SET visibility = 'public-listed' WHERE name = 'nothing'").await;
+    for visibility in ["private", "public-unlisted"] {
+        finance.set(visibility).await;
+        assert_eq!(install.read("/").await, welcome, "{visibility}");
+        install.closed_action(SHOW).await;
+    }
+
+    // One project: the data of the page, whole.
+    finance.set("public-listed").await;
+    let bar = install.page(&format!("/v/{}", finance.key("bonds").await)).await.1["bar"].clone();
+    let before = install.rows().await;
+    let (_, props) = install.page_of("none", "/projects/finance").await;
+    let project = props["project"].clone();
+    assert_eq!(project["series"][0]["videos"].as_array().unwrap().len(), 2);
+    let description = "Narrated videos that anyone can watch.";
+    let home = |projects: Value| {
+        json!({
+            "errors": {}, "bar": bar, "projects": projects,
+            "head": { "title": "aula-cloud", "description": description },
+        })
+    };
+    let one = home(json!({
+        "items": [project], "total": 1, "start": 0, "size": 10, "previousCursor": null, "nextCursor": null,
+    }));
+    assert_eq!(install.page_of("none", "/").await, ("ListedHome".to_owned(), one.clone()));
+    let answer = install.read("/").await;
+    assert_eq!((answer.status, answer.header("x-robots-tag")), (StatusCode::OK, None));
+    assert_eq!(answer.header("set-cookie"), None);
+    assert!(answer.body.contains("<title data-inertia=\"\">aula-cloud</title>"), "{answer:?}");
+    let meta = format!("<meta name=\"description\" content=\"{description}\"");
+    assert!(answer.body.contains(&meta), "{answer:?}");
+
+    // The action shows the same page, at the URL of the home page. The other actions are closed.
+    let (status, page) = show(json!(null)).await;
+    assert_eq!((status, &page["url"], &page["props"]), (StatusCode::OK, &json!("/"), &one));
+    for cursor in ["1", "10", "none", ""] {
+        let (status, page) = show(json!(cursor)).await;
+        assert_eq!((status, &page["component"]), (StatusCode::BAD_REQUEST, &json!("Error")));
+        let message = page["props"]["message"].as_str().unwrap();
+        assert!(message.contains("is not of this list"), "{message}");
+    }
+    for action in actions().iter().filter(|action| *action != SHOW) {
+        install.closed_action(action).await;
+    }
+    assert_eq!(install.rows().await, before);
+    assert_eq!(install.page("/").await.0, "Videos");
+
+    // Two pages: 11 projects to show, and 3 more that are not.
+    for n in 10..23 {
+        finance.copy(&format!("p{n}")).await;
+    }
+    install
+        .sql(
+            "UPDATE projects SET visibility = 'public-listed' WHERE name LIKE 'p%';
+             UPDATE projects SET visibility = 'private' WHERE name = 'p10';
+             UPDATE projects SET visibility = 'public-unlisted' WHERE name = 'p11';
+             UPDATE projects SET archived_by = 'ana', archived_at = '2026-12-04' WHERE name = 'p12'",
+        )
+        .await;
+    let names = |page: &Value| -> Vec<String> {
+        let items = page["items"].as_array().unwrap().iter();
+        items.map(|item| item["name"].as_str().unwrap().to_owned()).collect()
+    };
+    let (_, props) = install.page_of("none", "/").await;
+    let mut first = vec!["finance".to_owned()];
+    first.extend((13..22).map(|n| format!("p{n}")));
+    assert_eq!(names(&props["projects"]), first);
+    assert_eq!(props["projects"]["nextCursor"], "10");
+    let (_, last) = install.page_of("none", "/projects/p22").await;
+    let second = home(json!({
+        "items": [last["project"]], "total": 11, "start": 10, "size": 10, "previousCursor": "0", "nextCursor": null,
+    }));
+    assert_eq!(show(json!("10")).await.1["props"], second);
+    assert_eq!(show(json!("0")).await.1["props"], props);
+
+    // With no project again, the first page is back.
+    install.sql("UPDATE projects SET visibility = 'private'").await;
+    assert_eq!(install.read("/").await, welcome);
+    install.closed_action(SHOW).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

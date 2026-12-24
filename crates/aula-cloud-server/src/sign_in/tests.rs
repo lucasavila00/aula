@@ -40,6 +40,9 @@ struct Keys {
 const KEYS: [&str; 9] =
     ["page", "visit", "artifacts", "media", "grant", "mcp", "token", "git", "card"];
 
+/// A page that needs a sign-in.
+const PAGE: &str = "/projects/finance";
+
 /// The path of a URL of the media origin.
 fn path_of(url: &str) -> String {
     let url = Url::parse(url).unwrap();
@@ -144,8 +147,8 @@ impl Keys {
     async fn send(&self, server: &Arc<Server>, key: &str) -> Got {
         let on_app = |path: &str| Request::get(path).header(header::HOST, "app.test");
         let request = match key {
-            "page" => on_app("/").header(header::COOKIE, &self.session).body(Body::empty()),
-            "visit" => on_app("/")
+            "page" => on_app(PAGE).header(header::COOKIE, &self.session).body(Body::empty()),
+            "visit" => on_app(PAGE)
                 .header(header::COOKIE, &self.session)
                 .header("x-inertia", "true")
                 .header("x-inertia-version", "1.10.0")
@@ -200,7 +203,7 @@ impl Keys {
         assert_eq!(got.status, status, "{key}: {}", got.body);
         assert!(got.body.contains(body), "{key}: {}", got.body);
         if key == "page" {
-            assert_eq!(got.location.unwrap().query(), Some("next=%2F"));
+            assert_eq!(got.location.unwrap().query(), Some("next=%2Fprojects%2Ffinance"));
         }
     }
 
@@ -330,12 +333,16 @@ async fn only_a_refusal_of_the_person_ends_a_sign_in() {
         pass(server, 3600).await;
         ask_again(server).await;
         *issuer.says.lock().unwrap() = says;
-        let got = open(server, "/", &session).await;
+        let got = open(server, PAGE, &session).await;
         assert_eq!(got.status, status, "{}", got.body);
+        // The home page has an answer for a person whose sign-in ended.
+        let home = open(server, "/", &session).await;
+        assert_eq!(home.status, if status == 302 { 200 } else { status }, "{}", home.body);
+        assert_eq!(home.body.contains(r#""component":"Welcome""#), status == 302, "{}", home.body);
         *issuer.says.lock().unwrap() = Says::Yes;
         ask_again(server).await;
         // The person signs in again only after a refusal.
-        let after = open(server, "/", &session).await.status;
+        let after = open(server, PAGE, &session).await.status;
         if status == 302 {
             assert_eq!(after, StatusCode::FOUND);
             session = browser(server, "").await;
@@ -349,11 +356,11 @@ async fn only_a_refusal_of_the_person_ends_a_sign_in() {
     *issuer.key.lock().unwrap() = new_key("next");
     *issuer.down.lock().unwrap() = true;
     server.discovery.pass(Duration::from_secs(5)).await;
-    assert_eq!(open(server, "/", &session).await.status, DOWN);
+    assert_eq!(open(server, PAGE, &session).await.status, DOWN);
     *issuer.down.lock().unwrap() = false;
     server.discovery.pass(Duration::from_secs(5)).await;
     ask_again(server).await;
-    assert_eq!(open(server, "/", &session).await.status, StatusCode::OK);
+    assert_eq!(open(server, PAGE, &session).await.status, StatusCode::OK);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -399,7 +406,7 @@ async fn the_requests_of_a_sign_in_ask_the_issuer_one_time() {
     let asked = issuer.refreshes();
     let gone = {
         let (server, session) = (server.clone(), keys.session.clone());
-        tokio::spawn(async move { open(&server, "/", &session).await })
+        tokio::spawn(async move { open(&server, PAGE, &session).await })
     };
     while issuer.refreshes() == asked {
         sleep(Duration::from_millis(1)).await;
@@ -435,7 +442,7 @@ async fn a_sign_in_ends_when_the_person_ends_it_or_does_not_use_it() {
     assert_eq!(count(server, "sign_ins").await, 2);
     assert_eq!(count(server, "git_tokens").await, 0);
     server.end(newest(server).await).await.unwrap();
-    assert_eq!(open(server, "/", &session).await.status, StatusCode::FOUND);
+    assert_eq!(open(server, PAGE, &session).await.status, StatusCode::FOUND);
     browser(server, "").await;
     assert!(newest(server).await > last + 1);
 
@@ -446,12 +453,12 @@ async fn a_sign_in_ends_when_the_person_ends_it_or_does_not_use_it() {
     for key in KEYS {
         keys.ended(server, key).await;
     }
-    assert_eq!(open(server, "/", &session).await.status, StatusCode::OK);
+    assert_eq!(open(server, PAGE, &session).await.status, StatusCode::OK);
 
     // Sign out ends the sign-in of the browser. The client stays.
     let keys = Keys::new(server).await;
     let out = sign_out(server, &keys.session).await;
-    assert_eq!(out.location.unwrap().path(), "/signed-out");
+    assert_eq!(out.location.unwrap().path(), "/");
     for key in ["page", "visit", "artifacts", "media", "grant"] {
         keys.ended(server, key).await;
     }
@@ -544,7 +551,7 @@ async fn each_step_says_to_try_again_when_the_issuer_is_down() {
     down(open(server, &callback_url(&allowed, "b"), &allowed.cookies).await);
     down(sign_out(server, &session).await);
     // The sign-in here ended.
-    assert_eq!(open(server, "/", &session).await.status, StatusCode::FOUND);
+    assert_eq!(open(server, PAGE, &session).await.status, StatusCode::FOUND);
 
     // The same sign-ins work when the issuer is up again.
     *issuer.down.lock().unwrap() = false;
@@ -575,7 +582,7 @@ async fn two_tabs_sign_in_at_the_same_time_and_an_action_goes_back_to_its_page()
         let done = open(server, &callback_url(login, &random_code()), &cookies).await;
         assert_eq!(done.status, StatusCode::FOUND, "{}", done.body);
         assert_eq!(done.location.unwrap().path(), page);
-        assert_eq!(open(server, "/", &done.cookies).await.status, StatusCode::OK);
+        assert_eq!(open(server, PAGE, &done.cookies).await.status, StatusCode::OK);
     }
 
     // The sign-in ended, and the person presses a button of a page. No page is at the path of an action: the
