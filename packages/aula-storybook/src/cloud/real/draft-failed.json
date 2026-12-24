@@ -43,11 +43,13 @@
       "step": "aula build",
       "site": null,
       "error": "aula build failed:",
-      "created_at": "2026-12-20T02:24:56.298Z",
-      "queued_at": "2026-12-20T02:24:56.298Z",
-      "ended_at": "2026-12-20T02:27:58.013Z",
+      "warningCount": 0,
+      "createdAt": "2026-12-20T02:24:56.298Z",
+      "queuedAt": "2026-12-20T02:24:56.298Z",
+      "endedAt": "2026-12-20T02:27:58.013Z",
       "time": "40 min ago",
-      "version": null
+      "version": null,
+      "draft": null
     }
   ],
   "retryable": true,
@@ -95,5 +97,6 @@
   "info": null,
   "base": {
     "kind": "first"
-  }
+  },
+  "threads": []
 }
