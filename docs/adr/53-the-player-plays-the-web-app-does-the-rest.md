@@ -27,7 +27,7 @@ The button is the same on a published video and on the video of a draft. The web
 
 The player has no text box, no dialog and no list for this. It does not know what a comment is: it only knows that a person pressed the button, and where.
 
-The event has the sentence and no time, because the time of a sentence changes with the narrator and the pauses that the viewer picks. The web app shows the time that is the same for each viewer ([ADR 57](57-a-link-has-the-time-of-the-default-voice.md)).
+The event has the sentence and no time, because the time of a sentence changes with the narrator and the pauses that the viewer picks. The sentence is the same for each viewer ([ADR 57](57-a-link-has-a-sentence-not-a-time.md)).
 
 ## Why
 
