@@ -149,7 +149,7 @@ export default AulaChapter({
       paragraph`the clock counts whole frames, and each word time from the narration snaps to the nearest frame.`({
         sources: [CHAPTER, NARRATION, RECORDER],
       }),
-      say`The engine's clock does not count seconds. It counts whole frames, fifteen each second.`,
+      say`The engine's clock does not count seconds. It counts whole frames, sixty each second.`,
       show`a frame grid of grey ticks grows from left to right across the frame``25%`((s) => {
         s.play(m.Create(grid.base));
         s.play(
@@ -206,7 +206,7 @@ export default AulaChapter({
           sources: [CHAPTER],
         },
       ),
-      say`A move starts on the first word of its say and gets the frames of its share. Each play in it gets whole frames in proportion to its Manim run time.`,
+      say`A move starts on the first word of its say, or a little before it, and gets the frames of its share. Each play in it gets whole frames in proportion to its Manim run time.`,
       show`the narration strips and the second chapter leave, and the first chapter's grid grows back to full width; a thin green bar marks a say from its first word to the word tick of the next say; an amber tick marks the first word of the say, a second amber tick the end of the move's share, and the frames between them split into two amber outlines, one for each play: the first play is longer in Manim, so its outline is wider``25%`(
         (s) => {
           s.play(

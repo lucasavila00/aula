@@ -109,15 +109,17 @@ export default AulaChapter({
     const runner = m.Dot(at(0, 0), { radius: 0.1 }).setColor(VALUE);
 
     return [
-      paragraph`an animation is three calls: begin, then interpolate on each frame, then finish.`({ sources: [ANIM] }),
+      paragraph`an animation is three calls: begin, then interpolate over the progress, then finish.`({
+        sources: [ANIM],
+      }),
       say`An animation in the engine answers three calls.`,
       show`a code panel with the three calls of the Animation trait appears at the left: begin, interpolate and finish``25%`(
         (s) => {
           s.play(m.FadeIn(panel, { shift: m.mul(m.RIGHT, 0.3) }));
         },
       ),
-      say`Begin does the setup. Interpolate runs once for each frame with the progress from zero to one. Finish sets the end state.`,
-      show`at the right, an amber progress bar appears with a first tick that marks begin, fills from zero to one in steps, one step for each frame, and a final tick marks finish``35%`(
+      say`Begin does the setup. Interpolate gives the picture at a progress from zero to one. Finish sets the end state.`,
+      show`at the right, an amber progress bar appears with a first tick that marks begin, fills from zero to one in steps, and a final tick marks finish``35%`(
         (s) => {
           s.play(m.FadeIn(bar.group), m.FadeIn(frameName));
           s.play(m.Create(beginTick), m.FadeIn(beginName));

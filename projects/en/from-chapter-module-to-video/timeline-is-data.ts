@@ -8,12 +8,15 @@ const { GREY, HOST, INK, arrow, box, engineBox, label, timelineColumn, tag } = k
 
 const ENGINE = "../../packages/aula/src/engine.ts";
 const CHAPTERS = "../../packages/aula-method/reference/chapters.md";
-const PROJECT = "../../packages/aula-project/src/program.ts";
+const CLI = "../../packages/aula-method/reference/cli.md";
+const BUNDLE = "../../packages/aula-project/src/bundle.ts";
+const LOAD = "../../packages/aula-cli/src/repository-load.ts";
 
 /** The AulaChapter call of fixtures/first-video-draft/double-the-side.ts, shortened. Its line
  * numbers start at the line of the call. */
 const EXCERPT = [
   "export default AulaChapter({",
+  '  id: "double-the-side",',
   "  heading: say`Double the side`,",
   '  metaphor: "a square tiled…",',
   "  timeline: () => […],",
@@ -25,14 +28,14 @@ const TIMELINE = [
   "timeline: () => [",
   "  paragraph(…),",
   "  say`Now double…`,",
-  "  show`three more…`,",
+  "  show`three more…``25%`,",
   "  say`The new…`,",
-  "  show`the area…`,",
+  "  show`the area…``25%`,",
   "],",
 ].join("\n");
 
 /** The timeline once its first move has a function, as in fixtures/first-video/double-the-side.ts. */
-const TIMELINE_DONE = TIMELINE.replace("show`three more…`,", "show`three more…`(s => …),");
+const TIMELINE_DONE = TIMELINE.replace("three more…``25%`,", "three more…``25%`(s => …),");
 
 /** The items of the excerpt, in order. */
 const EXCERPT_ITEMS = ["paragraph", "say", "show", "say", "show"] as const;
@@ -89,17 +92,17 @@ export default AulaChapter({
   timeline: () => {
     // Paragraph 1: the chapter module and the video.
     const panel = codePanel(EXCERPT);
-    panel.moveTo([-6.5 + panel.width / 2, 0.7]);
+    panel.moveTo([-6.5 + panel.width / 2, 0.4]);
     const panelName = label("chapter module").nextTo(panel, m.UP, { buff: 0.15 });
     const video = videoFrame([5.0, 0.9]);
     const videoName = label("video").nextTo(video, m.UP, { buff: 0.15 });
-    // The engine under the Node.js side: the subject of the sibling video.
+    // The engine under the TypeScript side: the subject of the sibling video.
     const rust = engineBox(2.4, 0.7);
     rust.group.shift(m.sub([5.0, -1.3], rust.frame.getCenter()));
     const toVideo = arrow([panel.right() + 0.05, 0.9], [video.left() - 0.05, 0.9]);
 
-    // Paragraph 2: the project box, its index.ts, and the Node box that imports it.
-    const project = box("project", GREY, { width: 3.4, height: 2.9, fill: 0 });
+    // Paragraph 2: the box of the video module, the aula.json that names it, and the box of the aula program.
+    const project = box("video module", GREY, { width: 3.4, height: 2.9, fill: 0 });
     project.frame.moveTo([1.4, -0.4]);
     project.name.nextTo(project.frame, m.UP, { buff: 0.12 });
     const chapters = [0, 1, 2].map((i) => chapterTile([1.4, 0.4 - i * 0.8]));
@@ -111,10 +114,10 @@ export default AulaChapter({
       .moveTo([5.2, 2.4]);
     const pkg = m.VGroup(pkgFrame, label("aula.json").moveTo([5.2, 2.4]));
     const pkgArrow = arrow([5.2, 2.0], [project.frame.right() + 0.05, 0.8]);
-    const node = box("Node", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
-    node.frame.moveTo([-3.6, -0.15]);
-    node.name.nextTo(node.frame, m.UP, { buff: 0.12 });
-    const nodeArrow = arrow([node.frame.right() + 0.05, -0.15], [project.frame.left() - 0.05, -0.15], HOST);
+    const program = box("aula", HOST, { width: 1.8, height: 1.3, fill: 0.35 });
+    program.frame.moveTo([-3.6, -0.15]);
+    program.name.nextTo(program.frame, m.UP, { buff: 0.12 });
+    const programArrow = arrow([program.frame.right() + 0.05, -0.15], [project.frame.left() - 0.05, -0.15], HOST);
 
     // Paragraph 3: the file-and-line tag on the first line.
     const firstLine = panel.codeLines.submobjects[0] ?? panel;
@@ -125,7 +128,7 @@ export default AulaChapter({
     timeline.moveTo([-6.6 + timeline.width / 2, 0.55]);
     const timelineDone = codePanel(TIMELINE_DONE);
     timelineDone.alignTo(timeline, m.LEFT).alignTo(timeline, m.UP);
-    const column = timelineColumn(EXCERPT_ITEMS, { width: 2.0, top: [4.4, 1.9], moves: [true, false] });
+    const column = timelineColumn(EXCERPT_ITEMS, { width: 2.0, top: [5.1, 1.9], moves: [true, false] });
     const [bar, firstSay, firstShow] = column.tiles;
     const names = [
       label("paragraph")
@@ -154,18 +157,18 @@ export default AulaChapter({
           s.play(m.GrowArrow(toVideo));
         },
       ),
-      say`It stays on the Node.js side. The Rust engine under it has its own video, Inside the Rust Engine.`,
+      say`It stays on the TypeScript side. The Rust engine under it has its own video, Inside the Rust Engine.`,
       show`a small violet engine box appears under the video frame``25%`((s) => {
         s.play(m.FadeIn(rust.group, { shift: m.mul(m.UP, 0.2) }));
       }),
 
-      paragraph`the command line tool takes one project folder and imports its index module, and with it every chapter module.`(
+      paragraph`a repository is a folder with an aula.json that names its entry; the aula program bundles the modules, and a command loads only the chapters that it needs.`(
         {
-          sources: [PROJECT, "../../packages/aula-method/METHOD.md"],
+          sources: [CLI, BUNDLE, LOAD],
         },
       ),
-      say`A project module lists its chapters in order.`,
-      show`the video frame, the grey arrow and the engine box leave; the code panel shrinks into a small grey outline chapter tile, two more chapter tiles slide down out of it, and a grey project box draws around the three``90%`(
+      say`A video module lists its chapters in order.`,
+      show`the video frame, the grey arrow and the engine box leave; the code panel shrinks into a small grey outline chapter tile, two more chapter tiles slide down out of it, and a grey box with the name video module draws around the three``90%`(
         (s) => {
           const [first, ...more] = chapters;
           const [firstFrame, firstName] = first?.submobjects ?? [];
@@ -190,28 +193,27 @@ export default AulaChapter({
           );
         },
       ),
-      say`A project is one folder, and an aula dot json names its project module.`,
-      show`a small aula.json tile appears at the upper right and points an arrow at the project box``25%`((s) => {
+      say`Its folder is a repository, where an aula dot json names the module to start from.`,
+      show`a small aula.json tile appears at the upper right and points an arrow at the video module box``25%`((s) => {
         s.play(m.FadeIn(pkg, { shift: m.mul(m.DOWN, 0.2) }));
         s.play(m.GrowArrow(pkgArrow));
       }),
-      say`Each command takes the folder path. It imports the project module, and with it every chapter module.`,
-      show`a blue Node box at the left sends an arrow into the project box; the project box, then each chapter tile, turns from outline to solid in import order``25%`(
+      say`The aula program bundles these modules. Then a command loads only the chapters that it needs.`,
+      show`a blue box with the name aula at the left sends an arrow into the video module box; the box turns from outline to solid, then one chapter tile, and the other two stay outlines``25%`(
         (s) => {
-          s.play(m.FadeIn(node.group));
-          s.play(m.GrowArrow(nodeArrow));
+          s.play(m.FadeIn(program.group));
+          s.play(m.GrowArrow(programArrow));
           s.play(project.frame.animate.setFill(GREY, { opacity: 0.35 }));
-          for (const frame of chapterFrames) {
-            s.play(frame.animate.setFill(GREY, { opacity: 0.7 }));
-          }
+          const [needed] = chapterFrames;
+          if (needed !== undefined) s.play(needed.animate.setFill(GREY, { opacity: 0.7 }));
         },
       ),
 
       paragraph`AulaChapter stores the fields and the place of its call, and runs nothing.`({ sources: [ENGINE] }),
-      say`Define chapter makes no engine call.`,
+      say`The call that makes a chapter runs nothing.`,
       show`the boxes leave; the AulaChapter code panel comes back at the center``25%`((s) => {
         panel.moveTo([0, 0.6]);
-        s.play(...[node.group, nodeArrow, project.group, ...chapters, pkg, pkgArrow].map((x) => m.FadeOut(x)));
+        s.play(...[program.group, programArrow, project.group, ...chapters, pkg, pkgArrow].map((x) => m.FadeOut(x)));
         s.play(m.FadeIn(panel));
       }),
       say`It stores the fields, with the file and line of its own call. It reads these from the call stack.`,

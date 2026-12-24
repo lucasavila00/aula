@@ -11,6 +11,7 @@ const { AUDIO, FAINT, GREY, INK, label } = kit.aula;
 const AUDIT = "../../packages/aula-method/src/rules/layout.ts";
 const CHAPTER = "../../crates/aula-stage/src/chapter.rs";
 const SCREEN = "../../crates/aula-stage/src/facts.rs";
+const RULES = "../../packages/aula/src/rules.ts";
 const ENGINE_TS = "../../packages/aula/src/engine.ts";
 const DIAGNOSTIC = "../../crates/aula-diagnostic/src/lib.rs";
 
@@ -62,8 +63,8 @@ function frameOutline(width: number, height: number, center: m.Point): m.Mobject
   );
 }
 
-/** A stack under a paragraph: two text bars and, with `view`, a dashed shape with its tag. */
-function stack(x: number, top: number, view: boolean): { group: m.Mobject; dashed?: m.Mobject; tag?: m.Mobject } {
+/** The facts of a play: two text bars and, with `named`, a box with its name under it. */
+function stack(x: number, top: number, named: boolean): { group: m.Mobject; shape?: m.Mobject; name?: m.Mobject } {
   const texts = [0, 1].map((i) =>
     m
       .Rectangle({ width: 1.2, height: 0.3 })
@@ -71,16 +72,13 @@ function stack(x: number, top: number, view: boolean): { group: m.Mobject; dashe
       .setFill(GREY, { opacity: 0.8 })
       .moveTo([x, top - 0.3 - i * 0.45]),
   );
-  if (!view) return { group: m.VGroup(...texts) };
-  const dashed = m.DashedVMobject(
-    m
-      .Rectangle({ width: 1.2, height: 0.45 })
-      .setStroke(INK, { width: 2.5 })
-      .moveTo([x, top - 1.3]),
-    { numDashes: 16 },
-  );
-  const tag = label("Smith's view", INK).nextTo(dashed, m.DOWN, { buff: 0.3 });
-  return { group: m.VGroup(...texts, dashed, tag), dashed, tag };
+  if (!named) return { group: m.VGroup(...texts) };
+  const shape = m
+    .Rectangle({ width: 1.2, height: 0.45 })
+    .setStroke(INK, { width: 2.5 })
+    .moveTo([x, top - 1.3]);
+  const name = label("cash", INK).nextTo(shape, m.DOWN, { buff: 0.3 });
+  return { group: m.VGroup(...texts, shape, name), shape, name };
 }
 
 export default AulaChapter({
@@ -156,26 +154,26 @@ export default AulaChapter({
     const LONGER = 1.4;
     let blame: m.Mobject = m.VGroup();
 
-    // Paragraph 5: three paragraphs, their stacks, and the check of a framework.
-    const paragraphs = [-5.2, -2.4, 0.4].map((x, i) =>
+    // The last paragraph: three plays, the facts of each, and a rule of a kit.
+    const plays = [-5.2, -2.4, 0.4].map((x, i) =>
       m.VGroup(
         m
           .Rectangle({ width: 2.5, height: 0.6 })
           .setStroke(GREY, { width: 2.5 })
           .setFill(FAINT, { opacity: 1 })
           .moveTo([x, 1.3]),
-        label(`paragraph ${i + 1}`, INK).moveTo([x, 1.3]),
+        label(`play ${i + 1}`, INK).moveTo([x, 1.3]),
       ),
     );
     const stacks = [-5.2, -2.4, 0.4].map((x, i) => stack(x, 0.9, i === 0));
-    const check = m.VGroup(
+    const rule = m.VGroup(
       m
         .RoundedRectangle({ width: 3.0, height: 2.6, cornerRadius: 0.1 })
         .setStroke(GREY, { width: 3 })
         .setFill(GREY, { opacity: 0.15 })
         .moveTo([4.4, 0.2]),
     );
-    const checkName = label("paragraph check", GREY).nextTo(check, m.UP, { buff: 0.12 });
+    const ruleName = label("rule of a kit", GREY).nextTo(rule, m.UP, { buff: 0.12 });
 
     return [
       paragraph`after every play, the engine measures each visible text on the frame.`({ sources: [AUDIT, CHAPTER] }),
@@ -330,35 +328,33 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`the engine records the texts and dashed shapes of each paragraph, and a framework's check gives them a meaning.`(
-        {
-          sources: [SCREEN],
-        },
-      ),
-      say`The engine also records the texts and dashed shapes on screen in each paragraph.`,
-      show`the time line leaves; under each paragraph of a short row, a small stack of grey text bars collects; the first stack also holds a dashed shape with a short tag under it``25%`(
+      paragraph`the engine only measures: the rules of the theme read the facts of each play and decide.`({
+        sources: [SCREEN, RULES, AUDIT],
+      }),
+      say`The engine only measures. After each play, it gives the texts and the shapes to the rules of the theme.`,
+      show`the time line leaves; under each play of a short row, a small stack of grey text bars collects; the first stack also holds an outlined box with a short name under it``25%`(
         (s) => {
           s.play(...[timeLine, seconds, ...says, ...ticks, ...moveBars].map((x) => m.FadeOut(x)));
-          s.play(...paragraphs.map((p) => m.FadeIn(p)));
+          s.play(...plays.map((p) => m.FadeIn(p)));
           s.play(
             m.LaggedStart(...stacks.map((k) => m.FadeIn(k.group, { shift: m.mul(m.DOWN, 0.3) })), { lagRatio: 0.4 }),
           );
         },
       ),
-      say`It does not judge them. A framework's paragraph check gives them a meaning.`,
-      show`the first stack passes into a grey check box at the right, and the check draws a short line that ties the dashed shape to its tag``25%`(
+      say`Each rule decides what is a finding, and a kit can add a rule of its own.`,
+      show`the first stack passes into a grey rule box at the right, and the rule draws a short line that ties the outlined box to its name``35%`(
         (s) => {
-          s.play(m.Create(check), m.FadeIn(checkName));
+          s.play(m.Create(rule), m.FadeIn(ruleName));
           const first = stacks[0];
           if (first === undefined) return;
-          const [cx, cy] = check.getCenter();
+          const [cx, cy] = rule.getCenter();
           s.play(first.group.animate.shift([0, -0.55]));
           s.play(first.group.animate.moveTo([cx, first.group.getCenter()[1]]));
           s.play(first.group.animate.moveTo([cx, cy]));
-          const { dashed, tag: view } = first;
-          if (dashed === undefined || view === undefined) return;
+          const { shape, name } = first;
+          if (shape === undefined || name === undefined) return;
           const tie = m
-            .Line([dashed.getCenter()[0], dashed.bottom() - 0.04], [view.getCenter()[0], view.top() + 0.04])
+            .Line([shape.getCenter()[0], shape.bottom() - 0.04], [name.getCenter()[0], name.top() + 0.04])
             .setStroke(INK, { width: 3 });
           s.play(m.Create(tie));
         },

@@ -6,10 +6,12 @@ import { kit } from "example-kit";
 
 import { PIC, VALUE } from "./parts.ts";
 
-const { FAINT, GREY, INK, label } = kit.aula;
+const { CODE, FAINT, GREY, INK, label } = kit.aula;
 
 const RECORDER = "../../crates/aula-scene/src/record.rs";
 const SCENE_LIB = "../../crates/aula-scene/src/lib.rs";
+const SCENE = "../../crates/aula-scene/src/scene.rs";
+const DECLARE = "../../crates/aula-mobject/src/declare.rs";
 const TEXT = "../../crates/aula-mobject/src/text.rs";
 
 /** The x of frame `i` of the film strip, and of its column in the lanes. */
@@ -51,27 +53,42 @@ function contents(i: number, look: Look): { box: m.Mobject; bar: m.Mobject } {
   return { box, bar };
 }
 
-/** An amber dot in lane `lane` at frame `i`: a look the recorder kept. */
+/** An amber dot in lane `lane` at frame `i`: a look of the leaf on that frame. */
 const dot = (lane: number, i: number): m.Mobject => m.Dot([col(i), LANES[lane] ?? 0], { radius: 0.09 }).setColor(VALUE);
 
-/** An amber path icon in the box lane at frame `i`: a small outline, bowed by `bend`. */
-function pathIcon(i: number, bend = 0): m.Mobject {
-  const look: Look = { dx: 0, bright: false, bend };
-  return miniBox([col(i), LANES[0]], look)
-    .scale(0.55)
-    .setStroke(VALUE, { width: 3 })
-    .setFill(VALUE, { opacity: 0 });
+/** An amber segment in lane `lane`, from frame `from` to frame `to`, with a small speed curve in it. */
+function segmentBar(lane: number, from: number, to: number): m.Mobject {
+  const y = LANES[lane] ?? 0;
+  const [x0, x1] = [col(from) - 0.2, col(to) + 0.2];
+  const bar = m
+    .RoundedRectangle({ width: x1 - x0, height: 0.34, cornerRadius: 0.06 })
+    .setStroke(VALUE, { width: 2.5 })
+    .setFill(VALUE, { opacity: 0.3 })
+    .moveTo([(x0 + x1) / 2, y]);
+  const curve = m
+    .VMobject()
+    .setPointsSmoothly(
+      Array.from({ length: 9 }, (_, i): m.Point => {
+        const t = i / 8;
+        return [x0 + 0.15 + (x1 - x0 - 0.3) * t, y - 0.1 + 0.2 * t * t * (3 - 2 * t)];
+      }),
+    )
+    .setStroke(VALUE, { width: 3 });
+  return m.VGroup(bar, curve);
 }
 
-/** The recording of paragraph 1: frame 0 is empty, the box appears at frame 1 and gets a brighter
- * fill at frame 3. */
-const first = (i: number): Look => ({ dx: 0, bright: i >= 3, bend: 0 });
+/** The look of the box on frame `i` after each step: the slide (frames 2 and 3), the bend (frames 4
+ * and 5), and the fill that a function of the chapter changes (frames 6 and 7). */
+const BASE: Look = { dx: 0, bright: false, bend: 0 };
+const slid = (i: number): Look => ({ ...BASE, dx: i < 2 ? 0 : i === 2 ? 0.13 : 0.26 });
+const bent = (i: number): Look => ({ ...slid(i), bend: i < 4 ? 0 : i === 4 ? 0.08 : 0.18 });
+const lit = (i: number): Look => ({ ...bent(i), bright: i === 6 });
 
 export default AulaChapter({
   id: "layers-that-change",
   heading: say`Layers that change`,
   metaphor:
-    "the recording: a film strip of frames above, and under it one horizontal lane for each leaf node, with amber keyframe dots only where its look changes.",
+    "the recording: a film strip of frames above, and under it one horizontal lane for each leaf node; an animation is one amber bar in a lane, and a change that a function makes is an amber dot on its frame.",
   camera: "breathe",
   timeline: () => {
     const outlines = Array.from({ length: 8 }, (_, i) =>
@@ -80,26 +97,32 @@ export default AulaChapter({
         .setStroke(GREY, { width: 2 })
         .moveTo([col(i), STRIP_Y]),
     );
-    const frames = Array.from({ length: 8 }, (_, i) => (i === 0 ? null : contents(i, first(i))));
+    // The first frame is empty: the box and its label appear on the next one.
+    const frames = Array.from({ length: 8 }, (_, i) => (i === 0 ? null : contents(i, BASE)));
     const names = LANE_NAMES.map((n, k) => label(n, INK).moveTo([-6.1, LANES[k] ?? 0]));
-    const lines = LANES.map((y) => m.Line([col(0) - 0.6, y], [col(7) + 0.6, y]).setStroke(FAINT, { width: 2 }));
-    const boxDots = [dot(0, 1), dot(0, 3)];
-    const letterDots = [1, 2, 3, 4].map((k) => dot(k, 1));
+    const [barLeft, barRight] = [col(1) - 0.6, col(7) + 0.6];
     const bars = LANES.map((y) =>
       m
-        .Rectangle({ width: col(7) + 0.6 - (col(1) - 0.6), height: 0.2 })
+        .Rectangle({ width: barRight - barLeft, height: 0.2 })
         .setStroke(GREY, { width: 0 })
         .setFill(FAINT, { opacity: 1 })
-        .moveTo([(col(1) - 0.6 + col(7) + 0.6) / 2, y]),
+        .moveTo([(barLeft + barRight) / 2, y]),
     );
-    // The dots again, as new leaves drawn above the bars.
-    const keptBoxDots = boxDots.map((d) => d.copy());
-    const keptLetterDots = letterDots.map((d) => d.copy());
-    const icon = pathIcon(1);
-    const slideDots = [0, 1, 2, 3, 4].flatMap((k) => [dot(k, 4), dot(k, 5)]);
-    const bendIcons = [pathIcon(6, 0.08), pathIcon(7, 0.18)];
+    const slideDots = LANES.map((_, k) => m.VGroup(dot(k, 2), dot(k, 3)));
+    const slideSegments = LANES.map((_, k) => segmentBar(k, 2, 3));
+    const bendSegment = segmentBar(0, 4, 5);
+    const functionDots = [dot(0, 6), dot(0, 7)];
+    const functionName = label("updater", CODE).moveTo([(col(6) + col(7)) / 2, STRIP_Y + 0.75]);
 
-    // Paragraph 3: the panel of one letter lane.
+    /** The changes of the strip from its picture now to the looks of `look`, on the frames from `from`. */
+    const change = (from: number, look: (i: number) => Look): m.Animation[] =>
+      frames.flatMap((f, i) => {
+        if (f === null || i < from) return [];
+        const to = contents(i, look(i));
+        return [f.box.animate.become(to.box), f.bar.animate.become(to.bar)];
+      });
+
+    // The panel of one letter lane.
     const glyph = m.Text("aula", { fontSize: 110, color: INK }).submobjects[0] ?? m.VGroup();
     glyph.setFill(INK, { opacity: 0 }).setStroke(INK, { width: 3 }).moveTo([-1.1, -1.1]);
     const swatch = m
@@ -115,13 +138,13 @@ export default AulaChapter({
     // The opened lane stays marked: an outline around it and a grey link down to the panel.
     const laneY = LANES[1];
     const laneMark = m
-      .Rectangle({ width: col(7) - col(1) + 1.35, height: 0.34 })
+      .Rectangle({ width: barRight - barLeft + 0.15, height: 0.44 })
       .setStroke(INK, { width: 2 })
-      .moveTo([(col(1) + col(7)) / 2, laneY]);
+      .moveTo([(barLeft + barRight) / 2, laneY]);
     const link = m
       .VMobject()
       .setPointsAsCorners([
-        [col(1) - 0.68, laneY],
+        [barLeft - 0.08, laneY],
         [-3.95, laneY],
         [-3.95, -1.35],
         [-2.3, -1.35],
@@ -131,91 +154,124 @@ export default AulaChapter({
     const fillName = label("fill", INK).moveTo([1.1, -1.78]);
 
     return [
-      paragraph`the recorder is the frame sink: on every frame it reads each leaf and keeps its look only when it changes.`(
+      paragraph`the recorder turns the frames of a chapter into layers, one for each stretch of frames that a leaf is on screen.`(
         {
           sources: [RECORDER, SCENE_LIB],
         },
       ),
-      say`The engine hands each frame to a recorder.`,
-      show`a film strip of frames runs along the top; each frame shows the teal box and its label``25%`((s) => {
-        s.play(
-          m.LaggedStart(
-            ...outlines.map((o, i) => {
-              const f = frames[i];
-              return f === null || f === undefined
-                ? m.FadeIn(o)
-                : m.AnimationGroup(m.FadeIn(o), m.FadeIn(f.box), m.FadeIn(f.bar));
-            }),
-            { lagRatio: 0.25 },
-          ),
-        );
-      }),
-      say`On every frame, the recorder reads each leaf, a node with points. It keeps a leaf's look only when that look changes.`,
-      show`under the strip, one lane for the box and one lane for each letter of the label; an amber dot appears in a lane only on the frames where that leaf changed``25%`(
-        (s) => {
-          s.play(...names.map((n) => m.FadeIn(n)), ...lines.map((l) => m.Create(l)));
-          s.play(m.LaggedStart(...[...boxDots, ...letterDots].map((d) => m.GrowFromCenter(d)), { lagRatio: 0.2 }));
-        },
-      ),
-
-      paragraph`each stretch of frames that a leaf is on screen becomes one layer of the scene, one binary file.`({
-        sources: [RECORDER, SCENE_LIB],
-      }),
-      say`Each stretch of frames that a leaf is on screen becomes one layer of the scene. The scene is one binary file.`,
-      show`each lane becomes a solid bar from the frame where the leaf appears to the frame where it leaves``40%`(
+      say`A recorder turns the frames of a chapter into layers.`,
+      show`a film strip of frames runs along the top; the first frame is empty, and each later one shows the teal box and its label``40%`(
         (s) => {
           s.play(
-            ...lines.map((l) => m.FadeOut(l)),
-            ...bars.map((b) => m.GrowFromEdge(b, m.LEFT)),
-            ...[...boxDots, ...letterDots].map((d) => m.FadeOut(d)),
-            ...[...keptBoxDots, ...keptLetterDots].map((d) => m.FadeIn(d)),
+            m.LaggedStart(
+              ...outlines.map((o, i) => {
+                const f = frames[i];
+                return f === null || f === undefined
+                  ? m.FadeIn(o)
+                  : m.AnimationGroup(m.FadeIn(o), m.FadeIn(f.box), m.FadeIn(f.bar));
+              }),
+              { lagRatio: 0.25 },
+            ),
           );
         },
       ),
-
-      paragraph`a move or a scale becomes keyframes of the layer's transform; any other change keyframes the path itself.`(
-        { sources: [RECORDER] },
-      ),
-      say`A change that only moves or scales the outline leaves the path fixed. The layer gets position and scale keyframes.`,
-      show`the box slides right in the strip; its lane keeps one path icon, and an amber position keyframe dot appears on each frame of the slide``25%`(
+      say`Each node with points is a leaf. A leaf gets one layer for the time that it is on screen.`,
+      show`under the strip, one lane for the box and one lane for each letter of the label; each lane is a solid bar from the frame where the leaf appears``40%`(
         (s) => {
-          const firstDot = keptBoxDots[0] ?? icon;
-          s.play(m.ReplacementTransform(firstDot, icon));
-          const moved = [4, 5, 6, 7].map((i) => {
-            const f = frames[i];
-            const to = contents(i, { dx: i === 4 ? 0.16 : 0.32, bright: true, bend: 0 });
-            return f === null || f === undefined ? [] : [f.box.animate.become(to.box), f.bar.animate.become(to.bar)];
-          });
-          s.play(...moved.flat());
-          s.play(m.LaggedStart(...slideDots.map((d) => m.GrowFromCenter(d)), { lagRatio: 0.1 }));
-        },
-      ),
-      say`Any other change keyframes the path.`,
-      show`the box bends into a new outline over several frames; in its lane, an amber path keyframe appears on each frame of the bend``35%`(
-        (s) => {
-          const bent = [6, 7].map((i) => {
-            const f = frames[i];
-            const to = contents(i, { dx: 0.32, bright: true, bend: i === 6 ? 0.08 : 0.18 });
-            return f === null || f === undefined ? [] : [f.box.animate.become(to.box)];
-          });
-          s.play(...bent.flat());
-          s.play(m.LaggedStart(...bendIcons.map((b) => m.FadeIn(b, { scale: 0.5 })), { lagRatio: 0.4 }));
+          s.play(...names.map((n) => m.FadeIn(n)));
+          s.play(m.LaggedStart(...bars.map((b) => m.GrowFromEdge(b, m.LEFT)), { lagRatio: 0.2 }));
         },
       ),
 
-      paragraph`text is already glyph outlines, so the scene has no fonts and no text layers: a letter is a path and a fill colour.`(
-        {
-          sources: [RECORDER, TEXT],
+      paragraph`an animation is stored one time, as a segment with its start, its end and its speed, and not as a look for each frame.`(
+        { sources: [RECORDER, DECLARE, SCENE] },
+      ),
+      say`Now the box slides to the right, and its place is new on each frame.`,
+      show`in the strip, the box and its label slide right over two frames; an amber dot appears in each lane on each of these frames``40%`(
+        (s) => {
+          s.play(...change(2, slid));
+          s.play(m.LaggedStart(...slideDots.map((d) => m.FadeIn(d)), { lagRatio: 0.1 }));
         },
       ),
-      say`Text is already letter outlines, so the scene has no fonts and no text layers. A letter is only a path and a fill colour.`,
-      show`one letter lane opens: inside it are only a path of the letter's outline and a fill colour``25%`((s) => {
+      say`The engine knows the animation, so it describes it one time: the start, the end and the speed.`,
+      show`in each lane, the two dots merge into one amber bar with a small speed curve in it``35%`((s) => {
+        s.play(...slideDots.map((d, k) => m.ReplacementTransform(d, slideSegments[k] ?? d)));
+      }),
+      say`This description is a segment.`,
+
+      paragraph`a morph into a new outline is one segment too.`({ sources: [RECORDER, DECLARE, SCENE] }),
+      say`A new outline works the same way. The top of the box bends up, and the box gets one more segment.`,
+      show`in the strip, the top of the box bends up over the next two frames; a second amber bar appears in the lane of the box, and none in the lanes of the letters``40%`(
+        (s) => {
+          s.play(...change(4, bent));
+          s.play(m.GrowFromEdge(bendSegment, m.LEFT));
+        },
+      ),
+
+      paragraph`a change that a function of the chapter makes has no segment: the recorder reads the leaf, and keeps each new look.`(
+        { sources: [RECORDER, DECLARE] },
+      ),
+      say`A chapter can also change a picture with its own function, such as an updater. The engine cannot describe that function.`,
+      show`the word updater appears in amber above the last two frames of the strip, and in these frames the fill of the box changes``30%`(
+        (s) => {
+          s.play(m.FadeIn(functionName, { shift: m.mul(m.DOWN, 0.15) }));
+          s.play(...change(6, lit));
+        },
+      ),
+      say`So the recorder reads what the function changed, frame by frame, and keeps each new look.`,
+      show`an amber dot appears in the lane of the box on each of these two frames``35%`((s) => {
+        for (const d of functionDots) s.play(m.GrowFromCenter(d));
+      }),
+
+      paragraph`text is already glyph outlines, so the scene has no fonts: a letter is a path and a fill colour.`({
+        sources: [RECORDER, TEXT],
+      }),
+      say`Text is already letter outlines, so a letter is only a path and a fill colour. The scene has no fonts.`,
+      show`one letter lane opens: inside it are only a path of the letter's outline and a fill colour``40%`((s) => {
         const lane = bars[1] ?? panel;
+        s.play(...[2, 3, 4].flatMap((k) => [bars[k], slideSegments[k], names[k]]).map((x) => m.FadeOut(x ?? panel)));
         s.play(m.Create(laneMark));
         s.play(m.TransformFromCopy(lane, panel), m.Create(link));
-        s.play(m.Create(glyph), m.FadeIn(pathName));
-        s.play(m.FadeIn(swatch), m.FadeIn(fillName));
+        s.play(m.Create(glyph), m.FadeIn(pathName), m.FadeIn(swatch), m.FadeIn(fillName));
       }),
+
+      paragraph`the layers of a chapter are one scene, one binary file, and any frame can be drawn from it.`({
+        sources: [SCENE, SCENE_LIB],
+      }),
+      say`All the layers of the chapter are one binary file, the scene.`,
+      show`the panel and the strip leave; the lanes shrink together into one grey file block with the name scene``40%`(
+        (s) => {
+          const strip = [...outlines, ...frames.flatMap((f) => (f === null ? [] : [f.box, f.bar]))];
+          s.play(
+            ...[...strip, functionName, panel, glyph, swatch, pathName, fillName, laneMark, link].map((x) =>
+              m.FadeOut(x),
+            ),
+          );
+          const block = m
+            .RoundedRectangle({ width: 2.6, height: 1.5, cornerRadius: 0.1 })
+            .setStroke(GREY, { width: 3 })
+            .setFill(GREY, { opacity: 0.2 })
+            .moveTo([0, 0.1]);
+          const lanes = [
+            bars[0],
+            bars[1],
+            names[0],
+            names[1],
+            ...slideSegments.slice(0, 2),
+            bendSegment,
+            ...functionDots,
+          ];
+          s.play(
+            m
+              .VGroup(...lanes.filter((x): x is m.Mobject => x !== undefined))
+              .animate.scale(0.15)
+              .moveTo([0, 0.1])
+              .setOpacity(0),
+            m.FadeIn(block),
+          );
+          s.play(m.FadeIn(label("scene", INK).moveTo([0, 0.1])));
+        },
+      ),
     ];
   },
 });

@@ -4,14 +4,16 @@ import { paragraph } from "@beff/aula-method";
 
 import { kit } from "example-kit";
 
-import { PIC, RENDER as BLUE, frameBox, pixelGrid, stripFrame } from "./parts.ts";
+import { PIC, RENDER as BLUE, VALUE, frameBox, pixelGrid, stripFrame } from "./parts.ts";
 
 const { FAINT, GREY, INK, arrow, label } = kit.aula;
 
-const RENDER = "../../crates/aula-render/src/lib.rs";
 const PLAYER = "../../crates/aula-render/src/player.rs";
 const SHEET = "../../crates/aula-render/src/sheet.rs";
-const RENDER_WIT = "inside-the-rust-engine/render.wit";
+const JOBS = "../../crates/aula-build/src/jobs.rs";
+const BROWSER = "../../packages/aula-player/src/render/render-task.ts";
+const DRAW = "../../crates/aula-build/src/draw.rs";
+const GOLDEN = "../../packages/web-tests/tests/golden.spec.ts";
 const SAMPLER = "../../crates/aula-scene/src/sample.rs";
 
 /** The colour of a background pixel. */
@@ -46,82 +48,99 @@ export default AulaChapter({
   id: "pixels-on-the-cpu",
   heading: say`Pixels on the CPU`,
   metaphor:
-    "the renderer as a press: the layers of a scene go into the blue renderer box, and a grid of pixels comes out for the frame that you ask for.",
+    "the renderer as a press: the scene file goes into the blue renderer box, and a grid of pixels comes out for the frame that you ask for.",
   camera: "drift",
   timeline: () => {
-    const BOX: m.Point = [-0.8, 0.2];
-    const box = frameBox(2.6, 1.8, BLUE, 0.16).moveTo(BOX);
+    const BOX: m.Point = [-0.8, 0.9];
+    const box = frameBox(2.6, 1.6, BLUE, 0.16).moveTo(BOX);
     const boxName = label("renderer", BLUE).nextTo(box, m.UP, { buff: 0.12 });
     const sampler = label("sampler", INK).moveTo([BOX[0], BOX[1] + 0.35]);
     const vello = label("vello_cpu", INK).moveTo([BOX[0], BOX[1] - 0.35]);
 
-    // Paragraph 1: the layer bars of a scene at the left.
-    const bars = [0, 1, 2, 3].map((i) =>
-      m
-        .RoundedRectangle({ width: 1.8, height: 0.24, cornerRadius: 0.05 })
-        .setStroke(GREY, { width: 2 })
-        .setFill(GREY, { opacity: 0.45 })
-        .moveTo([-5.0, 0.15 - i * 0.36]),
-    );
-    const layers = m.VGroup(...bars);
-    const layersName = label("scene", GREY).nextTo(layers, m.UP, { buff: 0.15 });
+    // Paragraph 1: the scene file of the last chapter, at the left.
+    const file = m
+      .RoundedRectangle({ width: 1.8, height: 1.1, cornerRadius: 0.1 })
+      .setStroke(GREY, { width: 3 })
+      .setFill(GREY, { opacity: 0.2 })
+      .moveTo([-5.0, BOX[1]]);
+    const scene = m.VGroup(file, label("scene", INK).moveTo(file.getCenter()));
 
     // The frame tag under the box, and the pixel grids at the right.
-    let tag = frameTag(12).moveTo([-5.0, -1.45]);
-    const tagAt: m.Point = [BOX[0], -1.45];
-    const feed = arrow([BOX[0], -1.18], [BOX[0], box.bottom()], GREY);
-    const TOP: m.Point = [4.3, 0.8];
-    const LOW: m.Point = [4.3, -1.8];
+    let tag = frameTag(12).moveTo([-5.0, -0.85]);
+    const tagAt: m.Point = [BOX[0], -0.85];
+    const feed = arrow([BOX[0], -0.56], [BOX[0], box.bottom()], GREY);
+    const TOP: m.Point = [4.3, 1.0];
+    const LOW: m.Point = [4.3, -1.45];
     const first = pixelGrid(TOP, COLS, ROWS, CELL, paint(0));
     const later = pixelGrid(TOP, COLS, ROWS, CELL, paint(4));
     const second = pixelGrid(LOW, COLS, ROWS, CELL, paint(4));
-    const out = arrow([box.right(), BOX[1] + 0.3], [first.group.left(), TOP[1]], BLUE);
-    const out2 = arrow([box.right(), BOX[1] - 0.3], [second.group.left(), LOW[1]], BLUE);
-    const differ = label("differing pixels: 0", INK).nextTo(first.group, m.DOWN, { buff: 0.35 });
+    const out = arrow([box.right(), BOX[1]], [first.group.left(), BOX[1]], BLUE);
 
-    // Paragraph 4: six stills tiled into a contact sheet.
+    // Paragraph 3: the browser, with the same sampler and its own painter.
+    const web = frameBox(2.6, 1.6, GREY, 0.16).moveTo([BOX[0], -1.45]);
+    const webName = label("browser", GREY).nextTo(web, m.LEFT, { buff: 0.2 });
+    const webSampler = label("sampler", INK).moveTo([BOX[0], -1.1]);
+    const canvas = label("Canvas 2D", INK).moveTo([BOX[0], -1.8]);
+    const webOut = arrow([web.right(), -1.45], [second.group.left(), -1.45], GREY);
+    /** The edge of the teal box in the later picture: the pixels that may differ. */
+    const boxEdge = m
+      .Rectangle({ width: 8 * CELL, height: 6 * CELL })
+      .setStroke(VALUE, { width: 6 })
+      .moveTo([TOP[0] + 2 * CELL, TOP[1]]);
+
+    // Paragraph 4: six stills tiled into a contact sheet, then three sheets with a core each.
     const names = ["L0019", "L0021", "L0025", "L0031", "L0033", "L0039"];
     const tiles = names.map((name, i) => {
       const col = i % 3;
       const row = Math.floor(i / 3);
-      const center: m.Point = [3.7 + (col - 1) * 1.6, 0.4 - row * 1.4];
+      const center: m.Point = [3.7 + (col - 1) * 1.6, 1.3 - row * 1.4];
       const still = stripFrame(center, -0.25 + 0.1 * i);
       const caption = label(name, GREY).nextTo(still, m.DOWN, { buff: 0.1 });
       return { still, caption };
     });
-    const sheet = m.Rectangle({ width: 5.1, height: 3.1 }).setStroke(GREY, { width: 2 }).moveTo([3.7, -0.38]);
+    const sheet = m.Rectangle({ width: 5.1, height: 3.1 }).setStroke(GREY, { width: 2 }).moveTo([3.7, 0.52]);
+    /** One job: a small sheet of six stills at the right, and the core that draws it at the left. */
+    const jobs = [0, 1, 2].map((i) => {
+      const y = 1.6 - i * 1.5;
+      const core = m
+        .Square({ sideLength: 0.7 })
+        .setStroke(BLUE, { width: 3 })
+        .setFill(BLUE, { opacity: 0 })
+        .moveTo([1.6, y]);
+      const page = m.VGroup(
+        m.Rectangle({ width: 2.1, height: 1.2 }).setStroke(GREY, { width: 2 }).moveTo([4.6, y]),
+        ...Array.from({ length: 6 }, (_, k) =>
+          stripFrame([0, 0], -0.25 + 0.1 * k)
+            .scale(0.45)
+            .moveTo([4.6 + ((k % 3) - 1) * 0.64, y + (k < 3 ? 0.27 : -0.27)]),
+        ),
+      );
+      return { core, page, line: arrow([2.0, y], [3.5, y], BLUE) };
+    });
+    const coresName = label("cores", BLUE).nextTo(jobs[0]?.core ?? box, m.UP, { buff: 0.15 });
 
     return [
       paragraph`the renderer loads the scene, the sampler gives the draw commands of a frame, and vello_cpu draws them as pixels.`(
         {
-          sources: [PLAYER, RENDER_WIT, SAMPLER],
+          sources: [PLAYER, SAMPLER],
         },
       ),
-      say`The renderer loads the scene of a chapter,`,
-      show`a blue renderer box appears at the left, and a stack of grey layer bars, the scene, beside it``25%`((s) => {
-        s.play(m.FadeIn(box), m.FadeIn(boxName), m.FadeIn(layers), m.FadeIn(layersName));
+      say`The renderer loads the scene file of a chapter.`,
+      show`a blue renderer box appears, and the grey scene file at its left``40%`((s) => {
+        s.play(m.FadeIn(box), m.FadeIn(boxName), m.FadeIn(scene));
       }),
-      say`and reads it in place with a sampler.`,
-      show`the stack of layer bars slides into the renderer box, and the sampler appears in it``25%`((s) => {
-        s.play(
-          layers.animate
-            .scale(0.55)
-            .moveTo([BOX[0], BOX[1] + 0.35])
-            .setOpacity(0),
-          m.FadeIn(sampler),
-        );
-      }),
-      say`Ask for a frame number. The sampler gives the draw commands of that frame. Vello C P U draws them on the processor, as a grid of pixels.`,
-      show`the scene's name slides into the box; a frame number tag goes into the box, and a pixel grid builds at the right, row by row, into the teal box and its label``50%`(
+      say`Ask for a frame number. A sampler reads the scene, and gives the draw commands of that frame.`,
+      show`the scene file slides into the box; a frame number tag goes under the box and an arrow leads from it into the box, where the sampler appears``40%`(
         (s) => {
-          s.play(
-            m.FadeOut(layersName, { targetPosition: [BOX[0], BOX[1] + 0.35], scale: 0.3 }),
-            m.FadeIn(tag),
-            m.FadeIn(vello),
-          );
+          s.play(scene.animate.scale(0.5).moveTo(BOX).setOpacity(0), m.FadeIn(tag));
           s.play(tag.animate.moveTo(tagAt));
-          s.play(m.GrowArrow(feed));
-          s.play(m.GrowArrow(out));
+          s.play(m.GrowArrow(feed), m.FadeIn(sampler));
+        },
+      ),
+      say`Vello C P U then draws the commands on the processor, as a grid of pixels.`,
+      show`the name vello_cpu appears in the box, and a pixel grid builds at the right, row by row, into the teal box and its label``60%`(
+        (s) => {
+          s.play(m.FadeIn(vello), m.GrowArrow(out));
           s.play(m.LaggedStart(...first.rows.map((r) => m.FadeIn(r)), { lagRatio: 0.35 }));
         },
       ),
@@ -137,31 +156,37 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`the CPU drawing is the reference: the same scene gives the same pixels, and a test draws the same frames twice.`(
+      paragraph`the browser has the same sampler and paints its commands with Canvas 2D; a test compares the two pictures.`(
         {
-          sources: [PLAYER, RENDER],
+          sources: [BROWSER, GOLDEN, SAMPLER],
         },
       ),
-      say`The processor draws the reference. Every run of the same scene gives the same pixels.`,
-      show`a second pixel grid draws below the first from the same tag``25%`((s) => {
-        s.play(m.GrowArrow(out2));
-        s.play(m.LaggedStart(...second.rows.map((r) => m.FadeIn(r)), { lagRatio: 0.35 }));
-      }),
-      say`A test draws the same frames two times and compares every pixel.`,
-      show`the two grids slide together and overlap exactly; no pixel differs``45%`((s) => {
-        s.play(m.Uncreate(out2));
-        s.play(second.group.animate.shift(m.sub(TOP, LOW)));
-        s.play(m.FadeIn(differ, { shift: m.mul(m.UP, 0.15) }));
-      }),
-
-      paragraph`the renderer also tiles review stills into contact sheets, each still with its name.`({
-        sources: [SHEET, RENDER_WIT],
-      }),
-      say`The renderer also tiles named review stills into a contact sheet.`,
-      show`the grids and the library names leave; six small stills fly into a three by two grid, with a short name under each``25%`(
+      say`The browser has no renderer. The same sampler runs there, and Canvas 2D paints its commands.`,
+      show`the frame number tag leaves; a grey browser box appears under the renderer, with the sampler and Canvas 2D in it, and a second pixel grid builds beside it``40%`(
         (s) => {
-          // The library names leave with the grids, so the six still names are the labels on screen.
-          s.play(...[first.group, second.group, out, differ, feed, tag, sampler, vello].map((x) => m.FadeOut(x)));
+          s.play(m.FadeOut(tag), m.FadeOut(feed));
+          s.play(...[web, webName, webSampler, canvas].map((x) => m.FadeIn(x)));
+          s.play(m.GrowArrow(webOut), m.LaggedStart(...second.rows.map((r) => m.FadeIn(r)), { lagRatio: 0.35 }));
+        },
+      ),
+      say`A test compares the two pictures. They can differ only a little, at the edges of the shapes.`,
+      show`the lower grid slides up over the upper one and they match; an amber line marks the edge of the teal box``45%`(
+        (s) => {
+          s.play(m.FadeOut(webOut), second.group.animate.moveTo(TOP));
+          s.play(m.Create(boxEdge));
+        },
+      ),
+
+      paragraph`the renderer tiles review stills into contact sheets; each sheet is one job, and the jobs run on all the cores.`(
+        {
+          sources: [SHEET, DRAW, JOBS],
+        },
+      ),
+      say`For a review, the renderer tiles the stills of a chapter into a contact sheet.`,
+      show`the grids, the browser box and the library names leave; six small stills fly from the renderer into a three by two grid, with a short name under each``50%`(
+        (s) => {
+          const gone = [first.group, second.group, boxEdge, out, web, webName, webSampler, canvas, sampler, vello];
+          s.play(...gone.map((x) => m.FadeOut(x)));
           s.play(m.Create(sheet));
           s.play(
             m.LaggedStart(
@@ -172,6 +197,18 @@ export default AulaChapter({
               { lagRatio: 0.25 },
             ),
           );
+        },
+      ),
+      say`Each sheet is a job, and the jobs run at the same time on all the cores.`,
+      show`the sheet leaves; three blue core squares appear in a column, they fill together, and each one sends an arrow to a small contact sheet of its own``60%`(
+        (s) => {
+          s.play(m.FadeOut(sheet), ...tiles.flatMap((t) => [m.FadeOut(t.still), m.FadeOut(t.caption)]));
+          s.play(...jobs.map((j) => m.FadeIn(j.core)), m.FadeIn(coresName));
+          s.play(
+            ...jobs.map((j) => j.core.animate.setFill(BLUE, { opacity: 0.6 })),
+            ...jobs.map((j) => m.GrowArrow(j.line)),
+          );
+          s.play(...jobs.map((j) => m.FadeIn(j.page)));
         },
       ),
     ];

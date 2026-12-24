@@ -9,7 +9,7 @@ import { NAMES } from "./names.ts";
 const { agent, browser, chain, chapterTimeLine, person, request } = kit.request;
 const { GREY, TEXT } = kit.aula;
 
-const WATCH = "../../packages/aula-homepage/docs/watch.html";
+const SITE = "../../packages/aula-method/reference/site.md";
 const SHARE = "../../packages/aula-homepage/docs/share.html";
 const START = "../../packages/aula-homepage/docs/index.html";
 const METHOD = "../../packages/aula-method/METHOD.md";
@@ -50,12 +50,13 @@ export default AulaChapter({
     const part = (a: number, b: number, color: m.Color): m.Mobject =>
       m.Line([wx0 + a * (wx1 - wx0), wy], [wx0 + b * (wx1 - wx0), wy]).setStroke(color, { width: 4 });
     const watched = part(0, 0.4, kit.aula.INK);
-    const through = part(0.4, 0.85, kit.aula.INK);
+    const through = part(0, 0.85, kit.aula.INK);
     const rest = part(0.85, 1, kit.aula.INK);
-    /** The section of the bar that the page builds again: thick, grey while old, teal when new. */
-    const thick = (color: m.Color): m.Mobject => part(0.5, 0.8, color).setStroke(color, { width: 14 });
-    const oldSection = thick(GREY);
-    const newSection = thick(TEXT);
+    /** The new section: a short teal line at the Animation tile, then a thick section of the play bar. */
+    const newSection = part(0.5, 0.8, TEXT).setStroke(TEXT, { width: 14 });
+    const rebuilt = m
+      .Line([animation.center[0] - 0.35, TOP_Y], [animation.center[0] + 0.35, TOP_Y])
+      .setStroke(TEXT, { width: 8 });
     const words = request([-5.1, REQUEST_Y], 0.8);
     const file = m
       .RoundedRectangle({ width: 0.45, height: 0.58, cornerRadius: 0.06 })
@@ -78,12 +79,12 @@ export default AulaChapter({
     const request2 = request([-5.1, REQUEST_Y], 0.8);
 
     return [
-      paragraph`o agente dá à pessoa o endereço do aula dev, e a pessoa assiste ali e pede mudanças em palavras simples.`(
+      paragraph`quando as verificações passam, o agente monta um site com o aula build, e a pessoa assiste e pede mudanças em palavras simples.`(
         {
-          sources: [WATCH, METHOD],
+          sources: [METHOD],
         },
       ),
-      say`Quando as verificações passam, o agente inicia o aula dev e dá o endereço à pessoa.`,
+      say`Quando as verificações passam, o agente monta um site com o aula build e dá o link à pessoa.`,
       show`a cadeia fica no alto com todas as barras de verificação levantadas; a figura da pessoa à esquerda e o agente ao lado dela; o agente entrega à pessoa uma linha cinza curta, o link``40%`(
         (s) => {
           s.play(m.FadeIn(top.group, ...top.checks.map((k) => k.bar), user.group, helper.group));
@@ -130,22 +131,25 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`a página refaz o capítulo alterado e mantém o lugar do cursor.`({
-        sources: [WATCH, METHOD],
+      paragraph`o site só muda quando o agente o monta de novo, e então a pessoa recarrega a página.`({
+        sources: [METHOD, SITE],
       }),
-      say`A página refaz o capítulo alterado, e o cursor continua no mesmo lugar.`,
-      show`no quadro de vídeo, um trecho da barra de reprodução é redesenhado enquanto o cursor fica onde está``60%`(
+      say`Depois o agente monta o site de novo.`,
+      show`uma linha curta em verde-azulado sai do bloco Animação, desce pelo agente até o navegador e vira um trecho da barra de reprodução``60%`(
         (s) => {
-          s.add(oldSection);
-          s.play(m.Uncreate(oldSection, { rateFunc: m.linear }));
-          s.play(m.Create(newSection, { rateFunc: m.linear }));
+          s.play(m.Create(rebuilt));
+          s.play(rebuilt.animate.moveTo([animation.center[0] - 0.8, LANE_Y]), { rateFunc: m.linear });
+          s.play(m.Transform(rebuilt, newSection));
         },
       ),
-      say`A pessoa vê a mudança na hora, sem recarregar.`,
-      show`o cursor segue do seu lugar pelo trecho novo``40%`((s) => {
-        s.add(through);
-        s.play(m.Create(through, { rateFunc: m.linear }), win.progress(0.85), { rateFunc: m.linear });
-      }),
+      say`A pessoa recarrega a página e vê a mudança.`,
+      show`a barra de reprodução se esvazia e o cursor volta ao começo; depois o cursor corre pelo trecho novo``80%`(
+        (s) => {
+          s.play(m.FadeOut(watched), win.progress(0), { runTime: 0.4 });
+          s.add(through);
+          s.play(m.Create(through, { rateFunc: m.linear }), win.progress(0.85), { rateFunc: m.linear });
+        },
+      ),
 
       paragraph`quando a pessoa gosta do vídeo o trabalho está pronto, e o agente exporta um arquivo MP4 para enviá-lo.`(
         {
@@ -177,7 +181,7 @@ export default AulaChapter({
       show`o navegador e o arquivo saem; a cadeia vai para a metade esquerda e se preenche de novo, bloco a bloco, e cada barra de verificação sobe``100%`(
         (s) => {
           s.play(
-            m.FadeOut(win.group, watched, through, rest, newSection, file, helper.group),
+            m.FadeOut(win.group, through, rest, rebuilt, file, helper.group),
             ...top.tiles.flatMap((t) => t.empty()),
             ...top.checks.map((k) => k.drop()),
           );
