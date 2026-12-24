@@ -382,7 +382,6 @@ mod tests {
             assert!(voice.id.starts_with(family));
         }
         assert_eq!(voices()[0].id, "aula/george");
-        assert!(voice("aula/legacy").is_none());
     }
 
     #[test]

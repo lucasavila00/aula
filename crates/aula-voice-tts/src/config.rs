@@ -79,17 +79,12 @@ pub(crate) const SETTINGS: &[(&str, Setting)] = &[
     ("harmonic_limit", Setting::Number(HARMONIC_LIMIT)),
     // The soft edge of the source above the band limit, in octaves (aula-voice issue #138).
     ("source_fade", Setting::Number(SOURCE_FADE)),
+    // A text encoder that the engine does not have.
+    ("context", Setting::Flag(false)),
 ];
 
-/// The keys of `student_config` that the exports of the older releases do not have, with the
-/// engine's value. Such a release was made before the setting existed, so its model has that value.
-/// A later export must have the engine's value. `context` is a text encoder that the engine does
-/// not have.
-pub(crate) const ADDED: &[(&str, Setting)] = &[("context", Setting::Flag(false))];
-
-/// The key of the noise rule of the head ([`UNVOICED_NOISE`]), a frequency in Hz. 0 is a model
-/// without the rule. The exports of the older releases do not have the key: their models have no
-/// such rule.
+/// The key of the noise rule of the head ([`UNVOICED_NOISE`]), a frequency in Hz. 0 or no key is
+/// a model without the rule.
 const NOISE_RULE: &str = "unvoiced_noise";
 
 /// The key of the noise rule in a breath, `true` or `false`. No key is a model without it. Only a
@@ -164,19 +159,11 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
     let known = |key: &str| {
         SETTINGS.iter().any(|&(k, _)| k == key)
             || header.iter().any(|&(k, _)| k == key)
-            || ADDED.iter().any(|&(k, _)| k == key)
             || key == NOISE_RULE
             || key == BREATH_RULE
             || key == G2P
             || NOT_USED.contains(&key)
     };
-    for &(key, want) in ADDED {
-        if let Some(got) = settings.get(key).filter(|got| !want.matches(got)) {
-            return Err(Error::new(format!(
-                "the model's config.json has {key} {got}; the engine has {want}"
-            )));
-        }
-    }
     if let Some((key, value)) = fields.iter().find(|(key, _)| !known(key)) {
         return Err(Error::new(format!(
             "the model's config.json has {key} {value}, a setting that the engine does not know"
@@ -255,8 +242,6 @@ mod tests {
         check(&json::parse(FITS.as_bytes()).unwrap(), 178, 8).unwrap();
         // The language is metadata that the engine does not use.
         check(&with("language", Some("\"pt-BR\"")), 178, 8).unwrap();
-        // The exports of the older releases have no `context`.
-        check(&with("context", None), 178, 8).unwrap();
         // 600.0 and 600 are the same number.
         check(&with("head_fft", Some("600.0")), 178, 8).unwrap();
     }
@@ -286,14 +271,6 @@ mod tests {
             let wrong_type = if matches!(want, Setting::Text(_)) { "1" } else { "\"1\"" };
             assert!(message(&with(key, Some(wrong_type))).contains(&format!("has {key} ")));
         }
-    }
-
-    #[test]
-    fn an_added_key_may_be_absent_but_not_other() {
-        assert_eq!(
-            message(&with("context", Some("true"))),
-            "the model's config.json has context true; the engine has false"
-        );
     }
 
     #[test]

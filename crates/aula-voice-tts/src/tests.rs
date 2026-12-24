@@ -393,11 +393,12 @@ fn an_f16_tensor_has_its_values() {
 }
 
 #[test]
-fn the_reader_refuses_avw1_an_unknown_dtype_a_missing_scale_and_a_truncated_tensor() {
+fn the_reader_refuses_other_bytes_an_unknown_dtype_a_missing_scale_and_a_truncated_tensor() {
     let error = |file: &[u8]| Engine::new(file).err().expect("an error").to_string();
-    let mut avw1 = random_weights(|_, _| {});
-    avw1[3] = b'1';
-    assert_eq!(error(&avw1), "not an engine weight file (it does not start with \"AVW2\")");
+    assert_eq!(
+        error(b"not a weight file"),
+        "not an engine weight file (it does not start with \"AVW2\")"
+    );
     let name = "model.tokens.weight";
     let f64 = with_tensor(name, "f64", &vec![0; 178 * 192 * 8]);
     assert!(error(&f64).contains("the dtype of \"model.tokens.weight\" is Some(\"f64\")"));

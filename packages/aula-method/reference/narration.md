@@ -19,7 +19,7 @@ A voice id is `<family>/<speaker>`: the family of its model and the speaker. A v
 - `theme.narration.preNarrators` lists the voices for which a host makes the speech before playback. It defaults to the initial narrator alone. A list without that narrator gives `narrator-not-pre-narrated`.
 - Each field comes from the video, then its series, then the theme of `aula.json`. A host can override both for a built site.
 - If `aula.json` sets `cloud`, name only voices that aula-cloud prepares: `aula/george` and the English `phonon/<speaker>` voices. Another voice in `preNarrators` gives `voice-not-prepared`. With no `theme.narration`, the video starts with the voice of the language. If the video has two or more pre-narrators, a viewer can also select a live voice of the page: the browser speaks it.
-- A voice id never changes its weights: a new model is a new voice. A release can retire a voice: new videos cannot select it (`voice-unknown`), and a kept player setting with that id is ignored. Old files stay on aula's host.
+- A voice keeps its id when its model changes. An id that is not in the table is the error `voice-unknown`.
 - `check`, `timeline` and `preview` take no `--voice`. They make no audio. They use the predicted clock ([Arguments](./cli.md#arguments)).
 - A voice of another language than the repository is the error `voice-language`. `aula check` finds it in both fields; `aula export --voice` finds it for the voice of the run.
 - A Phonon 40M voice is non-commercial: its notice (`voice.notice` of the catalog) shows on every frame, in the pages and in the MP4 metadata. The notice comes before the notice of the video (`theme.picture.notice`); `false` removes only the notice of the video. There is no option that removes the voice notice.
