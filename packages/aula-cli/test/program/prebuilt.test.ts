@@ -9,7 +9,7 @@ import { siteSpeech } from "aula-engine/test";
 import { expect, test } from "vitest";
 
 import { wrongHashes } from "../fixtures/hashed-names.ts";
-import { aula, newCache, NO_PROGRAMS, repositoryIn, ROOT, temporary } from "./run.ts";
+import { aula, dynamicFiles, newCache, NO_PROGRAMS, repositoryIn, ROOT, temporary } from "./run.ts";
 
 const MIX = "site/aula-mix/";
 
@@ -130,6 +130,10 @@ test(
     const plain = await made.run("build", path.join(made.out, "site"));
     expect([...plain.files.keys()].filter((file) => file.startsWith(MIX))).toEqual([]);
     expect(String(plain.files.get("site/index.html"))).not.toContain('"prebuilt":{');
+    // Its page is dynamic: the site has the engine and each other file that only such a page loads.
+    const dynamic = await dynamicFiles();
+    expect(dynamic.filter((file) => !plain.files.has(`site/${file}`))).toEqual([]);
+    expect(dynamic).toContainEqual(expect.stringMatching(/\/aula\.core-[0-9a-f]{8}\.wasm$/));
   },
 );
 
@@ -176,10 +180,7 @@ test(
     // With `--copy-cdn` too, the site has no model and no stem.
     const files = [...copied.files.keys()].map((file) => file.slice("site/".length));
     expect(files.filter((file) => file.startsWith("aula-cdn/"))).toEqual([]);
-    const { dynamic }: { dynamic: string[] } = JSON.parse(
-      await fs.readFile(path.join(ROOT, "packages/aula-cli/web/site/.player.json"), "utf8"),
-    );
-    expect(dynamic.length).toBeGreaterThan(0);
+    const dynamic = await dynamicFiles();
     expect(files.filter((file) => dynamic.includes(file))).toEqual([]);
     // The folder of the video has no code and no script, and of the imported files only those of the `embed`.
     const video = files.filter((file) => file.startsWith("one-frame-streak/"));
