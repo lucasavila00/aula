@@ -191,7 +191,7 @@ export class Page implements View {
   readonly voiceSlow: HTMLButtonElement;
   readonly volume: HTMLInputElement;
   readonly fullscreen: HTMLButtonElement;
-  /** The comment button: it shows only on a page of aula-cloud (`onComment`), for a video with a sentence. */
+  /** The comment button: it shows only on aula-cloud (`onComment`), for a video with a sentence. */
   readonly comment: HTMLButtonElement;
   /** The settings button (a cog) and its menu (#987): a main panel with a row for each setting and
    * its value. The Narrator row opens the dialog of the voices: the player's setting of the voice

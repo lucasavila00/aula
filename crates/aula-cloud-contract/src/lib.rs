@@ -939,7 +939,7 @@ data! {
     /// the page of the lite player, and `start` its start data.
     #[serde(tag = "state")]
     pub enum Watched {
-        Ready { player: String, start: LiteStart },
+        Ready { player: String, start: LiteStart, sentences: Vec<VideoSentence> },
         Loading,
         Error,
     }

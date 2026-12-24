@@ -59,7 +59,13 @@ const litePage = (text: string | null | undefined) => ({
 });
 
 test("the lite player reads its site, its video and its page from the aula-lite element", () => {
-  const start = { contract: 2, site: "https://media.example/card/t/s/abc/", video: "first-week", page: "first-week/" };
+  const start = {
+    contract: 2,
+    site: "https://media.example/card/t/s/abc/",
+    video: "first-week",
+    page: "first-week/",
+    comment: true,
+  };
   expect(liteStart(litePage(JSON.stringify(start)))).toEqual(start);
   expect(() => liteStart(litePage(null))).toThrow("the lite page has no element #aula-lite");
   expect(() => liteStart(litePage(JSON.stringify({ ...start, contract: 3 })))).toThrow(

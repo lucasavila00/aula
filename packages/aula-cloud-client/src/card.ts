@@ -8,16 +8,26 @@
 // contract 2: the site, the video and its page) as the first element of its head, and plays it in a
 // nested frame of a `blob:` document with `sandbox="allow-scripts"`. The code of the video runs
 // there, in an opaque origin. A message of that frame never goes to the code that reads the messages
-// of the host (`window.parent`), so the frame cannot call a tool or answer for the host. It can say
-// only that a file did not load (`PlayerMessage` of contract 2): the card then makes the player
-// again, one time for each click on Play. The card itself loads no script of the media origin and puts none of its HTML in its own
+// of the host (`window.parent`), so the frame cannot call a tool or answer for the host. It can send
+// only a `PlayerMessage` of contract 2. When a file did not load, the card makes the player again, one time for each
+// click on Play. When the person pressed the comment button, the card opens its text box, and sends the text to
+// the chat as a message of the person (`ui/message`). When the video paused, the card tells the agent the place
+// (`ui/update-model-context`). The card itself loads no script of the media origin and puts none of its HTML in its own
 // document.
 
-import { readPlayerMessage } from "aula-engine/contract";
+import { type PlayerMessage, readPlayerMessage } from "aula-engine/contract";
 import { settled } from "aula-engine/errors";
 
 import { watchedParser, type Card, type Shown } from "./generated/contract.ts";
-import { buttonOf, CARD_REFUSED, CARD_RESULT, cardView, element, type CardActions } from "./card-view.ts";
+import {
+  buttonOf,
+  CARD_REFUSED,
+  CARD_RESULT,
+  cardView,
+  element,
+  type CardActions,
+  type CardPlay,
+} from "./card-view.ts";
 
 /** What a tool call answers: its text, and whether it refused. */
 interface ToolResult<T = Shown> {
@@ -65,9 +75,7 @@ function applyContext(context: unknown): void {
 
 /** The `blob:` document of the player of the video of `card`, the state of a build that is not
  * ready, or why it does not play. */
-async function playerFrame(
-  card: Card,
-): Promise<{ readonly frame: string } | { readonly state: "loading" | "error" } | { readonly refused: string }> {
+async function playerFrame(card: Card): Promise<CardPlay> {
   const answer = await request("tools/call", { name: "watch", arguments: { link: card.link } });
   if (answer.error != null) return { refused: answer.error.message ?? "the host refused the call of watch" };
   const result: ToolResult<unknown> = Object(answer.result);
@@ -75,7 +83,7 @@ async function playerFrame(
   const watched = watchedParser.safeParse(result.structuredContent);
   if (!watched.success) return { refused: `This card cannot read the answer of aula-cloud. Press ${buttonOf(card)}.` };
   if (watched.data.state !== "ready") return { state: watched.data.state };
-  const { player, start } = watched.data;
+  const { player, start, sentences } = watched.data;
   const got = await settled(fetch(player));
   if (got._tag === "Left") return { refused: `${player}: ${String(got.left)}` };
   const page = got.right;
@@ -96,17 +104,29 @@ async function playerFrame(
   lite.textContent = JSON.stringify(start).replaceAll("<", "\\u003c");
   parsed.head.prepend(lite);
   const html = `<!doctype html>\n${parsed.documentElement.outerHTML}`;
-  return { frame: URL.createObjectURL(new Blob([html], { type: "text/html" })) };
+  return { frame: URL.createObjectURL(new Blob([html], { type: "text/html" })), sentences };
 }
 
-/** The frames of the players that can say that a file did not load, each one time. */
-const players = new Map<HTMLIFrameElement, () => void>();
+/** The frames of the players, and what hears the messages of each. */
+const players = new Map<HTMLIFrameElement, (message: PlayerMessage) => void>();
+
+/** The content of a request to the chat: one text. */
+const contentOf = (words: string) => [{ type: "text", text: words }];
 
 const actions: CardActions = {
-  missing: (frame, then) => {
+  listen: (frame, heard) => {
     // The frames that the card does not show any more.
     for (const old of players.keys()) if (!old.isConnected) players.delete(old);
-    players.set(frame, then);
+    players.set(frame, heard);
+  },
+  say: async (words) => {
+    const answer = await request("ui/message", { role: "user", content: contentOf(words) });
+    return answer.error == null && Reflect.get(Object(answer.result), "isError") !== true;
+  },
+  tell: (place) => {
+    // The agent takes the newest line: a chat can have the cards of more than one call of `show`.
+    const time = new Date().toTimeString().slice(0, 8);
+    void request("ui/update-model-context", { content: contentOf(`${time} ${place}`) });
   },
   open: (link: string): void => {
     void request("ui/open-link", { url: link });
@@ -140,14 +160,12 @@ function fromHost(message: unknown): void {
   }
 }
 
-/** A message of a window that is not the host: the only one that does something is of the frame of
- * a player, whose file did not load. That frame runs the code of a video. */
+/** A message of a window that is not the host: only one of the frame of a player does something. That frame runs the
+ * code of a video. */
 function fromPlayer(source: MessageEventSource | null | undefined, data: unknown): void {
   const player = [...players].find(([frame]) => source != null && frame.contentWindow === source);
-  if (player == null || readPlayerMessage(data)?.type !== "aula-file-missing") return;
-  const [frame, then] = player;
-  players.delete(frame);
-  then();
+  const message = readPlayerMessage(data);
+  if (player != null && message != null) player[1](message);
 }
 
 window.addEventListener("message", (event) => {

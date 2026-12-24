@@ -1016,7 +1016,9 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
 
     // The agent starts a thread: the page says who wrote it, and it stops the publish.
     assert_eq!(start(" ").await, "start_thread refused: a message needs a text");
-    let said = start("The title has a typing error.").await;
+    // The text is that of a comment from a card of a chat.
+    let text = "Video \"Bonds\", 0:03: \"Hello.\"\nToo slow.";
+    let said = start(text).await;
     let shown = threads().await;
     let id = |thread: &Value| thread["id"].as_str().unwrap().to_owned();
     let mistake = id(&shown[0]);
@@ -1026,6 +1028,7 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     );
     let message = &shown[0]["messages"][0];
     assert_eq!((&message["person"], &message["platform"]), (&json!(ANA), &json!("mcp")));
+    assert_eq!(message["text"], text);
     let why = "Publish refused: the draft has 1 open thread: close each one, then publish";
     assert_eq!(publish().await.1["props"]["refused"], why);
 
@@ -1150,7 +1153,7 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
         (&by_time["person"], &by_time["platform"], &by_time["text"], &by_time["sentence"]),
         (&json!(ANA), &json!("mcp"), &json!("Too fast."), &json!(AGAIN))
     );
-    write(json!({ "sentence": "Interest on 100" })).await;
+    write(json!({ "sentence": PAYS })).await;
     assert_eq!(comments().await[0]["sentence"], PAYS);
 
     // It archives its comment. The agent of Bruno cannot.

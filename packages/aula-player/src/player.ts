@@ -589,6 +589,10 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View, strin
     // The screen stays on while the viewer wants playback (#931): a pause, the end of the video,
     // another video and an error let it sleep.
     capabilities.page.holdWake(awake(state));
+    if (state.kind === "paused" && wants(old)) {
+      const at = sentenceAt(current.video.chapters, state.at);
+      if (at != null) capabilities.page.card?.paused(state.at, at);
+    }
   };
 
   /** Takes a message of the worklet: a segment of its clock, or a stall. A message of an older

@@ -8,7 +8,8 @@ import { Link } from "aula-inertia/react";
 import { useState } from "react";
 
 import type { TabVideo, TabVideos } from "./generated/contract.ts";
-import { clockOf, plural } from "./page-texts.ts";
+import { clockOf } from "./clock.ts";
+import { plural } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { pageLink } from "./links.ts";
 import { SURFACE } from "aula-ui/surface";

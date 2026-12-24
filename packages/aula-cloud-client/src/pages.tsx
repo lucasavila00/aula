@@ -66,7 +66,8 @@ import type {
   VideoProps,
   VideosProps,
 } from "./generated/contract.ts";
-import { actorOf, clockOf, codeUrl, dayTime, plural, shortTime, videoChangesLine } from "./page-texts.ts";
+import { clockOf } from "./clock.ts";
+import { actorOf, codeUrl, dayTime, plural, shortTime, videoChangesLine } from "./page-texts.ts";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
 import {

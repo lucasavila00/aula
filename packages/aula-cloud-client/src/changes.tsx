@@ -9,7 +9,8 @@ import { Icon } from "aula-ui/icon";
 import { Link } from "aula-inertia/react";
 
 import type { Base, ChapterChange, Changes, ParagraphChange, VideoChange } from "./generated/contract.ts";
-import { clockOf, plural, videoRowLine } from "./page-texts.ts";
+import { clockOf } from "./clock.ts";
+import { plural, videoRowLine } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { pageLink } from "./links.ts";
 import { SURFACE } from "aula-ui/surface";

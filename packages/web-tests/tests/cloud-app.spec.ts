@@ -467,7 +467,8 @@ const watched = (media: string): Watched => {
   return {
     state: "ready",
     player: `${media}aula-npm/${lite}`,
-    start: { contract: 2, site: media, video: VIDEO, page: `${VIDEO}/` },
+    start: { contract: 2, site: media, video: VIDEO, page: `${VIDEO}/`, comment: false },
+    sentences: [],
   };
 };
 

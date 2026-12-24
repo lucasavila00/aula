@@ -3,6 +3,9 @@
 // The handler of the events of the player (ADR 43) sends a message when a file did not load. That page
 // decides what to do. The player waits for no answer, and shows its error.
 //
+// In a card that takes a comment, the lite player has `card`: it says where a person pressed the comment button, and
+// where the video paused.
+//
 // On a page of the web app of aula-cloud, the full player also has `webApp` (ADR 53): it has the mode of the web
 // app, it says where a person pressed the comment button, and it moves to a sentence when the web app asks for it.
 
@@ -27,6 +30,26 @@ export const frameHost =
     if (event.kind === "file-missing") parent.postMessage(fileMissing(event.file), origin);
     return Promise.resolve(false);
   };
+
+/** The card of aula-cloud around the lite player. */
+export interface Card {
+  /** Tells the card that a person pressed the comment button at video second `second`, in the sentence `at`. */
+  commented(second: number, at: Sentence): void;
+  /** Tells the card that the video paused there. */
+  paused(second: number, at: Sentence): void;
+}
+
+/** The card in the window `parent`. Its origin is opaque or of the chat app, and the player cannot know it: the
+ * target is `*`, and a message has no secret. */
+export function cardOf(parent: Pick<Window, "postMessage">): Card {
+  const send =
+    (type: "aula-comment" | "aula-paused") =>
+    (second: number, at: Sentence): void => {
+      const message: PlayerMessage = { contract: CONTRACT, type, second, at };
+      parent.postMessage(message, "*");
+    };
+  return { commented: send("aula-comment"), paused: send("aula-paused") };
+}
 
 /** The web app of aula-cloud around the full player. */
 export interface WebApp {
