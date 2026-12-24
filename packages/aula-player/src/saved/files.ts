@@ -1,5 +1,6 @@
 // The files of the saved videos (`MIX_FOLDER` of the contract), from the host of a prebuilt page. Each name is the
-// SHA-256 of the bytes, so the HTTP cache of the browser keeps a file for the player, the article and the slides.
+// SHA-256 of the bytes, so the HTTP cache of the browser keeps a scene or a picture for the player, the article and the
+// slides. It keeps no sound (`partRequest`).
 
 import type { Capabilities } from "@beff/diy";
 import { fault, once, type RunStorageCapability, type SceneFile, settled } from "aula-engine";
