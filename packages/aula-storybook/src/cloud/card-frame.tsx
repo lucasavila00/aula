@@ -27,7 +27,7 @@ const COMMENTED: CardPlay = {
 /** `commented`: a click on Play opens the text box of a comment, and the chat refuses its message. */
 export function CardFrame({
   card,
-  commented = false,
+  commented,
 }: {
   readonly card: Card;
   readonly commented?: boolean | null | undefined;

@@ -122,7 +122,11 @@ window.parent.postMessage({ jsonrpc: "2.0", method: "ui/notifications/sandbox-pr
 </script></body></html>`;
 
 /** The content blocks of a request of the view. */
-type Content = { text?: string | null | undefined }[] | null | undefined;
+type Content = { text?: string | null | undefined }[];
+
+/** The text of `content`. */
+const textOf = (content: Content | null | undefined): string =>
+  (content ?? []).map((block) => block.text ?? "").join("\n");
 
 /** What the view asked of the host. */
 export interface HostLog {
@@ -180,11 +184,10 @@ export async function showInHost(
   await page.exposeFunction("hostOpenLink", (url: string) => {
     log.opened.push(url);
   });
-  const textOf = (content: Content): string => (content ?? []).map((block) => block.text ?? "").join("\n");
-  await page.exposeFunction("hostMessage", (params: { role: string; content?: Content }) => {
+  await page.exposeFunction("hostMessage", (params: { role: string; content?: Content | null | undefined }) => {
     log.messages.push({ role: params.role, text: textOf(params.content) });
   });
-  await page.exposeFunction("hostModelContext", (params: { content?: Content }) => {
+  await page.exposeFunction("hostModelContext", (params: { content?: Content | null | undefined }) => {
     log.context.push(textOf(params.content));
   });
   page.on("request", (request: Request) => {
