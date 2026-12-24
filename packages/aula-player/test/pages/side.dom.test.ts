@@ -338,6 +338,7 @@ test("the Transcript panel follows the block at the position (useReveal, #1554),
     from: index * 600,
     to: index * 600 + 300,
     lines: [`Block ${String(index)}.`],
+    shape: new Int32Array(),
     words: [{ text: `Block ${String(index)}.`, start: time(index * 10) }],
   }));
   shown(() => {

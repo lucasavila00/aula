@@ -89,10 +89,10 @@ export interface FrameCommands {
   geometryLength: number;
 }
 
-/** Writes `bytes` where the next call of the module reads them. */
-function stage(e: SamplerExports, bytes: Uint8Array): void {
-  const at = e.stage(bytes.byteLength);
-  new Uint8Array(e.memory.buffer, at, bytes.byteLength).set(bytes);
+/** Writes the bytes of `data` where the next call of the module reads them. */
+function stage(e: SamplerExports, data: Uint8Array | Int32Array): void {
+  const at = e.stage(data.byteLength);
+  new Uint8Array(e.memory.buffer, at, data.byteLength).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
 }
 
 /** The number of each size and of the colours of a caption in the sampler. */
@@ -101,8 +101,10 @@ const CAPTION_COLORS: Record<CaptionColors, number> = { "white-on-dark": 0, "yel
 
 /** A caption to draw over a frame. */
 export interface Caption {
-  /** The lines of its block. */
-  lines: readonly string[];
+  /** The outlines of the glyphs of the captions of its video (`TimedVideo.outlines`). */
+  outlines: Int32Array;
+  /** The shape of its block (`CaptionBlock.shape`). */
+  shape: Int32Array;
   size: CaptionSize;
   colors: CaptionColors;
   /** The index of the spoken word: it has the colour of the text, and the others are dimmer. */
@@ -141,11 +143,13 @@ export class SamplerModule {
   }
 
   /** The commands of `caption` over a frame, in the pixels of the scene: one box in the caption band
-   * and its lines, in the house font. The export draws the same (crates/aula-caption). The commands
+   * and its lines. The export draws the same (crates/aula-caption). The commands
    * are a copy: they stay valid after the next call. */
-  caption({ lines, size, colors, mark, height }: Caption): FrameCommands {
+  caption({ outlines, shape, size, colors, mark, height }: Caption): FrameCommands {
     const e = this.#exports;
-    stage(e, new TextEncoder().encode(lines.join("\n")));
+    stage(e, outlines);
+    e.caption_outlines();
+    stage(e, shape);
     const length = e.caption(CAPTION_SIZE[size], CAPTION_COLORS[colors], mark ?? 0xffffffff, height);
     const geometryLength = e.caption_geometry_len();
     const words = new Uint32Array(length + geometryLength);

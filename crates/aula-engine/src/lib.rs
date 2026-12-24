@@ -604,16 +604,17 @@ impl Guest for Component {
         chapters: Vec<bindings::exports::aula::engine::engine::ChapterSource>,
         fps: f64,
         language: crate::bindings::aula::engine::types::NarrationLanguage,
-    ) -> Result<bindings::exports::aula::engine::engine::TimedVideo, Diagnostic> {
+    ) -> bindings::exports::aula::engine::engine::TimedVideo {
         let chapters: Vec<_> = chapters.into_iter().map(convert::timed).collect();
         let video = aula_stage::timeline::video(&chapters, fps);
         let front_end = crate::lexicon::FrontEnd::of(language.into());
+        let mut outlines = aula_caption::Outlines::default();
         let captions = chapters
             .iter()
             .zip(&video.chapters)
-            .map(|(c, v)| caption::blocks(c.narration(), v, &video.clock, front_end))
+            .map(|(c, v)| caption::blocks(c.narration(), v, &video.clock, front_end, &mut outlines))
             .collect();
-        Ok(convert::video_record(video, captions))
+        convert::video_record(video, captions, outlines.into_numbers())
     }
     fn run_videos(
         run: bindings::exports::aula::engine::engine::VideoRun,

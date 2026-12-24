@@ -3,18 +3,19 @@
 //! The blocks: the written words of each cue of a chapter, in blocks that end at the end of a
 //! sentence (the sentence rule of `aula_script::sentences`: "e.g." does not end one, "…" does),
 //! or before a word that would not fit on two lines. A block is one or two lines
-//! ([`break_lines`]). The times are on the video timeline: a block from the start of its first
+//! ([`first_line`]). The times are on the video timeline: a block from the start of its first
 //! word to the start of the word after its last (the end of the cue for the last). An estimate
 //! has no word times: the speech of a cue is shared by its words.
 //!
-//! The picture of a block is [`aula_caption::picture`].
+//! The words of the blocks are shaped here ([`aula_caption::shape`]), and [`aula_caption::picture`]
+//! draws a block from that.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 
-use aula_caption::{Widths, soft_break, unclosed};
+use aula_caption::{Outlines, Span, Word, longest, shape, unclosed, width};
 use aula_mobject::fonts::house_normal;
 use aula_stage::Clock;
 use aula_stage::narration::Narration;
@@ -36,13 +37,16 @@ pub(crate) struct Block {
     pub(crate) from: u32,
     pub(crate) to: u32,
     pub(crate) lines: Vec<String>,
+    /// The shape of its lines ([`Outlines::block`]).
+    pub(crate) shape: Vec<i32>,
     pub(crate) words: Vec<(String, Option<Time>)>,
 }
 
-/// The words `from..to` as one or two lines, at the best split where both lines fit, else as
-/// many words as fit on the first line. The only line-break rule of the captions.
+/// The number of words of the first line of `words`: all of them when they fit on one line, else
+/// those before the best split where both lines fit, else as many as fit. The only line-break
+/// rule of the captions.
 ///
-/// With the grammar of the words (`grammar`, indexed as `w.words`), the best split is the best
+/// With the grammar of the words (`grammar`, indexed as `words`), the best split is the best
 /// grammatical boundary. A split is forbidden after a word that holds the next
 /// ([`Grammar::holds`]), and between two capitalized words of which none is the first of the
 /// block and that have no mark between them. The rank of a split: 1 after a mark (`,` `;` `:`
@@ -50,22 +54,10 @@ pub(crate) struct Block {
 /// shorter line has less than half of the characters of the longer. The best rank wins, then
 /// the smallest difference of the widths of the lines, then the shorter first line; a forbidden
 /// split only when each split that fits is forbidden.
-fn break_lines(w: &mut Widths, grammar: &[Grammar], from: usize, to: usize) -> Vec<String> {
-    let words = w.words;
-    if from == to {
-        return Vec::new();
+fn first_line(words: &[&str], spans: &[Span], g: &[Grammar]) -> usize {
+    if fits(spans) {
+        return words.len();
     }
-    if w.fits(from, to) {
-        return vec![words[from..to].join(" ")];
-    }
-    let at = split(w, grammar, from, to);
-    vec![words[from..at].join(" "), words[at..to].join(" ")]
-}
-
-/// The first word of the second line of [`break_lines`] for the words `from..to`, which do not fit
-/// on one line; with no split where both lines fit, the end of the longest first line that fits.
-fn split(w: &mut Widths, g: &[Grammar], from: usize, to: usize) -> usize {
-    let words = w.words;
     let capital =
         |word: &str| word.chars().find(|c| c.is_alphanumeric()).is_some_and(char::is_uppercase);
     let dash = |word: &str| {
@@ -74,14 +66,15 @@ fn split(w: &mut Widths, g: &[Grammar], from: usize, to: usize) -> usize {
     };
     // The best split: (forbidden, rank, difference, first line) and its index.
     let mut best: Option<((bool, u8, f64, f64), usize)> = None;
-    for i in from + 1..to {
-        if !w.fits(from, i) || !w.fits(i, to) {
+    for i in 1..words.len() {
+        let (one, two) = spans.split_at(i);
+        if !fits(one) || !fits(two) {
             continue;
         }
-        let mark = soft_break(words[i - 1]) || dash(words[i - 1]);
-        let names = i - 1 > from && capital(words[i - 1]) && capital(words[i]);
+        let mark = spans[i - 1].soft || dash(words[i - 1]);
+        let names = i > 1 && capital(words[i - 1]) && capital(words[i]);
         let forbidden = g[i - 1].holds(mark) || (names && !mark);
-        let (one, two) = (w.width(from, i), w.width(i, to));
+        let (one, two) = (width(one), width(two));
         let rank = if mark {
             1
         } else if g[i].starts_verb() {
@@ -93,7 +86,7 @@ fn split(w: &mut Widths, g: &[Grammar], from: usize, to: usize) -> usize {
         };
         // The half rule counts characters, as the line limit of the guidelines does.
         let chars = |range: Range<usize>| words[range].join(" ").chars().count();
-        let (a, b) = (chars(from..i), chars(i..to));
+        let (a, b) = (chars(0..i), chars(i..words.len()));
         let rank = if (rank == 2 || rank == 3) && 2 * a.min(b) < a.max(b) { 4 } else { rank };
         let key = (forbidden, rank, (one - two).abs(), one);
         let better = best.is_none_or(|(b, _)| {
@@ -104,23 +97,24 @@ fn split(w: &mut Widths, g: &[Grammar], from: usize, to: usize) -> usize {
             best = Some((key, i));
         }
     }
-    best.map_or_else(|| w.longest(from, to), |(_, i)| i)
+    best.map_or_else(|| longest(spans, LINE_EMS), |(_, i)| i)
 }
 
-/// True when the words `from..to` fit on one line, or on two: on two when the longest first line
-/// that fits leaves a second line that fits.
-fn fit_two(w: &mut Widths, from: usize, to: usize) -> bool {
-    if w.fits(from, to) {
-        return true;
-    }
-    let at = w.longest(from, to);
-    at < to && w.fits(from, at) && w.fits(at, to)
+/// True when the words `spans` fit on one line.
+fn fits(spans: &[Span]) -> bool {
+    width(spans) <= LINE_EMS
+}
+
+/// True when the words `spans` fit on one line, or on two: on two when the longest first line that
+/// fits leaves a second line that fits.
+fn fit_two(spans: &[Span]) -> bool {
+    let (one, two) = spans.split_at(longest(spans, LINE_EMS));
+    fits(one) && fits(two)
 }
 
 /// The words of one cue in caption blocks: a block ends at a sentence end, and before a word
 /// that would not fit on two lines (at the last soft break when there is one).
-fn group(w: &mut Widths) -> Vec<std::ops::Range<usize>> {
-    let words = w.words;
+fn group(words: &[&str], spans: &[Span]) -> Vec<std::ops::Range<usize>> {
     let starts = aula_script::sentences::sentence_starts(words);
     let mut blocks = Vec::new();
     let mut from = 0;
@@ -128,13 +122,13 @@ fn group(w: &mut Widths) -> Vec<std::ops::Range<usize>> {
         if i > from && starts.contains(&i) {
             blocks.push(from..i);
             from = i;
-        } else if i > from && !fit_two(w, from, i + 1) {
-            let soft = (from..i).rev().find(|&k| soft_break(words[k]));
+        } else if i > from && !fit_two(&spans[from..=i]) {
+            let soft = (from..i).rev().find(|&k| spans[k].soft);
             match soft {
                 Some(k) if k + 1 < i => {
                     blocks.push(from..k + 1);
                     from = k + 1;
-                    if !fit_two(w, from, i + 1) {
+                    if !fit_two(&spans[from..=i]) {
                         blocks.push(from..i);
                         from = i;
                     }
@@ -152,9 +146,9 @@ fn group(w: &mut Widths) -> Vec<std::ops::Range<usize>> {
     blocks
 }
 
-/// The blocks of the words of one cue and their lines: the words of each block, and its one or
-/// two lines.
-type Layout = Rc<Vec<(Range<usize>, Vec<String>)>>;
+/// The blocks of the words of one cue: the shaped words, and the words of each of the one or two
+/// lines of each block.
+type Layout = Rc<(Vec<Word>, Vec<Vec<Range<usize>>>)>;
 
 thread_local! {
     /// The layout of each cue text in each language: the video timeline is made again on each
@@ -162,35 +156,38 @@ thread_local! {
     static LAYOUTS: RefCell<HashMap<(FrontEnd, String), Layout>> = RefCell::new(HashMap::new());
 }
 
-/// The blocks of the words of the cue text `text` and their lines (`group`, `break_lines`), laid
+/// The blocks of the words of the cue text `text` and their lines (`group`, `first_line`), laid
 /// out once for each text and language.
 fn layout(text: &str, words: &[&str], front_end: FrontEnd) -> Layout {
     let key = (front_end, text.to_string());
     if let Some(found) = LAYOUTS.with(|cache| cache.borrow().get(&key).cloned()) {
         return found;
     }
-    let mut widths = Widths::new(words, house_normal(), LINE_EMS);
+    let shaped = shape(words, house_normal());
+    let spans: Vec<Span> = shaped.iter().map(|word| word.span).collect();
     let grammar: Vec<Grammar> = words.iter().map(|word| grammar(front_end, word)).collect();
-    let laid = group(&mut widths)
-        .into_iter()
-        .map(|range| {
-            let lines = break_lines(&mut widths, &grammar, range.start, range.end);
-            (range, lines)
-        })
-        .collect::<Vec<_>>();
-    let laid = Rc::new(laid);
+    let lines = |block: Range<usize>| {
+        let one = first_line(&words[block.clone()], &spans[block.clone()], &grammar[block.clone()]);
+        let at = block.start + one;
+        let lines = [block.start..at, at..block.end];
+        lines.into_iter().filter(|line| !line.is_empty()).collect()
+    };
+    let blocks = group(words, &spans).into_iter().map(lines).collect();
+    let laid = Rc::new((shaped, blocks));
     LAYOUTS.with(|cache| cache.borrow_mut().insert(key, laid.clone()));
     laid
 }
 
 /// The caption blocks of one chapter of the video timeline: `narration` is its narration on the
 /// clock of its picture (or its estimate), later by the start of the chapter on `clock`, the
-/// clock of the video. `front_end` is the front end of the language of the narration.
+/// clock of the video. `front_end` is the front end of the language of the narration. The outlines
+/// of the glyphs go in `outlines`.
 pub(crate) fn blocks(
     narration: &Narration,
     chapter: &VideoChapter,
     clock: &Clock,
     front_end: FrontEnd,
+    outlines: &mut Outlines,
 ) -> Vec<Block> {
     let own = Clock { rate: narration.sample_rate, fps: clock.fps };
     let time = |sample: i64| {
@@ -210,18 +207,20 @@ pub(crate) fn blocks(
             _ if k as i64 >= n => cue.end_frame,
             _ => cue.speech_start_frame + (cue.end_frame - cue.speech_start_frame) * k as i64 / n,
         };
-        for (range, lines) in layout(&cue.text, &words, front_end).iter() {
+        let laid = layout(&cue.text, &words, front_end);
+        let (shaped, blocks) = &*laid;
+        for lines in blocks {
+            let range = lines[0].start..lines[lines.len() - 1].end;
             let (start, end) = (time(at(range.start)), time(at(range.end)));
             out.push(Block {
                 start,
                 end,
                 from: frame(start),
                 to: frame(end),
-                lines: lines.clone(),
-                words: range
-                    .clone()
-                    .map(|k| (words[k].to_string(), timed.then(|| time(at(k)))))
-                    .collect(),
+                lines: lines.iter().map(|line| words[line.clone()].join(" ")).collect(),
+                shape: outlines
+                    .block(&lines.iter().map(|line| &shaped[line.clone()]).collect::<Vec<_>>()),
+                words: range.map(|k| (words[k].to_string(), timed.then(|| time(at(k))))).collect(),
             });
         }
     }
@@ -264,7 +263,6 @@ pub(crate) fn srt(blocks: &[Block]) -> String {
 mod tests {
     use super::*;
     use crate::caption_words::Class;
-    use aula_mobject::text::text_width;
 
     /// The narration of the cues (text, word starts, end) at 10 samples a second.
     fn narration(cues: &[(&str, &[i64], i64)]) -> Narration {
@@ -310,7 +308,7 @@ mod tests {
         // "e.g." before a small letter does not end a sentence; "…" does.
         let n = narration(&[("Some, e.g. the ones. Wait… Now.", &[0, 10, 20, 30, 40, 50], 70)]);
         let (c, clock) = chapter(100, 70);
-        let blocks = blocks(&n, &c, &clock, FrontEnd::British);
+        let blocks = blocks(&n, &c, &clock, FrontEnd::British, &mut Outlines::default());
         let texts: Vec<Vec<String>> = blocks.iter().map(|b| b.lines.clone()).collect();
         assert_eq!(texts, [vec!["Some, e.g. the ones."], vec!["Wait…"], vec!["Now."]]);
         // On the video timeline, later by the start of the chapter; the frames of the chapter.
@@ -321,17 +319,25 @@ mod tests {
         assert_eq!(blocks[1].words[0].1.map(|t| t.sample), Some(140));
         // An estimate has no word times: the same lines, the speech shared by the words.
         let estimate = narration(&[("Some, e.g. the ones. Wait… Now.", &[], 60)]);
-        let alone = super::blocks(&estimate, &c, &clock, FrontEnd::British);
+        let alone =
+            super::blocks(&estimate, &c, &clock, FrontEnd::British, &mut Outlines::default());
         assert_eq!(alone.iter().map(|b| b.lines.clone()).collect::<Vec<_>>(), texts);
         assert_eq!((alone[1].start.sample, alone[1].end.sample), (140, 150));
         assert_eq!(alone[1].words[0].1, None);
+    }
+
+    /// The widths of `words`.
+    fn spans(words: &[&str]) -> Vec<Span> {
+        shape(words, house_normal()).iter().map(|word| word.span).collect()
     }
 
     /// The lines of `text` in the language of `front_end`, as one block.
     fn broken(front_end: FrontEnd, text: &str) -> Vec<String> {
         let words = aula_stage::words(text);
         let grammar: Vec<Grammar> = words.iter().map(|word| grammar(front_end, word)).collect();
-        break_lines(&mut Widths::new(&words, house_normal(), LINE_EMS), &grammar, 0, words.len())
+        let spans = spans(&words);
+        let (one, two) = words.split_at(first_line(&words, &spans, &grammar));
+        vec![one.join(" "), two.join(" ")]
     }
 
     #[test]
@@ -390,11 +396,17 @@ mod tests {
         let text = "The first part of this sentence is long, and the second part of it is long too, and then it goes on with more words for a third line";
         let starts: Vec<i64> = (0..aula_stage::words(text).len() as i64).collect();
         let (c, clock) = chapter(0, 40);
-        let blocks = blocks(&narration(&[(text, &starts, 40)]), &c, &clock, FrontEnd::British);
+        let blocks = blocks(
+            &narration(&[(text, &starts, 40)]),
+            &c,
+            &clock,
+            FrontEnd::British,
+            &mut Outlines::default(),
+        );
         for b in &blocks {
             assert!(b.lines.len() <= 2, "{:?}", b.lines);
             for line in &b.lines {
-                assert!(text_width(line, house_normal()) <= LINE_EMS, "{line}");
+                assert!(fits(&spans(&aula_stage::words(line))), "{line}");
             }
         }
         assert!(blocks[0].lines[0].ends_with(','), "{:?}", blocks[0].lines);
@@ -403,8 +415,13 @@ mod tests {
     #[test]
     fn the_srt_file() {
         let (c, clock) = chapter(10, 20);
-        let blocks =
-            blocks(&narration(&[("One, two.", &[0, 5], 20)]), &c, &clock, FrontEnd::British);
+        let blocks = blocks(
+            &narration(&[("One, two.", &[0, 5], 20)]),
+            &c,
+            &clock,
+            FrontEnd::British,
+            &mut Outlines::default(),
+        );
         assert_eq!(srt(&blocks), "1\n00:00:01,000 --> 00:00:03,000\nOne, two.\n\n");
         assert_eq!(srt(&[]), "");
         assert_eq!(srt_time(3725.5), "01:02:05,500");

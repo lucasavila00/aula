@@ -64,7 +64,7 @@ pub(crate) fn glyph_style(color: Color) -> Style {
 /// `origin` on the baseline: for each glyph that is not whitespace, the byte index of its
 /// character in `line` and its outline.
 pub(crate) fn shape_line(chosen: Chosen, line: &str, em: f64, origin: P) -> Vec<(usize, Path)> {
-    shape_run(chosen, line, em, origin, true).0
+    shape_run(chosen, line, em, origin).0
 }
 
 /// A combining mark: it is drawn with the character before it.
@@ -75,12 +75,12 @@ fn combining(c: char) -> bool {
 /// `line` in pieces `(start, end, face)` of byte indexes: each is drawn with `face`, or with
 /// `fallback` where `face` has no glyph for a cluster (a character and its combining marks)
 /// and `fallback` has.
-fn pieces<'f>(
-    face: &'f Face<'f>,
-    fallback: Option<&'f Face<'f>>,
+fn pieces(
+    face: &'static Face<'static>,
+    fallback: Option<&'static Face<'static>>,
     line: &str,
-) -> Vec<(usize, usize, &'f Face<'f>)> {
-    let mut pieces: Vec<(usize, usize, &Face<'_>)> = Vec::new();
+) -> Vec<(usize, usize, &'static Face<'static>)> {
+    let mut pieces: Vec<(usize, usize, &'static Face<'static>)> = Vec::new();
     let mut chars = line.char_indices().peekable();
     while let Some((start, _)) = chars.next() {
         let mut end = line.len();
@@ -104,18 +104,32 @@ fn pieces<'f>(
     pieces
 }
 
-/// [`shape_line`] with the slant of `chosen` (the tangent of the shear of a faux italic about
-/// the baseline), and the advance of the pen; with no glyphs when not `outlines`. Each face is
-/// scaled by its own units per em; a piece in the fallback face is scaled to the x-height of the
-/// face.
-pub(crate) fn shape_run(
-    chosen: Chosen,
-    line: &str,
-    em: f64,
-    origin: P,
-    outlines: bool,
-) -> (Vec<(usize, Path)>, f64) {
-    let (face, fallback, slant) = (chosen.face(), chosen.fallback(), chosen.slant());
+/// A glyph of a run: the byte index of its character in the run, its face and its id there, the
+/// size of one unit of the face, and its place from the start of the pen.
+struct Placed {
+    at: usize,
+    face: &'static Face<'static>,
+    id: rustybuzz::ttf_parser::GlyphId,
+    scale: f64,
+    place: P,
+}
+
+impl Placed {
+    /// The outline of the glyph with its origin at `origin`, or none for a glyph with no outline.
+    fn outline(&self, slant: f64, origin: P) -> Option<Path> {
+        let mut outline =
+            Outline { scale: self.scale, slant, origin, subpaths: vec![], current: None };
+        self.face.outline_glyph(self.id, &mut outline)?;
+        outline.subpaths.extend(outline.current.take());
+        Some(Path { subpaths: outline.subpaths })
+    }
+}
+
+/// The glyphs of `line` in the face of `chosen` at `em` that are not whitespace, and the advance
+/// of the pen. Each face is scaled by its own units per em; a piece in the fallback face is scaled
+/// to the x-height of the face.
+fn placed(chosen: Chosen, line: &str, em: f64) -> (Vec<Placed>, f64) {
+    let (face, fallback) = (chosen.face(), chosen.fallback());
     let scale = em / face.units_per_em() as f64;
     // No ligatures; no contextual alternates either, which join `===` in a monospace font.
     let off = |tag: &[u8; 4]| Feature::new(rustybuzz::ttf_parser::Tag::from_bytes(tag), 0, ..);
@@ -135,31 +149,62 @@ pub(crate) fn shape_run(
         let mut advance = 0.0f64;
         for (info, pos) in shaped.glyph_infos().iter().zip(shaped.glyph_positions()) {
             let at = info.cluster as usize;
-            let character = piece[at..].chars().next().unwrap_or(' ');
-            if outlines && !character.is_whitespace() {
-                let mut outline = Outline {
+            if !piece[at..].starts_with(char::is_whitespace) {
+                glyphs.push(Placed {
+                    at: start + at,
+                    face: piece_face,
+                    id: rustybuzz::ttf_parser::GlyphId(info.glyph_id as u16),
                     scale,
-                    slant,
-                    origin: [
-                        origin[0] + pen + (advance + pos.x_offset as f64) * scale,
-                        origin[1] + pos.y_offset as f64 * scale,
+                    place: [
+                        pen + (advance + pos.x_offset as f64) * scale,
+                        pos.y_offset as f64 * scale,
                     ],
-                    subpaths: vec![],
-                    current: None,
-                };
-                let id = rustybuzz::ttf_parser::GlyphId(info.glyph_id as u16);
-                if piece_face.outline_glyph(id, &mut outline).is_some() {
-                    if let Some(s) = outline.current.take() {
-                        outline.subpaths.push(s);
-                    }
-                    glyphs.push((start + at, Path { subpaths: outline.subpaths }));
-                }
+                });
             }
             advance += pos.x_advance as f64;
         }
         pen += advance * scale;
     }
     (glyphs, pen)
+}
+
+/// [`shape_line`] with the slant of `chosen` (the tangent of the shear of a faux italic about
+/// the baseline), and the advance of the pen.
+pub(crate) fn shape_run(
+    chosen: Chosen,
+    line: &str,
+    em: f64,
+    origin: P,
+) -> (Vec<(usize, Path)>, f64) {
+    let (glyphs, advance) = placed(chosen, line, em);
+    let outlines = glyphs.iter().filter_map(|g| {
+        let origin = [origin[0] + g.place[0], origin[1] + g.place[1]];
+        Some((g.at, g.outline(chosen.slant(), origin)?))
+    });
+    (outlines.collect(), advance)
+}
+
+/// A glyph of a line at one em: its outline, y up, from its own origin, and the place of that
+/// origin from the start of the pen on the baseline.
+pub struct Glyph {
+    /// The outline, in ems.
+    pub outline: Path,
+    /// The place, in ems.
+    pub place: P,
+}
+
+/// The glyphs of `line` in `face` at one em, and the advance of the pen in ems.
+pub fn glyphs(line: &str, face: Chosen) -> (Vec<Glyph>, f64) {
+    let (glyphs, advance) = placed(face, line, 1.0);
+    let drawn = glyphs.iter().filter_map(|g| {
+        Some(Glyph { outline: g.outline(face.slant(), [0.0, 0.0])?, place: g.place })
+    });
+    (drawn.collect(), advance)
+}
+
+/// The advance of `line` in `face` at one em, in ems: that of [`glyphs`], with no outlines.
+pub fn text_width(line: &str, face: Chosen) -> f64 {
+    placed(face, line, 1.0).1
 }
 
 struct Outline {
@@ -240,42 +285,15 @@ pub struct ShapedText {
     pub missing: Vec<char>,
 }
 
-/// The size of one line of text at one em: what [`extent`] gives.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Extent {
-    /// The advance of the pen, in ems.
-    pub width: f64,
-    /// The top of the glyphs above the baseline, in ems.
-    pub height: f64,
-    /// The bottom of the glyphs below the baseline, in ems.
-    pub depth: f64,
-}
-
-/// The size of the glyphs `shaped`, with the advance `width` of the pen.
-fn extent_of(shaped: &[(usize, Path)], width: f64) -> Extent {
-    let (mut height, mut depth) = (0.0f64, 0.0f64);
-    let curves = shaped.iter().flat_map(|(_, path)| &path.subpaths).flat_map(|sub| &sub.curves);
-    for p in curves.flatten() {
-        height = height.max(p[1]);
-        depth = depth.max(-p[1]);
-    }
-    Extent { width, height, depth }
-}
-
-/// The size of one line of `content` in `face`, at one em.
-pub fn extent(content: &str, face: Chosen) -> Extent {
-    let (shaped, width) = shape_run(face, &content.replace('\n', " "), 1.0, [0.0, 0.0], true);
-    extent_of(&shaped, width)
-}
-
-/// One line of text in `face`, at one em: the text parts of `m.Tex` and `m.MathTex` (MathJax lays
-/// them out; the engine gives their glyphs).
-pub fn shape_text(content: &str, face: Chosen) -> ShapedText {
+/// One line of text in the face that `face` asks the resolver for, at one em: the text parts
+/// of `m.Tex` and `m.MathTex` (MathJax lays them out; the engine gives their glyphs).
+pub fn shape_text(content: &str, face: &FaceStyle) -> Result<ShapedText, FontError> {
+    let chosen = face.choose()?;
     let line = content.replace('\n', " ");
-    let (shaped, width) = shape_run(face, &line, 1.0, [0.0, 0.0], true);
+    let (shaped, width) = shape_run(chosen, &line, 1.0, [0.0, 0.0]);
     let mut missing = Vec::new();
-    note_lacking(face, &line, &mut missing);
-    let Extent { width, height, depth } = extent_of(&shaped, width);
+    note_lacking(chosen, &line, &mut missing);
+    let (mut height, mut depth) = (0.0f64, 0.0f64);
     let mut glyphs = Vec::new();
     for (_, path) in shaped {
         let mut d = String::new();
@@ -283,6 +301,10 @@ pub fn shape_text(content: &str, face: Chosen) -> ShapedText {
             let [x, y] = sub.start;
             d.push_str(&format!("M{x} {y}"));
             for [h0, h1, b] in &sub.curves {
+                for p in [h0, h1, b] {
+                    height = height.max(p[1]);
+                    depth = depth.max(-p[1]);
+                }
                 d.push_str(&format!("C{} {} {} {} {} {}", h0[0], h0[1], h1[0], h1[1], b[0], b[1]));
             }
             if sub.closed {
@@ -291,36 +313,7 @@ pub fn shape_text(content: &str, face: Chosen) -> ShapedText {
         }
         glyphs.push(d);
     }
-    ShapedText { glyphs, width, height, depth, missing }
-}
-
-/// The advance of one line of `content` in `face`, in ems: the width of [`extent`], with no
-/// outlines.
-pub fn text_width(content: &str, face: Chosen) -> f64 {
-    shape_run(face, &content.replace('\n', " "), 1.0, [0.0, 0.0], false).1
-}
-
-/// The glyphs of the run `run` in `face` at `em`, the pen starting at `origin`, as one shape each,
-/// and the advance of the pen. `color` gives the colour of the character at a byte of `run`.
-fn glyph_mobs(
-    face: Chosen,
-    run: &str,
-    em: f64,
-    origin: P,
-    color: impl Fn(usize) -> Color,
-) -> (impl Iterator<Item = Mob>, f64) {
-    let (shaped, advance) = shape_run(face, run, em, origin, true);
-    let mobs = shaped.into_iter().map(move |(at, path)| {
-        Mob::new(Kind::Shape, path, glyph_style(color(at))).named("VMobjectFromSVGPath")
-    });
-    (mobs, advance)
-}
-
-/// One line of text in `face` at `size`: a group of its glyphs, centred on the origin. `color`
-/// gives the colour of the character at a byte of `line`.
-pub fn text_line(line: &str, size: f64, face: Chosen, color: impl Fn(usize) -> Color) -> Mob {
-    let (glyphs, _) = glyph_mobs(face, line, EM_PER_SIZE * size, [0.0, 0.0], color);
-    Mob::group(glyphs).move_to([0.0, 0.0])
+    Ok(ShapedText { glyphs, width, height, depth, missing })
 }
 
 /// The byte ranges of `content` that a Manim `t2c` key selects: each occurrence of the key,
@@ -496,10 +489,12 @@ pub fn text_styled(
             let run = &line[run_start..end];
             let chosen = choose(font, o.role, weight, slant)?;
             note_lacking(chosen, run, &mut missing);
-            let first = start + run_start;
-            let color = |at: usize| keyed(&colours, first + at, color);
-            let (shaped, advance) = glyph_mobs(chosen, run, em, [pen, baseline], color);
-            glyphs.extend(shaped);
+            let (shaped, advance) = shape_run(chosen, run, em, [pen, baseline]);
+            for (at, path) in shaped {
+                let at = start + run_start + at;
+                let mob = Mob::new(Kind::Shape, path, glyph_style(keyed(&colours, at, color)));
+                glyphs.push(mob.named("VMobjectFromSVGPath"));
+            }
             pen += advance;
             run_start = end;
         }

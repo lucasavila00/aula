@@ -23,7 +23,7 @@ import { type BuildState, type BuiltChapter, readyEnd, type Span, type TimelineC
 import { fill, plural, type UiStrings } from "./ui-catalog/index.ts";
 import type { PlayerPage } from "./capabilities.ts";
 import type { RenderLike } from "./render/client.ts";
-import type { ToRender } from "./render/protocol.ts";
+import type { ShapedCaptions, ToRender } from "./render/protocol.ts";
 import type { WaitReason } from "./playback.ts";
 import type { CaptionPlace, Clip, Moment, Player, Transcribed, View } from "./player.ts";
 import { barStep, chapterAt, clock } from "./timeline.ts";
@@ -534,7 +534,7 @@ export class Page implements View {
   add(
     index: number,
     { scene, width, height }: Pick<BuiltChapter, "scene" | "width" | "height">,
-    captions: readonly (readonly string[])[],
+    captions: ShapedCaptions,
   ): void {
     const id = ++this.scenes;
     // The picture takes the aspect ratio of the scene.
@@ -864,7 +864,7 @@ export class Page implements View {
       const seek = this.seekBar.getBoundingClientRect();
       lift = Math.max(0, stage.bottom - seek.top) / stage.height;
     }
-    // The worker makes the picture of the block from the lines that came with its scene, at the
+    // The worker makes the picture of the block from the shape that came with its scene, at the
     // CSS height of the stage, so the caption has the same CSS size at each size of the player.
     this.post({ kind: "caption", index, block, size, colors, mark, lift, height: stage.height });
   }

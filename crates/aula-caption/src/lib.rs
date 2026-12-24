@@ -1,11 +1,18 @@
 //! The picture of a caption block: its box and its lines as the draw commands of a frame, in the
-//! pixels of the scene (854×480). The engine's text and rounded rectangle, recorded and sampled as
-//! a scene is. The player gets them from the sampler (`crates/aula-sampler`) and paints them with
-//! Canvas 2D after the frame; the export draws them with vello_cpu.
+//! pixels of the scene (854×480). The player gets them from the sampler (`crates/aula-sampler`) and
+//! paints them with Canvas 2D after the frame; the export draws them with vello_cpu.
 //!
-//! It is a separate crate because the sampler of the player and the engine both use it, and the
-//! sampler must stay small: here is only the text of the lines, in the house font at the weight
-//! 400. The engine puts the words in blocks and lines with the grammar of the language.
+//! There are two steps:
+//!
+//! 1. The engine shapes the words of the captions of a video (`shape`, `Outlines`): each outline of
+//!    a glyph one time, and for each word its width, the gap to the next word and the places of its
+//!    glyphs. This is data of the timeline of the video (`docs/contracts/build-play.md`).
+//! 2. `picture` draws a block from this data: the box, the size, the colours, the word that is
+//!    spoken, and new lines on a small player. It uses no font and no text shaper, so the sampler
+//!    has neither.
+//!
+//! It is a separate crate because the engine and the sampler of the player both use it, and the
+//! sampler must stay small.
 //!
 //! The look: the house font at the normal weight (400), whatever the weight of the body text;
 //! the size small 15, medium 18 or large 24 pixels of a picture 860 pixels high, so the medium
@@ -19,100 +26,14 @@
 //! 18.8, medium 22.6 and large 30.1 CSS pixels, on a phone, on a desktop and in full screen. When
 //! a line is wider than 90 % of a small player, the words of the block break into more lines.
 
-use std::collections::HashMap;
-
 use aula_mobject::color::{BLACK, Color};
-use aula_mobject::fonts::{Chosen, house_normal};
-use aula_mobject::shapes::rounded_rectangle;
-use aula_mobject::text::{EM_PER_SIZE, extent, text_line, text_width};
-use aula_mobject::{PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
-use aula_scene::{Recording, Sampler};
-use aula_voice_g2p::spoken::{CLAUSE, CLOSING};
+use aula_mobject::shapes::rounded_path;
+use aula_mobject::{P, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
+use aula_scene::sample::op;
 
-/// The width in ems of the words `from..to` on one line, each line shaped once, and
-/// the widest line in ems (`limit`).
-pub struct Widths<'a> {
-    /// The words.
-    pub words: &'a [&'a str],
-    face: Chosen,
-    /// The widest line, in ems.
-    pub limit: f64,
-    known: HashMap<(usize, usize), f64>,
-}
+mod words;
 
-impl<'a> Widths<'a> {
-    /// The words `words` in `face`, with lines of at most `limit` ems.
-    pub fn new(words: &'a [&'a str], face: Chosen, limit: f64) -> Self {
-        Widths { words, face, limit, known: HashMap::new() }
-    }
-    /// The width in ems of the words `from..to` on one line.
-    pub fn width(&mut self, from: usize, to: usize) -> f64 {
-        let (words, face) = (self.words, self.face);
-        *self
-            .known
-            .entry((from, to))
-            .or_insert_with(|| text_width(&words[from..to].join(" "), face))
-    }
-    /// True when the words `from..to` fit on one line.
-    pub fn fits(&mut self, from: usize, to: usize) -> bool {
-        self.width(from, to) <= self.limit
-    }
-    /// The end of the longest line that fits and starts at the word `from`, at most `to`: one word
-    /// at least.
-    pub fn longest(&mut self, from: usize, to: usize) -> usize {
-        let mut at = from + 1;
-        while at < to && self.fits(from, at + 1) {
-            at += 1;
-        }
-        at
-    }
-}
-
-/// `word` with no closing marks at its end.
-pub fn unclosed(word: &str) -> &str {
-    word.trim_end_matches(|c| CLOSING.contains(c))
-}
-
-/// True when `word` is a soft break for a length split: `,`, `;` or `:`, with closing marks.
-pub fn soft_break(word: &str) -> bool {
-    unclosed(word).ends_with(|c| CLAUSE.contains(c))
-}
-
-/// The words of `w` in lines of at most `w.limit` ems: the longest line that fits while the rest
-/// does not fit on two, then two lines: the split is at the last soft break (`,`, `;`, `:`) where
-/// both fit, else at the first place where both fit. A word wider than the line is a line alone.
-pub fn fill_lines(w: &mut Widths) -> Vec<String> {
-    let (words, to) = (w.words, w.words.len());
-    let mut lines = Vec::new();
-    let mut from = 0;
-    while from < to {
-        if w.fits(from, to) {
-            lines.push(words[from..to].join(" "));
-            break;
-        }
-        let at = split(w, from, to);
-        lines.push(words[from..at].join(" "));
-        from = at;
-    }
-    lines
-}
-
-/// The end of the first line of [`fill_lines`] for the words `from..to`, which do not fit on one
-/// line.
-fn split(w: &mut Widths, from: usize, to: usize) -> usize {
-    let (mut soft, mut any) = (None, None);
-    for i in from + 1..to {
-        if !w.fits(from, i) || !w.fits(i, to) {
-            continue;
-        }
-        if soft_break(w.words[i - 1]) {
-            soft = Some(i);
-        } else if any.is_none() {
-            any = Some(i);
-        }
-    }
-    soft.or(any).unwrap_or_else(|| w.longest(from, to))
-}
+pub use words::{EM, Outlines, Span, Word, fill_lines, longest, shape, unclosed, width};
 
 /// The size of a caption.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -144,6 +65,7 @@ pub struct Commands {
     pub geometry: Vec<u32>,
 }
 
+/// The height of a line, in ems.
 const LINE_HEIGHT: f64 = 1.35;
 /// The height of the picture of a desktop player, in its pixels: the sizes, the padding and the
 /// radius are in these pixels.
@@ -170,21 +92,59 @@ fn inks(colors: Colors) -> (Color, Color) {
     }
 }
 
-/// The caption block of `lines` (as the engine breaks them) over the frame, in `size` and
-/// `colors`, for a picture `height` CSS pixels high on the screen ([`EXPORT_HEIGHT`] for the
-/// export). With `mark`, the word of that index (in the order of the words of the lines) is in
-/// the colour of the text and the other words are dimmer.
+impl Commands {
+    /// Fills the outline at word `at` of the geometry with `color`: its origin is at `origin` (units
+    /// of the frame, y up, from the centre), and one of its units is `unit` units of the frame.
+    fn fill(&mut self, at: u32, unit: f64, origin: P, color: Color, opacity: f64) {
+        let scale = unit * SCALE;
+        let x = f64::from(PIXEL_WIDTH) / 2.0 + origin[0] * SCALE;
+        let y = f64::from(PIXEL_HEIGHT) / 2.0 - origin[1] * SCALE;
+        let numbers = [scale, 0.0, 0.0, -scale, x, y, color.r, color.g, color.b, opacity];
+        self.commands.extend([op::FILL, 0, at]);
+        self.commands.extend(numbers.map(|n| (n as f32).to_bits()));
+    }
+
+    /// Adds a closed path of `points` to the geometry.
+    fn path(&mut self, points: impl ExactSizeIterator<Item = P>) {
+        self.geometry.extend([points.len() as u32, 1]);
+        self.geometry.extend(points.flatten().map(|n| (n as f32).to_bits()));
+    }
+}
+
+/// The paths of the outline at `at` of `outlines`: the numbers of the points of each.
+fn paths(outlines: &[i32], at: i32) -> impl Iterator<Item = &[[i32; 2]]> {
+    let (count, mut rest) = outlines[at as usize..].split_first().expect("an outline");
+    (0..*count).map(move |_| {
+        let (points, left) = rest[2..].split_at(2 * rest[0] as usize);
+        rest = left;
+        points.as_chunks().0
+    })
+}
+
+/// The lowest and the highest x and y of the ink of a line, in units: none for a line with no ink.
+fn ink(outlines: &[i32], glyphs: &[[i32; 3]]) -> Option<[[i32; 2]; 2]> {
+    let points = glyphs.iter().flat_map(|&[at, x, y]| {
+        paths(outlines, at).flatten().map(move |&[px, py]| [x + px, y + py])
+    });
+    points.map(|p| [p, p]).reduce(|[lo, hi], [p, _]| {
+        [[lo[0].min(p[0]), lo[1].min(p[1])], [hi[0].max(p[0]), hi[1].max(p[1])]]
+    })
+}
+
+/// The caption block of the shape `shape` ([`Outlines::block`]) with the outlines `outlines` of its
+/// video, over the frame, in `size` and `colors`, for a picture `height` CSS pixels high on the
+/// screen ([`EXPORT_HEIGHT`] for the export). With `mark`, the word of that index (in the order of
+/// the words of the lines) is in the colour of the text and the other words are dimmer.
 pub fn picture(
-    lines: &[&str],
+    outlines: &[i32],
+    shape: &[i32],
     size: Size,
     colors: Colors,
     mark: Option<u32>,
     height: f64,
 ) -> Commands {
-    let lines: Vec<&str> = lines.iter().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
-    if lines.is_empty() {
-        return Commands::default();
-    }
+    let block = words::read(shape);
+    let mut out = Commands::default();
     let px = match size {
         Size::Small => 15.0,
         Size::Medium => 18.0,
@@ -196,69 +156,117 @@ pub fn picture(
     // In units of the frame, y up.
     let em = px / PIXELS * zoom;
     let padding = (PADDING.0 / PIXELS * zoom, PADDING.1 / PIXELS * zoom);
-    let face = house_normal();
-    let mut shaped = lines.iter().map(|l| extent(l, face)).collect::<Vec<_>>();
+    let words: Vec<_> = block.iter().flatten().collect();
+    let spans: Vec<Span> = words.iter().map(|w| w.span).collect();
+    let mut from = 0;
+    let mut lines: Vec<_> = block
+        .iter()
+        .map(|line| {
+            from += line.len();
+            from - line.len()..from
+        })
+        .collect();
     // On a small player, the words break into lines that fit the frame.
-    let limit = (WIDEST * PIXEL_WIDTH as f64 / SCALE - 2.0 * padding.0) / em;
-    let broken;
-    let mut lines = lines;
-    if shaped.iter().any(|s| s.width > limit) {
-        let words: Vec<&str> = lines.iter().flat_map(|l| l.split_whitespace()).collect();
-        broken = fill_lines(&mut Widths::new(&words, face, limit));
-        lines = broken.iter().map(String::as_str).collect();
-        shaped = lines.iter().map(|l| extent(l, face)).collect::<Vec<_>>();
+    let limit = (WIDEST * f64::from(PIXEL_WIDTH) / SCALE - 2.0 * padding.0) / em;
+    if lines.iter().any(|line| width(&spans[line.clone()]) > limit) {
+        lines = fill_lines(&spans, limit);
     }
-    let widest = shaped.iter().map(|s| s.width).fold(0.0, f64::max) * em;
-    let (above, below) =
-        shaped.iter().fold((0.0, 0.0), |(a, b): (f64, f64), s| (a.max(s.height), b.max(s.depth)));
+    if words.is_empty() {
+        return out;
+    }
+    // The glyphs of each line, from the start of the line, and its ink.
+    let shaped: Vec<_> = lines
+        .iter()
+        .map(|line| {
+            let mut pen = 0;
+            let mut glyphs = Vec::new();
+            for word in &words[line.clone()] {
+                glyphs.extend(word.glyphs.iter().map(|&[at, x, y]| [at, pen + x, y]));
+                pen += word.span.width + word.span.gap;
+            }
+            let ink = ink(outlines, &glyphs).unwrap_or_default();
+            (glyphs, ink)
+        })
+        .collect();
+    let widest = lines.iter().map(|l| width(&spans[l.clone()])).fold(0.0, f64::max) * em;
+    let above = shaped.iter().map(|(_, ink)| ink[1][1]).fold(0, i32::max);
+    let below = shaped.iter().map(|(_, ink)| -ink[0][1]).fold(0, i32::max);
     let line_height = LINE_HEIGHT * em;
     let (w, h) = (widest + 2.0 * padding.0, lines.len() as f64 * line_height + 2.0 * padding.1);
-    let frame = f64::from(PIXEL_HEIGHT);
-    let bottom = (0.08 - 0.5) * frame / SCALE;
-    let backdrop = rounded_rectangle(w, h, RADIUS / PIXELS * zoom)
-        .set_fill(BLACK, BOX_OPACITY)
-        .set_stroke_parts(None, Some(0.0), Some(0.0))
-        .move_to([0.0, bottom + h / 2.0]);
-    let (ink, dim) = inks(colors);
-    let mut mobs = vec![backdrop];
-    let mut index = 0;
-    for (row, (line, s)) in lines.iter().zip(&shaped).enumerate() {
-        let words: Vec<(usize, &str)> = line
-            .char_indices()
-            .filter(|&(i, c)| !c.is_whitespace() && (i == 0 || line[..i].ends_with(' ')))
-            .map(|(i, _)| (i, &line[i..]))
-            .collect();
-        let count = words.len() as u32;
-        let marked = mark.and_then(|m| m.checked_sub(index)).filter(|&m| m < count);
-        // The bytes of the marked word.
-        let bright = marked.map_or(0..0, |m| {
-            let (at, rest) = words[m as usize];
-            at..at + rest.find(' ').unwrap_or(rest.len())
-        });
-        let base = if mark.is_some() { dim } else { ink };
-        let color = |at: usize| if bright.contains(&at) { ink } else { base };
-        let text = text_line(line, em / EM_PER_SIZE, face, color);
-        // The ink of the lines is centred in each line, on one baseline for the lines.
+    let bottom = (0.08 - 0.5) * f64::from(PIXEL_HEIGHT) / SCALE;
+    let backdrop = rounded_path(w, h, RADIUS / PIXELS * zoom);
+    out.geometry.push(1);
+    let points: Vec<P> = backdrop
+        .subpaths
+        .iter()
+        .flat_map(|s| std::iter::once(s.start).chain(s.curves.iter().copied().flatten()))
+        .collect();
+    out.path(points.into_iter());
+    out.fill(0, 1.0, [0.0, bottom + h / 2.0], BLACK, BOX_OPACITY);
+    let (bright, dim) = inks(colors);
+    let unit = em / EM;
+    // Where each outline is in the geometry: a glyph that shows two times is there one time.
+    let mut placed: Vec<(i32, u32)> = Vec::new();
+    for (row, (line, (glyphs, ink))) in lines.iter().zip(&shaped).enumerate() {
+        // The ink of a line is centred across. The lines are on one baseline each, the same place
+        // in each line, so that the ink of the highest and the lowest letter is centred up.
         let centre = bottom + h - padding.1 - (row as f64 + 0.5) * line_height;
-        let baseline = centre - (above - below) / 2.0 * em;
-        mobs.push(text.move_to([0.0, baseline + (s.height - s.depth) / 2.0 * em]));
-        index += count;
+        let baseline = centre - f64::from(above - below) / 2.0 * unit;
+        let left = -f64::from(ink[0][0] + ink[1][0]) / 2.0 * unit;
+        let of_word = line.clone().flat_map(|i| words[i].glyphs.iter().map(move |_| i));
+        for (&[at, x, y], word) in glyphs.iter().zip(of_word) {
+            let known = placed.iter().find(|(outline, _)| *outline == at).map(|(_, word)| *word);
+            let geometry = known.unwrap_or_else(|| {
+                let start = out.geometry.len() as u32;
+                out.geometry.push(outlines[at as usize] as u32);
+                for points in paths(outlines, at) {
+                    out.path(points.iter().map(|p| p.map(f64::from)));
+                }
+                placed.push((at, start));
+                start
+            });
+            let origin = [left + f64::from(x) * unit, baseline + f64::from(y) * unit];
+            let color = if mark.is_none_or(|m| m as usize == word) { bright } else { dim };
+            out.fill(geometry, unit, origin, color, 1.0);
+        }
     }
-    let mut recording = Recording::oracle();
-    recording.frame(&mobs);
-    let scene = recording.scene_bytes([0.0, 0.0, 0.0]);
-    let frame = Sampler::new(scene).expect("a recorded scene").owned_text_frame(0);
-    let (commands, geometry) = aula_scene::overlay(&frame);
-    Commands { commands, geometry }
+    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aula_scene::sample::op;
+    use aula_mobject::fonts::house_normal;
 
     /// The widest line of a caption block of the engine, in ems.
     const LINE_EMS: f64 = 21.0;
+
+    /// The picture of the caption block of `lines`.
+    fn picture(
+        lines: &[&str],
+        size: Size,
+        colors: Colors,
+        mark: Option<u32>,
+        height: f64,
+    ) -> Commands {
+        let words: Vec<&str> = lines.iter().flat_map(|l| l.split_whitespace()).collect();
+        let shaped = shape(&words, house_normal());
+        let mut rest = &shaped[..];
+        let lines = lines.iter().map(|l| {
+            let (line, left) = rest.split_at(l.split_whitespace().count());
+            rest = left;
+            line
+        });
+        let mut outlines = Outlines::default();
+        let block = outlines.block(&lines.collect::<Vec<_>>());
+        super::picture(&outlines.into_numbers(), &block, size, colors, mark, height)
+    }
+
+    /// The widths of the words of `text`.
+    fn spans(text: &str) -> Vec<Span> {
+        let words: Vec<&str> = text.split_whitespace().collect();
+        shape(&words, house_normal()).iter().map(|w| w.span).collect()
+    }
 
     fn float(w: u32) -> f64 {
         f64::from(f32::from_bits(w))
@@ -381,11 +389,20 @@ mod tests {
 
     #[test]
     fn lines_with_no_grammar_break_at_the_first_fit() {
-        let words = aula_stage::words("A square with sides of one unit has an area of one.");
         assert_eq!(
-            fill_lines(&mut Widths::new(&words, house_normal(), LINE_EMS)),
-            ["A square", "with sides of one unit has an area of one."]
+            fill_lines(&spans("A square with sides of one unit has an area of one."), LINE_EMS),
+            [0..2, 2..12]
         );
+    }
+
+    #[test]
+    fn the_width_of_a_line_is_the_width_of_its_text_in_one_piece() {
+        for text in
+            ["To AV, Ty. “We” f(x) = 3–4", "Une vélocité: ângulo, ñandú", "sin α ≤ β ˈwɜːd ok"]
+        {
+            let whole = aula_mobject::text::text_width(text, house_normal());
+            assert!((width(&spans(text)) - whole).abs() < 2e-3, "{text}");
+        }
     }
 
     #[test]
@@ -394,7 +411,7 @@ mod tests {
         let mut line: Vec<&str> = Vec::new();
         loop {
             line.push("mmmmmmmmmm");
-            if extent(&line.join(" "), house_normal()).width > LINE_EMS {
+            if width(&spans(&line.join(" "))) > LINE_EMS {
                 line.pop();
                 break;
             }

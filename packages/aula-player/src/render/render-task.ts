@@ -36,6 +36,7 @@ import {
   PAINT_TIMES,
   type Rendered,
   type RenderScene,
+  type ShapedCaptions,
   type SlideChapterBytes,
   type ToRender,
   type ToSlide,
@@ -49,8 +50,7 @@ interface Loaded extends PaintedScene<Path2D, Image> {
   index: number;
   id: number;
   sampler: SceneSampler;
-  /** The lines of each caption block of the chapter. */
-  captions: readonly (readonly string[])[];
+  captions: ShapedCaptions;
   /** The textures made for this scene, the ones made again too. */
   made: number;
   /** False once the chapter is dropped: its textures that are being made are closed. */
@@ -186,12 +186,12 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
     times.push(capabilities.clock.now() - start);
   }
 
-  /** Makes the picture of the wanted caption from the lines of its chapter, when it changed, and
+  /** Makes the picture of the wanted caption from the shape of its block, when it changed, and
    * paints the frame again. */
   function paintCaption(tools: Tools<Path2D, Image>, module: SamplerModule): void {
     const want = captionWanted;
     const chapter = want == null ? null : chapters.get(want.index);
-    const lines = want?.block == null ? null : chapter?.captions[want.block];
+    const shape = want?.block == null ? null : chapter?.captions.blocks[want.block];
     // The CSS height of the picture on the screen: the stage less the bands of its fit.
     const height =
       chapter && canvas
@@ -199,15 +199,15 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
           (canvas.height / (want?.height ?? canvas.height))
         : 0;
     const key =
-      want && chapter && lines && height > 0
+      want && chapter && shape && height > 0
         ? JSON.stringify([chapter.id, want.block, want.size, want.colors, want.mark, Math.round(height * 10)])
         : "";
     if (key !== overKey) {
       overKey = key;
       over = null;
-      if (want && chapter && lines && height > 0) {
+      if (want && chapter && shape && height > 0) {
         const { size, colors, mark } = want;
-        over = { index: chapter.index, commands: module.caption({ lines, size, colors, mark, height }) };
+        over = { index: chapter.index, commands: module.caption({ outlines: chapter.captions.outlines, shape, size, colors, mark, height }) };
       }
     }
     painted = null;
@@ -349,7 +349,7 @@ function renderWorker(capabilities: Capabilities<AssetsCapability | ClockCapabil
         };
         chapters.set(message.index, chapter);
         replan(chapter);
-        // The caption of this chapter takes its new lines.
+        // The caption of this chapter takes its new shape.
         if (captionWanted?.index === message.index) {
           paintCaption(tools, module);
           return null;

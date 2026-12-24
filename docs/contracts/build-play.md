@@ -220,6 +220,33 @@ The manifest names in `script` the file of the narration script of the video: a 
 - A player takes all the narration text from this file, for the speech, the captions, the article and the slides. It never makes the text again from the code of a chapter.
 - The words have the reading of each `pronounce` word and of each word of the lexicon. So a player needs the G2P (about 3 MB) only to speak, and a prebuilt player never loads it.
 
+### The shaped captions
+
+The engine shapes the words of the captions one time, and a player draws them with no font. The timeline of a video (`TimedVideo` in [engine.wit](../../crates/aula-engine/wit/engine.wit)) has the data, as two kinds of lists of whole numbers:
+
+| List | What it has |
+| --- | --- |
+| `outlines` of the video | The outline of each glyph of its captions, one time |
+| `shape` of each caption block | The lines and the words of the block, and the place of each glyph |
+
+One em is 3,000 units, and y goes up. A list has its numbers in this order:
+
+| `outlines`, for each outline | `shape` of a block |
+| --- | --- |
+| The number of its paths | The number of lines |
+| For each path: the number of its points, then 1 (the path is closed) | For each line: the number of its words |
+| For each point: x and y, from the origin of the glyph. The first point is the start. Then each curve has its two handles and its end | For each word: its width, the gap to the next word, 1 when it ends with a comma, a semicolon or a colon (else 0), and the number of its glyphs |
+| | For each glyph: the index in `outlines` where its outline starts, then x and y of its origin from the start of the word |
+
+For example, this is a block of one line with the words "A B":
+
+```json
+{"shape":[1, 2, 2187,771,0,1, 0,0,0, 2028,0,0,1, 81,0,0]}
+```
+
+- The gap has the space and the kerning at both sides of it. So a small player can break the lines again, and each new line has its exact width.
+- The size, the colours, the word that is spoken and the place of the box are not in the data. [`aula-caption`](../../crates/aula-caption/README.md) adds them when it draws, for the player and for the export.
+
 ### What can change
 
 A built video plays with the player that was built with it, and that player never changes. So from aula v1, this is the rule for `HostData`, `LiteStart`, `PlayerMessage` and `PageMessage`:

@@ -84,34 +84,34 @@ fn builtin_used(name: &str) {
     let _ = name;
 }
 
-/// The face of the built-in font file `bytes`, made one time in `cell`.
-fn built_in(
-    cell: &'static OnceLock<Face<'static>>,
-    bytes: &'static [u8],
-) -> &'static Face<'static> {
-    cell.get_or_init(|| Face::from_slice(bytes, 0).expect("a built-in font"))
-}
-
 /// A face of the house font: the semibold face when `bold`.
 fn house(bold: bool) -> &'static Face<'static> {
     builtin_used(HOUSE);
-    static FACE: OnceLock<Face<'static>> = OnceLock::new();
-    static BOLD_FACE: OnceLock<Face<'static>> = OnceLock::new();
-    if bold { built_in(&BOLD_FACE, SEMIBOLD) } else { built_in(&FACE, REGULAR) }
+    static FACES: OnceLock<(Face<'static>, Face<'static>)> = OnceLock::new();
+    let faces = FACES.get_or_init(|| {
+        (
+            Face::from_slice(REGULAR, 0).expect("Nunito Sans Regular"),
+            Face::from_slice(SEMIBOLD, 0).expect("Nunito Sans SemiBold"),
+        )
+    });
+    if bold { &faces.1 } else { &faces.0 }
 }
 
 /// The face for the characters that a built-in face lacks, in the weight of `bold`: a subset
 /// of Noto Sans.
 fn fallback(bold: bool) -> &'static Face<'static> {
     builtin_used("Noto Sans (fallback)");
-    static FACE: OnceLock<Face<'static>> = OnceLock::new();
-    static BOLD_FACE: OnceLock<Face<'static>> = OnceLock::new();
-    if bold { built_in(&BOLD_FACE, FALLBACK_SEMIBOLD) } else { built_in(&FACE, FALLBACK_REGULAR) }
+    static FACES: OnceLock<(Face<'static>, Face<'static>)> = OnceLock::new();
+    let faces = FACES.get_or_init(|| {
+        (
+            Face::from_slice(FALLBACK_REGULAR, 0).expect("Noto Sans fallback Regular"),
+            Face::from_slice(FALLBACK_SEMIBOLD, 0).expect("Noto Sans fallback SemiBold"),
+        )
+    });
+    if bold { &faces.1 } else { &faces.0 }
 }
 
-/// The house font at the normal weight, upright, whatever the fonts of the project. It uses no
-/// other font file, so a program that has only this text (the sampler of the player) has only the
-/// files of this face.
+/// The house font at the normal weight, upright, whatever the fonts of the project.
 pub fn house_normal() -> Chosen {
     Chosen { face: house(false), slant: 0.0, fallback: Some(fallback(false)) }
 }
@@ -120,7 +120,7 @@ pub fn house_normal() -> Chosen {
 fn mono() -> &'static Face<'static> {
     builtin_used(MONOSPACE_FONT);
     static FACE: OnceLock<Face<'static>> = OnceLock::new();
-    built_in(&FACE, MONO)
+    FACE.get_or_init(|| Face::from_slice(MONO, 0).expect("JetBrains Mono Regular"))
 }
 
 /// A font file that a project gives: one face of a family, or the weights of a variable file.

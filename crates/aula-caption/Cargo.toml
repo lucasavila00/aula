@@ -12,8 +12,6 @@ aula-mobject.workspace = true
 aula-scene.workspace = true
 aula-voice-g2p.workspace = true
 
-[dev-dependencies]
-aula-stage.workspace = true
 
 [lints]
 workspace = true

@@ -6,6 +6,14 @@
 
 import type { CaptionColors, CaptionSize, SceneFile } from "aula-engine";
 
+/** The captions of a chapter, shaped (docs/contracts/build-play.md, "The shaped captions"). */
+export interface ShapedCaptions {
+  /** The outlines of the glyphs of the captions of its video. */
+  outlines: Int32Array;
+  /** The shape of each caption block. */
+  blocks: readonly Int32Array[];
+}
+
 /** The key in `runStorage` of the milliseconds of each paint of the render worker: its entry
  * (pool-worker-main.ts) gives them to a benchmark as `aulaPaintTimes`. */
 export const PAINT_TIMES = "paint-times";
@@ -17,9 +25,8 @@ export type ToRender =
   /** The stage has a new size in pixels. */
   | { kind: "size"; width: number; height: number }
   /** The scene `id` (its bytes come on the scene port: `RenderScene`) is chapter `index`, in place
-   * of the one it had, with the lines of each of its caption blocks (`captions` of the video
-   * timeline). The worker plans the textures of its pictures. */
-  | { kind: "add"; index: number; id: number; captions: readonly (readonly string[])[] }
+   * of the one it had, with its captions. The worker plans the textures of its pictures. */
+  | { kind: "add"; index: number; id: number; captions: ShapedCaptions }
   /** Chapter `index` is gone. */
   | { kind: "remove"; index: number }
   /** Shows chapter `index` at its second `seconds`, with the camera at its second `camera`
@@ -27,7 +34,7 @@ export type ToRender =
   | { kind: "show"; index: number | null | undefined; seconds: number; camera: number }
   /** The caption over the frame: block `block` of chapter `index` (null: no caption), in `size`
    * and `colors`, with the word of index `mark` as the spoken word (none: no mark). The worker
-   * makes its picture (`caption` of the sampler) from the lines that came with the scene,
+   * makes its picture (`caption` of the sampler) from the shape that came with the scene,
    * and paints it after each frame of that chapter, higher by `lift` (a share of the height of
    * the canvas) while the controls cover the bottom. `height` is the CSS height of the stage: the
    * caption has the same CSS size at each size of the player. */

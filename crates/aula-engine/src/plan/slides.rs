@@ -3,7 +3,7 @@
 //! measure with the line break of the captions ([`fill_lines`]). A short paragraph is shorter
 //! text, not larger text.
 
-use aula_caption::{Widths, fill_lines};
+use aula_caption::{Span, fill_lines, shape};
 use aula_mobject::FRAME_HEIGHT;
 use aula_mobject::color::BLACK;
 use aula_mobject::text::{EM_PER_SIZE, FaceStyle, FontError, TextStyle, text_styled};
@@ -45,16 +45,17 @@ pub(crate) fn slide_layout(
 fn layout(paragraphs: &[String], face: &FaceStyle) -> Result<SlideText, FontError> {
     let words: Vec<Vec<&str>> = paragraphs.iter().map(|p| aula_stage::words(p)).collect();
     let chosen = face.choose()?;
-    let mut widths: Vec<Widths> = words.iter().map(|w| Widths::new(w, chosen, 0.0)).collect();
+    let spans: Vec<Vec<Span>> =
+        words.iter().map(|w| shape(w, chosen).iter().map(|word| word.span).collect()).collect();
     let style = TextStyle::of(face.clone());
     let height = text_height();
     let mut size = MAX_SIZE;
     loop {
         let mut lines = Vec::new();
         let (mut widest, mut tallest) = (0.0f64, 0.0f64);
-        for w in &mut widths {
-            w.limit = TEXT_WIDTH / (EM_PER_SIZE * size);
-            let paragraph = fill_lines(w);
+        for (words, spans) in words.iter().zip(&spans) {
+            let lines_of = fill_lines(spans, TEXT_WIDTH / (EM_PER_SIZE * size));
+            let paragraph: Vec<String> = lines_of.into_iter().map(|l| words[l].join(" ")).collect();
             let text = text_styled(&paragraph.join("\n"), size, BLACK, &style)?;
             widest = widest.max(text.width());
             tallest = tallest.max(text.height());

@@ -145,9 +145,15 @@ pub(crate) fn export_plan(
                     .captions
                     .iter()
                     .map(|block| {
-                        let lines: Vec<&str> = block.lines.iter().map(String::as_str).collect();
                         let height = aula_caption::EXPORT_HEIGHT;
-                        let drawn = aula_caption::picture(&lines, size, colors, None, height);
+                        let drawn = aula_caption::picture(
+                            &video.outlines,
+                            &block.shape,
+                            size,
+                            colors,
+                            None,
+                            height,
+                        );
                         ExportCaption {
                             from: block.from,
                             to: block.to,
@@ -597,6 +603,8 @@ mod tests {
             from: 0,
             to: 89,
             lines: vec!["Hello there".into()],
+            // One line of one word with one glyph.
+            shape: vec![1, 1, 1500, 0, 0, 1, 0, 0, 0],
             words: Vec::new(),
         }
     }
@@ -614,6 +622,7 @@ mod tests {
             sample_rate: 24000.0,
             end: time(4.0),
             chapters: vec![chapter(Vec::new()), chapter(clips)],
+            outlines: vec![1, 1, 1, 0, 0],
         }
     }
 
