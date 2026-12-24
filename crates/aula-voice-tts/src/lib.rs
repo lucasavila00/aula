@@ -11,6 +11,7 @@ mod engine;
 mod fft;
 mod kernels;
 mod model;
+mod movement;
 mod musl;
 mod tables;
 #[cfg(test)]

@@ -101,6 +101,11 @@ pub enum NoiseRule {
     UnvoicedAndBreath,
 }
 
+/// The key of the rule of the movement of the envelope (`movement`): a size in dB. 0 or no key is a
+/// model without the rule.
+const MOVEMENT_RULE: &str = "envelope_movement";
+const MOST_MOVEMENT: f64 = 20.0;
+
 /// The key of the G2P whose phonemes the model reads ([`G2p`]).
 const G2P: &str = "g2p";
 
@@ -121,10 +126,12 @@ const G2PS: &[(&str, G2p)] =
     &[("aula-en", G2p::AulaEn), ("aula-pt", G2p::AulaPt), ("aula-es", G2p::AulaEs)];
 
 /// What the settings of a model choose.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Chosen {
     /// The noise rule of the head ([`NOISE_RULE`] and [`BREATH_RULE`]).
     pub(crate) noise_rule: NoiseRule,
+    /// The size of [`MOVEMENT_RULE`], if the model has the rule.
+    pub(crate) envelope_movement: Option<f32>,
     /// The G2P whose phonemes the model reads.
     pub(crate) g2p: G2p,
 }
@@ -161,6 +168,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
             || header.iter().any(|&(k, _)| k == key)
             || key == NOISE_RULE
             || key == BREATH_RULE
+            || key == MOVEMENT_RULE
             || key == G2P
             || NOT_USED.contains(&key)
     };
@@ -203,6 +211,19 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
             )));
         }
     };
+    let envelope_movement = match settings.get(MOVEMENT_RULE) {
+        None => None,
+        Some(got) => match got.as_f64() {
+            Some(size) if (0.0..=MOST_MOVEMENT).contains(&size) => {
+                (size > 0.0).then_some(size as f32)
+            }
+            _ => {
+                return Err(Error::new(format!(
+                    "the model's config.json has {MOVEMENT_RULE} {got}; the engine has 0 to {MOST_MOVEMENT}"
+                )));
+            }
+        },
+    };
     let got = settings.get(G2P);
     let g2p = G2PS.iter().find(|(name, _)| got.is_some_and(|got| Setting::Text(name).matches(got)));
     let g2p = g2p.map(|(_, g2p)| *g2p).ok_or_else(|| {
@@ -213,7 +234,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
             names.join(" or ")
         ))
     })?;
-    Ok(Chosen { noise_rule, g2p })
+    Ok(Chosen { noise_rule, envelope_movement, g2p })
 }
 
 #[cfg(test)]
@@ -307,6 +328,20 @@ mod tests {
             rule("0.0", "true").unwrap_err(),
             "the model's config.json has breath_noise without unvoiced_noise"
         );
+    }
+
+    #[test]
+    fn the_rule_of_the_movement_has_a_size() {
+        let rule = |value| check(&with(MOVEMENT_RULE, value), 178, 8);
+        for (value, want) in [(None, None), (Some("0.0"), None), (Some("3.5"), Some(3.5))] {
+            assert_eq!(rule(value).unwrap().envelope_movement, want, "{value:?}");
+        }
+        assert_eq!(
+            rule(Some("-1")).unwrap_err().to_string(),
+            "the model's config.json has envelope_movement -1; the engine has 0 to 20"
+        );
+        assert!(rule(Some("21")).is_err());
+        assert!(rule(Some("true")).is_err());
     }
 
     #[test]
