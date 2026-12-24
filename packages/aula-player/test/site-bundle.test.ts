@@ -256,7 +256,9 @@ test("a malformed list did not load, naming the parser's failure path", async ()
   const bodies = [
     // No count of chapters.
     [
-      shaped(withVideo({ id: "a", title: "A", description: null })),
+      shaped(
+        withVideo({ id: "a", title: "A", description: null, bundle: "a/", manifest: "aula-bundle-0a1b2c3d.json" }),
+      ),
       "(series[0].videos[0].chapters) expected number, received: undefined",
     ],
     // A root that is not a library, a series or a video.

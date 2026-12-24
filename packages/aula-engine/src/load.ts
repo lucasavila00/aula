@@ -17,8 +17,8 @@ import { CORE } from "./capability.ts";
 import { diagnosticErrors } from "./engine-errors.ts";
 import { AulaError, fault, parseJson } from "./errors.ts";
 import { browserFiles, type AssetsCapability, type EngineFiles } from "./files.ts";
-import type { NarrationCatalog } from "./generated/site.ts";
-import type { Diagnostic, NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
+import type { NarrationCatalog, NarrationLanguage } from "./generated/site.ts";
+import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 
 type Root = Awaited<ReturnType<typeof instantiate>>;

@@ -6,7 +6,7 @@ import type { Capabilities } from "@beff/diy";
 import { lexiconEntries, type Lexicon } from "./lexicon.ts";
 import { getEngine } from "./load.ts";
 import type { ProjectLexicon } from "./generated/interfaces/aula-engine-engine.js";
-import type { NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
+import type { NarrationLanguage } from "./generated/site.ts";
 import { once, type RunStorageCapability } from "./run-storage.ts";
 
 /** What the lexicon of a run is made from: the language of a video and its lexicon. */

@@ -9,8 +9,7 @@
 import type { Capabilities } from "@beff/diy";
 
 import type { AssetsCapability } from "./files.ts";
-import type { NarrationLanguage } from "./generated/interfaces/aula-engine-types.js";
-import type { LanguageInfo, NarrationCatalog, Voice } from "./generated/site.ts";
+import type { LanguageInfo, NarrationCatalog, NarrationLanguage, Voice } from "./generated/site.ts";
 import { getEngineMemoized } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 
