@@ -37,7 +37,8 @@ pub fn frame_seconds() -> f64 {
 pub const SENTENCE_WORDS: usize = 22;
 
 /// The family of a voice: the group of models that makes its sound, and the first part of its id.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Family {
     /// aula-voice, which the engine runs: it reads phonemes.
     Aula,
@@ -46,7 +47,8 @@ pub enum Family {
 }
 
 /// How an install of aula-cloud makes the speech of a voice.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Prepare {
     /// `aula narrate` speaks it with the engine. It needs no speech server.
     Engine,
@@ -56,7 +58,8 @@ pub enum Prepare {
 }
 
 /// The gender of a voice, for the dialog of the voices.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Gender {
     /// A female voice.
     Female,
@@ -96,7 +99,8 @@ pub struct Language {
 }
 
 /// A voice (`docs/contracts/voices.md`).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Voice {
     /// `<family>/<speaker>`. It never changes, and it says nothing of who speaks the voice.
     pub id: &'static str,
@@ -116,6 +120,7 @@ pub struct Voice {
     /// file of an aula voice, or the weights, the tokenizer and the config of the model of a Phonon
     /// voice, then its own file. Empty: the engine does not speak it, and only a host that prepared
     /// it plays it.
+    #[serde(skip)]
     pub files: &'static [Pin],
     /// How an install prepares it. None: no install prepares it.
     pub prepare: Option<Prepare>,

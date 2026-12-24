@@ -18,7 +18,7 @@ Keep idle workers.
 
 ## Dedicated workers
 
-Tasks with the same affinity run in order on one dedicated worker. It keeps its state, takes no other tasks, and is exempt from the shared worker count. The player keeps the build on one worker and the canvas on another. A canvas cannot move between workers. The page speaks the cues of the Phonon voices on [one or two more](../../packages/aula-player/src/narrator/page-narrator.ts): each one has a copy of the model, and the first one can itself use several threads.
+Tasks with the same affinity run in order on one dedicated worker. It keeps its state, takes no other tasks, and is exempt from the shared worker count. The player keeps the build on one worker and the canvas on another. A canvas cannot move between workers. The page speaks the sentences of the Phonon voices on [one or two more](../../packages/aula-player/src/narrator/page-narrator.ts): each one has a copy of the model, and the first one can itself use several threads.
 
 ## Data and failures
 

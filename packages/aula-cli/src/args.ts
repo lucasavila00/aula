@@ -165,11 +165,11 @@ export const COMMANDS = {
   },
   narrate: {
     arguments: [
-      { name: "<list.json>", about: "the missing cues of contract 2" },
+      { name: "<list.json>", about: "the missing speech of contract 2" },
       { name: "<folder>", about: "the output folder" },
     ],
     options: ["--narrator-url"],
-    summary: "Make the missing cues of a site.",
+    summary: "Make the missing speech of a site.",
     description:
       "Check each hash and write the speech of one sentence per hash. Give --narrator-url <url> for the host speech service. This command needs no repository.",
   },

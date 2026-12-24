@@ -1366,6 +1366,15 @@ fn push_paths(out: &mut String, paths: &SitePaths) {
     out.push_str("]}");
 }
 
+/// A voice in the site list: each field of the registry, and what the page gets from its methods.
+#[derive(Serialize)]
+struct VoiceRow<'a> {
+    #[serde(flatten)]
+    voice: &'a catalog::Voice,
+    notice: Option<&'static str>,
+    files: Vec<crate::PinnedFile>,
+}
+
 /// The catalog of the engine as JSON.
 fn push_catalog(out: &mut String) {
     out.push_str("{\"languages\":[");
@@ -1390,51 +1399,7 @@ fn push_catalog(out: &mut String) {
         if index > 0 {
             out.push(',');
         }
-        out.push_str("{\"id\":");
-        push_json(out, voice.id);
-        out.push_str(",\"family\":");
-        push_json(
-            out,
-            match voice.family {
-                catalog::Family::Aula => "aula",
-                catalog::Family::Phonon => "phonon",
-            },
-        );
-        out.push_str(",\"locale\":");
-        push_json(out, voice.locale);
-        out.push_str(",\"name\":");
-        push_json(out, voice.name);
-        out.push_str(",\"gender\":");
-        push_json(
-            out,
-            match voice.gender {
-                catalog::Gender::Female => "female",
-                catalog::Gender::Male => "male",
-            },
-        );
-        out.push_str(",\"description\":");
-        push_json(out, voice.description);
-        out.push_str(",\"license\":");
-        push_json(out, voice.license);
-        out.push_str(",\"notice\":");
-        match voice.notice() {
-            Some(notice) => push_json(out, notice),
-            None => out.push_str("null"),
-        }
-        out.push_str(",\"prepare\":");
-        match voice.prepare {
-            Some(catalog::Prepare::Engine) => push_json(out, "engine"),
-            Some(catalog::Prepare::Server) => push_json(out, "server"),
-            None => out.push_str("null"),
-        }
-        out.push_str(",\"files\":[");
-        for (at, file) in voice.all_files().iter().enumerate() {
-            if at > 0 {
-                out.push(',');
-            }
-            push_json(out, file);
-        }
-        out.push_str("]}");
+        push_json(out, &VoiceRow { voice, notice: voice.notice(), files: voice.all_files() });
     }
     out.push_str(&format!(
         "],\"sampleRate\":{},\"fps\":{},\"frameSeconds\":{},\"sentenceWords\":{},",

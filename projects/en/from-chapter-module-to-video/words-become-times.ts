@@ -11,7 +11,7 @@ const AULA_VOICE = "../../packages/aula-voice/src/aula-voice.ts";
 const FRONT_END = "../../crates/aula-engine/src/speech.rs";
 const ALIGN = "../../crates/aula-voice-tts/src/align.rs";
 const TOKENS = "../../crates/aula-voice-tts/src/tokens.rs";
-const TTS = "../../packages/aula-voice/src/aula-voice-tts.ts";
+const TTS = "../../packages/aula-voice/src/speech-narrator.ts";
 const G2P = "../../crates/aula-voice-g2p/src/lib.rs";
 const NARRATION = "../../packages/aula-method/reference/narration.md";
 const REPRODUCIBLE = "../../packages/dev-scripts/test/sound-margins.test.ts";
@@ -58,7 +58,7 @@ function cueBlock(x0: number, x1: number): m.Mobject {
 
 /** The phonemes of each word of the spoken cue. */
 const WORDS = [4, 3, 5, 2, 4, 6];
-/** The batches: the first three words, then the last three. */
+/** The two sentences of the spoken cue: the first three words, then the last three. */
 const CUT = 3;
 const SQ = 0.26;
 const SQ_GAP = 0.05;
@@ -88,15 +88,6 @@ function strip(words: readonly number[], x0: number, y: number): m.Mobject {
   }
   return m.VGroup(...groups);
 }
-
-/** The width of a strip of these words. */
-const stripWidth = (words: readonly number[]): number => {
-  const n = words.reduce((a, b) => a + b, 0);
-  return n * SQ + (n - words.length) * SQ_GAP + (words.length - 1) * WORD_GAP;
-};
-
-/** The cap of a batch, about five eighths of the strip (schematic). */
-const CAP_X = STRIP_X0 + (stripWidth(WORDS) * 510) / 800;
 
 /** How long the model speaks each phoneme, and how loud (schematic). */
 const DURATIONS = [3, 5, 2, 4, 6, 3, 4, 2, 5, 3, 7, 4, 3, 6, 4, 2, 5, 3, 8, 3, 4, 2, 5, 6];
@@ -136,7 +127,7 @@ function waveform(loudness: readonly number[] = LOUDNESS): { words: m.Mobject[];
   return { words, starts };
 }
 
-/** The model box: where the batches go in. */
+/** The model box: where the sentences go in. */
 const MODEL: m.Point = [-0.9, 1.05];
 
 /** A lane of the model box: a violet engine box with the model inside, and the name of its host
@@ -166,9 +157,9 @@ function folder(name: string, center: m.Point): { group: m.Mobject; frame: m.Mob
   return { group: m.VGroup(tab, b.group), frame: b.frame };
 }
 
-/** The model call and the speak call of the narrator, as the CLI (packages/aula-voice/src/program.ts)
- * and the page's worker (packages/aula-voice/src/narrator.ts) make them, shortened. */
-const SPEAK_CALL = ["const model = await aulaVoiceModel(…);", "speakCue(model, language, words, text);"].join("\n");
+/** The model call and the speak call of the narrator (packages/aula-voice/src/speech-narrator.ts), which the
+ * CLI and the page's worker both run, shortened. */
+const SPEAK_CALL = ["const model = await loadModel(…);", "model.speakSentence(sentence, language);"].join("\n");
 
 export default AulaChapter({
   id: "words-become-times",
@@ -202,8 +193,7 @@ export default AulaChapter({
     let webApp: m.Mobject;
     let phonemes: m.Mobject;
     let phonemesName: m.Mobject;
-    let batches: m.Mobject[] = [];
-    let cap: m.Mobject;
+    let sentences: m.Mobject[] = [];
     let cut: m.Mobject;
     let arrows: m.Mobject[] = [];
     let lower: m.Mobject;
@@ -263,10 +253,10 @@ export default AulaChapter({
         },
       ),
 
-      paragraph`each cue is spoken alone, and its words become phonemes.`({
+      paragraph`a small neural model turns the words of a cue into phonemes.`({
         sources: [SCRIPT, FRONT_END, G2P, AULA_VOICE],
       }),
-      say`The narrator speaks each cue alone. Its text front end, a small neural model, turns the words into phonemes.`,
+      say`The text front end of the narrator, a small neural model, turns the words of a cue into phonemes.`,
       show`the code panel leaves; one paragraph cue lifts off the time line into a small grey front end box, and comes out as a strip of small phoneme squares``50%`(
         (s) => {
           const spoken = cues[SPOKEN] ?? line;
@@ -280,42 +270,33 @@ export default AulaChapter({
       ),
       say`The model reads letters, so it can read a word that it does not know.`,
 
-      paragraph`a long strip of phonemes is cut into batches that fit the model, at a sentence, a clause or a word.`({
-        sources: [SCRIPT, FRONT_END, G2P, AULA_VOICE],
+      paragraph`the narrator speaks each sentence of a cue alone.`({
+        sources: [SCRIPT, FRONT_END, TTS],
       }),
-      say`The narrator cuts a long strip into batches that fit the model. It cuts at a sentence, a clause or a word.`,
-      show`a cut line splits the strip at a gap between words into two batches of about equal length, both below a cap line marked max``35%`(
+      say`The narrator speaks each sentence alone. So a cue with two sentences becomes two strips.`,
+      show`a cut line splits the strip at the gap between its two sentences, and the second sentence moves to its own row under the first``50%`(
         (s) => {
-          cap = m.VGroup(
-            m.Line([CAP_X, ROW1 + 0.5], [CAP_X, ROW2 - 0.45]).setStroke(INK, { width: 3 }),
-            label("max").moveTo([CAP_X, ROW1 + 0.75]),
-          );
-          s.play(m.Create(cap), m.FadeOut(frontEnd.group));
+          s.play(m.FadeOut(frontEnd.group));
           const first = m.VGroup(...phonemes.submobjects.slice(0, CUT));
           const second = m.VGroup(...phonemes.submobjects.slice(CUT));
           const x = (first.right() + second.left()) / 2;
           cut = m.Line([x, ROW1 + 0.35], [x, ROW1 - 0.35]).setStroke(INK, { width: 3 });
           s.play(m.Create(cut));
           s.play(second.animate.shift([STRIP_X0 - second.left(), ROW2 - ROW1]), m.FadeOut(cut));
-          batches = [first, second];
+          sentences = [first, second];
         },
       ),
 
-      paragraph`one model call per batch gives the audio and the length of each phoneme, on the same engine in the CLI and in the browser.`(
+      paragraph`one model call for each sentence gives the audio and the length of each phoneme, on the same engine in the CLI and in the browser.`(
         {
           sources: [AULA_VOICE, TTS, CLI_AULA_VOICE, NARRATOR, NARRATION],
         },
       ),
-      say`Each batch goes to the model in one call. The model gives back the audio and each phoneme's length.`,
-      show`each batch passes through a grey model box and comes out as a waveform, each phoneme square stretched to its own width``60%`(
+      say`Each sentence goes to the model in one call. The model gives back the audio and each phoneme's length.`,
+      show`each sentence passes through a grey model box and comes out as a waveform, each phoneme square stretched to its own width``60%`(
         (s) => {
-          s.play(
-            m.FadeOut(cap),
-            m.FadeOut(phonemesName),
-            ...batches.map((b) => b.animate.shift([-1.0, 0])),
-            m.FadeIn(voice.group),
-          );
-          batches.forEach((b, i) => {
+          s.play(m.FadeOut(phonemesName), ...sentences.map((b) => b.animate.shift([-1.0, 0])), m.FadeIn(voice.group));
+          sentences.forEach((b, i) => {
             const part = parts[i] ?? b;
             s.play(b.animate.moveTo(MODEL).scale(0.3));
             s.play(m.ReplacementTransform(b, part));
