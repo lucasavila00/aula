@@ -3,23 +3,37 @@
 // failed, or the player in a nested frame, 16:9, as wide as the card), and one row below it: its
 // title, its draft (or published), and its button: Review and publish for an open draft, else Full
 // player. The video is the purpose of the card: the row is thin at each width, and nothing else takes
-// space. The view has the actions that a host gives it; it does no JSON-RPC itself.
+// space. When the person presses the comment button of the player, a text box is in the place of the row, until they
+// send the text to the chat or cancel. The view has the actions that a host gives it; it does no JSON-RPC itself.
+import type { PlayerMessage, Sentence } from "aula-engine/contract";
 import { iconHtml } from "aula-ui/icon";
 
-import type { Card } from "./generated/contract.ts";
+import { clockOf } from "./clock.ts";
+import type { Card, VideoSentence } from "./generated/contract.ts";
 
 /** The state of a cloud video in the player box of a card: the build still runs, or it failed. */
 type CardVideoState = "loading" | "error";
 
-/** What a card does: open the link of its button, and give the frame of its player. */
+/** The player page of a video, and the sentences of the video. */
+interface CardPlayer {
+  readonly frame: string;
+  readonly sentences: readonly VideoSentence[];
+}
+
+/** What `watch` gives for a card: its player, its build state, or why it does not play. */
+export type CardPlay = CardPlayer | { readonly state: CardVideoState } | { readonly refused: string };
+
+/** What a card does: open the link of its button, give the frame of its player, and speak to the chat. */
 export interface CardActions {
   open(link: string): void;
-  /** Calls `then` one time, when the player in `frame` says that a file did not load. */
-  missing(frame: HTMLIFrameElement, then: () => void): void;
-  /** The URL of the player page of the video of `card`, its build state, or why it does not play. */
-  play(
-    card: Card,
-  ): Promise<{ readonly frame: string } | { readonly state: CardVideoState } | { readonly refused: string }>;
+  /** Calls `heard` with each message of the player in `frame`. */
+  listen(frame: HTMLIFrameElement, heard: (message: PlayerMessage) => void): void;
+  /** Sends `text` to the chat as a message of the person. False: the chat did not take it. */
+  say(text: string): Promise<boolean>;
+  /** Tells the agent the place where a video paused, with no message in the chat. */
+  tell(place: string): void;
+  /** What plays the video of `card`. */
+  play(card: Card): Promise<CardPlay>;
 }
 
 /** One element with its class and text. */
@@ -49,6 +63,28 @@ function whatOf(card: Card): string {
 export const buttonOf = (card: Card): string =>
   card.kind === "commit" && card.draft?.state === "open" ? "Review and publish" : "Full player";
 
+/** A place in a video: a position in seconds, and the sentence there. */
+interface Heard {
+  readonly second: number;
+  readonly sentence: VideoSentence;
+}
+
+/** The message of the person that asks the agent to write the comment `text`. */
+function commentMessage(card: Card, { second, sentence }: Heard, text: string): string {
+  const place = `"${card.title}", at ${clockOf(second)} ("${sentence.text}"):`;
+  const start =
+    card.kind === "commit" && card.draft != null
+      ? `Start a thread on the draft "${card.draft.name}" with this comment on ${place}`
+      : `Write this comment on ${place}`;
+  return `${start}\n\n${text}\n\n${card.link}`;
+}
+
+/** The line that tells the agent where the video of `card` paused. */
+function pauseLine(card: Card, { second, sentence }: Heard): string {
+  const draft = card.kind === "commit" && card.draft != null ? ` (draft "${card.draft.name}")` : "";
+  return `paused "${card.title}"${draft} at ${clockOf(second)}: "${sentence.text}" ${card.link}`;
+}
+
 /** The classes of the root of the card view: the host's style variables, with a fallback for
  * each. It applies only to the card, not to the rest of the page that shows it. */
 export const CARD_CLASS =
@@ -68,8 +104,10 @@ const stateText = (state: CardVideoState): string => (state === "loading" ? "Loa
 /** The box of the player: Play, then the player in a frame of scripts only (never
  * `allow-same-origin`: the video's code runs in an opaque origin), Loading… or Error while the
  * build of the link runs or failed, or the refusal of the video. When the player has a missing file,
- * the box makes the player again, one time for each click on Play (ADR 43). */
-function playerBox(card: Card, actions: CardActions): HTMLElement {
+ * the box makes the player again, one time for each click on Play (ADR 43). `comment` gets each press of the
+ * comment button. The frame runs the code of the video: its messages have the numbers of a sentence, and the
+ * words come from the server. */
+function playerBox(card: Card, actions: CardActions, comment: (at: Heard) => void): HTMLElement {
   const box = element(
     "div",
     "player flex aspect-video w-full items-center justify-center overflow-hidden bg-black",
@@ -117,13 +155,24 @@ function playerBox(card: Card, actions: CardActions): HTMLElement {
         frame.className = "block h-full w-full border-0";
         frame.title = "The video";
         frame.src = answer.frame;
-        actions.missing(frame, () => {
-          if (!again) {
-            showError(`A file of the video did not load. Press ${buttonOf(card)}.`);
+        const heardAt = (second: number, { chapter, number }: Sentence): Heard | null | undefined => {
+          const sentence = answer.sentences.find((one) => one.chapterNumber === chapter && one.number === number);
+          return sentence == null ? null : { second, sentence };
+        };
+        let missing = false;
+        actions.listen(frame, (message) => {
+          if (message.type === "aula-file-missing") {
+            if (missing) return;
+            missing = true;
+            if (again) attempt();
+            else showError(`A file of the video did not load. Press ${buttonOf(card)}.`);
+            again = false;
             return;
           }
-          again = false;
-          attempt();
+          const at = heardAt(message.second, message.at);
+          if (at == null) return;
+          if (message.type === "aula-paused") actions.tell(pauseLine(card, at));
+          else comment(at);
         });
         box.replaceChildren(frame);
       });
@@ -176,9 +225,99 @@ function rowOf(card: Card, actions: CardActions): HTMLElement {
   return row;
 }
 
-/** The article of one card: its player, then its row. */
+/** The classes of a button of the text box. */
+const FORM_BUTTON =
+  "flex h-7 cursor-pointer items-center rounded-[var(--border-radius-md,8px)] border-solid bg-transparent px-2.5 [border-width:var(--border-width-regular,1px)] [font:inherit] text-inherit focus-visible:outline-2 focus-visible:outline-current disabled:cursor-default disabled:opacity-50";
+
+/** The text box of a comment, in the place of the row: the place in the video, the text, and its two buttons.
+ * `close` puts the row back. `move` gives the text box another place, and keeps its text. */
+function commentBox(
+  card: Card,
+  actions: CardActions,
+  close: () => void,
+): { readonly root: HTMLElement; readonly move: (at: Heard) => void } {
+  let place: Heard | null | undefined = null;
+  const root = element("div", "comment flex flex-col gap-1 px-2.5 pt-1.5", "");
+  const line = element(
+    "p",
+    "place m-0 truncate text-[color:var(--color-text-secondary,color-mix(in_srgb,CanvasText_65%,transparent))]",
+    "",
+  );
+  const text = element(
+    "textarea",
+    "m-0 box-border w-full resize-none rounded-[var(--border-radius-md,8px)] border-solid border-[color:var(--color-border-primary,color-mix(in_srgb,CanvasText_20%,transparent))] bg-transparent px-2 py-1 [border-width:var(--border-width-regular,1px)] [font:inherit] text-inherit focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-current",
+    "",
+  );
+  text.rows = 2;
+  text.placeholder = "Write a comment";
+  text.ariaLabel = "Comment";
+  const refused = element("p", "refused m-0 text-[color:var(--color-text-danger,#c62828)]", "");
+  refused.role = "alert";
+  refused.hidden = true;
+  const cancel = element("button", `${FORM_BUTTON} border-transparent`, "Cancel");
+  cancel.type = "button";
+  cancel.addEventListener("click", close);
+  const send = element(
+    "button",
+    `${FORM_BUTTON} border-[color:var(--color-border-primary,color-mix(in_srgb,CanvasText_20%,transparent))] [font-weight:var(--font-weight-semibold,600)]`,
+    "Send to the chat",
+  );
+  send.type = "button";
+  send.disabled = true;
+  text.addEventListener("input", () => {
+    send.disabled = text.value.trim() === "";
+  });
+  /** The text and the buttons do nothing while the chat has the message. */
+  const wait = (on: boolean): void => {
+    text.readOnly = on;
+    send.disabled = on;
+    cancel.disabled = on;
+  };
+  // Not a form: the frame of a chat can block forms.
+  send.addEventListener("click", () => {
+    if (place == null) return;
+    wait(true);
+    refused.hidden = true;
+    void actions.say(commentMessage(card, place, text.value.trim())).then((taken) => {
+      if (taken) {
+        close();
+        return;
+      }
+      wait(false);
+      refused.textContent = "This chat did not take the message. Write the comment in the app.";
+      refused.hidden = false;
+    });
+  });
+  const buttons = element("div", "flex h-8 items-center justify-end gap-1", "");
+  buttons.append(cancel, send);
+  root.append(line, text, refused, buttons);
+  return {
+    root,
+    move: (at) => {
+      place = at;
+      line.textContent = `${clockOf(at.second)} · “${at.sentence.text}”`;
+      line.title = at.sentence.text;
+      text.focus();
+    },
+  };
+}
+
+/** The article of one card: its player, then its row, or the text box of a comment. */
 export function cardView(card: Card, actions: CardActions): HTMLElement {
   const root = element("article", CARD_BOX, "");
-  root.append(playerBox(card, actions), rowOf(card, actions));
+  const row = rowOf(card, actions);
+  let box: ReturnType<typeof commentBox> | null | undefined = null;
+  const comment = (at: Heard): void => {
+    if (box == null) {
+      const opened = commentBox(card, actions, () => {
+        opened.root.replaceWith(row);
+        box = null;
+      });
+      row.replaceWith(opened.root);
+      box = opened;
+    }
+    box.move(at);
+  };
+  root.append(playerBox(card, actions, comment), row);
   return root;
 }

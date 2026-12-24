@@ -19,4 +19,11 @@ export const Draft: Story = { args: { card: cardDraft } };
 export const PublishedDraft: Story = { args: { card: cardPublishedDraft } };
 export const ClosedDraft: Story = { args: { card: cardClosedDraft } };
 export const Published: Story = { args: { card: cardPublished } };
+/** The text box of a comment. */
+export const Comment: Story = {
+  args: { card: cardDraft, commented: true },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Play" }));
+  },
+};
 export const LongTexts: Story = { args: { card: cardLong } };

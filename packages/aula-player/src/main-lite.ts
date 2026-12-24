@@ -27,7 +27,8 @@
 //
 // An error shows the error screen of the app, in the frame; an error before the app starts (the link
 // of the site expired) too. The page tells its parent, the card, when a file did not load
-// (src/frame-host.ts). It listens to no message.
+// (src/frame-host.ts). When the card takes a comment (`comment` of the start data), it also tells the card where a
+// person pressed the comment button and where the video paused. It listens to no message.
 
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
@@ -36,7 +37,7 @@ import { fault, PAGE_DATA_ID, settled } from "aula-engine";
 import { crashOf, FileError, placeText } from "aula-ui/crash";
 
 import { showCrash } from "./crash.ts";
-import { frameHost } from "./frame-host.ts";
+import { cardOf, frameHost } from "./frame-host.ts";
 import { pageDataOf } from "./page-data.ts";
 import { mountControls } from "./pages/mount.tsx";
 import { bugReport } from "./report.ts";
@@ -146,6 +147,7 @@ let workerBlob: string | null | undefined = null;
 const platform = window as unknown as Platform;
 const app = await createApp(platform, {
   page: "lite",
+  card: start.comment ? cardOf(window.parent) : null,
   files: { files: () => files },
   // A worker of the pool: the entry chunk `pool-worker` (vite.ts).
   worker: new URL(/* @vite-ignore */ AULA_FILE_POOL_WORKER, import.meta.url),

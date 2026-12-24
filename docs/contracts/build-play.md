@@ -361,6 +361,8 @@ interface LiteStart {
   video: string;
   /** The `page` of the video in the metadata file. */
   page: string;
+  /** The card takes a comment on the video: the player shows the comment button, and says where the video pauses. */
+  comment: boolean;
 }
 ```
 
@@ -371,13 +373,14 @@ A player in a frame and the page that shows it send messages with `postMessage`.
 | Message             | From             | To                          | It says                                                                           |
 | ------------------- | ---------------- | --------------------------- | --------------------------------------------------------------------------------- |
 | `aula-file-missing` | Each player      | The page that shows it      | A file did not load. The page can get a new version of itself or of the player.   |
-| `aula-comment`      | The full player  | The web app of aula-cloud   | A person pressed the comment button. The player stopped and left full screen.     |
+| `aula-comment`      | Each player      | The page that shows it      | A person pressed the comment button. The player stopped and left full screen.     |
+| `aula-paused`       | The lite player  | The card                    | The video paused.                                                                 |
 | `aula-go`           | The web app      | The full player             | Move to the start of a sentence. The player does not start and does not stop.     |
 | `aula-mode` | The web app | The full player | The page is in light or dark mode. |
 
 ```ts
 /** A message of a player to the page that shows it in a frame. */
-type PlayerMessage = PlayerFileMissing | PlayerComment;
+type PlayerMessage = PlayerFileMissing | PlayerComment | PlayerPaused;
 
 /** A file of the player or of the video did not load. */
 interface PlayerFileMissing {
@@ -396,6 +399,17 @@ interface PlayerComment {
   /** The position in the video in seconds. */
   second: number;
   /** The last sentence that starts at or before the position. Before the first sentence of the video, it is the first one. */
+  at: Sentence;
+}
+
+/** The video paused. */
+interface PlayerPaused {
+  /** The contract that the player follows. */
+  contract: 2;
+  type: "aula-paused";
+  /** The position in the video in seconds. */
+  second: number;
+  /** The sentence of the position, as in `PlayerComment`. */
   at: Sentence;
 }
 
@@ -433,6 +447,7 @@ Examples:
 ```json
 { "contract": 2, "type": "aula-file-missing", "file": "pool-worker-3f9a1c2b.js" }
 { "contract": 2, "type": "aula-comment", "second": 64.2, "at": { "chapter": 2, "number": 3 } }
+{ "contract": 2, "type": "aula-paused", "second": 64.2, "at": { "chapter": 2, "number": 3 } }
 { "contract": 2, "type": "aula-go", "at": { "chapter": 2, "number": 3 } }
 { "contract": 2, "type": "aula-mode", "mode": "dark" }
 ```
@@ -447,7 +462,7 @@ Examples:
 
 No sender waits for an answer. For a missing file, the player shows its error by itself.
 
-The full player shows the comment button only when its page has [host data](#the-host-data-aula-hostjson) and the video has a sentence.
+A player shows the comment button only when the video has a sentence. The full player also needs [host data](#the-host-data-aula-hostjson) on its page, and the lite player needs `comment` in its [start data](#the-lite-start-data-the-aula-lite-element). With no `comment`, the lite player also does not send `aula-paused`. The end of the video is not a pause.
 
 The lite player sends no message when its entry script is the file that is missing.
 
@@ -466,7 +481,8 @@ The frame runs the code of a video, so it can send any message. The receiver ign
 | Message                          | The web app                                                                                                                      | The card                                                                                                                                                                                                 |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `aula-file-missing`              | It asks the host if the web app has a new version.                                                                               | It calls the tool `watch` again and makes a new frame, one time for each click on Play. The second time, or when `watch` fails, it removes the frame and shows the error. The button of the card stays. |
-| `aula-comment`                   | It opens the dialog of a comment on that sentence, or of a new thread on the video of a draft. It ignores a sentence that is not in its own list of the sentences of the video. | Nothing.                                                                                                                                                                                                 |
+| `aula-comment`                   | It opens the dialog of a comment on that sentence, or of a new thread on the video of a draft. It ignores a sentence that is not in its own list of the sentences of the video. | It opens its text box for that sentence. It takes the words of the sentence from the answer of `watch`, never from the frame, and ignores a sentence that is not there. |
+| `aula-paused` | Nothing. | It tells the agent the place, with the words from the answer of `watch`. It ignores a sentence that is not there. |
 | Another type or another contract | Nothing.                                                                                                                         | Nothing.                                                                                                                                                                                                 |
 
 For `aula-go`, the full player shows the video at the start of the sentence. If the video does not have the sentence, or the player does not have the video yet, it does not move.

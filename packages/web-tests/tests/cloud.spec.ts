@@ -1622,6 +1622,40 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect.poll(() => log.opened, { timeout: 30_000 }).toEqual([draftPage]);
   });
 
+  await step("a person comments on a draft from its card: the chat gets the message and the place", async () => {
+    const link = preview("maria/two-columns", "two-columns");
+    await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
+    const { view, log } = await showInHost(chat.page, bearer, [link]);
+    const card = view.getByRole("article");
+    await card.getByRole("button", { name: "Play" }).click();
+    const frame = card.frameLocator("iframe");
+    const player = frame.locator("main");
+    await expect(player).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await player.locator(".play").click();
+    await expect(player).toHaveAttribute("data-playback", "playing");
+    await press(frame.getByRole("button", { name: "Comment", exact: true }), frame);
+    await expect(player).toHaveAttribute("data-playback", "paused");
+    // The text box is in the place of the row.
+    const row = card.getByRole("link", { name: "Review and publish", exact: true });
+    await expect(row).toHaveCount(0);
+    const sentence = "A bank owns loans. On the other side, it owes deposits.";
+    const place = await card.getByText(`“${sentence}”`).innerText();
+    const time = /^\d+:\d\d/.exec(place)?.[0] ?? "";
+    expect(place).toBe(`${time} · “${sentence}”`);
+    const send = card.getByRole("button", { name: "Send to the chat" });
+    await expect(send).toBeDisabled();
+    await card.getByRole("textbox", { name: "Comment" }).fill("Say what equity is.");
+    await send.click();
+    await expect(row).toBeVisible();
+    await expect(player).toHaveAttribute("data-playback", "paused");
+    const start = `Start a thread on the draft "two columns" with this comment on "Two Columns", at ${time} ("${sentence}"):`;
+    expect(log.messages).toEqual([{ role: "user", text: `${start}\n\nSay what equity is.\n\n${link}` }]);
+    expect(log.context).toHaveLength(1);
+    expect(log.context[0]?.replace(/^\d\d:\d\d:\d\d /, "")).toBe(
+      `paused "Two Columns" (draft "two columns") at ${time}: "${sentence}" ${link}`,
+    );
+  });
+
   await step("Publish refuses a failed build, and publishes onboarding: one squash commit, a version", async () => {
     const draft = { address: "finance", branch: "maria/two-columns", commit: base, base: "none" };
     const shortId = await actionAs(session, "/actions/draft/publish", "POST", { ...draft, commit: "c3d4" });
@@ -1740,6 +1774,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(log.context).toEqual([]);
     expect(log.requests).toEqual([]);
     expect(log.blocked).toEqual([]);
+
+    // A published draft takes no comment.
+    await draft.getByRole("button", { name: "Play" }).click();
+    const player = draft.frameLocator("iframe");
+    await expect(player.locator("main")).toHaveAttribute("data-build", "done", { timeout: 120_000 });
+    await expect(player.getByRole("button", { name: "Comment", exact: true })).toHaveCount(0);
   });
 
   await step(

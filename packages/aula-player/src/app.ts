@@ -32,7 +32,7 @@ import { listedVideos } from "./library.ts";
 import { uiStrings, type UiStrings } from "./ui-catalog/index.ts";
 import { markup } from "./markup.ts";
 import type { Shell } from "./shell.ts";
-import type { WebApp } from "./frame-host.ts";
+import type { Card, WebApp } from "./frame-host.ts";
 import { bugReport } from "./report.ts";
 import type { Place, Router } from "./route.ts";
 import { getPoolMemoized, getVoiceLoadsMemoized } from "./pool/page-pool.ts";
@@ -271,18 +271,19 @@ export function pageApp(capabilities: PageCapabilities, site: Site): App {
   if (site.isolationFailed) {
     send({ type: "crashed", crash: { message: strings.app.isolationError, place: null, stack: [] } });
   }
-  const { webApp } = capabilities.page;
-  if (webApp != null) {
+  const { webApp, card } = capabilities.page;
+  const around = webApp ?? card;
+  if (around != null) {
     page.onComment = () => {
-      void comment(webApp);
+      void comment(around);
     };
   }
-  /** The comment button: the player pauses and leaves full screen, then the web app gets the place. */
-  const comment = async (app: WebApp): Promise<void> => {
+  /** The comment button: the player pauses and leaves full screen, then the web app or the card gets the place. */
+  const comment = async (to: WebApp | Card): Promise<void> => {
     const [second, at] = [player.position(), player.sentence()];
     player.pause();
     if (capabilities.document.fullscreenElement != null) await capabilities.document.exitFullscreen();
-    if (at != null) app.commented(second, at);
+    if (at != null) to.commented(second, at);
   };
   page.wire(player, (level) => {
     capabilities.audio.volume(level);

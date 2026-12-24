@@ -379,6 +379,9 @@ pub struct LiteStart {
     pub video: String,
     /// The path of the page of the video from the root of the site.
     pub page: String,
+    /// The card takes a comment on the video: the player shows the comment button, and says where the video
+    /// pauses.
+    pub comment: bool,
 }
 
 /// A message of a player to the page that shows it in a frame.
@@ -400,6 +403,15 @@ pub enum PlayerMessage {
         second: f64,
         /// The last sentence that starts at or before the position. Before the first sentence of the
         /// video, it is the first one.
+        at: Sentence,
+    },
+    /// The video paused. Only the lite player sends it.
+    AulaPaused {
+        /// `CONTRACT`.
+        contract: u64,
+        /// The position in the video in seconds.
+        second: f64,
+        /// The sentence of the position, as in `AulaComment`.
         at: Sentence,
     },
 }

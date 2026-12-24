@@ -17,7 +17,13 @@ const host = {
 
 test("the host data and the lite start data parse", () => {
   expect(readHostData(host)).toEqual({ value: host });
-  const start = { contract: 2, site: "https://media.example/card/t/s/abcd/", video: "first-week", page: "first-week/" };
+  const start = {
+    contract: 2,
+    site: "https://media.example/card/t/s/abcd/",
+    video: "first-week",
+    page: "first-week/",
+    comment: true,
+  };
   expect(readLiteStart(start)).toEqual({ value: start });
 });
 

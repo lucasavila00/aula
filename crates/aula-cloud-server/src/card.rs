@@ -5,13 +5,16 @@
 //! `packages/aula-cloud-client/src/card.ts`. The types of the two answers are in
 //! `aula-cloud-contract`.
 
-use aula_cloud_contract::{Base, Card, CardDraft, DraftState, Shown, TopBarDraft, Watched};
+use aula_cloud_contract::{
+    Base, Card, CardDraft, DraftState, Shown, TopBarDraft, VideoSentence, Watched,
+};
 use aula_contract::{CONTRACT, LiteStart, PLAYER_FOLDER};
 use aula_git_server::CommitId;
 use serde_json::Value;
 use url::Url;
 
 use crate::answer::Failure;
+use crate::comments::sentences_of;
 use crate::grants::card_url;
 use crate::pages::changes::{base_of, commit_of, version_at};
 use crate::pages::drafts::draft_of;
@@ -48,7 +51,7 @@ struct Linked {
 
 /// The state of the build of a link.
 enum State {
-    Ready { id: String, site: Site },
+    Ready { id: String, site: Site, sentences: Vec<VideoSentence> },
     Loading,
     Error,
 }
@@ -85,8 +88,9 @@ pub async fn watch(
         Ok(linked) => linked,
         Err(why) => return Ok(Err(why)),
     };
-    let (id, site) = match linked.state {
-        State::Ready { id, site } => (id, site),
+    let comment = takes_comment(server, &linked)?;
+    let (id, site, sentences) = match linked.state {
+        State::Ready { id, site, sentences } => (id, site, sentences),
         State::Loading => {
             let data = serde_json::to_value(Watched::Loading)?;
             return Ok(Ok(Told { text: "loading".to_owned(), data }));
@@ -104,8 +108,21 @@ pub async fn watch(
     let player = format!("{origin}/{PLAYER_FOLDER}{}/{player}", site.aula);
     let (site, page) = (card_url(server, person.sign_in, &id, "")?, video.page.clone());
     let text = format!("{site}{page}\n{player}");
-    let start = LiteStart { contract: CONTRACT, site, video: video.id.clone(), page };
-    Ok(Ok(Told { text, data: serde_json::to_value(Watched::Ready { player, start })? }))
+    let start = LiteStart { contract: CONTRACT, site, video: video.id.clone(), page, comment };
+    Ok(Ok(Told { text, data: serde_json::to_value(Watched::Ready { player, start, sentences })? }))
+}
+
+/// Whether an agent can write a comment on the video of a card: it is the published video, or a video of an open
+/// draft.
+fn takes_comment(server: &Server, linked: &Linked) -> Result<bool, Failure> {
+    let Linked { project, commit, branch, .. } = linked;
+    if commit.is_none() {
+        return Ok(true);
+    }
+    let project = server.open_project(project.clone())?;
+    let draft =
+        project.zip(branch.as_ref()).and_then(|(project, branch)| draft_of(&project, branch));
+    Ok(draft.is_some_and(|draft| matches!(draft.state, DraftState::Open)))
 }
 
 /// Reads a link, or says why it is not one of a video. A link whose build runs or failed is one: its card
@@ -145,7 +162,7 @@ async fn read(server: &Server, link: &str) -> Result<Result<Linked, String>, Fai
     let builds = server.builds_of(&project.id, at.as_str()).await?;
     let state = if let Some(build) = current(&builds) {
         let result = server.result(build)?.map(|result| result.end);
-        let (Some(End::Passed { site: id, videos, .. }), Some(site)) =
+        let (Some(End::Passed { site: id, videos, snapshot, .. }), Some(site)) =
             (result, server.site(build)?)
         else {
             return Err(format!("the build {} passed, and has no site", build.id.key()).into());
@@ -153,7 +170,8 @@ async fn read(server: &Server, link: &str) -> Result<Result<Linked, String>, Fai
         if !videos.iter().any(|one| one == video) {
             return no(format!("is no video: the build of {at} has no video {video}"));
         }
-        State::Ready { id, site }
+        let spoken = snapshot.videos.iter().find(|one| one.id == video);
+        State::Ready { id, site, sentences: spoken.map(sentences_of).unwrap_or_default() }
     } else if newest(&builds).is_none_or(|build| build.is_active()) {
         State::Loading
     } else {

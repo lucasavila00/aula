@@ -11,7 +11,7 @@
 // of a slow voice and the toast), the
 // center buttons of touch, the control bar (the seek bar with its ready parts, the part that is
 // being made and the label of a place, then a row of buttons with the comment button
-// (only on a page of aula-cloud: it takes the place of the link to aula at less than 360 px), the settings button, the aula
+// (only on aula-cloud: it takes the place of the link to aula at less than 360 px), the settings button, the aula
 // link (aula's mark, #1532) and full screen), the player's own context menu (whose item opens
 // the Info dialog, as the Info row of the settings menu does), and the box of the dialogs.
 

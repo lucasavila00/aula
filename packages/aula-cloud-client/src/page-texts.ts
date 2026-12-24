@@ -1,6 +1,7 @@
 // The texts and the links that the pages of the web app write from their data. No I/O and no React.
 
 import { cloudApp } from "./app.ts";
+import { clockOf } from "./clock.ts";
 import type { ChapterChange, Platform, VideoChange } from "./generated/contract.ts";
 
 /** What the code URL reads of a place in the code browser. */
@@ -83,13 +84,6 @@ export function videoRowLine(video: VideoChange, many: boolean): string {
   ].filter((part) => part != null);
   return parts.join(", ");
 }
-
-/** A second as m:ss. */
-export const clockOf = (seconds: number | null | undefined): string => {
-  if (seconds == null) return "";
-  const whole = Math.max(0, Math.floor(seconds));
-  return `${String(Math.floor(whole / 60))}:${String(whole % 60).padStart(2, "0")}`;
-};
 
 /** Who did something: the person on a page, or the agent of the person with a tool. */
 export const actorOf = ({ person, platform }: { readonly person: string; readonly platform: Platform }): string =>

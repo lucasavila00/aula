@@ -8,7 +8,7 @@ import { Icon } from "aula-ui/icon";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { VideoProps } from "./generated/contract.ts";
-import { clockOf } from "./page-texts.ts";
+import { clockOf } from "./clock.ts";
 import { ONLY_COMMENTS, ReasonDialog } from "./reason-dialog.tsx";
 
 export function NewCommentDialog({

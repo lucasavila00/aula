@@ -6,7 +6,7 @@
 // and the view speak JSON-RPC over postMessage, through the proxy, which passes on only the
 // messages of the view's own frame, as Claude does: the host answers `ui/initialize` with its style
 // variables, sends the input and the result of the tool, keeps each `ui/open-link`, and answers
-// and logs each `tools/call` (the card calls watch on Play) and `ui/update-model-context`.
+// and logs each `tools/call` (the card calls watch on Play), `ui/message` and `ui/update-model-context`.
 import { expect, type FrameLocator, type Page, type Request } from "@playwright/test";
 
 import { MEDIA, mcp } from "./cloud-setup.ts";
@@ -86,6 +86,8 @@ window.addEventListener("message", (event) => {
     void answer(id, () => window.hostToolCall(params));
   } else if (method === "ui/open-link") {
     void answer(id, async () => (await window.hostOpenLink(params.url), {}));
+  } else if (method === "ui/message") {
+    void answer(id, async () => (await window.hostMessage(params), {}));
   } else if (method === "ui/update-model-context") {
     void answer(id, async () => (await window.hostModelContext(params), {}));
   } else if (method === "ui/notifications/size-changed") {
@@ -119,12 +121,21 @@ window.addEventListener("message", (event) => {
 window.parent.postMessage({ jsonrpc: "2.0", method: "ui/notifications/sandbox-proxy-ready", params: {} }, "*");
 </script></body></html>`;
 
+/** The content blocks of a request of the view. */
+type Content = { text?: string | null | undefined }[];
+
+/** The text of `content`. */
+const textOf = (content: Content | null | undefined): string =>
+  (content ?? []).map((block) => block.text ?? "").join("\n");
+
 /** What the view asked of the host. */
 export interface HostLog {
   /** The URL of each `ui/open-link`. */
   readonly opened: string[];
   /** Each `tools/call`, with its result. */
   readonly calls: { params: unknown; result: Record<string, unknown> }[];
+  /** The role and the text of each `ui/message`. */
+  readonly messages: { role: string; text: string }[];
   /** The text of each `ui/update-model-context`. */
   readonly context: string[];
   /** Each request of the view, its nested frame and their workers: each URL but those of the host
@@ -164,7 +175,7 @@ export async function showInHost(
   const result = await rpc(bearer, "tools/call", { name: "show", arguments: input });
   expect(result["isError"], JSON.stringify(result)).not.toBe(true);
 
-  const log: HostLog = { opened: [], calls: [], context: [], requests: [], blocked: [] };
+  const log: HostLog = { opened: [], calls: [], messages: [], context: [], requests: [], blocked: [] };
   await page.exposeFunction("hostToolCall", async (params: { name: string; arguments: object }) => {
     const answer = await rpc(bearer, "tools/call", params);
     log.calls.push({ params, result: answer });
@@ -173,12 +184,12 @@ export async function showInHost(
   await page.exposeFunction("hostOpenLink", (url: string) => {
     log.opened.push(url);
   });
-  await page.exposeFunction(
-    "hostModelContext",
-    (params: { content?: { text?: string | null | undefined }[] | null | undefined }) => {
-      log.context.push((params.content ?? []).map((block) => block.text ?? "").join("\n"));
-    },
-  );
+  await page.exposeFunction("hostMessage", (params: { role: string; content?: Content | null | undefined }) => {
+    log.messages.push({ role: params.role, text: textOf(params.content) });
+  });
+  await page.exposeFunction("hostModelContext", (params: { content?: Content | null | undefined }) => {
+    log.context.push(textOf(params.content));
+  });
   page.on("request", (request: Request) => {
     const url = request.url();
     const own = [`${HOST}/`, `${SANDBOX}/`, "blob:", "data:"].some((start) => url.startsWith(start));
