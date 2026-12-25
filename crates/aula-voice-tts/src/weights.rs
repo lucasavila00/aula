@@ -23,7 +23,7 @@
 //! tensors `"f32"`; the quantized files of aula-voice come from its own writer.
 
 use crate::Error;
-use crate::config::{self, Predictor, Predictors, Settings};
+use crate::config::{self, Settings};
 use crate::flow;
 use aula_kernels::json::{self, Value};
 use aula_kernels::safetensors;
@@ -42,7 +42,6 @@ pub(crate) const STACK: Shape = Shape { feedforward: FEEDFORWARD, kernel: KERNEL
 pub(crate) const ENCODER_LAYERS: usize = 4;
 pub(crate) const PROSODY_LAYERS: usize = 2;
 pub(crate) const ACOUSTIC_LAYERS: usize = 5;
-pub(crate) const PREDICTOR: usize = 128;
 /// The channels of the head's ConvNeXt trunk, its inner channels and its kernel.
 pub(crate) const HEAD: usize = 256;
 pub(crate) const HEAD_INNER: usize = 768;
@@ -64,12 +63,7 @@ pub struct Weights {
 }
 
 /// The names and shapes of the tensors of a model, in the order of the weight file.
-pub fn tensor_list(
-    vocab: usize,
-    voices: usize,
-    head_blocks: usize,
-    predictors: Predictors,
-) -> Vec<(String, Vec<usize>)> {
+pub fn tensor_list(vocab: usize, voices: usize, head_blocks: usize) -> Vec<(String, Vec<usize>)> {
     let c = CHANNELS;
     let mut list: Vec<(String, Vec<usize>)> = Vec::new();
     let mut add = |name: String, shape: &[usize]| list.push((name, shape.to_vec()));
@@ -77,37 +71,12 @@ pub fn tensor_list(
     add(s("model.tokens.weight"), &[vocab, c]);
     add(s("model.voices.weight"), &[voices, c]);
     STACK.tensors("model.encoder", ENCODER_LAYERS, &mut add);
-    match predictors.durations {
-        Predictor::Average => {
-            let p = PREDICTOR;
-            for (name, shape) in [
-                ("conv1.weight", vec![3, c, p]),
-                ("conv1.bias", vec![p]),
-                ("norm1.weight", vec![p]),
-                ("norm1.bias", vec![p]),
-                ("conv2.weight", vec![3, p, p]),
-                ("conv2.bias", vec![p]),
-                ("norm2.weight", vec![p]),
-                ("norm2.bias", vec![p]),
-                ("out.weight", vec![p, 1]),
-                ("out.bias", vec![1]),
-            ] {
-                add(format!("model.duration.{name}"), &shape);
-            }
-        }
-        Predictor::Flow => flow::tensors("model.duration_flow", 1, &mut add),
-    }
+    flow::tensors("model.duration_flow", 1, &mut add);
     add(s("model.frame_voices.weight"), &[voices, c]);
     add(s("model.frame_position.weight"), &[3, c]);
     add(s("model.frame_position.bias"), &[c]);
     STACK.tensors("model.prosody_stack", PROSODY_LAYERS, &mut add);
-    match predictors.prosody {
-        Predictor::Average => {
-            add(s("model.prosody_head.weight"), &[c, 3]);
-            add(s("model.prosody_head.bias"), &[3]);
-        }
-        Predictor::Flow => flow::tensors("model.prosody_flow", 3, &mut add),
-    }
+    flow::tensors("model.prosody_flow", 3, &mut add);
     add(s("model.prosody_projection.weight"), &[3, c]);
     add(s("model.prosody_projection.bias"), &[c]);
     STACK.tensors("model.acoustic_stack", ACOUSTIC_LAYERS, &mut add);
@@ -189,7 +158,7 @@ impl Weights {
             .get("tensors")
             .and_then(Value::as_array)
             .ok_or_else(|| bad("the header has no tensor list"))?;
-        let expected = tensor_list(vocab, voices, head_blocks, settings.predictors);
+        let expected = tensor_list(vocab, voices, head_blocks);
         if listed.len() != expected.len() {
             return Err(bad(format!("{} tensors; the model has {}", listed.len(), expected.len())));
         }
@@ -337,7 +306,7 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
     if vowel_ids.iter().any(|&id| id >= vocab) {
         return Err(raw(format!("config.json's tokens.vowel_ids must be token ids below {vocab}")));
     }
-    let list = tensor_list(vocab, voices, head_blocks, config::predictors(settings)?);
+    let list = tensor_list(vocab, voices, head_blocks);
     let names: Vec<&str> =
         list.iter().map(|(name, _)| name.strip_prefix("model.").unwrap_or(name)).collect();
     let unused: Vec<&str> =
@@ -464,11 +433,11 @@ fn js_string(s: &str, out: &mut String) {
 #[doc(hidden)]
 pub const STUDENT_CONFIG: &str = r#"{"acoustic_layers": 5, "aperiodic_bias": -3.0,
     "breath_noise": true, "channels": 192, "context": false, "dropout": 0.1,
-    "duration_labels": "own-sound", "encoder_layers": 4, "energy_mean": -4.0, "energy_scale": 2.0, "f0_max": 600.0, "f0_min": 50.0,
+    "duration_labels": "own-sound", "durations": "flow", "encoder_layers": 4, "energy_mean": -4.0, "energy_scale": 2.0, "f0_max": 600.0, "f0_min": 50.0,
     "feedforward": 640, "g2p": "aula-en", "harmonic_limit": 0.1042, "head": "convnext-src", "head_blocks": 8,
     "head_channels": 256, "head_fft": 600, "head_inner": 768, "head_kernel": 7, "heads": 4,
     "hop": 300, "kernel": 7, "max_frames": 6000, "max_tokens": 512, "n_fft": 1200, "n_mels": 80,
-    "pitch_reference_hz": 200.0, "predictor_channels": 128, "prosody_layers": 2,
+    "pitch_reference_hz": 200.0, "predictor_channels": 128, "prosody": "flow", "prosody_layers": 2,
     "sample_rate": 24000, "source_aperiodic": true, "source_fade": 1.0, "source_phase": "seeded",
     "speakers": ["UK_George"], "unvoiced_noise": 4000.0, "vocab_size": 178,
     "voiced_vowels": false}"#;
@@ -495,11 +464,7 @@ pub fn synthetic_weight_file_with(
         s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         s as f64 / 4_294_967_296.0 - 0.5
     };
-    let predictors = json::parse(settings.as_bytes())
-        .ok()
-        .and_then(|s| config::predictors(&s).ok())
-        .unwrap_or_default();
-    let tensors = tensor_list(vocab, voices, 8, predictors);
+    let tensors = tensor_list(vocab, voices, 8);
     let mut declared = tensors.clone();
     for (name, shape) in &mut declared {
         edit(name, shape);
@@ -528,7 +493,7 @@ pub fn synthetic_weight_file_with(
             } else {
                 (0.2 * next()) as f32
             };
-            let v = if name == "model.duration.out.bias" || name == "model.duration_flow.mean" {
+            let v = if name == "model.duration_flow.mean" {
                 5f64.ln() as f32
             } else if name == "model.duration_flow.scale" {
                 8.0

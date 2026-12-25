@@ -36,36 +36,36 @@ export const aulaVoiceUrl = (file: ModelFile, release: string): string =>
 
 /** The release of aula-voice for Brazilian Portuguese: a student of Kokoro `pf_dora`, which reads the
  * phonemes of the neural Portuguese G2P (`"g2p": "aula-pt"` in its `config.json`). */
-export const AULA_VOICE_RELEASE_PT = "v0.0.3-pt-br";
+export const AULA_VOICE_RELEASE_PT = "v0.0.4-pt-br";
 
 /** The raw model of the pt-BR release, beside the English one (`AULA_VOICE_FILES`). */
 export const AULA_VOICE_FILES_PT = {
   model: {
     name: "model.safetensors",
-    bytes: 34_108_276,
-    sha256: "d9be2ce00efb4af3de09cde6e4ab353481400edab7f13adac62e47ebb07f1ddf",
+    bytes: 39_746_356,
+    sha256: "294733cba1169d434dd52e6f00154a0eb2b79e4678471d5b0bf3c9c6e9dc1cdc",
   },
   config: {
     name: "config.json",
-    bytes: 2888,
-    sha256: "6b95cb79c0949f3ab9d3e810f0f4168100fd0a9b7733b7e168419cdae68d231b",
+    bytes: 2937,
+    sha256: "3f27f0132a6438f1f7a59651b0b82a5ce25093c1f994a73e44080435970f84d7",
   },
 } as const satisfies Record<string, ModelFile>;
 
 /** The release of aula-voice for Spanish: a student of Kokoro `ef_dora`, which reads the phonemes of the
  * neural Spanish G2P (`"g2p": "aula-es"` in its `config.json`). */
-export const AULA_VOICE_RELEASE_ES = "v0.0.4-es-419";
+export const AULA_VOICE_RELEASE_ES = "v0.0.5-es-419";
 
 /** The raw model of the Spanish release, beside the English one (`AULA_VOICE_FILES`). */
 export const AULA_VOICE_FILES_ES = {
   model: {
     name: "model.safetensors",
-    bytes: 34_108_276,
-    sha256: "c8c9066b046ed969b021497b03f4b6d6b92d41be9bec75c152d86280e71ca900",
+    bytes: 39_746_356,
+    sha256: "1c4f61f231d268cecf082f048fc8882bc93c77d8b332b84e820858614be5bc1a",
   },
   config: {
     name: "config.json",
-    bytes: 2889,
-    sha256: "54036ce2ac67eed2452c33ac8fd21b497c337f9ef964c36076449bbf934f3018",
+    bytes: 2938,
+    sha256: "30a3090767b926ad82ddcf1fcd4bec8e5938044edcd59acd6a72bec5e968c3e1",
   },
 } as const satisfies Record<string, ModelFile>;
