@@ -150,3 +150,6 @@ opt-level = "s"
 opt-level = "s"
 [profile.release.package.bincode]
 opt-level = "s"
+# The decoder is in the first load of a prebuilt page. Built for size, it has the same speed.
+[profile.release.package.opus-pure]
+opt-level = "s"
