@@ -21,7 +21,7 @@ use sha2::{Digest as _, Sha256};
 use url::form_urlencoded;
 
 use crate::answer::{Failure, found};
-use crate::issuer::{Issuer, Refused};
+use crate::issuer::{Issuer, Pending, Refused, SignInUrl};
 use crate::oauth;
 use crate::pages::WebApp;
 use crate::pages::view::{View, home};
@@ -40,8 +40,7 @@ const LOGIN_SECONDS: i64 = 600;
 /// The value of the cookie of a sign-in that runs, sealed for the `state` of the sign-in.
 #[derive(Deserialize, Serialize)]
 struct Login {
-    /// The PKCE verifier.
-    verifier: String,
+    pending: Pending,
     /// Where the browser goes after the sign-in.
     next: String,
     expires_at: i64,
@@ -55,12 +54,10 @@ pub async fn login(
     (): (),
 ) -> Result<Response, Failure> {
     let (Parts { uri, .. }, _) = request.into_parts();
-    let state = random()?;
-    let verifier = random()?;
-    let issuer = Issuer::discover(&server).await?;
-    let mut answer = found(issuer.sign_in(&state, &verifier).as_str())?;
+    let SignInUrl { url, state, pending } = Issuer::discover(&server).await?.sign_in();
+    let mut answer = found(url.as_str())?;
     let next = back_to(parameter(uri.query(), "next").as_deref());
-    let login = Login { verifier, next, expires_at: now()? + LOGIN_SECONDS };
+    let login = Login { pending, next, expires_at: now()? + LOGIN_SECONDS };
     let login = sealed::seal_value(&server.settings.client_secret, Use::Login, &state, &login)?;
     let name = login_name(&state);
     set_cookie(&server, answer.headers_mut(), &name, &login, &CALLBACK.href(&()), LOGIN_SECONDS)?;
@@ -94,7 +91,7 @@ pub async fn callback(
     let Some(code) = parameter(query, "code") else {
         return Ok(server.web_app.say(StatusCode::BAD_REQUEST, "the issuer gave no code"));
     };
-    let started = match server.start(&code, &login.verifier).await? {
+    let started = match server.start(code, login.pending).await? {
         Ok(started) => started,
         Err(Refused(reason)) => return Ok(server.web_app.say(StatusCode::FORBIDDEN, &reason)),
     };

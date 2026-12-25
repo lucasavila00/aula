@@ -39,8 +39,31 @@ function stack(prefix: string, layers: number): string[] {
   return [...names, `${prefix}.norm.weight`, `${prefix}.norm.bias`];
 }
 
-/** The names of the tensors of a weight file, in order (as aula_voice.engine_weights.order). */
-export function tensorNames(headBlocks: number): string[] {
+/** The tensor names of a layer. */
+const layer = (name: string) => [`${name}.weight`, `${name}.bias`];
+
+/** The tensor names of the network that samples the pitch (`prosody` "flow"). */
+function flow(): string[] {
+  const p = "model.prosody_flow";
+  const blocks = [0, 1, 2, 3].flatMap((b) => [
+    ...["attention.qkv", "attention.out", "depthwise", "expand", "project"].flatMap((name) =>
+      layer(`${p}.blocks.${String(b)}.${name}`),
+    ),
+    `${p}.blocks.${String(b)}.time`,
+  ]);
+  return [
+    ...["states", "curves", "time1", "time2"].flatMap((name) => layer(`${p}.${name}`)),
+    ...blocks,
+    ...layer(`${p}.norm`),
+    ...layer(`${p}.out`),
+    `${p}.mean`,
+    `${p}.scale`,
+  ];
+}
+
+/** The names of the tensors of a weight file, in order (as aula_voice.engine_weights.order). `prosody` is that of the
+ * `student_config`. */
+export function tensorNames(headBlocks: number, prosody: unknown): string[] {
   const d = "model.duration";
   const predictor = [
     `${d}.conv1.weight`,
@@ -59,8 +82,7 @@ export function tensorNames(headBlocks: number): string[] {
     "model.frame_position.weight",
     "model.frame_position.bias",
     ...stack("model.prosody_stack", 2),
-    "model.prosody_head.weight",
-    "model.prosody_head.bias",
+    ...(prosody === "flow" ? flow() : ["model.prosody_head.weight", "model.prosody_head.bias"]),
     "model.prosody_projection.weight",
     "model.prosody_projection.bias",
     ...stack("model.acoustic_stack", 5),

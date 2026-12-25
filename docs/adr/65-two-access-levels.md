@@ -22,7 +22,7 @@ An admin changes a level on the page **People**. Each person can open the page.
 
 ## Who a person is
 
-The table `people` has one row for each subject of the issuer, with an id that never changes. The other tables have this id. The email is only in `people`, and each sign-in writes it again. So a person keeps their level when their email changes.
+The table `people` has one row for each subject of the issuer, with an id that never changes. The other tables have this id. The email is only in `people`, and each new ID token of the person writes it again. So a person keeps their level when their email changes.
 
 The forced admin is found by email, because a person who installs the server knows the email and not the subject.
 
