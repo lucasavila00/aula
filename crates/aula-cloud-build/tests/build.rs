@@ -233,6 +233,27 @@ async fn a_download_does_not_use_an_old_connection() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_program_that_is_open_for_writing_starts_when_it_is_closed() {
+    let server = Server::start().await;
+    let program = server.install.programs.join(format!("aula-{}", version()));
+    fs::copy(support::aula(), &program).unwrap();
+    // As a process that another thread starts while the server writes the program: it has the file open until its `exec`.
+    let mut open = Some(fs::OpenOptions::new().append(true).open(&program).unwrap());
+    let commit = server.commit(|_| ());
+    let report = server.build_with(&commit, "work", |event| {
+        if let Event::Line("$ aula build") = event {
+            let open = open.take();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(300));
+                drop(open);
+            });
+        }
+    });
+    let report = report.await;
+    assert!(report.result.is_ok(), "{report:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_program_with_another_hash_is_refused() {
     let mut server = Server::start().await;
     server.release(&version(), b"a program", true);

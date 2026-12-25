@@ -355,7 +355,7 @@ test("the tabs of a draft and of a version, and those of the code, ask the serve
 /** A line of the log of a build. Null: the step starts. */
 const line = (at: number, text: string | null | undefined) => ({ at, step: "aula build", text, level: null });
 
-test("a request for the log of a build fails: the page stays, and the next one gets the same lines", async ({
+test("the log of a build: a request that fails changes nothing, and an error of the ended build opens its line", async ({
   page,
 }) => {
   const commit = "3f1c9a7e5b2d4860c8e1f7a39b5d2c4e6f80a1b3";
@@ -384,13 +384,17 @@ test("a request for the log of a build fails: the page stays, and the next one g
       person: "ana@acme.test",
       platform: "mcp",
       milliseconds: 60_000,
-      endedTime: null,
       errors: [],
       videos: [],
       log: `${path}/log`,
       rawLog: `${path}/log.txt`,
     },
-    warnings: { items: [], total: 0, start: 0, size: 10, previousCursor: null, nextCursor: null },
+    warnings: {
+      groups: [],
+      group: 0,
+      page: { items: [], total: 0, start: 0, size: 10, previousCursor: null, nextCursor: null },
+    },
+    newest: null,
     info: null,
     name: "Add the docs page",
     subject: "Add the docs page",
@@ -410,7 +414,10 @@ test("a request for the log of a build fails: the page stays, and the next one g
     {
       [path]: {
         component: "Build",
-        props: () => (ended ? { ...building, build: { ...building.build, state: "passed" } } : building),
+        props: () =>
+          ended
+            ? { ...building, build: { ...building.build, state: "failed", errors: [{ message: "three" }] } }
+            : building,
       },
     },
     () => true,
@@ -440,11 +447,13 @@ test("a request for the log of a build fails: the page stays, and the next one g
   const steps = page.getByRole("region", { name: "Steps" });
   const shows = (text: string) => expect(steps.getByText(text, { exact: true })).toBeVisible({ timeout: 15_000 });
   await shows("one");
-  // The step of a build that passed is closed.
-  await steps.getByRole("button", { name: "aula build passed" }).click({ timeout: 15_000 });
+  // The step that failed is open.
+  await expect(steps.getByRole("button", { name: "aula build failed" })).toBeVisible({ timeout: 15_000 });
   for (const text of ["one", "two", "three"]) await shows(text);
   await expect(steps.getByRole("listitem").filter({ hasText: /^\d+two$/ })).toHaveClass(/bg-kumo-warning-tint/);
   await expect(steps.getByRole("listitem").filter({ hasText: /^\d+three$/ })).toHaveClass(/bg-kumo-danger-tint/);
+  await page.getByRole("region", { name: "Annotations" }).getByRole("button", { name: "Log line 3" }).click();
+  await expect(steps.getByRole("listitem").filter({ hasText: /^\d+three$/ })).toHaveClass(/bg-kumo-info-tint/);
   expect(asked.slice(0, 5)).toEqual(["0", "1", "1", "2", "2"]);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });

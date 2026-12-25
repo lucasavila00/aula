@@ -151,7 +151,7 @@ The command runs the code of the videos, so it needs the same sandbox as `aula b
 | --- | --- |
 | `<out>/mix.json` | A [`SiteMix`](../../crates/aula-contract/src/lib.rs), serde JSON, for the host. For each video: `files`, `starts` and `player` |
 | `<out>/<name>`, times | [The times](#the-times-of-a-video) of one video by one voice |
-| `<out>/<name>`, sound | The final sound of one chapter by one voice: mono, 24,000 samples a second, signed 16-bit PCM, little-endian, with no header |
+| `<out>/<name>`, sound | [The final sound](#the-file-of-a-final-sound) of one chapter by one voice |
 | `<out>/<name>`, scene | A scene, with gzip: that of one chapter by one voice, that of the slide texts of one chapter, or that of the thumbnail of one video |
 | `<out>/<name>`, picture | The bytes of one picture file. Each scene that shows it names this one file |
 
@@ -185,9 +185,29 @@ A [`VideoTimes`](../../crates/aula-contract/src/lib.rs), serde JSON, has each ch
 
 It also has the language, the notice, the captions of the theme, the outlines of the letters and the Markdown of the article.
 
-The file of a sound has the samples of the chapter, then the samples of the tail: `2 × (samples + tail)` bytes. A player adds the tail to the start of the next chapter.
+The times, a saved scene and a final sound are only for the player of their own build. Their form can change in each version of aula. A host does not read them.
 
-The times and a saved scene are only for the player of their own build. Their form can change in each version of aula. A host does not read them.
+#### The file of a final sound
+
+The file has [Opus](https://www.rfc-editor.org/rfc/rfc6716) packets, one after the other. It has no header and no container such as Ogg.
+
+| What | Value |
+| --- | --- |
+| The sound | One channel, 24,000 samples a second |
+| The bitrate | 96 kb/s, constant |
+| A packet | 480 samples (20 ms), always 240 bytes |
+| The pre-skip | The first 156 decoded samples, which are not of the sound |
+| The sound after the pre-skip | `samples` samples of the chapter, then `tail` samples |
+| The number of packets | `(156 + samples + tail) / 480`, rounded up |
+| The end | Silence fills the last packet. The reader drops it |
+
+A player adds the tail to the start of the next chapter.
+
+Each packet has the same size, so a time gives a byte with no index. For example, sample 240,000 of a sound (10 seconds) is decoded sample 240,156. It is in packet 500, which starts at byte 120,000.
+
+An Opus decoder continues from the packets before. To start in the middle, a player decodes the 10 packets before the first one that it needs, and drops their samples. In the tests, each sample then differs by at most 0.001 of the full scale from a decode from the start.
+
+The encoder is a part of the WebAssembly engine, so the same samples give the same file on each computer. If two computers made different bytes, a host would only keep a second file: the times name the file of their own build.
 
 #### In a site of `aula build`
 

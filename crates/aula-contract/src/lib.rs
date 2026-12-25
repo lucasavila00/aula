@@ -53,9 +53,9 @@ pub const SPEECH_FOLDER: &str = "aula-speech/";
 /// The folder of what `aula mix` makes, in a site and in a host. The name of a file is the SHA-256 of its bytes, in
 /// lowercase hex ([`file_name`]). A file is one of these:
 ///
-/// - The final sound of a chapter: the speech and the music, mono, 24,000 samples a second, as signed 16-bit PCM,
-///   little-endian, with no header. When the music goes on in the next chapter, the sound is 2 seconds longer than
-///   the chapter.
+/// - The final sound of a chapter: the speech and the music, mono, 24,000 samples a second, as Opus packets of 20 ms and
+///   240 bytes, with no header. When the music goes on in the next chapter, the sound is 2 seconds longer than the
+///   chapter.
 /// - The scene of a chapter, of the texts of its slides, or of a thumbnail, with gzip. Only the sampler of the same
 ///   build of aula reads it. It has the SHA-256 of each of its pictures, and not their bytes.
 /// - A picture of a scene: the bytes of the file of the repository.
@@ -261,7 +261,8 @@ pub struct ChapterTimes {
     /// The samples of the music after the chapter, at the end of the file of the sound: the player adds them to the
     /// start of the next chapter.
     pub tail: u32,
-    /// The name of the file of the final sound: `samples` samples of the chapter, then `tail` samples.
+    /// The name of the file of the final sound. After its pre-skip of 156 samples, it has `samples` samples of the chapter,
+    /// then `tail` samples. The decoded samples after them are not of the sound.
     pub sound: String,
     /// The scene, drawn on the times of the voice.
     pub scene: SavedScene,

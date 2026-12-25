@@ -451,7 +451,9 @@ async fn a_push_gives_a_video_that_a_person_with_a_grant_watches() {
         let url = format!("{root}aula-mix/{sound}");
         let (status, _, sound) = install.get(&url, &cookie).await;
         assert_eq!(status, StatusCode::OK);
-        assert!(sound.len() as u64 >= 2 * chapter["samples"].as_u64().unwrap());
+        // Opus packets of 480 samples and 240 bytes, after a pre-skip of 156 samples.
+        let samples = chapter["samples"].as_u64().unwrap() + chapter["tail"].as_u64().unwrap();
+        assert_eq!(sound.len() as u64, (156 + samples).div_ceil(480) * 240);
         assert_eq!(install.get(&url, &[]).await.0, StatusCode::FORBIDDEN);
         // The player asks for a part.
         let (status, headers, part) =
@@ -695,6 +697,9 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
         error,
         format!("Build limit reached: 2 builds in one hour (buildsPerPersonPerHour) for {ANA}.")
     );
+    let result = install.server.files.result(&third).unwrap().unwrap();
+    let said = result.end.errors()[0].to_string();
+    assert!(said.contains("\nThe build did not start. Retry it after "), "{said}");
 }
 
 impl Install {
@@ -1424,6 +1429,24 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     assert_eq!((&first["structuredContent"], &first["isError"]), (&expected, &json!(false)));
     assert_eq!(first["content"].as_array().unwrap().len(), 1);
     assert_eq!(serde_json::from_str::<Value>(&text_of(&first)).unwrap(), expected);
+
+    // The page of the build has the same groups, and shows one page of one group.
+    let props = install.props(&format!("/projects/finance/builds/{commit}/1")).await;
+    let shown = |props: &Value| {
+        let shown = &props["warnings"];
+        json!([shown["group"], shown["page"]["items"], shown["page"]["total"]])
+    };
+    assert_eq!(props["warnings"]["groups"], summary);
+    assert_eq!(shown(&props), json!([0, warnings[..10], 55]));
+    let show = async |group: u32, cursor: Value| {
+        let asked = json!({ "address": "finance", "commit": commit, "n": 1, "group": group, "cursor": cursor });
+        install.act("build/warnings", asked).await
+    };
+    let last = show(0, json!("50")).await.1;
+    assert_eq!(shown(&last["props"]), json!([0, warnings[50..55], 55]));
+    let of_one = show(1, Value::Null).await.1;
+    assert_eq!(shown(&of_one["props"]), json!([1, warnings[55..58], 3]));
+    assert_eq!(show(4, Value::Null).await.0, StatusCode::BAD_REQUEST);
 
     // Each warning one time, to the end.
     let mut read = Vec::new();

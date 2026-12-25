@@ -290,7 +290,7 @@ impl Run<'_> {
             .env("TMPDIR", self.temp)
             .env("AULA_CACHE", self.cache)
             .env("AULA_SERVER", server.to_string());
-        let group = Group::start(&mut command, works).map_err(|error| failed(&error))?;
+        let group = Group::start(&mut command, works).await.map_err(|error| failed(&error))?;
         let id = group.id();
         let ended = tokio::select! {
             ended = group.end(say) => Ok(ended.map_err(|error| failed(&error))?),
