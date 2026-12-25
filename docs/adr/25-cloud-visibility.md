@@ -58,7 +58,7 @@ In an unlisted project, a person with one key does not learn that another video 
 - Each site can show the embed page, so [its header has a sandbox](../contracts/public-urls.md#the-player-in-a-page-of-another-site) with an opaque origin. A page of another site then gets no access to the cookies and the storage of the media origin.
 - A page of any site can read the files of a key, with `Access-Control-Allow-Origin: *`. A person with the key can read them too, so this opens no more.
 - The id of the site is in the URL of a file, so a person who watches during a publish continues in the same version. The id opens nothing with no key.
-- An unknown key, a private project, an archived project and a video that is not in the published version get the same `404`.
+- An unknown key, a private project, an archived project and a video that is not in the published version get the same `404`. The files of an earlier published version that has the video stay open, so a person who watches it can continue. They close with the project.
 - The page has no comment, thread, draft, commit or person. A request with a key writes nothing and starts no build.
 - Each answer has `X-Robots-Tag: noindex`. Only the page `<app>/v/<key>` of a listed project does not.
 
