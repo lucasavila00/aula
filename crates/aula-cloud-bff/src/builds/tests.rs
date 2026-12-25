@@ -718,13 +718,23 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
 async fn a_build_that_does_not_run_or_pass_says_why() {
     let mut install = Install::new(2).await;
     install.narrator("aula/dora-pt");
+    install.sign_in().await;
     install.occupy().await;
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
+    // Why the page of the draft does not let a person publish it.
+    let not_publishable = async || {
+        let mut page = install.props("/projects/finance/drafts/draft").await;
+        page["notPublishable"].take()
+    };
+    let why = "the build of the draft has not ended: publish the draft when its build passes";
+    assert_eq!(not_publishable().await, why);
     let active = install.retry(&commit).await.unwrap_err();
     install.free().await;
     assert!(active.contains("(build 1 is queued)"), "{active}");
     assert_eq!(install.ended(&id).await.0, "Failed");
+    let why = "the build of the draft failed: publish the draft when a new push fixes its errors";
+    assert_eq!(not_publishable().await, why);
     let result = install.result(&id).await.unwrap();
     let error = aula_cloud_build::text(result.end.errors());
     let expected = r#"theme.narration.narrator: "aula/dora-pt" cannot speak a en video"#;
@@ -741,6 +751,9 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert_eq!(state, "Stopped");
     assert!(error.contains("the server stopped") && error.ends_with("Retry the build."), "{error}");
     install.sql("UPDATE projects SET archived_at = NULL").await;
+    let why =
+        "the build of the draft stopped: retry it, and publish the draft when its build passes";
+    assert_eq!(not_publishable().await, why);
     let builds = "SELECT COUNT(*) FROM builds";
     let builds: i64 =
         sqlx::query_scalar(builds).fetch_one(&install.server.store.database).await.unwrap();
@@ -765,6 +778,8 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
         error,
         format!("Build limit reached: 2 builds in one hour (buildsPerPersonPerHour) for {ANA}.")
     );
+    let why = format!("the build of the draft was refused: {error}");
+    assert_eq!(not_publishable().await, why);
     let result = install.result(&third).await.unwrap();
     let said = result.end.errors()[0].to_string();
     assert!(said.contains("\nThe build did not start. Retry it after "), "{said}");

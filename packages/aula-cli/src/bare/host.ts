@@ -30,6 +30,17 @@ export interface HostFs {
   readonly rename: (from: string, to: string) => void;
   /** The path with no link in it. */
   readonly realpath: (path: string) => string;
+  /** Makes the new temporary folder `path`. The end of the run removes it. */
+  readonly mkdtemp: (path: string) => void;
+  /** Writes a small file whole, and its folder: another process sees all of it or the file before. */
+  readonly keep: (path: string, bytes: Uint8Array) => void;
+}
+
+/** What a host gives to the `guard` of a run. */
+export interface GuardHost {
+  readonly fs: HostFs;
+  /** Waits for the text of `answerGuard`. */
+  readonly answer: () => string;
 }
 
 /** The answer of a server. */
@@ -55,6 +66,15 @@ export interface Host {
   readonly stdout: (text: string) => void;
   readonly stderr: (text: string) => void;
   readonly fs: HostFs;
+  /** Starts the function `guard(input, host)` of the module `module` of the program in an isolate and on a thread of its own. It gives
+   * null when it finds nothing, or a text. A run has one guard. */
+  readonly guard: (module: string, input: string) => void;
+  /** Gives `text` to the guard, which waits for it. From here on, no effect of the run is outside before the guard finds
+   * nothing: `stdout`, `stderr` and `fs.keep` wait in memory, and each other call that changes something waits (not
+   * one in a folder of `fs.mkdtemp`). When the guard gives a text, the host ends the code of the run at any place, drops
+   * its output, and calls `run` again with the text in `found`. A run that ends before this call needs no guard. */
+  readonly answerGuard: (text: string) => void;
+  readonly found: string | null | undefined;
   /** Installs aula at `version` in `folder` (`aula install`): the lines to print, and an error for each
    * step that failed. With `dryRun`, it changes nothing and gives what it would do. A host that does not
    * install throws. */

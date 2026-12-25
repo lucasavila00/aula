@@ -92,6 +92,7 @@
         "src/proxy.ts",
         // The commands of the aula program: scripts/build-bare.ts bundles these by their paths.
         "src/bare/{run,globals,node-url}.ts",
+        "src/type-check.ts",
         // The repositories that the tests of test/program/ give to the program by their paths.
         "test/fixtures/findings/{index,theme}.ts",
         "test/fixtures/large-morph/{index,repository-theme}.ts",

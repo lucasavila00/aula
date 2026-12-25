@@ -39,6 +39,7 @@ import type {
   HostedFilesCapability,
   RepositoryModulesCapability,
   StoppingCapability,
+  TypeCheckCapability,
 } from "./capabilities.ts";
 import { startCloud } from "./cloud.ts";
 import { checkRepository, diffSnapshots } from "./commands.ts";
@@ -64,7 +65,8 @@ type CommandCapability =
   | EsbuildCapability
   | RepositoryModulesCapability
   | RunStorageCapability
-  | SiteCapability;
+  | SiteCapability
+  | TypeCheckCapability;
 
 /** Runs `task` in the aula run of `capabilities`. An error that stops it goes to the log, and the
  * exit code is 1. */

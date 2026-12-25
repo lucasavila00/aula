@@ -68,7 +68,13 @@ import { type DrawnThumbnail, type EsbuildCapability, thumbnailModule, thumbnail
 import type { Formulas } from "aula-engine/site";
 import { diskPath, type SiteCapability } from "aula-project/program";
 import type { FsCapability } from "aula-voice/program";
-import type { DrawCapability, EnvCapability, FfmpegCapability, RepositoryModulesCapability } from "./capabilities.ts";
+import type {
+  DrawCapability,
+  EnvCapability,
+  FfmpegCapability,
+  RepositoryModulesCapability,
+  TypeCheckCapability,
+} from "./capabilities.ts";
 
 import { duration, ffmpeg, hasAudio, quiet, succeeded } from "./media.ts";
 import { exportHost } from "./export-host.ts";
@@ -328,6 +334,7 @@ export async function checkRepository(
     | EsbuildCapability
     | RepositoryModulesCapability
     | SiteCapability
+    | TypeCheckCapability
   >,
   cwd: string,
   { folder, only, json, videoId, site, snapshot, prebuilt }: RepositoryCheckOptions,

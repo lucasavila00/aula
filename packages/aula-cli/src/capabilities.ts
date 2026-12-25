@@ -5,21 +5,45 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { HostedFile } from "aula-engine";
+import type { Diagnostic, HostedFile } from "aula-engine";
 import type { Clip, Pictures, Ran } from "aula-engine/site";
 import type { ImportMap } from "aula-project";
 import type { LoadModule } from "aula-project/program";
 
-/** The TypeScript compiler. */
-export type TypeScript = typeof import("typescript");
+/** What the check of the types of a repository starts with (type-check.ts). */
+export interface TypeCheckInput {
+  /** The folder of the tree of the bundle. */
+  readonly root: string;
+  /** The folder of `aula.json`, from `root`. */
+  readonly folder: string;
+  /** The name and the text of the entry module, which is no file. */
+  readonly entryName: string;
+  readonly entry: string;
+}
 
-/** How a run checks the types of a repository and loads the modules of its bundle, which has one file for each
- * part. */
+/** What the check needs of the bundle, at its end. */
+export interface TypeCheckMore {
+  /** The errors of the modules that do not build. */
+  readonly broken: readonly Diagnostic[];
+  /** The names that the bundler found in the `import`s of each file, by its path from `root`. */
+  readonly imports: Readonly<Record<string, readonly string[]>>;
+}
+
+/** The check of the types of a run (ADR 51), which goes on next to the run, on another thread. */
+interface TypeCheck {
+  /** Starts it. */
+  readonly start: (input: TypeCheckInput) => void;
+  /** Gives it the end of the bundle. From here on, the output of the run waits in memory, and each other effect
+   * of the run waits, until the types are correct. With a type error the run ends here, at any place of its code, and
+   * the command starts again with the errors in `found`. */
+  readonly finish: (more: TypeCheckMore) => void;
+  /** The type errors that a check found, when the command starts again. */
+  readonly found: readonly Diagnostic[] | null | undefined;
+}
+export type TypeCheckCapability = Capability<"typeCheck", TypeCheck>;
+
+/** How a run loads the modules of the bundle of a repository, which has one file for each part. */
 interface RepositoryModules {
-  /** Loads the TypeScript compiler. */
-  readonly typescript: () => Promise<TypeScript>;
-  /** The folder of the declarations that a check of the types reads (scripts/build-bare.ts). */
-  readonly types: string;
   /** The folder where the files of each bundle get a folder of their own. */
   readonly folder: string;
   /** The URL of the module of each package that aula provides to the videos. */

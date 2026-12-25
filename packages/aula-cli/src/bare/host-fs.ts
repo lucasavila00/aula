@@ -56,7 +56,7 @@ export function hostFs(host: HostFs, name: () => string): Fs {
   const mkdir = (folder: At): void => host.mkdir(pathOf(folder));
   const mkdtemp = (prefix: string): string => {
     const folder = prefix + name();
-    host.mkdir(folder);
+    host.mkdtemp(folder);
     return folder;
   };
   const readdir = (folder: At, options?: { withFileTypes?: boolean | null | undefined } | null | undefined) => {

@@ -721,6 +721,7 @@ export const branchEmptyWriter: BranchProps = {
   base: VERSION_3,
   threads: [],
   comments: [],
+  notPublishable: null,
   refused: null,
 };
 const branchTypicalWriter: BranchProps = {
@@ -739,6 +740,7 @@ const branchTypicalWriter: BranchProps = {
   base: VERSION_3,
   threads: [],
   comments: [],
+  notPublishable: null,
   refused: null,
 };
 export const branchLongNames: BranchProps = {
@@ -768,6 +770,7 @@ export const branchLongNames: BranchProps = {
   base: VERSION_3,
   threads: [],
   comments: [],
+  notPublishable: null,
   refused: null,
 };
 export const branchPublishRefused: BranchProps = {
@@ -786,6 +789,7 @@ export const branchPublishRefused: BranchProps = {
   base: VERSION_3,
   threads: [],
   comments: [],
+  notPublishable: null,
   refused: "Publish refused: main moved: merge main into the draft, then review the new diff",
 };
 
@@ -1021,6 +1025,7 @@ export const branchClosed: BranchProps = {
   ...page(inDrafts("demo-videos"), { codeMode: false }),
   state: "closed",
   closed: { person: LONG_AUTHOR, time: "2026-12-18T14:05:00.000Z" },
+  notPublishable: "the draft is closed: a push opens the draft again",
 };
 export const branchFirstVersion: BranchProps = {
   ...branchTypicalWriter,
@@ -1610,6 +1615,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   base: { kind: "version", number: 2, commit: DEMO_MAIN },
   threads: [],
   comments: [],
+  notPublishable: null,
   refused: null,
 });
 export const designMain: BranchProps = liquidityDraft(1, false);
