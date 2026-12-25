@@ -618,7 +618,10 @@ async fn a_project_with_a_version_and_a_draft() {
 /// The page of a draft says what the draft has in the place of the sentence of each comment.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_page_of_a_draft_compares_the_sentence_of_each_comment() {
-    let install = Install::new().await;
+    let install = Install::with(|settings| {
+        settings.limits.tool_calls_per_person_per_hour = NonZeroU32::MAX;
+    })
+    .await;
     install.agent().await;
     install.finance().await;
     let day = "2026-12-01T10:00:00.000Z";
@@ -1344,7 +1347,7 @@ async fn an_agent_writes_a_comment_and_archives_only_its_own() {
     let open = install.tool("comments", json!({ "address": "finance" })).await;
     assert_eq!(open["structuredContent"]["comments"]["total"], 1);
     let (_, draft) = install.page("/projects/finance/drafts/ana/fix").await;
-    assert_eq!((&draft["fixes"], &draft["removed"]), (&json!([]), &json!([])));
+    assert_eq!(draft["comments"], json!([]));
     assert!(call("ana", "fixes", fixes).await.contains("the project has no comment"));
 
     // Ana writes one on the page: her agent cannot archive it.
