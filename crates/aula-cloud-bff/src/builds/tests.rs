@@ -705,7 +705,7 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     assert!(files.contains_key(&format!("aula-mix/{times}")));
     let times = install.server.store.bucket.text(&format!("files/{times}")).await.unwrap();
     let times: Value = serde_json::from_str(&times).unwrap();
-    // The times are those of the drawn chapters: near the prediction, and not the same.
+    // The times are those of the drawn chapters, and the prediction is exact.
     let seconds = |of: &Value| of.as_f64().unwrap();
     let predicted = seconds(&video["titleSeconds"]) + seconds(&video["chapters"][0]["seconds"]);
     let starts = &starts[GEORGE];
@@ -715,7 +715,7 @@ async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     let [chapter, said, end] =
         [&starts["chapters"][0], &starts["paragraphs"][0][0], &starts["end"]].map(seconds);
     assert!(0.0 < chapter && chapter < said && said < end, "{starts}");
-    assert!((0.001..1.0).contains(&(end - predicted).abs()), "{starts}, not {predicted}");
+    assert!((end - predicted).abs() < 1e-9, "{starts}, not {predicted}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1362,6 +1362,7 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     assert!(
         install.server.create_project(&address("copy"), "copy", Actor::web(&ana())).await.unwrap()
     );
+    install.fakes.files.insert("README.md".to_owned(), "A copy".to_owned());
     let copy = drafts(&install, "copy", "first", None).await;
     let (published, why) = publish(&install, copy).await;
     let why = why.as_str().unwrap();
