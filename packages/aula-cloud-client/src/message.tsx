@@ -4,6 +4,7 @@ import { Button } from "@cloudflare/kumo";
 import type { Icon } from "@phosphor-icons/react";
 import type { MouseEvent, ReactNode } from "react";
 
+import { Person } from "./done-by.tsx";
 import type { Message } from "./generated/contract.ts";
 import { day, shortTime } from "./page-texts.ts";
 import { CodeId } from "./videos.tsx";
@@ -31,9 +32,7 @@ export function Byline({
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-[13px] leading-5 text-kumo-subtle">
       <span className="flex max-w-full min-w-0 whitespace-pre">
-        <span className="truncate" title={person}>
-          {person}
-        </span>
+        <Person email={person} />
         {platform === "mcp" && "'s agent"}
         {" · "}
         <time dateTime={time} title={shortTime(time)}>

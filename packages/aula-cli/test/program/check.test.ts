@@ -59,25 +59,25 @@ export default AulaSeries({ id: "all", title: "All", videos: [${series.map((_, i
       "no-file/chapter.ts
         1:19 error[import-missing]: no file "./gone.png" (looked for no-file/gone.png)
              fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
-      no-file: 1 errors, 0 warnings, 0 open moves, 0 notes
+      no-file: 1 error, 0 warnings, 0 open moves, 0 notes
       not-a-module/chapter.ts
         1:18 error[import-kind]: "./notes.txt" is not a module or a file that aula loads
              fix: import a module (.ts, .mts, .cts, .js, .mjs, .cjs, .json) or a file with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf
-      not-a-module: 1 errors, 0 warnings, 0 open moves, 0 notes
+      not-a-module: 1 error, 0 warnings, 0 open moves, 0 notes
       not-parsed/chapter.ts
         15:3 error[bundle-error]: Expected ")" but found ";"
-      not-parsed: 1 errors, 0 warnings, 0 open moves, 0 notes
+      not-parsed: 1 error, 0 warnings, 0 open moves, 0 notes
       static/chapter.ts
         2:16 error[chapter-static-import]: video static: the chapter module static/chapter.ts loads with the entry of the site: an import statement in static/index.ts imports it
              fix: write chapters: [() => import("./chapter.ts")], and import the chapter nowhere else
         11:9 warning[test-warning]: a warning of a move
-      static: 1 errors, 1 warnings, 0 open moves, 0 notes
+      static: 1 error, 1 warning, 0 open moves, 0 notes
       node_modules/a-kit/card.js
         2:9 error[thrown]: the card failed
-      kit: 1 errors, 0 warnings, 0 open moves, 0 notes
+      kit: 1 error, 0 warnings, 0 open moves, 0 notes
       good/chapter.ts
         11:9 warning[test-warning]: a warning of a move
-      good: 0 errors, 1 warnings, 0 open moves, 0 notes
+      good: 0 errors, 1 warning, 0 open moves, 0 notes
       repository: 6 videos, 5 errors, 2 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video no-file
       exit 1
@@ -87,7 +87,7 @@ export default AulaSeries({ id: "all", title: "All", videos: [${series.map((_, i
     expect(said(await loaded.run(["check", "--video", "good", "1"]))).toMatchInlineSnapshot(`
       "good/chapter.ts
         11:9 warning[test-warning]: a warning of a move
-      good: 0 errors, 1 warnings, 0 open moves, 0 notes
+      good: 0 errors, 1 warning, 0 open moves, 0 notes
       next: aula timeline --video good
       exit 0
       "
@@ -171,7 +171,7 @@ test("the types of a JavaScript file are not checked", { tags: ["program"], time
   expect(said(await script.run(["check"]))).toMatchInlineSnapshot(`
     "chapter.js
       12:25 error[type-error]: m.Sqare is not a function
-    one: 1 errors, 0 warnings, 0 open moves, 0 notes
+    one: 1 error, 0 warnings, 0 open moves, 0 notes
     next: fix the first error of each file, then run aula check --video one
     exit 1
     "
@@ -302,7 +302,7 @@ test(
     expect(said(await strict.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
         11:9 error[test-warning]: a warning of a move
-      one: 1 errors, 0 warnings, 0 open moves, 0 notes
+      one: 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -334,7 +334,7 @@ test(
       "chapter.ts
         11:51 error[engine-stopped]: the engine stopped: panicked at <rust> capacity overflow
               fix: an engine bug, not a chapter error: report it with the chapter line
-      stops: 1 errors, 0 warnings, 0 open moves, 0 notes
+      stops: 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -343,7 +343,7 @@ test(
       "chapter.ts
         11:51 error[engine-stopped]: the engine stopped: panicked at <rust> capacity overflow
               fix: an engine bug, not a chapter error: report it with the chapter line
-      stops: 1 errors, 0 warnings, 0 open moves, 0 notes
+      stops: 1 error, 0 warnings, 0 open moves, 0 notes
       exit 1
       "
     `);
@@ -357,7 +357,7 @@ test(
       "chapter.ts
         11:45 error[range-error]: Maximum call stack size exceeded
               fix: too much recursion or a loop that never ends
-      stops: 1 errors, 0 warnings, 0 open moves, 0 notes
+      stops: 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -370,7 +370,7 @@ test(
       "chapter.ts
         11:17 error[range-error]: Maximum call stack size exceeded
               fix: too much recursion or a loop that never ends
-      stops: 1 errors, 0 warnings, 0 open moves, 0 notes
+      stops: 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -390,7 +390,7 @@ test(
     expect(said(await native.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
         13:9 error[thrown]: URI malformed
-      stops: 1 errors, 0 warnings, 0 open moves, 0 notes
+      stops: 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -402,7 +402,7 @@ test(
     expect(said(await caught.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
         12:15 error[thrown]: new
-      stops: 1 errors, 0 warnings, 0 open moves, 0 notes
+      stops: 1 error, 0 warnings, 0 open moves, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "

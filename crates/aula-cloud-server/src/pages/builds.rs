@@ -160,7 +160,8 @@ pub async fn build_page(
         attempts: View::rows_of(&project, &all, &versions),
         info: passed.as_ref().map(|passed| info(&passed.site)),
         warnings,
-        retryable: !project.archived && newest(&all).is_none_or(|build| !build.is_active()),
+        retryable: project.archived.is_none()
+            && newest(&all).is_none_or(|build| !build.is_active()),
         build: BuildDetail {
             build: row,
             ended_time: build.ended_at.as_deref().map(relative_time),

@@ -129,6 +129,8 @@ pub fn head_of(server: &Server, project: &Project, published: Option<&Passed>) -
         address: project.address.to_string(),
         name: project.name.clone(),
         visibility: project.visibility,
+        visibility_set: project.visibility_set.clone(),
+        archived: project.archived.clone(),
         share: share_of_page(server, project, &project_href(&project.address)),
         counts: ProjectCounts { playlists, videos },
         open_drafts: project.open_drafts(),

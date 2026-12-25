@@ -264,6 +264,7 @@ name = "aula-cloud-build"
 version = "0.1.0"
 dependencies = [
  "aula-contract",
+ "aula-diagnostic",
  "axum",
  "cap-std",
  "flate2",
@@ -301,6 +302,7 @@ dependencies = [
  "aula-cloud-build",
  "aula-cloud-contract",
  "aula-contract",
+ "aula-diagnostic",
  "aula-git-server",
  "aula-inertia",
  "aula-site",

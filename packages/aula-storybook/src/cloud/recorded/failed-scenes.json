@@ -312,7 +312,7 @@
     {
       "ms": 13809,
       "step": "aula build",
-      "text": "card-payment: 1 errors, 0 warnings, 0 open moves, 0 notes"
+      "text": "card-payment: 1 error, 0 warnings, 0 open moves, 0 notes"
     },
     {
       "ms": 13809,
@@ -357,7 +357,7 @@
     {
       "ms": 13809,
       "step": "aula build",
-      "text": "mortgage: 1 errors, 2 warnings, 0 open moves, 0 notes"
+      "text": "mortgage: 1 error, 2 warnings, 0 open moves, 0 notes"
     },
     {
       "ms": 13809,
@@ -407,7 +407,7 @@
     {
       "ms": 13809,
       "step": "aula build",
-      "text": "three-statements: 1 errors, 0 warnings, 0 open moves, 0 notes"
+      "text": "three-statements: 1 error, 0 warnings, 0 open moves, 0 notes"
     },
     {
       "ms": 13809,
@@ -427,7 +427,7 @@
     {
       "ms": 13809,
       "step": "aula build",
-      "text": "bond-prices: 1 errors, 0 warnings, 0 open moves, 0 notes"
+      "text": "bond-prices: 1 error, 0 warnings, 0 open moves, 0 notes"
     },
     {
       "ms": 13809,

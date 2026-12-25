@@ -47,6 +47,8 @@ One row for each person who signed in one time or more. A row is never deleted. 
 | `subject` | `TEXT`, unique | No | The subject from the identity provider: its id of the person. |
 | `email` | `TEXT` | No | The email of the person, in lower case. Each sign-in writes the one that the provider gives. |
 | `level` | `TEXT` | No | `write` or `admin` ([ADR 65](../adr/65-two-access-levels.md)). A new row has `write`. It does not count for the person of `FORCED_ADMIN_EMAIL`, who is always an admin. |
+| `level_by` | `TEXT`, foreign key of `people` | Yes | The admin who set the level. It is null when nobody changed the level. |
+| `level_at` | `TEXT` | Yes | The time of that change, ISO 8601. It is null when nobody changed the level. |
 | `code_mode` | `INTEGER` | No | `1`: the person turned on code mode in the web app. `0`: off. |
 | `show_archived` | `INTEGER` | No | `1`: the person turned on **Show archived projects** in the web app. `0`: off. It counts only for an admin. |
 
@@ -61,6 +63,8 @@ One row for each project. The list of the projects comes from this table.
 | `archived_by` | `TEXT`, foreign key of `people` | Yes | The person who archived the project. It is null when the project is not archived. |
 | `archived_at` | `TEXT` | Yes | The time of the archive, ISO 8601. It is null when the project is not archived. |
 | `visibility` | `TEXT` | No | `private`: only a signed-in person can watch. `public-unlisted`: anyone with the link of a published video can. `public-listed`: anyone can, and the pages of the project list the videos ([ADR 25](../adr/25-cloud-visibility.md#a-public-project)). |
+| `visibility_by` | `TEXT`, foreign key of `people` | Yes | The admin who set the visibility. It is null when nobody changed the visibility. |
+| `visibility_at` | `TEXT` | Yes | The time of that change, ISO 8601. It is null when nobody changed the visibility. |
 
 ### `video_keys`
 
@@ -132,13 +136,14 @@ The number `n` is unique for each project and commit.
 
 ### `drafts`
 
-The name of a draft that people read. A draft with no row has its branch as its name.
+The name of a draft that people read, and who closed it. A draft with no row has its branch as its name.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `project` | `TEXT` | No | `<project>` |
 | `branch` | `TEXT` | No | `<draft>` |
 | `name` | `TEXT` | No | The name of the draft. |
+| `closed_by` | `TEXT`, foreign key of `people` | Yes | The person of the last close. It is null when nobody closed the draft. It counts only while the draft is closed: [git](git.md) says if it is, and since when. |
 
 The primary key is (`project`, `branch`).
 

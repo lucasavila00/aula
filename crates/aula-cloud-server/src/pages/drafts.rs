@@ -6,7 +6,7 @@ use aula_cloud_contract::{
     CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, DiffFromKind,
     ProjectPath, TopBarDraft, VideoDiffProps,
 };
-use aula_git_server::{CommitId, DraftState};
+use aula_git_server::{Commit, CommitId, DraftState, Version};
 use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
@@ -60,7 +60,7 @@ pub fn retryable(project: &Project, commit: &CommitId, builds: &[Build]) -> bool
         Some(build) => !build.is_active(),
         None => project.branch_at(commit.as_str()).is_some(),
     };
-    possible && !project.archived
+    possible && project.archived.is_none()
 }
 
 /// Each draft, the one with the newest commit first.
@@ -72,17 +72,18 @@ pub async fn drafts(
     (): (),
 ) -> Result<BranchesProps, Reply> {
     let project = view.project(&path.address).await?;
-    let names = app.server.draft_names(&project.id).await?;
+    let (names, versions) = (app.server.draft_names(&project.id).await?, project.versions()?);
     let mut branches = Vec::new();
     for (branch, head) in project.drafts() {
         let builds = app.server.builds_of(&project.id, head.as_str()).await?;
         let commit = reading(|| project.commit(head))?;
-        let time = commit.map(|commit| iso_time(commit.author.time)).unwrap_or_default();
+        let (author, time) = by_of(commit.as_ref(), &versions);
         branches.push(BranchRow {
             name: name_of(&names, branch),
             branch: branch.to_owned(),
             state: state_of(&project, branch, head),
             check: app.server.check(&builds)?,
+            author,
             updated: relative_time(&time),
             time,
         });
@@ -150,7 +151,7 @@ pub async fn draft_page(
     let changes = server.changes_from(&project, (&base, before.base()), said, commit, href);
     let of = DraftSaid { branch, commit: head, versions: &versions, said, before };
     let comments = server.draft_comments(&project, &of, None).await?;
-    let author = reading(|| project.commit(head))?.map(|commit| commit.author);
+    let (author, time) = by_of(reading(|| project.commit(head))?.as_ref(), &versions);
     let squashed = reading(|| project.squashed(head, &versions))?;
     let version = versions.iter().find(|version| version.draft == branch);
     let name = server.branch_name(id, branch).await?;
@@ -160,9 +161,10 @@ pub async fn draft_page(
         bar: view.bar_in_project(&project, drafts_href(address)),
         address: address.to_string(),
         commit: commit.to_owned(),
-        time: author.as_ref().map(|author| iso_time(author.time)).unwrap_or_default(),
-        author: author.map(|author| author.name).unwrap_or_default(),
+        time,
+        author,
         state: state_of(&project, branch, head),
+        closed: server.closed_by(&project, branch, head).await?,
         version: version.map(|version| version.number),
         check: server.check(&builds)?,
         retryable: retryable(&project, head, &builds),
@@ -237,13 +239,14 @@ pub async fn commits_page(
         return Err(missing("no draft at this link"));
     }
     let count = shown.saturating_add(COMMITS);
+    let versions = project.versions()?;
     let mut log = reading(|| project.log(&path.branch, 0, count.saturating_add(1)))?;
     let has_more = log.len() > count;
     log.truncate(count);
     let mut commits = Vec::new();
     for commit in log {
         let builds = server.builds_of(&project.id, commit.id.as_str()).await?;
-        commits.push(row_of(&commit, server.check(&builds)?));
+        commits.push(row_of(&commit, &versions, server.check(&builds)?));
     }
     let name = server.branch_name(&project.id, &path.branch).await?;
     let title = match path.branch.as_str() {
@@ -262,13 +265,20 @@ pub async fn commits_page(
     })
 }
 
-fn row_of(commit: &aula_git_server::Commit, check: Option<Check>) -> CommitRow {
+/// The checked person and the time of the head of a draft.
+fn by_of(commit: Option<&Commit>, versions: &[Version]) -> (String, String) {
+    let by =
+        commit.map(|commit| (commit.person(versions).to_owned(), iso_time(commit.author.time)));
+    by.unwrap_or_default()
+}
+
+fn row_of(commit: &Commit, versions: &[Version], check: Option<Check>) -> CommitRow {
     let (subject, body) = subject_and_body(&commit.message);
     CommitRow {
         hash: commit.id.to_string(),
         subject,
         body,
-        author: commit.author.name.clone(),
+        author: commit.person(versions).to_owned(),
         time: iso_time(commit.author.time),
         check,
     }
@@ -309,7 +319,7 @@ pub async fn commit(
     let base = base_of(&project, &versions, &id)?;
     let changes = server.changes(&project, &base, said.as_ref(), id.as_str(), |_| None).await?;
     let videos = passed.iter().flat_map(|passed| &passed.site.videos);
-    let row = row_of(&commit, server.check(&builds)?);
+    let row = row_of(&commit, &versions, server.check(&builds)?);
     Ok(CommitProps {
         bar: view.bar_in_project(&project, project_href(&project.address)),
         head: titled(&[&row.subject, &project.name]),

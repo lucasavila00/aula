@@ -145,8 +145,8 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     }
     let (_, home) = install.page("/").await;
     let list: Vec<_> = home["projects"].as_array().unwrap().iter().collect();
-    let mark = |at: usize| json!([list[at]["address"], list[at]["archived"]]);
-    assert_eq!((mark(0), mark(1)), (json!(["other", false]), json!(["finance", true])));
+    let mark = |at: usize| json!([list[at]["address"], list[at]["archived"]["person"]]);
+    assert_eq!((mark(0), mark(1)), (json!(["other", null]), json!(["finance", ANA])));
     let (_, props) = install.page("/projects/finance").await;
     assert_eq!(json!([props["bar"]["archived"], props["project"]["share"]]), json!([true, null]));
     let (_, props) = install.page(VIDEO).await;
@@ -271,7 +271,8 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     let list = text_of(&list);
     let (other, archived) = (
         list.find("other (other): no version yet").unwrap(),
-        list.find("ARCHIVED, only to read: finance (finance): version 1").unwrap(),
+        list.find("ARCHIVED, only to read: finance (finance), archived by ana@example.com at ")
+            .unwrap(),
     );
     assert!(other < archived, "{list}");
     let of_bruno = install.tool_of("bruno", "list", json!({})).await;

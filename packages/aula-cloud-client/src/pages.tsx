@@ -90,6 +90,7 @@ import {
   videoChangesLine,
 } from "./page-texts.ts";
 import { BuildSteps } from "./build-steps.tsx";
+import { DoneBy, Person } from "./done-by.tsx";
 import { BuildsList } from "./builds-table.tsx";
 import { DraftBadge } from "./draft-badge.tsx";
 import { TopBar } from "./top-bar.tsx";
@@ -338,7 +339,7 @@ function ProjectShell({
   capabilities,
   bar,
   head,
-  project: { address, name, visibility, share, counts, openDrafts },
+  project: { address, name, visibility, archived, share, counts, openDrafts },
   tab,
   children,
 }: {
@@ -384,7 +385,7 @@ function ProjectShell({
           </>
         }
         title={name}
-        below={<ProjectCounts codeMode={bar.codeMode} address={address} counts={counts} />}
+        below={<ProjectCounts codeMode={bar.codeMode} address={address} counts={counts} archived={archived} />}
       >
         {share == null ? null : <Share title={name} share={share} large />}
       </PageHeader>
@@ -624,7 +625,7 @@ export function Project({
             name={name}
             kind={kind}
             series={series}
-            archived={bar.archived}
+            archived={project.archived}
             headingLevel={2}
           />
         </LayerCard>
@@ -641,8 +642,8 @@ export function Project({
   );
 }
 
-/** The Drafts tab: every draft of the project, newest first. A row opens the draft page. Code mode
- * adds the branch of each draft. */
+/** The Drafts tab: every draft of the project, newest first, with the person of its newest commit. A row opens the
+ * draft page. Code mode adds the branch of each draft. */
 export function Branches({
   capabilities,
   bar,
@@ -665,6 +666,7 @@ export function Branches({
               <Table.Row>
                 <Table.Head className="upto640:w-full">Draft</Table.Head>
                 {bar.codeMode && <Table.Head className="upto640:hidden">Branch</Table.Head>}
+                <Table.Head className="upto640:hidden">Author</Table.Head>
                 <Table.Head>Updated</Table.Head>
               </Table.Row>
             </Table.Header>
@@ -701,6 +703,9 @@ export function Branches({
                             />
                           )}
                         </span>
+                        <span className="hidden text-kumo-subtle upto640:flex upto640:w-0 upto640:min-w-full">
+                          <Person email={draft.author} />
+                        </span>
                         {bar.codeMode && (
                           <span className="mt-1 hidden upto640:flex upto640:w-0 upto640:min-w-full">
                             <BranchRef capabilities={capabilities} address={address} branch={draft.branch} />
@@ -713,6 +718,11 @@ export function Branches({
                         <BranchRef capabilities={capabilities} address={address} branch={draft.branch} />
                       </Table.Cell>
                     )}
+                    <Table.Cell className="upto640:hidden">
+                      <span className="flex max-w-60">
+                        <Person email={draft.author} />
+                      </span>
+                    </Table.Cell>
                     <Table.Cell>
                       <time className="whitespace-nowrap" dateTime={draft.time} title={shortTime(draft.time)}>
                         {draft.updated}
@@ -1106,6 +1116,7 @@ export function Branch({
   author,
   time,
   state,
+  closed,
   version,
   check,
   retryable,
@@ -1149,7 +1160,9 @@ export function Branch({
           <>
             Draft{" "}
             <DraftBadge state={state}>
-              {version == null ? null : (
+              {closed != null ? (
+                <DoneBy what="Closed" by={closed} />
+              ) : version == null ? null : (
                 <>
                   Published as{" "}
                   <Link
@@ -1183,7 +1196,7 @@ export function Branch({
                       },
                     ]
                   : []),
-                { id: "author", fact: author },
+                { id: "author", fact: <Person email={author} /> },
                 { id: "time", fact: when },
                 ...(bar.codeMode
                   ? [
@@ -1429,8 +1442,8 @@ export function Code({
   );
 }
 
-/** The commits of a draft, newest first, each with its author and time. Code mode
- * also shows the branch, the hash and the state of the build. The author of a commit of main
+/** The commits of a draft, newest first, each with the person who pushed it and its time. Code mode
+ * also shows the branch, the hash and the state of the build. The person of a commit of main
  * is who published it. **Show more** adds the next commits below the list. */
 export function Commits({
   capabilities,
@@ -1498,8 +1511,10 @@ export function Commits({
                 >
                   {commit.subject}
                 </InertiaLink>
-                <span className="text-sm text-kumo-subtle">
-                  {commit.author} · <time dateTime={commit.time}>{shortTime(commit.time)}</time>
+                <span className="flex min-w-0 text-sm whitespace-pre text-kumo-subtle">
+                  <Person email={commit.author} />
+                  {" · "}
+                  <time dateTime={commit.time}>{shortTime(commit.time)}</time>
                 </span>
               </span>
               {bar.codeMode && (
@@ -1622,7 +1637,7 @@ export function Commit({
                 },
               ]
             : []),
-          { id: "author", fact: commit.author },
+          { id: "author", fact: <Person email={commit.author} /> },
           { id: "time", fact: <time dateTime={commit.time}>{shortTime(commit.time)}</time> },
           {
             id: "state",
@@ -1788,7 +1803,7 @@ const LEVELS: Readonly<Record<Level, string>> = { admin: "Admin", write: "Write"
 /** A person of the list, with the select of their level. The server sets the level of the forced admin. */
 function PersonItem({
   capabilities,
-  person: { id, email, level, forced },
+  person: { id, email, level, forced, levelSet },
   refusal,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
@@ -1827,6 +1842,11 @@ function PersonItem({
             </span>
           )}
         </div>
+        {levelSet != null && (
+          <div className="mt-1 max-w-80 text-kumo-subtle upto640:w-44">
+            <DoneBy what="Set" by={levelSet} />
+          </div>
+        )}
       </Table.Cell>
     </Table.Row>
   );

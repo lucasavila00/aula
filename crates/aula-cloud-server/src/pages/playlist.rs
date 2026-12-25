@@ -129,7 +129,7 @@ pub fn playlist_of<'a>(
 pub fn share_of_page(server: &Server, project: &Project, href: &str) -> Option<Share> {
     let visibility = project.visibility;
     let link = format!("{}{href}", server.settings.app.url);
-    let open = visibility == Visibility::PublicListed && !project.archived;
+    let open = visibility == Visibility::PublicListed && project.archived.is_none();
     open.then_some(Share { link, embed: None, visibility })
 }
 

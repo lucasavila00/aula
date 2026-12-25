@@ -11,6 +11,12 @@ use serde::{Deserialize, Serialize};
 mod related;
 pub mod thrown;
 
+/// A count and its word: `1 file`, `2 files`.
+#[must_use]
+pub fn plural(count: usize, one: &str, many: &str) -> String {
+    format!("{count} {}", if count == 1 { one } else { many })
+}
+
 /// Error or warning. Errors stop a render and fail `check`; warnings are advice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

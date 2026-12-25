@@ -103,7 +103,7 @@ export async function run(args: readonly string[], host: Host, provided: Provide
   const { cwd, home, temp, terminal, variables } = host.env;
   // `AULA_SERVER`: docs/contracts/build-play.md.
   const reader = variables["AULA_SERVER"] != null ? "server" : terminal ? "terminal" : "none";
-  using output = runLog(host.stdout, host.stderr, reader);
+  using output = runLog(host.stdout, host.stderr, reader, () => performance.now());
   await using runStorage = memoryStorage();
   const fs = hostFs(host.fs, randomName);
   const http = hostHttp(host);

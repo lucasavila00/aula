@@ -50,7 +50,7 @@ unloaded/good.ts
   13:9 warning[fixture-good-ran]: the good chapter ran
 unloaded/broken.ts
   10:11 error[type-error]: m.Nothing is not a function
-unloaded: 1 errors, 1 warnings, 0 open moves, 0 notes
+unloaded: 1 error, 1 warning, 0 open moves, 0 notes
 notes/decided.ts
   13:9 error[test-missing-glyph]: no glyph for 日本: ok 日本
 notes/words.ts
@@ -61,11 +61,11 @@ notes/words.ts
   16 note[ambiguous]: "GB": the context decides its reading, and the lexicon says "gigabytes"
   16 note[unread]: "Ca2+": no rule reads this number or sign, and the voice says "Ca two"
      fix: write the words, or ${pronounce("Ca2+", { say: "<your words>" })}
-notes: 1 errors, 0 warnings, 0 open moves, 4 notes
+notes: 1 error, 0 warnings, 0 open moves, 4 notes
 camera/none.ts
   6:12 error[chapter-no-camera]: AulaChapter: the chapter has no camera mode
        fix: give the chapter a camera mode, one of `push-in`, `drift`, `breathe`, `off`: AulaChapter({ heading, metaphor, camera: "push-in", timeline }); see Camera modes in the Chapters page
-camera: 1 errors, 0 warnings, 0 open moves, 0 notes
+camera: 1 error, 0 warnings, 0 open moves, 0 notes
 held-picture/held.ts
   5:12 warning[test-clock]: the chapter speaks 22 words
   9:5 warning[test-clock]: 20 words in 9 s, word times true, says at 2.5 7.3 11.3
@@ -74,11 +74,11 @@ held-picture: 0 errors, 3 warnings, 0 open moves, 0 notes
 voice-language/index.ts
   6:16 error[voice-language]: AulaVideo: theme.narration.narrator: "phonon/debora" cannot speak a en video
        fix: give a voice of en: "aula/george", "phonon/zoey", "phonon/juniper", "phonon/everly", "phonon/harper", "phonon/hadley", "phonon/delia", "phonon/easton", "phonon/micah", "phonon/trevor", "phonon/russell", "phonon/preston", "phonon/miles", "phonon/maeve", "phonon/freya", "phonon/pippa", "phonon/elodie-rose", "phonon/imogen", "phonon/lottie", "phonon/alfie", "phonon/hugh", "phonon/edwin", "phonon/spencer", "phonon/toby", "phonon/teddy", "phonon/bryony"
-voice-language: 1 errors, 0 warnings, 0 open moves, 0 notes
+voice-language: 1 error, 0 warnings, 0 open moves, 0 notes
 bad-font/index.ts
   6:16 error[font-file]: fonts: "bad-font/notes.ttf" is not a font file: aula reads TTF and OTF files
        fix: give each face of a family one TTF or OTF file: fonts: [{ family, file, weight, style }]
-bad-font: 1 errors, 0 warnings, 0 open moves, 0 notes
+bad-font: 1 error, 0 warnings, 0 open moves, 0 notes
 bad-title/index.ts
   9:10 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
   9:10 error[pronounce-empty]: pronounce: the reading of "GB" has no spoken words
@@ -90,7 +90,7 @@ bad-lexicon/thumbnail.ts
   4:16 error[thumbnail-invalid]: the thumbnail does not give a mobject: its module gives no AulaThumbnail, or its function no mobject
        fix: write `export default AulaThumbnail((theme) => ...)` and give one mobject: m.VGroup(a, b) for more
 bad-lexicon: 2 errors, 0 warnings, 0 open moves, 0 notes
-open: 0 errors, 0 warnings, 1 open moves, 0 notes
-findings: 12 videos, 26 errors, 4 warnings, 1 open moves, 4 notes
+open: 0 errors, 0 warnings, 1 open move, 0 notes
+findings: 12 videos, 26 errors, 4 warnings, 1 open move, 4 notes
 next: fix the first error of each file, then run aula check --video errors
 exit 1

@@ -383,6 +383,7 @@ export async function checkRepository(
       // A check of whole videos reads the lazy parts from the bundle of the repository, as `aula build`
       // does (ADR 16): the one bundle of the repository. It draws each thumbnail, so it finds a thumbnail
       // that throws. A video whose chapters do not resolve fails in its own check.
+      if (only.length === 0) capabilities.log.progress?.("drawing the thumbnails");
       const parts = only.length > 0 ? null : await repositoryPartsOf(capabilities, built, built.ids);
       const errors = new Set<Error>();
       const failedVideo = async (index: number, { id }: LazyVideo, error: Error): Promise<void> => {
@@ -393,6 +394,7 @@ export async function checkRepository(
         collected.push(...findingsOf(id, null, diagnostics));
         showProgress(capabilities, checks.failed(index, diagnostics));
       };
+      const { working } = capabilities.log;
       const checkOne = async (video: LazyVideo, index: number): Promise<void> => {
         const chapterLoad = await chapters(video.id);
         if (chapterLoad._tag === "Left") {
@@ -408,6 +410,7 @@ export async function checkRepository(
             only,
             own?.findings ?? [],
             snapshot,
+            working == null ? null : (line) => working(`${video.id}: ${line}`),
           );
           collected.push(...findingsOfModel(video.id, made.model));
           showProgress(capabilities, checks.checked(index, made.model));
@@ -570,12 +573,13 @@ export async function preview(
     only,
     async (script) => {
       const narrator = await projectNarrator(capabilities, project, defaultVoice, files);
-      const timed = await clockPredicted(capabilities, project.language, narrator, script, only);
+      const timed = await clockPredicted(capabilities, project.language, narrator, script, only, null);
       if (timed.unspoken.size > 0) throw new Problems([...timed.unspoken.values()].flat());
       return timed;
     },
     // The thumbnail is drawn last, from its module (`previewThumbnail`).
     [],
+    null,
   );
   // Only an error of the chapters that it draws stops the preview (and then there is no clock).
   if (clocked == null) {

@@ -10,6 +10,7 @@ use std::path::Path;
 
 use aula_cloud_build::Failure;
 use aula_contract::{BuildBuilt, BuildVideo, PLAYER_FOLDER};
+use aula_diagnostic::plural;
 use aula_site::content_type;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
@@ -102,7 +103,7 @@ pub fn store(
     }
     files.keep(&format!("sites/{id}.tar"), archive.into_temp_path())?;
     let BuildBuilt { aula, site, videos, .. } = metadata;
-    let kept = format!("the site: {} files, {}", index.len(), size_text(bytes));
+    let kept = format!("the site: {}, {}", plural(index.len(), "file", "files"), size_text(bytes));
     files.keep_site(id, &Site { aula, site, videos, files: index })?;
     Ok(kept)
 }

@@ -273,7 +273,16 @@ const tabOf = (
   openDrafts: number,
 ): { readonly bar: TopBarData; readonly head: PageHead; readonly project: ProjectHead } => ({
   ...page({ project: null, href: "/" }),
-  project: { address: ADDRESS, name: PROJECT_NAME, visibility: "private", share: null, counts, openDrafts },
+  project: {
+    address: ADDRESS,
+    name: PROJECT_NAME,
+    visibility: "private",
+    visibilitySet: null,
+    archived: null,
+    share: null,
+    counts,
+    openDrafts,
+  },
 });
 const projectTab = tabOf(
   {
@@ -303,7 +312,7 @@ const seriesOf = (address: string, series: readonly StorySeries[]): Row["series"
 const row: Row = {
   address: ADDRESS,
   name: PROJECT_NAME,
-  archived: false,
+  archived: null,
   openDrafts: OPEN_DRAFTS,
   kind: "library",
   series: seriesOf(ADDRESS, EXPLAINERS),
@@ -313,7 +322,7 @@ const projects: readonly Row[] = [
   {
     address: "team-onboarding",
     name: "Team onboarding",
-    archived: false,
+    archived: null,
     openDrafts: 0,
     kind: "library",
     series: seriesOf("team-onboarding", ONBOARDING),
@@ -322,7 +331,7 @@ const projects: readonly Row[] = [
   {
     address: "product-launch",
     name: "Product launch",
-    archived: false,
+    archived: null,
     openDrafts: 2,
     kind: "series",
     series: [],
@@ -552,6 +561,7 @@ export const draft: BranchProps = {
   author: ANA,
   time: TIME,
   state: "open",
+  closed: null,
   version: null,
   check: PASSED,
   builds: [build],
@@ -581,12 +591,13 @@ export const codeMode: BranchProps = { ...draft, bar: { ...draft.bar, codeMode: 
 export const drafts: BranchesProps = {
   ...projectTab,
   branches: [
-    { name: DRAFT, branch: BRANCH, state: "open", check: PASSED, time: TIME, updated: "1 h ago" },
+    { name: DRAFT, branch: BRANCH, state: "open", check: PASSED, author: ANA, time: TIME, updated: "1 h ago" },
     {
       name: "Add the equity video",
       branch: "ben-equity-video-1217",
       state: "published",
       check: PASSED,
+      author: BEN,
       time: "2026-12-17T10:00:00Z",
       updated: "2 d ago",
     },
@@ -595,6 +606,7 @@ export const drafts: BranchesProps = {
       branch: "ana-first-videos-1212",
       state: "published",
       check: PASSED,
+      author: ANA,
       time: "2026-12-12T10:00:00Z",
       updated: "7 d ago",
     },

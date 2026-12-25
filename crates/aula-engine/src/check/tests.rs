@@ -160,7 +160,7 @@ Pace: 120 words a minute (150 words in 1 min 15 s of narration)
   Waits: 1 (0.4 s)
 
 Length: 1 min 20 s (title card 5 s)
-v: 1 errors, 1 warnings, 0 open moves, 2 notes
+v: 1 error, 1 warning, 0 open moves, 2 notes
 "
     );
 }

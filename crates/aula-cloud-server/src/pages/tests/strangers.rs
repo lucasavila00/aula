@@ -41,7 +41,7 @@ impl Answer {
 }
 
 impl Install {
-    /// The answer to a request with no sign-in.
+    /// The answer to a request with no sign-in. It never names a person.
     async fn stranger(&self, method: Method, host: &str, path: &str) -> Answer {
         let request = Request::builder()
             .method(method)
@@ -51,7 +51,9 @@ impl Install {
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from("{}"))
             .unwrap();
-        self.answered(request).await
+        let answer = self.answered(request).await;
+        assert!(!answer.body.contains("@example.com"), "{path}: {answer:?}");
+        answer
     }
 
     pub async fn answered(&self, request: Request<Body>) -> Answer {
@@ -947,13 +949,20 @@ async fn only_an_admin_makes_a_project_public() {
         install.act_of("bruno", "project/visibility", body("public-unlisted")).await;
     let why = json!("Only an admin can change who watches a project.");
     assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &why));
-    assert_eq!(install.page("/projects/finance").await.1["project"]["visibility"], "private");
+    assert_eq!(install.page("/projects/finance").await.1["project"]["visibilitySet"], json!(null));
 
     // The second request changes nothing: it has no row of the activity.
     for visibility in ["public-unlisted", "public-unlisted", "public-listed", "private"] {
+        let before = install.page("/projects/finance").await.1["project"].take();
         let changed = install.act("project/visibility", body(visibility)).await;
         assert_eq!(changed, (StatusCode::SEE_OTHER, json!("/projects/finance")));
-        assert_eq!(install.page("/projects/finance").await.1["project"]["visibility"], visibility);
+        let after = install.page("/projects/finance").await.1["project"].take();
+        assert_eq!(after["visibility"], visibility);
+        if before["visibility"] == visibility {
+            assert_eq!(before, after);
+        } else {
+            assert_eq!(after["visibilitySet"]["person"], ANA);
+        }
     }
     let (_, props) = install.page("/activity").await;
     let rows = props["activity"]["items"].as_array().unwrap();

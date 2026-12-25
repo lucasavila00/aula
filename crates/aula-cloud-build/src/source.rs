@@ -4,6 +4,7 @@ use std::io::{self, ErrorKind, Read as _};
 use std::path::Path;
 use std::time::Duration;
 
+use aula_diagnostic::plural;
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
 use semver::Version;
@@ -38,7 +39,7 @@ pub async fn checkout(
         .kill_on_drop(true);
     let ran = within(Step::GitCheckout, TIME, async { Ok(git.output().await?) }).await?;
     if ran.status.success() {
-        say(&format!("{} files", files(repository)?));
+        say(&plural(files(repository)?, "file", "files"));
         return Ok(());
     }
     let error = String::from_utf8_lossy(&ran.stderr);

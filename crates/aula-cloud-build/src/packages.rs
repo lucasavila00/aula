@@ -6,6 +6,7 @@ use std::io::{self, BufReader, Read as _};
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
+use aula_diagnostic::plural;
 use flate2::read::MultiGzDecoder;
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use serde::Deserialize;
@@ -92,7 +93,7 @@ pub async fn install(
     let archives = work.join("packages");
     fs::create_dir(&archives)?;
     let count = tarballs.len();
-    say(&format!("package-lock.json has {count} packages to install"));
+    say(&format!("package-lock.json has {} to install", plural(count, "package", "packages")));
     let all = stream::iter(tarballs.into_iter().enumerate()).map(|(number, tarball)| {
         let archive = archives.join(number.to_string());
         one(install, tarball, archive, repository)

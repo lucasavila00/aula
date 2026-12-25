@@ -7,6 +7,7 @@ use std::{fs, io};
 
 use aula_cloud_build::{Commit, Event, Failure, Say, Site, build, mix};
 use aula_contract::{BuildBuilt, BuildVideo, Finding, MIX_FOLDER, MissingSpeech, SPEECH_FOLDER};
+use aula_diagnostic::plural;
 use sha2::{Digest as _, Sha256};
 use tokio::task::spawn_blocking;
 
@@ -67,7 +68,11 @@ pub async fn make(
     let missing: Vec<_> =
         speech.into_iter().filter(|one| !server.files.has(&speech_file(&one.hash))).collect();
     let new = missing.len();
-    steps.log.line(&format!("{count} sentences: {new} are new, and the server has the others"));
+    steps.log.line(&format!(
+        "{}: {new} to make, {} on the server",
+        plural(count, "sentence", "sentences"),
+        count - new
+    ));
     if !missing.is_empty() {
         narrate(server, &site, missing, &mut |line| steps.log.line(line)).await?;
     }
@@ -128,7 +133,8 @@ fn store(
         count += 1;
         bytes += png.len() as u64;
     }
-    let thumbnails = format!("the thumbnails: {count} files, {}", size_text(bytes));
+    let thumbnails =
+        format!("the thumbnails: {}, {}", plural(count, "file", "files"), size_text(bytes));
     Ok([thumbnails, sites::store(files, id, folder, metadata)?])
 }
 

@@ -246,7 +246,7 @@
     {
       "ms": 27468,
       "step": "aula build",
-      "text": "/builds/tmp/.tmpTm8BeK/repository/dist: 10 videos, 0 files, 5017 kB"
+      "text": "dist: 10 videos, 63 files, 5017 kB"
     },
     {
       "ms": 30833,
@@ -264,7 +264,7 @@
     {
       "ms": 30863,
       "step": "narration",
-      "text": "167 sentences: 0 are new, and the server has the others"
+      "text": "167 sentences: 0 to make, 167 on the server"
     },
     {
       "ms": 30863,
