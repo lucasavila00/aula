@@ -1,7 +1,7 @@
 // The steps to connect an agent to the app, and then to ask it. The home page and the page of a
 // project with no playlist show them, each with its own first prompt.
 import type { Capabilities } from "@beff/diy";
-import { LayerDialog } from "@cloudflare/kumo";
+import { ClipboardText, LayerDialog, Text } from "@cloudflare/kumo";
 import type { ReactNode } from "react";
 
 import type { ClipboardCapability } from "./capabilities.ts";
@@ -20,8 +20,10 @@ function Step({
   return (
     <li className="flex flex-col gap-3 border-t border-kumo-interact py-6 first:border-t-0 first:pt-0 last:pb-0">
       <div className="flex flex-col gap-1">
-        <h2 className="m-0 text-[17px] leading-6 font-semibold">{title}</h2>
-        {text != null && <p className="m-0 text-[14px] leading-5 text-kumo-subtle">{text}</p>}
+        <Text variant="heading" as="h2">
+          {title}
+        </Text>
+        {text != null && <Text variant="secondary">{text}</Text>}
       </div>
       {children}
     </li>
@@ -40,11 +42,11 @@ function Client({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="m-0 text-[14px] leading-5 text-kumo-subtle">
+      <Text variant="secondary">
         <b className="font-semibold text-kumo-default">{name}</b>
         <br />
         {text}
-      </p>
+      </Text>
       {children}
     </div>
   );
@@ -68,7 +70,7 @@ function AgentSteps({
     <ol className="m-0 list-none p-0">
       <Step title="1. Connect Claude" text="You do this one time for all projects.">
         <Client name="Claude on the web and on the desktop" text="Add a custom connector with this address.">
-          <CopyText capabilities={capabilities} text={connector} label="Copy the address" />
+          <ClipboardText text={connector} labels={{ copyAction: "Copy the address" }} />
         </Client>
         <Client
           name="Claude Code"
@@ -78,10 +80,9 @@ function AgentSteps({
             </>
           }
         >
-          <CopyText
-            capabilities={capabilities}
+          <ClipboardText
             text={`claude mcp add --transport http --scope user aula-cloud ${connector}`}
-            label="Copy the command"
+            labels={{ copyAction: "Copy the command" }}
           />
         </Client>
       </Step>

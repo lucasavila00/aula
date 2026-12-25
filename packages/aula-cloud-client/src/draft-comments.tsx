@@ -3,9 +3,10 @@
 // of the draft has it below the video, with all the open comments on that published video. The server calls a comment on a draft, with its answers, a thread. The open comments
 // on a published video itself are in comments.tsx.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Button, Empty } from "@cloudflare/kumo";
+import { Badge, Button, Empty, LayerCard, Link } from "@cloudflare/kumo";
+import { ArrowBendUpLeftIcon, ArrowCounterClockwiseIcon, CheckIcon } from "@phosphor-icons/react";
 import { usePage } from "@inertiajs/react";
-import { Link, useAction } from "aula-inertia/react";
+import { Link as InertiaLink, useAction } from "aula-inertia/react";
 import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
@@ -13,13 +14,12 @@ import { Watch } from "./changes.tsx";
 import { ClosedRow, CommentsHead, useClosedList } from "./closed-comments.tsx";
 import { useClosing } from "./comments.tsx";
 import type { BranchProps, DraftComment, Message, Thread, ThreadChange, VideoProps } from "./generated/contract.ts";
-import { BELOW, ITEM, LIST, MessageAction, MessageText } from "./message.tsx";
+import { BELOW, ITEM, MessageAction, MessageText } from "./message.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { plural } from "./page-texts.ts";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { commentPrompt, threadPrompt } from "./prompts.ts";
 import { ONLY_THREADS, ReasonDialog } from "./reason-dialog.tsx";
-import { LINK } from "./videos.tsx";
 import { type BelowVideo, GoTo } from "./way-back.tsx";
 
 /** What the publish of a draft does to the comments on the published video, in one line below the title of the draft.
@@ -43,13 +43,14 @@ export function DraftCommentsLine({
   ];
   if (parts.length === 0) return null;
   return (
-    <button
-      type="button"
-      className={`cursor-pointer self-start border-0 bg-transparent p-0 text-left pointer-coarse:min-h-10 ${LINK}`}
+    <Button
+      variant="ghost"
+      size="sm"
+      className="-ml-2 h-auto min-h-6.5 max-w-full self-start text-left pointer-coarse:min-h-10"
       onClick={onComments}
     >
       {parts.join(" ")}
-    </button>
+    </Button>
   );
 }
 
@@ -125,10 +126,15 @@ function Did({
     <>
       closed it with the commit{" "}
       <Link
-        capabilities={capabilities}
-        to="/projects/{address}/commit/{commit}"
-        params={{ address, commit }}
-        className={`font-mono text-[12px] ${LINK}`}
+        variant="plain"
+        className="font-mono"
+        render={
+          <InertiaLink
+            capabilities={capabilities}
+            to="/projects/{address}/commit/{commit}"
+            params={{ address, commit }}
+          />
+        }
       >
         {commit.slice(0, 7)}
       </Link>
@@ -253,13 +259,13 @@ export function DraftComments({
       actions:
         !writable || thread.archived ? null : thread.open ? (
           <>
-            <MessageAction icon="arrow-bend-up-left" name="Answer" onClick={(event) => ask("answer", thread, event)} />
+            <MessageAction icon={ArrowBendUpLeftIcon} name="Answer" onClick={(event) => ask("answer", thread, event)} />
             <AskAgent capabilities={capabilities} prompt={threadPrompt({ address, branch }, thread)} />
-            <MessageAction icon="check" name="Close" onClick={(event) => ask("close", thread, event)} />
+            <MessageAction icon={CheckIcon} name="Close" onClick={(event) => ask("close", thread, event)} />
           </>
         ) : (
           <MessageAction
-            icon="arrow-counter-clockwise"
+            icon={ArrowCounterClockwiseIcon}
             name="Open again"
             onClick={(event) => ask("open", thread, event)}
           />
@@ -295,7 +301,7 @@ export function DraftComments({
             )}
             {video != null && (
               <MessageAction
-                icon="check"
+                icon={CheckIcon}
                 name="Close"
                 onClick={() => {
                   video.way.forget();
@@ -324,7 +330,7 @@ export function DraftComments({
       {rows.length + list.items.length === 0 ? (
         <Empty title="No open comment" {...(writable ? { description: `To write one, ${how}.` } : {})} />
       ) : (
-        <ul className={LIST}>
+        <LayerCard render={<ul />}>
           {rows.map(({ id, said, mark, below: under, actions }) => (
             <li key={id} className={`px-4 py-3 ${ITEM}`}>
               <MessageText
@@ -349,7 +355,7 @@ export function DraftComments({
               />
             </li>
           ))}
-        </ul>
+        </LayerCard>
       )}
       {list.controls}
       {dialog}

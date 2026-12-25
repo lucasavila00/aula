@@ -1,20 +1,20 @@
 // The parts of a project that its panel on the home page and its own page share: the line with its
 // counts, and its playlists (`Playlist` of aula-ui).
 import type { Capabilities } from "@beff/diy";
+import { LayerCard, LinkButton, Text } from "@cloudflare/kumo";
 import { Link } from "aula-inertia/react";
 import { Playlist, type PlaylistStrings } from "aula-ui/playlist";
 import type { ReactNode } from "react";
 
 import type { ProjectCounts as Counts, ProjectRow } from "./generated/contract.ts";
+import { cloudApp } from "./app.ts";
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { LostComments } from "./comments.tsx";
-import { visitHref } from "./links.ts";
+import { follow, visitHref } from "./links.ts";
 import { PromptMenu } from "./prompt-menu.tsx";
 import { PLAYLIST_PROMPTS, quoted, VIDEO_PROMPTS } from "./prompts.ts";
-import { SURFACE } from "aula-ui/surface";
-import { CodeId } from "./videos.tsx";
 
 /** The strings of the lists of playlists and of the page of a playlist. */
 export const PLAYLIST_STRINGS: PlaylistStrings = {
@@ -36,9 +36,9 @@ export function ProjectCounts({
   readonly counts: Counts;
 }) {
   return (
-    <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-kumo-subtle">
+    <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 wrap-anywhere text-kumo-subtle">
       <span>{counts.videos === 0 ? "Nothing is published yet." : countLine(counts.playlists, counts.videos)}</span>
-      {codeMode && <CodeId>{address}</CodeId>}
+      {codeMode && <Text variant="mono-secondary">{address}</Text>}
     </p>
   );
 }
@@ -53,15 +53,11 @@ function DraftsLink({
   readonly address: string;
   readonly openDrafts: number;
 }) {
+  const href = cloudApp.href({ to: "/projects/{address}/drafts", params: { address } });
   return (
-    <Link
-      capabilities={capabilities}
-      to="/projects/{address}/drafts"
-      params={{ address }}
-      className="inline-flex h-9 flex-none items-center px-2 font-medium text-accent no-underline hover:underline"
-    >
+    <LinkButton variant="ghost" href={href} onClick={(event) => follow(capabilities, event, href)}>
       {plural(openDrafts, "open draft", "open drafts")}
-    </Link>
+    </LinkButton>
   );
 }
 
@@ -157,7 +153,7 @@ export function ProjectBox({
     videos: series.flatMap((one) => one.videos).length,
   };
   return (
-    <div className={`overflow-hidden rounded-xl ${SURFACE}`}>
+    <LayerCard>
       <div className="flex items-start gap-2 p-6 pr-4 upto640:p-4 upto640:pr-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h2 className="m-0 flex flex-wrap items-center gap-x-3 text-[24px] leading-8 font-bold tracking-tight wrap-anywhere upto640:text-[22px]">
@@ -180,7 +176,7 @@ export function ProjectBox({
         {actions}
       </div>
       {series.length > 0 && <div className="border-t border-kumo-interact">{children}</div>}
-    </div>
+    </LayerCard>
   );
 }
 

@@ -2829,8 +2829,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const item = page.getByRole("listitem").filter({ has: page.getByRole("heading", { level: 2, name: stepTitle }) });
       await expect(item.getByText(text, { exact: true })).toBeVisible();
       await item.getByRole("button", { name: button }).click();
-      await expect(item.getByRole("button", { name: "Copied" }).first()).toBeVisible();
-      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+      await expect(item.getByText("Copied", { exact: true }).first()).toBeVisible();
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
     }
     expect((await tool(bearer, "list", {})).text).toContain("Safety training (safety): no version yet");
     const noName = await actionAs(session, "/actions/project/create", "POST", { address: "nameless", name: " " });
