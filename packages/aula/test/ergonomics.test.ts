@@ -186,22 +186,25 @@ test("bringToFront and bringToBack change the drawing order", async () => {
 /** The handles that the engine makes for the lists of Mobjects while `run` runs. */
 function listedBy(run: () => void): number {
   const { prototype } = getEngine(tested).engine.Mobject;
-  const { children, family } = prototype;
+  const names = ["children", "family"] as const;
+  const methods = names.map((name) => Object.getOwnPropertyDescriptor(prototype, name) ?? {});
   let made = 0;
-  const counted = <T extends unknown[]>(list: T): T => {
-    made += list.length;
-    return list;
-  };
-  prototype.children = function () {
-    return counted(children.call(this));
-  };
-  prototype.family = function () {
-    return counted(family.call(this));
-  };
-  using _restored = { [Symbol.dispose]: () => Object.assign(prototype, { children, family }) };
+  for (const [i, name] of names.entries()) {
+    const method: (this: unknown) => unknown[] = methods[i]?.value;
+    const value = function (this: unknown): unknown[] {
+      const list = method.call(this);
+      made += list.length;
+      return list;
+    };
+    Object.defineProperty(prototype, name, { ...methods[i], value });
+  }
   run();
+  for (const [i, name] of names.entries()) Object.defineProperty(prototype, name, methods[i] ?? {});
   return made;
 }
+
+/** The centers of the Mobjects of a list. */
+const places = (list: readonly m.Mobject[]): m.Point[] => list.map((x) => x.getCenter());
 
 test("a loop that reads the lists of a group gets each list from the engine one time", async () => {
   await using _run = await videoRun(await pageEngine());
@@ -245,7 +248,6 @@ test("the lists of a group follow each change of its tree", async () => {
     // A copy reads the lists of the engine with no list of this group.
     const [children, family] = [outer.submobjects, outer.getFamily()];
     const copy = outer.copy();
-    const places = (list: readonly m.Mobject[]) => list.map((x) => x.getCenter());
     expect(places(children)).toEqual(places(copy.submobjects));
     expect(places(family)).toEqual(places(copy.getFamily()));
     seen.push(`${change}: ${children.map(name).join(" ")} / ${family.map(name).join(" ")}`);
@@ -277,7 +279,7 @@ test("the lists of a group follow each change of its tree", async () => {
     s.add(group);
     s.play(m.Transform(group, target), { runTime: 0.1 });
     s.wait(0.1);
-    expect(group.submobjects.map((x) => x.getCenter())).toEqual(group.copy().submobjects.map((x) => x.getCenter()));
+    expect(places(group.submobjects)).toEqual(places(group.copy().submobjects));
     seen.push(`transform to three: ${String(counts[0])} ${String(counts.at(-1))}`);
   });
   expect(seen).toMatchInlineSnapshot(`
@@ -300,8 +302,8 @@ test("a make function of alwaysRedraw reads the same members of a group on each 
   await using _run = await videoRun(await pageEngine());
   const read: string[] = [];
   await runMove((s) => {
-    // Only the group holds its parts.
-    const group = m.VGroup(...Array.from({ length: 3 }, (_, i) => m.Dot([i, 0])));
+    // The parts of a copy have no Mobject before the first read, which is in the make function.
+    const group = m.VGroup(...Array.from({ length: 3 }, (_, i) => m.Dot([i, 0]))).copy();
     s.add(m.alwaysRedraw(() => m.Line(group.submobjects[0]?.getCenter() ?? m.UP, group[-1]?.getCenter() ?? m.UP)));
     s.add(m.Dot().addUpdater(() => read.push(group.submobjects.map((x) => x.getX()).join(" "))));
     s.wait(0.1);
