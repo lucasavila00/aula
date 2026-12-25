@@ -88,11 +88,11 @@ export async function mixSite(
   await capabilities.fs.mkdir(folder, { recursive: true });
   const videos: SiteMix["videos"] = {};
   for (const project of projects) {
-    const own = new Set<string>();
+    const names = new Set<string>();
     const write = async ({ name, bytes }: { name: string; bytes: Uint8Array }): Promise<SavedFile> => {
       if (!files.has(name)) await capabilities.fs.writeFile(path.join(folder, name), bytes);
       files.add(name);
-      own.add(name);
+      names.add(name);
       return { name, bytes: bytes.length };
     };
     const writeScene = async ({ bytes, pictures }: SceneFile): Promise<SavedScene> => {
@@ -207,7 +207,7 @@ export async function mixSite(
     const saved = { thumbnail: await writeScene(thumbnail.right), times };
     const { narrator } = project;
     videos[project.id] = {
-      files: [...own],
+      files: [...names],
       starts,
       player: { narrator, prebuiltVoices: [...project.prebuiltVoices], mix: saved },
     };

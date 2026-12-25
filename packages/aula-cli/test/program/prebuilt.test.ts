@@ -13,6 +13,9 @@ import { aula, dynamicFiles, newCache, NO_PROGRAMS, repositoryIn, ROOT, temporar
 
 const MIX = "site/aula-mix/";
 
+/** The second of the sample `sample` of a video. */
+const seconds = (sample: number): number => sample / 24_000;
+
 /** The names of the files of `saved`. */
 const sceneNames = (saved: SavedScene | null | undefined): string[] =>
   saved == null ? [] : [saved.scene.name, ...saved.pictures.map(({ name }) => name)];
@@ -101,12 +104,12 @@ test(
     files.delete("mix.json");
     expect(video?.files.toSorted()).toEqual([...files.keys()].toSorted());
     const [title, said] = chapters;
-    const seconds = (samples: number | undefined) => (samples ?? NaN) / 24_000;
+    if (title == null || said == null) throw new Error("the times have no chapter");
     expect(video?.starts).toEqual({
       "aula/george": {
-        chapters: [seconds(title?.samples)],
-        sentences: [said?.cues.slice(1).map(({ start }) => seconds(start))],
-        end: seconds((title?.samples ?? NaN) + (said?.samples ?? NaN)),
+        chapters: [seconds(title.samples)],
+        sentences: [said.cues.slice(1).map(({ start }) => seconds(start))],
+        end: seconds(title.samples + said.samples),
       },
     });
     expect(files).toEqual(first.files);
