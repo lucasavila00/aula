@@ -8,6 +8,8 @@ A build is one row of the database, one result file and one function. The functi
 
 Retry creates a new build for the same commit when its newest build has ended, and runs the function from the start. It makes only what is not stored. The person who retries pays for one start. A failed retry leaves the links of the latest passed build intact.
 
+**Retry** in the web app answers when the build has its row. The page then shows the running build, and loads its data again until the build ends. The tool `retry` answers when the build ends, because an agent waits for the result.
+
 Publish copies the result of the passed build to the squash commit, which has the same tree. It runs no build.
 
 ## The first build of a commit

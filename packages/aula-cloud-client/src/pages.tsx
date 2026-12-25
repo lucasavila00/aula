@@ -227,6 +227,9 @@ export function openVideoOf(
   return errorOf(builds);
 }
 
+/** Whether a build is not ended. */
+const isActive = ({ state }: BuildRow): boolean => state === "accepted" || state === "queued" || state === "running";
+
 /** How often a page with a running build reloads its data. */
 const RELOAD_WHILE_BUILDING_MS = 2000;
 
@@ -843,8 +846,8 @@ function BranchDiff({ address, base, head }: { address: string; base: string; he
 /** Why Retry is disabled. The build that runs can be a newer one than the build of the page. */
 const RETRY_LATER = "A build of this commit is not finished yet.";
 
-/** The button Retry: a new build of the commit, or its first one. When the build is ended, it shows the page `back`,
- * or the page of the new build. */
+/** The button Retry: a new build of the commit, or its first one. It shows the page `back`, or the page of the new
+ * build, while the build runs. */
 function RetryButton({
   capabilities,
   address,
@@ -878,7 +881,7 @@ function RetryButton({
 /** The color of the title and of the icon of a `StateBanner`. */
 const TONE_COLOR = { error: "text-kumo-danger", alert: "text-kumo-warning", default: "text-kumo-info" } as const;
 
-/** The banner of the state of a build, on the page of a draft and of a version. */
+/** The banner of the state of a build, on the page of a draft, of a version and of a build. */
 function StateBanner({
   tone,
   action,
@@ -1633,7 +1636,7 @@ export function Commit({
           {info != null && <InfoMenu name={commitSubject(commit.message)} info={info} app={bar.about.version} />}
         </span>
       </div>
-      {commit.check.state === "building" && <ReloadWhileBuilding />}
+      {commit.builds.some(isActive) && <ReloadWhileBuilding />}
       {body !== "" && (
         <pre className="m-0 font-app text-[14px] leading-5 break-words whitespace-pre-wrap text-kumo-subtle">
           {body}
@@ -2062,7 +2065,8 @@ function BuildSubject({
 
 /** The page of one build. For the person, the build is one item: its draft or its version, its
  * state, the step that failed, its errors, its warnings, its video links, and one Retry that builds
- * the commit again. Code mode adds the ids and the time of each step. */
+ * the commit again. Code mode adds the ids and the time of each step. A build that is not ended has no
+ * result: the page says so, and loads again until it ends. */
 export function Build({
   capabilities,
   bar,
@@ -2072,7 +2076,7 @@ export function Build({
   info,
   retryable,
 }: BuildProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const active = build.state === "accepted" || build.state === "queued" || build.state === "running";
+  const active = isActive(build);
   const shownStep = build.step != null && (bar.codeMode || !active) ? build.step : null;
   return (
     <Shell capabilities={capabilities} bar={bar}>
@@ -2133,42 +2137,55 @@ export function Build({
           )}
         </dl>
       )}
-      {bar.codeMode && (
-        <section aria-label="Steps" className="flex flex-col gap-2">
-          <Text variant="heading">Steps</Text>
-          {build.steps.length === 0 ? (
-            <p className="text-kumo-subtle">No steps to show.</p>
-          ) : (
-            <ul className="flex flex-col gap-1">
-              {build.steps.map((step, at) => (
-                <li key={`${step.step}-${String(at)}`} className="flex gap-2">
-                  <span>{step.step}</span>
-                  <span className="text-kumo-subtle">{String(Math.round(step.ms / 1000))} s</span>
-                </li>
-              ))}
-            </ul>
+      {active ? (
+        <>
+          <ReloadWhileBuilding />
+          <StateBanner tone="default">
+            <span className={`font-medium ${TONE_COLOR.default}`}>
+              {build.state === "running" ? "This build is running" : "This build waits for its turn"}
+            </span>
+            . Its result shows here when it ends.
+          </StateBanner>
+        </>
+      ) : (
+        <>
+          {bar.codeMode && (
+            <section aria-label="Steps" className="flex flex-col gap-2">
+              <Text variant="heading">Steps</Text>
+              {build.steps.length === 0 ? (
+                <p className="text-kumo-subtle">No steps to show.</p>
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {build.steps.map((step, at) => (
+                    <li key={`${step.step}-${String(at)}`} className="flex gap-2">
+                      <span>{step.step}</span>
+                      <span className="text-kumo-subtle">{String(Math.round(step.ms / 1000))} s</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           )}
-        </section>
+          {build.errors != null && <CheckText>{build.errors}</CheckText>}
+          <Warnings capabilities={capabilities} build={build} warnings={warnings} />
+          <section aria-label="Videos" className="flex flex-col gap-2">
+            <Text variant="heading">Videos</Text>
+            {build.videos.length === 0 ? (
+              <p className="text-kumo-subtle">No videos to show.</p>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {build.videos.map((video) => (
+                  <li key={video.video}>
+                    <Link capabilities={capabilities} {...pageLink(video.link)} className={LINK}>
+                      {video.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
       )}
-      {build.errors != null && <CheckText>{build.errors}</CheckText>}
-      <Warnings capabilities={capabilities} build={build} warnings={warnings} />
-      <section aria-label="Videos" className="flex flex-col gap-2">
-        <Text variant="heading">Videos</Text>
-        {build.videos.length === 0 ? (
-          <p className="text-kumo-subtle">No videos to show.</p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {build.videos.map((video) => (
-              <li key={video.video}>
-                <Link capabilities={capabilities} {...pageLink(video.link)} className={LINK}>
-                  {video.title}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      {active && <p className="text-kumo-subtle">The build is not finished yet.</p>}
     </Shell>
   );
 }
@@ -2450,6 +2467,7 @@ export function Version({
   const [view, setView] = useState<PageView>("changes");
   return (
     <Shell capabilities={capabilities} bar={bar}>
+      {check.state === "building" && <ReloadWhileBuilding />}
       <PageHeader
         title={`Version ${String(version.number)}`}
         below={
@@ -2492,6 +2510,11 @@ export function Version({
       <div className={REVIEW}>
         <div className="flex flex-col gap-4">
           <PageTabs capabilities={capabilities} label="Version views" current={view} tabs={VIEW_TABS} onTab={setView} />
+          {check.state === "building" && (
+            <StateBanner tone="default">
+              <span className={`font-medium ${TONE_COLOR.default}`}>Building this version</span>.
+            </StateBanner>
+          )}
           {check.state === "none" && (
             <NoBuildBanner
               capabilities={capabilities}
