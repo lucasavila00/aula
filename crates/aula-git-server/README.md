@@ -2,12 +2,13 @@
 
 <!-- cargo-rdme start -->
 
-The git server of aula-cloud: git's smart HTTP for `/git/<address>.git`, the rules of a
+The git server of aula-cloud: git's smart HTTP for `/git/<repository>.git`, the rules of a
 push, Publish and Close. Its contract is `docs/contracts/git.md`.
 
-It is a separate crate because it is only git. It has no database, no sign-in and no builds: the
-server that uses it says which repository an address opens, who a token is and what to do after a push
-(`Host`).
+It is a separate crate because it is only git. It has no database, no sign-in and no builds. A request
+names a repository and says who asks, in the headers `PERSON` and `EMAIL` of `aula-cloud-s2s-contract`: the
+frontend server (`aula-cloud-bff`) checked the token and the address before. The server that uses this crate
+lets in only the requests of the frontend server, and says what to do after a push (`Host`).
 
 It runs the program `/usr/bin/git`, with a clean environment and no configuration of the machine
 or the user. It never searches `PATH`. A repository is one bare repository in the folder of

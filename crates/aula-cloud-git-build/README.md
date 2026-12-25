@@ -1,0 +1,50 @@
+# aula-cloud-git-build
+
+<!-- cargo-rdme start -->
+
+The git + build server of aula-cloud: the git repositories, what comes after a push, the queue, and the steps of a
+build. `docs/adr/46-cloud-server.md` has its design.
+
+It is a separate crate because an install has one copy of it, with a volume, and more than one copy of the frontend
+server (`crates/aula-cloud-bff`). The two share the rows and the bucket (`crates/aula-cloud-store`). It answers only
+the frontend server, with the calls of `crates/aula-cloud-s2s-contract`: a browser, a git client and an agent never
+reach it. The library is only for the tests of the frontend server, which start it.
+
+## Run it
+
+`aula-cloud-git-build <settings file>`, with the password of the database in `DATABASE_PASSWORD`, and the access key
+of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. `example/aula-cloud-git-build.jsonc` has each
+setting. It listens on the port 8080. It ships only as a Docker image: `pnpm build:cloud-images`.
+
+## The two volumes
+
+`data` has what nobody can make again: back it up with the database. `builds` has what a build can make again: it
+needs no backup. `database` and `repositoriesFolderName` are settings: with new names, the server starts with no data,
+and the old data stays.
+
+| Volume | Path | What it is |
+| --- | --- | --- |
+| `data` | `<repositoriesFolderName>/<id>.git` | The git repository of each project. |
+| `data` | `aula-cloud.lock` | An empty file. The server that runs has its lock: a second one does not start. |
+| `builds` | `files/<key>` | The speech of each sentence: `docs/contracts/stored-data.md`. |
+| `builds` | `programs/aula-<version>` | The aula program of each version that a repository pins. |
+| `builds` | `tmp/` | The files that are being written, and the work folder of each build. |
+
+## The code
+
+`s2s.rs` answers the frontend server. `project_git.rs` reads git, `pushes.rs` does what follows a push, and
+`drafts.rs` and `versions.rs` write the rows of a draft and of a publish. `queue.rs` runs the builds that wait: it
+reads the rows each second. `making.rs` makes one build, and `sites.rs` checks the kinds of its files, puts them in
+the bucket and writes its rows. The server that speaks the voices of Phonon is another program: `speech` of the
+settings has its URL.
+
+## Change a query
+
+`src/log.rs` and the other modules of `crates/aula-cloud-store` have the queries that the two servers need, and this
+crate has its own ones. The README of `crates/aula-cloud-store` says how to write the data of the queries again.
+
+## Tests
+
+The tests are in `crates/aula-cloud-bff`: they start the two servers, and use an install as a person and an agent do.
+
+<!-- cargo-rdme end -->

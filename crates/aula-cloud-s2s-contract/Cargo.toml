@@ -1,0 +1,15 @@
+[package]
+name = "aula-cloud-s2s-contract"
+description = "The s2s contract of aula-cloud: the calls of aula-cloud-bff to aula-cloud-git-build."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+aula-cloud-contract.workspace = true
+serde = { version = "1", features = ["derive"] }
+
+[lints]
+workspace = true

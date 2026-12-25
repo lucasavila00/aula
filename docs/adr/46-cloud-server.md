@@ -1,20 +1,30 @@
-# ADR 46: The server of aula-cloud is one Rust process with Postgres, an S3 bucket and two volumes
+# ADR 46: aula-cloud is two Rust servers with Postgres, an S3 bucket and two volumes
 
-[`crates/aula-cloud-server`](../../crates/aula-cloud-server) is aula-cloud: one program that a company runs on its own computer.
+aula-cloud is two programs that a company runs on its own computers: the frontend server and the git + build server.
 
 ## Decision
 
-An install is one Docker image, one Postgres, one S3 bucket, one settings file, three secrets and two volumes.
+| | The frontend server | The git + build server |
+| --- | --- | --- |
+| Crate and image | [`aula-cloud-bff`](../../crates/aula-cloud-bff) | [`aula-cloud-git-build`](../../crates/aula-cloud-git-build) |
+| What it has | The web app, the sign-in, MCP, the videos, the comments, and the check of each git token | The git repositories, the queue and the builds |
+| Who reaches it | Browsers, git and agents, at [one host name](25-cloud-visibility.md#one-origin) | Only the frontend server |
+| Copies | One or more | One |
+| Volumes | None | `data` and `builds` |
+| Its port | 8787 | 8080 |
+
+A push of git and a build need a disk, and one process that has it. The pages, the videos and MCP need only Postgres and the bucket. So a deploy or a second copy of the frontend server stops no video and no page.
 
 | Part | What it is |
 | --- | --- |
-| Process | One. It serves the web app, the videos, MCP and git on one port, with [one host name](25-cloud-visibility.md#one-origin). |
-| Database | Postgres 18, a server of its own. Refer to [The migrations](#the-migrations) and [Two changes at the same time](#two-changes-at-the-same-time). |
-| Files of the viewers | An S3 bucket, with `aws-sdk-s3`, the client of AWS. Refer to [The files of the viewers](#the-files-of-the-viewers). |
+| Database | Postgres 18, a server of its own. The two servers read and write its rows. Refer to [The migrations](#the-migrations) and [Two changes at the same time](#two-changes-at-the-same-time). |
+| Files of the viewers | An S3 bucket, with `aws-sdk-s3`, the client of AWS. The git + build server writes the files of a build, and the frontend server serves them. Refer to [The files of the viewers](#the-files-of-the-viewers). |
 | Files of the builds | A folder of the volume `builds`. A file is written under a temporary name, then moved to its key. |
 | Git | The program `/usr/bin/git` of the image, on repositories in the volume `data`. |
 | OAuth server of the MCP clients | Our own code ([ADR 28](28-cloud-own-oauth-for-mcp.md)). The core of `oxide-auth` has had no release since June 2024, and the newer crates have almost no users. |
-| Image | Alpine with `git`, `tini`, the static server and the built web app. The base image has a fixed digest; `git` and `tini` have a fixed minor version and take its security fixes. The server does not run as root. |
+| Images | Alpine with `tini` and a static program. The image of the frontend server also has the built web app, and that of the git + build server has `git`. The base image has a fixed digest; `git` and `tini` have a fixed minor version and take its security fixes. No server runs as root. |
+
+Neither program depends on the other. They share two libraries: [`aula-cloud-store`](../../crates/aula-cloud-store) has the tables, the rows and the bucket, and [`aula-cloud-s2s-contract`](../../crates/aula-cloud-s2s-contract) the types of the calls.
 
 | Place | What it has | Backup |
 | --- | --- | --- |
@@ -26,6 +36,26 @@ An install is one Docker image, one Postgres, one S3 bucket, one settings file, 
 ### The built videos have no backup
 
 A build is cheap and fast: that is a goal of aula. The source of each video is in the git repository, in `data`, and a build makes the video again from it. So the bucket and `builds` normally have no backup. When `builds` is lost, each video continues to play, and the next build makes what it needs. When the bucket is lost, no video plays until a person clicks **Retry** on its build. This is on purpose: do not move the built videos to `data`, and do not ask for a backup of the bucket or of `builds`.
+
+## The calls between the two servers
+
+The two servers share most things by a row: a build that a person retries is a row, and the queue reads it. The frontend server calls the git + build server only for what needs the repositories: the commits, the files, Publish, Close, and each clone and push of git. A call is a `POST` with JSON.
+
+| Rule | How |
+| --- | --- |
+| Only the frontend server gets an answer | Each request has the token of the table [`s2s`](../contracts/stored-data.md#s2s). Postgres makes it with the table, and each server reads it when it starts. There is no setting for it. |
+| The two servers have one version | Each request has the version of aula-cloud. The git + build server refuses another one with 409, and the logs of the two name both versions. |
+| Git goes through the frontend server | It checks the token of git and the access to the project, then sends the push or the clone as a stream. It never has a whole push in memory. |
+| The frontend server does not call again by itself | A person, or the agent, does it again. |
+
+The two servers can start in any order. When the git + build server does not answer, or has another version, this is what works:
+
+| Part | What happens |
+| --- | --- |
+| The videos, the lists, the comments, the sign-in, most tools of MCP | They work. |
+| Retry, Stop, Restart and Move to top of a build | The row is written. The queue reads it when its server is there. |
+| A page or an action that needs git, for example the changes of a draft and Publish | "Try again after 30 seconds." |
+| A push and a clone | Git shows "Try again after 30 seconds." |
 
 ## The files of the viewers
 
@@ -63,14 +93,14 @@ The server reads the result of a build each time a person opens the page of the 
 
 ## The migrations
 
-One SQL file, `crates/aula-cloud-store/migrations/0001_tables.sql`, has all the tables. The program has the file in it. When it starts, it makes the database when Postgres does not have it, and the tables of a new database.
+One SQL file, `crates/aula-cloud-store/migrations/0001_tables.sql`, has all the tables. Each server has the file in it. The first one that starts makes the database when Postgres does not have it, and the tables of a new database.
 
 | When | How the tables change |
 | --- | --- |
 | Before aula v1 | Edit the file in place. Do not add a second file. Each install then needs a [reset](27-cloud-reset-before-v1.md). |
 | From aula v1 | The file never changes. Each change is a new numbered file, and it goes only forward. An install upgrades from each 1.x release to each later 1.x release, and keeps all its data. |
 
-The server does not start on a database that another text of the file made, also when only a comment is different. Its error says to write new names in the settings `database` and `repositoriesFolderName`. The folder `data` stays the same, so a backup of it that is already set up continues to work.
+A server does not start on a database that another text of the file made, also when only a comment is different. Its error says to write new names in the settings `database` and `repositoriesFolderName`. The folder `data` stays the same, so a backup of it that is already set up continues to work.
 
 ## Two changes at the same time
 
@@ -80,27 +110,27 @@ Postgres runs the writes of two requests at the same time. The code is made for 
 | --- | --- | --- |
 | 1 | A unique index, and one transaction | The transaction keeps nothing. The answer is 409, "try again". One place in the server makes it from the error of Postgres. |
 | 2 | One statement with its condition in `WHERE` | It changes no row: another change was first. |
-| 3 | `SELECT … FOR UPDATE` of one row, only where the first two cannot do it: a count for a limit, a refresh token | It waits, then sees what the first one wrote. |
+| 3 | `SELECT … FOR UPDATE` of one row, only where the first two cannot do it: a count for a limit, a refresh token, a message and a publish of one draft | It waits, then sees what the first one wrote. |
 
 The server never does a change again by itself.
 
-## A build is in the server, and its programs are child processes
+## A build is in the git + build server, and its programs are child processes
 
-The rows of `builds` are the queue ([ADR 39](39-cloud-build-states.md)). A build runs in the server's container, with [`crates/aula-cloud-build`](../../crates/aula-cloud-build). `buildsAtOnce` builds run at the same time, and the others wait in the order of their pushes.
+The rows of `builds` are the queue ([ADR 39](39-cloud-build-states.md)). A build runs in the container of the git + build server, with [`crates/aula-cloud-build`](../../crates/aula-cloud-build). `buildsAtOnce` builds run at the same time, and the others wait in the order of their pushes. The queue reads the rows each second.
 
-Each step that can run for long is a program (`git` or aula) in a process group of its own, so the server can kill it. A process for each build would need a second writer of the database and of the files, and could not live longer than the container.
+Each step that can run for long is a program (`git` or aula) in a process group of its own, so the server can kill it. A server for each build would need a second writer of the database and of the files, and could not live longer than the container.
 
-A stop of the server ends its builds. After their locks expire, the next server ends them as `stopped` and makes each one again, one time ([ADR 39](39-cloud-build-states.md#the-lock)). A build that waits keeps its place.
+A stop of the git + build server ends its builds. After their locks expire, the next server ends them as `stopped` and makes each one again, one time ([ADR 39](39-cloud-build-states.md#the-lock)). A build that waits keeps its place.
 
 ## The speech is another server
 
-The setting `speech` has the URL of [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en), which speaks the English voices of Phonon. It has its own repository and its own image, because it can need another computer. Its voices are English, so aula-cloud supports only English for now ([#2589](https://github.com/lucasavila00/aula/issues/2589)): the server does not start when its setting `language` is not `en`. An install has one language, and the build of a repository in another language fails before its packages are installed.
+The setting `speech` has the URL of [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en), which speaks the English voices of Phonon. It has its own repository and its own image, because it can need another computer. Its voices are English, so aula-cloud supports only English for now ([#2589](https://github.com/lucasavila00/aula/issues/2589)): a server does not start when its setting `language` is not `en`. An install has one language, and the build of a repository in another language fails before its packages are installed.
 
 ## The types of the pages
 
-The pages and the actions of the server are Rust types in [`crates/aula-cloud-contract`](../../crates/aula-cloud-contract), the one source of both sides. `pnpm install` writes them as TypeScript, with a parser of each and the table of the paths, and the web app is made from that file.
+The pages and the actions of the frontend server are Rust types in [`crates/aula-cloud-contract`](../../crates/aula-cloud-contract), the one source of both sides. `pnpm install` writes them as TypeScript, with a parser of each and the table of the paths, and the web app is made from that file.
 
-Each other path of the server is in the same table ([`routes.rs`](../../crates/aula-cloud-contract/src/routes.rs)): its host, its methods and who can ask. The match, the guard and each link come from it.
+Each other path of the frontend server is in the same table ([`routes.rs`](../../crates/aula-cloud-contract/src/routes.rs)): its host, its methods and who can ask. The match, the guard and each link come from it.
 
 - A change of a field in Rust gives a type error in the web app.
 - A page or an action with no handler does not compile.
@@ -108,9 +138,9 @@ Each other path of the server is in the same table ([`routes.rs`](../../crates/a
 
 The data of [the build and play contract](../contracts/build-play.md) is not in this crate, but in [`crates/aula-contract`](../../crates/aula-contract): it is of aula, and the player and the CLI also use it.
 
-## What the server keeps in memory
+## What the frontend server keeps in memory
 
-Each request reads Postgres again, and the bucket, the files and git when it needs them. The lists of the projects, the drafts and the builds, and each page for anyone, read no git: Postgres has a row for each [draft and version](../contracts/stored-data.md#drafts). The server keeps the discovery and the keys of the issuer.
+Each request reads Postgres again, and the bucket, the files and git when it needs them. The lists of the projects, the drafts and the builds, and each page for anyone, read no git: Postgres has a row for each [draft and version](../contracts/stored-data.md#drafts). A copy of the frontend server keeps only the discovery and the keys of the issuer. All that two copies must both know is in Postgres.
 
 | When | What the server does |
 | --- | --- |
@@ -121,11 +151,11 @@ Each request reads Postgres again, and the bucket, the files and git when it nee
 
 At `/callback`, the server sends the code to the token endpoint of the issuer: only the issuer can say if a code is right. It asks only for a sign-in that it started, and that is not late.
 
-A page asks the issuer at most one time each hour: [ADR 28](28-cloud-own-oauth-for-mcp.md#a-sign-in-and-its-keys) has the rule. The sign-in is a row of the database, and its cookie is a random value. In memory, the server has only the last sign-in of each lock for which the issuer was down, for 5 seconds.
+A page asks the issuer at most one time each hour: [ADR 28](28-cloud-own-oauth-for-mcp.md#a-sign-in-and-its-keys) has the rule. The sign-in is a row of the database, and its cookie is a random value.
 
 ## The CDN files
 
-The server gives the [CDN files](../contracts/cdn.md) to anyone, and gets each one from aula's CDN.
+The frontend server gives the [CDN files](../contracts/cdn.md) to anyone, and gets each one from aula's CDN.
 
 | Key | What the server does |
 | --- | --- |
@@ -134,7 +164,10 @@ The server gives the [CDN files](../contracts/cdn.md) to anyone, and gets each o
 
 ## What follows
 
-- Two server processes cannot share the volumes. The server takes a lock on the file `aula-cloud.lock` in `data` before it opens the database, and the lock refuses a second server on the same computer. A deploy stops the app for some seconds.
-- A stop with `SIGTERM` lets the running requests end. It ends the running builds too, and the next server starts them again ([ADR 39](39-cloud-build-states.md#the-stop-of-the-server)). A narration makes the stop 20 seconds longer at most.
-- A build gets the CDN files from the app origin, as a player does. The server must thus reach its own public URL.
-- A proxy in front of the server must keep the `Host` header.
+- Two git + build servers cannot share the volumes. The server takes a lock on the file `aula-cloud.lock` in `data` before it opens the database, and the lock refuses a second server on the same computer.
+- In a deploy of the git + build server, pushes, clones, publishes and builds stop for some seconds. The rest works.
+- In a deploy, the two servers have different versions for some seconds. What needs git then says "Try again after 30 seconds."
+- On `SIGTERM`, the frontend server lets the running requests end. A push that is longer than the time that the system gives it fails, and the agent runs it again.
+- On `SIGTERM`, the git + build server ends the running builds too, and the next one starts them again ([ADR 39](39-cloud-build-states.md#the-stop-of-the-server)). A narration makes the stop 20 seconds longer at most.
+- A build gets the CDN files from the app origin, as a player does. The git + build server must thus reach the public URL of the app.
+- A proxy in front of the frontend server must keep the `Host` header.

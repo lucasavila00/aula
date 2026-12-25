@@ -4,7 +4,7 @@
 // src/card.ts inside) into dist/card.html, which the server gives
 // the chat, and adds the licenses of its packages. Both carry the one Tailwind build of the repository (#2156):
 // dist/app/app-<hash>.css is a copy of it, and card.html inlines its exact text.
-// `pnpm build:cloud-image` puts this output in the image of the server.
+// `pnpm build:cloud-images` puts this output in the image of the frontend server.
 import { readFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

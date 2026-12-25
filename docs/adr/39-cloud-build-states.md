@@ -1,5 +1,7 @@
 # ADR 39. One function makes a build, and one queue owns its row
 
+In this page, "the server" is the git + build server ([ADR 46](46-cloud-server.md)): it runs the queue and the builds.
+
 A push and Retry make a build, and Publish copies one. An error must leave a commit that a person can retry. A crash or a stop of the server must lose no build.
 
 ## One function
@@ -41,7 +43,7 @@ A new row is `queued`, or `refused` when the person is over [the hourly limit](3
 
 ## The queue
 
-The rows are the queue, and one task of the server, [the queue task](../../crates/aula-cloud-server/src/git_build/queue.rs), starts the builds. Its memory has only the tasks of the builds that run. So a build that waits keeps its place when the server stops.
+The rows are the queue, and one task of the server, [the queue task](../../crates/aula-cloud-git-build/src/queue.rs), starts the builds. Its memory has only the tasks of the builds that run. So a build that waits keeps its place when the server stops.
 
 A build with `moved_at` is before the others, the newest one first. The others go by `queued_at`: first in, first out.
 

@@ -261,6 +261,48 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-cloud-bff"
+version = "0.1.0"
+dependencies = [
+ "aula-cdn",
+ "aula-cloud-build",
+ "aula-cloud-contract",
+ "aula-cloud-git-build",
+ "aula-cloud-s2s-contract",
+ "aula-cloud-store",
+ "aula-contract",
+ "aula-diagnostic",
+ "aula-git-server",
+ "aula-inertia",
+ "aula-site",
+ "aws-lc-rs",
+ "axum",
+ "base64 0.23.1",
+ "chrono",
+ "flate2",
+ "futures-util",
+ "hmac 0.12.1",
+ "openidconnect",
+ "percent-encoding",
+ "reqwest",
+ "rmcp",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "ssri",
+ "tar",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tower",
+ "tower-http",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "aula-cloud-build"
 version = "0.1.0"
 dependencies = [
@@ -297,44 +339,38 @@ dependencies = [
 ]
 
 [[package]]
-name = "aula-cloud-server"
+name = "aula-cloud-git-build"
 version = "0.1.0"
 dependencies = [
- "aula-cdn",
  "aula-cloud-build",
  "aula-cloud-contract",
+ "aula-cloud-s2s-contract",
  "aula-cloud-store",
  "aula-contract",
  "aula-diagnostic",
  "aula-git-server",
- "aula-inertia",
  "aula-site",
- "aws-lc-rs",
  "axum",
- "base64 0.23.1",
  "chrono",
  "flate2",
  "futures-util",
- "hmac 0.12.1",
- "jsonc-parser",
- "openidconnect",
- "percent-encoding",
  "reqwest",
- "rmcp",
- "schemars 1.2.3",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "sqlx",
- "ssri",
  "tar",
  "tempfile",
  "tokio",
- "tokio-util",
- "tower",
- "tower-http",
  "url",
- "uuid",
+]
+
+[[package]]
+name = "aula-cloud-s2s-contract"
+version = "0.1.0"
+dependencies = [
+ "aula-cloud-contract",
+ "serde",
 ]
 
 [[package]]
@@ -342,13 +378,15 @@ name = "aula-cloud-store"
 version = "0.1.0"
 dependencies = [
  "aula-cloud-contract",
+ "aula-cloud-s2s-contract",
  "aula-contract",
  "aula-diagnostic",
- "aula-git-server",
+ "aula-site",
  "aws-sdk-s3",
  "base64 0.23.1",
  "chrono",
  "getrandom 0.4.4",
+ "jsonc-parser",
  "serde",
  "serde_json",
  "sqlx",
@@ -406,6 +444,7 @@ name = "aula-git-server"
 version = "0.1.0"
 dependencies = [
  "async-compression",
+ "aula-cloud-s2s-contract",
  "axum",
  "futures-util",
  "gix",
@@ -4299,9 +4338,9 @@ checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 
 [[package]]
 name = "pastey"
-version = "0.2.3"
+version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2ee67f1008b1ba2321834326597b8e186293b049a023cdef258527550b9935b4"
+checksum = "7a28d003a040eac4d70a6c40185593e79451f27a6e870dcdfb90b53fa7b2083b"
 
 [[package]]
 name = "pem"
@@ -4761,6 +4800,7 @@ dependencies = [
  "base64 0.23.1",
  "bytes",
  "futures-core",
+ "futures-util",
  "http",
  "http-body",
  "http-body-util",
@@ -4781,12 +4821,14 @@ dependencies = [
  "sync_wrapper",
  "tokio",
  "tokio-rustls",
+ "tokio-util",
  "tower",
  "tower-http",
  "tower-service",
  "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "wasm-streams",
  "web-sys",
 ]
 
@@ -6602,6 +6644,19 @@ dependencies = [
  "indexmap 2.14.2",
  "wasm-encoder",
  "wasmparser",
+]
+
+[[package]]
+name = "wasm-streams"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d1ec4f6517c9e11ae630e200b2b65d193279042e28edd4a2cda233e46670bbb"
+dependencies = [
+ "futures-util",
+ "js-sys",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]

@@ -1,0 +1,34 @@
+[package]
+name = "aula-cloud-git-build"
+description = "The git + build server of aula-cloud: the git repositories, the queue and the builds."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+aula-cloud-build.workspace = true
+aula-cloud-contract.workspace = true
+aula-cloud-s2s-contract.workspace = true
+aula-cloud-store.workspace = true
+aula-contract.workspace = true
+aula-diagnostic.workspace = true
+aula-git-server.workspace = true
+aula-site.workspace = true
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+chrono = { version = "0.4", default-features = false, features = ["alloc"] }
+flate2.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+sha2.workspace = true
+sqlx = { version = "0.9", default-features = false, features = ["chrono", "json", "macros", "postgres", "runtime-tokio", "tls-rustls-aws-lc-rs-native-roots"] }
+tar = { version = "0.4", default-features = false }
+tempfile = "3"
+tokio = { version = "1", features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+url = { version = "2", features = ["serde"] }
+
+[lints]
+workspace = true

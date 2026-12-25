@@ -267,7 +267,7 @@ test("each Kumo token of the @theme that Kumo's code reads with var() has the sa
   expect(read.filter(([, token, value]) => !body.includes(`[${token}:${value}]`)).map(([line]) => line.trim())).toEqual(
     [],
   );
-  expect(readFileSync(path.join(ROOT, "packages/dev-scripts/build-cloud-image.ts"), "utf8")).toMatch(
+  expect(readFileSync(path.join(ROOT, "packages/dev-scripts/build-cloud-images.ts"), "utf8")).toMatch(
     /<body class="[^"]*\$\{KUMO_BODY\}"/,
   );
   for (const page of ["index.html", "lite.html"])

@@ -1,0 +1,83 @@
+# aula-cloud-bff
+
+<!-- cargo-rdme start -->
+
+The frontend server of aula-cloud: the web app, the sign-in, the OAuth server of the MCP clients, MCP, the videos and
+the comments. `docs/adr/46-cloud-server.md` has its design.
+
+It is a separate crate from the git + build server (`crates/aula-cloud-git-build`) because an install can have more
+than one copy of this one: it has no volume, and all that the copies share is in Postgres and in the bucket. The
+two servers share the tables and the rows of `crates/aula-cloud-store`. `src/git_build.rs` has the few calls to the
+other server, and `src/git.rs` sends each clone and push there as a stream. The browser, git and the agent reach only
+this server. When the other one does not answer, what needs only Postgres and the bucket goes on.
+
+The web app is `packages/aula-cloud-client`. The player is in the package `@beff/aula-cli` of the
+version that a repository pins.
+
+## Run it
+
+`aula-cloud-bff <settings file>`, with the secret of the client at the issuer in
+`OIDC_CLIENT_SECRET`, the password of the database in `DATABASE_PASSWORD`, the access key of the bucket in
+`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, and the email of the person who is
+always an admin in `FORCED_ADMIN_EMAIL`. Its database is Postgres 18, and its bucket is
+one of any S3 server.
+It listens on the port 8787. It ships only as a Docker image: `pnpm build:cloud-images`.
+
+A release publishes the images: [the install page](../../docs/cloud/install.md) is for the person who
+runs them.
+
+`example/aula-cloud-bff.jsonc` has each setting. aula-cloud supports only English for now: the server does
+not start with another `language`. `app` is the one origin of the install: the web app, the videos,
+MCP and git. A proxy in front of the server must keep the `Host` header.
+
+## The builds
+
+`src/builds.rs` has what a person does with a build: Retry, Stop, Restart and Move to top. Each one is only a row, and
+the queue of the other server reads the rows. `src/media.rs` serves the files of the builds from the bucket.
+
+## A new page
+
+1. Add a row to the table of the routes, `crates/aula-cloud-contract/src/routes.rs`: the path with its types, and who
+   can ask.
+2. Add its handler in `src/routes.rs`. The handler gets the person who asks from the guard.
+3. Run `pnpm install`: the web app gets the types.
+4. Add an example of its parameters in `src/pages/tests/routes.rs`.
+
+## What a person does
+
+`src/projects.rs` has the projects and their addresses. `src/pages/actions.rs` has the actions of the web app: a
+project, a draft, Publish, Retry, Stop and Restart. Publish makes no build: the new commit of `main` has the files of the draft, so it takes the build of the draft.
+
+`src/people.rs` has the persons who signed in, and `src/levels.rs` what the level of a person lets them do.
+
+`src/strangers.rs` says what a request with no sign-in can read: the home page, one published video of a public
+project, with its key, and the pages of a listed project. `src/embed.rs` is the player of such a video in a page of
+another site.
+
+`src/comments.rs` has the comments on the videos, and the list of the comments that a draft fixes.
+
+`src/threads.rs` has the threads of a draft: what a person writes about it before the publish. An open
+thread stops the publish. A message and a publish lock the row of the project, so a thread is never lost.
+
+`src/undo.rs` lets an agent archive a comment or a thread that it wrote, and nothing of a person.
+
+`src/mcp.rs` has the tools of the agent, and `src/card.rs` the cards that the tool `show` puts in a
+chat. `src/limits.rs` counts the calls of the tools.
+
+## Tests
+
+The tests use the Postgres and the S3 server of `compose.yaml`: run `docker compose up --detach --wait postgres s3`
+first. Each test has a database and a bucket of its own (`crates/aula-cloud-store/tests/support/mod.rs`).
+
+`src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft.
+
+Each test starts the git + build server too, and reaches it over HTTP.
+
+`src/builds/tests.rs` builds a repository from the push to the player, publishes it, and reads its cards
+over MCP. It starts `target/aula`: run `pnpm build:aula` first, then `pnpm test rust`.
+
+The browser tests run the two images with the speech server
+[`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en): the Playwright project
+`cloud-chromium` (`packages/web-tests`).
+
+<!-- cargo-rdme end -->

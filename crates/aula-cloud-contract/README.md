@@ -2,8 +2,8 @@
 
 <!-- cargo-rdme start -->
 
-The contract between the server and the web app of aula-cloud: the table of the routes (`routes.rs`), and the types
-of the data of each page and action. It is the one source of both sides: `aula-cloud-server` uses the
+The contract between the frontend server and the web app of aula-cloud: the table of the routes (`routes.rs`), and the types
+of the data of each page and action. It is the one source of both sides: `aula-cloud-bff` uses the
 types, and the program of this crate writes them as TypeScript with `aula-typescript`.
 
 `pnpm install` and `pnpm build:engine` run the program and write
@@ -23,7 +23,7 @@ The crate also has six answers of the MCP server: those to the cards of the vide
 
 1. Change the type here. A new page or action is a row of `routes!` (`routes.rs`), and a new component a line of
    `components!`.
-2. Give a new row its handler in `Handlers`, in `aula-cloud-server` (`routes.rs`). A row that has no handler does
+2. Give a new row its handler in `Handlers`, in `aula-cloud-bff` (`routes.rs`). A row that has no handler does
    not compile.
 3. Run `pnpm install`. `pnpm check:static` then gives an error for each place in the web app that does not
    agree with the change.

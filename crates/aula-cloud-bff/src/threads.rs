@@ -1,0 +1,248 @@
+//! The threads of the drafts: what a person wrote about a draft on its page, and the answers. A draft with an
+//! open thread cannot be published. `docs/contracts/stored-data.md` has the tables.
+//!
+//! A thread is not a comment on a published video: `comments.rs` has those.
+
+use aula_cloud_contract::{DraftState, Message, Thread, ThreadChange};
+use aula_cloud_s2s_contract::CommitId;
+use aula_cloud_store::activity::{Action, Actor, Draft, OnDraft, platform, record};
+use aula_cloud_store::iso;
+use aula_cloud_store::projects::{Project, ProjectId, Unarchived, lock};
+use aula_cloud_store::records::draft;
+use sqlx::{PgConnection, Result};
+use uuid::Uuid;
+
+use crate::answer::Failure;
+use crate::server::Server;
+
+/// The most characters of a message.
+const TEXT: usize = 10_000;
+
+/// What a message does. Each one but the first names its thread.
+#[derive(Clone, Copy)]
+pub enum Write<'a> {
+    Start,
+    Answer(&'a str),
+    Close(&'a str),
+    /// An agent closes the thread with the commit that does what the thread asks.
+    CloseWith {
+        thread: &'a str,
+        commit: &'a str,
+    },
+    Reopen(&'a str),
+}
+
+/// Why a message is not written.
+pub enum Refused {
+    /// The text is wrong.
+    Text(&'static str),
+    /// The draft or the thread does not take the message now.
+    Rule(String),
+}
+
+impl Refused {
+    /// The text of the refusal.
+    pub fn why(self) -> String {
+        match self {
+            Self::Text(why) => why.to_owned(),
+            Self::Rule(why) => why,
+        }
+    }
+}
+
+impl Server {
+    /// The threads of a draft with their messages, the oldest first.
+    pub async fn threads(&self, project: &ProjectId, branch: &str) -> Result<Vec<Thread>> {
+        let rows = sqlx::query!(
+            r#"SELECT thread, open AND archived_at IS NULL AS "open!",
+                 archived_at IS NOT NULL AS "archived!", people.email, platform, at, text, "commit", did
+               FROM draft_messages JOIN draft_threads ON draft_threads.id = thread
+                 JOIN people ON people.id = person
+               WHERE project = $1 AND branch = $2 ORDER BY draft_messages.id"#,
+            project.key(),
+            branch,
+        )
+        .fetch_all(&self.store.database)
+        .await?;
+        let mut threads: Vec<Thread> = Vec::new();
+        for row in rows {
+            let message = Message {
+                person: row.email,
+                platform: platform(&row.platform),
+                time: iso(row.at),
+                text: row.text,
+                commit: row.commit,
+                did: row.did.map(|did| match did.as_str() {
+                    "close" => ThreadChange::Close,
+                    _ => ThreadChange::Open,
+                }),
+            };
+            match threads.iter_mut().find(|thread| thread.id == row.thread) {
+                Some(thread) => thread.messages.push(message),
+                None => threads.push(Thread {
+                    id: row.thread,
+                    open: row.open,
+                    archived: row.archived,
+                    messages: vec![message],
+                }),
+            }
+        }
+        Ok(threads)
+    }
+
+    /// Writes a message of a person, or of their agent, on the draft `branch` of `project`: the id of the thread, or
+    /// why not.
+    pub async fn write_message(
+        &self,
+        project: &Unarchived<Project>,
+        branch: &str,
+        write: Write<'_>,
+        text: &str,
+        by: Actor<'_>,
+    ) -> Result<Result<String, Refused>, Failure> {
+        let refused = |why: String| Ok(Err(Refused::Rule(why)));
+        let mut change = self.store.database.begin().await?;
+        // A publish has the same lock. The draft is read after the lock: it can be published now.
+        let project = lock(&mut change, &project.id).await?;
+        let draft = match &project {
+            Some(project) => draft(&mut *change, &project.id, branch).await?,
+            None => None,
+        };
+        let Some((project, draft)) = project.as_ref().zip(draft) else {
+            return refused("the project has no such draft".to_owned());
+        };
+        let head = &draft.head;
+        match draft.state() {
+            DraftState::Open => {}
+            DraftState::Published => {
+                return refused("the draft is published: nobody writes on it".to_owned());
+            }
+            DraftState::Closed => {
+                return refused(
+                    "the draft is closed: nobody writes on it. A push opens the draft again"
+                        .to_owned(),
+                );
+            }
+        }
+        let text = text.trim();
+        if text.is_empty() {
+            return Ok(Err(Refused::Text("a message needs a text")));
+        }
+        if text.chars().count() > TEXT {
+            return Ok(Err(Refused::Text("the text has more than 10,000 characters")));
+        }
+        let thread = match write {
+            Write::Start => Uuid::new_v4().to_string(),
+            Write::Answer(thread)
+            | Write::Close(thread)
+            | Write::CloseWith { thread, .. }
+            | Write::Reopen(thread) => {
+                let found = sqlx::query!(
+                    r#"SELECT open, archived_at FROM draft_threads
+                       WHERE id = $1 AND project = $2 AND branch = $3"#,
+                    thread,
+                    project.id.key(),
+                    branch,
+                );
+                let found = found.fetch_optional(&mut *change).await?;
+                if found.as_ref().is_some_and(|found| found.archived_at.is_some()) {
+                    return refused("it is archived: nobody writes in it".to_owned());
+                }
+                match (found.map(|found| found.open), write) {
+                    (None, _) => {
+                        return refused(format!(
+                            "the draft has no thread {thread}: give an id that threads gives"
+                        ));
+                    }
+                    (Some(true), Write::Reopen(_)) => {
+                        return refused("it is open".to_owned());
+                    }
+                    (Some(false), Write::Answer(_) | Write::Close(_) | Write::CloseWith { .. }) => {
+                        return refused(
+                            "it is closed: a person opens it again on the page of the draft"
+                                .to_owned(),
+                        );
+                    }
+                    _ => thread.to_owned(),
+                }
+            }
+        };
+        if let Write::CloseWith { thread, commit } = write
+            && let Some(why) = not_done(&mut change, thread, commit, head).await?
+        {
+            return refused(why);
+        }
+        let draft = Draft::of(&mut *change, &project.id, branch).await?;
+        let on = OnDraft { draft, thread: thread.clone() };
+        let (did, action) = match write {
+            Write::Start => (Some("open"), Some(Action::ThreadStarted(on))),
+            Write::Answer(_) => (None, None),
+            Write::Close(_) | Write::CloseWith { .. } => {
+                (Some("close"), Some(Action::ThreadClosed(on)))
+            }
+            Write::Reopen(_) => (Some("open"), Some(Action::ThreadReopened(on))),
+        };
+        if let Some(did) = did {
+            let open = did == "open";
+            sqlx::query!(
+                "INSERT INTO draft_threads (id, project, branch, open) VALUES ($1, $2, $3, $4)
+                 ON CONFLICT (id) DO UPDATE SET open = excluded.open",
+                thread,
+                project.id.key(),
+                branch,
+                open,
+            )
+            .execute(&mut *change)
+            .await?;
+        }
+        let commit = head.as_str();
+        let platform = by.column();
+        sqlx::query!(
+            r#"INSERT INTO draft_messages (thread, person, platform, at, text, "commit", did)
+               VALUES ($1, $2, $3, now(), $4, $5, $6)"#,
+            thread,
+            by.person.key(),
+            platform,
+            text,
+            commit,
+            did,
+        )
+        .execute(&mut *change)
+        .await?;
+        if let Some(action) = action {
+            record(&mut change, by, &action).await?;
+        }
+        change.commit().await?;
+        Ok(Ok(thread))
+    }
+}
+
+/// Why `commit` cannot do what a thread asks. A push only adds commits: the newest commit that is not
+/// the one of the last opening came after it.
+async fn not_done(
+    change: &mut PgConnection,
+    thread: &str,
+    commit: &str,
+    head: &CommitId,
+) -> Result<Option<String>> {
+    if CommitId::parse(commit).is_none() {
+        return Ok(Some("commit is the whole id of a commit".to_owned()));
+    }
+    if commit != head.as_str() {
+        return Ok(Some(format!(
+            "the commit {commit} is not the newest commit of the draft ({head}): push your commit, then call answer again"
+        )));
+    }
+    let opened = sqlx::query_scalar!(
+        r#"SELECT "commit" FROM draft_messages WHERE thread = $1 AND did = 'open'
+           ORDER BY id DESC LIMIT 1"#,
+        thread,
+    )
+    .fetch_one(change)
+    .await?;
+    Ok((commit == opened).then(|| {
+        format!(
+            "the draft had the commit {commit} when the thread was opened: push a commit that does what the thread asks, then call answer with it"
+        )
+    }))
+}

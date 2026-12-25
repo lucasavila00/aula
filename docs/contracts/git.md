@@ -59,6 +59,7 @@ The server reports a refused ref with `ng` and a token error with `ERR`. The tab
 | One token | The request has one `Authorization` header. | The request has two `Authorization` headers. | `this request has two Authorization headers. A clone keeps one token: …` |
 | Token | The token is valid. | The token is expired or wrong. | `the aula-cloud token of this clone expired. Call the tool remote of aula-cloud …` |
 | Sign-in | aula-cloud can ask the identity provider if the person still has access. | The provider is down. Push again later with the same token. | `<issuer> is down: try again` |
+| The git server | It answers. A clone and a fetch have this check too. | It does not answer, for example in a deploy. Run the same command again. | `Try again after 30 seconds.` |
 
 The pushes to one repository run one at a time.
 

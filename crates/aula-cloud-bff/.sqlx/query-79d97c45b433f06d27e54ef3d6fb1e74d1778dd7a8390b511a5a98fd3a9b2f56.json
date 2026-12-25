@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT builds_at_once FROM s2s",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "builds_at_once",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "s2s",
+            "name": "builds_at_once"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "79d97c45b433f06d27e54ef3d6fb1e74d1778dd7a8390b511a5a98fd3a9b2f56"
+}
