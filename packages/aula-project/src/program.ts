@@ -28,7 +28,7 @@ export { type FetchLatest, refreshLatest } from "./update.ts";
 export type LoadModule = (url: string) => Promise<unknown>;
 
 /** The path of the file `file` of a bundle in `folder`. */
-const fileAt = (folder: string, file: string): string => path.join(folder, ...file.split("/"));
+export const fileAt = (folder: string, file: string): string => path.join(folder, ...file.split("/"));
 
 /** The function that imports the files that `writtenBundle` wrote into `folder`, by their paths in the bundle, with
  * `load`. */

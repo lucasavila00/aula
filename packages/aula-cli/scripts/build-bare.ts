@@ -3,10 +3,8 @@
 // crates/aula-cli/dist, for the `aula` program. It is a package folder as npm has it (its dist/ mirrors
 // this package):
 // - `dist/src/run.js`: the entry, with no import;
-// - `dist/src/type-check.js`: the check of the types with the TypeScript compiler (src/type-check.ts), a module for an
-//   isolate of its own;
-// - `dist/src/types/`: what that check reads: the options (`tsconfig.json`), the declarations of the language
-//   (`lib/`) and those of the packages that aula gives to the videos (`node_modules/`);
+// - `dist/src/types/node_modules/`: the declarations of the packages that aula gives to the videos, for the check of
+//   the types;
 // - `dist/src/generated/`: the engine and the G2P data;
 // - `dist/web/site/`: the player, for the site;
 // - `package.json`: the version.
@@ -20,8 +18,8 @@
 // import another part of Node for a function that the entry does not use: the bundler drops the function
 // and the import. An import of Node that stays stops this script.
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { dirname, join, sep } from "node:path";
+import { cpSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { build, type Plugin } from "rolldown";
@@ -51,60 +49,31 @@ const NO_NODE: Plugin = {
     source.startsWith("node:") ? (NODE[source] ?? { id: source, external: true, moduleSideEffects: false }) : null,
 };
 
-/** Writes the module `input` to `outfile`, with all that it imports in one file. Gives the absolute paths of the
+/** Writes the module of the commands to `outfile`, with all that it imports in one file. Gives the absolute paths of the
  * files that it inlines. */
-async function writeModule(outfile: string, input: string, plugins: Plugin[], minify: boolean): Promise<string[]> {
-  const { output } = await build({
-    input,
-    platform: "neutral",
-    resolve: { mainFields: ["module", "main"] },
-    transform: { target: "es2024" },
-    plugins: [NO_NODE, ...plugins],
-    output: { file: outfile, format: "esm", minify, codeSplitting: false },
-  });
-  const [{ imports, dynamicImports, moduleIds }] = output;
-  const kept = [...imports, ...dynamicImports];
-  if (kept.length > 0) throw new Error(`${input} imports ${kept.join(", ")}`);
-  return moduleIds;
-}
-
-/** Writes the module of the commands to `outfile`. Gives the files that it inlines. */
-export function bundleBare(outfile: string): Promise<string[]> {
+export async function bundleBare(outfile: string): Promise<string[]> {
   const input = join(PACKAGE, "entry.ts");
   const entry: Plugin = {
     name: "entry",
     resolveId: (id) => (id === input ? id : null),
     load: (id) => (id === input ? ENTRY : null),
   };
-  return writeModule(outfile, input, [entry], false);
+  const { output } = await build({
+    input,
+    platform: "neutral",
+    resolve: { mainFields: ["module", "main"] },
+    transform: { target: "es2024" },
+    plugins: [NO_NODE, entry],
+    output: { file: outfile, format: "esm", codeSplitting: false },
+  });
+  const [{ imports, dynamicImports, moduleIds }] = output;
+  const kept = [...imports, ...dynamicImports];
+  if (kept.length > 0) throw new Error(`the commands import ${kept.join(", ")}`);
+  return moduleIds;
 }
 
-/** Writes the module of the check of the types to `outfile`, with the TypeScript compiler. Gives the
- * files that it inlines. */
-export function bundleTypeCheck(outfile: string): Promise<string[]> {
-  // The compiler loads these only when it finds Node, for the parts that aula does not use.
-  const unused: Plugin = {
-    name: "unused",
-    resolveId: (source, _importer, { kind }) =>
-      kind === "require-call" && /^[^./]/.test(source) ? `\0none:${source}` : null,
-    load: (id) => (id.startsWith("\0none:") ? "module.exports = {};" : null),
-  };
-  return writeModule(outfile, join(PACKAGE, "src/type-check.ts"), [unused], true);
-}
-
-/** Writes the folder that the check of the types reads into `out`. */
+/** Writes the declarations of the packages that aula gives to the videos into `out`. */
 function writeTypes(out: string): void {
-  cpSync(join(PACKAGE, "../../crates/aula-install/src/video-tsconfig.json"), join(out, "tsconfig.json"));
-  const lib = dirname(fileURLToPath(import.meta.resolve("typescript")));
-  const add = (name: string): void => {
-    const file = `lib.${name}.d.ts`;
-    if (existsSync(join(out, "lib", file))) return;
-    cpSync(join(lib, file), join(out, "lib", file));
-    const text = readFileSync(join(lib, file), "utf8");
-    for (const [, more] of text.matchAll(/^\/\/\/ <reference lib="(.+)"/gm)) if (more != null) add(more);
-  };
-  // The language of the options, and what the declarations of @beff/aula add.
-  for (const name of ["es2024", "esnext.disposable"]) add(name);
   for (const name of ["aula", "aula-method"]) {
     execFileSync("pnpm", ["--silent", "build"], { cwd: join(PACKAGE, "..", name), stdio: "inherit" });
     const to = join(out, "node_modules/@beff", name);
@@ -124,7 +93,6 @@ function writeTypes(out: string): void {
 async function writeBare(out: string): Promise<void> {
   const src = join(out, "dist/src");
   await bundleBare(join(src, "run.js"));
-  await bundleTypeCheck(join(src, "type-check.js"));
   writeTypes(join(src, "types"));
   const copy = (from: string, to: string): void => cpSync(from, join(out, to), { recursive: true });
   mkdirSync(join(src, "generated"), { recursive: true });

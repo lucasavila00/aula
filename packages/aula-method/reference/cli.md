@@ -173,7 +173,8 @@ double-the-side.ts
 
 `check`, `timeline`, `preview`, `export` and `build` check the types of the videos before they run their code. A type error stops the command, and the exit code is 1. `mix` does not check them: a host runs it after `build`.
 
-- aula checks the entry and the theme of `aula.json`, and each TypeScript file that they import. It does not check a file that no video imports, a package in `node_modules` or a JavaScript file.
+- aula checks the TypeScript files that the command loads: the entry and the theme of `aula.json`, the chapters of the command, and each file that they import. A type error in another chapter does not stop `aula check <chapter>`.
+- It does not check a package in `node_modules` or a JavaScript file.
 - The settings are fixed. aula does not read the `tsconfig.json` of the project.
 - There is nothing to install. The types of `@beff/aula` and `@beff/aula-method` are those of the `aula` program.
 - A video has the names of the language (ES2024) and `console`. The other names of Node and of the browser, for example `process` and `document`, are errors.
@@ -186,7 +187,7 @@ A code that is not in this list is a rule of the theme. The rules of the method 
 | --- | --- |
 | Chapter items | `before-first-paragraph`, `paragraph-no-say`, `last-paragraph-no-say`, `chapter-no-paragraph`, `paragraph-bad-lead`, `empty-say`, `say-latex`, `say-spaces`, `say-inline-form`, `show-no-timing`, `show-bad-timing`, `show-empty-note`, `show-before-say`, `show-after-embed`, `show-duplicate-move`, `embed-empty-note`, `embed-file`, `embed-before-say`, `embed-duplicate`, `chapter-no-camera`, `chapter-bad-camera`, `empty-heading` |
 | The API | `real-clock-change`, `wait-bad-duration`, `play-bad-runtime`, `chapter-reentrant`, `chapter-replace-not-on-stage`, `text-outside-chapter`, `heading-cue-no-narration`, `bad-argument`, `api-error`, `animation-consumed`, `move-to-target-no-target`, `path-boolean-empty`, `bad-curve`, `bad-color`, `svg-path-bad`, `mobject-bad-dim`, `mobject-bad-points`, `mobject-no-tip-path`, `mobject-no-points`, `mobject-no-saved-state`, `mobject-not-number`, `number-line-bad-range`, `image-no-size`, `image-svg`, `code-no-grammar`, `tex-bad-transform`, `tex-bad-path` |
-| Types | `TS<number>`: an error of the TypeScript compiler, for example `TS2345` ([The types](#the-types)) |
+| Types | `TS<number>`: an error of the TypeScript compiler, for example `TS2322` ([The types](#the-types)) |
 | JavaScript errors | `thrown`, `syntax-error`, `reference-error`, `type-error`, `range-error`, `rule-threw` |
 | Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-scene`, `limit-memory`, `sentence-too-long` |
 | Slides | `slide-empty` |

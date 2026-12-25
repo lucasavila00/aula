@@ -2,7 +2,7 @@
 
 <!-- cargo-rdme start -->
 
-The `aula` program: the commands of a release in one executable file, with no Node.
+The `aula` program: the commands of a release in an executable file, with no Node.
 
 The program has all the files of its release in it: the JavaScript of the commands, the WebAssembly
 and the player. The JavaScript has the commands and their arguments (`run(args, host)`), and
@@ -17,10 +17,16 @@ files:
 `aula install` starts the package manager and makes links, which JavaScript cannot do here: this crate
 does the plan of [`aula-install`](../aula-install).
 
-`aula export` starts the `ffmpeg` on `PATH`. The program has no ffmpeg in it.
+It starts two other programs:
+
+| Program | For | Where it is |
+| --- | --- | --- |
+| `tsc`, the native TypeScript | The types of the videos ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)) | `typescript/tsc`, next to the `aula` program, with the types of the language |
+| `ffmpeg` | `aula export` | On `PATH` |
 
 With the variable `AULA_SERVER`, the program runs a build of a server, whose code other people wrote: it
-has only its folders, the servers that it needs, and its limits, and it starts no other program.
+has only its folders, the servers that it needs, and its limits, and it starts no program but `tsc`, which gets
+the files of these folders from it.
 [The contract](../../docs/contracts/build-play.md#the-variable-aula_server) has the variable.
 
 `aula --commit` prints the hash of the commit that the program is made from. It is the only argument
@@ -40,7 +46,7 @@ the tests on Linux x64, and one export of a video on each of the other two: on a
 
 ### The start
 
-The program for Linux has its JavaScript, with the TypeScript compiler, as bytecode of V8 too, next to the text. So a
+The program for Linux has its JavaScript as bytecode of V8 too, next to the text. So a
 command does not compile it. The V8 of the program makes the bytecode in the build of the program. The bytecode
 does not depend on the CPU of the computer. V8 refuses the bytecode of another version, of other flags or of another
 text: each command then fails with an error, and the build of the program is wrong.
@@ -60,7 +66,7 @@ WebAssembly memories have no limit, as in Node.
 
 ```sh
 pnpm install
-pnpm build:aula                  # makes target/aula
+pnpm build:aula                  # makes target/aula and target/typescript
 ```
 
 It writes the files of the release into `crates/aula-cli/dist` (`pnpm build:bare`), it compiles their JavaScript

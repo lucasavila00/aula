@@ -17,18 +17,13 @@ const PACKAGE: &str = "/dev/null/aula";
 /// The path of the module that exports `run`.
 pub const ENTRY: &str = "/dev/null/aula/dist/src/run.js";
 
-/// The other module of the release: the check of the types, with the TypeScript compiler. It is the guard of a run.
-const TYPE_CHECK: &str = "/dev/null/aula/dist/src/type-check.js";
-
-/// The JavaScript modules of the release. `<name>.code` is the compiled code of a module, which the program for macOS
+/// The JavaScript module of the release. `<name>.code` is its compiled code, which the program for macOS
 /// does not have (`packages/dev-scripts/build-aula.ts`).
 pub fn modules() -> Result<BTreeMap<String, Module>, Box<dyn Error>> {
     let read = |name: &str| packaged(Path::new(name)).and_then(file);
-    let module = |name: &str| {
-        let text = str::from_utf8(read(name).ok_or(Errno::NOENT)?)?.into();
-        Ok((name.to_owned(), Module { text, code: read(&format!("{name}.code")).map(Into::into) }))
-    };
-    [ENTRY, TYPE_CHECK].into_iter().map(module).collect()
+    let text = str::from_utf8(read(ENTRY).ok_or(Errno::NOENT)?)?.into();
+    let code = read(&format!("{ENTRY}.code")).map(Into::into);
+    Ok([(ENTRY.to_owned(), Module { text, code })].into())
 }
 
 /// The files of the release below `PACKAGE`, and those of `D` for each other path. A write below `PACKAGE`

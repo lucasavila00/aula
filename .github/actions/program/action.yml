@@ -1,8 +1,8 @@
 name: Get the aula program
 description: >
-  `target/aula` of this commit for this system, from the workflow program.yml that the run called. It is
-  the program of a release, from its npm package. The package stays at `program/aula-cli-<system>.tgz` in the
-  temporary folder of the runner.
+  `target/aula` of this commit for this system, with its TypeScript in `target/typescript`, from the workflow
+  program.yml that the run called. It is the program of a release, from its npm package. The package stays at
+  `program/aula-cli-<system>.tgz` in the temporary folder of the runner.
 
 runs:
   using: composite
@@ -18,5 +18,4 @@ runs:
     - shell: bash
       run: |
         mkdir -p target
-        tar -xzOf "$RUNNER_TEMP"/program/*.tgz package/aula > target/aula
-        chmod +x target/aula
+        tar -xzf "$RUNNER_TEMP"/program/*.tgz -C target --strip-components=1 package/aula package/typescript

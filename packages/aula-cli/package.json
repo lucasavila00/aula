@@ -42,14 +42,16 @@
     "@beff/aula": "workspace:*",
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.39",
+    "@typescript/typescript-darwin-arm64": "7.1.2",
+    "@typescript/typescript-linux-arm64": "7.1.2",
+    "@typescript/typescript-linux-x64": "7.1.2",
     "aula-engine": "workspace:*",
     "aula-music": "workspace:*",
     "aula-project": "workspace:*",
     "aula-video": "workspace:*",
     "aula-voice": "workspace:*",
     "path-browserify": "^1.0.1",
-    "rolldown": "~1.3.2",
-    "typescript": "6.0.3"
+    "rolldown": "~1.3.2"
   },
   "engines": {
     "node": ">=26"

@@ -45,7 +45,7 @@ import finds only the modules of the caller: any other import is an error that n
 | `ffmpeg(args)` | Runs ffmpeg, and gives a promise of its exit code and its output |
 | `fetch(url, { method, headers, body })` | Sends a request to a URL that the caller permits |
 | `importModule(url, source)` | Runs a module that the code made, and gives a promise of its exports |
-| `guard(module, input)`, `answerGuard(text)`, `found` | Runs a check of the run on another thread, while the code goes on |
+| `types`, `found` | Checks the types of the videos on another thread, while the code goes on |
 | `isolates` | Gives work to other isolates of the run |
 | `wasm` | Keeps a compiled WebAssembly module for all the isolates of the run |
 
@@ -57,28 +57,36 @@ what a link does in each. [cap-std](https://docs.rs/cap-std) resolves the paths 
 
 An error has the `code` and the message that Node gives.
 
-#### `guard`
+#### `types`
 
 `aula` checks the types of a video while the code of the video runs ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)).
-The check is the guard of the run: the module `module` of the program exports `guard(input, host)`, which gives a text when
-the run must not go on, and else `null`. It has its own isolate, on its own thread. Its `host` has the
-`fs` of the run, and `answer()`, which waits for the text of `answerGuard`.
+The check is the guard of the run.
 
-From `answerGuard` until the guard passes, nothing that the code does is outside the run:
+| The code calls | What the check does |
+| --- | --- |
+| `types.start(repository)`, before the bundle | It starts `tsc`, the native TypeScript of `Host::tsc`, and reads the project. |
+| `types.bundled(bundle)` | It looks for the errors of the entry, and of the files that the entry imports with a statement. |
+| `importModule`, or an `import()`, of the file of a lazy part of the bundle | It looks for the errors of the module of the part, and of the files that it imports with a statement. Parts that load together are one question. |
+
+`tsc --api` gets JSON-RPC messages on its stdin. It opens no file of the project: it asks for each one, and gets it
+from the files of `fs`, by the rule of an import. `tsc` ends with the run. It also ends when its stdin closes, thus at
+each end of this process.
+
+While a question has no answer, nothing that the code does is outside the run:
 
 | The code calls | What happens |
 | --- | --- |
 | `stdout`, `stderr`, `console`, `fs.keep` | The text or the file waits in memory, in its order. The code goes on. |
-| A change of `fs`, `draw.pictures`, `draw.clip`, `ffmpeg`, `fetch` | The call waits for the guard. |
+| A change of `fs`, `draw.pictures`, `draw.clip`, `ffmpeg`, `fetch` | The call waits for the check. |
 | A change in a folder of `fs.mkdtemp`, a read | It does not wait. The end of the run removes the folders of `fs.mkdtemp`. |
 
-| The guard | The run |
+| The check | The run |
 | --- | --- |
-| gives `null` | goes on, and does what waited at once, also while its code is busy |
-| gives a text | ends at any place, also in a loop with no end. What waited is dropped. Then `run` starts again in a new isolate, with the text in `host.found`: it shows it. |
-| fails, or goes over a limit | ends with that error |
+| finds no error | goes on, and does what waited at once, also while its code is busy |
+| finds errors | ends at any place, also in a loop with no end. What waited is dropped. Then `run` starts again in a new isolate, with the errors in `host.found`: it shows them. |
+| fails | ends with that error |
 
-A run that ends before `answerGuard` stops its guard. Each other run waits for it, also after an error of
+A run that ends before `types.bundled` stops its check. Each other run waits for it, also after an error of
 its own.
 
 #### `importModule`
@@ -110,7 +118,7 @@ gives `last: true`, the next call gets a new isolate.
 
 The number of isolates follows `Env::cores` and `Host::free_memory`, as that of the threads that draw. The `host` of
 an isolate reads the files of the run. Its output and the files of `fs.keep` go to the run with the result of the
-call; each other change, a request and a program are an error. It has no guard and no `isolates`. The end of the
+call; each other change, a request and a program are an error. It has no `types` and no `isolates`. The end of the
 run ends each isolate.
 
 #### `draw`
@@ -131,7 +139,7 @@ and it looks for no configuration file.
 
 #### `ffmpeg`
 
-ffmpeg is the one program that a run starts, for `ffmpeg(args)` and for the videos of `draw`. The
+A run starts ffmpeg for `ffmpeg(args)` and for the videos of `draw`. The
 caller gives it with `Host::ffmpeg`, or refuses it. It is a job, as the drawing is: the code goes on.
 When the run ends, for an error or a limit too, each ffmpeg is killed. A signal that kills the caller
 ends no run: Ctrl-C in a terminal goes to ffmpeg too, and any other signal does not.
@@ -166,7 +174,7 @@ With the variable `NODE_USE_ENV_PROXY=1` of `Env`, the requests go through a pro
 | `Limits` | For | Memory | Time |
 | --- | --- | --- | --- |
 | `Machine` | A person who runs their own code | The JavaScript heap of each isolate has the limit of Node on that machine. The array buffers and the WebAssembly memories have none. | No limit |
-| `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories of all the isolates together, with that of the guard | `time`, since the start of the run |
+| `Run` | A server | `memory`: the JavaScript heap, the array buffers and the WebAssembly memories of all the isolates together | `time`, since the start of the run |
 
 A run that goes over a limit in one of its isolates ends with an error, and the host continues. The limits are for code
 that has a defect. They are not a wall against code that attacks the host:
@@ -175,7 +183,7 @@ that has a defect. They are not a wall against code that attacks the host:
   of a built-in function on a very large value can go over them before it ends.
 - V8 stops the process, and not only the isolate, when code asks for an array over its largest size
   (`split("")` on a text of 268 million characters). Node does the same.
-- A `SharedArrayBuffer` is not counted, and the memory of the threads that draw, of the bundler and of ffmpeg is not.
+- A `SharedArrayBuffer` is not counted, and the memory of the threads that draw, of the bundler, of `tsc` and of ffmpeg is not.
 - The body of an answer is counted only when the code has it.
 - A picture that a thread draws at the end of the time is drawn first.
 

@@ -145,7 +145,7 @@ fn an_isolate_has_no_more_than_the_run() {
              await tried(() => host.fs.writeFile('{0}/a.txt', new Uint8Array(1))),
              await tried(() => host.fs.mkdtemp('{0}/new')),
              await tried(() => host.fs.keep('{0}/kept.txt', new TextEncoder().encode('kept'))),
-             'isolates' in host || 'guard' in host,
+             'isolates' in host || 'types' in host,
              Object.getOwnPropertyNames(globalThis).includes('host'),
          ] }});
          export async function run(args, host) {{

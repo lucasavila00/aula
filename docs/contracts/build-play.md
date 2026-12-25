@@ -62,7 +62,7 @@ aula is a native program. The version of aula that the repository installed fixe
 | `@beff/aula-cli-linux-arm64` | Linux, arm64 |
 | `@beff/aula-cli-darwin-arm64` | macOS, Apple silicon |
 
-Each package has the version of `@beff/aula-cli`, which has the three packages as optional dependencies. The program is the file `aula` of the package. The folder `licenses` has the licenses of all that is in the program.
+Each package has the version of `@beff/aula-cli`, which has the three packages as optional dependencies. The program is the file `aula` of the package. It starts `typescript/tsc` of the package, the native TypeScript, so the host keeps the folder `typescript` next to `aula`. The folder `licenses` has the licenses of both.
 
 The host gets the package of its own system [from npm](#a-package-from-npm), one time for each version. It never takes the program from `node_modules` of the repository: other people wrote that lock file.
 
@@ -86,13 +86,13 @@ The program then permits only this to the code of the repository:
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Files          | The current folder, the folder of `AULA_CACHE` (the CDN files) and the folder of `TMPDIR`. The host gives the real path of each one. |
 | Requests       | The `origins`.                                                                                                                       |
-| Other programs | None: no ffmpeg and no `aula install`.                                                                                               |
+| Other programs | None: no ffmpeg and no `aula install`. aula itself starts `tsc`, which gets each file from aula, by the same rule. |
 
 Between two steps of a build, the host keeps a file of the folder of `AULA_CACHE` only when the name of its folder is the SHA-256 of its bytes. It deletes each other file. So the CLI can keep its own files there, and the host knows none of their names.
 
 With `AULA_SERVER`, each command writes its progress on stdout, one line at a time, while it runs. An error that stops the command is on stderr. The lines are text for a person: their words can change, and the code of a video can print there too.
 
-A run that goes over a limit ends with an exit code that is not `0`. The host must also give the process a memory limit, and kill it at its deadline: the program does not count all of its own memory.
+A run that goes over a limit ends with an exit code that is not `0`. The host must also give the process a memory limit, and kill it at its deadline: the program does not count all of its own memory, and none of `tsc`.
 
 ### The narration step
 

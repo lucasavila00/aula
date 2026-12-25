@@ -14,7 +14,6 @@ import {
   type Assets,
   type AssetsCapability,
   type CommandName,
-  type Diagnostic,
   type EngineFilesCapability,
   fault,
   importTex,
@@ -53,13 +52,15 @@ import { engineFiles } from "./engine-files.ts";
 import { hostHttp } from "./host-http.ts";
 import { hostFs } from "./host-fs.ts";
 import type { Host } from "./host.ts";
-import { ownJson } from "./own-json.ts";
 
 /** The part of the WebAssembly API that aula uses: the types of this package have none. */
 declare const WebAssembly: { compile(bytes: Uint8Array): Promise<object> };
 
 /** The scheme of the modules of `@beff/aula` and `@beff/aula-method` for the videos. */
 const PROVIDED = "aula-provided:";
+
+/** The types of the packages that aula provides to the videos (scripts/build-bare.ts). */
+const TYPES = fileURLToPath(new URL("types/node_modules", import.meta.url));
 
 /** The packages that aula provides to the videos: the exports of each one, by its name. */
 export type Provided = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
@@ -163,9 +164,9 @@ function bagOf(host: Host, provided: Provided, log: Log, runStorage: RunStorage)
       load: (url) => host.importModule(url, source),
     },
     typeCheck: {
-      start: (input) => host.guard(fileURLToPath(new URL("type-check.js", import.meta.url)), JSON.stringify(input)),
-      finish: (more) => host.answerGuard(JSON.stringify(more)),
-      found: host.found == null ? null : ownJson<Diagnostic[]>(host.found),
+      start: (input) => host.types.start({ ...input, types: TYPES, provided: Object.keys(provided) }),
+      bundled: (bundle) => host.types.bundled(bundle),
+      found: host.found,
     },
     clock: {
       now: () => performance.now(),

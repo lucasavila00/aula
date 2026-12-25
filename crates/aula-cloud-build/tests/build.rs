@@ -236,8 +236,11 @@ async fn a_download_does_not_use_an_old_connection() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_program_that_is_open_for_writing_starts_when_it_is_closed() {
     let server = Server::start().await;
-    let program = server.install.programs.join(format!("aula-{}", version()));
+    let folder = server.install.programs.join(format!("aula-{}", version()));
+    let program = folder.join("aula");
+    fs::create_dir(&folder).unwrap();
     fs::copy(support::aula(), &program).unwrap();
+    symlink(support::aula().with_file_name("typescript"), folder.join("typescript")).unwrap();
     // As a process that another thread starts while the server writes the program: it has the file open until its `exec`.
     let mut open = Some(fs::OpenOptions::new().append(true).open(&program).unwrap());
     let commit = server.commit(|_| ());

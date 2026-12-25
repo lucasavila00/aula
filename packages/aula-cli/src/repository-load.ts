@@ -1,6 +1,6 @@
 // Load the videos of a repository the way the page does: from the canonical `RepositoryBundle` of the
 // synthetic entry that its `aula.json` declares, split at each `import()` (ADR 16). The host is the
-// compiler frontend: it bundles the repository, starts the check of its types (type-check.ts), writes the files to a scratch folder and
+// compiler frontend: it bundles the repository, starts the check of its types (`typeCheck`), writes the files to a scratch folder and
 // imports them (`repositoryModules`). Every command loads the repository through `withRepository`, which keeps the one bundle and
 // its scratch files for the run in `runStorage`.
 //
@@ -35,6 +35,7 @@ import {
 import {
   type DeclaredRepository,
   declaredRepository,
+  fileAt,
   loadWritten,
   type SiteCapability,
   writtenBundle,
@@ -243,13 +244,16 @@ export async function loadCopy(
   return { videos: loaded.right.videos, host };
 }
 
-/** Gives the end of the bundle to the check of the types of the run. */
-function finishTypeCheck(
+/** Gives the bundle to the check of the types of the run. */
+function checkTypes(
   capabilities: Capabilities<LogCapability | TypeCheckCapability>,
-  { broken, found }: RepositoryBundle,
+  { bundle: { broken, found, files }, files: { folder } }: PreparedRepository,
 ): void {
   capabilities.log.progress?.("checking the types");
-  capabilities.typeCheck.finish({ broken, imports: Object.fromEntries(found) });
+  const parts = files.flatMap(({ path: file, module }): [string, string][] =>
+    module == null ? [] : [[pathToFileURL(fileAt(folder, file)).href, module]],
+  );
+  capabilities.typeCheck.bundled({ broken, found, parts });
 }
 
 /** The bundle of the repository of `folder`: one time in the run for its declared modules, with its
@@ -334,15 +338,15 @@ export async function withRepository<T>(
   const checksTypes = CHECKS_TYPES[options.command] && !cache.typed;
   if (checksTypes) {
     cache.typed = true;
-    const { folder: from, entry: entryName, text } = declaredEntry(modules);
-    capabilities.typeCheck.start({ root: treeRoot, folder: from, entryName, entry: text });
+    const { folder: from, entry, text } = declaredEntry(modules);
+    capabilities.typeCheck.start({ root: treeRoot, folder: from, entry, text });
   }
   const preparedRepository = await getPreparedRepository(capabilities, folder, treeRoot, modules);
   if (preparedRepository.result._tag === "Left") {
     return { _tag: "Left", left: shown(preparedRepository.result.left) };
   }
   const prepared = preparedRepository.result.right;
-  if (checksTypes) finishTypeCheck(capabilities, prepared.bundle);
+  if (checksTypes) checkTypes(capabilities, prepared);
   const { bundle } = prepared;
   capabilities.log.progress?.("loading the videos");
   const loaded = await loadBuiltVideos(capabilities, bundle, host, prepared.load, options.rules);

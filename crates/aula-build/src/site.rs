@@ -5,7 +5,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use aula_site::{aula_json, bundle, catalog, out, repository};
+use aula_site::{aula_json, catalog, out, repository};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -78,17 +78,6 @@ fn not_live(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
     let input = arguments::<Input>(scope, &args, 2, "site.notLive");
     let Some((voices, language)) = input else { return };
     answer(scope, given, &catalog::not_live(&voices, language));
-}
-
-/// `outsideImports(folder, module, specifiers)`: for each import of the module, the error of a path that leaves
-/// the folder of `aula.json`, or null.
-pub fn outside_imports(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
-    type Input = (String, String, Vec<String>);
-    let input = arguments::<Input>(scope, &args, 3, "site.outsideImports");
-    let Some((folder, module, specifiers)) = input else { return };
-    let problems: Vec<_> =
-        specifiers.iter().map(|one| bundle::outside_import(&folder, &module, one)).collect();
-    answer(scope, given, &problems);
 }
 
 /// `linkBundle(code, player)`: the linked code.
