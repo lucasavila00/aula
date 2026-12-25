@@ -5,13 +5,12 @@
 //! middle of a build, thus loses nothing: the locks of its builds expire, and the queue of the next server finds them.
 
 use std::collections::HashMap;
-use std::fmt::Display;
 use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
-use aula_cloud_build::State;
-use aula_contract::BuildWarning;
+use aula_cloud_build::{State, text};
+use aula_contract::Finding;
 use aula_git_server::CommitId;
 use serde_json::json;
 use sqlx::SqliteConnection;
@@ -190,7 +189,7 @@ async fn work(
     server: &Arc<Server>,
     order: &Order,
     steps: &mut Steps,
-    warnings: &mut Vec<BuildWarning>,
+    warnings: &mut Vec<Finding>,
 ) -> End {
     match timeout(RUNNING, make(server, order, steps, warnings)).await {
         Ok(Ok(passed)) => passed,
@@ -198,7 +197,7 @@ async fn work(
             steps.printed = failure.printed;
             match failure.state {
                 State::Failed => End::Failed { errors: failure.errors },
-                State::Stopped => stopped(failure.errors),
+                State::Stopped => End::Stopped { errors: failure.errors },
             }
         }
         Err(_) => stopped("the build stopped: it ran for more than 60 minutes. Retry the build."),
@@ -210,7 +209,7 @@ async fn end(
     server: &Server,
     lock: &Lock,
     end: End,
-    warnings: Vec<BuildWarning>,
+    warnings: Vec<Finding>,
     steps: Steps,
 ) -> Result<(), Failure> {
     // No other queue can take the lock between the read and the write.
@@ -312,7 +311,8 @@ async fn end_row(
         End::Passed { site, .. } => Some(site),
         End::Failed { .. } | End::Refused { .. } | End::Stopped { .. } => None,
     };
-    let error = result.end.errors().map(|errors| errors.lines().next().unwrap_or_default());
+    let error = result.end.errors().first().map(ToString::to_string);
+    let error = error.as_deref().and_then(|error| error.lines().next());
     let warnings = i64::try_from(result.warnings.len())?;
     sqlx::query!(
         "UPDATE builds SET state = ?1, site = ?2, error = ?3, warnings = ?4,
@@ -338,14 +338,17 @@ pub fn keep_end(
     files: &Files,
     id: &BuildId,
     end: End,
-    warnings: Vec<BuildWarning>,
+    warnings: Vec<Finding>,
     mut steps: Steps,
 ) -> io::Result<BuildResult> {
     steps.close();
     let Steps { mut log, printed, times, .. } = steps;
     let result = files.keep_result(id, BuildResult { end, warnings, steps: times })?;
-    if let Some(errors) = result.end.errors() {
-        log.errors(if printed { errors.lines().next().unwrap_or_default() } else { errors });
+    if !printed {
+        if matches!(result.end, End::Failed { .. }) {
+            log.failed();
+        }
+        log.errors(&text(result.end.errors()));
     }
     Ok(result)
 }
@@ -357,7 +360,7 @@ pub fn tell_end(server: &Server, id: &BuildId, result: &BuildResult) {
         "message": "aula-cloud build ended",
         "build": id.key(),
         "result": state_of(&result.end),
-        "error": result.end.errors(),
+        "errors": result.end.errors(),
         "steps": result.steps,
     });
     println!("{log}");
@@ -373,8 +376,8 @@ fn state_of(end: &End) -> &'static str {
     }
 }
 
-fn stopped(errors: impl Display) -> End {
-    End::Stopped { errors: errors.to_string() }
+fn stopped(why: impl Into<String>) -> End {
+    End::Stopped { errors: vec![Finding::text(why)] }
 }
 
 #[cfg(test)]

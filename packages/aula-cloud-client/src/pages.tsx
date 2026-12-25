@@ -123,6 +123,7 @@ import { PageHeader } from "aula-ui/page-header";
 import { PageControls } from "./page-controls.tsx";
 import { PlaylistPage } from "aula-ui/playlist-page";
 import { FactsLine } from "./facts-line.tsx";
+import { Errors, errorsText } from "./errors.tsx";
 import { BranchRef, BuildState, CommitRef } from "./git-parts.tsx";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
@@ -134,7 +135,6 @@ import { ReloadWhileBuilding } from "./reload-while-building.tsx";
 import { RenameDialog } from "./rename-dialog.tsx";
 import { ListedRows, listedVideo } from "./listed.tsx";
 import { PageHead } from "./page-head.tsx";
-import { Part } from "./part.tsx";
 import { Share } from "./share.tsx";
 import { VISIBILITY } from "./visibility.ts";
 import { SURFACE } from "aula-ui/surface";
@@ -333,8 +333,8 @@ function Shell({
   );
 }
 
-/** A tab of a project: the name of the project with its counts, its tabs (Videos, Drafts, History and
- * Settings, then Code and Builds with code mode on), then the content of the tab. */
+/** A tab of a project: the name of the project with its counts, its tabs (Videos, Drafts, History,
+ * then Code and Builds with code mode on, then Settings), then the content of the tab. */
 function ProjectShell({
   capabilities,
   bar,
@@ -361,15 +361,15 @@ function ProjectShell({
     },
     { id: "history", link: { to: "/projects/{address}/history", params }, label: "History" },
   ];
-  // Nobody changes an archived project.
-  if (!bar.archived)
-    tabs.push({ id: "settings", link: { to: "/projects/{address}/settings", params }, label: "Settings" });
   const codeTabs: TabItem<ProjectTab>[] = [
     { id: "code", link: { to: "/projects/{address}/tree", params }, label: "Code" },
     { id: "builds", link: { to: "/projects/{address}/builds", params }, label: "Builds" },
   ];
   // The tab of this page stays when a person turns code mode off on it.
   tabs.push(...codeTabs.filter(({ id }) => bar.codeMode || id === tab));
+  // Nobody changes an archived project.
+  if (!bar.archived)
+    tabs.push({ id: "settings", link: { to: "/projects/{address}/settings", params }, label: "Settings" });
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader
@@ -393,11 +393,6 @@ function ProjectShell({
       {children}
     </Shell>
   );
-}
-
-/** The errors of a build: the output of the step that failed. A long one scrolls in its box. */
-function CheckText({ children }: { children: string }) {
-  return <pre className={`max-h-96 overflow-auto rounded-lg p-4 text-xs ${SURFACE}`}>{children}</pre>;
 }
 
 /** The warnings of a build: the page of the list that the server gives. */
@@ -427,7 +422,7 @@ function Warnings({
             >
               {video ?? "the address"}
               {chapterNumber != null && `, chapter ${String(chapterNumber)}`}: {message}
-              {` (${rule})`}
+              {rule != null && ` (${rule})`}
               {fix != null && `\n  fix: ${fix}`}
             </li>
           ))}
@@ -1233,10 +1228,14 @@ export function Branch({
       <div className={REVIEW}>
         {refused != null && <Banner variant="error" description={refused} />}
         {check != null && isActive(check) && <ReloadWhileBuilding />}
-        {bar.codeMode && check?.errors != null && (
-          <Part title="Errors">
-            <pre className="m-0 overflow-x-auto text-xs whitespace-pre-wrap">{check.errors}</pre>
-          </Part>
+        {bar.codeMode && check != null && check.errors.length > 0 && (
+          <Errors
+            capabilities={capabilities}
+            address={address}
+            commit={check.commit}
+            step={check.step}
+            errors={check.errors}
+          />
         )}
         <div ref={views} tabIndex={-1} className="flex flex-col gap-4">
           <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={tabs} onTab={setView} />
@@ -1609,7 +1608,7 @@ export function Commit({
                 },
               ]
             : []),
-          ...(branch == null || name == null || branch === "main"
+          ...(branch === "main"
             ? []
             : [
                 {
@@ -1630,7 +1629,7 @@ export function Commit({
                   ),
                 },
               ]),
-          ...(bar.codeMode && branch != null
+          ...(bar.codeMode
             ? [
                 {
                   id: "branch",
@@ -1646,7 +1645,15 @@ export function Commit({
           },
         ]}
       />
-      {bar.codeMode && commit.check?.errors != null && <CheckText>{commit.check.errors}</CheckText>}
+      {bar.codeMode && commit.check != null && commit.check.errors.length > 0 && (
+        <Errors
+          capabilities={capabilities}
+          address={address}
+          commit={commit.hash}
+          step={commit.check.step}
+          errors={commit.check.errors}
+        />
+      )}
       <VideoChanges
         capabilities={capabilities}
         address={address}
@@ -2144,7 +2151,18 @@ export function Build({
           </StateBanner>
         </>
       )}
-      {!active && build.errors != null && <CheckText>{build.errors}</CheckText>}
+      {build.errors.length > 0 &&
+        (bar.codeMode ? (
+          <Errors
+            capabilities={capabilities}
+            address={build.address}
+            commit={build.commit}
+            step={build.step}
+            errors={build.errors}
+          />
+        ) : (
+          <pre className={`max-h-96 overflow-auto rounded-lg p-4 text-xs ${SURFACE}`}>{errorsText(build.errors)}</pre>
+        ))}
       {bar.codeMode && <BuildSteps key={build.id} capabilities={capabilities} build={build} active={active} />}
       {!active && (
         <>

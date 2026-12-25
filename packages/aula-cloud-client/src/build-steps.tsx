@@ -73,7 +73,8 @@ function Lines({ lines, running }: { readonly lines: readonly NumberedLine[]; re
         ))}
       </ol>
       {running && (
-        <div className="py-1 pl-[52px] upto640:pl-[40px]">
+        // The banner of the build is the only status for a screen reader.
+        <div aria-hidden="true" className="py-1 pl-[52px] upto640:pl-[40px]">
           <Loader size={12} className="text-kumo-subtle" />
         </div>
       )}

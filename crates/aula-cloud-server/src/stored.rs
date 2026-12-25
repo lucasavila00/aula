@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::io::{self, Read as _};
 
 use aula_contract::{
-    BuildSeries, BuildSite, BuildVideo, BuildWarning, Snapshot, SnapshotVideo, Starts, VideoMix,
+    BuildSeries, BuildSite, BuildVideo, Finding, Snapshot, SnapshotVideo, Starts, VideoMix,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -20,7 +20,7 @@ pub struct BuildResult {
     #[serde(flatten)]
     pub end: End,
     /// `warnings` of the metadata file. It is empty when the build has none.
-    pub warnings: Vec<BuildWarning>,
+    pub warnings: Vec<Finding>,
     /// The steps that ran, in order. A publish has none.
     pub steps: Vec<StepTime>,
 }
@@ -47,11 +47,11 @@ pub enum End {
         said: Said,
     },
     /// The video or the repository is wrong: a new commit fixes it.
-    Failed { errors: String },
+    Failed { errors: Vec<Finding> },
     /// The person has no build left in this hour. The text says when they can push again.
-    Refused { errors: String },
+    Refused { errors: Vec<Finding> },
     /// The install stopped the build: it lost it, for example in a crash, or it ended it at a deadline.
-    Stopped { errors: String },
+    Stopped { errors: Vec<Finding> },
 }
 
 impl End {
@@ -63,13 +63,12 @@ impl End {
         }
     }
 
-    /// Why the build has no site.
-    pub fn errors(&self) -> Option<&str> {
+    /// Why the build has no site: the errors of its check, or one error with the text of the step that ended it. The row
+    /// of the build has the step.
+    pub fn errors(&self) -> &[Finding] {
         match self {
-            Self::Passed { .. } => None,
-            Self::Failed { errors } | Self::Refused { errors } | Self::Stopped { errors } => {
-                Some(errors)
-            }
+            Self::Passed { .. } => &[],
+            Self::Failed { errors } | Self::Refused { errors } | Self::Stopped { errors } => errors,
         }
     }
 }

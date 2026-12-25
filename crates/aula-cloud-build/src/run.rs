@@ -63,7 +63,7 @@ pub async fn build(
     let name = Step::AulaBuild.name();
     let origin = &install.app;
     let run = Run { name, program, folder: repository, temp: &temp, cache: &cache, origin };
-    run.aula(install, work, args, say).await?;
+    run.aula(install, &[work], args, say).await?;
     let from = repository.to_owned();
     let metadata = work.blocking(move || {
         let text = text(&from, METADATA).map_err(Read::none)?;
@@ -74,28 +74,27 @@ pub async fn build(
     metadata.await
 }
 
-/// Runs `aula narrate` for `missing`: the folder of the audio.
+/// Runs `aula narrate` for `missing`: it writes the audio in `folder`.
 pub async fn narrate(
     install: &Install,
     program: &Path,
     work: &Work,
     missing: &[MissingSpeech],
     speech: &Url,
+    folder: &Work,
     say: Say<'_>,
-) -> Result<PathBuf, Failure> {
+) -> Result<(), Failure> {
     let cache = cache(work);
-    // A new folder: the code of the videos wrote no file in it.
-    let folder = work.path().join("narration");
-    let list = folder.join("missing.json");
-    let (kept, new, to) = (cache.clone(), folder.clone(), list.clone());
+    // The program names its files by paths with no link.
+    let out = folder.path().to_owned();
+    let list = out.join("missing.json");
+    let (kept, to) = (cache.clone(), list.clone());
     let text = serde_json::to_vec(missing).map_err(io::Error::from)?;
-    let ready = work.blocking(move || {
+    let ready = folder.blocking(move || {
         check_cache(&kept)?;
-        fs::create_dir(new)?;
         Ok(fs::write(to, text)?)
     });
     ready.await?;
-    let out = folder.join("speech");
     let args = [
         "narrate".as_ref(),
         list.as_os_str(),
@@ -104,16 +103,16 @@ pub async fn narrate(
         speech.as_str().as_ref(),
     ];
     let name = "aula narrate";
-    let run = Run { name, program, folder: &folder, temp: &folder, cache: &cache, origin: speech };
-    run.aula(install, work, args, say).await?;
+    let run = Run { name, program, folder: &out, temp: &out, cache: &cache, origin: speech };
+    run.aula(install, &[work, folder], args, say).await?;
     let names: Vec<_> = missing.iter().map(|one| one.hash.clone()).collect();
-    let made = work.blocking(move || {
+    let made = folder.blocking(move || {
         for hash in names {
             if !fs::metadata(out.join(&hash)).is_ok_and(|file| file.len() > 0) {
                 return Err(Failure::failed(format!("missing speech {hash}")));
             }
         }
-        Ok(out)
+        Ok(())
     });
     made.await
 }
@@ -147,12 +146,12 @@ pub async fn mix(
     let folder = &work.path().join(REPOSITORY);
     let name = Step::AulaMix.name();
     let run = Run { name, program, folder, temp: &temp, cache: &cache, origin: &install.app };
-    run.aula(install, work, args, say).await?;
+    run.aula(install, &[work], args, say).await?;
     let voices = site.metadata.videos.iter();
     let voices = voices.map(|video| (video.id.clone(), video.prebuilt_voices.clone())).collect();
     let mixed = work.blocking(move || {
         only_files(&temp)?;
-        mixed(out, voices).map_err(|error| Failure::of(Step::AulaMix.name(), error))
+        mixed(out, voices).map_err(Failure::failed)
     });
     mixed.await
 }
@@ -264,16 +263,16 @@ struct Run<'a> {
 }
 
 impl Run<'_> {
-    /// Runs `aula <args>`, which works in `work`, in the limits of `install`. `say` gets each line that it prints. The failure has the end of
+    /// Runs `aula <args>`, which works in `works`, in the limits of `install`. `say` gets each line that it prints. The failure has the end of
     /// its stderr, or the limit.
     async fn aula<'b>(
         &self,
         install: &Install,
-        work: &Work,
+        works: &[&Work],
         args: impl IntoIterator<Item = &'b OsStr>,
         say: Say<'_>,
     ) -> Result<(), Failure> {
-        let failed = |error: &dyn Display| Failure::of(self.name, error);
+        let failed = |error: &dyn Display| Failure::failed(error.to_string());
         let limits = install.limits;
         let server = json!({
             "origins": [self.origin.origin().ascii_serialization()],
@@ -291,7 +290,7 @@ impl Run<'_> {
             .env("TMPDIR", self.temp)
             .env("AULA_CACHE", self.cache)
             .env("AULA_SERVER", server.to_string());
-        let group = Group::start(&mut command, work).map_err(|error| failed(&error))?;
+        let group = Group::start(&mut command, works).map_err(|error| failed(&error))?;
         let id = group.id();
         let ended = tokio::select! {
             ended = group.end(say) => Ok(ended.map_err(|error| failed(&error))?),

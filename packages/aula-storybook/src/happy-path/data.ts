@@ -264,7 +264,7 @@ const page = (up: TopBarData["up"]): { readonly bar: TopBarData; readonly head: 
 });
 export const homePage = page(null);
 /** A page of the project: the tab of the project that has it. */
-const inProject = (href: string) => ({ ...page({ project: PROJECT_NAME, href }), address: ADDRESS });
+const inProject = (href: string) => ({ ...page({ project: PROJECT_NAME, href, level: null }), address: ADDRESS });
 /** The open drafts of the project: the one of these stories. A new project has none. */
 const OPEN_DRAFTS = 1;
 /** A tab of the project, and its head. */
@@ -272,7 +272,7 @@ const tabOf = (
   counts: ProjectHead["counts"],
   openDrafts: number,
 ): { readonly bar: TopBarData; readonly head: PageHead; readonly project: ProjectHead } => ({
-  ...page({ project: null, href: "/" }),
+  ...page({ project: null, href: "/", level: null }),
   project: {
     address: ADDRESS,
     name: PROJECT_NAME,
@@ -539,7 +539,7 @@ const build: BuildRow = {
   version: null,
 };
 
-const PASSED: Check = { commit: HEAD, n: 1, state: "passed", warningCount: 0, errors: null };
+const PASSED: Check = { commit: HEAD, n: 1, state: "passed", warningCount: 0, step: null, errors: [] };
 
 const squashed = COMMITS.map(({ commit, subject }) => ({ commit, subject }));
 

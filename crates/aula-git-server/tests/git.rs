@@ -1225,10 +1225,14 @@ fn the_pages_read_a_repository() {
     let fourth = ana.commit("a.txt", "fourth");
     ana.git(&["push", "-q", "origin", "ana/fourth"]);
     assert_eq!(state("ana/fourth"), DraftState::Open);
-    // The name of the ref has whole seconds: a second close in the same second is refused.
-    while let Err(error) = site.close("ana/fourth", &fourth) {
-        assert_eq!(error, "the draft could not be closed: close it again");
-    }
+    // Also in the second of the first close: each close has its own ref.
+    assert_eq!(site.close("ana/fourth", &fourth), Ok(true));
+    let mut heads: Vec<_> =
+        site.archives("ana/fourth", "closed").iter().filter_map(|name| site.at(name)).collect();
+    heads.sort();
+    let mut both = [closed, fourth.clone()];
+    both.sort();
+    assert_eq!(heads, both);
 
     // The maintenance of git packs the refs and the objects: the reads give the same.
     for packed in [false, true] {

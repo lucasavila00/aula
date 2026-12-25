@@ -6,8 +6,8 @@
 use std::pin::pin;
 use std::sync::Arc;
 
-use aula_cloud_contract::{Page, Warning};
-use aula_contract::BuildWarning;
+use aula_cloud_contract::Page;
+use aula_contract::Finding;
 use aula_git_server::{CommitId, Version};
 use sqlx::SqliteConnection;
 
@@ -135,25 +135,28 @@ pub fn parts(name: &str) -> Option<(&str, &str, i64)> {
 
 /// The page at `cursor` of the warnings that have this video and this rule: `None` keeps each one.
 pub fn warnings(
-    warnings: &[BuildWarning],
+    warnings: &[Finding],
     video: Option<&str>,
     rule: Option<&str>,
     cursor: Option<&str>,
     size: usize,
-) -> Result<Page<Warning>, String> {
+) -> Result<Page<Finding>, String> {
     let kept = warnings.iter().filter(|one| {
         (video.is_none() || one.video.as_deref() == video)
-            && rule.is_none_or(|rule| one.rule == rule)
+            && (rule.is_none() || one.rule.as_deref() == rule)
     });
     page(cursor, size, kept.clone().count(), |range| {
-        let shown = kept.skip(range.start).take(range.len());
-        shown.cloned().map(warning).collect()
+        kept.skip(range.start).take(range.len()).cloned().collect()
     })
 }
 
-fn warning(BuildWarning { video, chapter_number, message, fix, rule }: BuildWarning) -> Warning {
-    // A warning with no fix can have an empty text.
-    Warning { video, chapter_number, message, fix: fix.filter(|fix| !fix.is_empty()), rule }
+/// Why the ended build `build` with the result `result` has no site ([`End::errors`]). A build with no result has the
+/// text of its row.
+pub fn errors(build: &Build, result: Option<&BuildResult>) -> Vec<Finding> {
+    result.map_or_else(
+        || build.error.iter().map(Finding::text).collect(),
+        |result| result.end.errors().to_vec(),
+    )
 }
 
 /// Starts the next build of the commit `commit` of a project, when its newest build is ended, or the first one of
@@ -291,7 +294,8 @@ async fn start(
     let mut change = server.database.begin_with("BEGIN IMMEDIATE").await?;
     let refused = over_limit(server, &mut change, by.person, commit).await?;
     let state = if refused.is_some() { "refused" } else { "queued" };
-    let error = refused.as_ref().and_then(|errors| errors.lines().next());
+    let error = refused.as_ref().map(ToString::to_string);
+    let error = error.as_deref().and_then(|error| error.lines().next());
     let inserted = sqlx::query!(
         r#"INSERT INTO builds (id, project, branch, "commit", n, state, error, pushed_by, platform, created_at, queued_at, ended_at)
            SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, now.at,
@@ -336,7 +340,8 @@ async fn start(
     record(&mut change, by, &action).await?;
     let mut steps = Steps::new(Log::open(&server.files, &id));
     steps.next(QUEUE);
-    let refused = refused.map(|errors| {
+    let refused = refused.map(|error| {
+        let errors = vec![error];
         queue::keep_end(&server.files, &id, End::Refused { errors }, Vec::new(), steps)
     });
     let refused = refused.transpose()?;
@@ -355,7 +360,7 @@ async fn over_limit(
     change: &mut SqliteConnection,
     person: &PersonId,
     commit: &str,
-) -> Result<Option<String>, Failure> {
+) -> Result<Option<Finding>, Failure> {
     let most = server.settings.limits.builds_per_person_per_hour.get();
     let hour = sqlx::query!(
         r#"SELECT COUNT(*) AS "started: i64", strftime('%H:%M', MIN(queued_at), '+1 hour') AS "after: String"
@@ -369,14 +374,14 @@ async fn over_limit(
         return Ok(None);
     }
     let builds = if most == 1 { "build" } else { "builds" };
-    Ok(Some(format!(
+    Ok(Some(Finding::text(format!(
         "Build limit reached: {most} {builds} in one hour (buildsPerPersonPerHour) for {}.\n\
          The commit {} was not built. After {}, push a new commit to build it:\n\
          git commit --allow-empty -m \"Build again\" && git push",
         server.email_of(person).await?,
         &commit[..7],
         hour.after.unwrap_or_default(),
-    )))
+    ))))
 }
 
 /// Stops each build that passed and whose files are gone (a lost volume `builds`). Call it before the server takes a

@@ -1,6 +1,10 @@
 {
   "ms": 84,
-  "errors": "npm ci failed:\npackage-lock.json does not have @beff/aula 0.53.1 of package.json: run `npm install` and commit package-lock.json",
+  "errors": [
+    {
+      "message": "package-lock.json does not have @beff/aula 0.53.1 of package.json: run `npm install` and commit package-lock.json"
+    }
+  ],
   "warnings": [],
   "lines": [
     {

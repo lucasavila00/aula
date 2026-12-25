@@ -283,6 +283,7 @@ mod tests {
             code: None,
             message: message.into(),
             location: None,
+            chapter: None,
             source: None,
             stack: vec![],
             hint: None,

@@ -15,19 +15,20 @@ use crate::{Say, Work};
 /// A program that runs, as the leader of its group. A drop kills the group.
 pub struct Group {
     child: Option<Child>,
-    work: Work,
+    /// The folders where it works.
+    works: Vec<Work>,
 }
 
 impl Group {
-    /// Starts `command`, which works in `work`.
-    pub fn start(command: &mut Command, work: &Work) -> io::Result<Self> {
+    /// Starts `command`, which works in `works`.
+    pub fn start(command: &mut Command, works: &[&Work]) -> io::Result<Self> {
         let child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .process_group(0)
             .spawn()?;
-        Ok(Self { child: Some(child), work: work.clone() })
+        Ok(Self { child: Some(child), works: works.iter().copied().cloned().collect() })
     }
 
     /// The id of the leader.
@@ -77,12 +78,12 @@ impl Drop for Group {
         let Some(mut child) = self.child.take().filter(|child| child.id().is_some()) else {
             return;
         };
-        // The end of a killed program comes some moments later. Until then, it can write in the work folder.
-        let work = self.work.clone();
+        // The end of a killed program comes some moments later. Until then, it can write in its folders.
+        let works = std::mem::take(&mut self.works);
         if let Ok(runtime) = Handle::try_current() {
             runtime.spawn(async move {
                 let _ended = child.wait().await;
-                drop(work);
+                drop(works);
             });
         }
     }

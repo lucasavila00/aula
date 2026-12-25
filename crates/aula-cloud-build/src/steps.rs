@@ -5,7 +5,7 @@ use std::future::Future;
 use std::io;
 use std::time::{Duration, Instant};
 
-use aula_contract::BuildWarning;
+use aula_contract::Finding;
 use serde::{Deserialize, Serialize};
 
 /// A step of a build.
@@ -76,7 +76,7 @@ pub struct Report<T> {
     /// The steps that ran, in order. When the result is a failure, the last one failed.
     pub steps: Vec<StepTime>,
     /// The warnings of the check. A build that failed after its check has them too.
-    pub warnings: Vec<BuildWarning>,
+    pub warnings: Vec<Finding>,
     /// What it made, or why it made nothing.
     pub result: Result<T, Failure>,
 }
@@ -86,8 +86,8 @@ pub struct Report<T> {
 pub struct Failure {
     /// Who can fix it.
     pub state: State,
-    /// What people read.
-    pub errors: String,
+    /// The errors of the check, or one error with the text of the step that failed.
+    pub errors: Vec<Finding>,
     /// Whether the aula program printed the errors, so that the lines of the step have them.
     pub printed: bool,
 }
@@ -103,19 +103,43 @@ pub enum State {
 }
 
 impl Failure {
-    pub(crate) fn failed(errors: impl Into<String>) -> Self {
-        Self { state: State::Failed, errors: errors.into(), printed: false }
+    /// A failure of the repository.
+    pub fn failed(errors: impl Into<String>) -> Self {
+        Self::check(vec![Finding::text(errors)])
     }
 
-    pub(crate) fn stopped(error: impl fmt::Display) -> Self {
-        let errors = format!("the build stopped:\n{error}");
+    /// A failure with the errors of the check.
+    pub fn check(errors: Vec<Finding>) -> Self {
+        Self { state: State::Failed, errors, printed: false }
+    }
+
+    /// A failure of the server or of its network.
+    pub fn stopped(error: impl fmt::Display) -> Self {
+        let errors = vec![Finding::text(format!("the build stopped: {error}"))];
         Self { state: State::Stopped, errors, printed: false }
     }
 
-    /// A failure of the repository in `step`.
-    pub(crate) fn of(step: &str, errors: impl fmt::Display) -> Self {
-        Self::failed(format!("{step} failed:\n{errors}"))
+    /// The same failure, whose text starts with `what`.
+    #[must_use]
+    pub fn within(mut self, what: impl fmt::Display) -> Self {
+        for error in &mut self.errors {
+            error.message = format!("{what}: {}", error.message);
+        }
+        self
     }
+}
+
+/// The text of each error, on lines of its own.
+impl fmt::Display for Failure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&text(&self.errors))
+    }
+}
+
+/// The text of `errors`, each on lines of its own.
+#[must_use]
+pub fn text(errors: &[Finding]) -> String {
+    errors.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n")
 }
 
 /// An error of the system is not one of the repository.
@@ -142,7 +166,7 @@ pub(crate) struct Steps<F> {
     times: Vec<StepTime>,
     phases: Option<Vec<StepTime>>,
     /// The warnings of the check.
-    pub warnings: Vec<BuildWarning>,
+    pub warnings: Vec<Finding>,
 }
 
 impl<F: FnMut(Event<'_>)> Steps<F> {

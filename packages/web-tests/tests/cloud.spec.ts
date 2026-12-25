@@ -733,7 +733,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "the last 20,000 characters",
       "building: <step>",
       `each as "<name> (<address>)"`,
-      "with its latest version (its number and title)",
+      "with its latest version (its number, its title and who published it)",
       "A published or closed draft is not listed",
       "A published draft takes no more commits: start a new draft from main",
       '"draft page: <link>"',
@@ -1122,7 +1122,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(firstWeekSteps).toMatch(times);
     const broken = await listed("finance", "broken");
     expect(broken).toContain("the build failed");
-    expect(broken).toContain("aula build failed");
+    expect(broken).toMatch(/\) at aula build\n/);
     expect(broken).toContain("a broken chapter");
     expect(broken).not.toContain(`${APP}/r/`);
     expect(broken).toContain(`\n    draft page: ${APP}/projects/finance/drafts/broken`);
@@ -1136,7 +1136,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     passed with 2 warnings: call warnings with this build id, correct those that are right, and push again
     draft page: `);
     const warnedBuild = `finance@${commits["warned"] ?? ""}/1`;
-    const slow = { chapterNumber: 1, message: "part 1 is slow", fix: "say it in fewer words", rule: "test-pace" };
+    const slow = {
+      chapterNumber: 1,
+      message: "part 1 is slow",
+      fix: "say it in fewer words",
+      rule: "test-pace",
+      file: expect.stringMatching(/\.ts$/),
+      line: expect.any(Number),
+    };
     expect(JSON.parse((await tool(bearer, "warnings", { build: warnedBuild })).text)).toEqual({
       build: warnedBuild,
       summary: [
@@ -1168,9 +1175,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     const noCloud = await listed("finance", "no-cloud");
     expect(noCloud).toContain('aula.json has no cloud: set "cloud": "');
-    expect(noCloud).not.toContain("aula build failed");
+    expect(noCloud).toMatch(/\) at git checkout\n/);
     const mute = await listed("finance", "mute");
-    expect(mute).toContain("aula narrate failed");
+    expect(mute).toMatch(/\) at narration\n/);
     expect(mute).toContain("the speech server gave 500: ");
     expect(mute).toMatch(/the test fails the text "[^"]*it owes xyzzy deposits\."/);
     expect(mute).not.toContain(`${APP}/r/`);
@@ -1181,7 +1188,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // The host refuses another language before the check.
     const portuguese = await listed("finance", "portuguese");
     expect(portuguese).toContain("the repository is in pt-BR: this install builds repositories in en");
-    expect(portuguese).not.toContain("aula build failed");
+    expect(portuguese).toMatch(/\) at git checkout\n/);
     const noVersion = await listed("finance", "no-version");
     const releases = `${cloud.releases.url}/lucasavila00/aula/releases/download/`;
     expect(noVersion).toContain(`aula 99.0.0 has no program: ${releases}`);
@@ -1194,7 +1201,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(await local.hasFile("npm/99.0.0.json")).toBe(false);
     const badVersion = await listed("finance", "bad-version");
     expect(badVersion).toContain("the version of the installed @beff/aula-cli is not x.y.z");
-    expect(badVersion).not.toContain("aula build failed");
+    expect(badVersion).toMatch(/\) at npm ci\n/);
     expect([...cloud.npm.requests, ...cloud.releases.requests].filter((one) => one.includes(".."))).toEqual([]);
     // Each file of the player is the file of npm's package, also in the site of the repository that changed
     // them.
@@ -1627,17 +1634,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         `this app cannot get this CDN file: ${cloud.host.url}/${CDN_FOLDER}${wrong} does not have its SHA-256\n`,
       ]);
       expect(await local.hasFile(`cdn/${wrong}`)).toBe(false);
-      // A changed token, an expired token and a token of another site get 403.
+      // The token has no end of its own. A changed token and a token of another site get 403.
       const [payload = "", signature = ""] = token.split(".");
       const changed = `${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
-      const now = Math.floor(Date.now() / 1000);
       const claims: unknown = JSON.parse(Buffer.from(payload, "base64url").toString());
-      const good = { kind: "media-card", site, sign_in: Reflect.get(Object(claims), "sign_in"), exp: now + 3600 };
-      const expired = signedToken({ ...good, exp: now - 60 });
+      const good = { kind: "media-card", site, sign_in: Reflect.get(Object(claims), "sign_in") };
+      expect(claims).toEqual(good);
       const otherSite = signedToken({ ...good, site: "nosuchlinkxx" });
       const grantKind = signedToken({ ...good, kind: "media-session" });
       const otherSignIn = signedToken({ ...good, sign_in: 1_000_000 });
-      for (const bad of [changed, expired, otherSite, grantKind, otherSignIn]) {
+      for (const bad of [changed, otherSite, grantKind, otherSignIn]) {
         const answer = await fetch(`${MEDIA}/card/${bad}/s/${site}/two-columns/${manifestName}`, {
           headers: { Origin: "null" },
         });
@@ -2138,7 +2144,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.locator("pre").first()).toContainText("a broken chapter");
     // The Drafts page is one table: each draft has its name and its state, and no id and no button.
     await page.goto(`${APP}/projects/finance/drafts`);
-    await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Updated"]);
+    await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Author", "Updated"]);
     await expect(page.getByRole("table")).not.toContainText("maria/two-columns");
     await expect(page.getByRole("heading", { name: /Drafts of/ })).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Draft states" })).toHaveCount(0);
@@ -2241,7 +2247,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await up.click();
     await page.waitForURL(`${APP}/projects/finance`);
     await expect(tabs.getByRole("tab", { name: "Code", exact: true })).toBeVisible();
-    await expect(tabs.getByRole("tab", { name: "Builds", exact: true })).toBeVisible();
+    await expect(tabs.getByRole("tab")).toHaveText(["Videos", /^Drafts/, "History", "Code", "Builds", "Settings"]);
     await bar.getByRole("link", { name: "Home", exact: true }).click();
     await page.waitForURL(`${APP}/`);
     const homeTabs = page.getByRole("tablist", { name: "Home tabs" });
@@ -2256,7 +2262,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The Drafts page lists every draft, in code mode with its branch. The published draft is there, and the
       // archive keeps its head.
       await page.goto(`${APP}/projects/finance/drafts`);
-      await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Branch", "Updated"]);
+      await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Branch", "Author", "Updated"]);
       await expect(
         page.getByRole("row").filter({ hasText: "maria/two-columns" }).getByText("Published", { exact: true }),
       ).toBeVisible();
@@ -2352,6 +2358,26 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     },
   );
 
+  await step("in code mode, a build, its commit and its draft lead to each other, each with one way up", async () => {
+    const up = page.getByRole("navigation", { name: "Up" });
+    const content = page.getByRole("main");
+    const draft = "/projects/finance/drafts/maria/two-columns";
+    await page.goto(`${APP}/projects/finance/builds`);
+    await expect(up).toHaveText("Projects");
+    await content.locator(`a[href="/projects/finance/builds/${base}/1"]`).first().click();
+    await page.waitForURL(`${APP}/projects/finance/builds/${base}/1`);
+    await expect(up).toHaveText("Project finance/Builds");
+    await expect(up.getByRole("link", { name: "Up to Builds" })).toHaveAttribute("href", "/projects/finance/builds");
+    await content.getByRole("link", { name: base.slice(0, 7), exact: true }).click();
+    await page.waitForURL(`${APP}/projects/finance/commit/${base}`);
+    await expect(up).toHaveText(/^Project finance\/(?!Builds|History)/);
+    await expect(up.getByRole("link").last()).toHaveAttribute("href", draft);
+    await content.getByRole("link", { name: "maria/two-columns", exact: true }).last().click();
+    await page.waitForURL(`${APP}${draft}`);
+    await expect(up).toHaveText("Project finance");
+    await expect(up.getByRole("link")).toHaveAttribute("href", "/projects/finance/drafts");
+  });
+
   await step("builds list the builds, and the History tab lists the versions with who published them", async () => {
     const broken = commits["broken"] ?? "";
     await page.goto(`${APP}/builds`);
@@ -2403,7 +2429,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await linkOf(failedRow, "Failed").click();
     await page.waitForURL(`${APP}/projects/finance/builds/${broken}/1`);
     await expect(page.getByText("Failed", { exact: true }).first()).toBeVisible();
-    await expect(page.locator("pre").first()).toContainText("a broken chapter");
+    const error = page.getByRole("region", { name: "Errors" }).getByRole("listitem");
+    await expect(error).toHaveCount(1);
+    await expect(error).toContainText("a broken chapter");
+    await expect(error.getByRole("link")).toHaveAttribute(
+      "href",
+      new RegExp(`^/projects/finance/blob/${broken}/.+\\.ts$`),
+    );
     const steps = page.getByRole("region", { name: "Steps" });
     await expect(steps).toContainText(/npm ci passed\s*(\d+m )?\d+s\s*aula program passed\s*(\d+m )?\d+s/);
     await expect(steps.getByRole("button", { name: /^aula build failed/ })).toHaveAttribute("aria-expanded", "true");
@@ -2427,13 +2459,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       preview("maria/two-columns", "two-columns").slice(APP.length),
     );
 
-    // At 375 px the top bar of a build page is one line, with the link to the project.
+    // At 375 px the top bar of a build page is one line, with only the nearest level: the tab Builds.
     const desktop = page.viewportSize();
     await page.setViewportSize({ width: 375, height: 740 });
     const bar = page.locator(".aula-top-bar");
     expect((await bar.boundingBox())?.height).toBeLessThanOrEqual(49);
-    await bar.getByRole("link", { name: "Project finance", exact: true }).click();
-    await page.waitForURL(`${APP}/projects/finance`);
+    await expect(bar.getByRole("link", { name: "Project finance", exact: true })).toBeHidden();
+    await bar.getByRole("link", { name: "Builds", exact: true }).click();
+    await page.waitForURL(`${APP}/projects/finance/builds`);
     await bar.getByRole("link", { name: "Projects", exact: true }).click();
     await page.waitForURL(`${APP}/`);
     await section("onboarding")

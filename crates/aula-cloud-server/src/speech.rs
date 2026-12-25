@@ -4,10 +4,9 @@
 
 use std::future::IntoFuture as _;
 use std::net::Ipv4Addr;
-use std::path::PathBuf;
 use std::sync::Arc;
 
-use aula_cloud_build::{Failure, Say, Site};
+use aula_cloud_build::{Failure, Say, Site, Work};
 use aula_contract::{BuildBuilt, Finding, MissingSpeech};
 use aula_site::catalog;
 use axum::Router;
@@ -19,24 +18,23 @@ use axum::routing::post;
 use tokio::net::TcpListener;
 
 use crate::answer::text;
-use crate::making::stopped;
 use crate::server::Server;
 use crate::session::parameter;
 use crate::settings::Settings;
 
 /// Why the install does not make the audio of a build: a voice of a video is not one that it makes. `language`
 /// is that of the install.
-pub fn check(metadata: &BuildBuilt, language: &str) -> Result<(), String> {
+pub fn check(metadata: &BuildBuilt, language: &str) -> Result<(), Finding> {
     for video in &metadata.videos {
         let (id, narrator) = (&video.id, &video.narrator);
         if !video.prebuilt_voices.contains(narrator) {
-            return Err(format!("the prebuilt voices of {id} must include the initial narrator"));
+            let message = "the prebuilt voices must include the initial narrator";
+            return Err(Finding { video: Some(id.clone()), ..Finding::text(message) });
         }
         if let Some(error) = catalog::not_on_cloud(id, &video.prebuilt_voices, language) {
             // As the check of `aula build` gives it.
-            let (message, fix) = (error.message, error.hint);
-            let finding = Finding { video: None, chapter_number: None, message, fix };
-            return Err(finding.to_string());
+            let (fix, rule) = (error.hint, error.code);
+            return Err(Finding { fix, rule, ..Finding::text(error.message) });
         }
     }
     Ok(())
@@ -65,21 +63,22 @@ async fn speak(
     Err(format!("the speech server gave {}: {}", status.as_u16(), why.trim()))
 }
 
-/// Makes the speech `missing` of `site`: the folder that has it. `aula narrate` asks for each
+/// Makes the speech `missing` of `site` in the empty folder `folder`. `aula narrate` asks for each
 /// sentence at a port of this machine, which is open only while it runs.
 pub async fn narrate(
     server: &Arc<Server>,
     site: &Site,
     missing: &[MissingSpeech],
+    folder: &Work,
     say: Say<'_>,
-) -> Result<PathBuf, Failure> {
+) -> Result<(), Failure> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
-    let url = format!("http://{}", listener.local_addr()?).parse().map_err(stopped)?;
+    let url = format!("http://{}", listener.local_addr()?).parse().map_err(Failure::stopped)?;
     let router = Router::new().route("/speech", post(sentence)).with_state(server.clone());
     tokio::select! {
-        report = aula_cloud_build::narrate(&server.install, site, missing, &url, say) => report.result,
+        report = aula_cloud_build::narrate(&server.install, site, missing, &url, folder, say) => report.result,
         ended = axum::serve(listener, router).into_future() => {
-            Err(stopped(format!("the speech service ended: {ended:?}")))
+            Err(Failure::stopped(format!("the speech service ended: {ended:?}")))
         }
     }
 }

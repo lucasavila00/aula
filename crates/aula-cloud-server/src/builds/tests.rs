@@ -10,6 +10,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
+use std::time::Duration;
 
 use aula_git_server::{CommitId, Push};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -18,6 +19,7 @@ use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
+use tokio::time::{sleep, timeout};
 use url::Url;
 
 use super::{Refused, retry};
@@ -148,7 +150,9 @@ impl Install {
         sqlx::query(person).bind(ANA).execute(&server.database).await.unwrap();
         // The program of this checkout is in no release.
         let kept = server.install.programs.join(format!("aula-{}", support::version()));
-        std::os::unix::fs::symlink(support::aula(), kept).unwrap();
+        if !kept.exists() {
+            std::os::unix::fs::symlink(support::aula(), kept).unwrap();
+        }
         let app = router(&server).unwrap();
         (server, tokio::spawn(async move { axum::serve(listener, app).await }))
     }
@@ -170,12 +174,20 @@ impl Install {
     /// Stops the server, empties the volume `builds`, and starts the server with the names of the release
     /// `names` in `data`.
     async fn reset(&mut self, names: &str) {
+        self.stop().await;
+        fs::remove_dir_all(&self.server.settings.builds).unwrap();
+        self.start(names).await;
+    }
+
+    async fn stop(&mut self) {
         self.listens.abort();
         assert!((&mut self.listens).await.unwrap_err().is_cancelled());
         self.queue.abort();
         assert!((&mut self.queue).await.unwrap_err().is_cancelled());
         self.server.database.close().await;
-        fs::remove_dir_all(&self.server.settings.builds).unwrap();
+    }
+
+    async fn start(&mut self, names: &str) {
         let port = self.server.settings.app.root.port().unwrap();
         (self.server, self.listens) = Self::serve(&self.fakes, 10, names, port).await;
         self.queue = queue::start(&self.server);
@@ -527,6 +539,52 @@ async fn only_a_new_sentence_is_spoken() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_build_that_does_not_end_keeps_the_speech_that_it_made() {
+    const LAST: &str = "Vello draws a square.";
+    let mut install = Install::new(10).await;
+    let shared = install.fakes.shared.clone();
+    shared.unspoken.send_replace(Some((LAST, None)));
+    let commit = install.push().await;
+    // The store gets the two other sentences while `aula narrate` runs.
+    let stored = install.server.settings.builds.join("files/aula-speech");
+    let count = || fs::read_dir(&stored).map_or(0, Iterator::count);
+    let both = async {
+        while count() < 2 {
+            sleep(Duration::from_millis(50)).await;
+        }
+    };
+    timeout(Duration::from_secs(60), both).await.unwrap();
+
+    // The server stops in the narration, and starts again.
+    install.stop().await;
+    install.start("052").await;
+    assert_eq!(install.ended(&install.build(&commit, 1).await).await.0, "Stopped");
+    let log = |id: &BuildId| {
+        let log = format!("files/builds/{}.log", id.key());
+        fs::read_to_string(install.server.settings.builds.join(log)).unwrap()
+    };
+    let asked = || {
+        let mut requests = shared.requests.lock().unwrap();
+        let asked: Vec<_> = requests.drain(..).filter(|one| one.starts_with("POST ")).collect();
+        asked
+    };
+    asked();
+    // The next build asks only for the last sentence. It fails, and the store keeps the others.
+    shared.unspoken.send_replace(Some((LAST, Some(StatusCode::SERVICE_UNAVAILABLE))));
+    let failed = install.retry(&commit).await.unwrap();
+    assert_eq!(install.ended(&failed).await.0, "Failed");
+    assert_eq!(count(), 2);
+    shared.unspoken.send_replace(None);
+    let passed = install.retry(&commit).await.unwrap();
+    assert_eq!(install.ended(&passed).await.0, "Passed", "{}", log(&passed));
+    for id in [&failed, &passed] {
+        assert!(log(id).contains("3 sentences: 1 to make, 2 on the server"), "{}", log(id));
+    }
+    let last = format!("POST /speech?voice=phonon%2Fzoey {LAST}");
+    assert_eq!((asked(), count()), (vec![last.clone(), last], 3));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_repository_that_names_no_voice_needs_no_speech_server() {
     const GEORGE: &str = "aula/george";
     let mut install = Install::new(10).await;
@@ -589,7 +647,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert!(active.contains("(build 1 is queued)"), "{active}");
     assert_eq!(install.ended(&id).await.0, "Failed");
     let result = install.server.files.result(&id).unwrap().unwrap();
-    let error = result.end.errors().unwrap();
+    let error = aula_cloud_build::text(result.end.errors());
     let expected = "the video one has the prebuilt voice phonon/debora, but aula-cloud does not make this voice\n  fix: name only these voices";
     assert!(error.contains(expected), "{error}");
     let none = "finance@0 has no build, and only the newest commit of a draft or of main gets one";
@@ -1163,6 +1221,56 @@ async fn git_and_the_tools_take_an_old_address() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_agent_reads_the_errors_of_a_build_with_their_fields() {
+    let mut install = Install::new(10).await;
+    install.sign_in().await;
+    let package = r#"{ "dependencies": { "b": "2" } }"#;
+    install.fakes.files.insert("package.json".to_owned(), package.to_owned());
+    let commit = install.push().await;
+    let (key, id) = (install.build(&commit, 1).await, format!("finance@{commit}/1"));
+    let why = "package-lock.json does not have b 2 of package.json: run `npm install` and commit package-lock.json";
+    assert_eq!(install.ended(&key).await, ("Failed".to_owned(), why.to_owned()));
+    let text_of = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
+    let list = async || text_of(&install.tool("list", json!({})).await.1);
+    let errors =
+        async |input: Value| install.tool("errors", input).await.1["structuredContent"].clone();
+
+    // An error of another step has the step and its text.
+    let listed = list().await;
+    assert!(listed.contains(&format!("the build failed ({id}) at npm ci\n")), "{listed}");
+    assert!(listed.contains(&format!("\n    {why}\n    draft page: ")), "{listed}");
+    let first = errors(json!({ "build": id })).await;
+    assert_eq!((&first["build"], &first["step"]), (&json!(id), &json!("npm ci")));
+    assert_eq!(first["errors"]["items"], json!([{ "message": why }]));
+
+    // The result of a check with 61 errors: the list has the first ones, and the tool has them all.
+    let all: Vec<Value> = (1..=61)
+        .map(|line| {
+            json!({
+                "video": "one", "chapterNumber": 1, "message": "say: empty text", "fix": "delete the say",
+                "rule": "empty-say", "file": "chapter.ts", "line": line,
+            })
+        })
+        .collect();
+    let file = format!("files/builds/{}.json", key.key());
+    let file = install.server.settings.builds.join(file);
+    let mut result: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    result["errors"] = json!(all);
+    fs::remove_file(&file).unwrap();
+    fs::write(&file, result.to_string()).unwrap();
+    let listed = list().await;
+    let tenth = "    one, chapter 1 (chapter.ts:10) [empty-say]: say: empty text\n      fix: delete the say\n    51 more errors: call errors with this build id\n";
+    assert!(listed.contains(tenth), "{listed}");
+    let first = errors(json!({ "build": id })).await;
+    assert_eq!(first["errors"]["items"], json!(all[..50]));
+    let last = errors(json!({ "build": id, "cursor": first["errors"]["nextCursor"] })).await;
+    assert_eq!(
+        (&last["errors"]["items"], &last["errors"]["total"]),
+        (&json!(all[50..]), &json!(61))
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
@@ -1184,7 +1292,7 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     warnings.extend((1..=3).map(|n| warning("one", n, "slow-move")));
     warnings.extend((4..=5).map(|n| warning("one", n, "layout-tiny")));
     warnings.push(json!({
-        "video": null, "chapterNumber": null, "message": "it is old", "fix": null, "rule": "old-voice",
+        "message": "it is old", "rule": "old-voice",
     }));
     let file = format!("files/builds/{}.json", key.key());
     let file = install.server.settings.builds.join(file);

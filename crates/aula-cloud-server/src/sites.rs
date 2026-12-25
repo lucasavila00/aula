@@ -18,7 +18,7 @@ use tar::{Archive, Builder, Header};
 use tempfile::NamedTempFile;
 
 use crate::files::Files;
-use crate::making::{failed, size_text};
+use crate::making::size_text;
 use crate::stored::Site;
 
 /// The largest site.
@@ -53,7 +53,8 @@ pub fn store(
     folder: &Path,
     metadata: BuildBuilt,
 ) -> Result<String, Failure> {
-    let refused = |why: String| failed(format!("the site of aula build is refused: {why}"));
+    let refused =
+        |why: String| Failure::failed(format!("the site of aula build is refused: {why}"));
     let work = files.work()?;
     let mut archive = NamedTempFile::new_in(work.path())?;
     let mut tar = Builder::new(BufWriter::new(&mut archive));

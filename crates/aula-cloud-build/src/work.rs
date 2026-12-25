@@ -35,21 +35,22 @@ impl Work {
         &self.path
     }
 
-    /// Runs the file step `step`, which blocks its thread.
+    /// Starts the file step `step`, which blocks its thread. It runs to its end, also with no `await`.
     ///
     /// # Errors
     ///
     /// The failure of the step.
-    pub async fn blocking<T: Send + 'static>(
-        &self,
-        step: impl FnOnce() -> Result<T, Failure> + Send + 'static,
-    ) -> Result<T, Failure> {
+    pub fn blocking<T, F>(&self, step: F) -> impl Future<Output = Result<T, Failure>> + use<T, F>
+    where
+        T: Send + 'static,
+        F: FnOnce() -> Result<T, Failure> + Send + 'static,
+    {
         let folder = self.folder.clone();
         let step = spawn_blocking(move || {
             let made = step();
             drop(folder);
             made
         });
-        step.await.map_err(Failure::stopped)?
+        async { step.await.map_err(Failure::stopped)? }
     }
 }

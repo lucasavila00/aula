@@ -123,7 +123,7 @@ The CLI checks every requested hash. The field `cloud` of the voice in the [cata
 
 For the speech of a sentence, the CLI sends its UTF-8 text to `POST /speech?voice=<id>` at the base URL of `--narrator-url`. The voice ID is URL-encoded, with its slash. The CLI sends each sentence of the array one time, and the host can refuse any other request with `403`. The text of a sentence is its `plain`. The host returns a WAV file with 16-bit PCM or 32-bit floating-point samples.
 
-The CLI writes one speech to `out/<hash>` for each entry. A failed command or a missing output fails the build. The host must store each speech unchanged. It can read the length of a speech from the start of the file:
+The CLI writes one speech to `out/<hash>` for each entry. It writes the file under another name and then moves it, so a file with the name `<hash>` is complete. The host can store it while the command runs, and also when the command fails. A failed command or a missing output fails the build. The host must store each speech unchanged. It can read the length of a speech from the start of the file:
 
 | Bytes | What they are |
 | --- | --- |
@@ -228,6 +228,8 @@ The chapter hash is 64 lowercase hexadecimal characters. It is the SHA-256 of al
 ### The metadata file
 
 The file is a [`BuildMetadata`](../../crates/aula-contract/src/lib.rs), serde JSON. The CLI writes it, and the host reads it after exit code `0`. The host refuses a file of another contract, a `built` result with no video and a `failed` result with no error.
+
+The errors and the warnings have one type, `Finding`. It has the video, the chapter, the message, the fix, the rule, and the file with its line. The CLI writes each field that it knows. `file` is a path from the root of the repository.
 
 ### The site folder
 

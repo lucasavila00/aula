@@ -12,6 +12,7 @@
 // temporary folder that the command removes. A result goes to the path that the command takes.
 
 import type { HttpCapability, LogCapability } from "aula-engine/capability";
+import type { Finding } from "aula-engine/contract";
 import { Parsers as ContractParsers } from "aula-engine/parsers";
 import path from "node:path";
 
@@ -81,31 +82,29 @@ import { repositoryPartsOf, repositoryRuleFindings, withRepository } from "./rep
 /** The capabilities of the commands that draw frames. */
 type Draw = AssetsCapability | EnvCapability | FsCapability | LogCapability | NarratorCapability | RunStorageCapability;
 
-/** One finding of the check of a repository, as `aula build --json-metadata` writes it to its metadata file: its
- * video (null: of the repository), its chapter (null: of the video or the repository), the message, the fix and
- * the name of its rule. */
+/** One finding of the check of a repository: `finding` is in the metadata file of `aula build --json-metadata`. */
 export interface CheckFinding {
   readonly severity: Diagnostic["severity"];
-  readonly video: string | null | undefined;
-  readonly chapter: number | null | undefined;
-  readonly message: string;
-  readonly fix: string | null | undefined;
-  readonly rule: string | null | undefined;
+  readonly finding: Finding;
 }
 
-/** The findings `diagnostics` of `video` and `chapter`. */
+/** The findings `diagnostics` of `video`: each of the chapter that threw it, else of `chapterNumber`. */
 const findingsOf = (
   video: string | null | undefined,
-  chapter: number | null | undefined,
+  chapterNumber: number | null | undefined,
   diagnostics: readonly Diagnostic[],
 ): CheckFinding[] =>
-  diagnostics.map(({ severity, message, hint, code }) => ({
+  diagnostics.map(({ severity, message, hint, code, location, chapter }) => ({
     severity,
-    video,
-    chapter,
-    message,
-    fix: hint == null ? null : hint,
-    rule: code == null ? null : code,
+    finding: {
+      video,
+      chapterNumber: chapter ?? chapterNumber,
+      message,
+      fix: hint === "" ? null : hint,
+      rule: code,
+      file: location?.file,
+      line: location?.line,
+    },
   }));
 
 /** The findings of the checked model `model` of `video`: those of the video, then those of each chapter and
@@ -117,17 +116,8 @@ const findingsOfModel = (video: string, model: VideoTimeline): CheckFinding[] =>
   ),
 ];
 
-/** The findings `left` of a repository that does not load. They have no video: the message says where each one is. */
-export const loadFindings = (left: readonly Diagnostic[]): CheckFinding[] =>
-  findingsOf(
-    null,
-    null,
-    left.map((one) =>
-      one.location == null
-        ? one
-        : { ...one, message: `${one.location.file}:${one.location.line}:${one.location.col}: ${one.message}` },
-    ),
-  );
+/** The findings `left` of a repository that does not load. They have no video: the file says where each one is. */
+export const loadFindings = (left: readonly Diagnostic[]): CheckFinding[] => findingsOf(null, null, left);
 
 /** What the check drew of a video, for the steps after it: they draw nothing on the clock of the check again. */
 export interface VideoDraws {
@@ -396,7 +386,7 @@ export async function checkRepository(
       if (only.length === 0) capabilities.log.progress?.("drawing the thumbnails");
       const parts = only.length > 0 ? null : await repositoryPartsOf(capabilities, built, built.ids);
       const errors = new Set<Error>();
-      const failedVideo = async (index: number, id: string, error: Error): Promise<void> => {
+      const failedVideo = async (index: number, { id }: LazyVideo, error: Error): Promise<void> => {
         // A stopped engine gives its one error to each video after it: the first one reports it.
         if (errors.has(error)) return;
         errors.add(error);
@@ -408,7 +398,7 @@ export async function checkRepository(
       const checkOne = async (video: LazyVideo, index: number): Promise<void> => {
         const chapterLoad = await chapters(video.id);
         if (chapterLoad._tag === "Left") {
-          await failedVideo(index, video.id, chapterLoad.left);
+          await failedVideo(index, video, chapterLoad.left);
           return;
         }
         try {
@@ -434,7 +424,7 @@ export async function checkRepository(
           }
         } catch (error: unknown) {
           if (!(error instanceof Error)) throw error;
-          await failedVideo(index, video.id, error);
+          await failedVideo(index, video, error);
         }
       };
 
@@ -457,7 +447,7 @@ export async function checkRepository(
       const files = stopped || only.length > 0 ? [] : await repositoryRuleFindings(capabilities, built, built.ids);
       const seriesFindings = [...series, ...files];
       collected.push(...findingsOf(null, null, seriesFindings));
-      const placeOf = ({ video }: CheckFinding): number =>
+      const placeOf = ({ finding: { video } }: CheckFinding): number =>
         video == null ? built.ids.length : built.ids.indexOf(video);
       const inOrder = collected.toSorted((a, b) => placeOf(a) - placeOf(b));
       const { warningsAreErrors } = built.declared;

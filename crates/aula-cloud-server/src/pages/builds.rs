@@ -3,21 +3,20 @@
 use std::collections::HashMap;
 
 use aula_cloud_contract::{
-    BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildsProps, ListedBuild, Page,
-    ProjectBuildsProps, ProjectPath, RAW_BUILD_LOG,
+    BUILD_LOG, BuildDetail, BuildPath, BuildProps, BuildsProps, ListedBuild, PROJECT_BUILDS, Page,
+    ProjectBuildsProps, ProjectPath, RAW_BUILD_LOG, TopBarLevel,
 };
 use aula_git_server::{CommitId, Version};
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
 use super::WebApp;
-use super::drafts::whole;
+use super::drafts::{level_of, whole};
 use super::view::{
-    Project, View, head, info, links_of, missing, project_href, reading, relative_time,
-    subject_and_body,
+    Project, View, head, info, links_of, missing, path_of, reading, relative_time, subject_and_body,
 };
 use crate::answer::Failure;
-use crate::builds::warnings as warnings_page;
+use crate::builds::{errors, warnings as warnings_page};
 use crate::records::{Build, BuildId, newest};
 
 /// The builds of all the projects.
@@ -139,7 +138,6 @@ pub async fn build_page(
     let all = server.builds_of(&project.id, commit).await?;
     let result = server.result(&build)?;
     let passed = server.passed(Some(&build))?;
-    let errors = result.as_ref().and_then(|result| result.end.errors()).or(build.error.as_deref());
     let warnings = result.as_ref().map_or(&[][..], |result| &result.warnings);
     let warnings = warnings_page(warnings, None, None, cursor, WARNINGS_OF_PAGE)
         .map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
@@ -152,9 +150,16 @@ pub async fn build_page(
         Some(version) => format!("Build of version {version}"),
         None => format!("Build of {name}"),
     };
+    // Only code mode has the tab Builds.
+    let level = if view.person.code_mode {
+        let href = PROJECT_BUILDS.href(&path_of(&project.address), &());
+        TopBarLevel { title: "Builds".to_owned(), href }
+    } else {
+        level_of(&project, &build.branch, &name)
+    };
     let videos = passed.iter().flat_map(|passed| &passed.site.videos);
     Ok(BuildProps {
-        bar: view.bar_in_project(&project, project_href(&project.address)),
+        bar: view.bar_in_level(&project, level),
         head: head(&[&title, &project.name]),
         name,
         subject: subject_and_body(&of.message).0,
@@ -166,7 +171,7 @@ pub async fn build_page(
         build: BuildDetail {
             build: row,
             ended_time: build.ended_at.as_deref().map(relative_time),
-            errors: errors.map(ToOwned::to_owned),
+            errors: errors(&build, result.as_ref()),
             log: BUILD_LOG.href(path),
             raw_log: RAW_BUILD_LOG.href(path),
             videos: links_of(server.videos(&project.address, videos, Some(commit))),

@@ -91,6 +91,10 @@ pub struct Diagnostic {
     /// The primary place: the chapter line for chapter problems.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub location: Option<Location>,
+    /// The number of the chapter that threw it; the title card is 0. `None`: no chapter threw it, or the reader has
+    /// the chapter already.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chapter: Option<u32>,
     /// The source line at the location (filled by the host, which reads the file).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
@@ -111,6 +115,7 @@ impl Diagnostic {
             code: None,
             message: message.into(),
             location: None,
+            chapter: None,
             source: None,
             stack: vec![],
             hint: None,

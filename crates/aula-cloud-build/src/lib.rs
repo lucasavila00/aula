@@ -30,8 +30,9 @@
 //! let missing: Vec<_> = site.speech()?.into_iter().filter(|one| !stored(&one.hash)).collect();
 //! let speech = "http://127.0.0.1:9000".parse().expect("a URL");
 //! let mut say = |line: &str| println!("  {line}");
-//! let folder = narrate(&install, &site, &missing, &speech, &mut say).await.result?;
-//! // The server keeps the files of `folder` in its store.
+//! let folder = Work::new(tempfile::tempdir()?)?;
+//! narrate(&install, &site, &missing, &speech, &folder, &mut say).await.result?;
+//! // The server keeps the files of `folder` in its store, also while `narrate` runs.
 //! let stored = |name: &str| File::open(Path::new("store").join(name));
 //! let mixed = mix(&install, &site, stored, &mut say).await.result?;
 //! # Ok(())
@@ -120,7 +121,7 @@ use reqwest::Client;
 use url::Url;
 
 pub use program::{causes, client, download};
-pub use steps::{Event, Failure, Report, Say, State, Step, StepTime};
+pub use steps::{Event, Failure, Report, Say, State, Step, StepTime, text};
 pub use work::Work;
 
 use steps::Steps;
@@ -191,12 +192,6 @@ pub struct Mixed {
 }
 
 impl Site {
-    /// The folder that has the files of the site, of its narration and of its mix.
-    #[must_use]
-    pub fn work(&self) -> &Work {
-        &self.work
-    }
-
     /// Each cue of each video in each of its prebuilt voices, one time for each hash.
     ///
     /// # Errors
@@ -253,8 +248,9 @@ async fn site(
     Ok(Site { folder, metadata, program, work: work.clone() })
 }
 
-/// Makes the speech `missing` of `site` with the speech service at `speech`: the folder that has the audio of
-/// each one, in a file with the name of its hash. Call it one time for a site.
+/// Makes the speech `missing` of `site` with the speech service at `speech`. It writes the audio of each one in
+/// `folder`, in a file with the name of its hash. The file is complete when it has this name, so the caller can keep it
+/// while this runs, and after a failure. `folder` is empty, and the code of the videos cannot write in it.
 ///
 /// The program asks `POST <speech>/speech?voice=<id>` for each sentence. `say` gets each line of the step.
 pub async fn narrate(
@@ -262,11 +258,13 @@ pub async fn narrate(
     site: &Site,
     missing: &[MissingSpeech],
     speech: &Url,
+    folder: &Work,
     say: Say<'_>,
-) -> Report<PathBuf> {
+) -> Report<()> {
     let mut steps = Steps::new(|_| ());
     steps.start(Step::Narration);
-    let result = run::narrate(install, &site.program, &site.work, missing, speech, say).await;
+    let result =
+        run::narrate(install, &site.program, &site.work, missing, speech, folder, say).await;
     steps.end(result)
 }
 

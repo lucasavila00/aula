@@ -340,6 +340,7 @@ name = "aula-contract"
 version = "0.1.0"
 dependencies = [
  "aula-typescript",
+ "schemars 1.2.3",
  "serde",
  "serde_json",
  "sha2 0.10.9",

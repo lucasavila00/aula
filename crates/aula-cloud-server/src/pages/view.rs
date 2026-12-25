@@ -8,8 +8,8 @@ use std::sync::Arc;
 use aula_cloud_contract::{
     BuildRow, BuildState, COMMIT_VIDEO, Check, CommitVideoPath, DoneBy, DraftState, Info,
     InfoVoices, LOGIN, MCP, PageHead, ProjectHead, ProjectPath, STILL, Squashed, StillPath,
-    TabChapter, TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarUp, VIDEO, Video,
-    VideoLink, VideoPath, VideoQuery, Visibility,
+    TabChapter, TabVideo, TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp,
+    VIDEO, Video, VideoLink, VideoPath, VideoQuery, Visibility,
 };
 use aula_contract::BuildVideo;
 use aula_git_server::{CommitId, Refs, Repository, Version};
@@ -21,6 +21,7 @@ use super::drafts::{draft_href, state_of};
 use super::projects::head_of;
 use crate::activity::platform;
 use crate::answer::Failure;
+use crate::builds::errors;
 use crate::projects::{Address, Closed, ProjectId, ProjectRow, Unarchived};
 use crate::records::{Build, current};
 use crate::server::Server;
@@ -184,7 +185,7 @@ fn bar_of(server: &Server, person: Option<&Person>, up: Option<TopBarUp>) -> Top
 
 /// The top bar of a page below the list of the projects: a tab of a project, or an error.
 pub fn bar_below_projects(server: &Server, person: &Person) -> TopBarData {
-    bar_of(server, Some(person), Some(TopBarUp { project: None, href: home() }))
+    bar_of(server, Some(person), Some(TopBarUp { project: None, href: home(), level: None }))
 }
 
 /// The top bar of a page for anyone: it names nothing of the install.
@@ -224,9 +225,18 @@ impl View {
         TopBarData { archived: project.archived.is_some(), ..bar }
     }
 
-    /// The top bar of a page below a project. `href` is the tab of the project that has the page.
+    /// The top bar of a page directly below a project. `href` is the tab of the project that has the page.
     pub fn bar_in_project(&self, project: &Project, href: String) -> TopBarData {
-        let up = TopBarUp { project: Some(project.name.clone()), href };
+        self.bar_up(project, href, None)
+    }
+
+    /// The top bar of a page below `level`, which is in a project.
+    pub fn bar_in_level(&self, project: &Project, level: TopBarLevel) -> TopBarData {
+        self.bar_up(project, project_href(&project.address), Some(level))
+    }
+
+    fn bar_up(&self, project: &Project, href: String, level: Option<TopBarLevel>) -> TopBarData {
+        let up = TopBarUp { project: Some(project.name.clone()), href, level };
         let bar = bar_of(&self.server, Some(&self.person), Some(up));
         TopBarData { archived: project.archived.is_some(), ..bar }
     }
@@ -347,18 +357,17 @@ impl Server {
     /// The check of a commit: its newest build that passed, or else its newest build. `None`: it has no build.
     pub fn check(&self, builds: &[Build]) -> io::Result<Option<Check>> {
         let Some(shown) = current(builds).or_else(|| builds.first()) else { return Ok(None) };
-        let errors = if shown.state == BuildState::Passed || shown.is_active() {
-            None
+        let (step, errors) = if shown.state == BuildState::Passed || shown.is_active() {
+            (None, Vec::new())
         } else {
-            let result = self.result(shown)?;
-            let errors = result.as_ref().and_then(|result| result.end.errors());
-            Some(errors.or(shown.error.as_deref()).unwrap_or_default().to_owned())
+            (shown.step.clone(), errors(shown, self.result(shown)?.as_ref()))
         };
         Ok(Some(Check {
             commit: shown.commit.clone(),
             n: shown.n,
             state: shown.state,
             warning_count: shown.warnings,
+            step,
             errors,
         }))
     }
