@@ -2928,7 +2928,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(address).toHaveValue("finance");
     await address.fill("");
     await create.click();
-    await expect(address).toHaveAccessibleDescription("Type an address with 1 to 63 letters, digits and hyphens.");
+    await expect(address).toHaveAccessibleDescription(
+      "The address is not correct: an address has 1 to 63 lowercase letters, digits, - and _, and starts with a letter or a digit.",
+    );
     await address.fill("Safety");
     await name.fill("Safety training");
     await expect(address).toHaveValue("safety");
