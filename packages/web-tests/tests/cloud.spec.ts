@@ -32,7 +32,7 @@ import {
   webSession,
   test,
   appToken,
-  CLIENT_SECRET,
+  TOKEN_SIGNING_SECRET,
   BAD_PROGRAM,
   git,
   gitOk,
@@ -228,7 +228,7 @@ const OLD_YES = "UPDATE sign_ins SET confirmed_at = confirmed_at - interval '1 h
 /** A token of `claims`, signed as the app signs one (crates/aula-cloud-bff/src/grants.rs). */
 function signedToken(claims: object): string {
   const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
-  return `${payload}.${createHmac("sha256", CLIENT_SECRET).update(payload).digest("base64url")}`;
+  return `${payload}.${createHmac("sha256", TOKEN_SIGNING_SECRET).update(payload).digest("base64url")}`;
 }
 
 /** The Inertia page data in the `html` of a page. */

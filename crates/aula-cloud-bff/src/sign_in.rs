@@ -92,10 +92,11 @@ impl Server {
         if let Some(down) = row.unknown {
             return self.unknown(down);
         }
-        let (issuer, secret) = (&self.settings.oidc_issuer_url, &self.settings.client_secret);
+        let (issuer, secret) =
+            (&self.settings.oidc_issuer_url, &self.settings.token_signing_secret);
         let upstream = sealed::open(secret, Use::Refresh, &row.subject, &row.upstream);
         let Some(upstream) = upstream.and_then(|token| String::from_utf8(token).ok()) else {
-            // The client secret changed.
+            // `TOKEN_SIGNING_SECRET` changed.
             end(&mut *change, id).await?;
             change.commit().await?;
             return Ok(Renewed::Ended);
@@ -210,7 +211,7 @@ impl Server {
                 settings.oidc_issuer_url, settings.oidc_client_id
             ))));
         };
-        let secret = &settings.client_secret;
+        let secret = &settings.token_signing_secret;
         Ok(Ok(Started {
             upstream: sealed::seal(secret, Use::Refresh, &person.subject, upstream.as_bytes())?,
             subject: person.subject,

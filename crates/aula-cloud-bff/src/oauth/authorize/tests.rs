@@ -400,7 +400,7 @@ async fn a_sealed_value_is_of_one_browser_one_step_and_one_time() {
     let issuer = Provider::start().await;
     let install = install(&issuer).await;
     let server = &install.server;
-    let secret = &server.settings.client_secret;
+    let secret = &server.settings.token_signing_secret;
     let client = register(server).await;
     let changed = |text: &str, at: usize| {
         let other = if &text[at..=at] == "A" { "B" } else { "A" };

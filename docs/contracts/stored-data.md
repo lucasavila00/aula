@@ -363,7 +363,7 @@ One row for each browser and each MCP client that is signed in. [ADR 28](../adr/
 | --- | --- | --- | --- |
 | `id` | `BIGINT`, primary key | No | The id of the sign-in. It is never used again. |
 | `person` | `TEXT`, foreign key of `people` | No | The person who signed in. |
-| `upstream` | `BYTEA` | No | The refresh token of the identity provider, encrypted with a key of the client secret. |
+| `upstream` | `BYTEA` | No | The refresh token of the identity provider, encrypted with a key of `TOKEN_SIGNING_SECRET`. |
 | `confirmed_at` | `TIMESTAMPTZ` | No | The last time that the provider said that the person has access. |
 | `unknown_at` | `TIMESTAMPTZ` | Yes | The last time that the provider gave no yes and no refusal. aula-cloud does not ask it again for 5 seconds. |
 | `unknown_down` | `BOOLEAN` | Yes | `true`: the provider was down at `unknown_at`. `false`: it refused the app, or its answer was not valid. |

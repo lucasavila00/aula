@@ -1,6 +1,6 @@
 //! What the server gives to others or to the database, and only it can read or make: encrypted with
-//! AES-256-GCM-SIV, with a key that comes from the client secret (HKDF). A changed text does not open. After
-//! a change of the secret, no text from before opens.
+//! AES-256-GCM-SIV, with a key that comes from `TOKEN_SIGNING_SECRET` (HKDF). A changed text does not open.
+//! After a change of the secret, no text from before opens.
 //!
 //! The nonces are random, and anyone can make the server seal any number of texts. With SIV, two texts with
 //! the same nonce do not weaken the key.

@@ -147,8 +147,8 @@ interface LocalState {
 /** An install of the server. */
 interface Install {
   readonly state: LocalState;
-  /** Starts the two servers on the data of the install, with another client secret when `secret` is one. */
-  start(secret?: string | null | undefined): Promise<Running>;
+  /** Starts the two servers on the data of the install, with another `OIDC_CLIENT_SECRET` when `clientSecret` is one. */
+  start(clientSecret?: string | null | undefined): Promise<Running>;
   /** Ends the running git + build server with `SIGKILL`. */
   kill(): void;
   /** Deploys the two servers again, as version `to` of aula-cloud in place of `from`. They run. */
@@ -258,7 +258,12 @@ export async function installImages(
     };
   };
   // Keycloak gives alice's email in lower case: the server ignores the case.
-  const ofBff = { ...secrets, OIDC_CLIENT_SECRET: CLIENT_SECRET, FORCED_ADMIN_EMAIL: "Alice@Example.com" };
+  const ofBff = {
+    ...secrets,
+    OIDC_CLIENT_SECRET: CLIENT_SECRET,
+    TOKEN_SIGNING_SECRET,
+    FORCED_ADMIN_EMAIL: "Alice@Example.com",
+  };
   const bffVolumes: string[] = [];
   const gitBuildVolumes = [`${data}:/data`, `${builds}:/builds`];
   const startBff = await server("aula-cloud-bff", bff, ofBff, bffVolumes);
@@ -275,8 +280,8 @@ export async function installImages(
   let before = "";
   return {
     state: installState(),
-    start: async (secret) => {
-      ofBff.OIDC_CLIENT_SECRET = secret ?? CLIENT_SECRET;
+    start: async (clientSecret) => {
+      ofBff.OIDC_CLIENT_SECRET = clientSecret ?? CLIENT_SECRET;
       running = await servers();
       return logged(
         {
@@ -626,9 +631,11 @@ export const test = base.extend<object, { cloud: Cloud }>({
 /** The test client of the Keycloak of the tests. */
 export const CLIENT_ID = "aula-cloud";
 
-/** The secret of the test client of the Keycloak of the tests: it also signs the media tokens of
- * the app. */
-export const CLIENT_SECRET = "the client secret of the tests";
+/** The secret of the test client of the Keycloak of the tests. */
+const CLIENT_SECRET = "the client secret of the tests";
+
+/** The secret of the install: it signs the card tokens of the app. */
+export const TOKEN_SIGNING_SECRET = "the signing secret of the tests!";
 
 /** The limits of an install (`limits` of the two settings files). */
 interface InstallLimits {
