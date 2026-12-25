@@ -1175,6 +1175,10 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     let why = "Publish refused: the draft has 2 open comments: close each one, then publish";
     assert_eq!(refused(&answer), why);
     assert_eq!(answer.1["props"]["state"], "open");
+    let reason =
+        async |branch: &str| install.page(&draft_page(branch)).await.1["notPublishable"].clone();
+    let why = "the draft has 2 open comments: close each one, then publish";
+    assert_eq!(reason("ana/homework").await, why);
 
     // The texts.
     let long = "é".repeat(10_001);
@@ -1348,7 +1352,9 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     let shown = threads().await;
 
     // No thread is open: the publish works, and the threads stay as they are.
+    assert_eq!(reason("ana/homework").await, json!(null));
     assert_eq!(publish("ana/homework", &head, "none").await, done);
+    assert_eq!(reason("ana/homework").await, "the draft is published as version 1");
     for answer in [start("ana/homework", "Late").await, write(music, "Late", json!("open")).await] {
         let why = "the draft is published: nobody writes on it";
         assert_eq!(not_written(&answer), why);
@@ -1359,12 +1365,26 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     assert_eq!(answer(id, "Late", None).await, (true, why.to_owned()));
     assert_eq!(threads().await, shown);
 
-    // A closed draft takes no message.
+    // A closed draft takes no message, and nobody publishes it. A push opens it again.
+    install.git(&["fetch", "-q", "origin", "main"]);
+    let main = install.git(&["rev-parse", "FETCH_HEAD"]);
+    install.git(&["reset", "-q", "--hard", &main]);
     let old = install.commit("ana/old", "old").await;
+    install.passed("ana/old", &old, day, json!([chapter("one", "Hello.")])).await;
     let close = json!({ "address": "finance", "branch": "ana/old", "commit": old });
     assert_eq!(install.act("draft/close", close).await.0, SEE);
     let why = "the draft is closed: nobody writes on it. A push opens the draft again";
     assert_eq!(not_written(&start("ana/old", "Late").await), why);
+    let why = "the draft is closed: a push opens the draft again";
+    assert_eq!(reason("ana/old").await, why);
+    let answer = publish("ana/old", &old, &main).await;
+    assert_eq!(refused(&answer), format!("Publish refused: {why}"));
+    let new = install.commit("ana/old", "new").await;
+    let why = "the draft has no build: retry it, and publish the draft when its build passes";
+    assert_eq!(reason("ana/old").await, why);
+    install.passed("ana/old", &new, day, json!([chapter("one", "Hello.")])).await;
+    assert_eq!(reason("ana/old").await, json!(null));
+    assert_eq!(publish("ana/old", &new, &main).await, (SEE, json!(draft_page("ana/old"))));
 
     // A thread and the publish at the same time.
     for round in 0..5 {

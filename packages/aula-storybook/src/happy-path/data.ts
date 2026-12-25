@@ -586,6 +586,7 @@ export const draft: BranchProps = {
   base: VERSION_2,
   comments: commentsOfPage(draftLink(VIDEO)),
   threads: finishedReview,
+  notPublishable: null,
   refused: null,
 };
 /** A published draft keeps its list, and no paragraph of `main` is lost. */

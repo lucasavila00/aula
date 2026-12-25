@@ -1045,14 +1045,13 @@ function HeadBanner({
       >
         {title}
       </InertiaLink>
-      .
-      {below}
+      .{below}
     </StateBanner>
   );
 }
 
 /** The actions of a draft. **Publish** is the main one. The other ones are in a menu, with Info. When nobody
- * can publish the draft, **Publish** is disabled, and the reason is below. A draft of an archived project has only Info. */
+ * can publish the draft, **Publish** is disabled, and the reason is below the title. A draft of an archived project has only Info. */
 function DraftActions({
   capabilities,
   draft: { bar, address, branch, commit, name, state, notPublishable, base, info },
@@ -1075,54 +1074,47 @@ function DraftActions({
   const [renaming, setRenaming] = useState(false);
   if (bar.archived) return info == null ? null : <InfoMenu name={name} info={info} app={bar.about.version} />;
   return (
-    <div className="flex flex-col gap-1 sm:items-end">
-      <div className="flex flex-wrap items-center gap-2">
-        {state !== "published" && openComments > 0 && (
-          <Button variant="ghost" className="text-accent" onClick={onComments}>
-            {plural(openComments, "open comment", "open comments")}
-          </Button>
-        )}
-        {state !== "published" && (
-          <Button
-            variant="primary"
-            size="lg"
-            disabled={notPublishable != null}
-            loading={publish.pending}
-            onClick={() =>
-              void publish.submit(
-                { address, branch, commit, base: base.kind === "version" ? base.commit : "none" },
-                { preserveScroll: true },
-              )
-            }
-          >
-            Publish
-          </Button>
-        )}
-        <InfoMenu name={name} info={info} app={bar.about.version}>
-          <DropdownMenu.Item onClick={() => setRenaming(true)}>Rename</DropdownMenu.Item>
-          {state === "open" && (
-            <DropdownMenu.Item
-              variant="danger"
-              disabled={close.pending}
-              onClick={() => void close.submit({ address, branch, commit })}
-            >
-              Close
-            </DropdownMenu.Item>
-          )}
-        </InfoMenu>
-        <RenameDialog
-          name={name}
-          pending={rename.pending}
-          open={renaming}
-          onOpenChange={setRenaming}
-          onRename={(next) => rename.submit({ address, branch, name: next }, { preserveScroll: true })}
-        />
-      </div>
-      {state !== "published" && notPublishable != null && (
-        <Text variant="secondary" size="sm">
-          <span className="block first-letter:uppercase sm:text-right">{notPublishable}</span>
-        </Text>
+    <div className="flex flex-wrap items-center gap-2">
+      {state !== "published" && openComments > 0 && (
+        <Button variant="ghost" className="text-accent" onClick={onComments}>
+          {plural(openComments, "open comment", "open comments")}
+        </Button>
       )}
+      {state !== "published" && (
+        <Button
+          variant="primary"
+          size="lg"
+          disabled={notPublishable != null}
+          loading={publish.pending}
+          onClick={() =>
+            void publish.submit(
+              { address, branch, commit, base: base.kind === "version" ? base.commit : "none" },
+              { preserveScroll: true },
+            )
+          }
+        >
+          Publish
+        </Button>
+      )}
+      <InfoMenu name={name} info={info} app={bar.about.version}>
+        <DropdownMenu.Item onClick={() => setRenaming(true)}>Rename</DropdownMenu.Item>
+        {state === "open" && (
+          <DropdownMenu.Item
+            variant="danger"
+            disabled={close.pending}
+            onClick={() => void close.submit({ address, branch, commit })}
+          >
+            Close
+          </DropdownMenu.Item>
+        )}
+      </InfoMenu>
+      <RenameDialog
+        name={name}
+        pending={rename.pending}
+        open={renaming}
+        onOpenChange={setRenaming}
+        onRename={(next) => rename.submit({ address, branch, name: next }, { preserveScroll: true })}
+      />
     </div>
   );
 }
@@ -1229,7 +1221,12 @@ export function Branch({
               ]}
             />
             {state !== "published" && !bar.archived && (
-              <DraftCommentsLine comments={comments} onComments={() => show("comments")} />
+              <>
+                {notPublishable != null && (
+                  <p className="m-0 text-[14px] text-kumo-subtle first-letter:uppercase">{notPublishable}</p>
+                )}
+                <DraftCommentsLine comments={comments} onComments={() => show("comments")} />
+              </>
             )}
           </>
         }

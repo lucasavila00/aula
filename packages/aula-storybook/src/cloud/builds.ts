@@ -926,7 +926,7 @@ const notPublishable = (check: Check | null | undefined): string | null => {
     case "stopped":
       return "the build of the draft stopped: retry it, and publish the draft when its build passes";
     case "refused":
-      return "the build of the draft was refused: you have no build left in this hour";
+      return "the build of the draft was refused: Build limit reached: 10 builds in one hour (buildsPerPersonPerHour) for ana@example.com.";
     case undefined:
       return "the draft has no build: retry it, and publish the draft when its build passes";
   }

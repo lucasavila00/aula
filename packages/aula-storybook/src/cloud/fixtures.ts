@@ -721,6 +721,7 @@ export const branchEmptyWriter: BranchProps = {
   base: VERSION_3,
   threads: [],
   comments: [],
+  notPublishable: null,
   refused: null,
 };
 const branchTypicalWriter: BranchProps = {
@@ -739,6 +740,7 @@ const branchTypicalWriter: BranchProps = {
   base: VERSION_3,
   threads: [],
   comments: [],
+  notPublishable: null,
   refused: null,
 };
 export const branchLongNames: BranchProps = {
@@ -768,6 +770,7 @@ export const branchLongNames: BranchProps = {
   base: VERSION_3,
   threads: [],
   comments: [],
+  notPublishable: null,
   refused: null,
 };
 export const branchPublishRefused: BranchProps = {
@@ -786,6 +789,7 @@ export const branchPublishRefused: BranchProps = {
   base: VERSION_3,
   threads: [],
   comments: [],
+  notPublishable: null,
   refused: "Publish refused: main moved: merge main into the draft, then review the new diff",
 };
 
@@ -1611,6 +1615,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
   base: { kind: "version", number: 2, commit: DEMO_MAIN },
   threads: [],
   comments: [],
+  notPublishable: null,
   refused: null,
 });
 export const designMain: BranchProps = liquidityDraft(1, false);
