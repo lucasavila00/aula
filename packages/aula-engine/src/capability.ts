@@ -35,6 +35,8 @@ export type Http = (
         readonly body?: Uint8Array<ArrayBuffer> | string | null | undefined;
         /** Stops the request. */
         readonly signal?: AbortSignal | null | undefined;
+        /** `no-store`: the request does not read or write the HTTP cache of the browser. */
+        readonly cache?: "no-store" | null | undefined;
       }
     | null
     | undefined,
