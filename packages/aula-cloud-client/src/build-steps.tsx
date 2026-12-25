@@ -5,6 +5,7 @@ import type { Capabilities } from "@beff/diy";
 import { Button, Collapsible, LayerCard, LinkButton, Loader } from "@cloudflare/kumo";
 import {
   ArrowDownIcon,
+  CaretRightIcon,
   CheckCircleIcon,
   CircleDashedIcon,
   MinusCircleIcon,
@@ -19,7 +20,6 @@ import { type EndFollower, endFollower } from "./follow-end.ts";
 import type { BuildDetail } from "./generated/contract.ts";
 import { duration } from "./page-texts.ts";
 import { ReloadWhileBuilding } from "./reload-while-building.tsx";
-import { Chevron } from "./videos.tsx";
 
 /** How many lines of a step the page shows at first, and how many each click adds. */
 const LINES = 1000;
@@ -100,9 +100,10 @@ function Step({ step, state, end }: { readonly step: LogStep; readonly state: St
           disabled={empty}
           className={`sticky top-0 flex min-h-10 w-full items-center gap-2.5 bg-kumo-base px-4 text-left ${empty ? "" : "cursor-pointer hover:bg-kumo-tint"}`}
         >
-          <span className={`flex text-kumo-subtle ${empty ? "invisible" : ""}`}>
-            <Chevron open={open} />
-          </span>
+          <CaretRightIcon
+            size={12}
+            className={`flex-none text-kumo-subtle transition-transform ${open ? "rotate-90" : ""} ${empty ? "invisible" : ""}`}
+          />
           {MARK[state]}
           <span
             className={`min-w-0 flex-1 font-mono text-[13px] wrap-anywhere ${step.ms == null ? "text-kumo-subtle" : "text-kumo-strong"}`}
