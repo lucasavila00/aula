@@ -60,11 +60,13 @@ One SQL file, `crates/aula-cloud-server/migrations/0001_tables.sql`, has all the
 
 The server does not start on a database that another text of the file made, also when only a comment is different. Its error says to write new names in the settings `databaseFileName` and `repositoriesFolderName`, and to empty `builds`. The folder `data` stays the same, so a backup of it that is already set up continues to work.
 
-## A build is a child process
+## A build is in the server, and its programs are child processes
 
 The rows of `builds` are the queue ([ADR 39](39-cloud-build-states.md)). A build runs in the server's container, with [`crates/aula-cloud-build`](../../crates/aula-cloud-build). `buildsAtOnce` builds run at the same time, and the others wait in the order of their pushes.
 
-A stop of the server ends its builds. The next start writes `stopped` for each build that was not ended. A person retries it: there are no automatic retries.
+Each step that can run for long is a program (`git` or aula) in a process group of its own, so the server can kill it. A process for each build would need a second writer of the database and of the files, and could not live longer than the container.
+
+A stop of the server ends its builds. After their locks expire, the next server ends them as `stopped` and makes each one again, one time ([ADR 39](39-cloud-build-states.md#the-lock)). A build that waits keeps its place.
 
 ## The speech is another server
 
@@ -108,7 +110,7 @@ The server gives the [CDN files](../contracts/cdn.md) to anyone, and gets each o
 
 ## What follows
 
-- Two server processes cannot share the volumes. The server takes a lock on the file `aula-cloud.lock` in `data` before it opens the database, and the lock refuses a second server on the same computer. A deploy stops the app for some seconds.
+- Two server processes cannot share the volumes. The server takes a lock on the file `aula-cloud.lock` in `data` before it opens the database, and the lock refuses a second server on the same computer. A deploy stops the app for some seconds, and the builds that it ended start again after 30 seconds at most.
 - A stop with `SIGTERM` lets the running requests end.
 - A build gets the CDN files from the app origin, as a player does. The server must thus reach its own public URL.
 - A proxy in front of the server must keep the `Host` header.

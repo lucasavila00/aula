@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\",\n                 CASE WHEN state IN ('accepted', 'queued') THEN (\n                   SELECT COUNT(*) FROM builds AS other WHERE other.state IN ('accepted', 'queued')\n                     AND (other.queued_at IS NULL, COALESCE(other.queued_at, other.created_at), other.id)\n                       <= (builds.queued_at IS NULL, COALESCE(builds.queued_at, builds.created_at), builds.id)\n                 ) END AS \"place: i64\", step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!: String\",\n                 platform, created_at, queued_at, started_at, ended_at FROM builds WHERE project = ? AND \"commit\" = ? ORDER BY created_at DESC, id DESC",
+  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\",\n                 (SELECT place FROM (\n                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, rowid) AS place\n                   FROM builds WHERE state = 'queued'\n                 ) AS waiting WHERE waiting.id = builds.id) AS \"place: i64\", step, site, error, warnings,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS \"person!: String\",\n                 platform, created_at, queued_at, started_at, ended_at FROM builds WHERE id = ?",
   "describe": {
     "columns": [
       {
@@ -187,7 +187,7 @@
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 1
     },
     "nullable": [
       false,
@@ -209,5 +209,5 @@
       true
     ]
   },
-  "hash": "8d627e55c94e96f2f663ef8f36113b93270b7c087dbe6b2fa3a1863bc36e65b1"
+  "hash": "e697af11418f9c59325d799dbf5332a0f83c6dc49e31a79414dd77e774cd601d"
 }

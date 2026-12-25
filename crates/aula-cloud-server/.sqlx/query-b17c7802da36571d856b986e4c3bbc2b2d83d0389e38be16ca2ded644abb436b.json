@@ -1,0 +1,81 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE builds SET state = 'running', started_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),\n             lock_token = ?1, lock_until = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?2)\n           WHERE id = (SELECT id FROM builds WHERE state = 'queued'\n               ORDER BY moved_at DESC NULLS LAST, queued_at, rowid LIMIT 1)\n             AND ?3 > (SELECT COUNT(*) FROM builds WHERE state = 'running')\n           RETURNING id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n             MAX(0.0, (julianday('now') - julianday(queued_at)) * 86400000) AS \"waited!: f64\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: BuildId",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "project: ProjectId",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "project"
+          }
+        }
+      },
+      {
+        "name": "branch",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "branch"
+          }
+        }
+      },
+      {
+        "name": "commit",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "commit"
+          }
+        }
+      },
+      {
+        "name": "n",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "n"
+          }
+        }
+      },
+      {
+        "name": "waited!: f64",
+        "ordinal": 5,
+        "type_info": "Null",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "b17c7802da36571d856b986e4c3bbc2b2d83d0389e38be16ca2ded644abb436b"
+}

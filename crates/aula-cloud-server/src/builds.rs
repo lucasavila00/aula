@@ -1,46 +1,31 @@
-//! The queue of the builds: it writes the rows of `builds` and runs each build.
+//! The builds of a commit: what makes a row of `builds`. `queue.rs` runs the builds.
 //! `docs/adr/39-cloud-build-states.md` has the states.
 //!
 //! `follow` gives a new commit its first build. `retry` gives a commit its next one.
-//!
-//! The rows are the state, and each change of a state says from which state it goes: a late change
-//! does nothing. The result file is written before the row ends, one time. A server that stops leaves
-//! rows that are not ended: the next start ends them, and a person retries.
 
 use std::pin::pin;
 use std::sync::Arc;
-use std::time::Duration;
 
-use aula_cloud_build::{State, text};
 use aula_cloud_contract::Page;
 use aula_contract::Finding;
 use aula_git_server::{CommitId, Version};
-use serde_json::json;
-use tokio::sync::{OwnedSemaphorePermit, watch};
-use tokio::time::{sleep, timeout};
+use sqlx::SqliteConnection;
 
 use crate::activity::{Action, Actor, Draft, record};
 use crate::answer::Failure;
 use crate::comments::close_fixed;
 use crate::levels::Reader;
 use crate::log::Log;
-use crate::making::make;
 use crate::pages::view::{Project, reading};
 use crate::paging::page;
 use crate::people::PersonId;
 use crate::projects::{Closed, ProjectId, ProjectRow, Unarchived};
+use crate::queue;
 use crate::records::{Build, BuildId, current, newest};
 use crate::server::Server;
 use crate::steps::{QUEUE, Steps};
 use crate::stored::{BuildResult, End};
 use crate::strangers::make_keys;
-
-/// The time between two looks at the queue.
-const LOOK: Duration = Duration::from_secs(2);
-/// The most time that a build waits for a slot of `buildsAtOnce`.
-const QUEUED: Duration = Duration::from_secs(60 * 60);
-/// The most time of the site and its audio.
-const RUNNING: Duration = Duration::from_secs(60 * 60);
 
 /// What starts a build. The activity says it.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -293,10 +278,11 @@ pub async fn ended(server: &Server, id: &BuildId) -> Result<Build, Failure> {
     }
 }
 
-/// Inserts the build `accepted` and runs it, when it is the next build of its commit and each other
-/// one is ended. Gives whether it did. A new draft gets the name `name` with it.
+/// Puts the build in the queue, when it is the next build of its commit and each other one is ended. Over the
+/// hourly limit of the person, it ends as refused. Gives whether the build has its row. A new draft gets the name
+/// `name` with it.
 async fn start(
-    server: &Arc<Server>,
+    server: &Server,
     order: Order,
     by: Actor<'_>,
     cause: Cause,
@@ -304,20 +290,29 @@ async fn start(
 ) -> Result<bool, Failure> {
     let id = order.id();
     let (commit, platform) = (order.commit.as_str(), by.column());
-    let mut change = server.database.begin().await?;
+    // It reads before it writes: no other write can come between the two.
+    let mut change = server.database.begin_with("BEGIN IMMEDIATE").await?;
+    let refused = over_limit(server, &mut change, by.person, commit).await?;
+    let state = if refused.is_some() { "refused" } else { "queued" };
+    let error = refused.as_ref().map(ToString::to_string);
+    let error = error.as_deref().and_then(|error| error.lines().next());
     let inserted = sqlx::query!(
-        r#"INSERT INTO builds (id, project, branch, "commit", n, state, pushed_by, platform, created_at)
-           SELECT ?1, ?2, ?3, ?4, ?5, 'accepted', ?6, ?7, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+        r#"INSERT INTO builds (id, project, branch, "commit", n, state, error, pushed_by, platform, created_at, queued_at, ended_at)
+           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, now.at,
+             CASE ?6 WHEN 'queued' THEN now.at END, CASE ?6 WHEN 'refused' THEN now.at END
+           FROM (SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now') AS at) AS now
            WHERE ?5 = 1 + (SELECT COALESCE(MAX(n), 0) FROM builds
                WHERE project = ?2 AND "commit" = ?4)
              AND NOT EXISTS (SELECT 1 FROM builds WHERE project = ?2 AND "commit" = ?4
-               AND state IN ('accepted', 'queued', 'running'))
+               AND state IN ('queued', 'running'))
            ON CONFLICT DO NOTHING"#,
         id,
         order.project,
         order.branch,
         commit,
         order.n,
+        state,
+        error,
         by.person,
         platform,
     )
@@ -343,24 +338,55 @@ async fn start(
         Cause::Moved => Action::DraftPushed(draft),
     };
     record(&mut change, by, &action).await?;
+    let mut steps = Steps::new(Log::open(&server.files, &id));
+    steps.next(QUEUE);
+    let refused = refused.map(|error| {
+        let errors = vec![error];
+        queue::keep_end(&server.files, &id, End::Refused { errors }, Vec::new(), steps)
+    });
+    let refused = refused.transpose()?;
     change.commit().await?;
-    tokio::spawn(run(server.clone(), order, by.person.clone()));
+    match refused {
+        Some(refused) => queue::tell_end(server, &id, &refused),
+        None => server.queue.notify_one(),
+    }
     Ok(true)
 }
 
-/// Ends the builds that ran when the server stopped, and stops each build that passed and whose files
-/// are gone (a lost volume `builds`). Call it before the server takes a push.
-pub async fn stop_unfinished(server: &Server) -> Result<(), Failure> {
-    let ids = sqlx::query_scalar!(
-        r#"SELECT id AS "id: BuildId" FROM builds WHERE state IN ('accepted', 'queued', 'running')"#
+/// Why the person `person` can start no build now, if they started `buildsPerPersonPerHour` in this hour. A build that
+/// the queue made again for a lost one does not count.
+async fn over_limit(
+    server: &Server,
+    change: &mut SqliteConnection,
+    person: &PersonId,
+    commit: &str,
+) -> Result<Option<Finding>, Failure> {
+    let most = server.settings.limits.builds_per_person_per_hour.get();
+    let hour = sqlx::query!(
+        r#"SELECT COUNT(*) AS "started: i64", strftime('%H:%M', MIN(queued_at), '+1 hour') AS "after: String"
+           FROM builds WHERE pushed_by = ? AND stalled = 0
+             AND queued_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hour')"#,
+        person,
     )
-    .fetch_all(&server.database)
+    .fetch_one(change)
     .await?;
-    for id in ids {
-        let why = "the build stopped before it ended: the server stopped (for example in a deploy). Retry the build.";
-        let steps = Steps::new(Log::open(&server.files, &id)?);
-        end(server, &id, stopped(why), Vec::new(), steps).await?;
+    if hour.started < i64::from(most) {
+        return Ok(None);
     }
+    let builds = if most == 1 { "build" } else { "builds" };
+    Ok(Some(Finding::text(format!(
+        "Build limit reached: {most} {builds} in one hour (buildsPerPersonPerHour) for {}.\n\
+         The commit {} was not built. After {}, push a new commit to build it:\n\
+         git commit --allow-empty -m \"Build again\" && git push",
+        server.email_of(person).await?,
+        &commit[..7],
+        hour.after.unwrap_or_default(),
+    ))))
+}
+
+/// Stops each build that passed and whose files are gone (a lost volume `builds`). Call it before the server takes a
+/// push.
+pub async fn stop_without_files(server: &Server) -> Result<(), Failure> {
     let passed = sqlx::query!(
         r#"SELECT id AS "id: BuildId", site AS "site!" FROM builds WHERE state = 'passed'"#
     )
@@ -381,205 +407,5 @@ pub async fn stop_unfinished(server: &Server) -> Result<(), Failure> {
     Ok(())
 }
 
-/// Runs an accepted build to its end.
-async fn run(server: Arc<Server>, order: Order, person: PersonId) {
-    let id = order.id();
-    let log = match Log::open(&server.files, &id) {
-        Ok(log) => log,
-        Err(error) => Log::lost(&id, &error),
-    };
-    let mut steps = Steps::new(log);
-    steps.next(QUEUE);
-    let mut warnings = Vec::new();
-    // The slot is free after the row ended.
-    let (ended, _slot) = match slot(&server, &order, &person, &mut steps.log).await {
-        Ok(Ok(slot)) => (work(&server, &order, &mut steps, &mut warnings).await, Some(slot)),
-        Ok(Err(refused)) => (refused, None),
-        Err(error) => (stopped(format!("the build stopped: {error}")), None),
-    };
-    if let Err(error) = end(&server, &id, ended, warnings, steps).await {
-        eprintln!("aula-cloud error: the build {} has no end: {error}", id.key());
-    }
-}
-
-/// `accepted` → `queued` → `running`: the slot of the build, or why it does not run.
-async fn slot(
-    server: &Server,
-    order: &Order,
-    person: &PersonId,
-    log: &mut Log,
-) -> Result<Result<OwnedSemaphorePermit, End>, Failure> {
-    let id = order.id();
-    let most = server.settings.limits.builds_per_person_per_hour.get();
-    let queued = sqlx::query!(
-        "UPDATE builds SET state = 'queued', queued_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE id = ?1 AND state = 'accepted' AND ?3 > (SELECT COUNT(*) FROM builds
-           WHERE pushed_by = ?2 AND queued_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hour'))",
-        id,
-        person,
-        most,
-    )
-    .execute(&server.database)
-    .await?;
-    if queued.rows_affected() == 0 {
-        let after = sqlx::query_scalar!(
-            r#"SELECT strftime('%H:%M', MIN(queued_at), '+1 hour') AS "after: String" FROM builds
-               WHERE pushed_by = ? AND queued_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hour')"#,
-            person,
-        )
-        .fetch_one(&server.database)
-        .await?;
-        let builds = if most == 1 { "build" } else { "builds" };
-        let errors = format!(
-            "Build limit reached: {most} {builds} in one hour (buildsPerPersonPerHour) for {}.\n\
-             The commit {} was not built. After {}, push a new commit to build it:\n\
-             git commit --allow-empty -m \"Build again\" && git push",
-            server.email_of(person).await?,
-            &order.commit.as_str()[..7],
-            after.unwrap_or_default(),
-        );
-        return Ok(Err(End::Refused { errors: vec![Finding::text(errors)] }));
-    }
-    // First in, first out.
-    let mut turn = pin!(timeout(QUEUED, server.slots.clone().acquire_owned()));
-    let mut said = None;
-    let slot = loop {
-        tokio::select! {
-            biased;
-            slot = &mut turn => break slot,
-            build = server.build(&id) => {
-                let before = build?.and_then(|build| build.place).map_or(0, |place| place - 1);
-                if said != Some(before) {
-                    let running = server.settings.limits.builds_at_once;
-                    log.line(&format!(
-                        "waits for a free place (buildsAtOnce: {running}). Builds before this one: {before}"
-                    ));
-                    said = Some(before);
-                }
-            }
-        }
-        tokio::select! {
-            biased;
-            slot = &mut turn => break slot,
-            () = sleep(LOOK) => {}
-        }
-    };
-    let Ok(slot) = slot else {
-        return Ok(Err(stopped(
-            "the build did not start: it waited 60 minutes for a free slot (buildsAtOnce). Retry the build.",
-        )));
-    };
-    let slot = slot?;
-    log.line("the build has a place to run");
-    sqlx::query!(
-        "UPDATE builds SET state = 'running', started_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE id = ? AND state = 'queued'",
-        id,
-    )
-    .execute(&server.database)
-    .await?;
-    Ok(Ok(slot))
-}
-
-/// Makes the site and the audio of a running build. The row shows each step.
-async fn work(
-    server: &Arc<Server>,
-    order: &Order,
-    steps: &mut Steps,
-    warnings: &mut Vec<Finding>,
-) -> End {
-    let id = order.id();
-    let (step, mut now) = watch::channel("");
-    steps.show(step);
-    let shown = async {
-        while now.changed().await.is_ok() {
-            let step = *now.borrow_and_update();
-            let update = sqlx::query!(
-                "UPDATE builds SET step = ? WHERE id = ? AND state = 'running'",
-                step,
-                id,
-            );
-            if let Err(error) = update.execute(&server.database).await {
-                eprintln!("aula-cloud error: the step {step} of {}: {error}", id.key());
-            }
-        }
-    };
-    let made = async {
-        let made = timeout(RUNNING, make(server, order, steps, warnings)).await;
-        steps.hide();
-        made
-    };
-    match tokio::join!(made, shown).0 {
-        Ok(Ok(passed)) => passed,
-        Ok(Err(failure)) => {
-            steps.printed = failure.printed;
-            match failure.state {
-                State::Failed => End::Failed { errors: failure.errors },
-                State::Stopped => End::Stopped { errors: failure.errors },
-            }
-        }
-        Err(_) => stopped("the build stopped: it ran for more than 60 minutes. Retry the build."),
-    }
-}
-
-/// Ends the build `id`: the result file, the errors in its log, then the row. A result that is already there is the
-/// end.
-async fn end(
-    server: &Server,
-    id: &BuildId,
-    end: End,
-    warnings: Vec<Finding>,
-    mut steps: Steps,
-) -> Result<(), Failure> {
-    steps.close();
-    let Steps { mut log, printed, times, .. } = steps;
-    let result = BuildResult { end, warnings, steps: times };
-    let result = server.files.keep_result(id, result)?;
-    let errors = result.end.errors();
-    // The log is complete before the row says that the build ended.
-    if !printed {
-        if matches!(result.end, End::Failed { .. }) {
-            log.failed();
-        }
-        log.errors(&text(errors));
-    }
-    let (state, site) = match &result.end {
-        End::Passed { site, .. } => ("passed", Some(site)),
-        End::Failed { .. } => ("failed", None),
-        End::Refused { .. } => ("refused", None),
-        End::Stopped { .. } => ("stopped", None),
-    };
-    let error = errors.first().map(ToString::to_string);
-    let error = error.as_deref().and_then(|error| error.lines().next());
-    let warnings = i64::try_from(result.warnings.len())?;
-    sqlx::query!(
-        "UPDATE builds SET state = ?1, site = ?2, error = ?3, warnings = ?5,
-           step = CASE ?1 WHEN 'passed' THEN NULL ELSE step END,
-           ended_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE id = ?4 AND state IN ('accepted', 'queued', 'running')",
-        state,
-        site,
-        error,
-        id,
-        warnings,
-    )
-    .execute(&server.database)
-    .await?;
-    server.ended.notify_waiters();
-    let log = json!({
-        "message": "aula-cloud build ended",
-        "build": id.key(),
-        "result": state,
-        "errors": errors,
-        "steps": result.steps,
-    });
-    println!("{log}");
-    Ok(())
-}
-
-fn stopped(why: impl Into<String>) -> End {
-    End::Stopped { errors: vec![Finding::text(why)] }
-}
-
 #[cfg(test)]
-mod tests;
+pub mod tests;

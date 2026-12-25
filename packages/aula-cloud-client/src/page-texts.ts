@@ -43,8 +43,7 @@ export const duration = (ms: number): string => {
 };
 
 /** Whether a build is not ended. */
-export const isActive = ({ state }: Pick<BuildRow, "state">): boolean =>
-  state === "accepted" || state === "queued" || state === "running";
+export const isActive = ({ state }: Pick<BuildRow, "state">): boolean => state === "queued" || state === "running";
 
 /** A count with its singular or plural noun. */
 export const plural = (count: number, one: string, many: string): string =>

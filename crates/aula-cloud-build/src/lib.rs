@@ -17,11 +17,11 @@
 //! ```no_run
 //! use std::{fs::File, path::Path};
 //!
-//! use aula_cloud_build::{Commit, Event, Install, build, mix, narrate};
+//! use aula_cloud_build::{Commit, Event, Install, Work, build, mix, narrate};
 //! # async fn example(install: Install, commit: Commit<'_>, stored: impl Fn(&str) -> bool)
 //! # -> Result<(), aula_cloud_build::Failure> {
-//! let work = tempfile::tempdir()?;
-//! let report = build(&install, commit, work.path(), |event| match event {
+//! let work = Work::new(tempfile::tempdir()?)?;
+//! let report = build(&install, commit, &work, |event| match event {
 //!     Event::Started(step) => println!("{}", step.name()),
 //!     Event::Line(line) => println!("  {line}"),
 //! })
@@ -30,8 +30,8 @@
 //! let missing: Vec<_> = site.speech()?.into_iter().filter(|one| !stored(&one.hash)).collect();
 //! let speech = "http://127.0.0.1:9000".parse().expect("a URL");
 //! let mut say = |line: &str| println!("  {line}");
-//! let folder = tempfile::tempdir()?;
-//! narrate(&install, &site, &missing, &speech, folder.path(), &mut say).await.result?;
+//! let folder = Work::new(tempfile::tempdir()?)?;
+//! narrate(&install, &site, &missing, &speech, &folder, &mut say).await.result?;
 //! // The server keeps the files of `folder` in its store, also while `narrate` runs.
 //! let stored = |name: &str| File::open(Path::new("store").join(name));
 //! let mixed = mix(&install, &site, stored, &mut say).await.result?;
@@ -90,21 +90,30 @@
 //! builds that run at the same time can have: the system can stop the server when its container is full.
 //! There is no limit of the disk.
 //!
+//! ## The processes
+//!
+//! `git` and the aula program each lead a process group of their own. When a run ends for any reason (its end, a limit,
+//! or a drop of the build by the caller), the runner kills the group, so no process of a build stays. Each file step runs
+//! in a thread of its own, and a drop does not wait for it: it ends by itself. The last one that uses the work folder
+//! removes it.
+//!
 //! ## Work on this crate
 //!
 //! `pnpm test cloud-build` runs the tests. They start `target/aula`: run `pnpm build:aula` first.
 
+mod group;
 mod metadata;
 mod packages;
 mod program;
 mod run;
 mod source;
 mod steps;
+mod work;
 
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use aula_contract::{BuildBuilt, MissingSpeech, VideoMix};
@@ -113,6 +122,7 @@ use url::Url;
 
 pub use program::{causes, client, download};
 pub use steps::{Event, Failure, Report, Say, State, Step, StepTime, text};
+pub use work::Work;
 
 use steps::Steps;
 
@@ -168,7 +178,7 @@ pub struct Site {
     /// The metadata file. The thumbnail of each video is a file.
     pub metadata: BuildBuilt,
     program: PathBuf,
-    work: PathBuf,
+    work: Work,
 }
 
 /// What `aula mix` made for a site.
@@ -196,11 +206,11 @@ impl Site {
 }
 
 /// Makes the site of `commit` in the empty folder `work`. `happens` gets each step when it starts, and
-/// each line that it says.
+/// each line that it says. A drop of the build kills its program.
 pub async fn build(
     install: &Install,
     commit: Commit<'_>,
-    work: &Path,
+    work: &Work,
     happens: impl FnMut(Event<'_>) + Send,
 ) -> Report<Site> {
     let mut steps = Steps::new(happens);
@@ -211,29 +221,31 @@ pub async fn build(
 async fn site(
     install: &Install,
     commit: Commit<'_>,
-    work: &Path,
+    work: &Work,
     steps: &mut Steps<impl FnMut(Event<'_>) + Send>,
 ) -> Result<Site, Failure> {
-    // The program names its files by paths with no link.
-    let work = work.canonicalize()?;
-    let repository = work.join(run::REPOSITORY);
+    let repository = work.path().join(run::REPOSITORY);
     steps.start(Step::GitCheckout);
-    source::checkout(commit, &work, &repository, &mut |line| steps.say(line)).await?;
-    source::check(install, &repository)?;
+    source::checkout(commit, work, &repository, &mut |line| steps.say(line)).await?;
+    let (app, language) = (install.app.clone(), install.language.clone());
+    let from = repository.clone();
+    work.blocking(move || source::check(&app, &language, &from)).await?;
     steps.start(Step::NpmCi);
-    packages::install(install, &work, &repository, &mut |line| steps.say(line)).await?;
-    let version = source::version(&repository)?;
+    packages::install(install, work, &repository, &mut |line| steps.say(line)).await?;
+    let from = repository.clone();
+    let version = work.blocking(move || source::version(&from)).await?;
     steps.start(Step::AulaProgram);
-    let program = program::program(install, &version, &work, &mut |line| steps.say(line)).await?;
+    let program = program::program(install, &version, work, &mut |line| steps.say(line)).await?;
     steps.start(Step::AulaBuild);
     let mut say = |line: &str| steps.say(line);
-    let mut metadata = run::build(install, &program, &work, &repository, &mut say).await?;
+    let mut metadata = run::build(install, &program, work, &repository, &mut say).await?;
     steps.phases(metadata.times());
     steps.warnings = metadata.take_warnings();
     let metadata = metadata.built(&version)?;
     let folder = repository.join(run::SITE);
-    run::only_files(&folder)?;
-    Ok(Site { folder, metadata, program, work })
+    let made = folder.clone();
+    work.blocking(move || run::only_files(&made)).await?;
+    Ok(Site { folder, metadata, program, work: work.clone() })
 }
 
 /// Makes the speech `missing` of `site` with the speech service at `speech`. It writes the audio of each one in
@@ -246,7 +258,7 @@ pub async fn narrate(
     site: &Site,
     missing: &[MissingSpeech],
     speech: &Url,
-    folder: &Path,
+    folder: &Work,
     say: Say<'_>,
 ) -> Report<()> {
     let mut steps = Steps::new(|_| ());

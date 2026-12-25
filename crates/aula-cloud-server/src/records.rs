@@ -83,7 +83,7 @@ impl Build {
 
     /// Whether it is not ended.
     pub const fn is_active(&self) -> bool {
-        matches!(self.state, BuildState::Accepted | BuildState::Queued | BuildState::Running)
+        matches!(self.state, BuildState::Queued | BuildState::Running)
     }
 }
 
@@ -119,19 +119,17 @@ impl From<StateColumn> for BuildState {
     }
 }
 
-/// The rows of `builds` of the end of a query. The column `place` is the order of the queue: first in, first out. A
-/// build that is not in the queue yet has no `queued_at`, and comes after the others.
+/// The rows of `builds` of the end of a query. The column `place` has the order of `take` in `queue.rs`.
 macro_rules! builds {
     ($end:literal $(, $value:expr)* $(,)?) => {
         sqlx::query_as!(
             Build,
             r#"SELECT id AS "id: BuildId", project AS "project: ProjectId", branch, "commit", n,
                  state AS "state: StateColumn",
-                 CASE WHEN state IN ('accepted', 'queued') THEN (
-                   SELECT COUNT(*) FROM builds AS other WHERE other.state IN ('accepted', 'queued')
-                     AND (other.queued_at IS NULL, COALESCE(other.queued_at, other.created_at), other.id)
-                       <= (builds.queued_at IS NULL, COALESCE(builds.queued_at, builds.created_at), builds.id)
-                 ) END AS "place: i64", step, site, error, warnings,
+                 (SELECT place FROM (
+                   SELECT id, ROW_NUMBER() OVER (ORDER BY moved_at DESC NULLS LAST, queued_at, rowid) AS place
+                   FROM builds WHERE state = 'queued'
+                 ) AS waiting WHERE waiting.id = builds.id) AS "place: i64", step, site, error, warnings,
                  (SELECT email FROM people WHERE people.id = pushed_by) AS "person!: String",
                  platform, created_at, queued_at, started_at, ended_at FROM builds "# + $end,
             $($value),*
@@ -203,7 +201,7 @@ impl Server {
     /// The builds that are not ended, of all the projects: those that run, then those that wait, in their order.
     pub async fn queue(&self) -> Result<Vec<Build>> {
         builds!(
-            r#"WHERE state IN ('accepted', 'queued', 'running')
+            r#"WHERE state IN ('queued', 'running')
                ORDER BY "place: i64", started_at, id"#
         )
         .fetch_all(&self.database)
@@ -220,7 +218,7 @@ impl Server {
     ) -> Result<std::result::Result<Page<Build>, String>, Failure> {
         let total = sqlx::query_scalar!(
             r#"SELECT COUNT(*) FROM builds WHERE (project = ?1
-                 OR (?1 IS NULL AND state NOT IN ('accepted', 'queued', 'running')
+                 OR (?1 IS NULL AND state NOT IN ('queued', 'running')
                    AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))
                  AND n = (SELECT MAX(n) FROM builds AS other
                    WHERE other.project = builds.project AND other."commit" = builds."commit")"#,
@@ -240,7 +238,7 @@ impl Server {
         let (count, start) = (i64::try_from(asked.len())?, i64::try_from(asked.start)?);
         let items = builds!(
             r#"WHERE (project = ?1
-                 OR (?1 IS NULL AND state NOT IN ('accepted', 'queued', 'running')
+                 OR (?1 IS NULL AND state NOT IN ('queued', 'running')
                    AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)))
                  AND n = (SELECT MAX(n) FROM builds AS other
                    WHERE other.project = builds.project AND other."commit" = builds."commit")

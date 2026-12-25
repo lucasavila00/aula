@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE builds SET step = ?1, lock_until = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?2)\n             WHERE id = ?3 AND lock_token = ?4 AND state = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "b11005d27c7db4b11c244931697f147cbac730e6c743ce676d5ab37bb077aeea"
+}

@@ -1,0 +1,28 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COUNT(*) AS \"started: i64\", strftime('%H:%M', MIN(queued_at), '+1 hour') AS \"after: String\"\n           FROM builds WHERE pushed_by = ? AND stalled = 0\n             AND queued_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hour')",
+  "describe": {
+    "columns": [
+      {
+        "name": "started: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "after: String",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "22fb966deb46830d7d24fc61e1f39424dbbd850f754ff0a96ca9e056cd864363"
+}

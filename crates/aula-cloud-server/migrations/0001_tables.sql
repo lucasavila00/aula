@@ -80,7 +80,14 @@ CREATE TABLE builds (
   queued_at TEXT,
   started_at TEXT,
   ended_at TEXT,
-  warnings INTEGER NOT NULL DEFAULT 0
+  warnings INTEGER NOT NULL DEFAULT 0,
+  -- The lock of a running build: a random token of the task that took it, and the time when it expires.
+  lock_token TEXT,
+  lock_until TEXT,
+  -- How many builds before this one, for the same request, lost their lock.
+  stalled INTEGER NOT NULL DEFAULT 0,
+  -- The time when the build went to the top of the queue. NULL: its place is by queued_at.
+  moved_at TEXT
 );
 CREATE UNIQUE INDEX builds_commit_n ON builds (project, "commit", n);
 CREATE INDEX builds_project_created_at ON builds (project, created_at);

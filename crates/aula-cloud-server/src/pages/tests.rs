@@ -1814,6 +1814,7 @@ async fn the_activity_of_all_projects() {
     }
 
     // Three pushes, and what follows each one.
+    crate::queue::start(&install.server);
     install.clone_of("course").await;
     let project = install.id("course").await;
     let mut commit = String::new();

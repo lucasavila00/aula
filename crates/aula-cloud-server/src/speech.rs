@@ -4,10 +4,9 @@
 
 use std::future::IntoFuture as _;
 use std::net::Ipv4Addr;
-use std::path::Path;
 use std::sync::Arc;
 
-use aula_cloud_build::{Failure, Say, Site};
+use aula_cloud_build::{Failure, Say, Site, Work};
 use aula_contract::{BuildBuilt, Finding, MissingSpeech};
 use aula_site::catalog;
 use axum::Router;
@@ -70,7 +69,7 @@ pub async fn narrate(
     server: &Arc<Server>,
     site: &Site,
     missing: &[MissingSpeech],
-    folder: &Path,
+    folder: &Work,
     say: Say<'_>,
 ) -> Result<(), Failure> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;

@@ -21,7 +21,6 @@ type StepState = "passed" | "running" | "failed" | "stopped" | "waiting" | "skip
 
 /** The state of the last step that started, by the state of its build. Each step before it passed. */
 const LAST: Readonly<Record<BuildDetail["state"], StepState>> = {
-  accepted: "running",
   queued: "running",
   running: "running",
   passed: "passed",

@@ -15,7 +15,7 @@ use axum::middleware;
 use axum::response::Response;
 use reqwest::redirect::Policy;
 use sqlx::SqlitePool;
-use tokio::sync::{Mutex, Notify, Semaphore};
+use tokio::sync::{Mutex, Notify};
 
 use crate::answer::{Failure, text};
 use crate::files::Files;
@@ -40,8 +40,8 @@ pub struct Server {
     pub web_app: web_app::WebApp,
     /// What is the same for each build.
     pub install: Install,
-    /// The slots of `buildsAtOnce`.
-    pub slots: Arc<Semaphore>,
+    /// Wakes the queue of the builds (`queue.rs`).
+    pub queue: Notify,
     /// Tells who waits that a build ended.
     pub ended: Notify,
     /// The turns of `renew`: a sign-in has the one at its id modulo the length.
@@ -60,8 +60,8 @@ const MEMORY: u64 = 4 << 30;
 const TIME: Duration = Duration::from_secs(15 * 60);
 
 impl Server {
-    /// The server of `settings`, and its folders. The builds that ran when it stopped, and those
-    /// whose files are gone, are stopped.
+    /// The server of `settings`, and its folders. The builds whose files are gone are stopped. `queue::start` starts
+    /// its builds.
     pub async fn open(settings: Settings, web_app: web_app::WebApp) -> Result<Arc<Self>, Failure> {
         fs::create_dir_all(&settings.data)?;
         let data_lock = lock(&settings.data)?;
@@ -82,7 +82,6 @@ impl Server {
             language: settings.language.clone(),
             limits: Limits { memory: MEMORY, time: TIME },
         };
-        let slots = Arc::new(Semaphore::new(settings.limits.builds_at_once.get() as usize));
         let server = Self {
             settings,
             database,
@@ -92,14 +91,14 @@ impl Server {
             discovery: Discovery::default(),
             web_app,
             install,
-            slots,
+            queue: Notify::new(),
             ended: Notify::new(),
             refreshes: std::array::from_fn(|_| Mutex::default()),
             mirrors: std::array::from_fn(|_| Mutex::new(())),
             threads: Mutex::new(()),
             _data_lock: data_lock,
         };
-        builds::stop_unfinished(&server).await?;
+        builds::stop_without_files(&server).await?;
         Ok(Arc::new(server))
     }
 }

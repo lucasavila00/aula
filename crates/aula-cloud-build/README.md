@@ -21,9 +21,9 @@ the server and the program is [`docs/contracts/build-play.md`](../../docs/contra
 ```rust
 use std::{fs::File, path::Path};
 
-use aula_cloud_build::{Commit, Event, Install, build, mix, narrate};
-let work = tempfile::tempdir()?;
-let report = build(&install, commit, work.path(), |event| match event {
+use aula_cloud_build::{Commit, Event, Install, Work, build, mix, narrate};
+let work = Work::new(tempfile::tempdir()?)?;
+let report = build(&install, commit, &work, |event| match event {
     Event::Started(step) => println!("{}", step.name()),
     Event::Line(line) => println!("  {line}"),
 })
@@ -32,8 +32,8 @@ let site = report.result?;
 let missing: Vec<_> = site.speech()?.into_iter().filter(|one| !stored(&one.hash)).collect();
 let speech = "http://127.0.0.1:9000".parse().expect("a URL");
 let mut say = |line: &str| println!("  {line}");
-let folder = tempfile::tempdir()?;
-narrate(&install, &site, &missing, &speech, folder.path(), &mut say).await.result?;
+let folder = Work::new(tempfile::tempdir()?)?;
+narrate(&install, &site, &missing, &speech, &folder, &mut say).await.result?;
 // The server keeps the files of `folder` in its store, also while `narrate` runs.
 let stored = |name: &str| File::open(Path::new("store").join(name));
 let mixed = mix(&install, &site, stored, &mut say).await.result?;
@@ -89,6 +89,13 @@ server keeps these files for all its projects.
 A process can get more memory between two looks. So give the container of the server more memory than the
 builds that run at the same time can have: the system can stop the server when its container is full.
 There is no limit of the disk.
+
+### The processes
+
+`git` and the aula program each lead a process group of their own. When a run ends for any reason (its end, a limit,
+or a drop of the build by the caller), the runner kills the group, so no process of a build stays. Each file step runs
+in a thread of its own, and a drop does not wait for it: it ends by itself. The last one that uses the work folder
+removes it.
 
 ### Work on this crate
 

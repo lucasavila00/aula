@@ -14,6 +14,7 @@ cap-std = "4"
 flate2.workspace = true
 futures-util = { version = "0.3", default-features = false }
 reqwest = { version = "0.13", default-features = false }
+rustix = { version = "1", features = ["process"] }
 semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
@@ -26,7 +27,7 @@ url = "2"
 
 [dev-dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "query", "tokio"] }
-tokio = { version = "1", features = ["rt-multi-thread"] }
+tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
 
 [lints]
 workspace = true
