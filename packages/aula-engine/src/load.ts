@@ -14,7 +14,7 @@ import type * as SiteExports from "./generated/interfaces/aula-engine-site.js";
 import type * as TtsExports from "./generated/interfaces/aula-engine-tts.js";
 import * as host from "./host.ts";
 import { CORE } from "./core-files.ts";
-import { diagnosticErrors } from "./engine-errors.ts";
+import { diagnosticErrors, EngineStop } from "./engine-errors.ts";
 import { AulaError, fault, parseJson } from "./errors.ts";
 import { browserFiles, type AssetsCapability, type EngineFiles } from "./files.ts";
 import type { NarrationCatalog, NarrationLanguage } from "./generated/site.ts";
@@ -48,7 +48,22 @@ interface CoreMemory {
  * crates/aula-voice-tts), the music bed (`music`, crates/aula-stage/src/music.rs) and
  * the paths of a site (`site`, the crate of the site paths). Each client is a new instance: two clients share no state. */
 export interface EngineClient {
-  readonly engine: typeof EngineExports;
+  readonly engine: Omit<typeof EngineExports, keyof EngineClient["report"]>;
+  /** The functions that read an error, name its files and write the diagnostics, of an instance that runs only
+   * them: they work also after a trap stopped the engine. */
+  readonly report: Pick<
+    typeof EngineExports,
+    | "checkErrorJson"
+    | "hostFileName"
+    | "packagePath"
+    | "renderDiagnostics"
+    | "stackFrames"
+    | "syntaxPlace"
+    | "thrownDiagnostic"
+  >;
+  /** What stopped the engine (a trap): each later call throws `error`. `at` gives that error its diagnostic at
+   * the line of the chapter. */
+  readonly stop: { readonly error: Error | null | undefined; at(placed: Diagnostic): Error };
   readonly tts: typeof TtsExports;
   readonly music: typeof MusicExports;
   readonly site: Omit<typeof SiteExports, "catalog">;
@@ -84,45 +99,55 @@ export type EngineModules = Readonly<Record<string, unknown>>;
  * `files` import. It keeps no state outside the client.
  */
 export async function engineClient(modules: EngineModules, files: EngineFiles): Promise<EngineClient> {
-  const memories = new Set<CoreMemory>();
   const coreModule = (name: string): CoreModule => {
     const module = modules[CORE[name]?.href ?? name];
     if (!(module instanceof WebAssembly.Module)) fault(`the engine has no compiled core module ${name}`);
     return module;
   };
-  // jco's `instantiate` gives the root, or a promise of it when the core modules come from
-  // a promise, as here.
-  const root: Root = await Promise.resolve(
-    instantiate(
-      async (path) => coreModule(path),
-      { "aula:engine/files": files, "aula:engine/host": host, "aula:engine/types": {} },
-      async (module: CoreModule, imports?: Record<string, unknown> | null | undefined) => {
-        const instance = await WebAssembly.instantiate(module, imports);
-        for (const value of Object.values<unknown>(instance.exports)) {
-          if (value instanceof WebAssembly.Memory) memories.add(value);
-        }
-        return instance;
-      },
-    ),
-  );
+  /** A new instance: its interfaces, and the bytes of its memories. */
+  const instance = async (): Promise<{ root: Root; bytes: () => number }> => {
+    const memories = new Set<CoreMemory>();
+    // jco's `instantiate` gives the root, or a promise of it when the core modules come from
+    // a promise, as here.
+    const root: Root = await Promise.resolve(
+      instantiate(
+        async (path) => coreModule(path),
+        { "aula:engine/files": files, "aula:engine/host": host, "aula:engine/types": {} },
+        async (module: CoreModule, imports?: Record<string, unknown> | null | undefined) => {
+          const core = await WebAssembly.instantiate(module, imports);
+          for (const value of Object.values<unknown>(core.exports)) {
+            if (value instanceof WebAssembly.Memory) memories.add(value);
+          }
+          return core;
+        },
+      ),
+    );
+    const bytes = (): number => {
+      let sum = 0;
+      for (const memory of memories) sum += memory.buffer.byteLength;
+      return sum;
+    };
+    return { root, bytes };
+  };
+  const [{ root, bytes }, { root: reporter }] = await Promise.all([instance(), instance()]);
   const thrown = new WeakSet<AulaError>();
-  const surface = diagnosticErrors(thrown);
+  // oxlint-disable-next-line no-underscore-dangle -- the name that jco gives
+  const stop = new EngineStop(bytes, () => root._util.stop());
+  const surface = diagnosticErrors(thrown, stop);
   const { catalog: catalogJson, ...site } = surface(root.site);
   const catalog = parseJson(catalogJson());
   if (catalog._tag === "Left") throw catalog.left;
   return {
     engine: surface(root.engine),
+    report: reporter.engine,
+    stop,
     tts: surface(root.tts),
     music: surface(root.music),
     site,
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- this engine wrote it from the Rust type that the TypeScript type comes from
     catalog: catalog.right as NarrationCatalog,
     isEngineError: (value): value is AulaError => value instanceof AulaError && thrown.has(value),
-    memoryBytes: () => {
-      let sum = 0;
-      for (const memory of memories) sum += memory.buffer.byteLength;
-      return sum;
-    },
+    memoryBytes: bytes,
   };
 }
 

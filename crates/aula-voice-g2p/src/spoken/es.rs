@@ -626,6 +626,7 @@ mod tests {
             ("__", ""),
             ("foo=bar", "foo bar"),
             ("#foo", "foo"),
+            ("CO₂", "CO"),
             ("24/7", "veinticuatro siete"),
         ] {
             assert_eq!(say(text), words, "{text}");

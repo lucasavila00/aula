@@ -100,10 +100,10 @@ Each person must have the role `offline_access` of the realm: with no such role,
 
 Each person who signs in can use each page and each tool. A level decides the rest:
 
-| Level | Archive a project | Make a project public | Change the level of a person |
-| --- | --- | --- | --- |
-| `Write` | No | No | No |
-| `Admin` | Yes | Yes | Yes |
+| Level | Archive a project | Read an archived project | Make a project public | Change the level of a person |
+| --- | --- | --- | --- | --- |
+| `Write` | No | No | No | No |
+| `Admin` | Yes | Yes | Yes | Yes |
 
 A new person has the level `Write`. An admin changes a level on the page **People**. The change works at the next request of the person: they do not sign in again.
 
@@ -248,7 +248,7 @@ docker run --rm --volume aula-cloud-builds:/builds alpine sh -c "rm -rf /builds/
 
 ## Restore an archived project
 
-An archived project is hidden, and its git repository and its files stay. To show it again, stop the server, remove the archive from its row of the database, and start the server. `aula-cloud-053.sqlite` is the setting `databaseFileName`, and `<address>` is an address of the project:
+An archived project is hidden, and its git repository and its files stay. An admin can read it: turn on **Show archived projects** in the profile menu. To open it for all persons again, stop the server, remove the archive from its row of the database, and start the server. `aula-cloud-053.sqlite` is the setting `databaseFileName`, and `<address>` is an address of the project:
 
 ```bash
 docker stop aula-cloud

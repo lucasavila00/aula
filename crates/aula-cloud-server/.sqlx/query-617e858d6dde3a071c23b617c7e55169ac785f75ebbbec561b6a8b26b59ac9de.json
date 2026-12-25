@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT person AS \"person: PersonId\", subject, email, level, code_mode AS \"code_mode: bool\",\n                 upstream, confirmed_at\n               FROM sign_ins JOIN people ON people.id = person WHERE sign_ins.id = ?",
+  "query": "SELECT person AS \"person: PersonId\", subject, email, level, code_mode AS \"code_mode: bool\",\n                 show_archived AS \"show_archived: bool\", upstream, confirmed_at\n               FROM sign_ins JOIN people ON people.id = person WHERE sign_ins.id = ?",
   "describe": {
     "columns": [
       {
@@ -59,8 +59,19 @@
         }
       },
       {
-        "name": "upstream",
+        "name": "show_archived: bool",
         "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "show_archived"
+          }
+        }
+      },
+      {
+        "name": "upstream",
+        "ordinal": 6,
         "type_info": "Blob",
         "origin": {
           "Table": {
@@ -71,7 +82,7 @@
       },
       {
         "name": "confirmed_at",
-        "ordinal": 6,
+        "ordinal": 7,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -91,8 +102,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "146bc79a7b0fe850b7765d4a2661182025f1ac67d9c86a6907731074b951fb4f"
+  "hash": "617e858d6dde3a071c23b617c7e55169ac785f75ebbbec561b6a8b26b59ac9de"
 }

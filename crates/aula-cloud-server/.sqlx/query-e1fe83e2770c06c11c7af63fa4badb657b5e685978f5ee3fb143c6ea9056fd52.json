@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT projects.id AS \"id: ProjectId\", main.address AS \"address: Address\", projects.name,\n                 FALSE AS \"archived: bool\", projects.visibility AS \"visibility: VisibilityColumn\"\n               FROM projects JOIN project_addresses main ON main.project = projects.id AND main.main = 1\n               WHERE projects.archived_at IS NULL ORDER BY main.address COLLATE NOCASE, main.address",
+  "query": "SELECT projects.id AS \"id: ProjectId\", main.address AS \"address: Address\", projects.name,\n                 projects.archived_at IS NOT NULL AS \"archived: bool\", projects.visibility AS \"visibility: VisibilityColumn\"\n               FROM projects JOIN project_addresses main ON main.project = projects.id AND main.main = 1\n               ORDER BY main.address COLLATE NOCASE, main.address",
   "describe": {
     "columns": [
       {
@@ -65,5 +65,5 @@
       false
     ]
   },
-  "hash": "c5538dff7e33dd6fbaa827dc282cfc127ba72f053d48f53de705609101a3fb23"
+  "hash": "e1fe83e2770c06c11c7af63fa4badb657b5e685978f5ee3fb143c6ea9056fd52"
 }

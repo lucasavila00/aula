@@ -32,13 +32,14 @@ pub async fn videos(app: WebApp, request: Request, (): (), (): ()) -> Result<Vid
     };
     let view = View { server: app.server.clone(), person };
     let mut projects = Vec::new();
-    for row in app.server.projects().await? {
+    for row in app.server.readable_projects(view.person.in_web_app()).await? {
         let Some(project) = app.server.open_project(row)? else { continue };
         projects.push(ProjectRow {
             published: published(&app.server, &project).await?,
             open_drafts: project.open_drafts(),
             address: project.address.to_string(),
             name: project.name,
+            archived: project.archived,
         });
     }
     let (bar, app) = (view.bar_of_home(), app.server.settings.app.url.clone());
@@ -64,7 +65,7 @@ pub async fn project(
     let project = view.project(&path.address).await?;
     let published = published(&app.server, &project).await?;
     Ok(ProjectProps {
-        bar: view.bar_of_project(),
+        bar: view.bar_of_project(&project),
         project: head_of(&app.server, &project, &published),
         connector: view.connector(),
         kind: published.kind,
@@ -73,7 +74,8 @@ pub async fn project(
     })
 }
 
-/// The settings of a project. Each action checks the level of the person.
+/// The settings of a project. Each action checks the level of the person. Each control of the page writes, so an
+/// archived project has no such page.
 pub async fn settings(
     app: WebApp,
     request: Request,
@@ -81,9 +83,9 @@ pub async fn settings(
     (): (),
 ) -> Result<ProjectSettingsProps, Reply> {
     let view = View::of(&app, &request).await?;
-    let project = view.project(&path.address).await?;
+    let project = view.unarchived(&path.address).await?;
     Ok(ProjectSettingsProps {
-        bar: view.bar_of_project(),
+        bar: view.bar_of_project(&project),
         project: view.head_of(&project).await?,
         app: app.server.settings.app.url.clone(),
     })

@@ -129,7 +129,7 @@ impl Keys {
         let client = register(server).await;
         let (access, refresh) = chat(server, &client).await;
         let mcp = newest(server).await;
-        let finance = server.project_at("finance").await.unwrap().unwrap().id;
+        let finance = server.unarchived("finance").await.unwrap().ok().unwrap();
         Self {
             ids: [web, mcp],
             session,

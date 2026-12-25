@@ -2154,6 +2154,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // Code mode is a menu item that holds a switch.
     const codeMode = menu.getByRole("menuitem", { name: "Code mode" });
     await expect(codeMode.getByRole("switch", { name: "Code mode" })).toHaveAttribute("aria-checked", "false");
+    const showArchived = menu.getByRole("menuitem", { name: "Show archived projects" });
     const about = menu.getByRole("menuitem", { name: "About" });
     const signOut = menu.getByRole("menuitem", { name: "Sign out" });
     // The choices of the appearance are the first items.
@@ -2163,12 +2164,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     }
     await expect(codeMode).toBeFocused();
     await page.keyboard.press("ArrowDown");
+    await expect(showArchived).toBeFocused();
+    await page.keyboard.press("ArrowDown");
     await expect(about).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(signOut).toBeFocused();
-    await page.keyboard.press("ArrowUp");
-    await page.keyboard.press("ArrowUp");
-    await expect(codeMode).toBeFocused();
+    for (const item of [about, showArchived, codeMode]) {
+      await page.keyboard.press("ArrowUp");
+      await expect(item).toBeFocused();
+    }
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await expect(profile).toBeFocused();
@@ -2691,8 +2695,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await written.getByRole("button", { name: "Save" }).click();
     await expect(written).toHaveCount(0);
     expect((await tool(bearer, "comments", { address: "finance" })).text).toContain("Say what equity is.");
-    await expect(comments).toContainText("“So the gap between them is the equity.”");
+    // The list has the text of the comment, and not the sentence.
     await expect(comments).toContainText("Say what equity is.");
+    await expect(comments).not.toContainText("So the gap between them is the equity.");
     // The sentence of the list moves the video: the comment button then has it.
     const second = await controls.locator(".time").innerText();
     await press(player.getByRole("button", { name: "Comment", exact: true }), player);
@@ -2919,7 +2924,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(newAddress).toBeFocused();
     await newAddress.fill("safety");
     await save.click();
-    await expect(general.getByRole("status")).toHaveText("Saved.");
+    await expect(general.getByText("Saved.", { exact: true })).toBeVisible();
     await expect(save).toBeDisabled();
     await expect(page.getByRole("heading", { level: 1, name: "Safety 2027", exact: true })).toBeVisible();
     await page.goto(`${APP}/`);
@@ -3378,7 +3383,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("textbox", { name: "Address" }).fill("first steps");
     await page.getByRole("button", { name: "Save" }).click();
     await page.waitForURL(`${APP}/projects/first-steps/settings`);
-    await expect(page.getByRole("region", { name: "General" }).getByRole("status")).toHaveText("Saved.");
+    await expect(page.getByRole("region", { name: "General" }).getByText("Saved.", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: "onboarding", exact: true })).toBeVisible();
     // Back skips the settings at the old address.
     await page.goBack();
@@ -3419,8 +3424,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("the web app archives a project", async () => {
     await page.goto(`${APP}/projects/onboarding/settings`);
-    // Archive with the name hides the repository from the pages and the MCP tools, refuses its
-    // links, pushes and publishes, and refuses a new repository with its name.
+    // Archive with the name hides the repository from the pages, refuses its links, pushes and
+    // publishes, and refuses a new repository with its name.
     await page.getByRole("button", { name: "Archive project" }).click();
     const archiveDialog = page.getByRole("alertdialog");
     await archiveDialog.getByRole("textbox").fill("onboarding");
@@ -3430,7 +3435,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL(`${APP}/`);
     await expect(section("onboarding")).toBeHidden();
     await expect(section("finance")).toBeVisible();
-    expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
+    expect((await tool(bearer, "list", {})).text).toContain("ARCHIVED, only to read: ");
     const archived = await local.rows(
       `SELECT email, archived_at FROM projects JOIN people ON people.id = archived_by WHERE projects.id = '${onboardingId}'`,
     );
@@ -3438,7 +3443,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(archived[0]?.["email"]).toBe("alice@example.com");
     expect(String(archived[0]?.["archived_at"])).not.toBe("");
 
-    // Its pages and links give 404, and the MCP tools show and remote and Publish refuse it.
+    // Its pages and links give 404. The tool show of an admin reads it, and remote and Publish refuse it.
     const archivedPage = await fetch(`${APP}/projects/onboarding`, {
       headers: { Cookie: `aula-session=${session}` },
     });
@@ -3453,8 +3458,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(await answer.text(), link).toBe("the project onboarding is archived");
     }
     const shown = await tool(bearer, "show", { links: [`${APP}/r/onboarding/two-columns-short/`] });
-    expect(shown.refused).toBe(true);
-    expect(shown.text).toContain("the project onboarding is archived");
+    expect(shown.refused, shown.text).toBe(false);
+    expect(shown.text).toContain(", archived, published): ");
     const refusedRemote = await tool(bearer, "remote", { address: "onboarding" });
     expect(refusedRemote.refused).toBe(true);
     expect(refusedRemote.text).toContain("the project onboarding is archived");
@@ -3481,7 +3486,23 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     });
     expect(duplicate.status).toBe(200);
     expect(await duplicate.text()).toContain("An archived project has this address. Change it.");
-    expect((await tool(bearer, "list", {})).text).not.toContain("onboarding");
+  });
+
+  await step("an admin shows the archived projects, plays a video of one, and hides them again", async () => {
+    await page.goto(`${APP}/`);
+    const profile = page.getByRole("button", { name: "alice@example.com" });
+    const show = page.getByRole("menuitem", { name: "Show archived projects" }).getByRole("switch");
+    await profile.click();
+    await show.click();
+    await expect(section("onboarding").getByText("Archived", { exact: true })).toBeVisible();
+    await expect(section("onboarding").getByRole("button", { name: /^More about / })).toHaveCount(0);
+    await page.goto(`${APP}/r/onboarding/two-columns-short/`);
+    await expect(page.getByRole("navigation", { name: "Up" }).getByText("Archived", { exact: true })).toBeVisible();
+    await plays(page);
+    await page.goto(`${APP}/`);
+    await profile.click();
+    await show.click();
+    await expect(section("onboarding")).toBeHidden();
   });
 
   await step("the tab Activity lists the actions of all the projects, newest first, in pages", async () => {

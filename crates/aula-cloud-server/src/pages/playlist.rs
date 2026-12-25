@@ -134,11 +134,12 @@ pub fn playlist_of<'a>(
 }
 
 /// The link of a page of a listed project, for the dialog **Share**: `href` is the page of the project or of a
-/// playlist. With another visibility, the page is not for anyone, and there is none.
+/// playlist. With another visibility, or for an archived project, the page is not for anyone, and there is none.
 pub fn share_of_page(server: &Server, project: &Project, href: &str) -> Option<Share> {
     let visibility = project.visibility;
     let link = format!("{}{href}", server.settings.app.url);
-    (visibility == Visibility::PublicListed).then_some(Share { link, embed: None, visibility })
+    let open = visibility == Visibility::PublicListed && !project.archived;
+    open.then_some(Share { link, embed: None, visibility })
 }
 
 /// The build whose videos a page shows: the newest one of `commit` that passed, or the published one when

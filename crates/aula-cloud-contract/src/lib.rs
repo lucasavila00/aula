@@ -158,6 +158,7 @@ actions! {
     SET_LEVEL: "/actions/people/level" (SetLevel),
     RETRY_BUILD: "/actions/build/retry" (RetryBuild),
     SET_CODE_MODE: "/actions/code-mode" (SetCodeMode),
+    SET_SHOW_ARCHIVED: "/actions/archived-projects" (SetShowArchived),
     SIGN_OUT: "/actions/sign-out" (SignOut),
 }
 
@@ -371,6 +372,15 @@ pub struct SetCodeMode {
     pub back: String,
 }
 
+/// Shows the archived projects to an admin, or hides them.
+#[derive(Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SetShowArchived {
+    pub show_archived: bool,
+    /// The page to show again.
+    pub back: String,
+}
+
 /// The action **Sign out**: ends the session in the app and at the issuer. It has no fields.
 #[derive(Deserialize, TS)]
 #[ts(type = "Record<string, never>")]
@@ -535,6 +545,10 @@ data! {
         pub level: Option<Level>,
         /// Whether the signed-in person sees the code of the videos: off by default.
         pub code_mode: bool,
+        /// Whether the person turned on **Show archived projects**. Only an admin has this item.
+        pub show_archived: bool,
+        /// Whether the page is of an archived project: it has no control that writes.
+        pub archived: bool,
         pub about: TopBarAbout,
         /// The link to sign in. The bar shows it when there is no user.
         pub sign_in: &'static str,
@@ -608,6 +622,8 @@ data! {
         pub address: String,
         /// The name of the project: what people read.
         pub name: String,
+        /// Only an admin gets an archived project, after the others.
+        pub archived: bool,
         /// The number of the drafts that are open.
         pub open_drafts: usize,
         #[serde(flatten)]
@@ -913,7 +929,7 @@ data! {
     /// A comment on a video.
     #[derive(JsonSchema)]
     pub struct Comment {
-        /// The id: a UUID. The pages show its first 8 characters.
+        /// The id: a UUID. Code mode shows its first 8 characters.
         pub id: String,
         /// The id of the video.
         pub video: String,
@@ -980,7 +996,7 @@ data! {
     /// A thread of a draft, with its messages in the order of time. The first one starts it.
     #[derive(JsonSchema)]
     pub struct Thread {
-        /// The id: a UUID. The pages show its first 8 characters.
+        /// The id: a UUID. Code mode shows its first 8 characters.
         pub id: String,
         /// An open thread stops the publish. An archived one is not open.
         pub open: bool,

@@ -38,6 +38,8 @@ pub struct Person {
     pub level: Level,
     /// Whether the person turned on code mode.
     pub code_mode: bool,
+    /// Whether the person turned on **Show archived projects**. It counts only for an admin: `Person::in_web_app`.
+    pub show_archived: bool,
 }
 
 /// What a key of a sign-in gives.
@@ -155,7 +157,7 @@ impl Server {
         let now = now()?;
         let row = sqlx::query!(
             r#"SELECT person AS "person: PersonId", subject, email, level, code_mode AS "code_mode: bool",
-                 upstream, confirmed_at
+                 show_archived AS "show_archived: bool", upstream, confirmed_at
                FROM sign_ins JOIN people ON people.id = person WHERE sign_ins.id = ?"#,
             id,
         )
@@ -168,6 +170,7 @@ impl Server {
                 level: level_of(&self.settings, &row.email, &row.level),
                 email: row.email,
                 code_mode: row.code_mode,
+                show_archived: row.show_archived,
             },
             subject: row.subject,
             upstream: row.upstream,

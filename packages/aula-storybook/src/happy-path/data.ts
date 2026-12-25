@@ -25,7 +25,7 @@ import type {
   VideosProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { storyHttpOf } from "../cloud/fixtures.ts";
-import { comments, commentsOfDraft, manyComments, lostComment, moneyAbove, whichLimit } from "./comments.ts";
+import { comments, commentsOfDraft, longEmail, manyComments, lostComment, moneyAbove, whichLimit } from "./comments.ts";
 import { SENTENCES } from "./sentences.ts";
 import {
   ADDRESS,
@@ -234,6 +234,8 @@ const page = (up: TopBarData["up"]): { readonly bar: TopBarData } => ({
     user: ANA,
     level: "admin",
     codeMode: false,
+    showArchived: false,
+    archived: false,
     about: {
       name: "aula-cloud",
       version: "0.43.2",
@@ -286,6 +288,7 @@ const seriesOf = (address: string, series: readonly StorySeries[]): Row["series"
 const row: Row = {
   address: ADDRESS,
   name: PROJECT_NAME,
+  archived: false,
   openDrafts: OPEN_DRAFTS,
   kind: "library",
   series: seriesOf(ADDRESS, EXPLAINERS),
@@ -295,6 +298,7 @@ const projects: readonly Row[] = [
   {
     address: "team-onboarding",
     name: "Team onboarding",
+    archived: false,
     openDrafts: 0,
     kind: "library",
     series: seriesOf("team-onboarding", ONBOARDING),
@@ -303,6 +307,7 @@ const projects: readonly Row[] = [
   {
     address: "product-launch",
     name: "Product launch",
+    archived: false,
     openDrafts: 2,
     kind: "series",
     series: [],
@@ -595,6 +600,7 @@ export const video = (frame: string): VideoProps => ({
 export const videoNoComment = (frame: string): VideoProps => ({ ...video(frame), comments: [] });
 export const videoManyComments = (frame: string): VideoProps => ({ ...video(frame), comments: manyComments });
 export const videoLostSentence = (frame: string): VideoProps => ({ ...video(frame), comments: [lostComment] });
+export const videoLongEmail = (frame: string): VideoProps => ({ ...video(frame), comments: longEmail });
 /** The page of the video of the draft. */
 export const videoOfDraft = (frame: string): VideoProps => {
   const ofVersion = video(frame);

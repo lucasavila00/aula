@@ -6,18 +6,17 @@ import { Badge, Button, Collapsible, Empty, Text } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { Link, useAction } from "aula-inertia/react";
 import { Icon } from "aula-ui/icon";
-import { SURFACE } from "aula-ui/surface";
 import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
-import { FactsLine } from "./facts-line.tsx";
 import type { BranchProps, Message, Thread, ThreadChange } from "./generated/contract.ts";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
-import { actorOf, dayTime, shortTime } from "./page-texts.ts";
+import { Byline, ITEM, LIST, MessageAction, MessageText } from "./message.tsx";
+import { actorOf } from "./page-texts.ts";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { threadPrompt } from "./prompts.ts";
 import { ONLY_THREADS, ReasonDialog } from "./reason-dialog.tsx";
-import { CodeId, LINK } from "./videos.tsx";
+import { LINK } from "./videos.tsx";
 
 /** What a person writes in a thread. */
 type Writing = "answer" | ThreadChange;
@@ -31,18 +30,20 @@ const DIALOGS: Record<Writing, { readonly title: string; readonly label: string;
 /** Opens the dialog of `writing` for a thread. */
 type Ask = (writing: Writing, thread: Thread, event: MouseEvent<HTMLElement>) => void;
 
-/** What the message did to its thread. An agent closes a thread with a commit. */
+/** What the message did to its thread. An agent closes a thread with a commit, which code mode shows. */
 function Did({
   capabilities,
+  codeMode,
   address,
   message: { platform, commit, did },
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly codeMode: boolean;
   readonly address: string;
   readonly message: Message;
 }) {
   if (did === "open") return "opened it again";
-  if (platform !== "mcp") return "closed it";
+  if (platform !== "mcp" || !codeMode) return "closed it";
   return (
     <>
       closed it with the commit{" "}
@@ -58,59 +59,50 @@ function Did({
   );
 }
 
-/** The messages of a thread: the first one, and the answers below it. */
-function Messages({
+/** The answers of a thread, below its first message. */
+function Answers({
   capabilities,
+  codeMode,
   address,
-  thread: { id, messages },
+  thread: { messages },
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly codeMode: boolean;
   readonly address: string;
   readonly thread: Thread;
 }) {
   return (
-    <ol className="flex flex-col gap-3">
-      {messages.map((message, at) => {
-        const facts = [
-          { id: "person", fact: <span className="font-medium text-kumo-default">{actorOf(message)}</span> },
-          {
-            id: "time",
-            fact: (
-              <time dateTime={message.time} title={shortTime(message.time)}>
-                {dayTime(message.time)}
-              </time>
-            ),
-          },
-          at === 0
-            ? { id: "id", fact: <CodeId>{`#${id.slice(0, 8)}`}</CodeId> }
-            : {
-                id: "did",
-                fact:
-                  message.did == null ? null : <Did capabilities={capabilities} address={address} message={message} />,
-              },
-        ];
-        return (
-          <li key={at} className={`flex flex-col gap-1 wrap-anywhere ${at === 0 ? "" : "pl-6 upto640:pl-4"}`}>
-            <FactsLine facts={facts.filter(({ fact }) => fact != null)} />
-            <p className="m-0 whitespace-pre-wrap">{message.text}</p>
-          </li>
-        );
-      })}
+    <ol className="m-0 flex list-none flex-col gap-3 border-l-2 border-kumo-hairline p-0 pl-4 empty:hidden">
+      {messages.slice(1).map((message, at) => (
+        <li key={at}>
+          <MessageText
+            text={message.text}
+            said={message}
+            did={
+              message.did == null ? null : (
+                <Did capabilities={capabilities} codeMode={codeMode} address={address} message={message} />
+              )
+            }
+          />
+        </li>
+      ))}
     </ol>
   );
 }
 
-/** A thread that is not open: one line, and its messages after a click. */
+/** A thread that is not open: the start of its first text in one line. A click shows all of the thread. */
 function ClosedThread({
   capabilities,
+  codeMode,
   address,
   thread,
   children,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly codeMode: boolean;
   readonly address: string;
   readonly thread: Thread;
-  /** The button below the messages. */
+  /** The button below the answers. */
   readonly children?: ReactNode | null | undefined;
 }) {
   const [open, setOpen] = useState(false);
@@ -118,27 +110,32 @@ function ClosedThread({
   const last = thread.messages.findLast(({ did }) => did === "close");
   return (
     <Collapsible.Root open={open} onOpenChange={setOpen}>
-      <Collapsible.Trigger className="flex w-full items-center gap-2 px-4 py-3 text-left hover:bg-kumo-tint focus-visible:-outline-offset-2">
+      <Collapsible.Trigger
+        className={`flex w-full gap-2 px-4 pt-3 text-left focus-visible:-outline-offset-2 ${open ? "items-start pb-1" : "items-center pb-3 hover:bg-kumo-tint"}`}
+      >
         <Icon name={open ? "caret-down" : "caret-right"} className="size-4 flex-none text-kumo-subtle" />
-        <span className="min-w-0 flex-1 truncate">{first?.text}</span>
+        <span className={`min-w-0 flex-1 ${open ? "wrap-anywhere whitespace-pre-wrap" : "truncate"}`}>
+          {first?.text}
+        </span>
         {thread.archived ? (
           <Badge variant="secondary">Archived</Badge>
         ) : (
-          last != null && <span className="flex-none text-kumo-subtle upto640:hidden">by {actorOf(last)}</span>
+          !open &&
+          last != null && (
+            <span className="flex-none text-[13px] text-kumo-subtle upto640:hidden">by {actorOf(last)}</span>
+          )
         )}
       </Collapsible.Trigger>
       <Collapsible.Panel>
         <div className="flex flex-col items-start gap-3 pr-4 pb-4 pl-10">
-          <Messages capabilities={capabilities} address={address} thread={thread} />
+          {first != null && <Byline said={first} id={codeMode ? thread.id : null} />}
+          <Answers capabilities={capabilities} codeMode={codeMode} address={address} thread={thread} />
           {children}
         </div>
       </Collapsible.Panel>
     </Collapsible.Root>
   );
 }
-
-const LIST = `m-0 flex list-none flex-col overflow-hidden rounded-lg p-0 ${SURFACE}`;
-const ITEM = "border-b border-kumo-hairline last:border-b-0";
 
 /** The dialog that writes in a thread, and the function that opens it. */
 function useWriting(
@@ -179,10 +176,9 @@ function useWriting(
         }}
       >
         {last != null && (
-          <p className="m-0 max-h-32 overflow-y-auto wrap-anywhere">
-            <span className="font-medium">{actorOf(last)}</span>:{" "}
-            <span className="whitespace-pre-wrap">{last.text}</span>
-          </p>
+          <div className="max-h-32 overflow-y-auto">
+            <MessageText text={last.text} said={last} />
+          </div>
         )}
       </ReasonDialog>
     ),
@@ -192,12 +188,17 @@ function useWriting(
 /** The threads of a draft: the open ones, the newest first, then the closed ones. */
 export function Threads({
   capabilities,
+  codeMode,
   draft: { address, branch, state, threads },
+  archived,
   below,
   wayBack,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
+  readonly codeMode: boolean;
   readonly draft: Pick<BranchProps, "address" | "branch" | "state" | "threads">;
+  /** The project is archived: nobody writes in a thread. */
+  readonly archived: boolean;
   /** The threads are below a video: its speech balloon starts a thread. */
   readonly below?: "video" | null | undefined;
   /** The button that goes back from the video to a comment (`useWayBack`). */
@@ -205,7 +206,7 @@ export function Threads({
 }) {
   const { ask, heading, dialog } = useWriting(capabilities, { address, branch });
   const [starting, setStarting] = useState(false);
-  const writable = state === "open";
+  const writable = state === "open" && !archived;
   const newest = threads.toReversed();
   const open = newest.filter((thread) => thread.open);
   const closed = newest.filter((thread) => !thread.open);
@@ -229,23 +230,28 @@ export function Threads({
         <ul className={LIST}>
           {open.map((thread) => (
             <li key={thread.id} className={`flex flex-col gap-3 px-4 py-3 ${ITEM}`}>
-              <Messages capabilities={capabilities} address={address} thread={thread} />
-              {writable && (
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="secondary" size="sm" onClick={(event) => ask("answer", thread, event)}>
-                    Answer
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={(event) => ask("close", thread, event)}>
-                    Close
-                  </Button>
-                  <AskAgent
-                    capabilities={capabilities}
-                    prompt={threadPrompt({ address, branch }, thread)}
-                    variant="ghost"
-                    size="sm"
-                  />
-                </div>
-              )}
+              {thread.messages.slice(0, 1).map((first) => (
+                <MessageText
+                  key={thread.id}
+                  text={first.text}
+                  said={first}
+                  id={codeMode ? thread.id : null}
+                  actions={
+                    writable && (
+                      <>
+                        <MessageAction
+                          icon="arrow-bend-up-left"
+                          name="Answer"
+                          onClick={(event) => ask("answer", thread, event)}
+                        />
+                        <AskAgent capabilities={capabilities} prompt={threadPrompt({ address, branch }, thread)} />
+                        <MessageAction icon="check" name="Close" onClick={(event) => ask("close", thread, event)} />
+                      </>
+                    )
+                  }
+                />
+              ))}
+              <Answers capabilities={capabilities} codeMode={codeMode} address={address} thread={thread} />
             </li>
           ))}
         </ul>
@@ -258,9 +264,14 @@ export function Threads({
           <ul className={LIST}>
             {closed.map((thread) => (
               <li key={thread.id} className={ITEM}>
-                <ClosedThread capabilities={capabilities} address={address} thread={thread}>
+                <ClosedThread capabilities={capabilities} codeMode={codeMode} address={address} thread={thread}>
                   {writable && !thread.archived && (
-                    <Button variant="secondary" size="sm" onClick={(event) => ask("open", thread, event)}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="pointer-coarse:h-10 pointer-coarse:px-3"
+                      onClick={(event) => ask("open", thread, event)}
+                    >
                       Open again
                     </Button>
                   )}

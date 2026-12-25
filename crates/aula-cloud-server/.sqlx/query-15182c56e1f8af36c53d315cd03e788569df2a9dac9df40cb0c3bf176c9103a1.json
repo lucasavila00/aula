@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\", step, site, error, warnings, created_at, queued_at,\n                 ended_at FROM builds WHERE (?1 IS NULL OR project = ?1)\n             AND project IN (SELECT id FROM projects WHERE archived_at IS NULL)\n             ORDER BY created_at DESC, id DESC LIMIT 50",
+  "query": "SELECT id AS \"id: BuildId\", project AS \"project: ProjectId\", branch, \"commit\", n,\n                 state AS \"state: StateColumn\", step, site, error, warnings, created_at, queued_at,\n                 ended_at FROM builds WHERE project = (SELECT project FROM project_addresses WHERE address = ?)\n                 AND \"commit\" = ? AND n = ?",
   "describe": {
     "columns": [
       {
@@ -148,7 +148,7 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 3
     },
     "nullable": [
       false,
@@ -166,5 +166,5 @@
       true
     ]
   },
-  "hash": "590bdeafe6f25c6a69774ab394339fd11709cbb2e841ed645ee1376ee90027c3"
+  "hash": "15182c56e1f8af36c53d315cd03e788569df2a9dac9df40cb0c3bf176c9103a1"
 }
