@@ -1,4 +1,4 @@
-//! The settings of an install: the file `aula-cloud.jsonc`, and three variables of the environment.
+//! The settings of an install: the file `aula-cloud.jsonc`, and five variables of the environment.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -11,9 +11,12 @@ use serde::Deserialize;
 use url::Url;
 
 use crate::answer::Failure;
+use crate::bucket::{Key, Place};
 
 const SECRET: &str = "OIDC_CLIENT_SECRET";
 const PASSWORD: &str = "DATABASE_PASSWORD";
+const S3_KEY: &str = "AWS_ACCESS_KEY_ID";
+const S3_SECRET: &str = "AWS_SECRET_ACCESS_KEY";
 const FORCED_ADMIN: &str = "FORCED_ADMIN_EMAIL";
 
 /// `aula-cloud.jsonc`. The example of the image has each field.
@@ -29,6 +32,7 @@ struct File {
     database: Url,
     repositories_folder_name: String,
     builds: PathBuf,
+    s3: Place,
     speech: Url,
     limits: Limits,
     #[serde(default)]
@@ -119,8 +123,11 @@ pub struct Settings {
     pub database_password: String,
     /// The path of the folder of the git repositories, in `data`.
     pub repositories: PathBuf,
-    /// The volume of what a build can make again: the stored files and the aula programs.
+    /// The volume of what only the builds use, and can make again: the results, the speech and the aula programs.
     pub builds: PathBuf,
+    /// The S3 bucket of the files that the viewers load.
+    pub s3: Place,
+    pub s3_key: Key,
     /// The URL of the server that speaks the voices of Phonon (<https://github.com/lucasavila00/phonon-native-en>).
     pub speech: Url,
     pub limits: Limits,
@@ -166,6 +173,7 @@ impl Settings {
         };
         let client_secret = necessary(SECRET)?;
         let database_password = necessary(PASSWORD)?;
+        let s3_key = Key { id: necessary(S3_KEY)?, secret: necessary(S3_SECRET)? };
         let forced_admin = necessary(FORCED_ADMIN)?.to_lowercase();
         Ok(Self {
             app,
@@ -180,6 +188,8 @@ impl Settings {
             database_password,
             repositories,
             builds: file.builds,
+            s3: file.s3,
+            s3_key,
             speech: file.speech,
             limits: file.limits,
             sources: file.sources,
@@ -221,9 +231,9 @@ mod tests {
     }
 
     #[test]
-    fn the_three_variables_are_necessary() {
+    fn the_five_variables_are_necessary() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("example/aula-cloud.jsonc");
-        for missing in [SECRET, PASSWORD, FORCED_ADMIN] {
+        for missing in [SECRET, PASSWORD, S3_KEY, S3_SECRET, FORCED_ADMIN] {
             for value in [None, Some(String::new())] {
                 let variable = |name: &str| {
                     if name == missing { value.clone() } else { Some("set".to_owned()) }

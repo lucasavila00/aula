@@ -1,12 +1,13 @@
-//! The players: `npm/<aula version>/<path>` of the store, one for each version of aula.
+//! The players: `npm/<aula version>/<path>` of the bucket, one for each version of aula.
 //!
 //! The server copies a player from npm, and takes nothing of it from a build: the code of a repository
 //! cannot change it. The package.json of `@beff/aula-cli` lists the files (`aulaPlayer` of
 //! `docs/contracts/build-play.md`). The record `npm/<aula version>.json` is written last: with it, the
-//! store has the whole player.
+//! bucket has the whole player.
 
+use std::collections::BTreeMap;
 use std::fs::File;
-use std::io::{self, BufReader, Read as _};
+use std::io::{BufReader, Read as _};
 use std::path::Path;
 
 use aula_cloud_build::{Failure, REGISTRY, Say, Work, download};
@@ -19,7 +20,8 @@ use sha2::{Digest as _, Sha256};
 use tar::Archive;
 use url::Url;
 
-use crate::files::Files;
+use crate::answer::Failure as Refused;
+use crate::bucket::Bucket;
 use crate::making::size_text;
 use crate::server::Server;
 
@@ -50,20 +52,18 @@ pub fn key(version: &str, path: &str) -> String {
 }
 
 /// The path of the page of the lite player of aula `version`. A build that passed kept its player.
-pub fn lite(files: &Files, version: &str) -> io::Result<String> {
+pub async fn lite(bucket: &Bucket, version: &str) -> Result<String, Refused> {
     #[derive(Deserialize)]
     struct Record {
         lite: String,
     }
-    let record = files.read(&record(version))?;
-    let record = record.ok_or_else(|| io::Error::other(format!("no player of aula {version}")))?;
-    let Record { lite } = serde_json::from_reader(BufReader::new(record))?;
+    let Record { lite } = serde_json::from_str(&bucket.text(&record(version)).await?)?;
     Ok(lite)
 }
 
-/// Makes sure that the store has the player of aula `version`.
+/// Makes sure that the bucket has the player of aula `version`.
 pub async fn store(server: &Server, version: &str, say: Say<'_>) -> Result<(), Failure> {
-    if server.files.has(&record(version)) {
+    if server.bucket.has(&record(version)).await.map_err(Failure::stopped)? {
         say(&format!("the server has the player of aula {version}"));
         return Ok(());
     }
@@ -83,21 +83,29 @@ pub async fn store(server: &Server, version: &str, say: Say<'_>) -> Result<(), F
     };
     let archive = folder.path().join("package.tgz");
     download(&server.install.http, &npm(tarball)?, &archive, |_| ()).await?;
-    let (files, version) = (server.files.clone(), version.to_owned());
-    let kept = folder.blocking(move || unpack(&files, &archive, &version, package.aula_player));
-    say(&kept.await?);
+    let AulaPlayer { lite, files, .. } = package.aula_player;
+    let (count, of) = (files.len(), version.to_owned());
+    let files = folder.blocking(move || unpack(&archive, &of, files)).await?;
+    let size = files.iter().map(|(_, bytes)| bytes.len() as u64).sum();
+    let put = async |key: &str, bytes: Vec<u8>| {
+        server.bucket.put(key, bytes.into()).await.map_err(Failure::stopped)
+    };
+    for (path, bytes) in files {
+        put(&key(version, &path), bytes).await?;
+    }
+    put(&record(version), json!({ "lite": lite }).to_string().into_bytes()).await?;
+    println!("{}", json!({ "message": "aula-cloud store player", "aula": version }));
+    say(&format!("the player: {}, {}", plural(count, "file", "files"), size_text(size)));
     Ok(())
 }
 
-/// Keeps each file of `player` that `archive` has, then the record. It gives the line of the log.
+/// Each file of `wanted`, by its path in the player, with its bytes in `archive`. It blocks its thread.
 fn unpack(
-    files: &Files,
     archive: &Path,
     version: &str,
-    player: AulaPlayer,
-) -> Result<String, Failure> {
-    let (count, mut size) = (player.files.len(), 0);
-    let mut wanted = player.files;
+    mut wanted: BTreeMap<String, AulaPlayerFile>,
+) -> Result<Vec<(String, Vec<u8>)>, Failure> {
+    let mut files = Vec::new();
     let plain = MultiGzDecoder::new(BufReader::new(File::open(archive)?)).take(LARGEST);
     for entry in Archive::new(plain).entries()? {
         let mut entry = entry?;
@@ -117,14 +125,11 @@ fn unpack(
                     "{file} of {PACKAGE}@{version} does not have its SHA-256"
                 )));
             }
-            files.write(&key(version, &place), &bytes)?;
-            size += bytes.len() as u64;
+            files.push((place, bytes.clone()));
         }
     }
     if let Some(AulaPlayerFile { file, .. }) = wanted.values().next() {
         return Err(Failure::failed(format!("the archive of {PACKAGE}@{version} has no {file}")));
     }
-    files.write(&record(version), json!({ "lite": player.lite }).to_string().as_bytes())?;
-    println!("{}", json!({ "message": "aula-cloud store player", "aula": version }));
-    Ok(format!("the player: {}, {}", plural(count, "file", "files"), size_text(size)))
+    Ok(files)
 }

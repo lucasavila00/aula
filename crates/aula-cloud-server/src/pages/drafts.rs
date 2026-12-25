@@ -161,7 +161,7 @@ pub async fn draft_page(
         Some(_) => None,
         None => server.newest_passed(id, branch).await?,
     };
-    let shown = server.passed(passed.or(older.as_ref()))?;
+    let shown = server.passed(passed.or(older.as_ref())).await?;
     let said = server.said_of(shown.as_ref().map(|shown| &shown.build))?;
     let current_videos = shown.as_ref().zip(said.as_ref());
     let current_videos =
@@ -348,7 +348,7 @@ pub async fn commit(
     let commit = commit.ok_or_else(|| missing("no commit at this link"))?;
     let versions = project.versions()?;
     let builds = server.builds_of(&project.id, id.as_str()).await?;
-    let passed = server.passed(current(&builds))?;
+    let passed = server.passed(current(&builds)).await?;
     let said = server.said_of(current(&builds))?;
     let branch = match newest(&builds) {
         Some(build) => build.branch.clone(),

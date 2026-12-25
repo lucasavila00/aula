@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT files -> $2 AS \"file!: Json<StoredFile>\" FROM site_videos\n               WHERE site = $1 AND files ? $2 LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "file!: Json<StoredFile>",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0a5e1de09268c27667171bc8f3a99edf4551eb017fed4b6fd81c09d7d94e5539"
+}

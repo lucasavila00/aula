@@ -1,6 +1,6 @@
 # Contract: aula-cloud stored data
 
-An aula-cloud install stores its data in a Postgres database and in two volumes, `data` and `builds`. Before aula v1, a new release can need a reset of the three ([ADR 27](../adr/27-cloud-reset-before-v1.md)).
+An aula-cloud install stores its data in a Postgres database, in an S3 bucket and in two volumes, `data` and `builds`. Before aula v1, a new release can need a reset ([ADR 27](../adr/27-cloud-reset-before-v1.md)).
 
 ## Terms
 
@@ -14,20 +14,22 @@ An aula-cloud install stores its data in a Postgres database and in two volumes,
 | `<aula version>` | The version of the aula CLI that made a site. It is the id of the player of the site. | `0.46.0` |
 | `<path>` | The path of a player file in `aula-npm/`. | `assets/index-3f9a1c2b.js` |
 | `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
-| `<hash>` | The name of the speech of one sentence: 64 lowercase hexadecimal characters. | `0a7f…` |
+| `<hash>` | The SHA-256 of the bytes of a file: 64 lowercase hexadecimal characters. | `0a7f…` |
+| `<speech>` | The name of the speech of one sentence: 64 lowercase hexadecimal characters. | `77c1…` |
 | `<video>` | The id of a video. | `first-week` |
-| `<thumbnail>` | The name of a thumbnail: `<video>-<8 hex digits>.png`. The digits are the first 8 of the SHA-256 of the PNG. | `first-week-3f9a1c2b.png` |
 | `<draft>` | The name of a draft branch (`docs/contracts/git.md`). | `ana-intro-1219` |
 
 ## The places
 
-The name of the database is the end of the setting `database`, for example `aula-cloud-054`. `<repositoriesFolderName>` is a setting too: a name in `data`, for example `repositories-054`. A reset is new names and an empty `builds`. The data of the old names then stays in Postgres and in `data`.
+The name of the database is the end of the setting `database`, for example `aula-cloud-054`. `<repositoriesFolderName>` is a setting too: a name in `data`, for example `repositories-054`. A reset is new names and an empty `builds`. The data of the old names then stays in Postgres and in `data`. The bucket stays: no name in it depends on the database.
+
+The bucket has [the files that the viewers load](#the-bucket). The volumes have the rest:
 
 | Volume | Path | What it keeps | Can it be emptied? |
 | --- | --- | --- | --- |
 | `data` | `<repositoriesFolderName>/<project>.git` | The git repository of each project, with the [refs and published commits](git.md). | No. |
 | `data` | `aula-cloud.lock` | Nothing: the server that runs has the lock of this file. | When the server is stopped. |
-| `builds` | `files/<key>` | [The files](#the-files): the results of the builds, the sites, the players, the copies of CDN files, and the speech. | A new build makes them again. Until then, no video plays. |
+| `builds` | `files/<key>` | [The files](#the-files): the results and the logs of the builds, and the speech. | A new build makes them again. Until then, no video plays. |
 | `builds` | `programs/aula-<aula version>` | The aula program of each version that a repository pins. | Yes. A build gets it again. |
 | `builds` | `tmp/` | The files that are being written, and the work folder of each build. | When the server is stopped. |
 
@@ -140,6 +142,48 @@ The number `n` is unique for each project and commit.
 | `builds_project_created_at` | `project`, `created_at` | No |
 | `builds_pushed_by_queued_at` | `pushed_by`, `queued_at` | No |
 | `builds_site` | `site` | No |
+
+### `sites`
+
+One row for each site that a build made. The transaction that ends the build as `passed` writes it with the rows of `site_videos`, after all the files are in the bucket. A row never changes.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `site` | `TEXT`, primary key | No | `<site id>` |
+| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
+| `playlists` | `JSONB` | No | A [`BuildSite`](../../crates/aula-contract/src/lib.rs): what the root of the site is, and its playlists. |
+
+### `site_videos`
+
+One row for each video of a site: what a viewer loads. A row never changes.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `site` | `TEXT`, foreign key of `sites` | No | `<site id>` |
+| `project` | `TEXT`, foreign key of `projects` | No | `<project>` |
+| `video` | `TEXT` | No | `<video>` |
+| `place` | `BIGINT` | No | The place of the video in the site. The first is 0. |
+| `title` | `TEXT` | No | The title. |
+| `description` | `TEXT` | Yes | The description. It is null when the video has none. |
+| `chapters` | `BIGINT` | No | The number of the chapters. |
+| `seconds` | `DOUBLE PRECISION` | No | The length with the first narrator. |
+| `page` | `TEXT` | No | The path of the page of the video in the site. |
+| `picture` | `TEXT` | No | The `<hash>` of the picture, a PNG. |
+| `narrator` | `TEXT` | No | The first narrator. |
+| `voices` | `TEXT[]` | No | Each voice that has its audio. |
+| `aula` | `TEXT` | No | `<aula version>` |
+| `player` | `JSONB` | No | What the player reads of the video through `aula-host.json`. The server keeps it as the CLI wrote it, and does not read it. |
+| `files` | `JSONB` | No | The files of the video, by their path in the site: its folder, and its files in `aula-mix/`. |
+
+The primary key is (`site`, `video`). Index `site_videos_project_picture` on `project`, `picture`.
+
+An item of `files` is a [`StoredFile`](../../crates/aula-cloud-server/src/sites.rs):
+
+```json
+{ "first-week/index.html": { "hash": "5d1c…", "size": 8120, "type": "text/html; charset=utf-8" } }
+```
+
+From aula v1, `BuildSite` and `StoredFile` get only new fields that can be absent.
 
 ### `drafts`
 
@@ -273,28 +317,34 @@ If you delete the rows of `sign_ins`, each person signs in again, in the web app
 
 The id of an MCP client is not in a table. It is the registration of the client ([`Client`](../../crates/aula-cloud-server/src/oauth/client.rs)), sealed, and the client keeps it with no end. So from aula v1, `Client` gets only new fields that can be absent, and the purpose texts of `sealed.rs` never change.
 
+## The bucket
+
+An object has only bytes. The database decides who gets it. A key never gets other bytes, and no object is deleted.
+
+| Key | What it is | When a build writes it |
+| --- | --- | --- |
+| `files/<hash>` | A file of a video, or its picture. Builds that make the same file share the object. | Before the rows of the site |
+| `npm/<aula version>/<path>` | One file of the player of an aula version, from npm. | The first build of that version |
+| `npm/<aula version>.json` | The record of that player: a JSON object with one field, `lite`, the `<path>` of the page of the lite player. If it exists, the complete player is there. | After all the files of the player |
+| `cdn/<key>` | A copy of a CDN file. | When the build needs it, or at the first request |
+
+The files of a site are 500 MB or less. The package of a player is 200 MB or less with no compression. A build over a limit fails.
+
+A stop of the server before the rows leaves only objects that no row names.
+
 ## The files
 
 [Serde JSON](README.md#the-rules) is the format of most records. aula-cloud writes each key one time. It never changes or deletes a key. Only [the log of a build](#the-log-of-a-build) grows while the build runs.
 
-From aula v1, the type of a JSON file gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-a-stored-json-file)). The rule is for `builds/<build id>.json`, each line of `builds/<build id>.log`, `sites/<site id>.json` and `npm/<aula version>.json`, and for each type in them. Some of these types are also in the metadata of `aula build`: `Snapshot`, `BuildSite`, `BuildVideo` and `Finding`. `Starts` is also in `mix.json`. The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in these files. `player` of a video in the result is not one of these types: the server keeps it as the CLI wrote it, and does not read it.
+From aula v1, the type of a JSON file gets only new fields that can be absent ([ADR 46](../adr/46-cloud-server.md#the-form-of-a-stored-json-file)). The rule is for `builds/<build id>.json`, each line of `builds/<build id>.log` and `npm/<aula version>.json`, and for each type in them. Some of these types are also in the metadata of `aula build`: `Snapshot`, `BuildSite`, `BuildVideo` and `Finding`. `Starts` is also in `mix.json`. The rule holds for them there too, also when the contract number changes. No type of a page of the web app is in these files.
 
 | Key | What it is | Format |
 | --- | --- | --- |
-| `builds/<build id>.json` | The end of a build. For a build that passed: the snapshot, and for each video its first narrator, the names of its files in `aula-mix/`, its starts and its `player`. For another build: [its errors](#the-errors-of-a-build). | [`BuildResult`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
+| `builds/<build id>.json` | The end of a build. For a build that passed: the snapshot, and for each video its first narrator and its starts. For another build: [its errors](#the-errors-of-a-build). | [`BuildResult`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
 | `builds/<build id>.log` | [The log of a build](#the-log-of-a-build): what each step said. A published version has none: it has the build of its draft. | One `Record` of [`log.rs`](../../crates/aula-cloud-server/src/log.rs) on each line, serde JSON |
-| `stills/<project>/<thumbnail>` | The thumbnail of a video. Builds of one project that make the same picture share the file. | PNG |
-| `sites/<site id>.tar` | The user content of a site: each file of `dist/` but `aula-npm/`. | tar |
-| `sites/<site id>.json` | The index of that tar. | [`Site`](../../crates/aula-cloud-server/src/stored.rs), serde JSON |
-| `npm/<aula version>/<path>` | One file of the player of an aula version, from npm. | The bytes |
-| `npm/<aula version>.json` | The record of that player, written after all its files. If it exists, the complete player is there. | A JSON object with one field, `lite`: the `<path>` of the page of the lite player |
-| `cdn/<key>` | A copy of a CDN file. | The bytes |
-| `aula-speech/<hash>` | The speech of one sentence by one voice. | [The stored speech](build-play.md#the-narration-step) |
-| `aula-mix/<hash>` | A file that `aula mix` made for the player: the times of a video, a saved scene, a picture or a final sound. The hash is that of its bytes. The server does not read it. | [The mix step](build-play.md#the-mix-step) |
+| `aula-speech/<speech>` | The speech of one sentence by one voice. | [The stored speech](build-play.md#the-narration-step) |
 
-- The files of a site are 500 MB or less, without `aula-npm/`. The package of a player is 200 MB or less with no compression. A build over a limit fails.
-- Each build that makes a site gives it a new id. A publish of the same tree has the site of its draft.
-- Both players read the `player` of each video of the result through `aula-host.json`.
+Each build that makes a site gives it a new id. A publish of the same tree has the site of its draft.
 
 ### The errors of a build
 

@@ -1,0 +1,136 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT video AS id, title, description, chapters, seconds, page, picture, narrator, voices, aula\n             FROM site_videos WHERE site = $1 ORDER BY place",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "video"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "chapters",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "chapters"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "seconds",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "seconds"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "page",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "page"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "picture",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "picture"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "narrator",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "narrator"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "voices",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "voices"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "aula",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "aula"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "7a7992c398739f825c994d4b265ddb7f11b28acd69c1141fd30419cc9076e719"
+}

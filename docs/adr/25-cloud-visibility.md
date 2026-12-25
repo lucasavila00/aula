@@ -53,7 +53,7 @@ In an unlisted project, a person with one key does not learn that another video 
 | The files `<media>/v/<key>/<site id>/…` | The folder of the video, its sounds, its host data and the files of the player |
 
 - [`strangers.rs`](../../crates/aula-cloud-server/src/strangers.rs) decides it: `Server::opens` for the two pages and `Server::opens_file` for a file. [The table of the routes](../../crates/aula-cloud-contract/src/routes.rs) says who can ask for each path: a new path is closed when its row says `Person`.
-- A file of `aula-mix/` opens only when the record of the build has its name in the files of this video. The server wrote the name there after it checked that it is the SHA-256 of a file that the build made. The server opens no file of the video to decide.
+- A file opens only when the row of this video in `site_videos` has its path. The server opens no file of the video to decide.
 - `aula build` writes a site list for each video, because the site list of the repository names all videos.
 - Each site can show the embed page, so [its header has a sandbox](../contracts/public-urls.md#the-player-in-a-page-of-another-site) with an opaque origin. A page of another site then gets no access to the cookies and the storage of the media origin.
 - A page of any site can read the files of a key, with `Access-Control-Allow-Origin: *`. A person with the key can read them too, so this opens no more.

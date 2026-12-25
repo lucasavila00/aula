@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT video, player FROM site_videos WHERE site = $1 AND ($2::TEXT IS NULL OR video = $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "video",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "video"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "player",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "site_videos",
+            "name": "player"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "fc6387485cbd6611046ace09520f1c310d8ac4652e859f36409386005c16f3ca"
+}

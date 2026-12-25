@@ -8,7 +8,7 @@ use axum::http::Method;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use super::strangers::{Answer, Finance, STILL as PICTURE};
+use super::strangers::{Answer, Finance, PICTURE};
 use super::*;
 
 const PEOPLE_WHO_ASK: [&str; 3] = ["none", "bruno", "ana"];
@@ -130,7 +130,7 @@ impl Examples<'_> {
             Name::HEALTH => endpoint!(HEALTH, ()),
             Name::APP_FILE => endpoint!(APP_FILE, file("none.js")),
             Name::CDN_FILE => endpoint!(CDN_FILE, file("none/none.bin")),
-            Name::STILL => endpoint!(STILL, StillPath { address, name: PICTURE.to_owned() }),
+            Name::STILL => endpoint!(STILL, StillPath { address, hash: PICTURE.to_owned() }),
             Name::ARTIFACTS => {
                 endpoint!(
                     ARTIFACTS,

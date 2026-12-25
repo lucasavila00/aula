@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT playlists AS \"playlists: Json<BuildSite>\" FROM sites WHERE site = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "playlists: Json<BuildSite>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "sites",
+            "name": "playlists"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c569af86a584e860332dc3bb9d09ada9d6800fda40f821ecb0f03f0ab2d2a32e"
+}

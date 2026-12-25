@@ -539,7 +539,7 @@ data! {
         pub video: String,
         pub title: String,
         pub description: Option<String>,
-        pub chapters: u32,
+        pub chapters: i64,
         pub link: String,
         pub still: String,
     }
@@ -1548,7 +1548,7 @@ data! {
         pub video: String,
         pub title: String,
         pub description: Option<String>,
-        pub chapters: u32,
+        pub chapters: i64,
         /// Its length, with its title card and its first narrator.
         pub seconds: f64,
         /// `/v/<key>`.

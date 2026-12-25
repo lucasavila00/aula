@@ -216,7 +216,7 @@ pub async fn build_page(
     let versions = project.versions()?;
     let all = server.builds_of(&project.id, commit).await?;
     let result = server.result(&build)?;
-    let passed = server.passed(Some(&build))?;
+    let passed = server.passed(Some(&build)).await?;
     let warnings = result.as_ref().map_or(&[][..], |result| &result.warnings);
     let warnings = shown_warnings(warnings, group, cursor)
         .map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
