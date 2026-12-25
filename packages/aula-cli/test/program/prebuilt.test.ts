@@ -93,7 +93,12 @@ test(
     expect((await host("narrate", at("missing.json"), at("speech"), "--narrator-url", "http://127.0.0.1")).code).toBe(
       0,
     );
+    // `aula build` accepted the code: the mix step does not check the types again.
+    const index = path.join(cwd, "index.ts");
+    const accepted = await fs.readFile(index, "utf8");
+    await fs.writeFile(index, `${accepted}\nexport const text: string = 1;\n`);
     const mixed = await host("mix", at("speech"), at("out/mix"));
+    await fs.writeFile(index, accepted);
     expect([mixed.code, mixed.stderr]).toEqual([0, ""]);
     const files = new Map([...mixed.files].map(([file, bytes]) => [file.slice("mix/".length), bytes]));
     const mix: SiteMix = JSON.parse(String(files.get("mix.json")));

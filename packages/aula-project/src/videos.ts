@@ -97,7 +97,7 @@ import {
   type DrawnTimeline,
   estimateNarration,
   type Narration,
-  type ScriptCue,
+  type NarrationScript,
   type Sentence,
   type SentenceSpeech,
   getEngine,
@@ -321,7 +321,7 @@ class Build {
   /** The mix of the music of the last load. */
   mix: MusicMix | null | undefined = null;
   titles: string[] = [];
-  script: ScriptCue[][] = [];
+  script: NarrationScript = [];
   /** The cues of the script with the names of their speech by the voice, set at each load. */
   said: Said[][] = [];
   /** The engine's estimate of each chapter, from its text. */
@@ -970,7 +970,9 @@ export function videoBuild(
 
   /** The project and the script of `build`. A Left has the diagnostics of the repository's code: the
    * player shows them. Null when a new setting or a halt came during the load. */
-  const read = async (build: Build): Promise<Either<Diagnostic[], [LocalVideo, ScriptCue[][]]> | null | undefined> => {
+  const read = async (
+    build: Build,
+  ): Promise<Either<Diagnostic[], [LocalVideo, NarrationScript]> | null | undefined> => {
     const fresh = (): boolean => build.loop.kind === "loading" && !build.loop.stale;
     const projects = await getProjects();
     if (!fresh()) return null;

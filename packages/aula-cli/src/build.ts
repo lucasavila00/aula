@@ -46,10 +46,8 @@ import {
   fault,
   isAssetFile,
   parseJson,
-  type Diagnostic,
-  getEngineMemoized,
   Problems,
-  type ScriptCue,
+  type NarrationScript,
   type SiteHost,
   videoScript,
   wrongArgument,
@@ -96,6 +94,8 @@ interface MixInputs {
  * whether the site has the hosted files (`--copy-cdn`), and what the mix step uses (`--prebuilt`; null: no such step). */
 interface BuildArguments {
   folder: string;
+  /** The videos of `folder`, and what its repository gives the site. */
+  resolved: Resolved;
   out: string;
   base: string | null | undefined;
   copyCdn?: boolean | null | undefined;
@@ -164,14 +164,6 @@ async function walk(capabilities: Capabilities<FsCapability>, folder: string, fr
   return found;
 }
 
-/** The diagnostics of the scripts of `projects` that do not read, in the open aula run. */
-function scriptProblems(projects: readonly LocalVideo[]): Diagnostic[] {
-  return projects.flatMap((project) => {
-    const script = project.script();
-    return script._tag === "Left" ? script.left : [];
-  });
-}
-
 /** The files of the page, as paths from its folder, each with the URL to read it from. */
 async function pageFiles(capabilities: Capabilities<FsCapability>): Promise<Map<string, URL>> {
   if (!capabilities.fs.existsSync(new URL("index.html", PAGE))) {
@@ -208,7 +200,7 @@ const text = (content: string) => (): Promise<Uint8Array> => Promise.resolve(new
 async function formulasOf(
   capabilities: Capabilities<RunStorageCapability>,
   project: LocalVideo,
-  cues: readonly ScriptCue[][],
+  cues: NarrationScript,
 ): Promise<Formulas> {
   for (const [index, chapter] of cues.entries()) {
     if (drewFormula(project.id, "chapters")) break;
@@ -371,8 +363,7 @@ async function narrateAndMix(
 }
 
 /** `aula build`: writes the files of the site of the folder (`siteFiles`) into `out`: what the
- * written site is. When a chapter of any video fails, it writes nothing: it prints the
- * diagnostics of every failed chapter on stderr, and the result is null. */
+ * written site is. */
 async function writeSite(
   capabilities: Capabilities<
     | AssetsCapability
@@ -386,34 +377,23 @@ async function writeSite(
     | SiteCapability
   >,
   options: BuildArguments,
-): Promise<SiteBuilt | null | undefined> {
-  const { folder, out, base, copyCdn: copyCdnValue = false } = options;
+): Promise<SiteBuilt> {
+  const { folder, resolved, out, base, copyCdn: copyCdnValue = false } = options;
   const copyCdn = copyCdnValue ?? false;
   if (!capabilities.fs.existsSync(folder) || !(await capabilities.fs.stat(folder)).isDirectory()) {
     throw wrongArgument(`${folder} is not a folder`, "give the folder of an aula.json");
   }
-  const engine = await getEngineMemoized(capabilities);
   if (options.insideRepository !== true) {
     const apart = capabilities.site.siteOut(folder, out);
     if (apart._tag === "Left") throw new Problems([apart.left]);
   }
-  const resolved = await resolveRepositoryProjects(capabilities, folder);
-  if (resolved._tag === "Left") throw new Problems(resolved.left);
-  const { projects } = resolved.right;
-  // A build does not finish with a chapter that fails: no file is written.
-  const failed = scriptProblems(projects);
-  if (failed.length > 0) {
-    const problems = engine.engine.renderDiagnostics(failed);
-    if (problems !== "") capabilities.log.err(problems.trimEnd());
-    return null;
-  }
   // The final sounds and the bytes of each file, before the old site goes: a sentence that cannot be spoken, or a file
   // that cannot be read, stops the command with the old site in place.
-  const { files, copied, built } = await siteFiles(capabilities, folder, resolved.right, {
+  const { files, copied, built } = await siteFiles(capabilities, folder, resolved, {
     base,
     copyCdn,
     host: options.host ?? { tag: "static-host" },
-    mixed: options.mix && (await narrateAndMix(capabilities, options.mix, projects)),
+    mixed: options.mix && (await narrateAndMix(capabilities, options.mix, resolved.projects)),
   });
   const ready = new Map(
     await Promise.all(
@@ -444,13 +424,13 @@ async function writeSite(
     await capabilities.fs.writeFile(to, data);
     bytes += data.length;
   }
-  capabilities.log.out(capabilities.site.siteLine(out, projects.length, copied, bytes));
+  capabilities.log.out(capabilities.site.siteLine(out, resolved.projects.length, copied, bytes));
   return built;
 }
 
 /** The options of `aula build <out>` from the command line: the site, and the optional cloud
  * options. Each cloud option is independent of the others. */
-export interface BuildOptions extends Omit<BuildArguments, "mix"> {
+export interface BuildOptions extends Omit<BuildArguments, "mix" | "resolved"> {
   readonly prebuilt: boolean;
   readonly jsonMetadata?: string | null | undefined;
   readonly thumbnails?: string | null | undefined;
@@ -564,19 +544,17 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
   if (!ok) return fail(buildErrors(findings));
 
   start = capabilities.clock.now();
-  const listed = options.prebuilt || jsonMetadata != null ? await listCues(capabilities, cwd, options.folder) : null;
+  const resolved = await resolveRepositoryProjects(capabilities, "build", options.folder);
+  if (resolved._tag === "Left") throw new Problems(resolved.left);
+  const { language, projects } = resolved.right;
+  const listed = options.prebuilt || jsonMetadata != null ? await listCues(capabilities, language, projects) : null;
   const built = await writeSite(capabilities, {
     ...options,
+    resolved: resolved.right,
     mix: options.prebuilt && listed != null ? { listed, folder: path.join(work.path, "mix") } : null,
     insideRepository: jsonMetadata != null,
     host: jsonMetadata == null ? null : { tag: "cloud", val: HOST_FILE },
   });
-  if (built == null) {
-    if (jsonMetadata != null)
-      return fail([{ video: null, chapterNumber: null, message: "the site failed", fix: null }]);
-    return false;
-  }
-
   const thumbnailPaths = new Map<string, string>();
   if (thumbnails != null) {
     await capabilities.fs.mkdir(thumbnails, { recursive: true });
@@ -603,7 +581,7 @@ export async function runBuild(capabilities: BuildCapabilities, cwd: string, opt
 
   if (jsonMetadata != null && listed != null) {
     const snapshot = await readSnapshot(capabilities, headSnapshot ?? fault("no snapshot of the check", "report it"));
-    const { cacheNumbers, cues, language, picks } = listed;
+    const { cacheNumbers, cues, picks } = listed;
     const metadata: BuildMetadata = {
       contract: CONTRACT,
       aula,

@@ -192,7 +192,7 @@ double-the-side.ts
 
 ### The types
 
-Each command that loads the videos checks their types before it runs their code. A type error stops the command, and the exit code is 1.
+`check`, `timeline`, `preview`, `export`, `tokens` and `build` check the types of the videos before they run their code. A type error stops the command, and the exit code is 1. `mix` does not check them: a host runs it after `build`.
 
 - aula checks the entry and the theme of `aula.json`, and each TypeScript file that they import. It does not check a file that no video imports, a package in `node_modules` or a JavaScript file.
 - The settings are fixed. aula does not read the `tsconfig.json` of the project.
